@@ -137,7 +137,12 @@ SlidesInsertHub.optionValues = function () {
     values.src = cache.src;
   }
   if (source === "drive" && this.optionValue("drivePath").trim()) {
-    values.drivePath = this.optionValue("drivePath");
+    var attached = cache && cache.source === "drive" && cache.driveSource;
+    values.drivePath = attached ? attached.path : this.optionValue("drivePath");
+    if (attached) {
+      values.bucket = attached.bucket;
+      values.scope = attached.scope;
+    }
   }
   return values;
 };
@@ -335,6 +340,8 @@ SlidesInsertHub.bindCanvasDrop = function () {
       if (!data.path || data.type === "folder") return;
       item = siFind("media-image");
       options.drivePath = data.path;
+      options.bucket = data.bucket;
+      options.scope = data.scope;
     } else {
       item = siFind("text-body");
       options.text = resolved.text;

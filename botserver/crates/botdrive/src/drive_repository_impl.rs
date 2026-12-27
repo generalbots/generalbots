@@ -6,7 +6,67 @@ use std::pin::Pin;
 
 use super::s3_repository::S3Repository;
 
+#[path = "s3_conditional.rs"]
+mod s3_conditional;
+
 impl DriveRepository for S3Repository {
+    fn get_object_bounded(
+        &self,
+        bucket: &str,
+        key: &str,
+        max_bytes: usize,
+    ) -> botlib::traits::BoxFutureVecU8 {
+        let repo = self.clone();
+        let bucket = bucket.to_string();
+        let key = key.to_string();
+        Box::pin(async move { s3_conditional::get_bounded(&repo, &bucket, &key, max_bytes).await })
+    }
+
+    fn get_object_versioned(
+        &self,
+        bucket: &str,
+        key: &str,
+    ) -> Pin<
+        Box<
+            dyn std::future::Future<Output = Result<botlib::traits::DriveStoredObject, String>>
+                + Send,
+        >,
+    > {
+        let repo = self.clone();
+        let bucket = bucket.to_string();
+        let key = key.to_string();
+        Box::pin(async move { s3_conditional::get(&repo, &bucket, &key).await })
+    }
+
+    fn put_object_if_match(
+        &self,
+        bucket: &str,
+        key: &str,
+        data: Vec<u8>,
+        content_type: Option<&str>,
+        expected_etag: Option<&str>,
+    ) -> Pin<
+        Box<
+            dyn std::future::Future<
+                    Output = Result<
+                        botlib::traits::DriveStoredObject,
+                        botlib::traits::DriveConditionalError,
+                    >,
+                > + Send,
+        >,
+    > {
+        let repo = self.clone();
+        let bucket = bucket.to_string();
+        let key = key.to_string();
+        let ct = content_type
+            .unwrap_or("application/octet-stream")
+            .to_string();
+        let expected = expected_etag.map(str::to_string);
+        Box::pin(async move {
+            s3_conditional::put(&repo, &bucket, &key, data, &ct, expected.as_deref()).await
+        })
+    }
+
     fn put_object(
         &self,
         bucket: &str,

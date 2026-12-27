@@ -186,7 +186,7 @@
       var found = valuesOf(state, entry.node);
       if (!Object.keys(found.values).length) return;
       found.values.layoutId = found.layoutId;
-      content[String(entry.index)] = found.values;
+      content[M.slideKeyAt(state, entry.index)] = found.values;
     });
     return { content: content, media: null };
   };

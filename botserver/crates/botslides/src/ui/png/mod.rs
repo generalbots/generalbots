@@ -320,6 +320,7 @@ mod tests {
             height: 60.0,
             rotation: 0.0,
             content: crate::types::ElementContent {
+                alt: None,
                 text: Some(text.to_string()),
                 html: None,
                 src: None,

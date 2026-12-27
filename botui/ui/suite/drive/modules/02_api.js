@@ -379,7 +379,12 @@ async function openFile(path, bucket) {
             return;
         }
         if (app === "slides" && window.WindowManager) {
-            window.WindowManager.openDeepLink("slides", { file: path, bucket: resolvedBucket || "" });
+            // The files UI may send a workspace bucket even in My Drive.
+            // Open returns the authorized object identity, including its owner prefix.
+            var source = /^\/suite\/slides\/slides\.html\?bucket=([^&]+)&path=(.+)$/.exec(url);
+            window.WindowManager.openDeepLink("slides", source
+                ? { file: source[2], bucket: source[1] }
+                : { file: path, bucket: resolvedBucket || "" });
             return;
         }
         if (app === "project") {

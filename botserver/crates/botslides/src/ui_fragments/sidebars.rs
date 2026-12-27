@@ -545,8 +545,10 @@ pub(crate) fn render_picture_html(
     src: &str,
     crop: Option<&crate::types::ImageCrop>,
     inert: bool,
+    alt: Option<&str>,
 ) -> String {
     let source = html_escape(src);
+    let alt = html_escape(alt.unwrap_or_default());
     let inert_css = if inert { "pointer-events:none;" } else { "" };
     let draggable = if inert { " draggable=\"false\"" } else { "" };
     if let Some(crop) = crop.filter(|crop| crop.is_visible() && !crop.is_identity()) {
@@ -564,7 +566,7 @@ pub(crate) fn render_picture_html(
             css_percent(crop.bottom)
         );
         return format!(
-            r#"<div class="picture-crop" data-crop="{crop_attr}" style="position:relative;width:100%;height:100%;overflow:hidden;{inert_css}"><img src="{source}" alt=""{draggable} style="position:absolute;display:block;left:{}%;top:{}%;width:{}%;height:{}%;max-width:none;object-fit:fill;{inert_css}"/></div>"#,
+            r#"<div class="picture-crop" data-crop="{crop_attr}" style="position:relative;width:100%;height:100%;overflow:hidden;{inert_css}"><img src="{source}" alt="{alt}"{draggable} style="position:absolute;display:block;left:{}%;top:{}%;width:{}%;height:{}%;max-width:none;object-fit:fill;{inert_css}"/></div>"#,
             css_percent(left),
             css_percent(top),
             css_percent(width),
@@ -572,7 +574,7 @@ pub(crate) fn render_picture_html(
         );
     }
     format!(
-        r#"<img src="{source}" alt=""{draggable} style="width:100%;height:100%;object-fit:contain;display:block;{inert_css}"/>"#
+        r#"<img src="{source}" alt="{alt}"{draggable} style="width:100%;height:100%;object-fit:contain;display:block;{inert_css}"/>"#
     )
 }
 
@@ -751,7 +753,7 @@ fn render_slide_mode(slide: &Slide, interactive: bool) -> String {
             crate::pptx::InheritedElementKind::Picture => (
                 "picture",
                 inherited.image_src.as_deref().map_or_else(String::new, |src| {
-                    render_picture_html(src, None, true)
+                    render_picture_html(src, None, true, None)
                 }),
             ),
             crate::pptx::InheritedElementKind::Shape => {
@@ -883,7 +885,7 @@ fn render_slide_mode(slide: &Slide, interactive: bool) -> String {
                 let inner = if src.is_empty() {
                     String::new()
                 } else {
-                    render_picture_html(&src, e.content.crop.as_ref(), true)
+                    render_picture_html(&src, e.content.crop.as_ref(), true, e.content.alt.as_deref())
                 };
                 (inner, "background:transparent;padding:0;".to_string())
             }

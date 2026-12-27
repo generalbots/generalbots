@@ -1,9 +1,11 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+mod metadata;
 mod patch_report;
 mod requests;
 mod save_report;
+pub use metadata::PresentationMetadata;
 pub use patch_report::*;
 pub use requests::*;
 pub use save_report::*;
@@ -61,6 +63,8 @@ pub struct MediaElement {
     pub id: String,
     pub media_type: String,
     pub src: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub captions: Option<CaptionTrack>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub poster: Option<String>,
     #[serde(default)]
@@ -83,6 +87,8 @@ pub struct MediaElement {
     pub height: f64,
 }
 
+mod captions;
+pub use captions::CaptionTrack;
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PresenterViewSettings {
     pub show_notes: bool,
@@ -231,17 +237,16 @@ impl ImageCrop {
     /// and column remains visible.
     pub fn is_visible(&self) -> bool {
         let edges = [self.left, self.top, self.right, self.bottom];
-        edges.iter().all(|edge| edge.is_finite() && *edge >= 0.0 && *edge <= 1.0)
+        edges
+            .iter()
+            .all(|edge| edge.is_finite() && *edge >= 0.0 && *edge <= 1.0)
             && self.left + self.right < 1.0
             && self.top + self.bottom < 1.0
     }
 
     /// A crop that leaves the full source image untouched.
     pub fn is_identity(&self) -> bool {
-        self.left == 0.0
-            && self.top == 0.0
-            && self.right == 0.0
-            && self.bottom == 0.0
+        self.left == 0.0 && self.top == 0.0 && self.right == 0.0 && self.bottom == 0.0
     }
 
     /// Visible horizontal fraction of the source image, clamped away from
@@ -258,6 +263,8 @@ impl ImageCrop {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ElementContent {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alt: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -433,14 +440,4 @@ pub struct TableCell {
     pub rowspan: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub style: Option<ElementStyle>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PresentationMetadata {
-    pub id: String,
-    pub name: String,
-    pub owner_id: String,
-    pub slide_count: usize,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
 }

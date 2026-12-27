@@ -74,7 +74,7 @@
     if (security && typeof security.buildAuthHeaders === "function") {
       headers = security.buildAuthHeaders(headers);
     }
-    return headers;
+    return typeof slidesCsrfHeaders === "function" ? slidesCsrfHeaders(headers) : headers;
   };
   STM.postJson = function (path, payload) {
     return fetch(path, {

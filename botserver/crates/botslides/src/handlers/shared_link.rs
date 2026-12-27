@@ -23,6 +23,13 @@ use crate::storage::{load_presentation_from_drive, DriveOps};
 use crate::types::Presentation;
 use crate::SlidesState;
 
+pub(crate) fn audience_deck(mut deck: Presentation) -> Presentation {
+    for slide in &mut deck.slides {
+        slide.notes = None;
+    }
+    deck
+}
+
 /// One live link joined to the deck it names.
 #[derive(QueryableByName)]
 struct LinkRow {
@@ -94,10 +101,8 @@ pub async fn handle_shared_presentation<D: DriveOps>(
     // spelling is mapped through the directory to the storage UUID, so a
     // legacy mixed-case grant still redeems (#3371).
     let owner_id = match link.owner_id {
-        Some(owner) if !owner.trim().is_empty() => {
-            storage_owner_for_grantee(&mut conn, &owner)
-                .unwrap_or_else(|| owner.trim().to_ascii_lowercase())
-        }
+        Some(owner) if !owner.trim().is_empty() => storage_owner_for_grantee(&mut conn, &owner)
+            .unwrap_or_else(|| owner.trim().to_ascii_lowercase()),
         _ => {
             #[derive(QueryableByName)]
             struct OwnerRow {
@@ -135,10 +140,27 @@ pub async fn handle_shared_presentation<D: DriveOps>(
     let presentation =
         load_presentation_from_drive(drive, &owner_id, &Some(link.resource_id)).await;
     match presentation {
-        Ok(deck) => Ok(Json(deck)),
+        Ok(deck) => Ok(Json(audience_deck(deck))),
         Err(e) => {
             log::warn!("slides shared link: deck load failed: {e}");
             Err(not_found())
         }
+    }
+}
+
+#[cfg(test)]
+mod audience_tests {
+    #[test]
+    fn shared_audience_never_receives_private_speaker_notes() {
+        let mut deck = crate::storage::create_new_presentation("synthetic-owner");
+        assert!(!deck.slides.is_empty());
+        deck.slides[0].notes = Some("PRIVATE SYNTHETIC NOTES".into());
+        let slide_count = deck.slides.len();
+        let audience = super::audience_deck(deck);
+        assert_eq!(audience.slides.len(), slide_count);
+        assert!(audience.slides.iter().all(|slide| slide.notes.is_none()));
+        assert!(!serde_json::to_string(&audience)
+            .unwrap()
+            .contains("PRIVATE SYNTHETIC NOTES"));
     }
 }

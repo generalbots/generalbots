@@ -57,6 +57,10 @@
     return wrap;
   };
   M.localNote = function () {
+    if (M.themeSourceReady && M.themeSourceReady()) {
+      return M.el("p", "sm-local-note", "slides-masters-source-theme-note",
+        "Theme colors save to the original presentation. Other master controls remain local drafts.");
+    }
     return M.el("p", "sm-local-note", "slides-masters-local-only", "Local only — not saved to the server");
   };
   M.section = function (titleKey, titleFallback) {

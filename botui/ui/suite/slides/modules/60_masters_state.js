@@ -45,6 +45,19 @@
       window.__SLIDES_PRESENTATION_ID || "current";
   };
   M.storeKey = function () { return STORE + M.deckId(); };
+  M.slideKeyAt = function (state, index) {
+    return (state.slideOrder && state.slideOrder[index]) || String(index);
+  };
+  M.slideIndex = function (state, key) {
+    if (state.slideOrder) {
+      var position = state.slideOrder.indexOf(key);
+      if (position >= 0) return position;
+    }
+    return /^\d+$/.test(key) ? Number(key) : -1;
+  };
+  M.slideKeys = function (state) {
+    return state.slideOrder || Object.keys(state.slides);
+  };
 
   M.identityFlat = function () {
     var tokens = window.GBIdentityTokens;
@@ -223,8 +236,10 @@
       return Object.keys(state.slides).filter(function (slideKey) {
         var s = state.slides[slideKey];
         var usesTheme = (s.themeId || state.master.defaultThemeId) === theme.id;
-        return usesTheme && !(s.overrides && Object.prototype.hasOwnProperty.call(s.overrides, key));
-      });
+        var layout = M.layoutFor ? M.layoutFor(state, s) : null;
+        return usesTheme && !(s.overrides && Object.prototype.hasOwnProperty.call(s.overrides, key)) &&
+          !(layout && layout.themeOverrides && Object.prototype.hasOwnProperty.call(layout.themeOverrides, key));
+      }).sort();
     });
   };
 })(typeof window !== "undefined" ? window : globalThis);

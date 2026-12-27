@@ -353,6 +353,12 @@ pub struct UpdateMediaRequest {
     pub presentation_id: String,
     pub slide_index: usize,
     pub media_id: String,
+    #[serde(default)]
+    pub captions: Option<super::CaptionTrack>,
+    #[serde(default)]
+    pub expected_updated_at: Option<String>,
+    #[serde(default)]
+    pub slide_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub autoplay: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -377,6 +383,8 @@ pub struct DeleteMediaRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ListMediaResponse {
     pub media: Vec<MediaElement>,
+    pub updated_at: String,
+    pub slide_id: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

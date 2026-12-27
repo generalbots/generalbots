@@ -19,6 +19,7 @@ pub async fn slides_user_middleware(mut request: Request<Body>, next: Next) -> R
                     id,
                     crate::security::office_owner::owner_display_name(user),
                 )
+                .map(|owner| owner.with_drive_login(&user.username))
             })
         });
     if let Some(owner) = owner {

@@ -17,6 +17,11 @@
 
   M.resolve = function (state, slideKey, key) {
     var slide = state.slides[slideKey] || {};
+    if (Array.isArray(slide.usedTokens) && key.indexOf("color.") === 0 &&
+        slide.usedTokens.indexOf(key.slice(6)) < 0 && !has(slide.overrides, key)) {
+      var inheritedLayout = M.layoutFor(state, slide);
+      if (!inheritedLayout || !has(inheritedLayout.themeOverrides, key)) return { value: null, source: "none", explicit: false };
+    }
     if (has(slide.overrides, key)) {
       return { value: slide.overrides[key], source: "slide", explicit: true };
     }

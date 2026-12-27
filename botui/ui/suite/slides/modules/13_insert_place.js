@@ -416,6 +416,10 @@ SlidesInsertPlace.place = function (item, options, at) {
     return Promise.all(this.diagram(item, options, at)).then(function () { self.refresh(); });
   }
   if (item.kind === "video") return this.placeVideo(item, options, at);
+  if (item.kind === "image") {
+    if (!window.SlidesPicturePlacement) return Promise.reject(new Error(siT("slides-stm-status-failed", "Could not save; change kept locally.")));
+    return window.SlidesPicturePlacement.place(item, options, at);
+  }
   var src = options.src || "";
   if (options.drivePath && !src) {
     return this.resolveDrive(options.drivePath).then(function (url) {

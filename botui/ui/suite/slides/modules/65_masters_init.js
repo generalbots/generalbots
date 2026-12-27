@@ -3,7 +3,7 @@
   var M = (window.GBSlidesMasters = window.GBSlidesMasters || {});
   var bound = false;
 
-  M.open = function () {
+  function render() {
     var api = M.openDialog({
       onBuild: function (dialog) {
         var state = M.init();
@@ -19,6 +19,10 @@
     });
     M.emit("open", api);
     return api;
+  }
+  M.open = function () {
+    if (typeof M.loadThemeSource !== "function") return Promise.resolve(render());
+    return M.loadThemeSource().then(render, function () { return render(); });
   };
 
   function bind() {

@@ -24,6 +24,8 @@ pub struct SlidesUser {
     pub id: String,
     /// Display name, for logs and presence only.
     pub name: String,
+    // The verified login used by Drive's My Files projection.
+    pub(crate) drive_login: Option<String>,
 }
 
 impl SlidesUser {
@@ -41,6 +43,7 @@ impl SlidesUser {
         Some(Self {
             id: id.clone(),
             name: if name.is_empty() { id } else { name },
+            drive_login: None,
         })
     }
 
@@ -48,7 +51,15 @@ impl SlidesUser {
         Self {
             id: id.into(),
             name: name.into(),
+            drive_login: None,
         }
+    }
+
+    pub fn with_drive_login(mut self, login: &str) -> Self {
+        if !login.is_empty() && login != "unknown" {
+            self.drive_login = Some(login.to_lowercase());
+        }
+        self
     }
 
     /// Owner id used by every storage call.

@@ -1,6 +1,80 @@
 "use strict";
 (function () {
   var STM = window.SlidesTableMedia = window.SlidesTableMedia || {};
+  var captionSequence = 0;
+  var captionSessions = new Map();
+  STM.captionPreview = function (item, text, language, purpose, atMs, timelineId, playback) {
+    if (!window.GBSlidesCore) return Promise.reject(Error("worker_unavailable"));
+    var identity = playback ? timelineId : JSON.stringify([STM.deck(), STM.mediaSlideId, item.id, purpose || "edit"]);
+    if (!captionSessions.has(identity)) {
+      if (captionSessions.size >= 128) captionSessions.clear();
+      captionSessions.set(identity, "captions-" + (++captionSequence));
+    }
+    var input = atMs != null && timelineId ? {timeline_id:timelineId, at_ms:atMs} : {
+      text:text, language:language, trim_start_ms:Math.round((item.start_time || 0)*1000),
+      trim_end_ms:item.end_time == null ? null : Math.round(item.end_time*1000),
+      at_ms:atMs == null ? null : atMs, timeline_id:timelineId || null
+    };
+    return window.GBSlidesCore.preview("captions", input, {sessionId:captionSessions.get(identity),
+      revision:Date.parse(playback ? playback.revision : STM.mediaRevision) || 0, sequence:++captionSequence});
+  };
+  STM.bindCaptions = function (node, item, playback) {
+    var track = item.captions;
+    if (!track) return;
+    node.setAttribute("data-caption-track", JSON.stringify(track));
+    node.setAttribute("data-caption-start", String(item.start_time || 0));
+    if (item.end_time != null) node.setAttribute("data-caption-end", String(item.end_time));
+    var deck = STM.deck(), slide = STM.slide();
+    function current() {
+      return deck === STM.deck() && (playback ? playback.current() : slide === STM.slide());
+    }
+    var timelineId = window.crypto.randomUUID();
+    STM.captionPreview(item, track.webvtt, track.language, "play", null, timelineId, playback).then(function (result) {
+      if (!current()) return;
+      var overlay = document.createElement("span");
+      overlay.className = "stm-transcript-cue";
+      overlay.style.whiteSpace = "pre-wrap";
+      if (playback) {
+        overlay.style.position = "absolute";
+        overlay.style.bottom = "42px";
+        overlay.style.left = "0";
+        overlay.style.right = "0";
+        overlay.style.justifyContent = "center";
+        overlay.style.pointerEvents = "none";
+        overlay.style.display = "none";
+      }
+      var playbackSequence = 0;
+      function update() {
+        if (!node.isConnected || !node.parentNode || !current()) { overlay.textContent = ""; return; }
+        if (!overlay.parentNode) node.parentNode.appendChild(overlay);
+        var ms = Math.round(node.currentTime * 1000);
+        var seq = ++playbackSequence;
+        overlay.textContent = "";
+        if (playback) overlay.style.display = "none";
+        STM.captionPreview(item, track.webvtt, track.language, "lookup", ms, timelineId, playback).then(function (lookup) {
+          if (seq !== playbackSequence || !node.isConnected || !current()) return;
+          if (node.hasAttribute && node.hasAttribute("data-captions-hidden")) return;
+          if (playback && window.GBSlidesDelivery && !window.GBSlidesDelivery.captions.isOn()) return;
+          overlay.textContent = result.cues.filter(function (cue) {return lookup.active_ids.indexOf(cue.id) !== -1;}).map(function(cue){return cue.text;}).join("\n");
+          if (playback && overlay.textContent) {
+            var style = window.GBSlidesDelivery.captions.style();
+            overlay.style.color = style.color;
+            overlay.style.background = style.background;
+            overlay.style.fontSize = style.size + "px";
+            overlay.style.display = "flex";
+          }
+        }).catch(function () { /* No timing approximation when the shared operation is unavailable. */ });
+        if (item.end_time != null && node.currentTime >= item.end_time) node.pause();
+      }
+      ["timeupdate","seeking","seeked","pause","play","ended"].forEach(function (event) {node.addEventListener(event, update);});
+      node.addEventListener("captionschange", update);
+      node.addEventListener("loadedmetadata", function () {node.currentTime = item.start_time || 0; update();});
+      if (node.readyState >= 1 && node.currentTime < (item.start_time || 0)) {
+        node.currentTime = item.start_time;
+      }
+      update();
+    }).catch(function () { /* Keep the verified track; unavailable preview never saves. */ });
+  };
 
   function timestamp(seconds) {
     var ms = Math.max(0, Math.round((Number(seconds) || 0) * 1000));
@@ -11,44 +85,6 @@
     return String(hours).padStart(2, "0") + ":" + String(minutes).padStart(2, "0") + ":" +
       String(secs).padStart(2, "0") + "." + String(millis).padStart(3, "0");
   }
-  function parseStamp(value) {
-    var parts = String(value || "").split(":");
-    if (parts.length !== 3) return 0;
-    var seconds = parseFloat(parts[2].replace(",", "."));
-    return (parseInt(parts[0], 10) || 0) * 3600 + (parseInt(parts[1], 10) || 0) * 60 +
-      (isFinite(seconds) ? seconds : 0);
-  }
-
-  STM.parseVtt = function (text) {
-    var lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
-    var cues = [];
-    var skip = false;
-    for (var i = 0; i < lines.length; i++) {
-      var line = lines[i].trim();
-      if (!line) continue;
-      if (/^WEBVTT\b/.test(line)) { skip = false; continue; }
-      if (/^(NOTE|STYLE|REGION)\b/.test(line)) { skip = true; continue; }
-      if (line.indexOf("-->") === -1) {
-        if (skip) continue;
-        continue;
-      }
-      skip = false;
-      var parts = line.split("-->");
-      if (parts.length < 2) continue;
-      var start = parseStamp(parts[0].trim());
-      var endPart = parts[1].trim().split(/\s+/)[0];
-      var end = parseStamp(endPart);
-      var textLines = [];
-      i += 1;
-      while (i < lines.length && lines[i].trim()) {
-        textLines.push(lines[i].trim());
-        i += 1;
-      }
-      cues.push({ start: start, end: end, text: textLines.join(" ") });
-    }
-    return cues;
-  };
-
   STM.captionTokens = function () {
     var T = window.GBIdentityTokens;
     var ink = T && typeof T.color === "function" ? T.color("ink") : "";
@@ -83,7 +119,9 @@
     var item = STM.findMedia(id);
     if (!item) { STM.status("slides-stm-controls-select-media", "Select a media item on the slide first."); return; }
     var existing = STM.load();
-    var vtt = existing.captions[id] || "";
+    var vtt = existing.captions[id] !== undefined ? existing.captions[id] : ((item.captions && item.captions.webvtt) || "");
+    var deck = STM.deck(), slideIndex = STM.slide(), slideId = STM.mediaSlideId;
+    var revision = STM.mediaRevision;
     var palette = STM.captionTokens();
     var css = Object.assign({ color: palette.surface, background: palette.ink, size: 18 },
       (existing.media[id] || {}).captionCss || {});
@@ -91,7 +129,10 @@
       titleKey: "slides-stm-captions-title",
       titleFallback: "Captions and transcript",
       onBuild: function (api) {
-        api.body.appendChild(api.localNote());
+        var language = document.createElement("input");
+        language.value = (existing.media[id] && existing.media[id].captionLanguage) || (item.captions && item.captions.language) || document.documentElement.lang || "en";
+        STM.labelled(language, "data-i18n-aria-label", "slides-stm-captions-language", "Caption language (BCP 47)");
+        api.body.appendChild(language);
         var fileLabel = document.createElement("label");
         fileLabel.className = "stm-field-label";
         STM.labelled(fileLabel, "data-i18n", "slides-stm-captions-upload", "Upload WebVTT");
@@ -103,18 +144,19 @@
         file.addEventListener("change", function () {
           var chosen = file.files && file.files[0];
           if (!chosen) return;
+          if (chosen.size > 262144) { api.setStatus("slides-stm-captions-invalid", "Not a valid WebVTT file."); return; }
           var reader = new FileReader();
           reader.onload = function () {
-            var text = String(reader.result || "");
-            if (!STM.parseVtt(text).length) {
+            var text;
+            try { text = new TextDecoder("utf-8", {fatal:true}).decode(reader.result); } catch (_) {
               api.setStatus("slides-stm-captions-invalid", "Not a valid WebVTT file.");
               return;
             }
             area.value = text;
-            render();
-            api.setStatus("slides-stm-captions-loaded", "Loaded { $n } captions", { n: STM.parseVtt(text).length });
+            render(true);
           };
-          reader.readAsText(chosen);
+          reader.onerror = function () { api.setStatus("slides-stm-captions-invalid", "Not a valid WebVTT file."); };
+          reader.readAsArrayBuffer(chosen);
         });
 
         var area = document.createElement("textarea");
@@ -129,26 +171,41 @@
         transcript.setAttribute("role", "log");
         transcript.setAttribute("aria-live", "polite");
         api.body.appendChild(transcript);
-        function render() {
-          transcript.innerHTML = "";
-          var cues = STM.parseVtt(area.value);
-          if (!cues.length) {
+        var renderSequence = 0;
+        function render(fromUpload) {
+          transcript.textContent = "";
+          var seq = ++renderSequence;
+          function showEmpty() {
             var empty = document.createElement("p");
             STM.labelled(empty, "data-i18n", "slides-stm-captions-empty", "No captions loaded.");
             transcript.appendChild(empty);
+          }
+          if (!area.value.trim()) {
+            showEmpty();
             return;
           }
-          cues.forEach(function (cue) {
-            var row = document.createElement("div");
-            row.className = "stm-transcript-cue";
-            var time = document.createElement("span");
-            time.className = "stm-cue-time";
-            time.textContent = STM.formatTime(cue.start) + " – " + STM.formatTime(cue.end);
-            var text = document.createElement("span");
-            text.textContent = cue.text;
-            row.appendChild(time);
-            row.appendChild(text);
-            transcript.appendChild(row);
+          STM.captionPreview(item, area.value, language.value).then(function (result) {
+            if (seq !== renderSequence || !transcript.isConnected) return;
+            if (!result.cues.length) showEmpty();
+            result.cues.forEach(function (cue) {
+              var row = document.createElement("div");
+              row.className = "stm-transcript-cue";
+              var time = document.createElement("span");
+              time.className = "stm-cue-time";
+              time.textContent = timestamp(cue.start_ms / 1000) + " – " + timestamp(cue.end_ms / 1000);
+              var text = document.createElement("span");
+              text.textContent = cue.text;
+              row.appendChild(time);
+              row.appendChild(text);
+              transcript.appendChild(row);
+            });
+            if (fromUpload === true) {
+              api.setStatus("slides-stm-captions-loaded", "Loaded { $n } captions", { n: result.cues.length });
+            }
+          }).catch(function () {
+            if (seq === renderSequence && transcript.isConnected) {
+              api.setStatus("slides-stm-captions-invalid", "Not a valid WebVTT file.");
+            }
           });
         }
         area.addEventListener("input", render);
@@ -179,16 +236,23 @@
         api.addButton("slides-stm-cancel", "Cancel", function () { api.close(); });
         api.addButton("slides-stm-apply", "Apply", function () {
           var text = area.value;
-          if (text.trim() && !STM.parseVtt(text).length) {
-            api.setStatus("slides-stm-captions-invalid", "Not a valid WebVTT file.");
-            return;
-          }
           STM.patch(function (data) {
             data.captions[id] = text;
-            data.media[id] = Object.assign({}, data.media[id], { captionCss: css, local: true });
+            data.media[id] = Object.assign({}, data.media[id], { captionCss: css, captionLanguage:language.value, local: true });
           });
-          api.close();
-          STM.status("slides-stm-captions-saved", "Captions saved locally");
+          var track = {webvtt: text || "WEBVTT\n\n", language:language.value};
+          STM.captionPreview(item, track.webvtt, track.language, "save").then(function () {
+            if (deck !== STM.deck() || slideIndex !== STM.slide()) throw Error("stale_session");
+            return STM.postJson("/api/slides/media/update", {
+              presentation_id:deck, slide_index:slideIndex, slide_id:slideId,
+              media_id:id, expected_updated_at:revision, captions:track
+            });
+          }).then(function (result) {
+            if (!result || result.success !== true) throw Error("not_saved");
+            item.captions = track; STM.mediaRevision = result.updated_at;
+            STM.patch(function (data) { delete data.captions[id]; });
+            api.close(); STM.refresh();
+          }).catch(function () { api.setStatus("slides-stm-status-failed", "Could not save; change kept locally."); });
         }, "primary");
       }
     });
@@ -200,7 +264,7 @@
     return STM.slideMedia.filter(function (item) {
       return item.media_type === "video" || item.media_type === "audio";
     }).filter(function (item) {
-      var hasCaptions = !!(data.captions[item.id] || "").trim();
+      var hasCaptions = !!(item.captions && item.captions.webvtt.trim());
       var hasAlt = !!((data.media[item.id] || {}).alt || "").trim();
       return !hasCaptions || !hasAlt;
     });
@@ -208,15 +272,14 @@
 
   STM.openAccessibleExportCheck = function () {
     var gaps = STM.accessibilityGaps();
-    if (!gaps.length) {
-      STM.status("slides-stm-export-ok", "All media has captions and descriptions.");
-      return null;
-    }
     return STM.openDialog({
       titleKey: "slides-stm-export-title",
       titleFallback: "Accessible export check",
       onBuild: function (api) {
         var summary = document.createElement("p");
+        var omission = document.createElement("p");
+        omission.textContent = STM.tr("slides-stm-captions-export-omitted", "PPTX and PDF exports omit timed captions; the saved presentation retains the track.");
+        api.body.appendChild(omission);
         STM.labelled(summary, "data-i18n", "slides-stm-export-missing", "{ $n } media items are missing captions or alt text.");
         summary.setAttribute("data-i18n-params", JSON.stringify({ n: gaps.length }));
         summary.textContent = STM.tr("slides-stm-export-missing", "{ $n } media items are missing captions or alt text.", { n: gaps.length });
@@ -279,9 +342,19 @@
 
   function refreshAll() {
     if (!slidesMounted()) return;
+    var canvas = STM.canvas();
+    var deck = STM.deck();
+    if (!canvas) return;
     STM.tableElements().forEach(function (table) { STM.restoreTable(table); });
-    STM.loadSlideMedia().then(function () { STM.renderMediaOverlay(); });
+    var load = STM.loadSlideMedia();
+    var sequence = STM.mediaLoadSequence;
+    load.then(function () {
+      if (canvas === STM.canvas() && deck === STM.deck() && sequence === STM.mediaLoadSequence) {
+        STM.renderMediaOverlay();
+      }
+    });
   }
+  STM.refreshContent = refreshAll;
 
   function bind() {
     var button = document.getElementById("slTableMediaBtn");

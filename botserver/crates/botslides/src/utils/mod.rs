@@ -81,6 +81,7 @@ pub(crate) fn create_text_element(
         height: params.height,
         rotation: 0.0,
         content: ElementContent {
+            alt: None,
             text: Some(text.to_string()),
             html: Some(format!("<p>{text}</p>")),
             src: None,

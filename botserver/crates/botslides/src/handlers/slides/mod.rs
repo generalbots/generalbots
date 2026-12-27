@@ -69,6 +69,7 @@ mod theme_ops;
 mod wire;
 
 pub use element_ops::{handle_add_element, handle_delete_element, handle_update_element};
+pub use element_ops::preview_drive_png;
 pub use slide_ops::{
     handle_add_slide, handle_delete_slide, handle_duplicate_slide, handle_reorder_slides,
     handle_update_slide_notes,

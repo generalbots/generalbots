@@ -351,16 +351,23 @@ SlidesInsertHub.renderOptions = function (item) {
       resolve.type = "button";
       resolve.addEventListener("click", function () {
         var generation = self.mediaGeneration;
-        SlidesInsertPlace.resolveDrive(field.value).then(function (url) {
+        var preview = item.kind === "image" && window.SlidesPicturePlacement
+          ? window.SlidesPicturePlacement.previewDrive({ drivePath: field.value })
+          : SlidesInsertPlace.resolveDrive(field.value);
+        preview.then(function (result) {
           if (generation !== self.mediaGeneration || !self.dialog || self.selectedId !== item.id) return;
+          var url = typeof result === "string" ? result : result.src;
           if (!url) throw new Error("missing link");
           self.stageSource("drive", url);
+          if (result.source) self.optionCache.driveSource = result.source;
           self.renderPreview(item);
           self.syncInsertState(item);
           self.setStatus(siT("slides-insert-drive-attached", "Drive file attached."));
         }).catch(function () {
           if (generation !== self.mediaGeneration || !self.dialog) return;
-          self.setStatus(siT("slides-insert-drive-link-failed", "Could not create a Drive link for this file."));
+          self.setStatus(item.kind === "image"
+            ? siT("slides-stm-status-failed", "Could not save; change kept locally.")
+            : siT("slides-insert-drive-link-failed", "Could not create a Drive link for this file."));
         });
       });
       self.options.appendChild(resolve);

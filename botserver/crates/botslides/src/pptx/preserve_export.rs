@@ -57,6 +57,25 @@ pub fn export_pptx_with_original(
     let mut refused = false;
 
     if let Some(original) = original {
+        let staged =
+            match super::export::picture_insert::stage_picture_insertions(original, presentation) {
+                Ok(bytes) => bytes,
+                Err(code) => {
+                    patch.warn(crate::types::PptxPatchWarning::ElementAdded {
+                        slide: 0,
+                        kind: code,
+                    });
+                    return Ok(ExportedPptx {
+                        bytes: original.to_vec(),
+                        fidelity: "preserved",
+                        reason: Some("picture_insert_refused"),
+                        patch,
+                        refused: true,
+                        in_place: false,
+                    });
+                }
+            };
+        let original = staged.as_slice();
         match load_pptx_preserving(original) {
             Ok(parsed) => {
                 let source = SourceTexts::of(&parsed);

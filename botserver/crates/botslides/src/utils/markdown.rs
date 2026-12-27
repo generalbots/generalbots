@@ -73,6 +73,7 @@ pub fn slides_from_markdown(md: &str) -> Vec<Slide> {
                             height: 300.0,
                             rotation: 0.0,
                             content: ElementContent {
+                                alt: None,
                                 text: None,
                                 html: None,
                                 src: Some(src.to_string()),

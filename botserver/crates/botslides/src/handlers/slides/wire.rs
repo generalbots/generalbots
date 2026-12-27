@@ -188,6 +188,7 @@ pub(super) fn wire_element(payload: &serde_json::Value) -> Option<SlideElement> 
         height,
         rotation: number("rotation"),
         content: ElementContent {
+            alt: text("alt"),
             text: text("chart_title").or_else(|| text("text")),
             html: None,
             src: text("src"),

@@ -33,6 +33,11 @@ use std::io::{Cursor, Read};
 use base64::Engine;
 use zip::ZipArchive;
 
+#[path = "theme_patch.rs"]
+pub mod theme_patch;
+#[path = "theme_source.rs"]
+mod theme_source;
+
 use crate::ooxml::format::{normalize_align, normalize_color};
 use crate::ooxml::plan::{extent_px, EMU_PER_PX};
 use crate::types::{
@@ -1310,6 +1315,7 @@ pub struct ResolvedPlaceholder {
     pub frame_source: Option<PartKind>,
     pub layout_part: Option<String>,
     pub master_part: Option<String>,
+    pub(super) fill: Option<super::paint::ShapePaint>,
     /// Levels 1..=9, indexed by `level - 1`.
     pub level_styles: Vec<ResolvedTextStyle>,
     pub body: ResolvedBody,
@@ -2947,6 +2953,15 @@ fn resolve_placeholders(
         }
         apply_body_node(&mut body, shape);
 
+        let fill = [
+            Some(shape),
+            layout_placeholder.map(|placeholder| &placeholder.node),
+            master_placeholder.map(|placeholder| &placeholder.node),
+        ]
+        .into_iter()
+        .flatten()
+        .find_map(|node| placeholder_fill(node, theme, color_map));
+
         let style_kind = placeholder_style_kind(&ph_type);
         let mut level_styles = Vec::with_capacity(9);
         for level in 1u8..=9 {
@@ -2992,6 +3007,7 @@ fn resolve_placeholders(
             frame_source,
             layout_part: layout_part.map(str::to_string),
             master_part: master_part.map(str::to_string),
+            fill,
             level_styles,
             body,
         });
@@ -3228,6 +3244,45 @@ fn first_gradient_stop_color(
         }
     }
     None
+}
+
+fn placeholder_fill(
+    node: &Node,
+    theme: Option<&SourceTheme>,
+    map: &ColorMap,
+) -> Option<super::paint::ShapePaint> {
+    use super::paint::{FillColor, ShapePaint};
+    let props = node.child("spPr");
+    if let Some(props) = props {
+        if props.child("noFill").is_some() {
+            return Some(ShapePaint {
+                color: FillColor::None,
+                opacity: None,
+            });
+        }
+        if ["solidFill", "gradFill", "pattFill", "blipFill", "grpFill"]
+            .iter()
+            .any(|kind| props.child(kind).is_some())
+        {
+            let (color, opacity) = shape_fill_color(props, theme, map, None);
+            return Some(ShapePaint {
+                color: color.map_or(FillColor::Unresolved, FillColor::Solid),
+                opacity,
+            });
+        }
+    }
+    let reference = node.child("style")?.child("fillRef")?;
+    if reference.attr("idx")?.trim().parse::<u32>().ok()? == 0 {
+        return Some(ShapePaint {
+            color: FillColor::None,
+            opacity: None,
+        });
+    }
+    Some(ShapePaint {
+        color: resolve_color(reference, theme, Some(map), None)
+            .map_or(FillColor::Unresolved, FillColor::Solid),
+        opacity: color_alpha(reference),
+    })
 }
 
 fn shape_fill_color(

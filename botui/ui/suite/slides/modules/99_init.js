@@ -907,17 +907,35 @@ function loadDrivePresentationIntoApp(linkParams) {
   };
   if (controller) requestInit.signal = controller.signal;
 
-  var promise = fetch('/api/files/download-inline', requestInit)
-    .then(function (r) {
+  // Open PPTX by its canonical storage identity so the import can retain the
+  // storage validator needed for a subsequent in-place save.
+  var sourceBucket = bucket || '';
+  var sourcePath = file;
+  async function resolveImport() {
+    if (/\.pptx$/i.test(fileName)) {
+      if (sourceBucket) return null;
+      var opened = await fetch('/api/files/open', Object.assign({}, requestInit, {
+        body: JSON.stringify({ path: file, scope: 'user' })
+      }));
+      if (!opened.ok) return deckReadFailure(opened);
+      var target = await opened.json();
+      var source = /^\/suite\/slides\/slides\.html\?bucket=([^&]+)&path=(.+)$/.exec(target.url);
+      if (!source) throw new Error('Drive returned no PPTX source');
+      sourceBucket = source[1];
+      sourcePath = source[2];
+      return null;
+    }
+    return fetch('/api/files/download-inline', requestInit).then(function (r) {
       if (!r.ok) return deckReadFailure(r);
       updateOpenProgress(generation, slidesT('slides-open-importing', 'Importing {file}…', { file: fileName }), 55);
       return r.blob();
-    })
-    .then(function (blob) {
+    });
+  }
+  var promise = resolveImport().then(function (blob) {
       var form = new FormData();
-      form.append('file', blob, fileName);
-      form.append('bucket', bucket || '');
-      form.append('path', file);
+      if (blob) form.append('file', blob, fileName);
+      form.append('bucket', sourceBucket);
+      form.append('path', sourcePath);
       form.append('source_kind', 'drive');
       var importInit = { method: 'POST', body: form, headers: slidesCsrfHeaders() };
       if (controller) importInit.signal = controller.signal;
@@ -937,7 +955,7 @@ function loadDrivePresentationIntoApp(linkParams) {
         fallbackFile: file,
         status: slidesT('slides-open-finalizing', 'Preparing the deck…'),
         readyStatus: slidesT('slides-opened-from-drive', 'Opened from Drive'),
-        source: { kind: 'drive', file: file, bucket: bucket || '', path: file },
+        source: { kind: 'drive', file: sourcePath, bucket: sourceBucket, path: sourcePath },
         persisted: true,
         notice: importFidelityNotice(presentation),
         generation: generation
@@ -957,9 +975,9 @@ function loadDrivePresentationIntoApp(linkParams) {
         window.GBSlidesConflict.show(conflict, {
           origin: 'open',
           deckId: conflictBody.presentation_id || '',
-          file: file,
-          bucket: bucket || '',
-          path: file,
+          file: sourcePath,
+          bucket: sourceBucket,
+          path: sourcePath,
           body: conflictBody
         });
         return false;

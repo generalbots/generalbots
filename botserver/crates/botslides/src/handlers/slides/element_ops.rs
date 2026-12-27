@@ -12,6 +12,10 @@ use axum::Json;
 use chrono::Utc;
 use std::sync::Arc;
 
+#[path = "picture_ops.rs"]
+mod picture_ops;
+pub use picture_ops::preview_drive_png;
+
 pub async fn handle_add_element<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
@@ -20,6 +24,22 @@ pub async fn handle_add_element<D: DriveOps>(
     let presentation_id = presentation_id_of(&payload);
     let slide_index = slide_index_of(&payload);
     let user_id = write_scope!(&state, &presentation_id, &user);
+    if payload
+        .pointer("/element/element_type")
+        .or_else(|| payload.get("element_type"))
+        .and_then(serde_json::Value::as_str)
+        == Some("image")
+    {
+        return picture_ops::add(
+            &state,
+            &user,
+            &payload,
+            &user_id,
+            &presentation_id,
+            slide_index,
+        )
+        .await;
+    }
     let mut presentation = load_pres!(state, &user_id, &presentation_id);
 
     if slide_index >= presentation.slides.len() {

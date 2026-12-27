@@ -37,8 +37,7 @@
       overlay.className = "sd-caption-overlay";
       var cue = document.createElement("span");
       cue.className = "stm-transcript-cue sd-caption-cue";
-      D.labelled(cue, "data-i18n", "slides-delivery-captions-sample",
-        "Caption text appears here during a local preview.");
+      cue.textContent = "";
       overlay.appendChild(cue);
       document.body.appendChild(overlay);
     }
@@ -53,6 +52,7 @@
     var next = !isOn();
     D.patch(function (data) { data.captions.on = next; });
     apply();
+    document.querySelectorAll(".sd-scene-viewport video,.sd-scene-viewport audio").forEach(function (node) { node.dispatchEvent(new Event("captionschange")); });
     D.status(next ? "slides-delivery-captions-on" : "slides-delivery-captions-off",
       next ? "Captions on" : "Captions off");
     return next;
@@ -132,6 +132,51 @@
     toggle: toggle,
     setStyle: setStyle,
     apply: apply,
-    open: open
+    open: open,
+    renderMedia: renderMedia
   };
+
+  // Thumbnail scenes omit media. Load it for the actual audience slide even
+  // when the editor has not yet fetched that slide's media overlay.
+  function renderMedia(scene, info) {
+    var STM = window.SlidesTableMedia;
+    if (!STM || !info.deck || info.deck === "current" || info.deck === "new" ||
+        (window.gbSlidesDeckIsLocal && window.gbSlidesDeckIsLocal())) return;
+    function current() {
+      return scene.isConnected && info.deck === D.deck() && String(info.revision) === D.revision();
+    }
+    var cloned = scene.querySelector(".stm-media-layer");
+    if (cloned) cloned.remove();
+    STM.getJson("/api/slides/media/list?presentation_id=" + encodeURIComponent(info.deck) +
+      "&slide_index=" + encodeURIComponent(info.index)).then(function (data) {
+      if (!current() || !data || !Array.isArray(data.media)) return;
+      var layer = document.createElement("div");
+      layer.className = "stm-media-layer";
+      data.media.forEach(function (item) {
+        if (item.media_type !== "video" && item.media_type !== "audio" && item.media_type !== "image") return;
+        var frame = document.createElement("div");
+        frame.className = "stm-media-frame";
+        frame.style.left = item.x + "px";
+        frame.style.top = item.y + "px";
+        frame.style.width = item.width + "px";
+        frame.style.height = item.height + "px";
+        var node = document.createElement(item.media_type === "image" ? "img" : item.media_type);
+        node.className = "stm-media-node";
+        node.style.pointerEvents = "auto";
+        if (item.media_type !== "image") {
+          node.controls = item.controls !== false;
+          node.preload = "metadata";
+          node.muted = item.muted !== false;
+          if (item.poster && item.media_type === "video") node.poster = item.poster;
+        }
+        node.src = item.src;
+        frame.appendChild(node);
+        layer.appendChild(frame);
+        if (item.captions) STM.bindCaptions(node, item, { current: current, revision: data.updated_at });
+      });
+      scene.appendChild(layer);
+    }).catch(function () {
+      if (current()) STM.status("slides-delivery-static-fallback", "Media could not be loaded.");
+    });
+  }
 })(window);

@@ -262,9 +262,11 @@
     return box;
   };
 
-  function jumpToSlide(slideKey) {
+  function jumpToSlide(state, slideKey) {
     if (slideKey === null || slideKey === undefined) return;
-    var key = String(slideKey);
+    var index = M.slideIndex(state, slideKey);
+    if (index < 0) return;
+    var key = String(index);
     var thumb = document.querySelector('.sl-thumb[data-index="' + key + '"]') ||
       document.querySelector('.sl-thumb[data-slide="' + key + '"]');
     if (thumb && typeof thumb.click === "function") thumb.click();
@@ -309,7 +311,7 @@
         actions.className = "sm-review-actions";
         if (item.slideKey !== null && item.slideKey !== undefined) {
           actions.appendChild(M.button("slides-masters-review-jump", "Go to slide", function () {
-            jumpToSlide(item.slideKey);
+            jumpToSlide(state, item.slideKey);
           }));
         }
         if (item.fix) {

@@ -209,6 +209,9 @@
     viewport.appendChild(stage);
     host.textContent = "";
     host.appendChild(viewport);
+    if (D.captions && D.captions.renderMedia && host.classList && host.classList.contains("sd-audience-output")) {
+      D.captions.renderMedia(cleaned, info);
+    }
     if (host.setAttribute) {
       host.setAttribute("data-slide-key", info.key);
       host.setAttribute("data-slide-index", String(info.index));
