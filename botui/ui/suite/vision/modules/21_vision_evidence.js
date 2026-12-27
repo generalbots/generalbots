@@ -217,8 +217,10 @@
         }
         var confidence = item && item.confidence != null ? Number(item.confidence) : NaN;
         if (Number.isFinite(confidence) && confidence > 0 && confidence <= 1) confidence *= 100;
+        var confidenceLabel = Number.isFinite(confidence) && confidence >= 0 && confidence <= 100
+          ? " · " + confidence.toFixed(1) + "%" : "";
         return "<li><strong>" + esc(label) + "</strong>" +
-          (Number.isFinite(confidence) ? " · " + confidence.toFixed(1) + "%" : "") +
+          confidenceLabel +
           (regionText ? " · " + esc(t("vision-region", "Region")) + ": " + esc(regionText) : "") +
           "</li>";
       }).join("") + "</ul>";

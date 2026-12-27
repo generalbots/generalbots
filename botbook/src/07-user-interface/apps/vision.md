@@ -53,6 +53,9 @@ A payload whose magic bytes are not PNG, JPEG, GIF or WEBP is recorded as
 size, declared and detected media types, and dimensions are the only fields the
 app treats as facts (`evidence.rs:95-110`). `labels` stays empty and
 `confidence` stays zero; neither is rendered.
+When older or external analysis records do include finding confidence, the
+review view shows only finite values in the documented 0–100 range (including
+normalised 0–1 values); out-of-range values are omitted.
 
 Consequences a reader will notice:
 
