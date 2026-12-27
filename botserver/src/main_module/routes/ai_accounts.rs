@@ -10,6 +10,7 @@
 mod antigravity;
 mod claude;
 mod codex;
+mod device_pairing;
 mod free;
 mod handlers;
 mod models;
@@ -19,6 +20,7 @@ mod use_for;
 pub use antigravity::{antigravity_code, AntigravityCodeBody};
 pub use claude::{claude_code, ClaudeCodeBody};
 pub use codex::{codex_code, CodexCodeBody};
+pub use device_pairing::{pair_claim, pair_start, pair_status, PairClaimBody};
 pub use free::{pair_free, PairBody};
 pub use handlers::{connect, disconnect, list, reconnect, status};
 pub use models::{list_models, save_models, EnabledModelsBody};
@@ -50,6 +52,11 @@ pub fn router() -> Router<Arc<AppState>> {
             post(use_for_chat),
         )
         .route("/api/ai-accounts/free/pair", post(pair_free))
+        // #4638 — device pairing for login (QR/device authorization generated
+        // from an already signed-in page).
+        .route("/api/auth/pair/start", post(pair_start))
+        .route("/api/auth/pair/status", get(pair_status))
+        .route("/api/auth/pair/claim", post(pair_claim))
         .route("/api/ai-accounts/claude-code/code", post(claude_code))
         .route("/api/ai-accounts/codex-cli/code", post(codex_code))
         .route("/api/ai-accounts/antigravity/code", post(antigravity_code))

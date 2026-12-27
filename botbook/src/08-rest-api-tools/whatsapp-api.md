@@ -73,7 +73,8 @@ curl -X POST http://localhost:8080/api/whatsapp/send \
 
 The turn is also written to `message_history` with `role: 2`
 (`message_processing.rs:78-99`). Text only: there is no media, template, button or
-list parameter.
+list parameter. This is a WhatsApp Business Cloud API message to a contact
+number, not a WhatsApp Channel post; no Channel id is accepted.
 
 ## Status
 

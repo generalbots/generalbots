@@ -19,6 +19,13 @@ pub(crate) const GOOGLE_OAUTH2_STEPS: &[&str] = &[
     "Authorize with the Google account that owns the data, granting only the scopes required by the actions you enable.",
 ];
 
+pub(crate) const GOOGLE_BUSINESS_PROFILE_STEPS: &[&str] = &[
+    "In Google Cloud Console create or select a project, enable the Business Profile APIs (Account Management, Business Information and Local Posts), and configure the OAuth consent screen.",
+    "Create an OAuth 2.0 Client ID of type Web application and add this workspace's callback URL.",
+    "Paste the client ID and secret in App configuration, then authorize with a Google account that manages the Business Profile locations.",
+    "The connection requests only https://www.googleapis.com/auth/business.manage; after connecting, select the account and location in the Integrations picker.",
+];
+
 pub(crate) const MICROSOFT_OAUTH2_STEPS: &[&str] = &[
     "In the Microsoft Entra admin center open App registrations and create (or select) an application.",
     "Add a Web redirect URI for this workspace's callback URL under Authentication.",
@@ -58,6 +65,27 @@ pub(crate) const DISCORD_STEPS: &[&str] = &[
     "For bot publishing, invite the bot to the server with View Channels, Send Messages and Attach Files, then copy the guild and channel IDs.",
     "Paste either the webhook URL or the bot token here; both are stored only in the secrets vault and are never written to bot configuration.",
     "After connecting, select an authorized guild and channel in the Integrations picker; rotate the credential when access changes.",
+];
+
+pub(crate) const MASTODON_STEPS: &[&str] = &[
+    "Sign in to your Mastodon instance, open Preferences then Development, and create a new application for this workspace.",
+    "Grant only read:accounts, read:statuses, write:media and write:statuses, then submit and copy the generated access token.",
+    "Paste the instance base URL (a public HTTPS origin such as https://mastodon.example) and the access token here; the token stays in the secrets vault and is bound to that host.",
+    "Test the connection to verify the authenticated account, then rotate the token or disconnect and reconnect when access changes.",
+];
+
+pub(crate) const MASTODON_STEPS: &[&str] = &[
+    "Open your Mastodon instance, then Preferences -> Development to create an application with the redirect URI for this workspace, or open the instance's token page.",
+    "Grant only read:accounts, read:statuses, write:media and write:statuses scopes, then copy the access token issued by that instance.",
+    "Enter the instance base URL (for example https://mastodon.social) and paste the access token; the URL must be a public HTTPS origin and the token is stored only in the secrets vault.",
+    "Verify the authenticated account from Integrations; rotate or disconnect the connection there if the token leaks or access changes.",
+];
+
+pub(crate) const LINKEDIN_ORGANIC_STEPS: &[&str] = &[
+    "Create a LinkedIn app in the LinkedIn Developer Portal with the Community Management API and Share on LinkedIn products, then add this workspace's callback URL.",
+    "Authorize with scopes openid, profile, email, w_member_social, r_organization_social, w_organization_social and r_organization_admin as needed for member or page publishing.",
+    "Paste the OAuth 2.0 access token (and optional refresh token) here; tokens stay in the secrets vault and are never written to bot configuration.",
+    "Optionally enter a member id and/or organization id as non-secret target selectors, then use authors.list to confirm the member or page before publishing.",
 ];
 
 pub(crate) const TOKEN_STEPS: &[&str] = &[
@@ -111,8 +139,8 @@ pub(crate) const AWS_STEPS: &[&str] = &[
 pub(crate) const TELEGRAM_STEPS: &[&str] = &[
     "Open Telegram, message @BotFather and run /newbot to create a dedicated bot.",
     "Copy the bot token that @BotFather returns and paste it here; it is stored in the secrets vault.",
-    "Optionally set a webhook secret so unsigned webhook deliveries are rejected.",
-    "Disable unused commands and inline keyboards before going live.",
+    "Add the bot to the target channel or group (administrator with posting rights for channels), then select that chat in the Integrations picker.",
+    "Optionally set a webhook secret so unsigned webhook deliveries are rejected; disable unused commands and inline keyboards before going live.",
 ];
 
 pub(crate) const WHATSAPP_STEPS: &[&str] = &[
@@ -120,6 +148,7 @@ pub(crate) const WHATSAPP_STEPS: &[&str] = &[
     "Register a WhatsApp Business phone number and copy its Phone Number ID and WABA ID.",
     "Create a permanent System User access token scoped to that phone number and paste it here.",
     "Set a webhook verify token, subscribe the callback URL and enable only the webhook fields you need.",
+    "WhatsApp Channels publishing is unsupported by the official WhatsApp Business Cloud API (verified 2026-12-27); this connection messages contacts and campaign list recipients, never Channel posts.",
 ];
 
 pub(crate) const ZENDESK_TOKEN_STEPS: &[&str] = &[

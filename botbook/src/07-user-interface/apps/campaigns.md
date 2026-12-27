@@ -31,10 +31,14 @@ Campaigns is the marketing campaign manager in General Bots Suite. Create, sched
 | Channel | Capabilities |
 |---------|-------------|
 | Email | HTML templates, attachments, tracking |
-| WhatsApp | Rich messages, media, buttons |
+| WhatsApp Business | Cloud API broadcast to list contacts (`whatsapp`); templates in Message Templates; not WhatsApp Channel posts |
 | Social | Posts to LinkedIn, Twitter, Facebook |
 | SMS | Text message campaigns |
 | Push | Browser push notifications |
+
+The WhatsApp option is the WhatsApp Business Cloud API broadcast/template path
+for recipient-list contacts; posting to WhatsApp Channels is unsupported
+(verified 2026-12-27, see [WhatsApp Channel](../../06-channels/whatsapp-channel.md)).
 
 ### Templates
 
@@ -100,8 +104,14 @@ approval record untouched.
 The campaign workspace keeps the editable message beside a recipient preview.
 Choosing an audience list calls `POST /api/xrm/lists/{id}/preview` and shows the
 **eligible** count next to the count **excluded by consent**, plus the first
-five eligible recipients. The count is recalculated whenever the list changes
-and is stored with the draft as `metrics.list_id` and `metrics.audience`.
+five eligible recipients. Static lists preview their frozen membership rows
+with the same consent and suppression rules as the send path; dynamic lists
+preview their stored segment. The count is recalculated whenever the list
+changes and is stored with the draft as `metrics.list_id` and `metrics.audience`.
+The New Campaign form injects its localized fields after the document slot is
+ready, so the dialog never opens as an empty overlay; standalone state banners
+are hidden unless the recovery controller sets a real loading, error or
+permission state.
 
 Validation is inline, not a browser alert:
 
@@ -146,6 +156,31 @@ external conversions are comparable.
 The panel is a planning and review surface: it never sends, publishes or calls
 a model. Copy lives in `botlib/locales/<locale>/campaigns-experiment.ftl` for
 all ten shipped catalogs.
+
+Publishing an experiment-enabled campaign honours the reviewed plan on the
+server. The plan version, reviewed version, roster hash, weights, saved list
+and variant B copy are validated before the fan-out: a stale plan, changed
+eligible set or different list is refused with a conflict instead of sending
+to the whole audience. Variant A receives the campaign content, variant B
+receives the saved variant B subject/body, and holdout contacts are recorded
+as `experiment_holdout` skips with an audit event and receive no message. The
+publish response reports the assigned `a`, `b` and `holdout` counts under
+`experiment`.
+
+### Sample data and fixture
+
+`POST /api/xrm/campaigns/fixture` (administrator only) seeds an idempotent,
+branch-scoped sample dataset for the three MVP flows: two static lists with
+fictional `@example.com` contacts (one consent-suppressed), email and WhatsApp
+templates, sent email and WhatsApp campaigns with recipient delivery states,
+events, opens and clicks, a draft campaign, a suppression row and a reviewed
+A/B holdout experiment with outcomes. Rows use deterministic UUIDv5 ids from
+the branch and `ON CONFLICT DO NOTHING`, so rerunning returns zero inserted
+rows, never duplicates or overwrites edits, and never performs an outbound
+send. The dedicated sample branch also auto-seeds through
+`campaign::fixture::ensure_sample_fixture` on its first Campaigns API access,
+so a fresh sample tenant has the lists, templates, campaigns and metrics
+ready without an extra manual step.
 
 ### Analytics
 
@@ -262,11 +297,12 @@ published record never inherits a send from the mere fact that it exists.
 | `/api/xrm/campaigns/:id` | PUT | Update campaign |
 | `/api/xrm/campaigns/:id` | DELETE | Delete campaign |
 | `/api/xrm/campaigns/:id/send` | POST | Send/Schedule campaign |
-| `/api/xrm/campaigns/:id/publish` | POST | Publish to the selected channels (optional `idempotency_key` replays a prior result) |
+| `/api/xrm/campaigns/:id/publish` | POST | Publish to the selected channels (optional `idempotency_key` replays a prior result; honours the reviewed A/B holdout plan) |
+| `/api/xrm/campaigns/fixture` | POST | Seed the deterministic branch-scoped Campaigns MVP sample fixture (administrator only) |
 | `/api/xrm/campaigns/:id/control/:action` | POST | Pause, resume or stop the campaign |
 | `/api/xrm/campaigns/:id/recipients` | GET | Get campaign recipients |
 | `/api/xrm/metrics/campaign/:id` | GET | Get campaign analytics |
-| `/api/xrm/templates` | GET | List message templates (Templates tab) |
+| `/api/xrm/templates` | GET | List message templates for the signed-in branch (Templates tab) |
 | `/api/xrm/templates` | POST | Create a message template |
 | `/api/xrm/templates/:id` | PUT | Update a message template |
 | `/api/xrm/templates/:id` | DELETE | Delete a message template |

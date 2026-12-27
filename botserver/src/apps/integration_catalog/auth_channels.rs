@@ -12,8 +12,8 @@
 
 use super::auth::field;
 use super::auth_steps::{
-    API_KEY_STEPS, BASIC_STEPS, DISCORD_STEPS, INSTAGRAM_OAUTH2_STEPS, MICROSOFT_OAUTH2_STEPS,
-    TELEGRAM_STEPS, WHATSAPP_STEPS,
+    API_KEY_STEPS, BASIC_STEPS, DISCORD_STEPS, INSTAGRAM_OAUTH2_STEPS, LINKEDIN_ORGANIC_STEPS,
+    MICROSOFT_OAUTH2_STEPS, TELEGRAM_STEPS, WHATSAPP_STEPS,
 };
 use super::types::{AuthField, AuthMethod, AuthProfile, InputType};
 
@@ -87,6 +87,14 @@ const TELEGRAM_FIELDS: &[AuthField] = &[
         false,
         "X-Telegram-Bot-Api-Secret-Token check for signed deliveries",
     ),
+    field(
+        "chat_id",
+        "Chat ID",
+        InputType::Text,
+        false,
+        false,
+        "Target channel/group @username or numeric chat id",
+    ),
 ];
 
 /// #3235 — the six `whatsapp_*` keys `config.csv` used to hold are these six
@@ -145,15 +153,15 @@ const WHATSAPP_FIELDS: &[AuthField] = &[
 pub(crate) static TELEGRAM: AuthProfile = AuthProfile {
     method: AuthMethod::Token,
     fields: TELEGRAM_FIELDS,
-    instructions: "Create the bot via @BotFather and store the token in the secrets vault (Vault-only: the token is never written to config.csv). When a webhook secret is configured, deliveries must carry Telegram's signature header, otherwise unsigned deliveries are rejected.",
+    instructions: "Create the bot via @BotFather and store the token in the secrets vault (Vault-only: the token is never written to bot configuration). Bot-token connections can discover channels and groups where the bot can post and publish text, photo and video through Integrations. When a webhook secret is configured, deliveries must carry Telegram's signature header, otherwise unsigned deliveries are rejected.",
     setup_steps: TELEGRAM_STEPS,
-    least_privilege: "Use a dedicated bot token per tenant; disable unused channel bindings and inline keyboards.",
+    least_privilege: "Use a dedicated bot token per tenant and grant posting rights only in the channels or groups where it publishes; disable unused channel bindings and inline keyboards.",
 };
 
 pub(crate) static WHATSAPP: AuthProfile = AuthProfile {
     method: AuthMethod::Token,
     fields: WHATSAPP_FIELDS,
-    instructions: "Create a WhatsApp Business app in the Meta developer portal and store the access token in the secrets vault (Vault-only: the token is never written to config.csv).",
+    instructions: "Create a WhatsApp Business app in the Meta developer portal and store the access token in the secrets vault (Vault-only: the token is never written to config.csv). This connection uses the WhatsApp Business Cloud API for contact messaging and campaign broadcasts to phone numbers; WhatsApp Channels publishing is unsupported (verified 2026-12-27) and is not configured here.",
     setup_steps: WHATSAPP_STEPS,
     least_privilege: "Use a permanent System User token scoped to one phone number id; disable unused webhook fields and templates.",
 };
@@ -369,4 +377,55 @@ pub(crate) static DISCORD: AuthProfile = AuthProfile {
     instructions: "Connect Discord with either a channel webhook URL or a bot token. Bot-token connections can discover guilds and writable text/announcement channels in Integrations. Credentials are stored only in the secrets vault and never written to bot configuration.",
     setup_steps: DISCORD_STEPS,
     least_privilege: "Use a dedicated webhook for one channel or a least-privilege bot with View Channels, Send Messages and Attach Files only in the selected channel.",
+};
+
+const LINKEDIN_ORGANIC_FIELDS: &[AuthField] = &[
+    field(
+        "access_token",
+        "OAuth Access Token",
+        InputType::Password,
+        true,
+        true,
+        "LinkedIn OAuth 2.0 token — stored in the secrets vault",
+    ),
+    field(
+        "refresh_token",
+        "Refresh Token",
+        InputType::Password,
+        true,
+        false,
+        "Optional refresh token — stored in the secrets vault",
+    ),
+    field(
+        "member_id",
+        "Member ID",
+        InputType::Text,
+        false,
+        false,
+        "LinkedIn member sub id or urn:li:person:... (optional default author)",
+    ),
+    field(
+        "organization_id",
+        "Organization Page ID",
+        InputType::Text,
+        false,
+        false,
+        "LinkedIn organization id or urn:li:organization:... (optional page author)",
+    ),
+    field(
+        "author_type",
+        "Default Author Type",
+        InputType::Text,
+        false,
+        false,
+        "member or organization (optional)",
+    ),
+];
+
+pub(crate) static LINKEDIN_ORGANIC: AuthProfile = AuthProfile {
+    method: AuthMethod::OAuth2,
+    fields: LINKEDIN_ORGANIC_FIELDS,
+    instructions: "Connect LinkedIn Organic with an OAuth 2.0 access token and optional member/organization author selectors. Publishing uses the versioned /rest/posts API and initializeUpload for member or page text, image and video posts; tokens stay in the secrets vault. This is separate from LinkedIn Ads.",
+    setup_steps: LINKEDIN_ORGANIC_STEPS,
+    least_privilege: "Request only openid/profile for author discovery plus w_member_social for member posts and r_organization_social/w_organization_social (with organization admin read) for page posts; never grant advertising scopes for organic publishing.",
 };

@@ -148,9 +148,10 @@ that look like credentials (`token`, `secret`, `password`, `credential`,
   failed receipt; any other status returns 409 `receipt_not_failed` and
   published destinations are never resent. Campaign publishing displays these
   per-destination receipts and offers Retry only for failed rows.
-- `POST /api/bots/:bot_id/publishing/outbox/process` currently processes due
-  queued Discord receipts only: it loads the active Discord connection's Vault
-  envelope, runs the shared worker and records each terminal receipt.
+- `POST /api/bots/:bot_id/publishing/outbox/process` processes due queued
+  Discord, Bluesky, LinkedIn Organic and Google Business Profile receipts: it
+  loads each active connection's Vault envelope, runs the shared worker and
+  records each terminal receipt.
 - Validation and unsupported-media errors return 422; a missing active
   connection returns 422 `connection_required`; an expired connection returns
   409 `connection_expired`; a provider failure returns 502; unavailable
@@ -160,6 +161,8 @@ that look like credentials (`token`, `secret`, `password`, `credential`,
 |-------------|-------|--------|------------------|
 | **Bluesky** | text, image, video, link | Text 300 characters and 3,000 bytes; images PNG/JPEG/GIF/WebP up to 1,000,000 bytes; video MP4 up to 300,000,000 bytes and 180 seconds; aspect ratio 0.05–20 | Protocol auth (`protocol`): handle/identifier and app password stored in Vault; connection required; target `account`; async upload and polling; no token refresh |
 | **Discord** | text, image, video, link | Message 2,000 characters; images PNG/JPEG/GIF/WebP and video MP4/WebM up to 10 MiB each; one attachment per post | Token auth (`token`): webhook URL or bot token stored in Vault; connection required; targets `channel`, `guild`; synchronous publish; no token refresh |
+| **Google Business Profile** | text, image, link | Summary 1,500 characters; one public HTTPS JPEG/PNG photo up to 5 MiB; call-to-action URL up to 2,048 characters; video local posts are rejected explicitly | OAuth 2.0 with the dedicated `https://www.googleapis.com/auth/business.manage` scope; tokens in Vault with refresh; connection required; targets `account`, `location`; synchronous publish |
+| **LinkedIn Organic** | text, image, video, link | Commentary up to 3,000 characters; PNG/JPEG/GIF images up to 10 MiB; MP4 video up to 5 GiB and 15 minutes; one media attachment per post | OAuth 2.0 (`oauth2`): access token (and optional refresh token) in Vault; member/organization ids are non-secret target selectors; connection required; targets `member`, `page`; `LinkedIn-Version` header on REST calls; async upload via `initializeUpload`; token refresh supported |
 
 #### Bluesky publishing
 
@@ -192,15 +195,66 @@ before calling Discord. Receipts record the Discord message id and channel
 permalink. Permission, rate-limit, channel-type and file-size failures are
 reported per receipt without falling back to another channel.
 
+#### LinkedIn Organic publishing
+
+LinkedIn Organic (`linkedin_organic`) is a separate organic publishing
+provider from the ads-only LinkedIn Ads (`linkedin_ads`) connector. Connecting
+it stores the OAuth 2.0 `access_token` (and optional `refresh_token`) only in
+the Vault envelope, while `member_id`, `organization_id` and the optional
+default `author_type` remain non-secret target selectors in configuration
+(mirrored to `account_id`/`page_id` for the publishing connection view).
+`authors.list` discovers the connected member via `/v2/userinfo` and
+administrator organizations via `/v2/organizationAcls?q=roleAssignee`.
+
+LinkedIn Organic publishes text/link commentary up to 3,000 characters, one
+PNG/JPEG/GIF image up to 10 MiB or one MP4 video up to 5 GiB and 15 minutes.
+A publish request targets a member (`urn:li:person:...`, `target_account`) or
+an organization page (`urn:li:organization:...`, `target_page`); when no
+selector is configured the connected member is discovered from the token.
+Images use `POST /rest/images?action=initializeUpload` followed by the upload
+URL; videos use `POST /rest/videos?action=initializeUpload`, part upload and
+`finalizeUpload`. The created post calls `POST /rest/posts` with the
+`LinkedIn-Version` and `X-Restli-Protocol-Version` headers, and receipts record
+the returned `x-restli-id` URN and LinkedIn feed permalink. Permission,
+rate-limit, missing-author, media-type and size failures are reported per
+receipt and retried only for the failed destination; tokens never appear in
+errors or receipts.
+
+#### Google Business Profile publishing
+
+Connecting Google Business Profile in Integrations uses the dedicated
+`https://www.googleapis.com/auth/business.manage` OAuth scope rather than
+sharing a Gmail/Drive/Calendar connection. The callback stores only the access
+and refresh tokens in the Vault envelope and requests offline consent. Account
+and location discovery load the token strictly from Vault for the caller's
+resolved tenant scope; **Save location** verifies that the chosen location
+belongs to the chosen account before persisting the non-secret `account_id`,
+`location_id` and `location_title` configuration used by publishing.
+
+Google Business Profile publishes local posts through the shared contract:
+text up to 1,500 characters, an optional call-to-action (`BOOK`, `ORDER`,
+`SHOP`, `LEARN_MORE`, `SIGN_UP` or `CALL` with an http(s) URL up to 2,048
+characters) and at most one public HTTPS JPEG/PNG photo up to 5 MiB supplied as
+an `asset_url`. The Business Profile Local Posts API takes a public photo
+`sourceUrl`, so raw `asset_bytes` without a public `asset_url` are rejected
+explicitly. Video local posts are not supported and fail with
+`unsupported_media` instead of being converted or dropped. Receipts record the
+remote local post id and `searchUrl` permalink; quota, permission, missing
+location/post and rejected-post failures are reported per receipt and retried
+only for the failed destination.
+
 #### Unsupported publishing destinations
 
 A publishing destination is exposed only when the capability matrix registers a
 provider adapter. The controls in Integrations and Campaigns render the rows
 returned by `/api/apps/integrations/publishing/capabilities`; there is no
-disabled placeholder for a provider without an adapter. **Kwai (Brazil)** and
-**Snapchat organic publishing (Public Profiles, Spotlight and Stories)** are
-explicitly unsupported as of 2026-12-27 and have no connector seed, provider
-action, capability row or destination picker entry.
+disabled placeholder for a provider without an adapter. **Kwai (Brazil)**,
+**Snapchat organic publishing (Public Profiles, Spotlight and Stories)** and
+**WhatsApp Channel publishing** are explicitly unsupported as of 2026-12-27
+and have no connector seed, provider action, capability row or destination
+picker entry. WhatsApp Business Cloud API contact messaging/broadcasts remain
+available in Campaign Studio; see the
+[WhatsApp Channel verification record](../../06-channels/whatsapp-channel.md).
 
 #### Kwai (Brazil) — unsupported (verified 2026-12-27)
 
@@ -269,10 +323,13 @@ surfaces, not an Integrations organic destination.
 | `/api/bots/:bot_id/publishing/connections` | GET | Sanitized publishing connection health and targets |
 | `/api/bots/:bot_id/publishing/outbox` | GET, POST | List receipts or enqueue one destination |
 | `/api/bots/:bot_id/publishing/outbox/:receipt_id/retry` | POST | Retry a failed receipt only |
-| `/api/bots/:bot_id/publishing/outbox/process` | POST | Process due queued Discord receipts |
+| `/api/bots/:bot_id/publishing/outbox/process` | POST | Process due queued Discord, Bluesky, LinkedIn Organic and Google Business Profile receipts |
 | `/api/bots/:bot_id/integration-connections/:connection_id/discord/guilds` | GET | Discover Discord guilds for a bot-token connection |
 | `/api/bots/:bot_id/integration-connections/:connection_id/discord/guilds/:guild_id/channels` | GET | List writable channels in a guild |
 | `/api/bots/:bot_id/integration-connections/:connection_id/discord/channel` | POST | Validate and save the selected Discord channel |
+| `/api/bots/:bot_id/integration-connections/:connection_id/google-business/accounts` | GET | Discover Google Business Profile accounts for a connection |
+| `/api/bots/:bot_id/integration-connections/:connection_id/google-business/accounts/:account_id/locations` | GET | Discover locations for the selected account |
+| `/api/bots/:bot_id/integration-connections/:connection_id/google-business/location` | POST | Validate and save the selected Google Business Profile location |
 
 ### ETL Jobs
 
