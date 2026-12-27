@@ -65,7 +65,18 @@
         if (Number(msg.lost) > 0 && typeof ctx.refresh === "function") ctx.refresh();
         resolve({ ok: true, applied: (msg.applied || []).length, lost: Number(msg.lost) || 0 });
       } else {
-        resolve({ ok: false, refused: msg.code || msg.reason || "refused" });
+        if (typeof ctx.reload === "function") {
+          try { ctx.reload(); } catch (error) { /* reload is best effort */ }
+        }
+        resolve({
+          ok: false,
+          refused: msg.code || msg.reason || "refused",
+          reason: msg.reason || null,
+          worksheet: msg.worksheet || null,
+          address: msg.address || null,
+          message: msg.message || null,
+          current_value: msg.current_value
+        });
       }
       return true;
     }
@@ -98,6 +109,12 @@
         });
       },
       refresh: function () { if (SV && typeof SV.refresh === "function") SV.refresh(docId); },
+      reload: function () {
+        if (typeof window.loadSheet === "function" && docId) return window.loadSheet(docId);
+        var g = typeof gridFn === "function" ? gridFn() : null;
+        if (g && typeof g.requestRange === "function") return g.requestRange();
+        return null;
+      },
     });
 
     api.catchUp = function (shared, noteReconciled, toast, options) {

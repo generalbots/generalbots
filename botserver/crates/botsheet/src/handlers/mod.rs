@@ -5,6 +5,7 @@ pub mod cascade;
 pub mod cash_flow;
 pub mod cell_conflict;
 pub mod cell_ops;
+mod cell_ops_format;
 pub mod cell_structure;
 pub mod comments;
 pub mod create;
@@ -18,6 +19,7 @@ pub mod find_replace;
 pub mod grid_ops;
 pub mod import_hardening;
 pub mod named_ranges_csv;
+pub mod paste;
 pub mod paste_html;
 pub mod pivot;
 pub mod policy;
@@ -34,6 +36,7 @@ pub mod save_update;
 pub mod validation;
 pub mod window;
 pub mod worksheets;
+pub mod write_validation;
 
 /// #3731 — refuses a write whose read of the existing workbook failed.
 ///
@@ -88,3 +91,10 @@ mod storage_failure_tests;
 #[cfg(test)]
 #[path = "save_preview_refusal_tests.rs"]
 mod save_preview_refusal_tests;
+
+#[cfg(test)]
+#[path = "validation_test_support.rs"]
+mod validation_test_support;
+#[cfg(test)]
+#[path = "validation_enforcement_tests.rs"]
+mod validation_enforcement_tests;

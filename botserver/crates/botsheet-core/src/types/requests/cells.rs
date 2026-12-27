@@ -119,11 +119,28 @@ pub struct ValidateCellRequest {
     pub value: String,
 }
 
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ValidationResult {
     pub valid: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error_message: Option<String>,
+    /// `accepted`, `rejected` or `unresolved` when produced by the shared
+    /// evaluator; omitted by legacy callers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
+    /// Stable machine reason for a rejection or unresolved rule.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// True when a missing dependency prevented evaluation (never a pass).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub unresolved: bool,
+    /// True when the violated rule is advisory and does not block writes.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub advisory: bool,
 }
 
 /// Why a recalculation pass left a cell at its previous value (#3202).

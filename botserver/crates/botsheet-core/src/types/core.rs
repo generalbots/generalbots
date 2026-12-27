@@ -344,6 +344,10 @@ pub struct FilterConfig {
     pub value2: Option<String>,
 }
 
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ValidationRule {
     pub validation_type: String,
@@ -361,6 +365,9 @@ pub struct ValidationRule {
     pub list_expression: Option<String>,
     #[serde(default)]
     pub allow_blank: bool,
+    /// Advisory (warning-only) rule: reports violations without blocking writes.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub advisory: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error_title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

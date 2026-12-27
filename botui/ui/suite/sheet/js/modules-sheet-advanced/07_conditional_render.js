@@ -43,6 +43,17 @@
     return !isNaN(Number(v));
   }
 
+  function validationOutcome(value, rule, row, col) {
+    const engine = window.GBSheetValidationRules;
+    if (engine && typeof engine.evaluateRule === "function") {
+      return engine.evaluateRule(rule, value);
+    }
+    return validateCellValue(value, rule, row, col)
+      ? { status: "accepted", reason: null, message: null, advisory: false }
+      : { status: "rejected", reason: "invalid_value",
+        message: rule.error_message || t("sheet-invalid-value", "Invalid value"), advisory: false };
+  }
+
   function validateCellValue(value, rule, row, col) {
     const v = value == null ? "" : String(value);
     if (v === "" && rule.allow_blank === true) return true;
@@ -58,8 +69,8 @@
           const resolved = formula.resolveValidationList(rule, row, col, currentWorksheet());
           if (resolved) allowed = resolved;
         }
-        if (allowed && allowed.length) return allowed.indexOf(v) >= 0;
-        return true;
+        if (allowed) return allowed.indexOf(v) >= 0;
+        return false;
       }
       case "date":
         return /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -69,8 +80,6 @@
         const max = rule.value2 != null && rule.value2 !== "" ? parseInt(rule.value2, 10) : Number.MAX_SAFE_INTEGER;
         return len >= min && len <= max;
       }
-      case "custom":
-        return true;
       default:
         return true;
     }
@@ -83,9 +92,16 @@
 
   function validateEdit(row, col, value) {
     const rule = validationForCell(row, col);
-    if (!rule) return { valid: true, message: null };
-    const valid = validateCellValue(value, rule, row, col);
-    return { valid: valid, message: valid ? null : (rule.error_message || t("sheet-invalid-value", "Invalid value")) };
+    if (!rule) return { valid: true, message: null, status: "accepted" };
+    const outcome = validationOutcome(value, rule, row, col);
+    return {
+      valid: outcome.status === "accepted",
+      message: outcome.status === "accepted" ? null :
+        (outcome.message || rule.error_message || t("sheet-invalid-value", "Invalid value")),
+      status: outcome.status,
+      reason: outcome.reason || null,
+      advisory: outcome.advisory === true
+    };
   }
 
   function num(v) {

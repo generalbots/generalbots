@@ -92,7 +92,8 @@ pub async fn handle_data_validation(
                         None
                     },
                     list_expression: None,
-                    allow_blank: false,
+                    allow_blank: req.allow_blank.unwrap_or(false),
+                    advisory: req.advisory.unwrap_or(false),
                     error_title: None,
                     error_message: req.error_message.clone(),
                     input_title: None,
@@ -148,81 +149,65 @@ pub async fn handle_validate_cell(
 
     if let Some(ref validations) = worksheet.validations {
         if let Some(rule) = validations.get(&key) {
-            let result = validate_value(&req.value, rule);
+            let result = if req.value.starts_with('=') {
+                let typed = botsheet_core::engine::evaluate_typed_in(
+                    &req.value,
+                    &sheet.worksheets,
+                    req.worksheet_index,
+                );
+                validation_result(
+                    botsheet_core::types::evaluate_validation_rule(rule, &typed),
+                )
+            } else {
+                validate_value(&req.value, rule)
+            };
             return Ok(Json(result));
         }
     }
 
-    Ok(Json(ValidationResult {
+    accepted_result()
+}
+
+fn accepted_result() -> ValidationResult {
+    ValidationResult {
         valid: true,
         error_message: None,
-    }))
+        status: Some("accepted".to_string()),
+        reason: None,
+        unresolved: false,
+        advisory: false,
+    }
+}
+
+fn validation_result(outcome: botsheet_core::types::RuleOutcome) -> ValidationResult {
+    match outcome {
+        botsheet_core::types::RuleOutcome::Accepted => accepted_result(),
+        botsheet_core::types::RuleOutcome::Rejected {
+            reason,
+            message,
+            advisory,
+        } => ValidationResult {
+            valid: false,
+            error_message: message,
+            status: Some("rejected".to_string()),
+            reason: Some(reason.to_string()),
+            unresolved: false,
+            advisory,
+        },
+        botsheet_core::types::RuleOutcome::Unresolved { reason, message } => ValidationResult {
+            valid: false,
+            error_message: Some(message),
+            status: Some("unresolved".to_string()),
+            reason: Some(reason.to_string()),
+            unresolved: true,
+            advisory: false,
+        },
+    }
 }
 
 fn validate_value(value: &str, rule: &ValidationRule) -> ValidationResult {
-    if value.is_empty() && rule.allow_blank {
-        return ValidationResult {
-            valid: true,
-            error_message: None,
-        };
-    }
-    let valid = match rule.validation_type.as_str() {
-        "number" => value
-            .parse::<f64>()
-            .map(|number| {
-                let min = rule.value1.as_ref().and_then(|v| v.parse::<f64>().ok());
-                let max = rule.value2.as_ref().and_then(|v| v.parse::<f64>().ok());
-                min.map_or(true, |limit| number >= limit)
-                    && max.map_or(true, |limit| number <= limit)
-            })
-            .unwrap_or(false),
-        "integer" => value.parse::<i64>().is_ok(),
-        "list" => rule
-            .allowed_values
-            .as_ref()
-            .map(|v| v.contains(&value.to_string()))
-            .unwrap_or(true),
-        "date" => chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
-            .map(|date| {
-                let min = rule
-                    .value1
-                    .as_ref()
-                    .and_then(|v| chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d").ok());
-                let max = rule
-                    .value2
-                    .as_ref()
-                    .and_then(|v| chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d").ok());
-                min.map_or(true, |limit| date >= limit) && max.map_or(true, |limit| date <= limit)
-            })
-            .unwrap_or(false),
-        "text_length" => {
-            // Length is what the user sees: characters, not UTF-8 bytes.
-            let len = value.chars().count();
-            let min = rule
-                .value1
-                .as_ref()
-                .and_then(|v| v.parse::<usize>().ok())
-                .unwrap_or(0);
-            let max = rule
-                .value2
-                .as_ref()
-                .and_then(|v| v.parse::<usize>().ok())
-                .unwrap_or(usize::MAX);
-            len >= min && len <= max
-        }
-        _ => true,
-    };
-
-    ValidationResult {
-        valid,
-        error_message: if valid {
-            None
-        } else {
-            rule.error_message
-                .clone()
-                .or_else(|| Some("Invalid value".to_string()))
-        },
-    }
+    let typed = botsheet_core::engine::CellValue::parse(value);
+    validation_result(botsheet_core::types::evaluate_validation_rule(rule, &typed))
 }
 
 pub async fn handle_add_note(

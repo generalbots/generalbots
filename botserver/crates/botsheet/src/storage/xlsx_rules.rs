@@ -43,6 +43,7 @@ pub fn extract_validations(
             list_source,
             list_expression: None,
             allow_blank: dv.allow_blank(),
+            advisory: !dv.show_error_message(),
             error_title: non_empty(dv.error_title()),
             error_message: non_empty(dv.error_message()),
             input_title: non_empty(dv.prompt_title()),

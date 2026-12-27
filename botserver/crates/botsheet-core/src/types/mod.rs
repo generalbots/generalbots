@@ -64,6 +64,8 @@ pub use workbook_settings::{
 pub use workbook_settings_store::{
     forget_workbook_settings, set_workbook_settings, workbook_settings,
 };
+pub use crate::validation::{RuleKind, RuleOperator, RuleOutcome, RuleValue, NormalizedRule};
+pub use crate::validation_rule::{evaluate_validation_rule, normalize_validation_rule, rule_value};
 pub use workbook_snapshot::{
     canonical_rules as canonical_snapshot_rules, create as create_workbook_snapshot,
     digest as snapshot_digest, verify as verify_workbook_snapshot, WorkbookSnapshot,

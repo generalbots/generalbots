@@ -14,5 +14,10 @@ pub mod recalc;
 pub mod sessions;
 pub mod state;
 pub mod types;
+pub mod validation;
+pub mod validation_codec;
+pub mod validation_rule;
+#[cfg(test)]
+mod validation_eval_tests;
 
 mod re_cache;

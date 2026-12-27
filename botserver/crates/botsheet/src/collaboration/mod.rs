@@ -4,6 +4,7 @@ mod control;
 mod control_dispatch;
 mod merge;
 mod offline;
+mod offline_dispatch;
 mod register;
 mod socket_edit;
 mod socket_frames;
@@ -23,6 +24,9 @@ mod office_isolation_tests;
 #[cfg(test)]
 #[path = "presence_tests.rs"]
 mod presence_tests;
+#[cfg(test)]
+#[path = "validation_write_tests.rs"]
+mod validation_write_tests;
 
 // Co-editing correctness primitives (#2447). Re-exported so callers can adopt
 // them incrementally without changing the transport path in this slice.

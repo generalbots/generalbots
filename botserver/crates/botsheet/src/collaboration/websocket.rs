@@ -397,6 +397,13 @@ pub async fn handle_sheet_connection(
                             Err(error) => super::SheetCollabReply::Refused {
                                 code: error.code(),
                                 message: error.message(),
+                                worksheet: None,
+                                worksheet_index: None,
+                                row: None,
+                                col: None,
+                                address: None,
+                                reason: None,
+                                current_value: None,
                             },
                         };
                         match serde_json::to_string(&reply) {

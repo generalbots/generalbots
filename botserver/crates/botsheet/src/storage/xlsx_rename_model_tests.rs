@@ -70,6 +70,7 @@ fn model_rename_updates_formulas_ranges_links_charts_and_pivots() {
             list_source: Some("'Pivot Mensal'!$A$1:$A$5".to_string()),
             list_expression: Some("'Pivot Mensal'!$A$1:$A$5".to_string()),
             allow_blank: false,
+            advisory: false,
             error_title: None,
             error_message: None,
             input_title: None,

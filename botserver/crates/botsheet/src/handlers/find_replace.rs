@@ -73,9 +73,10 @@ pub async fn handle_find_replace(
         ));
     }
 
-    let worksheet = &mut sheet.worksheets[req.worksheet_index];
+    let worksheet = sheet.worksheets[req.worksheet_index].clone();
     let mut replacements = 0usize;
-    for cell in worksheet.data.values_mut() {
+    let mut updates: Vec<(String, String)> = Vec::new();
+    for (key, cell) in worksheet.data.iter() {
         if cell.formula.is_some() {
             continue;
         }
@@ -98,9 +99,36 @@ pub async fn handle_find_replace(
             continue;
         }
         replacements += count;
-        cell.value = Some(replaced.clone());
-        if cell.typed.is_some() {
-            cell.typed = Some(CellValue::Text(replaced));
+        updates.push((key.clone(), replaced));
+    }
+    // #4834 — validate every replacement before mutating any cell so a refused
+    // bulk replace leaves the worksheet untouched.
+    let candidates: Vec<(u32, u32, CellValue)> = updates
+        .iter()
+        .filter_map(|(key, replaced)| {
+            let (row, col) = key.split_once(',')?;
+            Some((
+                row.trim().parse::<u32>().ok()?,
+                col.trim().parse::<u32>().ok()?,
+                CellValue::Text(replaced.clone()),
+            ))
+        })
+        .collect();
+    crate::handlers::write_validation::check_cells(
+        &sheet,
+        req.worksheet_index,
+        &candidates,
+    )
+    .map_err(|refusal| {
+        crate::handlers::write_validation::refusal_http(&refusal, &req.sheet_id)
+    })?;
+    let worksheet = &mut sheet.worksheets[req.worksheet_index];
+    for (key, replaced) in updates {
+        if let Some(cell) = worksheet.data.get_mut(&key) {
+            cell.value = Some(replaced.clone());
+            if cell.typed.is_some() {
+                cell.typed = Some(CellValue::Text(replaced));
+            }
         }
     }
     sheet.updated_at = Utc::now();

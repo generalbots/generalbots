@@ -304,47 +304,10 @@
   }
 
   async function pasteToSelection() {
-    const g = grid();
-    const sel = window.SheetAdvanced ? window.SheetAdvanced.getSelection() : null;
-    if (!sel || !g) return;
-    let text = "";
-    try {
-      text = await navigator.clipboard.readText();
-    } catch (_) {
-      text = window.__gbClipboard || "";
+    if (window.SheetClipboardPaste && typeof window.SheetClipboardPaste.run === "function") {
+      return window.SheetClipboardPaste.run();
     }
-    if (!text) return;
-    const lines = text.split(/\r?\n/);
-    while (lines.length && lines[lines.length - 1] === "") lines.pop();
-    const touched = [];
-    for (let i = 0; i < lines.length; i++) {
-      const cols = lines[i].split("\t");
-      for (let j = 0; j < cols.length; j++) {
-        const r = sel.startRow + i;
-        const c = sel.startCol + j;
-        if (r >= g.totalRows || c >= g.totalCols) continue;
-        touched.push(r + "," + c);
-      }
-    }
-    if (!touched.length) return;
-    beginBulk("Paste", touched);
-    const updates = [];
-    for (let i = 0; i < lines.length; i++) {
-      const cols = lines[i].split("\t");
-      for (let j = 0; j < cols.length; j++) {
-        const r = sel.startRow + i;
-        const c = sel.startCol + j;
-        if (r >= g.totalRows || c >= g.totalCols) continue;
-        const val = cols[j];
-        const ref = colName(c) + (r + 1);
-        g.cells.set(r + "," + c, val.startsWith("=") ? { value: "", formula: val } : { value: val });
-        updates.push(api().updateCell(ref, val));
-      }
-    }
-    return Promise.all(updates).then(function () {
-      if (window.SheetCore && window.SheetCore.refreshGrid) window.SheetCore.refreshGrid();
-      endBulk();
-    });
+    return null;
   }
 
   function clearSelectionCells() {

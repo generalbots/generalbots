@@ -591,6 +591,35 @@
           ));
           return;
         }
+        // #4834 — server validation refusal addressed to this writer. Keep
+        // the last committed value and surface the structured worksheet/address
+        // refusal instead of leaving an optimistic edit painted locally.
+        if (msg.msg_type === "cell_refusal") {
+          var me = window.GBCollab && typeof window.GBCollab.getUser === "function"
+            ? window.GBCollab.getUser() : null;
+          if (!msg.target_user_id || !me || !me.id || msg.target_user_id === me.id) {
+            var refusal = {};
+            try { refusal = JSON.parse(msg.content || "{}"); } catch (_) { refusal = {}; }
+            var g = gridFn();
+            if (g && g.cells && typeof msg.row === "number" && typeof msg.col === "number") {
+              var key = msg.row + "," + msg.col;
+              var existing = g.cells.get(key) || {};
+              var committed = msg.value == null ? "" : String(msg.value);
+              g.cells.set(key, Object.assign({}, existing, { value: committed, formula: undefined }));
+              g.lastRenderedRange = null;
+              if (typeof g.requestRange === "function") g.requestRange();
+            }
+            var who = refusal.worksheet ? refusal.worksheet + "!" : "";
+            var addr = refusal.address || (msg.col != null && msg.row != null
+              ? D.colName(msg.col) + (msg.row + 1) : "");
+            var text = tr("sheet-validation-refused",
+              "{address}: {message}",
+              { address: who + addr, message: refusal.message || refusal.error || "" });
+            if (window.sheetNotify) window.sheetNotify(text, true);
+            announce(g, text);
+          }
+          return;
+        }
         if (!window.SheetPresence) return;
         if (msg.msg_type === "cursor" || msg.msg_type === "cell_select") {
           window.SheetPresence.cursor(msg);

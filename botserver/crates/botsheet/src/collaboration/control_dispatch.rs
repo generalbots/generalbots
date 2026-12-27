@@ -11,9 +11,8 @@
 //! that names somebody else (`UndoManager::undo_as`). A view-only grant is
 //! refused here before the engine is reached.
 
-use super::control::{SheetCollabFrame, SheetCollabReply, WireCell, WireCellValue, WireEdit};
+use super::control::{SheetCollabFrame, SheetCollabReply, WireCell, WireCellValue};
 use super::merge::CellKey;
-use super::offline::{merge_replay, ReplayOp};
 use super::register::{collab_states, ensure_loaded};
 use super::socket_edit::{patch_workbook, CommittedWrite};
 use super::undo::{UndoOutcome, UndoRefusal};
@@ -22,7 +21,6 @@ use crate::state::SheetState;
 use crate::types::CollabMessage;
 use botsheet_core::sessions::SheetSession;
 use chrono::Utc;
-use std::collections::HashMap;
 use std::sync::Arc;
 
 /// The verified identity of the connection the frame arrived on. Names and
@@ -143,7 +141,10 @@ pub(super) async fn handle(
             })
         }
         SheetCollabFrame::OfflineReplay { since, ops } => {
-            offline_step(state, &session, sheet_id, requester, since, &ops).await
+            super::offline_dispatch::offline_step(
+                state, &session, sheet_id, requester, since, &ops,
+            )
+            .await
         }
     }
 }
@@ -161,6 +162,13 @@ fn refused(error: &ControlError) -> ControlResult {
     ControlResult::reply(SheetCollabReply::Refused {
         code: error.code(),
         message: error.message(),
+        worksheet: None,
+        worksheet_index: None,
+        row: None,
+        col: None,
+        address: None,
+        reason: None,
+        current_value: None,
     })
 }
 
@@ -261,104 +269,14 @@ fn refused_step(actor: &str, reason: &'static str, cell: Option<&CellKey>) -> Co
     })
 }
 
-/// Offline replay: the batch is ranked once by [`merge_replay`] (deterministic
-/// in the client's claim, never in arrival order) and every winner is then
-/// persisted and broadcast.
-async fn offline_step(
-    state: &Arc<SheetState>,
-    session: &Arc<SheetSession>,
-    sheet_id: &str,
-    requester: Requester<'_>,
-    since: u64,
-    ops: &[WireEdit],
-) -> ControlResult {
-    let replays: Vec<ReplayOp> = ops.iter().map(WireEdit::replay_op).collect();
-    let (merged, superseded) = {
-        let mut states = collab_states().write().await;
-        let collab = states
-            .entry(sheet_id.to_string())
-            .or_insert_with(SheetCollab::new);
-        ensure_loaded(collab, session);
-        // The value each touched cell held before the merge, kept for the
-        // author's undo history (an offline edit is undoable after reconnect).
-        let mut before: HashMap<CellKey, Option<String>> = HashMap::new();
-        for op in &replays {
-            before
-                .entry(op.cell)
-                .or_insert_with(|| collab.cells.value(&op.cell).map(str::to_string));
-        }
-        let merged = merge_replay(&collab.cells, requester.id, since, &replays);
-        for op in &merged.applied {
-            collab.undo.record(
-                requester.id,
-                op.cell,
-                before.get(&op.cell).cloned().flatten(),
-                op.value.clone(),
-            );
-            collab.undo.observe_clock(op.clock);
-        }
-        // The ranked batch becomes the authoritative register: the claim the
-        // client computed decides the order, not the arrival of this frame.
-        let converged = merged.state.clone();
-        collab.cells = converged;
-        let superseded = merged.superseded;
-        (merged, superseded)
-    };
-
-    // Keep the sheet counter above every claimed rank so an ordinary edit
-    // written after the replay always outranks it.
-    let mut writes = Vec::with_capacity(merged.applied.len());
-    if let Some(top) = merged.applied.iter().map(|op| op.clock).max() {
-        session.observe_seq(top);
-    }
-    for op in &merged.applied {
-        let seq = session.reserve_seq();
-        session.log_op(
-            seq,
-            requester.id,
-            "cell_update",
-            serde_json::json!({
-                "row": op.cell.row,
-                "col": op.cell.col,
-                "worksheet_index": op.cell.worksheet,
-                "value": op.value,
-                "clock": op.clock,
-                "source": "offline_replay",
-            }),
-        );
-        writes.push(CommittedWrite {
-            cell: op.cell,
-            value: op.value.clone(),
-            seq,
-        });
-    }
-    if !writes.is_empty() {
-        session.touch();
-        session.schedule_save(state);
-    }
-    patch_workbook(session, &writes).await;
-    let broadcasts = frames(sheet_id, requester, &writes);
-
-    ControlResult {
-        reply: SheetCollabReply::OfflineMerged {
-            actor: requester.id.to_string(),
-            applied: cells(&writes),
-            superseded,
-            lost: merged.lost,
-            version: session.latest_seq(),
-        },
-        broadcasts,
-    }
-}
-
-fn cells(writes: &[CommittedWrite]) -> Vec<WireCellValue> {
+pub(super) fn cells(writes: &[CommittedWrite]) -> Vec<WireCellValue> {
     writes
         .iter()
         .map(|write| WireCellValue::of(write.cell, write.value.clone(), write.seq))
         .collect()
 }
 
-fn frames(
+pub(super) fn frames(
     sheet_id: &str,
     requester: Requester<'_>,
     writes: &[CommittedWrite],

@@ -135,9 +135,18 @@
           return r.json().then(function (body) {
             const out = { ok: false };
             if (body && typeof body.error === "string") out.error = body.error;
+            if (body && typeof body.code === "string") out.code = body.code;
+            if (body && typeof body.reason === "string") out.reason = body.reason;
+            if (body && typeof body.worksheet === "string") out.worksheet = body.worksheet;
+            if (body && typeof body.address === "string") out.address = body.address;
+            if (body && typeof body.worksheet_index === "number") out.worksheet_index = body.worksheet_index;
+            if (body && typeof body.row === "number") out.row = body.row;
+            if (body && typeof body.col === "number") out.col = body.col;
+            if (body && body.advisory === true) out.advisory = true;
+            if (body && body.unresolved === true) out.unresolved = true;
+            if (body && Array.isArray(body.violations)) out.violations = body.violations;
             if (body && body.code === "sheet_write_stale" && body.conflict) {
               out.stale = true;
-              out.code = body.code;
               out.conflict = body.conflict;
             }
             return out;
