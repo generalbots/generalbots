@@ -45,6 +45,10 @@
       Vault.bind();
     }
     Vault.refresh();
+    if (typeof Vault.wantsFixture === "function" && Vault.wantsFixture() &&
+        typeof Vault.runFixture === "function") {
+      Vault.runFixture();
+    }
   }
 
   function sessionReady(event) {

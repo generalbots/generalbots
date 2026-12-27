@@ -15,6 +15,7 @@
       revealed: null,
       stepUp: null,
       loading: false,
+      loadError: null,
       hideTimer: null,
       revealGeneration: 0,
       triageFilter: "",
@@ -187,6 +188,29 @@
     });
   };
 
+  Vault.loadItemEvents = function (id, limit) {
+    var query = limit ? "?limit=" + encodeURIComponent(limit) : "";
+    return Vault.fetchJson(Vault.apiBase + "/items/" + encodeURIComponent(id) + "/events" + query);
+  };
+
+  Vault.loadEvents = function (limit) {
+    var query = limit ? "?limit=" + encodeURIComponent(limit) : "";
+    return Vault.fetchJson(Vault.apiBase + "/events" + query);
+  };
+
+  Vault.loadShares = function (id) {
+    return Vault.fetchJson(Vault.apiBase + "/items/" + encodeURIComponent(id) + "/shares");
+  };
+
+  Vault.revokeShare = function (id, userId) {
+    return Vault.fetchJson(Vault.apiBase + "/items/" + encodeURIComponent(id) +
+      "/share/" + encodeURIComponent(userId), { method: "DELETE" });
+  };
+
+  Vault.seedFixture = function () {
+    return Vault.fetchJson(Vault.apiBase + "/fixture", { method: "POST", body: {} });
+  };
+
   Vault.isAdmin = function () {
     var session = window.__GB_SESSION__;
     if (!session || session.is_authenticated !== true) return false;
@@ -241,6 +265,30 @@
     } catch (ignore) { /* fall back below */ }
     if (kind === "error") console.error("Vault:", message);
     else console.info("Vault:", message);
+  };
+
+  Vault.errorMessage = function (error, fallbackKey, fallback) {
+    var code = error && error.code ? String(error.code) : "";
+    var known = {
+      step_up_failed: ["vault-error-stepup-failed", "The password is not correct. Try again."],
+      step_up_unavailable: ["vault-error-stepup-unavailable",
+        "Step-up confirmation is unavailable for this account. Use an account with a local password or ask an administrator."],
+      step_up_required: ["vault-error-stepup-required", "Confirm your password to continue."],
+      step_up_password_required: ["vault-stepup-password-required", "Enter your password to confirm."],
+      vault_unavailable: ["vault-error-vault-unavailable",
+        "Vault is unavailable. Metadata is still readable; secret actions are disabled."],
+      forbidden: ["vault-error-forbidden", "Your role does not allow this action."],
+      not_found: ["vault-error-not-found", "The credential was not found or is no longer available."],
+      user_not_found: ["vault-error-user-not-found", "No active user matches that user ID."],
+      invalid_request: ["vault-error-invalid", "Check the values and try again."],
+      csrf_missing: ["vault-error-csrf", "Your session security token is missing. Reload the page and try again."]
+    };
+    if (code && known[code]) return Vault.t(known[code][0], known[code][1]);
+    if (error && (error.status === 401 || error.status === 403)) {
+      return Vault.t("vault-error-denied",
+        "You do not have access to Vault. Ask an administrator for the Vault role.");
+    }
+    return Vault.t(fallbackKey, fallback);
   };
 
   Vault.clearReveal = function () {

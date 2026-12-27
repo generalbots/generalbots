@@ -43,6 +43,7 @@ pub fn error(status: StatusCode, code: &str) -> ApiError {
         "step_up_unavailable" => "Step-up is unavailable for this account",
         "forbidden" => "This action is not allowed",
         "not_found" => "Vault item not found",
+        "user_not_found" => "Vault user not found",
         "invalid_request" => "The request is invalid",
         _ => "Vault request failed",
     };

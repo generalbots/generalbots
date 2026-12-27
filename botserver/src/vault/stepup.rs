@@ -54,6 +54,35 @@ fn purge_expired(conn: &mut PgConnection) {
     }
 }
 
+/// Outcome of reading `users.password_hash` for step-up verification.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LocalPassword {
+    /// A usable Argon2id PHC digest.
+    Verify(String),
+    /// No local password exists (directory/OAuth-created account).
+    Absent,
+    /// A value exists but is not an Argon2id PHC digest.
+    Unusable,
+}
+
+const OAUTH_NO_PASSWORD_HASH: &str = "OAUTH_USER_NO_PASSWORD";
+
+/// Classify the stored hash without treating an empty or directory-sentinel
+/// value as a corrupt Argon2 hash (which previously produced an opaque 400).
+pub fn classify_password_hash(hash: Option<&str>) -> LocalPassword {
+    let Some(raw) = hash else {
+        return LocalPassword::Absent;
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed == OAUTH_NO_PASSWORD_HASH {
+        return LocalPassword::Absent;
+    }
+    if trimmed.starts_with("$argon2") {
+        return LocalPassword::Verify(trimmed.to_string());
+    }
+    LocalPassword::Unusable
+}
+
 pub fn create_grant(
     conn: &mut PgConnection,
     user: &AuthenticatedUser,
@@ -66,8 +95,8 @@ pub fn create_grant(
             .map_err(db_error)?;
     let hash = accounts.into_iter().next().and_then(|row| row.password_hash);
 
-    match hash {
-        Some(hash) => {
+    match classify_password_hash(hash.as_deref()) {
+        LocalPassword::Verify(hash) => {
             let candidate = password.unwrap_or("");
             let verified = botsecurity::password::verify_password(candidate, &hash)
                 .map_err(|e| {
@@ -78,10 +107,19 @@ pub fn create_grant(
                 return Err(error(StatusCode::UNAUTHORIZED, "step_up_failed"));
             }
         }
-        None => {
-            // Passwordless local accounts: only an administrator may step up
-            // without a stored password. Everyone else gets a clear 400 rather
-            // than a silent grant.
+        LocalPassword::Absent => {
+            // Passwordless local/directory accounts: only an administrator may
+            // step up without a stored password. Everyone else gets a clear 400
+            // rather than a silent grant.
+            if !user.is_admin() {
+                return Err(error(StatusCode::BAD_REQUEST, "step_up_unavailable"));
+            }
+        }
+        LocalPassword::Unusable => {
+            log::warn!(
+                "vault: stored password hash for user {} is not Argon2id",
+                user.user_id
+            );
             if !user.is_admin() {
                 return Err(error(StatusCode::BAD_REQUEST, "step_up_unavailable"));
             }

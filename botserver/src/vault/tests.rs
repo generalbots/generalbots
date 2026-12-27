@@ -167,3 +167,89 @@ fn secret_whitespace_is_preserved_and_legacy_metadata_is_scrubbed() {
         assert_eq!(response.metadata, json!({"nested": {"origin": "legacy"}}));
     }
 }
+
+#[test]
+fn step_up_hash_classification_handles_directory_accounts() {
+    use super::stepup::{classify_password_hash, LocalPassword};
+
+    assert_eq!(classify_password_hash(None), LocalPassword::Absent);
+    assert_eq!(classify_password_hash(Some("")), LocalPassword::Absent);
+    assert_eq!(classify_password_hash(Some("   ")), LocalPassword::Absent);
+    assert_eq!(
+        classify_password_hash(Some("OAUTH_USER_NO_PASSWORD")),
+        LocalPassword::Absent
+    );
+    assert_eq!(
+        classify_password_hash(Some("not-an-argon2-hash")),
+        LocalPassword::Unusable
+    );
+
+    let password = "synthetic-step-up-password";
+    let hash = botsecurity::password::hash_password(password).unwrap_or_default();
+    match classify_password_hash(Some(&hash)) {
+        LocalPassword::Verify(phc) => {
+            assert_eq!(
+                botsecurity::password::verify_password(password, &phc).unwrap_or(false),
+                true
+            );
+            assert_eq!(
+                botsecurity::password::verify_password("wrong-password", &phc).unwrap_or(true),
+                false
+            );
+        }
+        other => assert!(false, "expected Argon2 hash classification, got {other:?}"),
+    }
+}
+
+#[test]
+fn fixture_ids_are_deterministic_and_scope_sensitive() {
+    use super::fixture::{
+        fixture_item_id, fixture_metadata, FIXTURE_ITEMS, FIXTURE_SHARES, REVEAL_KEY,
+    };
+
+    let org = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0002);
+    let branch = Some(Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0003));
+    let other_org = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0092);
+    let other_branch = Some(Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0093));
+
+    assert_eq!(
+        fixture_item_id(org, branch, "mail-gateway"),
+        fixture_item_id(org, branch, "mail-gateway")
+    );
+    assert_ne!(
+        fixture_item_id(org, branch, "mail-gateway"),
+        fixture_item_id(other_org, branch, "mail-gateway")
+    );
+    assert_ne!(
+        fixture_item_id(org, branch, "mail-gateway"),
+        fixture_item_id(org, other_branch, "mail-gateway")
+    );
+
+    let mut keys: Vec<&str> = Vec::new();
+    for spec in FIXTURE_ITEMS {
+        assert!(!keys.contains(&spec.key), "duplicate fixture key {}", spec.key);
+        keys.push(spec.key);
+        assert!(valid_category(spec.category), "bad category {}", spec.category);
+        assert!(valid_status(spec.status), "bad status {}", spec.status);
+        let text = fixture_metadata(spec).to_string().to_ascii_lowercase();
+        for forbidden in [
+            "password",
+            "api_key",
+            "secret_value",
+            "private_key",
+            "client_secret",
+            "access_key",
+        ] {
+            assert!(
+                !text.contains(forbidden),
+                "fixture {} metadata contains forbidden key {forbidden}",
+                spec.key
+            );
+        }
+    }
+    assert!(keys.contains(&REVEAL_KEY));
+    for &(key, role) in FIXTURE_SHARES {
+        assert!(keys.contains(&key), "fixture share references unknown item {key}");
+        assert!(valid_share_role(role), "fixture share has bad role {role}");
+    }
+}

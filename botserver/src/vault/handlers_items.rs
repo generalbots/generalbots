@@ -19,8 +19,8 @@ use botsecurity::auth::AuthenticatedUser;
 use super::acl::{access_for, load_item};
 use super::models::{
     audit, caller_org, db_error, error, normalize_metadata, normalize_optional, normalize_tags,
-    request_ip, valid_category, valid_share_role, valid_status, vault_path_for, ApiError,
-    AuditEvent, CreateItemRequest, ListQuery, ShareRequest, UpdateItemRequest, VaultItem,
+    request_ip, valid_category, valid_status, vault_path_for, ApiError, AuditEvent,
+    CreateItemRequest, ListQuery, UpdateItemRequest, VaultItem,
 };
 
 const ITEM_SELECT: &str = "SELECT v.id, v.org_id, v.branch_id, v.owner_user_id, \
@@ -322,53 +322,6 @@ pub async fn update_item(
     Ok(Json(json!(
         item.to_response(access.can_reveal, access.can_manage)
     )))
-}
-
-pub async fn share_item(
-    State(state): State<Arc<AppState>>,
-    Extension(user): Extension<AuthenticatedUser>,
-    Path(item_id): Path<Uuid>,
-    headers: HeaderMap,
-    Json(req): Json<ShareRequest>,
-) -> Result<Json<Value>, ApiError> {
-    let org = caller_org(&user);
-    let mut conn = state.conn.get().map_err(db_error)?;
-    let item = load_item(&mut conn, org, item_id)?
-        .ok_or_else(|| error(StatusCode::NOT_FOUND, "not_found"))?;
-    let access = access_for(&mut conn, &item, &user)?;
-    if !access.can_manage {
-        return Err(error(StatusCode::FORBIDDEN, "forbidden"));
-    }
-    let role = req.role.unwrap_or_else(|| "viewer".to_string());
-    if !valid_share_role(&role) {
-        return Err(error(StatusCode::BAD_REQUEST, "invalid_request"));
-    }
-    diesel::sql_query(
-        "INSERT INTO vault_item_shares (item_id, user_id, role) VALUES ($1, $2, $3) \
-         ON CONFLICT (item_id, user_id) DO UPDATE SET role = EXCLUDED.role",
-    )
-    .bind::<SqlUuid, _>(item_id)
-    .bind::<SqlUuid, _>(req.user_id)
-    .bind::<Text, _>(&role)
-    .execute(&mut conn)
-    .map_err(db_error)?;
-
-    audit(
-        &mut conn,
-        AuditEvent {
-            item_id: Some(item_id),
-            org_id: org,
-            user: Some(&user),
-            action: "share",
-            allowed: true,
-            reason: None,
-            ip: request_ip(&headers).as_deref(),
-            metadata: json!({ "target_user_id": req.user_id, "role": role }),
-        },
-    );
-    Ok(Json(
-        json!({ "item_id": item_id, "user_id": req.user_id, "role": role }),
-    ))
 }
 
 pub async fn delete_item(
