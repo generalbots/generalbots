@@ -352,7 +352,7 @@ pub async fn list_orders(headers: HeaderMap, Query(query): Query<OrderQuery>) ->
         Some(reference) => diesel::sql_query(format!(
             "SELECT {ORDER_COLUMNS} FROM pos_orders
              WHERE branch_id = $1 AND client_reference = $2
-             ORDER BY created_at DESC LIMIT 500"
+             ORDER BY created_at DESC, id DESC LIMIT 500"
         ))
         .bind::<diesel::sql_types::Uuid, _>(branch)
         .bind::<diesel::sql_types::Text, _>(reference)
@@ -360,7 +360,7 @@ pub async fn list_orders(headers: HeaderMap, Query(query): Query<OrderQuery>) ->
         .map_err(db::map_diesel_err)?,
         None => diesel::sql_query(format!(
             "SELECT {ORDER_COLUMNS} FROM pos_orders
-             WHERE branch_id = $1 ORDER BY created_at DESC LIMIT 500"
+             WHERE branch_id = $1 ORDER BY created_at DESC, id DESC LIMIT 500"
         ))
         .bind::<diesel::sql_types::Uuid, _>(branch)
         .load(&mut conn)
@@ -401,3 +401,7 @@ mod parse_decimal_tests;
 #[cfg(test)]
 #[path = "handlers_tests.rs"]
 mod handlers_tests;
+
+#[cfg(test)]
+#[path = "handoff_tests.rs"]
+mod handoff_tests;

@@ -75,24 +75,65 @@
         return [];
     }
 
+    app.renderCustomerStatus = function () {
+        var el = document.getElementById('pos-customer-status');
+        var retry = document.getElementById('pos-customer-retry');
+        if (!el) return;
+        var state = this.state.customerState || 'loading';
+        var text = '';
+        var showRetry = false;
+        if (state === 'loading') {
+            text = t('pos-customers-loading', 'Loading customers…');
+        } else if (state === 'denied') {
+            text = t('pos-customers-denied', 'You do not have permission to view customers. Walk-in checkout still works.');
+        } else if (state === 'error') {
+            text = t('pos-customers-error', 'Customers could not be loaded. Walk-in checkout still works.');
+            showRetry = true;
+        } else if (state === 'partial') {
+            text = t('pos-customers-partial', 'Some customer lists could not be loaded. Walk-in checkout still works.');
+            showRetry = true;
+        } else if (state === 'ready' && !(this.state.contacts || []).length && !(this.state.accounts || []).length) {
+            text = t('pos-customers-empty', 'No customers in this branch yet. Walk-in checkout still works.');
+        }
+        el.textContent = text;
+        el.hidden = !text;
+        if (retry) retry.hidden = !showRetry;
+    };
+
+    function deniedError(result) {
+        var status = result && result.error && Number(result.error.status);
+        return status === 401 || status === 403;
+    }
+
     app.loadCustomers = async function () {
         if (this.state.customerLoading) return;
         this.state.customerLoading = true;
+        this.state.customerState = 'loading';
+        this.renderCustomerStatus();
         try {
             var results = await Promise.all([
-                this.api('/api/xrm/contacts?limit=500').catch(function () { return null; }),
-                this.api('/api/xrm/accounts?limit=500').catch(function () { return null; })
+                this.api('/api/xrm/contacts?limit=500').then(function (data) { return { ok: true, data: data }; },
+                    function (error) { return { ok: false, error: error }; }),
+                this.api('/api/xrm/accounts?limit=500').then(function (data) { return { ok: true, data: data }; },
+                    function (error) { return { ok: false, error: error }; })
             ]);
             var contacts = results[0];
             var accounts = results[1];
-            if (contacts !== null) this.state.contacts = rowsFrom(contacts);
-            if (accounts !== null) this.state.accounts = rowsFrom(accounts);
-            this.state.customerState = contacts !== null && accounts !== null ? 'ready' : 'partial';
+            if (contacts.ok) this.state.contacts = rowsFrom(contacts.data);
+            if (accounts.ok) this.state.accounts = rowsFrom(accounts.data);
+            if (contacts.ok && accounts.ok) {
+                this.state.customerState = 'ready';
+            } else if (!contacts.ok && !accounts.ok) {
+                this.state.customerState = deniedError(contacts) && deniedError(accounts) ? 'denied' : 'error';
+            } else {
+                this.state.customerState = 'partial';
+            }
         } catch (error) {
             this.state.customerState = 'error';
         } finally {
             this.state.customerLoading = false;
             this.syncCustomerSelects();
+            this.renderCustomerStatus();
         }
     };
 
@@ -117,6 +158,16 @@
         this.state.contactId = next;
         this.state.checkoutReference = null;
         if (typeof this.persistCart === 'function') this.persistCart();
+        var contact = (this.state.contacts || []).filter(function (row) {
+            return String(row && row.id) === next;
+        })[0];
+        if (contact) {
+            this.announce(this.t('pos-customer-selected-ack', 'Customer selected: {name}.', {
+                name: labelForContact(contact)
+            }), 'status');
+        } else {
+            this.announce(this.t('pos-customer-walk-in-ack', 'Walk-in: no customer will be linked.'), 'status');
+        }
     };
 
     app.setAccount = function (id) {
@@ -126,6 +177,14 @@
         this.state.accountId = next;
         this.state.checkoutReference = null;
         if (typeof this.persistCart === 'function') this.persistCart();
+        var account = (this.state.accounts || []).filter(function (row) {
+            return String(row && row.id) === next;
+        })[0];
+        if (account) {
+            this.announce(this.t('pos-account-selected-ack', 'Account selected: {name}.', {
+                name: labelForAccount(account)
+            }), 'status');
+        }
     };
 
     var baseBuildOrder = app.buildOrder;
@@ -150,11 +209,10 @@
         return baseConflict.call(this, error);
     };
 
-    function stepLabel(step) {
-        if (step === 'xrm_order') return t('pos-handoff-step-xrm-order', 'XRM order');
-        if (step === 'invoice') return t('pos-handoff-step-invoice', 'Billing invoice');
-        if (step === 'receipt') return t('pos-handoff-step-receipt', 'Payment receipt');
-        return t('pos-handoff-step-unknown', 'Downstream record');
+    function stepLabel(target, step) {
+        return typeof target.handoffStepLabel === 'function'
+            ? target.handoffStepLabel(step)
+            : t('pos-handoff-step-unknown', 'Downstream record');
     }
 
     app.renderSaleReceipt = function (orderId, order) {
@@ -166,7 +224,8 @@
             (orderId ? ' <code>' + this.esc(String(orderId).slice(0, 12)) + '</code>' : '');
         if (order) {
             var status = String(order.handoff_status || 'walk_in');
-            if (!order.contact_id && !order.account_id) {
+            var linked = Boolean(order.contact_id || order.account_id);
+            if (!linked) {
                 html += '<div>' + this.esc(this.t('pos-handoff-walk-in',
                     'Walk-in sale: no customer, XRM order or invoice was linked.')) + '</div>';
             } else if (status === 'completed') {
@@ -175,20 +234,36 @@
                         order: order.xrm_order_id || '',
                         invoice: order.invoice_id || ''
                     })) + '</div>';
-            } else if (status === 'pending') {
-                html += '<div>' + this.esc(this.t('pos-handoff-pending',
-                    'Sale recorded. Still pending: {step}.', {
-                        step: stepLabel(order.handoff_pending_step)
-                    })) + ' <button type="button" class="pos-clear-btn" onclick="PosApp.retryHandoff(\'' +
+            } else if (status === 'pending' || status === 'failed') {
+                var key = status === 'failed' ? 'pos-handoff-failed-receipt' : 'pos-handoff-pending';
+                var fallback = status === 'failed'
+                    ? 'Sale recorded. Link failed at {step}.'
+                    : 'Sale recorded. Still pending: {step}.';
+                var step = this.handoffStepLabel(order.handoff_pending_step);
+                html += '<div>' + this.esc(this.t(key, fallback, { step: step })) +
+                    ' <button type="button" class="pos-clear-btn" onclick="PosApp.retryHandoff(\'' +
                     this.escAttr(orderId || order.id || '') + '\')">' +
                     this.esc(this.t('pos-handoff-retry', 'Retry linking')) + '</button></div>';
+            } else {
+                html += '<div>' + this.esc(this.handoffStatusLabel(order)) + '</div>';
             }
-            html += '<div>' + this.esc(this.t('pos-settlement-method-recorded',
-                'Payment method recorded; settlement is not confirmed.')) + '</div>';
+            if (order.payment_method) {
+                html += '<div>' + this.esc(this.t('pos-receipt-payment', 'Payment method: {method}', {
+                    method: this.paymentLabel(order.payment_method)
+                })) + '</div>';
+            }
+            var settlement = String(order.settlement_status || 'method_recorded');
+            var settlementText = settlement === 'method_recorded'
+                ? this.t('pos-receipt-settlement-method', 'Method recorded; settlement not confirmed')
+                : settlement;
+            html += '<div>' + this.esc(this.t('pos-receipt-status', 'Receipt status: {status}', {
+                status: settlementText
+            })) + '</div>';
             html += '<div>' + this.esc(this.t('pos-lifecycle-limits',
                 'Returns, reversals and shift close are not linked to this sale yet.')) + '</div>';
         }
         receipt.innerHTML = html;
+        receipt.setAttribute('data-order-id', String(orderId || ''));
     };
 
     var baseMarkSold = app.markSold;
@@ -198,17 +273,21 @@
         this.state.contactId = '';
         this.state.accountId = '';
         this.syncCustomerSelects();
-        if (order && order.handoff_status === 'pending') {
-            this.announce(this.t('pos-handoff-pending', 'Sale recorded. Still pending: {step}.', {
-                step: stepLabel(order.handoff_pending_step)
+        if (order && (order.handoff_status === 'pending' || order.handoff_status === 'failed')) {
+            var key = order.handoff_status === 'failed' ? 'pos-handoff-failed-receipt' : 'pos-handoff-pending';
+            var fallback = order.handoff_status === 'failed'
+                ? 'Sale recorded. Link failed at {step}.'
+                : 'Sale recorded. Still pending: {step}.';
+            this.announce(this.t(key, fallback, {
+                step: stepLabel(this, order.handoff_pending_step)
             }), 'alert');
         }
     };
 
     app.retryHandoff = async function (orderId) {
-        if (!orderId || this.state.handoffBusy) return;
-        this.state.handoffBusy = true;
-        this.announce(this.t('pos-checking-sale', 'Checking whether the sale was recorded…'), 'status');
+        if (!orderId || this.state.handoffBusy) return null;
+        this.state.handoffBusy = orderId;
+        this.announce(this.t('pos-handoff-retrying', 'Retrying the pending link…'), 'status');
         try {
             var updated = await this.api('/api/pos/orders/' + encodeURIComponent(orderId) + '/handoff', { method: 'POST' });
             this.renderSaleReceipt(orderId, updated);
@@ -218,14 +297,20 @@
                         order: updated.xrm_order_id || '',
                         invoice: updated.invoice_id || ''
                     }), 'status');
-            } else if (updated && updated.handoff_status === 'pending') {
-                this.announce(this.t('pos-handoff-pending', 'Sale recorded. Still pending: {step}.', {
-                    step: stepLabel(updated.handoff_pending_step)
+            } else if (updated && (updated.handoff_status === 'pending' || updated.handoff_status === 'failed')) {
+                var key = updated.handoff_status === 'failed' ? 'pos-handoff-failed-receipt' : 'pos-handoff-pending';
+                var fallback = updated.handoff_status === 'failed'
+                    ? 'Sale recorded. Link failed at {step}.'
+                    : 'Sale recorded. Still pending: {step}.';
+                this.announce(this.t(key, fallback, {
+                    step: stepLabel(this, updated.handoff_pending_step)
                 }), 'alert');
             }
+            return updated;
         } catch (error) {
             this.announce(this.t('pos-handoff-retry-failed',
                 'The pending link could not be completed. Check the status again.'), 'alert');
+            return null;
         } finally {
             this.state.handoffBusy = false;
         }
@@ -263,5 +348,6 @@
 
     restoreIdentity(app);
     app.syncCustomerSelects();
+    app.renderCustomerStatus();
     app.loadCustomers();
 })();

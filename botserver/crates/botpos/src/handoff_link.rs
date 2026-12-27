@@ -49,6 +49,11 @@ struct InvoiceDoc<'a> {
     now: chrono::DateTime<Utc>,
 }
 
+fn mark_walk_in(order: &mut crate::handoff_store::StoredOrder) {
+    order.handoff_status = "walk_in".to_string();
+    order.handoff_pending_step = None;
+}
+
 pub(crate) fn complete_handoff(
     conn: &mut PgConnection,
     branch: Uuid,
@@ -59,7 +64,8 @@ pub(crate) fn complete_handoff(
         .map_err(db::map_diesel_err)?
         .ok_or((StatusCode::NOT_FOUND, format!("Order {order_id} not found")))?;
     if existing.contact_id.is_none() && existing.account_id.is_none() {
-        if existing.handoff_status != "walk_in" {
+        let mut walk_in = existing;
+        if walk_in.handoff_status != "walk_in" || walk_in.handoff_pending_step.is_some() {
             let _ = diesel::sql_query(
                 "UPDATE pos_orders SET handoff_status = 'walk_in', handoff_pending_step = NULL \
                  WHERE id = $1 AND branch_id = $2",
@@ -67,8 +73,9 @@ pub(crate) fn complete_handoff(
             .bind::<SqlUuid, _>(order_id)
             .bind::<SqlUuid, _>(branch)
             .execute(conn);
+            mark_walk_in(&mut walk_in);
         }
-        return Ok(order_from_stored(existing));
+        return Ok(order_from_stored(walk_in));
     }
     if existing.handoff_status == "completed"
         && existing.xrm_order_id.is_some()
@@ -339,4 +346,48 @@ fn ensure_receipt(
     .execute(tx)
     .map_err(|error| TxFailure::at("receipt", error))?;
     Ok(id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::handoff_store::StoredOrder;
+
+    fn stored_order(handoff_status: &str, pending_step: Option<&str>) -> StoredOrder {
+        StoredOrder {
+            id: Uuid::nil(),
+            items: Vec::new(),
+            tax: Decimal::ZERO,
+            total: Decimal::ZERO,
+            status: "completed".to_string(),
+            payment_method: "cash".to_string(),
+            currency: "USD".to_string(),
+            contact_id: None,
+            account_id: None,
+            settlement_status: "method_recorded".to_string(),
+            handoff_status: handoff_status.to_string(),
+            handoff_pending_step: pending_step.map(str::to_string),
+            xrm_order_id: None,
+            invoice_id: None,
+            payment_id: None,
+            payment_reference: None,
+            client_reference: None,
+            created_at: Utc::now(),
+        }
+    }
+
+    #[test]
+    fn a_walk_in_retry_clears_stale_pending_fields_before_returning() {
+        let mut order = stored_order("pending", Some("xrm_order"));
+        mark_walk_in(&mut order);
+        assert_eq!(order.handoff_status, "walk_in");
+        assert!(order.handoff_pending_step.is_none());
+    }
+
+    #[test]
+    fn short_id_is_stable_and_printable() {
+        let id = Uuid::from_u128(0x1234_5678_9abc_def0_1234_5678_9abc_def0);
+        assert_eq!(short_id(id), "123456789abc");
+        assert_eq!(short_id(id).len(), 12);
+    }
 }

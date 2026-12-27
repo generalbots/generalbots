@@ -30,7 +30,11 @@
             return;
         }
         const goalLabel = this.t('goals-link-add', 'Link to objective');
-        grid.innerHTML = products.map(p => {
+        const sellable = products.some(p => this.hasStock(p));
+        const notice = sellable ? '' : '<p class="pos-catalog-notice" role="status">' +
+            this.esc(this.t('pos-catalog-no-sellable',
+                'No sellable products are available in this branch. Sample data and out-of-stock items cannot be sold.')) + '</p>';
+        grid.innerHTML = notice + products.map(p => {
             const stock = p.stock || 0;
             const sample = p.sample === true;
             const available = !sample && this.hasStock(p);

@@ -12,5 +12,6 @@ pub(crate) mod handoff_store;
 pub(crate) mod branch_scope;
 pub mod routes;
 pub mod storage;
+pub mod sample;
 
 pub use routes::configure;

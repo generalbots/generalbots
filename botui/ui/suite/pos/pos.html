@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/pos/pos.css?v=10">
+<link rel="stylesheet" href="/suite/pos/pos.css?v=11">
 <link rel="stylesheet" href="/suite/goals/goal-picker.css?v=2" />
 <script src="/suite/goals/modules/10_goal_picker_model.js?v=1"></script>
 <script src="/suite/goals/modules/11_goal_picker_dom.js?v=2"></script>
@@ -34,6 +34,15 @@
         <div class="pos-grid" id="pos-grid" role="status" aria-live="polite">
             <div class="loading-row"><div class="spinner"></div> Loading products...</div>
         </div>
+        <section class="pos-history" id="pos-history-section" aria-labelledby="pos-history-title">
+            <div class="pos-history-header">
+                <h2 id="pos-history-title" data-i18n="pos-history">Order history</h2>
+                <button type="button" class="pos-clear-btn" id="pos-history-refresh" onclick="PosApp.loadOrders()" data-i18n="pos-history-refresh">Refresh orders</button>
+            </div>
+            <div id="pos-history" class="pos-history-list" role="status" aria-live="polite">
+                <p class="pos-guidance" data-i18n="pos-history-loading">Loading order history…</p>
+            </div>
+        </section>
     </div>
     <div class="pos-cart">
         <div class="pos-cart-header">
@@ -49,6 +58,10 @@
             <select id="pos-account" onchange="PosApp.setAccount(this.value)" data-i18n-aria-label="pos-account">
                 <option value="" data-i18n="pos-no-account">No account</option>
             </select>
+            <div class="pos-customer-status-row">
+                <p id="pos-customer-status" class="pos-guidance" role="status" aria-live="polite"></p>
+                <button type="button" class="pos-clear-btn" id="pos-customer-retry" onclick="PosApp.loadCustomers()" hidden data-i18n="pos-customers-retry">Retry customers</button>
+            </div>
         </div>
         <div class="pos-cart-items" id="cart-items" role="status" aria-live="polite" aria-atomic="false">
             <div class="pos-cart-empty">
@@ -97,8 +110,10 @@
 <script src="/suite/js/gb-app-kit.js?v=2"></script>
 <script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/pos/pos.js?v=6"></script>
-<script src="/suite/pos/pos-checkout.js?v=6"></script>
+<script src="/suite/pos/pos-labels.js?v=1"></script>
+<script src="/suite/pos/pos-checkout.js?v=7"></script>
 <script src="/suite/pos/pos-quantity.js"></script>
 <script src="/suite/pos/pos-recovery.js?v=5"></script>
-<script src="/suite/pos/pos-customer.js?v=2"></script>
+<script src="/suite/pos/pos-customer.js?v=3"></script>
+<script src="/suite/pos/pos-history.js?v=1"></script>
 <script src="/suite/pos/pos-layout.js?v=1"></script>
