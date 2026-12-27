@@ -28,6 +28,7 @@
         control("btn-go", t("browser-go", "Go"), t("browser-help-go", "Open the address in this window")),
         control("btn-screenshot", t("browser-action-screenshot", "Screenshot"), t("browser-help-screenshot", "Take a screenshot of this window")),
         control("btn-bookmark", t("browser-action-bookmark", "Bookmark"), t("browser-help-bookmark", "Bookmark this address")),
+        control("btn-library", t("browser-library", "Bookmarks and history"), t("browser-help-library", "Open saved bookmarks and visited pages")),
         control("btn-find", t("browser-find-in-page", "Find in page"), t("browser-help-find", "Find text without leaving this page")),
         control("btn-collections", t("browser-collections", "Collections"), t("browser-help-collections", "Save and reopen selected tabs")),
         control("btn-agentic", t("browser-action-agentic", "Agent"), t("browser-help-agentic", "Open browsing memory and the browser driver")),
@@ -61,6 +62,8 @@
     if (find) find.addEventListener("click", function () { if (api.openFind) api.openFind(); });
     var bookmark = q("btn-bookmark");
     if (bookmark) bookmark.addEventListener("click", function () { api.bookmark(); });
+    var library = q("btn-library");
+    if (library) library.addEventListener("click", function () { if (api.openLibrary) api.openLibrary(); });
     var collections = q("btn-collections");
     if (collections) collections.addEventListener("click", function () { api.openCollections(); });
 
@@ -102,7 +105,12 @@
         if (command && lower === "r") { event.preventDefault(); api.reload(); return; }
         if (command && lower === "f") { event.preventDefault(); if (api.openFind) api.openFind(); return; }
         if (command && lower === "l") { event.preventDefault(); api.focusAddress(); return; }
-        if (command && lower === "t") { event.preventDefault(); api.addTab(); return; }
+        if (command && lower === "t") {
+            event.preventDefault();
+            if (event.shiftKey && api.reopenTab) api.reopenTab();
+            else api.addTab();
+            return;
+        }
         if (command && lower === "w") {
             if (api.tabCount() > 1) { event.preventDefault(); api.closeTab(api.activeTab()); }
             return;
@@ -110,6 +118,11 @@
         if (command && key === "Tab") {
             event.preventDefault();
             switchBy(event.shiftKey ? -1 : 1);
+            return;
+        }
+        if (command && lower === "h" && api.openLibrary) {
+            event.preventDefault();
+            api.openLibrary();
             return;
         }
         if (command && (key === "PageDown" || key === "PageUp")) {

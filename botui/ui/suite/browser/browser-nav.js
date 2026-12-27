@@ -61,6 +61,11 @@
             }
         }
 
+        function notifyVisited(page) {
+            if (!page || typeof ctx.onVisited !== "function") return;
+            ctx.onVisited(page.url || "", page.title || "");
+        }
+
         function navigateSameOrigin(url, page) {
             var index = state.pages.indexOf(page);
             var host = pageEl(index);
@@ -101,6 +106,7 @@
                 core.setPageInfo(page, page.title);
                 ctx.updateTabs();
                 if (page === activePage()) core.defaultContext();
+                notifyVisited(page);
             };
             iframe.onerror = function () {
                 if (page.loadToken !== token) return;
@@ -132,6 +138,7 @@
                 return;
             }
             if (!core.isUrl(url)) url = "https://www.google.com/search?q=" + encodeURIComponent(url);
+            else if (!/^[a-z][a-z0-9+.-]*:/i.test(url) && url.charAt(0) !== "/") url = "https://" + url;
             if (!skipHistory) recordVisit(page, url);
             page.url = url;
             if (page === activePage()) {
@@ -264,6 +271,7 @@
                 }
                 ctx.updateTabs();
                 if (page === activePage()) core.defaultContext();
+                notifyVisited(page);
             } catch (error) {
                 if (page.loadToken !== token) return;
                 if (error && error.name === "AbortError") {

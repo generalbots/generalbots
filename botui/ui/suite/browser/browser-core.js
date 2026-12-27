@@ -70,7 +70,8 @@
         }
 
         function isUrl(str) {
-            return /^(https?:\/\/|\/|localhost|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/i.test(str);
+            return /^(https?:\/\/|\/|about:blank|localhost|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/i.test(str) ||
+                /^[a-z0-9-]+(\.[a-z0-9-]+)+([/:?#].*)?$/i.test(str);
         }
 
         function sanitizeHtml(html) {
