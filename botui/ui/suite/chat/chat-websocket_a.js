@@ -47,6 +47,11 @@ function notify(message, type, options) {
     console.info(friendly);
     return;
   }
+  if (window.GBToasts && typeof window.GBToasts.show === "function" &&
+      options && typeof options.retry === "function") {
+    window.GBToasts.show(options.title || "Chat", friendly, type === "error" ? "error" : "info", options);
+    return;
+  }
   if (window.GBAlerts) {
     if (type === "error") {
       window.GBAlerts.warning("Chat", friendly);

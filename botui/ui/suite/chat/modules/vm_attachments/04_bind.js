@@ -133,17 +133,20 @@ function vmBindAttachment(card) {
   if (nameLink) {
     nameLink.addEventListener("click", function (e) {
       e.preventDefault();
-      urlFor()
-        .then(function (url) {
-          if (inlineViewable || officeDoc) {
-            return vmFetchBlobUrl(url).then(function (blobUrl) {
-              window.GBOpen.external(blobUrl);
-              setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 60000);
-            });
-          }
-          return vmDownload(url, fileName);
-        })
-        .catch(vmNotifyError);
+      var openLink = function () {
+        return urlFor()
+          .then(function (url) {
+            if (inlineViewable || officeDoc) {
+              return vmFetchBlobUrl(url).then(function (blobUrl) {
+                window.GBOpen.external(blobUrl);
+                setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 60000);
+                return true;
+              });
+            }
+            return vmDownload(url, fileName).then(function () { return true; });
+          });
+      };
+      openLink().catch(function (err) { vmNotifyError(err, openLink); });
     });
   }
 
@@ -154,54 +157,65 @@ function vmBindAttachment(card) {
     saveBtn.title = gbT("chat-save-to-general-bots-drive-or-a-connected-extern", "Save to General Bots Drive or a connected external drive");
     saveBtn.addEventListener("click", function (e) {
       e.preventDefault();
-      resolve()
-        .then(function (convId) {
-          if (!convId) throw new Error("No active VM");
-          return vmSaveWithMenu(saveBtn, convId, ["output/" + fileName]);
-        })
-        .catch(vmNotifyError);
+      var doSave = function () {
+        return resolve()
+          .then(function (convId) {
+            if (!convId) throw new Error("No active VM");
+            return vmSaveWithMenu(saveBtn, convId, ["output/" + fileName]);
+          });
+      };
+      doSave().catch(function (err) { vmNotifyError(err, doSave); });
     });
   }
   var openBtn = card.querySelector(".gb-attachment-open");
   if (openBtn) {
     openBtn.addEventListener("click", function (e) {
       e.preventDefault();
-      resolve()
-        .then(function (convId) {
-          if (!convId) throw new Error("No active VM");
-          return vmSaveToDrive(convId, ["output/" + fileName])
-            .then(function (data) {
-              var saved = (data && data.saved) || [];
-              if (!saved.length) throw new Error("file was not saved to Drive");
-              vmOpenInOfficeApp(fileName, saved[0].path);
-              vmReportSaved(data);
-            })
-            .catch(function (err) {
-              vmOpenInOfficeAppVm(fileName, convId, "output/" + fileName);
-            });
-        })
-        .catch(vmNotifyError);
+      var doOpen = function () {
+        return resolve()
+          .then(function (convId) {
+            if (!convId) throw new Error("No active VM");
+            return vmSaveToDrive(convId, ["output/" + fileName])
+              .then(function (data) {
+                var saved = (data && data.saved) || [];
+                if (!saved.length) throw new Error("file was not saved to Drive");
+                vmOpenInOfficeApp(fileName, saved[0].path);
+                vmReportSaved(data);
+                return true;
+              })
+              .catch(function () {
+                vmOpenInOfficeAppVm(fileName, convId, "output/" + fileName);
+                return true;
+              });
+          });
+      };
+      doOpen().catch(function (err) { vmNotifyError(err, doOpen); });
     });
   }
   if (download) {
     download.addEventListener("click", function (e) {
       e.preventDefault();
-      rawUrlFor()
-        .then(function (url) {
-          return vmDownload(url, fileName);
-        })
-        .catch(vmNotifyError);
+      var doDownload = function () {
+        return rawUrlFor()
+          .then(function (url) {
+            return vmDownload(url, fileName).then(function () { return true; });
+          });
+      };
+      doDownload().catch(function (err) { vmNotifyError(err, doDownload); });
     });
   }
   if (preview) {
     preview.addEventListener("click", function (e) {
       e.preventDefault();
-      urlFor()
-        .then(function (url) {
-          if (!resolvedConvId) throw new Error("No active VM");
-          vmToggleInlinePreview(card, url, path, resolvedConvId);
-        })
-        .catch(vmNotifyError);
+      var doPreview = function () {
+        return urlFor()
+          .then(function (url) {
+            if (!resolvedConvId) throw new Error("No active VM");
+            vmToggleInlinePreview(card, url, path, resolvedConvId);
+            return true;
+          });
+      };
+      doPreview().catch(function (err) { vmNotifyError(err, doPreview); });
     });
   }
 }
