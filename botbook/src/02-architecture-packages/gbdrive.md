@@ -25,6 +25,20 @@ In the org layout a bucket holds an organization, a `.gbai/` prefix holds one
 workspace (branch), and every bot is a set of sibling directories inside that
 workspace. A bucket is never created per bot in this layout.
 
+### Archive bucket
+
+Archiving mirrors an active key into the branch sibling `{branch}.gbarchive`
+bucket instead of deleting it: `{org}.gborg/{branch}.gbai/{bot}.gbdrive/...`
+mirrors to `{branch}.gbarchive/{branch}.gbai/{bot}.gbdrive/...`, and the
+standalone `{bot}.gbai/{bot}.gbdrive/...` mirrors to
+`{bot}.gbarchive/{bot}.gbdrive/...`. The resolver is
+`BotDriveLocation::archive_bucket`/`archive_key_for`
+(`botbasic_core/src/utils/key_for.rs`); mirror rules and the REST handlers live
+in `botdrive/src/gbarchive/` and are documented in the
+[Files API](../08-rest-api-tools/files-api.md#archive-bucket). Archive metadata
+and audit JSON stay under the reserved `.gbarchive/` prefix, hidden from active
+Drive listings.
+
 `drive_monitors/` lists the object store at boot and then on a loop
 (`botserver/src/main_module/drive_monitors/start_drive_monitors.rs:26-42`). Only
 buckets ending in `.gborg` are processed. A bot is recognized from a **top-level**
