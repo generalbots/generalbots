@@ -12,7 +12,10 @@
                 audioTrack.enabled = !audioTrack.enabled;
                 state.isMuted = !audioTrack.enabled;
                 var btn = document.getElementById('mic-btn');
-                if (btn) btn.classList.toggle('muted', state.isMuted);
+                if (btn) {
+                    btn.classList.toggle('muted', state.isMuted);
+                    btn.setAttribute('aria-pressed', state.isMuted ? 'true' : 'false');
+                }
                 sendSignal({ type: 'mute', muted: state.isMuted });
             }
         }
@@ -26,7 +29,10 @@
                 videoTrack.enabled = !videoTrack.enabled;
                 state.isCameraOff = !videoTrack.enabled;
                 var btn = document.getElementById('camera-btn');
-                if (btn) btn.classList.toggle('muted', state.isCameraOff);
+                if (btn) {
+                    btn.classList.toggle('muted', state.isCameraOff);
+                    btn.setAttribute('aria-pressed', state.isCameraOff ? 'true' : 'false');
+                }
             }
         }
     };
@@ -343,6 +349,11 @@
     function bootRoomControls() {
         ensureRoomDevices();
         syncPanelAria();
+        var meetState = window._meetState || {};
+        var micButton = byId('mic-btn');
+        var cameraButton = byId('camera-btn');
+        if (micButton) micButton.setAttribute('aria-pressed', meetState.isMuted ? 'true' : 'false');
+        if (cameraButton) cameraButton.setAttribute('aria-pressed', meetState.isCameraOff ? 'true' : 'false');
         var shortcuts = {
             'mic-btn': 'M',
             'camera-btn': 'V',

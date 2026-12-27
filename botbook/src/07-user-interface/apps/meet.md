@@ -20,8 +20,8 @@ Meet is the video conferencing app in General Bots Suite. Host video calls, shar
 
 | Control | Description |
 |---------|-------------|
-| 🎤 Mute | Toggle microphone |
-| 📹 Video | Toggle camera |
+| 🎤 Mute | Toggle microphone; assistive technology can read whether it is muted |
+| 📹 Video | Toggle camera; assistive technology can read whether it is off |
 | 🖥️ Share | Share screen |
 | ✋ Raise Hand | Get attention |
 | 💬 Chat | In-meeting chat |
