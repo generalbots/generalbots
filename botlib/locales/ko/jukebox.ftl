@@ -5,6 +5,7 @@ jukebox-fixture-variation = 로컬 픽스처 · 보컬 변주
 jukebox-source-song = ACE-STEP 노래
 jukebox-source-variation = ACE-STEP 보컬 변주
 jukebox-subtitle = 노래와 연주곡 라디오
+jukebox-audio-badge = 오디오
 jukebox-mode-lock-title = 노래, 연주곡 또는 보컬 변주
 jukebox-track-tools-label = 트랙 작업
 jukebox-studio-title = 트랙 만들기

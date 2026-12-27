@@ -5,6 +5,7 @@ jukebox-fixture-variation = 本地测试音频 · 人声变奏
 jukebox-source-song = ACE-STEP 歌曲
 jukebox-source-variation = ACE-STEP 人声变奏
 jukebox-subtitle = 歌曲与器乐电台
+jukebox-audio-badge = 音频
 jukebox-mode-lock-title = 歌曲、器乐或人声变奏
 jukebox-track-tools-label = 曲目操作
 jukebox-studio-title = 创建曲目

@@ -5,6 +5,7 @@ jukebox-fixture-variation = ЛОКАЛЬНЫЙ ФИКСТУР · ВОКАЛЬН�
 jukebox-source-song = ПЕСНЯ ACE-STEP
 jukebox-source-variation = ВОКАЛЬНАЯ ВАРИАЦИЯ ACE-STEP
 jukebox-subtitle = Радио песен и инструменталов
+jukebox-audio-badge = АУДИО
 jukebox-mode-lock-title = Песня, инструментал или вокальная вариация
 jukebox-track-tools-label = Действия с треком
 jukebox-studio-title = СОЗДАТЬ ТРЕК

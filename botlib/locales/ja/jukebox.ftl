@@ -5,6 +5,7 @@ jukebox-fixture-variation = ローカルフィクスチャ · ボーカルバリ
 jukebox-source-song = ACE-STEP 曲
 jukebox-source-variation = ACE-STEP ボーカルバリエーション
 jukebox-subtitle = 曲とインストゥルメンタルのラジオ
+jukebox-audio-badge = オーディオ
 jukebox-mode-lock-title = 曲、インストゥルメンタル、またはボーカルバリエーション
 jukebox-track-tools-label = トラック操作
 jukebox-studio-title = トラックを作成

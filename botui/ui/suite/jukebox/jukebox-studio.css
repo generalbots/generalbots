@@ -1,0 +1,187 @@
+/* #4748 — brief-driven studio, track tools and stored library. Identity tokens
+   only; no ad-hoc colors, fonts, radii or shadows. */
+
+.jukebox-track-tools {
+    margin-top: var(--id-space-2);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--id-space-1);
+}
+.jukebox-tool {
+    min-height: 32px;
+    padding: 4px var(--id-space-1);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    cursor: pointer;
+    font: 700 var(--id-text-xs)/1.2 var(--id-font-mono);
+    letter-spacing: .04em;
+}
+.jukebox-tool:hover { border-color: var(--id-accent); color: var(--id-ink); }
+.jukebox-tool:focus-visible { box-shadow: var(--id-focus); }
+.jukebox-tool:disabled { opacity: var(--id-disabled-opacity); cursor: default; }
+
+.jukebox-studio,
+.jukebox-library {
+    min-width: 0;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface-solid);
+    overflow: hidden;
+}
+.jukebox-brief-form {
+    padding: var(--id-space-2) var(--id-space-3);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--id-space-2);
+}
+.jukebox-field {
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+    color: var(--id-muted);
+    font: 700 var(--id-text-xs)/1 var(--id-font-mono);
+    letter-spacing: .06em;
+}
+.jukebox-field[hidden] { display: none; }
+.jukebox-field-wide { grid-column: 1 / -1; }
+.jukebox-field textarea,
+.jukebox-field select,
+.jukebox-field input {
+    width: 100%;
+    min-width: 0;
+    min-height: 34px;
+    padding: var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--gb-field);
+    color: var(--id-ink);
+    font: 400 var(--id-text-xs)/1.35 var(--id-font-sans);
+    letter-spacing: 0;
+}
+.jukebox-field textarea { min-height: 54px; resize: vertical; }
+.jukebox-field textarea:focus-visible,
+.jukebox-field select:focus-visible,
+.jukebox-field input:focus-visible { border-color: var(--id-accent); box-shadow: var(--id-focus); }
+.jukebox-field textarea:disabled { opacity: var(--id-disabled-opacity); cursor: not-allowed; }
+.jukebox-generate {
+    grid-column: 1 / -1;
+    min-height: 40px;
+    border: 1px solid var(--id-accent);
+    border-radius: var(--id-radius-control);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+    cursor: pointer;
+    font: 700 var(--id-text-xs)/1 var(--id-font-mono);
+    letter-spacing: .06em;
+}
+.jukebox-generate:hover { background: var(--id-accent-hover); }
+.jukebox-generate:focus-visible { box-shadow: var(--id-focus); }
+.jukebox-generate:disabled { opacity: var(--id-disabled-opacity); cursor: default; }
+.jukebox-create-status {
+    min-height: 18px;
+    margin: 0;
+    padding: 0 var(--id-space-3) var(--id-space-2);
+    color: var(--id-muted);
+    font: 700 var(--id-text-xs)/1.35 var(--id-font-mono);
+    letter-spacing: .04em;
+}
+
+.jukebox-library-list {
+    margin: 0;
+    padding: 3px;
+    list-style: none;
+    max-height: 150px;
+    overflow-y: auto;
+}
+.jukebox-library-list:empty { display: none; }
+.jukebox-library-list li {
+    min-height: 43px;
+    padding: var(--id-space-1) 6px;
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+    border-bottom: 1px solid var(--id-line-soft);
+}
+.jukebox-library-list li:last-child { border-bottom: 0; }
+.jukebox-library .jukebox-vinyl {
+    position: relative;
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--id-line);
+    border-radius: 50%;
+    overflow: hidden;
+    background: repeating-radial-gradient(circle, var(--id-fill) 0 1px, var(--id-surface-solid) 1px 3px);
+    opacity: .82;
+}
+.jukebox-library .jukebox-vinyl b {
+    width: 13px;
+    height: 13px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--id-warn-soft);
+    border: 1px solid var(--id-warn);
+    color: var(--id-warn-text);
+    font: 700 6px/1 var(--id-font-mono);
+    letter-spacing: -.02em;
+}
+.jukebox-library-info { min-width: 0; display: grid; gap: 2px; }
+.jukebox-library-info strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+    color: var(--id-text);
+}
+.jukebox-library-info span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--id-muted);
+    font: 700 var(--id-text-xs)/1.2 var(--id-font-mono);
+}
+.jukebox-library-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--id-space-1);
+}
+.jukebox-library .track-action {
+    min-block-size: 32px;
+    padding: 3px var(--id-space-1);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    cursor: pointer;
+    font: 700 var(--id-text-xs)/1.1 var(--id-font-mono);
+    letter-spacing: .02em;
+}
+.jukebox-library .track-action:hover { border-color: var(--id-accent); color: var(--id-ink); }
+.jukebox-library .track-action:focus-visible { box-shadow: var(--id-focus); }
+.jukebox-library-empty {
+    padding: var(--id-space-2) var(--id-space-3);
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+.jukebox-library-empty[hidden] { display: none; }
+
+@container jukebox-app (max-width: 520px) {
+    .jukebox-brief-form { grid-template-columns: minmax(0, 1fr); padding: var(--id-space-2); }
+    .jukebox-track-tools { grid-template-columns: minmax(0, 1fr); }
+    .jukebox-tool { min-height: 44px; }
+    .jukebox-field textarea,
+    .jukebox-field select,
+    .jukebox-field input { min-height: 44px; }
+    .jukebox-generate { min-height: 44px; }
+    .jukebox-library-list li { grid-template-columns: 30px minmax(0, 1fr); }
+    .jukebox-library-actions { grid-column: 1 / -1; justify-content: flex-start; }
+    .jukebox-library .track-action { min-block-size: 44px; }
+    .jukebox-library-info strong,
+    .jukebox-library-info span { white-space: normal; }
+}

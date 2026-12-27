@@ -287,27 +287,6 @@
         return { allowed: true };
     }
 
-    audio.addEventListener("play", function () { if (!disposed) { setControls(); renderQueue(); } });
-    audio.addEventListener("pause", function () { if (!disposed) { setControls(); renderQueue(); } });
-    audio.addEventListener("timeupdate", function () {
-        if (disposed) return;
-        var ratio = audio.duration ? audio.currentTime / audio.duration : 0;
-        progress.style.width = (ratio * 100) + "%";
-        document.getElementById("jukeboxClock").textContent = HELPERS.formatTime(audio.currentTime);
-    });
-    audio.addEventListener("ended", function () {
-        if (disposed) return;
-        state.current = null;
-        progress.style.width = "0";
-        document.getElementById("jukeboxClock").textContent = "00:00";
-        renderQueue();
-        if (state.stationActive && playback && !state.singleTrack) playback.startStation();
-        else {
-            if (state.singleTrack) { state.stationActive = false; state.singleTrack = false; }
-            setControls();
-        }
-    });
-
     function clearSession() {
         if (disposed || !playback) return;
         if (engineController) engineController.abort();
@@ -335,6 +314,7 @@
             engineController = null;
         }
         if (playback && typeof playback.dispose === "function") playback.dispose();
+        if (studio && typeof studio.dispose === "function") studio.dispose();
     }
 
     function bindLifecycle() {
@@ -355,6 +335,7 @@
             return;
         }
         if (playback) playback.pollPending();
+        if (studio) studio.pollJob();
     }
 
     clearInterval(window.__jukeboxPollTimer);
@@ -391,12 +372,33 @@
         checkEngine: checkEngine
     }) : null;
 
+    studio = window.GBJukeboxStudio ? window.GBJukeboxStudio.create({
+        root: root,
+        state: state,
+        t: t,
+        apiFetch: apiFetch,
+        apiUrl: apiUrl,
+        audioBlob: audioBlob,
+        trackFromResult: trackFromResult,
+        helpers: HELPERS,
+        showMessage: showMessage,
+        setStatus: setStatus,
+        setControls: setControls,
+        renderQueue: renderQueue,
+        getPlayback: function () { return playback; }
+    }) : null;
+
     bindLifecycle();
 
     if (window.GBJukeboxStation) {
         window.GBJukeboxStation.create({
             root: root,
             state: state,
+            audio: audio,
+            progress: progress,
+            clock: document.getElementById("jukeboxClock"),
+            isDisposed: function () { return disposed; },
+            getPlayback: function () { return playback; },
             genreMenu: genreMenu,
             genreTrigger: genreTrigger,
             playButton: playButton,

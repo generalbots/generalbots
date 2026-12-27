@@ -5,6 +5,7 @@ jukebox-fixture-variation = FIXTURE LOCAL · VARIAÇÃO VOCAL
 jukebox-source-song = MÚSICA ACE-STEP
 jukebox-source-variation = VARIAÇÃO VOCAL ACE-STEP
 jukebox-subtitle = Rádio de músicas e instrumentais
+jukebox-audio-badge = ÁUDIO
 jukebox-mode-lock-title = Música, instrumental ou variação vocal
 jukebox-track-tools-label = Ações da faixa
 jukebox-studio-title = CRIAR UMA FAIXA
