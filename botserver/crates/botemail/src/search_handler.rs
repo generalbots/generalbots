@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use crate::models::{extract_user_from_session, AppState, EmailAccountBasicRow, EmailMessageRow};
 use crate::search_query::{
-    build_search_sql, parse_bool_filter, parse_cursor, parse_date_filter, parse_limit,
-    validate_folder, SearchCursor,
+    build_search_sql, contains_pattern, parse_bool_filter, parse_cursor, parse_date_filter,
+    parse_limit, validate_folder, SearchCursor,
 };
 
 /// Renders one search result row. The row says it is a single message, not a
@@ -108,7 +108,7 @@ pub async fn search_emails(
 
     let cursor_at = cursor.map(|value| value.received_at);
     let cursor_id = cursor.map(|value| value.id);
-    let from_pattern = from_filter.as_ref().map(|value| format!("%{}%", value.to_lowercase()));
+    let from_pattern = from_filter.as_ref().map(|value| contains_pattern(value));
     let pool = state.pool.clone();
     let query_clone = query.clone();
     let result = tokio::task::spawn_blocking(move || {
@@ -133,7 +133,7 @@ pub async fn search_emails(
             }
         }
 
-        let search_pat = format!("%{}%", query_clone.to_lowercase());
+        let search_pat = contains_pattern(&query_clone);
         let sql = build_search_sql(has_attachment.unwrap_or(false), unread_only.unwrap_or(false));
 
         let messages: Vec<EmailMessageRow> = diesel::sql_query(&sql)
