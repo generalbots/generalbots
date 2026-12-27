@@ -72,7 +72,7 @@ fn events_between(
     let rows: Vec<Row> = diesel::sql_query(
         "SELECT id, employee_id, kind, ts, notes FROM timeclock_events
          WHERE branch_id = $1 AND employee_id = $2 AND ts >= $3 AND ts < $4
-         ORDER BY ts ASC",
+         ORDER BY ts ASC, id ASC",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .bind::<diesel::sql_types::Uuid, _>(employee_id)
@@ -195,7 +195,7 @@ pub fn last_punch_kind(
     let rows: Vec<Row> = diesel::sql_query(
         "SELECT kind FROM timeclock_events
          WHERE branch_id = $1 AND employee_id = $2
-         ORDER BY ts DESC LIMIT 1",
+         ORDER BY ts DESC, id DESC LIMIT 1",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .bind::<diesel::sql_types::Uuid, _>(employee_id)
