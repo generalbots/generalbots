@@ -26,6 +26,13 @@ pub(crate) const GOOGLE_BUSINESS_PROFILE_STEPS: &[&str] = &[
     "The connection requests only https://www.googleapis.com/auth/business.manage; after connecting, select the account and location in the Integrations picker.",
 ];
 
+pub(crate) const REDDIT_STEPS: &[&str] = &[
+    "Create a Reddit app at reddit.com/prefs/apps (web or script app), add this workspace's callback URL and note the client id and secret.",
+    "Paste the client id and secret in App configuration, then Authorize Reddit and approve identity, read, submit and mysubreddits only.",
+    "The permanent refresh token and access token stay in the secrets vault; every request sends a descriptive User-Agent.",
+    "After connecting, select a subreddit from the subscribed subreddits picker. Image posts are validated for size and type; video is rejected as unsupported by the official Reddit API.",
+];
+
 pub(crate) const MICROSOFT_OAUTH2_STEPS: &[&str] = &[
     "In the Microsoft Entra admin center open App registrations and create (or select) an application.",
     "Add a Web redirect URI for this workspace's callback URL under Authentication.",
@@ -38,6 +45,13 @@ pub(crate) const INSTAGRAM_OAUTH2_STEPS: &[&str] = &[
     "Link a Business or Creator Instagram account to a Facebook Page and grant the app access to that Page.",
     "Add this workspace's callback URL, then paste the Meta app ID and secret here and authorize the Page.",
     "Request only instagram_basic, instagram_content_publish, pages_show_list and pages_read_engagement.",
+];
+
+pub(crate) const THREADS_STEPS: &[&str] = &[
+    "Create a Meta app at developers.facebook.com, add the Threads API use case and register this workspace's callback URL.",
+    "Paste the Meta app ID and secret in App configuration, then authorize with the Threads account to publish from.",
+    "Grant only threads_basic and threads_content_publish; the resolved Threads user id and username stay in non-secret configuration while the token stays in the secrets vault.",
+    "Use the long-lived token until it expires, refresh it before expiry, and disconnect or revoke access in Threads settings when access changes.",
 ];
 
 pub(crate) const API_KEY_STEPS: &[&str] = &[
@@ -72,13 +86,6 @@ pub(crate) const MASTODON_STEPS: &[&str] = &[
     "Grant only read:accounts, read:statuses, write:media and write:statuses, then submit and copy the generated access token.",
     "Paste the instance base URL (a public HTTPS origin such as https://mastodon.example) and the access token here; the token stays in the secrets vault and is bound to that host.",
     "Test the connection to verify the authenticated account, then rotate the token or disconnect and reconnect when access changes.",
-];
-
-pub(crate) const MASTODON_STEPS: &[&str] = &[
-    "Open your Mastodon instance, then Preferences -> Development to create an application with the redirect URI for this workspace, or open the instance's token page.",
-    "Grant only read:accounts, read:statuses, write:media and write:statuses scopes, then copy the access token issued by that instance.",
-    "Enter the instance base URL (for example https://mastodon.social) and paste the access token; the URL must be a public HTTPS origin and the token is stored only in the secrets vault.",
-    "Verify the authenticated account from Integrations; rotate or disconnect the connection there if the token leaks or access changes.",
 ];
 
 pub(crate) const LINKEDIN_ORGANIC_STEPS: &[&str] = &[
@@ -181,4 +188,11 @@ pub(crate) const UNSUPPORTED_STEPS: &[&str] = &[
     "The vendor does not publish a supported public API for this integration.",
     "Use the documentation link below to check whether an official API or partner program has become available.",
     "Do not collect or store credentials for this provider.",
+];
+
+pub(crate) const SENDPULSE_STEPS: &[&str] = &[
+    "Open the SendPulse account Settings > API section and create or copy the OAuth 2.0 client ID and client secret.",
+    "Save the client ID and secret as the app configuration or paste both into the manual credential form; they are stored only in the connection Vault.",
+    "Connect the provider; the adapter exchanges the client credentials for a short-lived SendPulse access token at action time and never stores that token in chat or logs.",
+    "Verify the sender domain or address in SendPulse before messages.send; rotate or revoke the client secret from SendPulse Settings > API when access changes.",
 ];

@@ -9,7 +9,7 @@ integrations-rotate-renew = 轮换 / 续期
 integrations-rotate-unavailable = 此版本不提供凭据轮换功能。
 integrations-credential-expires-soon = 凭据即将过期
 integrations-credential-expired = 凭据已过期
-integrations-revoke-confirm = 撤销此连接？存储的凭据将被删除。
+integrations-revoke-confirm = 撤销此连接？它会从 Vault 凭据分离；Vault 项目将被保留以便复用和轮换。
 integrations-revoke-title = 撤销连接
 
 # semantic i18n key (#2542)
@@ -1078,3 +1078,15 @@ integrations-connector-type-woocommerce = WooCommerce
 integrations-connector-type-google-sheets = Google 表格
 integrations-connector-type-sharepoint = SharePoint
 integrations-connector-type-salesforce = Salesforce
+
+# #4540 — Vault-owned credentials picker and retained-item messaging
+integrations-vault-picker-label = 凭据来源
+integrations-vault-credential-label = Vault 凭据
+integrations-vault-picker-new = 创建新的 Vault 凭据
+integrations-vault-picker-loading = 正在加载 Vault 凭据…
+integrations-vault-picker-note = 连接引用 Vault 项目，绝不会将密钥复制到其配置中。
+integrations-vault-picker-unavailable = 无法列出 Vault 凭据。您仍然可以创建新的凭据。
+integrations-vault-picker-empty = 尚无可用的带密钥 Vault 凭据。请在下方创建新的凭据。
+integrations-vault-picker-selected = 已选 Vault 凭据：{ $name }
+integrations-vault-create-note = 创建新的 Vault 凭据会先将密钥存储在 Vault 中，并将其链接到此连接。
+integrations-vault-picker-retained = 撤销连接会保留 Vault 凭据以便复用和轮换。已选项目：{ $name }

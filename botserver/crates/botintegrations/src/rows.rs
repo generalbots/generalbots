@@ -10,6 +10,12 @@ use crate::models::{ConnectionEvent, ConnectionRecord};
 pub struct ConnectionRow {
     #[diesel(sql_type = diesel::sql_types::Uuid)]
     pub id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    pub org_id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    pub owner_user_id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub visibility: String,
     #[diesel(sql_type = diesel::sql_types::Text)]
     pub provider_slug: String,
     #[diesel(sql_type = diesel::sql_types::Text)]
@@ -57,6 +63,17 @@ impl ConnectionRow {
                 .collect(),
             _ => Vec::new(),
         };
+        let vault_item_id =
+            crate::credential_ref::vault_item_id_from_configuration(&self.configuration);
+        let vault_ref = vault_item_id.map(crate::credential_ref::vault_ref_for_item);
+        let configuration = match self.configuration {
+            serde_json::Value::Object(mut map) => {
+                map.remove(crate::credential_ref::VAULT_ITEM_ID_KEY);
+                map.remove(crate::credential_ref::VAULT_REF_KEY);
+                serde_json::Value::Object(map)
+            }
+            other => other,
+        };
         ConnectionRecord {
             id: self.id,
             provider_slug: self.provider_slug,
@@ -64,7 +81,9 @@ impl ConnectionRow {
             auth_kind: self.auth_kind,
             status: self.status,
             granted_scopes,
-            configuration: self.configuration,
+            configuration,
+            vault_ref,
+            vault_item_id,
             provider_account_id: self.provider_account_id,
             credential_version: self.credential_version,
             expires_at: self.expires_at,

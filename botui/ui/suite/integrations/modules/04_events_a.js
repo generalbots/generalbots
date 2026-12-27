@@ -214,7 +214,7 @@
             announce(root, "Revoke needs a workspace context");
             return;
         }
-        var message = t("integrations-revoke-confirm", "Revoke this connection? Its stored credentials will be deleted.");
+        var message = t("integrations-revoke-confirm", "Revoke this connection? It detaches from its Vault credential; the Vault item is kept for reuse and rotation.");
         if (typeof namespace.revokeImpactText === "function") {
             var impact = namespace.revokeImpactText(root, connectionId);
             if (impact) {

@@ -9,7 +9,7 @@ integrations-rotate-renew = ローテーション / 更新
 integrations-rotate-unavailable = このビルドでは認証情報のローテーションは利用できません。
 integrations-credential-expires-soon = 認証情報はまもなく期限切れです
 integrations-credential-expired = 認証情報の期限切れ
-integrations-revoke-confirm = この接続を取り消しますか？保存された認証情報は削除されます。
+integrations-revoke-confirm = この接続を取り消しますか？Vault の認証情報から切り離され、Vault アイテムは再利用とローテーションのために保持されます。
 integrations-revoke-title = 接続を取り消す
 
 # semantic i18n key (#2542)
@@ -1078,3 +1078,15 @@ integrations-connector-type-woocommerce = WooCommerce
 integrations-connector-type-google-sheets = Google スプレッドシート
 integrations-connector-type-sharepoint = SharePoint
 integrations-connector-type-salesforce = Salesforce
+
+# #4540 — Vault-owned credentials picker and retained-item messaging
+integrations-vault-picker-label = 認証情報の取得元
+integrations-vault-credential-label = Vault 認証情報
+integrations-vault-picker-new = 新しい Vault 認証情報を作成
+integrations-vault-picker-loading = Vault 認証情報を読み込んでいます…
+integrations-vault-picker-note = 接続は Vault アイテムを参照し、シークレットを設定にコピーしません。
+integrations-vault-picker-unavailable = Vault 認証情報を一覧表示できませんでした。新しい認証情報は作成できます。
+integrations-vault-picker-empty = シークレット付きの Vault 認証情報はまだありません。下で新規作成してください。
+integrations-vault-picker-selected = 選択された Vault 認証情報: { $name }
+integrations-vault-create-note = 新しい Vault 認証情報を作成すると、シークレットは先に Vault に保存され、この接続にリンクされます。
+integrations-vault-picker-retained = 接続を取り消しても Vault 認証情報は再利用とローテーションのために保持されます。選択項目: { $name }

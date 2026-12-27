@@ -1,0 +1,95 @@
+{
+  "credentials": {
+    "api_key": "synthetic-mailjet-key",
+    "api_secret": "synthetic-mailjet-secret",
+    "from_email": "sender@example.invalid"
+  },
+  "credentials_alias": {
+    "username": "synthetic-mailjet-key",
+    "password": "synthetic-mailjet-secret"
+  },
+  "messages_list": {
+    "Count": 2,
+    "Data": [
+      {
+        "ID": "mj-message-1",
+        "Subject": "Fixture welcome",
+        "Status": "sent",
+        "To": [
+          {
+            "Email": "recipient@example.invalid"
+          }
+        ]
+      },
+      {
+        "ID": "mj-message-2",
+        "Subject": "Fixture receipt",
+        "Status": "queued",
+        "To": [
+          {
+            "Email": "recipient@example.invalid"
+          }
+        ]
+      }
+    ],
+    "Total": 2
+  },
+  "message_get": {
+    "Count": 1,
+    "Data": [
+      {
+        "ID": "mj-message-1",
+        "Subject": "Fixture welcome",
+        "Status": "sent",
+        "ArrivedAt": "2026-01-15T09:00:00Z"
+      }
+    ],
+    "Total": 1
+  },
+  "domains_list": {
+    "Count": 1,
+    "Data": [
+      {
+        "ID": "mj-domain-1",
+        "Domain": "example.invalid",
+        "IsDefault": true
+      }
+    ],
+    "Total": 1
+  },
+  "domain_delete": {
+    "Count": 1,
+    "Data": [
+      {
+        "ID": "mj-domain-1",
+        "Domain": "example.invalid"
+      }
+    ],
+    "Total": 1
+  },
+  "send_response": {
+    "Messages": [
+      {
+        "Status": "success",
+        "To": [
+          {
+            "Email": "recipient@example.invalid",
+            "MessageUUID": "fixture-uuid-0001",
+            "MessageID": 1001
+          }
+        ],
+        "CustomID": "mailjet-fixture"
+      }
+    ]
+  },
+  "hostile_response": {
+    "Count": 1,
+    "Data": [
+      {
+        "ID": "mj-message-3",
+        "api_secret": "synthetic-mailjet-secret"
+      }
+    ],
+    "Total": 1
+  }
+}

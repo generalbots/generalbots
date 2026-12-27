@@ -9,7 +9,7 @@ integrations-rotate-renew = Повернуть/ обновить
 integrations-rotate-unavailable = В этом здании отсутствует полномочие на вертификацию.
 integrations-credential-expires-soon = Срок действия полномочий истекает в ближайшее время
 integrations-credential-expired = Срок действия полномочий истек
-integrations-revoke-confirm = Отменить эту связь?
+integrations-revoke-confirm = Отменить эту связь? Она отсоединяется от своих учетных данных Vault; элемент Vault сохраняется для повторного использования и ротации.
 integrations-revoke-title = Отмена подключения
 
 # semantic i18n key (#2542)
@@ -1078,3 +1078,15 @@ integrations-connector-type-woocommerce = WooCommerce
 integrations-connector-type-google-sheets = Google Таблицы
 integrations-connector-type-sharepoint = SharePoint
 integrations-connector-type-salesforce = Salesforce
+
+# #4540 — Vault-owned credentials picker and retained-item messaging
+integrations-vault-picker-label = Источник учетных данных
+integrations-vault-credential-label = Учетные данные Vault
+integrations-vault-picker-new = Создать новые учетные данные Vault
+integrations-vault-picker-loading = Загрузка учетных данных Vault…
+integrations-vault-picker-note = Подключение ссылается на элемент Vault и никогда не копирует секрет в свою конфигурацию.
+integrations-vault-picker-unavailable = Не удалось получить список учетных данных Vault. Вы все еще можете создать новые.
+integrations-vault-picker-empty = Пока нет учетных данных Vault с секретом. Создайте новые ниже.
+integrations-vault-picker-selected = Выбранные учетные данные Vault: { $name }
+integrations-vault-create-note = При создании новых учетных данных Vault секрет сначала сохраняется в Vault и связывается с этим подключением.
+integrations-vault-picker-retained = Отмена подключения сохраняет учетные данные Vault для повторного использования и ротации. Выбранный элемент: { $name }

@@ -68,6 +68,24 @@ browser to the control plane: they never enter the WebSocket frame, the stored
 message, the prompt or a log, and the card reports the outcome in a live status
 region.
 
+### Brevo transactional email
+
+Brevo (`brevo`) is a Developer-category connector authenticated with a single
+API key stored in the Vault envelope and sent in the `api-key` header. The
+connection test calls `GET /account` on the official API
+(`https://api.brevo.com/v3`); connection creation, rotation and credential
+checks reject credential-shaped fields in the non-secret configuration. The
+five cataloged verbs are `brevo.messages.list`, `brevo.messages.get`,
+`brevo.domains.list`, `brevo.messages.send` and `brevo.domains.delete`.
+Message list pagination uses `limit` (1–100, default 50) and `offset` plus
+optional recipient, message, template, date and sort filters; list and detail
+outcomes are capped at 25 items and provider errors are returned as static
+sentinels. `brevo.messages.send` requires `to`, `subject`, `body` and a
+verified `sender` address and requires approval; `brevo.domains.delete`
+requires approval and sends `DELETE /senders/domains/{domainName}`. Chat
+mentions expose only the five safe action names and parameters — never the API
+key or Vault path.
+
 ### Connect with OAuth
 
 A packaged desktop ships a **managed public client** for Google and Microsoft,
@@ -86,6 +104,53 @@ uses PKCE and the exchanged token stays in the vault.
 - **Cancel and resume.** Dismissing the provider consent screen returns to the
   same catalog with nothing changed. Authorizing a provider that already has an
   active connection updates that grant instead of creating a second connection.
+
+### Vault-owned credentials
+
+Integration connections are consumers of Vault credentials, not owners. The
+connect form loads the caller's visible Vault items from
+`GET /api/vault/items?limit=200` and offers a **Credential source** selector:
+pick an existing Vault credential (only items with `secret_present` and a
+secret are offered) or create a new one from the inline provider fields. The
+connection response exposes the canonical reference as `vault_ref`
+(`vault_item:<uuid>`) and `vault_item_id`; the stored connection configuration
+holds only the reference and non-secret settings, never plaintext credentials.
+
+- **New credential.** The secret is written first through `botcoresecrets` to
+  `gbo/credentials/<item_id>`, then a `vault_items` row is created and linked
+  to the connection. If the connection insert fails, only that newly created
+  item is rolled back; an existing Vault item is never deleted.
+- **Existing credential.** The caller must own the Vault item, hold a share on
+  it, or be an administrator. One Vault item can back more than one connection;
+  connection rows reference the same item independently.
+- **Revoke / delete.** `DELETE /api/bots/:bot_id/integration-connections/:connection_id`
+  removes only the connection row and detaches the reference. The referenced
+  `vault_items` row and its secret stay in Vault for reuse and rotation. A
+  legacy per-connection secret is mapped to a `vault_items` row before its
+  connection disappears so the secret also remains discoverable.
+- **Rotation pickup.** Read paths resolve the connection reference to the
+  Vault item's canonical path and version on every use, so rotating the Vault
+  item or using the connection's **Rotate** action takes effect for every
+  connected integration without recreating connections.
+- **RBAC and audit.** Vault ownership and shares still gate use: a
+  branch-shared connection falls back to its unset legacy path unless the
+  caller owns the Vault item or has a share. Connection create/delete and
+  Vault link/detach/access/rotate events are audited on both sides.
+- **Vault item deletion.** Deleting a Vault item that is still referenced is
+  refused with 409 `vault_item_in_use` and a `delete_denied` audit event. The
+  Vault list and drawer show how many integration connections reference the
+  item and warn before deletion.
+
+Legacy per-connection secrets are migrated by
+`botintegrations::credential_migration::import_legacy_credentials`: it produces
+a dry-run report first, creates or links deterministic `vault_items` rows and
+backfills `vault_ref` in connection configuration idempotently, and records
+audit events. `rollback_legacy_import` detaches imported references and removes
+only metadata rows created by the import, keeping the secret at its legacy
+Vault KV path. The handler bodies live in
+`botserver/crates/botintegrations/src/handlers_credential_migration.rs`; the
+HTTP route registration is not yet mounted in `routes.rs`, so the migration
+functions are exercised by offline tests until that shared route edit lands.
 
 ### Guided setup
 
@@ -109,6 +174,85 @@ Manage your active integrations:
 - **Configuration** — Update credentials and settings
 - **Disable** — Temporarily disable without deleting
 - **Remove** — Disconnect and remove integration
+
+Each connected row also offers **Sync**, which calls
+`POST /api/bots/:bot_id/integration-connections/:connection_id/sync`. The
+handler verifies that the stored Vault credential envelope and configuration
+shape are still valid, records a `connection.synced` audit event and marks the
+connection ready for its next sync; it does not import provider files. Import
+progress remains in **Files** and **Jobs**.
+
+### API keys, webhooks, connectors and ETL
+
+Two tabs expose developer access and data-movement controls without leaving
+Integrations:
+
+- **API keys & webhooks** (`data-tab="access"`, `modules/13_access.js`).
+  - API keys use `GET/POST /api/user/integrations/api-keys`,
+    `POST /api/user/integrations/api-keys/:key_id/rotate` and
+    `DELETE /api/user/integrations/api-keys/:key_id`. Tokens are generated with
+    a `gb_` prefix, stored only as a SHA-256 hash through
+    `botsettings::settings_credentials::hash_secret`, shown once at creation or
+    rotation, and restricted to the `user` scope with an optional expiry clamped
+    to 1–3650 days. Revoking sets `is_active = false` and `revoked_at`.
+  - Webhooks use `GET/POST /api/user/integrations/webhooks`,
+    `GET /api/user/integrations/webhooks/:webhook_id/deliveries` and
+    `DELETE /api/user/integrations/webhooks/:webhook_id`. Endpoint URLs are
+    validated by `botsettings::webhook_delivery::validate_webhook_url`; blank
+    events become `["*"]`. The `whsec_` signing secret is written to Vault at
+    the path from `botsettings::webhook_delivery::webhook_vault_path` and shown
+    once. **Send test** calls the existing
+    `POST /api/user/webhooks/:webhook_id/test` signed-delivery route, and the
+    tab lists the latest 50 `webhook_deliveries` rows for the selected webhook.
+- **ETL & connectors** (`data-tab="etl"`, `modules/14_etl.js`).
+  - Connectors use `GET/POST /api/user/integrations/connectors`,
+    `POST /api/user/integrations/connectors/:connector_id/test` and
+    `POST /api/user/integrations/connectors/:connector_id/sync`. Rows are scoped
+    by the resolved bot and branch; credential-like keys in `auth_config` are
+    stripped recursively with `botintegrations::request::key_is_secretish`
+    before storage. Test and sync record local outcomes on
+    `connectors.last_test_at/last_test_status` and
+    `last_sync_at/last_sync_status` without contacting a browser-supplied
+    target.
+  - ETL jobs use `GET/POST /api/user/integrations/etl`,
+    `POST /api/user/integrations/etl/:job_id/run` and
+    `DELETE /api/user/integrations/etl/:job_id`. Creation requires distinct
+    source and destination connectors that both belong to the workspace and
+    accepts an optional JSON object transform. **Run now** increments
+    `run_count` and marks the job completed with zero delivered rows; no
+    external transfer is claimed.
+  - Connector and job requests accept `bot_id` in the JSON body (POST) or query
+    string (GET/DELETE). `modules/14_etl.js` waits for
+    `GET /api/apps/integrations/context` so the workspace bot id is attached.
+
+The tabs can be deep-linked with `?tab=access` or `?tab=etl`
+(`modules/04_events_a.js`). State-changing requests send the `csrf_token`
+cookie value in `X-CSRF-Token`; `modules/01_state.js` falls back to the cookie
+when `GBSecurity.getCsrfToken()` is unavailable.
+
+#### Deterministic sample fixture
+
+The header **Load sample data** button (`data-integrations-fixture`) and the
+`?fixture=1` deep link call `POST /api/user/integrations/fixture` with an
+optional `{ "bot_id": "..." }` body (`modules/15_fixture.js`). The endpoint
+requires an administrator role claim or an admin `users`/`user_organizations`
+row, and resolves the org/branch/bot/owner scope from the selected bot.
+
+Seeded rows use UUID v5 ids derived from that scope and stable keys, with
+`ON CONFLICT (id) DO NOTHING`, so reruns are idempotent and never overwrite
+operator edits:
+
+| Surface | Seeded sample rows |
+|---|---|
+| `integration_connections` | 2 active connections (`weather`, `github`) with synthetic Vault credentials |
+| `connectors` | 2 connectors (`rest_api` source, `csv` sink) |
+| `etl_jobs` | 1 completed job linking the sample connectors |
+| `api_keys` | 1 active `user`-scoped key (hash only, per-scope fixture secret) |
+| `webhooks` + `webhook_deliveries` | 1 webhook with Vault signing secret and 2 deliveries (success, failed) |
+
+The response reports per-surface insert counts and `total_inserted`. Synthetic
+fixture secrets are only written when Vault is enabled and the key is absent,
+so they are safe for offline demos and never represent live credentials.
 
 ### Publishing Destinations
 
@@ -149,9 +293,9 @@ that look like credentials (`token`, `secret`, `password`, `credential`,
   published destinations are never resent. Campaign publishing displays these
   per-destination receipts and offers Retry only for failed rows.
 - `POST /api/bots/:bot_id/publishing/outbox/process` processes due queued
-  Discord, Bluesky, Mastodon, LinkedIn Organic, Google Business Profile and Telegram
-  receipts: it loads each active connection's Vault envelope, runs the shared
-  worker and records each terminal receipt.
+  Discord, Bluesky, Threads, Mastodon, LinkedIn Organic, Google Business Profile,
+  Telegram and Reddit receipts: it loads each active connection's Vault
+  envelope, runs the shared worker and records each terminal receipt.
 - Validation and unsupported-media errors return 422; a missing active
   connection returns 422 `connection_required`; an expired connection returns
   409 `connection_expired`; a provider failure returns 502; unavailable
@@ -164,7 +308,9 @@ that look like credentials (`token`, `secret`, `password`, `credential`,
 | **Google Business Profile** | text, image, link | Summary 1,500 characters; one public HTTPS JPEG/PNG photo up to 5 MiB; call-to-action URL up to 2,048 characters; video local posts are rejected explicitly | OAuth 2.0 with the dedicated `https://www.googleapis.com/auth/business.manage` scope; tokens in Vault with refresh; connection required; targets `account`, `location`; synchronous publish |
 | **LinkedIn Organic** | text, image, video, link | Commentary up to 3,000 characters; PNG/JPEG/GIF images up to 10 MiB; MP4 video up to 5 GiB and 15 minutes; one media attachment per post | OAuth 2.0 (`oauth2`): access token (and optional refresh token) in Vault; member/organization ids are non-secret target selectors; connection required; targets `member`, `page`; `LinkedIn-Version` header on REST calls; async upload via `initializeUpload`; token refresh supported |
 | **Mastodon** | text, image, video, link | Status up to 500 characters and spoiler text; one PNG/JPEG/GIF/WebP image or MP4/WebM/QuickTime video up to 16 MiB; visibility `public`, `unlisted`, `private` or `direct` | Token auth (`token`): public HTTPS instance origin and access token tied to that host; token in Vault; connection required; target `account`; async media upload with processing-poll before status creation; no token refresh |
+| **Threads** | text, image, video, link | Text up to 500 characters; JPEG/PNG images up to 8 MiB (320x320 minimum to 1440x1800 maximum, aspect ratio 0.177–4.5); MP4/MOV video up to 1 GiB and 300 seconds; one media asset per post | OAuth 2.0 (`oauth2`) through a Meta app with scopes `threads_basic` and `threads_content_publish`; long-lived token in Vault, resolved Threads user id/username in non-secret configuration; connection required; target `account`; async container status polling before publish; token refresh supported |
 | **Telegram** | text, image, video, link | Text up to 4,096 characters; photo/video captions up to 1,024 characters; PNG/JPEG photos up to 10 MiB; MP4 video up to 50 MiB; one attachment per post | Token auth (`token`): bot token (and optional webhook secret) in Vault; selected `chat_id` is non-secret connection configuration; connection required; targets `channel`, `group`; synchronous publish; no token refresh |
+| **Reddit** | text, image, link (video rejected explicitly) | Title up to 300 characters; self-post body up to 40,000 characters; one PNG/JPEG/GIF image up to 20 MiB; link URL up to 2,048 characters | OAuth 2.0 (`oauth2`) through a Reddit app with scopes `identity`, `read`, `submit` and `mysubreddits`; access/refresh tokens and client secret in Vault; selected subreddit is non-secret target `channel`; connection required; synchronous publish; descriptive User-Agent; token refresh supported |
 
 Telegram is exposed automatically in Campaign Studio, the Social composer and
 Video review destination pickers through the same capability matrix and
@@ -200,6 +346,70 @@ MP4/WebM types, declared-versus-detected MIME and the one-attachment limit
 before calling Discord. Receipts record the Discord message id and channel
 permalink. Permission, rate-limit, channel-type and file-size failures are
 reported per receipt without falling back to another channel.
+
+#### Reddit publishing
+
+Connecting Reddit in Integrations uses Reddit OAuth 2.0
+(`https://www.reddit.com/api/v1/authorize` with `duration=permanent` and
+`https://www.reddit.com/api/v1/access_token` with Basic client
+authentication) or accepts an existing OAuth token through the manual
+Vault-backed form. The scopes are `identity`, `read`, `submit` and
+`mysubreddits`; access and refresh tokens, the client secret and any custom
+User-Agent stay only in the Vault envelope while the selected
+`subreddit` is non-secret connection configuration. Every request sends a
+descriptive User-Agent (default
+`generalbots-reddit-publisher/1.0 (+https://general-bots.org)`), and token
+refresh uses the same Basic-auth endpoint with that User-Agent.
+
+The provider details expose a **Reddit subreddit** picker:
+`GET /api/bots/:bot_id/integration-connections/:connection_id/reddit/subreddits`
+lists subscribed subreddits ordered deterministically by name, and
+`POST /api/bots/:bot_id/integration-connections/:connection_id/reddit/subreddit`
+checks `/r/{subreddit}/about` before saving the selected subreddit. The
+publishing adapter validates media locally before calling Reddit: title up to
+300 characters (no control characters), self-post body up to 40,000
+characters, link URLs absolute `http(s)` up to 2,048 characters, and one
+PNG/JPEG/GIF image up to 20 MiB with detected-versus-declared MIME checks.
+
+Text/self and link posts use `POST /api/submit` (`kind=self` or `kind=link`).
+Image posts lease a media asset with `POST /api/media/asset.json`, upload the
+file to the returned Reddit S3 action URL, and then submit `kind=image` with
+the returned public image URL. Video is rejected explicitly because Reddit
+publishes no official public API for native video uploads. Before submission
+the adapter checks `/r/{subreddit}/about` for bans, `submission_type`
+(`self`/`link`) and image allowance, and maps submission errors such as
+`SUBREDDIT_NOEXIST`, `USER_NOT_ALLOWED`, `NO_SELFS`, `NO_LINKS`, `NO_IMAGES`,
+`FORBIDDEN` and `RATELIMIT` to explicit per-receipt errors. Receipts record the
+Reddit post id, comments permalink and post URL.
+
+#### Threads publishing
+
+Connecting Threads in Integrations uses the Meta/Threads OAuth entry
+(`https://threads.net/oauth/authorize` and
+`https://graph.threads.net/oauth/access_token`) with scopes `threads_basic` and
+`threads_content_publish`, or a Vault-backed Threads access token entered by
+hand. The callback upgrades the short-lived token with `th_exchange_token` and
+resolves the connected Threads user id and username from `/me`; the token stays
+only in the Vault envelope while `account_id` and `username` are non-secret
+connection configuration used as the `account` target selector. Re-authorizing
+updates the same connection, rotating the token preserves the stored envelope,
+the background refresher uses the `th_refresh_token` grant, and disconnecting
+deletes the Vault credential.
+
+Threads publishes through the shared contract using the existing
+`botchannels::threads` request path: text/link posts create a `TEXT` container,
+images and videos create an `IMAGE` or `VIDEO` container with a public
+`asset_url`, media containers are polled via `GET /{container_id}?fields=status,error_message`
+until `FINISHED` (with explicit errors for `ERROR`, `EXPIRED`, timeout and
+unknown states), then `POST /{user_id}/threads_publish` returns the post id and
+`https://www.threads.net/@{username}/post/{post_id}` permalink. Validation happens
+locally before any provider call: text length/control characters, JPEG/PNG image
+type, byte size, dimensions and aspect ratio, MP4/MOV video type, byte size,
+duration and dimensions, declared-versus-detected MIME, and explicit rejection
+of GIF/WebP, WebM, raw `asset_bytes` without a public `asset_url` and unsupported
+target selection. Provider errors are sanitized and recorded per destination
+receipt; Threads is exposed automatically in Campaign Studio, the Social
+composer and Video review destination pickers.
 
 #### Mastodon publishing
 
@@ -386,7 +596,9 @@ surfaces, not an Integrations organic destination.
 | `/api/bots/:bot_id/publishing/connections` | GET | Sanitized publishing connection health and targets |
 | `/api/bots/:bot_id/publishing/outbox` | GET, POST | List receipts or enqueue one destination |
 | `/api/bots/:bot_id/publishing/outbox/:receipt_id/retry` | POST | Retry a failed receipt only |
-| `/api/bots/:bot_id/publishing/outbox/process` | POST | Process due queued Discord, Bluesky, Mastodon, LinkedIn Organic, Google Business Profile and Telegram receipts |
+| `/api/bots/:bot_id/publishing/outbox/process` | POST | Process due queued Discord, Bluesky, Threads, Mastodon, LinkedIn Organic, Google Business Profile, Telegram and Reddit receipts |
+| `/api/bots/:bot_id/integration-connections/:connection_id/reddit/subreddits` | GET | Discover subscribed Reddit subreddits for the connected OAuth account |
+| `/api/bots/:bot_id/integration-connections/:connection_id/reddit/subreddit` | POST | Validate and save the selected Reddit subreddit |
 | `/api/bots/:bot_id/integration-connections/:connection_id/discord/guilds` | GET | Discover Discord guilds for a bot-token connection |
 | `/api/bots/:bot_id/integration-connections/:connection_id/discord/guilds/:guild_id/channels` | GET | List writable channels in a guild |
 | `/api/bots/:bot_id/integration-connections/:connection_id/discord/channel` | POST | Validate and save the selected Discord channel |
@@ -523,6 +735,20 @@ is its replacement.
 | `/api/integrations/sync/status` | GET | Get sync status for all integrations |
 | `/api/integrations/sync/history` | GET | Get sync operation history |
 | `/api/integrations/sync/retry` | POST | Retry a failed sync operation |
+| `/api/bots/:bot_id/integration-connections/:connection_id/sync` | POST | Verify the credential envelope and record a sync-ready outcome |
+| `/api/user/integrations/api-keys` | GET, POST | List or create personal API keys (secret shown once) |
+| `/api/user/integrations/api-keys/:key_id` | DELETE | Revoke an API key |
+| `/api/user/integrations/api-keys/:key_id/rotate` | POST | Rotate an API key and return the new secret once |
+| `/api/user/integrations/webhooks` | GET, POST | List or register webhook endpoints with a Vault signing secret |
+| `/api/user/integrations/webhooks/:webhook_id` | DELETE | Remove a webhook and its Vault signing secret |
+| `/api/user/integrations/webhooks/:webhook_id/deliveries` | GET | List the latest 50 deliveries for a webhook |
+| `/api/user/integrations/connectors` | GET, POST | List or create branch/bot-scoped connectors |
+| `/api/user/integrations/connectors/:connector_id/test` | POST | Record a local connector test outcome |
+| `/api/user/integrations/connectors/:connector_id/sync` | POST | Record a local connector sync outcome |
+| `/api/user/integrations/etl` | GET, POST | List or create branch/bot-scoped ETL jobs |
+| `/api/user/integrations/etl/:job_id/run` | POST | Mark an ETL job completed and increment its run count |
+| `/api/user/integrations/etl/:job_id` | DELETE | Delete a workspace ETL job |
+| `/api/user/integrations/fixture` | POST | Idempotently seed the admin-only deterministic sample fixture |
 
 ---
 

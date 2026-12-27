@@ -29,6 +29,11 @@ pub(crate) fn build_authorize_url(
         url.push_str("&scope=");
         url.push_str(&urlencode(config.scopes));
     }
+    // Reddit only issues a refresh token when the consent explicitly asks for
+    // a permanent grant; the token endpoint requires Basic client auth.
+    if provider == "reddit" {
+        url.push_str("&duration=permanent");
+    }
     if !code_challenge.is_empty() {
         url.push_str("&code_challenge=");
         url.push_str(&urlencode(code_challenge));
@@ -46,6 +51,7 @@ pub(crate) fn build_authorize_url(
             | "google_forms"
             | "google_cloud"
             | "google_workspace_admin"
+            | "google_business_profile"
             | "youtube"
     ) {
         url.push_str("&access_type=offline&prompt=consent");
@@ -114,6 +120,17 @@ pub async fn start(
             IntegrationError::Validation("request host missing".to_string()),
         )
     })?;
+    if provider.eq_ignore_ascii_case("sendpulse") {
+        let return_to = safe_return_to(query.return_to.as_deref());
+        return super::sendpulse_connect::connect_client_credentials(
+            &state,
+            &scope,
+            &base,
+            &return_to,
+            &client_config,
+        )
+        .await;
+    }
     // One stable callback for every bot: the bot id travels inside the
     // signed state, so an operator registers a single redirect URI with the
     // provider (Google/Microsoft do not accept wildcards).

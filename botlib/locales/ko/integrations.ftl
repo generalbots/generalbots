@@ -9,7 +9,7 @@ integrations-rotate-renew = 교체 / 갱신
 integrations-rotate-unavailable = 이 빌드에서는 자격 증명 교체를 사용할 수 없습니다.
 integrations-credential-expires-soon = 자격 증명이 곧 만료됩니다
 integrations-credential-expired = 자격 증명 만료됨
-integrations-revoke-confirm = 이 연결을 취소할까요? 저장된 자격 증명이 삭제됩니다.
+integrations-revoke-confirm = 이 연결을 취소할까요? Vault 자격 증명에서 연결 해제되며 Vault 항목은 재사용 및 회전을 위해 유지됩니다.
 integrations-revoke-title = 연결 취소
 
 # semantic i18n key (#2542)
@@ -1078,3 +1078,15 @@ integrations-connector-type-woocommerce = WooCommerce
 integrations-connector-type-google-sheets = Google 스프레드시트
 integrations-connector-type-sharepoint = SharePoint
 integrations-connector-type-salesforce = Salesforce
+
+# #4540 — Vault-owned credentials picker and retained-item messaging
+integrations-vault-picker-label = 자격 증명 출처
+integrations-vault-credential-label = Vault 자격 증명
+integrations-vault-picker-new = 새 Vault 자격 증명 만들기
+integrations-vault-picker-loading = Vault 자격 증명을 불러오는 중…
+integrations-vault-picker-note = 연결은 Vault 항목을 참조하며 비밀을 구성에 복사하지 않습니다.
+integrations-vault-picker-unavailable = Vault 자격 증명을 나열하지 못했습니다. 새로 만들기는 가능합니다.
+integrations-vault-picker-empty = 아직 비밀이 저장된 Vault 자격 증명이 없습니다. 아래에서 새로 만드세요.
+integrations-vault-picker-selected = 선택한 Vault 자격 증명: { $name }
+integrations-vault-create-note = 새 Vault 자격 증명을 만들면 비밀이 먼저 Vault에 저장되고 이 연결에 연결됩니다.
+integrations-vault-picker-retained = 연결을 취소해도 Vault 자격 증명은 재사용 및 회전을 위해 유지됩니다. 선택한 항목: { $name }

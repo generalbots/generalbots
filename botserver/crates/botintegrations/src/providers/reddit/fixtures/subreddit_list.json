@@ -1,0 +1,40 @@
+{
+  "kind": "Listing",
+  "data": {
+    "children": [
+      {
+        "kind": "t5",
+        "data": {
+          "name": "t5_zebra",
+          "display_name": "zebra",
+          "title": "Zebra discussions",
+          "subreddit_type": "public",
+          "subscribers": 1200,
+          "public_description": "Fixture subreddit"
+        }
+      },
+      {
+        "kind": "t5",
+        "data": {
+          "name": "t5_rust",
+          "display_name": "rust",
+          "title": "The Rust Programming Language",
+          "subreddit_type": "public",
+          "subscribers": 350000,
+          "public_description": "A language empowering everyone"
+        }
+      },
+      {
+        "kind": "t5",
+        "data": {
+          "name": "t5_alpha",
+          "display_name": "Alpha_Dev",
+          "title": "Alpha developer community",
+          "subreddit_type": "restricted",
+          "subscribers": 75,
+          "public_description": null
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "args": {
+    "action": "//reddit-uploaded-media.s3-accelerate.amazonaws.com",
+    "fields": {
+      "acl": "private",
+      "key": "u_generalbots/fixture.png",
+      "Content-Type": "image/png"
+    },
+    "filepath": "https://i.redd.it/fixture.png"
+  },
+  "asset_id": "asset-4588",
+  "url": "https://i.redd.it/fixture.png"
+}

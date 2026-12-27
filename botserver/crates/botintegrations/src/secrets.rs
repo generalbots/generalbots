@@ -65,7 +65,8 @@ impl ConnectionVault {
     }
 
     /// Persists the secret envelope for a connection at its canonical path
-    /// and returns the path that was written.
+    /// and returns the path that was written. Legacy connections use this;
+    /// Vault-owned credentials use [`Self::store_vault_item_secret`].
     pub async fn store(
         &self,
         scope: &ConnectionScope,
@@ -73,12 +74,42 @@ impl ConnectionVault {
         secrets: &Value,
     ) -> Result<String, IntegrationError> {
         let path = build_connection_path(scope, connection_id);
-        let entries = flatten_secrets(secrets)?;
-        self.manager.put_secret(&path, entries).await.map_err(|e| {
-            log::error!("vault store failed for connection {connection_id}: {e}");
-            IntegrationError::VaultUnavailable
+        self.store_at(&path, secrets).await.map_err(|error| {
+            log::error!("vault store failed for connection {connection_id}: {error:?}");
+            error
         })?;
         Ok(path)
+    }
+
+    /// Writes a credential envelope to an explicit Vault KV path.
+    pub async fn store_at(&self, path: &str, secrets: &Value) -> Result<(), IntegrationError> {
+        let entries = flatten_secrets(secrets)?;
+        self.manager.put_secret(path, entries).await.map_err(|e| {
+            log::error!("vault store failed for {path}: {e}");
+            IntegrationError::VaultUnavailable
+        })
+    }
+
+    /// Writes the secret for a Vault-owned `vault_items` row at the Vault
+    /// app's canonical `gbo/credentials/<item_id>` path.
+    pub async fn store_vault_item_secret(
+        &self,
+        item_id: Uuid,
+        secrets: &Value,
+    ) -> Result<String, IntegrationError> {
+        let path = crate::credential_ref::vault_path_for_item(item_id);
+        self.store_at(&path, secrets).await?;
+        Ok(path)
+    }
+
+    /// Deletes the secret of a freshly created Vault item during rollback of a
+    /// failed creation. Never used when an existing item is merely detached.
+    pub async fn delete_vault_item_secret(&self, item_id: Uuid) -> Result<(), IntegrationError> {
+        let path = crate::credential_ref::vault_path_for_item(item_id);
+        self.manager.delete_secret(&path).await.map_err(|e| {
+            log::error!("vault item secret delete failed for {path}: {e}");
+            IntegrationError::VaultUnavailable
+        })
     }
 
     /// Reads the secret envelope strictly from Vault - no environment or
@@ -139,8 +170,16 @@ impl ConnectionVault {
         Ok(path)
     }
 
-    /// Removes the secret envelope. Failures are fail closed.
+    /// Removes a legacy connection-scoped secret envelope. Vault-owned
+    /// credentials (`gbo/credentials/<item_id>`) are never deleted through
+    /// this connection cleanup path; callers detach the reference instead.
     pub async fn delete(&self, path: &str) -> Result<(), IntegrationError> {
+        if path.trim_start().starts_with("gbo/credentials/") {
+            log::warn!("refusing connection cleanup delete of Vault-owned credential {path}");
+            return Err(IntegrationError::Validation(
+                "Vault-owned credential cannot be deleted by a connection".to_string(),
+            ));
+        }
         self.manager.delete_secret(path).await.map_err(|e| {
             log::error!("vault delete failed for {path}: {e}");
             IntegrationError::VaultUnavailable

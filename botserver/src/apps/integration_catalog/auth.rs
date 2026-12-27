@@ -1,8 +1,9 @@
 use super::auth_steps::{
     API_KEY_STEPS, AWS_STEPS, BANKING_CONSENT_STEPS, BANKING_READ_STEPS, BASIC_STEPS,
-    BLUESKY_STEPS, GOOGLE_OAUTH2_STEPS, IMAP_STEPS, KEYLESS_STEPS, MICROSOFT_OAUTH2_STEPS,
+    BLUESKY_STEPS, GOOGLE_BUSINESS_PROFILE_STEPS, GOOGLE_OAUTH2_STEPS, IMAP_STEPS, KEYLESS_STEPS, MICROSOFT_OAUTH2_STEPS,
     OAUTH2_STEPS, OPENAI_COMPATIBLE_STEPS, PLUGGY_CONSENT_STEPS, TOKEN_STEPS,
     TRELLO_KEY_TOKEN_STEPS, UNKNOWN_STEPS, UNSUPPORTED_STEPS, ZENDESK_TOKEN_STEPS,
+    SENDPULSE_STEPS,
 };
 use super::types::{AuthField, AuthMethod, AuthProfile, InputType};
 
@@ -27,41 +28,17 @@ pub(super) const fn field(
 }
 
 const OAUTH_FIELDS: &[AuthField] = &[
-    field(
-        "client_id",
-        "Client ID",
-        InputType::Text,
-        false,
-        false,
-        "Managed OAuth app or client ID",
-    ),
-    field(
-        "client_secret",
-        "Client Secret",
-        InputType::Password,
-        true,
-        false,
-        "Stored in the secrets vault",
-    ),
+    field("client_id", "Client ID", InputType::Text, false, false, "Managed OAuth app or client ID"),
+    field("client_secret", "Client Secret", InputType::Password, true, false, "Stored in the secrets vault"),
 ];
 
-const API_KEY_FIELDS: &[AuthField] = &[field(
-    "api_key",
-    "API Key",
-    InputType::Password,
-    true,
-    true,
-    "Stored in the secrets vault",
-)];
+const API_KEY_FIELDS: &[AuthField] = &[
+    field("api_key", "API Key", InputType::Password, true, true, "Stored in the secrets vault"),
+];
 
-const TOKEN_FIELDS: &[AuthField] = &[field(
-    "token",
-    "Access Token",
-    InputType::Password,
-    true,
-    true,
-    "Stored in the secrets vault",
-)];
+const TOKEN_FIELDS: &[AuthField] = &[
+    field("token", "Access Token", InputType::Password, true, true, "Stored in the secrets vault"),
+];
 
 const BLUESKY_FIELDS: &[AuthField] = &[
     field(
@@ -273,12 +250,33 @@ pub(crate) static OAUTH2: AuthProfile = AuthProfile {
     least_privilege: "Request only scopes required by enabled actions and prefer short-lived, refreshable grants.",
 };
 
+const SENDPULSE_FIELDS: &[AuthField] = &[
+    field("client_id", "Client ID", InputType::Text, false, true, "SendPulse account API client ID"),
+    field("client_secret", "Client Secret", InputType::Password, true, true, "Stored in the secrets vault"),
+];
+
+pub(crate) static SENDPULSE_OAUTH2: AuthProfile = AuthProfile {
+    method: AuthMethod::OAuth2,
+    fields: SENDPULSE_FIELDS,
+    instructions: "Connect with SendPulse OAuth 2.0 client credentials from Settings > API. Client credentials stay in the secrets vault and are exchanged for a short-lived access token only when an action runs.",
+    setup_steps: SENDPULSE_STEPS,
+    least_privilege: "Use a dedicated SendPulse account/client and keep only the email, message and domain actions you need; messages.send and domains.delete require approval and tokens are never exposed to the LLM.",
+};
+
 pub(crate) static GOOGLE_OAUTH2: AuthProfile = AuthProfile {
     method: AuthMethod::OAuth2,
     fields: OAUTH_FIELDS,
     instructions: "Use Google OAuth 2.0 and grant access through the Google consent screen. Tokens remain outside LLM context.",
     setup_steps: GOOGLE_OAUTH2_STEPS,
     least_privilege: "Select the narrowest Google API scopes needed by enabled actions; avoid broad Workspace scopes.",
+};
+
+pub(crate) static GOOGLE_BUSINESS_PROFILE_OAUTH2: AuthProfile = AuthProfile {
+    method: AuthMethod::OAuth2,
+    fields: OAUTH_FIELDS,
+    instructions: "Authorize through Google OAuth 2.0 with the dedicated Business Profile scope. Tokens stay in the secrets vault and are never shared with Gmail, Drive or Calendar connections.",
+    setup_steps: GOOGLE_BUSINESS_PROFILE_STEPS,
+    least_privilege: "Request only https://www.googleapis.com/auth/business.manage and select a single Business Profile account and location per connection.",
 };
 
 pub(crate) static MICROSOFT_OAUTH2: AuthProfile = AuthProfile {
@@ -435,5 +433,9 @@ pub(crate) static OPENAI_COMPATIBLE: AuthProfile = AuthProfile {
 // The channel and carrier profiles live in their own file (#3235); re-exported
 // so every provider seed keeps importing `super::super::auth::{...}`.
 pub(crate) use super::auth_channels::{
-    DISCORD, INSTAGRAM_OAUTH2, MS_TEAMS, MESSAGEBIRD, TELEGRAM, TWILIO, VONAGE, WEATHER, WHATSAPP,
+    DISCORD, INSTAGRAM_OAUTH2, LINKEDIN_ORGANIC, MS_TEAMS, MESSAGEBIRD, TELEGRAM, TWILIO, VONAGE,
+    WEATHER, WHATSAPP,
 };
+pub(crate) use super::auth_reddit::REDDIT;
+pub(crate) use super::auth_mastodon::MASTODON;
+pub(crate) use super::auth_threads::THREADS_OAUTH2;

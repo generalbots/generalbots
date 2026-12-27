@@ -9,7 +9,7 @@ integrations-rotate-renew = Rotate / renew
 integrations-rotate-unavailable = Credential rotation is unavailable in this build.
 integrations-credential-expires-soon = Credential expires soon
 integrations-credential-expired = Credential expired
-integrations-revoke-confirm = Revoke this connection? Its stored credentials will be deleted.
+integrations-revoke-confirm = Revoke this connection? It detaches from its Vault credential; the Vault item is kept for reuse and rotation.
 integrations-revoke-title = Revoke connection
 
 # semantic i18n key (#2542)
@@ -1078,3 +1078,15 @@ integrations-connector-type-woocommerce = WooCommerce
 integrations-connector-type-google-sheets = Google Sheets
 integrations-connector-type-sharepoint = SharePoint
 integrations-connector-type-salesforce = Salesforce
+
+# #4540 — Vault-owned credentials picker and retained-item messaging
+integrations-vault-picker-label = Credential source
+integrations-vault-credential-label = Vault credential
+integrations-vault-picker-new = Create a new Vault credential
+integrations-vault-picker-loading = Loading Vault credentials…
+integrations-vault-picker-note = The connection references the Vault item and never copies the secret into its configuration.
+integrations-vault-picker-unavailable = Vault credentials could not be listed. You can still create a new one.
+integrations-vault-picker-empty = No Vault credential with a secret is available yet. Create a new one below.
+integrations-vault-picker-selected = Selected Vault credential: { $name }
+integrations-vault-create-note = Creating a new Vault credential stores the secret in Vault first and links it to this connection.
+integrations-vault-picker-retained = Revoking the connection keeps the Vault credential for reuse and rotation. Selected item: { $name }

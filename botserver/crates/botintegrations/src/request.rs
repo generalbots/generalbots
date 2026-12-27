@@ -196,6 +196,46 @@ pub fn split_request(body: &Value) -> Result<models::NewConnection, IntegrationE
         &mut secrets,
         &mut configuration,
     )?;
+    crate::providers::threads::connection::normalize_request_secrets(
+        &provider_slug,
+        &mut secrets,
+        &mut configuration,
+    )?;
+    crate::providers::mastodon::connection::normalize_request_secrets(
+        &provider_slug,
+        &mut secrets,
+        &mut configuration,
+    )?;
+    crate::providers::linkedin_organic::connection::normalize_request_secrets(
+        &provider_slug,
+        &mut secrets,
+        &mut configuration,
+    )?;
+    crate::providers::google_business_profile::connection::normalize_request_secrets(
+        &provider_slug,
+        &mut secrets,
+        &mut configuration,
+    )?;
+    crate::providers::telegram::connection::normalize_request_secrets(
+        &provider_slug,
+        &mut secrets,
+        &mut configuration,
+    )?;
+    crate::providers::reddit::connection::normalize_request_secrets(
+        &provider_slug,
+        &mut secrets,
+        &mut configuration,
+    )?;
+    crate::providers::sendpulse::normalize_request_secrets(
+        &provider_slug,
+        &mut secrets,
+        &mut configuration,
+    )?;
+    crate::providers::brevo::connection::normalize_request_secrets(
+        &provider_slug,
+        &mut secrets,
+        &mut configuration,
+    )?;
     Ok(models::NewConnection {
         provider_slug,
         display_name,
@@ -257,6 +297,48 @@ pub fn merge_provider_rotation(
             existing,
         ),
         "discord" => crate::providers::discord::connection::merge_rotation(
+            provider_slug,
+            secrets,
+            existing,
+        ),
+        "threads" => crate::providers::threads::connection::merge_rotation(
+            provider_slug,
+            secrets,
+            existing,
+        ),
+        "mastodon" => crate::providers::mastodon::connection::merge_rotation(
+            provider_slug,
+            secrets,
+            existing,
+        ),
+        "linkedin_organic" => crate::providers::linkedin_organic::connection::merge_rotation(
+            provider_slug,
+            secrets,
+            existing,
+        ),
+        "google_business_profile" => {
+            crate::providers::google_business_profile::connection::merge_rotation(
+                provider_slug,
+                secrets,
+                existing,
+            )
+        }
+        "telegram" => crate::providers::telegram::connection::merge_rotation(
+            provider_slug,
+            secrets,
+            existing,
+        ),
+        "reddit" => crate::providers::reddit::connection::merge_rotation(
+            provider_slug,
+            secrets,
+            existing,
+        ),
+        "sendpulse" => crate::providers::sendpulse::merge_rotation(
+            provider_slug,
+            secrets,
+            existing,
+        ),
+        "brevo" => crate::providers::brevo::connection::merge_rotation(
             provider_slug,
             secrets,
             existing,

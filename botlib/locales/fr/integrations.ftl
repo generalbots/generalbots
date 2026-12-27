@@ -9,7 +9,7 @@ integrations-rotate-renew = Faire tourner / renouveler
 integrations-rotate-unavailable = La rotation des identifiants n’est pas disponible dans cette version.
 integrations-credential-expires-soon = L’identifiant expire bientôt
 integrations-credential-expired = Identifiant expiré
-integrations-revoke-confirm = Révoquer cette connexion ? Ses identifiants stockés seront supprimés.
+integrations-revoke-confirm = Révoquer cette connexion ? Elle se détache de son identifiant Vault ; l'élément Vault est conservé pour être réutilisé et renouvelé.
 integrations-revoke-title = Révoquer la connexion
 
 # semantic i18n key (#2542)
@@ -1078,3 +1078,15 @@ integrations-connector-type-woocommerce = WooCommerce
 integrations-connector-type-google-sheets = Google Sheets
 integrations-connector-type-sharepoint = SharePoint
 integrations-connector-type-salesforce = Salesforce
+
+# #4540 — Vault-owned credentials picker and retained-item messaging
+integrations-vault-picker-label = Source de l'identifiant
+integrations-vault-credential-label = Identifiant Vault
+integrations-vault-picker-new = Créer un nouvel identifiant Vault
+integrations-vault-picker-loading = Chargement des identifiants Vault…
+integrations-vault-picker-note = La connexion référence l'élément Vault et ne copie jamais le secret dans sa configuration.
+integrations-vault-picker-unavailable = Impossible de lister les identifiants Vault. Vous pouvez toujours en créer un nouveau.
+integrations-vault-picker-empty = Aucun identifiant Vault avec secret n'est encore disponible. Créez-en un nouveau ci-dessous.
+integrations-vault-picker-selected = Identifiant Vault sélectionné : { $name }
+integrations-vault-create-note = La création d'un nouvel identifiant Vault enregistre d'abord le secret dans Vault et le lie à cette connexion.
+integrations-vault-picker-retained = La révocation de la connexion conserve l'identifiant Vault pour réutilisation et renouvellement. Élément sélectionné : { $name }

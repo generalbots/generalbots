@@ -22,6 +22,7 @@ pub(crate) fn credential_page(id: &str) -> Option<&'static str> {
         | "tasks"
         | "gmail"
         | "google_forms"
+        | "google_business_profile"
         | "google_workspace_admin"
         | "google_photos"
         | "youtube_analytics"
@@ -80,6 +81,9 @@ pub(crate) fn credential_page(id: &str) -> Option<&'static str> {
         "hugging_face" => Some("https://huggingface.co/settings/tokens"),
         "resend" => Some("https://resend.com/api-keys"),
         "postmark" => Some("https://account.postmarkapp.com/servers"),
+        "sendpulse" => Some("https://login.sendpulse.com/settings/#api"),
+        "brevo" => Some("https://app.brevo.com/settings/keys/api"),
+        "mailjet" => Some("https://app.mailjet.com/account/apikeys"),
         "algolia" => Some("https://dashboard.algolia.com/account/api-keys"),
         "upstash_redis" => Some("https://console.upstash.com/account/api"),
         "hex" => Some("https://app.hex.tech/settings/api-keys"),
@@ -149,7 +153,7 @@ pub(crate) fn credential_page(id: &str) -> Option<&'static str> {
 
         // Social & messaging
         "telegram" => Some("https://t.me/BotFather"),
-        "whatsapp" | "instagram" | "facebook_pages" => {
+        "whatsapp" | "instagram" | "facebook_pages" | "threads" => {
             Some("https://developers.facebook.com/apps/")
         }
         "pinterest" => Some("https://developers.pinterest.com/apps/"),
@@ -158,7 +162,9 @@ pub(crate) fn credential_page(id: &str) -> Option<&'static str> {
         "discord" => Some("https://discord.com/developers/applications"),
         "bluesky" => Some("https://bsky.app/settings/app-passwords"),
         "mastodon" => Some("https://docs.joinmastodon.org/client/token/"),
-        "linkedin_ads" => Some("https://www.linkedin.com/developers/apps"),
+        "linkedin_ads" | "linkedin_organic" => {
+            Some("https://www.linkedin.com/developers/apps")
+        }
         "luma" => Some("https://lu.ma/manage"),
         "beehiiv" => Some("https://app.beehiiv.com/settings/integrations/api"),
 

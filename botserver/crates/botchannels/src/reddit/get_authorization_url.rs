@@ -19,6 +19,14 @@ impl RedditChannel {
         }
     }
 
+    pub fn create(&self, state: &str, scopes: &[&str]) -> String {
+        self.get_authorization_url(state, scopes)
+    }
+
+    pub fn get_publish_authorization_url(&self, state: &str) -> String {
+        self.get_authorization_url(state, REDDIT_PUBLISH_SCOPES)
+    }
+
     pub fn get_authorization_url(&self, state: &str, scopes: &[&str]) -> String {
         let scope = scopes.join(" ");
         format!(

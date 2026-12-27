@@ -1,9 +1,11 @@
 mod banking;
+mod brevo;
 mod developer;
 mod featured;
 mod finance;
 mod lifestyle;
 mod llm;
+mod mailjet;
 mod productivity;
 mod small_business;
 mod social_messaging;
@@ -53,6 +55,8 @@ pub(crate) fn all() -> Vec<&'static ProviderSeed> {
         featured::PROVIDERS,
         productivity::PROVIDERS,
         developer::PROVIDERS,
+        brevo::PROVIDERS,
+        mailjet::PROVIDERS,
         startups::PROVIDERS,
         small_business::PROVIDERS,
         finance::PROVIDERS,

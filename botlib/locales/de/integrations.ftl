@@ -9,7 +9,7 @@ integrations-rotate-renew = Rotieren / erneuern
 integrations-rotate-unavailable = Die Drehung der Anmeldedaten ist in dieser Version nicht verfügbar.
 integrations-credential-expires-soon = Anmeldedaten laufen bald ab
 integrations-credential-expired = Anmeldedaten abgelaufen
-integrations-revoke-confirm = Diese Verbindung widerrufen? Die gespeicherten Anmeldedaten werden gelöscht.
+integrations-revoke-confirm = Diese Verbindung widerrufen? Sie wird von ihrer Vault-Anmeldedatei getrennt; der Vault-Eintrag bleibt zur Wiederverwendung und Rotation erhalten.
 integrations-revoke-title = Verbindung widerrufen
 
 # semantic i18n key (#2542)
@@ -1078,3 +1078,15 @@ integrations-connector-type-woocommerce = WooCommerce
 integrations-connector-type-google-sheets = Google Sheets
 integrations-connector-type-sharepoint = SharePoint
 integrations-connector-type-salesforce = Salesforce
+
+# #4540 — Vault-owned credentials picker and retained-item messaging
+integrations-vault-picker-label = Anmeldeinformationsquelle
+integrations-vault-credential-label = Vault-Anmeldedatei
+integrations-vault-picker-new = Neue Vault-Anmeldedatei erstellen
+integrations-vault-picker-loading = Vault-Anmeldedateien werden geladen…
+integrations-vault-picker-note = Die Verbindung verweist auf den Vault-Eintrag und kopiert das Geheimnis nie in ihre Konfiguration.
+integrations-vault-picker-unavailable = Vault-Anmeldedateien konnten nicht aufgelistet werden. Sie können trotzdem eine neue erstellen.
+integrations-vault-picker-empty = Noch keine Vault-Anmeldedatei mit Geheimnis verfügbar. Erstellen Sie unten eine neue.
+integrations-vault-picker-selected = Ausgewählte Vault-Anmeldedatei: { $name }
+integrations-vault-create-note = Beim Erstellen einer neuen Vault-Anmeldedatei wird das Geheimnis zuerst in Vault gespeichert und mit dieser Verbindung verknüpft.
+integrations-vault-picker-retained = Beim Widerrufen der Verbindung bleibt die Vault-Anmeldedatei zur Wiederverwendung und Rotation erhalten. Ausgewählter Eintrag: { $name }

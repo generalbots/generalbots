@@ -37,10 +37,18 @@ pub mod wise_statements;
 pub mod http;
 pub mod db;
 pub mod discord_handlers;
+pub mod telegram_handlers;
+pub mod credential_fixture;
+pub mod credential_fixture_legacy;
+pub mod credential_migration;
+pub mod credential_ref;
+pub mod credential_store;
 pub mod error;
 pub mod external_mirror;
+pub mod google_business_profile_handlers;
 pub mod handlers_actions;
 pub mod handlers_connections;
+pub mod handlers_credential_migration;
 pub mod handlers_context;
 pub mod handlers_lifecycle;
 pub mod handlers_mentions;
@@ -66,6 +74,9 @@ pub mod setup;
 pub mod state;
 pub mod storage;
 pub mod token_refresh;
+
+pub mod mastodon_handlers;
+pub mod reddit_handlers;
 
 pub use routes::{configure_connection_routes, configure_context_routes};
 pub use state::IntegrationState;

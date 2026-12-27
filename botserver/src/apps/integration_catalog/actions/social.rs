@@ -258,3 +258,121 @@ pub(crate) const NEWS_ACTIONS: &[ActionTemplate] = &[
         DELETE_PARAMS,
     ),
 ];
+
+const GBP_ACCOUNT_PARAMS: &[Parameter] = &[param(
+    "account_id",
+    ParameterType::String,
+    true,
+    "Google Business Profile account id",
+)];
+const GBP_LOCATION_PARAMS: &[Parameter] = &[
+    param(
+        "account_id",
+        ParameterType::String,
+        true,
+        "Google Business Profile account id",
+    ),
+    param(
+        "location_id",
+        ParameterType::String,
+        true,
+        "Google Business Profile location id",
+    ),
+];
+const GBP_LOCAL_POST_CREATE_PARAMS: &[Parameter] = &[
+    param(
+        "summary",
+        ParameterType::String,
+        true,
+        "Local post summary (up to 1500 characters)",
+    ),
+    param(
+        "call_to_action_type",
+        ParameterType::String,
+        false,
+        "BOOK, ORDER, SHOP, LEARN_MORE, SIGN_UP or CALL",
+    ),
+    param(
+        "call_to_action_url",
+        ParameterType::String,
+        false,
+        "HTTP(S) URL for the call-to-action button",
+    ),
+    param(
+        "photo_url",
+        ParameterType::String,
+        false,
+        "Public HTTPS URL of one JPEG or PNG photo",
+    ),
+    param(
+        "account_id",
+        ParameterType::String,
+        true,
+        "Google Business Profile account id",
+    ),
+    param(
+        "location_id",
+        ParameterType::String,
+        true,
+        "Google Business Profile location id",
+    ),
+];
+const GBP_LOCAL_POST_DELETE_PARAMS: &[Parameter] = &[
+    param(
+        "post_id",
+        ParameterType::String,
+        true,
+        "Local post id to delete",
+    ),
+    param(
+        "account_id",
+        ParameterType::String,
+        true,
+        "Google Business Profile account id",
+    ),
+    param(
+        "location_id",
+        ParameterType::String,
+        true,
+        "Google Business Profile location id",
+    ),
+];
+
+/// #4583 — Google Business Profile local posts and account/location discovery.
+pub(crate) const LOCAL_POSTS_ACTIONS: &[ActionTemplate] = &[
+    read(
+        "accounts.list",
+        "list",
+        "List accounts",
+        "List Google Business Profile accounts.",
+        LIST_PARAMS,
+    ),
+    read(
+        "locations.list",
+        "list",
+        "List locations",
+        "List Business Profile locations for an account.",
+        GBP_ACCOUNT_PARAMS,
+    ),
+    read(
+        "local_posts.list",
+        "list",
+        "List local posts",
+        "List local posts for a Business Profile location.",
+        GBP_LOCATION_PARAMS,
+    ),
+    write(
+        "local_posts.create",
+        "create",
+        "Create local post",
+        "Publish a text, call-to-action or photo local post.",
+        GBP_LOCAL_POST_CREATE_PARAMS,
+    ),
+    destructive(
+        "local_posts.delete",
+        "delete",
+        "Delete local post",
+        "Delete a Business Profile local post.",
+        GBP_LOCAL_POST_DELETE_PARAMS,
+    ),
+];

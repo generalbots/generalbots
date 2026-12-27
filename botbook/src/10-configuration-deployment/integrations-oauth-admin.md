@@ -60,6 +60,7 @@ https://{your-host}/api/integrations/oauth/{provider}/callback
 | Zoom | marketplace.zoom.us → OAuth app | `/api/integrations/oauth/zoom/callback` |
 | Notion | notion.so/my-integrations → External OAuth | `/api/integrations/oauth/notion/callback` |
 | Meta (Instagram, Facebook Pages) | developers.facebook.com → Facebook Login | `/api/integrations/oauth/instagram/callback` |
+| Reddit (organic publishing) | reddit.com/prefs/apps → create web/script app | `/api/integrations/oauth/reddit/callback` |
 
 The bot id travels inside the HMAC-signed `state`, which is what lets one
 callback serve every bot. Stage and production are registered separately

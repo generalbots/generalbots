@@ -181,10 +181,9 @@ pub fn validate_request<'a>(
         }
     }
     if let Some(caption) = request.caption.as_ref() {
-        if caption.chars().count() > capability.max_caption_chars {
-            return Err(PublishError::CaptionTooLong {
-                limit: capability.max_caption_chars,
-            });
+        let limit = capability.char_limit_for(request.media_kind);
+        if caption.chars().count() > limit {
+            return Err(PublishError::CaptionTooLong { limit });
         }
     }
     Ok(capability)

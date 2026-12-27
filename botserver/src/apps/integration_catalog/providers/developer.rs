@@ -3,7 +3,7 @@ use super::super::actions::{
     DATA_PLATFORM_ACTIONS, DEPLOYMENT_ACTIONS, EMAIL_DELIVERY_ACTIONS, OBSERVABILITY_ACTIONS,
     REPOSITORY_ACTIONS, SEARCH_ACTIONS,
 };
-use super::super::auth::{API_KEY, AWS, GOOGLE_OAUTH2, OAUTH2, TOKEN, UNKNOWN};
+use super::super::auth::{API_KEY, AWS, GOOGLE_OAUTH2, OAUTH2, SENDPULSE_OAUTH2, TOKEN, UNKNOWN};
 use super::super::types::{Category, Priority, ProviderSeed, Strategy};
 use super::{provider, ProviderSpec};
 
@@ -190,6 +190,18 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             priority: Priority::Nice, module: Some("botemail"),
             official_docs: Some("https://postmarkapp.com/developer/api/overview"), auth: &TOKEN,
             actions: EMAIL_DELIVERY_ACTIONS,
+        },
+    ),
+    // #4795 — SendPulse OAuth 2.0 client credentials with the five email
+    // delivery and sender-domain verbs backed by the official REST API.
+    provider(
+        "sendpulse",
+        "SendPulse",
+        ProviderSpec {
+            category: Category::Developer, strategy: Strategy::Integrate, planned: false,
+            priority: Priority::Nice, module: Some("botemail"),
+            official_docs: Some("https://sendpulse.com/integrations/api"),
+            auth: &SENDPULSE_OAUTH2, actions: EMAIL_DELIVERY_ACTIONS,
         },
     ),
     provider(

@@ -1,9 +1,10 @@
 use super::super::actions::{
-    ANALYTICS_ACTIONS, CALENDAR_ACTIONS, CONTENT_ACTIONS, MARKETING_ACTIONS, MESSAGING_ACTIONS,
-    SOCIAL_ACTIONS,
+    ANALYTICS_ACTIONS, CALENDAR_ACTIONS, CONTENT_ACTIONS, LINKEDIN_ORGANIC_ACTIONS,
+    LOCAL_POSTS_ACTIONS, MARKETING_ACTIONS, MESSAGING_ACTIONS, SOCIAL_ACTIONS,
 };
 use super::super::auth::{
-    API_KEY, BLUESKY, DISCORD, GOOGLE_OAUTH2, INSTAGRAM_OAUTH2, OAUTH2, TELEGRAM, TOKEN, UNKNOWN,
+    API_KEY, BLUESKY, DISCORD, GOOGLE_BUSINESS_PROFILE_OAUTH2, GOOGLE_OAUTH2, INSTAGRAM_OAUTH2,
+    LINKEDIN_ORGANIC, MASTODON, OAUTH2, REDDIT, TELEGRAM, THREADS_OAUTH2, TOKEN, UNKNOWN,
     UNSUPPORTED, WHATSAPP,
 };
 use super::super::types::{Category, Priority, ProviderSeed, Strategy};
@@ -15,6 +16,9 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
     // credential setter as every other provider (Sources UI + chat), so the
     // channel secrets (bot token, webhook secret, access token, verify
     // token, phone number id) are settable without config.csv.
+    // #4582 — Telegram is also a broadcast publishing destination through
+    // `botchannels::telegram` + `botintegrations::providers::telegram`, with
+    // the selected channel/group `chat_id` in connection configuration.
     provider(
         "telegram",
         "Telegram",
@@ -93,6 +97,9 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             actions: SOCIAL_ACTIONS,
         },
     ),
+    // #4588 — Reddit OAuth publishing destination: tokens stay in Vault,
+    // subreddit selection is a non-secret target, text/link/image submit
+    // through documented endpoints and video is rejected explicitly.
     provider(
         "reddit",
         "Reddit",
@@ -101,9 +108,9 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             strategy: Strategy::Integrate,
             planned: false,
             priority: Priority::Nice,
-            module: None,
+            module: Some("botchannels"),
             official_docs: Some("https://www.reddit.com/dev/api/"),
-            auth: &OAUTH2,
+            auth: &REDDIT,
             actions: SOCIAL_ACTIONS,
         },
     ),
@@ -121,6 +128,23 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             actions: SOCIAL_ACTIONS,
         },
     ),
+    // #4583 — Google Business Profile is a local post destination with its
+    // own business.manage OAuth scope, account/location selection and local
+    // post adapter.
+    provider(
+        "google_business_profile",
+        "Google Business Profile",
+        ProviderSpec {
+            category: Category::SocialMessaging,
+            strategy: Strategy::Integrate,
+            planned: false,
+            priority: Priority::Must,
+            module: Some("botintegrations"),
+            official_docs: Some("https://developers.google.com/my-business/reference/rest"),
+            auth: &GOOGLE_BUSINESS_PROFILE_OAUTH2,
+            actions: LOCAL_POSTS_ACTIONS,
+        },
+    ),
     // #4589 — Discord is a publishing destination backed by the existing
     // botchannels Discord sender and Vault-stored webhook/bot credentials.
     provider(
@@ -135,6 +159,23 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             official_docs: Some("https://discord.com/developers/docs/intro"),
             auth: &DISCORD,
             actions: MESSAGING_ACTIONS,
+        },
+    ),
+    // #4579 — Threads is an organic publishing destination through the Meta
+    // Threads OAuth app, resolving the connected user id and reusing the
+    // botchannels container create/status-poll/publish flow.
+    provider(
+        "threads",
+        "Threads",
+        ProviderSpec {
+            category: Category::SocialMessaging,
+            strategy: Strategy::Integrate,
+            planned: false,
+            priority: Priority::Must,
+            module: Some("botchannels"),
+            official_docs: Some("https://developers.facebook.com/docs/threads"),
+            auth: &THREADS_OAUTH2,
+            actions: SOCIAL_ACTIONS,
         },
     ),
     provider(
@@ -159,9 +200,9 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             strategy: Strategy::Integrate,
             planned: false,
             priority: Priority::Nice,
-            module: None,
+            module: Some("botintegrations"),
             official_docs: Some("https://docs.joinmastodon.org/api/"),
-            auth: &OAUTH2,
+            auth: &MASTODON,
             actions: SOCIAL_ACTIONS,
         },
     ),
@@ -205,6 +246,25 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             official_docs: Some("https://learn.microsoft.com/linkedin/marketing/"),
             auth: &OAUTH2,
             actions: MARKETING_ACTIONS,
+        },
+    ),
+    // #4578 — LinkedIn Organic is separate from the ads-only LinkedIn Ads
+    // connector: member/page author discovery plus text/image/video posts via
+    // the versioned /rest/posts and initializeUpload APIs.
+    provider(
+        "linkedin_organic",
+        "LinkedIn Organic",
+        ProviderSpec {
+            category: Category::SocialMessaging,
+            strategy: Strategy::Integrate,
+            planned: false,
+            priority: Priority::Nice,
+            module: Some("botintegrations"),
+            official_docs: Some(
+                "https://learn.microsoft.com/linkedin/consumer/integrations/self-serve/share-on-linkedin",
+            ),
+            auth: &LINKEDIN_ORGANIC,
+            actions: LINKEDIN_ORGANIC_ACTIONS,
         },
     ),
     provider(

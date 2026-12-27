@@ -1,0 +1,8 @@
+{
+  "json": {
+    "errors": [
+      ["NO_LINKS", "that community doesn't allow links"]
+    ],
+    "data": null
+  }
+}

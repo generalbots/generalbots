@@ -1,0 +1,46 @@
+{
+  "account": {
+    "email": "fixture@example.invalid",
+    "companyName": "Fixture Company",
+    "plan": ["free"]
+  },
+  "messages_list": {
+    "count": 2,
+    "transactionalEmails": [
+      {
+        "uuid": "00000000-0000-4000-8000-000000000001",
+        "email": "buyer@example.invalid",
+        "subject": "Fixture message",
+        "event": "delivered"
+      },
+      {
+        "uuid": "00000000-0000-4000-8000-000000000002",
+        "email": "buyer2@example.invalid",
+        "subject": "Fixture message 2",
+        "event": "queued"
+      }
+    ]
+  },
+  "message_get": {
+    "uuid": "00000000-0000-4000-8000-000000000001",
+    "email": "buyer@example.invalid",
+    "subject": "Fixture message",
+    "event": "delivered",
+    "textContent": "Your fixture order is ready."
+  },
+  "domains_list": {
+    "domains": [
+      {
+        "domain_name": "example.invalid",
+        "authenticated": true,
+        "verified": true
+      }
+    ]
+  },
+  "message_send": {
+    "messageId": "<fixture-message@example.invalid>"
+  },
+  "domain_delete": {
+    "deleted": true
+  }
+}

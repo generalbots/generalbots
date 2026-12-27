@@ -154,8 +154,11 @@ pub fn registry() -> Vec<Arc<dyn ProviderAdapter>> {
         Arc::new(generic::GenericAdapter::new(&generic::social_messaging::ZOOM_SPEC)),
         Arc::new(generic::GenericAdapter::new(&generic::social_messaging::INTERCOM_SPEC)),
         Arc::new(generic::GenericAdapter::new(&generic::social_platforms::SLACK_SPEC)),
+        Arc::new(reddit::RedditAdapter),
         Arc::new(generic::GenericAdapter::new(&generic::social_platforms::REDDIT_SPEC)),
-        Arc::new(generic::GenericAdapter::new(&generic::social_platforms::MASTODON_SPEC)),
+        // MASTODON_SPEC declares the Mastodon action metadata; MastodonAdapter
+        // implements it with media upload/polling and status publishing.
+        Arc::new(mastodon::MastodonAdapter),
         Arc::new(generic::GenericAdapter::new(&generic::social_platforms::X_SPEC)),
         Arc::new(generic::GenericAdapter::new(&generic::social_platforms::PINTEREST_SPEC)),
         Arc::new(generic::GenericAdapter::new(&generic::social_platforms::SPOTIFY_SPEC)),
@@ -198,11 +201,16 @@ pub fn registry() -> Vec<Arc<dyn ProviderAdapter>> {
         Arc::new(instagram::InstagramAdapter),
         Arc::new(plain::PlainAdapter),
         Arc::new(ashby::AshbyAdapter),
+        Arc::new(mailjet::MailjetAdapter),
         Arc::new(bluesky::BlueskyAdapter),
+        Arc::new(linkedin_organic::LinkedInOrganicAdapter),
+        Arc::new(google_business_profile::GoogleBusinessProfileAdapter::default()),
         Arc::new(carriers::CarriersAdapter::ups()),
         Arc::new(carriers::CarriersAdapter::fedex()),
         Arc::new(monday::MondayAdapter),
         Arc::new(linear::LinearAdapter),
+        Arc::new(sendpulse::SendPulseAdapter::default()),
+        Arc::new(brevo::BrevoAdapter::default()),
     ]
 }
 /// Implemented action keys for `provider`, or an empty slice when the

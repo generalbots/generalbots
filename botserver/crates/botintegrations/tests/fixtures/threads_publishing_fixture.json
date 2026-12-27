@@ -1,0 +1,64 @@
+{
+  "provider": "threads",
+  "account": {
+    "id": "12345678901234567",
+    "username": "alice.threads"
+  },
+  "profile_response": {
+    "id": "12345678901234567",
+    "username": "alice.threads"
+  },
+  "text": {
+    "caption": "Fixture text post",
+    "idempotency_key": "fixture-threads-text",
+    "container_id": "container-text-4579",
+    "post_id": "post-text-4579",
+    "permalink": "https://www.threads.net/@alice.threads/post/post-text-4579",
+    "expected_form": {
+      "media_type": "TEXT",
+      "text": "Fixture text post"
+    }
+  },
+  "image": {
+    "caption": "Fixture image post",
+    "asset_url": "https://assets.invalid/threads-fixture.png",
+    "idempotency_key": "fixture-threads-image",
+    "container_id": "container-image-4579",
+    "post_id": "post-image-4579",
+    "permalink": "https://www.threads.net/@alice.threads/post/post-image-4579",
+    "status_response": {
+      "id": "container-image-4579",
+      "status": "FINISHED"
+    },
+    "expected_form": {
+      "media_type": "IMAGE",
+      "text": "Fixture image post",
+      "image_url": "https://assets.invalid/threads-fixture.png"
+    }
+  },
+  "video": {
+    "caption": "Fixture video post",
+    "asset_url": "https://assets.invalid/threads-fixture.mp4",
+    "idempotency_key": "fixture-threads-video",
+    "container_id": "container-video-4579",
+    "post_id": "post-video-4579",
+    "permalink": "https://www.threads.net/@alice.threads/post/post-video-4579",
+    "status_response": {
+      "id": "container-video-4579",
+      "status": "FINISHED"
+    },
+    "expected_form": {
+      "media_type": "VIDEO",
+      "text": "Fixture video post",
+      "video_url": "https://assets.invalid/threads-fixture.mp4"
+    }
+  },
+  "failure": {
+    "status_response": {
+      "id": "container-error-4579",
+      "status": "ERROR",
+      "error_message": "Fixture media processing failed"
+    },
+    "expected_error_fragment": "container processing failed"
+  }
+}
