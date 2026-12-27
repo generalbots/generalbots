@@ -113,11 +113,17 @@
         if (!(result.tracks || []).length) {
           throw new Error(t("jukebox-no-track", "The engine returned no track. Press retry."));
         }
+        var generatedTracks = result.tracks.map(function (track, index) {
+          return trackFromResult(track, pending, index);
+        });
+        if (generatedTracks.some(function (track) {
+          return !track || typeof track.path !== "string" || !track.path.trim();
+        })) {
+          throw new Error(t("jukebox-no-track", "The engine returned no track. Press retry."));
+        }
         state.pending = null;
         if (pending.genre !== state.genre) return;
-        (result.tracks || []).forEach(function (track, index) {
-          state.queue.push(trackFromResult(track, pending, index));
-        });
+        state.queue.push.apply(state.queue, generatedTracks);
         renderQueue();
         if (inFlight[jobKey] === flight) delete inFlight[jobKey];
         requests.drop(request);
