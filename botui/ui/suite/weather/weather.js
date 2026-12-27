@@ -289,6 +289,14 @@
       });
   }
 
+  function geocodeCity(city) {
+    const geoUrl = "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(city) + "&count=5&language=en&format=json";
+    return fetch(geoUrl).then(function (response) {
+      if (!response.ok) throw new Error("weather geocoding provider " + response.status);
+      return response.json();
+    });
+  }
+
   let discoverGeneration = 0;
   let lastData = null;
 
@@ -307,9 +315,7 @@
       .catch(function () {
         // Several places can share a name; ask for five and let the user pick
         // instead of guessing one and leaving cached figures under it (#3548).
-        const geoUrl = "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(label) + "&count=5&language=en&format=json";
-        return fetch(geoUrl)
-          .then(function (r) { return r.json(); })
+        return geocodeCity(label)
           .then(function (geo) {
             const hits = (geo && geo.results) || [];
             if (!hits.length) throw new Error("not found");
