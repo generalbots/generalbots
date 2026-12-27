@@ -54,12 +54,36 @@
       var raw = storage() && storage().getItem(key);
       var parsed = raw ? JSON.parse(raw) : [];
       if (Array.isArray(parsed)) {
-        entries = parsed.filter(function (entry) {
-          return entry && typeof entry.origin === "string" && typeof entry.fileId === "string" &&
-            typeof entry.path === "string" && typeof entry.conversation === "string";
-        }).slice(0, LIMIT);
+        entries = parsed.map(normalizeStoredEntry).filter(Boolean).slice(0, LIMIT);
       }
     } catch (e) { entries = []; }
+  }
+
+  function normalizeStoredEntry(entry) {
+    if (!entry || typeof entry.origin !== "string" || typeof entry.fileId !== "string" ||
+        typeof entry.path !== "string" || !entry.path.trim() || typeof entry.conversation !== "string") {
+      return null;
+    }
+    var path = entry.path.trim();
+    var timestamp = Number(entry.timestamp);
+    var zoom = Number(entry.zoom);
+    var scrollTop = Number(entry.scrollTop);
+    return Object.assign({}, entry, {
+      path: path,
+      name: typeof entry.name === "string" && entry.name ? entry.name : baseName(path),
+      location: typeof entry.location === "string" && entry.location ? entry.location : parentPath(path),
+      source: entry.conversation ? "chat" : "drive",
+      version: typeof entry.version === "string" ? entry.version : "",
+      available: entry.available !== false,
+      updated: entry.updated === true,
+      timestamp: Number.isFinite(timestamp) && timestamp >= 0 ? timestamp : 0,
+      zoom: Number.isFinite(zoom) && zoom > 0 ? zoom : 1,
+      fit: entry.fit !== false,
+      scrollTop: Number.isFinite(scrollTop) && scrollTop >= 0 ? scrollTop : 0,
+      files: Array.isArray(entry.files) ? entry.files.filter(function (file) {
+        return typeof file === "string" && !!file;
+      }).slice(0, 200) : []
+    });
   }
 
   function save() {
