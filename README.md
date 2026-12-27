@@ -57,25 +57,25 @@ Self-hosted, open source, and built in Rust. General Bots gives you 80 sovereign
 
 Each student picks **one primary area** (or a clearly scoped slice across two), proposes/claims a small issue, and closes a **sliced MVP** inside the platform as it exists today — the idea comes first, delivery is the consequence.
 
-### Team workflow — fork and pull request
+### Team workflow — direct repo access + pull requests
 
-We work as a large parallel team, so **all student contributions go through forks and pull requests** — do not request write access or push directly to `main`:
+We work as a large parallel team on the **canonical repository**. Students get direct collaborator access to `generalbots/generalbots` (no fork required) — this keeps SEO, CI, reviews and continuous integration on the same repository. Direct access still means **every change goes through a pull request; never push directly to `main`**.
 
-1. **Claim the work first.** Comment on [#4855](https://github.com/generalbots/generalbots/issues/4855) with your name, chosen path and the issue/slice you want. One student per issue; a mentor confirms the claim and adds `woc-6.0` plus the area label (`good first issue` where applicable).
-2. **Fork** `generalbots/generalbots` to your account and branch from `upstream/main`:
+1. **Request your repo invite by email.** Email the mentor **Rodrigo Rodriguez — me@rodrigorodriguez.com** with your **GitHub username**, the email linked to your GitHub account, your **chosen path** and the subject `WoC 6.0 repo invite`. Accept the collaborator invite before you start.
+2. **Claim the work first.** Comment on [#4855](https://github.com/generalbots/generalbots/issues/4855) with your name, chosen path and the issue/slice you want. One student per issue; a mentor confirms the claim and adds `woc-6.0` plus the area label (`good first issue` where applicable).
+3. **Clone the canonical repo** and create a topic branch from `origin/main`:
    ```bash
-   git clone https://github.com/<your-user>/generalbots.git
+   git clone https://github.com/generalbots/generalbots.git
    cd generalbots
-   git remote add upstream https://github.com/generalbots/generalbots.git
-   git fetch upstream
-   git checkout -b woc6/<area>-<short-name> upstream/main
+   git fetch origin
+   git checkout -b woc6/<area>-<short-name> origin/main
    ```
    Install dependencies with `./DEV-DEPENDENCIES.sh --user` and run the local stack with `./restart.sh --user`.
-3. **Open a draft PR early** to your fork's branch into `generalbots:main`; keep it **small and focused** (one issue/slice per PR), link the issue (`Refs #N` / `Fixes #N`) and fill the PR template.
-4. **Read [`AGENTS.md`](./AGENTS.md)** and follow it: no production `unwrap()`/`expect()`, no `#[allow()]` suppressions, no CDN assets, source files under 450 lines, localized strings in all 10 locale catalogs, tests for behavior changes, and documentation in the separate [BotBook](https://github.com/generalbots/botbook) repository (do not add scattered `.md` files here).
-5. **Verify before requesting review:** run focused tests/checks for your area, add screenshots for UI changes, run `git diff --check`, and confirm no secrets/PII are included. Never use `git add -A`; stage explicit paths only.
-6. **No direct pushes, no force-pushes, no closing issues without evidence.** A mentor reviews and merges; keep the issue open until verification passes.
-7. **Weekly update:** comment on your claimed issue every week:
+4. **Open a draft PR early** from your topic branch into `main` in `generalbots/generalbots`; keep it **small and focused** (one issue/slice per PR), link the issue (`Refs #N` / `Fixes #N`) and fill the PR template.
+5. **Read [`AGENTS.md`](./AGENTS.md)** and follow it: no production `unwrap()`/`expect()`, no `#[allow()]` suppressions, no CDN assets, source files under 450 lines, localized strings in all 10 locale catalogs, tests for behavior changes, and documentation in the separate [BotBook](https://github.com/generalbots/botbook) repository (do not add scattered `.md` files here).
+6. **Verify before requesting review:** run focused tests/checks for your area, add screenshots for UI changes, run `git diff --check`, and confirm no secrets/PII are included. Never use `git add -A`; stage explicit paths only.
+7. **No direct pushes to `main`, no force-pushes, no closing issues without evidence.** A mentor reviews and merges; keep the issue open until verification passes.
+8. **Weekly update:** comment on your claimed issue every week:
    ```md
    ### WoC 6.0 weekly update — <name> — <date>
    - Path / issue:
@@ -324,7 +324,7 @@ This is a single repository — there are no git submodules. Push to `origin` fo
 
 Read **[AGENTS.md](./AGENTS.md)** before opening a pull request. It carries the coding rules, security directives and testing workflow the project holds to: no `unwrap()`/`expect()` in production paths, no `#[allow()]` suppressions, no CDN assets, and files kept under 450 lines.
 
-**Winter of Code 6.0 students:** start at the pinned **[WoC 6.0 — START HERE (#4855)](https://github.com/generalbots/generalbots/issues/4855)**, pick an area/path, claim an issue and open a focused pull request from your fork. Use the pull request template and post the weekly update on your issue.
+**Winter of Code 6.0 students:** email **me@rodrigorodriguez.com** from the email linked to your GitHub account with your GitHub username and chosen path to receive direct collaborator access to `generalbots/generalbots` (no fork needed). Then start at the pinned **[WoC 6.0 — START HERE (#4855)](https://github.com/generalbots/generalbots/issues/4855)**, pick an area/path, claim an issue and open a focused pull request from a topic branch in this repository. Use the pull request template and post the weekly update on your issue.
 
 Before adding a `.md` file, search [BotBook](https://github.com/generalbots/botbook) for existing documentation.
 
