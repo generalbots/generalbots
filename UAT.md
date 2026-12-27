@@ -139,6 +139,21 @@ evidence when the deployed commit is ready.
   leave it open with the exact FAIL/GAP and continue the loop with the next
   issue. Do not wait for a perfect batch to advance the other lanes.
 
+## Sample data layers (#4662)
+
+The demo data has one common app package in `botsampledata`
+(`botserver/crates/botsampledata/src/branch/`) with the ten UAT verticals as
+overlays composed over it — no eleventh vertical for app coverage. `APP_LAYERS`
+classifies every registry app as `common`, `overlay`, `client_fixture` or
+`blocked`; `sampledata preview` separates common-pack rows from vertical-overlay
+rows; `sampledata enable --overlay <name|all>` composes overlays atomically and
+`sampledata disable --overlay <name>` removes only overlay ledger rows. Blocked
+surfaces (mail sends, campaigns, social posts, checkout/payments, automations,
+vault secrets, operator-owned connections/config, VM provisioning, live
+monitors and live external data) never write sample rows. Settings → Sample
+(#4244) keeps the ten industry/locale workday packs and their Drive files; see
+`botbook/src/07-user-interface/apps/sample.md` for the contract.
+
 ## Conventions
 
 | Token | Meaning |

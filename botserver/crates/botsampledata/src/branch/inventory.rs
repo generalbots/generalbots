@@ -1,11 +1,11 @@
-//! App inventory and pack plan for branch sample data (#3382).
+//! App inventory and pack plan for branch sample data (#3382, #4662).
 
 /// Support state of one registry app in the sample pack.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PackStatus {
-    /// A seed pack exists and is safe to enable.
+    /// A common pack exists and is safe to enable.
     Supported,
-    /// No pack exists yet; enabling does nothing for this app.
+    /// No database pack: static/client fixture or an operator-owned surface.
     Unsupported,
     /// Deliberately refused: real payments, mail, campaigns or outbound work.
     Blocked,
@@ -30,8 +30,8 @@ pub struct ModuleSpec {
     pub planned_rows: usize,
 }
 
-/// The packs implemented today. Keep the table list complete: `disable` uses
-/// the ledger, but `preview` and the guard tests use this inventory.
+/// The common app pack modules implemented today. Vertical overlays live in
+/// `overlays.rs` and never own tables; they compose over these modules.
 pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "pos",
@@ -42,26 +42,20 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "products",
         apps: &["products"],
-        tables: &[
-            "products",
-            "product_price_lists",
-            "product_prices",
-            "product_variations",
-            "product_stock",
-        ],
-        planned_rows: 12,
+        tables: &["products", "product_price_lists", "product_prices", "product_variations", "product_stock", "product_categories"],
+        planned_rows: 13,
     },
     ModuleSpec {
         name: "people",
         apps: &["people", "xrm"],
-        tables: &["xrm_contacts"],
-        planned_rows: 3,
+        tables: &["xrm_contacts", "xrm_leads", "xrm_activities"],
+        planned_rows: 5,
     },
     ModuleSpec {
         name: "calendar",
         apps: &["calendar"],
-        tables: &["calendars", "calendar_events"],
-        planned_rows: 3,
+        tables: &["calendars", "calendar_events", "calendar_resources", "calendar_event_attendees"],
+        planned_rows: 5,
     },
     ModuleSpec {
         name: "tickets",
@@ -72,12 +66,180 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "billing",
         apps: &["billing"],
-        tables: &["billing_invoices", "billing_invoice_items"],
+        tables: &["billing_invoices", "billing_invoice_items", "billing_quotes", "billing_quote_items"],
+        planned_rows: 5,
+    },
+    ModuleSpec {
+        name: "office",
+        apps: &["docs", "sheet", "slides", "paper", "drive"],
+        tables: &["drive_files", "drive_shares", "drive_starred"],
+        planned_rows: 6,
+    },
+    ModuleSpec {
+        name: "analytics",
+        apps: &["analytics"],
+        tables: &["dashboards", "dashboard_widgets", "dashboard_data_sources"],
         planned_rows: 3,
+    },
+    ModuleSpec {
+        name: "approvals",
+        apps: &["approvals"],
+        tables: &["approval_chains", "approval_requests"],
+        planned_rows: 2,
+    },
+    ModuleSpec {
+        name: "attendant",
+        apps: &["attendant", "handoff"],
+        tables: &["attendant_queues", "handoff_queue", "handoff_events"],
+        planned_rows: 3,
+    },
+    ModuleSpec {
+        name: "banking",
+        apps: &["banking"],
+        tables: &["bank_transactions", "banking_feed_accounts"],
+        planned_rows: 2,
+    },
+    ModuleSpec {
+        name: "tax",
+        apps: &["tax"],
+        tables: &["tax_calculations"],
+        planned_rows: 1,
+    },
+    ModuleSpec {
+        name: "kyc",
+        apps: &["kyc"],
+        tables: &["identity_profiles", "identity_kyc_workflows", "identity_kyc_decisions"],
+        planned_rows: 3,
+    },
+    ModuleSpec {
+        name: "fraud",
+        apps: &["fraud"],
+        tables: &["fraud_rules", "fraud_events"],
+        planned_rows: 2,
+    },
+    ModuleSpec {
+        name: "hr",
+        apps: &["hr", "timeclock"],
+        tables: &["hr_holidays", "hr_clock_entries"],
+        planned_rows: 2,
+    },
+    ModuleSpec {
+        name: "learn",
+        apps: &["learn"],
+        tables: &["learn_courses", "learn_lessons", "learn_user_progress"],
+        planned_rows: 3,
+    },
+    ModuleSpec {
+        name: "lists",
+        apps: &["lists"],
+        tables: &["marketing_lists", "marketing_contacts"],
+        planned_rows: 2,
+    },
+    ModuleSpec {
+        name: "projects",
+        apps: &["project", "plan"],
+        tables: &["projects", "project_tasks", "execution_plans"],
+        planned_rows: 3,
+    },
+    ModuleSpec {
+        name: "tasks",
+        apps: &["tasks"],
+        tables: &["tasks"],
+        planned_rows: 1,
+    },
+    ModuleSpec {
+        name: "workspace",
+        apps: &["workspace"],
+        tables: &["workspaces", "workspace_pages"],
+        planned_rows: 2,
+    },
+    ModuleSpec {
+        name: "translation",
+        apps: &["translation"],
+        tables: &["translation_glossaries", "translation_jobs", "translation_segments"],
+        planned_rows: 3,
+    },
+    ModuleSpec {
+        name: "meet",
+        apps: &["meet", "minutes"],
+        tables: &["meeting_rooms", "meet_minutes", "minutes_actions"],
+        planned_rows: 3,
+    },
+    ModuleSpec {
+        name: "canvas",
+        apps: &["canvas", "designer"],
+        tables: &["canvases", "canvas_elements"],
+        planned_rows: 2,
+    },
+    ModuleSpec {
+        name: "memory",
+        apps: &["memory"],
+        tables: &["bot_memory_extended"],
+        planned_rows: 1,
+    },
+    ModuleSpec {
+        name: "monitoring",
+        apps: &["monitoring"],
+        tables: &["monitoring_cameras", "monitoring_alert_rules"],
+        planned_rows: 2,
+    },
+    ModuleSpec {
+        name: "vision",
+        apps: &["vision"],
+        tables: &["monitoring_events"],
+        planned_rows: 1,
+    },
+    ModuleSpec {
+        name: "integrations",
+        apps: &["integrations"],
+        tables: &["integration_connections"],
+        planned_rows: 1,
+    },
+    ModuleSpec {
+        name: "research",
+        apps: &["research"],
+        tables: &["research_projects", "research_findings"],
+        planned_rows: 2,
+    },
+    ModuleSpec {
+        name: "notes",
+        apps: &["notes", "notepad"],
+        tables: &["app_notes"],
+        planned_rows: 1,
+    },
+    ModuleSpec {
+        name: "goals",
+        apps: &["goals"],
+        tables: &["okr_objectives", "okr_key_results"],
+        planned_rows: 2,
+    },
+    ModuleSpec {
+        name: "media",
+        apps: &["player", "jukebox"],
+        tables: &["player_playlists", "player_playlist_items", "player_playback_events"],
+        planned_rows: 3,
+    },
+    ModuleSpec {
+        name: "video",
+        apps: &["video"],
+        tables: &["video_projects"],
+        planned_rows: 1,
+    },
+    ModuleSpec {
+        name: "retail",
+        apps: &["retail"],
+        tables: &["retail_branches", "retail_promotions"],
+        planned_rows: 2,
+    },
+    ModuleSpec {
+        name: "database",
+        apps: &["database"],
+        tables: &["database_saved_queries"],
+        planned_rows: 1,
     },
 ];
 
-/// The pack that owns an app, if any.
+/// The common pack module that owns an app, if any.
 pub fn module_for(app: &str) -> Option<&'static ModuleSpec> {
     MODULES.iter().find(|module| module.apps.contains(&app))
 }
@@ -96,191 +258,76 @@ macro_rules! pack {
 /// Every registry app, whether a pack exists. A missing row here is a bug:
 /// `preview` cannot claim to inventory the suite without it.
 pub const APP_INVENTORY: &[AppPack] = &[
-    pack!("about", "", Unsupported, "static page: nothing to seed"),
-    pack!("analytics", "", Unsupported, "dashboards read other packs"),
-    pack!(
-        "approvals",
-        "",
-        Unsupported,
-        "workflow approvals are user-owned"
-    ),
-    pack!(
-        "attendant",
-        "",
-        Unsupported,
-        "no branch-scoped queue pack yet"
-    ),
-    pack!(
-        "automations",
-        "",
-        Blocked,
-        "outbound automations are never started"
-    ),
-    pack!(
-        "banking",
-        "",
-        Unsupported,
-        "financial accounts are real data"
-    ),
-    pack!(
-        "billing",
-        "billing",
-        Supported,
-        "draft invoices only; no payment rows"
-    ),
-    pack!("browser", "", Unsupported, "no branch-scoped browser state"),
+    pack!("about", "", Unsupported, "static page: client fixture only"),
+    pack!("analytics", "analytics", Supported, "sample dashboard, widget and data source"),
+    pack!("approvals", "approvals", Supported, "sample approval chain and pending request"),
+    pack!("attendant", "attendant", Supported, "sample queue and handoff case"),
+    pack!("automations", "", Blocked, "outbound automations are never started"),
+    pack!("banking", "banking", Supported, "sample bank account and transactions; no payment capture"),
+    pack!("billing", "billing", Supported, "draft invoices and quotes only; no payment rows"),
+    pack!("browser", "", Unsupported, "client-only browser state: client fixture"),
     pack!("calculator", "", Unsupported, "pure client-side state"),
-    pack!(
-        "calendar",
-        "calendar",
-        Supported,
-        "sample calendar and events"
-    ),
+    pack!("calendar", "calendar", Supported, "sample calendar, events, resource and attendee"),
     pack!("campaigns", "", Blocked, "campaigns send real messages"),
-    pack!(
-        "canvas",
-        "",
-        Unsupported,
-        "no branch-scoped canvas pack yet"
-    ),
-    pack!(
-        "chat",
-        "",
-        Unsupported,
-        "chat is user conversation, never demo"
-    ),
+    pack!("canvas", "canvas", Supported, "sample canvas and element"),
+    pack!("chat", "", Unsupported, "chat is user conversation: client fixture only"),
     pack!("clock", "", Unsupported, "pure client-side clock"),
-    pack!(
-        "database",
-        "",
-        Unsupported,
-        "no branch-scoped saved queries"
-    ),
-    pack!(
-        "designer",
-        "",
-        Unsupported,
-        "no branch-scoped designer pack"
-    ),
-    pack!("desktop", "", Unsupported, "shell: nothing to seed"),
-    pack!("docs", "", Unsupported, "documents are user-owned"),
-    pack!("drive", "", Unsupported, "files are user-owned"),
-    pack!("editor", "", Unsupported, "editor buffers are user-owned"),
-    pack!("events", "", Unsupported, "no branch-scoped event pack yet"),
-    pack!("fraud", "", Unsupported, "no branch-scoped fraud pack yet"),
-    pack!("goals", "", Unsupported, "goals are user-owned"),
-    pack!(
-        "handoff",
-        "",
-        Unsupported,
-        "no branch-scoped handoff pack yet"
-    ),
-    pack!("hr", "", Unsupported, "people records are real data"),
-    pack!(
-        "integrations",
-        "",
-        Unsupported,
-        "connections hold real credentials"
-    ),
-    pack!("jukebox", "", Unsupported, "pure client-side media"),
-    pack!("kyc", "", Unsupported, "identity data must be real"),
-    pack!("learn", "", Unsupported, "no branch-scoped course pack yet"),
-    pack!("lists", "", Unsupported, "no branch-scoped list pack yet"),
-    pack!(
-        "mail",
-        "",
-        Blocked,
-        "sample data never sends or queues mail"
-    ),
-    pack!("meet", "", Unsupported, "no branch-scoped meeting pack yet"),
-    pack!("memory", "", Unsupported, "agent memory is user-owned"),
-    pack!(
-        "migration",
-        "",
-        Unsupported,
-        "migration jobs are operator-owned"
-    ),
-    pack!(
-        "minutes",
-        "",
-        Unsupported,
-        "no branch-scoped minutes pack yet"
-    ),
-    pack!(
-        "monitoring",
-        "",
-        Unsupported,
-        "monitoring reflects the real service"
-    ),
-    pack!("notepad", "", Unsupported, "notes are user-owned"),
-    pack!("notes", "", Unsupported, "notes are user-owned"),
-    pack!("o365", "", Unsupported, "connected account data"),
-    pack!("paper", "", Unsupported, "documents are user-owned"),
+    pack!("database", "database", Supported, "sample saved query"),
+    pack!("designer", "canvas", Supported, "sample designer dialog on the sample canvas"),
+    pack!("desktop", "", Unsupported, "shell: client fixture only"),
+    pack!("docs", "office", Supported, "sample Drive document metadata and share"),
+    pack!("drive", "office", Supported, "sample Drive folder, file, share and star rows"),
+    pack!("editor", "", Unsupported, "editor buffers are user-owned: client fixture"),
+    pack!("events", "", Blocked, "admin event stream reflects real runtime events"),
+    pack!("fraud", "fraud", Supported, "sample fraud rule and flagged event"),
+    pack!("goals", "goals", Supported, "sample objective and key result"),
+    pack!("handoff", "attendant", Supported, "sample handoff queue item and event"),
+    pack!("hr", "hr", Supported, "sample holiday and attendance rows"),
+    pack!("integrations", "integrations", Supported, "disabled sample connector without credentials"),
+    pack!("jukebox", "media", Supported, "sample completed audio playlist item"),
+    pack!("kyc", "kyc", Supported, "synthetic KYC profile, workflow and decision; no real evidence"),
+    pack!("learn", "learn", Supported, "sample course, lesson and progress"),
+    pack!("lists", "lists", Supported, "sample marketing list and contact"),
+    pack!("mail", "", Blocked, "sample data never sends or queues mail"),
+    pack!("meet", "meet", Supported, "sample meeting room and minutes"),
+    pack!("memory", "memory", Supported, "sample bot memory row"),
+    pack!("migration", "", Blocked, "migration jobs are operator-owned"),
+    pack!("minutes", "meet", Supported, "sample minutes and action item"),
+    pack!("monitoring", "monitoring", Supported, "sample camera and alert rule"),
+    pack!("notepad", "notes", Supported, "sample sticky note"),
+    pack!("notes", "notes", Supported, "sample note"),
+    pack!("o365", "", Blocked, "connected account data is operator-owned"),
+    pack!("paper", "office", Supported, "sample paper document metadata in Drive"),
     pack!("people", "people", Supported, "sample customer contacts"),
-    pack!("photos", "", Unsupported, "media is user-owned"),
-    pack!("plan", "", Unsupported, "plans are user-owned"),
-    pack!("player", "", Unsupported, "pure client-side media"),
-    pack!(
-        "plugins",
-        "",
-        Unsupported,
-        "installed plugins are operator-owned"
-    ),
-    pack!(
-        "pos",
-        "pos",
-        Supported,
-        "sample products, orders and a return"
-    ),
-    pack!("preview", "", Unsupported, "shell: nothing to seed"),
-    pack!(
-        "products",
-        "products",
-        Supported,
-        "sample catalog, prices and stock"
-    ),
-    pack!(
-        "project",
-        "",
-        Unsupported,
-        "no branch-scoped project pack yet"
-    ),
-    pack!("recycle", "", Unsupported, "reflects deleted real rows"),
-    pack!("research", "", Unsupported, "hidden app: not advertised"),
-    pack!(
-        "retail",
-        "",
-        Unsupported,
-        "no branch-scoped retail pack yet"
-    ),
-    pack!(
-        "settings",
-        "",
-        Unsupported,
-        "configuration is operator-owned"
-    ),
-    pack!("sheet", "", Unsupported, "spreadsheets are user-owned"),
-    pack!("slides", "", Unsupported, "presentations are user-owned"),
-    pack!("social", "", Unsupported, "posts are outbound messages"),
+    pack!("photos", "", Unsupported, "media files are user-owned: client fixture"),
+    pack!("plan", "projects", Supported, "sample plan snapshot and execution plan"),
+    pack!("player", "media", Supported, "sample playlist, item and playback event"),
+    pack!("plugins", "", Blocked, "installed plugins are operator-owned"),
+    pack!("pos", "pos", Supported, "sample products, orders and a return"),
+    pack!("preview", "", Unsupported, "shell preview: client fixture only"),
+    pack!("products", "products", Supported, "sample catalog, categories, prices and stock"),
+    pack!("project", "projects", Supported, "sample project and project task"),
+    pack!("recycle", "", Unsupported, "reflects real deleted rows: client fixture"),
+    pack!("research", "research", Supported, "sample research project and finding"),
+    pack!("retail", "retail", Supported, "sample retail branch and promotion"),
+    pack!("settings", "", Blocked, "configuration is operator-owned"),
+    pack!("sheet", "office", Supported, "sample Drive workbook metadata and share"),
+    pack!("slides", "office", Supported, "sample Drive deck metadata and share"),
+    pack!("social", "", Blocked, "social posts are outbound messages"),
     pack!("store", "", Blocked, "checkout can charge a real payment"),
-    pack!("tasks", "", Unsupported, "tasks are not branch-scoped"),
-    pack!("tax", "", Unsupported, "fiscal documents are real data"),
-    pack!("templates", "", Unsupported, "templates are tenant-owned"),
-    pack!("terminal", "", Unsupported, "shell: nothing to seed"),
+    pack!("tasks", "tasks", Supported, "sample task"),
+    pack!("tax", "tax", Supported, "sample tax calculation"),
+    pack!("templates", "", Blocked, "templates are tenant-owned"),
+    pack!("terminal", "", Unsupported, "terminal sessions are client state"),
     pack!("tickets", "tickets", Supported, "sample support tickets"),
-    pack!("timeclock", "", Unsupported, "time entries are real data"),
+    pack!("timeclock", "hr", Supported, "sample time clock entry"),
     pack!("timer", "", Unsupported, "pure client-side timer"),
-    pack!(
-        "translation",
-        "",
-        Unsupported,
-        "catalogues are shipped assets"
-    ),
-    pack!("vault", "", Unsupported, "secrets are never sample data"),
-    pack!("vibe", "", Unsupported, "projects raise real VMs"),
-    pack!("video", "", Unsupported, "media is user-owned"),
-    pack!("vision", "", Unsupported, "models work on real media"),
-    pack!("weather", "", Unsupported, "live external data"),
-    pack!("workspace", "", Unsupported, "pages are user-owned"),
-    pack!("xrm", "people", Supported, "sample customer contacts"),
+    pack!("translation", "translation", Supported, "sample glossary, job and segment"),
+    pack!("vault", "", Blocked, "secrets are never sample data"),
+    pack!("vibe", "", Blocked, "projects raise real VMs"),
+    pack!("video", "video", Supported, "sample video project"),
+    pack!("vision", "vision", Supported, "sample vision evidence event"),
+    pack!("weather", "", Blocked, "live external data; no sample rows"),
+    pack!("workspace", "workspace", Supported, "sample workspace page and comment"),
+    pack!("xrm", "people", Supported, "sample customer contacts, lead and activity"),
 ];

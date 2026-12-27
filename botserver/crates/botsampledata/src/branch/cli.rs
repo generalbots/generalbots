@@ -4,12 +4,13 @@ use diesel::prelude::*;
 use uuid::Uuid;
 
 const USAGE: &str = "usage: botserver sampledata <preview|enable|disable|status> \
-[--branch <uuid>] [--actor <name>] [--yes] [--force]";
+[--branch <uuid>] [--actor <name>] [--overlay <name|all>]... [--yes] [--force]";
 
 struct Options {
     command: String,
     branch_id: Uuid,
     actor: String,
+    overlays: Vec<String>,
     yes: bool,
     force: bool,
 }
@@ -19,6 +20,7 @@ fn parse(args: &[String]) -> Result<Options, String> {
         command: "status".to_string(),
         branch_id: SAMPLE_BRANCH_ID,
         actor: "cli".to_string(),
+        overlays: Vec::new(),
         yes: false,
         force: false,
     };
@@ -31,6 +33,15 @@ fn parse(args: &[String]) -> Result<Options, String> {
                     .ok_or_else(|| "--branch needs a UUID".to_string())?;
                 options.branch_id = Uuid::parse_str(value)
                     .map_err(|_| format!("invalid --branch UUID {value:?}"))?;
+                index += 2;
+            }
+            "--overlay" => {
+                let value = args
+                    .get(index + 1)
+                    .ok_or_else(|| format!("--overlay needs a name or all: {}", overlay_names()))?;
+                for name in value.split(',').map(str::trim).filter(|name| !name.is_empty()) {
+                    options.overlays.push(name.to_string());
+                }
                 index += 2;
             }
             "--actor" => {
@@ -111,6 +122,7 @@ fn preview(conn: &mut PgConnection, options: &Options) -> i32 {
     println!("{BANNER}");
     println!("branch: {}", scope.branch_id);
     println!();
+    println!("Common app pack (industry-neutral baseline):");
     println!(
         "{:<12} {:>6} {:>8}  {}",
         "module", "rows", "planned", "tables"
@@ -131,6 +143,27 @@ fn preview(conn: &mut PgConnection, options: &Options) -> i32 {
         );
     }
     println!();
+    println!("UAT vertical overlays (delta rows composed over the common pack):");
+    println!(
+        "{:<24} {:>6} {:>8}  {}",
+        "overlay", "rows", "planned", "tables"
+    );
+    for overlay in OVERLAYS {
+        let rows = report
+            .counts
+            .iter()
+            .find(|(name, _)| name == overlay.ledger_module)
+            .map(|(_, count)| *count)
+            .unwrap_or(0);
+        println!(
+            "{:<24} {:>6} {:>8}  {}",
+            overlay.name,
+            rows,
+            overlay.planned_rows,
+            overlay.tables.join(", ")
+        );
+    }
+    println!();
     println!("Unsupported apps are listed, not silently ignored:");
     for pack in APP_INVENTORY {
         match pack.status {
@@ -139,12 +172,17 @@ fn preview(conn: &mut PgConnection, options: &Options) -> i32 {
                 "  blocked      {:<16} {} ({})",
                 pack.app, pack.reason, "no sample row is ever written"
             ),
-            PackStatus::Unsupported => println!("  unsupported  {:<16} {}", pack.app, pack.reason),
+            PackStatus::Unsupported => {
+                let layer = classification_for(pack.app)
+                    .map(|entry| entry.layer.label())
+                    .unwrap_or("client_fixture");
+                println!("  unsupported  {:<16} {:<16} {}", pack.app, layer, pack.reason);
+            }
         }
     }
     println!();
     println!(
-        "Enable with: botserver sampledata enable --branch {} --yes",
+        "Enable with: botserver sampledata enable --branch {} --yes [--overlay all]",
         scope.branch_id
     );
     0
@@ -167,13 +205,24 @@ fn enable(conn: &mut PgConnection, options: &Options) -> i32 {
             return 1;
         }
     };
-    let report = match super::seed::enable(conn, &scope, &options.actor) {
+    let mut report = match super::seed::enable(conn, &scope, &options.actor) {
         Ok(report) => report,
         Err(error) => {
             eprintln!("sampledata: enable failed: {error}");
             return 1;
         }
     };
+    let requested = requested_overlays(&options);
+    for name in requested {
+        match super::overlays::enable_overlay(conn, &scope, &name, &options.actor) {
+            Ok(rows) => report
+                .enabled
+                .push((format!("overlay:{name}"), rows)),
+            Err(error) => report
+                .skipped
+                .push((format!("overlay:{name}"), error)),
+        }
+    }
     println!("{BANNER}");
     println!(
         "enabled run {} on branch {} by {}",
@@ -197,11 +246,40 @@ fn enable(conn: &mut PgConnection, options: &Options) -> i32 {
 }
 
 fn disable(conn: &mut PgConnection, options: &Options) -> i32 {
-    let report = match super::store::purge(conn, options.branch_id, options.force, &options.actor) {
-        Ok(report) => report,
-        Err(error) => {
-            eprintln!("sampledata: disable failed: {error}");
-            return 1;
+    let requested = requested_overlays(options);
+    let report = if requested.is_empty() {
+        match super::store::purge(conn, options.branch_id, options.force, &options.actor) {
+            Ok(report) => report,
+            Err(error) => {
+                eprintln!("sampledata: disable failed: {error}");
+                return 1;
+            }
+        }
+    } else {
+        let mut removed = 0usize;
+        let mut skipped = Vec::new();
+        for name in requested {
+            match super::overlays::disable_overlay(
+                conn,
+                options.branch_id,
+                &name,
+                options.force,
+                &options.actor,
+            ) {
+                Ok(item) => {
+                    removed += item.removed;
+                    skipped.extend(item.skipped);
+                }
+                Err(error) => {
+                    eprintln!("sampledata: disable overlay {name} failed: {error}");
+                    return 1;
+                }
+            }
+        }
+        super::PurgeReport {
+            removed,
+            skipped,
+            run_id: super::run_id(options.branch_id),
         }
     };
     println!(
@@ -250,4 +328,20 @@ fn status(conn: &mut PgConnection, options: &Options) -> i32 {
         println!("  {module:<12} {count} row(s)");
     }
     0
+}
+
+fn requested_overlays(options: &Options) -> Vec<String> {
+    let mut names = Vec::new();
+    for raw in &options.overlays {
+        if raw == "all" {
+            for overlay in OVERLAYS {
+                if !names.iter().any(|name| name == overlay.name) {
+                    names.push(overlay.name.to_string());
+                }
+            }
+        } else if !names.contains(raw) {
+            names.push(raw.clone());
+        }
+    }
+    names
 }

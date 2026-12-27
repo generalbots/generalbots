@@ -65,7 +65,9 @@ claiming the change was saved.
 
 **Settings › Sample** starts a private training company for the signed-in
 person. Opening, searching and previewing the ten industry templates writes
-nothing; the default is off. Choose **Full workday** (all available groups) or
+nothing; the default is off. The branch-scoped common app pack and the ten UAT
+vertical overlays it composes with are described in
+[Sample Data](./sample.md). Choose **Full workday** (all available groups) or
 **Customize** to adjust individual switches, preview the selection, then choose
 **Start workday**. Applying verifies the selected company/locale pack from the
 fixed `raw.githubusercontent.com/generalbots/botsampledocs/main/` catalog

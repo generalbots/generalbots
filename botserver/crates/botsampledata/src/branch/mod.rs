@@ -14,9 +14,19 @@
 //! automations and checkout/payment surfaces) are deliberately refused.
 
 pub mod cli;
+mod common;
+mod layers;
+mod overlays;
 mod pos_pack;
 mod seed;
 mod store;
+
+#[cfg(test)]
+#[path = "tests.rs"]
+mod tests;
+
+#[cfg(test)]
+mod overlay_tests;
 
 #[cfg(test)]
 #[path = "tests.rs"]
@@ -41,6 +51,11 @@ pub const BANNER: &str =
 
 mod inventory;
 pub use inventory::{module_for, AppPack, ModuleSpec, PackStatus, APP_INVENTORY, MODULES};
+pub use layers::{classification_for, AppClassification, PackLayer, APP_LAYERS};
+pub use overlays::{
+    disable_overlay, enable_overlay, is_overlay_module, overlay_for, overlay_names, LocalizedLabel,
+    OverlaySpec, OVERLAYS,
+};
 pub use pos_pack::{disable_module, enable_module};
 pub use seed::EnableReport;
 pub use store::PurgeReport;
