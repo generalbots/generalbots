@@ -353,3 +353,84 @@ fn disposable_email_domains_and_attempt_limits_are_enforced() {
         Some(SignupStatus::AwaitingVerification)
     );
 }
+
+#[test]
+fn capacity_fixture_counts_fallback_free_organizations_and_trials() {
+    let fixture = include_str!("../../fixtures/signup_quota_4653.json");
+    let rows: Vec<CapacityPlanRow> =
+        serde_json::from_str(fixture).expect("valid signup quota fixture");
+    let counts = summarize_capacity_plan_rows(&rows);
+    assert_eq!(counts.free_accounts, 27, "14 active Free + 13 fallback Free");
+    assert_eq!(counts.shared_accounts, 2, "two Standard trial organizations");
+    let duplicate = CapacityPlanRow {
+        org_id: rows[0].org_id,
+        plan_key: Some("free".to_string()),
+        status: Some("active".to_string()),
+    };
+    let mut with_duplicate = rows.clone();
+    with_duplicate.push(duplicate);
+    assert_eq!(summarize_capacity_plan_rows(&with_duplicate), counts);
+}
+
+#[test]
+fn signup_capacity_and_cleanup_sources_keep_the_hardening_wired() {
+    let allocation = include_str!("allocation.rs");
+    assert!(allocation.contains("FROM organizations o"));
+    assert!(allocation.contains("NOT EXISTS"));
+    assert!(allocation.contains("COALESCE(br.plan_key"));
+    let cleanup = include_str!("cleanup.rs");
+    assert!(cleanup.contains("directory_identity_owned = false"));
+    assert!(cleanup.contains("directory_cleanup_candidates"));
+    assert!(cleanup.contains("sweep_unverified_signup_cleanup"));
+    let directory = include_str!("directory.rs");
+    assert!(directory.contains("StatusCode::NOT_FOUND"));
+    let api = include_str!("../api/signup_resume.rs");
+    assert!(api.contains("spawn_directory_cleanup_if_due"));
+    assert!(api.contains("cleanup_directory_identity_for_attempt"));
+    let signup = include_str!("../api/signup.rs");
+    assert!(signup.contains("chosen_plan == \"shared\""));
+    assert!(signup.contains("trial_requires_checkout"));
+}
+
+#[test]
+fn unverified_directory_cleanup_requires_expired_or_cancelled_owned_identity() {
+    let now = Utc::now();
+    let future = now + chrono::Duration::hours(1);
+    let past = now - chrono::Duration::seconds(1);
+    assert!(unverified_directory_cleanup_due(
+        VerificationState::Unverified,
+        true,
+        Some("dir-owned"),
+        SignupStatus::AwaitingVerification,
+        None,
+        past,
+        now
+    ));
+    assert!(unverified_directory_cleanup_due(
+        VerificationState::Unknown,
+        true,
+        Some("dir-owned"),
+        SignupStatus::Cancelled,
+        Some(now),
+        future,
+        now
+    ));
+    assert!(!unverified_directory_cleanup_due(
+        VerificationState::Unverified,
+        true,
+        Some("dir-owned"),
+        SignupStatus::AwaitingVerification,
+        None,
+        future,
+        now
+    ));
+    assert!(!unverified_directory_cleanup_due(
+        VerificationState::Verified,
+        true,
+        Some("dir-owned"),
+        SignupStatus::Expired,
+        None,
+        past,
+        now
+    ));
+}
