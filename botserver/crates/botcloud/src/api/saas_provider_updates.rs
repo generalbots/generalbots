@@ -4,15 +4,16 @@ use super::*;
 
 use botbilling::commercial::{CommercialRefusal, CommercialRefusalCode, ProviderStatus};
 use crate::saas_provider_policy::{
-    audit_details, impact_preview, validate_branch_membership, validate_default_change_for_status,
-    validate_seller_not_upstream, validate_update, FieldDiff, ProviderRecord,
-    ProviderUpdateInput, UpdateDecision,
+    audit_details, impact_preview, requires_impact_confirmation, validate_branch_membership,
+    validate_default_change_for_status, validate_impact_action, validate_seller_not_upstream,
+    validate_update, FieldDiff, ProviderRecord, ProviderUpdateInput, UpdateDecision,
 };
 
 use super::saas_provider_db::{
     api_error, conflict_error, internal_error, load_impact_counts, load_snapshot,
     provider_installation_id, record_provider_audit, require_platform_admin,
 };
+use super::saas_provider_offer_db::load_provider_offers;
 use super::saas_providers::{
     parse_status, provider_json, TransferSaasProviderBody, UpdateSaasProviderBody,
 };
@@ -64,12 +65,20 @@ pub(crate) async fn update_saas_provider(
         reason: body.reason.clone(),
         customer_disposition: body.customer_disposition.clone(),
     };
-    if matches!(requested_status, Some(ProviderStatus::Paused | ProviderStatus::Retired))
-        && body.confirm_impact != Some(true)
-    {
+    let decision = validate_update(&current, &input, &snapshot).map_err(api_error)?;
+    let validated = match decision {
+        UpdateDecision::Stale { current_revision, current, diff } => {
+            return Err(stale_provider_response(current_revision, current, diff));
+        }
+        UpdateDecision::Apply(validated) => validated,
+    };
+    if requires_impact_confirmation(
+        current.status,
+        validated.status,
+        body.confirm_impact == Some(true),
+    ) {
         let counts = load_impact_counts(&mut conn, installation_id, provider_id)?;
-        let action = requested_status.map(ProviderStatus::as_str).unwrap_or("pause");
-        let preview = impact_preview(&current, action, &counts);
+        let preview = impact_preview(&current, validated.status.as_str(), &counts);
         return Err((
             StatusCode::CONFLICT,
             serde_json::json!({
@@ -80,13 +89,6 @@ pub(crate) async fn update_saas_provider(
             .to_string(),
         ));
     }
-    let decision = validate_update(&current, &input, &snapshot).map_err(api_error)?;
-    let validated = match decision {
-        UpdateDecision::Stale { current_revision, current, diff } => {
-            return Err(stale_provider_response(current_revision, current, diff));
-        }
-        UpdateDecision::Apply(validated) => validated,
-    };
     if validated.set_default == Some(true) {
         validate_default_change_for_status(
             &snapshot,
@@ -204,12 +206,13 @@ pub(crate) async fn update_saas_provider(
         &details,
     );
     let updated_snapshot = load_snapshot(&mut conn, installation_id)?;
+    let offers = load_provider_offers(&mut conn, installation_id)?;
     let record = updated_snapshot
         .provider(provider_id)
         .ok_or_else(|| internal_error("Provider reload", "updated provider missing"))?;
     let mut response = serde_json::json!({
         "status": "updated",
-        "provider": provider_json(&updated_snapshot, record),
+        "provider": provider_json(&updated_snapshot, record, &offers),
     });
     if matches!(validated.status, ProviderStatus::Paused | ProviderStatus::Retired) {
         let counts = load_impact_counts(&mut conn, installation_id, provider_id)?;
@@ -313,12 +316,13 @@ pub(crate) async fn transfer_saas_provider(
         &details,
     );
     let updated_snapshot = load_snapshot(&mut conn, installation_id)?;
+    let offers = load_provider_offers(&mut conn, installation_id)?;
     let record = updated_snapshot
         .provider(provider_id)
         .ok_or_else(|| internal_error("Provider reload", "transferred provider missing"))?;
     Ok(Json(serde_json::json!({
         "status": "transferred",
-        "provider": provider_json(&updated_snapshot, record),
+        "provider": provider_json(&updated_snapshot, record, &offers),
     })))
 }
 
@@ -337,9 +341,10 @@ pub(crate) async fn preview_saas_provider_impact(
     let record = snapshot.provider(provider_id).ok_or_else(|| {
         (StatusCode::NOT_FOUND, serde_json::json!({"error":"not_found"}).to_string())
     })?;
-    let action = params.get("action").map(String::as_str).unwrap_or("pause");
+    let action = validate_impact_action(params.get("action").map(String::as_str))
+        .map_err(api_error)?;
     let counts = load_impact_counts(&mut conn, installation_id, provider_id)?;
     Ok(Json(serde_json::json!({
-        "impact_preview": impact_preview(record, action, &counts),
+        "impact_preview": impact_preview(record, &action, &counts),
     })))
 }

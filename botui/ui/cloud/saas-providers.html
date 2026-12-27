@@ -149,15 +149,16 @@
           <details>
             <summary data-i18n="cloud-saas-transfer-title">Transfer operating organization</summary>
             <p class="seller-hint" data-i18n="cloud-saas-transfer-hint">Changing the operating organization requires a separate audited transfer.</p>
+            <div class="seller-field">
+              <label for="transfer-org-find" data-i18n="cloud-saas-transfer-find">Find target organization</label>
+              <input id="transfer-org-find" type="search" autocomplete="off" placeholder="Search organization or branch" data-i18n-placeholder="cloud-saas-find-org-placeholder">
+            </div>
+            <div id="transfer-orgs" role="region" aria-labelledby="transfer-eligible-title" aria-live="polite">
+              <h3 id="transfer-eligible-title" data-i18n="cloud-saas-transfer-eligible">Eligible target organizations</h3>
+            </div>
+            <input type="hidden" id="transfer-org-id">
+            <input type="hidden" id="transfer-branch-id">
             <div class="seller-grid">
-              <div class="seller-field">
-                <label for="transfer-org-id" data-i18n="cloud-saas-transfer-org">Target organization ID</label>
-                <input id="transfer-org-id" type="text" autocomplete="off">
-              </div>
-              <div class="seller-field">
-                <label for="transfer-branch-id" data-i18n="cloud-saas-transfer-branch">Target commercial branch ID</label>
-                <input id="transfer-branch-id" type="text" autocomplete="off">
-              </div>
               <div class="seller-field">
                 <label for="transfer-reason" data-i18n="cloud-saas-transfer-reason">Transfer reason</label>
                 <input id="transfer-reason" type="text" autocomplete="off">
@@ -172,7 +173,8 @@
     </section>
   </main>
   <script src="/cloud/js/gb-shared.js"></script>
-  <script src="/cloud/js/cloud-saas-providers.js?v=1"></script>
+  <script src="/cloud/js/cloud-saas-providers-render.js?v=1"></script>
+  <script src="/cloud/js/cloud-saas-providers.js?v=2"></script>
   <script src="/cloud/js/cloud.js?v=20260801-2"></script>
 </body>
 </html>

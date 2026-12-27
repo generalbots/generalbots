@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var API = '/api/cloud/admin/saas-providers';
-  var state = { providers: [], installationId: null, selected: null, previewAction: null, branchOrg: null, branchId: null };
+  var state = { providers: [], installationId: null, selected: null, previewAction: null, branchOrg: null, branchId: null, transferOrg: null, transferBranch: null };
 
   function t(key, fallback) {
     var text = typeof window.gbT === 'function' ? window.gbT(key, fallback) : fallback;
@@ -15,6 +15,8 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
     });
   }
+  var Render = (typeof window !== 'undefined' && window.GBSaasProviderRender) || null;
+  function renderHelpers() { return { t: t, esc: esc }; }
   function status(message, tone) {
     var node = el('saas-status');
     if (!node) return;
@@ -80,40 +82,19 @@
   }
   function renderProviders() {
     var list = el('provider-list');
-    if (!list) return;
-    if (!state.providers.length) {
-      list.innerHTML = '<p class="seller-hint">' + esc(t('cloud-saas-empty', 'No SaaS providers registered on this installation yet.')) + '</p>';
-      return;
-    }
-    list.innerHTML = state.providers.map(function (p) {
-      var domains = (p.verified_domains || []).length ? p.verified_domains.join(', ') : t('cloud-saas-no-domain', 'None');
-      var readyKey = p.offer_ready ? 'cloud-saas-ready' : 'cloud-saas-not-ready';
-      var readyText = p.offer_ready ? t('cloud-saas-ready', 'Offer ready') : t('cloud-saas-not-ready', 'Offer not ready');
-      return '<article class="provider-item" role="listitem" data-provider-id="' + esc(p.id) + '">' +
-        '<h3 class="provider-title">' + esc(p.display_name) + (p.is_default ? ' <span class="badge">' + esc(t('cloud-saas-default-badge', 'Default')) + '</span>' : '') + '</h3>' +
-        '<div class="provider-meta">' +
-          '<span>' + esc(t('cloud-saas-slug', 'Public slug')) + ': ' + esc(p.slug) + '</span>' +
-          '<span>' + esc(t('cloud-saas-org', 'Organization')) + ': ' + esc(p.operating_org_name || p.operating_org_id) + '</span>' +
-          '<span>' + esc(t('cloud-saas-branch', 'Branch')) + ': ' + esc(p.commercial_branch_name || p.commercial_branch_id) + '</span>' +
-          '<span>' + esc(t('cloud-saas-status', 'Status')) + ': ' + esc(p.status) + '</span>' +
-          '<span>' + esc(t('cloud-saas-settlement', 'Settlement')) + ': ' + esc(p.settlement_status) + '</span>' +
-          '<span>' + esc(t('cloud-saas-revision', 'Revision')) + ': ' + esc(p.revision) + '</span>' +
-        '</div>' +
-        '<div class="provider-meta">' +
-          '<span>' + esc(t('cloud-saas-domains', 'Verified domains')) + ': ' + esc(domains) + '</span>' +
-          '<span class="badge ' + (p.offer_ready ? 'badge-ready' : 'badge-blocked') + '">' + esc(readyText) + '</span>' +
-          '<a href="' + esc(p.preview_url || '/store') + '" target="_blank" rel="noopener noreferrer">' + esc(t('cloud-saas-preview', 'Preview storefront')) + '</a>' +
-        '</div>' +
-        '<div class="seller-actions">' +
-          '<button type="button" class="btn btn-outline btn-sm" data-provider-action="manage" data-id="' + esc(p.id) + '">' + esc(t('cloud-saas-manage', 'Manage')) + '</button>' +
-          '<button type="button" class="btn btn-outline btn-sm" data-provider-action="edit" data-id="' + esc(p.id) + '">' + esc(t('cloud-saas-edit', 'Edit')) + '</button>' +
-        '</div>' +
-      '</article>';
-    }).join('');
+    if (!list || !Render) return;
+    list.innerHTML = Render.renderProviders(state.providers, renderHelpers());
   }
   function selectProvider(provider, fillForm) {
     state.selected = provider;
     state.previewAction = null;
+    state.transferOrg = null;
+    state.transferBranch = null;
+    ['transfer-org-id', 'transfer-branch-id'].forEach(function (id) {
+      var node = el(id); if (node) node.value = '';
+    });
+    var transferBox = el('transfer-orgs');
+    if (transferBox) renderTransferEligible(transferBox._organizations || []);
     var box = el('provider-actions');
     if (box) box.hidden = false;
     var title = el('action-provider-name');
@@ -138,7 +119,9 @@
     state.previewAction = null;
     var form = el('provider-form');
     if (form) form.reset();
-    ['provider-id', 'expected-revision', 'operating-org-id', 'commercial-branch-id'].forEach(function (id) { var n = el(id); if (n) n.value = ''; });
+    ['provider-id', 'expected-revision', 'operating-org-id', 'commercial-branch-id', 'transfer-org-id', 'transfer-branch-id'].forEach(function (id) { var n = el(id); if (n) n.value = ''; });
+    state.transferOrg = null;
+    state.transferBranch = null;
     var box = el('provider-actions');
     if (box) box.hidden = true;
     var conflict = el('saas-conflict');
@@ -148,17 +131,16 @@
     var container = el('eligible-orgs');
     if (!container) return;
     var heading = '<h3 id="eligible-title">' + esc(t('cloud-saas-eligible-title', 'Eligible organizations')) + '</h3>';
-    if (!organizations.length) {
-      container.innerHTML = heading + '<p class="seller-hint">' + esc(t('cloud-saas-no-eligible', 'No eligible organizations found.')) + '</p>';
-      return;
-    }
-    container.innerHTML = heading + organizations.map(function (org) {
-      var branches = (org.branches || []).map(function (b) {
-        var pressed = state.branchId === b.id && state.branchOrg === org.id;
-        return '<button type="button" class="btn btn-outline btn-sm branch-option" data-org-id="' + esc(org.id) + '" data-branch-id="' + esc(b.id) + '" data-org-label="' + esc(org.name) + '" data-branch-label="' + esc(b.name) + '" aria-pressed="' + (pressed ? 'true' : 'false') + '">' + esc(b.name) + ' (' + esc(b.slug) + ')</button>';
-      }).join('');
-      return '<fieldset class="org-option"><legend>' + esc(org.name) + ' (' + esc(org.slug) + ')</legend><div class="seller-actions">' + branches + '</div></fieldset>';
-    }).join('');
+    container.innerHTML = heading + (Render ?
+      Render.renderEligible(organizations, { orgId: state.branchOrg, branchId: state.branchId }, renderHelpers()) : '');
+  }
+  function renderTransferEligible(organizations) {
+    var container = el('transfer-orgs');
+    if (!container) return;
+    container._organizations = organizations || [];
+    var heading = '<h3 id="transfer-eligible-title">' + esc(t('cloud-saas-transfer-eligible', 'Eligible target organizations')) + '</h3>';
+    container.innerHTML = heading + (Render ?
+      Render.renderEligible(organizations, { orgId: state.transferOrg, branchId: state.transferBranch }, renderHelpers(), 'transfer') : '');
   }
   function loadEligible(query) {
     var qs = query ? '?q=' + encodeURIComponent(query) : '';
@@ -166,6 +148,27 @@
       if (!result.ok) { status(errorMessage(result), 'error'); return; }
       renderEligible((result.data && result.data.organizations) || []);
     });
+  }
+  function loadTransferEligible(query) {
+    var qs = query ? '?q=' + encodeURIComponent(query) : '';
+    return api('/eligible-organizations' + qs).then(function (result) {
+      if (!result.ok) { status(errorMessage(result), 'error'); return; }
+      renderTransferEligible((result.data && result.data.organizations) || []);
+    });
+  }
+  function syncSelectedProvider() {
+    if (!state.selected) return;
+    var selectedId = state.selected.id;
+    var fresh = state.providers.filter(function (p) { return p.id === selectedId; })[0] || null;
+    state.selected = fresh;
+    state.previewAction = null;
+    var box = el('provider-actions');
+    if (!fresh) { if (box) box.hidden = true; return; }
+    var title = el('action-provider-name');
+    if (title) title.textContent = fresh.display_name + ' · ' + t('cloud-saas-revision', 'Revision') + ' ' + fresh.revision;
+    var pid = el('provider-id'); var rev = el('expected-revision');
+    if (pid && pid.value === fresh.id && rev) rev.value = String(fresh.revision);
+    ['pause-btn', 'retire-btn'].forEach(function (id) { var b = el(id); if (b) b.disabled = true; });
   }
   function loadProviders() {
     return api('').then(function (result) {
@@ -181,6 +184,7 @@
       if (area) area.hidden = false;
       state.installationId = result.data.installation_id || null;
       state.providers = result.data.providers || [];
+      syncSelectedProvider();
       renderProviders();
       var navLink = document.getElementById('nav-saas-providers');
       if (navLink) navLink.style.display = 'flex';
@@ -285,24 +289,40 @@
   }
   function transferProvider() {
     if (!state.selected) return;
-    var orgId = ((el('transfer-org-id') || {}).value || '').trim();
-    var branchId = ((el('transfer-branch-id') || {}).value || '').trim();
+    var orgId = state.transferOrg || ((el('transfer-org-id') || {}).value || '').trim();
+    var branchId = state.transferBranch || ((el('transfer-branch-id') || {}).value || '').trim();
     var reason = ((el('transfer-reason') || {}).value || '').trim();
     if (!orgId || !branchId || !reason) { status(t('cloud-saas-transfer-required', 'Target organization, branch and reason are required.'), 'error'); return; }
     api('/' + encodeURIComponent(state.selected.id) + '/transfer', { method: 'POST', body: { expected_revision: state.selected.revision, operating_org_id: orgId, commercial_branch_id: branchId, reason: reason } })
       .then(function (result) {
         if (!result.ok) { status(errorMessage(result), 'error'); renderConflict(result.data); return; }
         status(t('cloud-saas-transferred', 'Provider transferred.'), 'success');
-        return loadProviders();
+        state.transferOrg = null;
+        state.transferBranch = null;
+        return loadProviders().then(function () {
+          return loadTransferEligible(((el('transfer-org-find') || {}).value || '').trim());
+        });
       });
   }
   function bind() {
     var form = el('provider-form'); if (form) form.addEventListener('submit', submitProvider);
     var reset = el('provider-reset'); if (reset) reset.addEventListener('click', resetForm);
-    var reload = el('reload-providers-btn'); if (reload) reload.addEventListener('click', function () { loadProviders(); loadEligible(((el('org-find') || {}).value || '')); });
+    var reload = el('reload-providers-btn'); if (reload) reload.addEventListener('click', function () {
+      loadProviders();
+      loadEligible(((el('org-find') || {}).value || '').trim());
+      loadTransferEligible(((el('transfer-org-find') || {}).value || '').trim());
+    });
     var list = el('provider-list');
     if (list) list.addEventListener('click', function (event) {
-      var button = event.target && event.target.closest ? event.target.closest('[data-provider-action]') : null;
+      var target = event.target;
+      var domainButton = target && target.closest ? target.closest('[data-domain-host]') : null;
+      if (domainButton) {
+        var owner = state.providers.filter(function (p) { return p.id === domainButton.dataset.providerId; })[0];
+        if (owner) selectProvider(owner, false);
+        var host = el('domain-host'); if (host) host.value = domainButton.dataset.domainHost || '';
+        return;
+      }
+      var button = target && target.closest ? target.closest('[data-provider-action]') : null;
       if (!button) return;
       var provider = state.providers.filter(function (p) { return p.id === button.dataset.id; })[0];
       if (!provider) return;
@@ -323,6 +343,31 @@
       var slug = el('provider-slug');
       if (slug && !slug.value) slug.value = String(button.dataset.orgLabel || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     });
+    var transferOrgs = el('transfer-orgs');
+    if (transferOrgs) transferOrgs.addEventListener('click', function (event) {
+      var button = event.target && event.target.closest ? event.target.closest('.transfer-branch-option') : null;
+      if (!button) return;
+      state.transferOrg = button.dataset.orgId;
+      state.transferBranch = button.dataset.branchId;
+      var org = el('transfer-org-id'); if (org) org.value = state.transferOrg;
+      var branch = el('transfer-branch-id'); if (branch) branch.value = state.transferBranch;
+      Array.prototype.forEach.call(transferOrgs.querySelectorAll('.transfer-branch-option'), function (b) {
+        b.setAttribute('aria-pressed', b === button ? 'true' : 'false');
+      });
+      status(t('cloud-saas-transfer-selected', 'Selected {org} · {branch}', {
+        org: button.dataset.orgLabel, branch: button.dataset.branchLabel
+      }), 'info');
+    });
+    var transferSearch = el('transfer-org-find');
+    if (transferSearch) {
+      var transferTimer = null;
+      transferSearch.addEventListener('input', function () {
+        clearTimeout(transferTimer);
+        transferTimer = setTimeout(function () {
+          loadTransferEligible(transferSearch.value.trim());
+        }, 250);
+      });
+    }
     var search = el('org-find');
     if (search) {
       var timer = null;
@@ -344,7 +389,8 @@
   document.addEventListener('DOMContentLoaded', function () {
     bind();
     loadProviders().then(function (result) {
-      if (result && result.ok) return loadEligible('');
+      if (!result || !result.ok) return null;
+      return loadEligible('').then(function () { return loadTransferEligible(''); });
     });
   });
 })();

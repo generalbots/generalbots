@@ -130,7 +130,6 @@ fn resolve_offer_context(
     Ok(ctx)
 }
 
-
 use super::saas_provider_offer_policy::{provider_record_from_snapshot, validate_offer_fields};
 
 /// `GET /api/cloud/provider/offers?provider_id=...`
@@ -334,6 +333,7 @@ pub(crate) async fn update_provider_offer(
                 .to_string(),
         ));
     }
+    super::saas_provider_offer_db::sync_provider_offers_published(&mut conn, ctx.installation_id, ctx.seller.id)?;
     let details = audit_details(
         &super::saas_provider_db::actor_email(&headers),
         "saas_provider.offer.update",
@@ -422,6 +422,7 @@ pub(crate) async fn publish_provider_offer(
             serde_json::json!({"error":"stale_revision"}).to_string(),
         ));
     }
+    super::saas_provider_offer_db::sync_provider_offers_published(&mut conn, ctx.installation_id, ctx.seller.id)?;
     let details = audit_details(
         &super::saas_provider_db::actor_email(&headers),
         "saas_provider.offer.publish",

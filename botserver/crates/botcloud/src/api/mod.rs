@@ -206,9 +206,13 @@ mod quote_checkout;
 mod quote_request_api;
 mod resources;
 mod saas_provider_admin_actions;
+#[cfg(test)]
+mod saas_provider_admin_tests;
 mod saas_provider_db;
+mod saas_provider_offer_db;
 mod saas_provider_offer_policy;
 mod saas_provider_offers;
+mod saas_provider_projection;
 mod saas_provider_updates;
 mod saas_reconciliation_api;
 mod saas_providers;

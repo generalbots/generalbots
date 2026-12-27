@@ -254,6 +254,20 @@ fn validate_status_transition(from: ProviderStatus, to: ProviderStatus) -> Resul
     }
 }
 
+/// Pausing or retiring a provider changes what the public can see, so it
+/// needs an explicit impact confirmation. Editing an already-paused/retired
+/// provider does not re-trigger the confirmation.
+#[must_use]
+pub fn requires_impact_confirmation(
+    current: ProviderStatus,
+    proposed: ProviderStatus,
+    confirmed: bool,
+) -> bool {
+    matches!(proposed, ProviderStatus::Paused | ProviderStatus::Retired)
+        && proposed != current
+        && !confirmed
+}
+
 /// Checks the optimistic concurrency guard for changing the single
 /// installation default. A stale revision never partially changes it.
 pub fn validate_default_change(
