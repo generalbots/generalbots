@@ -44,7 +44,7 @@ pub fn validate_publish_root(raw: &str) -> Result<String, String> {
     if trimmed.contains('\0') || trimmed.contains('\\') {
         return Err("publish_root must be a relative POSIX path".to_string());
     }
-    if trimmed.starts_with('/') {
+    if trimmed.starts_with('/') || has_windows_drive_prefix(trimmed) {
         return Err("publish_root must be a relative path".to_string());
     }
     let mut parts = Vec::new();
@@ -62,6 +62,11 @@ pub fn validate_publish_root(raw: &str) -> Result<String, String> {
         parts.push(part);
     }
     Ok(parts.join("/"))
+}
+
+fn has_windows_drive_prefix(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
 }
 
 /// Read and validate `payload.publish_root` from a project.
@@ -95,6 +100,7 @@ pub fn strip_publish_root(
         || path.contains('\0')
         || path.contains('\\')
         || path.starts_with('/')
+        || has_windows_drive_prefix(path)
     {
         return Err(format!("invalid publish path '{path}'"));
     }
@@ -487,6 +493,8 @@ mod tests {
         assert_eq!(validate_publish_root("   ").expect("empty root"), "");
         for hostile in [
             "/site",
+            "C:/site",
+            "c:site",
             "../site",
             "site/../etc",
             "site//assets",
@@ -536,6 +544,8 @@ mod tests {
             "site/../index.html",
             "/index.html",
             "site\\index.html",
+            "C:/site/index.html",
+            "d:site/index.html",
             "site//index.html",
         ] {
             assert!(
