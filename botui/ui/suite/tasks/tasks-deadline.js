@@ -112,6 +112,11 @@
     if (!normalizeDateOnly(match[1] + "-" + match[2] + "-" + match[3])) return null;
     var date = new Date(year, month - 1, day, hour, minute, second, 0);
     if (isNaN(date.getTime())) return null;
+    // Local datetime inputs can name a wall time skipped by a daylight-saving
+    // transition. Date normalizes those values forward; reject them instead
+    // of silently saving a different deadline than the user entered.
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day ||
+        date.getHours() !== hour || date.getMinutes() !== minute || date.getSeconds() !== second) return null;
     return date.toISOString();
   }
 
@@ -123,7 +128,10 @@
       if (typeof dt().fromInputValue === "function") return dt().fromInputValue(value, "date");
       return null;
     }
-    if (typeof dt().kindOf === "function" && dt().kindOf(value) === "wall" && typeof dt().fromInputValue === "function") {
+    if (typeof dt().kindOf === "function" && dt().kindOf(value) === "wall") {
+      return normalizeLocalInstant(value);
+    }
+    if (typeof dt().fromInputValue === "function") {
       var fromHelper = dt().fromInputValue(value, "instant");
       if (fromHelper) return fromHelper;
     }
