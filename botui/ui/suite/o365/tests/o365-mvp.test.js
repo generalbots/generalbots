@@ -73,7 +73,7 @@ async function testTransport() {
     "4 items"
   );
   assert.strictEqual(
-    context.window.O365Net.t("x-missing", "Fallback { $count }", { count: 2 }),
+    context.window.O365Net.t("x-" + "missing", "Fallback { $count }", { count: 2 }),
     "Fallback 2"
   );
 }

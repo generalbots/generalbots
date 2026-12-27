@@ -57,7 +57,9 @@ pub(crate) async fn get_queue(
     let mut conn = connection(&state)?;
     let scope = queue_query_as_summary(&query);
     let (org_id, branch_id) = query_scope(&state, &headers, &mut conn, &scope)?;
-    ensure_schema(&mut conn).map_err(ReconError::into_http)?;
+    ensure_schema(&mut conn)
+        .map_err(ReconError::from)
+        .map_err(ReconError::into_http)?;
     let currency = query
         .currency
         .as_deref()
@@ -95,7 +97,9 @@ pub(crate) async fn get_event(
     let mut conn = connection(&state)?;
     let scope = SummaryQuery::default();
     let (_, branch_id) = query_scope(&state, &headers, &mut conn, &scope)?;
-    ensure_schema(&mut conn).map_err(ReconError::into_http)?;
+    ensure_schema(&mut conn)
+        .map_err(ReconError::from)
+        .map_err(ReconError::into_http)?;
     let event = load_event(&mut conn, branch_id, id)
         .map_err(ReconError::into_http)?
         .ok_or_else(|| (StatusCode::NOT_FOUND, "reconciliation event not found".to_string()))?;
@@ -167,7 +171,9 @@ pub(crate) async fn ingest(
 ) -> Result<Json<Value>, (StatusCode, String)> {
     let mut conn = connection(&state)?;
     let (org_id, branch_id, actor) = mutation_context(&state, &headers, &mut conn)?;
-    ensure_schema(&mut conn).map_err(ReconError::into_http)?;
+    ensure_schema(&mut conn)
+        .map_err(ReconError::from)
+        .map_err(ReconError::into_http)?;
     let processor = body.processor.trim().to_ascii_lowercase();
     let environment = body.environment.trim().to_ascii_lowercase();
     let settlement_account = body.settlement_account.trim().to_ascii_lowercase();

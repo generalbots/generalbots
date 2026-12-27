@@ -187,7 +187,9 @@ pub(crate) fn run_report(
     let mut conn = connection(state)?;
     let (org_id, branch_id) = query_scope(state, headers, &mut conn, query)?;
     let (from, to) = parse_period(query)?;
-    ensure_schema(&mut conn).map_err(ReconError::into_http)?;
+    ensure_schema(&mut conn)
+        .map_err(ReconError::from)
+        .map_err(ReconError::into_http)?;
     let report = build_report(
         &mut conn,
         org_id,
