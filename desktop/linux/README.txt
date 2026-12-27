@@ -1,5 +1,5 @@
-General Bots desktop (Linux x86_64 / aarch64)
-=============================================
+General Bots desktop (Linux x86_64)
+===================================
 
 Contents
 --------
@@ -15,17 +15,18 @@ Contents
 
 Release naming
 --------------
-The product line is tagged vMAJOR.MINOR.PATCH (for example v6.7.1) and owns
-the /releases/latest/download/ links below. Windows and macOS builds are
-published as `-windows` / `-macos` pre-releases; component bundles
-(`alm-*`, `pythonbox-*`, `drive-bin-*`) are pre-releases too. They never take
-"latest", so a component build cannot break these links.
+The product line is tagged vMAJOR.MINOR.PATCH (for example v7.0.36) and
+carries the desktop assets. General Bots Lite is published separately under
+`gblite-v*` tags and takes GitHub's `/releases/latest` alias, so desktop
+downloads must pin a product tag instead of using `/releases/latest/download/`.
+Component bundles (`alm-*`, `pythonbox-*`, `drive-bin-*`) and mobile builds are
+pre-releases too.
 
 Requirements
 ------------
-  - Linux x86_64 (glibc 2.35+, e.g. Ubuntu 22.04+) or Linux aarch64
-    (glibc 2.39+, e.g. Ubuntu 24.04+). The arm64 build is preview quality until
-    the first-run stack is verified on real arm64 hardware.
+  - Linux x86_64 (glibc 2.35+, e.g. Ubuntu 22.04+). The published release
+    assets are x86_64 only; aarch64 can be packaged locally from source with
+    desktop/linux/package.sh but is not a published download yet.
   - Runtime libraries: WebKitGTK 4.1, GTK3, libpq5 and OpenSSL 3. The .deb and
     .rpm declare them and the package manager installs them; AppImage users
     install them first (see Runtime packages below)
@@ -35,17 +36,17 @@ Requirements
 
 Install and run
 ---------------
-Choose ARCH=x86_64 on Intel/AMD or ARCH=aarch64 on arm64:
+Pick the newest vMAJOR.MINOR.PATCH product tag from
+https://github.com/generalbots/generalbots/releases (replace v7.0.36 below):
 
-  ARCH=x86_64                 # or aarch64
-  SUMS=SHA256SUMS-linux       # SHA256SUMS-linux-aarch64 on arm64
-  curl -fL -o generalbots-linux-${ARCH}.tar.gz \
-    https://github.com/generalbots/generalbots/releases/latest/download/generalbots-linux-${ARCH}.tar.gz
-  curl -fL -o ${SUMS} \
-    https://github.com/generalbots/generalbots/releases/latest/download/${SUMS}
-  sha256sum -c <(grep " generalbots-linux-${ARCH}.tar.gz" ${SUMS})
-  tar -xzf generalbots-linux-${ARCH}.tar.gz
-  cd generalbots-*-linux-${ARCH}
+  VERSION=v7.0.36
+  curl -fL -o generalbots-linux-x86_64.tar.gz \
+    https://github.com/generalbots/generalbots/releases/download/v${VERSION}/generalbots-linux-x86_64.tar.gz
+  curl -fL -o SHA256SUMS-linux \
+    https://github.com/generalbots/generalbots/releases/download/v${VERSION}/SHA256SUMS-linux
+  sha256sum -c <(grep " generalbots-linux-x86_64.tar.gz" SHA256SUMS-linux)
+  tar -xzf generalbots-linux-x86_64.tar.gz
+  cd generalbots-*-linux-x86_64
   ./install.sh              # installs into ~/.local/opt/general-bots
   general-bots              # first run opens the setup wizard
 
@@ -57,12 +58,9 @@ rely on these names being present; use the tarball or the single self-extracting
 file instead. When a package is present it is used as follows:
 
   Debian/Ubuntu:  sudo apt install ./generalbots-linux-x86_64.deb
-                  (arm64: generalbots-linux-aarch64.deb)
   Fedora/RHEL:    sudo dnf install ./generalbots-linux-x86_64.rpm
-                  (arm64: generalbots-linux-aarch64.rpm)
   Any glibc:      chmod +x generalbots-linux-x86_64.AppImage
                   ./generalbots-linux-x86_64.AppImage
-                  (arm64: generalbots-linux-aarch64.AppImage)
   macOS (arm64):  open generalbots-<version>-macos-arm64.dmg (unsigned; see
                   desktop/macos/README.md for Gatekeeper and runtime caveats)
 
@@ -131,7 +129,8 @@ There is no in-app auto-updater in this build. Supported upgrades:
   macOS     Replace the .app with the one from the new dmg; see
             desktop/macos/README.md.
 
-On arm64 replace x86_64 with aarch64 in the file names above.
+On arm64, a locally built aarch64 bundle uses the same layout with aarch64 in
+the file names; published release assets are x86_64 only.
 
 Uninstalling
 ------------

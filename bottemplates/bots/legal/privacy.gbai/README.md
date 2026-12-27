@@ -187,13 +187,13 @@ All requests are logged to `privacy_requests` and `consent_history` tables with:
 
 For questions about this template:
 
-- **Documentation**: https://docs.pragmatismo.com.br/privacy-template
+- **Documentation**: https://generalbots.org/privacy/
 - **Issues**: https://github.com/generalbots/generalbots/issues
 - **Email**: support@pragmatismo.com.br
 
 ## License
 
-This template is part of General Bots and is licensed under AGPL-3.0.
+This template is part of General Bots and is licensed under MIT.
 
 ---
 

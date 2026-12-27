@@ -23,11 +23,10 @@ if [ -n "$missing" ]; then
   cat >&2 <<MSG
 This copy of General Bots is incomplete: missing$missing
 
-The download was interrupted or truncated. Re-download and verify it:
+The download was interrupted or truncated. Download the newest v* product
+release from https://github.com/generalbots/generalbots/releases, verify it
+against SHA256SUMS-linux, then re-run:
 
-  curl -fL -o generalbots-linux-x86_64.tar.gz \\
-    https://github.com/generalbots/generalbots/releases/latest/download/generalbots-linux-x86_64.tar.gz
-  sha256sum generalbots-linux-x86_64.tar.gz   # compare with SHA256SUMS-linux
   tar -xzf generalbots-linux-x86_64.tar.gz
 MSG
   exit 1

@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Verifies that the documented /releases/latest/download/... links resolve and
-# that "latest" is a product release (issue #1804).
+# Verifies that the documented release download links resolve and that the
+# newest product release carries the expected desktop assets.
 #
 # Product releases are tagged vMAJOR.MINOR.PATCH and carry the desktop assets.
-# Component builds (alm-*, pythonbox-*, drive-bin-*) and platform extras
-# (vMAJOR.MINOR.PATCH-windows/-macos) are pre-releases, so they never take
-# "latest".
+# Other release lines (for example gblite-v* or component builds) may take
+# GitHub's "latest" alias, so this picks the newest published v* product release.
 #
 # Usage:
 #   scripts/verify-latest-release.sh [repository-root]
@@ -39,20 +38,19 @@ api_get() {
   fi
 }
 
-echo "checking latest release of ${REPO}"
+echo "checking releases of ${REPO}"
 
-release_json="$(api_get "repos/${REPO}/releases/latest")"
+releases_json="$(api_get "repos/${REPO}/releases?per_page=100")"
+release_json="$(printf '%s' "$releases_json" | jq -c '
+  ([.[] | select(.draft == false and .prerelease == false
+                 and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))]
+   | sort_by(.published_at) | last) // empty')"
+[ -n "$release_json" ] && [ "$release_json" != "null" ] \
+  || fail "no published product release (vMAJOR.MINOR.PATCH) found for ${REPO}"
 tag="$(printf '%s' "$release_json" | jq -r '.tag_name // ""')"
-prerelease="$(printf '%s' "$release_json" | jq -r '.prerelease // false')"
-draft="$(printf '%s' "$release_json" | jq -r '.draft // false')"
+[ -n "$tag" ] || fail "no product release tag found for ${REPO}"
 
-[ -n "$tag" ] || fail "no latest release found for ${REPO}"
-[ "$prerelease" = "false" ] || fail "latest release ${tag} is a pre-release"
-[ "$draft" = "false" ] || fail "latest release ${tag} is a draft"
-[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
-  || fail "latest release ${tag} is not a product tag (vMAJOR.MINOR.PATCH); a component/platform release took 'latest'"
-
-echo "latest product release: ${tag}"
+echo "newest product release: ${tag}"
 
 assets="$(printf '%s' "$release_json" | jq -r '.assets[]?.name')"
 
@@ -62,7 +60,7 @@ has_asset() {
 
 for required in generalbots-linux-x86_64.tar.gz SHA256SUMS-linux; do
   has_asset "$required" \
-    || fail "latest release ${tag} has no ${required} asset (the documented links will 404)"
+    || fail "newest product release ${tag} has no ${required} asset (the documented links will 404)"
   echo "asset present: ${required}"
 done
 
@@ -72,7 +70,7 @@ done
 require_pattern() {
   local label="$1" pattern="$2"
   if ! grep -Eq "$pattern" <<<"$assets"; then
-    fail "latest release ${tag} has no ${label} asset (${pattern}); the release is incomplete"
+    fail "newest product release ${tag} has no ${label} asset (${pattern}); the release is incomplete"
   fi
   echo "asset present: ${label}"
 }
@@ -95,10 +93,11 @@ require_pattern "payload checksums" '^SHA256SUMS-payload$'
 require_pattern "release manifest" '^MANIFEST\.json$'
 require_pattern "combined checksums" '^SHA256SUMS$'
 
-# Every documented latest/download URL must be an asset of the latest release.
+# Every documented release download URL must resolve, whether it uses the
+# /releases/latest/download/ alias or explicit tag /releases/download/vX.Y.Z/.
 mapfile -t urls < <(
   {
-    grep -rhoE 'https://github\.com/[^[:space:]"'"'"')]+/releases/latest/download/[A-Za-z0-9._-]+' \
+    grep -rhoE 'https://github\.com/[^[:space:]"'"'"')]+/releases/(latest/download|download/v[0-9]+\.[0-9]+\.[0-9]+)/[A-Za-z0-9._-]+' \
       "$ROOT/README.md" \
       "$ROOT/desktop/linux/README.txt" \
       "$ROOT/desktop/linux/start.sh" \
@@ -106,7 +105,7 @@ mapfile -t urls < <(
   } | sort -u
 )
 
-[ "${#urls[@]}" -gt 0 ] || fail "no /releases/latest/download/ URLs found in the docs"
+[ "${#urls[@]}" -gt 0 ] || fail "no release download URLs found in the docs"
 
 for url in "${urls[@]}"; do
   asset="${url##*/}"
@@ -116,8 +115,6 @@ for url in "${urls[@]}"; do
     notice "skipping template URL ${url}"
     continue
   fi
-  has_asset "$asset" \
-    || fail "documented URL points at missing asset ${asset}: ${url}"
   status="$(curl -fsSIL --retry 5 --retry-delay 5 -o /dev/null -w '%{http_code}' "$url" || true)"
   [ "$status" = "200" ] || fail "documented link returned HTTP ${status}: ${url}"
   echo "link ok: ${url}"
@@ -132,4 +129,4 @@ if [ "$source_version" != "$expected" ]; then
   notice "latest release ${tag} does not match the source version ${source_version}"
 fi
 
-echo "latest download links are healthy (${tag})"
+echo "release download links are healthy (newest product release ${tag})"

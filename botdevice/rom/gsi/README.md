@@ -32,7 +32,7 @@ Com GSI você pode:
 
 Mais simples. Use uma GSI pronta e instale o módulo BotOS:
 
-1. Baixe GSI de: https://github.com/nicograph/nicograph-gsi
+1. Baixe uma GSI de: https://github.com/phhusson/treble_experimentations/releases
 2. Flash via fastboot
 3. Instale Magisk
 4. Instale botos-magisk.zip
@@ -129,22 +129,11 @@ Os arquivos necessários estão em:
 
 ## Alternativa: phh-treble GSI
 
-Para uma abordagem mais rápida, modifique o phh-treble GSI:
-
-```bash
-git clone https://github.com/nicograph/nicograph-gsi
-cd nicograph-gsi
-
-# Adicionar BotOS como system app
-mkdir -p nicograph-files/system/priv-app/BotOS
-cp /path/to/BotOS.apk nicograph-files/system/priv-app/BotOS/
-
-# Adicionar boot animation
-cp /path/to/bootanimation.zip nicograph-files/system/media/
-
-# Rebuild
-./build.sh
-```
+Para uma abordagem mais rápida, use uma GSI base do projeto
+[phh-treble](https://github.com/phhusson/treble_experimentations) e adicione o
+BotOS como system app (`system/priv-app/BotOS/BotOS.apk`), a boot animation em
+`system/media/bootanimation.zip` e gere a imagem conforme as instruções de build
+do projeto.
 
 ## Notas de Segurança
 

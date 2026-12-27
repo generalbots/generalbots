@@ -1,8 +1,10 @@
 name: Release links
 
-# #1804 — the documented /releases/latest/download/... links must resolve to a
-# product release that carries the desktop tarball and checksums. Run after the
-# release publishes, nightly to catch later regressions, and on demand.
+# #1804 — documented release download links must resolve and the newest
+# vMAJOR.MINOR.PATCH product release must carry the desktop tarball and
+# checksums. Other release lines (for example gblite-v*) may hold GitHub's
+# "latest" alias. Run after the release publishes, nightly to catch later
+# regressions, and on demand.
 on:
   workflow_run:
     # #1851: the all-inclusive release is the single publish channel.
