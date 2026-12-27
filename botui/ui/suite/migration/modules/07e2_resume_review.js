@@ -84,7 +84,8 @@
         return;
       }
       if (M.execUtil.jobState() === "paused" && projection.can_continue === true &&
-          projection.revision && projection.plan_revision) {
+          typeof projection.revision === "string" && projection.revision.trim() &&
+          typeof projection.plan_revision === "string" && projection.plan_revision.trim()) {
         reviewed = { scope: requestedScope, checkpoint_revision: projection.revision, plan_revision: projection.plan_revision };
         button.disabled = false;
         status.textContent = projection.surfaces.some(function (surface) { return surface.queued_retries > 0; })
