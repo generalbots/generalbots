@@ -191,6 +191,11 @@ pub fn split_request(body: &Value) -> Result<models::NewConnection, IntegrationE
         &mut secrets,
         &mut configuration,
     )?;
+    crate::providers::discord::connection::normalize_request_secrets(
+        &provider_slug,
+        &mut secrets,
+        &mut configuration,
+    )?;
     Ok(models::NewConnection {
         provider_slug,
         display_name,
@@ -237,6 +242,29 @@ fn collect_members(
     Ok(())
 }
 
+
+/// Applies provider-specific rotation rules (for example preserving the
+/// Bluesky identifier or switching Discord webhook/bot credential modes).
+pub fn merge_provider_rotation(
+    provider_slug: &str,
+    secrets: &mut Value,
+    existing: &Value,
+) -> Result<(), IntegrationError> {
+    match provider_slug.trim().to_ascii_lowercase().as_str() {
+        "bluesky" => crate::providers::bluesky::connection::merge_rotation(
+            provider_slug,
+            secrets,
+            existing,
+        ),
+        "discord" => crate::providers::discord::connection::merge_rotation(
+            provider_slug,
+            secrets,
+            existing,
+        ),
+        _ => Ok(()),
+    }
+}
+
 /// Extracts only the secret-ish members of a rotation payload.
 pub fn split_rotation_secrets(body: &Value) -> Result<Value, IntegrationError> {
     let object = match body {
@@ -257,7 +285,7 @@ pub fn split_rotation_secrets(body: &Value) -> Result<Value, IntegrationError> {
             }
             continue;
         }
-        if key_is_secretish(key) {
+        if key_is_secretish(key) || key.eq_ignore_ascii_case("webhook_url") {
             secrets.insert(key.clone(), value.clone());
         }
     }

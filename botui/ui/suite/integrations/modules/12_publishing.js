@@ -83,6 +83,15 @@
         if (capability.max_image_bytes) details.push(tr("integrations-publishing-image-limit", "Images up to {limit}", { limit: bytesLabel(capability.max_image_bytes) }));
         if (capability.max_video_bytes) details.push(tr("integrations-publishing-video-limit", "Video up to {limit}", { limit: bytesLabel(capability.max_video_bytes) }));
         if (capability.max_video_duration_secs) details.push(tr("integrations-publishing-video-duration-limit", "Video up to {seconds}s", { seconds: capability.max_video_duration_secs }));
+        if (Array.isArray(capability.image_mime_types) && capability.image_mime_types.length) {
+            details.push(tr("integrations-publishing-image-types", "Image types: {types}", { types: capability.image_mime_types.join(", ") }));
+        }
+        if (Array.isArray(capability.video_mime_types) && capability.video_mime_types.length) {
+            details.push(tr("integrations-publishing-video-types", "Video types: {types}", { types: capability.video_mime_types.join(", ") }));
+        }
+        if (capability.max_attachments) {
+            details.push(tr("integrations-publishing-attachments-limit", "Up to {count} attachment(s) per post", { count: capability.max_attachments }));
+        }
         var aspect = aspectText(capability);
         if (aspect) details.push(aspect);
         if (capability.supports_link) details.push(tr("integrations-publishing-link-facets", "Links + facets"));
@@ -266,7 +275,10 @@
             (String(provider.id || "").toLowerCase() === "bluesky"
                 ? '<p class="integrations-connect-help" data-i18n="integrations-bluesky-publishing-note">' +
                   namespace.escapeHtml(tr("integrations-bluesky-publishing-note", "Text, links with rich-text facets, images and MP4 video: media uploads are validated, and video jobs are polled until processing completes.")) + '</p>'
-                : "") +
+                : (String(provider.id || "").toLowerCase() === "discord"
+                    ? '<p class="integrations-connect-help" data-i18n="integrations-discord-publishing-note">' +
+                      namespace.escapeHtml(tr("integrations-discord-publishing-note", "Text up to 2000 characters, PNG/JPEG/GIF/WebP images and MP4/WebM video attachments up to 10 MiB. Permission, rate-limit, channel-type and file-size failures are reported per receipt without falling back to another channel.")) + '</p>'
+                    : "")) +
             '<div class="integrations-publishing-detail-connections">' + connectionCell(capability) + '</div>' +
             '</section>';
     }

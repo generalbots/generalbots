@@ -53,6 +53,13 @@ pub(crate) const BLUESKY_STEPS: &[&str] = &[
     "Revoke the app password in Bluesky settings if it leaks; media publishing uses the same session plus short-lived video service tokens.",
 ];
 
+pub(crate) const DISCORD_STEPS: &[&str] = &[
+    "Create a webhook for the target Discord text or announcement channel (Channel settings then Integrations then Webhooks), or create a bot in the Discord Developer Portal.",
+    "For bot publishing, invite the bot to the server with View Channels, Send Messages and Attach Files, then copy the guild and channel IDs.",
+    "Paste either the webhook URL or the bot token here; both are stored only in the secrets vault and are never written to bot configuration.",
+    "After connecting, select an authorized guild and channel in the Integrations picker; rotate the credential when access changes.",
+];
+
 pub(crate) const TOKEN_STEPS: &[&str] = &[
     "Open the credential page with the Get credentials button above and sign in to the account that owns this integration.",
     "Create a dedicated access token with only the scopes required by the enabled actions.",

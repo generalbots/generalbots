@@ -836,3 +836,27 @@ integrations-publishing-video-limit = 動画は最大 {limit}
 integrations-publishing-video-duration-limit = 動画は最大 {seconds} 秒
 integrations-publishing-aspect-range = アスペクト比 {min}–{max}
 integrations-publishing-link-facets = リンク + facets
+
+# #4589 — Discord の Webhook/Bot 接続、チャンネル選択、公開制限
+integrations-discord-connect-note = Discord チャンネルの Webhook URL または Bot トークンで接続します。どちらも Vault に保存されます。Bot を接続した後はチャンネル選択から権限のあるテキストまたはアナウンスチャンネルを選びます。
+integrations-discord-publishing-note = テキストは最大 2000 文字、PNG/JPEG/GIF/WebP 画像と MP4/WebM 動画添付は最大 10 MiB です。権限、レート制限、チャンネル種別、ファイルサイズのエラーは別チャンネルへフォールバックせず受領ごとに報告されます。
+integrations-discord-picker-title = Discord チャンネル
+integrations-discord-picker-desc = 保存済みの Bot トークンでサーバーと書き込み可能なチャンネルを取得し、公開先チャンネルを保存します。
+integrations-discord-picker-connect-first = サーバーを取得してチャンネルを選ぶには Discord Bot トークンを接続してください。Webhook 接続は Webhook 固定のチャンネルに投稿します。
+integrations-discord-picker-guild = サーバー
+integrations-discord-picker-channel = チャンネル
+integrations-discord-picker-load = サーバーを読み込む
+integrations-discord-picker-loading = Discord のサーバーとチャンネルを読み込み中…
+integrations-discord-picker-save = チャンネルを保存
+integrations-discord-picker-saving = Discord チャンネルを保存中…
+integrations-discord-picker-saved = Discord チャンネルを保存しました。
+integrations-discord-picker-error = Discord チャンネルの取得または選択に失敗しました。
+integrations-discord-picker-webhook-fixed = この接続は Webhook を使用しており固定チャンネルへ投稿します。チャンネルを変えるには Webhook URL をローテーションしてください。
+integrations-discord-picker-no-guilds = この Bot トークンでサーバーが返されませんでした。
+integrations-discord-picker-no-channels = このサーバーで書き込み可能なテキストまたはアナウンスチャンネルが返されませんでした。
+integrations-discord-picker-select-guild = 先にサーバーを選択してください。
+integrations-discord-picker-select-channel = 保存するテキストまたはアナウンスチャンネルを選択してください。
+integrations-discord-picker-selected = 選択中のチャンネル: {channel}
+integrations-publishing-image-types = 画像形式: {types}
+integrations-publishing-video-types = 動画形式: {types}
+integrations-publishing-attachments-limit = 1 投稿あたり最大 {count} 添付

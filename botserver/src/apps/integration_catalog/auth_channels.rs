@@ -12,8 +12,8 @@
 
 use super::auth::field;
 use super::auth_steps::{
-    API_KEY_STEPS, BASIC_STEPS, INSTAGRAM_OAUTH2_STEPS, MICROSOFT_OAUTH2_STEPS, TELEGRAM_STEPS,
-    WHATSAPP_STEPS,
+    API_KEY_STEPS, BASIC_STEPS, DISCORD_STEPS, INSTAGRAM_OAUTH2_STEPS, MICROSOFT_OAUTH2_STEPS,
+    TELEGRAM_STEPS, WHATSAPP_STEPS,
 };
 use super::types::{AuthField, AuthMethod, AuthProfile, InputType};
 
@@ -326,4 +326,47 @@ pub(crate) static WEATHER: AuthProfile = AuthProfile {
     instructions: "Create a free API key at the weather provider and paste it here; the connection vault is the only place it is stored.",
     setup_steps: API_KEY_STEPS,
     least_privilege: "Use a key scoped to the current-conditions endpoint the WEATHER keyword calls.",
+};
+
+const DISCORD_FIELDS: &[AuthField] = &[
+    field(
+        "webhook_url",
+        "Webhook URL",
+        InputType::Password,
+        true,
+        false,
+        "https://discord.com/api/webhooks/... — stored in the secrets vault",
+    ),
+    field(
+        "bot_token",
+        "Bot Token",
+        InputType::Password,
+        true,
+        false,
+        "Bot token from the Discord Developer Portal — stored in the secrets vault",
+    ),
+    field(
+        "guild_id",
+        "Guild ID",
+        InputType::Text,
+        false,
+        false,
+        "Discord server id used for channel discovery",
+    ),
+    field(
+        "channel_id",
+        "Channel ID",
+        InputType::Text,
+        false,
+        false,
+        "Text or announcement channel id",
+    ),
+];
+
+pub(crate) static DISCORD: AuthProfile = AuthProfile {
+    method: AuthMethod::Token,
+    fields: DISCORD_FIELDS,
+    instructions: "Connect Discord with either a channel webhook URL or a bot token. Bot-token connections can discover guilds and writable text/announcement channels in Integrations. Credentials are stored only in the secrets vault and never written to bot configuration.",
+    setup_steps: DISCORD_STEPS,
+    least_privilege: "Use a dedicated webhook for one channel or a least-privilege bot with View Channels, Send Messages and Attach Files only in the selected channel.",
 };

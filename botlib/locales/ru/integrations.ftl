@@ -836,3 +836,27 @@ integrations-publishing-video-limit = Видео до {limit}
 integrations-publishing-video-duration-limit = Видео до {seconds} с
 integrations-publishing-aspect-range = Соотношение сторон {min}–{max}
 integrations-publishing-link-facets = Ссылки + facets
+
+# #4589 — подключение Discord через webhook/бота, выбор канала и лимиты публикации
+integrations-discord-connect-note = Подключите URL webhook канала Discord или токен бота. Оба хранятся в Vault; после подключения бота выберите через селектор разрешённый текстовый канал или канал объявлений.
+integrations-discord-publishing-note = Текст до 2000 символов, изображения PNG/JPEG/GIF/WebP и видео MP4/WebM вложениями до 10 МиБ. Ошибки прав, ограничения частоты, типа канала и размера файла сообщаются по каждому чеку без переключения на другой канал.
+integrations-discord-picker-title = Канал Discord
+integrations-discord-picker-desc = Найдите серверы и доступные для записи каналы с сохранённым токеном бота, затем сохраните целевой канал для публикации.
+integrations-discord-picker-connect-first = Подключите токен бота Discord, чтобы найти серверы и выбрать канал. Webhook-подключения публикуют в фиксированный канал webhook.
+integrations-discord-picker-guild = Сервер
+integrations-discord-picker-channel = Канал
+integrations-discord-picker-load = Загрузить серверы
+integrations-discord-picker-loading = Загрузка серверов и каналов Discord…
+integrations-discord-picker-save = Сохранить канал
+integrations-discord-picker-saving = Сохранение канала Discord…
+integrations-discord-picker-saved = Канал Discord сохранён.
+integrations-discord-picker-error = Не удалось получить или выбрать канал Discord.
+integrations-discord-picker-webhook-fixed = Это подключение использует webhook и публикует в его фиксированный канал. Чтобы сменить канал, обновите URL webhook.
+integrations-discord-picker-no-guilds = Для этого токена бота не возвращено ни одного сервера.
+integrations-discord-picker-no-channels = Для этого сервера не возвращено доступных для записи текстовых каналов или каналов объявлений.
+integrations-discord-picker-select-guild = Сначала выберите сервер.
+integrations-discord-picker-select-channel = Выберите текстовый канал или канал объявлений для сохранения.
+integrations-discord-picker-selected = Выбранный канал: {channel}
+integrations-publishing-image-types = Типы изображений: {types}
+integrations-publishing-video-types = Типы видео: {types}
+integrations-publishing-attachments-limit = До {count} вложения на публикацию

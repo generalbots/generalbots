@@ -33,5 +33,15 @@ pub use crate::providers::bluesky::{
     BlueskyCredentials, BlueskyPublishAdapter, RestAtpTransport,
 };
 
+// #4589 — the Discord adapter reuses the existing botchannels Discord sender
+// and exposes its transport seam for offline destination contract tests.
+pub use botchannels::discord::{
+    DiscordFile, DiscordRequest, DiscordResponse, DiscordTransport, ReqwestDiscordTransport,
+};
+pub use crate::providers::discord::{
+    auth_mode_for_envelope, credentials_from_envelope, publish_discord_request,
+    DiscordCredentials, DiscordPublishAdapter,
+};
+
 #[cfg(test)]
 mod tests;

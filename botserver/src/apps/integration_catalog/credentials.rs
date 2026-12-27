@@ -155,6 +155,7 @@ pub(crate) fn credential_page(id: &str) -> Option<&'static str> {
         "pinterest" => Some("https://developers.pinterest.com/apps/"),
         "reddit" => Some("https://www.reddit.com/prefs/apps"),
         "twitch" => Some("https://dev.twitch.tv/console/apps"),
+        "discord" => Some("https://discord.com/developers/applications"),
         "bluesky" => Some("https://bsky.app/settings/app-passwords"),
         "mastodon" => Some("https://docs.joinmastodon.org/client/token/"),
         "linkedin_ads" => Some("https://www.linkedin.com/developers/apps"),

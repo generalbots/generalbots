@@ -836,3 +836,27 @@ integrations-publishing-video-limit = Video bis {limit}
 integrations-publishing-video-duration-limit = Video bis {seconds}s
 integrations-publishing-aspect-range = Seitenverhältnis {min}–{max}
 integrations-publishing-link-facets = Links + Facets
+
+# #4589 — Discord-Webhook/Bot-Verbindung, Kanalauswahl und Publishing-Limits
+integrations-discord-connect-note = Verbinde einen Discord-Kanal-Webhook oder ein Bot-Token. Beide bleiben im Vault; nach dem Verbinden eines Bots wählst du mit der Kanalauswahl einen autorisierten Text- oder Ankündigungskanal.
+integrations-discord-publishing-note = Text bis 2000 Zeichen, PNG/JPEG/GIF/WebP-Bilder und MP4/WebM-Videoanhänge bis 10 MiB. Berechtigungs-, Rate-Limit-, Kanaltyp- und Dateigrößenfehler werden je Beleg gemeldet, ohne auf einen anderen Kanal auszuweichen.
+integrations-discord-picker-title = Discord-Kanal
+integrations-discord-picker-desc = Ermittle Server und beschreibbare Kanäle mit dem gespeicherten Bot-Token und speichere dann den Zielkanal für das Publishing.
+integrations-discord-picker-connect-first = Verbinde ein Discord-Bot-Token, um Server zu ermitteln und einen Kanal zu wählen. Webhook-Verbindungen posten in den festen Kanal des Webhooks.
+integrations-discord-picker-guild = Server
+integrations-discord-picker-channel = Kanal
+integrations-discord-picker-load = Server laden
+integrations-discord-picker-loading = Discord-Server und -Kanäle werden geladen…
+integrations-discord-picker-save = Kanal speichern
+integrations-discord-picker-saving = Discord-Kanal wird gespeichert…
+integrations-discord-picker-saved = Discord-Kanal gespeichert.
+integrations-discord-picker-error = Discord-Kanalsuche oder -auswahl fehlgeschlagen.
+integrations-discord-picker-webhook-fixed = Diese Verbindung nutzt einen Webhook, der in seinen festen Kanal postet. Drehe die Webhook-URL, um den Kanal zu wechseln.
+integrations-discord-picker-no-guilds = Für dieses Bot-Token wurden keine Server zurückgegeben.
+integrations-discord-picker-no-channels = Für diesen Server wurden keine beschreibbaren Text- oder Ankündigungskanäle zurückgegeben.
+integrations-discord-picker-select-guild = Wähle zuerst einen Server.
+integrations-discord-picker-select-channel = Wähle einen Text- oder Ankündigungskanal zum Speichern.
+integrations-discord-picker-selected = Gewählter Kanal: {channel}
+integrations-publishing-image-types = Bildtypen: {types}
+integrations-publishing-video-types = Videotypen: {types}
+integrations-publishing-attachments-limit = Bis zu {count} Anhang/Anhänge pro Beitrag

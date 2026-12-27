@@ -836,3 +836,27 @@ integrations-publishing-video-limit = 视频最大 {limit}
 integrations-publishing-video-duration-limit = 视频最长 {seconds} 秒
 integrations-publishing-aspect-range = 宽高比 {min}–{max}
 integrations-publishing-link-facets = 链接 + facets
+
+# #4589 — Discord Webhook/机器人连接、频道选择器和发布限制
+integrations-discord-connect-note = 使用 Discord 频道 Webhook URL 或机器人令牌连接。两者都保存在 Vault 中；连接机器人后，使用频道选择器选择已授权的文本或公告频道。
+integrations-discord-publishing-note = 文本最多 2000 个字符，PNG/JPEG/GIF/WebP 图片和 MP4/WebM 视频附件最大 10 MiB。权限、速率限制、频道类型和文件大小错误会按回执报告，不会静默回退到其他频道。
+integrations-discord-picker-title = Discord 频道
+integrations-discord-picker-desc = 使用已保存的机器人令牌发现服务器和可写频道，然后保存发布目标频道。
+integrations-discord-picker-connect-first = 连接 Discord 机器人令牌以发现服务器并选择频道。Webhook 连接会发布到 Webhook 的固定频道。
+integrations-discord-picker-guild = 服务器
+integrations-discord-picker-channel = 频道
+integrations-discord-picker-load = 加载服务器
+integrations-discord-picker-loading = 正在加载 Discord 服务器和频道…
+integrations-discord-picker-save = 保存频道
+integrations-discord-picker-saving = 正在保存 Discord 频道…
+integrations-discord-picker-saved = Discord 频道已保存。
+integrations-discord-picker-error = Discord 频道发现或选择失败。
+integrations-discord-picker-webhook-fixed = 此连接使用 Webhook，会发布到其固定频道。请轮换 Webhook URL 以更换频道。
+integrations-discord-picker-no-guilds = 此机器人令牌未返回任何服务器。
+integrations-discord-picker-no-channels = 此服务器未返回可写的文本或公告频道。
+integrations-discord-picker-select-guild = 请先选择服务器。
+integrations-discord-picker-select-channel = 请选择要保存的文本或公告频道。
+integrations-discord-picker-selected = 已选频道：{channel}
+integrations-publishing-image-types = 图片类型：{types}
+integrations-publishing-video-types = 视频类型：{types}
+integrations-publishing-attachments-limit = 每条发布最多 {count} 个附件

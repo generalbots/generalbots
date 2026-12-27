@@ -80,6 +80,7 @@ fn recorded_webhook_payload_is_unchanged() {
         username: None,
         avatar_url: None,
         embeds: None,
+        attachments: None,
         tts: Some(false),
     };
     let json = serde_json::to_value(&content).expect("serialize webhook content");

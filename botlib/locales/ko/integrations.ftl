@@ -836,3 +836,27 @@ integrations-publishing-video-limit = 동영상 최대 {limit}
 integrations-publishing-video-duration-limit = 동영상 최대 {seconds}초
 integrations-publishing-aspect-range = 화면 비율 {min}–{max}
 integrations-publishing-link-facets = 링크 + facets
+
+# #4589 — Discord 웹훅/봇 연결, 채널 선택기 및 게시 제한
+integrations-discord-connect-note = Discord 채널 웹훅 URL 또는 봇 토큰으로 연결하세요. 둘 다 Vault에 저장되며, 봇 연결 후 채널 선택기로 권한이 있는 텍스트 또는 공지 채널을 고릅니다.
+integrations-discord-publishing-note = 텍스트 최대 2000자, PNG/JPEG/GIF/WebP 이미지와 MP4/WebM 동영상 첨부 최대 10 MiB. 권한, 속도 제한, 채널 종류, 파일 크기 오류는 다른 채널로 폴백하지 않고 영수증별로 보고됩니다.
+integrations-discord-picker-title = Discord 채널
+integrations-discord-picker-desc = 저장된 봇 토큰으로 서버와 쓰기 가능한 채널을 검색한 뒤 게시 대상 채널을 저장합니다.
+integrations-discord-picker-connect-first = 서버를 검색하고 채널을 선택하려면 Discord 봇 토큰을 연결하세요. 웹훅 연결은 웹훅의 고정 채널에 게시합니다.
+integrations-discord-picker-guild = 서버
+integrations-discord-picker-channel = 채널
+integrations-discord-picker-load = 서버 불러오기
+integrations-discord-picker-loading = Discord 서버와 채널 불러오는 중…
+integrations-discord-picker-save = 채널 저장
+integrations-discord-picker-saving = Discord 채널 저장 중…
+integrations-discord-picker-saved = Discord 채널이 저장되었습니다.
+integrations-discord-picker-error = Discord 채널 검색 또는 선택에 실패했습니다.
+integrations-discord-picker-webhook-fixed = 이 연결은 웹훅을 사용하여 고정 채널에 게시합니다. 채널을 바꾸려면 웹훅 URL을 회전하세요.
+integrations-discord-picker-no-guilds = 이 봇 토큰에 대해 반환된 서버가 없습니다.
+integrations-discord-picker-no-channels = 이 서버에 대해 반환된 쓰기 가능한 텍스트 또는 공지 채널이 없습니다.
+integrations-discord-picker-select-guild = 먼저 서버를 선택하세요.
+integrations-discord-picker-select-channel = 저장할 텍스트 또는 공지 채널을 선택하세요.
+integrations-discord-picker-selected = 선택한 채널: {channel}
+integrations-publishing-image-types = 이미지 형식: {types}
+integrations-publishing-video-types = 동영상 형식: {types}
+integrations-publishing-attachments-limit = 게시물당 첨부 최대 {count}개

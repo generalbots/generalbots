@@ -43,6 +43,15 @@ pub struct ProviderCapability {
     /// Maximum image aspect ratio (width / height) in thousandths.
     #[serde(default)]
     pub max_image_aspect_ratio_milli: u32,
+    /// Accepted image MIME types when the destination restricts them.
+    #[serde(default)]
+    pub image_mime_types: Vec<String>,
+    /// Accepted video MIME types when the destination restricts them.
+    #[serde(default)]
+    pub video_mime_types: Vec<String>,
+    /// Maximum attachments per publish request (0 = destination does not cap).
+    #[serde(default)]
+    pub max_attachments: u32,
 }
 
 impl ProviderCapability {
@@ -149,6 +158,9 @@ macro_rules! capability {
             max_video_duration_secs: 0,
             min_image_aspect_ratio_milli: 0,
             max_image_aspect_ratio_milli: 0,
+            image_mime_types: Vec::new(),
+            video_mime_types: Vec::new(),
+            max_attachments: 0,
         }
     };
 }
@@ -213,6 +225,32 @@ pub fn built_in_publishing_matrix() -> CapabilityMatrix {
         // MP4 up to 300,000,000 bytes / 180s, aspect ratio 0.05..=20.
         .with_media_limits(1_000_000, 300_000_000, 180, 50, 20_000),
     );
+    // #4589 — Discord webhook or bot-token destination. Standard server
+    // upload ceiling is 10 MiB per attachment; message text is capped at 2000
+    // characters and images/videos are restricted to Discord-renderable types.
+    let mut discord = capability!(
+        "discord",
+        "Discord",
+        (true, true, true, true),
+        10 * 1024 * 1024,
+        2_000,
+        false,
+        "token",
+        &[],
+        false,
+        true,
+        &["channel", "guild"],
+    )
+    .with_media_limits(10 * 1024 * 1024, 10 * 1024 * 1024, 0, 0, 0);
+    discord.image_mime_types = vec![
+        "image/png".to_string(),
+        "image/jpeg".to_string(),
+        "image/gif".to_string(),
+        "image/webp".to_string(),
+    ];
+    discord.video_mime_types = vec!["video/mp4".to_string(), "video/webm".to_string()];
+    discord.max_attachments = 1;
+    matrix.register(discord);
     matrix.register(capability!(
         "tiktok",
         "TikTok",

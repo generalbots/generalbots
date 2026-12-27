@@ -836,3 +836,27 @@ integrations-publishing-video-limit = Video up to {limit}
 integrations-publishing-video-duration-limit = Video up to {seconds}s
 integrations-publishing-aspect-range = Aspect {min}–{max}
 integrations-publishing-link-facets = Links + facets
+
+# #4589 — Discord webhook/bot connection, channel picker and publishing limits
+integrations-discord-connect-note = Connect with a Discord channel webhook URL or a bot token. Both stay in the Vault; after connecting a bot, use the channel picker to choose an authorized text or announcement channel.
+integrations-discord-publishing-note = Text up to 2000 characters, PNG/JPEG/GIF/WebP images and MP4/WebM video attachments up to 10 MiB. Permission, rate-limit, channel-type and file-size failures are reported per receipt without falling back to another channel.
+integrations-discord-picker-title = Discord channel
+integrations-discord-picker-desc = Discover guilds and writable channels with the stored bot token, then save the target channel for publishing.
+integrations-discord-picker-connect-first = Connect a Discord bot token to discover guilds and choose a channel. Webhook connections post to the webhook's fixed channel.
+integrations-discord-picker-guild = Guild
+integrations-discord-picker-channel = Channel
+integrations-discord-picker-load = Load guilds
+integrations-discord-picker-loading = Loading Discord guilds and channels…
+integrations-discord-picker-save = Save channel
+integrations-discord-picker-saving = Saving Discord channel…
+integrations-discord-picker-saved = Discord channel saved.
+integrations-discord-picker-error = Discord channel discovery or selection failed.
+integrations-discord-picker-webhook-fixed = This connection uses a webhook, which posts to the webhook's fixed channel. Rotate the webhook URL to change channels.
+integrations-discord-picker-no-guilds = No guilds were returned for this bot token.
+integrations-discord-picker-no-channels = No writable text or announcement channels were returned for this guild.
+integrations-discord-picker-select-guild = Select a guild first.
+integrations-discord-picker-select-channel = Select a text or announcement channel to save.
+integrations-discord-picker-selected = Selected channel: {channel}
+integrations-publishing-image-types = Image types: {types}
+integrations-publishing-video-types = Video types: {types}
+integrations-publishing-attachments-limit = Up to {count} attachment(s) per post

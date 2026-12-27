@@ -836,3 +836,27 @@ integrations-publishing-video-limit = Vídeo até {limit}
 integrations-publishing-video-duration-limit = Vídeo até {seconds}s
 integrations-publishing-aspect-range = Proporção {min}–{max}
 integrations-publishing-link-facets = Links + facets
+
+# #4589 — conexão Discord por webhook/bot, seletor de canal e limites de publicação
+integrations-discord-connect-note = Conecte com a URL de webhook de um canal do Discord ou com um token de bot. Ambos ficam no Vault; depois de conectar um bot, use o seletor para escolher um canal de texto ou de anúncios autorizado.
+integrations-discord-publishing-note = Texto de até 2000 caracteres, imagens PNG/JPEG/GIF/WebP e vídeos MP4/WebM anexados de até 10 MiB. Falhas de permissão, limite de taxa, tipo de canal e tamanho de arquivo são informadas por recibo sem trocar para outro canal.
+integrations-discord-picker-title = Canal do Discord
+integrations-discord-picker-desc = Descubra servidores e canais graváveis com o token de bot armazenado e salve o canal de destino para publicação.
+integrations-discord-picker-connect-first = Conecte um token de bot do Discord para descobrir servidores e escolher um canal. Conexões por webhook publicam no canal fixo do webhook.
+integrations-discord-picker-guild = Servidor
+integrations-discord-picker-channel = Canal
+integrations-discord-picker-load = Carregar servidores
+integrations-discord-picker-loading = Carregando servidores e canais do Discord…
+integrations-discord-picker-save = Salvar canal
+integrations-discord-picker-saving = Salvando canal do Discord…
+integrations-discord-picker-saved = Canal do Discord salvo.
+integrations-discord-picker-error = Falha ao descobrir ou selecionar o canal do Discord.
+integrations-discord-picker-webhook-fixed = Esta conexão usa um webhook que publica no canal fixo dele. Rotacione a URL do webhook para mudar de canal.
+integrations-discord-picker-no-guilds = Nenhum servidor foi retornado para este token de bot.
+integrations-discord-picker-no-channels = Nenhum canal de texto ou de anúncios gravável foi retornado para este servidor.
+integrations-discord-picker-select-guild = Selecione um servidor primeiro.
+integrations-discord-picker-select-channel = Selecione um canal de texto ou de anúncios para salvar.
+integrations-discord-picker-selected = Canal selecionado: {channel}
+integrations-publishing-image-types = Tipos de imagem: {types}
+integrations-publishing-video-types = Tipos de vídeo: {types}
+integrations-publishing-attachments-limit = Até {count} anexo(s) por publicação

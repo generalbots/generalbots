@@ -836,3 +836,27 @@ integrations-publishing-video-limit = Vidéo jusqu'à {limit}
 integrations-publishing-video-duration-limit = Vidéo jusqu'à {seconds}s
 integrations-publishing-aspect-range = Ratio {min}–{max}
 integrations-publishing-link-facets = Liens + facets
+
+# #4589 — connexion Discord webhook/bot, sélecteur de salon et limites de publication
+integrations-discord-connect-note = Connectez-vous avec une URL de webhook de salon Discord ou un jeton de bot. Les deux restent dans le Vault ; après avoir connecté un bot, utilisez le sélecteur pour choisir un salon texte ou annonces autorisé.
+integrations-discord-publishing-note = Texte jusqu'à 2000 caractères, images PNG/JPEG/GIF/WebP et vidéos MP4/WebM jointes jusqu'à 10 Mio. Les erreurs de permission, de limite de débit, de type de salon et de taille de fichier sont signalées par reçu sans basculer vers un autre salon.
+integrations-discord-picker-title = Salon Discord
+integrations-discord-picker-desc = Découvrez les serveurs et les salons inscriptibles avec le jeton de bot stocké, puis enregistrez le salon cible pour la publication.
+integrations-discord-picker-connect-first = Connectez un jeton de bot Discord pour découvrir les serveurs et choisir un salon. Les connexions webhook publient dans le salon fixe du webhook.
+integrations-discord-picker-guild = Serveur
+integrations-discord-picker-channel = Salon
+integrations-discord-picker-load = Charger les serveurs
+integrations-discord-picker-loading = Chargement des serveurs et salons Discord…
+integrations-discord-picker-save = Enregistrer le salon
+integrations-discord-picker-saving = Enregistrement du salon Discord…
+integrations-discord-picker-saved = Salon Discord enregistré.
+integrations-discord-picker-error = Échec de la découverte ou de la sélection du salon Discord.
+integrations-discord-picker-webhook-fixed = Cette connexion utilise un webhook qui publie dans son salon fixe. Faites tourner l'URL du webhook pour changer de salon.
+integrations-discord-picker-no-guilds = Aucun serveur retourné pour ce jeton de bot.
+integrations-discord-picker-no-channels = Aucun salon texte ou annonces inscriptible retourné pour ce serveur.
+integrations-discord-picker-select-guild = Sélectionnez d'abord un serveur.
+integrations-discord-picker-select-channel = Sélectionnez un salon texte ou annonces à enregistrer.
+integrations-discord-picker-selected = Salon sélectionné : {channel}
+integrations-publishing-image-types = Types d'image : {types}
+integrations-publishing-video-types = Types de vidéo : {types}
+integrations-publishing-attachments-limit = Jusqu'à {count} pièce(s) jointe(s) par publication

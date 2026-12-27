@@ -71,15 +71,17 @@ pub async fn test_connection(
                 .map(|entries| !entries.is_empty())
                 .unwrap_or(false)
                 && row.configuration.is_object();
-            let bluesky_error = if shape_ok && row.provider_slug.eq_ignore_ascii_case("bluesky") {
-                crate::providers::bluesky::connection::verify_session(&credentials)
-                    .await
-                    .err()
+            let provider_error = if shape_ok {
+                match row.provider_slug.trim().to_ascii_lowercase().as_str() {
+                    "bluesky" => crate::providers::bluesky::connection::verify_session(&credentials).await.err(),
+                    "discord" => crate::providers::discord::connection::verify_connection(&credentials, &row.configuration).await.err(),
+                    _ => None,
+                }
             } else {
                 None
             };
             let mut conn = state.pool.get()?;
-            if let Some(error) = bluesky_error {
+            if let Some(error) = provider_error {
                 if let Err(mark_error) =
                     repo::mark_tested(&mut conn, &scope, connection_uuid, "failed")
                 {
@@ -166,18 +168,19 @@ pub async fn rotate(
         repo::get(&mut conn, &scope, connection_uuid)?.ok_or(IntegrationError::NotFound)?
     };
 
-    if row.provider_slug.eq_ignore_ascii_case("bluesky") {
+    if row.provider_slug.eq_ignore_ascii_case("bluesky")
+        || row.provider_slug.eq_ignore_ascii_case("discord")
+    {
         let existing = state.vault.load_strict(&row.vault_path).await?;
-        crate::providers::bluesky::connection::merge_rotation(
-            &row.provider_slug,
-            &mut secrets,
-            &existing,
-        )?;
+        crate::request::merge_provider_rotation(&row.provider_slug, &mut secrets, &existing)?;
     }
 
     // New credential material overwrites the canonical path; the database
     // version counter only advances once Vault accepted the write.
     state.vault.store(&scope, connection_uuid, &secrets).await?;
+    if row.provider_slug.eq_ignore_ascii_case("discord") {
+        crate::discord_handlers::sync_auth_mode(&state, &scope, connection_uuid, &secrets).await?;
+    }
 
     let version = {
         let mut conn = state.pool.get()?;

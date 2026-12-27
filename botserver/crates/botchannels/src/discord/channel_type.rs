@@ -67,6 +67,7 @@ impl ChannelProvider for DiscordProvider {
                 let message_content = MessageContent {
                     content: if full_text.is_empty() { None } else { Some(full_text) },
                     embeds: if embeds.is_empty() { None } else { Some(embeds) },
+                    attachments: None,
                     tts: Some(false),
                 };
 
@@ -109,6 +110,7 @@ impl ChannelProvider for DiscordProvider {
                     username,
                     avatar_url,
                     embeds: if embeds.is_empty() { None } else { Some(embeds) },
+                    attachments: None,
                     tts: Some(false),
                 };
 

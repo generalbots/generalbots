@@ -49,6 +49,18 @@ pub fn configure_connection_routes() -> Router<Arc<IntegrationState>> {
             post(handlers_lifecycle::rotate),
         )
         .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/discord/guilds",
+            get(crate::discord_handlers::list_guilds),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/discord/guilds/:guild_id/channels",
+            get(crate::discord_handlers::list_channels),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/discord/channel",
+            post(crate::discord_handlers::select_channel),
+        )
+        .route(
             "/api/bots/:bot_id/integration-connections/:connection_id/use-for-vibe",
             post(handlers_lifecycle::use_for_vibe),
         )
@@ -220,5 +232,9 @@ pub fn configure_context_routes<S: Clone + Send + Sync + 'static>() -> Router<S>
         .route(
             "/api/bots/:bot_id/publishing/outbox/:receipt_id/retry",
             post(crate::publishing::retry_publish),
+        )
+        .route(
+            "/api/bots/:bot_id/publishing/outbox/process",
+            post(crate::publishing_worker::process_discord_outbox),
         )
 }

@@ -435,5 +435,5 @@ pub(crate) static OPENAI_COMPATIBLE: AuthProfile = AuthProfile {
 // The channel and carrier profiles live in their own file (#3235); re-exported
 // so every provider seed keeps importing `super::super::auth::{...}`.
 pub(crate) use super::auth_channels::{
-    INSTAGRAM_OAUTH2, MS_TEAMS, MESSAGEBIRD, TELEGRAM, TWILIO, VONAGE, WEATHER, WHATSAPP,
+    DISCORD, INSTAGRAM_OAUTH2, MS_TEAMS, MESSAGEBIRD, TELEGRAM, TWILIO, VONAGE, WEATHER, WHATSAPP,
 };

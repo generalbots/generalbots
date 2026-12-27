@@ -21,6 +21,7 @@ pub mod banking_truelayer;
 pub mod banking_truelayer_provider;
 pub mod plaid_handlers;
 pub mod publishing;
+pub mod publishing_worker;
 #[cfg(test)]
 mod plaid_tests;
 pub mod plaid_webhook_handler;
@@ -35,6 +36,7 @@ pub mod banking_wise_capability;
 pub mod wise_statements;
 pub mod http;
 pub mod db;
+pub mod discord_handlers;
 pub mod error;
 pub mod external_mirror;
 pub mod handlers_actions;

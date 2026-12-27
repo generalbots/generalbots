@@ -3,7 +3,7 @@ use super::super::actions::{
     SOCIAL_ACTIONS,
 };
 use super::super::auth::{
-    API_KEY, BLUESKY, GOOGLE_OAUTH2, INSTAGRAM_OAUTH2, OAUTH2, TELEGRAM, TOKEN, UNKNOWN,
+    API_KEY, BLUESKY, DISCORD, GOOGLE_OAUTH2, INSTAGRAM_OAUTH2, OAUTH2, TELEGRAM, TOKEN, UNKNOWN,
     UNSUPPORTED, WHATSAPP,
 };
 use super::super::types::{Category, Priority, ProviderSeed, Strategy};
@@ -119,6 +119,22 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             official_docs: Some("https://dev.twitch.tv/docs/api/"),
             auth: &OAUTH2,
             actions: SOCIAL_ACTIONS,
+        },
+    ),
+    // #4589 — Discord is a publishing destination backed by the existing
+    // botchannels Discord sender and Vault-stored webhook/bot credentials.
+    provider(
+        "discord",
+        "Discord",
+        ProviderSpec {
+            category: Category::SocialMessaging,
+            strategy: Strategy::Integrate,
+            planned: false,
+            priority: Priority::Must,
+            module: Some("botchannels"),
+            official_docs: Some("https://discord.com/developers/docs/intro"),
+            auth: &DISCORD,
+            actions: MESSAGING_ACTIONS,
         },
     ),
     provider(

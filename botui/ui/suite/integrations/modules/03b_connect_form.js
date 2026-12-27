@@ -120,9 +120,12 @@
             return null;
         }
         var defaultNote = "Values travel once over an authenticated request; secret keys are written to the server-side vault and never displayed again.";
-        var note = String(provider.id || "").toLowerCase() === "bluesky"
+        var providerId = String(provider.id || "").toLowerCase();
+        var note = providerId === "bluesky"
             ? t("integrations-bluesky-connect-note", "Connect with your Bluesky handle and a dedicated app password. Both stay in the Vault and are never written to bot configuration.")
-            : defaultNote;
+            : (providerId === "discord"
+                ? t("integrations-discord-connect-note", "Connect with a Discord channel webhook URL or a bot token. Both stay in the Vault; after connecting a bot, use the channel picker to choose an authorized text or announcement channel.")
+                : defaultNote);
         return credentialForm(provider, uid, "Connect securely", note);
     }
 

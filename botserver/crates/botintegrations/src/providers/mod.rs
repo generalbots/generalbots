@@ -25,6 +25,7 @@ pub mod aws;
 pub mod ashby;
 pub mod carriers;
 pub mod bluesky;
+pub mod discord;
 pub mod generic;
 pub mod linear;
 pub mod monday;

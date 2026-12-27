@@ -2542,6 +2542,7 @@ dependencies = [
  "axum 0.7.9",
  "base64 0.23.1",
  "botbanking",
+ "botchannels",
  "botcore",
  "botcoresecrets",
  "botdrive",
