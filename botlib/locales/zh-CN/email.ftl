@@ -759,3 +759,6 @@ mail-followup-prefill-task = 任务标题和截止日期（如提供）及会话
 mail-followup-prefill-calendar = 事件标题和开始/结束时间及会话引用；点击保存前不会保存。
 mail-followup-prefill-meet = 会议标题和描述及会话引用；点击创建并加入前不会创建。
 mail-followup-prefill-drive = 带会话引用和所选附件的 Drive 副本；点击确认复制前不会保存。
+mail-download-attachment = 下载 { $name }
+mail-sent-success = 邮件已发送
+mail-sent-local-demo = 已保存到本地演示邮箱的“已发送”中。未发送任何外部邮件。

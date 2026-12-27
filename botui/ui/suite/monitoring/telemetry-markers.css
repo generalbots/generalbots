@@ -1,0 +1,24 @@
+/* #4756 — SLO / cost / deploy markers inside the tile drilldown. */
+.telemetry-drilldown-markers li {
+    align-items: start;
+}
+
+.telemetry-drilldown-markers .drilldown-badge[data-status="ok"] {
+    background: var(--id-success-soft);
+    color: var(--id-success-text);
+}
+
+.telemetry-drilldown-markers .drilldown-badge[data-status="at-risk"] {
+    background: var(--id-warn-soft);
+    color: var(--id-warn-text);
+}
+
+.telemetry-drilldown-markers .drilldown-badge[data-status="breached"] {
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+}
+
+.telemetry-drilldown-markers .drilldown-badge[data-status="info"] {
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+}

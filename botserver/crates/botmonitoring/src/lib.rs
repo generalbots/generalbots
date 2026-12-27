@@ -1,5 +1,6 @@
 pub mod alert_routes;
 pub mod alerts_panel;
+pub mod fixture;
 pub mod governance;
 pub mod handlers;
 pub mod health_panel;
@@ -217,6 +218,7 @@ pub fn configure<S: MonitoringState, U: MonitoringUrls>() -> Router<Arc<S>> {
             "/api/monitoring/live/tile/:id",
             get(tile_drilldown::tile::<S>),
         )
+        .merge(fixture::routes::<S>())
         .route(
             "/api/monitoring/health/status",
             get(health_panel::health_status::<S, U>),

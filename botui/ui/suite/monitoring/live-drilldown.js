@@ -54,16 +54,9 @@
         return isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     }
     function statusLabel(status) { return t("monitoring-tile-status-" + status, status); }
-    function textLabel(text) {
-        if (text === "running") return t("monitoring-telemetry-running", "Running");
-        if (text === "stopped") return t("monitoring-telemetry-stopped", "Stopped");
-        return text;
-    }
+    function textLabel(text) { if (text === "running") return t("monitoring-telemetry-running", "Running"); if (text === "stopped") return t("monitoring-telemetry-stopped", "Stopped"); return text; }
     function stageLabel(stage) { return t("monitoring-tile-stage-" + stage, stage); }
-    function readingValue(reading) {
-        if (reading.value !== null && reading.value !== undefined) return String(reading.value);
-        return reading.text ? textLabel(reading.text) : "—";
-    }
+    function readingValue(reading) { if (reading.value !== null && reading.value !== undefined) return String(reading.value); return reading.text ? textLabel(reading.text) : "—"; }
     function tileIdOf(node) {
         var tile = node.getAttribute("data-telemetry-tile");
         if (tile) return tile;
@@ -171,6 +164,7 @@
         if (!trace.length) { emptyNote(list, t("monitoring-tile-empty", "No readings recorded yet")); return; }
         trace.forEach(function (step) { appendRow(list, formatTime(step.at), step.detail, stageLabel(step.stage), ""); });
     }
+    function renderMarkers(panel, data) { if (window.GBDrilldownMarkers && typeof window.GBDrilldownMarkers.render === "function") window.GBDrilldownMarkers.render(panel, data); }
     function openSuitePanel(target) {
         var link = document.querySelector('.monitoring-nav a[href="#' + target + '"]');
         if (link) { link.click(); return; }
@@ -223,6 +217,7 @@
         }, panel);
         renderReadings(data.readings || [], panel);
         renderTransitions(data.transitions || [], panel);
+        renderMarkers(panel, data);
         renderTrace(data.trace || [], panel);
         renderActions(state, data.actions, panel, data);
     }
@@ -230,7 +225,7 @@
         var panel = state.panel;
         if (!panel) return;
         setPanelState(panel, "unknown", t("monitoring-tile-load-failed", "Could not load the reading history"));
-        renderReadings([], panel); renderTransitions([], panel); renderTrace([], panel);
+        renderReadings([], panel); renderTransitions([], panel); renderMarkers(panel, {}); renderTrace([], panel);
         renderActions(state, [], panel, { id: state.current });
     }
     function abortTile(state) {
@@ -284,7 +279,7 @@
             reading_count: 0, value_count: 0, live: 0, stale: 0, unknown: 0, offline: 0,
             sampled: 0, min: null, max: null, average: null, window_seconds: 0
         }, panel);
-        renderReadings([], panel); renderTransitions([], panel); renderTrace([], panel); renderActions(state, [], panel, { id: id });
+        renderReadings([], panel); renderTransitions([], panel); renderMarkers(panel, {}); renderTrace([], panel); renderActions(state, [], panel, { id: id });
         var closeButton = panel.querySelector("[data-drilldown-close]");
         if (closeButton) closeButton.focus();
         fetchTile(state, id);
