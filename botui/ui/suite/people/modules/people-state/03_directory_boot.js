@@ -100,11 +100,14 @@
             if (tab === "contacts") {
                 loadContacts();
             } else if (tab === "groups") {
-                loadGroups();
+                if (typeof scope.loadOrganization === "function") scope.loadOrganization();
+                else loadGroups();
             } else if (tab === "directory") {
                 loadDirectory();
             } else if (tab === "recent") {
                 loadRecent();
+            } else if (tab === "activity") {
+                if (typeof scope.loadActivity === "function") scope.loadActivity();
             }
         }
 
@@ -382,5 +385,6 @@
             bindContactsKeyboard: bindContactsKeyboard, bindShortcuts: bindShortcuts,
             focusSearch: focusSearch, clearSearch: clearSearch,
             loadDirectory: loadDirectory, renderDirectory: renderDirectory,
+            loadGroupsFallback: loadGroups,
         });
     })();

@@ -50,6 +50,16 @@ Organize contacts into logical groups and lists.
 | **Group Permissions** | Set visibility and access controls |
 | **Smart Groups** | Auto-populate based on criteria |
 
+### Groups, teams, departments, skills and org chart
+
+The **Groups** destination is the organization workspace. It lists branch-scoped
+teams with their leader and members, departments with their code and head,
+skills with linked people, and the nested organization chart. Admins can create,
+edit and remove teams, departments, skills, team members, person-skill links and
+org-chart entries from the same page; every write reloads the saved rows. The
+API rejects cycles in reporting lines and department parents, and rejects links
+to people or teams from another branch.
+
 ### Directory
 
 Searchable organization-wide contact directory.
@@ -74,9 +84,20 @@ Bulk operations for contact data management.
 | **JSON** | ✅ | ✅ |
 | **LDIF** | ✅ | ❌ |
 
+The contact toolbar links to a deterministic sample CSV
+(`GET /api/people/import-sample.csv`) for the import flow. CSV import
+de-duplicates rows against the full branch directory and lists rows without an
+email or phone for manual review; export and ZIP packs use the same filters as
+the visible list.
+
 ### Activity Timeline
 
-Track interactions and history with contacts.
+The **Activity** destination loads the branch-scoped CRM activity timeline from
+`GET /api/people/activity`, newest first. Each row shows the activity type,
+subject, contact link, completion/open state, due or completed date, and can be
+filtered by contact. Profile relationship history continues to aggregate CRM
+activities, support cases, calendar appointments and marketing touches from
+explicit contact ids.
 
 | Activity | Description |
 |----------|-------------|
@@ -184,10 +205,15 @@ People operations are available via REST API:
 | `/api/people` | GET, POST | list / create people (HR records) |
 | `/api/people/:id` | GET, PUT, DELETE | one person |
 | `/api/people/stats`, `/api/people/directory` | GET | counts and directory view |
+| `/api/people/activity` | GET | branch-scoped activity timeline (`?contact_id=`) |
+| `/api/people/groups` | GET | alias of the Teams list |
+| `/api/people/org-chart`, `/org-chart/:id` | GET, POST, PUT, DELETE | nested org chart and chart rows |
+| `/api/people/skill-links` | GET | branch-scoped person-skill links |
+| `/api/people/import-sample.csv` | GET | deterministic sample CSV for import |
 | `/api/people/export`, `/export.csv`, `/export.zip` | GET | export |
-| `/api/people/:id/reports`, `/:id/skills` | GET, POST | direct reports and skills |
-| `/api/people/teams`, `/teams/:id`, `/teams/:id/members` | GET, POST, DELETE | teams and membership |
-| `/api/people/departments`, `/skills` | GET, POST | departments and skill catalogue |
+| `/api/people/:id/reports`, `/:id/skills` | GET, POST, DELETE | direct reports and skill links |
+| `/api/people/teams`, `/teams/:id`, `/teams/:id/members` | GET, POST, PUT, DELETE | teams and membership |
+| `/api/people/departments`, `/departments/:id`, `/skills`, `/skills/:id` | GET, POST, PUT, DELETE | departments and skill catalogue |
 | `/api/people/time-off`, `/time-off/:id/approve` | GET, POST, PUT | time off |
 | `/api/xrm/contacts` | — | CRM contact records (see the generated REST reference) |
 | `/api/directory/groups/list`, `/create` | GET, POST | directory groups |
