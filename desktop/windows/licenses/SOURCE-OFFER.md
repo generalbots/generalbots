@@ -11,7 +11,7 @@ disponível para quem recebe o programa (AGPL, MPL e LGPL). As tabelas dizem,
 para cada um, onde está o código-fonte da versão exata.
 
 Nenhum desses programas foi alterado pelo General Bots. O armazenamento de
-objetos é o OtterIO (RELEASE.2026-11-25T20-30-00Z) e a ferramenta de linha de
+objetos é o OtterIO (RELEASE.2026-12-15T19-14-38Z) e a ferramenta de linha de
 comando é a OC CLI (RELEASE.2026-11-25T20-30-01Z), ambos Apache-2.0, com os
 endereços e digests exatos indicados abaixo. Nenhum dos dois está sob AGPL.
 
@@ -29,7 +29,7 @@ available to whoever receives the program (AGPL, MPL and LGPL). The tables
 say, for each one, where the source of the exact version is.
 
 General Bots changed none of them. The object store is OtterIO
-(RELEASE.2026-11-25T20-30-00Z) and the command-line tool is OC CLI
+(RELEASE.2026-12-15T19-14-38Z) and the command-line tool is OC CLI
 (RELEASE.2026-11-25T20-30-01Z), both Apache-2.0; their exact addresses and
 digests are listed below. Neither is under AGPL.
 
@@ -43,7 +43,7 @@ https://github.com/generalbots/generalbots.
 
 | Component | Version | Licence | Source of that exact version |
 |---|---|---|---|
-| OtterIO Object Storage (`otterio.exe`, component `drive`) | RELEASE.2026-11-25T20-30-00Z | Apache-2.0 | Windows: https://github.com/soulteary/otterio/releases/download/RELEASE.2026-11-25T20-30-00Z/otterio-windows-amd64.exe (SHA-256 25049f76f49ac6e988eb8481c6a94f8632a8494e5554b68dc98c1aa2163e6a01). Linux x64: https://github.com/soulteary/otterio/releases/download/RELEASE.2026-11-25T20-30-00Z/otterio-linux-amd64 (cd8cfcc59f31829665adba12abe70ec79308245a3f7b2bb46376917f617b3aa7). ARM64: https://github.com/soulteary/otterio/releases/download/RELEASE.2026-11-25T20-30-00Z/otterio-linux-arm64 (5a034416033b39345cbc93ef41d8be5e4185c3ac3a008bf498a66de2c7ab3366). Tagged source: soulteary/otterio, tag RELEASE.2026-11-25T20-30-00Z. Licence text: `LICENSE` in the payload |
+| OtterIO Object Storage (`otterio.exe`, component `drive`) | RELEASE.2026-12-15T19-14-38Z | Apache-2.0 | Windows: https://github.com/soulteary/otterio/releases/download/RELEASE.2026-12-15T19-14-38Z/otterio-windows-amd64.exe (SHA-256 b1e540a927feb033f6aa558fb0f884185f0aebfd80023eeb6efb065a4df027b3). Linux x64: https://github.com/soulteary/otterio/releases/download/RELEASE.2026-12-15T19-14-38Z/otterio-linux-amd64 (09be17bd75425250dc9634905e9d237a16b30cecb4cedbe50fa2b568e108f69c). ARM64: https://github.com/soulteary/otterio/releases/download/RELEASE.2026-12-15T19-14-38Z/otterio-linux-arm64 (6e3588c3ad76215f930841face2afdff960a3cfa08b9ca52f618c0ea6539f039). Tagged source: soulteary/otterio, tag RELEASE.2026-12-15T19-14-38Z. Licence text: `LICENSE` in the payload |
 | OC CLI (`oc.exe`, component `mc`) | RELEASE.2026-11-25T20-30-01Z | Apache-2.0 | Windows: https://github.com/soulteary/oc/releases/download/RELEASE.2026-11-25T20-30-01Z/oc-RELEASE.2026-11-25T20-30-01Z-windows-amd64.zip (SHA-256 3630178855befd300f4baf3933652af03f156d577cfc5f654a3d619516f77881). Linux x64: https://github.com/soulteary/oc/releases/download/RELEASE.2026-11-25T20-30-01Z/oc-RELEASE.2026-11-25T20-30-01Z-linux-amd64.tar.gz (b410af77b1473da1c14cf5cecf3684087162da150d50f0c59034c25b4a25794c). ARM64: https://github.com/soulteary/oc/releases/download/RELEASE.2026-11-25T20-30-01Z/oc-RELEASE.2026-11-25T20-30-01Z-linux-arm64.tar.gz (3847a0352c397539f31806064400d1d00dac65d3c3cc96f56268cf83533e0186). Tagged source: soulteary/oc, tag RELEASE.2026-11-25T20-30-01Z. Licence text: `LICENSE` in the payload |
 | OpenBao (`bao.exe`) | v2.7.3 | MPL-2.0 | https://github.com/openbao/openbao/tree/v2.7.3 (upstream binary, unchanged) |
 | GNU libiconv (`libiconv-2.dll` in `installers`) | 1.15, read from the file's version stamp | LGPL-2.0-or-later (text: `LGPL-2.0.txt`) | The DLL comes from the PostgreSQL 17.4-1 Windows binaries published by EDB. Upstream source of version 1.15: https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.15.tar.gz (5,264,188 bytes), signature https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.15.tar.gz.sig . SHA-256: not hashed (GNU publishes the signature only; the tarball was not downloaded). The source EDB built from is not located |

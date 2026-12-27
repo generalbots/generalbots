@@ -3,7 +3,9 @@
 set -euo pipefail
 umask 077
 repo="$(cd "$(dirname "$0")/.." && pwd)"
-release=RELEASE.2026-11-25T20-30-00Z
+release=RELEASE.2026-12-15T19-14-38Z
+release_sha=09be17bd75425250dc9634905e9d237a16b30cecb4cedbe50fa2b568e108f69c
+source_sha=64acdbd653bf08f0c5ef02eadfa20a79bdaef50e22eef17166e4b9d5785489b5
 cache="$BOTSERVER_INSTALLERS_PATH/otterio"
 work="$(mktemp -d "$TMPDIR/drive-build.XXXXXX")"
 # Go deliberately makes downloaded module files read-only. Restore owner write
@@ -14,16 +16,30 @@ cleanup() {
   rm -rf -- "$work"
 }
 trap cleanup EXIT
-install -m 700 "$cache" "$work/otterio"
-if "$work/otterio" --version >"$work/probe.log" 2>&1; then exit 0; fi
-grep -q 'cmd.mustGetLocalIP4' "$work/probe.log" || { cat "$work/probe.log" >&2; exit 1; }
-printf '%s  %s\n' cd8cfcc59f31829665adba12abe70ec79308245a3f7b2bb46376917f617b3aa7 "$cache" | sha256sum --check --status || {
-  echo "Loopback compatibility build requires the matching OtterIO release." >&2
+printf '%s  %s\n' "$release_sha" "$cache" | sha256sum --check --status || {
+  echo "Drive startup requires the matching OtterIO release in the installer cache." >&2
   exit 1
 }
 runtime="$BOTSERVER_STACK_PATH/conf/dev-runtime"
 install -d -m 700 "$runtime"
-if OTTERIO_LOOPBACK_ONLY=1 "$runtime/otterio" --version >/dev/null 2>&1; then exit 0; fi
+stage_runtime() {
+  local staged
+  staged="$(mktemp "$runtime/otterio.XXXXXX")"
+  install -m 700 "$1" "$staged"
+  mv "$staged" "$runtime/otterio"
+}
+install -m 700 "$cache" "$work/otterio"
+if "$work/otterio" --version >"$work/probe.log" 2>&1; then
+  # Prefer the pinned release even when an existing stack still has an older
+  # installed binary. Leave its data directory and provisioning state intact.
+  stage_runtime "$work/otterio"
+  exit 0
+fi
+grep -q 'cmd.mustGetLocalIP4' "$work/probe.log" || { cat "$work/probe.log" >&2; exit 1; }
+if [[ -f "$runtime/otterio.source-sha" && "$(<"$runtime/otterio.source-sha")" == "$source_sha" ]] &&
+  OTTERIO_LOOPBACK_ONLY=1 "$runtime/otterio" --version >/dev/null 2>&1; then
+  exit 0
+fi
 fetch() {
   local saved="$BOTSERVER_INSTALLERS_PATH/$3.tar.gz"
   if [ -f "$saved" ] && printf '%s  %s\n' "$3" "$saved" | sha256sum --check --status; then
@@ -34,7 +50,7 @@ fetch() {
     install -m 600 "$2" "$saved"
   fi
 }
-fetch "https://codeload.github.com/soulteary/otterio/tar.gz/refs/tags/$release" "$work/source.tgz" 97ab7e4ec7c74b56a4407a02d28d6f3a4ac14f57ba516fdedb8eeb963eb037d7
+fetch "https://codeload.github.com/soulteary/otterio/tar.gz/refs/tags/$release" "$work/source.tgz" "$source_sha"
 mkdir "$work/src"
 tar -xzf "$work/source.tgz" -C "$work/src" --strip-components=1
 cd "$work/src"
@@ -47,6 +63,5 @@ fi
 export GOPATH="${GOPATH:-$work/gopath}" GOCACHE="${GOCACHE:-$work/gocache}"
 CGO_ENABLED=0 GOTOOLCHAIN=local go build -mod=readonly -trimpath -ldflags='-s -w' -o "$work/local-drive" .
 OTTERIO_LOOPBACK_ONLY=1 "$work/local-drive" --version
-staged="$(mktemp "$runtime/otterio.XXXXXX")"
-install -m 700 "$work/local-drive" "$staged"
-mv "$staged" "$runtime/otterio"
+stage_runtime "$work/local-drive"
+printf '%s\n' "$source_sha" > "$runtime/otterio.source-sha"
