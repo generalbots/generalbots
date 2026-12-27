@@ -215,6 +215,41 @@ General Bots integrates with the directory service through:
 4. General Bots creates local user reference
 5. Session established with General Bots
 
+### Resumable signup and free-org hardening
+
+Public signup (`POST /api/cloud/auth/signup`, `botcloud/src/api/signup.rs`)
+writes only a `signup_attempts` row and an address reservation before email
+verification (`botcloud/src/resume/store_create.rs`). Organizations, branches,
+bots, contacts, subscriptions, invoices, workspaces and seller bindings are
+allocated in one transaction after the address is verified
+(`botcloud/src/resume/allocation.rs`). The attempt expires after 24 hours; resend
+is limited to one per 60 seconds and five per hour, status polling stops after
+120 refreshes, and per-identity/per-domain attempt ceilings are three and ten in
+a rolling 24-hour window (`botcloud/src/resume/model.rs`,
+`botcloud/src/resume/rules.rs`). Disposable mailbox domains are refused and the
+API rate limiter applies to the route.
+
+Plan admission is explicit (`botcloud/src/resume/hardening.rs`): Free and Private
+Cloud can be created directly, while Standard and every trial alias (`shared`,
+`standard`, `standard-plan`, `trial`, `free-trial`, `start-trial`, `14-day-trial`)
+return `402 trial_requires_checkout`. A Standard trial starts only from a trial
+voucher or paid checkout. Unknown or empty plan values fail closed to Free.
+
+The Free-account capacity gate counts every real organization as Free unless it
+holds an active or trialing paid contract, so legacy organizations without a
+recurring contract are included in the server capacity count
+(`botcloud/src/resume/allocation.rs`). Operators can bypass the gate only with
+`SAAS_DISABLE_CAPACITY_CHECK=1`.
+
+Abandoned or expired unverified attempts have their provisional database rows
+and any directory identity owned by the signup flow removed, with every action
+recorded in `signup_provisional_cleanup_audit`
+(`botcloud/src/resume/cleanup.rs`, `botcloud/src/resume/cleanup_sql.rs`).
+Verified identities and ready accounts are never cleaned. Expiry and start-over
+paths trigger the directory cleanup directly; the exported
+`resume::sweep_unverified_signup_cleanup` entry point performs the same bounded
+sweep for callers that hold a `SaasService`.
+
 ### User Login
 
 <svg viewBox="0 0 800 700" xmlns="http://www.w3.org/2000/svg">

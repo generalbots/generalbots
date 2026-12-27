@@ -9,7 +9,7 @@ use uuid::Uuid;
 use super::model::SignupStatus;
 use super::store::AttemptRow;
 
-fn insert_audit(
+pub(super) fn insert_audit(
     conn: &mut PgConnection,
     attempt_id: Uuid,
     resource_type: &str,

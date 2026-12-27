@@ -325,16 +325,31 @@ struct PlanCountsRow {
     shared_accounts: i64,
 }
 
-/// Counts organizations that currently hold an active Free or Standard
-/// contract so capacity subtracts real accounts (#4649).
+/// Counts organizations that currently consume a Free or Standard capacity
+/// slot (#4649/#4653). Every real organization counts as Free unless it holds
+/// an active/trialing paid contract, so legacy organizations with no recurring
+/// contract (the fallback-Free population) are included instead of being
+/// invisible to the signup gate.
 pub(crate) fn active_plan_accounts(conn: &mut PgConnection) -> Result<(u32, u32), String> {
     let row: PlanCountsRow = diesel::sql_query(
         "SELECT \
-           COUNT(DISTINCT org_id) FILTER ( \
-             WHERE status = 'active' AND plan_key = 'free') AS free_accounts, \
-           COUNT(DISTINCT org_id) FILTER ( \
-             WHERE status IN ('active', 'trialing') AND plan_key = 'shared') AS shared_accounts \
-         FROM billing_recurring WHERE org_id IS NOT NULL",
+           (SELECT COUNT(*) FROM organizations o \
+             WHERE o.org_id <> '00000000-0000-0000-0000-000000000000'::uuid \
+               AND NOT EXISTS ( \
+                 SELECT 1 FROM billing_recurring br \
+                  WHERE (br.org_id = o.org_id \
+                         OR br.branch_id IN (SELECT b.id FROM branches b WHERE b.org_id = o.org_id)) \
+                    AND br.status IN ('active', 'trialing') \
+                    AND LOWER(TRIM(COALESCE(br.plan_key, ''))) IN ( \
+                      'shared', 'shared-trial', 'standard', 'standard-plan', 'standard-trial', \
+                      'private-cloud', 'private_cloud', 'private', 'private-server')))::bigint \
+             AS free_accounts, \
+           (SELECT COUNT(DISTINCT br.org_id) FROM billing_recurring br \
+             WHERE br.org_id IS NOT NULL \
+               AND br.status IN ('active', 'trialing') \
+               AND LOWER(TRIM(COALESCE(br.plan_key, ''))) IN ( \
+                 'shared', 'shared-trial', 'standard', 'standard-plan', 'standard-trial'))::bigint \
+             AS shared_accounts",
     )
     .get_result(conn)
     .map_err(|e| format!("signup active plan counts: {e}"))?;

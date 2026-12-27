@@ -337,25 +337,27 @@ fn initial_identity_uses_a_session_check_instead_of_a_password_mutation() {
 }
 
 /// Best-effort cleanup of a directory identity when an unverified signup is
-/// explicitly abandoned via start-over.
-pub(crate) async fn delete_directory_identity(service: &SaasService, user_id: &str) {
+/// explicitly abandoned via start-over or expires. Returns `true` when the
+/// identity is gone (including when no directory is configured or the
+/// directory already reports 404).
+pub(crate) async fn delete_directory_identity(service: &SaasService, user_id: &str) -> bool {
     let (Some(dir_url), Some(dir_token)) = (
         service.config.directory_api_url.as_deref(),
         service.config.directory_service_token.as_deref(),
     ) else {
-        return;
+        return true;
     };
     if !directory_user_id_is_safe(user_id)
         || !directory_url_allows_password(dir_url, service.config.directory_allow_insecure_http)
     {
-        tracing::warn!("signup start-over identity cleanup skipped for unsafe target");
-        return;
+        tracing::warn!("signup identity cleanup skipped for unsafe target");
+        return false;
     }
     let Ok(client) = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
         .build()
     else {
-        return;
+        return false;
     };
     let request = with_dir_headers(
         client.delete(format!("{dir_url}/management/v1/users/{user_id}")),
@@ -363,15 +365,18 @@ pub(crate) async fn delete_directory_identity(service: &SaasService, user_id: &s
         service.config.directory_external_domain.as_deref(),
     );
     match request.send().await {
-        Ok(response) if !response.status().is_success() => {
+        Ok(response) if response.status().is_success() => true,
+        Ok(response) if response.status() == reqwest::StatusCode::NOT_FOUND => true,
+        Ok(response) => {
             tracing::warn!(
-                "signup start-over identity cleanup returned {}",
+                "signup directory identity cleanup returned {}",
                 response.status()
             );
+            false
         }
-        Ok(_) => {}
         Err(error) => {
-            tracing::warn!("signup start-over identity cleanup transport error: {error}");
+            tracing::warn!("signup directory identity cleanup transport error: {error}");
+            false
         }
     }
 }
