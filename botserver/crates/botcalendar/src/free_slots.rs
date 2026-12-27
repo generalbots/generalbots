@@ -98,9 +98,8 @@ pub(crate) fn normalize(request: &FreeSlotRequest) -> Option<FreeSlotQuery> {
         return None;
     }
     let window_start = request.window_start;
-    let window_end = request
-        .window_end
-        .min(window_start + Duration::days(MAX_WINDOW_DAYS));
+    let max_window_end = window_start.checked_add_signed(Duration::days(MAX_WINDOW_DAYS))?;
+    let window_end = request.window_end.min(max_window_end);
     let day_start_minute = request.day_start_minute.clamp(0, MINUTES_PER_DAY - 1);
     let day_end_minute = request
         .day_end_minute
