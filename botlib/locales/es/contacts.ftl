@@ -419,6 +419,7 @@ people-save-failed = No se pudo guardar este contacto: { $reason }
 people-delete-confirm = ¿Eliminar este contacto?
 people-delete-failed = No se pudo eliminar este contacto: { $reason }
 people-import-review-title = Importaciones por revisar
+people-import-csv-invalid = El CSV tiene un campo entre comillas sin cerrar que comienza en la línea { $line }.
 people-import-review-desc = Estas filas no tienen correo ni teléfono, así que no se pueden emparejar ni deduplicar. Añádelas manualmente.
 people-import-review-row = Línea { $line }: { $values }
 people-import-review-dismiss = Descartar

@@ -419,6 +419,7 @@ people-save-failed = Could not save this contact: { $reason }
 people-delete-confirm = Delete this contact?
 people-delete-failed = Could not delete this contact: { $reason }
 people-import-review-title = Imports to review
+people-import-csv-invalid = CSV has an unclosed quoted field starting at line { $line }.
 people-import-review-desc = These rows have no email or phone, so they cannot be matched or de-duplicated. Add them manually.
 people-import-review-row = Line { $line }: { $values }
 people-import-review-dismiss = Dismiss

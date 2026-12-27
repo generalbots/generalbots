@@ -74,6 +74,9 @@ Bulk operations for contact data management.
 | **JSON** | ✅ | ✅ |
 | **LDIF** | ✅ | ❌ |
 
+CSV import preserves quoted fields that span multiple lines. An unclosed quoted
+field is rejected with the starting line number before contact creation begins.
+
 ### Activity Timeline
 
 Track interactions and history with contacts.

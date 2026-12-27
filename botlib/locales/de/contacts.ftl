@@ -419,6 +419,7 @@ people-save-failed = Kontakt konnte nicht gespeichert werden: { $reason }
 people-delete-confirm = Diesen Kontakt löschen?
 people-delete-failed = Kontakt konnte nicht gelöscht werden: { $reason }
 people-import-review-title = Zu prüfende Importe
+people-import-csv-invalid = Die CSV-Datei enthält ein nicht geschlossenes Anführungsfeld ab Zeile { $line }.
 people-import-review-desc = Diese Zeilen haben weder E-Mail noch Telefon und können daher nicht zugeordnet oder dedupliziert werden. Fügen Sie sie manuell hinzu.
 people-import-review-row = Zeile { $line }: { $values }
 people-import-review-dismiss = Ausblenden

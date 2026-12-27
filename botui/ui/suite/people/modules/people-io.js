@@ -121,15 +121,71 @@
             host.hidden = false;
         }
 
+        function parseCsvRecords(text) {
+            const input = String(text || "");
+            const records = [];
+            let fields = [];
+            let field = "";
+            let inQuotes = false;
+            let line = 1;
+            let recordLine = 1;
+            function pushRecord() {
+                fields.push(field);
+                records.push({ line: recordLine, fields: fields });
+                fields = [];
+                field = "";
+            }
+            for (let i = 0; i < input.length; i++) {
+                const ch = input[i];
+                if (inQuotes) {
+                    if (ch === '"' && input[i + 1] === '"') {
+                        field += '"';
+                        i++;
+                    } else if (ch === '"') {
+                        inQuotes = false;
+                    } else if (ch === "\r" || ch === "\n") {
+                        field += "\n";
+                        if (ch === "\r" && input[i + 1] === "\n") i++;
+                        line++;
+                    } else {
+                        field += ch;
+                    }
+                    continue;
+                }
+                if (ch === '"' && field === "") {
+                    inQuotes = true;
+                } else if (ch === ",") {
+                    fields.push(field);
+                    field = "";
+                } else if (ch === "\r" || ch === "\n") {
+                    pushRecord();
+                    if (ch === "\r" && input[i + 1] === "\n") i++;
+                    line++;
+                    recordLine = line;
+                } else {
+                    field += ch;
+                }
+            }
+            if (inQuotes) return { records: [], errorLine: recordLine };
+            if (field || fields.length) pushRecord();
+            return { records: records, errorLine: 0 };
+        }
+
         window.importCsv = async function(event) {
             const file = event.target.files && event.target.files[0];
             if (!file) return;
             const reader = new FileReader();
             reader.onload = async (e) => {
                 const text = String(e.target.result || "");
-                const lines = text.split(/\r?\n/).filter((l) => l.trim());
-                if (lines.length < 2) return;
-                const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase().trim());
+                const parsed = parseCsvRecords(text);
+                if (parsed.errorLine) {
+                    showPeopleIoNotice(peopleT("people-import-csv-invalid",
+                        "CSV has an unclosed quoted field starting at line {line}.", { line: parsed.errorLine }), "error");
+                    return;
+                }
+                const records = parsed.records.filter((record) => record.fields.some((field) => String(field).trim()));
+                if (records.length < 2) return;
+                const headers = records[0].fields.map((h) => h.toLowerCase().trim());
                 const known = new Set();
                 let knownContacts = state.contacts || [];
                 try {
@@ -148,8 +204,8 @@
                 const review = [];
                 let imported = 0;
                 let duplicates = 0;
-                for (let i = 1; i < lines.length; i++) {
-                    const cols = parseCsvLine(lines[i]);
+                for (let i = 1; i < records.length; i++) {
+                    const cols = records[i].fields;
                     const row = {};
                     headers.forEach((h, idx) => {
                         row[h] = cols[idx];
@@ -165,9 +221,9 @@
                     const key = scope.contactIdentityKey(data);
                     if (!key && !String(data.email).trim() && !/[0-9]/.test(data.phone)) {
                         review.push({
-                            line: i + 1,
+                            line: records[i].line,
                             values: [data.firstName, data.lastName, data.email, data.phone, data.company]
-                                .filter(Boolean).join(" · ") || lines[i].slice(0, 120),
+                                .filter(Boolean).join(" · ") || records[i].fields.join(", ").slice(0, 120),
                         });
                         continue;
                     }
@@ -183,7 +239,7 @@
                     } catch (err) {
                         console.error("CSV import row failed", err);
                         review.push({
-                            line: i + 1,
+                            line: records[i].line,
                             values: peopleT("people-import-review-error", "Could not be saved ({reason})", {
                                 reason: err.message,
                             }),
@@ -201,32 +257,10 @@
         }
 
         window.parseCsvLine = function(line) {
-            const out = [];
-            let cur = "";
-            let inQ = false;
-            for (let i = 0; i < line.length; i++) {
-                const ch = line[i];
-                if (inQ) {
-                    if (ch === '"' && line[i + 1] === '"') {
-                        cur += '"';
-                        i++;
-                    } else if (ch === '"') {
-                        inQ = false;
-                    } else {
-                        cur += ch;
-                    }
-                } else if (ch === '"') {
-                    inQ = true;
-                } else if (ch === ",") {
-                    out.push(cur);
-                    cur = "";
-                } else {
-                    cur += ch;
-                }
-            }
-            out.push(cur);
-            return out;
-        }
+            const parsed = parseCsvRecords(line);
+            return parsed.errorLine || !parsed.records.length ? [] : parsed.records[0].fields;
+        };
+        window.parseCsvRecords = parseCsvRecords;
 
         window.advancedSearch = function() {
             const f = state.filters;

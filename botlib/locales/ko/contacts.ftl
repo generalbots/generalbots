@@ -419,6 +419,7 @@ people-save-failed = 연락처를 저장할 수 없습니다: { $reason }
 people-delete-confirm = 이 연락처를 삭제할까요?
 people-delete-failed = 연락처를 삭제할 수 없습니다: { $reason }
 people-import-review-title = 검토할 가져오기
+people-import-csv-invalid = CSV의 { $line }행에서 시작하는 따옴표 필드가 닫히지 않았습니다.
 people-import-review-desc = 이 행에는 이메일이나 전화번호가 없어 일치시키거나 중복 제거할 수 없습니다. 직접 추가하세요.
 people-import-review-row = { $line }행: { $values }
 people-import-review-dismiss = 닫기

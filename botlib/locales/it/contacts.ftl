@@ -419,6 +419,7 @@ people-save-failed = Impossibile salvare il contatto: { $reason }
 people-delete-confirm = Eliminare questo contatto?
 people-delete-failed = Impossibile eliminare il contatto: { $reason }
 people-import-review-title = Importazioni da verificare
+people-import-csv-invalid = Il CSV contiene un campo tra virgolette non chiuso che inizia alla riga { $line }.
 people-import-review-desc = Queste righe non hanno email o telefono, quindi non possono essere abbinate o deduplicate. Aggiungile manualmente.
 people-import-review-row = Riga { $line }: { $values }
 people-import-review-dismiss = Ignora

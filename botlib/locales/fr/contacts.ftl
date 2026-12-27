@@ -419,6 +419,7 @@ people-save-failed = Impossible d’enregistrer ce contact : { $reason }
 people-delete-confirm = Supprimer ce contact ?
 people-delete-failed = Impossible de supprimer ce contact : { $reason }
 people-import-review-title = Imports à vérifier
+people-import-csv-invalid = Le CSV contient un champ entre guillemets non fermé commençant à la ligne { $line }.
 people-import-review-desc = Ces lignes n’ont ni e-mail ni téléphone ; elles ne peuvent donc pas être rapprochées ni dédupliquées. Ajoutez-les manuellement.
 people-import-review-row = Ligne { $line } : { $values }
 people-import-review-dismiss = Ignorer

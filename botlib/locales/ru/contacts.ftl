@@ -419,6 +419,7 @@ people-save-failed = Не удалось сохранить контакт: { $r
 people-delete-confirm = Удалить этот контакт?
 people-delete-failed = Не удалось удалить контакт: { $reason }
 people-import-review-title = Импорты на проверку
+people-import-csv-invalid = В CSV не закрыто поле в кавычках, начинающееся в строке { $line }.
 people-import-review-desc = В этих строках нет электронной почты или телефона, поэтому их нельзя сопоставить или удалить дубликаты. Добавьте их вручную.
 people-import-review-row = Строка { $line }: { $values }
 people-import-review-dismiss = Закрыть
