@@ -287,24 +287,27 @@
   function approve() {
     var draft = A.state.draft;
     if (!draft) return;
+    var request = { draftId: String(draft.id), sequence: A.state.loadSequence };
     setBusy(true);
     api
-      .approve(draft.id, value("trNote"))
+      .approve(request.draftId, value("trNote"))
       .then(function (data) {
+        if (!isCurrentLoad(request)) return null;
         A.state.draft = data.draft;
         render.draftMeta(data.draft);
         render.segments(data.draft);
         A.setStatus(A.t("translation-notice-approved"), "busy");
-        return api.versions(draft.id).then(function (list) {
+        return api.versions(request.draftId).then(function (list) {
+          if (!isCurrentLoad(request)) return null;
           render.versions(list.versions);
           return api.listDrafts().then(function (fresh) {
-            render.drafts(fresh.drafts);
+            if (isCurrentLoad(request)) render.drafts(fresh.drafts);
           });
         });
       })
-      .catch(fail)
+      .catch(function (error) { if (isCurrentLoad(request)) fail(error); })
       .then(function () {
-        setBusy(false);
+        if (isCurrentLoad(request)) setBusy(false);
       });
   }
 
