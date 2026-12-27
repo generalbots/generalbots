@@ -32,6 +32,10 @@ pub struct EmailCampaignPayload {
     pub recipient_id: Option<Uuid>,
 }
 
+fn header_field_is_single_line(value: &str) -> bool {
+    !value.contains('\r') && !value.contains('\n')
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EmailSendResult {
     pub success: bool,
@@ -205,6 +209,11 @@ async fn send_campaign_email_scoped(
     payload: EmailCampaignPayload,
     caller_branch: Option<Uuid>,
 ) -> Result<EmailSendResult, String> {
+    if !header_field_is_single_line(&payload.to)
+        || !header_field_is_single_line(&payload.subject)
+    {
+        return Err("email recipient and subject must not contain line breaks".to_string());
+    }
     let open_token = Uuid::new_v4();
     let tracking_id = Uuid::new_v4();
 

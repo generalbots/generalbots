@@ -1,6 +1,6 @@
 //! Tests for the tracked links built into campaign emails (#2139).
 
-use super::wrap_tracking_links;
+use super::{header_field_is_single_line, wrap_tracking_links};
 use crate::click_sign::{evaluate, ClickOutcome, ClickQuery, TrackingRecord};
 use url::form_urlencoded;
 use uuid::Uuid;
@@ -8,6 +8,14 @@ use uuid::Uuid;
 const KEY: &str = "test-signing-key";
 const NOW: i64 = 1_700_000_000;
 const EXPIRES_AT: i64 = NOW + 3_600;
+
+#[test]
+fn campaign_header_fields_reject_crlf_injection() {
+    assert!(header_field_is_single_line("team@example.com"));
+    assert!(header_field_is_single_line("Monthly report"));
+    assert!(!header_field_is_single_line("team@example.com\r\nBcc: victim@example.com"));
+    assert!(!header_field_is_single_line("Subject\nX-Injected: value"));
+}
 
 fn record() -> TrackingRecord {
     TrackingRecord {
