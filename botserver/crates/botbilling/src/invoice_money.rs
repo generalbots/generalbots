@@ -392,3 +392,55 @@ pub fn fingerprint_parts(parts: &[String]) -> String {
     }
     hex::encode(hasher.finalize())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn decimal(raw: &str) -> DecimalInput {
+        DecimalInput {
+            raw: raw.to_string(),
+        }
+    }
+
+    #[test]
+    fn create_amount_examples_match_the_stored_line_and_header_values() {
+        let quantity_two = decimal("2");
+        let price_twelve_fifty = decimal("12.50");
+        let quantity_one = decimal("1");
+        let price_four_seventy_five = decimal("4.75");
+        let lines = [
+            InvoiceLineNumbers {
+                quantity: &quantity_two,
+                unit_price: &price_twelve_fifty,
+                discount_percent: None,
+                tax_rate: None,
+            },
+            InvoiceLineNumbers {
+                quantity: &quantity_one,
+                unit_price: &price_four_seventy_five,
+                discount_percent: None,
+                tax_rate: None,
+            },
+        ];
+        let invoice = calculate_invoice("USD", None, None, &lines).expect("valid amounts");
+        assert_eq!(invoice.lines[0].amount.to_string(), "25.00");
+        assert_eq!(invoice.lines[1].amount.to_string(), "4.75");
+        assert_eq!(invoice.totals.subtotal.to_string(), "29.75");
+        assert_eq!(invoice.totals.total.to_string(), "29.75");
+        assert_eq!(invoice.totals.amount_due.to_string(), "29.75");
+
+        let quantity_three = decimal("3");
+        let price_ten_cents = decimal("0.10");
+        let single_line = [InvoiceLineNumbers {
+            quantity: &quantity_three,
+            unit_price: &price_ten_cents,
+            discount_percent: None,
+            tax_rate: None,
+        }];
+        let invoice = calculate_invoice("USD", None, None, &single_line).expect("valid amount");
+        assert_eq!(invoice.lines[0].amount.to_string(), "0.30");
+        assert_eq!(invoice.totals.total.to_string(), "0.30");
+        assert_eq!(invoice.totals.amount_due.to_string(), "0.30");
+    }
+}
