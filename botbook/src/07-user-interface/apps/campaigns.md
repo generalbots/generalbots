@@ -418,11 +418,45 @@ than a not-implemented response.
 
 ## EML Archive
 
-Each campaign row can store the complete RFC 5322/MIME EML snapshot in
-`marketing_campaigns.email_eml` (open IETF format, not MSG). The snapshot
-embeds remote images as `cid:` parts so the archived message stays
-self-contained. Campaign Studio exposes a **Download EML** action on email
-rows, served by `GET /api/xrm/campaigns/:id/eml` as an `.eml` attachment.
+Every sent or attempted campaign email writes a self-contained RFC 5322/MIME
+`.eml` snapshot in the open IETF format (not MSG). The snapshot is stored per
+recipient in `marketing_recipients.response.eml_snapshots` and the latest
+snapshot is mirrored into `marketing_campaigns.email_eml` for compatibility.
+Each snapshot records its correlation metadata: organization/branch/bot,
+campaign ID, run ID, `marketing_recipients` recipient ID and contact ID,
+recipient address, template ID/revision, provider message ID, delivery status,
+captured timestamp, MIME `Message-ID`, size and SHA-256. Credentials and
+credential-like headers are stripped before the `.eml` is stored.
+
+The `.eml` contains the exact headers and body handed to the mail transport
+(`multipart/alternative` text/plain + text/html; `multipart/related` with
+base64 `Content-ID` inline parts when assets were archived). External image and
+stylesheet URLs are extracted from the HTML into an asset manifest with URL,
+kind, fetch status (`archived`, `not_archived`, `skipped_policy`,
+`skipped_size`, `fetch_failed`), content type, SHA-256, size and timestamp.
+Assets within policy and size limits (512 KiB each, 2 MiB total, 16 assets) are
+embedded as `cid:` parts so the archived message still renders after the
+original external URL changes or disappears; tracking-pixel/unsubscribe URLs
+are recorded as `not_archived` with reason `tracking_endpoint`.
+
+Retention and legal hold come from campaign metrics (`retention_days`,
+`legal_hold`, or nested `archive`/`eml_archive`/`retention`). Expired snapshots
+are purged when archive endpoints are read; a legal hold blocks campaign
+deletion with `409`, and deleting a campaign otherwise purges its snapshots and
+asset manifests. `purge_contact_archive` is the hook for contact deletion.
+
+Campaign Studio exposes **View EML** and **Download EML** actions on email rows:
+
+- `GET /api/xrm/campaigns/:id/eml` downloads an `.eml` attachment (`message/rfc822`),
+  optionally filtered by `recipient_id`, `contact_id`, `email`, `message_id` or
+  `run_id`.
+- `GET /api/xrm/campaigns/:id/eml/snapshots` lists correlated metadata and asset
+  manifests (without EML bodies) for the campaign and the same filters.
+- `GET /api/xrm/campaigns/:id/eml/render` returns the archived HTML with embedded
+  assets rewritten to `data:` URIs for the sandboxed **View EML** preview.
+
+The Campaigns MVP fixture seeds deterministic snapshots for its sent email rows
+so the viewer and download path work offline without a provider.
 
 ## Campaign via Chat
 

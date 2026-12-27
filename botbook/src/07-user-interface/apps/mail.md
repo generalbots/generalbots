@@ -132,6 +132,18 @@ never labelled unread. Bcc is not stored for a tracked send. A per-message
 notification per message, honouring mute and quiet hours
 (`/api/email/tracking/notifications`).
 
+### Campaign email snapshots
+
+Email campaigns archive one self-contained RFC 5322/MIME `.eml` snapshot per
+recipient attempt, correlated with the campaign, run, recipient, provider
+message ID and delivery status. The archived HTML keeps archived external
+assets as `cid:` inline parts and records every external URL, with its fetch
+status and hash, in the asset manifest. Campaign Studio opens the historical
+preview and downloads the `.eml`; campaign deletion follows the configured
+retention and legal-hold rules. See
+[Campaigns](./campaigns.md#eml-archive) for the storage fields, routes and
+asset limits.
+
 ---
 
 ## Keyboard Shortcuts

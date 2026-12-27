@@ -6,11 +6,46 @@
 
 use chrono::Utc;
 use diesel::prelude::*;
+use std::collections::HashMap;
 use uuid::Uuid;
 
 use crate::schema::{
     bots, xrm_activities, email_tracking, marketing_campaigns, marketing_recipients,
 };
+
+/// #4732 — measured email opens/clicks per campaign from the tracking rows.
+/// A campaign with tracking rows always reports its true zero; a campaign with
+/// no tracking rows keeps whatever snapshot its stored metrics carry.
+pub(crate) fn engagement_by_campaign(
+    conn: &mut diesel::PgConnection,
+    campaign_ids: &[Uuid],
+) -> Result<HashMap<Uuid, (i64, i64)>, diesel::result::Error> {
+    if campaign_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let rows: Vec<(Option<Uuid>, Option<bool>, Option<bool>)> = email_tracking::table
+        .filter(email_tracking::campaign_id.eq_any(campaign_ids))
+        .select((
+            email_tracking::campaign_id,
+            email_tracking::opened,
+            email_tracking::clicked,
+        ))
+        .load(conn)?;
+    let mut counts: HashMap<Uuid, (i64, i64)> = HashMap::new();
+    for (campaign_id, opened, clicked) in rows {
+        let Some(campaign_id) = campaign_id else {
+            continue;
+        };
+        let entry = counts.entry(campaign_id).or_insert((0, 0));
+        if opened.unwrap_or(false) {
+            entry.0 += 1;
+        }
+        if clicked.unwrap_or(false) {
+            entry.1 += 1;
+        }
+    }
+    Ok(counts)
+}
 
 pub(crate) fn mirror_email_event(
     conn: &mut diesel::PgConnection,

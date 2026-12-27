@@ -143,12 +143,43 @@ window.CampStudio.api = {
     return resp.json();
   },
 
-  async eml(id) {
-    const resp = await fetch(this.baseUrl + "/" + encodeURIComponent(id) + "/eml", {
+  async eml(id, params) {
+    const query = this.apiQuery ? this.apiQuery(params) : "";
+    const resp = await fetch(this.baseUrl + "/" + encodeURIComponent(id) + "/eml" + query, {
       headers: window.CampStudio.authHeaders(),
     });
     if (!resp.ok) throw campaignApiError("EML download failed: " + resp.status, resp.status);
     return resp.blob();
+  },
+
+  apiQuery(params) {
+    var query = new URLSearchParams();
+    Object.keys(params || {}).forEach(function (key) {
+      var value = params[key];
+      if (value !== undefined && value !== null && String(value) !== "") {
+        query.set(key, String(value));
+      }
+    });
+    var text = query.toString();
+    return text ? "?" + text : "";
+  },
+
+  async emlSnapshots(id, params) {
+    const query = this.apiQuery(params);
+    const resp = await fetch(this.baseUrl + "/" + encodeURIComponent(id) + "/eml/snapshots" + query, {
+      headers: window.CampStudio.authHeaders(),
+    });
+    if (!resp.ok) throw campaignApiError("EML snapshots failed: " + resp.status, resp.status);
+    return resp.json();
+  },
+
+  async emlRender(id, params) {
+    const query = this.apiQuery(params);
+    const resp = await fetch(this.baseUrl + "/" + encodeURIComponent(id) + "/eml/render" + query, {
+      headers: window.CampStudio.authHeaders(),
+    });
+    if (!resp.ok) throw campaignApiError("EML render failed: " + resp.status, resp.status);
+    return resp.json();
   },
 
   async addRecipients(id, payload) {

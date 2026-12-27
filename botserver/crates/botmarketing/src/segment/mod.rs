@@ -8,6 +8,7 @@ mod evaluate;
 mod frequency;
 mod frequency_preview;
 mod model;
+mod static_list;
 mod store;
 mod ui_preview;
 mod ui_wire;
@@ -28,6 +29,7 @@ pub use store::{
     suppressed_xrm_emails, suppressed_marketing_contact, MaterializeResult, SegmentPreview,
     SegmentPreviewMatch, SegmentStoreError,
 };
+pub use static_list::static_list_preview;
 pub use frequency_preview::{preview_segment_with_frequency, PreviewListRequest};
 pub use frequency::{
     evaluate_frequency, exposure_count, next_eligible_at, DeliveryEvent, FrequencyHeldContact,

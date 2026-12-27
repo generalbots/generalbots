@@ -94,6 +94,17 @@ pub async fn send_campaign(
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
     authorize_campaign(&campaign, &mut conn, &headers)?;
+    if campaign.metrics.as_ref()
+        .and_then(|m| m.get("experiment"))
+        .and_then(|e| e.get("enabled"))
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false)
+    {
+        return Err((
+            StatusCode::CONFLICT,
+            "experiment campaigns must be published with their reviewed A/B plan".to_string(),
+        ));
+    }
 
     // #3074 — a campaign is sent at most once. The check happens before any
     // recipient work so a retry cannot double-send or double-count.
