@@ -19,6 +19,7 @@ use super::{
 
 const EDITED: &str = "xl/worksheets/sheet1.xml";
 const STORED_MEDIA: &str = "xl/media/relatórios/日本語.png";
+const UNKNOWN_BINARY: &str = "custom/opaque.dat";
 const MEDIA_DIR: &str = "xl/media/relatórios/";
 const COMMENT: &str = "general-bots container comment #3266";
 const ZIP64_COMMENT: &str = "general-bots zip64 comment #3266";
@@ -45,8 +46,19 @@ fn crafted_package() -> Vec<u8> {
     {
         let mut zip = ZipWriter::new(&mut buffer);
         for (name, data) in [
-            ("[Content_Types].xml", "<Types/>"),
+            (
+                "[Content_Types].xml",
+                "<Types><Default Extension=\"xml\" ContentType=\"application/xml\"/></Types>",
+            ),
+            (
+                "_rels/.rels",
+                "<Relationships><Relationship Id=\"rId1\" Target=\"xl/workbook.xml\"/></Relationships>",
+            ),
             ("xl/workbook.xml", "<workbook/>"),
+            (
+                "xl/_rels/workbook.xml.rels",
+                "<Relationships><Relationship Id=\"rId1\" Target=\"worksheets/sheet1.xml\"/></Relationships>",
+            ),
             ("xl/theme/theme1.xml", "<a:theme/>"),
         ] {
             zip.start_file(name, deflated).expect("deflated entry");
@@ -64,6 +76,11 @@ fn crafted_package() -> Vec<u8> {
         zip.start_file(STORED_MEDIA, stored).expect("stored entry");
         zip.write_all(b"\x89PNG\r\n\x1a\n\x00\x01binary-payload")
             .expect("write media");
+
+        zip.start_file(UNKNOWN_BINARY, stored)
+            .expect("opaque binary entry");
+        zip.write_all(b"\x00\xff\x01unknown-container-payload")
+            .expect("write opaque binary");
 
         zip.start_file(EDITED, stored).expect("stored worksheet");
         zip.write_all(b"<worksheet><v>1</v></worksheet>")
@@ -244,6 +261,17 @@ fn untouched_entries_keep_their_raw_container_bytes() {
         COMMENT.as_bytes(),
         "the comment must survive"
     );
+    for name in [
+        "[Content_Types].xml",
+        "_rels/.rels",
+        "xl/_rels/workbook.xml.rels",
+    ] {
+        assert_eq!(
+            text_of(&merged, name),
+            text_of(&original, name),
+            "package graph entry changed: {name}"
+        );
+    }
     assert_eq!(
         metadata(&original, STORED_MEDIA),
         (
@@ -257,6 +285,13 @@ fn untouched_entries_keep_their_raw_container_bytes() {
         text_of(&merged, EDITED),
         "<worksheet><v>42</v></worksheet>",
         "the edit must land in the target part"
+    );
+    assert_eq!(
+        read_part_bytes(&merged, UNKNOWN_BINARY)
+            .expect("read opaque binary")
+            .as_deref(),
+        Some(&b"\x00\xff\x01unknown-container-payload"[..]),
+        "an unknown binary part must reopen unchanged"
     );
 }
 
