@@ -1,10 +1,10 @@
 # Slides diagram authoring (#2488). Keys and placeholders are identical in every locale.
 slides-diagrams-open = Diagramme
-slides-diagrams-open-aria = Diagramm-Editor (nur lokal)
+slides-diagrams-open-aria = Diagramm-Editor
 slides-diagrams-title = Diagramm-Editor
 slides-diagrams-close = Schließen
-slides-diagrams-local-only = Nur lokal — nicht auf dem Server gespeichert
-slides-diagrams-layer-aria = Diagrammebene (nur lokal)
+slides-diagrams-local-only = Mit dieser Präsentation gespeichert
+slides-diagrams-layer-aria = Diagrammebene
 slides-diagrams-status-ready = Wählen Sie eine Vorlage oder erstellen Sie ein Organigramm.
 slides-diagrams-status-created = Erstellt: { $name }
 slides-diagrams-status-node-added = Knoten hinzugefügt
@@ -36,7 +36,7 @@ slides-diagrams-icon-search-label = Symbole suchen
 slides-diagrams-icon-search-placeholder = Symbole suchen
 slides-diagrams-icon-empty = Keine Symbole für diese Suche gefunden.
 slides-diagrams-org-title = Organigramm aus Daten
-slides-diagrams-org-hint = Zeilen einfügen: Name, Titel, Vorgesetzter (CSV oder tabulatorgetrennt). Nur lokal — kein Serverzugriff.
+slides-diagrams-org-hint = Zeilen einfügen: Name, Titel, Vorgesetzter (CSV oder tabulatorgetrennt). Das Organigramm wird mit der Präsentation gespeichert.
 slides-diagrams-org-placeholder = Ana, Direktorin,  Bruno, Manager, Ana
 slides-diagrams-org-generate = Organigramm erstellen
 slides-diagrams-flow-toggle = Flussdiagramm-Verbindungen
@@ -69,3 +69,13 @@ slides-diagrams-icon-flag = Flagge
 slides-diagrams-icon-gear = Zahnrad
 slides-diagrams-icon-search = Suchen
 slides-diagrams-icon-target = Ziel
+# #4850 — diagram persistence, deck round-trip and validation errors.
+slides-diagrams-saved-to-deck = Mit dieser Präsentation gespeichert
+slides-diagrams-saving = Diagramm wird gespeichert…
+slides-diagrams-save-failed = Diagramm nicht gespeichert — Ihre Änderungen sind weiterhin hier. { $reason }
+slides-diagrams-save-failed-reason = erneut versuchen
+slides-diagrams-save-offline = Sie scheinen offline zu sein. Das Diagramm bleibt hier — verbinden Sie sich erneut und versuchen Sie es noch einmal.
+slides-diagrams-error-duplicate = Diagramm nicht gespeichert: doppelte Knoten- oder Verbindungs-ID.
+slides-diagrams-error-dangling = Diagramm nicht gespeichert: eine Verbindung zeigt auf einen fehlenden Knoten.
+slides-diagrams-error-invalid = Diagramm nicht gespeichert: ungültige Knotengrenzen, Anschluss oder Diagrammversion.
+slides-diagrams-export-note = Exportiert als bearbeitbare Formen und verbundene Konnektoren (kein SmartArt).

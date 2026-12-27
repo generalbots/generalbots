@@ -1,10 +1,10 @@
 # Slides diagram authoring (#2488). Keys and placeholders are identical in every locale.
 slides-diagrams-open = Диаграммы
-slides-diagrams-open-aria = Редактор диаграммы (только на местном уровне)
+slides-diagrams-open-aria = Редактор диаграммы
 slides-diagrams-title = Редактор диаграммы
 slides-diagrams-close = Закрыть
-slides-diagrams-local-only = Только на местном уровне — не сохранено на сервере
-slides-diagrams-layer-aria = Схема (только на местном уровне)
+slides-diagrams-local-only = Сохранено вместе с презентацией
+slides-diagrams-layer-aria = Слой диаграммы
 slides-diagrams-status-ready = Выберите заранее составленный или создайте схему для начала.
 slides-diagrams-status-created = Создан{ $name }
 slides-diagrams-status-node-added = Узел добавлен
@@ -36,7 +36,7 @@ slides-diagrams-icon-search-label = Поиск значков
 slides-diagrams-icon-search-placeholder = Поиск значков
 slides-diagrams-icon-empty = Никаких икон, которые бы подходили под твои поиски.
 slides-diagrams-org-title = Организационная схема на основе данных
-slides-diagrams-org-hint = Вставить ряды: имя, название, отчёты (CSV или разделённая вкладка). Только локальные — сервер не забирает.
+slides-diagrams-org-hint = Вставьте строки: имя, должность, руководитель (CSV или через табуляцию). Схема сохраняется вместе с презентацией.
 slides-diagrams-org-placeholder = Ана, директор, Бруно, менеджер, Ана
 slides-diagrams-org-generate = Строить график
 slides-diagrams-flow-toggle = Расположение соединителей
@@ -69,3 +69,13 @@ slides-diagrams-icon-flag = Флаг
 slides-diagrams-icon-gear = Передача
 slides-diagrams-icon-search = Поиск
 slides-diagrams-icon-target = Цель
+# #4850 — diagram persistence, deck round-trip and validation errors.
+slides-diagrams-saved-to-deck = Сохранено вместе с презентацией
+slides-diagrams-saving = Сохранение диаграммы…
+slides-diagrams-save-failed = Диаграмма не сохранена — ваши изменения остались здесь. { $reason }
+slides-diagrams-save-failed-reason = попробуйте снова
+slides-diagrams-save-offline = Похоже, нет подключения к сети. Диаграмма сохранена здесь — подключитесь и повторите попытку.
+slides-diagrams-error-duplicate = Диаграмма не сохранена: повторяющийся идентификатор узла или соединителя.
+slides-diagrams-error-dangling = Диаграмма не сохранена: соединитель указывает на отсутствующий узел.
+slides-diagrams-error-invalid = Диаграмма не сохранена: недопустимые границы узла, порт или версия диаграммы.
+slides-diagrams-export-note = Экспортируется как редактируемые фигуры и прикреплённые соединители (не SmartArt).

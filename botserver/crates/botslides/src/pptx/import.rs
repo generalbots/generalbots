@@ -542,6 +542,7 @@ fn parse_slide_xml(
         transition: None,
         transition_config: None,
         media: None,
+        diagrams: Vec::new(),
         }
 }
 

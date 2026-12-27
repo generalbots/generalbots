@@ -92,6 +92,10 @@ pub struct SavePresentationRequest {
     /// `409 stale_revision` instead of overwriting the other editor's work.
     #[serde(default, deserialize_with = "deserialize_opt_u64")]
     pub revision: Option<u64>,
+    /// #4850 — atomic diagram updates for existing slides, using the same save
+    /// route and model as full slide saves.
+    #[serde(default, alias = "diagrams")]
+    pub diagram_updates: Option<Vec<SlideDiagramsUpdate>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

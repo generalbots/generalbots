@@ -1,0 +1,19 @@
+[package]
+name = "botslides-diagram-wasm"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+repository = "https://github.com/generalbots/generalbots"
+
+[lib]
+crate-type = ["cdylib"]
+
+# Standalone leaf crate: it compiles only the dependency-free shared diagram
+# layout sources and stays out of the native workspace graph.
+[workspace]
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true

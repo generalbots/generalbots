@@ -1,10 +1,10 @@
 # Slides diagram authoring (#2488). Keys and placeholders are identical in every locale.
 slides-diagrams-open = 図表
-slides-diagrams-open-aria = 図表エディター（ローカルのみ）
+slides-diagrams-open-aria = 図表エディター
 slides-diagrams-title = 図表エディター
 slides-diagrams-close = 閉じる
-slides-diagrams-local-only = ローカルのみ — サーバーには保存されません
-slides-diagrams-layer-aria = 図表レイヤー（ローカルのみ）
+slides-diagrams-local-only = このプレゼンテーションと一緒に保存
+slides-diagrams-layer-aria = 図表レイヤー
 slides-diagrams-status-ready = プリセットを選ぶか組織図を作成してください。
 slides-diagrams-status-created = { $name }を作成しました
 slides-diagrams-status-node-added = ノードを追加しました
@@ -36,7 +36,7 @@ slides-diagrams-icon-search-label = アイコンを検索
 slides-diagrams-icon-search-placeholder = アイコンを検索
 slides-diagrams-icon-empty = 検索に一致するアイコンがありません。
 slides-diagrams-org-title = データから組織図を作成
-slides-diagrams-org-hint = 行を貼り付け：名前、役職、上司（CSVまたはタブ区切り）。ローカルのみ — サーバー取得なし。
+slides-diagrams-org-hint = 行を貼り付け：名前、役職、報告先（CSV またはタブ区切り）。組織図はプレゼンテーションと一緒に保存されます。
 slides-diagrams-org-placeholder = Ana, 部長,  Bruno, 課長, Ana
 slides-diagrams-org-generate = 組織図を作成
 slides-diagrams-flow-toggle = フロー接続線
@@ -69,3 +69,13 @@ slides-diagrams-icon-flag = 旗
 slides-diagrams-icon-gear = 齿轮
 slides-diagrams-icon-search = 検索
 slides-diagrams-icon-target = ターゲット
+# #4850 — diagram persistence, deck round-trip and validation errors.
+slides-diagrams-saved-to-deck = このプレゼンテーションと一緒に保存
+slides-diagrams-saving = 図表を保存中…
+slides-diagrams-save-failed = 図表は保存されませんでした — 変更はここに残っています。{ $reason }
+slides-diagrams-save-failed-reason = もう一度お試しください
+slides-diagrams-save-offline = オフラインのようです。図表はここに保持されています — 再接続してもう一度お試しください。
+slides-diagrams-error-duplicate = 図表は保存されませんでした：ノードまたはコネクタの ID が重複しています。
+slides-diagrams-error-dangling = 図表は保存されませんでした：コネクタが存在しないノードを指しています。
+slides-diagrams-error-invalid = 図表は保存されませんでした：ノードの境界、ポート、または図表のバージョンが無効です。
+slides-diagrams-export-note = 編集可能な図形と接続されたコネクタとして書き出されます（SmartArt ではありません）。

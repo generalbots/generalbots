@@ -104,6 +104,7 @@ pub fn create_title_slide(theme: &PresentationTheme) -> Slide {
         transition: None,
         transition_config: None,
         media: None,
+        diagrams: Vec::new(),
     }
 }
 
@@ -209,6 +210,7 @@ pub fn create_content_slide(theme: &PresentationTheme) -> Slide {
         transition: None,
         transition_config: None,
         media: None,
+        diagrams: Vec::new(),
     }
 }
 
@@ -229,5 +231,6 @@ pub fn create_blank_slide(theme: &PresentationTheme) -> Slide {
         transition: None,
         transition_config: None,
         media: None,
+        diagrams: Vec::new(),
     }
 }

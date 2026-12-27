@@ -182,6 +182,7 @@ pub fn create_two_column_slide(theme: &PresentationTheme) -> Slide {
         transition: None,
         transition_config: None,
         media: None,
+        diagrams: Vec::new(),
     }
 }
 
@@ -232,6 +233,7 @@ pub fn create_section_slide(theme: &PresentationTheme) -> Slide {
         transition: None,
         transition_config: None,
         media: None,
+        diagrams: Vec::new(),
     }
 }
 
@@ -288,6 +290,7 @@ pub fn create_image_slide(theme: &PresentationTheme) -> Slide {
         transition: None,
         transition_config: None,
         media: None,
+        diagrams: Vec::new(),
     }
 }
 

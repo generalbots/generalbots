@@ -1,10 +1,10 @@
 # Slides diagram authoring (#2488). Keys and placeholders are identical in every locale.
 slides-diagrams-open = 图表
-slides-diagrams-open-aria = 图表编辑器（仅本地）
+slides-diagrams-open-aria = 图表编辑器
 slides-diagrams-title = 图表编辑器
 slides-diagrams-close = 关闭
-slides-diagrams-local-only = 仅本地 — 不保存到服务器
-slides-diagrams-layer-aria = 图表层（仅本地）
+slides-diagrams-local-only = 随此演示文稿保存
+slides-diagrams-layer-aria = 图表层
 slides-diagrams-status-ready = 请选择预设或创建组织结构图以开始。
 slides-diagrams-status-created = 已创建 { $name }
 slides-diagrams-status-node-added = 已添加节点
@@ -36,7 +36,7 @@ slides-diagrams-icon-search-label = 搜索图标
 slides-diagrams-icon-search-placeholder = 搜索图标
 slides-diagrams-icon-empty = 没有匹配的图标。
 slides-diagrams-org-title = 根据数据生成组织结构图
-slides-diagrams-org-hint = 粘贴行：姓名、职位、上级（CSV 或制表符分隔）。仅本地 — 不请求服务器。
+slides-diagrams-org-hint = 粘贴行：姓名、职位、汇报对象（CSV 或制表符分隔）。组织结构图会随演示文稿一起保存。
 slides-diagrams-org-placeholder = Ana, 总监,  Bruno, 经理, Ana
 slides-diagrams-org-generate = 生成图表
 slides-diagrams-flow-toggle = 流程连接线
@@ -69,3 +69,13 @@ slides-diagrams-icon-flag = 旗帜
 slides-diagrams-icon-gear = 齿轮
 slides-diagrams-icon-search = 搜索
 slides-diagrams-icon-target = 目标
+# #4850 — diagram persistence, deck round-trip and validation errors.
+slides-diagrams-saved-to-deck = 随此演示文稿保存
+slides-diagrams-saving = 正在保存图表…
+slides-diagrams-save-failed = 图表未保存 — 您的更改仍保留在这里。{ $reason }
+slides-diagrams-save-failed-reason = 请重试
+slides-diagrams-save-offline = 您似乎离线了。图表保留在这里 — 请重新连接后重试。
+slides-diagrams-error-duplicate = 图表未保存：节点或连接线 ID 重复。
+slides-diagrams-error-dangling = 图表未保存：连接线指向不存在的节点。
+slides-diagrams-error-invalid = 图表未保存：节点边界、端口或图表版本无效。
+slides-diagrams-export-note = 导出为可编辑形状和已连接的连接线（不是 SmartArt）。

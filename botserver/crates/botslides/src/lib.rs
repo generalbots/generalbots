@@ -2,6 +2,8 @@ pub mod access;
 pub mod auth;
 pub mod collaboration;
 pub mod deckgen;
+pub mod diagram;
+pub mod diagram_codec;
 pub mod handlers;
 pub mod identity;
 pub(crate) mod import_notice;

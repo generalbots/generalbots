@@ -45,6 +45,7 @@ fn empty_slide() -> Slide {
         transition: None,
         transition_config: None,
         media: None,
+        diagrams: Vec::new(),
     }
 }
 

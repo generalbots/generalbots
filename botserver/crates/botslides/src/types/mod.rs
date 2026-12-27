@@ -1,11 +1,13 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+mod diagram;
 mod patch_report;
 mod requests;
 mod save_report;
 mod rich_text;
 mod text_run;
+pub use diagram::*;
 pub use patch_report::*;
 pub use requests::*;
 pub use save_report::*;
@@ -196,6 +198,10 @@ pub struct Slide {
     pub transition_config: Option<TransitionConfig>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub media: Option<Vec<MediaElement>>,
+    /// #4850 — deck-owned process diagrams authored in Slides. Absent on
+    /// legacy decks and serialized only when present.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub diagrams: Vec<ProcessDiagram>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

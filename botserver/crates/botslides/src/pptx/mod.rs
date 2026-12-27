@@ -18,6 +18,7 @@ mod chart_binding_types;
 mod chart_patch;
 mod chart_workbook;
 mod chart_xml;
+mod diagram;
 mod export;
 mod fingerprint;
 mod geometry;
@@ -125,6 +126,10 @@ mod issue_4188_export_tests;
 #[cfg(test)]
 #[path = "issue_4846_tests.rs"]
 mod issue_4846_tests;
+
+#[cfg(test)]
+#[path = "issue_4850_tests.rs"]
+mod issue_4850_tests;
 
 #[cfg(test)]
 #[path = "issue_4842_fixture.rs"]

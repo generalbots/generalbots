@@ -48,6 +48,7 @@ pub async fn handle_rename_presentation<D: DriveOps>(
             theme: None,
             revision: None,
             new_blank: None,
+            diagram_updates: None,
         }),
         false,
     )
@@ -166,12 +167,10 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
     if let Some(name) = req.name {
         presentation.name = name;
     }
-    if let Some(slides) = req.slides {
-        presentation.slides = slides;
-    }
     if let Some(theme) = req.theme {
         presentation.theme = theme;
     }
+    super::diagram_save::apply_save_payload(&mut presentation, req.slides, req.diagram_updates)?;
     let now = Utc::now();
     presentation.updated_at = if now.timestamp_millis() > presentation.updated_at.timestamp_millis()
     {

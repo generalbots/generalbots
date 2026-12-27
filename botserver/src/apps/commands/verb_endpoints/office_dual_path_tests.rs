@@ -260,6 +260,7 @@ async fn slides_save_verb_and_direct_handler_refuse_stale_revision_identically()
             slides: None,
             theme: None,
             revision: Some(stale),
+            diagram_updates: None,
         }),
     )
     .await;

@@ -18,6 +18,7 @@ use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+mod diagram_save;
 mod save;
 mod save_target;
 mod scene_read;
@@ -287,3 +288,7 @@ mod scene_read_tests;
 #[cfg(test)]
 #[path = "presentations/save_read_tests.rs"]
 mod save_read_tests;
+
+#[cfg(test)]
+#[path = "presentations/diagram_save_tests.rs"]
+mod diagram_save_tests;

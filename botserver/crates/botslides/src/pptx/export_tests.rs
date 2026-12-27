@@ -40,6 +40,7 @@ fn deck(elements: Vec<SlideElement>) -> Presentation {
             transition: None,
             transition_config: None,
             media: None,
+            diagrams: Vec::new(),
         }],
         theme: crate::utils::create_default_theme(),
         created_at: Utc::now(),

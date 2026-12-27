@@ -121,5 +121,148 @@ var SDFlow = {
       tip.setAttribute("cx", points[points.length - 1][0]);
       tip.setAttribute("cy", points[points.length - 1][1]);
     });
+  },
+
+  validateDiagram: function (diagram) {
+    if (!diagram || typeof diagram !== "object") {
+      return { ok: false, code: "invalid-diagram", message: "Diagram is missing." };
+    }
+    if (diagram.version != null && Number(diagram.version) !== 1) {
+      return { ok: false, code: "unsupported-diagram-version", message: "Unsupported diagram version." };
+    }
+    var rules = window.GBSlidesDiagramRules;
+    if (rules && typeof rules.layout === "function") {
+      var outcome = rules.layout(diagram);
+      if (!outcome || !outcome.ok) {
+        return { ok: false, code: (outcome && outcome.code) || "invalid-diagram",
+          message: (outcome && outcome.message) || "" };
+      }
+      return { ok: true, scene: outcome.scene };
+    }
+    var ids = {};
+    var nodes = Array.isArray(diagram.nodes) ? diagram.nodes : [];
+    for (var i = 0; i < nodes.length; i++) {
+      var id = nodes[i] && nodes[i].id;
+      if (!id) return { ok: false, code: "invalid-node-id", message: "Node id is required." };
+      if (ids[id]) return { ok: false, code: "duplicate-node-id", message: "Duplicate node id." };
+      ids[id] = true;
+    }
+    var edges = Array.isArray(diagram.connectors) ? diagram.connectors : [];
+    var edgeIds = {};
+    for (var j = 0; j < edges.length; j++) {
+      var edge = edges[j] || {};
+      if (!edge.id) return { ok: false, code: "invalid-edge-id", message: "Connector id is required." };
+      if (edgeIds[edge.id]) return { ok: false, code: "duplicate-edge-id", message: "Duplicate connector id." };
+      edgeIds[edge.id] = true;
+      if (!ids[edge.from] || !ids[edge.to]) {
+        return { ok: false, code: "dangling-edge", message: "Connector endpoint is missing." };
+      }
+      if (edge.from === edge.to) {
+        return { ok: false, code: "self-loop", message: "Connector cannot join a node to itself." };
+      }
+      var fromPort = edge.fromPort;
+      var toPort = edge.toPort;
+      if (fromPort && this.PORTS.indexOf(String(fromPort).toLowerCase()) < 0) {
+        return { ok: false, code: "invalid-port", message: "Connector port is invalid." };
+      }
+      if (toPort && this.PORTS.indexOf(String(toPort).toLowerCase()) < 0) {
+        return { ok: false, code: "invalid-port", message: "Connector port is invalid." };
+      }
+    }
+    return { ok: true };
+  },
+
+  encodeRequest: function (diagram) {
+    var rules = window.GBSlidesDiagramRules;
+    if (!rules || typeof rules.encodeRequest !== "function") return "";
+    var payload = diagram || {};
+    var nodes = (payload.nodes || []).map(function (node) {
+      return {
+        id: node.id, text: node.text, x: node.x, y: node.y,
+        w: node.w, h: node.h, color: node.color, level: node.level
+      };
+    });
+    var edges = (payload.connectors || []).map(function (edge) {
+      return {
+        id: edge.id, from: edge.from, to: edge.to,
+        fromPort: edge.fromPort, toPort: edge.toPort
+      };
+    });
+    return rules.encodeRequest(nodes, edges);
+  },
+
+  layoutClient: function () {
+    if (this._layoutClient) return this._layoutClient;
+    var api = window.GBSlidesDiagram;
+    if (!api || typeof api.createWorker !== "function") return null;
+    if (typeof window.Worker !== "function") return null;
+    try { this._layoutClient = api.createWorker({}); } catch (e) { this._layoutClient = null; }
+    return this._layoutClient;
+  },
+
+  /// Requests a worker preview for one diagram revision. A stale response is
+  /// discarded by the client (revision-bound) and never saves anything.
+  previewLayout: function (diagram, revision, onDone) {
+    var encoded = this.encodeRequest(diagram);
+    var client = this.layoutClient();
+    if (!encoded || !client) return null;
+    return client.preview(encoded, revision, function (record) {
+      if (typeof onDone !== "function") return;
+      if (record && record.saved !== false) return;
+      var decoded = window.GBSlidesDiagramRules &&
+        typeof window.GBSlidesDiagramRules.outcomeFromText === "function"
+        ? window.GBSlidesDiagramRules.outcomeFromText(record.output) : null;
+      onDone({ diagramId: diagram && diagram.id, revision: revision, record: record, outcome: decoded });
+    });
+  },
+
+  applyScene: function (diagram, scene) {
+    if (!diagram || !scene || !Array.isArray(scene.nodes)) return false;
+    var nodesById = {};
+    scene.nodes.forEach(function (node) { nodesById[node.id] = node; });
+    (diagram.nodes || []).forEach(function (node) {
+      var next = nodesById[node.id];
+      if (!next) return;
+      node.x = next.x;
+      node.y = next.y;
+      if (next.w > 0) node.w = next.w;
+      if (next.h > 0) node.h = next.h;
+    });
+    var edgesById = {};
+    (scene.edges || []).forEach(function (edge) { edgesById[edge.id] = edge; });
+    (diagram.connectors || []).forEach(function (connector) {
+      var next = edgesById[connector.id];
+      if (!next) return;
+      if (next.fromPort) connector.fromPort = String(next.fromPort).toLowerCase();
+      if (next.toPort) connector.toPort = String(next.toPort).toLowerCase();
+      if (Array.isArray(next.path)) connector.path = next.path.map(function (point) {
+        return [point[0], point[1]];
+      });
+    });
+    return true;
   }
 };
+
+// #4850 — deleting a node removes its incident connectors in the same graph
+// operation while preserving every surviving node's explicit position. One
+// undo restores the node and both incident connectors from the checkpoint.
+if (typeof SDPresets !== "undefined" && SDPresets) {
+  SDPresets.removeNode = function (diagram, id) {
+    if (!diagram || !Array.isArray(diagram.nodes)) return false;
+    var at = this.indexOf(diagram, id);
+    if (at < 0) return false;
+    diagram.nodes.splice(at, 1);
+    diagram.nodes.forEach(function (node) {
+      if (node.parentId === id) node.parentId = null;
+    });
+    if (Array.isArray(diagram.connectors)) {
+      diagram.connectors = diagram.connectors.filter(function (connector) {
+        return connector.from !== id && connector.to !== id;
+      });
+    }
+    if (SDFlow && typeof SDFlow.recompute === "function") {
+      SDFlow.recompute(diagram);
+    }
+    return true;
+  };
+}

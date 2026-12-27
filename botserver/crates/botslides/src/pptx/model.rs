@@ -171,6 +171,17 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
                     }
                 }
             }
+            for diagram in &slide.diagrams {
+                if !diagram.id.trim().is_empty() {
+                    other.push("process-diagram".to_string());
+                    other_signatures.push(format!(
+                        "{}:{}:{}",
+                        diagram.id,
+                        diagram.nodes.len(),
+                        diagram.connectors.len()
+                    ));
+                }
+            }
             let mut images = Vec::new();
             let mut chart_parts = Vec::new();
             let part_xml = super::export::slide_xml(slide, &mut images, &mut chart_parts);

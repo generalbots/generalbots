@@ -53,6 +53,7 @@ fn slide(elements: Vec<SlideElement>) -> Slide {
         transition: None,
         transition_config: None,
         media: None,
+        diagrams: Vec::new(),
     }
 }
 

@@ -301,6 +301,7 @@ pub fn create_poster_slide(theme: &PresentationTheme) -> Slide {
         transition: None,
         transition_config: None,
         media: None,
+        diagrams: Vec::new(),
     }
 }
 

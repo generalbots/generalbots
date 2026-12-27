@@ -1,10 +1,10 @@
 # Slides diagram authoring (#2488). Keys and placeholders are identical in every locale.
 slides-diagrams-open = Diagrammi
-slides-diagrams-open-aria = Editor diagrammi (solo locale)
+slides-diagrams-open-aria = Editor diagrammi
 slides-diagrams-title = Editor diagrammi
 slides-diagrams-close = Chiudi
-slides-diagrams-local-only = Solo locale
-slides-diagrams-layer-aria = Livello diagramma (solo locale)
+slides-diagrams-local-only = Salvato con questa presentazione
+slides-diagrams-layer-aria = Livello diagramma
 slides-diagrams-status-ready = Scelga un preset o crei un organigramma per iniziare.
 slides-diagrams-status-created = Creato { $name }
 slides-diagrams-status-node-added = Nodo aggiunto
@@ -36,7 +36,7 @@ slides-diagrams-icon-search-label = Cerca le icone
 slides-diagrams-icon-search-placeholder = Cerca le icone
 slides-diagrams-icon-empty = Nessuna icona corrisponde alla tua ricerca.
 slides-diagrams-org-title = Organigramma dei dati
-slides-diagrams-org-hint = Incolla righe: nome, titolo, reports-to (CSV o scheda separata). Locale solo ...
+slides-diagrams-org-hint = Incolla righe: nome, ruolo, riporta a (CSV o separati da tabulazione). L’organigramma viene salvato con la presentazione.
 slides-diagrams-org-placeholder = Ana, Direttore,  Bruno, Responsabile, Ana
 slides-diagrams-org-generate = Crea grafico
 slides-diagrams-flow-toggle = Connettori Flowchart
@@ -69,3 +69,13 @@ slides-diagrams-icon-flag = Bandiera
 slides-diagrams-icon-gear = Attrezzo
 slides-diagrams-icon-search = Cerca
 slides-diagrams-icon-target = Obiettivo
+# #4850 — diagram persistence, deck round-trip and validation errors.
+slides-diagrams-saved-to-deck = Salvato con questa presentazione
+slides-diagrams-saving = Salvataggio diagramma…
+slides-diagrams-save-failed = Diagramma non salvato — le modifiche sono ancora qui. { $reason }
+slides-diagrams-save-failed-reason = riprova
+slides-diagrams-save-offline = Sembri essere offline. Il diagramma resta qui — riconnettiti e riprova.
+slides-diagrams-error-duplicate = Diagramma non salvato: ID nodo o connettore duplicato.
+slides-diagrams-error-dangling = Diagramma non salvato: un connettore punta a un nodo mancante.
+slides-diagrams-error-invalid = Diagramma non salvato: limiti del nodo, porta o versione del diagramma non validi.
+slides-diagrams-export-note = Esportato come forme modificabili e connettori collegati (non SmartArt).

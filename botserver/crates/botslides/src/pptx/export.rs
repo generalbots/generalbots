@@ -377,6 +377,14 @@ pub(super) fn slide_xml(
             shapes.push_str(&slide_shape_xml(element, id, images));
         }
     }
+    // #4850 — process diagrams follow ordinary elements as native shapes and
+    // glued connectors, never flattened images or SmartArt parts.
+    let first_diagram_id = slide.elements.len() + 2;
+    if let Ok((diagram_xml, _used)) =
+        super::diagram::slide_diagram_xml(slide, first_diagram_id)
+    {
+        shapes.push_str(&diagram_xml);
+    }
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\
          <p:sld xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">\
@@ -389,6 +397,15 @@ pub(super) fn slide_xml(
 
 /// Serialize a presentation to a valid `.pptx` byte stream.
 pub fn export_to_pptx(presentation: &Presentation) -> Result<Vec<u8>, String> {
+    for (index, slide) in presentation.slides.iter().enumerate() {
+        super::diagram::validate_slide(slide).map_err(|error| {
+            format!(
+                "slide {} diagram is invalid ({}): {error}",
+                index + 1,
+                error.code()
+            )
+        })?;
+    }
     let slide_count = presentation.slides.len();
     let notes: Vec<bool> = presentation
         .slides

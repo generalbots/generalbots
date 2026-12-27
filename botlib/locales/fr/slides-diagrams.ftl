@@ -1,10 +1,10 @@
 # Slides diagram authoring (#2488). Keys and placeholders are identical in every locale.
 slides-diagrams-open = Diagrammes
-slides-diagrams-open-aria = Éditeur de diagrammes (local uniquement)
+slides-diagrams-open-aria = Éditeur de diagrammes
 slides-diagrams-title = Éditeur de diagrammes
 slides-diagrams-close = Fermer
-slides-diagrams-local-only = Local uniquement — non enregistré sur le serveur
-slides-diagrams-layer-aria = Calque de diagrammes (local uniquement)
+slides-diagrams-local-only = Enregistré avec cette présentation
+slides-diagrams-layer-aria = Calque de diagrammes
 slides-diagrams-status-ready = Choisissez un modèle ou créez un organigramme pour commencer.
 slides-diagrams-status-created = Créé { $name }
 slides-diagrams-status-node-added = Nœud ajouté
@@ -36,7 +36,7 @@ slides-diagrams-icon-search-label = Rechercher des icônes
 slides-diagrams-icon-search-placeholder = Rechercher des icônes
 slides-diagrams-icon-empty = Aucune icône ne correspond à la recherche.
 slides-diagrams-org-title = Organigramme à partir de données
-slides-diagrams-org-hint = Collez des lignes : nom, titre, responsable (CSV ou séparé par tabulation). Local uniquement — aucun appel serveur.
+slides-diagrams-org-hint = Collez des lignes : nom, fonction, rattaché à (CSV ou tabulations). L’organigramme est enregistré avec la présentation.
 slides-diagrams-org-placeholder = Ana, Directrice,  Bruno, Manager, Ana
 slides-diagrams-org-generate = Générer l'organigramme
 slides-diagrams-flow-toggle = Connecteurs de flux
@@ -69,3 +69,13 @@ slides-diagrams-icon-flag = Drapeau
 slides-diagrams-icon-gear = Engrenage
 slides-diagrams-icon-search = Rechercher
 slides-diagrams-icon-target = Cible
+# #4850 — diagram persistence, deck round-trip and validation errors.
+slides-diagrams-saved-to-deck = Enregistré avec cette présentation
+slides-diagrams-saving = Enregistrement du diagramme…
+slides-diagrams-save-failed = Diagramme non enregistré — vos modifications sont toujours là. { $reason }
+slides-diagrams-save-failed-reason = réessayez
+slides-diagrams-save-offline = Vous semblez hors ligne. Le diagramme est conservé ici — reconnectez-vous et réessayez.
+slides-diagrams-error-duplicate = Diagramme non enregistré : identifiant de nœud ou de connecteur en double.
+slides-diagrams-error-dangling = Diagramme non enregistré : un connecteur pointe vers un nœud absent.
+slides-diagrams-error-invalid = Diagramme non enregistré : limites de nœud, port ou version du diagramme invalides.
+slides-diagrams-export-note = Exporté en formes modifiables et connecteurs attachés (pas SmartArt).
