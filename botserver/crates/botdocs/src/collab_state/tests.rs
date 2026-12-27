@@ -308,6 +308,36 @@ async fn a_non_object_model_is_rejected_before_anything_is_written() {
 }
 
 #[tokio::test]
+async fn oversized_typed_replacement_is_rejected_before_store_access() {
+    let Some(key) = key("branch-a", "owner-1", "doc-large-replace") else {
+        return;
+    };
+    let store = MemoryCollabStateStore::new();
+    let half_limit_plus_one = super::model::MAX_MODEL_BYTES / 2 + 1;
+    let base = "a".repeat(half_limit_plus_one);
+    let replacement = "b".repeat(half_limit_plus_one);
+    assert!(base.len() < super::model::MAX_MODEL_BYTES);
+    assert!(replacement.len() < super::model::MAX_MODEL_BYTES);
+    assert!(matches!(
+        replace_block(
+            &store,
+            &key,
+            0,
+            "large-op",
+            "block-a",
+            &base,
+            &replacement,
+            "Alice",
+            owner(),
+            NOW,
+        )
+        .await,
+        Err(CollabError::ModelTooLarge)
+    ));
+    assert!(store.is_empty(), "an oversized replacement must not read or persist a record");
+}
+
+#[tokio::test]
 async fn typed_edits_rebase_different_blocks_and_retry_is_idempotent() {
     let Some(key) = key("branch-a", "owner-1", "doc-4831") else { return; };
     let store = MemoryCollabStateStore::new();

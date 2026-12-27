@@ -83,7 +83,10 @@ pub async fn replace_block(
     if operation_id.trim().is_empty() || operation_id.len() > 160 || block_id.trim().is_empty() {
         return Err(CollabError::InvalidModel);
     }
-    if base_text.len() > MAX_MODEL_BYTES || replacement.len() > MAX_MODEL_BYTES {
+    if base_text.len() > MAX_MODEL_BYTES
+        || replacement.len() > MAX_MODEL_BYTES
+        || base_text.len().saturating_add(replacement.len()) > MAX_MODEL_BYTES
+    {
         return Err(CollabError::ModelTooLarge);
     }
     let mut record = read_record(store, key).await?;
