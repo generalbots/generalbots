@@ -215,14 +215,16 @@ pub(crate) fn ensure_profile(
 /// Validates a Drive object key handed over with the request (#3080).
 ///
 /// The key is only a reference the panel opens through `/api/files/*`; it must
-/// stay a relative bot-scope key. Absolute paths, traversal segments,
+/// stay a relative bot-scope key. Absolute paths and traversal segments,
 /// backslashes and control characters are refused instead of stored.
 pub(crate) fn validate_document_path(path: &str) -> Result<String, (StatusCode, String)> {
     let trimmed = path.trim();
     let invalid = trimmed.is_empty()
         || trimmed.len() > 300
         || trimmed.starts_with('/')
-        || trimmed.contains("..")
+        || trimmed
+            .split('/')
+            .any(|segment| segment == "." || segment == "..")
         || trimmed.contains('\\')
         || trimmed.chars().any(char::is_control);
     if invalid {
@@ -232,6 +234,28 @@ pub(crate) fn validate_document_path(path: &str) -> Result<String, (StatusCode, 
         ));
     }
     Ok(trimmed.to_string())
+}
+
+#[cfg(test)]
+mod document_path_tests {
+    use super::validate_document_path;
+    use axum::http::StatusCode;
+
+    #[test]
+    fn document_keys_allow_double_dots_inside_a_filename() {
+        assert_eq!(
+            validate_document_path("proofs/passport..scan.png"),
+            Ok("proofs/passport..scan.png".to_string())
+        );
+    }
+
+    #[test]
+    fn document_keys_reject_current_and_parent_path_segments() {
+        for path in ["./proof.png", "proofs/../proof.png", ".."] {
+            let error = validate_document_path(path).expect_err("path segment must be refused");
+            assert_eq!(error.0, StatusCode::BAD_REQUEST);
+        }
+    }
 }
 
 /// Registers a document handed over with the request as a pending identity
