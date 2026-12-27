@@ -40,7 +40,7 @@ pub(super) struct ControlResult {
 }
 
 impl ControlResult {
-    fn reply(reply: SheetCollabReply) -> Self {
+    pub(super) fn reply(reply: SheetCollabReply) -> Self {
         Self {
             reply,
             broadcasts: Vec::new(),

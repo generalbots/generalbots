@@ -165,7 +165,7 @@ pub async fn handle_validate_cell(
         }
     }
 
-    accepted_result()
+    Ok(Json(accepted_result()))
 }
 
 fn accepted_result() -> ValidationResult {

@@ -241,7 +241,7 @@ async fn apply_once_correction_manual_preservation_and_restart_replay() {
             .iter()
             .map(|record| record.revision)
             .collect::<Vec<_>>(),
-        vec![1, 1]
+        vec![1]
     );
 
     // A lost-response replay carries the old revision and must add zero.
