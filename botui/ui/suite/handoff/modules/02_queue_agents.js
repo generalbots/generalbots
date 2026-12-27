@@ -3,6 +3,11 @@
 'use strict';
 const t = app.t;
 
+function waitSeconds(value) {
+    const seconds = Number(value);
+    return Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+}
+
 Object.assign(app, {
     async loadQueue() {
         try {
@@ -27,7 +32,7 @@ Object.assign(app, {
         const pending = queue.filter(q => q.status === 'queued' || q.status === 'pending' || q.status === 'requested');
         const active = queue.filter(q => q.status === 'assigned' || q.status === 'accepted');
         const available = (this.state.agents || []).filter(a => a.status === 'available');
-        const avgWait = queue.length ? queue.reduce((sum, q) => sum + (q.wait_seconds || 0), 0) / queue.length : 0;
+        const avgWait = queue.length ? queue.reduce((sum, q) => sum + waitSeconds(q.wait_seconds), 0) / queue.length : 0;
         const set = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
         set('stat-active', active.length);
         set('stat-queue', pending.length);
@@ -39,8 +44,8 @@ Object.assign(app, {
     renderQueue() {
         const queue = this._filteredQueue();
         const pending = queue.filter(q => q.status === 'queued' || q.status === 'pending' || q.status === 'requested');
-        const avgWait = queue.length ? queue.reduce((sum, q) => sum + (q.wait_seconds || 0), 0) / queue.length : 0;
-        const longest = queue.reduce((max, q) => Math.max(max, q.wait_seconds || 0), 0);
+        const avgWait = queue.length ? queue.reduce((sum, q) => sum + waitSeconds(q.wait_seconds), 0) / queue.length : 0;
+        const longest = queue.reduce((max, q) => Math.max(max, waitSeconds(q.wait_seconds)), 0);
         const summary = document.getElementById('queue-summary');
         if (summary) {
             summary.innerHTML = `
@@ -77,7 +82,7 @@ Object.assign(app, {
                         </div>
                         <div class="handoff-item-preview">${this.esc(q.topic || q.last_message || t('handoff-no-topic', 'No topic recorded'))}</div>
                         <div class="handoff-item-meta">
-                            <span>${this.esc(t('handoff-wait', 'Wait'))}: ${this.fmtTime(q.wait_seconds || 0)}</span>
+                            <span>${this.esc(t('handoff-wait', 'Wait'))}: ${this.fmtTime(waitSeconds(q.wait_seconds))}</span>
                             <span>${this.esc(t('handoff-priority', 'Priority'))}: ${this.esc(q.priority || 'normal')}</span>
                             <span>${claimLabel}</span>
                             <span>${this.esc((q.created_at || '').slice(0, 16).replace('T', ' '))}</span>
