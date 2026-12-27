@@ -197,6 +197,9 @@ record that survives.
 | `/api/handoff/sla` | GET | First-response, resolution and CSAT percentages (or `null` with no data) |
 | `/api/handoff/deflection` | GET | Handoff reasons grouped by count |
 
+SLA percentages outside 0–100 or values that are not finite numbers are shown as
+no data instead of being rendered as a percentage.
+
 ---
 
 ## Related Pages

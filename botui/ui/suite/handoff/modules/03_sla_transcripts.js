@@ -21,17 +21,20 @@ Object.assign(app, {
     },
 
     _slaCard(title, value, target, detail) {
-        if (value == null) {
+        const hasNumericValue = typeof value === 'number' ||
+            (typeof value === 'string' && value.trim() !== '');
+        const percentage = Number(value);
+        if (!hasNumericValue || !Number.isFinite(percentage) || percentage < 0 || percentage > 100) {
             return `<article class="handoff-sla-card handoff-sla-card--warn">
                 <h3>${this.esc(title)}</h3>
                 <p class="handoff-sla-percentage">—</p>
                 <small>${this.esc(t('handoff-sla-no-data', 'No resolved conversations yet'))}</small>
             </article>`;
         }
-        const ok = value >= target;
+        const ok = percentage >= target;
         return `<article class="handoff-sla-card ${ok ? 'handoff-sla-card--ok' : 'handoff-sla-card--warn'}">
             <h3>${this.esc(title)}</h3>
-            <p class="handoff-sla-percentage">${value}%</p>
+            <p class="handoff-sla-percentage">${percentage}%</p>
             <small>${this.esc(detail || '')}</small>
         </article>`;
     },
