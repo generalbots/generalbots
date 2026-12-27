@@ -108,10 +108,11 @@
     function personIds(raw) {
         const ids = [];
         function add(value) { const id = text(value); if (id && ids.indexOf(id) < 0) ids.push(id); }
+        function list(value) { return Array.isArray(value) ? value : []; }
         [raw.contact_id, raw.contactId, raw.person_id, raw.personId, raw.requester_id, raw.requesterId].forEach(add);
-        (raw.person_ids || raw.personIds || []).forEach(add);
-        (raw.attendees || []).forEach(function (a) { if (a) add(a.contact_id || a.contactId || a.person_id); });
-        (raw.recipients || []).forEach(function (a) { if (a) add(a.contact_id || a.contactId); });
+        list(raw.person_ids || raw.personIds).forEach(add);
+        list(raw.attendees).forEach(function (a) { if (a) add(a.contact_id || a.contactId || a.person_id); });
+        list(raw.recipients).forEach(function (a) { if (a) add(a.contact_id || a.contactId); });
         return ids;
     }
 
