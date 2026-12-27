@@ -87,13 +87,13 @@
             }
             return t(fallbackKey, "Editor service unavailable. Try again.");
         }
-        function monacoInstance() {
-            if (root && root.__monacoEditorInstance) return root.__monacoEditorInstance;
-            if (root === document && window.monacoEditorInstance) return window.monacoEditorInstance;
+        function editorInstance() {
+            if (root && root.__gbEditorInstance) return root.__gbEditorInstance;
+            if (root === document && window.gbEditorInstance) return window.gbEditorInstance;
             return null;
         }
         function editorContent() {
-            var mi = monacoInstance();
+            var mi = editorInstance();
             if (mi && typeof mi.getValue === "function") return mi.getValue();
             var ta = q("#text-editor");
             return ta ? ta.value : "";
@@ -102,11 +102,11 @@
             var text = String(value == null ? "" : value);
             var ta = q("#text-editor");
             if (ta && ta.value !== text) ta.value = text;
-            var mi = monacoInstance();
+            var mi = editorInstance();
             if (mi && typeof mi.setValue === "function") {
                 if (mi.getValue() !== text) mi.setValue(text);
-            } else if (root && root.__monacoEditorInstance && root.__monacoEditorInstance.setValue) {
-                root.__monacoEditorInstance.setValue(text);
+            } else if (root && root.__gbEditorInstance && root.__gbEditorInstance.setValue) {
+                root.__gbEditorInstance.setValue(text);
             }
         }
         function projectContext() {
@@ -205,7 +205,7 @@
         function gotoLine(line) {
             var target = parseInt(line, 10);
             if (!isFinite(target) || target < 1) return;
-            var mi = monacoInstance();
+            var mi = editorInstance();
             if (mi && typeof mi.revealLineInCenter === "function" && typeof mi.setPosition === "function") {
                 mi.setPosition({ lineNumber: target, column: 1 });
                 mi.revealLineInCenter(target);
@@ -396,7 +396,7 @@
         var controller = {
             root: root, state: state, q: q, qa: qa, t: t, esc: esc, api: api, readJson: readJson,
             encodePath: encodePath, fileUrl: fileUrl, listen: listen, showState: showState,
-            statusFailure: statusFailure, monacoInstance: monacoInstance, editorContent: editorContent,
+            statusFailure: statusFailure, editorInstance: editorInstance, editorContent: editorContent,
             setEditorValue: setEditorValue, syncDirty: syncDirty, gotoLine: gotoLine,
             openFile: openWorkspaceFile, save: saveWorkspace, loadWorkspace: loadWorkspace,
             start: start

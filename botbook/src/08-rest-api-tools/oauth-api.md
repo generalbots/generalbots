@@ -64,6 +64,66 @@ blank/control-character secrets, and stale versions (`409 stale_version`).
 `cloud_audit_log` records actor, timestamp, provider, new version and changed
 field names for upserts, enable/disable, secret rotation and tests.
 
+## Cloud OIDC login (#4593)
+
+The login app (port 5000) signs in with Google or Microsoft through the Cloud
+provider configuration from #4591. Only providers that are enabled, have
+valid metadata and a Vault-stored client secret are usable; the login shell
+renders buttons from `GET /api/cloud/auth/providers` and never renders a
+disabled or misconfigured provider.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/cloud/auth/oauth/{provider}/start` | Create signed single-use state, browser-binding nonce cookie and PKCE S256 challenge; redirect to the provider authorization endpoint |
+| `GET` | `/api/cloud/auth/oauth/{provider}/callback` | Verify state/nonce/PKCE, exchange the authorization code with bounded timeouts, validate the ID token and issue the Cloud session |
+
+Both routes are public GET navigations in `botsecurity-auth` and draw from the
+strict cloud-auth rate-limit bucket. `start` returns `404 provider_unavailable`
+without redirecting when the provider is unknown, disabled, missing a secret or
+invalid. `state` is HMAC-signed with a domain-separated key derived from the
+JWT secret and expires after ten minutes; the nonce is bound to the initiating
+browser with the `HttpOnly`, `Secure`, `SameSite=Lax` `gb_oidc_nonce` cookie
+(path `/api/cloud/auth/oauth`) and consumed once in-process. The configured
+`redirect_uri` is sent verbatim to the provider and used unchanged in the token
+request.
+
+The callback validates the authorization code response and ID token with
+`botsecurity-auth/src/oidc_login/` (fixed Google/Microsoft endpoints and
+cached JWKS). Only RS256 tokens signed by a published RSA key are accepted;
+issuer, audience (`client_id`), expiry, nonce and subject are checked. Microsoft
+tokens must match the configured tenant (`common` or a tenant UUID) in both
+`tid` and issuer; Google issuers are `https://accounts.google.com` /
+`accounts.google.com`. E-mail is normalized to lowercase strict ASCII and must
+be provider-verified (`email_verified`, or Microsoft
+`verified_primary_email` matching the e-mail) and inside any configured
+`allowed_email_domains`. Authorization codes, tokens and client secrets are
+kept out of URLs, logs and responses.
+
+Account linking uses the durable `(provider, provider_user_id)` rows in
+`oauth_account_links`. A bound subject logs into its existing active `users`
+row across logins; an unbound subject may link only to an existing active
+account with a matching verified e-mail and no conflicting provider slot.
+Unverified, duplicate, inactive or conflicting identities are denied. OIDC
+login never creates users or changes roles, organizations or memberships, so
+existing org/workspace bindings and super-admin rules stay intact; an e-mail
+with no active account returns `account_not_linked` instead of provisioning
+one. Outcomes are recorded in `cloud_audit_log` as `oidc.login.success`,
+`oidc.login.linked`, `oidc.login.denied` or `oidc.login.failed` with a fixed
+reason code and no secret material.
+
+Successful callbacks mint the same Cloud JWT claims (`sub`, `email`, `exp`,
+`jti`, optional `org_id`, `branch_id`, `bucket`), session cache row, persisted
+`login_sessions` row and `gb-access-token` cookie as password login
+(`login_cookie.rs`). On a host covered by the shared SSO cookie domain the
+response redirects to the clean workspace destination with the preserved public
+query (`offer`, `plan`, `template`, `redirect`, etc.) and no token in the URL;
+hosts outside that domain use the same-origin `/api/auth/suite-sso` hop. Failed
+or cancelled flows set no session and redirect to `/login?oauth_error=<code>`
+(`access_denied`, `provider_denied`, `email_unverified`, `account_not_linked`,
+`account_disabled`, `account_conflict`, `tenant_not_allowed`, `invalid_state`,
+`provider_unavailable`, `invalid_token`, `signin_failed`), with localized copy
+in all ten locale catalogs (`login-oauth-*` keys in `login.ftl`).
+
 ---
 
 ## Endpoints

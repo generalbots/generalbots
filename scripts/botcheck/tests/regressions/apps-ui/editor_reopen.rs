@@ -32,7 +32,7 @@ fn editor_window_lifecycle_is_loaded_before_the_boot_script() {
     for script in [
         "01_editor_magic.js",
         "02_editor_save_csv.js",
-        "editor-inline-monaco.js",
+        "editor-inline.js",
         "03_editor_boot_vibe.js",
         "entity-chat-app.js",
         "03b_editor_diff.js",
@@ -46,6 +46,9 @@ fn editor_window_lifecycle_is_loaded_before_the_boot_script() {
     ] {
         assert!(page.contains(script), "editor.html must load {script}");
     }
+    assert!(!page.contains("editor-inline-monaco.js"));
+    assert!(!page.contains("vendor/vs"));
+    assert!(!page.contains("monaco-script"));
     let runtime = read("botui/ui/suite/editor/modules/00_editor_runtime.js");
     for needle in [
         "GBEditorRuntime",
@@ -68,8 +71,8 @@ fn editor_window_lifecycle_is_loaded_before_the_boot_script() {
 fn vibe_boot_is_repeatable_root_scoped_and_does_not_wrap_save() {
     let boot = read("botui/ui/suite/editor/modules/03_editor_boot_vibe.js");
     assert!(
-        !boot.contains("let monacoEditorInstance"),
-        "the repeatable boot script must not declare a global lexical Monaco variable"
+        !boot.contains("let gbEditorInstance"),
+        "the repeatable boot script must not declare a global lexical editor variable"
     );
     assert!(
         !boot.contains("__driveSaveEditorFile"),
@@ -83,7 +86,7 @@ fn vibe_boot_is_repeatable_root_scoped_and_does_not_wrap_save() {
         "GBEditorRuntime",
         "RT.mount(root)",
         "RT.onCleanup",
-        "root && root.__monacoEditorInstance",
+        "root && root.__gbEditorInstance",
         "showProjectError",
         "editor-project-load-failed",
         "action-retry",
@@ -169,7 +172,7 @@ fn changes_and_save_state_are_per_window_and_dispose_cleanly() {
 }
 
 #[test]
-fn surface_and_standalone_monaco_dispose_their_root_resources() {
+fn surface_and_standalone_editor_dispose_their_root_resources() {
     let surface = read("botui/ui/suite/editor/modules/06_editor_surface.js");
     for needle in [
         "surfaces",
@@ -184,21 +187,29 @@ fn surface_and_standalone_monaco_dispose_their_root_resources() {
         "surface.cleanups",
         "function bindToolbar(surface)",
         "window.GBEditorSurface",
+        "surface.engineApi",
+        "editor-file-surface",
+        "onDidChangeContent",
+        "onDidChangeSelection",
+        "onDidScroll",
     ] {
-        contains(&surface, needle, "per-window Monaco surface");
+        contains(&surface, needle, "per-window editor surface");
     }
-    let inline = read("botui/ui/suite/editor-inline-monaco.js");
+    assert!(!surface.contains("monaco"), "surface uses the local editor engine");
+    let inline = read("botui/ui/suite/editor-inline.js");
     for needle in [
-        "disposeMonacoRoot",
-        "root.__monacoEditorInstance",
-        "root.__monacoContentDisposable",
+        "disposeEditorRoot",
+        "root.__gbEditorInstance",
+        "root.__gbEditorContentDisposable",
         "RT.onCleanup",
         "instance.dispose()",
         "GBEditorSurface.handlesProjectEditor(root)",
-        "GBEditorSurface.enhance(window.monaco, root)",
+        "GBEditorSurface.enhance(window.GBEditorEngine, root)",
+        "gbLoadEditorEngine",
     ] {
-        contains(&inline, needle, "standalone Monaco lifecycle");
+        contains(&inline, needle, "standalone editor lifecycle");
     }
+    assert!(!inline.contains("monaco"), "standalone editor uses the local engine");
     let ask = read("botui/ui/suite/editor/editor-ask.js");
     for needle in [
         ".editor-file-pane:not([hidden]) .editor-file-textarea",
@@ -241,4 +252,89 @@ fn project_load_failure_copy_is_localized_in_all_ten_catalogs() {
             assert_eq!(occurrences, 1, "{locale} defines {key} more than once");
         }
     }
+}
+
+#[test]
+fn local_editor_engine_replaces_vendored_monaco_bundle() {
+    let vendor = root().join("botui/ui/suite/js/vendor/vs");
+    assert!(!vendor.exists(), "the vendored Monaco tree must be removed");
+    let engine_dir = root().join("botui/ui/suite/editor/vendor");
+    let mut files = Vec::new();
+    let mut bytes = 0u64;
+    for entry in fs::read_dir(&engine_dir).expect("editor vendor directory") {
+        let entry = entry.expect("editor vendor entry");
+        let path = entry.path();
+        assert!(path.is_file(), "editor vendor holds files only");
+        assert!(
+            !path.to_string_lossy().ends_with(".min.js"),
+            "the local engine ships unminified source"
+        );
+        bytes += entry.metadata().expect("editor vendor metadata").len();
+        files.push(path.file_name().expect("file name").to_string_lossy().into_owned());
+    }
+    assert!(files.len() <= 8, "local engine stays a small set of files: {files:?}");
+    assert!(bytes < 64 * 1024, "local engine stays below 64 KiB, got {bytes}");
+    for required in [
+        "editor-engine.js",
+        "editor-engine.css",
+        "editor-engine-highlight.js",
+        "editor-engine-model.js",
+        "editor-engine-loader.js",
+    ] {
+        assert!(files.iter().any(|name| name == required), "missing {required}");
+    }
+    let engine = read("botui/ui/suite/editor/vendor/editor-engine.js");
+    for needle in [
+        "GBEditorEngine",
+        "onDidChangeContent",
+        "onDidChangeSelection",
+        "onDidScroll",
+        "addCommand",
+        "getPositionAt",
+        "getOffsetAt",
+        "setSelection",
+        "revealLineInCenter",
+        "trigger",
+        "CtrlCmd+Z",
+        "CtrlCmd+Shift+Z",
+        "insertText",
+    ] {
+        contains(&engine, needle, "local editor engine API");
+    }
+    assert!(!engine.to_lowercase().contains("monaco"));
+    let highlighter = read("botui/ui/suite/editor/vendor/editor-engine-highlight.js");
+    for needle in ["highlight", "languageForPath", "\"keyword\"", "\"string\"", "\"comment\""] {
+        contains(&highlighter, needle, "local syntax highlighter");
+    }
+    let engine_css = read("botui/ui/suite/editor/vendor/editor-engine.css");
+    for needle in [".gb-editor-surface", ".gb-hl-keyword", ".gb-hl-string", ".gb-hl-comment"] {
+        contains(&engine_css, needle, "local editor theme");
+    }
+    let surface = read("botui/ui/suite/editor/modules/06_editor_surface.js");
+    for binding in ["CtrlCmd+S", "Alt+ArrowDown", "Alt+ArrowUp", "Alt+Shift+C"] {
+        contains(&surface, binding, "surface command binding");
+    }
+    let boot = read("botui/ui/suite/editor/modules/03_editor_boot_vibe.js");
+    contains(&boot, "/suite/editor/vendor/editor-engine-loader.js", "editor boot loader");
+    contains(&boot, "gbLoadEditorEngine", "shared editor loader");
+    assert!(!boot.contains("window.monaco"));
+    assert!(!boot.contains("vendor/vs"));
+    let partial = read("botui/ui/suite/partials/editor.html");
+    contains(&partial, "/suite/editor/vendor/editor-engine-loader.js", "partial editor loader");
+    assert!(!partial.contains("vendor/vs"));
+    let legacy = read("botui/ui/suite/js/editor.js");
+    contains(&legacy, "GBEditorEngine", "legacy editor uses local engine");
+    assert!(!legacy.contains("window.require"));
+    assert!(!legacy.contains("monaco"));
+    let vibe = read("botui/ui/suite/vibe/dialog-code/02_editor_engine.js");
+    for needle in ["loadEditorEngine", "showEditorFor", "GBEditorEngine", "onDidChangeContent"] {
+        contains(&vibe, needle, "Vibe code dialog engine adapter");
+    }
+    assert!(!vibe.contains("monaco"));
+    assert!(!root().join("botui/ui/suite/vibe/dialog-code/02_monaco.js").exists());
+    let vibe_editor = read("botui/ui/suite/vibe/dialog-code/01_editor.js");
+    contains(&vibe_editor, "vibeEditorHost", "Vibe code dialog host");
+    let vibe_register = read("botui/ui/suite/vibe/dialog-code/99_register.js");
+    contains(&vibe_register, "showEditorFor", "Vibe dialog renders engine");
+    assert!(!vibe_register.contains("monaco"));
 }

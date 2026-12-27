@@ -2,21 +2,30 @@
 
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/editor-screen.svg" alt="Editor Interface Screen" width="960" height="600"></div></figure>
 
-The suite's file and code editor, built on Monaco. It opens the workspace files
-the assistant edits through chat, so a person can review a change before it is
-committed or deployed. It is a developer tool (registry `category: "dev"`), which
-is why this page lives in the reference chapter.
+The suite's file and code editor, built on the local lightweight
+`editor/vendor/editor-engine.js` surface (no third-party editor runtime). It
+opens the workspace files the assistant edits through chat, so a person can
+review a change before it is committed or deployed. It is a developer tool
+(registry `category: "dev"`), which is why this page lives in the reference
+chapter.
 
 Authority: `botui/ui/suite/editor.html`, `botui/ui/suite/js/editor.js`,
-`botui/ui/suite/editor/modules/`, and `botserver/crates/boteditor/src/`.
+`botui/ui/suite/editor-inline.js`, `botui/ui/suite/editor/vendor/`, and
+`botserver/crates/boteditor/src/`.
+
+The editor surface is in-house MIT code under
+`botui/ui/suite/editor/vendor/` (five small files, about 33 KB total). It
+replaces the removed 225-file / 23.7 MiB vendored Monaco 0.45.0 bundle, has no
+Node/npm build or runtime requirement, and falls back to the native `<textarea>`
+when the engine scripts fail to load.
 
 ## What it does
 
 | Capability | Behaviour |
 |---|---|
 | **Workspace file tree** | lists the files of the project's dev-VM workspace; the tree is populated only when the editor is opened with a project context |
-| **Language mode** | Monaco picks the grammar from the extension (`.js`, `.html`, `.css`, `.rs`, `.json`, `.md`), everything else is plain text |
-| **CSV editing** | CSV files switch from Monaco to a table editor |
+| **Language mode** | the local highlighter picks keywords, strings and comments from the extension (`.js`, `.html`, `.css`, `.rs`, `.json`, `.md`, …), everything else is plain text |
+| **CSV editing** | CSV files switch from the code surface to a table editor |
 | **Save** | writes back through `/api/editor/file/{path}`; **Save as** opens a server-rendered dialog |
 | **Undo / redo** | session-level server actions |
 | **Format** | pretty-prints a JSON document; other content is returned unchanged |

@@ -200,11 +200,14 @@
         var connection = Render.connectionFor(state.connections, destination);
         var key = keyFor(destination, state.sourceId, content);
         var localError = "";
+        var charLimit = (content.media_kind === "text" || content.media_kind === "link") && capability.max_text_chars
+          ? capability.max_text_chars
+          : capability.max_caption_chars;
         if (!capability) localError = tr("failed", "Publishing failed.");
         else if (!Render.supportsKind(capability, content.media_kind)) localError = tr("unsupported-media", "Unsupported media");
-        else if (content.caption && capability.max_caption_chars && content.caption.length > capability.max_caption_chars) {
+        else if (content.caption && charLimit && content.caption.length > charLimit) {
           localError = tr("caption-too-long", "Caption is {count} characters; {destination} allows {limit}.", {
-            count: content.caption.length, destination: capability.display_name || destination, limit: capability.max_caption_chars
+            count: content.caption.length, destination: capability.display_name || destination, limit: charLimit
           });
         } else if ((content.media_kind === "image" || content.media_kind === "video") && !content.asset_url) {
           localError = tr("missing-asset", "Missing media asset.");

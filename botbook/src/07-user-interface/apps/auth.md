@@ -25,7 +25,7 @@ Auth provides secure authentication for General Bots Suite. Manage user login, r
 | **SSO** | Single Sign-On via SAML/OAuth |
 | **MFA** | Multi-factor authentication |
 | **Remember Me** | Persistent session option |
-| **Social Login** | Google, Microsoft, GitHub |
+| **Social Login** | Google or Microsoft through Cloud OIDC when enabled by the super admin; verified e-mail links an existing active account and the password form stays available |
 | **Device pairing** | QR code or short code generated from an already signed-in page (`Settings → Security`), redeemed on the login page; sets the HttpOnly `gb-access-token` cookie without typing a password |
 | **Free AI browser pairing** | QR code or pairing code generated from `Settings → AI accounts` and entered in the General Bots browser extension (`Free AI Router`) |
 
@@ -122,6 +122,15 @@ for the same purpose.
 | `/api/auth/refresh` | POST | Refresh access token |
 | `/api/auth/verify` | GET | Verify authentication |
 | `/api/auth/bootstrap` | POST | Initial system setup |
+| `/api/cloud/auth/providers` | GET | Public Google/Microsoft provider discovery for the login shell |
+| `/api/cloud/auth/oauth/{provider}/start` | GET | Start Cloud OIDC login (Google/Microsoft) |
+| `/api/cloud/auth/oauth/{provider}/callback` | GET | Verify the provider callback and issue the Cloud session |
+
+Cloud OIDC login accepts only enabled, configured providers, requires a
+provider-verified email, links existing active accounts only, and hands off to
+the workspace through the shared Cloud session cookie. See
+[OAuth API](../../08-rest-api-tools/oauth-api.md) for the
+validation and error-code contract.
 
 ---
 

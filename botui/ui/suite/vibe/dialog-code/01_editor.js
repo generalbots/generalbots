@@ -3,8 +3,8 @@
     var M = D.__code = D.__code || {};
     var D = window.VibeDialogs;
     M.state = { files: [], current: null, loadedPath: null, loading: false, savedContent: null, dirty: false, expandedFolders: {} };
-    M.monacoInstance = null;
-    M.monacoLang = "plaintext";
+    M.editorInstance = null;
+    M.editorLang = "plaintext";
     M.textarea = null;
     M.editorHost = null;
 
@@ -75,8 +75,8 @@
         toolbar.appendChild(save);
         wrap.appendChild(toolbar);
 
-        M.editorHost = D.el("div", "vibe-code-monaco");
-        M.editorHost.id = "vibeMonacoHost";
+        M.editorHost = D.el("div", "vibe-code-editor");
+        M.editorHost.id = "vibeEditorHost";
         M.editorHost.style.cssText = "flex:1;min-height:0;display:none;";
         wrap.appendChild(M.editorHost);
 

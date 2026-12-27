@@ -105,7 +105,10 @@
   }
 
   function capabilityLimits(capability, kind, tr) {
-    var parts = [tr("limits-chars", "{count} chars", { count: capability.max_caption_chars || 0 })];
+    var count = (kind === "text" || kind === "link") && capability.max_text_chars
+      ? capability.max_text_chars
+      : (capability.max_caption_chars || 0);
+    var parts = [tr("limits-chars", "{count} chars", { count: count })];
     var limit = capability.max_bytes || 0;
     if (kind === "image" && capability.max_image_bytes) limit = capability.max_image_bytes;
     if (kind === "video" && capability.max_video_bytes) limit = capability.max_video_bytes;

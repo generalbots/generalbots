@@ -34,9 +34,9 @@ secrets vault and never enter a prompt, a log or this page.
 | [Small Business](./small_business.md) | 18 | 2 | 14 | 0 | 2 |
 | [Finance](./finance.md) | 7 | 1 | 5 | 0 | 1 |
 | [Banking](./banking.md) | 4 | 1 | 2 | 0 | 1 |
-| [Social & Messaging](./social_messaging.md) | 16 | 0 | 15 | 0 | 1 |
+| [Social & Messaging](./social_messaging.md) | 17 | 1 | 15 | 0 | 1 |
 | [Lifestyle](./lifestyle.md) | 8 | 0 | 8 | 0 | 0 |
-| **Total** | **165** | **17** | **142** | **0** | **6** |
+| **Total** | **166** | **18** | **142** | **0** | **6** |
 
 ## All providers
 
@@ -174,8 +174,9 @@ secrets vault and never enter a prompt, a log or this page.
 | [Facebook Pages](./social_messaging.md#facebook-pages-facebook_pages) | `facebook_pages` | Social & Messaging | OAuth 2.0 | 5 | partial | [docs](https://developers.facebook.com/docs/pages-api/) |
 | [Instagram](./social_messaging.md#instagram-instagram) | `instagram` | Social & Messaging | Unknown | 5 | partial | [docs](https://developers.facebook.com/docs/instagram-platform) |
 | [LinkedIn Ads](./social_messaging.md#linkedin-ads-linkedin_ads) | `linkedin_ads` | Social & Messaging | OAuth 2.0 | 6 | partial | [docs](https://learn.microsoft.com/linkedin/marketing/) |
+| [LinkedIn Organic](./social_messaging.md#linkedin-organic-linkedin_organic) | `linkedin_organic` | Social & Messaging | OAuth 2.0 | 2 | built | [docs](https://learn.microsoft.com/linkedin/consumer/integrations/self-serve/share-on-linkedin) |
 | [Luma](./social_messaging.md#luma-luma) | `luma` | Social & Messaging | API key | 5 | partial | [docs](https://docs.luma.com/reference/getting-started-with-your-api) |
-| [Mastodon](./social_messaging.md#mastodon-mastodon) | `mastodon` | Social & Messaging | OAuth 2.0 | 5 | partial | [docs](https://docs.joinmastodon.org/api/) |
+| [Mastodon](./social_messaging.md#mastodon-mastodon) | `mastodon` | Social & Messaging | Token | 5 | built | [docs](https://docs.joinmastodon.org/api/) |
 | [Moltbook](./social_messaging.md#moltbook-moltbook) | `moltbook` | Social & Messaging | Unknown | 6 | partial | [docs](https://www.moltbook.com/developers) |
 | [Pinterest](./social_messaging.md#pinterest-pinterest) | `pinterest` | Social & Messaging | OAuth 2.0 | 5 | partial | [docs](https://developers.pinterest.com/docs/api/v5/) |
 | [Reddit](./social_messaging.md#reddit-reddit) | `reddit` | Social & Messaging | OAuth 2.0 | 5 | partial | [docs](https://www.reddit.com/dev/api/) |

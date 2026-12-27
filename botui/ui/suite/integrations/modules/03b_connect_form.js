@@ -72,9 +72,15 @@
             "/integrations/oauth/" + encodeURIComponent(provider.id) + "/start?return_to=/integrations";
         var origin = (window.location && window.location.origin) || "";
         var redirectUri = origin + "/api/integrations/oauth/" + encodeURIComponent(provider.id) + "/callback";
+        var providerNote = String(provider.id || "").toLowerCase() === "threads"
+            ? '<p class="integrations-connect-help" data-i18n="integrations-threads-connect-note">' +
+              namespace.escapeHtml(t("integrations-threads-connect-note", "Connect Threads through a Meta app with the Threads API use case and the threads_basic and threads_content_publish scopes. Authorizing tokens stay in the Vault and are never written to bot configuration.")) +
+              '</p>'
+            : "";
         return '<section class="integrations-detail-section"><div class="integrations-detail-section-head"><h4>Connect securely</h4>' +
             '<span>OAuth 2.0</span></div>' +
             '<p class="integrations-connect-help">Authorization happens on the provider consent screen; the exchanged token is written to the server-side vault and never displayed again.</p>' +
+            providerNote +
             '<a class="integrations-button" data-oauth-start href="' + namespace.escapeHtml(startUrl) + '">Authorize ' +
             namespace.escapeHtml(provider.name || provider.id) + '</a>' +
             '<details class="integrations-oauth-setup"><summary>App configuration (only without a managed app)</summary>' +
@@ -125,7 +131,11 @@
             ? t("integrations-bluesky-connect-note", "Connect with your Bluesky handle and a dedicated app password. Both stay in the Vault and are never written to bot configuration.")
             : (providerId === "discord"
                 ? t("integrations-discord-connect-note", "Connect with a Discord channel webhook URL or a bot token. Both stay in the Vault; after connecting a bot, use the channel picker to choose an authorized text or announcement channel.")
-                : defaultNote);
+                : (providerId === "telegram"
+                    ? t("integrations-telegram-connect-note", "Connect with a Telegram bot token from @BotFather. The token (and optional webhook secret) stay in the Vault; after connecting, discover and select the channel or group where the bot can post.")
+                    : (providerId === "mastodon"
+                        ? t("integrations-mastodon-connect-note", "Connect a public HTTPS Mastodon instance with an access token that has read:accounts, read:statuses, write:media and write:statuses. The token stays in the Vault and is bound to that instance host.")
+                        : defaultNote)));
         return credentialForm(provider, uid, "Connect securely", note);
     }
 

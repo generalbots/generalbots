@@ -87,13 +87,25 @@
     };
 
     namespace.csrfToken = function () {
+        var token = "";
         try {
             if (window.GBSecurity && typeof window.GBSecurity.getCsrfToken === "function") {
-                var live = window.GBSecurity.getCsrfToken();
-                if (live) return live;
+                token = window.GBSecurity.getCsrfToken() || "";
             }
         } catch (ignore) {   }
-        return "";
+        if (!token && typeof document !== "undefined") {
+            try {
+                var cookies = String(document.cookie || "").split(";");
+                for (var index = 0; index < cookies.length; index += 1) {
+                    var item = cookies[index].trim();
+                    if (item.indexOf("csrf_token=") === 0) {
+                        token = decodeURIComponent(item.substring("csrf_token=".length));
+                        break;
+                    }
+                }
+            } catch (ignore) {   }
+        }
+        return token || "";
     };
 
     namespace.waitForToken = function () {

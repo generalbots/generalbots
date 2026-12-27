@@ -167,12 +167,13 @@ recorded result return MCP tool errors (`isError: true`); direct-only VM tools
 such as `shell/run` and `test/run` are not advertised. The existing generated
 app resource endpoint `/api/mcp/apps` is unchanged.
 
-### Monaco Editor
-Full code editor with:
+### Code Editor
+Local lightweight editor surface with:
 - File tree sidebar → `GET /api/editor/files`
 - Click to open files → `GET /api/editor/file/*path`
 - `Ctrl+S` to save → `POST /api/editor/file/*path`
-- Syntax highlighting for Rust, JS, HTML, CSS, TOML
+- Syntax highlighting for Rust, JS, HTML, CSS, TOML and other common extensions
+- Native textarea fallback when the local editor engine cannot load
 
 ### Terminal
 Embedded xterm.js terminal connected via WebSocket → `/api/terminal/ws`.

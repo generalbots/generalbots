@@ -7,16 +7,17 @@ package or BASIC grammar.
 
 ## Editor
 
-The Editor app (`botui/ui/suite/editor.html`) is a browser editor built on
-Monaco. Its root is the **editor workspace** (`/tmp/gb-editor/<bucket>` inside
-the server, or `EDITOR_WORKSPACE`), not the whole Drive; a path guard keeps a
-request inside that root.
+The Editor app (`botui/ui/suite/editor.html`) is a browser editor built on the
+local lightweight `editor/vendor/editor-engine.js` surface. Its root is the
+**editor workspace** (`/tmp/gb-editor/<bucket>` inside the server, or
+`EDITOR_WORKSPACE`), not the whole Drive; a path guard keeps a request inside
+that root.
 
 | Capability | Behaviour |
 |---|---|
 | File tree | the workspace root, populated only when the editor opens with a project context |
 | Language mode | follows the extension (`.js`, `.html`, `.css`, `.rs`, `.json`, `.md`); everything else is plain text |
-| CSV | switches from Monaco to a table editor |
+| CSV | switches from the code surface to a table editor |
 | Save / Save as | writes through `/api/editor/file/{path}`; Save as is a server-rendered dialog |
 | Undo / redo | session-level server actions |
 | Format | pretty-prints valid JSON; other content is returned unchanged |

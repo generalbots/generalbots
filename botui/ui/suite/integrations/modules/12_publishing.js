@@ -83,6 +83,7 @@
         if (capability.max_image_bytes) details.push(tr("integrations-publishing-image-limit", "Images up to {limit}", { limit: bytesLabel(capability.max_image_bytes) }));
         if (capability.max_video_bytes) details.push(tr("integrations-publishing-video-limit", "Video up to {limit}", { limit: bytesLabel(capability.max_video_bytes) }));
         if (capability.max_video_duration_secs) details.push(tr("integrations-publishing-video-duration-limit", "Video up to {seconds}s", { seconds: capability.max_video_duration_secs }));
+        if (capability.max_text_chars) details.push(tr("integrations-publishing-text-limit", "Text up to {count} chars", { count: capability.max_text_chars }));
         if (Array.isArray(capability.image_mime_types) && capability.image_mime_types.length) {
             details.push(tr("integrations-publishing-image-types", "Image types: {types}", { types: capability.image_mime_types.join(", ") }));
         }
@@ -278,9 +279,45 @@
                 : (String(provider.id || "").toLowerCase() === "discord"
                     ? '<p class="integrations-connect-help" data-i18n="integrations-discord-publishing-note">' +
                       namespace.escapeHtml(tr("integrations-discord-publishing-note", "Text up to 2000 characters, PNG/JPEG/GIF/WebP images and MP4/WebM video attachments up to 10 MiB. Permission, rate-limit, channel-type and file-size failures are reported per receipt without falling back to another channel.")) + '</p>'
-                    : "")) +
+                    : (String(provider.id || "").toLowerCase() === "telegram"
+                        ? '<p class="integrations-connect-help" data-i18n="integrations-telegram-publishing-note">' +
+                          namespace.escapeHtml(tr("integrations-telegram-publishing-note", "Text up to 4096 characters, photo and video captions up to 1024 characters, PNG/JPEG photos up to 10 MiB and MP4 video up to 50 MiB. Permission, chat, rate-limit and file-size failures are reported per receipt without falling back to another chat.")) + '</p>'
+                        : (String(provider.id || "").toLowerCase() === "mastodon"
+                            ? '<p class="integrations-connect-help" data-i18n="integrations-mastodon-publishing-note">' +
+                              namespace.escapeHtml(tr("integrations-mastodon-publishing-note", "Statuses up to 500 characters with visibility, spoiler/CW text, and one PNG/JPEG/GIF/WebP image or MP4/WebM/QuickTime video up to 16 MiB. Asynchronous media processing is polled before the status is created.")) + '</p>' +
+                              '<p class="integrations-connect-help" data-mastodon-account role="status" hidden></p>'
+                            : (String(provider.id || "").toLowerCase() === "threads"
+                                ? '<p class="integrations-connect-help" data-i18n="integrations-threads-publishing-note">' +
+                                  namespace.escapeHtml(tr("integrations-threads-publishing-note", "Text up to 500 characters, JPEG/PNG images up to 8 MB, and MP4/MOV video up to 1 GB and 5 minutes. Threads containers are polled until processing finishes, then published with the returned post id and permalink.")) + '</p>'
+                                : ""))))) +
             '<div class="integrations-publishing-detail-connections">' + connectionCell(capability) + '</div>' +
             '</section>';
+    }
+
+    async function loadMastodonAccount(root, provider, capability) {
+        if (String(provider && provider.id || "").toLowerCase() !== "mastodon") return;
+        if (!capability || !namespace.context || !namespace.context.botId) return;
+        var rows = connectionsFor("mastodon");
+        if (!rows.length || !rows[0] || !rows[0].id) return;
+        var body = root.querySelector("[data-detail-body]");
+        var section = body ? body.querySelector('[data-publishing-detail="mastodon"]') : null;
+        var holder = section ? section.querySelector("[data-mastodon-account]") : null;
+        if (!holder || typeof namespace.fetchJson !== "function") return;
+        try {
+            var payload = await namespace.fetchJson(
+                "/api/bots/" + encodeURIComponent(namespace.context.botId) +
+                "/integration-connections/" + encodeURIComponent(rows[0].id) + "/mastodon/account"
+            );
+            var account = payload && payload.account ? payload.account : {};
+            var label = account.acct || account.username || "";
+            if (!label) return;
+            holder.className = "integrations-connect-help";
+            holder.textContent = tr("integrations-mastodon-account-label", "Authenticated account: {account}", { account: label });
+            holder.removeAttribute("hidden");
+        } catch (error) {
+            holder.className = "integrations-inline-error";
+            holder.textContent = tr("integrations-mastodon-account-error", "Could not verify the Mastodon account for this connection.");
+        }
     }
 
     function injectDetail(root) {
@@ -298,6 +335,7 @@
         }
         if (existing) existing.remove();
         body.insertAdjacentHTML("beforeend", detailSection(provider, capability));
+        loadMastodonAccount(root, provider, capability);
     }
 
     function announce(root, message) {
@@ -409,6 +447,7 @@
     namespace.publishingState = state;
     namespace.loadPublishing = loadPublishing;
     namespace.renderPublishingPanel = renderPanel;
+    namespace.loadMastodonAccount = loadMastodonAccount;
 
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", initializePublishing);

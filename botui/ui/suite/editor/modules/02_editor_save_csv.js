@@ -115,8 +115,8 @@
         } else {
             var ta = rootQuery(root, "#text-editor");
             content = ta ? ta.value : "";
-            if (root && root.__monacoEditorInstance) content = root.__monacoEditorInstance.getValue();
-            else if (window.monacoEditorInstance && !root.__vibeProjectId) content = window.monacoEditorInstance.getValue();
+            if (root && root.__gbEditorInstance) content = root.__gbEditorInstance.getValue();
+            else if (window.gbEditorInstance && !root.__vibeProjectId) content = window.gbEditorInstance.getValue();
         }
         var spinner = rootQuery(root, "#save-spinner");
         if (spinner) spinner.style.display = "inline-block";
@@ -152,8 +152,8 @@
         if (csvSection) { csvSection.style.display = "block"; csvSection.innerHTML = ""; }
         if (csvTools) csvTools.style.display = "flex";
         if (textTools) textTools.style.display = "none";
-        var monacoContainer = rootQuery(root, "#monaco-editor");
-        if (monacoContainer) monacoContainer.style.display = "none";
+        var engineContainer = rootQuery(root, "#gb-code-editor");
+        if (engineContainer) engineContainer.style.display = "none";
         if (!csvData) return;
         var lines = csvData.split("\n").filter(function (l) { return l.trim(); });
         if (lines.length === 0) return;

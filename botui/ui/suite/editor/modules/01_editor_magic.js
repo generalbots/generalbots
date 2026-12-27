@@ -65,12 +65,12 @@
 
     function capture(content, editor) {
         var root = rootOf(content);
-        var monaco = root?.__monacoEditorInstance;
+        var engine = root?.__gbEditorInstance;
         var ctx = window.gbEditorFileCtx?.(root) || {};
         var active = {
             editor: editor,
-            model: monaco?.getModel?.(),
-            code: monaco?.getValue?.() ?? editor.value,
+            model: engine?.getModel?.(),
+            code: engine?.getValue?.() ?? editor.value,
             scope: JSON.stringify([root?.__vibeProjectId, root?.__vibeFilePath,
                 ctx.path, ctx.bucket, ctx.scope, window.GBSession?.credentialVersion?.(),
                 window.__GB_SESSION__?.user_id])
@@ -210,7 +210,7 @@
         var active = analyses.get(content);
         if (!active?.improvement || !current(content, active) || !content.contains(invoker)) return;
         active.editor.value = active.improvement;
-        root?.__monacoEditorInstance?.setValue?.(active.improvement);
+        root?.__gbEditorInstance?.setValue?.(active.improvement);
         active.editor.dispatchEvent(new Event("input", { bubbles: true }));
         hideMagicPanel(invoker);
     }

@@ -228,9 +228,7 @@ not reached yet falls back to the English value, so a missing translation never
 renders a key.
 
 The `MISSING` scan reads every `*.html`/`*.js` under `botui/ui` **except two
-subtrees that do not consume this catalogue**: `vendor/` (Monaco and other
-third-party bundles call their own `localize()` with their own keys) and
-`wizard/` (the setup wizard ships its own dictionaries under
+subtrees that do not consume this catalogue**: `vendor/` (third-party bundles call their own `localize()` with their own keys) and `wizard/` (the setup wizard ships its own dictionaries under
 `botui/ui/wizard/i18n/<locale>.js` and uses no `data-i18n`). Scanning them
 reported 239 phantom gaps — 195 wizard, 44 vendor — that no translator could
 ever close. With the scope fixed the baseline is empty: the catalogue has no

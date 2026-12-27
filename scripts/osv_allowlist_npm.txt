@@ -12,9 +12,11 @@
 # matching scope, owner, justification, review date, future expiry, evidence or
 # ticket, and fails closed when it expires (#3579):
 #
+# Example allowlist entry (scope, owner, category, dates, evidence and ticket):
+#
 #   GHSA-xxxx-xxxx-xxxx scope=osv-npm owner=@security-team category=dev-only \
 #     reviewed=2026-11-19 expires=2027-11-19 evidence=SECURITY.md \
-#     ticket=https://github.com/generalbots/generalbots/issues/2742  # dev-only monaco-editor, not shipped
+#     ticket=https://github.com/generalbots/generalbots/issues/2742  # dev-only package, not shipped
 
 # --- 2026-12-22 css-what 7.0.0 (botbook/site build-only) --------------------
 GHSA-2xp8-p559-r942 scope=osv-npm owner=@security-team category=dev-only reviewed=2026-12-22 expires=2027-12-22 evidence=SECURITY.md ticket=https://github.com/generalbots/generalbots/issues/2742  # css-what 7.0.0 via botbook/site svgo -> css-select -> css-what; build-only SVG optimization of repo-controlled assets, no untrusted selectors; fixed in 8.1.0 not yet reachable through svgo 4.1.0

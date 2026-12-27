@@ -26,6 +26,7 @@
     var fixtureMode = typeof HELPERS.wantsFixture === "function" && HELPERS.wantsFixture(window.location.search);
     var assistant = window.GBJukeboxAssistantBridge || null;
     var playback = null;
+    var studio = null;
     var disposed = false;
     var pollTimer = null;
     var engineController = null;
@@ -47,7 +48,8 @@
         token: 0,
         retryGenre: null,
         retrying: false,
-        advancePromise: null
+        advancePromise: null,
+        singleTrack: false
     };
 
     var audio = document.getElementById("jukeboxAudio");
@@ -122,6 +124,7 @@
         playButton.setAttribute("aria-label",
             t("jukebox-play-toggle-label", "Play or pause the instrumental station"));
         paintNowPlaying();
+        if (studio && typeof studio.refreshControls === "function") studio.refreshControls();
     }
 
     function renderQueue() {
@@ -284,27 +287,6 @@
         return { allowed: true };
     }
 
-    root.addEventListener("keydown", function (event) {
-        if (disposed || event.defaultPrevented || event.code !== "Space" || !genreMenu.hidden) return;
-        var tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : "";
-        if (tag === "input" || tag === "textarea" || tag === "select" || tag === "button") return;
-        event.preventDefault();
-        if (playback) playback.togglePlayback();
-    });
-
-    root.addEventListener("click", function (event) {
-        if (disposed) return;
-        var action = event.target.closest ? event.target.closest("[data-queue-action]") : null;
-        if (!action || !root.contains(action) || !playback) return;
-        event.preventDefault();
-        var trackId = action.getAttribute("data-track-id");
-        if (action.getAttribute("data-queue-action") === "play-next") {
-            playback.queueTrackNext(trackId);
-        } else if (action.getAttribute("data-queue-action") === "remove") {
-            playback.removeTrack(trackId);
-        }
-    });
-
     audio.addEventListener("play", function () { if (!disposed) { setControls(); renderQueue(); } });
     audio.addEventListener("pause", function () { if (!disposed) { setControls(); renderQueue(); } });
     audio.addEventListener("timeupdate", function () {
@@ -319,14 +301,18 @@
         progress.style.width = "0";
         document.getElementById("jukeboxClock").textContent = "00:00";
         renderQueue();
-        if (state.stationActive && playback) playback.startStation();
-        else setControls();
+        if (state.stationActive && playback && !state.singleTrack) playback.startStation();
+        else {
+            if (state.singleTrack) { state.stationActive = false; state.singleTrack = false; }
+            setControls();
+        }
     });
 
     function clearSession() {
         if (disposed || !playback) return;
         if (engineController) engineController.abort();
         engineController = null;
+        if (studio) studio.clearSession();
         playback.clearSession();
         playback.stopStation();
         showMessage("");

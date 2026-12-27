@@ -149,9 +149,9 @@ that look like credentials (`token`, `secret`, `password`, `credential`,
   published destinations are never resent. Campaign publishing displays these
   per-destination receipts and offers Retry only for failed rows.
 - `POST /api/bots/:bot_id/publishing/outbox/process` processes due queued
-  Discord, Bluesky, LinkedIn Organic and Google Business Profile receipts: it
-  loads each active connection's Vault envelope, runs the shared worker and
-  records each terminal receipt.
+  Discord, Bluesky, Mastodon, LinkedIn Organic, Google Business Profile and Telegram
+  receipts: it loads each active connection's Vault envelope, runs the shared
+  worker and records each terminal receipt.
 - Validation and unsupported-media errors return 422; a missing active
   connection returns 422 `connection_required`; an expired connection returns
   409 `connection_expired`; a provider failure returns 502; unavailable
@@ -163,6 +163,12 @@ that look like credentials (`token`, `secret`, `password`, `credential`,
 | **Discord** | text, image, video, link | Message 2,000 characters; images PNG/JPEG/GIF/WebP and video MP4/WebM up to 10 MiB each; one attachment per post | Token auth (`token`): webhook URL or bot token stored in Vault; connection required; targets `channel`, `guild`; synchronous publish; no token refresh |
 | **Google Business Profile** | text, image, link | Summary 1,500 characters; one public HTTPS JPEG/PNG photo up to 5 MiB; call-to-action URL up to 2,048 characters; video local posts are rejected explicitly | OAuth 2.0 with the dedicated `https://www.googleapis.com/auth/business.manage` scope; tokens in Vault with refresh; connection required; targets `account`, `location`; synchronous publish |
 | **LinkedIn Organic** | text, image, video, link | Commentary up to 3,000 characters; PNG/JPEG/GIF images up to 10 MiB; MP4 video up to 5 GiB and 15 minutes; one media attachment per post | OAuth 2.0 (`oauth2`): access token (and optional refresh token) in Vault; member/organization ids are non-secret target selectors; connection required; targets `member`, `page`; `LinkedIn-Version` header on REST calls; async upload via `initializeUpload`; token refresh supported |
+| **Mastodon** | text, image, video, link | Status up to 500 characters and spoiler text; one PNG/JPEG/GIF/WebP image or MP4/WebM/QuickTime video up to 16 MiB; visibility `public`, `unlisted`, `private` or `direct` | Token auth (`token`): public HTTPS instance origin and access token tied to that host; token in Vault; connection required; target `account`; async media upload with processing-poll before status creation; no token refresh |
+| **Telegram** | text, image, video, link | Text up to 4,096 characters; photo/video captions up to 1,024 characters; PNG/JPEG photos up to 10 MiB; MP4 video up to 50 MiB; one attachment per post | Token auth (`token`): bot token (and optional webhook secret) in Vault; selected `chat_id` is non-secret connection configuration; connection required; targets `channel`, `group`; synchronous publish; no token refresh |
+
+Telegram is exposed automatically in Campaign Studio, the Social composer and
+Video review destination pickers through the same capability matrix and
+per-destination receipt flow; no separate destination stack is added.
 
 #### Bluesky publishing
 
@@ -194,6 +200,63 @@ MP4/WebM types, declared-versus-detected MIME and the one-attachment limit
 before calling Discord. Receipts record the Discord message id and channel
 permalink. Permission, rate-limit, channel-type and file-size failures are
 reported per receipt without falling back to another channel.
+
+#### Mastodon publishing
+
+Connecting Mastodon in Integrations asks for a public HTTPS instance origin
+(such as `https://mastodon.example`) and an access token with `read:accounts`,
+`read:statuses`, `write:media` and `write:statuses`. The connection validator
+rejects non-HTTPS schemes, credentials in the URL, paths, queries/fragments,
+blocked control-plane ports, local/private/reserved addresses, obfuscated IPv4
+forms and internal host suffixes; the canonical origin is stored in connection
+configuration and pinned in the Vault envelope alongside the access token.
+`GET /api/bots/:bot_id/integration-connections/:connection_id/mastodon/account`
+verifies the stored token against `/api/v1/accounts/verify_credentials` and
+returns the sanitized account (`id`, `username`, `acct`, `display_name`, `url`,
+`instance`); the Integrations detail panel displays the authenticated account
+and supports disconnect and credential rotation.
+
+Mastodon publishes statuses with `visibility` (`public`, `unlisted`, `private`
+or `direct`), `spoiler_text`/`sensitive`, `language` and text or link content up
+to 500 characters. Images (PNG/JPEG/GIF/WebP) and videos (MP4/WebM/QuickTime)
+up to 16 MiB are validated locally for size, magic-byte type, declared MIME
+match, alt text and aspect-free media rules, uploaded through
+`POST /api/v2/media`, and polled via `GET /api/v1/media/:id` while the instance
+returns `202`/`206` or no processed URL before `POST /api/v1/statuses` attaches
+the returned `media_ids`. Every request targets the pinned instance origin,
+re-checks the shared SSRF policy and DNS resolution, disables redirects and
+rejects non-global peers; the bearer token is never sent to another host or
+echoed in errors. Receipts record the remote status id and the same-origin
+permalink (falling back to `{instance}/@{acct}/{id}` when a response omits or
+mismatches the instance URL); character, visibility, spoiler, media type, size,
+pending-processing and provider failures are explicit and retried only for the
+failed destination. Mastodon is exposed automatically in Campaign Studio, the
+Social composer and Video review destination pickers through the capability
+matrix; no separate destination stack is added.
+
+#### Telegram publishing
+
+Connecting Telegram in Integrations asks for the bot token from @BotFather
+(and optional inbound webhook secret); both stay in the Vault envelope, while
+the selected `chat_id` is non-secret connection configuration. The **Telegram
+channel** picker calls `getUpdates`, then verifies each candidate with
+`getChat` and `getChatMember` to list only channels, groups and supergroups
+where the bot can post. **Save chat** verifies the selected chat kind and
+posting rights (creator/administrator or eligible member for groups) before
+persisting it, and accepts a manual `@channel` or numeric chat id when the bot
+has an active webhook (because Telegram rejects `getUpdates` in that mode).
+
+Telegram publishes text, links, photos and videos through the official Bot
+API: `sendMessage` for text/links up to 4,096 characters, `sendPhoto` for
+PNG/JPEG photos up to 10 MiB with captions up to 1,024 characters, and
+`sendVideo` for MP4 video up to 50 MiB with captions up to 1,024 characters.
+Media assets are validated locally (size, magic-byte MIME, declared MIME and
+caption length) before upload; URL assets are downloaded unauthenticated with
+an SSRF guard and size cap. Receipts record the Telegram message id and
+`https://t.me/c/...` or `https://t.me/{channel}/...` permalink. Permission,
+rate-limit, chat-not-found and file-size failures are reported per receipt
+without falling back to another chat, and bot tokens never appear in errors or
+receipts.
 
 #### LinkedIn Organic publishing
 
@@ -323,13 +386,16 @@ surfaces, not an Integrations organic destination.
 | `/api/bots/:bot_id/publishing/connections` | GET | Sanitized publishing connection health and targets |
 | `/api/bots/:bot_id/publishing/outbox` | GET, POST | List receipts or enqueue one destination |
 | `/api/bots/:bot_id/publishing/outbox/:receipt_id/retry` | POST | Retry a failed receipt only |
-| `/api/bots/:bot_id/publishing/outbox/process` | POST | Process due queued Discord, Bluesky, LinkedIn Organic and Google Business Profile receipts |
+| `/api/bots/:bot_id/publishing/outbox/process` | POST | Process due queued Discord, Bluesky, Mastodon, LinkedIn Organic, Google Business Profile and Telegram receipts |
 | `/api/bots/:bot_id/integration-connections/:connection_id/discord/guilds` | GET | Discover Discord guilds for a bot-token connection |
 | `/api/bots/:bot_id/integration-connections/:connection_id/discord/guilds/:guild_id/channels` | GET | List writable channels in a guild |
 | `/api/bots/:bot_id/integration-connections/:connection_id/discord/channel` | POST | Validate and save the selected Discord channel |
+| `/api/bots/:bot_id/integration-connections/:connection_id/telegram/chats` | GET | Discover eligible Telegram channels/groups for a bot-token connection |
+| `/api/bots/:bot_id/integration-connections/:connection_id/telegram/chat` | POST | Validate and save the selected Telegram channel/group chat |
 | `/api/bots/:bot_id/integration-connections/:connection_id/google-business/accounts` | GET | Discover Google Business Profile accounts for a connection |
 | `/api/bots/:bot_id/integration-connections/:connection_id/google-business/accounts/:account_id/locations` | GET | Discover locations for the selected account |
 | `/api/bots/:bot_id/integration-connections/:connection_id/google-business/location` | POST | Validate and save the selected Google Business Profile location |
+| `/api/bots/:bot_id/integration-connections/:connection_id/mastodon/account` | GET | Verify the stored Mastodon token and return the authenticated account |
 
 ### ETL Jobs
 
