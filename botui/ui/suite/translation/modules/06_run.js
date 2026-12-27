@@ -131,6 +131,10 @@
           return;
         }
         buffer += decoder.decode(chunk.value, { stream: true });
+        // EventSource streams may use CRLF line endings. Normalize the whole
+        // buffer so a CR and LF split across reader chunks still form a frame
+        // separator before we look for the next event.
+        buffer = buffer.replace(/\r\n/g, "\n");
         var split = buffer.indexOf("\n\n");
         while (split !== -1) {
           handle(buffer.slice(0, split));
