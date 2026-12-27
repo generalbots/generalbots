@@ -55,6 +55,32 @@ fn entry_budget_allows(count: usize) -> bool {
     count < EXPORT_MAX_ENTRIES
 }
 
+/// ZIP paths are interpreted on multiple operating systems. Refuse names that
+/// could become absolute or traverse after extraction, including literal
+/// backslashes from object-store keys (which are not separators in Drive).
+fn safe_zip_entry_path(path: &str) -> bool {
+    if path.is_empty()
+        || path.starts_with('/')
+        || path.contains('\\')
+        || path.chars().any(char::is_control)
+    {
+        return false;
+    }
+    let mut parts = path.split('/');
+    if parts
+        .next()
+        .is_some_and(|first| {
+            first.len() >= 2
+                && first.as_bytes()[0].is_ascii_alphabetic()
+                && first.as_bytes()[1] == b':'
+        })
+    {
+        return false;
+    }
+    path.split('/')
+        .all(|part| !part.is_empty() && part != "." && part != "..")
+}
+
 /// Charges `requested` bytes against `consumed`, returning the new total.
 ///
 /// `None` means the charge would cross `cap`; the caller must then fail closed
@@ -205,12 +231,25 @@ pub async fn export_archive(
             if relative.is_empty() || relative.ends_with('/') {
                 continue;
             }
-            push_entry(&mut entries, format!("{folder}/{relative}"))?;
+            let entry = format!("{folder}/{relative}");
+            if !safe_zip_entry_path(&entry) {
+                return Err(err(
+                    StatusCode::BAD_REQUEST,
+                    "Export contains a file path that is unsafe in archives",
+                ));
+            }
+            push_entry(&mut entries, entry)?;
         }
     }
     for path in req.paths.unwrap_or_else(Vec::new) {
         let path = normalize_path(&path);
         if !path.is_empty() && !path.ends_with('/') {
+            if !safe_zip_entry_path(&path) {
+                return Err(err(
+                    StatusCode::BAD_REQUEST,
+                    "Export contains a file path that is unsafe in archives",
+                ));
+            }
             push_entry(&mut entries, path)?;
         }
     }
@@ -252,7 +291,7 @@ pub async fn export_archive(
         };
         let options = zip::write::FileOptions::<()>::default();
         archive
-            .start_file(entry.replace('\\', "/"), options)
+            .start_file(entry.as_str(), options)
             .map_err(|e| {
                 let exceeded = archive.get_ref().is_some_and(BoundedArchive::exceeded);
                 zip_error(&e, exceeded)
@@ -334,5 +373,27 @@ mod tests {
             b"1234".to_vec(),
             "no partial bytes may be appended past the budget"
         );
+    }
+
+    #[test]
+    fn zip_export_paths_reject_cross_platform_traversal_and_absolute_names() {
+        for unsafe_path in [
+            "../secret.txt",
+            "site/../secret.txt",
+            "site//secret.txt",
+            "site/./index.html",
+            "site\\..\\secret.txt",
+            "C:/secret.txt",
+            "C:secret.txt",
+            "/rooted.txt",
+            "site/line\nfeed.txt",
+        ] {
+            assert!(
+                !safe_zip_entry_path(unsafe_path),
+                "{unsafe_path:?} must not be written into a ZIP"
+            );
+        }
+        assert!(safe_zip_entry_path("site/index.html"));
+        assert!(safe_zip_entry_path("site/..b.txt"));
     }
 }
