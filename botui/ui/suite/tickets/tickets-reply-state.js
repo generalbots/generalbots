@@ -11,6 +11,13 @@
   var drafts = {};
   var attempts = {};
 
+  function stateKey(ticketId) {
+    var session = window.__GB_SESSION__ || {};
+    var scope = window.GBSessionIsolation && typeof window.GBSessionIsolation.currentScope === "function"
+      ? window.GBSessionIsolation.currentScope() : "";
+    return JSON.stringify([scope || "", session.user_id || "", session.bot_id || "", String(ticketId)]);
+  }
+
   function storageGet(prefix, key) {
     try {
       var raw = window.sessionStorage && window.sessionStorage.getItem(prefix + key);
@@ -47,10 +54,11 @@
 
   function readDraft(ticketId) {
     if (!ticketId) return null;
-    if (Object.prototype.hasOwnProperty.call(drafts, ticketId)) return drafts[ticketId];
-    var stored = storageGet(DRAFT_PREFIX, ticketId);
+    var key = stateKey(ticketId);
+    if (Object.prototype.hasOwnProperty.call(drafts, key)) return drafts[key];
+    var stored = storageGet(DRAFT_PREFIX, key);
     if (stored && typeof stored === "object" && typeof stored.content === "string") {
-      drafts[ticketId] = stored;
+      drafts[key] = stored;
       return stored;
     }
     return null;
@@ -58,14 +66,15 @@
 
   function saveDraft(ticketId, content, internal) {
     if (!ticketId) return;
+    var key = stateKey(ticketId);
     if (!content) {
-      delete drafts[ticketId];
-      storageRemove(DRAFT_PREFIX, ticketId);
+      delete drafts[key];
+      storageRemove(DRAFT_PREFIX, key);
       return;
     }
     var draft = { content: String(content), internal: internal === true };
-    drafts[ticketId] = draft;
-    storageSet(DRAFT_PREFIX, ticketId, draft);
+    drafts[key] = draft;
+    storageSet(DRAFT_PREFIX, key, draft);
   }
 
   function clearDraftIf(ticketId, sent) {
@@ -75,23 +84,26 @@
         (draft.internal === true) !== (sent.internal === true)) {
       return false;
     }
-    delete drafts[ticketId];
-    storageRemove(DRAFT_PREFIX, ticketId);
+    var key = stateKey(ticketId);
+    delete drafts[key];
+    storageRemove(DRAFT_PREFIX, key);
     return true;
   }
 
   function readAttempt(ticketId) {
     if (!ticketId) return null;
-    if (Object.prototype.hasOwnProperty.call(attempts, ticketId)) return attempts[ticketId];
-    var stored = storageGet(ATTEMPT_PREFIX, ticketId);
+    var key = stateKey(ticketId);
+    if (Object.prototype.hasOwnProperty.call(attempts, key)) return attempts[key];
+    var stored = storageGet(ATTEMPT_PREFIX, key);
     if (stored && typeof stored === "object" && typeof stored.requestId === "string") {
-      attempts[ticketId] = stored;
+      attempts[key] = stored;
       return stored;
     }
     return null;
   }
 
   function beginAttempt(ticketId, sent) {
+    var key = stateKey(ticketId);
     var previous = readAttempt(ticketId);
     if (previous && previous.ticketId === ticketId &&
         previous.content === sent.content &&
@@ -105,8 +117,8 @@
       requestId: newRequestId(),
       uncertain: false
     };
-    attempts[ticketId] = attempt;
-    storageSet(ATTEMPT_PREFIX, ticketId, attempt);
+    attempts[key] = attempt;
+    storageSet(ATTEMPT_PREFIX, key, attempt);
     return attempt;
   }
 
@@ -114,15 +126,17 @@
     var attempt = readAttempt(ticketId);
     if (!attempt || attempt.requestId !== requestId) return;
     attempt.uncertain = true;
-    attempts[ticketId] = attempt;
-    storageSet(ATTEMPT_PREFIX, ticketId, attempt);
+    var key = stateKey(ticketId);
+    attempts[key] = attempt;
+    storageSet(ATTEMPT_PREFIX, key, attempt);
   }
 
   function clearAttempt(ticketId, requestId) {
     var attempt = readAttempt(ticketId);
     if (!attempt || attempt.requestId !== requestId) return;
-    delete attempts[ticketId];
-    storageRemove(ATTEMPT_PREFIX, ticketId);
+    var key = stateKey(ticketId);
+    delete attempts[key];
+    storageRemove(ATTEMPT_PREFIX, key);
   }
 
   // Before re-submitting an uncertain send, check the recorded comments for

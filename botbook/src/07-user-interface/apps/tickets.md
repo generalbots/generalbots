@@ -222,6 +222,9 @@ Hover over a mention to see case details. Click to navigate to the record.
 There is no global new-case, search or reply key binding; those are pointer
 actions.
 
+Unsent reply drafts and uncertain-send retry keys are kept in the current tab
+session, scoped to the workspace, user, bot and ticket.
+
 ---
 
 ## AI Resolution Flow
