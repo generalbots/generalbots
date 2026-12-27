@@ -122,3 +122,5 @@ office-save-next-step-release-tenant-not-opted-in = Tu edición se conservó. Us
 office-save-next-step-release-shadow-read-only = Tu edición se conservó. Usa la ruta de guardado existente; el modo sombra nunca escribe.
 office-save-next-step-release-capability-unavailable = Tu edición se conservó. Usa la ruta de guardado existente; el nuevo escritor rechazado no se reintenta automáticamente.
 office-save-next-step-mpp-native-write-disabled = Exporta Microsoft Project XML en su lugar; tu edición se conservó y no se escribió ningún archivo .mpp.
+office-save-reason-block-patch-invalid = la edición compacta por bloques no coincide con la revisión guardada del documento
+office-save-next-step-block-patch-invalid = Vuelve a cargar la revisión más reciente y reintenta tu edición; tus cambios locales permanecen en el editor.

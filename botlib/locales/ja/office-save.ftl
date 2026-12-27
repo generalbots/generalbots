@@ -122,3 +122,5 @@ office-save-next-step-release-tenant-not-opted-in = 編集内容は保持され�
 office-save-next-step-release-shadow-read-only = 編集内容は保持されました。既存の保存ルートを使用してください。シャドウモードは書き込みません。
 office-save-next-step-release-capability-unavailable = 編集内容は保持されました。既存の保存ルートを使用してください。拒否された新しい書き込みは自動的に再試行されません。
 office-save-next-step-mpp-native-write-disabled = 代わりに Microsoft Project XML をエクスポートしてください。編集内容は保持され、.mpp ファイルは書き込まれていません。
+office-save-reason-block-patch-invalid = コンパクトなブロック編集が保存済みのドキュメントリビジョンと一致しません
+office-save-next-step-block-patch-invalid = 最新のリビジョンを再読み込みしてから編集を再試行してください。ローカルの変更はエディターに残ります。

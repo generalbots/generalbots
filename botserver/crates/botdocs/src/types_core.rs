@@ -371,7 +371,13 @@ pub struct DocsSaveRequest {
     /// title keeps the stored one instead of renaming the document.
     #[serde(default)]
     pub title: String,
+    #[serde(default)]
     pub content: String,
+    /// #4828 — compact block-aligned save. When present, the stored body is
+    /// patched from the `expected_version` base instead of being replaced by
+    /// `content`; `content` may be omitted from the request.
+    #[serde(default)]
+    pub block_patch: Option<crate::semantic::model::BlockPatch>,
     /// `append` adds `content` to the stored body instead of replacing it
     /// (used by the chat `docs.update` verb); anything else replaces.
     #[serde(default)]

@@ -70,6 +70,26 @@ The fixtures and fuzz seeds above are small regression artifacts, not the
 100+ file corpus #2457 asks for; there is currently no number that says how
 faithful a save is, and no gate that stops a fidelity regression in CI.
 
+## Editing and native-save regressions (#4828)
+
+The per-format editing and native-save closures are pinned by deterministic
+offline checks; this table maps the committed child work to its evidence.
+
+| Area | Capability | Evidence |
+|---|---|---|
+| Docs | Explicit page breaks and keep-with-next agree across preview, PDF and server pagination | `botui/ui/suite/docs/modules/78_layout_paginate.js`, `botserver/crates/botdocs/src/pdf/{flow,layout,portable_pagination}.rs`, `botui/ui/suite/docs/docs-layout-pagination-offline.test.js` |
+| Docs | A small edit in a virtualized document travels as a `block_patch`; the save/autosave routes apply it under the version gate, and a 409 merge retries with the whole body | `botserver/crates/botdocs/src/handlers_api/save_block_patch.rs`, `semantic/patch.rs`, `storage_save_version.rs`, `botui/ui/suite/docs/modules/{94d_virtual_revision,96_virtual_integration,02a_save_conflict}.js`, `botui/ui/suite/tests/issue_4828_docs_block_patch_save_offline.js` |
+| Docs | Tracked insertions/deletions round-trip a DOCX run through native/WASM decisions | `botserver/crates/botdocs/src/docx_fidelity/revisions/`, `handlers_api/docx_revisions.rs`, `botui/ui/suite/docs/modules/59_docx_revisions.js`, `botui/ui/suite/docs/docs-revisions-offline.test.js` |
+| Sheets | Cell validation is enforced on HTTP, WebSocket and paste writes | `botserver/crates/botsheet/src/handlers/write_validation.rs`, `botsheet-core/src/validation.rs`, `botui/ui/suite/sheet/tests/issue_4834_sheet_validation_offline.js` |
+| Sheets | Regenerated XLSX pivot caches keep text IDs distinct from numbers | `botserver/crates/botsheet-core/src/types/pivot_cache.rs`, `botsheet/src/storage/xlsx_pivots_emit.rs`, `storage/xlsx_pivot_cache_tests.rs` |
+| Sheets | XLSB import reads row heights, column widths and hidden flags | `botserver/crates/botsheet/src/storage/import_binary/xlsb_layout.rs`, `xlsb_layout/tests.rs` |
+| Sheets | Scheduled workbook PDF reports run with ACL checks and duplicate protection | `botserver/crates/botscale-pg/src/worker/sheet_report.rs`, `botserver/crates/botsheet/src/export/pdf_data.rs`, `botui/ui/suite/tests/issue_4841_sheet_scheduled_reports_offline.js` |
+| Slides | Linked chart caches and embedded workbook cells save atomically | `botserver/crates/botslides/src/pptx/{chart_binding,chart_workbook}.rs`, `issue_4842_tests.rs`, `botui/ui/suite/tests/issue_4842_slides_chart_binding_offline.js` |
+| Slides | Inserting a table row outside a merged region preserves every span | `botserver/crates/botslides/src/pptx/table_merged*.rs`, `issue_4846_tests.rs`, `botui/ui/suite/tests/issue_4846_slides_merged_table_offline.js` |
+| Slides | Process diagrams persist as editable nodes and glued connectors | `botserver/crates/botslides/src/{diagram.rs,types/diagram.rs}`, `pptx/issue_4850_tests.rs`, `botui/ui/suite/tests/issue_4850_slides_diagram_offline.js` |
+| Slides | Named sections stay aligned across Outline, Delivery and the PPTX section list | `botui/ui/suite/slides/modules/{20_outline_shared,23_sections,54_delivery_sections}.js`, `botserver/crates/botslides/src/pptx/order.rs`, `botui/ui/suite/tests/issue_4851_slides_sections_offline.js` |
+| Slides | Verified share-link views are read separately from demo analytics | `botserver/crates/botslides/src/handlers/shared_link.rs`, `botui/ui/suite/slides/modules/74_analytics_init.js`, `botui/ui/suite/tests/issue_4853_slides_verified_analytics_offline.js` |
+
 ## See Also
 
 - [Docs](./docs.md) — documents (in test)

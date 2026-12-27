@@ -122,3 +122,5 @@ office-save-next-step-release-tenant-not-opted-in = Votre modification a été c
 office-save-next-step-release-shadow-read-only = Votre modification a été conservée. Utilisez la route d’enregistrement existante ; le mode ombre n’écrit jamais.
 office-save-next-step-release-capability-unavailable = Votre modification a été conservée. Utilisez la route d’enregistrement existante ; le nouvel éditeur refusé n’est pas réessayé automatiquement.
 office-save-next-step-mpp-native-write-disabled = Exportez plutôt Microsoft Project XML ; votre modification a été conservée et aucun fichier .mpp n’a été écrit.
+office-save-reason-block-patch-invalid = la modification compacte par blocs ne correspond pas à la révision enregistrée du document
+office-save-next-step-block-patch-invalid = Rechargez la dernière révision et réessayez votre modification ; vos changements locaux restent dans l’éditeur.
