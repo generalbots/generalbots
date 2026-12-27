@@ -24,7 +24,7 @@ GOAL: Process all GitHub issues offline first, let GitHub CI do the work, downlo
 | **Branching** | ❌ NEVER change git branches without explicit user approval |
 | **Todos** | 📋 Update the todo list REGULARLY — after every completed step, when starting a new phase, and whenever priorities change. Long stretches without todo updates are forbidden |
 | **CDP control** | 🖥️ Browser automation MUST be fragmented: one short script = ONE action, print state, STOP. NEVER generate long all-in-one CDP scripts that batch many steps silently |
-| **Browser driver** | 🌐 **Chrome or Firefox**, driven by **Python over the CDP/DevTools endpoint** (typically 9222; use the endpoint the launcher prints). ❌ **Playwright, Puppeteer and Selenium are FORBIDDEN** — no dependency, no import, no script, no CI install. Keep at most **4 tabs** open at once (one per active issue); recycle a finished issue's tab immediately. Never close the browser itself |
+| **Browser driver** | 🌐 **Lightpanda**, driven by **Python over the CDP endpoint** (typically 9222; use the endpoint the launcher prints). Lightpanda is mandatory for **speed and performance**: millisecond startup, tens of MB of RAM instead of hundreds, and many pages served by one process. ❌ **Playwright, Puppeteer and Selenium are FORBIDDEN** — no dependency, no import, no script, no CI install. Keep at most **4 pages/tabs** open at once (one per active issue); recycle a finished issue's page immediately and reuse the running Lightpanda process instead of launching a new browser per action. Never close the Lightpanda process itself |
 | **Containers** | 🧱 Everything runs on **Incus** (`incus` CLI, `images:ubuntu/24.04`). ❌ NEVER document or script `lxc`/`lxd` as the container layer — LXC is not a supported runtime for us (`raw.lxc` in an `incus config set` is an Incus config key and stays). |
 | **License** | The project is **MIT** and the copyright holder is **General Bots**. ❌ NEVER describe our own code as AGPL/GPL. ✅ Third-party AGPL notices (Stalwart, Forgejo, Garage, Skytable) are correct and MUST stay |
 | **Diesel schema** | 🗄️ `table!`/`joinable!` live ONLY in the `botschema` crate (#1497). NEVER copy a table into a feature crate — re-export `pub use botschema::<table>;`. Change schema via a migration → `diesel migration run` → `diesel print-schema` → update `botschema` → commit. The adequacy/quality guards and review enforce this; see [Diesel Schema Ownership](#diesel-schema-ownership-1497). |
@@ -88,14 +88,17 @@ directory configuration and login/signup fails with invalid directory credential
 ./scripts/local-uat.sh --status
 ./scripts/local-uat.sh --stop
 ./scripts/local-uat.sh --restart
+
+# Lightpanda CDP endpoint (preferred for browser automation; reuse the process)
+lightpanda serve --host 127.0.0.1 --port 9222 --http-timeout 60000 &
 ```
 
 - The stack defaults to `${GB_LOCAL_PREFIX:-.local}/web-stack`; set
   `BOTSERVER_STACK_PATH` for a non-default prefix. The local directory listens on
   port `8300`; suite/login are `3000`/`5000` and the rootless API defaults to
   `PORT=3080`.
-- `scripts/local-uat.sh` needs Chromium or Google Chrome, Python 3.9+ with
-  `websockets>=15`, and the Rust toolchain from `DEV-DEPENDENCIES.sh --user`. It
+- `scripts/local-uat.sh` needs Python 3.9+ with `websockets>=15`, and the Rust
+  toolchain from `DEV-DEPENDENCIES.sh --user`. It
   provisions isolated Alice and Bob profiles, verifies cookies/identity/Drive after
   reload, and writes owner-only credentials under `~/.cache/vibe/tmp/gb-uat-*/`
   (never commit them or paste them into issues).
@@ -137,9 +140,9 @@ catalog `name[]` comparisons. Do not mark a stack provisioned or close an issue
 while migrations are failing.
 
 ### Mandatory Browser Testing
-- 🚨 **ALL bot tests MUST be done via Chrome or Firefox, driven by Python over the CDP/DevTools port.** ❌ **Playwright/Puppeteer/Selenium FORBIDDEN** (no dependency, import, script or CI install). ❌ Do not drive the product's chat/suite through raw application WebSocket scripts — only the browser reflects the real state of chat, suggestions, buttons, network errors; CDP itself is the browser transport.
-- 🚨 EVERY web-facing task (login, dashboard, settings, etc.) MUST be browser-tested before marking complete. **At most 4 tabs open at once (4–6 windows max), one per active issue; recycle a finished issue's tab immediately; NEVER close the browser itself.**
-- 🔧 No browser on PATH? Use the provisioned Chrome for Testing headless shell or the Chromium launched by `scripts/local-uat.sh`; keep the CDP endpoint on loopback and never expose it. `scripts/uat_browser_step.py` is the one-short-action helper; see [UAT.md](UAT.md) for the current session and evidence flow.
+- 🚨 **ALL bot tests MUST be done via Lightpanda, driven by Python over the CDP port.** ❌ **Playwright/Puppeteer/Selenium FORBIDDEN** (no dependency, import, script or CI install). Lightpanda is mandatory for **speed and performance** — it starts in milliseconds, uses tens of MB of RAM instead of hundreds, and serves many pages from one process; recycle pages and reuse the process rather than launching per assertion. ❌ Do not drive the product's chat/suite through raw application WebSocket scripts — only the browser reflects the real state of chat, suggestions, buttons, network errors; CDP itself is the browser transport.
+- 🚨 EVERY web-facing task (login, dashboard, settings, etc.) MUST be browser-tested before marking complete. **At most 4 pages/tabs open at once, one per active issue; recycle a finished issue's page immediately; NEVER close the Lightpanda process itself.**
+- 🔧 No Lightpanda on PATH? Install the `lightpanda-x86_64-linux` release at `~/.local/bin/lightpanda`, then run `lightpanda serve --host 127.0.0.1 --port 9222 --http-timeout 60000`; keep the CDP endpoint on loopback and never expose it. Raise `--http-timeout` when prod APIs are slow (default 15 s fails with `fetch error`; prod `/api/files/*` can take 16–32 s). `scripts/uat_browser_step.py` is the one-short-action helper; see [UAT.md](UAT.md) for the current session and evidence flow.
 - Tool trouble? Go to the official website for proper install/instructions.
 
 ### Secrets & IPs
@@ -184,10 +187,11 @@ preparation, and issue evidence in parallel. The driver may run browser UAT
 only after the affected service is rebuilt; if CI/deploy is the source of the
 binary, poll `/api/product` until its `commit` prefix equals the pushed commit.
 `UAT.md` is the executable acceptance contract: use its synthetic fixture IDs,
-the existing `scripts/local-uat.sh --cdp` Alice/Bob profiles, one short Python
-CDP action per step, and write the required criterion table plus screenshots
-under `~/.cache/vibe/opencode/uat<issue>_<case>.*`. Never launch a new browser
-per assertion and never wait on `cargo` while other offline work is available.
+the existing Alice/Bob fixtures, Lightpanda over CDP, one short Python
+CDP action per step, and write the required criterion table plus evidence
+under `~/.cache/vibe/opencode/uat<issue>_<case>.*`. Never launch a new Lightpanda
+process per assertion — recycle pages and reuse the running process — and never
+wait on `cargo` while other offline work is available.
 If the stack is not ready, keep the issue open and record the exact service
 health/status; do not claim browser PASS from an offline-only check.
 ```
@@ -200,7 +204,7 @@ health/status; do not claim browser PASS from an offline-only check.
 | **Agents per batch** | Up to **60** parallel lanes on offline office issues (no UAT while the user tests later); one issue per agent, never two agents on the same issue. `vibe3` is an active parallel bucket; lanes may take issues from either label. Interactive browser UAT is limited by the UAT browser slots below |
 | **Offline batch workflow** | Work the open `vibe2` office issues one by one, 50-60 per batch across `vibe2` and `vibe3`: each lane edits code and its offline regression only — no server, no browser, no cargo; the driver commits the batch with explicit paths, pushes to `dev2` per CI, and applies the `committed` label. The user runs the live tests afterwards |
 | **Lane I/O** | Lanes read files with the file tools/API (read/grep), not with heavy shell/pty sessions, so fifty parallel lanes do not overload the machine |
-| **UAT browser slots** | Every UAT lane keeps **one tab**, and at most **6 Chrome/Firefox windows** may run on this host at once. A lane that cannot get a window waits and retries; it never opens a second tab or kills another lane's browser |
+| **UAT browser slots** | Every UAT lane keeps **one page**, and at most **6 Lightpanda pages** may run on this host at once (reuse the running process; recycle pages). A lane that cannot get a slot waits and retries; it never opens a second page or kills another lane's Lightpanda process |
 | **When a code lane finishes** | The driver commits the paths, pushes per CI, and applies the `committed` label to the issue with the commit sha in the closing comment |
 | **Closure gate** | Close an issue only with (a) a passing regression run quoted in the comment and (b) a real-browser UAT verdict for every visual/interaction criterion, or an explicitly recorded gap the driver accepts. An offline-only run is not UAT; say so in the comment instead of implying it |
 | **Overlap** | Agents must own **disjoint files**. Two agents may never edit the same crate/UI app |
@@ -208,7 +212,7 @@ health/status; do not claim browser PASS from an offline-only check.
 | **UAT agents** | Browser-only: run the dialog, screenshot, comment PASS/FAIL; no code changes |
 | **Compilation** | ❌ NEVER run `cargo` while another build is running — check `ps aux \| grep -E "[c]argo\|[r]ustc"` first. The driver builds the ten-binary runtime set (gateway, realtime, office, agents, inference, Vibe control/host, mail, scheduler and integrations) plus `botui` in one shared Cargo graph; the repo job cap protects memory while independent link steps overlap |
 | **Server** | ❌ Agents never restart, rebuild or kill gateway/realtime services — only the driver does, after a build completes |
-| **Browser** | Chrome or Firefox driven by Python over CDP. At most **4 tabs** open at once (4–6 windows max), one per active issue; recycle a finished issue's tab immediately. ❌ No Playwright/Puppeteer/Selenium. Never navigate or close a tab another **active** agent owns; close the browser only on explicit request |
+| **Browser** | Lightpanda driven by Python over CDP — fast, low-memory and recycled. At most **4 pages** open at once, one per active issue; recycle a finished issue's page immediately and reuse the running Lightpanda process. ❌ No Playwright/Puppeteer/Selenium. Never navigate or close a page another **active** agent owns; close the Lightpanda process only on explicit request |
 | **Shared worktree** | A colleague commits to the same `dev2` worktree. ❌ Never `git add -A` or stage a whole directory; stage **explicit file paths** from the lane report only. Check `git log -3` and `git diff --cached --name-only` before each commit, `git pull --rebase --autostash` before each push, never force-push, and never touch files outside your issue (vibe, store, notepad, monitoring, clock, recycle) |
 | **Screenshots** | `~/.cache/vibe/opencode/uat<issue>_<case>.png` — never in the repo |
 | **Closure** | Only the driver closes an issue, and only when the comment body shows per-criterion evidence (screenshot paths, command output, file:line) |
@@ -217,7 +221,7 @@ health/status; do not claim browser PASS from an offline-only check.
 
 ```
 Read AGENTS.md. You own issue #<N> "<title>". Run its UAT in the live app:
-- Chrome or Firefox CDP endpoint assigned by the launcher (typically 9222; Python, no Playwright); open your OWN new tab at http://localhost:3000/default
+- Lightpanda CDP endpoint assigned by the launcher (typically 9222; Python, no Playwright); open your OWN new page at http://localhost:3000/default
   (authenticated). Keep at most 4 tabs; NEVER close or navigate other tabs.
 - One message at a time: send, wait, read the reply, decide the next message.
 - Screenshots → ~/.cache/vibe/opencode/uat<N>_case<k>.png
@@ -348,7 +352,7 @@ Prefer a host with accessible KVM. Software emulation can time out. The helper c
 
 Record the Rust checks, emulator boot and app launch separately. The helper does not install an APK. For an APK, follow `.github/workflows/mobile-artifacts.yml` with a reachable HTTPS `GB_MOBILE_SERVER_URL` serving both `/suite/desktop.html` and the API. Keep credentials out of build inputs.
 
-For a quick layout check, open BotUI's `/mail`, `/calendar` and `/chat` in Chrome at 390 × 844 and desktop width. Check that the drawer leaves titles readable, the inbox finishes loading or explains why it cannot, the calendar changes weeks, and typing and Send fit in the viewport. Report signed-out or unavailable services separately from layout results. A browser viewport check does not verify the Android WebView.
+For a quick check, open BotUI's `/mail`, `/calendar` and `/chat` in Lightpanda at 390 × 844 and desktop width. Check that the drawer leaves titles readable, the inbox finishes loading or explains why it cannot, the calendar changes weeks, and typing and Send fit in the viewport. Report signed-out or unavailable services separately from layout results. A browser viewport check does not verify the Android WebView.
 
 ### Absolute Paths for HTMX Apps
 Subdirectory apps (e.g. `/suite/social/social.html`) injected into `/suite/desktop.html` via HTMX: relative paths resolve against `/suite/desktop.html`, NOT the app's directory → 404s (`/suite/social.css`).
@@ -524,22 +528,25 @@ Use the `oc` client installed with the bundle (inside the drive container or `PA
 
 ## Browser CDP Testing
 
-### Start Chrome (reuse profile for persistent sessions)
+### Start Lightpanda (reuse one process for speed and low memory)
+Lightpanda is the mandatory browser driver: startup is milliseconds, memory is tens of MB per process instead of hundreds, and one long-lived process serves many pages. Reusing the process and recycling pages is the performance rule, not an optimization detail.
+
 ```bash
 # If not running:
-cp -a ~/.config/google-chrome ~/.cache/vibe/tmp/chrome-persistent-profile   # preserves WhatsApp/cookies/logins
-export DISPLAY=:1
-google-chrome --no-sandbox --disable-gpu --remote-debugging-port=9222 \
-  --remote-allow-origins=* --user-data-dir=~/.cache/vibe/tmp/chrome-persistent-profile --start-maximized &
+lightpanda serve --host 127.0.0.1 --port 9222 --http-timeout 60000 &
 ```
-Check first: `ps aux | grep "chrome.*remote-debugging-port=9222" | grep -v grep`
+Check first: `pgrep -af "lightpanda serve"`
+
+- `--http-timeout 60000` (milliseconds) overrides Lightpanda's 15 s default; prod `/api/files/*` calls can take 16–32 s and would otherwise surface as `fetch error`.
+- Install if missing: download `lightpanda-x86_64-linux` from the Lightpanda releases and place it at `~/.local/bin/lightpanda`.
+- Reuse one running process and CDP connection; do not start a new Lightpanda per step or per assertion.
 
 ### Workflow
-1. **One tab per active parallel issue** — keep open only as many tabs as the current batch needs (typically 3–4, one per issue being worked together). Reuse/recycle a finished issue's tab rather than stacking new ones. Open via the CDP endpoint (`PUT /json/new?<url>`), the launcher helper, or manually in Chrome/Firefox.
+1. **One page per active parallel issue** — keep open only as many pages as the current batch needs (typically 3–4, one per issue being worked together). Reuse/recycle a finished issue's page rather than stacking new ones. Open via the CDP endpoint (`Target.createTarget`), the launcher helper, or the CLI.
 2. Navigate: `http://localhost:3000/{bot}` (bot chat) or `http://localhost:4000/cloud` (SaaS cloud).
 3. Interact: type messages, click suggestion buttons, execute tools.
-4. 🚨 **NEVER close the browser itself** — it must stay running for the session. Individual tabs belonging to finished issues may be closed/recycled; keep the active batch's tabs as trace evidence until their issue is closed.
-5. Screenshots at `~/.cache/vibe/tmp/{bot}_case{N}_{desc}.png`.
+4. 🚨 **NEVER close the Lightpanda process itself** — it must stay running for the session. Individual pages belonging to finished issues may be closed/recycled; keep the active batch's pages as trace evidence until their issue is closed.
+5. Evidence at `~/.cache/vibe/tmp/{bot}_case{N}_{desc}.png` (or DOM/state dump when the engine has no visual output).
 
 ### Fragmented CDP Control (MANDATORY)
 ❌ NEVER generate long, all-in-one automation scripts that batch navigation + login + clicks + assertions in a single run. They hide progress, fail opaquely mid-way, and orphan state (e.g. a crashed step closed a tab and every later step died silently).
@@ -582,12 +589,12 @@ Conventions:
 
 **Verification:** after login/SSO hop to `/drive`, the desktop shell must be visible (window manager, taskbar, app icons, title bar). Drive appears as a **window inside the desktop**, NOT a standalone full-page view.
 
-**Test in Chrome or Firefox:** open `http://localhost:3000/`, log in (or SSO redirect), type `/drive` in the desktop launcher; or open a tab over CDP (Python, no Playwright), keeping at most 4 tabs.
+**Test in Lightpanda:** open `http://localhost:3000/`, log in (or SSO redirect), type `/drive` in the desktop launcher; or open a page over CDP (Python, no Playwright), keeping at most 4 pages.
 
 ### Three Pillars of Bot Testing
 - **Drive (oc)** — bot runtime files come from OtterIO, manipulated via `oc` with Vault credentials; git-owned `.gbdialog`/`.gbot` sources stay in the bot's repository
 - **Vault/OpenBao (`VAULT_*`)** — credentials ALWAYS from the secrets engine; only Vault connection variables may be in `.env`
-- **Browser CDP** — visual debugging via Chrome or Firefox driven by Python over the DevTools protocol (never Playwright); at most 4 tabs, one per active issue; recycle finished issues' tabs. Never drive the product through raw application WebSocket scripts
+- **Browser CDP** — browser debugging via Lightpanda driven by Python over CDP (never Playwright) — fast, low-memory and recycled; at most 4 pages, one per active issue; recycle finished issues' pages and reuse the running process. Never drive the product through raw application WebSocket scripts
 
 ---
 
@@ -830,7 +837,7 @@ modules/
 2. Start/verify the stack through the supported lifecycle (`./restart.sh --user` + `./scripts/local-uat.sh --check|--cdp`, or the deployed environment). Never launch `target/debug/botserver` directly.
 3. Find the bot in Drive (`oc ls local/`), respecting the org/workspace layout; if it is missing, ask the user where to get it — never copy a local `work/` tree.
 4. Verify loading in logs (`[drive_monitor]`) and read `/api/product` on deployed/preview builds before asserting behavior.
-5. Use Chrome or Firefox over CDP (Python, no Playwright), at most 4 tabs/one per active issue; never close the browser; recycle finished tabs.
+5. Use Lightpanda over CDP (Python, no Playwright), at most 4 pages/one per active issue; never close the Lightpanda process; recycle finished pages and reuse the running process.
 6. Send **one** message per browser step, read the reply, then decide the next message. Never batch-send or pre-define all fields.
 7. Capture screenshots and copy console/network errors under `~/.cache/vibe/opencode/` (never repo root); never print tokens/passwords.
 8. Report per-case evidence: message sent, observed reply/dialog, suggestions/tools, screenshot path, PASS/FAIL. Close an issue only with that evidence.
@@ -965,7 +972,7 @@ Use HTMX to minimize JavaScript; server returns HTML fragments, not JSON; use `h
 ```
 
 ### Binary Size Optimization
-Release profile in `Cargo.toml`: `opt-level = "z"`, `lto = true`, `codegen-units = 1`, `strip = true`, `panic = "unwind"` (required by `chromiumoxide`). Weekly: `cargo tree --duplicates`, `cargo machete` (remove unused deps), `cargo audit`. Use `default-features = false` and opt-in features.
+Release profile in `Cargo.toml`: `opt-level = "z"`, `lto = true`, `codegen-units = 1`, `strip = true`, `panic = "unwind"` (required by the Rust CDP client crate). Weekly: `cargo tree --duplicates`, `cargo machete` (remove unused deps), `cargo audit`. Use `default-features = false` and opt-in features.
 
 ### Linting & Code Quality
 Clippy lint baseline is enforced by `ci.yml` (`cargo clippy --workspace --exclude botapp --message-format=json` + `check-clippy-baseline` against `botserver/clippy-baseline.toml`). Fix warnings; never add `#[allow(clippy::...)]` or suppress diagnostics.
