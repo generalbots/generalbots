@@ -283,7 +283,7 @@ fn safe_path(raw: &str) -> Result<String, String> {
         return Err("error-file-path-invalid".to_string());
     }
     let segments: Vec<&str> = trimmed.split('/').filter(|part| !part.is_empty()).collect();
-    if segments.is_empty() || segments.iter().any(|part| part == "." || part == "..") {
+    if segments.is_empty() || segments.iter().any(|part| *part == "." || *part == "..") {
         return Err("error-file-path-invalid".to_string());
     }
     Ok(segments.join("/"))

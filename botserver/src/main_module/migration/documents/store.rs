@@ -121,7 +121,7 @@ pub(super) async fn load_manifest(
     scope: &TenantScope,
 ) -> Result<IngestManifest, String> {
     match read_json(state, scope, "index.json").await {
-        Ok(value) => serde_json::from_value(value).unwrap_or_else(|_| IngestManifest::empty()),
+        Ok(value) => Ok(serde_json::from_value(value).unwrap_or_else(|_| IngestManifest::empty())),
         Err(_) => Ok(IngestManifest::empty()),
     }
 }
