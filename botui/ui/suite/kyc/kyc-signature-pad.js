@@ -35,6 +35,7 @@
     }
 
     function clamp(value) {
+      if (!Number.isFinite(value)) return 0.5;
       return Math.max(0.005, Math.min(0.995, value));
     }
 
