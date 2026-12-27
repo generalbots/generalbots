@@ -2087,6 +2087,8 @@ learn-app-document-desc = 편집기에서 빈 문서 초안을 엽니다.
 learn-app-interactive-desc = 편집기에서 대화형 활동 초안을 엽니다.
 learn-app-lesson-desc = 편집기에서 빈 레슨 초안을 엽니다.
 learn-app-quiz-desc = 편집기에서 빈 퀴즈 초안을 엽니다.
+
+learn-app-quiz-draft-disabled = 퀴즈 질문, 점수 계산 및 응시 기능은 아직 사용할 수 없습니다. 이 초안은 실행 가능한 퀴즈로 저장하거나 게시할 수 없습니다.
 learn-app-template-group = 콘텐츠 템플릿
 learn-app-video-desc = 편집기에서 빈 동영상 초안을 엽니다.
 

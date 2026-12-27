@@ -44,12 +44,12 @@ Track professional certifications and credentials.
 
 ### Course Creator
 
-Build interactive lessons with quizzes and assessments.
+Create lesson drafts and publish learning content.
 
 | Feature | Description |
 |---------|-------------|
 | **Lesson Builder** | Create lessons with text, images, and video |
-| **Quiz Creator** | Build assessments with multiple question types |
+| **Quiz Creator** | Not available yet. The console blocks saving or publishing a quiz draft because question editing, scoring and attempts are not implemented. |
 | **Assignment Builder** | Create practical exercises and projects |
 | **Content Library** | Reusable templates and media assets |
 | **Preview Mode** | Test courses before publishing |
@@ -63,7 +63,7 @@ Monitor learning progress with statistics and gamification.
 | **Completion Rate** | Completed lessons divided by the course outline — the server computes it, the browser cannot send a percentage |
 | **Resume** | The console reopens the exact lesson the learner last opened, not the first lesson of the course |
 | **Time Spent** | Hours from the duration of lessons marked complete |
-| **Scores** | Quiz and assessment results |
+| **Scores** | Quiz and assessment results are not available in the console yet. |
 | **Streaks** | Consecutive days of learning activity |
 | **Badges** | Achievement badges earned |
 | **Leaderboard** | Top performers ranking |

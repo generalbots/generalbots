@@ -2087,6 +2087,8 @@ learn-app-document-desc = Opens a blank document draft in the editor.
 learn-app-interactive-desc = Opens an interactive activity draft in the editor.
 learn-app-lesson-desc = Opens a blank lesson draft in the editor.
 learn-app-quiz-desc = Opens a blank quiz draft in the editor.
+
+learn-app-quiz-draft-disabled = Quiz questions, scoring and attempts are not available yet. This draft cannot be saved or published as a runnable quiz.
 learn-app-template-group = Content templates
 learn-app-video-desc = Opens a blank video draft in the editor.
 

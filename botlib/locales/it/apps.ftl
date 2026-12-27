@@ -2087,6 +2087,8 @@ learn-app-document-desc = Apre una bozza di documento vuota nell'editor.
 learn-app-interactive-desc = Apre una bozza di attività interattiva nell'editor.
 learn-app-lesson-desc = Apre una bozza di lezione vuota nell'editor.
 learn-app-quiz-desc = Apre una bozza di quiz vuota nell'editor.
+
+learn-app-quiz-draft-disabled = Domande, punteggio e tentativi non sono ancora disponibili. Questa bozza non può essere salvata o pubblicata come quiz eseguibile.
 learn-app-template-group = Modelli di contenuto
 learn-app-video-desc = Apre una bozza video vuota nell'editor.
 

@@ -2084,6 +2084,8 @@ learn-app-document-desc = 在编辑器中打开空白文档草稿。
 learn-app-interactive-desc = 在编辑器中打开互动活动草稿。
 learn-app-lesson-desc = 在编辑器中打开空白课节草稿。
 learn-app-quiz-desc = 在编辑器中打开空白测验草稿。
+
+learn-app-quiz-draft-disabled = 测验题目、评分和答题次数功能尚未提供。此草稿无法作为可运行的测验保存或发布。
 learn-app-template-group = 内容模板
 learn-app-video-desc = 在编辑器中打开空白视频草稿。
 

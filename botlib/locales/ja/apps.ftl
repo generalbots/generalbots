@@ -2084,6 +2084,8 @@ learn-app-document-desc = エディターで空のドキュメント下書きを
 learn-app-interactive-desc = エディターでインタラクティブ活動の下書きを開きます。
 learn-app-lesson-desc = エディターで空のレッスン下書きを開きます。
 learn-app-quiz-desc = エディターで空のクイズ下書きを開きます。
+
+learn-app-quiz-draft-disabled = クイズの問題、採点、受験機能はまだ利用できません。この下書きは実行可能なクイズとして保存または公開できません。
 learn-app-template-group = コンテンツテンプレート
 learn-app-video-desc = エディターで空の動画下書きを開きます。
 

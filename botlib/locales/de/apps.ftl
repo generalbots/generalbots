@@ -2084,6 +2084,8 @@ learn-app-document-desc = Öffnet einen leeren Dokumententwurf im Editor.
 learn-app-interactive-desc = Öffnet einen Entwurf für eine interaktive Aktivität im Editor.
 learn-app-lesson-desc = Öffnet einen leeren Lektionsentwurf im Editor.
 learn-app-quiz-desc = Öffnet einen leeren Quizentwurf im Editor.
+
+learn-app-quiz-draft-disabled = Quizfragen, Bewertung und Versuche sind noch nicht verfügbar. Dieser Entwurf kann nicht als ausführbares Quiz gespeichert oder veröffentlicht werden.
 learn-app-template-group = Inhaltsvorlagen
 learn-app-video-desc = Öffnet einen leeren Videoentwurf im Editor.
 

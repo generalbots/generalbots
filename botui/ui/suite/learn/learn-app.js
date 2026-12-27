@@ -366,6 +366,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     applyAiSuggestion: delegate("applyAiSuggestion"),
     saveDraft: delegate("saveDraft"),
     publishContent: delegate("publishContent"),
+    updateContentCapability: delegate("updateContentCapability"),
     showModal: showModal,
     hideModal: hideModal,
     loadCourses: loadCourses,

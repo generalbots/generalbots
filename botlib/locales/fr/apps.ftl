@@ -2084,6 +2084,8 @@ learn-app-document-desc = Ouvre un brouillon de document vierge dans l'éditeur.
 learn-app-interactive-desc = Ouvre un brouillon d'activité interactive dans l'éditeur.
 learn-app-lesson-desc = Ouvre un brouillon de leçon vierge dans l'éditeur.
 learn-app-quiz-desc = Ouvre un brouillon de quiz vierge dans l'éditeur.
+
+learn-app-quiz-draft-disabled = Les questions, la notation et les tentatives ne sont pas encore disponibles. Ce brouillon ne peut pas être enregistré ni publié comme quiz fonctionnel.
 learn-app-template-group = Modèles de contenu
 learn-app-video-desc = Ouvre un brouillon vidéo vierge dans l'éditeur.
 

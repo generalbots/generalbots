@@ -2085,6 +2085,8 @@ learn-app-document-desc = Abre um rascunho de documento em branco no editor.
 learn-app-interactive-desc = Abre um rascunho de atividade interativa no editor.
 learn-app-lesson-desc = Abre um rascunho de lição em branco no editor.
 learn-app-quiz-desc = Abre um rascunho de quiz em branco no editor.
+
+learn-app-quiz-draft-disabled = As perguntas, a pontuação e as tentativas do quiz ainda não estão disponíveis. Este rascunho não pode ser salvo nem publicado como um quiz funcional.
 learn-app-template-group = Modelos de conteúdo
 learn-app-video-desc = Abre um rascunho de vídeo em branco no editor.
 

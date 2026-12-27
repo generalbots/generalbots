@@ -64,6 +64,7 @@
     if (title) title.value = snapshot.title || "";
     if (desc) desc.value = snapshot.description || "";
     if (type) type.value = snapshot.type || "lesson";
+    updateContentCapability();
   }
 
   function templateLabel(type) {
@@ -97,7 +98,27 @@
   function setEditorBusy(busy) {
     ["la-save-draft", "la-publish-content", "la-cancel-draft", "la-ai-draft", "la-ai-apply"].forEach(function (id) {
       var el = byId(id);
-      if (el) el.disabled = Boolean(busy);
+      if (el) el.disabled = Boolean(busy) || (id !== "la-cancel-draft" && id !== "la-ai-draft" && id !== "la-ai-apply" && unsupportedContentType());
+    });
+  }
+
+  function unsupportedContentType() {
+    var type = byId("la-content-type");
+    return Boolean(type && type.value === "quiz");
+  }
+
+  function updateContentCapability() {
+    var unsupported = unsupportedContentType();
+    var note = byId("la-content-capability-note");
+    if (note) {
+      note.hidden = !unsupported;
+      note.textContent = unsupported
+        ? tr("learn-app-quiz-draft-disabled", "Quiz questions, scoring and attempts are not available yet. This draft cannot be saved or published as a runnable quiz.")
+        : "";
+    }
+    ["la-save-draft", "la-publish-content"].forEach(function (id) {
+      var button = byId(id);
+      if (button) button.disabled = Boolean(contentRequestInFlight) || unsupported;
     });
   }
 
@@ -133,6 +154,7 @@
     draftOrigin = trigger || draftOrigin;
     draftState = { type: type, assistant: type === "assistant", savedId: null, savedSignature: null };
     if (typeEl) typeEl.value = type === "assistant" ? "lesson" : type;
+    updateContentCapability();
     resetAiReview();
     setTemplateSelection(type);
     updateAiControls();
@@ -230,6 +252,11 @@
     var title = titleEl ? titleEl.value : "";
     var desc = descEl ? descEl.value : "";
     var type = typeEl ? typeEl.value : "lesson";
+    if (type === "quiz") {
+      updateContentCapability();
+      setCreatorStatus(tr("learn-app-quiz-draft-disabled", "Quiz questions, scoring and attempts are not available yet. This draft cannot be saved or published as a runnable quiz."), true);
+      return;
+    }
     if (!title) {
       setCreatorStatus(tr("learn-app-title-required", "Enter a title before saving, publishing or asking AI."), true);
       if (titleEl) titleEl.focus();
@@ -274,6 +301,11 @@
     }
     var desc = descEl ? descEl.value : "";
     var type = typeEl ? typeEl.value : "lesson";
+    if (type === "quiz") {
+      updateContentCapability();
+      setCreatorStatus(tr("learn-app-quiz-draft-disabled", "Quiz questions, scoring and attempts are not available yet. This draft cannot be saved or published as a runnable quiz."), true);
+      return;
+    }
     var draft = draftState;
     contentRequestInFlight = true;
     setEditorBusy(true);
@@ -295,6 +327,7 @@
 
   function init(context) {
     api = context || {};
+    updateContentCapability();
     return {
       createContent: createContent,
       cancelDraft: cancelDraft,
@@ -302,6 +335,7 @@
       applyAiSuggestion: applyAiSuggestion,
       saveDraft: saveDraft,
       publishContent: publishContent,
+      updateContentCapability: updateContentCapability,
     };
   }
 

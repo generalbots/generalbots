@@ -2082,6 +2082,8 @@ learn-app-document-desc = Abre un borrador de documento en blanco en el editor.
 learn-app-interactive-desc = Abre un borrador de actividad interactiva en el editor.
 learn-app-lesson-desc = Abre un borrador de lección en blanco en el editor.
 learn-app-quiz-desc = Abre un borrador de cuestionario en blanco en el editor.
+
+learn-app-quiz-draft-disabled = Las preguntas, la puntuación y los intentos aún no están disponibles. Este borrador no se puede guardar ni publicar como un cuestionario funcional.
 learn-app-template-group = Plantillas de contenido
 learn-app-video-desc = Abre un borrador de vídeo en blanco en el editor.
 
