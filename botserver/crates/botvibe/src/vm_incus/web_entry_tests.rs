@@ -13,6 +13,32 @@ fn pkg_json(manifest: &str) -> serde_json::Value {
     serde_json::json!({ "path": "package.json", "content": bytes })
 }
 
+fn cargo_toml(manifest: &str) -> serde_json::Value {
+    let bytes: Vec<serde_json::Value> = manifest
+        .as_bytes()
+        .iter()
+        .map(|b| serde_json::json!(b))
+        .collect();
+    serde_json::json!({ "path": "Cargo.toml", "content": bytes })
+}
+
+#[test]
+fn cargo_app_is_detected_and_never_gets_static_fallback() {
+    let manifest = cargo_toml(
+        "[package]\nname = \"rust-starter\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    );
+    let runnable = resolve_web_entry(&[manifest.clone(), f("src/main.rs")]);
+    assert!(runnable.is_rust);
+    assert_eq!(runnable.entry, "target/release/rust-starter");
+    assert_eq!(runnable.manifest.as_deref(), Some("Cargo.toml"));
+    assert!(!runnable.needs_static_fallback);
+    assert!(runnable.unsupported_reason.is_none());
+
+    let unsupported = resolve_web_entry(&[manifest, f("index.html")]);
+    assert!(unsupported.unsupported_reason.is_some());
+    assert!(!unsupported.needs_static_fallback);
+}
+
 #[test]
 fn pure_static_gets_generated_fallback() {
     let r = resolve_web_entry(&[f("index.html"), f("style.css")]);
