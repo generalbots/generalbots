@@ -117,9 +117,17 @@
       if (!response.ok) throw new Error(String(response.status));
       const payload = await response.json();
       if (request !== historyRequestSeq) return;
-      const items = Array.isArray(payload) ? payload : (payload.items || []);
+      const items = Array.isArray(payload) ? payload :
+        (payload && Array.isArray(payload.items) ? payload.items : []);
       const known = new Set(historyItems.map((item) => String(item.export_id)));
-      items.forEach((item) => { if (!known.has(String(item.export_id))) historyItems.push(item); });
+      items.forEach((item) => {
+        if (!item || typeof item !== "object" || Array.isArray(item) ||
+            typeof item.export_id !== "string" || !item.export_id.trim()) return;
+        if (!known.has(item.export_id)) {
+          historyItems.push(item);
+          known.add(item.export_id);
+        }
+      });
       historyOffset += items.length;
       historyHasMore = Boolean(payload.has_more);
       if (historyMore) historyMore.hidden = !historyHasMore;
