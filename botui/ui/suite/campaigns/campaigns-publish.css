@@ -68,3 +68,94 @@
 .studio-check input {
     accent-color: var(--id-accent-text);
 }
+
+/* #4577 destination publishing + per-destination receipts */
+.studio-publishing-destinations {
+    border-top: 1px solid var(--id-line);
+    padding-top: 12px;
+    margin-top: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.studio-publishing-head h3 {
+    margin: 0 0 4px;
+    font-size: var(--id-text-md);
+    color: var(--id-ink);
+}
+.studio-publishing-hint {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    margin: 0;
+}
+.studio-publishing-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 190px;
+    overflow-y: auto;
+    padding: 4px 0;
+}
+.studio-publishing-destination {
+    flex-wrap: wrap;
+}
+.studio-publishing-destination-name {
+    font-weight: 600;
+}
+.studio-publishing-meta {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+.studio-publishing-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.studio-publishing-table-wrap {
+    overflow-x: auto;
+    max-height: 220px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+}
+.studio-publishing-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--id-text-xs);
+}
+.studio-publishing-table caption {
+    text-align: left;
+    padding: 6px 8px;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+.studio-publishing-table th,
+.studio-publishing-table td {
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--id-line-soft);
+    vertical-align: top;
+    color: var(--id-text);
+}
+.studio-publishing-table th {
+    color: var(--id-muted);
+    font-weight: 600;
+}
+.studio-publishing-status {
+    display: inline-flex;
+    padding: 2px 8px;
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+    color: var(--id-ink);
+}
+.studio-publishing-status.is-published {
+    background: var(--id-success-soft);
+    color: var(--id-success-text);
+}
+.studio-publishing-status.is-failed {
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+}
+.studio-publishing-status.is-pending {
+    background: var(--id-warn-soft);
+    color: var(--id-warn-text);
+}

@@ -1,0 +1,89 @@
+/* #4577 — shared publishing contract panel and detail section. */
+.integrations-publishing-panel {
+    margin-top: var(--id-space-6);
+    padding-top: var(--id-space-5);
+    border-top: 1px solid var(--id-line);
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-3);
+}
+
+.integrations-publishing-matrix {
+    width: 100%;
+}
+
+.integrations-publishing-table td,
+.integrations-publishing-table th {
+    vertical-align: top;
+}
+
+.integrations-publishing-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    margin: 0 4px 4px 0;
+    border-radius: var(--id-radius-sm);
+    border: 1px solid var(--id-line);
+    background: var(--id-fill);
+    color: var(--id-ink);
+    font-size: var(--id-text-xs);
+}
+
+.integrations-publishing-muted {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.integrations-publishing-connection {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.integrations-publishing-connection > div:first-child {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.integrations-publishing-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.integrations-publishing-detail-list {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 var(--id-space-3);
+}
+
+.integrations-publishing-detail-list > div {
+    display: grid;
+    grid-template-columns: minmax(90px, 140px) 1fr;
+    gap: 8px;
+    align-items: start;
+}
+
+.integrations-publishing-detail-list dt {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.integrations-publishing-detail-list dd {
+    margin: 0;
+    color: var(--id-text);
+    font-size: var(--id-text-xs);
+}
+
+.integrations-publishing-scope {
+    display: inline-block;
+    margin: 0 4px 4px 0;
+    padding: 2px 6px;
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+    color: var(--id-ink);
+    font-family: var(--id-font-mono);
+    font-size: var(--id-text-xs);
+}

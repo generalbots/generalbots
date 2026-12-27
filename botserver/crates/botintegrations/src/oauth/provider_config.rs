@@ -211,6 +211,26 @@ pub(crate) fn provider_config(slug: &str) -> Option<OAuthProviderConfig> {
             "pages_show_list,pages_read_engagement,pages_manage_posts",
             false,
         ),
+        // Social publishing destinations (#4577): scopes mirror the
+        // capability matrix so consent and Integrations metadata stay aligned.
+        "youtube" => (
+            "https://accounts.google.com/o/oauth2/v2/auth",
+            "https://oauth2.googleapis.com/token",
+            "openid email profile https://www.googleapis.com/auth/youtube.upload",
+            false,
+        ),
+        "tiktok" => (
+            "https://www.tiktok.com/v2/auth/authorize/",
+            "https://open.tiktokapis.com/v2/oauth/token/",
+            "user.info.basic,video.publish,video.upload",
+            false,
+        ),
+        "pinterest" => (
+            "https://www.pinterest.com/oauth/",
+            "https://api.pinterest.com/v5/oauth/token",
+            "boards:read,pins:write",
+            true,
+        ),
         _ => return None,
     };
     Some(OAuthProviderConfig {

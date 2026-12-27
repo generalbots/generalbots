@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="/suite/integrations/integrations-jobs.css"><link rel="stylesheet" href="/suite/integrations/integrations-jobs-form.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-runner.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-provenance.css">
+<link rel="stylesheet" href="/suite/integrations/integrations-publishing.css?v=1">
 
 <div class="gb-app integrations-app" data-integrations-app data-gb-app="integrations">
     <div class="integrations-shell">
@@ -146,6 +147,19 @@
                     Loading connected services
                 </p>
                 <div class="integrations-connected" data-connected-view aria-busy="true"></div>
+                <div class="integrations-publishing-panel" data-publishing-panel>
+                    <div class="integrations-section-heading">
+                        <div>
+                            <p class="integrations-eyebrow" data-i18n="integrations-publishing-eyebrow">Publishing destinations</p>
+                            <h2 id="integrations-publishing-title" data-i18n="integrations-publishing-title">Publishing capabilities and connections</h2>
+                            <p data-i18n="integrations-publishing-desc">One typed contract per destination: supported media, limits, auth, token refresh and connection health.</p>
+                        </div>
+                        <button class="integrations-button integrations-button-subtle" type="button"
+                            data-action="refresh-publishing" data-i18n="integrations-publishing-refresh">Refresh publishing</button>
+                    </div>
+                    <p class="integrations-result-status" data-publishing-status role="status" aria-live="polite"></p>
+                    <div class="integrations-publishing-matrix" data-publishing-matrix aria-busy="true"></div>
+                </div>
             </section>
             <section class="integrations-panel" role="tabpanel" data-panel="automations" hidden
                 id="integrations-panel-automations" aria-labelledby="integrations-tab-automations" tabindex="0">
@@ -519,5 +533,6 @@
 <script src="/suite/integrations/modules/11h_jobs_reconcile.js?v=1"></script>
 <script src="/suite/integrations/modules/11j_jobs_reconcile_actions.js?v=1"></script>
 <script src="/suite/integrations/modules/11i_jobs_reconcile_view.js?v=1"></script>
+<script src="/suite/integrations/modules/12_publishing.js?v=1"></script>
 <script src="/suite/integrations/modules/99_init.js?v=3"></script>
 <script src="/suite/integrations/tour.js?v=1"></script>

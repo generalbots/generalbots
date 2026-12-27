@@ -205,4 +205,20 @@ pub fn configure_context_routes<S: Clone + Send + Sync + 'static>() -> Router<S>
             "/api/apps/integrations/mentions",
             get(handlers_mentions::mentions),
         )
+        .route(
+            "/api/apps/integrations/publishing/capabilities",
+            get(crate::publishing::publishing_capabilities),
+        )
+        .route(
+            "/api/bots/:bot_id/publishing/connections",
+            get(crate::publishing::list_publishing_connections),
+        )
+        .route(
+            "/api/bots/:bot_id/publishing/outbox",
+            get(crate::publishing::get_outbox).post(crate::publishing::enqueue_publish),
+        )
+        .route(
+            "/api/bots/:bot_id/publishing/outbox/:receipt_id/retry",
+            post(crate::publishing::retry_publish),
+        )
 }

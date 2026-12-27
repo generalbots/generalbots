@@ -46,6 +46,7 @@ pub(crate) fn build_authorize_url(
             | "google_forms"
             | "google_cloud"
             | "google_workspace_admin"
+            | "youtube"
     ) {
         url.push_str("&access_type=offline&prompt=consent");
     }
@@ -334,6 +335,18 @@ mod tests {
         let built = url("hubspot", "cid", "");
         assert!(!built.contains("access_type=offline"));
         assert!(!built.contains("prompt=consent"));
+    }
+
+    #[test]
+    fn social_publishing_providers_carry_scopes_and_youtube_offline_access() {
+        let youtube = config("youtube");
+        assert!(youtube.scopes.contains("youtube.upload"));
+        let youtube_url = url("youtube", "cid", "");
+        assert!(youtube_url.contains("access_type=offline"));
+        assert!(config("tiktok").scopes.contains("video.publish"));
+        let pinterest = config("pinterest");
+        assert!(pinterest.scopes.contains("pins:write"));
+        assert!(pinterest.basic_client_auth);
     }
 
     #[test]

@@ -1,0 +1,282 @@
+//! Provider capability matrix exposed to the API, UI and adapters.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use super::types::{MediaKind, ProviderId};
+
+/// Provider capability row used by the UI matrix and request validation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProviderCapability {
+    pub provider_id: ProviderId,
+    pub display_name: String,
+    pub supports_text: bool,
+    pub supports_image: bool,
+    pub supports_video: bool,
+    pub supports_link: bool,
+    pub max_bytes: u64,
+    pub max_caption_chars: usize,
+    pub async_publish: bool,
+    pub auth_kind: String,
+    #[serde(default)]
+    pub scopes: Vec<String>,
+    #[serde(default)]
+    pub token_refresh: bool,
+    #[serde(default)]
+    pub requires_connection: bool,
+    /// Target selectors this destination accepts (`account`, `page`, `channel`).
+    #[serde(default)]
+    pub account_selection: Vec<String>,
+}
+
+impl ProviderCapability {
+    pub fn supports(&self, kind: MediaKind) -> bool {
+        match kind {
+            MediaKind::Text => self.supports_text,
+            MediaKind::Image => self.supports_image,
+            MediaKind::Video => self.supports_video,
+            MediaKind::Link => self.supports_link,
+        }
+    }
+
+    pub fn is_offline_double(&self) -> bool {
+        self.auth_kind == "offline_double"
+    }
+}
+
+/// Capability matrix keyed by provider id.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CapabilityMatrix {
+    pub providers: BTreeMap<ProviderId, ProviderCapability>,
+}
+
+impl CapabilityMatrix {
+    pub fn register(&mut self, capability: ProviderCapability) {
+        self.providers
+            .insert(capability.provider_id.clone(), capability);
+    }
+
+    pub fn capability(&self, provider_id: &str) -> Option<&ProviderCapability> {
+        self.providers
+            .iter()
+            .find(|(id, _)| id.as_str() == provider_id)
+            .map(|(_, capability)| capability)
+    }
+
+    pub fn contains(&self, provider_id: &str) -> bool {
+        self.capability(provider_id).is_some()
+    }
+
+    pub fn provider_ids(&self) -> Vec<String> {
+        self.providers.keys().map(|id| id.to_string()).collect()
+    }
+
+    /// Public capability rows in deterministic provider-id order.
+    pub fn rows(&self) -> Vec<ProviderCapability> {
+        self.providers.values().cloned().collect()
+    }
+}
+
+fn scope_list(raw: &[&str]) -> Vec<String> {
+    raw.iter().map(|value| (*value).to_string()).collect()
+}
+
+fn selection(raw: &[&str]) -> Vec<String> {
+    raw.iter().map(|value| (*value).to_string()).collect()
+}
+
+macro_rules! capability {
+    ($id:expr, $display_name:expr, $flags:expr, $max_bytes:expr, $max_caption_chars:expr, $async_publish:expr, $auth_kind:expr, $scopes:expr, $token_refresh:expr, $requires_connection:expr, $account_selection:expr) => {
+        ProviderCapability {
+            provider_id: ProviderId::builtin($id),
+            display_name: $display_name.to_string(),
+            supports_text: $flags.0,
+            supports_image: $flags.1,
+            supports_video: $flags.2,
+            supports_link: $flags.3,
+            max_bytes: $max_bytes,
+            max_caption_chars: $max_caption_chars,
+            async_publish: $async_publish,
+            auth_kind: $auth_kind.to_string(),
+            scopes: scope_list($scopes),
+            token_refresh: $token_refresh,
+            requires_connection: $requires_connection,
+            account_selection: selection($account_selection),
+        }
+    };
+}
+
+/// Built-in social publishing providers plus the offline deterministic double.
+///
+/// Scopes mirror `oauth::provider_config` for OAuth providers so the
+/// Integrations metadata and the consent screen never drift apart.
+pub fn built_in_publishing_matrix() -> CapabilityMatrix {
+    let mut matrix = CapabilityMatrix::default();
+    matrix.register(capability!(
+        "instagram",
+        "Instagram",
+        (false, true, true, false),
+        8 * 1024 * 1024,
+        2_200,
+        true,
+        "oauth2",
+        &[
+            "instagram_basic",
+            "instagram_content_publish",
+            "pages_show_list",
+            "pages_read_engagement",
+            "business_management",
+        ],
+        true,
+        true,
+        &["page", "account"],
+    ));
+    matrix.register(capability!(
+        "facebook_pages",
+        "Facebook Pages",
+        (true, true, true, true),
+        25 * 1024 * 1024,
+        63_206,
+        false,
+        "oauth2",
+        &[
+            "pages_show_list",
+            "pages_read_engagement",
+            "pages_manage_posts",
+        ],
+        true,
+        true,
+        &["page"],
+    ));
+    matrix.register(capability!(
+        "bluesky",
+        "Bluesky",
+        (true, true, false, true),
+        1_000_000,
+        300,
+        false,
+        "protocol",
+        &[],
+        false,
+        true,
+        &["account"],
+    ));
+    matrix.register(capability!(
+        "tiktok",
+        "TikTok",
+        (false, true, true, false),
+        100 * 1024 * 1024,
+        2_200,
+        true,
+        "oauth2",
+        &["video.publish", "video.upload", "user.info.basic"],
+        true,
+        true,
+        &["account"],
+    ));
+    matrix.register(capability!(
+        "youtube",
+        "YouTube",
+        (false, false, true, false),
+        256 * 1024 * 1024,
+        5_000,
+        true,
+        "oauth2",
+        &["https://www.googleapis.com/auth/youtube.upload"],
+        true,
+        true,
+        &["channel"],
+    ));
+    matrix.register(capability!(
+        "pinterest",
+        "Pinterest",
+        (false, true, true, true),
+        100 * 1024 * 1024,
+        500,
+        false,
+        "oauth2",
+        &["boards:read", "pins:write"],
+        true,
+        true,
+        &["channel"],
+    ));
+    matrix.register(capability!(
+        "deterministic",
+        "Deterministic double",
+        (true, true, true, true),
+        4_096,
+        120,
+        false,
+        "offline_double",
+        &[],
+        false,
+        false,
+        &[],
+    ));
+    matrix.register(capability!(
+        "deterministic-flaky",
+        "Deterministic flaky double",
+        (true, true, true, true),
+        4_096,
+        120,
+        false,
+        "offline_double",
+        &[],
+        false,
+        false,
+        &[],
+    ));
+    matrix
+}
+
+/// Response body of `GET /api/apps/integrations/publishing/capabilities`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PublishingCapabilitiesResponse {
+    pub contract_version: u32,
+    pub providers: Vec<ProviderCapability>,
+    pub media_kinds: Vec<String>,
+    pub statuses: Vec<String>,
+    /// Fields present on every per-destination receipt.
+    pub receipt_fields: Vec<String>,
+    /// Idempotency scope used by the enqueue endpoint.
+    pub idempotency: String,
+    /// Credentials for publishing connections are stored only in Vault.
+    pub credential_storage: String,
+}
+
+pub fn publishing_capabilities_response() -> PublishingCapabilitiesResponse {
+    let matrix = built_in_publishing_matrix();
+    PublishingCapabilitiesResponse {
+        contract_version: 1,
+        providers: matrix.rows(),
+        media_kinds: vec![
+            "text".to_string(),
+            "image".to_string(),
+            "video".to_string(),
+            "link".to_string(),
+        ],
+        statuses: vec![
+            "queued".to_string(),
+            "in_progress".to_string(),
+            "published".to_string(),
+            "failed".to_string(),
+            "skipped".to_string(),
+        ],
+        receipt_fields: vec![
+            "id".to_string(),
+            "source_id".to_string(),
+            "source_kind".to_string(),
+            "destination".to_string(),
+            "status".to_string(),
+            "remote_id".to_string(),
+            "permalink".to_string(),
+            "error".to_string(),
+            "attempts".to_string(),
+            "idempotency_key".to_string(),
+        ],
+        idempotency: "source_id + destination + idempotency_key (content fingerprinted)"
+            .to_string(),
+        credential_storage: "vault_only".to_string(),
+    }
+}

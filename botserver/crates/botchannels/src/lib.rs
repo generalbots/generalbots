@@ -1,3 +1,10 @@
+//! Legacy per-provider channel adapters (Discord, WeChat, YouTube, ...).
+//!
+//! Shared provider-neutral publishing types, capability matrix, outbox and
+//! receipts live in `botintegrations::publishing` (#4577). New publishing
+//! adapters should implement `PublishAdapter` there instead of adding another
+//! posting stack.
+
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
