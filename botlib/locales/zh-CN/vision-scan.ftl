@@ -59,3 +59,5 @@ vision-scan-invalid-id = 无效的任务 ID
 
 # CI i18n remediation
 vision-tab-barcodes = Read codes
+vision-barcode-list-label = 检测到的代码
+vision-barcode-empty = 图像中未找到条形码

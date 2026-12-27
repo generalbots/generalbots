@@ -59,3 +59,5 @@ vision-scan-invalid-id = 잘못된 작업 ID
 
 # CI i18n remediation
 vision-tab-barcodes = Read codes
+vision-barcode-list-label = 감지된 코드
+vision-barcode-empty = 이미지에서 바코드를 찾을 수 없습니다

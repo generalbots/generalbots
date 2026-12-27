@@ -59,3 +59,5 @@ vision-scan-invalid-id = 無効なジョブ ID
 
 # CI i18n remediation
 vision-tab-barcodes = Read codes
+vision-barcode-list-label = 認識されたコード
+vision-barcode-empty = 画像にバーコードが見つかりません

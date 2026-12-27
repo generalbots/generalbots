@@ -59,3 +59,5 @@ vision-scan-invalid-id = Invalid job ID
 
 # CI i18n remediation
 vision-tab-barcodes = Read codes
+vision-barcode-list-label = Detected codes
+vision-barcode-empty = No barcode found in image

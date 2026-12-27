@@ -59,3 +59,5 @@ vision-scan-invalid-id = Неверный ID задания
 
 # CI i18n remediation
 vision-tab-barcodes = Read codes
+vision-barcode-list-label = Распознанные коды
+vision-barcode-empty = На изображении не найден штрихкод
