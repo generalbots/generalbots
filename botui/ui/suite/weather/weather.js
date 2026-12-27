@@ -151,6 +151,16 @@
     persistCityToProfile(safeStr(city));
   }
 
+  function cityFromProfileHtml(html) {
+    try {
+      const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
+      const input = doc.querySelector('input[name="location"]');
+      return input && typeof input.value === "string" ? input.value.trim() : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
   function persistCityToProfile(city) {
     try {
       var token = "";
@@ -197,8 +207,7 @@
       })
         .then(function (r) { return r.ok ? r.text() : ""; })
         .then(function (html) {
-          var m = /name="location"[^>]*value="([^"]*)"/.exec(html || "");
-          done(m && m[1] ? m[1].trim() : "");
+          done(cityFromProfileHtml(html));
         })
         .catch(function (error) {
           debugLog("profile city restore failed", error);
