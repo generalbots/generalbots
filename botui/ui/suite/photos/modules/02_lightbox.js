@@ -133,6 +133,13 @@
     if (ok) setStatus(t("photos-wallpaper-undone", "The previous background was restored."));
   }
 
+  function getContext() {
+    var lightbox = el("photosLightbox");
+    if (!lightbox || lightbox.style.display === "none" ||
+        lightbox.getAttribute("aria-hidden") !== "false") return null;
+    return { path: state.path, name: state.name };
+  }
+
   function bind() {
     var lightbox = el("photosLightbox");
     if (!lightbox || lightbox.dataset.gbLbInit === "1") return;
@@ -181,5 +188,5 @@
 
   bind();
 
-  root.gbPhotosLightbox = { open: open, close: close };
+  root.gbPhotosLightbox = { open: open, close: close, getContext: getContext };
 })(window);

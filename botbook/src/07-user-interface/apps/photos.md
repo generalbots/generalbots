@@ -10,6 +10,7 @@ Photos is a gallery over the images already in your [Drive](./drive.md), with a 
 | Capability | Detail |
 |---|---|
 | **Gallery** | Thumbnails of the images in your Drive, with a lightbox for full-size viewing |
+| **Email sharing** | From the open photo, create a revocable Drive link and compose an email in Mail |
 | **Select & albums** | Turn on **Select** to pick photos across loaded pages, **Review selection**, then **Save as album**; reopen, rename or remove a member without changing the files in Drive |
 | **Wallpaper** | Preview a personal photo with fit/fill and position, set it as the desktop background, or undo to the previous background; the image in Drive is never modified |
 | **Open from Drive** | Works on images that live in Drive paths you already have |

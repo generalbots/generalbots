@@ -13,7 +13,6 @@
 
   var TO_ID = "photos-email-to";
   var BUTTON_ID = "photos-email-send";
-  var current = { path: "", name: "" };
   var busy = false;
 
   function t(key, fallback, params) {
@@ -40,6 +39,14 @@
     return /^https?:\/\//i.test(value) ? value : window.location.origin + value;
   }
 
+  function openPhoto() {
+    var root = document.querySelector(".gb-photos");
+    var lightbox = root && root.gbPhotosLightbox;
+    return lightbox && typeof lightbox.getContext === "function"
+      ? lightbox.getContext()
+      : null;
+  }
+
   function sendEmail() {
     var input = document.getElementById(TO_ID);
     var to = input ? input.value.trim() : "";
@@ -47,7 +54,8 @@
       status(t("share-enter-email", "Enter an email"), true);
       return;
     }
-    if (!current.path || busy) return;
+    var current = openPhoto();
+    if (!current || !current.path || busy) return;
     if (!window.GBSendEmail || typeof window.GBSendEmail.compose !== "function") return;
     busy = true;
     status("");
@@ -116,15 +124,6 @@
       tools.appendChild(button);
     }
   }
-
-  document.addEventListener("click", function (event) {
-    var target = event.target;
-    if (!target || typeof target.closest !== "function") return;
-    var tile = target.closest(".photo-tile");
-    if (!tile) return;
-    current.path = tile.getAttribute("data-path") || "";
-    current.name = tile.getAttribute("title") || current.path;
-  }, true);
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", mount);
