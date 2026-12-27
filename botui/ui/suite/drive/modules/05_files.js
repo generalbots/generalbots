@@ -298,7 +298,7 @@ async function loadTrashFiles() {
         html += '</div>';
         content.innerHTML = html;
     } catch (err) {
-        content.innerHTML = '<div class="empty-state" role="status" aria-live="polite"><h3 data-i18n="drive-state-trash-is-empty"></h3></div>';
+        content.innerHTML = '<div class="empty-state" role="alert" aria-live="assertive"><h3 data-i18n="drive-state-could-not-load-files"></h3><p>' + escapeHtml(humanizeError(err.message)) + '</p></div>';
     }
 }
 

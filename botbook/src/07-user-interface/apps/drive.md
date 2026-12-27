@@ -145,6 +145,12 @@ Starred view. Recent lists the 50 most recently modified files; it reads the
 listing the bucket directly, so a fresh workspace still shows its files
 before indexing completes.
 
+### Trash
+
+An empty state appears only after Drive successfully loads an empty trash list.
+If the request fails, Drive announces a load error and shows the sanitized
+server detail instead of implying that the trash is empty.
+
 ### Labels & Organization
 
 | Label | Icon | Use For |
