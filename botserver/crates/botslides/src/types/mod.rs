@@ -160,6 +160,36 @@ impl SlideSize {
     }
 }
 
+/// A named section of a presentation (#4851). `start` is the 0-based slide
+/// index where the section begins; `start_key` is the stable slide identity
+/// (persistent PPTX id + part on import) so the boundary follows the slide
+/// when the deck is reordered.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PresentationSection {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub start: usize,
+    #[serde(default, alias = "startKey", skip_serializing_if = "Option::is_none")]
+    pub start_key: Option<String>,
+}
+
+impl PresentationSection {
+    /// Resolve the section start against the current slide order. A known
+    /// `start_key` wins over the stored index so a reorder keeps the boundary
+    /// on the same slide; an unresolvable key falls back to the stored index.
+    pub fn resolved_start(&self, slide_keys: &[String]) -> usize {
+        if let Some(key) = self.start_key.as_deref().map(str::trim).filter(|key| !key.is_empty()) {
+            if let Some(index) = slide_keys.iter().position(|candidate| candidate == key) {
+                return index;
+            }
+        }
+        self.start
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Presentation {
     pub id: String,
@@ -182,6 +212,16 @@ pub struct Presentation {
     /// #3718 — source classification for thumbnails/exports.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub classification: Option<serde_json::Value>,
+}
+
+impl Presentation {
+    /// Named sections authored in a PowerPoint package (`p14:sectionLst`),
+    /// resolved to presentation order and stable slide keys (#4851). Kept as
+    /// an associated reader so callers can hydrate the section model without
+    /// changing the serialized deck shape.
+    pub fn sections_from_pptx(bytes: &[u8]) -> Result<Vec<PresentationSection>, String> {
+        crate::pptx::order::slide_sections(bytes)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

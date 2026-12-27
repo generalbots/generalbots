@@ -116,9 +116,7 @@ function soSlides() {
   return list;
 }
 
-// #4851 — sections cross Outline, Delivery and PPTX import/export. They must be
-// anchored to the stable slide key on the thumbnail/canvas, never to a mutable
-// position alone, so a reorder moves the boundary with the slide.
+// #4851 — a section boundary follows the stable slide key, never a mutable index.
 function soSlideKeyAt(index) {
   var slides = soSlides();
   for (var i = 0; i < slides.length; i += 1) {
@@ -134,7 +132,6 @@ function soSlideKeyAt(index) {
   }
   return "s:" + index;
 }
-
 function soSlideIndexForKey(key) {
   if (key === null || key === undefined || key === "") return -1;
   var wanted = String(key);
@@ -156,7 +153,6 @@ function soSlideIndexForKey(key) {
   }
   return -1;
 }
-
 function soTextFields(element) {
   var type = element.getAttribute("data-type") || "";
   var fields = [];
