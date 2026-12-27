@@ -80,3 +80,20 @@ timeclock-clock-out-recorded = Salida registrada
 timeclock-break-start-recorded = Inicio de descanso registrado
 timeclock-break-end-recorded = Fin de descanso registrado
 timeclock-punch-failed = Error al fichar: {error}
+
+# #4531 — reconciled task allocations, shifts, breaks and verified identity
+timeclock-allocation-title = Asignaciones de tareas
+timeclock-allocation-sign-in = Inicie sesión para registrar horas de tareas.
+timeclock-allocation-cross-branch = Este empleado o tarea no está disponible en el espacio de trabajo actual.
+timeclock-allocation-unlinked = Su cuenta no está verificada para este empleado. La asistencia sigue disponible, pero no se pueden acreditar horas de tareas.
+timeclock-allocation-ambiguous = Más de un registro de empleado coincide con su cuenta. La asistencia sigue disponible; pida a un administrador que resuelva el vínculo antes de asignar horas de tareas.
+timeclock-allocation-delegated = Puede fichar por este empleado, pero las horas de tareas quedan en la cuenta del empleado.
+timeclock-allocation-open = Turno abierto (provisional)
+timeclock-allocation-break = Descanso (no cuenta como trabajo)
+timeclock-allocation-confirmed = Confirmado
+timeclock-allocation-unassigned = Sin asignar
+timeclock-allocation-pending = Actualización pendiente; reintente la conciliación.
+timeclock-allocation-retry = Reintentar conciliación
+timeclock-allocation-switch = Cambiar tarea
+timeclock-allocation-resume = Reanudar tarea
+timeclock-allocation-none = No hay tarea seleccionada; el tiempo queda sin asignar hasta que elija una tarea.

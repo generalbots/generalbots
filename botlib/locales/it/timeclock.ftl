@@ -80,3 +80,20 @@ timeclock-clock-out-recorded = Uscita registrata
 timeclock-break-start-recorded = Inizio pausa registrato
 timeclock-break-end-recorded = Fine pausa registrata
 timeclock-punch-failed = Timbratura non riuscita: {error}
+
+# #4531 — reconciled task allocations, shifts, breaks and verified identity
+timeclock-allocation-title = Assegnazioni attività
+timeclock-allocation-sign-in = Accedi per registrare ore di attività.
+timeclock-allocation-cross-branch = Questo dipendente o attività non è disponibile nell'area di lavoro corrente.
+timeclock-allocation-unlinked = Il tuo account non è verificato per questo dipendente. La presenza resta disponibile, ma le ore di attività non possono essere accreditate.
+timeclock-allocation-ambiguous = Più di un record dipendente corrisponde al tuo account. La presenza resta disponibile; chiedi a un amministratore di risolvere il collegamento prima di assegnare ore di attività.
+timeclock-allocation-delegated = Puoi timbrare per questo dipendente, ma le ore di attività restano sull'account del dipendente.
+timeclock-allocation-open = Turno aperto (provvisorio)
+timeclock-allocation-break = Pausa (non conteggiata come lavoro)
+timeclock-allocation-confirmed = Confermato
+timeclock-allocation-unassigned = Non assegnato
+timeclock-allocation-pending = Aggiornamento a valle in sospeso; riprova la riconciliazione.
+timeclock-allocation-retry = Riprova riconciliazione
+timeclock-allocation-switch = Cambia attività
+timeclock-allocation-resume = Riprendi attività
+timeclock-allocation-none = Nessuna attività selezionata; il tempo resta non assegnato finché non scegli un'attività.

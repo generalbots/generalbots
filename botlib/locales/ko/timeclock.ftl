@@ -80,3 +80,20 @@ timeclock-clock-out-recorded = 퇴근이 기록되었습니다
 timeclock-break-start-recorded = 휴식 시작이 기록되었습니다
 timeclock-break-end-recorded = 휴식 종료가 기록되었습니다
 timeclock-punch-failed = 기록 실패: {error}
+
+# #4531 — reconciled task allocations, shifts, breaks and verified identity
+timeclock-allocation-title = 작업 배정
+timeclock-allocation-sign-in = 작업 시간을 기록하려면 로그인하세요.
+timeclock-allocation-cross-branch = 이 직원 또는 작업은 현재 작업 공간에서 사용할 수 없습니다.
+timeclock-allocation-unlinked = 이 직원에 대해 계정이 확인되지 않았습니다. 출석은 계속 사용할 수 있지만 작업 시간은 적립할 수 없습니다.
+timeclock-allocation-ambiguous = 여러 직원 기록이 계정과 일치합니다. 출석은 계속 사용할 수 있지만 작업 시간을 배정하기 전에 관리자에게 연결을 해제하도록 요청하세요.
+timeclock-allocation-delegated = 이 직원의 기록은 남길 수 있지만 작업 시간은 직원 본인 계정에 남습니다.
+timeclock-allocation-open = 근무 중(임시)
+timeclock-allocation-break = 휴식(근무 시간에 포함되지 않음)
+timeclock-allocation-confirmed = 확인됨
+timeclock-allocation-unassigned = 미배정
+timeclock-allocation-pending = 다운스트림 업데이트 대기 중입니다. 조정을 다시 시도하세요.
+timeclock-allocation-retry = 조정 다시 시도
+timeclock-allocation-switch = 작업 전환
+timeclock-allocation-resume = 작업 재개
+timeclock-allocation-none = 선택한 작업이 없습니다. 작업을 선택할 때까지 시간은 미배정으로 유지됩니다.

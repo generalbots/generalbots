@@ -12,6 +12,11 @@
   A.RESYNC_BUDGET_MS = 2000;
   A.POLL_RESPONSE_BUDGET_MS = 2000;
   A.MAX_SLIDE_DELTA = 1;
+  A.VERIFIED_ACTIVITY_PAGE = 200;
+  A.VERIFIED_MAX_PAGES = 50;
+  A.VERIFIED_VIEW_ACTION = "view";
+  A.VERIFIED_VIEW_VIA = "shared-link";
+  A.VERIFIED_VIEW_ACTOR = "anonymous-guest";
 
   A.tr = function (key, fallback, params) {
     var out = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -43,6 +48,39 @@
       window.__SLIDES_PRESENTATION_ID || "current";
   };
   A.storeKey = function () { return STORE + A.deckId(); };
+
+  function freshVerified() {
+    return {
+      status: "idle",
+      items: [],
+      pages: 0,
+      partial: false,
+      error: "",
+      reason: "",
+      deckId: "",
+      fetchedAt: 0
+    };
+  }
+  A.freshVerified = freshVerified;
+  // Verified share-link counts are fetched from the server and never written
+  // into localStorage; demo analytics and server readings stay separate.
+  A.verified = freshVerified();
+
+  A.validVerifiedDeckId = function (id) {
+    var value = String(id || "").trim();
+    return value && value !== "current" && value !== "new" ? value : "";
+  };
+
+  A.verifiedDeckId = function () {
+    return A.validVerifiedDeckId(A.deckId());
+  };
+
+  A.verifiedActivityUrl = function (deckId, before) {
+    var query = "resource_type=slides&resource_id=" + encodeURIComponent(String(deckId || "")) +
+      "&limit=" + A.VERIFIED_ACTIVITY_PAGE;
+    if (before) query += "&before=" + encodeURIComponent(String(before));
+    return "/api/activity?" + query;
+  };
 
   function fresh() {
     return {

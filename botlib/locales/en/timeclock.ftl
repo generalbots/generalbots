@@ -80,3 +80,20 @@ timeclock-clock-out-recorded = Clock-out recorded
 timeclock-break-start-recorded = Break started
 timeclock-break-end-recorded = Break ended
 timeclock-punch-failed = Punch failed: {error}
+
+# #4531 — reconciled task allocations, shifts, breaks and verified identity
+timeclock-allocation-title = Task allocations
+timeclock-allocation-sign-in = Sign in to record task hours.
+timeclock-allocation-cross-branch = This employee or task is not available in the current workspace.
+timeclock-allocation-unlinked = Your account is not verified for this employee. Attendance is still available, but task hours cannot be credited.
+timeclock-allocation-ambiguous = More than one employee record matches your account. Attendance is still available; ask an administrator to resolve the link before allocating task hours.
+timeclock-allocation-delegated = You can record punches for this employee, but task hours stay with the employee's own account.
+timeclock-allocation-open = Open shift (provisional)
+timeclock-allocation-break = Break (not counted as work)
+timeclock-allocation-confirmed = Confirmed
+timeclock-allocation-unassigned = Unallocated
+timeclock-allocation-pending = Downstream update pending; retry reconciliation.
+timeclock-allocation-retry = Retry reconciliation
+timeclock-allocation-switch = Switch task
+timeclock-allocation-resume = Resume task
+timeclock-allocation-none = No task selected; time stays unallocated until you pick a task.

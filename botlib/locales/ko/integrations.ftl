@@ -880,3 +880,7 @@ integrations-google-business-picker-no-locations = 이 Business Profile 계정�
 integrations-google-business-picker-select-account = 먼저 계정을 선택하세요.
 integrations-google-business-picker-select-location = 저장할 위치를 선택하세요.
 integrations-google-business-picker-selected = 선택한 위치: {location}
+
+# #4578 — LinkedIn Organic member/page connection, author discovery and publishing limits
+integrations-linkedin-organic-connect-note = LinkedIn OAuth 2.0 액세스 토큰과 선택적 멤버 또는 조직 페이지 선택기로 연결하세요. 토큰은 Vault에 보관되며 멤버 및 조직 ID는 비밀 정보가 아닌 대상 선택기입니다.
+integrations-linkedin-organic-publishing-note = 텍스트 최대 3000자, PNG/JPEG/GIF 이미지 최대 10 MiB, MP4 동영상 최대 5 GiB 및 15분. 멤버/페이지 작성자는 LinkedIn을 통해 검색되며 업로드는 initializeUpload를 사용하고 모든 게시물은 LinkedIn-Version 헤더를 보냅니다.

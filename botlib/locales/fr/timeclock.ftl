@@ -80,3 +80,20 @@ timeclock-clock-out-recorded = Pointage de départ enregistré
 timeclock-break-start-recorded = Début de pause enregistré
 timeclock-break-end-recorded = Fin de pause enregistrée
 timeclock-punch-failed = Échec du pointage : {error}
+
+# #4531 — reconciled task allocations, shifts, breaks and verified identity
+timeclock-allocation-title = Affectations de tâches
+timeclock-allocation-sign-in = Connectez-vous pour enregistrer des heures de tâches.
+timeclock-allocation-cross-branch = Cet employé ou cette tâche n'est pas disponible dans l'espace de travail actuel.
+timeclock-allocation-unlinked = Votre compte n'est pas vérifié pour cet employé. La présence reste disponible, mais les heures de tâches ne peuvent pas être créditées.
+timeclock-allocation-ambiguous = Plusieurs fiches d'employé correspondent à votre compte. La présence reste disponible ; demandez à un administrateur de résoudre le lien avant d'affecter des heures de tâches.
+timeclock-allocation-delegated = Vous pouvez pointer pour cet employé, mais les heures de tâches restent sur le compte de l'employé.
+timeclock-allocation-open = Poste ouvert (provisoire)
+timeclock-allocation-break = Pause (non comptée comme travail)
+timeclock-allocation-confirmed = Confirmé
+timeclock-allocation-unassigned = Non affecté
+timeclock-allocation-pending = Mise à jour en aval en attente ; relancez la réconciliation.
+timeclock-allocation-retry = Relancer la réconciliation
+timeclock-allocation-switch = Changer de tâche
+timeclock-allocation-resume = Reprendre la tâche
+timeclock-allocation-none = Aucune tâche sélectionnée ; le temps reste non affecté jusqu'à ce que vous choisissiez une tâche.

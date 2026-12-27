@@ -80,3 +80,20 @@ timeclock-clock-out-recorded = Ausstempeln erfasst
 timeclock-break-start-recorded = Pausenbeginn erfasst
 timeclock-break-end-recorded = Pausenende erfasst
 timeclock-punch-failed = Stempeln fehlgeschlagen: {error}
+
+# #4531 — reconciled task allocations, shifts, breaks and verified identity
+timeclock-allocation-title = Aufgabenzeitkonten
+timeclock-allocation-sign-in = Melden Sie sich an, um Aufgabenstunden zu erfassen.
+timeclock-allocation-cross-branch = Dieser Mitarbeiter oder diese Aufgabe ist im aktuellen Arbeitsbereich nicht verfügbar.
+timeclock-allocation-unlinked = Ihr Konto ist nicht für diesen Mitarbeiter verifiziert. Die Anwesenheit bleibt verfügbar, Aufgabenstunden können jedoch nicht gutgeschrieben werden.
+timeclock-allocation-ambiguous = Mehr als ein Mitarbeitereintrag passt zu Ihrem Konto. Die Anwesenheit bleibt verfügbar; bitten Sie einen Administrator, die Verknüpfung vor der Zuweisung von Aufgabenstunden zu klären.
+timeclock-allocation-delegated = Sie können für diesen Mitarbeiter stempeln, Aufgabenstunden bleiben jedoch beim Konto des Mitarbeiters.
+timeclock-allocation-open = Offene Schicht (vorläufig)
+timeclock-allocation-break = Pause (zählt nicht als Arbeit)
+timeclock-allocation-confirmed = Bestätigt
+timeclock-allocation-unassigned = Nicht zugewiesen
+timeclock-allocation-pending = Nachgelagerte Aktualisierung ausstehend; Abgleich erneut versuchen.
+timeclock-allocation-retry = Abgleich erneut versuchen
+timeclock-allocation-switch = Aufgabe wechseln
+timeclock-allocation-resume = Aufgabe fortsetzen
+timeclock-allocation-none = Keine Aufgabe ausgewählt; die Zeit bleibt nicht zugewiesen, bis Sie eine Aufgabe wählen.

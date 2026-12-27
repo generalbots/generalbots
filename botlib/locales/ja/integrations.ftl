@@ -880,3 +880,7 @@ integrations-google-business-picker-no-locations = この Business Profile ア�
 integrations-google-business-picker-select-account = 先にアカウントを選択してください。
 integrations-google-business-picker-select-location = 保存する拠点を選択してください。
 integrations-google-business-picker-selected = 選択した拠点: {location}
+
+# #4578 — LinkedIn Organic member/page connection, author discovery and publishing limits
+integrations-linkedin-organic-connect-note = LinkedIn の OAuth 2.0 アクセストークンと、任意のメンバーまたは組織ページのセレクターで接続します。トークンは Vault に保存され、メンバー ID と組織 ID は非シークレットのターゲットセレクターです。
+integrations-linkedin-organic-publishing-note = テキストは最大 3000 文字、PNG/JPEG/GIF 画像は最大 10 MiB、MP4 動画は最大 5 GiB かつ 15 分です。メンバー/ページの投稿者を LinkedIn から検出し、アップロードには initializeUpload、各投稿には LinkedIn-Version ヘッダーを使用します。

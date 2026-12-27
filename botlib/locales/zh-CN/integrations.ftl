@@ -880,3 +880,7 @@ integrations-google-business-picker-no-locations = 此 Business Profile 账户�
 integrations-google-business-picker-select-account = 请先选择账户。
 integrations-google-business-picker-select-location = 请选择要保存的位置。
 integrations-google-business-picker-selected = 已选位置：{location}
+
+# #4578 — LinkedIn Organic member/page connection, author discovery and publishing limits
+integrations-linkedin-organic-connect-note = 使用 LinkedIn OAuth 2.0 访问令牌以及可选的成员或组织页面选择器进行连接。令牌保存在 Vault 中；成员和组织 ID 是非机密的目标选择器。
+integrations-linkedin-organic-publishing-note = 文本最多 3000 个字符，PNG/JPEG/GIF 图片最大 10 MiB，MP4 视频最大 5 GiB 且不超过 15 分钟。成员/页面作者通过 LinkedIn 发现，上传使用 initializeUpload，每条帖子都发送 LinkedIn-Version 标头。

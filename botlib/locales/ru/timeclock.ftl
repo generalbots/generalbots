@@ -80,3 +80,20 @@ timeclock-clock-out-recorded = Уход отмечен
 timeclock-break-start-recorded = Начало перерыва отмечено
 timeclock-break-end-recorded = Конец перерыва отмечен
 timeclock-punch-failed = Ошибка отметки: {error}
+
+# #4531 — reconciled task allocations, shifts, breaks and verified identity
+timeclock-allocation-title = Назначение задач
+timeclock-allocation-sign-in = Войдите, чтобы учитывать часы по задачам.
+timeclock-allocation-cross-branch = Этот работник или задача недоступны в текущем рабочем пространстве.
+timeclock-allocation-unlinked = Ваша учетная запись не подтверждена для этого работника. Посещаемость остается доступной, но часы по задачам нельзя зачесть.
+timeclock-allocation-ambiguous = С вашей учетной записью совпадает несколько записей работников. Посещаемость остается доступной; попросите администратора устранить неоднозначность перед распределением часов по задачам.
+timeclock-allocation-delegated = Вы можете отмечать время за этого работника, но часы по задачам остаются на его учетной записи.
+timeclock-allocation-open = Открытая смена (предварительно)
+timeclock-allocation-break = Перерыв (не засчитывается как работа)
+timeclock-allocation-confirmed = Подтверждено
+timeclock-allocation-unassigned = Не распределено
+timeclock-allocation-pending = Ожидается обновление нижестоящей системы; повторите сверку.
+timeclock-allocation-retry = Повторить сверку
+timeclock-allocation-switch = Сменить задачу
+timeclock-allocation-resume = Продолжить задачу
+timeclock-allocation-none = Задача не выбрана; время остается нераспределенным, пока вы не выберете задачу.

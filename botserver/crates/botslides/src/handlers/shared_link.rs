@@ -10,9 +10,10 @@
 //! another resource type or an unresolvable owner is a plain `404`; no deck
 //! bytes are read before every check passes.
 
+use std::net::SocketAddr;
 use std::sync::Arc;
 
-use axum::extract::{Path, State};
+use axum::extract::{ConnectInfo, Path, State};
 use axum::http::StatusCode;
 use axum::Json;
 use diesel::prelude::*;
@@ -45,9 +46,14 @@ fn not_found() -> (StatusCode, Json<serde_json::Value>) {
 }
 
 /// `GET /api/slides/shared/:token` — the deck behind a share link.
+///
+/// #4853 — only a link that actually resolved to a loaded deck records a
+/// verified view in `collab_activity`; the token and deck body never enter the
+/// audit payload, and the address comes from the socket, never the request.
 pub async fn handle_shared_presentation<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     Path(token): Path<String>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
 ) -> Result<Json<Presentation>, (StatusCode, Json<serde_json::Value>)> {
     // Capability tokens are minted as lowercase hex; canonicalize the URL copy
     // so redemption does not fail on a link that was upper-cased in transit
@@ -154,7 +160,11 @@ pub async fn handle_shared_presentation<D: DriveOps>(
     let presentation =
         load_presentation_from_drive(drive, &owner_id, &Some(resource_id)).await;
     match presentation {
-        Ok(deck) => Ok(Json(deck)),
+        Ok(deck) => {
+            let ip = addr.ip().to_string();
+            crate::access::record_shared_link_view(&state, &deck.id, Some(ip.as_str()));
+            Ok(Json(deck))
+        }
         Err(e) => {
             log::warn!("slides shared link: deck load failed: {e}");
             Err(not_found())

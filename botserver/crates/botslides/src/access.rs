@@ -18,8 +18,9 @@
 use crate::auth::SlidesUser;
 use crate::storage::{load_presentation_by_id, DriveOps};
 use crate::SlidesState;
+use diesel::pg::PgConnection;
 use diesel::prelude::*;
-use diesel::sql_types::Text as SqlText;
+use diesel::sql_types::{Nullable, Text as SqlText};
 
 #[path = "access_namespace.rs"]
 mod access_namespace;
@@ -262,6 +263,111 @@ pub fn ensure_deck_owner<D: DriveOps>(state: &SlidesState<D>, deck_id: &str, use
     }
 }
 
+/// Resource type recorded for Slides share-link views.
+pub const SHARED_VIEW_RESOURCE: &str = "slides";
+/// Action written only after a share link actually loaded a deck.
+pub const SHARED_VIEW_ACTION: &str = "view";
+/// A share link is redeemed without a session; the actor is an explicit guest.
+pub const SHARED_VIEW_ACTOR_ID: &str = "anonymous-guest";
+pub const SHARED_VIEW_ACTOR_NAME: &str = "Anonymous Guest";
+/// Payload marker that separates verified server reads from demo analytics.
+pub const SHARED_VIEW_VIA: &str = "shared-link";
+
+/// A content-free verified view of a deck through a share link (#4853).
+/// The token, deck body and personal data stay out of the payload; only a
+/// successful shared-link load emits it, so browser demo events never count.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SharedLinkViewEvent {
+    pub resource_type: &'static str,
+    pub resource_id: String,
+    pub actor_id: &'static str,
+    pub actor_name: &'static str,
+    pub action: &'static str,
+    pub payload: serde_json::Value,
+    pub ip: Option<String>,
+}
+
+impl SharedLinkViewEvent {
+    pub fn for_deck(deck_id: &str) -> Self {
+        Self {
+            resource_type: SHARED_VIEW_RESOURCE,
+            resource_id: deck_id.to_string(),
+            actor_id: SHARED_VIEW_ACTOR_ID,
+            actor_name: SHARED_VIEW_ACTOR_NAME,
+            action: SHARED_VIEW_ACTION,
+            payload: serde_json::json!({ "via": SHARED_VIEW_VIA }),
+            ip: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_ip(mut self, ip: Option<&str>) -> Self {
+        self.ip = ip.map(str::to_string);
+        self
+    }
+}
+
+const INSERT_VIEW_WITH_IP: &str = "INSERT INTO collab_activity \
+     (resource_type, resource_id, actor_id, actor_name, action, payload, ip) \
+     VALUES ($1, $2, $3, $4, $5, $6, $7)";
+const INSERT_VIEW_WITHOUT_IP: &str = "INSERT INTO collab_activity \
+     (resource_type, resource_id, actor_id, actor_name, action, payload) \
+     VALUES ($1, $2, $3, $4, $5, $6)";
+
+/// Append a verified view; a failed audit insert is logged, never fatal.
+fn append_shared_view(conn: &mut PgConnection, event: &SharedLinkViewEvent) {
+    let payload_json = serde_json::to_string(&event.payload).unwrap_or_else(|e| {
+        log::warn!("slides shared view payload serialization failed: {e}");
+        "{}".to_string()
+    });
+    let result = diesel::sql_query(INSERT_VIEW_WITH_IP)
+        .bind::<SqlText, _>(event.resource_type)
+        .bind::<SqlText, _>(&event.resource_id)
+        .bind::<SqlText, _>(event.actor_id)
+        .bind::<SqlText, _>(event.actor_name)
+        .bind::<SqlText, _>(event.action)
+        .bind::<SqlText, _>(&payload_json)
+        .bind::<Nullable<SqlText>, _>(event.ip.as_deref())
+        .execute(conn);
+    if let Err(e) = result {
+        log::warn!("slides shared view IP-aware insert failed: {e}");
+        let fallback = diesel::sql_query(INSERT_VIEW_WITHOUT_IP)
+            .bind::<SqlText, _>(event.resource_type)
+            .bind::<SqlText, _>(&event.resource_id)
+            .bind::<SqlText, _>(event.actor_id)
+            .bind::<SqlText, _>(event.actor_name)
+            .bind::<SqlText, _>(event.action)
+            .bind::<SqlText, _>(&payload_json)
+            .execute(conn);
+        if let Err(e) = fallback {
+            log::warn!("slides shared view insert failed: {e}");
+        }
+    }
+}
+
+/// Record a verified share-link view after the deck has loaded successfully.
+pub fn record_shared_link_view<D: DriveOps>(
+    state: &SlidesState<D>,
+    deck_id: &str,
+    ip: Option<&str>,
+) {
+    let deck_id = deck_id.trim();
+    if deck_id.is_empty() {
+        return;
+    }
+    let mut conn = match state.conn.get() {
+        Ok(conn) => conn,
+        Err(e) => {
+            log::warn!("slides shared view pool checkout failed: {e}");
+            return;
+        }
+    };
+    append_shared_view(
+        &mut conn,
+        &SharedLinkViewEvent::for_deck(deck_id).with_ip(ip),
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -314,5 +420,26 @@ mod tests {
         assert!(identities.matches("ALICE@example.com"));
         assert!(!identities.matches(""));
         assert!(!identities.matches("mallory@example.com"));
+    }
+
+    #[test]
+    fn shared_view_event_is_anonymous_content_free_and_keeps_ip() {
+        let event = SharedLinkViewEvent::for_deck("deck-1");
+        assert_eq!(event.resource_type, "slides");
+        assert_eq!(event.resource_id, "deck-1");
+        assert_eq!(event.actor_id, "anonymous-guest");
+        assert_eq!(event.action, "view");
+        assert_eq!(event.ip, None);
+        assert!(event.payload.get("token").is_none());
+        assert!(event.payload.get("content").is_none());
+        assert_eq!(
+            event.payload.get("via").and_then(|value| value.as_str()),
+            Some("shared-link")
+        );
+        assert_eq!(event.payload.as_object().map(|map| map.len()), Some(1));
+        let address = "203.0.113.7";
+        let with_ip = SharedLinkViewEvent::for_deck("deck-1").with_ip(Some(address));
+        assert_eq!(with_ip.ip.as_deref(), Some(address));
+        assert_eq!(SharedLinkViewEvent::for_deck("deck-1").with_ip(None).ip, None);
     }
 }

@@ -80,3 +80,20 @@ timeclock-clock-out-recorded = 已记录下班打卡
 timeclock-break-start-recorded = 已记录开始休息
 timeclock-break-end-recorded = 已记录结束休息
 timeclock-punch-failed = 打卡失败：{error}
+
+# #4531 — reconciled task allocations, shifts, breaks and verified identity
+timeclock-allocation-title = 任务分摊
+timeclock-allocation-sign-in = 请先登录再记录任务工时。
+timeclock-allocation-cross-branch = 当前工作区中无法使用该员工或任务。
+timeclock-allocation-unlinked = 您的账户尚未通过该员工的验证。考勤仍可使用，但任务工时无法计入。
+timeclock-allocation-ambiguous = 多条员工记录与您的账户匹配。考勤仍可使用；请管理员先解决关联，再分摊任务工时。
+timeclock-allocation-delegated = 您可以为该员工打卡，但任务工时仍归属员工本人账户。
+timeclock-allocation-open = 开放班次（临时）
+timeclock-allocation-break = 休息（不计入工作时间）
+timeclock-allocation-confirmed = 已确认
+timeclock-allocation-unassigned = 未分摊
+timeclock-allocation-pending = 下游更新待处理；请重试核对。
+timeclock-allocation-retry = 重试核对
+timeclock-allocation-switch = 切换任务
+timeclock-allocation-resume = 继续任务
+timeclock-allocation-none = 未选择任务；在选择任务之前，时间保持未分摊。

@@ -80,3 +80,20 @@ timeclock-clock-out-recorded = 退勤を記録しました
 timeclock-break-start-recorded = 休憩開始を記録しました
 timeclock-break-end-recorded = 休憩終了を記録しました
 timeclock-punch-failed = 打刻に失敗しました: {error}
+
+# #4531 — reconciled task allocations, shifts, breaks and verified identity
+timeclock-allocation-title = タスク割り当て
+timeclock-allocation-sign-in = タスク時間を記録するにはサインインしてください。
+timeclock-allocation-cross-branch = この従業員またはタスクは現在のワークスペースでは利用できません。
+timeclock-allocation-unlinked = この従業員に対してアカウントが確認されていません。勤怠は引き続き利用できますが、タスク時間は計上できません。
+timeclock-allocation-ambiguous = 複数の従業員レコードがアカウントに一致します。勤怠は引き続き利用できますが、タスク時間を割り当てる前に管理者に紐付けを解決してもらってください。
+timeclock-allocation-delegated = この従業員の打刻は記録できますが、タスク時間は従業員本人のアカウントに残ります。
+timeclock-allocation-open = 勤務中（暫定）
+timeclock-allocation-break = 休憩（労働時間に含まれません）
+timeclock-allocation-confirmed = 確定
+timeclock-allocation-unassigned = 未割り当て
+timeclock-allocation-pending = 下流の更新が保留中です。照合を再試行してください。
+timeclock-allocation-retry = 照合を再試行
+timeclock-allocation-switch = タスクを切り替え
+timeclock-allocation-resume = タスクを再開
+timeclock-allocation-none = タスクが選択されていません。タスクを選ぶまで時間は未割り当てのままです。

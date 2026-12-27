@@ -880,3 +880,7 @@ integrations-google-business-picker-no-locations = Nessuna sede restituita per q
 integrations-google-business-picker-select-account = Seleziona prima un account.
 integrations-google-business-picker-select-location = Seleziona una sede da salvare.
 integrations-google-business-picker-selected = Sede selezionata: {location}
+
+# #4578 — LinkedIn Organic member/page connection, author discovery and publishing limits
+integrations-linkedin-organic-connect-note = Connettiti con un token di accesso OAuth 2.0 LinkedIn e selettori facoltativi di membro o pagina organizzazione. I token restano nel Vault; gli id di membro e organizzazione sono selettori di destinazione non segreti.
+integrations-linkedin-organic-publishing-note = Testo fino a 3000 caratteri, immagini PNG/JPEG/GIF fino a 10 MiB e video MP4 fino a 5 GiB e 15 minuti. Gli autori membro/pagina vengono scoperti tramite LinkedIn, i caricamenti usano initializeUpload e ogni post invia l'intestazione LinkedIn-Version.
