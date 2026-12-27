@@ -85,6 +85,9 @@ Manage pricing across different contexts:
 - **Valid To** - End date
 - **Default** - Is this the default price list?
 
+Price-list comparison requires a valid calendar date. A list with an invalid
+start or end date is treated as inactive for the selected date.
+
 ---
 
 ## Summary Dashboard
