@@ -1,0 +1,25 @@
+{
+  "kind": "sheet_report",
+  "job_id": "job-4841",
+  "tenant_id": "t1",
+  "policy_id": "policy-1",
+  "sheet_id": "sheet-1",
+  "owner_id": "u-owner",
+  "actor_id": "u-owner",
+  "actor_name": "Owner",
+  "acl": {
+    "u-editor": "editor",
+    "u-viewer": "viewer"
+  },
+  "range": "A1:B2",
+  "format": "PDF",
+  "recipients": [
+    "team@example.com",
+    "Team@Example.com",
+    "manager@example.com"
+  ],
+  "scheduled_for_ms": 1700000000000,
+  "occurrence_key": "sheet-report:t1:policy-1:1699999980000",
+  "idempotency_key": "sheet-report:t1:policy-1:1699999980000",
+  "enabled": true
+}
