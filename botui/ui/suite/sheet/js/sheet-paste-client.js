@@ -145,9 +145,9 @@
 
   function receive(client, message) {
     if (!message || typeof message !== "object") return null;
-    if (message.type === "gb-sheet-paste-init-ok") {
-      client.wasmMode = message.mode === "wasm" ? "wasm" : "plan";
-      return message;
+    if (typeof client.onInit === "function" &&
+        (message.type === "gb-sheet-paste-init-ok" || message.type === "gb-sheet-paste-error")) {
+      return client.onInit(message);
     }
     if (message.type !== "gb-sheet-paste-response" &&
         message.type !== "gb-sheet-paste-error") {
@@ -241,17 +241,15 @@
     return new Promise(function (resolve) {
       var requestId = "sp-init-" + (client.sequence + 1);
       function finishInit(message) {
-        if (client.onInit) client.onMessage = client.onInit;
         delete client.onInit;
+        if (message && message.mode === "wasm") client.wasmMode = "wasm";
         resolve(message && message.mode === "wasm" ? "wasm" : "plan");
       }
-      client.onInit = function (event) {
-        var message = event && event.data !== undefined ? event.data : event;
-        if (!message || message.type !== "gb-sheet-paste-init-ok" &&
-            message.type !== "gb-sheet-paste-error") return;
-        if (message.requestId !== requestId) return;
+      client.onInit = function (message) {
+        if (!message || message.requestId !== requestId) return null;
         if (message.type === "gb-sheet-paste-error") client.disable();
         finishInit(message);
+        return message;
       };
       try {
         client.worker.postMessage({
@@ -262,6 +260,7 @@
         });
       } catch (error) {
         client.disable();
+        delete client.onInit;
         resolve("fallback");
       }
     });

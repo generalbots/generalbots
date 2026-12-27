@@ -118,6 +118,19 @@ fn inserted_column_chart_is_a_native_chart_part_and_reopens_editable() {
         chart_xml.contains("<a:t>Sales</a:t>"),
         "chart title written: {chart_xml}"
     );
+    assert!(
+        chart_xml.contains("<c:externalData r:id=\"rIdWorkbook\">"),
+        "chart points at its embedded workbook: {chart_xml}"
+    );
+    let chart_rels = part(&bytes, "ppt/charts/_rels/chart1.xml.rels");
+    assert!(
+        chart_rels.contains("../embeddings/workbook1.xlsx"),
+        "chart relationship targets the workbook: {chart_rels}"
+    );
+    assert!(types.contains("/ppt/embeddings/workbook1.xlsx"), "{types}");
+    assert!(types.contains("spreadsheetml.sheet"), "{types}");
+    assert_eq!(workbook_cell(&bytes, "B2"), Some(10.0));
+    assert_eq!(workbook_cell(&bytes, "B3"), Some(20.0));
     assert_eq!(
         raw_entry(&original, "ppt/slideMasters/slideMaster1.xml"),
         raw_entry(&bytes, "ppt/slideMasters/slideMaster1.xml"),
