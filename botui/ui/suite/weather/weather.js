@@ -374,6 +374,9 @@
     const generation = ++discoverGeneration;
     const onFail = function (reason) {
       if (generation !== discoverGeneration) return;
+      // A browser geolocation callback may arrive after our timeout. Invalidate
+      // this request before rendering the fallback so it cannot replace it.
+      discoverGeneration += 1;
       const cached = readCache();
       if (hasForecast(cached)) {
         renderStale(function () { search(cached.city || readCity()); });
