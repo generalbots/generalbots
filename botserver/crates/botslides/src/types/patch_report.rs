@@ -126,6 +126,18 @@ pub enum PptxPatchWarning {
     /// A patch would change or drop a native chart/diagram graph's frame XML,
     /// relationship owner or graph part (#4261).
     NativeGraphChanged { slide: usize, kind: String },
+    /// A linked chart edit names a binding the atomic chart/workbook planner
+    /// cannot resolve to one worksheet cell per point (#4842).
+    ChartBindingUnsupported { slide: usize, detail: String },
+    /// Two charts assign incompatible values to the same embedded workbook
+    /// cell, so neither edit can be published atomically (#4842).
+    ChartBindingConflict { slide: usize, detail: String },
+    /// A linked chart names an embedded workbook part that is absent from the
+    /// package (#4842).
+    ChartWorkbookMissing { slide: usize, part: String },
+    /// The embedded workbook cell does not hold the cached value or the
+    /// requested value, so the pair cannot be verified (#4842).
+    ChartCellMismatch { slide: usize, detail: String },
 }
 
 impl PptxPatchWarning {
@@ -167,6 +179,10 @@ impl PptxPatchWarning {
             Self::AnimationDependencyUnsupported { .. } => "animation_dependency_unsupported",
             Self::NativeGraphIncomplete { .. } => "native_graph_incomplete",
             Self::NativeGraphChanged { .. } => "native_graph_changed",
+            Self::ChartBindingUnsupported { .. } => "chart_binding_unsupported",
+            Self::ChartBindingConflict { .. } => "chart_binding_conflict",
+            Self::ChartWorkbookMissing { .. } => "chart_workbook_missing",
+            Self::ChartCellMismatch { .. } => "chart_cell_mismatch",
         }
     }
 }

@@ -492,6 +492,7 @@
       existing.__modelElementId = elementId;
       existing.__modelSlide = slide;
       var holder = {};
+      holder.currentElement = element;
       var dialog = U.openDialog({
         titleKey: "slides-charts-title",
         titleFallback: "Chart editor",
@@ -506,12 +507,19 @@
             if (typeof holder.refreshPreview === "function") holder.refreshPreview();
             if (typeof holder.refreshA11y === "function") holder.refreshA11y();
             api.setStatus("slides-charts-status-preview", "Preview updated");
+            if (C.binding && typeof C.binding.preview === "function") {
+              C.binding.preview(holder.currentElement || existing, working, holder, api);
+            }
           };
           api.addButton("slides-charts-save", "Save chart", function () {
             loadElement().then(function (current) {
+              holder.currentElement = current;
               var before = JSON.parse(JSON.stringify(current));
               var updated = JSON.parse(JSON.stringify(current));
               updated.content.chart_data = E.toModel(working);
+              if (C.binding && typeof C.binding.preview === "function") {
+                C.binding.preview(current, working, holder, null);
+              }
               return fetch("/api/slides/element/update", {
                 method: "POST",
                 credentials: "same-origin",

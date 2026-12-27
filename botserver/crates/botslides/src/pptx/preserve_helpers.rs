@@ -1,5 +1,6 @@
 //! Refusal reports and structural slide changes for the preserve path.
 
+use crate::ooxml::FillEdit;
 use crate::types::{PptxPatchReport, PptxPatchWarning};
 
 use super::alignment::SlideAlignment;
@@ -7,6 +8,7 @@ use super::graph::GraphFailure;
 use super::model::ModelSlide;
 use super::preserve::PreservedPptx;
 use super::source::SourceTexts;
+use super::shape_plan::{align_shapes, model_rect};
 use super::surgery::{inherited_layout, NewSlide, SlideChanges};
 
 /// A picture or unsupported target edit the preserve planner cannot write.
@@ -108,6 +110,157 @@ pub(super) fn refused_from(report: PptxPatchReport) -> PreservedPptx {
         re_emitted: 0,
         warnings: report.warnings,
     })
+}
+
+/// Normalises completed import fields against a fresh import so inherited
+/// typography, fill and geometry are not treated as local edits (#4198).
+pub(super) fn normalise_model(
+    original: &[u8],
+    source: &SourceTexts,
+    model: &[ModelSlide],
+    alignment: &SlideAlignment,
+    report: &mut PptxPatchReport,
+) -> Result<Vec<ModelSlide>, ()> {
+    // #4198 — import now completes placeholder typography/colour from the
+    // master/layout chain so inherited text is legible. Those completed fields
+    // are not local edits: comparing them against the slide's own XML would
+    // rewrite an untouched deck and duplicate inherited formatting into every
+    // placeholder run. Normalise the model against a fresh import of the same
+    // package before planning, leaving real user overrides intact.
+    let mut normalized = model.to_vec();
+    if let Ok(baseline_presentation) = super::import::load_pptx(original) {
+        let baseline = super::model::model_slides(&baseline_presentation);
+        for (model_index, source_index) in &alignment.pairs {
+            let (Some(model_slide), Some(baseline_slide), Some(source_slide)) = (
+                normalized.get_mut(*model_index),
+                baseline.get(*source_index),
+                source.slides.get(*source_index),
+            ) else {
+                continue;
+            };
+            if let Some(warning) =
+                unmodelled_target_warning(*model_index, model_slide, baseline_slide)
+            {
+                report.warn(warning);
+                return Err(());
+            }
+            if baseline_slide.shapes.len() != source_slide.shapes.len() {
+                continue;
+            }
+            let (mapping, _) = align_shapes(&source_slide.shapes, &model_slide.shapes);
+            for (model_shape_index, source_shape_index) in mapping.iter().enumerate() {
+                let Some(source_shape_index) = source_shape_index else {
+                    // A shape added to an existing slide has no baseline shape
+                    // to compare against: its canvas fill is its desired fill.
+                    if let Some(shape) = model_slide.shapes.get_mut(model_shape_index) {
+                        if shape.fill_change.is_none() {
+                            if let Some(color) = shape.fill.clone() {
+                                shape.fill_change = Some(FillEdit::Solid {
+                                    color,
+                                    opacity: shape.fill_opacity,
+                                });
+                            }
+                        }
+                    }
+                    continue;
+                };
+                let (Some(shape), Some(imported), Some(source_shape)) = (
+                    model_slide.shapes.get_mut(model_shape_index),
+                    baseline_slide.shapes.get(*source_shape_index),
+                    source_slide.shapes.get(*source_shape_index),
+                ) else {
+                    continue;
+                };
+                if source_shape.geometry.is_none() && shape.rect.differs_from(&imported.rect) {
+                    report.warn(PptxPatchWarning::ShapeGeometryMissing {
+                        slide: *model_index,
+                        shape: model_shape_index,
+                    });
+                    return Err(());
+                }
+                // #4189 — import composes enclosing group transforms into the
+                // visible rectangle/rotation. An untouched grouped shape still
+                // matches the fresh import, so keep the source-local rectangle
+                // for the preserve planner; a real visual edit differs from the
+                // baseline and stays refused as a grouped-shape move.
+                if source_shape.grouped
+                    && !shape.rect.differs_from(&imported.rect)
+                    && !super::planning::rotation_differs(imported.rotation, shape.rotation)
+                {
+                    if let Some(local_rect) = model_rect(source_shape) {
+                        shape.rect = local_rect;
+                    }
+                    shape.rotation = source_shape.rotation;
+                }
+                let authored = source_shape.format.baseline();
+                // A placeholder without its own xfrm inherits rotation from the
+                // layout/master; that completed value is not a local edit and
+                // must not be written into the slide or trigger a refusal.
+                if source_shape.geometry.is_none() && shape.rotation == imported.rotation {
+                    shape.rotation = source_shape.rotation;
+                }
+                if authored.bold.is_none() && shape.format.bold == imported.format.bold {
+                    shape.format.bold = None;
+                }
+                if authored.italic.is_none() && shape.format.italic == imported.format.italic {
+                    shape.format.italic = None;
+                }
+                if authored.size_px.is_none() && shape.format.size_px == imported.format.size_px {
+                    shape.format.size_px = None;
+                }
+                if authored.color.is_none() && shape.format.color == imported.format.color {
+                    shape.format.color = None;
+                }
+                if authored.font.is_none() && shape.format.font == imported.format.font {
+                    shape.format.font = None;
+                }
+                if authored.align.is_none() && shape.format.align == imported.format.align {
+                    shape.format.align = None;
+                }
+                // #4187 — bullets and RTL are also completed from the source
+                // scan; keep an untouched package byte-identical while letting
+                // a real toggle reach the pPr/bodyPr patch.
+                if authored.bullet.is_none() && shape.format.bullet == imported.format.bullet {
+                    shape.format.bullet = None;
+                }
+                if authored.rtl.is_none() && shape.format.rtl == imported.format.rtl {
+                    shape.format.rtl = None;
+                }
+                // #4194 — compare the canvas fill against the fresh import of
+                // the same package. Equal means the fill is untouched and must
+                // stay byte-identical; a real colour/alpha change becomes a
+                // typed `p:spPr` fill patch instead of being silently kept.
+                if shape.fill == imported.fill && shape.fill_opacity == imported.fill_opacity {
+                    shape.fill_change = None;
+                } else {
+                    shape.fill_change = Some(match shape.fill.as_deref() {
+                        Some(color) => FillEdit::Solid {
+                            color: color.to_string(),
+                            opacity: shape.fill_opacity,
+                        },
+                        None => FillEdit::None,
+                    });
+                }
+            }
+        }
+    }
+    // Added slides have no source shapes to compare against; their canvas fill
+    // is written into the freshly created shape parts.
+    for index in &alignment.added {
+        if let Some(slide) = normalized.get_mut(*index) {
+            for shape in &mut slide.shapes {
+                if shape.fill_change.is_none() {
+                    if let Some(color) = shape.fill.clone() {
+                        shape.fill_change = Some(FillEdit::Solid {
+                            color,
+                            opacity: shape.fill_opacity,
+                        });
+                    }
+                }
+            }
+        }
+    }
+    Ok(normalized)
 }
 
 /// The structural change, or `None` when the slide list and its order are the

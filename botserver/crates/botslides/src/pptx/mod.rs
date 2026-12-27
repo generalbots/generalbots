@@ -12,7 +12,12 @@
 //! layouts, notes, charts and media survive a save (#2041, #3268).
 mod alignment;
 mod chart;
+mod chart_binding;
+mod chart_binding_codec;
+mod chart_binding_types;
 mod chart_patch;
+mod chart_workbook;
+mod chart_xml;
 mod export;
 mod fingerprint;
 mod geometry;
@@ -114,6 +119,14 @@ mod issue_4188_tests;
 mod issue_4188_export_tests;
 
 #[cfg(test)]
+#[path = "issue_4842_fixture.rs"]
+mod issue_4842_fixture;
+
+#[cfg(test)]
+#[path = "issue_4842_tests.rs"]
+mod issue_4842_tests;
+
+#[cfg(test)]
 #[path = "issue_3812_tests.rs"]
 mod issue_3812_tests;
 
@@ -153,6 +166,16 @@ mod test_support;
 #[path = "issue_4259_fixture.rs"]
 mod issue_4259_fixture;
 
+pub use chart_binding::{
+    canonical_cell_reference, parse_chart_binding_formula, plan_chart_binding_updates,
+    ChartBindingChart, ChartBindingOutcome, ChartBindingPlan, ChartBindingRefusal,
+    ChartBindingRefusalKind, ChartBindingSeries, ChartBindingWorkbook, ChartCacheEdit,
+    ChartCellEdit, ChartVerifiedNoop,
+};
+pub use chart_binding_codec::{
+    decode_chart_binding_request, encode_chart_binding_outcome, encode_chart_binding_request,
+    plan_chart_binding_updates_text,
+};
 pub use export::export_to_pptx;
 pub use import::{load_pptx, read_pptx_slide_size};
 pub use master::{
