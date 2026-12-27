@@ -33,8 +33,9 @@ The editor does not browse the whole Drive. Its root is the editor workspace
 server, or `EDITOR_WORKSPACE` when set. Paths are resolved against that root by
 a path guard, so a request cannot climb out of it. Drive enters only through the
 explicit Drive actions — saving a CSV, or the Vibe project flow, which call
-`/api/files/*`. Treat the editor as "the workspace the agent uses", not as a
-Drive client.
+`/api/files/*`. Base64 file downloads are decoded as UTF-8, preserving
+non-ASCII source and document text. Treat the editor as "the workspace the
+agent uses", not as a Drive client.
 
 ## HTTP surface
 
