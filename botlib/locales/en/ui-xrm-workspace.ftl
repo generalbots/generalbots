@@ -172,6 +172,8 @@ xrm-record-updated = Updated { $entity }
 xrm-record-created = Created { $entity }
 xrm-stage-move-failed = The stage change was not saved. Check your access and try again.
 xrm-stage-request-failed = The request did not reach the server. Check your connection and try again.
+xrm-stage-load-failed = Pipeline stages could not be loaded. Check your access or connection and try again.
+xrm-stages-empty = This pipeline has no stages yet.
 xrm-delete-confirm = Delete this { $entity }? The action is recorded in the audit trail.
 
 # #4448 — compact record details and activity form

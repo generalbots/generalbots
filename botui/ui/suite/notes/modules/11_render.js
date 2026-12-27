@@ -53,6 +53,7 @@
   }
 
   function clearBoard(board) {
+    board.innerHTML = "";
     board.style.position = "";
     board.style.minHeight = "";
     pendingFocusKey = null;
@@ -92,6 +93,18 @@
   function render() {
     var board = boardElement();
     if (!board) return;
+    var denied = core().denied && core().denied();
+    var add = document.getElementById("notesAdd");
+    if (add) add.disabled = !!denied;
+    if (denied) {
+      clearBoard(board);
+      ["notesCount", "notesReminderBanner", "notesGroupsPanel"].forEach(function (id) {
+        var node = document.getElementById(id);
+        if (node && id === "notesCount") node.textContent = "";
+        else if (node) node.hidden = true;
+      });
+      return;
+    }
     var all = window.GBNotes.list();
     // Filtering hides cards, never re-arranges them: placement is computed for
     // the whole board so every note keeps its coordinates across group switches.
@@ -107,6 +120,7 @@
     if (count) count.textContent = countLabel(items.length, all.length);
     if (!all.length) {
       clearBoard(board);
+      if (window.GBNotesGroups) window.GBNotesGroups.refresh();
       if (window.gbStates) {
         window.gbStates.empty(board, {
           icon: "note",
@@ -181,8 +195,12 @@
           '" title="' + escapeHtml(reminderLabel) + '" aria-label="' + escapeHtml(reminderLabel) +
           '">' +
           (window.GBIcons ? window.GBIcons.html(reminder ? "bell" : "clock", 14) : "⏰") + '</button>';
+        var colorLabel = escapeHtml(t("notes-change-color", "Change note color"));
+        var colorBtn = editable && !n.pending
+          ? '<button class="note-color" data-color-key="' + escapeHtml(key) + '" title="' + colorLabel +
+            '" aria-label="' + colorLabel + '">🎨</button>' : "";
         var shareBtn = serverMode && n.mine && window.GBCollabShare
-          ? '<button class="note-share" data-share-key="' + escapeHtml(key) + '" title="Share" aria-label="Share note: ' + escapeHtml(notePreview) + '">' + (window.GBIcons ? window.GBIcons.html("arrowUpRight", 14) : "") + '</button>'
+          ? '<button class="note-share" data-share-key="' + escapeHtml(key) + '" title="' + escapeHtml(t("action-share", "Share")) + '" aria-label="' + escapeHtml(t("notes-share-note", "Share note: {title}", { title: notePreview })) + '">' + (window.GBIcons ? window.GBIcons.html("arrowUpRight", 14) : "") + '</button>'
           : "";
         // Personal project membership, chosen from a labelled select so moving
         // a card is keyboard-only and never depends on dragging (#4030).
@@ -191,12 +209,12 @@
             "Move note to group: {title}", { title: notePreview || t("notes-reminder-untitled", "Untitled note") }))
           : "";
         return (
-          '<div class="note-card' + (pinned ? " is-pinned" : "") + '" style="background:' + escapeHtml(n.color || defaults[0]) + ";" + posStyle + '"' + keyAttr +
+          '<div class="note-card' + (pinned ? " is-pinned" : "") + '" style="background:' + escapeHtml(/^#[a-f0-9]{6}$/i.test(n.color) ? n.color : defaults[0]) + ";" + posStyle + '"' + keyAttr +
           (reminderDue ? ' data-remind-due="1"' : "") + '>' +
           '<textarea data-key="' + escapeHtml(key) + '" data-gb-field="text" placeholder="Write…"' + (editable ? "" : " readonly") + ">" + escapeHtml(n.text) + "</textarea>" +
           '<div class="note-card-footer">' +
           '<span class="note-time">' + gbFormatDateTime(new Date(n.ts)) + "</span>" +
-          pinBtn +
+          colorBtn + pinBtn +
           remindBtn +
           shareBtn +
           '<button class="note-chat" data-chat-key="' + escapeHtml(key) + '" title="' + escapeHtml(t("notes-chat-task", "Turn this note into a task draft")) + '" aria-label="' + escapeHtml(t("notes-chat-task", "Turn this note into a task draft")) + '">' + (window.GBIcons ? window.GBIcons.html("message", 14) : "💬") + "</button>" +
@@ -223,6 +241,12 @@
         });
       });
     }
+
+    Array.from(board.querySelectorAll("[data-color-key]")).forEach(function (button) {
+      button.addEventListener("click", function () {
+        window.GBNotes.recolor(button.dataset.colorKey);
+      });
+    });
 
     Array.from(board.querySelectorAll("[data-pin-key]")).forEach(function (btn) {
       btn.addEventListener("click", function (event) {

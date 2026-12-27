@@ -20,10 +20,11 @@
     htmx.trigger("#monitoring-content", "refresh");
   }
 
-  function refreshMonitoring() {
+  function refreshMonitoring(evt) {
     htmx.trigger("#monitoring-content", "refresh");
 
-    const btn = event.currentTarget;
+    const btn = evt && evt.currentTarget;
+    if (!btn) return;
     btn.classList.add("active");
     setTimeout(() => btn.classList.remove("active"), 500);
   }
@@ -143,7 +144,7 @@
 
     if (e.key === "r" && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (typeof htmx !== "undefined") {
-        htmx.trigger(document.body, "htmx:load");
+        htmx.trigger("#monitoring-content", "refresh");
       }
     }
     if (e.key === "v" && !e.ctrlKey && !e.metaKey && !e.altKey) {

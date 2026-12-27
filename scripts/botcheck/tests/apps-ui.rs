@@ -237,6 +237,8 @@ mod canvas_delete;
 mod chat_delivery;
 #[path = "regressions/apps-ui/chat_send_return.rs"]
 mod chat_send_return;
+#[path = "regressions/apps-ui/chat_suggestions.rs"]
+mod chat_suggestions;
 #[path = "regressions/apps-ui/command_schemas.rs"]
 mod command_schemas;
 #[path = "regressions/apps-ui/commercial_scope.rs"]

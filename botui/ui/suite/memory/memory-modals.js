@@ -69,7 +69,7 @@ async function exportMemories() {
         document.body.appendChild(link);
         link.click();
         link.remove();
-        URL.revokeObjectURL(url);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
     } catch (err) {
         memSetState(memT("memory-export-failed", "Export failed: {error}", { error: err.message }), true);
     }

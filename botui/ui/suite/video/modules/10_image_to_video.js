@@ -27,6 +27,7 @@
   let historyItems = [];
   let historyOffset = 0;
   let historyHasMore = false;
+  let historyRequestSeq = 0;
   const jobStorageKey = "gb-video-image-to-video-job";
 
   const t = (key, fallback) => (window.gbT ? window.gbT(key, fallback) : fallback);
@@ -119,21 +120,37 @@
 
   async function loadHistory(reset) {
     if (!historyList) return;
-    if (reset) { historyOffset = 0; historyItems = []; }
+    const request = ++historyRequestSeq;
+    if (reset) {
+      historyOffset = 0;
+      historyItems = [];
+      historyHasMore = false;
+      if (historyMore) historyMore.hidden = true;
+    }
     historySay(t("video-image-to-video-history-loading", "Loading recent clips…"));
     try {
       const response = await fetch("/api/video/image-to-video?limit=20&offset=" + historyOffset, { credentials: "include" });
       if (!response.ok) throw new Error(String(response.status));
       const payload = await response.json();
-      const items = Array.isArray(payload) ? payload : (payload.items || []);
+      if (request !== historyRequestSeq) return;
+      const items = Array.isArray(payload) ? payload :
+        (payload && Array.isArray(payload.items) ? payload.items : []);
       const known = new Set(historyItems.map((item) => String(item.export_id)));
-      items.forEach((item) => { if (!known.has(String(item.export_id))) historyItems.push(item); });
+      items.forEach((item) => {
+        if (!item || typeof item !== "object" || Array.isArray(item) ||
+            typeof item.export_id !== "string" || !item.export_id.trim()) return;
+        if (!known.has(item.export_id)) {
+          historyItems.push(item);
+          known.add(item.export_id);
+        }
+      });
       historyOffset += items.length;
       historyHasMore = Boolean(payload.has_more);
       if (historyMore) historyMore.hidden = !historyHasMore;
       historySay("");
       renderHistory();
     } catch (err) {
+      if (request !== historyRequestSeq) return;
       historySay(t("video-image-to-video-history-error", "Could not load recent clips. Try again."));
     }
   }

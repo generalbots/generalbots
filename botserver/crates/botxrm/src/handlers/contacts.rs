@@ -17,7 +17,7 @@ use crate::CrateState;
 
 #[path = "contact_identity.rs"]
 mod contact_identity;
-use contact_identity::{find_person, ContactDedupe};
+use contact_identity::{find_person, normalized_email, ContactDedupe};
 pub use contact_identity::CreateContactQuery;
 
 fn db_err<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
@@ -39,12 +39,7 @@ pub async fn create_contact(
     let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
     let branch_id = workspace.branch_id;
 
-    let email = req
-        .email
-        .as_deref()
-        .map(str::trim)
-        .filter(|e| !e.is_empty())
-        .map(|e| e.to_lowercase());
+    let email = normalized_email(req.email.as_deref());
     // #1441: retain the existing XRM email rule for callers that depend on it.
     // #4082: People explicitly asks to distinguish people using one mailbox.
     let existing = match query.dedupe {
@@ -95,7 +90,7 @@ pub async fn create_contact(
         branch_id,
         first_name: req.first_name,
         last_name: req.last_name,
-        email: req.email,
+        email,
         phone: req.phone,
         mobile: req.mobile,
         company: req.company,

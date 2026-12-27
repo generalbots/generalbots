@@ -32,6 +32,10 @@ pub struct EmailCampaignPayload {
     pub recipient_id: Option<Uuid>,
 }
 
+fn header_field_is_single_line(value: &str) -> bool {
+    !value.contains('\r') && !value.contains('\n')
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EmailSendResult {
     pub success: bool,

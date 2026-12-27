@@ -127,16 +127,17 @@
 
   async function fetchPreviews(ids, cache) {
     if (!ids.length) return;
-    try {
-      var requested = new Set(ids);
-      var rows = await postJson("/api/files/trash/preview", { ids: ids });
-      if (!Array.isArray(rows)) return;
-      rows.forEach(function (row) {
-        if (row && requested.has(row.id)) cache[row.id] = row;
-      });
-    } catch (err) {
-      console.debug("[recycle] restore preview unavailable", err);
-    }
+    var requested = new Set(ids);
+    var rows = await postJson("/api/files/trash/preview", { ids: ids });
+    if (!Array.isArray(rows)) throw new Error("Invalid preview");
+    rows.forEach(function (row) {
+      if (row && requested.has(row.id) && typeof row.conflict === "boolean" &&
+          typeof row.destination === "string" && row.destination) {
+        requested.delete(row.id);
+        cache[row.id] = row;
+      }
+    });
+    if (requested.size) throw new Error("Incomplete preview");
   }
 
   async function listTrash() {
@@ -146,7 +147,11 @@
       cache: "no-store",
       redirect: "error"
     });
-    if (!response.ok) throw new Error("HTTP " + response.status);
+    if (!response.ok) {
+      var error = new Error("HTTP " + response.status);
+      error.status = response.status;
+      throw error;
+    }
     return response.json();
   }
 

@@ -53,6 +53,9 @@
     if (FREQUENCIES.indexOf(p.frequency) < 0) {
       errors.push({ key: "sheet-rpt-policy-frequency-invalid", fallback: "Choose daily, weekly or monthly." });
     }
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(p.timeOfDay || ""))) {
+      errors.push({ key: "sheet-rpt-policy-time-invalid", fallback: "Enter a valid local time (HH:MM)." });
+    }
     var list = recipients(p.recipientList);
     if (!list.length || list.some(function (mail) { return !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(mail); })) {
       errors.push({ key: "sheet-rpt-policy-recipients-invalid", fallback: "Enter at least one valid email address." });
@@ -63,9 +66,11 @@
   function nextRun(policy, from) {
     var p = policy || {};
     var now = from instanceof Date ? from : new Date(from);
-    if (Number.isNaN(now.getTime()) || FREQUENCIES.indexOf(p.frequency) < 0) return null;
+    var runTime = String(p.timeOfDay || "09:00").split(":");
+    if (Number.isNaN(now.getTime()) || FREQUENCIES.indexOf(p.frequency) < 0
+      || runTime.length !== 2 || !/^([01]\d|2[0-3])$/.test(runTime[0]) || !/^[0-5]\d$/.test(runTime[1])) return null;
     var date = new Date(now.getTime());
-    date.setHours(7, 0, 0, 0);
+    date.setHours(Number(runTime[0]), Number(runTime[1]), 0, 0);
     if (p.frequency === "daily") {
       if (date.getTime() <= now.getTime()) date.setDate(date.getDate() + 1);
       return date;
@@ -225,6 +230,7 @@
       frequency: fields.frequency,
       dayOfWeek: Number(fields.dayOfWeek),
       dayOfMonth: Number(fields.dayOfMonth),
+      timeOfDay: String(fields.timeOfDay || "09:00"),
       recipientList: recipients(fields.recipientList).join(", "),
       enabled: Boolean(fields.enabled),
       ownerId: String(fields.ownerId || "").trim().slice(0, 120),
@@ -285,6 +291,8 @@
     FREQUENCIES.forEach(function (value) {
       inputs.frequency.appendChild(option(value, "sheet-rpt-freq-" + value, value));
     });
+    inputs.timeOfDay = text("sheet-rpt-sched-time-ph", "09:00", "time");
+    inputs.timeOfDay.value = "09:00";
     inputs.dayOfWeek = C.element("select", "ss-rpt-input");
     DAYS.forEach(function (value) {
       inputs.dayOfWeek.appendChild(option(String(value), DAY_KEYS[value], DAY_FALLBACKS[value]));
@@ -310,6 +318,7 @@
     row("sheet-rpt-sched-range", "Source range", inputs.sourceRange);
     row("sheet-rpt-sched-format", "Format", inputs.format);
     row("sheet-rpt-sched-frequency", "Frequency", inputs.frequency);
+    row("sheet-rpt-sched-time", "Local run time", inputs.timeOfDay);
     row("sheet-rpt-sched-day", "Weekday", inputs.dayOfWeek);
     row("sheet-rpt-sched-dom", "Day of month", inputs.dayOfMonth);
     row("sheet-rpt-sched-recipients", "Recipients", inputs.recipientList);
@@ -324,6 +333,7 @@
         sourceRange: inputs.sourceRange.value,
         format: inputs.format.value,
         frequency: inputs.frequency.value,
+        timeOfDay: inputs.timeOfDay.value,
         dayOfWeek: inputs.dayOfWeek.value,
         dayOfMonth: inputs.dayOfMonth.value,
         recipientList: inputs.recipientList.value,
@@ -345,6 +355,7 @@
       inputs.dayOfMonth.disabled = inputs.frequency.value !== "monthly";
       var when = nextRun({
         frequency: inputs.frequency.value,
+        timeOfDay: inputs.timeOfDay.value,
         dayOfWeek: inputs.dayOfWeek.value,
         dayOfMonth: inputs.dayOfMonth.value,
       }, new Date());
@@ -356,7 +367,7 @@
         ? window.gbFormatDateTime(when) : when.toLocaleString();
       preview.textContent = t("sheet-rpt-sched-next", "Next run (local preview): {when}", { when: local });
     }
-    [inputs.frequency, inputs.dayOfWeek, inputs.dayOfMonth, inputs.enabled].forEach(function (control) {
+    [inputs.frequency, inputs.timeOfDay, inputs.dayOfWeek, inputs.dayOfMonth, inputs.enabled].forEach(function (control) {
       control.addEventListener("change", updatePreview);
     });
     updatePreview();

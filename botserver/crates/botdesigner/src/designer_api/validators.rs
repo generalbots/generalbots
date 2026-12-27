@@ -125,3 +125,32 @@ pub fn validate_basic_code(code: &str) -> ValidationResult {
         warnings,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::validate_basic_code;
+
+    #[test]
+    fn exporter_for_each_loop_passes_validation() {
+        let result = validate_basic_code("FOR EACH item IN items\nTALK item\nNEXT item\n");
+        assert!(result.valid, "errors: {:?}", result.errors);
+    }
+
+    #[test]
+    fn malformed_for_each_header_reports_missing_in() {
+        let result = validate_basic_code("FOR EACH item items\nNEXT item\n");
+        assert!(!result.valid);
+        assert!(result.errors.iter().any(|error| {
+            error.message == "FOR EACH statement missing IN keyword"
+        }));
+    }
+
+    #[test]
+    fn numeric_for_loop_still_requires_to() {
+        let result = validate_basic_code("FOR item = 1\nNEXT item\n");
+        assert!(!result.valid);
+        assert!(result.errors.iter().any(|error| {
+            error.message == "FOR statement missing TO keyword"
+        }));
+    }
+}

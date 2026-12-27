@@ -93,6 +93,15 @@ fn require_caller(
     user: &AuthenticatedUser,
 ) -> Result<Caller, (StatusCode, String)> {
     if user.is_authenticated() && user.user_id != Uuid::nil() {
+        // The middleware's authenticated identity does not carry a branch
+        // field. Recover it only from a verified bearer token that resolves to
+        // the same user and organization; otherwise branch-shared rows must
+        // stay invisible to this request.
+        let branch_id = caller_from_headers(headers)
+            .filter(|caller| {
+                caller.user_id == user.user_id && caller.org_id == user.organization_id
+            })
+            .and_then(|caller| caller.branch_id);
         return Ok(Caller {
             user_id: user.user_id,
             org_id: user.organization_id.or_else(|| org_from_request(headers)),

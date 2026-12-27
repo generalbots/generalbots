@@ -113,6 +113,15 @@ fn markdown_ordered_list_uses_the_text_after_the_marker() {
 }
 
 #[test]
+fn markdown_switches_between_ordered_and_unordered_lists_with_matching_tags() {
+    let html = markdown_to_html("- bullet\n1. numbered\n- final bullet");
+    assert_eq!(
+        html,
+        "<ul><li>bullet</li></ul><ol><li>numbered</li></ol><ul><li>final bullet</li></ul>"
+    );
+}
+
+#[test]
 fn markdown_blank_line_closes_a_list() {
     let html = markdown_to_html("- a\n\nparagraph");
     assert!(html.contains("</ul><br><p>paragraph</p>"));

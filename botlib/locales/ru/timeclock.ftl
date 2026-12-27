@@ -22,6 +22,7 @@ timeclock-loading-panel = Загрузка панели...
 
 # semantic i18n key (#2542)
 timeclock-employee-placeholder = УРЛР для работников
+timeclock-employee-selection-invalid = Выберите сотрудника или введите допустимый идентификатор сотрудника.
 
 # -----------------------------------------------------------------------------
 # #2328 — loading / empty / error state copy

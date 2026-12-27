@@ -20,7 +20,7 @@ async function addDependency(taskId) {
     try {
         const resp = await fetch(`/api/tasks/${taskId}/dependencies`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: projectCsrfHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify(projectMutationBody({
                 predecessor_id: predecessorId,
                 dependency_type: dependencyType,

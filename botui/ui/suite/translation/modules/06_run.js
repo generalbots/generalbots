@@ -135,6 +135,10 @@
           return;
         }
         buffer += decoder.decode(chunk.value, { stream: true });
+        // EventSource streams may use CRLF line endings. Normalize the whole
+        // buffer so a CR and LF split across reader chunks still form a frame
+        // separator before we look for the next event.
+        buffer = buffer.replace(/\r\n/g, "\n");
         var split = buffer.indexOf("\n\n");
         while (split !== -1) {
           handle(buffer.slice(0, split));
@@ -240,7 +244,11 @@
   }
 
   function csvCell(value) {
-    return '"' + String(value == null ? "" : value).replace(/"/g, '""') + '"';
+    var text = String(value == null ? "" : value);
+    // Translation sources and targets are user-controlled. Keep spreadsheet
+    // apps from evaluating a cell as a formula when an exported CSV is opened.
+    if (/^[\s\uFEFF]*[=+\-@]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
   }
 
   function visibleTargets() {

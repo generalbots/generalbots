@@ -214,10 +214,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       resultsTitle.textContent = tabLabel(state.runTab || state.tab) + " · " + t("vision-results", "Results");
     }
     var codes = data && Array.isArray(data.barcodes) ? data.barcodes : [];
-    var html = '<div class="barcode-results" role="list" aria-label="Detected codes">';
+    var html = '<div class="barcode-results" role="list" aria-label="' +
+      escapeHtml(t("vision-barcode-list-label", "Detected codes")) + '">';
     if (!codes.length) {
       html += '<p class="empty-state" role="status">' +
-        escapeHtml(data && data.error ? data.error : "No barcode found in image") + "</p>";
+        escapeHtml(data && data.error ? data.error :
+          t("vision-barcode-empty", "No barcode found in image")) + "</p>";
     }
     codes.forEach(function (code, index) {
       var value = code && code.data != null ? String(code.data) : "";

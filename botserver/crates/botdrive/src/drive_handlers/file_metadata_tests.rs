@@ -136,6 +136,15 @@ fn truncated_and_corrupt_inputs_return_explicit_statuses() {
 }
 
 #[test]
+fn truncated_png_metadata_does_not_read_past_the_buffer() {
+    let mut png_prefix = b"\x89PNG\r\n\x1a\n".to_vec();
+    png_prefix.resize(25, 0);
+    let meta = extract_file_metadata("truncated.png", &png_prefix);
+    assert_eq!(meta["format"]["id"], "png");
+    assert!(meta["facts"]["image"]["colorSpace"].is_null());
+}
+
+#[test]
 fn unknown_binary_extension_receives_not_catalogued_metadata_card() {
     let meta = extract_file_metadata("payload.zzz", &[0x00, 0x01, 0x02, 0xff, 0xfe, 0x7f]);
     assert_eq!(meta["status_code"], "metadata-not-catalogued");

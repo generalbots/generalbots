@@ -162,9 +162,10 @@
             <label data-i18n="campaign-wizard-channels">Channels</label>
             <div class="studio-publish-channels">
                 <label class="studio-check"><input type="checkbox" data-publish-channel="email"><span data-i18n="campaigns-email-filter"> 📧 Email</span></label>
-                <label class="studio-check"><input type="checkbox" data-publish-channel="whatsapp"> <span data-icon="message" aria-hidden="true"></span> WhatsApp</label>
+                <label class="studio-check"><input type="checkbox" data-publish-channel="whatsapp"> <span data-icon="message" aria-hidden="true"></span> <span data-i18n="campaigns-whatsapp-business">WhatsApp Business</span></label>
                 <label class="studio-check"><input type="checkbox" data-publish-channel="instagram"><span data-i18n="campaigns-instagram-feed-post"> 📸 Instagram (feed post)</span></label>
             </div>
+            <p class="studio-ai-channel-hint" data-i18n="campaigns-whatsapp-channels-unsupported">WhatsApp Business messages use the selected campaign recipient list and configured transport. WhatsApp Channels publishing is not supported.</p>
         </div>
         <div class="studio-ai-status" id="studio-publish-status" style="display:none;" role="status" aria-live="polite" aria-atomic="true" data-i18n="campaigns-publishing">Publishing…</div>
         <label class="studio-check studio-publish-live"><input type="checkbox" id="studio-publish-live-ack"> <span data-i18n="campaigns-live-ack">This is a live delivery, not a test send.</span></label>

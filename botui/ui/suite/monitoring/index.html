@@ -71,7 +71,7 @@
 <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
 </svg>
 <span data-i18n="monitoring-nav-alerts">Alerts</span>
-<span class="alert-badge" id="alert-count" hx-get="/api/monitoring/alerts/count" hx-trigger="load, every 30s" hx-swap="innerHTML" >0</span >
+<span class="alert-badge" id="alert-count" role="status" aria-live="polite" data-i18n="monitoring-loading" hx-get="/api/monitoring/alerts/count" hx-trigger="load, every 30s" hx-swap="innerHTML" >Loading...</span >
 </a>
 <a href="#health" class="nav-item" hx-get="/api/monitoring/health" hx-target="#monitoring-content" hx-swap="innerHTML" hx-push-url="false" onclick="setActiveNav(this)" >
 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" >
@@ -106,7 +106,7 @@
 <option value="30d" data-i18n="monitoring-range-30d">Last 30 days</option>
 </select>
 </div>
-<button class="toolbar-btn" onclick="refreshMonitoring()" data-i18n-title="monitoring-refresh" data-i18n-aria-label="monitoring-refresh">
+<button class="toolbar-btn" onclick="refreshMonitoring(event)" data-i18n-title="monitoring-refresh" data-i18n-aria-label="monitoring-refresh">
 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" >
 <polyline points="23 4 23 10 17 10"></polyline>
 <polyline points="1 20 1 14 7 14"></polyline>
@@ -135,7 +135,7 @@
 </a>
 </div>
 </div>
-<div class="monitoring-content" id="monitoring-content" hx-get="/api/monitoring/dashboard" hx-trigger="load" hx-swap="innerHTML" >
+<div class="monitoring-content" id="monitoring-content" hx-get="/api/monitoring/dashboard" hx-trigger="load, refresh" hx-swap="innerHTML" >
 <!-- Dashboard content loaded via HTMX -->
 <div class="loading-state">
 <div class="spinner"></div>

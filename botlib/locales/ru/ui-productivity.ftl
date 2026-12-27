@@ -608,6 +608,7 @@ tasks-capacity-unassigned = {count} неназначенных задач(и)
 tasks-capacity-unassigned-hours = {hours} неназначенных часов
 tasks-capacity-candidates = Другие люди
 tasks-capacity-candidate = {free} свободно, {over} сверх
+tasks-actual-hours = Затраченное время (часы)
 tasks-capacity-estimate = Оценка (часы)
 tasks-capacity-estimate-placeholder = напр. 6
 tasks-capacity-span = Период предпросмотра

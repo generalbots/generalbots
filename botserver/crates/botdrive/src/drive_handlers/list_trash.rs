@@ -40,7 +40,7 @@ pub async fn list_trash(
             Ok(rows) => rows,
             Err(e) => {
                 log::warn!("Failed to list trash items: {:?}", e);
-                Vec::new()
+                return Err(err(StatusCode::INTERNAL_SERVER_ERROR, "Could not list trash items."));
             }
         };
 
@@ -60,7 +60,7 @@ pub async fn list_trash(
             .collect();
         return Ok(Json(items));
     }
-    Ok(Json(vec![]))
+    Err(err(StatusCode::SERVICE_UNAVAILABLE, "Trash is unavailable."))
 }
 pub async fn trash_file(
     State(state): State<Arc<AppState>>,

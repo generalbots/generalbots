@@ -259,6 +259,19 @@ pub async fn delete_note(
     Ok(Json(json!({ "ok": true })))
 }
 
+fn validate_color(color: &str) -> Result<(), NoteError> {
+    if color.len() == 7
+        && color.starts_with('#')
+        && color[1..].bytes().all(|b| b.is_ascii_hexdigit())
+    {
+        return Ok(());
+    }
+    Err((
+        StatusCode::BAD_REQUEST,
+        Json(json!({"code": "notes_invalid_color"})),
+    ))
+}
+
 pub fn configure_notes_routes() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/notes", get(list_notes).post(create_note))

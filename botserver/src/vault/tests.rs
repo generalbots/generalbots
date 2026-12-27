@@ -75,7 +75,7 @@ fn metadata_and_tags_are_normalized() {
     );
     assert!(normalize_tags(None).is_empty());
     assert_eq!(
-        normalize_tags(Some(vec![" one ".into(), "".into(), "two".into()])),
+        normalize_tags(Some(vec![" one ".into(), "".into(), "two".into(), "one".into()])),
         vec![Some("one".to_string()), Some("two".to_string())]
     );
     assert_eq!(

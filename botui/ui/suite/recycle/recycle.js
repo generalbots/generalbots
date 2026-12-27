@@ -79,16 +79,25 @@
     previews = Object.create(null);
   }
 
+  function denied(error) {
+    return error && (error.status === 401 || error.status === 403);
+  }
+
+  function accessMessage() {
+    return t("error-permission-denied", "You don't have permission to perform this action.");
+  }
+
   function showLoadFailure(error) {
+    var message = denied(error) ? accessMessage() : t("recycle-load-failed", "Could not load trash.");
     var list = document.getElementById("recycleList");
     clearPending();
     invalidateItems();
     setEmptyDisabled(true);
     if (list) {
       list.innerHTML =
-        '<div class="recycle-empty">' + escapeHtml(t("recycle-load-failed", "Could not load trash.")) + "</div>";
+        '<div class="recycle-empty">' + escapeHtml(message) + "</div>";
     }
-    setStatus(t("recycle-load-failed", "Could not load trash."), [
+    setStatus(message, [
       { label: t("recycle-retry-load", "Retry"), run: load },
     ]);
     if (error && error.message) console.debug("[recycle] load failed", error.message);
@@ -111,9 +120,20 @@
     });
   }
 
+  function previewFailure(error) {
+    setStatus(denied(error) ? accessMessage() :
+      t("recycle-preview-failed", "Could not check the restore destination. Refresh and try again."),
+      [{ label: t("recycle-retry-load", "Retry"), run: load }]);
+  }
+
   async function loadPreviews(ids) {
     var cache = previews;
-    await helpers.fetchPreviews(ids, cache);
+    try {
+      await helpers.fetchPreviews(ids, cache);
+    } catch (error) {
+      if (cache === previews && !pending && !running) previewFailure(error);
+      return;
+    }
     if (cache === previews) updatePreviewDom();
   }
 
@@ -152,8 +172,9 @@
   }
 
   async function ensurePreview(id) {
-    var cache = previews;
-    if (!cache[id]) await helpers.fetchPreviews([id], cache);
+    // Another Drive edit may have occupied this path since listing.
+    var cache = Object.create(null);
+    await helpers.fetchPreviews([id], cache);
     return cache[id] || null;
   }
 
@@ -188,6 +209,8 @@
         if (seq !== loadSeq || running || pending || !mounted?.isConnected) return;
         if (ok) doRestore(id, button);
       });
+    }).catch(function (error) {
+      if (seq === loadSeq && !running && !pending && mounted?.isConnected) previewFailure(error);
     });
   }
 
@@ -195,14 +218,16 @@
     var seq = loadSeq;
     if (button) button.disabled = true;
     postJson("/api/files/trash/restore", { id: id })
-      .then(function () {
+      .then(function (result) {
         if (seq !== loadSeq) return;
+        if (!result || result.success !== true) throw new Error("Restore not acknowledged");
         toast("recycle-restored", "File restored.", "success");
         load();
       })
       .catch(function (err) {
         if (seq !== loadSeq) return;
-        toast("recycle-restore-failed", (err && err.message) || t("recycle-restore-failed", "Restore failed."), "error");
+        setStatus(denied(err) ? accessMessage() : t("recycle-restore-failed", "Restore failed."),
+          [{ label: t("recycle-retry-load", "Retry"), run: load }]);
       })
       .then(function () {
         if (button) button.disabled = false;
@@ -381,10 +406,17 @@
       progress();
       postJson("/api/files/trash/empty", { ids: [ids[index]] })
         .then(function (result) {
-          if (result && result.emptied) removed += result.emptied;
-          if (result && result.failed) failures.push(ids[index]);
+          if (result && result.success === true && result.emptied === 1 && !result.failed) removed++;
+          else failures.push(ids[index]);
         })
-        .catch(function () {
+        .catch(function (error) {
+          if (seq !== loadSeq) return;
+          if (denied(error)) {
+            running = false;
+            ++loadSeq;
+            showLoadFailure(error);
+            return;
+          }
           failures.push(ids[index]);
         })
         .then(function () {

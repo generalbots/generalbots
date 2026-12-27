@@ -150,7 +150,7 @@
   /* Drops references that no longer exist in the supplied listing. Used by
    * explicit album recovery actions only — a refresh keeps the selection. */
   function retain(files) {
-    if (!Array.isArray(files) || !files.length) return 0;
+    if (!Array.isArray(files)) return 0;
     var alive = new Set(files.map(idOf));
     var removed = 0;
     Array.from(refs.keys()).forEach(function (id) {
@@ -158,6 +158,7 @@
       refs.delete(id);
       removed += 1;
     });
+    if (anchor && !alive.has(anchor)) anchor = "";
     if (removed) emit("removed", null);
     return removed;
   }

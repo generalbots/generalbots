@@ -12,6 +12,10 @@
     var saveChain = Promise.resolve();
     var pageRequestSeq = 0;
 
+    function normalizedPageTitle(value) {
+        return String(value == null ? "" : value).trim() || wsT("workspace-untitled", "Untitled");
+    }
+
     function status(text) {
         var host = document.getElementById("page-save-status");
         if (!host) return;
@@ -91,6 +95,15 @@
         return block.url || block.src || "";
     }
 
+    function safeBlockLinkUrl(value) {
+        var url = String(value || "").trim();
+        if (!url) return "";
+        if (/^https?:\/\//i.test(url) || url.charAt(0) === "/" || url.indexOf("./") === 0 || url.indexOf("../") === 0) {
+            return url;
+        }
+        return /^[a-z][a-z0-9+.-]*:/i.test(url) ? "" : url;
+    }
+
     function blockNode(block, index) {
         var type = blockType(block);
         var item = document.createElement("div");
@@ -115,8 +128,14 @@
             return item;
         }
         if (type === "file" || type === "embed" || type === "bookmark") {
+            var safeUrl = safeBlockLinkUrl(url);
+            if (!safeUrl) {
+                item.textContent = caption || url || wsT("workspace-media-alt", "Media");
+                item.setAttribute("data-block-opaque", "1");
+                return item;
+            }
             var link = document.createElement("a");
-            link.href = url;
+            link.href = safeUrl;
             link.target = "_blank";
             link.rel = "noopener noreferrer";
             link.textContent = caption || url || wsT("workspace-media-alt", "Media");
@@ -277,6 +296,43 @@
         });
     }
 
+    // #4542 — show the user's role-visible, enabled app shortcuts while no
+    // Workspace page is selected. The launcher registry remains authoritative
+    // for preview/admin visibility, so this list cannot reveal hidden apps.
+    function renderWorkspacePinnedApps() {
+        var section = document.getElementById("workspace-pinned-apps-section");
+        var grid = document.getElementById("workspace-pinned-apps-grid");
+        var launcher = window.GBSidebarApps;
+        if (!section || !grid || !launcher || typeof launcher.railApps !== "function" ||
+            typeof window.openDeepLink !== "function") return;
+
+        var pinnedIds = ["xrm", "people", "campaigns", "products", "tasks", "project", "plan", "docs", "research", "mail", "calendar", "settings"];
+        var preferences = window.GBLauncherAppsPrefs;
+        var visible = launcher.railApps().filter(function (app) {
+            return pinnedIds.indexOf(app.id) !== -1 && !app.unavailable_reason &&
+                (!preferences || preferences.isEnabled(app.id));
+        });
+        grid.innerHTML = "";
+        section.hidden = visible.length === 0;
+        visible.forEach(function (app) {
+            var button = document.createElement("button");
+            button.type = "button";
+            button.className = "btn-secondary workspace-pinned-app";
+            button.textContent = app.title || app.id;
+            button.addEventListener("click", function () {
+                window.openDeepLink(app.id, {});
+            });
+            grid.appendChild(button);
+        });
+    }
+
+    function setWorkspaceHomeVisible(visible) {
+        var home = document.getElementById("empty-state");
+        var pageContent = document.getElementById("page-content");
+        if (home) home.classList.toggle("hidden", !visible);
+        if (pageContent) pageContent.classList.toggle("hidden", visible);
+    }
+
     function setEditorBusy(busy) {
         var content = document.getElementById("page-content");
         var title = document.getElementById("page-title");
@@ -325,6 +381,7 @@
             if (ticket !== pageRequestSeq) return;
             currentPageId = pageId;
             setActivePage(pageId);
+            setWorkspaceHomeVisible(false);
             var title = document.getElementById("page-title");
             if (title) {
                 title.value = page.title || wsT("workspace-untitled", "Untitled");
@@ -339,6 +396,7 @@
             if (ticket !== pageRequestSeq) return;
             currentPageId = previousPageId;
             setActivePage(previousPageId);
+            setWorkspaceHomeVisible(!previousPageId);
             setEditorBusy(false);
             status(
                 error && error.status === 403
@@ -446,6 +504,8 @@
     });
 
     function initWorkspace() {
+        renderWorkspacePinnedApps();
+        setWorkspaceHomeVisible(!currentPageId);
         var title = document.getElementById("page-title");
         if (title) {
             title.addEventListener("blur", function () {
@@ -568,6 +628,7 @@
             if (e.target && e.target.id === "page-tree" && !currentPageId) {
                 var first = e.target.querySelector(".page-title[data-page-id]");
                 if (first) openWorkspacePage(first.dataset.pageId);
+                else setWorkspaceHomeVisible(true);
             }
         });
     }

@@ -12,8 +12,13 @@ use bottimeclock::handlers as timeclock;
 
 /// Branch resolved from the same tenant claims the punch handlers use, so
 /// dashboard/today/records/overtime reads and form writes share one scope.
-fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
+fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
+    botcore::shared::tenant::branch_from_claims(headers).ok_or_else(|| {
+        (
+            StatusCode::FORBIDDEN,
+            "A verified branch claim is required for Timeclock access".to_string(),
+        )
+    })
 }
 
 pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
@@ -49,7 +54,7 @@ async fn dashboard(headers: HeaderMap, Query(q): Query<PunchQuery>) -> Result<Ht
 }
 
 async fn today(headers: HeaderMap, Query(q): Query<PunchQuery>) -> Result<Html<String>, (StatusCode, String)> {
-    let branch = resolve_branch(&headers);
+    let branch = resolve_branch(&headers)?;
     match today_markup(&q, branch) {
         Ok(html) => Ok(Html(html)),
         Err((_, e)) => Ok(Html(err_fragment(&format!("timeline: {e}")))),

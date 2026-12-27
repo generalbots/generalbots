@@ -34,6 +34,7 @@ attendant-uploading = Enviando...
 attendant-attach-error = Falha no envio
 attendant-emoji-search = Buscar emoji...
 meet-record-title = Gravar Reunião
+meet-record-stop = Parar gravação
 meet-recordings = Gravações
 meet-recordings-empty = Nenhuma gravação ainda
 meet-recording-join-first = Entre em uma reunião para gravar
@@ -140,6 +141,7 @@ player-toggle-playlist = Alternar painel de playlist
 
 # semantic i18n key (#2542)
 vdi-placeholder-quick-connect = host:porta (ex.: 10.0.0.1:5900)
+vdi-quick-connect-target-invalid = Use a porta 3389 para RDP ou 5900–5999 para VNC.
 vdi-placeholder-host = 10.0.0.1
 # semantic i18n key (#2542)
 billing-quote-name-placeholder = ex.: Proposta de licença de software do 1º trimestre
@@ -407,3 +409,5 @@ player-help-denied = Esta mídia não está mais na sua biblioteca.
 player-queue-now-viewing = Visualizando: {name}
 player-text-too-large = Este arquivo de texto é grande demais para pré-visualizar. Baixe-o para abrir.
 player-text-invalid-utf8 = Este arquivo de texto não está em UTF-8 válido. Baixe-o para abrir.
+
+player-document-preview = Prévia do documento

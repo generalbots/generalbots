@@ -367,6 +367,7 @@
   }
 
   window.processImport = processImport;
+  M.parseCsv = parseCsv;
   M.importPreview = previewImport;
   M.classifyImport = classifyRows;
 })(window, document);

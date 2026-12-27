@@ -99,9 +99,9 @@ pub(crate) fn invoice_status_allows_posting(status: &str) -> bool {
 }
 
 pub(crate) fn payment_status_is_settled(status: &str) -> bool {
-    !matches!(
+    matches!(
         status.trim().to_ascii_lowercase().as_str(),
-        "failed" | "refunded" | "reversed" | "void" | "voided" | "cancelled" | "canceled"
+        "completed" | "paid" | "succeeded"
     )
 }
 
@@ -179,4 +179,28 @@ pub(crate) fn advisory_lock(
         .bind::<diesel::sql_types::Text, _>(key)
         .execute(conn)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::payment_status_is_settled;
+
+    #[test]
+    fn only_successful_payment_states_count_as_settled() {
+        for status in ["completed", "paid", "succeeded"] {
+            assert!(payment_status_is_settled(status), "{status}");
+        }
+        for status in [
+            "pending",
+            "processing",
+            "failed",
+            "refunded",
+            "reversed",
+            "voided",
+            "unknown",
+            "",
+        ] {
+            assert!(!payment_status_is_settled(status), "{status}");
+        }
+    }
 }

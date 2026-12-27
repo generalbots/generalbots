@@ -118,7 +118,10 @@
     fetch(`/api/goals/objectives/${encodeURIComponent(objective.id)}/key-results`, {
       headers: { Accept: "application/json" },
     })
-      .then(function (response) { return response.ok ? response.json() : []; })
+      .then(function (response) {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.json();
+      })
       .then(function (rows) { open(Array.isArray(rows) ? rows : (rows.key_results || [])); })
       .catch(function (error) {
         console.error("goals check-in lookup failed", error);

@@ -2,6 +2,7 @@
 
 (function () {
   if (window.GBTimer) return;
+  var store = window.GBTimerStorage(t);
   var STORAGE_KEY = "gb-timer-state-v1";
   var ROUTINES_KEY = "gb-timer-routines-v1";
   var NOTIFY_KEY = "gb-timer-notify-chat";
@@ -51,14 +52,14 @@
   }
   function loadState() {
     try {
-      var raw = localStorage.getItem(STORAGE_KEY);
+      var raw = store.read(STORAGE_KEY);
       if (!raw) return null;
       return JSON.parse(raw);
     } catch (e) { return null; }
   }
   function loadRoutines() {
     try {
-      var raw = localStorage.getItem(ROUTINES_KEY);
+      var raw = store.routines(ROUTINES_KEY);
       var parsed = raw ? JSON.parse(raw) : [];
       if (!Array.isArray(parsed)) return [];
       return parsed.map(function (item) {
@@ -76,33 +77,24 @@
     } catch (e) { return []; }
   }
   function saveRoutines(next) {
-    try {
-      localStorage.setItem(ROUTINES_KEY, JSON.stringify(next));
-      routines = next;
-      return true;
-    } catch (error) {
-      routineStatus(error.name === "QuotaExceededError"
-        ? t("error-storage-full", "Storage quota exceeded.")
-        : t("error-storage-unavailable", "Storage service is unavailable."));
-      return false;
-    }
+    if (!store.write(ROUTINES_KEY, JSON.stringify(next), routineStatus)) return false;
+    routines = next;
+    return true;
   }
   function saveState() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        totalSeconds: totalSeconds,
-        remaining: running && endsAt ? Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)) : remaining,
-        running: running,
-        paused: paused,
-        endsAt: endsAt,
-        sessions: sessions,
-        modeMin: currentModeMin,
-        modeLabel: currentModeLabel,
-        modeType: currentModeType,
-        routineId: currentRoutineId,
-        transition: transition
-      }));
-    } catch (e) {   }
+    store.write(STORAGE_KEY, JSON.stringify({
+      totalSeconds: totalSeconds,
+      remaining: running && endsAt ? Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)) : remaining,
+      running: running,
+      paused: paused,
+      endsAt: endsAt,
+      sessions: sessions,
+      modeMin: currentModeMin,
+      modeLabel: currentModeLabel,
+      modeType: currentModeType,
+      routineId: currentRoutineId,
+      transition: transition
+    }));
   }
   function getLabelForMin(min) {
     var btn = document.querySelector('.timer-mode[data-min="' + String(min) + '"]');
@@ -511,11 +503,7 @@
     return typeof window.sendMessage === "function" && !!document.getElementById("messageInput");
   }
   function chatNotifyEnabled() {
-    try {
-      return localStorage.getItem(NOTIFY_KEY) === "true";
-    } catch (e) {
-      return false;
-    }
+    return store.read(NOTIFY_KEY) === "true";
   }
   function notifyBot(text) {
     var delivered = false;
@@ -539,6 +527,7 @@
       } catch (e) { log(e, "notifyBot"); }
       var attempts = 0, retry = setInterval(function () {
         attempts += 1;
+        if (!chatNotifyEnabled()) { clearInterval(retry); return; }
         if (chatComposerReady()) {
           clearInterval(retry);
           try { window.sendMessage(text); } catch (e) { log(e, "notifyBot"); }
@@ -565,10 +554,7 @@
     var text = transitionText(transition);
     if (window.GBToasts) window.GBToasts.show("Timer", text, "success");
     notifyBot(timerMessage(label, minutes));
-    var notifAllowed = typeof window.gbDesktopNotificationsEnabled === "function"
-      ? window.gbDesktopNotificationsEnabled()
-      : localStorage.getItem("gb-desktop-notifications") !== "false";
-    if (notifAllowed) {
+    if (store.notificationsEnabled()) {
       try { new Notification("Timer", { body: text }); } catch (e) { log(e, "completePhase"); }
     }
   }
@@ -610,7 +596,14 @@
     updateChrome();
     saveState();
   }
+  var onKey, onVisibility;
   function destroy() {
+    if (document.removeEventListener) {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("DOMContentLoaded", boot);
+    }
+    window.GBTimer = null;
     saveState();
     if (interval) { clearInterval(interval); interval = null; }
   }
@@ -739,7 +732,7 @@
       if (!pendingRequest) return;
       applyRequest(pendingRequest);
     });
-    document.addEventListener("keydown", function (event) {
+    document.addEventListener("keydown", onKey = function (event) {
       if (!pendingRequest) return;
       if (event.key !== "Escape" && event.key !== "Esc") return;
       if (typeof event.preventDefault === "function") event.preventDefault();
@@ -763,18 +756,17 @@
     if (notifyToggle) {
       notifyToggle.checked = chatNotifyEnabled();
       notifyToggle.addEventListener("change", function () {
-        try {
-          localStorage.setItem(NOTIFY_KEY, notifyToggle.checked ? "true" : "false");
-        } catch (e) { log(e, "timerNotifyChat"); }
+        if (!store.write(NOTIFY_KEY, notifyToggle.checked ? "true" : "false")) notifyToggle.checked = false;
       });
     }
+    store.notificationsEnabled();
     routines = loadRoutines();
     renderRoutines();
     restoreState();
     renderRoutines();
     updateChrome();
     // Reconcile a suspended tab that crossed the deadline on return.
-    document.addEventListener("visibilitychange", function () {
+    document.addEventListener("visibilitychange", onVisibility = function () {
       if (document.hidden) return;
       if (!running || !endsAt) return;
       var left = Math.ceil((endsAt - Date.now()) / 1000);

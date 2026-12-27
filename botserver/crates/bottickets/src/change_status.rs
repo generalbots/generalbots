@@ -2,12 +2,25 @@ use super::*;
 use crate::reply_policy::{normalize_client_request_id, scoped_ticket_comment_request, ticket_timestamps_for_comment};
 use diesel::OptionalExtension;
 
+fn normalized_ticket_status(raw: &str) -> Option<&'static str> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "open" => Some("open"),
+        "pending" => Some("pending"),
+        "resolved" => Some("resolved"),
+        "closed" => Some("closed"),
+        _ => None,
+    }
+}
+
 pub async fn change_status(
     State(state): State<Arc<TicketsState>>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(req): Json<ChangeStatusRequest>,
 ) -> Result<Json<SupportTicket>, (StatusCode, String)> {
+    let status = normalized_ticket_status(&req.status).ok_or_else(|| {
+        (StatusCode::BAD_REQUEST, "Unsupported ticket status".to_string())
+    })?;
     let mut conn = state.pool.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
@@ -47,6 +60,25 @@ pub async fn change_status(
     );
 
     get_ticket(State(state), headers, Path(id)).await
+}
+
+#[cfg(test)]
+mod status_validation_tests {
+    use super::normalized_ticket_status;
+
+    #[test]
+    fn only_supported_ticket_statuses_are_persisted() {
+        for status in ["open", "pending", "resolved", "closed"] {
+            assert_eq!(normalized_ticket_status(status), Some(status));
+        }
+        assert_eq!(normalized_ticket_status(" In Progress "), None);
+        assert_eq!(normalized_ticket_status("unknown"), None);
+    }
+
+    #[test]
+    fn status_normalization_returns_canonical_values() {
+        assert_eq!(normalized_ticket_status(" RESOLVED "), Some("resolved"));
+    }
 }
 pub async fn resolve_ticket(
     State(state): State<Arc<TicketsState>>,

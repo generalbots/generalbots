@@ -25,7 +25,8 @@
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(safeStr(value));
     if (!match) return null;
     const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12));
-    return Number.isNaN(date.getTime()) ? null : date;
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return null;
+    return date;
   }
 
   function calendarDayLabel(value, options) {
@@ -154,6 +155,16 @@
     persistCityToProfile(safeStr(city));
   }
 
+  function cityFromProfileHtml(html) {
+    try {
+      const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
+      const input = doc.querySelector('input[name="location"]');
+      return input && typeof input.value === "string" ? input.value.trim() : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
   function persistCityToProfile(city) {
     try {
       var token = "";
@@ -200,8 +211,7 @@
       })
         .then(function (r) { return r.ok ? r.text() : ""; })
         .then(function (html) {
-          var m = /name="location"[^>]*value="([^"]*)"/.exec(html || "");
-          done(m && m[1] ? m[1].trim() : "");
+          done(cityFromProfileHtml(html));
         })
         .catch(function (error) {
           debugLog("profile city restore failed", error);
@@ -256,7 +266,10 @@
       "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m" +
       "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=" + FORECAST_DAYS;
     return fetch(wxUrl)
-      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (!r.ok) throw new Error("weather provider " + r.status);
+        return r.json();
+      })
       .then(function (wx) { return mapForecast(wx, cityLabel, { lat: lat, lon: lon }); });
   }
 
@@ -293,6 +306,14 @@
     });
   }
 
+  function geocodeCity(city) {
+    const geoUrl = "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(city) + "&count=5&language=en&format=json";
+    return fetch(geoUrl).then(function (response) {
+      if (!response.ok) throw new Error("weather geocoding provider " + response.status);
+      return response.json();
+    });
+  }
+
   let discoverGeneration = 0;
   let lastData = null;
 
@@ -311,9 +332,7 @@
       .catch(function () {
         // Several places can share a name; ask for five and let the user pick
         // instead of guessing one and leaving cached figures under it (#3548).
-        const geoUrl = "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(label) + "&count=5&language=en&format=json";
-        return fetch(geoUrl)
-          .then(function (r) { return r.json(); })
+        return geocodeCity(label)
           .then(function (geo) {
             const hits = (geo && geo.results) || [];
             if (!hits.length) throw new Error("not found");
@@ -390,6 +409,9 @@
     const generation = ++discoverGeneration;
     const onFail = function (reason) {
       if (generation !== discoverGeneration) return;
+      // A browser geolocation callback may arrive after our timeout. Invalidate
+      // this request before rendering the fallback so it cannot replace it.
+      discoverGeneration += 1;
       const cached = readCache();
       if (hasForecast(cached)) {
         renderStale(function () { search(cached.city || readCity()); });

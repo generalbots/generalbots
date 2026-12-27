@@ -755,21 +755,21 @@
             var key = String(projectId()) + "\u0000" + String(path);
             if (pendingOpens[key]) {
                 pendingOpens[key].line = line;
+                pendingOpens[key].navigation = ++openNavigation;
                 return pendingOpens[key].promise;
             }
-            var navigation = ++openNavigation;
-            var entry = { line: line };
+            var entry = { line: line, navigation: ++openNavigation };
             entry.promise = (async function () {
                 try {
                     var response = await api(fileUrl(path, requestedProject));
-                    if (navigation !== openNavigation || !alive() ||
+                    if (entry.navigation !== openNavigation || !alive() ||
                         normalizeProject() !== requestedProject) return;
                     if (!response.ok) {
                         showState(t("editor-file-load-failed", "Could not open {path}.", { path: path }), true);
                         return;
                     }
                     var data = await response.json();
-                    if (navigation !== openNavigation || !alive() ||
+                    if (entry.navigation !== openNavigation || !alive() ||
                         normalizeProject() !== requestedProject) return;
                     if (buffers[path]) { activate(path, entry.line); return; }
                     if (!data || data.success === false) {

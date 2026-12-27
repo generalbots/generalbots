@@ -342,6 +342,9 @@ pub(crate) async fn preview_credit(
     if !model::account_allowed(&row, branch_id) {
         return Err(review_error(ReviewError::CreditNotFound));
     }
+    if !model::incoming_credit_allowed(&row) {
+        return Err(review_error(ReviewError::CreditNotPosted));
+    }
     let allocations = queries::load_allocations_for_source(&mut conn, branch_id, &credit_id.to_string())?;
     let payments = queries::load_payments(&mut conn, branch_id)?;
     let core_payments = existing_payments(&payments);

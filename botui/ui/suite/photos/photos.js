@@ -8,6 +8,7 @@
   const CONCURRENCY = 4;
   const PAGE_SIZE = 100;
   let allImages = [];
+  let imageListLoaded = false;
   let renderedCount = 0;
   let observer = null;
   let activeLoads = 0;
@@ -73,6 +74,7 @@
     if (disposed) return;
     disposed = true;
     listingGeneration += 1;
+    imageListLoaded = false;
     teardownObserver();
     loadQueue = [];
     inFlight.clear();
@@ -111,6 +113,7 @@
     disposed = false;
     const generation = ++listingGeneration;
     media.abortAll("gallery");
+    imageListLoaded = false;
     teardownObserver();
     allImages = [];
     renderedCount = 0;
@@ -146,12 +149,13 @@
         const images = items.filter(function (f) {
           return f && !f.is_dir && IMG_EXT.test(f.name || f.path || "");
         });
+        allImages = images;
+        imageListLoaded = true;
         if (!images.length) {
           grid.innerHTML = '<div class="photos-empty" role="status" aria-live="polite">' +
             escapeHtml(t("photos-empty", "No images found in your Drive yet. Upload some and refresh.")) + "</div>";
           return;
         }
-        allImages = images;
         if (count) {
           count.textContent = images.length === 1
             ? t("photos-count-one", "1 photo", { count: 1 })
@@ -311,19 +315,15 @@
       img.loading = "lazy";
       img.decoding = "async";
       img.alt = name;
+      img.onerror = function () {
+        if (markTileUnavailable(tile, path, generation)) media.revokeUrlFor(path, generation);
+      };
       img.src = url;
       tile.appendChild(img);
       tile.dataset.loaded = "1";
     } catch (err) {
       if (!disposed && generation === listingGeneration && ownsTile(tile, generation) &&
-          !(err && err.name === "AbortError") && !tile.dataset.warned) {
-        tile.dataset.warned = "1";
-        const label = tile.getAttribute("title") || path;
-        const unavailable = t("photos-preview-unavailable", "{name} — preview unavailable", { name: label });
-        tile.title = unavailable;
-        tile.setAttribute("aria-label", unavailable);
-        tile.innerHTML = '<div class="photo-tile-placeholder" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("image", 26) : "🖼") + '</div>';
-      }
+          !(err && err.name === "AbortError")) markTileUnavailable(tile, path, generation);
     } finally {
       delete tile.dataset.loading;
       delete tile.dataset.queued;
@@ -334,6 +334,17 @@
         pumpQueue();
       }
     }
+  }
+  function markTileUnavailable(tile, path, generation) {
+    if (!ownsTile(tile, generation) || tile.dataset.warned) return false;
+    tile.dataset.warned = "1";
+    tile.dataset.loaded = "";
+    const label = tile.getAttribute("title") || path;
+    const unavailable = t("photos-preview-unavailable", "{name} — preview unavailable", { name: label });
+    tile.title = unavailable;
+    tile.setAttribute("aria-label", unavailable);
+    tile.innerHTML = '<div class="photo-tile-placeholder" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("image", 26) : "🖼") + '</div>';
+    return true;
   }
   async function openLightbox(tile, file) {
     const path = (tile && tile.getAttribute("data-path")) || (file && file.path) || "";
@@ -467,6 +478,7 @@
     releaseTempUrl: releaseTempPreview,
     openLocalFile: openLocalFile,
     images: function () { return allImages.slice(); },
+    imagesLoaded: function () { return imageListLoaded; },
     rendered: function () { return renderedCount; },
   };
   window.gbPhotosOpenLocalFile = openLocalFile;

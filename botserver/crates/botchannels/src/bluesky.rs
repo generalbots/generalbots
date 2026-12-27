@@ -180,6 +180,20 @@ impl BlueskyProvider {
     }
 }
 
+fn validate_media(content: &PostContent) -> Result<(), ChannelError> {
+    if !content.image_urls.is_empty() {
+        return Err(ChannelError::UnsupportedMediaType(
+            "Bluesky image upload is not implemented".to_string(),
+        ));
+    }
+    if content.video_url.is_some() {
+        return Err(ChannelError::UnsupportedMediaType(
+            "Bluesky video publishing is not implemented".to_string(),
+        ));
+    }
+    Ok(())
+}
+
 impl Default for BlueskyProvider {
     fn default() -> Self {
         Self::new()
@@ -197,7 +211,7 @@ impl ChannelProvider for BlueskyProvider {
     }
 
     fn supports_images(&self) -> bool {
-        true
+        false
     }
 
     fn supports_video(&self) -> bool {
@@ -213,6 +227,7 @@ impl ChannelProvider for BlueskyProvider {
         account: &ChannelAccount,
         content: &PostContent,
     ) -> Result<PostResult, ChannelError> {
+        validate_media(content)?;
         let (identifier, password) = match &account.credentials {
             ChannelCredentials::UsernamePassword {
                 username,
@@ -409,4 +424,39 @@ struct BlobRef {
 struct BlobLink {
     #[serde(rename = "$link")]
     link: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn content() -> PostContent {
+        PostContent {
+            text: Some("hello".to_string()),
+            image_urls: Vec::new(),
+            video_url: None,
+            link: None,
+            hashtags: Vec::new(),
+            mentions: Vec::new(),
+            scheduled_at: None,
+            metadata: Default::default(),
+        }
+    }
+
+    #[test]
+    fn unavailable_media_is_rejected_before_authentication() {
+        let mut image = content();
+        image.image_urls.push("https://assets.invalid/image.png".to_string());
+        assert!(matches!(
+            validate_media(&image),
+            Err(ChannelError::UnsupportedMediaType(_))
+        ));
+
+        let mut video = content();
+        video.video_url = Some("https://assets.invalid/video.mp4".to_string());
+        assert!(matches!(
+            validate_media(&video),
+            Err(ChannelError::UnsupportedMediaType(_))
+        ));
+    }
 }

@@ -6,6 +6,8 @@
 //! giving nested calls, precedence, `&` and `^` real behaviour.
 
 pub mod ast;
+pub mod cell_input;
+mod error_literal;
 pub mod cross_sheet;
 pub mod date_serial;
 pub mod eval;

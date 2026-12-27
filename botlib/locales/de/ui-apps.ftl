@@ -34,6 +34,7 @@ attendant-uploading = Wird hochgeladen...
 attendant-attach-error = Upload fehlgeschlagen
 attendant-emoji-search = Emoji suchen...
 meet-record-title = Besprechung aufnehmen
+meet-record-stop = Aufnahme stoppen
 meet-recordings = Aufnahmen
 meet-recordings-empty = Noch keine Aufnahmen
 meet-recording-join-first = Treten Sie einer Besprechung bei, um aufzunehmen
@@ -154,6 +155,7 @@ erp-procurement = Procurement
 
 # semantic i18n key (#2542)
 vdi-placeholder-quick-connect = Host:Port (z. B. 10.0.0.1:5900)
+vdi-quick-connect-target-invalid = Verwenden Sie Port 3389 für RDP oder 5900–5999 für VNC.
 vdi-placeholder-host = 10.0.0.1
 # semantic i18n key (#2542)
 billing-quote-name-placeholder = z. B. Softwarelizenz-Angebot Q1
@@ -421,3 +423,5 @@ player-help-denied = Dieses Medium ist nicht mehr in Ihrer Bibliothek.
 player-queue-now-viewing = Anzeige: {name}
 player-text-too-large = Diese Textdatei ist zu groß für die Vorschau. Laden Sie sie zum Öffnen herunter.
 player-text-invalid-utf8 = Diese Textdatei ist kein gültiges UTF-8. Laden Sie sie zum Öffnen herunter.
+
+player-document-preview = Dokumentvorschau

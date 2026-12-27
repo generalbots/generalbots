@@ -69,9 +69,17 @@
         var btn = document.getElementById("record-btn");
         var indicator = document.getElementById("recording-indicator");
         var label = document.getElementById("record-label");
-        if (btn) btn.classList.toggle("recording", active);
+        if (btn) {
+            btn.classList.toggle("recording", active);
+            btn.setAttribute("aria-pressed", active ? "true" : "false");
+            btn.title = active
+                ? t("meet-record-stop", "Stop recording")
+                : t("meet-record-title", "Record Meeting");
+        }
         if (indicator) indicator.classList.toggle("hidden", !active);
-        if (label) label.textContent = active ? "Stop" : "Record";
+        if (label) label.textContent = active
+            ? t("meet-record-stop", "Stop recording")
+            : t("meet-record", "Record");
     }
     function startRecordingTimer() {
         recording.startedAt = Date.now();

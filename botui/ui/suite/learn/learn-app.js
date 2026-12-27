@@ -4,6 +4,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
   var courses = [];
   var certifications = [];
   var progress = {};
+  var progressAvailable = false;
   var lastApiStatus = 0;
   var coursesToken = 0;
   var progressToken = 0;
@@ -117,9 +118,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     var completed = document.getElementById("la-stat-completed");
     var streak = document.getElementById("la-stat-streak");
     var badges = document.getElementById("la-stat-badges");
-    if (hours) hours.textContent = (progress.hours_learned || 0).toFixed(1);
-    if (completed) completed.textContent = progress.courses_completed || 0;
     var unavailable = t("learn-app-status-unavailable", "Unavailable");
+    if (hours) hours.textContent = progressAvailable ? Number(progress.hours_learned).toFixed(1) : unavailable;
+    if (completed) completed.textContent = progressAvailable ? progress.courses_completed : unavailable;
     if (streak) streak.textContent = progress.streak == null ? unavailable : (progress.streak + " " + t("learn-app-days", "days"));
     if (badges) {
       if (progress.badges == null) badges.textContent = unavailable;
@@ -170,17 +171,18 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
         : enrolled
           ? t("learn-app-continue", "Continue")
           : t("learn-app-start-course", "Start Course");
+      var idArg = jsArg(course.id);
       var leave = enrolled && !completed
-        ? '<button class="learn-app-btn" onclick="event.stopPropagation();window._learnApp.unenrollCourse(\'' + course.id + '\')">' + t("learn-app-unenroll", "Unenroll") + "</button>"
+        ? '<button class="learn-app-btn" onclick="event.stopPropagation();window._learnApp.unenrollCourse(' + idArg + ')">' + t("learn-app-unenroll", "Unenroll") + "</button>"
         : "";
       var lessonCount = course.lesson_count != null ? course.lesson_count : (Array.isArray(course.lessons) ? course.lessons.length : 0);
       var duration = course.duration || (course.duration_minutes ? course.duration_minutes + " " + t("learn-app-minutes", "min") : "");
-      return '<div class="learn-app-card" onclick="window._learnApp.previewCourse(\'' + course.id + '\')">'
-        + '<div class="learn-app-card-header"><span class="learn-app-card-icon" aria-hidden="true">' + learnIcon(course.icon, "book", 18) + '</span><span class="learn-app-card-title">' + (course.title || "") + '</span><span class="learn-app-badge ' + difficulty + '">' + (course.difficulty || "") + "</span>" + stateBadge + "</div>"
-        + '<div class="learn-app-card-desc">' + (course.description || "") + "</div>"
-        + '<div class="learn-app-card-meta"><span>' + duration + "</span><span>" + lessonCount + " " + t("learn-app-lessons", "lessons") + "</span><span>" + (course.enrolled_count || 0) + " " + t("learn-app-enrolled-count", "enrolled") + "</span></div>"
+      return '<div class="learn-app-card" onclick="window._learnApp.previewCourse(' + idArg + ')">'
+        + '<div class="learn-app-card-header"><span class="learn-app-card-icon" aria-hidden="true">' + learnIcon(course.icon, "book", 18) + '</span><span class="learn-app-card-title">' + escapeHtml(course.title || "") + '</span><span class="learn-app-badge ' + difficulty + '">' + escapeHtml(course.difficulty || "") + "</span>" + stateBadge + "</div>"
+        + '<div class="learn-app-card-desc">' + escapeHtml(course.description || "") + "</div>"
+        + '<div class="learn-app-card-meta"><span>' + escapeHtml(duration) + "</span><span>" + escapeHtml(lessonCount) + " " + t("learn-app-lessons", "lessons") + "</span><span>" + escapeHtml(course.enrolled_count || 0) + " " + t("learn-app-enrolled-count", "enrolled") + "</span></div>"
         + (pct > 0 ? '<div class="learn-app-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct * 10) / 10 + '"><div class="learn-app-progress-fill" style="width:' + pct + '%"></div></div>' : "")
-        + '<div class="learn-app-card-actions"><button class="learn-app-btn learn-app-btn-primary" onclick="event.stopPropagation();window._learnApp.previewCourse(\'' + course.id + '\')">' + action + "</button>" + leave + "</div>"
+        + '<div class="learn-app-card-actions"><button class="learn-app-btn learn-app-btn-primary" onclick="event.stopPropagation();window._learnApp.previewCourse(' + idArg + ')">' + action + "</button>" + leave + "</div>"
         + "</div>";
     }).join("");
     if (enroll) enroll.renderContinue();
@@ -224,9 +226,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     if (statsList) {
       var unavailable = t("learn-app-status-unavailable", "Unavailable");
       var stats = [
-        { label: t("learn-app-hours-learned", "Hours Learned"), value: (progress.hours_learned || 0).toFixed(1) + "h" },
-        { label: t("learn-app-courses-done", "Courses Done"), value: progress.courses_completed || 0 },
-        { label: t("learn-app-courses-in-progress", "Courses In Progress"), value: progress.courses_in_progress || 0 },
+        { label: t("learn-app-hours-learned", "Hours Learned"), value: progressAvailable ? Number(progress.hours_learned).toFixed(1) + "h" : unavailable },
+        { label: t("learn-app-courses-done", "Courses Done"), value: progressAvailable ? progress.courses_completed : unavailable },
+        { label: t("learn-app-courses-in-progress", "Courses In Progress"), value: progressAvailable ? progress.courses_in_progress : unavailable },
         { label: t("learn-app-current-streak", "Current Streak"), value: progress.streak == null ? unavailable : (progress.streak + " " + t("learn-app-days", "days")) },
         { label: t("learn-app-longest-streak", "Longest Streak"), value: progress.longest_streak == null ? unavailable : (progress.longest_streak + " " + t("learn-app-days", "days")) },
         { label: t("learn-app-avg-session", "Avg Session"), value: progress.avg_session == null ? unavailable : (progress.avg_session + " " + t("learn-app-minutes", "min")) },
@@ -237,6 +239,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     }
     var badgesGrid = document.getElementById("la-badges-grid");
     if (badgesGrid) {
+      if (!progressAvailable) {
+        badgesGrid.innerHTML = '<div class="learn-app-empty" role="status" aria-live="polite"><p>' + t("learn-app-status-unavailable", "Unavailable") + "</p></div>";
+        return;
+      }
       var badges = progress.badges || [];
       if (badges.length === 0) {
         if (states) {
@@ -299,11 +305,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     var token = ++progressToken;
     var data = await apiCall("/api/learn/progress");
     if (token !== progressToken) return;
-    if (data) {
-      progress = data || {};
-      updateStats();
-      renderProgress();
-    }
+    var hasSummary = data && typeof data === "object" && !Array.isArray(data)
+      && typeof data.hours_learned === "number" && isFinite(data.hours_learned)
+      && typeof data.courses_completed === "number" && isFinite(data.courses_completed)
+      && typeof data.courses_in_progress === "number" && isFinite(data.courses_in_progress);
+    progressAvailable = Boolean(hasSummary);
+    progress = hasSummary ? data : {};
+    updateStats();
+    renderProgress();
   }
 
   function showModal(id) {
@@ -375,6 +384,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     applyAiSuggestion: delegate("applyAiSuggestion"),
     saveDraft: delegate("saveDraft"),
     publishContent: delegate("publishContent"),
+    updateContentCapability: delegate("updateContentCapability"),
     showModal: showModal,
     hideModal: hideModal,
     loadCourses: loadCourses,

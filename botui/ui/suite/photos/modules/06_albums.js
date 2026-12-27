@@ -163,6 +163,10 @@
       setStatus("photos-album-name-required", "Enter a name for the album.", null, true);
       return false;
     }
+    if (!find(id)) {
+      setStatus("photos-album-not-found", "This album is no longer available. Refresh the album list and try again.", null, true);
+      return false;
+    }
     var next = albums.map(function (album) {
       if (album.id !== id) return album;
       return Object.assign({}, album, { name: clean, updatedAt: new Date().toISOString() });
@@ -231,8 +235,10 @@
   }
 
   function availableIds() {
-    var images = window.GBPhotos && typeof window.GBPhotos.images === "function" ? window.GBPhotos.images() : [];
-    if (!images.length) return null;
+    var gallery = window.GBPhotos;
+    if (!gallery || typeof gallery.images !== "function" ||
+        typeof gallery.imagesLoaded !== "function" || !gallery.imagesLoaded()) return null;
+    var images = gallery.images();
     var set = new Set();
     images.forEach(function (file) { set.add(String(file.path || file.id || "")); });
     return set;

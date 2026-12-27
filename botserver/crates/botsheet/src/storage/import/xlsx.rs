@@ -1,5 +1,6 @@
 use botcore::{ImportSize, WorkClass};
 use botsheet_core::engine::from_xlsx_formula;
+use botsheet_core::engine::cell_input::normalize_newlines;
 use botsheet_core::engine::value::CellValue;
 use std::collections::HashMap;
 use super::super::xlsx_first_window::{check_full_grid, MAX_IMPORT_CELLS_PER_SHEET};
@@ -117,7 +118,7 @@ fn parse_xlsx_to_worksheets_inner(
                 // (#2152).
                 for ((row, col), cell) in sheet.collection_to_hashmap() {
                     let cell = cell.as_ref();
-                    let value = cell.value().to_string();
+                    let value = normalize_newlines(&cell.value());
                     let formula = if cell.formula().is_empty() {
                         None
                     } else {
@@ -340,6 +341,18 @@ mod orientation_tests {
             .merge_range(3, 0, 3, 1, "Header", &rust_xlsxwriter::Format::new())
             .expect("merge");
         workbook.save_to_buffer().expect("xlsx bytes")
+    }
+
+    #[test]
+    fn multiline_text_round_trip() {
+        let mut sheet = crate::storage::create_new_spreadsheet("owner");
+        sheet.worksheets = parse_xlsx_to_worksheets(&sample_workbook(), "xlsx").expect("parse");
+        let cell = sheet.worksheets[0].data.get_mut("0,0").expect("A1");
+        cell.value = Some("first\r\nsecond".into());
+        cell.typed = Some(botsheet_core::engine::CellValue::Text("first\r\nsecond".into()));
+        let bytes = crate::storage::convert_to_xlsx(&sheet).expect("export");
+        let reloaded = parse_xlsx_to_worksheets(&bytes, "xlsx").expect("reopen");
+        assert_eq!(reloaded[0].data["0,0"].value.as_deref(), Some("first\nsecond"));
     }
 
     #[test]

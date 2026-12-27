@@ -89,9 +89,12 @@ pub fn normalize_optional(value: Option<String>) -> Option<String> {
 }
 
 pub fn normalize_tags(tags: Option<Vec<String>>) -> Vec<Option<String>> {
+    let mut seen = std::collections::HashSet::new();
     tags.unwrap_or_default()
         .into_iter()
-        .map(|tag| normalize_optional(Some(tag)))
+        .filter_map(|tag| normalize_optional(Some(tag)))
+        .filter(|tag| seen.insert(tag.clone()))
+        .map(Some)
         .collect()
 }
 

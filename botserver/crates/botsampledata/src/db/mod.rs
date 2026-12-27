@@ -32,6 +32,7 @@ struct UuidRowNamed {
 mod seed;
 mod seed_calendar;
 mod seed_defaults;
+mod seed_notes;
 mod seed_people;
 mod seed_preview;
 mod seed_social;

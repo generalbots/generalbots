@@ -57,8 +57,10 @@ pub(crate) fn cell_edit_blocked(
 /// literal text (and is not stored), otherwise the `=` prefix is a formula.
 /// The returned tuple is `(raw input for the register, formula, force text)`.
 fn normalize_cell_input(req: &CellUpdateRequest) -> (String, Option<String>, bool) {
+    use botsheet_core::engine::cell_input::normalize_newlines;
+    let value = normalize_newlines(&req.value);
     if req.text == Some(true) {
-        return (req.value.clone(), None, true);
+        return (value, None, true);
     }
     if let Some(raw) = req
         .formula
@@ -67,21 +69,21 @@ fn normalize_cell_input(req: &CellUpdateRequest) -> (String, Option<String>, boo
         .filter(|formula| !formula.is_empty())
     {
         let formula = if raw.starts_with('=') {
-            raw.to_string()
+            normalize_newlines(raw)
         } else {
-            format!("={raw}")
+            format!("={}", normalize_newlines(raw))
         };
         return (formula.clone(), Some(formula), false);
     }
-    if let Some(literal) = req.value.strip_prefix('\'') {
+    if let Some(literal) = value.strip_prefix('\'') {
         return (literal.to_string(), None, true);
     }
-    let formula = if req.value.starts_with('=') {
-        Some(req.value.clone())
+    let formula = if value.starts_with('=') {
+        Some(value.clone())
     } else {
         None
     };
-    (req.value.clone(), formula, false)
+    (value, formula, false)
 }
 
 pub async fn handle_update_cell(

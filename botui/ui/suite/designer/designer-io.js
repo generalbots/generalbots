@@ -15,6 +15,15 @@ function hideModal(id) {
   }
 }
 
+function quoteBasicString(value) {
+  return '"' + String(value == null ? '' : value).replace(/"/g, '\\"') + '"';
+}
+
+function parseBasicStringLiteral(line) {
+  const match = String(line || '').match(/^\s*TALK\s+"((?:\\"|[^"])*)"/i);
+  return match ? match[1].replace(/\\"/g, '"') : null;
+}
+
 function saveDesign() {
   const nodesData = Array.from(state.nodes.values());
   document.getElementById('nodes-data').value = JSON.stringify(nodesData);
@@ -67,7 +76,7 @@ function generateBasCode() {
   sortedNodes.forEach(node => {
     switch (node.type) {
       case 'TALK':
-        basCode += `TALK "${node.fields.message || ''}"\n`;
+        basCode += `TALK ${quoteBasicString(node.fields.message || '')}\n`;
         break;
       case 'HEAR':
         basCode += `HEAR ${node.fields.variable || 'input'} AS ${node.fields.type || 'string'}\n`;
@@ -133,7 +142,7 @@ function exportToBas() {
     const template = nodeTemplates[node.type];
     switch (node.type) {
       case 'TALK':
-        basCode += `TALK "${node.fields.message}"\n`;
+        basCode += `TALK ${quoteBasicString(node.fields.message)}\n`;
         break;
       case 'HEAR':
         basCode += `HEAR ${node.fields.variable} AS ${node.fields.type}\n`;
@@ -297,8 +306,9 @@ function parseBasicCodeToNodes(content) {
 
     if (upper.startsWith('TALK ')) {
       nodeType = 'TALK';
-      const match = trimmed.match(/TALK\s+"([^"]*)"/i) || trimmed.match(/TALK\s+(.+)/i);
-      fields.message = match ? match[1] : '';
+      const literal = parseBasicStringLiteral(trimmed);
+      const match = trimmed.match(/TALK\s+(.+)/i);
+      fields.message = literal !== null ? literal : (match ? match[1] : '');
     } else if (upper.startsWith('HEAR ')) {
       nodeType = 'HEAR';
       const match = trimmed.match(/HEAR\s+(\w+)(?:\s+AS\s+(\w+))?/i);

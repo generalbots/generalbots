@@ -9,6 +9,14 @@
   var rH = D.rH;
   const VirtualGrid = D.virtualGrid;
 
+  // Width-aware renderers and direct writes bypass renderRow. Always clear
+  // this flag for a pooled node that is reused for a single-line value.
+  D.syncCellLines = function (node, text) {
+    if (!node || !node.classList) return;
+    const value = text === undefined ? node.textContent : text;
+    node.classList.toggle("multiline", typeof value === "string" && value.includes("\n"));
+  };
+
   VirtualGrid.init = function (host) {
     if (!host || typeof host.appendChild !== "function") return false;
     // #4774 — a grid whose host was replaced or that was never mounted must
@@ -331,6 +339,7 @@
       node.dataset.col = c;
       node.dataset.formula = formula;
       node.textContent = value;
+      D.syncCellLines(node, value);
       node.style.left = this.colXOf(c) + "px";
       node.style.top = rTop(row) + "px";
       node.style.width = this.colWidthOf(c) + "px";

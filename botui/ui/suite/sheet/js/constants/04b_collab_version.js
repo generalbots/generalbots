@@ -101,6 +101,7 @@
     if (isNaN(start) || isNaN(end) || row < start || row >= end) return;
     var el = grid.bodyInner.querySelector('[data-row="' + row + '"][data-col="' + col + '"]');
     if (el) el.textContent = value;
+    window.SheetDefaults?.syncCellLines?.(el, value);
   }
 
   /** Applies one server op at most once. Returns true when the grid changed. */

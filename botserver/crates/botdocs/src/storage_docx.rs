@@ -275,6 +275,18 @@ pub fn convert_docx_to_html(bytes: &[u8]) -> Result<String, String> {
     let mut table_cursor = crate::docx_table::TableRenderCursor::new(&table_import);
     let source_xml = crate::ooxml::main_document_xml(bytes);
     let anchors = source_xml.as_deref().map(crate::docx_patch::body::anchors).unwrap_or_default();
+    let mut textboxes = source_xml
+        .as_deref()
+        .map(|xml| {
+            let count = docx
+                .document
+                .children
+                .iter()
+                .filter(|child| matches!(child, DocumentChild::Paragraph(_)))
+                .count();
+            crate::docx_patch::body::textbox_blocks(xml, count, &styles)
+        })
+        .unwrap_or_default();
     let paragraph_math = source_xml
         .map(|xml| crate::math_omml::document_paragraph_math(&xml))
         .unwrap_or_default();
@@ -301,6 +313,11 @@ pub fn convert_docx_to_html(bytes: &[u8]) -> Result<String, String> {
                 if let Some(Some(anchor)) = anchors.get(paragraph_index) {
                     if block.starts_with("<p>") {
                         block.insert_str(2, &format!(" data-gb-body=\"{anchor}\""));
+                    }
+                }
+                if let Some((own, nested)) = textboxes.remove(&paragraph_index) {
+                    if crate::storage_core::html_to_paragraphs(&block) == own {
+                        block.push_str(&nested);
                     }
                 }
                 paragraph_index += 1;

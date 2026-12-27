@@ -63,9 +63,12 @@
 
   function parseClock(value) {
     if (typeof value === "number" && isFinite(value)) return Math.round(value);
-    var match = String(value == null ? "" : value).trim().match(/^(\d{1,2}):(\d{2})/);
+    var match = String(value == null ? "" : value).trim().match(/^(\d{1,2}):(\d{2})$/);
     if (!match) return NaN;
-    return Number(match[1]) * 60 + Number(match[2]);
+    var hour = Number(match[1]);
+    var minute = Number(match[2]);
+    if (minute > 59 || hour > 24 || (hour === 24 && minute !== 0)) return NaN;
+    return hour * 60 + minute;
   }
 
   function windowList(options) {

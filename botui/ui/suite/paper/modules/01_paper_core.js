@@ -34,6 +34,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
     let lastPersisted = "";
     let autosaveTimer = null;
 
+    function paperOwnerToken() {
+        return JSON.stringify([window.GBSession?.credentialVersion?.(),
+            window.__GB_SESSION__?.user_id, window.__GB_SESSION__?.bot_id,
+            window.GBSessionIsolation?.currentScope?.()]);
+    }
+
     let slashTrigger = null;
 
     function nodeText(node) {
@@ -595,6 +601,16 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             }
         }
 
+        function safeLocalDraftHtml(html) {
+            const value = String(html || "");
+            if (window.GBSanitize && typeof window.GBSanitize.html === "function") {
+                return window.GBSanitize.html(value);
+            }
+            const holder = document.createElement("div");
+            holder.textContent = value;
+            return holder.innerHTML;
+        }
+
         function restoreLocalDraftById(id) {
             try {
                 const raw = localStorage.getItem("gb-paper-local:" + id);
@@ -606,7 +622,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 if (appRoot) appRoot.setAttribute("data-note-id", id);
                 try { localStorage.setItem("gb-paper-active-id", id); } catch (error) { /* storage disabled */ }
                 if (title && draft.title) title.innerText = draft.title;
-                editor.innerHTML = draft.content;
+                editor.innerHTML = safeLocalDraftHtml(draft.content);
                 editor.dispatchEvent(new Event("input", { bubbles: true }));
                 const status = scopedById("save-status");
                 if (status) {
@@ -838,6 +854,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         function saveDocument() {
             const status = scopedById("save-status");
             if (!status) return;
+            const saveOwner = paperOwnerToken();
             const saveRevision = documentRevision;
             const saveId = documentId();
             const saveTitle = currentTitle();
@@ -884,6 +901,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 updateLastEdited(null);
                 refreshList();
             }).catch(function (error) {
+                if (saveOwner !== paperOwnerToken()) return;
                 console.warn("[paper] save failed:", error);
                 // #3506 — a failed write keeps the note and the selection and is
                 // labelled as a local copy; the retry reads the same editor DOM.

@@ -85,7 +85,13 @@ pub async fn preview_restore(
             }
         }
         let destination = preview_destination(&row.original_path, row.is_dir);
-        let (conflict, existing_count) = destination_occupancy(drive, &row).await;
+        let (conflict, existing_count) =
+            destination_occupancy(drive, &row).await.ok_or_else(|| {
+                err(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "Could not check the restore destination.",
+                )
+            })?;
         previews.push(TrashRestorePreview {
             name: preview_name(&row.original_path),
             id: row.id,
@@ -100,43 +106,24 @@ pub async fn preview_restore(
     Ok(Json(previews))
 }
 
-/// Confirms whether the destination already holds content. A failed lookup is
-/// reported as "no conflict": the restore path keeps its own safeguards (it
-/// snapshots a replaced file) and a read error must not block the preview.
+/// Storage failures must never look like an unoccupied destination.
 async fn destination_occupancy(
     drive: &Arc<dyn botlib::traits::DriveRepository>,
     row: &PreviewRow,
-) -> (bool, u64) {
-    if row.is_dir {
+) -> Option<(bool, u64)> {
+    let count = if row.is_dir {
         let prefix = format!("{}/", row.original_path.trim_end_matches('/'));
-        match drive.list_objects(&row.bucket, Some(&prefix)).await {
-            Ok(keys) => {
-                let count = keys.iter().filter(|key| !key.ends_with('/')).count() as u64;
-                (count > 0, count)
-            }
-            Err(e) => {
-                log::warn!(
-                    "Could not check restore destination {}/{}: {e}",
-                    row.bucket,
-                    prefix
-                );
-                (false, 0)
-            }
-        }
+        let keys = drive.list_objects(&row.bucket, Some(&prefix)).await.ok()?;
+        keys.iter().filter(|key| !key.ends_with('/')).count() as u64
     } else {
-        match drive.object_exists(&row.bucket, &row.original_path).await {
-            Ok(true) => (true, 1),
-            Ok(false) => (false, 0),
-            Err(e) => {
-                log::warn!(
-                    "Could not check restore destination {}/{}: {e}",
-                    row.bucket,
-                    row.original_path
-                );
-                (false, 0)
-            }
-        }
-    }
+        u64::from(
+            drive
+                .object_exists(&row.bucket, &row.original_path)
+                .await
+                .ok()?,
+        )
+    };
+    Some((count > 0, count))
 }
 
 #[cfg(test)]

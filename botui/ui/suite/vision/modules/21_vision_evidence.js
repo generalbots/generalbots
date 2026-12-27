@@ -219,8 +219,10 @@
         }
         var confidence = item && item.confidence != null ? Number(item.confidence) : NaN;
         if (Number.isFinite(confidence) && confidence > 0 && confidence <= 1) confidence *= 100;
+        var confidenceLabel = Number.isFinite(confidence) && confidence >= 0 && confidence <= 100
+          ? " · " + confidence.toFixed(1) + "%" : "";
         return "<li><strong>" + esc(label) + "</strong>" +
-          (Number.isFinite(confidence) ? " · " + confidence.toFixed(1) + "%" : "") +
+          confidenceLabel +
           (regionText ? " · " + esc(t("vision-region", "Region")) + ": " + esc(regionText) : "") +
           "</li>";
       }).join("") + "</ul>";
@@ -297,7 +299,10 @@
   }
 
   function renderHistory(items, options) {
-    var list = Array.isArray(items) ? items : [];
+    var list = Array.isArray(items) ? items.filter(function (item) {
+      return !!item && typeof item === "object" && !Array.isArray(item) &&
+        item.id != null && String(item.id).trim() !== "";
+    }) : [];
     if (!list.length) {
       return '<div class="empty-state">' +
         esc(t("vision-review-empty", "No analysis runs recorded yet.")) + "</div>";

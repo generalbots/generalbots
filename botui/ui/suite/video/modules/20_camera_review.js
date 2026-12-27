@@ -14,14 +14,15 @@
   }
 
   function lastFrameAt(cam) {
-    return cam && (cam.last_seen || cam.last_frame_at || cam.last_confirmed_at || cam.updated_at);
+    return cam && (cam.last_seen || cam.last_frame_at || cam.last_confirmed_at);
   }
 
   function hasFreshFrame(cam) {
     const lastSeen = lastFrameAt(cam);
     const at = lastSeen ? new Date(lastSeen).getTime() : NaN;
     if (!Number.isFinite(at) || !Number.isFinite(Date.now())) return false;
-    return Date.now() - at < FRESH_FRAME_MS;
+    const age = Date.now() - at;
+    return age >= 0 && age < FRESH_FRAME_MS;
   }
 
   function hasRecordingFlag(cam) {

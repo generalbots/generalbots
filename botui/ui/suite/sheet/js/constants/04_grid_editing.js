@@ -142,6 +142,7 @@
     var existing = grid.cells.get(key) || {};
     grid.cells.set(key, Object.assign({}, existing, { value: value }));
     if (cell) cell.textContent = value;
+    D.syncCellLines?.(cell, value);
     grid.lastRenderedRange = null;
     if (grid.requestRange) grid.requestRange(typeof D.markSheetRecalc === "function" ? D.markSheetRecalc : undefined);
   }
@@ -154,6 +155,7 @@
     var key = cellKeyOf(ref);
     if (!SV || typeof SV.showConflict !== "function") {
       if (cell) cell.textContent = cell.dataset.origVal || "";
+      D.syncCellLines?.(cell);
       var fallback = tr("sheet-conflict-unavailable", "The cell changed; reload before editing it again.");
       if (window.sheetNotify) window.sheetNotify(fallback, true);
       announce(grid, fallback);
@@ -192,6 +194,7 @@
               return;
             }
             if (cell) cell.textContent = value;
+            D.syncCellLines?.(cell, value);
             SV.announce((res && res.error) || tr("status-error", "Error"));
           });
       }
@@ -209,6 +212,7 @@
 
     const ref = cell.dataset.ref;
     const val = cell.textContent || "";
+    D.syncCellLines?.(cell, val);
     const origVal = cell.dataset.origVal || "";
 
     if (val === origVal) {
@@ -217,6 +221,7 @@
         const cellData = self.cells.get(key);
         cell.textContent = cellData && cellData.value !== null && cellData.value !== undefined
           ? String(cellData.value) : "";
+        D.syncCellLines?.(cell);
       }
       return;
     }
@@ -268,6 +273,7 @@
       if (res && res.queued) return;
       restoreCellModel();
       cell.textContent = origVal;
+      D.syncCellLines?.(cell, origVal);
       const message = (res && res.error) || tr("status-error", "Error");
       if (window.sheetNotify) window.sheetNotify(message, true);
       announce(self, message);

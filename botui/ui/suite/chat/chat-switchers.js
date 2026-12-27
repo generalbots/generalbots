@@ -72,12 +72,16 @@ function renderSwitcherChips(tabId) {
   }
   container.innerHTML = definitions.map(function (sw) {
     var isActive = active.has(sw.id);
+    var id = escapeHtml(sw.id);
+    var icon = escapeHtml(sw.icon || '\u{1F500}');
+    var label = escapeHtml(sw.label);
+    var color = escapeHtml(sw.color || 'var(--id-fill)');
     return '<div class="switcher-chip' + (isActive ? ' active' : '') + '" ' +
-      'data-switch-id="' + sw.id + '" ' +
-      'style="--switcher-color: ' + (sw.color || 'var(--id-fill)') + '; ' +
-      (isActive ? 'color: white; background: ' + (sw.color || 'var(--id-fill)') + '; ' : '') + '">' +
-      '<span class="switcher-chip-icon">' + (sw.icon || '\u{1F500}') + '</span>' +
-      '<span>' + sw.label + '</span></div>';
+      'data-switch-id="' + id + '" ' +
+      'style="--switcher-color: ' + color + '; ' +
+      (isActive ? 'color: white; background: ' + color + '; ' : '') + '">' +
+      '<span class="switcher-chip-icon">' + icon + '</span>' +
+      '<span>' + label + '</span></div>';
   }).join('');
 }
 

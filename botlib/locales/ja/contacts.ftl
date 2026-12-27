@@ -419,6 +419,7 @@ people-save-failed = 連絡先を保存できませんでした: { $reason }
 people-delete-confirm = この連絡先を削除しますか？
 people-delete-failed = 連絡先を削除できませんでした: { $reason }
 people-import-review-title = 確認が必要なインポート
+people-import-csv-invalid = CSV の { $line } 行目から始まる引用符付きフィールドが閉じられていません。
 people-import-review-desc = これらの行にはメールも電話もないため、照合や重複排除ができません。手動で追加してください。
 people-import-review-row = { $line } 行目: { $values }
 people-import-review-dismiss = 閉じる

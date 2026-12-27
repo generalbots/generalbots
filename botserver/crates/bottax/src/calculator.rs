@@ -43,6 +43,11 @@ impl TaxRates {
     }
 
     pub fn set(&mut self, name: &str, pct: Decimal) {
+        // A configured tax rate is a percentage, not a credit. Ignore invalid
+        // negative overrides so they cannot reduce the calculated tax total.
+        if pct < Decimal::ZERO {
+            return;
+        }
         match name.trim().to_uppercase().as_str() {
             "IRPJ" => self.irpj_pct = pct,
             "CSLL" => self.csll_pct = pct,
@@ -125,6 +130,15 @@ mod tests {
         let b = calculate_service_tax(Decimal::new(10000, 0), &rates);
         assert_eq!(b.iss, Decimal::new(20000, 2));
         assert_eq!(b.irpj, Decimal::new(15000, 2));
+    }
+
+    #[test]
+    fn negative_rate_override_keeps_the_nonnegative_default() {
+        let mut rates = TaxRates::default();
+        rates.set("ISS", Decimal::new(-500, 2));
+        assert_eq!(rates.iss_pct, TaxRates::default().iss_pct);
+        let breakdown = calculate_service_tax(Decimal::new(10000, 0), &rates);
+        assert_eq!(breakdown.iss, Decimal::new(50000, 2));
     }
 
     #[test]

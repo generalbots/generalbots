@@ -166,6 +166,10 @@ pub struct UpdateTaskRequest {
     /// `None` leaves the estimate unchanged; `Some(value)` replaces it (#4111).
     #[serde(default, deserialize_with = "deserialize_present_nullable")]
     pub estimated_hours: Option<Option<f64>>,
+    /// Logged cumulative human effort in hours. Null clears the total; the
+    /// task editor accepts non-negative finite values only.
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    pub actual_hours: Option<Option<f64>>,
     /// #4313 — optimistic concurrency guard: the `updated_at` revision read
     /// when the editor opened. When present the write only succeeds while the
     /// stored row still has that revision; otherwise the handler answers 409.

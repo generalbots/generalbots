@@ -166,6 +166,7 @@ workspace-title = Espace de travail
 workspace-search-pages = Pages de recherche...
 workspace-recent = Récent
 workspace-favorites = Favoris
+workspace-home-pinned-apps = Applications épinglées
 workspace-pages = Pages
 workspace-templates = Modèles
 workspace-trash = Corbeille

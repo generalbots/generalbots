@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="/suite/sheet/css/00_palette.css?v=1" />
 <link rel="stylesheet" href="/suite/sheet/css/00_base.css" />
 <link rel="stylesheet" href="/suite/sheet/css/01_toolbar.css" />
-<link rel="stylesheet" href="/suite/sheet/css/02_grid.css" />
+<link rel="stylesheet" href="/suite/sheet/css/02_grid.css?v=4837" />
 <link rel="stylesheet" href="/suite/sheet/css/03_sheet_status_chat.css" />
 <link rel="stylesheet" href="/suite/sheet/css/04_context_menus.css" />
 <link rel="stylesheet" href="/suite/sheet/css/05_modal_find_replace.css" />
@@ -238,7 +238,7 @@
                style="width:88px;min-height:44px;padding:8px;background:var(--sheet-bg-elevated);border:1px solid var(--sheet-border);border-radius: var(--id-radius-sm);font-size:var(--id-text-base);font-weight:500;font-family:monospace;text-align:center;color:var(--sheet-fg);" />
         <span class="formula-icon" aria-hidden="true" style="color:var(--sheet-muted);font-style:italic;font-weight:500;font-size: var(--id-text-sm);">fx</span>
         <label for="formulaInput" class="sr-only" data-i18n="sheet-a11y-formula-bar-label">Formula bar</label>
-        <input type="text" id="formulaInput" class="formula-input" placeholder="Enter value or formula" data-i18n-placeholder="sheet-formula-placeholder" aria-label="Formula bar" data-i18n-aria-label="sheet-a11y-formula-bar-label" style="flex:1;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--sheet-border);border-radius: var(--id-radius-sm);font-size:var(--id-text-base);font-family:monospace;background:var(--sheet-bg-elevated);color:var(--sheet-fg);" />
+        <textarea rows="1" id="formulaInput" class="formula-input" placeholder="Enter value or formula" data-i18n-placeholder="sheet-formula-placeholder" aria-label="Formula bar" data-i18n-aria-label="sheet-a11y-formula-bar-label" style="resize:vertical;flex:1;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--sheet-border);border-radius: var(--id-radius-sm);font-size:var(--id-text-base);font-family:monospace;background:var(--sheet-bg-elevated);color:var(--sheet-fg);"></textarea>
     </div>
     <div class="sheet-main">
         <div class="sheet-backdrop" id="sheetSidebarBackdrop" aria-hidden="true"></div>
@@ -321,7 +321,7 @@
 <script src="/suite/sheet/js/modules-sheet-advanced/02_conditional.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/03_charts.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/04_undo_anchors.js"></script>
-<script src="/suite/sheet/js/modules-sheet-advanced/04_undo.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/04_undo.js?v=4837"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/04c_undo_format.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/04b_undo_preview.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/04a_undo_keys.js"></script>
@@ -346,11 +346,11 @@
 <script src="/suite/sheet/js/modules-sheet-advanced/11b_sort_toolbar.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/12_export.js?v=2"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/12a_print.js"></script>
-<script src="/suite/sheet/js/modules-sheet-advanced/13_merge.js?v=2"></script>
-<script src="/suite/sheet/js/modules-sheet-advanced/14_widths_a.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/13_merge.js?v=4837"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/14_widths_a.js?v=4837"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/14_widths_b.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/15_freeze.js"></script>
-<script src="/suite/sheet/js/modules-sheet-advanced/16_frozen_render.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/16_frozen_render.js?v=4837"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/17_filter.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/17a_filter_menu.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/18_charts.js?v=2"></script>
@@ -374,11 +374,12 @@
 <script src="/suite/sheet/sheet-inline/03_deeplink.js"></script>
 <script src="/suite/sheet/sheet-shell.js"></script>
 <script src="/suite/sheet/js/constants/02_grid_geometry.js"></script>
-<script src="/suite/sheet/js/constants/03_grid_render.js"></script>
+<script src="/suite/sheet/js/constants/03_grid_render.js?v=4837"></script>
 <script src="/suite/sheet/js/constants/03a_grid_a11y.js"></script>
-<script src="/suite/sheet/js/constants/04_grid_editing.js"></script>
-<script src="/suite/sheet/js/constants/04b_collab_version.js?v=2"></script>
-<script src="/suite/sheet/js/constants/04a_grid_keyboard.js"></script>
+<script src="/suite/sheet/js/constants/04_cell_input.js"></script>
+<script src="/suite/sheet/js/constants/04_grid_editing.js?v=4837"></script>
+<script src="/suite/sheet/js/constants/04b_collab_version.js?v=4837"></script>
+<script src="/suite/sheet/js/constants/04a_grid_keyboard.js?v=4837"></script>
 <script src="/suite/js/office-task-dialog-style.js?v=1"></script>
 <script src="/suite/js/office-task-dialog-fields.js?v=1"></script>
 <script src="/suite/js/office-task-dialog.js?v=1"></script>
@@ -397,7 +398,7 @@
 <script src="/suite/sheet/js/modules-sheet-advanced/27_audit_panel.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/28_audit_sections.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/28a_audit_sections2.js"></script>
-<script src="/suite/sheet/js/modules-sheet-advanced/29_audit_overlay.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/29_audit_overlay.js?v=4837"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/30_audit_boot.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/31_charting_data.js?v=2"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/32_charting_palette.js"></script>
@@ -412,7 +413,7 @@
 <script src="/suite/sheet/js/modules-sheet-advanced/37b_charting_refresh.js?v=2"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/38_structured_core.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/38a_structured_commit.js"></script>
-<script src="/suite/sheet/js/modules-sheet-advanced/39_structured_sparklines.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/39_structured_sparklines.js?v=4837"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/40_structured_slicer.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/41a_structured_goalseek_solver.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/41_structured_goalseek.js"></script>

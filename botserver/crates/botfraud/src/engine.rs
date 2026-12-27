@@ -231,6 +231,19 @@ impl FraudEngine {
     }
 }
 
+#[cfg(test)]
+mod assessment_failure_tests {
+    use super::unavailable_assessment;
+
+    #[test]
+    fn unavailable_assessment_never_reports_allow() {
+        let result = unavailable_assessment();
+        assert_eq!(result.risk_level, "unknown");
+        assert_eq!(result.action_taken, "review");
+        assert!(result.triggered_rules.is_empty());
+    }
+}
+
 #[derive(diesel::QueryableByName)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 struct BlocklistCount {

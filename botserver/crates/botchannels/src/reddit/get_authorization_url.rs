@@ -205,6 +205,25 @@ impl RedditChannel {
     }
 
     pub async fn submit_post(&self, request: SubmitPostRequest) -> Result<RedditPost, RedditError> {
+        // Reddit video submissions require an upload flow, and polls require
+        // structured options. This endpoint only builds the text/link/image
+        // form fields below, so reject unsupported kinds before token lookup
+        // or a network request rather than sending an incomplete submission.
+        match request.kind {
+            PostKind::Video => {
+                return Err(RedditError::ApiError(
+                    "Video posts are unsupported until the Reddit upload flow is implemented"
+                        .to_string(),
+                ));
+            }
+            PostKind::Poll => {
+                return Err(RedditError::ApiError(
+                    "Poll posts are unsupported until poll options are implemented".to_string(),
+                ));
+            }
+            PostKind::Text | PostKind::Link | PostKind::Image => {}
+        }
+
         let token = self.get_access_token().await?;
 
         let kind = match request.kind {

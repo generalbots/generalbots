@@ -3,9 +3,21 @@
 
 social-post-text-only = Este formulário publica o texto imediatamente. Para publicar agora, limpe a data e remova as imagens e enquetes.
 social-feed = Feed
+social-feed-loading = Carregando feed…
+social-feed-empty = Ainda não há publicações. Seja a primeira pessoa a compartilhar!
+social-feed-denied = Você não tem permissão para ver este feed.
+social-feed-failed = Não foi possível carregar o feed. Tente novamente.
+social-communities-loading = Carregando comunidades…
+social-communities-empty = Ainda não há comunidades.
+social-communities-denied = Você não tem permissão para ver as comunidades.
+social-communities-failed = Não foi possível carregar as comunidades. Tente novamente.
+social-publisher-scope = Este editor publica nas comunidades do General Bots. Canais sociais externos não estão disponíveis aqui.
 social-communities = Comunidades
 social-analytics = Análises
 social-announcements = Anúncios
+social-announcements-loading = Carregando anúncios…
+social-announcements-empty = Ainda não há anúncios.
+social-announcements-failed = Não foi possível carregar os anúncios. Tente novamente.
 social-new-post = Nova publicação
 social-whats-on-mind = No que você está pensando?
 social-create-post = Criar publicação

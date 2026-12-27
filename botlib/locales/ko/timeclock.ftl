@@ -22,6 +22,7 @@ timeclock-loading-panel = 대시보드를 불러오는 중…
 
 # semantic i18n key (#2542)
 timeclock-employee-placeholder = 직원 UUID
+timeclock-employee-selection-invalid = 직원을 선택하거나 유효한 직원 ID를 입력하세요.
 
 # -----------------------------------------------------------------------------
 # #2328 — loading / empty / error state copy

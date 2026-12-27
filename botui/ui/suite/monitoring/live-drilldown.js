@@ -134,7 +134,7 @@
         if (summary.value_count > 0) {
             rows.push([t("monitoring-tile-min", "Minimum"), String(summary.min)]);
             rows.push([t("monitoring-tile-max", "Maximum"), String(summary.max)]);
-            rows.push([t("monitoring-tile-avg", "Average"), Number(summary.average).toFixed(1)]);
+            rows.push([t("monitoring-tile-avg", "Average"), formatAverage(summary.average)]);
         }
         rows.push([t("monitoring-tile-window", "Window"), Math.round(summary.window_seconds || 0) + "s"]);
         rows.forEach(function (pair) {

@@ -90,9 +90,12 @@
   };
   NativeQueue.prototype.drain = function (botId) {
     var out = [];
-    for (var i = this.queue.length - 1; i >= 0; i -= 1) {
-      if (this.queue[i].bot_id === botId) out.push(this.queue.splice(i, 1)[0]);
-    }
+    var pending = [];
+    this.queue.forEach(function (envelope) {
+      if (envelope.bot_id === botId) out.push(envelope);
+      else pending.push(envelope);
+    });
+    this.queue = pending;
     return out;
   };
   NativeQueue.prototype.pending = function () {

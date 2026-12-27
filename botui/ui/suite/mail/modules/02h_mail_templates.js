@@ -19,7 +19,8 @@
       if (input && String(input.value || "").trim()) return true;
     }
     var body = field("compose-body");
-    if (body && String(body.textContent || "").trim()) return true;
+    if (body && (String(body.textContent || "").trim() ||
+        (body.querySelector && body.querySelector("img, video, audio, object, embed, iframe, canvas, svg, table, hr")))) return true;
     var attachments = window.GBMailDraftAttachments;
     if (attachments && typeof attachments.files === "function") {
       var files = attachments.files();

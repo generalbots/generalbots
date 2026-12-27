@@ -31,6 +31,8 @@ function switchTab(tab, btn) {
     if (panel) panel.classList.add('active');
 }
 
+let alertSearchQuery = '';
+
 function filterAlerts() {
     const severity = document.getElementById('severity-filter').value;
     const status = document.getElementById('status-filter').value;
@@ -44,18 +46,16 @@ function filterAlerts() {
         if (status !== 'all' && item.dataset.status !== status) {
             show = false;
         }
+        if (alertSearchQuery && !item.textContent.toLowerCase().includes(alertSearchQuery)) {
+            show = false;
+        }
         item.style.display = show ? '' : 'none';
     });
 }
 
 function searchAlerts(query) {
-    const items = document.querySelectorAll('.alert-item');
-    const lowerQuery = query.toLowerCase();
-
-    items.forEach(item => {
-        const text = item.textContent.toLowerCase();
-        item.style.display = text.includes(lowerQuery) ? '' : 'none';
-    });
+    alertSearchQuery = String(query || '').trim().toLowerCase();
+    filterAlerts();
 }
 
 function filterRules() {

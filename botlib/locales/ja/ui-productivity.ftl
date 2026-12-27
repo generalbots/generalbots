@@ -608,6 +608,7 @@ tasks-capacity-unassigned = 未割り当てのタスク {count} 件
 tasks-capacity-unassigned-hours = 未割り当て {hours}
 tasks-capacity-candidates = 他のメンバー
 tasks-capacity-candidate = 残り {free}、超過 {over}
+tasks-actual-hours = 記録時間（時間）
 tasks-capacity-estimate = 見積もり（時間）
 tasks-capacity-estimate-placeholder = 例: 6
 tasks-capacity-span = プレビュー期間

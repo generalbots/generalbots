@@ -85,6 +85,7 @@
         if (before) g.cells.set(key, before);
         else if (g.cells && typeof g.cells.delete === "function") g.cells.delete(key);
         if (node.isConnected) node.textContent = oldText;
+        window.SheetDefaults?.syncCellLines?.(node);
         if (window.SheetCore && window.SheetCore.refreshGrid) window.SheetCore.refreshGrid();
         const message = (res && res.error) || tr("sheet-invalid-value", "Invalid value");
         if (window.sheetNotify) window.sheetNotify(message, true);

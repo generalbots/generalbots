@@ -1,4 +1,5 @@
 use crate::types::{CellStyle, Spreadsheet};
+use botsheet_core::engine::cell_input::normalize_newlines;
 use botsheet_core::engine::value::CellValue;
 use std::io::Cursor;
 use botooxml::viewport::{MAX_EXCEL_COLS, MAX_EXCEL_ROWS};
@@ -52,7 +53,7 @@ pub fn convert_to_xlsx(sheet: &Spreadsheet) -> Result<Vec<u8>, String> {
                         cell.set_value_bool(b);
                     }
                     CellValue::Text(s) => {
-                        cell.set_value_string(&s);
+                        cell.set_value_string(normalize_newlines(&s));
                     }
                     CellValue::Error(s) => {
                         cell.set_error(&s);
@@ -66,12 +67,16 @@ pub fn convert_to_xlsx(sheet: &Spreadsheet) -> Result<Vec<u8>, String> {
                 {
                     cell.set_value_bool(value.eq_ignore_ascii_case("true"));
                 } else {
-                    cell.set_value_string(value);
+                    cell.set_value_string(normalize_newlines(value));
                 }
             }
 
             if let Some(ref style) = cell_data.style {
                 apply_umya_style(cell, style);
+            }
+
+            if cell_data.value.as_deref().is_some_and(|v| v.contains(['\r', '\n'])) {
+                cell.style_mut().alignment_mut().set_wrap_text(true);
             }
 
             // Restore number format (currency, date, percentage, etc.)

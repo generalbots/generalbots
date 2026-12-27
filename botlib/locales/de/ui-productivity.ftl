@@ -608,6 +608,7 @@ tasks-capacity-unassigned = {count} nicht zugewiesene Aufgabe(n)
 tasks-capacity-unassigned-hours = {hours} nicht zugewiesene Stunden
 tasks-capacity-candidates = Andere Personen
 tasks-capacity-candidate = {free} frei, {over} darüber
+tasks-actual-hours = Erfasste Zeit (Stunden)
 tasks-capacity-estimate = Schätzung (Stunden)
 tasks-capacity-estimate-placeholder = z. B. 6
 tasks-capacity-span = Vorschauzeitraum

@@ -291,6 +291,7 @@ vibe-run-run-in-progress = Eine Ausführung ist bereits aktiv — stoppen Sie si
 
 # #4518 — Veröffentlichungsverzeichnis für importierte Sites mit index.html in einem Unterverzeichnis.
 vibe-publish-root-label = Veröffentlichungsverzeichnis
+vibe-np-website-committed-head = Run und Deploy veröffentlichen die zuletzt committete Revision. Committen Sie zuerst Ihre Änderungen.
 vibe-publish-root-placeholder = z. B. site
 vibe-publish-root-hint = Ordner mit index.html (oder app.py). Leer lassen, um aus dem Repository-Stammverzeichnis zu veröffentlichen.
 vibe-publish-root-save = Veröffentlichungsverzeichnis speichern

@@ -608,6 +608,7 @@ tasks-capacity-unassigned = {count} tarefa(s) sem responsável
 tasks-capacity-unassigned-hours = {hours} horas sem responsável
 tasks-capacity-candidates = Outras pessoas
 tasks-capacity-candidate = {free} livres, {over} excedentes
+tasks-actual-hours = Tempo registrado (horas)
 tasks-capacity-estimate = Estimativa (horas)
 tasks-capacity-estimate-placeholder = ex.: 6
 tasks-capacity-span = Período da prévia

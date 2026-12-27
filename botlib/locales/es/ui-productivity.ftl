@@ -608,6 +608,7 @@ tasks-capacity-unassigned = {count} tarea(s) sin responsable
 tasks-capacity-unassigned-hours = {hours} horas sin responsable
 tasks-capacity-candidates = Otras personas
 tasks-capacity-candidate = {free} libres, {over} excedidas
+tasks-actual-hours = Tiempo registrado (horas)
 tasks-capacity-estimate = Estimación (horas)
 tasks-capacity-estimate-placeholder = p. ej., 6
 tasks-capacity-span = Rango de vista previa

@@ -280,6 +280,18 @@ function saveTaskEdit() {
   const estimate = window.GBTasksCapacityView
     ? window.GBTasksCapacityView.estimateValue("task-edit-assignee")
     : null;
+  const actualHoursField = document.getElementById("task-edit-actual-hours");
+  const actualHoursText = actualHoursField ? actualHoursField.value.trim() : "";
+  const actualHours = actualHoursText === "" ? null : Number(actualHoursText);
+  if (actualHours !== null && (!Number.isFinite(actualHours) || actualHours < 0 || actualHours > 100000)) {
+    if (actualHoursField) {
+      actualHoursField.setAttribute("aria-invalid", "true");
+      actualHoursField.focus();
+    }
+    showEditError(decisionsT("tasks-actual-hours-invalid", "Enter a valid time from 0 to 100000 hours."));
+    return Promise.resolve(false);
+  }
+  if (actualHoursField) actualHoursField.removeAttribute("aria-invalid");
 
   const payload = Object.assign({
     title: title || undefined,
@@ -288,6 +300,7 @@ function saveTaskEdit() {
     assignee_id: assignee ? assignee : null,
     parent_id: parent ? parent : null,
     estimated_hours: estimate !== null ? estimate : undefined,
+    actual_hours: actualHours,
   }, deadlineFields);
 
   const token = { taskId: taskId, instance: instance };

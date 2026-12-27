@@ -15,7 +15,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
     var saving = new WeakSet();
     function owner() {
         return JSON.stringify([window.GBSession?.credentialVersion?.(),
-            window.__GB_SESSION__?.user_id, window.__GB_SESSION__?.bot_id]);
+            window.__GB_SESSION__?.user_id, window.__GB_SESSION__?.bot_id,
+            window.GBSessionIsolation?.currentScope?.()]);
     }
 
     window.openMinModal = function(id) {

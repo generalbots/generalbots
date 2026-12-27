@@ -128,6 +128,7 @@ body.notes-page { margin: 0; height: 100vh; height: 100dvh; }
     font-size: var(--text-2xs);
     color: color-mix(in srgb, var(--id-on-accent) 65%, transparent);
 }
+.gb-notes .note-color,
 .gb-notes .note-share,
 .gb-notes .note-del {
     background: transparent;
@@ -140,6 +141,7 @@ body.notes-page { margin: 0; height: 100vh; height: 100dvh; }
     transition: background var(--id-dur-fast) var(--id-ease),
                 color var(--id-dur-fast) var(--id-ease);
 }
+.gb-notes .note-color:hover,
 .gb-notes .note-share:hover {
     background: color-mix(in srgb, var(--id-on-accent) 10%, transparent);
     color: var(--id-on-accent);

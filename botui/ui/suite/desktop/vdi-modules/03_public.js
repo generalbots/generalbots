@@ -146,14 +146,38 @@ var startSessionWithId = VDI.startSessionWithId;
 
     function connectQuick() {
         var raw = ((document.getElementById("quick-host") || {}).value || "").trim();
-        if (!raw) {
-            toast("Enter a host:port", "error");
+        var host = raw;
+        var portText = null;
+        if (raw.charAt(0) === "[") {
+            var bracketed = raw.match(/^\[([^\]]+)\](?::([0-9]+))?$/);
+            if (bracketed) {
+                host = bracketed[1].trim();
+                portText = bracketed[2] == null ? null : bracketed[2];
+            } else {
+                host = "";
+            }
+        } else {
+            var firstColon = raw.indexOf(":");
+            var lastColon = raw.lastIndexOf(":");
+            if (firstColon >= 0 && firstColon === lastColon) {
+                host = raw.slice(0, firstColon).trim();
+                portText = raw.slice(firstColon + 1);
+            }
+            // An unbracketed multi-colon address is treated as an IPv6 host
+            // with the default VNC port. Brackets disambiguate an explicit port.
+        }
+        var validPortText = portText == null || /^[0-9]+$/.test(portText);
+        var port = portText == null ? 5900 : Number(portText);
+        var validPort = validPortText && Number.isInteger(port) &&
+            (port === 3389 || (port >= 5900 && port <= 5999));
+        if (!host || /\s/.test(host) || !validPort) {
+            var message = typeof window.gbT === "function"
+                ? window.gbT("vdi-quick-connect-target-invalid", "Use port 3389 for RDP or 5900–5999 for VNC.")
+                : "Use port 3389 for RDP or 5900–5999 for VNC.";
+            toast(message, "error");
             return;
         }
-        var parts = raw.split(":");
-        var host = parts[0].trim();
-        var port = parseInt((parts[1] || (raw.indexOf("rdp") >= 0 ? "3389" : "5900")).trim(), 10) || 5900;
-        startSession(host, port, "vnc", null);
+        startSession(host, port, port === 3389 ? "rdp" : "vnc", null);
     }
 
     function submitAuth() {

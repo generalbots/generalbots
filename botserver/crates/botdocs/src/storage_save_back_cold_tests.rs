@@ -219,7 +219,8 @@ fn a_cold_source_fidelity_refusal_reports_model_only_and_names_the_untouched_pac
 #[tokio::test]
 async fn an_unbound_source_is_authorized_before_any_metadata_read_or_binding()
 -> Result<(), String> {
-    let store = seeded_source(sample_docx("Cross tenant"));
+    let original = sample_docx("Cross tenant");
+    let store = seeded_source(original.clone());
     let policy = RecordingPolicy::read_only(&store);
     let save_back = SourceSaveBack::new(&store, BOT, USER, DOC);
     let refused = save_back

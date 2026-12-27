@@ -20,7 +20,10 @@ impl ChannelProvider for PinterestProvider {
     }
 
     fn supports_video(&self) -> bool {
-        true
+        // A Pin can only reference a registered Pinterest media ID. This
+        // provider does not upload/register `PostContent::video_url` yet, so
+        // generic publishing must not advertise video URL support.
+        false
     }
 
     fn supports_links(&self) -> bool {
@@ -72,7 +75,20 @@ impl ChannelProvider for PinterestProvider {
             MediaSource::ImageUrl {
                 url: image_url.clone(),
             }
-        } else if let Some(video_url) = &content.video_url {
+        } else if content.video_url.is_some() {
+            // Pinterest's `video_id` source expects an ID returned by its media
+            // registration flow, not the public URL supplied by PostContent.
+            // Until registration is wired here, only accept an explicitly
+            // registered ID supplied by the caller.
+            let media_id = content
+                .metadata
+                .get("pinterest_media_id")
+                .and_then(|value| value.as_str())
+                .filter(|value| !value.trim().is_empty())
+                .ok_or_else(|| ChannelError::ApiError {
+                    code: None,
+                    message: "Pinterest video publishing requires a registered pinterest_media_id; video URL upload is not supported yet".to_string(),
+                })?;
             MediaSource::VideoId {
                 cover_image_url: content
                     .metadata
@@ -80,7 +96,7 @@ impl ChannelProvider for PinterestProvider {
                     .and_then(|v| v.as_str())
                     .unwrap_or("")
                     .to_string(),
-                media_id: video_url.clone(),
+                media_id: media_id.to_string(),
             }
         } else {
             return Err(ChannelError::ApiError {
@@ -184,6 +200,59 @@ impl ChannelProvider for PinterestProvider {
         };
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn video_url_publishing_is_not_advertised_before_upload_support() {
+        assert!(!PinterestProvider::default().supports_video());
+    }
+
+    #[tokio::test]
+    async fn raw_video_url_without_registered_media_id_is_refused_offline() {
+        let account = ChannelAccount {
+            id: uuid::Uuid::nil(),
+            organization_id: uuid::Uuid::nil(),
+            name: "pinterest-test".to_string(),
+            channel_type: ChannelType::Pinterest,
+            credentials: ChannelCredentials::OAuth {
+                access_token: "not-used".to_string(),
+                refresh_token: None,
+                expires_at: None,
+                scope: None,
+            },
+            settings: ChannelSettings {
+                custom: HashMap::from([(
+                    "default_board_id".to_string(),
+                    serde_json::json!("board-123"),
+                )]),
+                ..ChannelSettings::default()
+            },
+            is_active: true,
+            created_at: chrono::Utc::now(),
+            updated_at: chrono::Utc::now(),
+        };
+        let content = PostContent {
+            text: Some("Video pin".to_string()),
+            image_urls: Vec::new(),
+            video_url: Some("https://example.test/video.mp4".to_string()),
+            link: None,
+            hashtags: Vec::new(),
+            mentions: Vec::new(),
+            scheduled_at: None,
+            metadata: HashMap::new(),
+        };
+
+        let result = PinterestProvider::default().post(&account, &content).await;
+        assert!(matches!(
+            result,
+            Err(ChannelError::ApiError { message, .. })
+                if message.contains("registered pinterest_media_id")
+        ));
     }
 }
 

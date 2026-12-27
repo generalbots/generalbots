@@ -8,7 +8,9 @@ pub(super) fn image_facts(format_id: &str, data: &[u8]) -> serde_json::Value {
     let mut depth = serde_json::Value::Null;
     let mut color = serde_json::Value::Null;
     let mut animated = serde_json::Value::Null;
-    if format_id == "png" && data.len() >= 25 {
+    // The color type follows bit depth, so a 25-byte prefix has no byte 25.
+    // Malformed inputs still receive metadata without panicking.
+    if format_id == "png" && data.len() >= 26 {
         width = serde_json::json!(u32be(data, 16));
         height = serde_json::json!(u32be(data, 20));
         depth = serde_json::json!(data[24]);

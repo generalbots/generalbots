@@ -111,6 +111,12 @@ function toggleStarFromButton(btn) {
     return toggleStar(path, bucket, !starred);
 }
 
+function isStarredDriveView() {
+    var active = document.querySelector(".drive-nav-item.active");
+    var view = active && (active.dataset.view || active.dataset.filter);
+    return view === "starred" || view === "favorite";
+}
+
 async function toggleStar(path, bucket, starred) {
     try {
         await apiRequest("/favorite/toggle", {

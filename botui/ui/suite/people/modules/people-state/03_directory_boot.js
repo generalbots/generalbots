@@ -208,7 +208,9 @@
                     return;
                 }
                 el.innerHTML = teams.map(function (t) {
-                    var color = t.color || "#4ECDC4";
+                    var color = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(String(t.color || ""))
+                        ? t.color
+                        : "var(--id-accent)";
                     return '<div class="group-card" style="border-left:4px solid ' + color + '">' +
                         '<div class="group-name">' + escapeHtml(t.name || "") + "</div>" +
                         '<div class="group-desc">' + escapeHtml(t.description || "") + "</div>" +

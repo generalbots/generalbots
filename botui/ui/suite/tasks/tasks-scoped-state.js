@@ -24,7 +24,12 @@ if (!window.TasksRuntime) {
 if (!window.TasksRuntime.bound) window.TasksRuntime.bound = new WeakMap();
 
 function getTasksWindow() {
-  window.TasksRuntime.windowEl = document.getElementById("window-tasks");
+  var root = document.getElementById("window-tasks");
+  if (!root && typeof document.querySelector === "function") {
+    root = document.querySelector('[data-gb-app="tasks"]');
+    if (root && !root.id) root.id = "window-tasks";
+  }
+  window.TasksRuntime.windowEl = root || null;
   return window.TasksRuntime.windowEl;
 }
 

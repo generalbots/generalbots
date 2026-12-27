@@ -419,6 +419,7 @@ people-save-failed = 无法保存此联系人：{ $reason }
 people-delete-confirm = 删除此联系人？
 people-delete-failed = 无法删除此联系人：{ $reason }
 people-import-review-title = 待审核的导入
+people-import-csv-invalid = CSV 第 { $line } 行开始的引号字段未闭合。
 people-import-review-desc = 这些行没有电子邮件或电话，无法匹配或去重。请手动添加。
 people-import-review-row = 第 { $line } 行：{ $values }
 people-import-review-dismiss = 关闭

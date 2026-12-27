@@ -14,6 +14,10 @@ use axum::response::{IntoResponse, Response};
 /// central directory and stops one request from walking an unbounded tree.
 const EXPORT_MAX_ENTRIES: usize = 1_000;
 
+/// Bounds path strings retained before ZIP writing and keeps pathological
+/// nested names from consuming the export's memory budget.
+const EXPORT_MAX_ENTRY_PATH_BYTES: usize = 4 * 1024;
+
 /// Aggregate bytes read from Drive across the whole export.
 ///
 /// Every object is buffered before it is written into the archive, so this cap
@@ -53,6 +57,25 @@ pub struct ExportArchiveBody {
 /// Whether an archive already holding `count` entries may accept one more.
 fn entry_budget_allows(count: usize) -> bool {
     count < EXPORT_MAX_ENTRIES
+}
+
+/// ZIP paths are interpreted on multiple operating systems. Refuse names that
+/// could become absolute or traverse after extraction, including literal
+/// backslashes from object-store keys (which are not separators in Drive).
+fn safe_zip_entry_path(path: &str) -> bool {
+    if path.is_empty()
+        || path.len() > EXPORT_MAX_ENTRY_PATH_BYTES
+        || path.starts_with('/')
+        || path.contains('\\')
+        || path.chars().any(char::is_control)
+    {
+        return false;
+    }
+    path.split('/')
+        // Reject colons in every segment, not only a drive prefix at the
+        // beginning. A nested drive-looking component or NTFS alternate data
+        // stream can otherwise be interpreted differently by extractors.
+        .all(|part| !part.is_empty() && part != "." && part != ".." && !part.contains(':'))
 }
 
 /// Charges `requested` bytes against `consumed`, returning the new total.
@@ -205,12 +228,25 @@ pub async fn export_archive(
             if relative.is_empty() || relative.ends_with('/') {
                 continue;
             }
-            push_entry(&mut entries, format!("{folder}/{relative}"))?;
+            let entry = format!("{folder}/{relative}");
+            if !safe_zip_entry_path(&entry) {
+                return Err(err(
+                    StatusCode::BAD_REQUEST,
+                    "Export contains a file path that is unsafe in archives",
+                ));
+            }
+            push_entry(&mut entries, entry)?;
         }
     }
     for path in req.paths.unwrap_or_else(Vec::new) {
         let path = normalize_path(&path);
         if !path.is_empty() && !path.ends_with('/') {
+            if !safe_zip_entry_path(&path) {
+                return Err(err(
+                    StatusCode::BAD_REQUEST,
+                    "Export contains a file path that is unsafe in archives",
+                ));
+            }
             push_entry(&mut entries, path)?;
         }
     }
@@ -252,7 +288,7 @@ pub async fn export_archive(
         };
         let options = zip::write::FileOptions::<()>::default();
         archive
-            .start_file(entry.replace('\\', "/"), options)
+            .start_file(entry.as_str(), options)
             .map_err(|e| {
                 let exceeded = archive.get_ref().is_some_and(BoundedArchive::exceeded);
                 zip_error(&e, exceeded)
@@ -334,5 +370,34 @@ mod tests {
             b"1234".to_vec(),
             "no partial bytes may be appended past the budget"
         );
+    }
+
+    #[test]
+    fn zip_export_paths_reject_cross_platform_traversal_and_absolute_names() {
+        for unsafe_path in [
+            "../secret.txt",
+            "site/../secret.txt",
+            "site//secret.txt",
+            "site/./index.html",
+            "site\\..\\secret.txt",
+            "C:/secret.txt",
+            "C:secret.txt",
+            "folder/C:/secret.txt",
+            "folder/file.txt:stream",
+            "/rooted.txt",
+            "site/line\nfeed.txt",
+        ] {
+            assert!(
+                !safe_zip_entry_path(unsafe_path),
+                "{unsafe_path:?} must not be written into a ZIP"
+            );
+        }
+        assert!(safe_zip_entry_path("site/index.html"));
+        assert!(safe_zip_entry_path("site/..b.txt"));
+        assert!(!safe_zip_entry_path(&format!(
+            "{}.txt",
+            "a".repeat(EXPORT_MAX_ENTRY_PATH_BYTES)
+        )));
+        assert!(safe_zip_entry_path(&"a".repeat(EXPORT_MAX_ENTRY_PATH_BYTES)));
     }
 }

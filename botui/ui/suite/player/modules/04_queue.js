@@ -244,7 +244,7 @@ async function plQueueRemove(itemId) {
     }
 }
 
-function plQueuePlayAt(index) {
+async function plQueuePlayAt(index) {
     const item = PL.queue[index];
     if (!item) return;
     const owner = PL.owner;

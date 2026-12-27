@@ -42,6 +42,13 @@ fn normalize_rejects_an_inverted_window() {
 }
 
 #[test]
+fn normalize_rejects_a_window_whose_bounded_end_overflows() {
+    let start = DateTime::<Utc>::MAX_UTC - Duration::days(1);
+    let req = request(start, DateTime::<Utc>::MAX_UTC);
+    assert!(normalize(&req).is_none());
+}
+
+#[test]
 fn normalize_clamps_duration_and_bounds() {
     let mut req = request(at(9, 0), at(10, 0));
     req.duration_minutes = 0;

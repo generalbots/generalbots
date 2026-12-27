@@ -166,6 +166,7 @@ workspace-title = ワークスペース
 workspace-search-pages = ページを検索...
 workspace-recent = 最近の
 workspace-favorites = お気に入り
+workspace-home-pinned-apps = ピン留めしたアプリ
 workspace-pages = ページ
 workspace-templates = テンプレート
 workspace-trash = ゴミ箱

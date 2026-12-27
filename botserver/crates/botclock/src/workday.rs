@@ -294,6 +294,27 @@ mod tests {
     }
 
     #[test]
+    fn an_overnight_shift_excludes_a_break_crossing_midnight() {
+        let start = at(22, 0);
+        let break_start = start + Duration::hours(2);
+        let break_end = break_start + Duration::minutes(30);
+        let clock_out = start + Duration::hours(8);
+        let punches = [
+            WorkdayPunch::new(PunchKind::In, start),
+            WorkdayPunch::new(PunchKind::BreakStart, break_start),
+            WorkdayPunch::new(PunchKind::BreakEnd, break_end),
+            WorkdayPunch::new(PunchKind::Out, clock_out),
+        ];
+
+        let timeline = WorkdayTimeline::reconcile_at(&punches, clock_out);
+
+        assert_eq!(timeline.worked_min, 450);
+        assert_eq!(timeline.break_min, 30);
+        assert_eq!(timeline.open_since, None);
+        assert_eq!(workday_date(&punches, clock_out), start.date_naive());
+    }
+
+    #[test]
     fn an_open_workday_accrues_to_the_reconciliation_time() {
         let timeline =
             WorkdayTimeline::reconcile_at(&[punch(PunchKind::In, 8, 0)], at(9, 15));

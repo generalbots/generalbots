@@ -376,6 +376,7 @@
             if (node) {
               const cur = g.cells.get(key);
               node.textContent = cur && cur.value != null ? cur.value : "";
+              window.SheetDefaults?.syncCellLines?.(node);
               node.blur();
             }
           }

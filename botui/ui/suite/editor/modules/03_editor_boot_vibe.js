@@ -86,6 +86,13 @@
         if (fpEl) fpEl.textContent = initialFileName;
     }
 
+    function decodeBase64Utf8(encoded) {
+        var binary = atob(encoded);
+        var bytes = new Uint8Array(binary.length);
+        for (var i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+        return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    }
+
     var boots = window.__EDITOR_BOOTS || {};
     var editorBootPromise = (winId && boots[winId]) || window.__EDITOR_BOOT || Promise.resolve();
     editorBootPromise.then(function () {
@@ -104,7 +111,7 @@
             body: JSON.stringify({ bucket: bucket, path: relativePath, scope: scope })
         }).then(function (r) { return r.json(); }).then(function (data) {
             if (!alive() || !data || !data.content) return;
-            var decoded = atob(data.content);
+            var decoded = decodeBase64Utf8(data.content);
             if (isCsv) {
                 if (typeof window.switchToCsvMode === "function") window.switchToCsvMode(decoded, root);
             } else {

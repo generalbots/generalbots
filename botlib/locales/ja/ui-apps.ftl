@@ -34,6 +34,7 @@ attendant-uploading = アップロード中...
 attendant-attach-error = アップロードに失敗しました
 attendant-emoji-search = 絵文字を検索...
 meet-record-title = 会議を録画
+meet-record-stop = 録画を停止
 meet-recordings = 録画
 meet-recordings-empty = 録画はまだありません
 meet-recording-join-first = 録画するには会議に参加してください
@@ -154,6 +155,7 @@ erp-procurement = Procurement
 
 # semantic i18n key (#2542)
 vdi-placeholder-quick-connect = ホスト:ポート（例: 10.0.0.1:5900）
+vdi-quick-connect-target-invalid = RDP にはポート 3389、VNC には 5900～5999 を使用してください。
 vdi-placeholder-host = 10.0.0.1
 # semantic i18n key (#2542)
 billing-quote-name-placeholder = 例: 第1四半期ソフトウェアライセンス提案
@@ -421,3 +423,5 @@ player-help-denied = このメディアはライブラリにありません。
 player-queue-now-viewing = 表示中: {name}
 player-text-too-large = このテキストファイルはプレビューするには大きすぎます。ダウンロードして開いてください。
 player-text-invalid-utf8 = このテキストファイルは有効な UTF-8 ではありません。ダウンロードして開いてください。
+
+player-document-preview = ドキュメントのプレビュー

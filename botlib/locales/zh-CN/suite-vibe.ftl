@@ -291,6 +291,7 @@ vibe-run-run-in-progress = 已有运行处于活动状态——请先停止再�
 
 # #4518 — 适用于 index.html 位于子目录中的导入站点的发布根目录。
 vibe-publish-root-label = 发布目录
+vibe-np-website-committed-head = Run 和 Deploy 会发布最新的已提交版本。请先提交您的更改。
 vibe-publish-root-placeholder = 例如 site
 vibe-publish-root-hint = 包含 index.html（或 app.py）的文件夹。留空则从仓库根目录发布。
 vibe-publish-root-save = 保存发布目录

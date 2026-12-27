@@ -69,6 +69,7 @@
       ? g.bodyInner.querySelector('[data-row="' + parts[0] + '"][data-col="' + parts[1] + '"]')
       : null;
     if (node) node.textContent = text;
+    window.SheetDefaults?.syncCellLines?.(node, text);
     // A bulk undo touches many cells: coalesce the repaint into one pass.
     if (renderPending) return;
     renderPending = true;

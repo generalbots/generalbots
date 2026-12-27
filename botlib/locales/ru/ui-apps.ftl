@@ -34,6 +34,7 @@ attendant-uploading = Загрузка...
 attendant-attach-error = Ошибка загрузки
 attendant-emoji-search = Поиск эмоджи...
 meet-record-title = Запись
+meet-record-stop = Остановить запись
 meet-recordings = Запись
 meet-recordings-empty = Записей пока нет.
 meet-recording-join-first = Войдите в совещание, чтобы записывать
@@ -158,6 +159,7 @@ player-toggle-playlist = Панель списка воспроизведени�
 
 # semantic i18n key (#2542)
 vdi-placeholder-quick-connect = : порт (например, 10.0,0.1:5900)
+vdi-quick-connect-target-invalid = Для RDP используйте порт 3389, для VNC — 5900–5999.
 vdi-placeholder-host = 10.0.01
 # semantic i18n key (#2542)
 billing-quote-name-placeholder = Например, предложение по лицензированию программного обеспечения Q1
@@ -425,3 +427,5 @@ player-help-denied = Этого файла больше нет в вашей б�
 player-queue-now-viewing = Просмотр: {name}
 player-text-too-large = Текстовый файл слишком велик для предварительного просмотра. Скачайте его, чтобы открыть.
 player-text-invalid-utf8 = Текстовый файл не является корректным UTF-8. Скачайте его, чтобы открыть.
+
+player-document-preview = Предпросмотр документа

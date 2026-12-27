@@ -3,13 +3,23 @@ function renderSuggestions(suggestions, targetEl) {
   if (!suggestionsEl) return;
 
   suggestionsEl.innerHTML = "";
+  var usable = Array.isArray(suggestions) ? suggestions.filter(function (suggestion) {
+    if (typeof suggestion === "string") return suggestion.trim().length > 0;
+    return !!(suggestion && typeof suggestion === "object" &&
+      typeof suggestion.text === "string" && suggestion.text.trim().length > 0);
+  }) : [];
+  if (!usable.length) {
+    suggestionsEl.classList.remove("has-bot-suggestions");
+    return;
+  }
   suggestionsEl.classList.add("has-bot-suggestions");
   if (typeof hideChatEmptyState === "function") hideChatEmptyState();
 
-  suggestions.forEach(function (suggestion) {
+  usable.forEach(function (suggestion) {
     var chip = document.createElement("button");
+    chip.type = "button";
     chip.className = "suggestion-chip";
-    chip.textContent = suggestion.text || "Suggestion";
+    chip.textContent = typeof suggestion === "string" ? suggestion.trim() : suggestion.text.trim();
 
     chip.onclick = (function (sugg) {
       return function () {

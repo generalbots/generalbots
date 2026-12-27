@@ -14,8 +14,13 @@ use crate::storage::ensure_schema_sync;
 
 use botcore::shared::tenant::{branch_from_claims, user_id_from_request};
 
-fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    branch_from_claims(headers).unwrap_or_else(Uuid::nil)
+fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
+    branch_from_claims(headers).ok_or_else(|| {
+        (
+            StatusCode::FORBIDDEN,
+            "A verified branch claim is required for Timeclock access".to_string(),
+        )
+    })
 }
 
 /// CLT band split of a requested overtime, owned by `botclock` (#1502).
@@ -50,6 +55,11 @@ fn overtime_bands(hours: rust_decimal::Decimal) -> Option<OvertimeBands> {
         first_rate_bps: rules.overtime_first_rate_bps,
         rest_rate_bps: rules.overtime_rest_rate_bps,
     })
+}
+
+fn normalized_overtime_reason(raw: &str) -> Option<&str> {
+    let reason = raw.trim();
+    if reason.is_empty() { None } else { Some(reason) }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -101,9 +111,24 @@ pub struct NewClockEvent {
     pub notes: Option<String>,
 }
 
+/// Treat an identical punch as a retry only when its recorded timestamp is
+/// recent and not in the future. Imported rows or a clock correction can leave
+/// a future punch in the log; that must not suppress a new punch indefinitely.
+fn is_recent_duplicate(
+    last_kind: PunchKind,
+    last_at: chrono::DateTime<Utc>,
+    requested_kind: PunchKind,
+    now: chrono::DateTime<Utc>,
+) -> bool {
+    let elapsed = now.signed_duration_since(last_at);
+    last_kind == requested_kind
+        && elapsed >= chrono::Duration::zero()
+        && elapsed <= chrono::Duration::seconds(120)
+}
+
 pub async fn clock_in_out(headers: HeaderMap, Json(req): Json<NewClockEvent>) -> Result<Json<ClockEvent>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
+    let branch = resolve_branch(&headers)?;
     let kind = PunchKind::from_kind_str(&req.kind).ok_or_else(|| {
         (
             StatusCode::BAD_REQUEST,
@@ -116,9 +141,7 @@ pub async fn clock_in_out(headers: HeaderMap, Json(req): Json<NewClockEvent>) ->
     let day = reconcile::workday_date_for(branch, req.employee_id, now)?;
     let events = reconcile::events_for_day(branch, req.employee_id, day)?;
     if let Some(last) = events.last() {
-        let duplicate = last.kind == kind
-            && now.signed_duration_since(last.at) <= chrono::Duration::seconds(120);
-        if duplicate {
+        if is_recent_duplicate(last.kind, last.at, kind, now) {
             return Ok(Json(ClockEvent {
                 id: last.id,
                 employee_id: req.employee_id,
@@ -168,7 +191,7 @@ pub async fn list_events(
     Query(q): Query<EventQuery>,
 ) -> Result<Json<Vec<ClockEvent>>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
+    let branch = resolve_branch(&headers)?;
     let Some(employee_id) = q.employee_id else {
         return Ok(Json(Vec::new()));
     };
@@ -189,7 +212,7 @@ pub async fn list_events(
 
 pub async fn list_records(headers: HeaderMap) -> Result<Json<Vec<TimeRecord>>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
+    let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     #[derive(diesel::QueryableByName)]
@@ -217,7 +240,7 @@ pub async fn list_records(headers: HeaderMap) -> Result<Json<Vec<TimeRecord>>, (
 
 pub async fn list_overtime(headers: HeaderMap) -> Result<Json<Vec<OvertimeRequest>>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
+    let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     #[derive(diesel::QueryableByName)]
@@ -302,6 +325,17 @@ pub async fn approve_overtime(headers: HeaderMap, Path(id): Path<String>) -> Res
     }))
 }
 
+fn approver_id_from_claim(claim: Option<String>) -> Result<Uuid, (StatusCode, String)> {
+    claim
+        .and_then(|subject| Uuid::parse_str(&subject).ok())
+        .ok_or_else(|| {
+            (
+                StatusCode::FORBIDDEN,
+                "A verified user UUID is required to approve overtime".to_string(),
+            )
+        })
+}
+
 #[derive(Debug, Deserialize)]
 pub struct NewOvertimeRequest {
     pub employee_id: Uuid,
@@ -314,8 +348,11 @@ pub async fn create_overtime(
     headers: HeaderMap,
     Json(req): Json<NewOvertimeRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let reason = normalized_overtime_reason(&req.reason).ok_or_else(|| {
+        (StatusCode::BAD_REQUEST, "An overtime request reason is required".to_string())
+    })?;
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
+    let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool
         .get()
@@ -346,7 +383,7 @@ pub async fn create_overtime(
     .bind::<diesel::sql_types::Uuid, _>(req.employee_id)
     .bind::<diesel::sql_types::Date, _>(date)
     .bind::<diesel::sql_types::Numeric, _>(hours)
-    .bind::<diesel::sql_types::Text, _>(&req.reason)
+    .bind::<diesel::sql_types::Text, _>(reason)
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
@@ -362,7 +399,7 @@ pub async fn create_overtime(
 
 pub async fn get_reports(headers: HeaderMap) -> Result<Json<Vec<Report>>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
+    let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     #[derive(diesel::QueryableByName)]
@@ -419,5 +456,50 @@ mod tests {
         assert!(bands("-1").is_none());
         let half_hour = bands("0.5").expect("0.5h overtime is valid");
         assert_eq!(half_hour.first_rate_min, 30);
+    }
+
+    #[test]
+    fn overtime_approver_must_be_a_verified_user_uuid() {
+        let actor = Uuid::from_u128(7);
+        assert_eq!(approver_id_from_claim(Some(actor.to_string())), Ok(actor));
+        assert_eq!(
+            approver_id_from_claim(None).map_err(|(status, _)| status),
+            Err(StatusCode::FORBIDDEN)
+        );
+        assert_eq!(
+            approver_id_from_claim(Some("not-a-uuid".to_string())).map_err(|(status, _)| status),
+            Err(StatusCode::FORBIDDEN)
+        );
+    }
+
+    #[test]
+    fn overtime_reason_must_contain_non_whitespace_text() {
+        assert_eq!(normalized_overtime_reason("  Medical appointment  "), Some("Medical appointment"));
+        assert_eq!(normalized_overtime_reason("   \n\t"), None);
+    }
+
+    #[test]
+    fn future_punch_is_not_treated_as_a_recent_retry() {
+        let now = Utc::now();
+        let future = now + chrono::Duration::seconds(1);
+        assert!(!is_recent_duplicate(PunchKind::In, future, PunchKind::In, now));
+        assert!(is_recent_duplicate(
+            PunchKind::In,
+            now - chrono::Duration::seconds(120),
+            PunchKind::In,
+            now
+        ));
+        assert!(!is_recent_duplicate(
+            PunchKind::In,
+            now - chrono::Duration::seconds(121),
+            PunchKind::In,
+            now
+        ));
+        assert!(!is_recent_duplicate(
+            PunchKind::In,
+            now,
+            PunchKind::Out,
+            now
+        ));
     }
 }

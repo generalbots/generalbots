@@ -19,8 +19,9 @@
     if (!text || !/[0-9]/.test(text)) return null;
     var lastComma = text.lastIndexOf(",");
     var lastDot = text.lastIndexOf(".");
+    var hasBothSeparators = lastComma !== -1 && lastDot !== -1;
     var decimal = "";
-    if (lastComma !== -1 && lastDot !== -1) {
+    if (hasBothSeparators) {
       decimal = lastComma > lastDot ? "," : ".";
     } else if (lastComma !== -1) {
       decimal = ",";
@@ -36,7 +37,13 @@
         if (parts[parts.length - 1].length !== 3) return null;
         normalized = parts.join("");
       } else {
-        var integer = parts[0].replace(/[.,]/g, "");
+        var integerPart = parts[0];
+        if (hasBothSeparators) {
+          var grouping = decimal === "," ? "\\." : ",";
+          var groupingPattern = new RegExp("^[0-9]{1,3}(" + grouping + "[0-9]{3})+$");
+          if (!groupingPattern.test(integerPart)) return null;
+        }
+        var integer = integerPart.replace(/[.,]/g, "");
         var fraction = parts[1];
         if (!fraction) return null;
         normalized = integer + "." + fraction;

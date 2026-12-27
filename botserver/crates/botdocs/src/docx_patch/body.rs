@@ -108,6 +108,58 @@ pub(crate) fn anchors(xml: &str) -> Vec<Option<String>> {
         .collect()
 }
 
+/// docx-rs renders a drawing's host paragraph but omits its textbox story.
+/// Import the nested paragraphs after their host, in the same source order
+/// used by the patcher. Only add them when the rendered host contains just
+/// its own text, so a reader that already includes drawing text cannot double it.
+pub(crate) fn textbox_blocks(
+    xml: &str,
+    body_count: usize,
+    styles: &crate::docx_fidelity::StyleTable,
+) -> HashMap<usize, (Vec<String>, String)> {
+    let mut blocks = HashMap::new();
+    if !xml.contains("<w:txbxContent") {
+        return blocks;
+    }
+    let Ok(source) = index(xml) else {
+        return blocks;
+    };
+    if source.ranges.len() != body_count {
+        return blocks;
+    }
+    for (slot, range) in source.ranges.into_iter().enumerate() {
+        let host = &xml[range];
+        if !host.contains("<w:txbxContent") {
+            continue;
+        }
+        let spans = scan_paragraphs(host);
+        if spans.len() < 2 || spans[0].start != 0 || spans[0].end != host.len() {
+            continue;
+        }
+        let inline = |index| {
+            let own = super::own_content(host, &spans, index);
+            crate::math_omml::paragraph_inline_html(&own)
+        };
+        let own = crate::storage_core::html_to_paragraphs(&format!("<p>{}</p>", inline(0)));
+        let nested = (1..spans.len()).map(inline).collect::<Vec<_>>();
+        let html = crate::storage_core::paragraphs_inner_html_to_html(&nested);
+        // Do not turn a lost inherited style or an unsupported nested story
+        // into an apparent edit to a textbox the user never touched.
+        let rich = crate::docx_fidelity::parse_editor_paragraphs(&html);
+        if rich.len() == spans.len() - 1
+            && rich.iter().zip(&spans[1..]).all(|(rendered, span)| {
+                let original = crate::docx_fidelity::parse_source_paragraph_with_styles(
+                    host, span.start, span.end, styles,
+                );
+                original.display_text == rendered.text && original.styles == rendered.styles
+            })
+        {
+            blocks.insert(slot, (own, html));
+        }
+    }
+    blocks
+}
+
 pub(super) fn stage(xml: &str, model: &[String], html: &str) -> Result<String, Refusal> {
     let source = index(xml)?;
     let mut markers = html.match_indices(" data-gb-edit=\"");

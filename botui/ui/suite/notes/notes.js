@@ -12,6 +12,7 @@
   const COLORS = ["#fef3c7", "#fde68a", "#d9f99d", "#a7f3d0", "#bfdbfe", "#fbcfe8"];
   const COLOR_NAMES = { yellow: "#fef3c7", amber: "#fde68a", green: "#d9f99d", cyan: "#a7f3d0", blue: "#bfdbfe", pink: "#fbcfe8", purple: "#fbcfe8" };
   let serverMode = false;
+  let denied = false;
   let serverNotes = [];
   const patchTimers = {};
   const failedPatches = {};
@@ -200,7 +201,7 @@
   // a separate field, so a sentence that mentions blue/red/amber keeps every
   // word. Only the command parser interprets an explicit style instruction.
   function add(text, color) {
-    if (addInFlight) return null;
+    if (addInFlight || denied) return null;
     const clean = typeof text === "string" ? text : "";
     const chosen = colorValue(color);
     const pick = chosen || COLORS[Math.floor(Math.random() * COLORS.length)];
@@ -222,6 +223,7 @@
         announceAdd("added");
       }).catch(function (err) {
         addInFlight = false;
+        window.GBNotesPreferences?.notice(err);
         announceAdd("failed");
         if (window.GBNotesSync) window.GBNotesSync.reportError(err, "notes-add-failed");
         window.gbLogError ? gbLogError(err, "add") : console.error("add", err);
@@ -256,8 +258,9 @@
     const items = list();
     const at = indexOfKey(items, key);
     if (at === -1 || typeof value !== "string") return false;
+    if (!canEdit(items[at])) return false;
     if (textBases[key] === undefined) textBases[key] = String(items[at].text || "");
-    if (textBases[key] === value) return true;
+    items[at].text = value;
     if (!serverMode) {
       const local = readLocal();
       const index = indexOfKey(local, key);
@@ -293,13 +296,14 @@
   }
   function patch(key, text) {
     if (typeof text !== "string") return false;
+    clearTimeout(patchTimers[key]);
     clearTimeout(textTimers[key]);
     delete textTimers[key];
     delete textBases[key];
     clearTimeout(patchTimers[key]);
     if (serverMode) {
       const at = indexOfKey(serverNotes, key);
-      if (at === -1) return false;
+      if (at === -1 || !canEdit(serverNotes[at])) return false;
       serverNotes[at].text = text;
       sendTextPatch(key, text);
       render();
@@ -319,7 +323,9 @@
     const ny = Math.max(0, Math.round(y));
     if (serverMode) {
       const at = indexOfKey(serverNotes, key);
-      if (at === -1) return false;
+      if (at === -1 || !canEdit(serverNotes[at])) return false;
+      const note = serverNotes[at];
+      const previous = { x: note.x, y: note.y };
       serverNotes[at].x = nx;
       serverNotes[at].y = ny;
       const payload = Object.assign({ x: nx, y: ny }, expectedFields(key));
@@ -389,11 +395,13 @@
       api("/api/notes/" + encodeURIComponent(key), { method: "DELETE" })
         .then(function () {
           // A new card may have moved the original index during the request.
+          window.GBNotesPreferences?.forget(String(key));
           serverNotes = serverNotes.filter(note => entryKey(note) !== String(key));
           clearTimeout(patchTimers[key]);
           delete failedPatches[key];
           delete noteConflicts[key];
           updateStatus();
+          clearAddStatus();
           if (record) recordUndo({ kind: "delete", key: String(key), note: snapshot });
           render();
         })
@@ -405,6 +413,7 @@
     }
     items.splice(at, 1);
     writeLocal(items);
+    clearAddStatus();
     if (record) recordUndo({ kind: "delete", key: String(key), note: snapshot });
     render();
     return true;

@@ -34,6 +34,7 @@ attendant-uploading = Uploading...
 attendant-attach-error = Upload failed
 attendant-emoji-search = Search emoji...
 meet-record-title = Record Meeting
+meet-record-stop = Stop recording
 meet-recordings = Recordings
 meet-recordings-empty = No recordings yet
 meet-recording-join-first = Join a meeting to record
@@ -158,6 +159,7 @@ player-toggle-playlist = Toggle playlist panel
 
 # semantic i18n key (#2542)
 vdi-placeholder-quick-connect = host:port (e.g., 10.0.0.1:5900)
+vdi-quick-connect-target-invalid = Use port 3389 for RDP or 5900–5999 for VNC.
 vdi-placeholder-host = 10.0.0.1
 # semantic i18n key (#2542)
 billing-quote-name-placeholder = e.g., Q1 Software License Proposal
@@ -425,3 +427,5 @@ player-help-denied = This media is no longer in your library.
 player-queue-now-viewing = Viewing: {name}
 player-text-too-large = This text file is too large to preview. Download it to open it.
 player-text-invalid-utf8 = This text file is not valid UTF-8. Download it to open it.
+
+player-document-preview = Document preview

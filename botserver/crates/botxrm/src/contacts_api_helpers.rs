@@ -8,6 +8,22 @@ use chrono::{DateTime, Utc};
 use crate::error::ContactsError;
 use crate::models::*;
 
+pub(crate) fn contact_page_offset(page: i32, per_page: i32) -> i32 {
+    page.saturating_sub(1).saturating_mul(per_page)
+}
+
+#[cfg(test)]
+mod contact_page_tests {
+    use super::contact_page_offset;
+
+    #[test]
+    fn page_offset_saturates_for_extreme_page_values() {
+        assert_eq!(contact_page_offset(2, 25), 25);
+        assert_eq!(contact_page_offset(0, 25), 0);
+        assert_eq!(contact_page_offset(i32::MAX, 100), i32::MAX);
+    }
+}
+
 
 #[derive(QueryableByName)]
 pub(crate) struct ContactRow {

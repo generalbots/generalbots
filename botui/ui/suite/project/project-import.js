@@ -1167,7 +1167,7 @@ async function createProjectFromForm() {
     try {
         const resp = await fetch('/api/projects', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: projectCsrfHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({
                 name: name,
                 description: descEl ? (descEl.value.trim() || null) : null,

@@ -341,3 +341,70 @@ fn stored_package_refuses_global_header_footer_zone_without_rewriting_sections()
     }
     Ok(())
 }
+
+/// #4683 — exercise the real patcher and a fresh reader. The existing footer
+/// swap fixture proves that valid relationship targets alone are insufficient.
+#[test]
+fn d05_body_edit_reopens_with_all_section_bindings() -> Result<(), String> {
+    const DOC: &str = "word/document.xml";
+    let before = zip_part(GOOD, DOC)?;
+    let opened = crate::ooxml::load_docx_preserving(GOOD)?;
+    let from = "Landscape body starts here.";
+    let to = "Landscape body starts here!";
+    assert_eq!(opened.html.matches(from).count(), 1);
+    let edited = opened.html.replacen(from, to, 1);
+    let model = crate::storage_core::html_to_paragraphs(&edited);
+    let patch = crate::docx_patch::patch_docx_with_content(GOOD, &model, &edited)
+        .map_err(|error| error.code().to_string())?;
+    let saved = patch
+        .bytes
+        .ok_or_else(|| format!("{:?}", patch.report.warnings))?;
+    assert_eq!(patch.report.re_emitted, 1);
+    let reopened = crate::ooxml::load_docx_preserving(&saved)?;
+    assert_eq!(
+        crate::storage_core::html_to_paragraphs(&reopened.html),
+        model
+    );
+    let after = zip_part(&saved, DOC)?;
+    assert_eq!(after, before.replacen(from, to, 1));
+    let sections = |bytes: &[u8]| validate_sections_in_package(bytes).map_err(|e| e.join("; "));
+    assert_eq!(sections(&saved)?, sections(GOOD)?);
+    validate_package_fidelity(GOOD, &saved).map_err(|e| e.join("; "))?;
+    let mut source = read_parts(GOOD)?;
+    let mut output = read_parts(&saved)?;
+    source.remove(DOC);
+    output.remove(DOC);
+    assert_eq!(source, output);
+    Ok(())
+}
+
+#[test]
+fn d05_rejects_reference_changes_even_at_constant_counts() -> Result<(), String> {
+    use crate::docx_fidelity::issue_4257_support::{companion_parts, package, COMPANION_DOC};
+
+    let rels = "word/_rels/document.xml.rels";
+    let old = zip_part(GOOD, rels)?;
+    let redirected = old.replacen("Target=\"numbering.xml\"", "Target=\"styles.xml\"", 1);
+    assert_ne!(old, redirected);
+    let bad = rewrite_part(GOOD, rels, &redirected)?;
+    assert!(validate_package_fidelity(GOOD, &bad).is_err());
+
+    let original = package(&companion_parts())?;
+    validate_package_fidelity(&original, &original).map_err(|e| e.join("; "))?;
+    for (needle, replacement) in [
+        (
+            "<w:bookmarkEnd w:id=\"1\"/>",
+            "<w:bookmarkEnd w:id=\"999\"/>",
+        ),
+        ("> REF ", "> PAGEREF "),
+    ] {
+        let changed = COMPANION_DOC.replacen(needle, replacement, 1);
+        assert_ne!(changed, COMPANION_DOC);
+        let bad = rewrite_part(&original, "word/document.xml", &changed)?;
+        assert!(
+            validate_package_fidelity(&original, &bad).is_err(),
+            "{needle}"
+        );
+    }
+    Ok(())
+}

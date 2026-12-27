@@ -419,6 +419,7 @@ people-save-failed = Não foi possível salvar este contato: { $reason }
 people-delete-confirm = Excluir este contato?
 people-delete-failed = Não foi possível excluir este contato: { $reason }
 people-import-review-title = Importações para revisar
+people-import-csv-invalid = O CSV contém um campo entre aspas sem fechamento iniciado na linha { $line }.
 people-import-review-desc = Estas linhas não têm e-mail nem telefone, então não podem ser correspondidas ou deduplicadas. Adicione-as manualmente.
 people-import-review-row = Linha { $line }: { $values }
 people-import-review-dismiss = Dispensar

@@ -34,6 +34,7 @@ attendant-uploading = 上传中...
 attendant-attach-error = 上传失败
 attendant-emoji-search = 搜索表情...
 meet-record-title = 录制会议
+meet-record-stop = 停止录制
 meet-recordings = 录制
 meet-recordings-empty = 暂无录制
 meet-recording-join-first = 加入会议才能录制
@@ -154,6 +155,7 @@ erp-procurement = Procurement
 
 # semantic i18n key (#2542)
 vdi-placeholder-quick-connect = 主机:端口（例如 10.0.0.1:5900）
+vdi-quick-connect-target-invalid = RDP 使用端口 3389，VNC 使用端口 5900–5999。
 vdi-placeholder-host = 10.0.0.1
 # semantic i18n key (#2542)
 billing-quote-name-placeholder = 例如：第一季度软件许可方案
@@ -421,3 +423,5 @@ player-help-denied = 此媒体已不在您的库中。
 player-queue-now-viewing = 正在查看：{name}
 player-text-too-large = 此文本文件过大，无法预览。请下载后打开。
 player-text-invalid-utf8 = 此文本文件不是有效的 UTF-8。请下载后打开。
+
+player-document-preview = 文档预览

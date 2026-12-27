@@ -18,7 +18,14 @@
 
   function hasRoute(url) {
     var route = String(url == null ? "" : url).trim();
-    return route !== "" && route.charAt(0) !== "#";
+    if (!route || route.charAt(0) === "#") return false;
+    try {
+      var resolved = new URL(route, window.location.href);
+      return (resolved.protocol === "http:" || resolved.protocol === "https:") &&
+        resolved.origin === window.location.origin;
+    } catch (error) {
+      return false;
+    }
   }
 
   function verdict(app) {

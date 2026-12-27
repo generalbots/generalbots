@@ -114,6 +114,7 @@ mod bot_drive_location_tests {
         assert_eq!(loc.bucket, "opportunity-oppbot.gborg");
         assert_eq!(loc.key_prefix, "opportunity-oppbot.gbai/oppbot.gbdrive/");
         assert_eq!(loc.bot_prefix, "opportunity-oppbot.gbai/");
+        assert_eq!(loc.archive_bucket(), "opportunity-oppbot.gbarchive");
     }
 
     #[test]
@@ -157,6 +158,8 @@ mod bot_drive_location_tests {
         let standalone = resolve_bot_drive_location("beiner", Some("beiner"), None);
         let org = resolve_bot_drive_location("beiner", Some("beiner"), Some("beiner"));
         assert_ne!(standalone.bucket, org.bucket);
+        assert_eq!(standalone.archive_bucket(), "beiner.gbarchive");
+        assert_eq!(org.archive_bucket(), "beiner.gbarchive");
     }
 
     #[test]

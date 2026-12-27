@@ -6,6 +6,18 @@ use uuid::Uuid;
 pub const DEFAULT_LIMIT: i64 = 50;
 pub const MAX_LIMIT: i64 = 100;
 
+/// Builds a case-folded SQL LIKE pattern that searches for literal user text.
+/// Escape LIKE metacharacters before adding the two surrounding wildcards so
+/// searches for `%`, `_` or `\\` do not unexpectedly match unrelated mail.
+pub fn contains_pattern(value: &str) -> String {
+    let escaped = value
+        .to_lowercase()
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_");
+    format!("%{escaped}%")
+}
+
 /// Stable continuation point for search results: received time plus the
 /// message id, so two messages with the same timestamp keep their order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -162,8 +174,9 @@ mod tests {
     #[test]
     fn test_search_pattern_generation() {
         let q = "hello world";
-        let pat = format!("%{}%", q.to_lowercase());
+        let pat = contains_pattern(q);
         assert_eq!(pat, "%hello world%");
+        assert_eq!(contains_pattern("100%_done\\"), "%100\\%\\_done\\\\%");
     }
 
     #[test]

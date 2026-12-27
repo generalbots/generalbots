@@ -16,6 +16,10 @@ use crate::receipt_core::{
 pub(crate) struct CreditRow {
     #[diesel(sql_type = diesel::sql_types::Uuid)]
     pub id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub kind: String,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub side: Option<String>,
     #[diesel(sql_type = diesel::sql_types::Numeric)]
     pub amount: BigDecimal,
     #[diesel(sql_type = diesel::sql_types::Text)]
@@ -277,6 +281,33 @@ pub(crate) fn account_allowed(row: &CreditRow, branch_id: Uuid) -> bool {
     true
 }
 
+/// Revalidate the same incoming-credit criteria used by the candidate list.
+/// Preview/confirm look up a transaction by id and must not trust that it came
+/// from that list; otherwise a caller could submit a posted debit directly.
+pub(crate) fn incoming_credit_allowed(row: &CreditRow) -> bool {
+    row.amount > BigDecimal::from(0)
+        && row
+            .side
+            .as_deref()
+            .map(|side| side.trim().eq_ignore_ascii_case("bank"))
+            .unwrap_or(true)
+        && matches!(
+            row.status.trim().to_ascii_lowercase().as_str(),
+            "posted" | "completed"
+        )
+        && !matches!(
+            row.kind.trim().to_ascii_lowercase().as_str(),
+            "debit"
+                | "withdrawal"
+                | "out"
+                | "outgoing"
+                | "transfer_out"
+                | "pix_out"
+                | "fee"
+                | "chargeback"
+        )
+}
+
 pub(crate) fn credit_from_row(
     row: &CreditRow,
     allocated_minor: i64,
@@ -346,4 +377,69 @@ pub(crate) fn request_fingerprint(parts: &[&str]) -> String {
         hasher.update([0u8]);
     }
     hex::encode(hasher.finalize())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn credit(kind: &str, side: Option<&str>, status: &str, amount: i64) -> CreditRow {
+        CreditRow {
+            id: Uuid::nil(),
+            kind: kind.to_string(),
+            side: side.map(str::to_string),
+            amount: BigDecimal::from(amount),
+            currency: "BRL".to_string(),
+            status: status.to_string(),
+            external_reference: None,
+            counterparty: None,
+            booked_at: Utc::now(),
+            account_bank: None,
+            account_number: None,
+            account_branch: None,
+            account_status: None,
+            connection_id: None,
+            import_run_id: None,
+        }
+    }
+
+    #[test]
+    fn direct_credit_review_rejects_non_incoming_transactions() {
+        assert!(incoming_credit_allowed(&credit(
+            "credit",
+            Some("bank"),
+            "posted",
+            600
+        )));
+        assert!(incoming_credit_allowed(&credit(
+            "credit",
+            None,
+            "completed",
+            600
+        )));
+        assert!(!incoming_credit_allowed(&credit(
+            "debit",
+            Some("bank"),
+            "posted",
+            600
+        )));
+        assert!(!incoming_credit_allowed(&credit(
+            "credit",
+            Some("platform"),
+            "posted",
+            600
+        )));
+        assert!(!incoming_credit_allowed(&credit(
+            "credit",
+            Some("bank"),
+            "pending",
+            600
+        )));
+        assert!(!incoming_credit_allowed(&credit(
+            "credit",
+            Some("bank"),
+            "posted",
+            -600
+        )));
+    }
 }

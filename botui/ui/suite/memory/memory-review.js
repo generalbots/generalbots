@@ -135,8 +135,9 @@ function renderDetail() {
     memEnsureMaps();
     const savingItem = Boolean(MemState.saveRequests[item.id]);
     const forgettingItem = Boolean(MemState.forgetRequests[item.id]);
-    const busy = savingItem || forgettingItem;
-    detail.dataset.state = forgettingItem ? "forgetting" : savingItem ? "saving" : "ready";
+    const pinningItem = Boolean(MemState.pinRequests[item.id]);
+    const busy = savingItem || forgettingItem || pinningItem;
+    detail.dataset.state = forgettingItem ? "forgetting" : savingItem ? "saving" : pinningItem ? "pinning" : "ready";
     const disabled = busy ? " disabled" : "";
     detail.innerHTML =
         '<header class="mem-detail-head">' +
@@ -144,7 +145,7 @@ function renderDetail() {
         '<span class="mem-detail-meta">' + memEsc(item.source || "") + " · " +
         memEsc(memDate(item.updated_at || item.created_at)) + "</span>" +
         '<button type="button" class="mem-pin-btn' + (item.pinned ? " pinned" : "") +
-        '" data-mem-pin="' + memEsc(item.id) + '" aria-pressed="' + (!!item.pinned) +
+        '" data-mem-pin="' + memEsc(item.id) + '"' + disabled + ' aria-pressed="' + (!!item.pinned) +
         '" aria-label="' + memEsc(memT(item.pinned ? "memory-unpin" : "memory-pin", item.pinned ? "Unpin memory" : "Pin memory")) + '">' +
         (item.pinned ? "★" : "☆") + "</button></header>" +
         '<label class="mem-detail-field"><span>' + memEsc(memT("dashboards-content", "Content")) + "</span>" +
@@ -184,10 +185,11 @@ function memSetDetailBusy(mode) {
     if (!detail || !detail.querySelector) return;
     memEnsureMaps();
     const item = memSelectedItem();
-    const busy = Boolean(mode && item && (MemState.saveRequests[item.id] || MemState.forgetRequests[item.id]));
+    const busy = Boolean(mode && item && (MemState.saveRequests[item.id] ||
+        MemState.forgetRequests[item.id] || MemState.pinRequests[item.id]));
     detail.dataset.state = mode || "ready";
     ["[data-mem-save]", "[data-mem-cancel]", "[data-mem-forget]",
-        "[data-mem-forget-confirm]", "[data-mem-forget-cancel]"].forEach(function (selector) {
+        "[data-mem-forget-confirm]", "[data-mem-forget-cancel]", "[data-mem-pin]"].forEach(function (selector) {
         const el = detail.querySelector(selector);
         if (!el) return;
         el.disabled = busy;
@@ -433,6 +435,7 @@ async function togglePin(itemId) {
     const wasSelected = MemState.selectedId === itemId;
     MemState.pinRequests[itemId] = token;
     memSyncBusy();
+    memSetDetailBusy("pinning");
     try {
         const data = await memApi("/api/memory/items/" + encodeURIComponent(itemId), {
             method: "PUT",

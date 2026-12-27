@@ -341,6 +341,13 @@ impl TaskEngine {
             None => current.estimated_hours,
             Some(inner) => *inner,
         };
+        let new_actual_hours = match &update.actual_hours {
+            None => current.actual_hours,
+            Some(inner) => *inner,
+        };
+        if new_actual_hours.is_some_and(|hours| !hours.is_finite() || !(0.0..=100_000.0).contains(&hours)) {
+            return Err("Actual hours must be a finite value between 0 and 100000".to_string());
+        }
 
         let scoped = tasks.filter(id.eq(task_id).and(branch_id.eq(task_branch_id)));
         let mut target = diesel::update(scoped)
@@ -357,6 +364,7 @@ impl TaskEngine {
                 original_due_date.eq(new_original_due_date),
                 parent_id.eq(new_parent_id),
                 estimated_hours.eq(new_estimated_hours),
+                actual_hours.eq(new_actual_hours),
                 updated_at.eq(Utc::now()),
             ))
             .into_boxed::<diesel::pg::Pg>();

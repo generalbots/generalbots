@@ -353,9 +353,7 @@ qa_decision = "decided"
 qa_fixture = "pending"
 qa_issue = 4163
 qa_fixture_issue = 4163
-no_api = true
-reason = "local notes pad: text lives in browser storage and is exported by the client"
-issue = 2119
+routes = ["/api/notes", "/api/notes/preferences"]
 
 [app.o365]
 qa_owner = "office"
@@ -449,11 +447,11 @@ routes = ["/api/ui/project/gantt", "/api/ui/project/new", "/api/ui/project/task/
 
 [app.recycle]
 qa_owner = "desktop"
-qa_decision = "pending"
+qa_decision = "decided"
 qa_fixture = "pending"
 qa_issue = 4163
 qa_fixture_issue = 4163
-routes = ["/api/files/trash/restore", "/api/files/trash/empty"]
+routes = ["/api/files/trash", "/api/files/trash/preview", "/api/files/trash/restore", "/api/files/trash/empty"]
 
 [app.research]
 qa_owner = "chat-ai"
@@ -574,7 +572,7 @@ qa_fixture = "pending"
 qa_issue = 4163
 qa_fixture_issue = 4163
 no_api = true
-reason = "countdown widget driven entirely by the browser event loop, no persistence"
+reason = "browser countdown with local phase, routine and Chat preference storage per desktop identity and branch, including one-time 25/5/1 minute presets (#4783)"
 issue = 2119
 
 [app.vault]

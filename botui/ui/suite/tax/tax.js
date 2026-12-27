@@ -253,7 +253,8 @@ async function fetchData(endpoint) {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
     const rows = Array.isArray(data) ? data : data && (data.items || data.data);
-    return Array.isArray(rows) ? rows : null;
+    return Array.isArray(rows) && rows.every(row => row && typeof row === 'object' && !Array.isArray(row))
+      ? rows : null;
   } catch (err) {
     console.error(`Erro ao carregar ${endpoint}:`, err);
     return null;

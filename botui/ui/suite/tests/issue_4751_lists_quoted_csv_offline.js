@@ -1,0 +1,20 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const source = fs.readFileSync('botui/ui/suite/lists/modules/09_membership_import.js', 'utf8');
+const membership = {};
+const context = {
+  window: { GBListMembership: membership },
+  document: {},
+};
+vm.runInNewContext(source, context);
+
+const rows = membership.parseCsv(
+  '\uFEFFname,email\r\n"Lovelace, Ada",ada@example.test\r\n"Grace ""Amazing"" Hopper",grace@example.test\r\n'
+);
+assert.deepEqual(JSON.parse(JSON.stringify(rows)), [
+  { name: 'Lovelace, Ada', email: 'ada@example.test', line: 2 },
+  { name: 'Grace "Amazing" Hopper', email: 'grace@example.test', line: 3 },
+]);
+console.log('issue 4751 lists quoted CSV import offline: PASS');

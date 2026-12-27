@@ -72,8 +72,63 @@
     var count = u16le(bytes, eocd + 10);
     var cdSize = u32le(bytes, eocd + 12);
     var cdOffset = u32le(bytes, eocd + 16);
-    if (count === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) result.zip64 = true;
-    if (cdOffset >= len || cdOffset + cdSize > len + 22) {
+    if (count === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) {
+      result.zip64 = true;
+      var locator = eocd - 20;
+      if (locator < 0 || !hexMatches(bytes, locator, "504B0607")) {
+        result.truncated = true;
+        result.error = "zip64-locator-missing";
+        if (ctx) ctx.zip = result;
+        return result;
+      }
+      var zip64Disk = u32le(bytes, locator + 4);
+      var zip64Offset = u64le(bytes, locator + 8);
+      var diskCount = u32le(bytes, locator + 16);
+      if (zip64Disk !== 0 || diskCount !== 1) {
+        result.corrupt = true;
+        result.error = "zip-multivolume-unsupported";
+        if (ctx) ctx.zip = result;
+        return result;
+      }
+      if (!Number.isSafeInteger(zip64Offset) || zip64Offset < 0 || zip64Offset + 56 > locator ||
+          !hexMatches(bytes, zip64Offset, "504B0606")) {
+        result.truncated = true;
+        result.error = "zip64-record-invalid";
+        if (ctx) ctx.zip = result;
+        return result;
+      }
+      var recordSize = u64le(bytes, zip64Offset + 4);
+      if (!Number.isSafeInteger(recordSize) || recordSize < 44 || zip64Offset + 12 + recordSize > locator) {
+        result.truncated = true;
+        result.error = "zip64-record-truncated";
+        if (ctx) ctx.zip = result;
+        return result;
+      }
+      var diskNumber = u32le(bytes, zip64Offset + 16);
+      var startDisk = u32le(bytes, zip64Offset + 20);
+      var entriesOnDisk = u64le(bytes, zip64Offset + 24);
+      var zip64Count = u64le(bytes, zip64Offset + 32);
+      var zip64Size = u64le(bytes, zip64Offset + 40);
+      var zip64CdOffset = u64le(bytes, zip64Offset + 48);
+      if (diskNumber !== 0 || startDisk !== 0 || entriesOnDisk !== zip64Count) {
+        result.corrupt = true;
+        result.error = "zip-multivolume-unsupported";
+        if (ctx) ctx.zip = result;
+        return result;
+      }
+      if (![zip64Count, zip64Size, zip64CdOffset].every(Number.isSafeInteger) ||
+          zip64CdOffset < 0 || zip64Size < 0 || zip64CdOffset + zip64Size > len) {
+        result.truncated = true;
+        result.error = "zip64-central-directory-out-of-range";
+        if (ctx) ctx.zip = result;
+        return result;
+      }
+      count = zip64Count;
+      cdSize = zip64Size;
+      cdOffset = zip64CdOffset;
+    }
+    if (!Number.isSafeInteger(cdOffset) || !Number.isSafeInteger(cdSize) || cdOffset < 0 ||
+        cdSize < 0 || cdOffset >= len || cdOffset + cdSize > len) {
       result.truncated = true;
       result.error = "zip-central-directory-out-of-range";
       if (ctx) ctx.zip = result;
@@ -81,9 +136,10 @@
     }
     result.entryCount = count;
     var pos = cdOffset;
+    var directoryEnd = cdOffset + cdSize;
     var parsed = 0;
     var limit = Math.min(count, MAX_ARCHIVE_ENTRIES);
-    while (parsed < limit && pos + 46 <= len && bytes[pos] === 0x50 && bytes[pos + 1] === 0x4b &&
+    while (parsed < limit && pos + 46 <= directoryEnd && bytes[pos] === 0x50 && bytes[pos + 1] === 0x4b &&
            bytes[pos + 2] === 0x01 && bytes[pos + 3] === 0x02) {
       var flags = u16le(bytes, pos + 8);
       var method = u16le(bytes, pos + 10);
@@ -96,6 +152,36 @@
       var commentLen = u16le(bytes, pos + 32);
       var nameStart = pos + 46;
       var nameEnd = Math.min(len, nameStart + nameLen);
+      var extraStart = nameStart + nameLen;
+      var extraEnd = extraStart + extraLen;
+      if (extraEnd + commentLen > directoryEnd) { result.truncated = true; break; }
+      if (csize === 0xffffffff || usize === 0xffffffff) {
+        var extraPos = extraStart;
+        var foundZip64 = false;
+        while (extraPos + 4 <= extraEnd) {
+          var extraId = u16le(bytes, extraPos);
+          var extraSize = u16le(bytes, extraPos + 2);
+          var dataPos = extraPos + 4;
+          var dataEnd = dataPos + extraSize;
+          if (dataEnd > extraEnd) { result.truncated = true; break; }
+          if (extraId === 1) {
+            foundZip64 = true;
+            if (usize === 0xffffffff) {
+              usize = extraSize >= 8 ? u64le(bytes, dataPos) : NaN;
+              dataPos += 8;
+              extraSize -= 8;
+            }
+            if (csize === 0xffffffff) csize = extraSize >= 8 ? u64le(bytes, dataPos) : NaN;
+            break;
+          }
+          extraPos = dataEnd;
+        }
+        if (!foundZip64 || !Number.isSafeInteger(csize) || !Number.isSafeInteger(usize)) {
+          result.truncated = true;
+          result.error = "zip64-entry-extra-invalid";
+          break;
+        }
+      }
       if (nameStart + nameLen > len) { result.truncated = true; break; }
       var name = decodeUtf8(bytes, nameStart, nameEnd) || ascii(bytes, nameStart, nameLen);
       var entry = {
@@ -114,7 +200,7 @@
       }
       result.entries.push(entry);
       parsed++;
-      pos = nameStart + nameLen + extraLen + commentLen;
+      pos = extraEnd + commentLen;
     }
     if (parsed < count) result.truncated = result.truncated || parsed < limit;
     if (result.truncated && !result.error) result.error = "zip-entry-limit";

@@ -223,10 +223,12 @@ fn parse_retention(json: &Option<serde_json::Value>) -> Vec<crate::responses::Re
         .map(|arr| {
             arr.iter()
                 .filter_map(|item| {
-                    Some(crate::responses::RetentionPoint {
-                        percent: item.get("percent")?.as_f64()? as f32,
-                        viewers: item.get("viewers")?.as_i64()?,
-                    })
+                    let percent = item.get("percent")?.as_f64()? as f32;
+                    let viewers = item.get("viewers")?.as_i64()?;
+                    if !percent.is_finite() || !(0.0..=100.0).contains(&percent) || viewers < 0 {
+                        return None;
+                    }
+                    Some(crate::responses::RetentionPoint { percent, viewers })
                 })
                 .collect()
         })

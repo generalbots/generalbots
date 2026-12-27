@@ -84,6 +84,18 @@ function sanitizeNoteHtml(html) {
     return tpl.innerHTML;
 }
 
+function paperFormatDate(date, options) {
+    const locale = document.documentElement && document.documentElement.lang || undefined;
+    try {
+        if (typeof window.gbFormatDate === 'function') return window.gbFormatDate(date, options);
+    } catch (e) { /* use the browser formatter */ }
+    try {
+        return new Intl.DateTimeFormat(locale, options).format(date);
+    } catch (e) {
+        return date instanceof Date ? date.toLocaleDateString(locale) : String(date || '');
+    }
+}
+
 function paperSetNoteHtml(html) {
     if (!noteContent) return;
     noteContent.innerHTML = sanitizeNoteHtml(html || '');
@@ -130,7 +142,7 @@ function updateDate() {
     if (!paperDate) return;
     const now = new Date();
     const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-    paperDate.textContent = gbFormatDate(now, options);
+    paperDate.textContent = paperFormatDate(now, options);
 }
 
 function setupEventListeners() {
@@ -396,7 +408,7 @@ function updateLastSaved() {
             const hours = Math.floor(diff / 3600000);
             text = `Saved ${hours} hour${hours > 1 ? 's' : ''} ago`;
         } else {
-            text = `Saved ${gbFormatDate(date)}`;
+            text = `Saved ${paperFormatDate(date)}`;
         }
 
         lastSavedEl.textContent = text;

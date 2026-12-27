@@ -455,6 +455,9 @@ campaigns-publish-campaign-title = 🚀 发布活动
 campaigns-recipient-list = 收件人列表
 
 # semantic i18n key (#2542)
+campaigns-whatsapp-business = WhatsApp Business
+campaigns-whatsapp-channels-unsupported = WhatsApp Business 消息使用所选收件人列表和已配置的传输方式。不支持向 WhatsApp 频道发布内容。
+
 campaigns-instagram-feed-post =  📸 Instagram（动态帖子）
 
 # semantic i18n key (#2542)

@@ -3,9 +3,21 @@
 
 social-post-text-only = このフォームではテキストがすぐに投稿されます。今すぐ投稿するには日時をクリアし、画像とアンケートを削除してください。
 social-feed = フィード
+social-feed-loading = フィードを読み込み中…
+social-feed-empty = 投稿はまだありません。最初に共有しましょう。
+social-feed-denied = このフィードを表示する権限がありません。
+social-feed-failed = フィードを読み込めませんでした。もう一度お試しください。
+social-communities-loading = コミュニティを読み込み中…
+social-communities-empty = コミュニティはまだありません。
+social-communities-denied = コミュニティを表示する権限がありません。
+social-communities-failed = コミュニティを読み込めませんでした。もう一度お試しください。
+social-publisher-scope = この投稿画面は General Bots のコミュニティに投稿します。外部ソーシャルチャネルはここでは利用できません。
 social-communities = コミュニティ
 social-analytics = 分析
 social-announcements = お知らせ
+social-announcements-loading = お知らせを読み込み中…
+social-announcements-empty = お知らせはまだありません。
+social-announcements-failed = お知らせを読み込めませんでした。もう一度お試しください。
 social-new-post = 新規投稿
 social-whats-on-mind = 今なにを考えていますか？
 social-create-post = 投稿を作成

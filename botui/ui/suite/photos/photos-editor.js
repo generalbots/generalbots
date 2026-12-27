@@ -14,6 +14,13 @@
     return text;
   }
 
+  function authHeaders() {
+    var headers = { "Content-Type": "application/json" };
+    var security = window.GBSecurity;
+    return security && typeof security.buildAuthHeaders === "function"
+      ? security.buildAuthHeaders(headers) : headers;
+  }
+
   function extensionOf(path) {
     var match = /\.([a-z0-9]+)$/i.exec(String(path || ""));
     return match ? match[1].toLowerCase() : "";
@@ -122,7 +129,8 @@
 
   function toBlobState(st, type, cb) {
     var cv = q(rootFor(st.winId), "peCanvas");
-    if (cv) cv.toBlob(function (blob) { cb(blob); }, type || "image/png", 0.92);
+    if (!cv || typeof cv.toBlob !== "function") { cb(null); return; }
+    cv.toBlob(function (blob) { cb(blob); }, type || "image/png", 0.92);
   }
 
   function saveAsState(st, savePath) {
@@ -157,7 +165,8 @@
         var base64 = String(fr.result).split(",")[1] || "";
         fetch("/api/files/write", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: authHeaders(),
+          credentials: "same-origin",
           body: JSON.stringify({ bucket: st.bucket, path: savePath, content: base64, scope: st.scope || "user" }),
         })
           .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })

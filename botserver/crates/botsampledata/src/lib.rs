@@ -29,6 +29,7 @@ pub mod branch;
 pub mod db;
 pub mod drive;
 pub mod email;
+mod recycle;
 pub mod sample;
 pub mod seed_all_apps;
 
@@ -71,6 +72,9 @@ pub fn seed_all(pool: &DbPool) {
 /// into the default bot's OtterIO bucket. Must run after the drive client is
 /// available; guards every object with existence checks.
 pub async fn seed_drive_fiscal(pool: &DbPool, drive: &dyn botlib::traits::DriveRepository) {
+    if let Err(e) = recycle::seed(pool, drive).await {
+        log::error!("botsampledata: recycle seeding failed: {e}");
+    }
     match drive::seed_drive_objects(pool, drive).await {
         Ok(()) => log::info!("botsampledata: fiscal drive objects seeded"),
         Err(e) => log::error!("botsampledata: fiscal drive seeding failed: {e}"),

@@ -380,9 +380,35 @@
         display: none;
     }
 
+    .workspace-app .page-content.hidden {
+        display: none;
+    }
+
     .workspace-app .empty-state-icon {
         font-size: 4rem;
         margin-bottom: var(--id-space-4);
+    }
+
+    .workspace-app .workspace-pinned-apps {
+        width: min(100%, 40rem);
+        margin: var(--id-space-4) 0;
+        text-align: left;
+    }
+
+    .workspace-app .workspace-pinned-apps h3 {
+        margin: 0 0 var(--id-space-2);
+        color: var(--id-ink);
+        font-size: 1rem;
+    }
+
+    .workspace-app .workspace-pinned-apps-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--id-space-2);
+    }
+
+    .workspace-app .workspace-pinned-app {
+        min-height: 2.5rem;
     }
 
     .workspace-app .btn-icon {

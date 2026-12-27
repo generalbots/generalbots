@@ -13,7 +13,7 @@
 
   function read() {
     try {
-      var list = JSON.parse(localStorage.getItem(KEY) || "[]");
+      var list = JSON.parse((window.GBNotesPreferences || localStorage).getItem(KEY) || "[]");
       return Array.isArray(list) ? list.map(String) : [];
     } catch (error) {
       return [];
@@ -21,7 +21,7 @@
   }
 
   function write(list) {
-    try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (error) { /* private mode */ }
+    try { (window.GBNotesPreferences || localStorage).setItem(KEY, JSON.stringify(list)); } catch (error) { /* private mode */ }
   }
 
   function has(key) {

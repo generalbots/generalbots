@@ -166,6 +166,7 @@ workspace-title = 工作空间
 workspace-search-pages = 搜索页面...
 workspace-recent = 最近
 workspace-favorites = 收藏夹
+workspace-home-pinned-apps = 固定的应用
 workspace-pages = 页数
 workspace-templates = 模板
 workspace-trash = 垃圾

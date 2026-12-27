@@ -608,6 +608,7 @@ tasks-capacity-unassigned = {count} 个未分配任务
 tasks-capacity-unassigned-hours = 未分配 {hours}
 tasks-capacity-candidates = 其他人
 tasks-capacity-candidate = 剩余 {free}，超出 {over}
+tasks-actual-hours = 已记录时间（小时）
 tasks-capacity-estimate = 估算（小时）
 tasks-capacity-estimate-placeholder = 例如 6
 tasks-capacity-span = 预览范围

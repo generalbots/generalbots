@@ -92,25 +92,35 @@ fn claim_locks(
     accounts: &[String],
     token: Uuid,
 ) -> Result<(), IntegrationError> {
-    for account in accounts {
-        let affected = diesel::sql_query(
-            "INSERT INTO banking_feed_job_locks \
-             (connection_id, source_account_id, lease_token, locked_until, updated_at) \
-             VALUES ($1, $2, $3, NOW() + INTERVAL '2 minutes', NOW()) \
-             ON CONFLICT (connection_id, source_account_id) DO UPDATE SET \
-              lease_token = EXCLUDED.lease_token, locked_until = EXCLUDED.locked_until, \
-              updated_at = NOW() \
-             WHERE banking_feed_job_locks.locked_until <= NOW()",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(connection_id)
-        .bind::<diesel::sql_types::Text, _>(account)
-        .bind::<diesel::sql_types::Uuid, _>(token)
-        .execute(conn)?;
-        if affected == 0 {
-            return Err(IntegrationError::Conflict);
+    let mut ordered_accounts = accounts.to_vec();
+    ordered_accounts.sort_unstable();
+    ordered_accounts.dedup();
+    // A refresh claims every authorized account as one lease set. If any one
+    // is already locked, roll back earlier claims instead of stranding those
+    // accounts until their lease expires. Stable ordering also avoids
+    // account-lock deadlocks when concurrent refreshes receive different
+    // provider account orders.
+    conn.transaction::<(), IntegrationError, _>(|tx| {
+        for account in &ordered_accounts {
+            let affected = diesel::sql_query(
+                "INSERT INTO banking_feed_job_locks \
+                 (connection_id, source_account_id, lease_token, locked_until, updated_at) \
+                 VALUES ($1, $2, $3, NOW() + INTERVAL '2 minutes', NOW()) \
+                 ON CONFLICT (connection_id, source_account_id) DO UPDATE SET \
+                  lease_token = EXCLUDED.lease_token, locked_until = EXCLUDED.locked_until, \
+                  updated_at = NOW() \
+                 WHERE banking_feed_job_locks.locked_until <= NOW()",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(connection_id)
+            .bind::<diesel::sql_types::Text, _>(account)
+            .bind::<diesel::sql_types::Uuid, _>(token)
+            .execute(tx)?;
+            if affected == 0 {
+                return Err(IntegrationError::Conflict);
+            }
         }
-    }
-    Ok(())
+        Ok(())
+    })
 }
 
 fn release_locks(
@@ -388,10 +398,11 @@ pub async fn refresh(
             .ok_or(IntegrationError::NotFound)?;
         let consent_now = load_consent(&mut conn, &scope, connection_uuid)?;
         let binding = binding_from_scope(&scope);
+        let commit_now = chrono::Utc::now().timestamp();
         let consent_active = !row.status.eq_ignore_ascii_case("revoked")
             && consent_now
                 .as_ref()
-                .map(|value| value.authorize_use(&binding, chrono::Utc::now().timestamp()).is_ok())
+                .map(|value| value.authorize_accounts(&binding, &account_ids, commit_now).is_ok())
                 .unwrap_or(false);
         if !consent_active {
             record_run_failure(

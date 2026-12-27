@@ -24,7 +24,7 @@
         + '<div class="learn-app-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct * 10) / 10 + '"><div class="learn-app-progress-fill" style="width:' + pct + '%"></div></div>'
         + '<h4 class="learn-app-outline-heading">' + t("learn-app-course-outline", "Course outline") + "</h4>"
         + context.outlineHtml(course)
-        + (course.features ? '<div class="learn-app-preview-features"><h4>' + t("learn-app-features", "Features") + "</h4>" + course.features.map(function (feature) {
+        + (Array.isArray(course.features) && course.features.length ? '<div class="learn-app-preview-features"><h4>' + t("learn-app-features", "Features") + "</h4>" + course.features.map(function (feature) {
           return '<div class="learn-app-preview-feature">' + context.icon(null, "check", 13) + " " + context.escapeHtml(feature) + "</div>";
         }).join("") + "</div>" : "");
     }

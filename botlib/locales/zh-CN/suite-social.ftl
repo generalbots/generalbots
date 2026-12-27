@@ -3,9 +3,21 @@
 
 social-post-text-only = 此表单会立即发布文字。要立即发布，请清除日期并移除图片和投票。
 social-feed = 动态
+social-feed-loading = 正在加载动态…
+social-feed-empty = 暂无帖子。来分享第一条内容吧！
+social-feed-denied = 你没有权限查看此动态。
+social-feed-failed = 无法加载动态，请重试。
+social-communities-loading = 正在加载社区…
+social-communities-empty = 暂无社区。
+social-communities-denied = 你没有权限查看社区。
+social-communities-failed = 无法加载社区，请重试。
+social-publisher-scope = 此编辑器会发布到 General Bots 社区。此处不支持外部社交渠道。
 social-communities = 社区
 social-analytics = 分析
 social-announcements = 公告
+social-announcements-loading = 正在加载公告…
+social-announcements-empty = 暂无公告。
+social-announcements-failed = 无法加载公告，请重试。
 social-new-post = 新帖子
 social-whats-on-mind = 有什么想说的？
 social-create-post = 创建帖子

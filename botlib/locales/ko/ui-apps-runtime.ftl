@@ -358,6 +358,9 @@ campaigns-publish-campaign-title = 🚀 캠페인 게시
 campaigns-recipient-list = 수신자 목록
 
 # semantic i18n key (#2542)
+campaigns-whatsapp-business = WhatsApp Business
+campaigns-whatsapp-channels-unsupported = WhatsApp Business 메시지는 선택한 수신자 목록과 설정된 전송 방식을 사용합니다. WhatsApp 채널 게시 기능은 지원되지 않습니다.
+
 campaigns-instagram-feed-post =  📸 Instagram(피드 게시물)
 
 # semantic i18n key (#2542)

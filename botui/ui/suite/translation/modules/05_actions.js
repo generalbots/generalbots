@@ -4,6 +4,7 @@
   if (!A) return;
   var api = A.api;
   var render = A.render;
+  var detectSequence = 0;
 
   function messageForCode(code) {
     var message = A.t("translation-error-generic");
@@ -204,6 +205,7 @@
   function detectLanguage() {
     var text = value("trText");
     var host = document.getElementById("trDetected");
+    var sequence = ++detectSequence;
     if (!text.trim()) {
       if (host) host.textContent = "";
       return;
@@ -211,6 +213,7 @@
     api
       .detect(text)
       .then(function (data) {
+        if (sequence !== detectSequence || value("trText") !== text) return;
         A.state.detected = data;
         if (host) {
           host.textContent =
@@ -221,7 +224,9 @@
         var select = document.getElementById("trSourceLang");
         if (select && data.language && data.language !== "und") select.value = data.language;
       })
-      .catch(fail);
+      .catch(function (error) {
+        if (sequence === detectSequence && value("trText") === text) fail(error);
+      });
   }
 
   function createGlossary() {
@@ -298,24 +303,27 @@
   function approve() {
     var draft = A.state.draft;
     if (!draft) return;
+    var request = { draftId: String(draft.id), sequence: A.state.loadSequence };
     setBusy(true);
     api
-      .approve(draft.id, value("trNote"))
+      .approve(request.draftId, value("trNote"))
       .then(function (data) {
+        if (!isCurrentLoad(request)) return null;
         A.state.draft = data.draft;
         render.draftMeta(data.draft);
         render.segments(data.draft);
         A.setStatus(A.t("translation-notice-approved"), "busy");
-        return api.versions(draft.id).then(function (list) {
+        return api.versions(request.draftId).then(function (list) {
+          if (!isCurrentLoad(request)) return null;
           render.versions(list.versions);
           return api.listDrafts().then(function (fresh) {
-            render.drafts(fresh.drafts);
+            if (isCurrentLoad(request)) render.drafts(fresh.drafts);
           });
         });
       })
-      .catch(fail)
+      .catch(function (error) { if (isCurrentLoad(request)) fail(error); })
       .then(function () {
-        setBusy(false);
+        if (isCurrentLoad(request)) setBusy(false);
       });
   }
 

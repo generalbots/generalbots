@@ -178,6 +178,8 @@ xrm-record-updated = { $entity } atualizado
 xrm-record-created = { $entity } criado
 xrm-stage-move-failed = A mudança de estágio não foi salva. Verifique seu acesso e tente novamente.
 xrm-stage-request-failed = A solicitação não chegou ao servidor. Verifique sua conexão e tente novamente.
+xrm-stage-load-failed = Não foi possível carregar as etapas do pipeline. Verifique seu acesso ou conexão e tente novamente.
+xrm-stages-empty = Este pipeline ainda não tem etapas.
 xrm-delete-confirm = Excluir este { $entity }? A ação é registrada na trilha de auditoria.
 
 # #4448 — compact record details and activity form

@@ -41,6 +41,7 @@
             <input type="checkbox" id="timerNotifyChat" />
             <span data-i18n="timer-notify-chat">Notify me in Chat when the timer ends</span>
         </label>
+        <p id="timerNotificationsDenied" class="timer-local-hint" role="status" data-i18n="timer-notifications-denied" hidden>Browser notifications are blocked. Check Timer for the next phase.</p>
         <div class="timer-sessions" id="timerSessions"></div>
         <section class="timer-custom" aria-labelledby="timerCustomTitle">
             <h2 id="timerCustomTitle" data-i18n="timer-custom-title">Custom countdown</h2>
@@ -67,7 +68,7 @@
                 </div>
             </form>
             <p class="timer-custom-error" id="timerCustomError" role="alert" aria-live="assertive"></p>
-            <p class="timer-local-hint" data-i18n="timer-local-hint">Saved on this device for offline reuse.</p>
+            <p id="timerLocalHint" role="status" class="timer-local-hint" data-i18n="timer-local-hint">Saved on this device for offline reuse.</p>
             <p class="timer-routine-status" id="timerRoutineStatus" role="status" aria-live="polite"></p>
         </section>
         <section class="timer-routines" aria-labelledby="timerRoutinesTitle">
@@ -76,7 +77,8 @@
             <ul class="timer-routine-list" id="timerRoutineList"></ul>
         </section>
     </div>
+    <script src="/suite/timer/modules/10_storage.js?v=1"></script>
     <script src="/suite/timer/modules/20_plan.js?v=1"></script>
-    <script src="/suite/timer/timer.js?v=7"></script>
+    <script src="/suite/timer/timer.js?v=7.1"></script>
 </body>
 </html>

@@ -3,9 +3,21 @@
 
 social-post-text-only = Эта форма сразу публикует текст. Чтобы опубликовать его сейчас, очистите дату и удалите изображения и опросы.
 social-feed = Кормление
+social-feed-loading = Загрузка ленты…
+social-feed-empty = Пока нет публикаций. Поделитесь чем-нибудь первым!
+social-feed-denied = У вас нет разрешения на просмотр этой ленты.
+social-feed-failed = Не удалось загрузить ленту. Повторите попытку.
+social-communities-loading = Загрузка сообществ…
+social-communities-empty = Сообществ пока нет.
+social-communities-denied = У вас нет разрешения на просмотр сообществ.
+social-communities-failed = Не удалось загрузить сообщества. Повторите попытку.
+social-publisher-scope = Этот редактор публикует в сообщества General Bots. Внешние социальные каналы здесь недоступны.
 social-communities = Общины
 social-analytics = Анализ
 social-announcements = Объявления
+social-announcements-loading = Загрузка объявлений…
+social-announcements-empty = Объявлений пока нет.
+social-announcements-failed = Не удалось загрузить объявления. Повторите попытку.
 social-new-post = Новая должность
 social-whats-on-mind = Что у тебя на уме?
 social-create-post = Создать пост

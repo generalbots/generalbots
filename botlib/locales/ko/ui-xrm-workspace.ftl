@@ -172,6 +172,8 @@ xrm-record-updated = { $entity } 업데이트됨
 xrm-record-created = { $entity } 생성됨
 xrm-stage-move-failed = 단계 변경이 저장되지 않았습니다. 접근 권한을 확인하고 다시 시도하세요.
 xrm-stage-request-failed = 요청이 서버에 도달하지 못했습니다. 연결을 확인하고 다시 시도하세요.
+xrm-stage-load-failed = 파이프라인 단계를 불러오지 못했습니다. 접근 권한이나 연결을 확인하고 다시 시도하세요.
+xrm-stages-empty = 이 파이프라인에는 아직 단계가 없습니다.
 xrm-delete-confirm = 이 { $entity }을(를) 삭제할까요? 작업은 감사 로그에 기록됩니다.
 
 # #4448 — compact record details and activity form

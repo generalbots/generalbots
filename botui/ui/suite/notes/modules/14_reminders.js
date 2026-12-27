@@ -43,7 +43,7 @@
   }
   function read() {
     try {
-      var parsed = JSON.parse(localStorage.getItem(KEY) || "{}");
+      var parsed = JSON.parse((window.GBNotesPreferences || localStorage).getItem(KEY) || "{}");
       return parsed && typeof parsed === "object" ? parsed : {};
     } catch (err) {
       return {};
@@ -51,7 +51,7 @@
   }
   function write(map) {
     try {
-      localStorage.setItem(KEY, JSON.stringify(map));
+      (window.GBNotesPreferences || localStorage).setItem(KEY, JSON.stringify(map));
       return true;
     } catch (err) {
       warn("reminder not saved", err);

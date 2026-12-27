@@ -156,6 +156,15 @@ pub(crate) async fn rotate_auth_provider_secret(
     })))
 }
 
+fn append_provider_test_chunk(bytes: &mut Vec<u8>, chunk: &[u8]) -> bool {
+    let limit = PROVIDER_TEST_MAX_RESPONSE_BYTES as usize;
+    if bytes.len() > limit || chunk.len() > limit - bytes.len() {
+        return false;
+    }
+    bytes.extend_from_slice(chunk);
+    true
+}
+
 async fn run_provider_test(url: &str) -> ProviderTestOutcome {
     let client = match reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(PROVIDER_TEST_TIMEOUT_SECS))
@@ -174,7 +183,7 @@ async fn run_provider_test(url: &str) -> ProviderTestOutcome {
             )
         }
     };
-    let response = match client
+    let mut response = match client
         .get(url)
         .header(reqwest::header::ACCEPT, "application/json")
         .send()
@@ -214,29 +223,33 @@ async fn run_provider_test(url: &str) -> ProviderTestOutcome {
             "The provider response was too large.",
         );
     }
-    let bytes = match response.bytes().await {
-        Ok(bytes) => bytes,
-        Err(error) if error.is_timeout() => {
-            return ProviderTestOutcome::failure(
-                "provider_timeout",
-                Some(status.as_u16()),
-                "The provider did not finish within the test timeout.",
-            )
-        }
-        Err(_) => {
+    let mut bytes = Vec::new();
+    loop {
+        let chunk = match response.chunk().await {
+            Ok(Some(chunk)) => chunk,
+            Ok(None) => break,
+            Err(error) if error.is_timeout() => {
+                return ProviderTestOutcome::failure(
+                    "provider_timeout",
+                    Some(status.as_u16()),
+                    "The provider did not finish within the test timeout.",
+                )
+            }
+            Err(_) => {
+                return ProviderTestOutcome::failure(
+                    "invalid_response",
+                    Some(status.as_u16()),
+                    "The provider discovery response could not be read.",
+                )
+            }
+        };
+        if !append_provider_test_chunk(&mut bytes, &chunk) {
             return ProviderTestOutcome::failure(
                 "invalid_response",
                 Some(status.as_u16()),
-                "The provider discovery response could not be read.",
-            )
+                "The provider response was too large.",
+            );
         }
-    };
-    if bytes.len() as u64 > PROVIDER_TEST_MAX_RESPONSE_BYTES {
-        return ProviderTestOutcome::failure(
-            "invalid_response",
-            Some(status.as_u16()),
-            "The provider response was too large.",
-        );
     }
     let body: serde_json::Value = match serde_json::from_slice(&bytes) {
         Ok(body) => body,
@@ -294,4 +307,29 @@ pub(crate) async fn test_auth_provider(
         Some(&details),
     );
     Ok(Json(provider_test_response(provider, &outcome, checked_at)))
+}
+
+#[cfg(test)]
+mod provider_test_response_limit_tests {
+    use super::{append_provider_test_chunk, PROVIDER_TEST_MAX_RESPONSE_BYTES};
+
+    #[test]
+    fn accepts_exact_limit_and_rejects_the_next_byte() {
+        let limit = PROVIDER_TEST_MAX_RESPONSE_BYTES as usize;
+        let mut bytes = vec![0; limit - 2];
+
+        assert!(append_provider_test_chunk(&mut bytes, b"ok"));
+        assert_eq!(bytes.len(), limit);
+        assert!(!append_provider_test_chunk(&mut bytes, b"!"));
+        assert_eq!(bytes.len(), limit);
+    }
+
+    #[test]
+    fn rejects_a_chunk_that_would_cross_the_limit_without_appending_it() {
+        let limit = PROVIDER_TEST_MAX_RESPONSE_BYTES as usize;
+        let mut bytes = vec![0; limit - 2];
+
+        assert!(!append_provider_test_chunk(&mut bytes, b"bad"));
+        assert_eq!(bytes.len(), limit - 2);
+    }
 }

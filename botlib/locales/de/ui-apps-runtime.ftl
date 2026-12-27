@@ -455,6 +455,9 @@ campaigns-publish-campaign-title = 🚀 Kampagne veröffentlichen
 campaigns-recipient-list = Empfängerliste
 
 # semantic i18n key (#2542)
+campaigns-whatsapp-business = WhatsApp Business
+campaigns-whatsapp-channels-unsupported = WhatsApp-Business-Nachrichten verwenden die ausgewählte Empfängerliste und den konfigurierten Transport. Das Veröffentlichen in WhatsApp-Kanälen wird nicht unterstützt.
+
 campaigns-instagram-feed-post =  📸 Instagram (Feed-Beitrag)
 
 # semantic i18n key (#2542)

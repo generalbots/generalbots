@@ -34,6 +34,7 @@ attendant-uploading = 업로드 중...
 attendant-attach-error = 업로드 실패
 attendant-emoji-search = 이모지 검색...
 meet-record-title = 회의 녹화
+meet-record-stop = 녹화 중지
 meet-recordings = 녹화
 meet-recordings-empty = 아직 녹화가 없습니다
 meet-recording-join-first = 녹화하려면 회의에 참여하세요
@@ -154,6 +155,7 @@ erp-procurement = Procurement
 
 # semantic i18n key (#2542)
 vdi-placeholder-quick-connect = 호스트:포트 (예: 10.0.0.1:5900)
+vdi-quick-connect-target-invalid = RDP에는 포트 3389를, VNC에는 5900–5999를 사용하세요.
 vdi-placeholder-host = 10.0.0.1
 # semantic i18n key (#2542)
 billing-quote-name-placeholder = 예: 1분기 소프트웨어 라이선스 제안
@@ -421,3 +423,5 @@ player-help-denied = 이 미디어는 더 이상 라이브러리에 없습니다
 player-queue-now-viewing = 보는 중: {name}
 player-text-too-large = 이 텍스트 파일은 미리 보기에는 너무 큽니다. 다운로드하여 여세요.
 player-text-invalid-utf8 = 이 텍스트 파일은 유효한 UTF-8이 아닙니다. 다운로드하여 여세요.
+
+player-document-preview = 문서 미리 보기

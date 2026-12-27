@@ -56,13 +56,24 @@ pub async fn handle_connect(
 
     // RDP credentials go to Vault, never to the DB or UI.
     let vault_path = if protocol == "rdp" {
-        vault_vdi_credentials(
+        match vault_vdi_credentials(
             user_id,
             user.organization_id,
             session.id,
             req.password.as_deref(),
             req.domain.as_deref(),
-        )
+        ) {
+            Ok(path) => path,
+            Err(()) => {
+                return (
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    Json(serde_json::json!({
+                        "success": false,
+                        "error": "RDP credentials could not be stored securely",
+                    })),
+                );
+            }
+        }
     } else {
         None
     };
@@ -264,10 +275,76 @@ pub async fn get_connection(
             StatusCode::FORBIDDEN,
             Json(serde_json::json!({ "success": false, "error": "not authorized to view this connection" })),
         ),
-        None => (
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "success": false, "error": format!("connection {id} not found") })),
-        ),
+        None => {
+            let Some(pool) = state.pool.clone() else {
+                return (
+                    StatusCode::NOT_FOUND,
+                    Json(serde_json::json!({ "success": false, "error": format!("connection {id} not found") })),
+                );
+            };
+            let user_id = user.user_id;
+            let is_admin = user.is_admin();
+            let saved = tokio::task::spawn_blocking(move || -> Result<Option<serde_json::Value>, String> {
+                let mut conn = pool.get().map_err(|e| format!("db pool: {e}"))?;
+                #[derive(diesel::QueryableByName)]
+                struct SavedRow {
+                    #[diesel(sql_type = diesel::sql_types::Uuid)]
+                    id: Uuid,
+                    #[diesel(sql_type = diesel::sql_types::Uuid)]
+                    user_id: Uuid,
+                    #[diesel(sql_type = diesel::sql_types::Text)]
+                    name: String,
+                    #[diesel(sql_type = diesel::sql_types::Text)]
+                    host: String,
+                    #[diesel(sql_type = diesel::sql_types::Int4)]
+                    port: i32,
+                    #[diesel(sql_type = diesel::sql_types::Text)]
+                    protocol: String,
+                }
+                let row = diesel::sql_query(
+                    "SELECT id, user_id, name, host, port, protocol FROM desktop_connections \
+                     WHERE id = $1 AND (user_id = $2 OR $3) LIMIT 1",
+                )
+                .bind::<diesel::sql_types::Uuid, _>(id)
+                .bind::<diesel::sql_types::Uuid, _>(user_id)
+                .bind::<diesel::sql_types::Bool, _>(is_admin)
+                .get_result::<SavedRow>(&mut conn)
+                .optional()
+                .map_err(|e| format!("load saved desktop connection: {e}"))?;
+                Ok(row.map(|row| serde_json::json!({
+                    "id": row.id,
+                    "user_id": row.user_id,
+                    "target_host": row.host,
+                    "target_port": row.port,
+                    "protocol": row.protocol,
+                    "name": row.name,
+                    "status": "saved",
+                    "saved": true,
+                })))
+            })
+            .await;
+            match saved {
+                Ok(Ok(Some(data))) => (StatusCode::OK, Json(serde_json::json!({ "success": true, "data": data }))),
+                Ok(Ok(None)) => (
+                    StatusCode::NOT_FOUND,
+                    Json(serde_json::json!({ "success": false, "error": format!("connection {id} not found") })),
+                ),
+                Ok(Err(error)) => {
+                    warn!("saved desktop connection lookup failed: {error}");
+                    (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(serde_json::json!({ "success": false, "error": "connection lookup failed" })),
+                    )
+                }
+                Err(error) => {
+                    warn!("saved desktop connection lookup task failed: {error}");
+                    (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(serde_json::json!({ "success": false, "error": "connection lookup failed" })),
+                    )
+                }
+            }
+        }
     }
 }
 

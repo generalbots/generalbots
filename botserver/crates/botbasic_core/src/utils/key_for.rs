@@ -1,6 +1,19 @@
 use super::*;
 
 impl BotDriveLocation {
+    /// Sibling archive bucket for the branch workspace. Organization-backed
+    /// bots use the branch encoded in `bot_prefix`; standalone bots use their
+    /// own name, matching the fallback branch in `resolve_bot_drive_location`.
+    pub fn archive_bucket(&self) -> String {
+        let branch = self
+            .bot_prefix
+            .strip_suffix(".gbai/")
+            .filter(|value| !value.is_empty())
+            .or_else(|| self.bucket.strip_suffix(".gbai"))
+            .unwrap_or(&self.bucket);
+        format!("{branch}.gbarchive")
+    }
+
     /// Bucket plus the bot's Drive directory, i.e. what a LIST must target to
     /// enumerate this bot's files.
     pub fn drive_prefix(&self) -> String {

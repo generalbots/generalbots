@@ -245,6 +245,11 @@ fn store_cell(
     } else {
         cell.value
     };
+    let value = if value.contains('\r') {
+        botsheet_core::engine::cell_input::normalize_newlines(&value)
+    } else {
+        value
+    };
     let typed = match cell.kind.as_str() {
         "b" => CellValue::Bool(value == "1" || value.eq_ignore_ascii_case("true")),
         "e" => CellValue::Error(value.clone()),

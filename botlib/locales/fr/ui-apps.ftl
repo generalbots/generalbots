@@ -34,6 +34,7 @@ attendant-uploading = Téléversement...
 attendant-attach-error = Échec du téléversement
 attendant-emoji-search = Rechercher un emoji...
 meet-record-title = Enregistrer la réunion
+meet-record-stop = Arrêter l’enregistrement
 meet-recordings = Enregistrements
 meet-recordings-empty = Aucun enregistrement
 meet-recording-join-first = Rejoignez une réunion pour enregistrer
@@ -154,6 +155,7 @@ erp-procurement = Procurement
 
 # semantic i18n key (#2542)
 vdi-placeholder-quick-connect = hôte:port (p. ex., 10.0.0.1:5900)
+vdi-quick-connect-target-invalid = Utilisez le port 3389 pour RDP ou 5900–5999 pour VNC.
 vdi-placeholder-host = 10.0.0.1
 # semantic i18n key (#2542)
 billing-quote-name-placeholder = ex. : Proposition de licence logicielle T1
@@ -421,3 +423,5 @@ player-help-denied = Ce média n’est plus dans votre bibliothèque.
 player-queue-now-viewing = Affichage : {name}
 player-text-too-large = Ce fichier texte est trop volumineux pour l’aperçu. Téléchargez-le pour l’ouvrir.
 player-text-invalid-utf8 = Ce fichier texte n’est pas en UTF-8 valide. Téléchargez-le pour l’ouvrir.
+
+player-document-preview = Aperçu du document

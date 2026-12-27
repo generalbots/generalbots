@@ -75,14 +75,14 @@
   }
   function read() {
     try {
-      return normalize(JSON.parse(localStorage.getItem(KEY) || "null"));
+      return normalize(JSON.parse((window.GBNotesPreferences || localStorage).getItem(KEY) || "null"));
     } catch (err) {
       return normalize(null);
     }
   }
   function write(state) {
     try {
-      localStorage.setItem(KEY, JSON.stringify(state));
+      (window.GBNotesPreferences || localStorage).setItem(KEY, JSON.stringify(state));
       lastFailed = null;
       showRetry(false);
       return true;

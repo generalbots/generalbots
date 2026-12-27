@@ -1,5 +1,7 @@
 "use strict";
 (function () {
+  var LIST_TIMEOUT_MS = 15000;
+
   function authHeaders() {
     var session = window.GBSessionCompat;
     return session ? session.headers(null, { management: true }) : {};
@@ -23,6 +25,18 @@
     );
   }
 
+  function formatCreatedAt(value) {
+    if (!value) return "";
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return "";
+    try {
+      if (typeof window.gbFormatDateTime === "function") return window.gbFormatDateTime(date);
+    } catch (error) {
+      // Use the browser locale when a shared formatter is absent or fails.
+    }
+    return date.toLocaleString();
+  }
+
   function loadItems() {
     var list = listEl();
     if (!list) return;
@@ -34,17 +48,18 @@
         return r.json();
       })
       .then(function (rows) {
-        if (!list.isConnected) return;
+        var target = listEl();
+        if (!target || !target.isConnected) return;
         if (!Array.isArray(rows) || !rows.length) {
-          list.innerHTML =
+          target.innerHTML =
             '<div class="autotask-items-empty">No AutoTask items yet — create one above.</div>';
           return;
         }
-        list.innerHTML = rows
+        target.innerHTML = rows
           .map(function (row) {
             var title = row.title || "automation";
             var status = row.status || "pending";
-            var when = row.created_at ? gbFormatDateTime(new Date(row.created_at)) : "";
+            var when = formatCreatedAt(row.created_at);
             return (
               '<div class="autotask-item" data-item-id="' + esc(row.id) + '">' +
               '<span class="autotask-item-status st-' + esc(status) + '">' + esc(status) + "</span>" +
@@ -56,16 +71,20 @@
             );
           })
           .join("");
-        list.querySelectorAll("[data-item-edit]").forEach(function (btn) {
+        target.querySelectorAll("[data-item-edit]").forEach(function (btn) {
           btn.addEventListener("click", function () {
             editItemSource(btn.getAttribute("data-item-edit"));
           });
         });
       })
       .catch(function () {
-        if (list.isConnected) {
-          list.innerHTML = '<div class="autotask-items-empty">Could not load AutoTask items.</div>';
+        var target = listEl();
+        if (target && target.isConnected) {
+          target.innerHTML = '<div class="autotask-items-empty">Could not load AutoTask items.</div>';
         }
+      })
+      .then(function () {
+        window.clearTimeout(timeoutId);
       });
   }
 

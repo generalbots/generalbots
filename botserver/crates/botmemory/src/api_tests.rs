@@ -232,6 +232,29 @@ fn forged_cookie_branch_claim_is_ignored_for_authenticated_middleware_user() {
 }
 
 #[test]
+fn authenticated_middleware_user_keeps_a_matching_verified_branch_claim() {
+    let mut user = AuthenticatedUser::new(USER, "alice".to_string());
+    user.organization_id = Some(ORG);
+    let caller = require_caller(&headers_with(&token(live_claims())), &user).expect("caller");
+    assert_eq!(caller.user_id, USER);
+    assert_eq!(caller.org_id, Some(ORG));
+    assert_eq!(caller.branch_id, Some(BRANCH));
+}
+
+#[test]
+fn authenticated_middleware_user_does_not_accept_another_users_or_orgs_branch() {
+    let mut user = AuthenticatedUser::new(Uuid::from_u128(0xdd), "bob".to_string());
+    user.organization_id = Some(ORG);
+    let caller = require_caller(&headers_with(&token(live_claims())), &user).expect("caller");
+    assert_eq!(caller.branch_id, None);
+
+    user.user_id = USER;
+    user.organization_id = None;
+    let caller = require_caller(&headers_with(&token(live_claims())), &user).expect("caller");
+    assert_eq!(caller.branch_id, None);
+}
+
+#[test]
 fn the_response_helpers_shape_the_payload() {
     let memory = crate::models::UserMemory {
         id: Uuid::from_u128(1),

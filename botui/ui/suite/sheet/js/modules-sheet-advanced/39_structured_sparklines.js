@@ -98,6 +98,7 @@
         if (node.dataset.ssSpark) {
           node.dataset.ssSpark = "";
           node.textContent = String(S.cellValue(parseInt(node.dataset.row, 10), parseInt(node.dataset.col, 10)));
+          window.SheetDefaults?.syncCellLines?.(node);
           node.removeAttribute("title");
         }
         return;

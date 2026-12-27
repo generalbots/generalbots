@@ -116,6 +116,7 @@ function appendLog(log) {
 function formatLogTimestamp(timestamp) {
   if (!timestamp) return "--";
   const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return "--";
   return date.toISOString().replace("T", " ").slice(0, 23);
 }
 

@@ -4,10 +4,10 @@
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive" aria-atomic="true"><span class="gb-state-msg" data-i18n="learn-app-unavailable">Learn content unavailable</span></div>
 <script src="/suite/js/gb-states.js?v=1"></script>
 <script src="/suite/learn/learn-states.js?v=1"></script>
-<script src="/suite/learn/learn-creator.js?v=1"></script>
+<script src="/suite/learn/learn-creator.js?v=2"></script>
 <script src="/suite/learn/learn-preview.js?v=1"></script>
 <script src="/suite/learn/learn-enroll.js?v=4"></script>
-<script src="/suite/learn/learn-app.js?v=7"></script>
+<script src="/suite/learn/learn-app.js?v=8"></script>
 
 <div class="learn-app-container gb-app" data-gb-app="learn">
     <header class="learn-app-header">
@@ -21,10 +21,10 @@
     </header>
 
     <div class="learn-app-stats" data-tour="learn.stats">
-        <div class="learn-app-stat-card"><span class="learn-app-stat-label" data-i18n="learn-app-hours-learned">Hours Learned</span><span class="learn-app-stat-value blue" id="la-stat-hours">0</span></div>
-        <div class="learn-app-stat-card"><span class="learn-app-stat-label" data-i18n="learn-app-courses-done">Courses Done</span><span class="learn-app-stat-value green" id="la-stat-completed">0</span></div>
-        <div class="learn-app-stat-card"><span class="learn-app-stat-label" data-i18n="learn-app-streak">Streak</span><span class="learn-app-stat-value orange" id="la-stat-streak">0 days</span></div>
-        <div class="learn-app-stat-card"><span class="learn-app-stat-label" data-i18n="learn-app-badges">Badges</span><span class="learn-app-stat-value purple" id="la-stat-badges">0</span></div>
+        <div class="learn-app-stat-card"><span class="learn-app-stat-label" data-i18n="learn-app-hours-learned">Hours Learned</span><span class="learn-app-stat-value blue" id="la-stat-hours" data-i18n="learn-app-status-unavailable">Unavailable</span></div>
+        <div class="learn-app-stat-card"><span class="learn-app-stat-label" data-i18n="learn-app-courses-done">Courses Done</span><span class="learn-app-stat-value green" id="la-stat-completed" data-i18n="learn-app-status-unavailable">Unavailable</span></div>
+        <div class="learn-app-stat-card"><span class="learn-app-stat-label" data-i18n="learn-app-streak">Streak</span><span class="learn-app-stat-value orange" id="la-stat-streak" data-i18n="learn-app-status-unavailable">Unavailable</span></div>
+        <div class="learn-app-stat-card"><span class="learn-app-stat-label" data-i18n="learn-app-badges">Badges</span><span class="learn-app-stat-value purple" id="la-stat-badges" data-i18n="learn-app-status-unavailable">Unavailable</span></div>
     </div>
 
     <section class="learn-app-continue" id="la-continue" hidden aria-labelledby="la-continue-title">
@@ -107,7 +107,7 @@
                     </div>
                     <div class="learn-app-form-group">
                         <label data-i18n="label-type">Type</label>
-                        <select id="la-content-type">
+                        <select id="la-content-type" onchange="window._learnApp.updateContentCapability()">
                             <option value="lesson" data-i18n="learn-app-lesson">Lesson</option>
                             <option value="quiz" data-i18n="learn-app-quiz">Quiz</option>
                             <option value="video" data-i18n="nav-video">Video</option>
@@ -115,6 +115,7 @@
                             <option value="interactive" data-i18n="learn-app-interactive">Interactive</option>
                         </select>
                     </div>
+                    <p class="learn-app-creator-status" id="la-content-capability-note" role="status" aria-live="polite" hidden></p>
                     <div class="learn-app-form-group learn-app-ai-review" id="la-ai-review" hidden>
                         <label for="la-ai-suggestion" data-i18n="learn-app-ai-review">Review the suggestion, then apply it if it helps.</label>
                         <textarea id="la-ai-suggestion" rows="3" readonly></textarea>
