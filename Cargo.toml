@@ -402,7 +402,7 @@ redis = { version = "0.27", default-features = false }
 jsonwebtoken = { version = "=10.4.0", features = ["aws_lc_rs", "use_pem"] }
 base64 = "=0.23.1"
 aes-gcm = "=0.10.3"
-argon2 = "=0.5.3"
+argon2 = "=0.6.0"
 hmac = "=0.12.1"
 sha2 = "=0.10.9"
 sha1 = "=0.10.6"
