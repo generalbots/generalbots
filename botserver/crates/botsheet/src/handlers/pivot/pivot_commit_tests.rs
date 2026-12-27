@@ -361,14 +361,23 @@ async fn refresh_accepts_display_captioned_value_fields_and_updates_placed_cells
     assert_eq!(after.worksheets[1].data["3,1"].value.as_deref(), Some("100"));
     let produced = crate::storage::produce_xlsx(&after).expect("export");
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&produced.bytes)).expect("zip");
+    let mut cache_definition = String::new();
     let mut cache_records = String::new();
     for index in 0..archive.len() {
         let mut file = archive.by_index(index).expect("zip entry");
-        if file.name().unwrap_or_default().starts_with("xl/pivotCache/pivotCacheRecords") {
+        let name = file.name().unwrap_or_default().to_string();
+        if name.starts_with("xl/pivotCache/pivotCacheDefinition") {
+            std::io::Read::read_to_string(&mut file, &mut cache_definition).expect("cache xml");
+        }
+        if name.starts_with("xl/pivotCache/pivotCacheRecords") {
             std::io::Read::read_to_string(&mut file, &mut cache_records).expect("cache xml");
         }
     }
-    assert!(cache_records.contains(r#"<n v="60"/>"#), "{cache_records}");
+    assert!(
+        cache_definition.contains(r#"<n v="60"/>"#),
+        "{cache_definition}"
+    );
+    assert!(cache_records.contains(r#"<x v=""#), "{cache_records}");
     let reopened = crate::storage::import_spreadsheet_bytes(&produced.bytes, "captioned.xlsx", "u-1")
         .expect("reopen xlsx");
     assert_eq!(reopened.worksheets[1].data["3,1"].value.as_deref(), Some("100"));

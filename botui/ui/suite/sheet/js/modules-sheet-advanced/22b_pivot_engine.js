@@ -70,10 +70,10 @@
       if (!ok) { filteredOut += 1; return; }
       accepted += 1;
       var rowParts = rowFields.map(function (field) {
-        return F.groupedValue(F.valueString(F.cell(ws, r, field.col)), field.dateGroup);
+        return F.itemKey(F.cell(ws, r, field.col), field.dateGroup);
       });
       var colParts = colFields.map(function (field) {
-        return F.groupedValue(F.valueString(F.cell(ws, r, field.col)), field.dateGroup);
+        return F.itemKey(F.cell(ws, r, field.col), field.dateGroup);
       });
       var rk = rowParts.join("\u0000"), ck = colParts.join("\u0000");
       if (!rowAllSet[rk]) { rowAllSet[rk] = true; rowAllKeys.push(rk); }

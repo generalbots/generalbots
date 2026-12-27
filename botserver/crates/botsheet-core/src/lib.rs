@@ -1,3 +1,8 @@
+pub use types::pivot_cache::{
+    plan_pivot_items, PivotCacheError, PivotCacheFieldPlan, PivotCachePlan, PivotCacheRecord,
+    PivotCacheValue,
+};
+
 pub mod chart_data;
 pub mod collab_log;
 pub mod dependency_graph;

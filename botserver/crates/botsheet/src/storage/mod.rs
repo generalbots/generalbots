@@ -78,6 +78,10 @@ mod xlsx_prefixed_patch_tests;
 #[cfg(test)]
 mod xlsx_structural_guard_tests;
 pub(crate) mod xlsx_print_names;
+#[cfg(all(test, feature = "xlsx"))]
+mod xlsx_pivot_cache_reader;
+#[cfg(all(test, feature = "xlsx"))]
+mod xlsx_pivot_cache_tests;
 #[cfg(feature = "xlsx")]
 pub mod xlsx_pivots;
 #[cfg(feature = "xlsx")]

@@ -5,7 +5,7 @@
 //! types Excel expects so a reopened XLSX keeps an editable native pivot.
 
 use super::xlsx_pivots_emit::{
-    cache_definition_xml, cache_records, cache_records_xml, escape_attr, header_names,
+    cache_definition_xml, cache_plan, cache_records_xml, escape_attr, header_names,
     parse_a1_range, pivot_table_xml,
 };
 use crate::types::{PivotTable, Spreadsheet};
@@ -126,10 +126,11 @@ pub fn patch_entries(
             .unwrap_or_else(|| "A1:B2".to_string());
         let bounds = parse_a1_range(&range).unwrap_or((0, 0, 1, 1));
         let headers = header_names(source_worksheet, bounds);
-        let records = cache_records(source_worksheet, bounds, headers.len());
-        let table_xml = pivot_table_xml(&pivot, &pivot.name, max_cache_id, &headers);
-        let cache_xml = cache_definition_xml(&headers, &records, &range, &source_worksheet.name);
-        let records_xml = cache_records_xml(&headers, &records);
+        let plan = cache_plan(source_worksheet, bounds, headers.len())?;
+        let table_xml = pivot_table_xml(&pivot, &pivot.name, max_cache_id, &headers, &plan)?;
+        let cache_xml =
+            cache_definition_xml(&headers, &plan, &range, &source_worksheet.name)?;
+        let records_xml = cache_records_xml(&headers, &plan)?;
 
         let sheet_rels_path = format!(
             "xl/worksheets/_rels/{}.rels",

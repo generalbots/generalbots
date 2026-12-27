@@ -11,6 +11,7 @@ pub mod import_report;
 pub mod media;
 pub mod passthrough_report;
 pub mod pivot;
+pub mod pivot_cache;
 pub mod pivot_report;
 pub mod print_setup;
 pub mod requests;
@@ -45,6 +46,10 @@ pub use passthrough_report::{
 };
 pub use pivot::{
     PivotAggregation, PivotAxis, PivotField, PivotPart, PivotSource, PivotSourceStatus, PivotTable,
+};
+pub use pivot_cache::{
+    plan_pivot_items, PivotCacheError, PivotCacheFieldPlan, PivotCachePlan, PivotCacheRecord,
+    PivotCacheValue,
 };
 pub use pivot_report::{PivotFeature, PivotFeatureEntry, PivotFidelity, PivotReport};
 pub use print_setup::{PrintSetup, PrintTitles};

@@ -51,10 +51,10 @@
       if (!keep) { filteredOut += 1; continue; }
       sourceRows += 1;
       var rk = rowFields.length ? rowFields.map(function (field) {
-        return F.groupedValue(F.valueString(F.cell(ws, r, field.col)), field.dateGroup);
+        return F.itemKey(F.cell(ws, r, field.col), field.dateGroup);
       }).join("\u0000") : "";
       var ck = colFields.length ? colFields.map(function (field) {
-        return F.groupedValue(F.valueString(F.cell(ws, r, field.col)), field.dateGroup);
+        return F.itemKey(F.cell(ws, r, field.col), field.dateGroup);
       }).join("\u0000") : "";
       if (!rowSet[rk]) { rowSet[rk] = true; rowCount += 1; }
       if (!colSet[ck]) { colSet[ck] = true; colCount += 1; }
@@ -85,10 +85,58 @@
     };
   }
 
+  function itemInfo(c) {
+    var t = F.typedInfo ? F.typedInfo(c) : null;
+    if (t) {
+      if (t.kind === "blank") return { kind: "blank", value: "" };
+      if (t.kind === "text") return { kind: "text", value: String(t.value) };
+      if (t.kind === "number") return isFinite(Number(t.value)) ? { kind: "number", value: Number(t.value) } : { kind: "error", value: "#NUM!" };
+      if (t.kind === "boolean") return { kind: "boolean", value: !!t.value };
+      if (t.kind === "error") return { kind: "error", value: String(t.value) };
+    }
+    if (c === null || c === undefined) return { kind: "blank", value: "" };
+    var raw = F.cellRaw(c);
+    if (raw === null || raw === undefined) return { kind: "blank", value: "" };
+    var s = String(raw), trimmed = s.trim();
+    if (trimmed === "") return { kind: "text", value: s };
+    if (/^0\d+$/.test(trimmed)) return { kind: "text", value: s };
+    var n = Number(trimmed);
+    if (isFinite(n)) return { kind: "number", value: n };
+    if (/^(true|false)$/i.test(trimmed)) return { kind: "boolean", value: trimmed.toLowerCase() === "true" };
+    if (/^#(DIV\/0!|N\/A$|NAME\?|NULL!|NUM!|REF!|VALUE!|SPILL!|CALC!|FIELD!|BLOCK!|CONNECT!|UNKNOWN!|BUSY!|GETTING_DATA|ERROR!)$/i.test(trimmed)) {
+      return { kind: "error", value: trimmed.toUpperCase() };
+    }
+    return { kind: "text", value: s };
+  }
+  function rawKey(c) {
+    var info = itemInfo(c);
+    return JSON.stringify([info.kind, info.value]);
+  }
+  function itemKey(c, dateGroup) {
+    var info = itemInfo(c), label = info.kind === "blank" ? "" : String(info.value);
+    var grouped = F.groupedValue(label, dateGroup);
+    var kind = dateGroup && dateGroup !== "none" && grouped !== label ? "text" : info.kind;
+    return JSON.stringify([kind, grouped]);
+  }
+  function decodeKeyPart(part) {
+    if (part === "") return "(blank)";
+    if (part.charAt(0) === "[") {
+      try {
+        var info = JSON.parse(part);
+        if (Array.isArray(info) && info.length >= 2) {
+          if (info[0] === "blank") return "(blank)";
+          if (info[0] === "boolean") return info[1] ? "TRUE" : "FALSE";
+          return String(info[1] === null || info[1] === undefined ? "" : info[1]);
+        }
+      } catch (_) {}
+    }
+    return part;
+  }
   function displayKey(key) {
     if (key === "" || key === null || key === undefined) return "(blank)";
     return String(key).split("\u0000").map(function (part) {
-      return part === "" ? "(blank)" : part;
+      var text = decodeKeyPart(part);
+      return text === "" ? "(blank)" : text;
     }).join(" / ");
   }
 
@@ -114,7 +162,7 @@
       if (pair.length !== 2) return;
       var r = parseInt(pair[0], 10), c = parseInt(pair[1], 10);
       if (isNaN(r) || isNaN(c) || r < range.r1 || r > range.r2 || c < range.c1 || c > range.c2) return;
-      parts.push(key + "=" + F.valueString(data[key]));
+      parts.push(key + "=" + rawKey(data[key]));
     });
     var text = parts.join("\u001f"), hash = 2166136261;
     for (var i = 0; i < text.length; i += 1) {
@@ -124,6 +172,9 @@
     return text.length + ":" + hash.toString(16);
   }
 
+  F.itemInfo = itemInfo;
+  F.itemKey = itemKey;
+  F.rawKey = rawKey;
   F.estimate = estimate;
   F.displayKey = displayKey;
   F.sourcePreview = sourcePreview;
