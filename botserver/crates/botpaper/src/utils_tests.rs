@@ -105,13 +105,20 @@ fn markdown_unordered_and_todo_lists_open_and_close_once() {
 
 #[test]
 fn markdown_ordered_list_uses_the_text_after_the_marker() {
-    // KNOWN DEFECT: the list closer is hardcoded to `</ul>`, so an ordered list
-    // is closed with the wrong tag (browsers still render it, validators do not).
     let html = markdown_to_html("1. first\n2. second");
-    assert_eq!(html, "<ol><li>first</li><li>second</li></ul>");
+    assert_eq!(html, "<ol><li>first</li><li>second</li></ol>");
     // A digit without a `. ` separator stays a paragraph.
     let plain = markdown_to_html("2026 was a year");
     assert!(plain.contains("<p>2026 was a year</p>"));
+}
+
+#[test]
+fn markdown_switches_between_ordered_and_unordered_lists_with_matching_tags() {
+    let html = markdown_to_html("- bullet\n1. numbered\n- final bullet");
+    assert_eq!(
+        html,
+        "<ul><li>bullet</li></ul><ol><li>numbered</li></ol><ul><li>final bullet</li></ul>"
+    );
 }
 
 #[test]

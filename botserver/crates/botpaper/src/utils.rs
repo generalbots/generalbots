@@ -121,9 +121,28 @@ pub fn html_escape(s: &str) -> String {
         .replace('\'', "&#39;")
 }
 
+fn open_list(html: &mut String, current: &mut Option<&'static str>, kind: &'static str) {
+    if *current == Some(kind) {
+        return;
+    }
+    close_list(html, current);
+    html.push_str(match kind {
+        "ol" => "<ol>",
+        "todo" => "<ul class=\"todo-list\">",
+        _ => "<ul>",
+    });
+    *current = Some(kind);
+}
+
+fn close_list(html: &mut String, current: &mut Option<&'static str>) {
+    if let Some(kind) = current.take() {
+        html.push_str(if kind == "ol" { "</ol>" } else { "</ul>" });
+    }
+}
+
 pub fn markdown_to_html(markdown: &str) -> String {
     let mut html = String::new();
-    let mut in_list = false;
+    let mut list_kind = None;
     let mut in_code_block = false;
 
     for line in markdown.lines() {
@@ -159,34 +178,22 @@ pub fn markdown_to_html(markdown: &str) -> String {
             html.push_str(&html_escape(rest));
             html.push_str("</h3>");
         } else if let Some(rest) = trimmed.strip_prefix("- [ ] ") {
-            if !in_list {
-                html.push_str("<ul class=\"todo-list\">");
-                in_list = true;
-            }
+            open_list(&mut html, &mut list_kind, "todo");
             html.push_str("<li><input type=\"checkbox\"> ");
             html.push_str(&html_escape(rest));
             html.push_str("</li>");
         } else if let Some(rest) = trimmed.strip_prefix("- [x] ") {
-            if !in_list {
-                html.push_str("<ul class=\"todo-list\">");
-                in_list = true;
-            }
+            open_list(&mut html, &mut list_kind, "todo");
             html.push_str("<li><input type=\"checkbox\" checked> ");
             html.push_str(&html_escape(rest));
             html.push_str("</li>");
         } else if let Some(rest) = trimmed.strip_prefix("- ") {
-            if !in_list {
-                html.push_str("<ul>");
-                in_list = true;
-            }
+            open_list(&mut html, &mut list_kind, "ul");
             html.push_str("<li>");
             html.push_str(&html_escape(rest));
             html.push_str("</li>");
         } else if let Some(rest) = trimmed.strip_prefix("* ") {
-            if !in_list {
-                html.push_str("<ul>");
-                in_list = true;
-            }
+            open_list(&mut html, &mut list_kind, "ul");
             html.push_str("<li>");
             html.push_str(&html_escape(rest));
             html.push_str("</li>");
@@ -197,26 +204,17 @@ pub fn markdown_to_html(markdown: &str) -> String {
             .unwrap_or(false)
             && trimmed.contains(". ")
         {
-            if !in_list {
-                html.push_str("<ol>");
-                in_list = true;
-            }
+            open_list(&mut html, &mut list_kind, "ol");
             if let Some(pos) = trimmed.find(". ") {
                 html.push_str("<li>");
                 html.push_str(&html_escape(&trimmed[pos + 2..]));
                 html.push_str("</li>");
             }
         } else if trimmed.is_empty() {
-            if in_list {
-                html.push_str("</ul>");
-                in_list = false;
-            }
+            close_list(&mut html, &mut list_kind);
             html.push_str("<br>");
         } else {
-            if in_list {
-                html.push_str("</ul>");
-                in_list = false;
-            }
+            close_list(&mut html, &mut list_kind);
             html.push_str("<p>");
             let formatted = format_inline_markdown(trimmed);
             html.push_str(&formatted);
@@ -224,9 +222,7 @@ pub fn markdown_to_html(markdown: &str) -> String {
         }
     }
 
-    if in_list {
-        html.push_str("</ul>");
-    }
+    close_list(&mut html, &mut list_kind);
     if in_code_block {
         html.push_str("</code></pre>");
     }
