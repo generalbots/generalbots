@@ -117,11 +117,12 @@
 </div>
 
 <!-- Vibe MCP Servers panel (#4338/#4339): one instance mounted by the shell palette. -->
-<link rel="stylesheet" href="/suite/vibe/mcp-panel.css?v=4" />
+<link rel="stylesheet" href="/suite/vibe/mcp-panel.css?v=5" />
 <div class="mcp-panel" id="vibeMcpPanel">
   <div class="mcp-panel-header">
     <h3><span data-icon="terminal" aria-hidden="true"></span> <span data-i18n="vibe-mcp-servers">MCP Servers</span></h3>
     <div class="mcp-panel-actions">
+      <button type="button" class="mcp-btn" onclick="vibeMcpEditor.openAdd()" data-i18n="vibe-mcp-add">Add server</button>
       <button type="button" class="mcp-btn" onclick="vibeMcp.checkAll()" data-i18n="vibe-mcp-check-all">Check all</button>
       <button type="button" class="mcp-btn-icon" onclick="vibeMcp.refreshServers()" title="Refresh List" data-i18n-title="action-refresh" aria-label="Refresh" data-i18n-aria-label="action-refresh">
         <span data-icon="refresh" aria-hidden="true"></span>
@@ -131,6 +132,7 @@
   <div id="vibeMcpRun" class="mcp-panel-run" role="status" aria-live="polite" aria-atomic="true"></div>
   <div id="vibeMcpBot" class="mcp-panel-bot" role="status" aria-live="polite" aria-atomic="true"></div>
   <div id="mcpPanelStatus" class="mcp-panel-status" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="vibeMcpEditor" class="mcp-editor" hidden></div>
   <div class="mcp-list-container">
     <div id="mcpServerList" class="mcp-server-list">
       <div class="mcp-loading" data-i18n="vibe-loading-servers">Loading servers...</div>
@@ -195,7 +197,10 @@
 <script src="/suite/vibe/dialog-deploy/03_actions.js?v=48"></script>
 <script src="/suite/vibe/dialog-deploy/04_completion.js?v=48"></script>
 <script src="/suite/vibe/dialog-deploy/99_register.js?v=48"></script>
-<script src="/suite/js/vibe-mcp.js?v=4"></script>
+<script src="/suite/js/vibe-mcp.js?v=5"></script>
+<script src="/suite/vibe/vibe-mcp-form.js?v=1"></script>
+<script src="/suite/vibe/vibe-mcp-editor.js?v=1"></script>
+<script src="/suite/vibe/vibe-mcp-palette.js?v=1"></script>
 <script src="/suite/vibe/vibe-shell/00_shell_state.js?v=3"></script>
 <script src="/suite/vibe/vibe-shell/toolbar/01_shared.js?v=47"></script>
 <script src="/suite/vibe/vibe-shell/toolbar/02_chat_info.js?v=48"></script>
