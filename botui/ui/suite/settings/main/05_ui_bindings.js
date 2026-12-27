@@ -103,6 +103,7 @@ function loadSavedSettings() {
   var compactToggle = document.querySelector('[name="compact_mode"]');
   if (compactToggle) {
     compactToggle.checked = compactMode;
+    document.documentElement.classList.toggle("compact-mode", compactMode);
     document.body.classList.toggle("compact-mode", compactMode);
   }
   var animations = localStorage.getItem(STORAGE_KEYS.ANIMATIONS) !== "false";

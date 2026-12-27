@@ -68,6 +68,16 @@
             } catch (e) { window.gbLogError ? gbLogError(e, "js") : console.error("js", e); }
             window.__GB_IS_SPLASH__ = /(^|\/)splash\.html$/.test(window.location.pathname);
             window.__BOT_IS_PUBLIC__ = false;
+            // #1806 — apply global density/animations preferences before the
+            // first paint so the desktop shell never flashes the wrong density.
+            try {
+                if (localStorage.getItem('gb-compact-mode') === 'true') {
+                    document.documentElement.classList.add('compact-mode');
+                }
+                if (localStorage.getItem('gb-animations') === 'false') {
+                    document.documentElement.classList.add('no-animations');
+                }
+            } catch (e) {}
             document.documentElement.classList.add('gb-auth-gate');
             setTimeout(function() {
                 if (!document.body) return;

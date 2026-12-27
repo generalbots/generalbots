@@ -56,7 +56,8 @@ body {
     flex-direction: column;
 }
 
-/* Compact Mode - reduces spacing throughout the app */
+/* Compact Mode (#1806) - global density tokens on html or body */
+:root.compact-mode,
 .compact-mode {
     --spacing-xs: 2px;
     --spacing-sm: 4px;

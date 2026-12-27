@@ -72,7 +72,8 @@
     var surface = style.getPropertyValue("--id-surface-solid").trim();
     var ink = style.getPropertyValue("--id-ink").trim();
     var line = style.getPropertyValue("--id-line").trim();
-    var compact = document.body.classList.contains("compact-mode");
+    var compact = document.body.classList.contains("compact-mode") ||
+      document.documentElement.classList.contains("compact-mode");
     var minHeight = compact ? "18px" : "26px";
     card.setAttribute("data-density", compact ? "compact" : "comfortable");
     card.querySelectorAll("[data-preview-line]").forEach(function (lineEl) {
@@ -205,6 +206,7 @@
     try {
       if (dirty.theme && !await window.GBThemeState.cancel()) return;
       persist("compact", snapshot.compact);
+      document.documentElement.classList.toggle("compact-mode", snapshot.compact === "true");
       document.body.classList.toggle("compact-mode", snapshot.compact === "true");
       var checkbox = compactCheckbox();
       if (checkbox) checkbox.checked = snapshot.compact === "true";

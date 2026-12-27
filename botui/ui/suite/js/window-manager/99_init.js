@@ -184,6 +184,7 @@ function restoreCompactMode() {
     compact = localStorage.getItem("gb-compact-mode") || "false";
   } catch (e) {
   }
+  document.documentElement.classList.toggle("compact-mode", compact === "true");
   document.body.classList.toggle("compact-mode", compact === "true");
 }
 
@@ -196,6 +197,7 @@ function hookCompactModeAfterSwap() {
 }
 window.addEventListener("gb-compact-mode-changed", function (e) {
   var enabled = !!(e && e.detail && e.detail.compact);
+  document.documentElement.classList.toggle("compact-mode", enabled);
   document.body.classList.toggle("compact-mode", enabled);
 });
 

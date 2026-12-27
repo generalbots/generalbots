@@ -1,6 +1,7 @@
 /* base.css — manifest only. Rules live in base/, imported in cascade order. */
 @import url("base/01_root.css");
 @import url("base/02_theme_3dbevel.css");
+@import url("base/03_compact_mode.css");
 @import url("base/03_settings_divider.css");
 @import url("base/04_theme_seasidepostcard.css");
 @import url("base/05_spinner.css");

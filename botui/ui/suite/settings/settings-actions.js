@@ -187,7 +187,9 @@
             if (saved === null) return;
             input.checked = saved === 'true';
         });
-        document.body.classList.toggle('compact-mode', localStorage.getItem('gb-compact-mode') === 'true');
+        var isCompact = localStorage.getItem('gb-compact-mode') === 'true';
+        document.documentElement.classList.toggle('compact-mode', isCompact);
+        document.body.classList.toggle('compact-mode', isCompact);
         document.body.classList.toggle('no-animations', localStorage.getItem('gb-animations') === 'false');
         document.body.classList.toggle('sidebar-hidden', localStorage.getItem('gb-show-sidebar') === 'false');
     }
@@ -247,6 +249,7 @@
 
     window.toggleCompactMode = function (checkbox) {
         persistPref('gb-compact-mode', checkbox.checked);
+        document.documentElement.classList.toggle('compact-mode', checkbox.checked);
         document.body.classList.toggle('compact-mode', checkbox.checked);
         showToast(checkbox.checked ? 'Compact mode enabled' : 'Compact mode disabled');
         window.dispatchEvent(new CustomEvent('gb-compact-mode-changed', {
@@ -257,6 +260,7 @@
         var enabled = !!(e && e.detail && e.detail.compact);
         var input = document.querySelector('[name="compact_mode"]');
         if (input) input.checked = enabled;
+        document.documentElement.classList.toggle('compact-mode', enabled);
         document.body.classList.toggle('compact-mode', enabled);
     });
 
