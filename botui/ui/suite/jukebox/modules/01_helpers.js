@@ -221,6 +221,15 @@
     catch (error) { /* ignore blocked storage */ }
   }
 
+  function wantsFixture(search) {
+    return /[?&]fixture=1(?:[&#]|$)/.test(String(search || ""));
+  }
+
+  function withFixture(url, fixture) {
+    if (!fixture) return url;
+    return url + (url.indexOf("?") === -1 ? "?" : "&") + "fixture=1";
+  }
+
   function buildPayload(genre, sequence) {
     return {
       title: genre.label + " Radio " + String(sequence).padStart(2, "0"),
@@ -256,6 +265,7 @@
       path: track.audio_path,
       title: String(track.title || (pending && pending.title) || ""),
       genre: pending.genre,
+      fixture: !!(track && (track.fixture === true || track.source === "fixture")),
       id: "track-" + requestId + "-" + String(sourceId || index || 0),
       meta: trackMeta(track)
     };
@@ -334,6 +344,8 @@
     buildPayload: buildPayload,
     loadGenre: loadGenre,
     saveGenre: saveGenre,
+    wantsFixture: wantsFixture,
+    withFixture: withFixture,
     trackMeta: trackMeta,
     trackFromResult: trackFromResult,
     trackDetail: trackDetail,

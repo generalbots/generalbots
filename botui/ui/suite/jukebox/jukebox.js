@@ -23,6 +23,7 @@
     var previewText = HELPERS.previewText;
     var storedGenre = typeof HELPERS.loadGenre === "function" ? HELPERS.loadGenre(STORAGE_KEY) : "ambient";
     var savedGenre = GENRES[storedGenre] ? storedGenre : "ambient";
+    var fixtureMode = typeof HELPERS.wantsFixture === "function" && HELPERS.wantsFixture(window.location.search);
     var assistant = window.GBJukeboxAssistantBridge || null;
     var playback = null;
     var disposed = false;
@@ -36,6 +37,7 @@
         stationActive: false,
         engineReady: false,
         engineState: "checking",
+        fixture: fixtureMode,
         queue: [],
         current: null,
         pending: null,
@@ -75,6 +77,8 @@
         if (typeof HELPERS.saveGenre === "function") HELPERS.saveGenre(STORAGE_KEY, state.genre);
     }
 
+    function apiUrl(url) { return typeof HELPERS.withFixture === "function" ? HELPERS.withFixture(url, state.fixture) : url; }
+
     function setBuffer(message) {
         if (!bufferStatus) return;
         bufferStatus.textContent = message || "";
@@ -101,8 +105,8 @@
 
     function setControls() {
         var playing = !audio.paused && !audio.ended;
-        playButton.disabled = !state.engineReady && !state.current;
-        if (nextButton) nextButton.disabled = !state.queue.length || !!state.advancePromise;
+        playButton.disabled = !!state.retrying || (!state.engineReady && !state.current);
+        if (nextButton) nextButton.disabled = !state.queue.length || !!state.advancePromise || !!state.retrying;
         stopButton.disabled = !state.stationActive && !state.current;
         retryButton.hidden = !state.retryGenre;
         if (retryButton) retryButton.disabled = !!state.retrying;
@@ -230,18 +234,17 @@
         badge.dataset.state = "checking";
         label.textContent = t("jukebox-status-check", "CHECK");
         try {
-            var result = await apiFetch("/api/jukebox/health", controller ? { signal: controller.signal } : undefined);
+            var result = await apiFetch(apiUrl("/api/jukebox/health"), controller ? { signal: controller.signal } : undefined);
             if (disposed || engineController !== controller) return;
             state.engineReady = Boolean(result && (result.ready || result.healthy));
+            state.fixture = Boolean(result && (result.fixture === true || result.engine === "fixture"));
             state.engineState = state.engineReady ? "ready" : "unavailable";
             badge.dataset.state = state.engineReady ? "online" : "offline";
-            label.textContent = state.engineReady
-                ? t("jukebox-status-online", "ACE READY")
-                : t("jukebox-status-offline", "OFFLINE");
+            var statusKey = state.fixture ? ["jukebox-status-fixture", "LOCAL FIXTURE"] : ["jukebox-status-online", "ACE READY"];
+            label.textContent = state.engineReady ? t(statusKey[0], statusKey[1]) : t("jukebox-status-offline", "OFFLINE");
             if (!state.engineReady) {
                 state.retryGenre = state.genre;
-                setStatus(t("jukebox-engine-unavailable-title", "ENGINE UNAVAILABLE"),
-                    t("jukebox-engine-unavailable-detail", "Music generation is not configured. Press Retry when the engine is ready."));
+                if (!state.current) setStatus(t("jukebox-engine-unavailable-title", "ENGINE UNAVAILABLE"), t("jukebox-engine-unavailable-detail", "Music generation is not configured. Press Retry when the engine is ready."));
                 showMessage(t("jukebox-engine-unavailable-message", "The music engine is unavailable. Your station is preserved; retry when it is ready."));
             } else if (!state.current && !state.stationActive) {
                 setStatus(t("jukebox-select-genre", "SELECT A GENRE"), t("jukebox-press-play-hint", "PRESS PLAY TO START THE STATION"));
@@ -250,13 +253,11 @@
             setControls();
         } catch (error) {
             if (disposed || engineController !== controller || (error && error.name === "AbortError")) return;
-            state.engineState = "unavailable";
-            state.engineReady = false;
+            state.engineState = "unavailable"; state.engineReady = false;
             state.retryGenre = state.genre;
             badge.dataset.state = "offline";
             label.textContent = t("jukebox-status-offline", "OFFLINE");
-            setStatus(t("jukebox-engine-unavailable-title", "ENGINE UNAVAILABLE"),
-                t("jukebox-engine-unavailable-detail", "Music generation is not configured. Press Retry when the engine is ready."));
+            if (!state.current) setStatus(t("jukebox-engine-unavailable-title", "ENGINE UNAVAILABLE"), t("jukebox-engine-unavailable-detail", "Music generation is not configured. Press Retry when the engine is ready."));
             showMessage(t("jukebox-engine-unavailable-message", "The music engine is unavailable. Your station is preserved; retry when it is ready."));
             setControls();
         } finally {
@@ -390,6 +391,7 @@
         audioBlob: audioBlob,
         createRequestScope: HELPERS.createRequestScope,
         buildPayload: buildPayload,
+        apiUrl: apiUrl,
         trackFromResult: trackFromResult,
         trackDetail: trackDetail,
         setStatus: setStatus,

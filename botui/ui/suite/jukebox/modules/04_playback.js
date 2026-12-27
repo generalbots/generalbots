@@ -15,6 +15,7 @@
     var apiFetch = deps.apiFetch;
     var audioBlob = deps.audioBlob;
     var buildPayload = deps.buildPayload;
+    var apiUrl = typeof deps.apiUrl === "function" ? deps.apiUrl : function (url) { return url; };
     var trackFromResult = deps.trackFromResult;
     var trackDetail = deps.trackDetail;
     var setStatus = deps.setStatus;
@@ -61,14 +62,13 @@
         status: "queued",
         job_id: null
       };
-      setStatus("COMPOSING " + GENRES[requestedGenre].label.toUpperCase(),
-        "INSTRUMENTAL ENGINE IS RENDERING THE NEXT TRACK");
+      if (!state.current) setStatus("COMPOSING " + GENRES[requestedGenre].label.toUpperCase(), "INSTRUMENTAL ENGINE IS RENDERING THE NEXT TRACK");
       setBuffer(t("jukebox-buffering", "BUFFERING") + "…");
       renderQueue();
       setControls();
       var request = requests.make();
       try {
-        var created = await apiFetch("/api/jukebox/generate", {
+        var created = await apiFetch(apiUrl("/api/jukebox/generate"), {
           method: "POST",
           body: JSON.stringify(payload),
           signal: request.signal
@@ -82,7 +82,7 @@
         if (state.pending && state.pending.genre === requestedGenre) state.pending = null;
         state.retryGenre = requestedGenre;
         showMessage(error.message || "ACE-Step could not start this track.");
-        setStatus("ENGINE UNAVAILABLE", "CHECK ACE-STEP AND PRESS RETRY");
+        if (!state.current) setStatus("ENGINE UNAVAILABLE", "CHECK ACE-STEP AND PRESS RETRY");
         setBuffer("");
         renderQueue();
         setControls();
@@ -102,7 +102,7 @@
       var flight = { pending: pending, token: token, jobId: jobKey, request: request };
       inFlight[jobKey] = flight;
       try {
-        var result = await apiFetch("/api/jukebox/jobs/" + encodeURIComponent(pending.job_id), {
+        var result = await apiFetch(apiUrl("/api/jukebox/jobs/" + encodeURIComponent(pending.job_id)), {
           signal: request.signal
         });
         if (disposed || inFlight[jobKey] !== flight) return;
@@ -118,6 +118,7 @@
         (result.tracks || []).forEach(function (track, index) {
           state.queue.push(trackFromResult(track, pending, index));
         });
+        setBuffer("");
         renderQueue();
         if (inFlight[jobKey] === flight) delete inFlight[jobKey];
         requests.drop(request);
@@ -130,7 +131,7 @@
         state.pending = null;
         state.retryGenre = pending.genre;
         showMessage(error.message || "ACE-Step could not finish this track.");
-        setStatus("TRACK FAILED", "PRESS PLAY TO TRY ANOTHER INSTRUMENTAL");
+        if (!state.current) setStatus("TRACK FAILED", "PRESS PLAY TO TRY ANOTHER INSTRUMENTAL");
         setBuffer("");
         renderQueue();
         setControls();
@@ -142,7 +143,7 @@
 
     async function loadTrack(track, token) {
       if (!isAlive(token)) return false;
-      state.current = track;
+      if (!audio.paused) audio.pause();
       setStatus(track.title.toUpperCase(), "LOADING GENERATED INSTRUMENTAL");
       setBuffer(t("jukebox-loading-track", "LOADING") + "…");
       renderQueue();
@@ -156,7 +157,10 @@
         state.objectUrl = URL.createObjectURL(blob);
         audio.src = state.objectUrl;
         audio.load();
-        var detail = "ACE-STEP INSTRUMENTAL • " + GENRES[track.genre].label.toUpperCase();
+        state.current = track;
+        var genre = GENRES[track.genre] || GENRES[state.genre] || GENRES.ambient;
+        var source = track.fixture ? t("jukebox-fixture-instrumental", "LOCAL FIXTURE") : "ACE-STEP INSTRUMENTAL";
+        var detail = source + " • " + genre.label.toUpperCase();
         var meta = trackDetail(track);
         if (meta) detail += " • " + meta;
         setStatus(track.title.toUpperCase(), detail);
@@ -175,8 +179,7 @@
     async function playNextInternal(forceReady) {
       if (disposed || !state.stationActive) return;
       if (!forceReady && !state.primed && state.queue.length < BUFFER_TARGET) {
-        setStatus("BUILDING PLAYLIST RESERVE",
-          state.queue.length + " OF " + BUFFER_TARGET + " INSTRUMENTALS READY");
+        setStatus("BUILDING PLAYLIST RESERVE", state.queue.length + " OF " + BUFFER_TARGET + " INSTRUMENTALS READY");
         await generateNext();
         return;
       }
@@ -190,18 +193,19 @@
       var track = state.queue.shift();
       try {
         if (!await loadTrack(track, token)) return;
-        if (disposed) return;
+        if (disposed || !isAlive(token)) return;
         generateNext();
         await audio.play();
         if (disposed) return;
         if (token !== state.token) {
-          audio.pause();
+          if (!state.stationActive) audio.pause();
           return;
         }
         showMessage("");
       } catch (error) {
         if (disposed) return;
         if (token !== state.token) {
+          if (!state.stationActive) audio.pause();
           setControls();
           return;
         }
@@ -252,7 +256,7 @@
     }
 
     async function playNextReady() {
-      if (disposed) return;
+      if (disposed || state.retrying) return;
       if (!state.queue.length) {
         setControls();
         return;
@@ -264,7 +268,7 @@
     }
 
     function queueTrackNext(trackId) {
-      if (state.advancePromise) return false;
+      if (state.advancePromise || state.retrying) return false;
       return moveTrackNext(trackId);
     }
 
@@ -272,8 +276,7 @@
       if (disposed) return;
       if (!state.engineReady && !state.current) {
         state.retryGenre = state.genre;
-        setStatus(t("jukebox-engine-unavailable-title", "ENGINE UNAVAILABLE"),
-          t("jukebox-engine-unavailable-detail", "Music generation is not configured. Press Retry when the engine is ready."));
+        setStatus(t("jukebox-engine-unavailable-title", "ENGINE UNAVAILABLE"), t("jukebox-engine-unavailable-detail", "Music generation is not configured. Press Retry when the engine is ready."));
         showMessage(t("jukebox-engine-unavailable-message", "The music engine is unavailable. Your station is preserved; retry when it is ready."));
         setControls();
         return;
@@ -297,7 +300,7 @@
     }
 
     async function togglePlayback() {
-      if (disposed) return;
+      if (disposed || state.retrying) return;
       if (!state.stationActive) { await startStation(); return; }
       if (!audio.paused) { audio.pause(); return; }
       if (state.current && audio.src && !audio.ended) {
@@ -325,8 +328,7 @@
       if (audio.currentTime) audio.currentTime = 0;
       setBuffer("");
       if (state.current) {
-        setStatus(state.current.title.toUpperCase(),
-          t("jukebox-stopped-resume", "STOPPED · PRESS PLAY TO RESUME"));
+        setStatus(state.current.title.toUpperCase(), t("jukebox-stopped-resume", "STOPPED · PRESS PLAY TO RESUME"));
       } else {
         setStatus("STATION STOPPED", "SELECT A GENRE OR PRESS PLAY");
       }
@@ -336,7 +338,8 @@
     }
 
     async function retryStation() {
-      if (disposed || state.retrying) return;
+      if (disposed) return;
+      if (state.retrying) return;
       var owner = state.token;
       state.retrying = true;
       setControls();
@@ -354,15 +357,15 @@
         state.genre = genre;
         state.highlighted = genre;
         saveGenre();
+        if (!state.current) clearCurrentAudio();
+        setBuffer("");
         showMessage("");
-        setStatus(t("jukebox-retrying", "RETRYING {station} STATION",
-          { station: GENRES[genre].label.toUpperCase() }), "");
+        setStatus(t("jukebox-retrying", "RETRYING {station} STATION", { station: GENRES[genre].label.toUpperCase() }), "");
         updateGenreDisplay();
         renderQueue();
         await startStation();
       } finally {
-        state.retrying = false;
-        if (!disposed) setControls();
+        state.retrying = false; if (!disposed) setControls();
       }
     }
 
@@ -376,8 +379,8 @@
     }
 
     function activateGenre(value) {
-      if (disposed) return;
-      if (!GENRES[value]) { closeGenreMenu(true); return; }
+      if (disposed || !GENRES[value]) { closeGenreMenu(true); return; }
+      if (state.retrying) { closeGenreMenu(true); return; }
       closeGenreMenu(true);
       if (value === state.genre) {
         state.highlighted = value;
@@ -399,12 +402,10 @@
       showMessage("");
       updateGenreDisplay();
       renderQueue();
-      setStatus(t("jukebox-tuning", "TUNING {station} STATION",
-        { station: GENRES[value].label.toUpperCase() }),
-      wasActive
-        ? "INSTRUMENTAL ENGINE IS RENDERING THE NEXT TRACK"
-        : t("jukebox-press-play-station", "PRESS PLAY TO START {station}",
-          { station: GENRES[value].label.toUpperCase() }));
+      setStatus(t("jukebox-tuning", "TUNING {station} STATION", { station: GENRES[value].label.toUpperCase() }),
+        wasActive
+          ? "INSTRUMENTAL ENGINE IS RENDERING THE NEXT TRACK"
+          : t("jukebox-press-play-station", "PRESS PLAY TO START {station}", { station: GENRES[value].label.toUpperCase() }));
       state.stationActive = wasActive;
       if (wasActive) generateNext();
       else if (!state.engineReady && !state.current) {
