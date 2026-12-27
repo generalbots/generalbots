@@ -2,24 +2,25 @@ use super::*;
 
 pub async fn new_workspace_form(_state: WorkspaceScope) -> Html<String> {
     Html(
-        r##"<div class="modal-header">
-<h3>New Workspace</h3>
-<button class="btn-close" onclick="closeModal()">&times;</button>
+        r##"<div class="workspace-modal-card">
+<div class="modal-header">
+<h3 data-i18n="workspace-new-title">New workspace</h3>
+<button type="button" class="btn-close" onclick="closeWorkspaceModal()">&times;</button>
 </div>
-<form class="workspace-form" hx-post="/api/workspaces" hx-swap="none" hx-on::after-request="closeModal(); htmx.trigger('#workspace-list', 'refresh');">
+<form class="workspace-form" hx-ext="json-enc" hx-post="/api/ui/workspaces/current/create" hx-swap="none" hx-on::after-request="if (event.detail.successful) { closeWorkspaceModal(); window.WorkspaceSwitch && window.WorkspaceSwitch.reload(); }">
 <div class="form-group">
-<label>Name</label>
-<input type="text" name="name" placeholder="My Workspace" required />
+<label data-i18n="workspace-name-label">Name</label>
+<input type="text" name="name" placeholder="My workspace" data-i18n-placeholder="workspace-name-placeholder" required />
 </div>
 <div class="form-group">
-<label>Description</label>
-<textarea name="description" rows="3" placeholder="Describe your workspace..."></textarea>
+<label data-i18n="workspace-description-label">Description</label>
+<textarea name="description" rows="3" placeholder="Describe this workspace" data-i18n-placeholder="workspace-description-placeholder"></textarea>
 </div>
 <div class="form-actions">
-<button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-<button type="submit" class="btn btn-primary">Create Workspace</button>
+<button type="button" class="btn btn-secondary" onclick="closeWorkspaceModal()" data-i18n="action-cancel">Cancel</button>
+<button type="submit" class="btn btn-primary" data-i18n="workspace-create">Create workspace</button>
 </div>
-</form>"##
+</form></div>"##
             .to_string(),
     )
 }
@@ -33,23 +34,29 @@ pub async fn new_page_form(
         Some(parent_id) => format!(r##"<input type="hidden" name="parent_id" value="{parent_id}" />"##),
         None => String::new(),
     };
+    let action = if workspace_id.is_nil() {
+        "/api/ui/workspaces/current/pages".to_string()
+    } else {
+        format!("/api/ui/workspaces/{workspace_id}/pages")
+    };
 
     Html(format!(
-        r##"<div class="modal-header">
-<h3>New Page</h3>
-<button class="btn-close" onclick="closeModal()">&times;</button>
+        r##"<div class="workspace-modal-card">
+<div class="modal-header">
+<h3 data-i18n="workspace-new-page">New page</h3>
+<button type="button" class="btn-close" onclick="closeWorkspaceModal()">&times;</button>
 </div>
-<form class="page-form" hx-post="/api/workspaces/{workspace_id}/pages" hx-swap="none" hx-on::after-request="closeModal(); htmx.trigger('#page-tree', 'refresh');">
+<form class="page-form" hx-ext="json-enc" hx-post="{action}" hx-swap="none" hx-on::after-request="if (event.detail.successful) closeWorkspaceModal()">
 {parent_input}
 <div class="form-group">
-<label>Title</label>
-<input type="text" name="title" placeholder="Page Title" required />
+<label data-i18n="workspace-page-title-label">Title</label>
+<input type="text" name="title" placeholder="Page title" data-i18n-placeholder="workspace-page-title-placeholder" required />
 </div>
 <div class="form-actions">
-<button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-<button type="submit" class="btn btn-primary">Create Page</button>
+<button type="button" class="btn btn-secondary" onclick="closeWorkspaceModal()" data-i18n="action-cancel">Cancel</button>
+<button type="submit" class="btn btn-primary" data-i18n="workspace-create-page">Create page</button>
 </div>
-</form>"##
+</form></div>"##
     ))
 }
 
@@ -58,39 +65,40 @@ pub async fn workspace_settings(
     Path(workspace_id): Path<Uuid>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
-        return Html(render_empty_state("⚠️", "Database Error", "Could not connect to database"));
+        return Html(render_empty_state("⚠️", "Database error", "Could not connect to database"));
     };
 
     let workspace: DbWorkspace = match aiworkspaces::table
         .filter(aiworkspaces::id.eq(workspace_id))
+        .filter(aiworkspaces::branch_id.eq(state.branch_id))
         .first(&mut conn)
     {
         Ok(w) => w,
         Err(_) => {
-            return Html(render_empty_state("❌", "Not Found", "Workspace not found"));
+            return Html(render_empty_state("❌", "Not found", "Workspace not found"));
         }
     };
 
     let name = html_escape(&workspace.name);
-    let description = workspace.description.as_deref().map(html_escape).unwrap_or_else(String::new);
+    let description = workspace.description.as_deref().map(html_escape).unwrap_or_default();
 
     Html(format!(
         r##"<div class="workspace-modal-card"><div class="modal-header">
-<h3>Workspace Settings</h3>
-<button class="btn-close" onclick="closeWorkspaceModal()">&times;</button>
+<h3 data-i18n="workspace-settings">Workspace settings</h3>
+<button type="button" class="btn-close" onclick="closeWorkspaceModal()">&times;</button>
 </div>
-<form class="workspace-settings-form" hx-put="/api/workspaces/{workspace_id}" hx-swap="none" hx-on::after-request="if (event.detail.successful) closeWorkspaceModal()">
+<form class="workspace-settings-form" hx-ext="json-enc" hx-put="/api/workspaces/{workspace_id}" hx-swap="none" hx-on::after-request="if (event.detail.successful) { closeWorkspaceModal(); window.WorkspaceSwitch && window.WorkspaceSwitch.reload(); }">
 <div class="form-group">
-<label>Name</label>
+<label data-i18n="workspace-name-label">Name</label>
 <input type="text" name="name" value="{name}" required />
 </div>
 <div class="form-group">
-<label>Description</label>
+<label data-i18n="workspace-description-label">Description</label>
 <textarea name="description" rows="3">{description}</textarea>
 </div>
 <div class="form-actions">
-<button type="button" class="btn btn-secondary" onclick="closeWorkspaceModal()">Cancel</button>
-<button type="submit" class="btn btn-primary">Save Changes</button>
+<button type="button" class="btn btn-secondary" onclick="closeWorkspaceModal()" data-i18n="action-cancel">Cancel</button>
+<button type="submit" class="btn btn-primary" data-i18n="action-save">Save changes</button>
 </div>
 </form></div>"##
     ))
@@ -100,30 +108,36 @@ pub async fn add_member_form(
     _state: WorkspaceScope,
     Path(workspace_id): Path<Uuid>,
 ) -> Html<String> {
+    let action = if workspace_id.is_nil() {
+        "/api/ui/workspaces/current/members".to_string()
+    } else {
+        format!("/api/workspaces/{workspace_id}/members")
+    };
     Html(format!(
-        r##"<div class="modal-header">
-<h3>Add Member</h3>
-<button class="btn-close" onclick="closeModal()">&times;</button>
+        r##"<div class="workspace-modal-card">
+<div class="modal-header">
+<h3 data-i18n="workspace-add-member">Add member</h3>
+<button type="button" class="btn-close" onclick="closeWorkspaceModal()">&times;</button>
 </div>
-<form class="add-member-form" hx-post="/api/workspaces/{workspace_id}/members" hx-swap="none" hx-on::after-request="closeModal(); htmx.trigger('#members-table', 'refresh');">
+<form class="add-member-form" hx-ext="json-enc" hx-post="{action}" hx-swap="none" hx-on::after-request="if (event.detail.successful) { closeWorkspaceModal(); window.workspaceMembers && window.workspaceMembers.reload(); }">
 <div class="form-group">
-<label>User ID</label>
-<input type="text" name="user_id" placeholder="User UUID" required />
+<label data-i18n="workspace-member-user-id">User ID</label>
+<input type="text" name="user_id" placeholder="User UUID" data-i18n-placeholder="workspace-member-user-id-placeholder" required />
 </div>
 <div class="form-group">
-<label>Role</label>
+<label data-i18n="workspace-member-role">Role</label>
 <select name="role" required>
-<option value="viewer">Viewer</option>
-<option value="commenter">Commenter</option>
-<option value="editor">Editor</option>
-<option value="admin">Admin</option>
+<option value="viewer" data-i18n="workspace-role-viewer">Viewer</option>
+<option value="commenter" data-i18n="workspace-role-commenter">Commenter</option>
+<option value="editor" data-i18n="workspace-role-editor">Editor</option>
+<option value="admin" data-i18n="workspace-role-admin">Admin</option>
 </select>
 </div>
 <div class="form-actions">
-<button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-<button type="submit" class="btn btn-primary">Add Member</button>
+<button type="button" class="btn btn-secondary" onclick="closeWorkspaceModal()" data-i18n="action-cancel">Cancel</button>
+<button type="submit" class="btn btn-primary" data-i18n="workspace-add-member-submit">Add member</button>
 </div>
-</form>"##
+</form></div>"##
     ))
 }
 
@@ -133,45 +147,53 @@ pub async fn search_results(
     Query(query): Query<UiListQuery>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
-        return Html(render_empty_state("⚠️", "Database Error", "Could not connect to database"));
+        return Html(render_empty_state("⚠️", "Database error", "Could not connect to database"));
     };
 
-    let search_term = match &query.search {
+    let search_term = match query.effective_search() {
         Some(s) if !s.is_empty() => s,
-        _ => {
-            return Html(String::new());
-        }
+        _ => return Html(String::new()),
     };
 
-    let pattern = format!("%{search_term}%");
     let pages: Vec<DbWorkspacePage> = aiworkspace_pages::table
         .filter(aiworkspace_pages::workspace_id.eq(workspace_id))
-        .filter(aiworkspace_pages::title.ilike(&pattern))
-        .filter(diesel::dsl::sql::<diesel::sql_types::Bool>("properties ->> 'trashed' IS DISTINCT FROM 'true'"))
+        .filter(aiworkspace_pages::is_template.eq(false))
         .order(aiworkspace_pages::updated_at.desc())
-        .limit(20)
         .load(&mut conn)
-        .unwrap_or_else(|_| Vec::new());
+        .unwrap_or_default();
 
-    if pages.is_empty() {
-        return Html(render_empty_state(
-            "🔍",
-            "No Results",
-            "No pages match your search",
-        ));
+    let matched: Vec<DbWorkspacePage> = pages
+        .into_iter()
+        .filter(|page| {
+            page.properties.get("trashed") != Some(&serde_json::Value::Bool(true))
+                && matches_query(&page.title, &page.content, &search_term)
+        })
+        .take(20)
+        .collect();
+
+    if matched.is_empty() {
+        return Html(
+            r##"<div class="empty-state">
+<h3 data-i18n="workspace-search-empty-title">No results</h3>
+<p data-i18n="workspace-search-empty-desc">No pages match your search</p>
+</div>"##
+                .to_string(),
+        );
     }
 
     let mut items = String::new();
-    for page in &pages {
+    for page in &matched {
         let title = html_escape(&page.title);
         let id = page.id;
         let icon = html_escape(page.icon_value.as_deref().unwrap_or("📄"));
         let updated = page.updated_at.format("%Y-%m-%d %H:%M").to_string();
+        let snippet = html_escape(&snippet_for(&page.title, &page.content, &search_term));
 
         items.push_str(&format!(
             r##"<div class="search-result" data-id="{id}">
 <span class="result-icon">{icon}</span>
 <a class="result-title page-title" href="#" data-page-id="{id}">{title}</a>
+<span class="result-snippet">{snippet}</span>
 <span class="result-updated">{updated}</span>
 </div>"##
         ));
@@ -179,10 +201,8 @@ pub async fn search_results(
 
     Html(format!(
         r##"<div class="search-results">
-<h4>Search Results ({count})</h4>
-{items}
-</div>"##,
-        count = pages.len()
+<h4 data-i18n="workspace-search-results">Search results</h4>
+<div class="result-list">{items}</div>
+</div>"##
     ))
 }
-

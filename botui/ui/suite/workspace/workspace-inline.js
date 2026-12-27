@@ -75,7 +75,8 @@
         return [
             "text", "paragraph", "heading1", "heading_1", "heading2", "heading_2",
             "heading3", "heading_3", "quote", "callout", "code", "toggle",
-            "bulleted_list", "bulletedlist", "numbered_list", "numberedlist"
+            "bulleted_list", "bulletedlist", "numbered_list", "numberedlist",
+            "bullet", "numbered", "todo"
         ].indexOf(type) !== -1;
     }
 
@@ -139,7 +140,7 @@
         container.innerHTML = "";
         currentBlocks = Array.isArray(blocks) ? blocks.slice() : [];
         if (currentBlocks.length === 0) {
-            currentBlocks.push({ type: "text", content: "" });
+            currentBlocks.push({ type: "paragraph", content: "" });
         }
         var list = document.createElement("div");
         list.className = "blocks";
@@ -147,6 +148,64 @@
             list.appendChild(blockNode(block, index));
         });
         container.appendChild(list);
+    }
+
+    function focusBlock(index) {
+        var node = document.querySelector('#blocks-container .block[data-block-index="' + index + '"]');
+        if (node && typeof node.focus === "function") {
+            node.focus();
+            if (window.getSelection && document.createRange) {
+                var range = document.createRange();
+                range.selectNodeContents(node);
+                range.collapse(false);
+                var selection = window.getSelection();
+                if (selection) {
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                }
+            }
+        }
+    }
+
+    function insertBlockAfter(index, type) {
+        var blocks = collectBlocks();
+        currentBlocks = blocks;
+        currentBlocks.splice(index + 1, 0, { type: type || "paragraph", content: "" });
+        renderBlocks(currentBlocks);
+        scheduleBlockSave();
+        focusBlock(index + 1);
+    }
+
+    function commandBlockType(command) {
+        var map = {
+            "/text": "paragraph",
+            "/heading1": "heading1",
+            "/heading2": "heading2",
+            "/todo": "todo",
+            "/bullet": "bullet",
+            "/numbered": "numbered",
+            "/quote": "quote",
+            "/code": "code",
+            "/divider": "divider",
+            "/callout": "callout"
+        };
+        return map[command] || "paragraph";
+    }
+
+    function resetEditor() {
+        currentPageId = null;
+        currentBlocks = [];
+        var title = document.getElementById("page-title");
+        if (title) {
+            title.value = "";
+            title.dataset.pageId = "";
+        }
+        renderBlocks([]);
+        setActivePage(null);
+        var results = document.getElementById("search-results");
+        if (results) results.innerHTML = "";
+        var input = document.getElementById("workspace-search-input");
+        if (input) input.value = "";
     }
 
     function updateRichText(rich, text) {
@@ -256,7 +315,11 @@
                 headers: { Accept: "application/json" },
             });
         }).then(function (response) {
-            if (!response.ok) throw new Error(wsT("workspace-open-failed", "Could not open page"));
+            if (!response.ok) {
+                var error = new Error(wsT("workspace-open-failed", "Could not open page"));
+                error.status = response.status;
+                throw error;
+            }
             return response.json();
         }).then(function (page) {
             if (ticket !== pageRequestSeq) return;
@@ -277,9 +340,13 @@
             currentPageId = previousPageId;
             setActivePage(previousPageId);
             setEditorBusy(false);
-            status(error && error.code === "save-failed"
-                ? wsT("workspace-save-failed", "Save failed")
-                : wsT("workspace-open-failed", "Could not open page"));
+            status(
+                error && error.status === 403
+                    ? wsT("workspace-permission-denied", "You do not have permission for this action.")
+                    : error && error.code === "save-failed"
+                        ? wsT("workspace-save-failed", "Save failed")
+                        : wsT("workspace-open-failed", "Could not open page")
+            );
         });
     }
 
@@ -293,7 +360,11 @@
                 headers: { "Content-Type": "application/json", Accept: "application/json" },
                 body: JSON.stringify(payload),
             }).then(function (response) {
-                if (!response.ok) throw new Error(wsT("workspace-save-failed", "Save failed"));
+                if (!response.ok) {
+                    var error = new Error(wsT("workspace-save-failed", "Save failed"));
+                    error.status = response.status;
+                    throw error;
+                }
                 if (targetPageId === currentPageId) status(wsT("workspace-saved", "Saved"));
                 return response.json();
             });
@@ -313,8 +384,12 @@
             saveTimer = null;
             pendingSave = null;
             if (!save) return;
-            savePage({ blocks: save.blocks }, save.pageId).catch(function () {
-                if (save.pageId === currentPageId) status(wsT("workspace-save-failed", "Save failed"));
+            savePage({ blocks: save.blocks }, save.pageId).catch(function (error) {
+                if (save.pageId === currentPageId) {
+                    status(error && error.status === 403
+                        ? wsT("workspace-permission-denied", "You do not have permission for this action.")
+                        : wsT("workspace-save-failed", "Save failed"));
+                }
             });
         }, 600);
     }
@@ -376,8 +451,12 @@
             title.addEventListener("blur", function () {
                 var targetPageId = title.dataset.pageId || currentPageId;
                 if (!targetPageId) return;
-                savePage({ title: title.value.trim() || wsT("workspace-untitled", "Untitled") }, targetPageId).catch(function () {
-                    if (targetPageId === currentPageId) status(wsT("workspace-save-failed", "Save failed"));
+                savePage({ title: title.value.trim() || wsT("workspace-untitled", "Untitled") }, targetPageId).catch(function (error) {
+                    if (targetPageId === currentPageId) {
+                        status(error && error.status === 403
+                            ? wsT("workspace-permission-denied", "You do not have permission for this action.")
+                            : wsT("workspace-save-failed", "Save failed"));
+                    }
                 });
             });
             title.addEventListener("keydown", function (e) {
@@ -397,10 +476,12 @@
                 updateFavorite(next);
                 savePage({ favorite: next }, targetPageId)
                     .then(refreshSidebar)
-                    .catch(function () {
+                    .catch(function (error) {
                         if (targetPageId === currentPageId) {
                             updateFavorite(!next);
-                            status(wsT("workspace-save-failed", "Save failed"));
+                            status(error && error.status === 403
+                                ? wsT("workspace-permission-denied", "You do not have permission for this action.")
+                                : wsT("workspace-save-failed", "Save failed"));
                         }
                     });
             });
@@ -417,6 +498,28 @@
                     var slashMenu = document.getElementById("slash-menu");
                     if (slashMenu) slashMenu.classList.add("hidden");
                 }
+                if (!e.target.classList.contains("block")) return;
+                var index = Number(e.target.dataset.blockIndex || "0");
+                if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    var slashMenu = document.getElementById("slash-menu");
+                    if (slashMenu) slashMenu.classList.add("hidden");
+                    insertBlockAfter(index, "paragraph");
+                    return;
+                }
+                if (
+                    e.key === "Backspace" &&
+                    (e.target.textContent || "") === "" &&
+                    currentBlocks.length > 1
+                ) {
+                    e.preventDefault();
+                    var blocks = collectBlocks();
+                    blocks.splice(index, 1);
+                    currentBlocks = blocks;
+                    renderBlocks(currentBlocks);
+                    scheduleBlockSave();
+                    focusBlock(Math.max(0, index - 1));
+                }
             });
             blocksContainer.addEventListener("input", function (e) {
                 if (e.target.classList.contains("block")) scheduleBlockSave();
@@ -425,6 +528,23 @@
                 if (e.target.classList.contains("block")) scheduleBlockSave();
             }, true);
         }
+
+        document.addEventListener("click", function (e) {
+            var command = e.target.closest(".command-item[data-command]");
+            if (!command || !command.closest(".workspace-app")) return;
+            if (!currentPageId) return;
+            var blocks = collectBlocks();
+            currentBlocks = blocks;
+            currentBlocks.push({
+                type: commandBlockType(command.dataset.command),
+                content: ""
+            });
+            renderBlocks(currentBlocks);
+            scheduleBlockSave();
+            var slashMenu = document.getElementById("slash-menu");
+            if (slashMenu) slashMenu.classList.add("hidden");
+            focusBlock(currentBlocks.length - 1);
+        });
 
         var newPageButton = document.getElementById("new-page-btn");
         if (newPageButton) {
@@ -463,6 +583,9 @@
         flushSave: flushPendingSave,
         status: status,
         refreshTree: refreshPageTree,
+        getPageId: function () { return currentPageId; },
+        openPage: openWorkspacePage,
+        resetEditor: resetEditor
     };
     window.closeWorkspaceModal = function () {
         var modal = document.getElementById("workspace-modal");

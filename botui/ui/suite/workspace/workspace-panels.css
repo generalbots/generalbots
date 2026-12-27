@@ -1,0 +1,173 @@
+/* Workspace switcher, templates, comments and versions (#4790).
+   Scoped to .workspace-app and expressed only with --id-* identity tokens. */
+.workspace-app .workspace-switcher-wrap {
+    padding: var(--id-space-2) var(--id-space-4);
+    border-bottom: 1px solid var(--id-line);
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+}
+
+.workspace-app .workspace-switcher-label {
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+    color: var(--id-muted);
+    text-transform: uppercase;
+}
+
+.workspace-app .workspace-switcher {
+    width: 100%;
+    min-height: 32px;
+    padding: var(--id-space-1) var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    font-size: var(--id-text-sm);
+}
+
+.workspace-app .workspace-switcher:focus-visible {
+    box-shadow: var(--id-focus);
+}
+
+.workspace-app .workspace-template-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    margin-top: var(--id-space-3);
+}
+
+.workspace-app .workspace-template-btn {
+    width: 100%;
+    justify-content: flex-start;
+    text-align: left;
+}
+
+.workspace-app .search-result {
+    flex-wrap: wrap;
+    align-items: baseline;
+}
+
+.workspace-app .result-snippet {
+    flex-basis: 100%;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    overflow-wrap: anywhere;
+}
+
+.workspace-app .workspace-modal-state {
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+    margin: var(--id-space-2) 0;
+}
+
+.workspace-app .workspace-comments-list,
+.workspace-app .workspace-versions-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    max-height: 50vh;
+    overflow-y: auto;
+    margin: var(--id-space-2) 0;
+}
+
+.workspace-app .workspace-comment-row,
+.workspace-app .workspace-version-row {
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    padding: var(--id-space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+    background: var(--id-surface-solid);
+}
+
+.workspace-app .workspace-comment-row.resolved {
+    border-color: var(--id-line);
+    background: var(--id-fill);
+}
+
+.workspace-app .workspace-comment-content {
+    margin: 0;
+    color: var(--id-ink);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.workspace-app .workspace-comment-meta,
+.workspace-app .workspace-version-meta {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.workspace-app .workspace-comment-state {
+    align-self: flex-start;
+    color: var(--id-accent-text);
+    background: var(--id-accent-soft);
+    border-radius: var(--id-radius-sm);
+    padding: 2px var(--id-space-2);
+    font-size: var(--id-text-xs);
+}
+
+.workspace-app .workspace-comment-actions {
+    display: flex;
+    gap: var(--id-space-2);
+    flex-wrap: wrap;
+}
+
+.workspace-app .workspace-comment-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    margin-top: var(--id-space-3);
+}
+
+.workspace-app .workspace-comment-form textarea {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 72px;
+    padding: var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    font: inherit;
+}
+
+.workspace-app .workspace-comment-form textarea:focus-visible {
+    box-shadow: var(--id-focus);
+}
+
+.workspace-app .workspace-version-title {
+    color: var(--id-ink);
+    font-weight: 600;
+}
+
+.workspace-app .workspace-version-summary {
+    margin: 0;
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+}
+
+.workspace-app .workspace-version-row .btn {
+    align-self: flex-start;
+}
+
+.workspace-app .page-actions {
+    display: flex;
+    gap: var(--id-space-1);
+    align-items: center;
+}
+
+.workspace-app .page-actions .btn {
+    padding: 2px var(--id-space-1);
+}
+
+.workspace-app .error {
+    color: var(--id-danger-line);
+    background: var(--id-danger-soft);
+    border: 1px solid var(--id-danger-line);
+    border-radius: var(--id-radius-sm);
+    padding: var(--id-space-2) var(--id-space-3);
+    font-size: var(--id-text-sm);
+}
