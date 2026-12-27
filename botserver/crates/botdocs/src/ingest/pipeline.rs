@@ -52,7 +52,7 @@ pub struct DocumentPlanItem {
     pub text: String,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RedactionAuditEntry {
     pub path: String,
     pub destination: Destination,

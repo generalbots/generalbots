@@ -313,6 +313,7 @@ pub fn scan_paragraph_revisions(
                 });
                 pending.push(PendingRevision {
                     part: String::new(),
+                    paragraph: index,
                     revision_id: current.revision_id,
                     kind: current.kind,
                     author: current.author,

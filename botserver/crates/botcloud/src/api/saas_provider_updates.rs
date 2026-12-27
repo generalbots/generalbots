@@ -14,8 +14,9 @@ use super::saas_provider_db::{
     provider_installation_id, record_provider_audit, require_platform_admin,
 };
 use super::saas_provider_offer_db::load_provider_offers;
+use super::saas_provider_projection::provider_json;
 use super::saas_providers::{
-    parse_status, provider_json, TransferSaasProviderBody, UpdateSaasProviderBody,
+    parse_status, TransferSaasProviderBody, UpdateSaasProviderBody,
 };
 
 fn stale_provider_response(

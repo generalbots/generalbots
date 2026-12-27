@@ -23,7 +23,7 @@ pub struct LegacyNote {
     pub y: Option<i32>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 pub struct LegacyGroup {
     pub id: String,
     pub name: String,
