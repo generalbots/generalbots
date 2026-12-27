@@ -4,6 +4,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
   var courses = [];
   var certifications = [];
   var progress = {};
+  var progressAvailable = false;
   var lastApiStatus = 0;
   var coursesToken = 0;
   var progressToken = 0;
@@ -117,9 +118,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     var completed = document.getElementById("la-stat-completed");
     var streak = document.getElementById("la-stat-streak");
     var badges = document.getElementById("la-stat-badges");
-    if (hours) hours.textContent = (progress.hours_learned || 0).toFixed(1);
-    if (completed) completed.textContent = progress.courses_completed || 0;
     var unavailable = t("learn-app-status-unavailable", "Unavailable");
+    if (hours) hours.textContent = progressAvailable ? Number(progress.hours_learned).toFixed(1) : unavailable;
+    if (completed) completed.textContent = progressAvailable ? progress.courses_completed : unavailable;
     if (streak) streak.textContent = progress.streak == null ? unavailable : (progress.streak + " " + t("learn-app-days", "days"));
     if (badges) {
       if (progress.badges == null) badges.textContent = unavailable;
@@ -215,9 +216,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     if (statsList) {
       var unavailable = t("learn-app-status-unavailable", "Unavailable");
       var stats = [
-        { label: t("learn-app-hours-learned", "Hours Learned"), value: (progress.hours_learned || 0).toFixed(1) + "h" },
-        { label: t("learn-app-courses-done", "Courses Done"), value: progress.courses_completed || 0 },
-        { label: t("learn-app-courses-in-progress", "Courses In Progress"), value: progress.courses_in_progress || 0 },
+        { label: t("learn-app-hours-learned", "Hours Learned"), value: progressAvailable ? Number(progress.hours_learned).toFixed(1) + "h" : unavailable },
+        { label: t("learn-app-courses-done", "Courses Done"), value: progressAvailable ? progress.courses_completed : unavailable },
+        { label: t("learn-app-courses-in-progress", "Courses In Progress"), value: progressAvailable ? progress.courses_in_progress : unavailable },
         { label: t("learn-app-current-streak", "Current Streak"), value: progress.streak == null ? unavailable : (progress.streak + " " + t("learn-app-days", "days")) },
         { label: t("learn-app-longest-streak", "Longest Streak"), value: progress.longest_streak == null ? unavailable : (progress.longest_streak + " " + t("learn-app-days", "days")) },
         { label: t("learn-app-avg-session", "Avg Session"), value: progress.avg_session == null ? unavailable : (progress.avg_session + " " + t("learn-app-minutes", "min")) },
@@ -228,6 +229,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     }
     var badgesGrid = document.getElementById("la-badges-grid");
     if (badgesGrid) {
+      if (!progressAvailable) {
+        badgesGrid.innerHTML = '<div class="learn-app-empty" role="status" aria-live="polite"><p>' + t("learn-app-status-unavailable", "Unavailable") + "</p></div>";
+        return;
+      }
       var badges = progress.badges || [];
       if (badges.length === 0) {
         if (states) {
@@ -290,11 +295,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     var token = ++progressToken;
     var data = await apiCall("/api/learn/progress");
     if (token !== progressToken) return;
-    if (data) {
-      progress = data || {};
-      updateStats();
-      renderProgress();
-    }
+    var hasSummary = data && typeof data === "object" && !Array.isArray(data)
+      && typeof data.hours_learned === "number" && isFinite(data.hours_learned)
+      && typeof data.courses_completed === "number" && isFinite(data.courses_completed)
+      && typeof data.courses_in_progress === "number" && isFinite(data.courses_in_progress);
+    progressAvailable = Boolean(hasSummary);
+    progress = hasSummary ? data : {};
+    updateStats();
+    renderProgress();
   }
 
   function showModal(id) {

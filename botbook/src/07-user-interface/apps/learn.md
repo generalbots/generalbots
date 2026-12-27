@@ -58,6 +58,11 @@ Create lesson drafts and publish learning content.
 
 Monitor learning progress with statistics and gamification.
 
+Hours learned and course counts display **Unavailable** until the progress
+endpoint returns a valid summary; an actual zero is shown only after that
+summary loads. A failed or malformed response does not appear as an empty
+learning history.
+
 | Metric | Description |
 |--------|-------------|
 | **Completion Rate** | Completed lessons divided by the course outline — the server computes it, the browser cannot send a percentage |
