@@ -54,6 +54,11 @@ fn overtime_bands(hours: rust_decimal::Decimal) -> Option<OvertimeBands> {
     })
 }
 
+fn normalized_overtime_reason(raw: &str) -> Option<&str> {
+    let reason = raw.trim();
+    if reason.is_empty() { None } else { Some(reason) }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClockEvent {
     pub id: Uuid,
@@ -320,6 +325,9 @@ pub async fn create_overtime(
     headers: HeaderMap,
     Json(req): Json<NewOvertimeRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let reason = normalized_overtime_reason(&req.reason).ok_or_else(|| {
+        (StatusCode::BAD_REQUEST, "An overtime request reason is required".to_string())
+    })?;
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
@@ -352,7 +360,7 @@ pub async fn create_overtime(
     .bind::<diesel::sql_types::Uuid, _>(req.employee_id)
     .bind::<diesel::sql_types::Date, _>(date)
     .bind::<diesel::sql_types::Numeric, _>(hours)
-    .bind::<diesel::sql_types::Text, _>(&req.reason)
+    .bind::<diesel::sql_types::Text, _>(reason)
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
@@ -439,6 +447,12 @@ mod tests {
             approver_id_from_claim(Some("not-a-uuid".to_string())).map_err(|(status, _)| status),
             Err(StatusCode::FORBIDDEN)
         );
+    }
+
+    #[test]
+    fn overtime_reason_must_contain_non_whitespace_text() {
+        assert_eq!(normalized_overtime_reason("  Medical appointment  "), Some("Medical appointment"));
+        assert_eq!(normalized_overtime_reason("   \n\t"), None);
     }
 
     #[test]

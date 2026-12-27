@@ -74,6 +74,8 @@ submit event reuses the one pending request, and the dialog announces that the
 send is in progress. A definite refusal keeps every value for correction; a lost
 or unconfirmed reply is never reported as success and the same values are not
 posted again until they change. A confirmed request clears the form for a new one.
+The API trims and rejects an empty or whitespace-only reason before writing the
+overtime request.
 
 ### Reports
 
