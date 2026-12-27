@@ -18,6 +18,8 @@ execution order, and the graph is exported to `.bas` source.
 The page is titled **Dialog Designer** and its header comment names it a
 `.bas Visual Editor` (`botui/ui/suite/designer.html:1-2`). There is no separate
 flow language — the artifact is the BASIC script.
+TALK text containing double quotes is escaped on save/export and restored when
+opening the script back into the graph.
 
 ---
 
