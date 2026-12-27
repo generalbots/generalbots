@@ -109,7 +109,7 @@ impl ResolvedQuotaPolicy {
     }
 }
 
-fn validate_snapshot(snapshot: &OfferRevisionQuotaSnapshot) -> Result<(), PartnerQuotaError> {
+pub(super) fn validate_snapshot(snapshot: &OfferRevisionQuotaSnapshot) -> Result<(), PartnerQuotaError> {
     snapshot.validate_shape()?;
     let computed = policy_sha256(&snapshot.policy)?;
     if computed != snapshot.policy_sha256 {
@@ -119,7 +119,7 @@ fn validate_snapshot(snapshot: &OfferRevisionQuotaSnapshot) -> Result<(), Partne
     Ok(())
 }
 
-fn check_snapshot_scope(
+pub(super) fn check_snapshot_scope(
     snapshot: &OfferRevisionQuotaSnapshot,
     request_provider_org_id: Option<Uuid>,
     contract_provider_org_id: Option<Uuid>,
@@ -152,7 +152,7 @@ fn check_snapshot_scope(
     Ok(())
 }
 
-fn resolved_from_snapshot(
+pub(super) fn resolved_from_snapshot(
     snapshot: &OfferRevisionQuotaSnapshot,
     source: QuotaPolicySource,
 ) -> Result<ResolvedQuotaPolicy, PartnerQuotaError> {
