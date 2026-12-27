@@ -130,16 +130,18 @@ pub fn setup_api_routes() -> Router<Arc<AppState>> {
                 "/api/files/bots/delete",
                 axum_post(crate::drive::drive_handlers::delete_bot),
             )
-            .route(
-                "/api/files/buckets",
-                axum_get(crate::drive::drive_handlers::list_buckets),
-            )
             .layer(axum::middleware::from_fn(require_admin_middleware));
         api_router = api_router.merge(admin_drive_routes);
         api_router = api_router.merge(botdrive::gbarchive::configure());
 
         // Regular authenticated drive routes
         api_router = api_router
+            // The handler filters this discovery list by the caller's tenant.
+            // My Files needs it for ordinary signed-in users as well.
+            .route(
+                "/api/files/buckets",
+                axum_get(crate::drive::drive_handlers::list_buckets),
+            )
             .route(
                 "/api/files/list",
                 axum_get(crate::drive::drive_handlers::list_files),
