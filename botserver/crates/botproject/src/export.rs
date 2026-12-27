@@ -771,6 +771,9 @@ pub fn export_ms_project_xml(
             },
         };
         out.push_str(&format!("<Duration>{duration}</Duration>\n"));
+        if let Some(hours) = task.estimated_hours {
+            out.push_str(&format!("<Work>{}</Work>\n", ms_hours(hours)));
+        }
         out.push_str(&format!(
             "<PercentComplete>{}</PercentComplete>\n",
             task.percent_complete
