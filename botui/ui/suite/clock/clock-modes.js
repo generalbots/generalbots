@@ -8,13 +8,11 @@
         return document.getElementById("gb-clock-root") ||
             (document.currentScript ? document.currentScript.closest(".gb-clock") : null);
     }
-
     function t(key, fallback, params) {
         if (typeof window.gbT !== "function") return fallback;
         var value = window.gbT(key, fallback, params || {});
         return value == null ? fallback : String(value);
     }
-
     function pad(n, width) {
         var text = String(Math.floor(Math.abs(n)));
         while (text.length < (width || 2)) text = "0" + text;
@@ -22,27 +20,18 @@
     }
 
     // #3532 — the stopwatch keeps counting while its window is closed, so the
-    // durable record is the segment start timestamp, not the last painted
-    // value. The key carries the session-isolation scope so a profile that
-    // outlives a sign-out cannot hand this stopwatch to the next identity.
+    // durable record is the segment start timestamp, not the last painted value.
+    // The key carries the identity scope so a shared profile cannot hand this
+    // stopwatch to the next account.
     var STOPWATCH_KEY = "gb-clock-stopwatch:";
     // #3572 — a write queued before an identity switch must not land under the
-    // next account. The stopwatch keeps the scope it loaded under and refuses
-    // to read or write after that scope changes.
+    // next account; the stopwatch keeps the scope it loaded under.
     var capturedStopwatchScope = null;
-
-    var stopwatch = {
-        running: false,
-        startedAt: 0,
-        accumulated: 0,
-        timer: null,
-        laps: [],
-    };
+    var stopwatch = { running: false, startedAt: 0, accumulated: 0, timer: null, laps: [] };
 
     function stopwatchStorage() {
         try { return window.localStorage; } catch (error) { return null; }
     }
-
     function stopwatchScope() {
         try {
             if (window.GBSessionIsolation &&
@@ -54,7 +43,6 @@
             return "";
         }
     }
-
     function stopwatchScopeIsCurrent() {
         var current = stopwatchScope();
         if (!capturedStopwatchScope) {
@@ -68,11 +56,9 @@
         }
         return capturedStopwatchScope === current;
     }
-
     function stopwatchKey(scope) {
         return STOPWATCH_KEY + (scope || "anonymous");
     }
-
     function loadStopwatch() {
         var storage = stopwatchStorage();
         if (!storage) return null;
@@ -86,9 +72,7 @@
             if (saved.s !== undefined && String(saved.s) !== scope) return null;
             var accumulated = Number(saved.accumulated);
             var startedAt = Number(saved.startedAt);
-            if (!Number.isFinite(accumulated) || accumulated < 0) {
-                accumulated = 0;
-            }
+            if (!Number.isFinite(accumulated) || accumulated < 0) accumulated = 0;
             var running = saved.running === true &&
                 Number.isFinite(startedAt) && startedAt > 0;
             var lapTotal = 0;
@@ -96,9 +80,7 @@
                 if (!lap || typeof lap !== "object") return valid;
                 var split = Number(lap.split);
                 var total = Number(lap.total);
-                if (!Number.isFinite(split) || split < 0) {
-                    return valid;
-                }
+                if (!Number.isFinite(split) || split < 0) return valid;
                 if (!Number.isFinite(total) || total < lapTotal) total = lapTotal + split;
                 lapTotal = total;
                 valid.push({ split: split, total: total });
@@ -108,13 +90,12 @@
                 running: running,
                 startedAt: running ? startedAt : 0,
                 accumulated: accumulated,
-                laps: laps,
+                laps: laps
             };
         } catch (error) {
             return null;
         }
     }
-
     function saveStopwatch() {
         var storage = stopwatchStorage();
         if (!storage) return false;
@@ -129,25 +110,31 @@
                 laps: stopwatch.laps.map(function (lap) {
                     return { split: lap.split, total: lap.total };
                 }),
-                s: scope,
+                s: scope
             }));
             return true;
         } catch (error) {
             return false;
         }
     }
-
     function clearStopwatch() {
         var storage = stopwatchStorage();
         if (!storage) return;
         if (!stopwatchScopeIsCurrent()) return;
         try {
             storage.removeItem(stopwatchKey(capturedStopwatchScope || ""));
-        } catch (error) {
-            void error;
-        }
+        } catch (error) { void error; }
     }
-
+    function syncStopwatchControls() {
+        var box = root();
+        var button = box ? box.querySelector("#gb-clock-sw-start") : null;
+        var lap = box ? box.querySelector("#gb-clock-sw-lap") : null;
+        if (button) {
+            button.textContent = stopwatch.running ?
+                t("action-pause", "Pause") : t("action-start", "Start");
+        }
+        if (lap) lap.disabled = !stopwatch.running;
+    }
     function restoreStopwatch() {
         if (stopwatch.timer) {
             clearInterval(stopwatch.timer);
@@ -158,53 +145,40 @@
         stopwatch.startedAt = saved ? saved.startedAt : 0;
         stopwatch.accumulated = saved ? saved.accumulated : 0;
         stopwatch.laps = saved ? saved.laps : [];
-        var box = root();
-        var button = box ? box.querySelector("#gb-clock-sw-start") : null;
-        if (button) {
-            button.textContent = stopwatch.running ?
-                t("action-pause", "Pause") : t("action-start", "Start");
-        }
+        syncStopwatchControls();
         renderLaps();
         if (stopwatch.running) stopwatch.timer = setInterval(renderStopwatch, 100);
     }
-
     function formatStopwatch(ms) {
         var minutes = Math.floor(ms / 60000);
         var seconds = Math.floor((ms % 60000) / 1000);
         var tenths = Math.floor((ms % 1000) / 100);
         return pad(minutes) + ":" + pad(seconds) + "." + tenths;
     }
-
     function renderStopwatch() {
         var box = root();
         var display = box ? box.querySelector("#gb-clock-sw-display") : null;
         if (!display) return;
         var runningMs = stopwatch.running ?
             Math.max(0, Date.now() - stopwatch.startedAt) : 0;
-        var elapsed = stopwatch.accumulated + runningMs;
-        display.textContent = formatStopwatch(elapsed);
+        display.textContent = formatStopwatch(stopwatch.accumulated + runningMs);
     }
-
     function toggleStopwatch() {
-        var box = root();
-        var button = box ? box.querySelector("#gb-clock-sw-start") : null;
         if (stopwatch.running) {
             stopwatch.accumulated += Math.max(0, Date.now() - stopwatch.startedAt);
             stopwatch.running = false;
             stopwatch.startedAt = 0;
-            if (button) button.textContent = t("action-start", "Start");
             clearInterval(stopwatch.timer);
             stopwatch.timer = null;
         } else {
             stopwatch.startedAt = Date.now();
             stopwatch.running = true;
-            if (button) button.textContent = t("action-pause", "Pause");
             stopwatch.timer = setInterval(renderStopwatch, 100);
         }
+        syncStopwatchControls();
         saveStopwatch();
         renderStopwatch();
     }
-
     function resetStopwatch() {
         stopwatch.running = false;
         stopwatch.startedAt = 0;
@@ -213,14 +187,12 @@
         clearInterval(stopwatch.timer);
         stopwatch.timer = null;
         clearStopwatch();
+        syncStopwatchControls();
         var box = root();
-        var button = box ? box.querySelector("#gb-clock-sw-start") : null;
-        if (button) button.textContent = t("action-start", "Start");
         var laps = box ? box.querySelector("#gb-clock-sw-laps") : null;
         if (laps) laps.innerHTML = "";
         renderStopwatch();
     }
-
     function renderLaps() {
         var box = root();
         var lapsEl = box ? box.querySelector("#gb-clock-sw-laps") : null;
@@ -237,27 +209,18 @@
             lapsEl.appendChild(item);
         });
     }
-
     function addLap() {
         if (!stopwatch.running) return;
         var box = root();
         var lapsEl = box ? box.querySelector("#gb-clock-sw-laps") : null;
         if (!lapsEl) return;
-        var total = stopwatch.accumulated + (Date.now() - stopwatch.startedAt);
+        var total = stopwatch.accumulated + Math.max(0, Date.now() - stopwatch.startedAt);
         var previous = stopwatch.laps.reduce(function (acc, lap) { return acc + lap.split; }, 0);
-        var split = total - previous;
+        var split = Math.max(0, total - previous);
         stopwatch.laps.push({ split: split, total: total });
-        var item = document.createElement("li");
-        var name = document.createElement("span");
-        name.textContent = t("clock-lap", "Lap {n}", { n: stopwatch.laps.length });
-        var value = document.createElement("span");
-        value.textContent = formatStopwatch(split);
-        item.appendChild(name);
-        item.appendChild(value);
-        lapsEl.insertBefore(item, lapsEl.firstChild);
+        renderLaps();
         saveStopwatch();
     }
-
     stopwatch.bind = function (box) {
         if (!box) return;
         box.querySelector("#gb-clock-sw-start").addEventListener("click", toggleStopwatch);
@@ -266,25 +229,15 @@
         restoreStopwatch();
         renderStopwatch();
     };
-
     stopwatch.destroy = function () {
-        // The running segment is not folded into `accumulated`: `startedAt`
-        // stays the durable anchor so the next bind keeps counting from the
-        // real elapsed time instead of freezing at the close value.
+        // The running segment stays anchored at `startedAt` so the next bind
+        // keeps counting from the real elapsed time instead of freezing.
         clearInterval(stopwatch.timer);
         stopwatch.timer = null;
         saveStopwatch();
     };
 
-    var timer = {
-        totalMs: 0,
-        deadline: 0,
-        remainingMs: 0,
-        running: false,
-        handle: null,
-        audioCtx: null,
-    };
-
+    var timer = { totalMs: 0, deadline: 0, remainingMs: 0, running: false, handle: null, audioCtx: null };
     function beep(times) {
         try {
             if (!timer.audioCtx) {
@@ -305,7 +258,6 @@
             }
         } catch (error) { void error; }
     }
-
     function readWholeField(input, min, max) {
         var raw = input ? String(input.value).trim() : "";
         if (!/^-?\d+$/.test(raw)) return { ok: false, reason: "number", field: input };
@@ -315,7 +267,6 @@
         }
         return { ok: true, value: value, field: input };
     }
-
     function readTimerInputs() {
         var box = root();
         if (!box) return { ok: false, totalMs: 0, error: "", field: null };
@@ -324,37 +275,33 @@
         var minutes = readWholeField(minEl, 0, 999);
         if (!minutes.ok) {
             return {
-                ok: false,
-                totalMs: 0,
-                field: minEl,
+                ok: false, totalMs: 0, field: minEl,
                 error: minutes.reason === "number"
                     ? t("clock-timer-whole-number", "Enter whole numbers for minutes and seconds.")
-                    : t("clock-timer-minutes-range", "Minutes must be a whole number between 0 and 999."),
+                    : t("clock-timer-minutes-range", "Minutes must be a whole number between 0 and 999.")
             };
         }
         var seconds = readWholeField(secEl, 0, 59);
         if (!seconds.ok) {
             return {
-                ok: false,
-                totalMs: 0,
-                field: secEl,
+                ok: false, totalMs: 0, field: secEl,
                 error: seconds.reason === "number"
                     ? t("clock-timer-whole-number", "Enter whole numbers for minutes and seconds.")
-                    : t("clock-timer-seconds-range", "Seconds must be a whole number between 0 and 59."),
+                    : t("clock-timer-seconds-range", "Seconds must be a whole number between 0 and 59.")
             };
         }
         var totalMs = minutes.value * 60000 + seconds.value * 1000;
         if (totalMs <= 0) {
             return {
-                ok: false,
-                totalMs: 0,
-                field: minEl,
-                error: t("clock-timer-positive-duration", "Enter a duration greater than zero."),
+                ok: false, totalMs: 0, field: minEl,
+                error: t("clock-timer-positive-duration", "Enter a duration greater than zero.")
             };
         }
-        return { ok: true, totalMs: totalMs, minutes: minutes.value, seconds: seconds.value, error: "", field: null };
+        return {
+            ok: true, totalMs: totalMs, minutes: minutes.value,
+            seconds: seconds.value, error: "", field: null
+        };
     }
-
     function showTimerError(result) {
         var box = root();
         if (!box) return;
@@ -367,7 +314,6 @@
         error.textContent = result.ok ? "" : result.error;
         error.hidden = result.ok;
     }
-
     function applyTimerInputs() {
         var box = root();
         var result = readTimerInputs();
@@ -388,7 +334,6 @@
         renderTimer(timer.remainingMs);
         return result;
     }
-
     function renderTimer(remainingMs) {
         var box = root();
         if (!box) return;
@@ -405,7 +350,6 @@
                 (remainingMs / timer.totalMs) * 100)) + "%";
         }
     }
-
     function timerTick() {
         var remaining = Math.max(0, timer.deadline - Date.now());
         timer.remainingMs = remaining;
@@ -415,7 +359,6 @@
         }
         renderTimer(remaining);
     }
-
     function pauseTimer() {
         timer.running = false;
         clearInterval(timer.handle);
@@ -424,7 +367,6 @@
         var button = box ? box.querySelector("#gb-clock-t-start") : null;
         if (button) button.textContent = t("action-start", "Start");
     }
-
     function startPauseTimer() {
         var box = root();
         var button = box ? box.querySelector("#gb-clock-t-start") : null;
@@ -445,14 +387,11 @@
         timer.handle = setInterval(timerTick, 200);
         timerTick();
     }
-
     timer.resetFromInputs = function () {
         pauseTimer();
         applyTimerInputs();
     };
-
     timer.pause = pauseTimer;
-
     timer.bind = function (box) {
         if (!box) return;
         box.querySelector("#gb-clock-t-start").addEventListener("click", startPauseTimer);
@@ -465,7 +404,6 @@
         });
         timer.resetFromInputs();
     };
-
     app.stopwatch = stopwatch;
     app.timer = timer;
     app.formatStopwatch = formatStopwatch;
