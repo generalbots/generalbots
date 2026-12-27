@@ -15,7 +15,10 @@ impl ChannelProvider for DiscordProvider {
     }
 
     fn supports_video(&self) -> bool {
-        true
+        // Discord publishing currently sends text and image URL embeds only.
+        // `PostContent::video_url` is not included in the message payload, so
+        // advertising video here would silently drop the requested media.
+        false
     }
 
     fn supports_links(&self) -> bool {
@@ -147,5 +150,18 @@ impl ChannelProvider for DiscordProvider {
 
     async fn refresh_token(&self, _account: &mut ChannelAccount) -> Result<(), ChannelError> {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod publishing_capability_tests {
+    use super::*;
+
+    #[test]
+    fn discord_does_not_advertise_video_until_the_adapter_sends_it() {
+        let provider = DiscordProvider::new();
+
+        assert!(provider.supports_images());
+        assert!(!provider.supports_video());
     }
 }
