@@ -139,7 +139,7 @@
     if (payload && payload.version === 1 && payload.html) {
       if (!result.text || result.text === payload.tsv) {
         result.payload = payload;
-        if (!result.html) result.html = payload.html;
+        result.html = payload.html;
         if (!result.text && payload.tsv) result.text = payload.tsv;
       }
     }
@@ -318,9 +318,17 @@
       var count = plan && plan.cells ? plan.cells.length : 0;
       return { count: count, message: out.message || "" };
     }
-    var textPlan = planFor(mode, sel, clip);
+    var P = pure();
+    var flags = P ? P.parseMode(mode) : null;
+    if (!flags || !flags.contents) {
+      return { noFormats: true };
+    }
+    // Plain text carries no styling, so paste contents without wiping the
+    // destination formatting.
+    var contentsMode = flags.contents === "formulas" ? "formulas" : "values";
+    var textPlan = planFor(contentsMode, sel, clip);
     if (!textPlan) throw new Error(tr("sheet-paste-special-empty", "The clipboard is empty."));
-    return applyPlainText(mode, textPlan, sel);
+    return applyPlainText(contentsMode, textPlan, sel);
   }
 
   function createFallbackDialog() {

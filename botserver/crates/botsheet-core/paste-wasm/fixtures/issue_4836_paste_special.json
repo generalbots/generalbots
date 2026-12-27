@@ -1,0 +1,45 @@
+{
+  "decoder": [
+    { "text": "a\t\tb\r\nc\t", "rows": [["a", "", "b"], ["c", ""]] },
+    { "text": "x\ty\n", "rows": [["x", "y"]] },
+    { "text": "\"a\tb\"\tc", "rows": [["a\tb", "c"]] },
+    { "text": "=1+1", "rows": [["=1+1"]] }
+  ],
+  "plan": {
+    "source_start_row": 0,
+    "source_start_col": 1,
+    "dest_start_row": 1,
+    "dest_start_col": 1,
+    "rows": 1,
+    "cols": 1,
+    "cells": [
+      {
+        "row_offset": 0,
+        "col_offset": 0,
+        "value": "10",
+        "formula": "=A1*2",
+        "style": "{\"font_weight\":\"bold\"}"
+      }
+    ]
+  },
+  "expected": {
+    "values": {
+      "address": "B2",
+      "value": { "action": "replace", "value": "10" },
+      "formula": { "action": "clear", "value": "" },
+      "style": { "action": "keep", "value": "" }
+    },
+    "formats": {
+      "address": "B2",
+      "value": { "action": "keep", "value": "" },
+      "formula": { "action": "keep", "value": "" },
+      "style": { "action": "replace", "value": "{\"font_weight\":\"bold\"}" }
+    },
+    "all": {
+      "address": "B2",
+      "value": { "action": "replace", "value": "10" },
+      "formula": { "action": "replace", "value": "=A2*2" },
+      "style": { "action": "replace", "value": "{\"font_weight\":\"bold\"}" }
+    }
+  }
+}
