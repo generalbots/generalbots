@@ -14,6 +14,7 @@ drive = []
 mail = ["dep:botemail"]
 
 [dependencies]
+botbilling = { workspace = true }
 botlog = { workspace = true }
 anyhow = { workspace = true }
 argon2 = { workspace = true }

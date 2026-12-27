@@ -157,89 +157,106 @@ pub(super) fn ensure_cloud_workspaces_schema(pool: &botcore::shared::utils::DbPo
         );
     }
 }
-/// Upsert a cloud_workspaces row for a Drive branch (.gbai prefix) so the
-/// SaaS cloud UI lists every workspace that exists in Drive.
-/// Prefers ON CONFLICT (branch_id); falls back to select-then-upsert when the
-/// database has no unique constraint on branch_id (older deployments).
-pub(super) fn ensure_cloud_workspace(
-    pool: &botcore::shared::utils::DbPool,
-    org_id: Uuid,
-    branch_id: Uuid,
-    branch_slug: &str,
-) -> Result<(), String> {
-    use diesel::sql_query;
-    let mut conn = pool.get().map_err(|e| e.to_string())?;
-
-    let ws_id = Uuid::new_v4();
-    let insert_result = sql_query(
-        "INSERT INTO cloud_workspaces (id, org_id, branch_id, name, description, icon, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4, $5, 'default', NOW(), NOW()) \
-         ON CONFLICT (branch_id) DO UPDATE SET name = EXCLUDED.name, updated_at = NOW()",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(ws_id)
-    .bind::<diesel::sql_types::Uuid, _>(org_id)
-    .bind::<diesel::sql_types::Uuid, _>(branch_id)
-    .bind::<diesel::sql_types::Text, _>(branch_slug)
-    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(
-        Some(format!("Default workspace for {}", branch_slug)),
-    )
-    .execute(&mut conn);
-
-    match insert_result {
-        Ok(_) => {
-            info!(
-                "Cloud workspace '{}' ensured (org: {}, branch: {})",
-                branch_slug, org_id, branch_id
-            );
-            return Ok(());
-        }
-        Err(e) => {
-            trace!("ON CONFLICT upsert unavailable for branch '{}' ({}), falling back to select-then-upsert", branch_slug, e);
-        }
-    }
-
-    // Fallback for databases without a unique constraint on branch_id
+fn existing_workspace_id(conn: &mut diesel::PgConnection, branch_id: Uuid) -> Option<Uuid> {
     #[derive(diesel::QueryableByName)]
     #[diesel(check_for_backend(diesel::pg::Pg))]
     struct WsIdRow {
         #[diesel(sql_type = diesel::sql_types::Uuid)]
         id: Uuid,
     }
-    let existing: Option<Uuid> =
-        sql_query("SELECT id FROM cloud_workspaces WHERE branch_id = $1 LIMIT 1")
-            .bind::<diesel::sql_types::Uuid, _>(branch_id)
-            .get_result::<WsIdRow>(&mut conn)
-            .ok()
-            .map(|r| r.id);
+    diesel::sql_query("SELECT id FROM cloud_workspaces WHERE branch_id = $1 LIMIT 1")
+        .bind::<diesel::sql_types::Uuid, _>(branch_id)
+        .get_result::<WsIdRow>(conn)
+        .ok()
+        .map(|row| row.id)
+}
 
-    match existing {
-        Some(existing_id) => {
-            sql_query("UPDATE cloud_workspaces SET name = $2, updated_at = NOW() WHERE id = $1")
-                .bind::<diesel::sql_types::Uuid, _>(existing_id)
-                .bind::<diesel::sql_types::Text, _>(branch_slug)
-                .execute(&mut conn)
-                .map_err(|e| {
-                    format!("Failed to update cloud workspace '{}': {}", branch_slug, e)
-                })?;
+fn update_workspace_name(
+    conn: &mut diesel::PgConnection,
+    existing_id: Uuid,
+    branch_slug: &str,
+) -> Result<usize, diesel::result::Error> {
+    diesel::sql_query("UPDATE cloud_workspaces SET name = $2, updated_at = NOW() WHERE id = $1")
+        .bind::<diesel::sql_types::Uuid, _>(existing_id)
+        .bind::<diesel::sql_types::Text, _>(branch_slug)
+        .execute(conn)
+}
+
+fn insert_workspace(
+    conn: &mut diesel::PgConnection,
+    ws_id: Uuid,
+    org_id: Uuid,
+    branch_id: Uuid,
+    branch_slug: &str,
+) -> Result<usize, diesel::result::Error> {
+    diesel::sql_query(
+        "INSERT INTO cloud_workspaces (id, org_id, branch_id, name, description, icon, created_at, updated_at) \
+         VALUES ($1, $2, $3, $4, $5, 'default', NOW(), NOW())",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(ws_id)
+    .bind::<diesel::sql_types::Uuid, _>(org_id)
+    .bind::<diesel::sql_types::Uuid, _>(branch_id)
+    .bind::<diesel::sql_types::Text, _>(branch_slug)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(Some(format!(
+        "Default workspace for {}",
+        branch_slug
+    )))
+    .execute(conn)
+}
+
+/// Upsert a cloud_workspaces row for a Drive branch (.gbai prefix) so the
+/// SaaS cloud UI lists every workspace that exists in Drive.
+pub(super) fn ensure_cloud_workspace(
+    pool: &botcore::shared::utils::DbPool,
+    org_id: Uuid,
+    branch_id: Uuid,
+    branch_slug: &str,
+) -> Result<(), String> {
+    let mut conn = pool.get().map_err(|e| e.to_string())?;
+    let ws_id = Uuid::new_v4();
+
+    #[cfg(feature = "billing")]
+    {
+        use diesel::Connection;
+        let outcome = conn.transaction::<(), botbilling::entitlements::EntitlementError, _>(|tx| {
+            botbilling::entitlements::lock_org_entitlement_tx(
+                tx,
+                org_id,
+                botbilling::entitlements::EntitlementResource::Workspaces,
+            )?;
+            if let Some(existing_id) = existing_workspace_id(tx, branch_id) {
+                update_workspace_name(tx, existing_id, branch_slug)?;
+                return Ok(());
+            }
+            botbilling::entitlements::assert_org_entitlement_tx(
+                tx,
+                org_id,
+                Some(branch_id),
+                botbilling::entitlements::EntitlementResource::Workspaces,
+            )?;
+            insert_workspace(tx, ws_id, org_id, branch_id, branch_slug)?;
+            Ok(())
+        });
+        outcome
+            .map_err(|error| format!("Cloud workspace '{}' creation blocked: {}", branch_slug, error))?;
+        info!(
+            "Cloud workspace '{}' ensured (org: {}, branch: {})",
+            branch_slug, org_id, branch_id
+        );
+    }
+
+    #[cfg(not(feature = "billing"))]
+    {
+        if let Some(existing_id) = existing_workspace_id(&mut conn, branch_id) {
+            update_workspace_name(&mut conn, existing_id, branch_slug)
+                .map_err(|e| format!("Failed to update cloud workspace '{}': {}", branch_slug, e))?;
             info!(
                 "Cloud workspace '{}' updated (org: {}, branch: {})",
                 branch_slug, org_id, branch_id
             );
-        }
-        None => {
-            sql_query(
-                "INSERT INTO cloud_workspaces (id, org_id, branch_id, name, description, icon, created_at, updated_at) \
-                 VALUES ($1, $2, $3, $4, $5, 'default', NOW(), NOW())",
-            )
-            .bind::<diesel::sql_types::Uuid, _>(ws_id)
-            .bind::<diesel::sql_types::Uuid, _>(org_id)
-            .bind::<diesel::sql_types::Uuid, _>(branch_id)
-            .bind::<diesel::sql_types::Text, _>(branch_slug)
-            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(
-                Some(format!("Default workspace for {}", branch_slug)),
-            )
-            .execute(&mut conn)
-            .map_err(|e| format!("Failed to insert cloud workspace '{}': {}", branch_slug, e))?;
+        } else {
+            insert_workspace(&mut conn, ws_id, org_id, branch_id, branch_slug)
+                .map_err(|e| format!("Failed to insert cloud workspace '{}': {}", branch_slug, e))?;
             info!(
                 "Cloud workspace '{}' ensured (org: {}, branch: {})",
                 branch_slug, org_id, branch_id

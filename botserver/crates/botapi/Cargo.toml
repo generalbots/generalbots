@@ -11,6 +11,7 @@ default = []
 terminal = []
 
 [dependencies]
+botbilling = { workspace = true }
 botlog = { workspace = true }
 botcore = { workspace = true }
 botsecurity = { workspace = true }

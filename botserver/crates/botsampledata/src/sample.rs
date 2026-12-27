@@ -148,16 +148,36 @@ pub fn ensure_sample_scope(conn: &mut diesel::PgConnection) -> Result<SampleScop
     .map_err(|e| format!("fail to create sample bot: {e}"))?;
 
     // 5. Cloud workspace row so the demo org shows in the SaaS cloud UI.
-    sql_query(
-        "INSERT INTO cloud_workspaces (id, org_id, branch_id, name, description, icon, created_at, updated_at) \
-         VALUES ($1, $2, $3, 'Sample', 'Dedicated demo workspace', 'default', NOW(), NOW()) \
-         ON CONFLICT (id) DO NOTHING",
+    let workspace_id = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0005);
+    let workspace_exists: i64 = sql_query(
+        "SELECT count(*) AS n FROM cloud_workspaces WHERE id = $1 OR branch_id = $2",
     )
-    .bind::<SqlUuid, _>(Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0005))
-    .bind::<SqlUuid, _>(scope.org_id)
+    .bind::<SqlUuid, _>(workspace_id)
     .bind::<SqlUuid, _>(scope.branch_id)
-    .execute(conn)
-    .map_err(|e| format!("fail to create sample cloud workspace: {e}"))?;
+    .get_result::<CountRow>(conn)
+    .map_err(|e| format!("fail to probe sample cloud workspace: {e}"))?
+    .n;
+    if workspace_exists == 0 {
+        botbilling::entitlements::with_org_entitlement(
+            conn,
+            scope.org_id,
+            Some(scope.branch_id),
+            botbilling::entitlements::EntitlementResource::Workspaces,
+            |tx| {
+                sql_query(
+                    "INSERT INTO cloud_workspaces (id, org_id, branch_id, name, description, icon, created_at, updated_at) \
+                     VALUES ($1, $2, $3, 'Sample', 'Dedicated demo workspace', 'default', NOW(), NOW()) \
+                     ON CONFLICT (id) DO NOTHING",
+                )
+                .bind::<SqlUuid, _>(workspace_id)
+                .bind::<SqlUuid, _>(scope.org_id)
+                .bind::<SqlUuid, _>(scope.branch_id)
+                .execute(tx)?;
+                Ok(())
+            },
+        )
+        .map_err(|e| format!("fail to create sample cloud workspace: {e}"))?;
+    }
 
     let demo_password = generate_demo_password();
     let password_hash = hash_demo_password(&demo_password)?;
@@ -188,26 +208,12 @@ pub fn ensure_sample_scope(conn: &mut diesel::PgConnection) -> Result<SampleScop
         ),
     ];
     for (username, email, user_id, is_admin) in users {
-        let existing: i64 = sql_query("SELECT count(*) AS n FROM users WHERE email = $1")
+        let existing_user: i64 = sql_query("SELECT count(*) AS n FROM users WHERE email = $1")
             .bind::<Text, _>(email)
             .get_result::<CountRow>(conn)
             .map_err(|e| format!("fail to probe demo user {username}: {e}"))?
             .n;
-        if existing == 0 {
-            sql_query(
-                "INSERT INTO users (id, username, email, password_hash, is_active, created_at, updated_at) \
-                 VALUES ($1, $2, $3, $4, true, NOW(), NOW())",
-            )
-            .bind::<SqlUuid, _>(*user_id)
-            .bind::<Text, _>(username)
-            .bind::<Text, _>(email)
-            .bind::<Text, _>(&password_hash)
-            .execute(conn)
-            .map_err(|e| format!("fail to create demo user {username}: {e}"))?;
-        }
-
-        let role = if *is_admin { "admin" } else { "member" };
-        let existing: i64 = sql_query(
+        let existing_membership: i64 = sql_query(
             "SELECT count(*) AS n FROM user_organizations WHERE user_id = $1 AND org_id = $2",
         )
         .bind::<SqlUuid, _>(*user_id)
@@ -215,17 +221,42 @@ pub fn ensure_sample_scope(conn: &mut diesel::PgConnection) -> Result<SampleScop
         .get_result::<CountRow>(conn)
         .map_err(|e| format!("fail to probe demo org membership for {username}: {e}"))?
         .n;
-        if existing == 0 {
-            sql_query(
-                "INSERT INTO user_organizations (id, user_id, org_id, role, is_default, joined_at) \
-                 VALUES ($1, $2, $3, $4, false, NOW())",
+        if existing_user == 0 || existing_membership == 0 {
+            let user_missing = existing_user == 0;
+            let membership_missing = existing_membership == 0;
+            let role = if *is_admin { "admin" } else { "member" };
+            botbilling::entitlements::with_org_entitlement(
+                conn,
+                scope.org_id,
+                Some(scope.branch_id),
+                botbilling::entitlements::EntitlementResource::Users,
+                |tx| {
+                    if user_missing {
+                        sql_query(
+                            "INSERT INTO users (id, username, email, password_hash, is_active, created_at, updated_at) \
+                             VALUES ($1, $2, $3, $4, true, NOW(), NOW())",
+                        )
+                        .bind::<SqlUuid, _>(*user_id)
+                        .bind::<Text, _>(username)
+                        .bind::<Text, _>(email)
+                        .bind::<Text, _>(&password_hash)
+                        .execute(tx)?;
+                    }
+                    if membership_missing {
+                        sql_query(
+                            "INSERT INTO user_organizations (id, user_id, org_id, role, is_default, joined_at) \
+                             VALUES ($1, $2, $3, $4, false, NOW())",
+                        )
+                        .bind::<SqlUuid, _>(Uuid::new_v4())
+                        .bind::<SqlUuid, _>(*user_id)
+                        .bind::<SqlUuid, _>(scope.org_id)
+                        .bind::<Text, _>(role)
+                        .execute(tx)?;
+                    }
+                    Ok(())
+                },
             )
-            .bind::<SqlUuid, _>(Uuid::new_v4())
-            .bind::<SqlUuid, _>(*user_id)
-            .bind::<SqlUuid, _>(scope.org_id)
-            .bind::<Text, _>(role)
-            .execute(conn)
-            .map_err(|e| format!("fail to bind demo user {username} to org: {e}"))?;
+            .map_err(|e| format!("fail to create sample user {username} in org: {e}"))?;
         }
     }
 

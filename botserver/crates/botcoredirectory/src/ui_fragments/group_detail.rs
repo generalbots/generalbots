@@ -86,10 +86,23 @@ pub async fn create_user(
         let Some(mut conn) = get_conn(&state) else {
             return (StatusCode::SERVICE_UNAVAILABLE, Html("Directory unavailable".to_string()));
         };
-        match crate::ui_api::workspace::organization(&mut conn, &actor) {
+        let org = match crate::ui_api::workspace::organization(&mut conn, &actor) {
             Ok(id) => id,
             Err((status, message)) => return (status, Html(message)),
+        };
+        // Preflight before any external identity change so a denied plan never
+        // leaves an orphaned directory account.
+        if let Err(error) = botbilling::entitlements::with_org_entitlement(
+            &mut conn,
+            org,
+            None,
+            botbilling::entitlements::EntitlementResource::Users,
+            |_tx| Ok(()),
+        ) {
+            let (status, message) = entitlement_error_response(&error);
+            return (status, Html(message));
         }
+        org
     };
     // #3154 — provision the identity-provider user first. The local row used to
     // be written on its own, which produced a "created" account that Zitadel
@@ -156,25 +169,34 @@ pub async fn create_user(
     let is_admin = role == "admin";
     let is_active = status != "inactive";
 
-    let result = diesel::sql_query(
-        "WITH created AS (
-           INSERT INTO users (id, username, email, password_hash, is_active, is_admin, created_at, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW()) RETURNING id
-         )
-         INSERT INTO user_organizations (user_id, org_id, role, is_default, joined_at)
-         SELECT id, $7, 'user', TRUE, NOW() FROM created",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(user_id)
-    .bind::<diesel::sql_types::Text, _>(&username)
-    .bind::<diesel::sql_types::Text, _>(&email)
-    .bind::<diesel::sql_types::Text, _>(&password_hash)
-    .bind::<diesel::sql_types::Bool, _>(is_active)
-    .bind::<diesel::sql_types::Bool, _>(is_admin)
-    .bind::<diesel::sql_types::Uuid, _>(org)
-    .execute(&mut conn);
+    let result = botbilling::entitlements::with_org_entitlement(
+        &mut conn,
+        org,
+        None,
+        botbilling::entitlements::EntitlementResource::Users,
+        |tx| {
+            diesel::sql_query(
+                "WITH created AS (
+                   INSERT INTO users (id, username, email, password_hash, is_active, is_admin, created_at, updated_at)
+                   VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW()) RETURNING id
+                 )
+                 INSERT INTO user_organizations (user_id, org_id, role, is_default, joined_at)
+                 SELECT id, $7, 'user', TRUE, NOW() FROM created",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(user_id)
+            .bind::<diesel::sql_types::Text, _>(&username)
+            .bind::<diesel::sql_types::Text, _>(&email)
+            .bind::<diesel::sql_types::Text, _>(&password_hash)
+            .bind::<diesel::sql_types::Bool, _>(is_active)
+            .bind::<diesel::sql_types::Bool, _>(is_admin)
+            .bind::<diesel::sql_types::Uuid, _>(org)
+            .execute(tx)?;
+            Ok(())
+        },
+    );
 
     match result {
-        Ok(_) => {
+        Ok(()) => {
             if headers.get("prefer").is_some_and(|h| h == "return=minimal") {
                 return (StatusCode::NO_CONTENT, Html(String::new()));
             }
@@ -186,10 +208,27 @@ pub async fn create_user(
                 )),
             )
         }
-        Err(e) => {
-            log::error!("Failed to create user: {}", e);
-            (StatusCode::INTERNAL_SERVER_ERROR, Html("Failed to create user".to_string()))
+        Err(error) => {
+            if matches!(&error, botbilling::entitlements::EntitlementError::Database(_)) {
+                log::error!("Failed to create user: {error}");
+            }
+            let (status, message) = entitlement_error_response(&error);
+            (status, Html(message))
         }
+    }
+}
+
+fn entitlement_error_response(
+    error: &botbilling::entitlements::EntitlementError,
+) -> (StatusCode, String) {
+    use botbilling::entitlements::EntitlementError as E;
+    match error {
+        E::LimitExceeded(_) => (StatusCode::PAYMENT_REQUIRED, error.to_string()),
+        E::PlanIdentity(_) | E::Conflict(_) => (StatusCode::CONFLICT, error.to_string()),
+        E::Database(_) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Failed to create user".to_string(),
+        ),
     }
 }
 pub async fn update_user(

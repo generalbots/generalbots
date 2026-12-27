@@ -10,6 +10,7 @@ rbac = []
 mail = ["dep:lettre"]
 
 [dependencies]
+botbilling = { workspace = true }
 botlog = { workspace = true }
 botcore = { workspace = true, features = ["cache"] }
 botsecurity = { workspace = true }
