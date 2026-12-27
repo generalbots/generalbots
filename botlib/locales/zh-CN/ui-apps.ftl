@@ -34,6 +34,7 @@ attendant-uploading = 上传中...
 attendant-attach-error = 上传失败
 attendant-emoji-search = 搜索表情...
 meet-record-title = 录制会议
+meet-record-stop = 停止录制
 meet-recordings = 录制
 meet-recordings-empty = 暂无录制
 meet-recording-join-first = 加入会议才能录制

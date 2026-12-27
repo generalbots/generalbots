@@ -34,6 +34,7 @@ attendant-uploading = Téléversement...
 attendant-attach-error = Échec du téléversement
 attendant-emoji-search = Rechercher un emoji...
 meet-record-title = Enregistrer la réunion
+meet-record-stop = Arrêter l’enregistrement
 meet-recordings = Enregistrements
 meet-recordings-empty = Aucun enregistrement
 meet-recording-join-first = Rejoignez une réunion pour enregistrer

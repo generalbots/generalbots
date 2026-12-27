@@ -34,6 +34,7 @@ attendant-uploading = Загрузка...
 attendant-attach-error = Ошибка загрузки
 attendant-emoji-search = Поиск эмоджи...
 meet-record-title = Запись
+meet-record-stop = Остановить запись
 meet-recordings = Запись
 meet-recordings-empty = Записей пока нет.
 meet-recording-join-first = Войдите в совещание, чтобы записывать

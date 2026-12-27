@@ -34,6 +34,7 @@ attendant-uploading = Wird hochgeladen...
 attendant-attach-error = Upload fehlgeschlagen
 attendant-emoji-search = Emoji suchen...
 meet-record-title = Besprechung aufnehmen
+meet-record-stop = Aufnahme stoppen
 meet-recordings = Aufnahmen
 meet-recordings-empty = Noch keine Aufnahmen
 meet-recording-join-first = Treten Sie einer Besprechung bei, um aufzunehmen

@@ -34,6 +34,7 @@ attendant-uploading = Enviando...
 attendant-attach-error = Falha no envio
 attendant-emoji-search = Buscar emoji...
 meet-record-title = Gravar Reunião
+meet-record-stop = Parar gravação
 meet-recordings = Gravações
 meet-recordings-empty = Nenhuma gravação ainda
 meet-recording-join-first = Entre em uma reunião para gravar

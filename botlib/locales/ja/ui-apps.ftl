@@ -34,6 +34,7 @@ attendant-uploading = アップロード中...
 attendant-attach-error = アップロードに失敗しました
 attendant-emoji-search = 絵文字を検索...
 meet-record-title = 会議を録画
+meet-record-stop = 録画を停止
 meet-recordings = 録画
 meet-recordings-empty = 録画はまだありません
 meet-recording-join-first = 録画するには会議に参加してください

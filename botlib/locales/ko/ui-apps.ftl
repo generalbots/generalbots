@@ -34,6 +34,7 @@ attendant-uploading = 업로드 중...
 attendant-attach-error = 업로드 실패
 attendant-emoji-search = 이모지 검색...
 meet-record-title = 회의 녹화
+meet-record-stop = 녹화 중지
 meet-recordings = 녹화
 meet-recordings-empty = 아직 녹화가 없습니다
 meet-recording-join-first = 녹화하려면 회의에 참여하세요

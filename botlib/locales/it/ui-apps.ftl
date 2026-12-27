@@ -34,6 +34,7 @@ attendant-uploading = Caricamento...
 attendant-attach-error = Caricamento non riuscito
 attendant-emoji-search = Cerca emoji...
 meet-record-title = Registrare la riunione
+meet-record-stop = Interrompi registrazione
 meet-recordings = Registrazioni
 meet-recordings-empty = Ancora nessuna registrazione
 meet-recording-join-first = Partecipa a una riunione per registrare

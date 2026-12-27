@@ -34,6 +34,7 @@ attendant-uploading = Uploading...
 attendant-attach-error = Upload failed
 attendant-emoji-search = Search emoji...
 meet-record-title = Record Meeting
+meet-record-stop = Stop recording
 meet-recordings = Recordings
 meet-recordings-empty = No recordings yet
 meet-recording-join-first = Join a meeting to record
