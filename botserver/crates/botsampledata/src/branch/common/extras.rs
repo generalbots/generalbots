@@ -93,7 +93,7 @@ fn insert_xrm_lead(
     Ok(lead_id)
 }
 
-pub(super) fn seed_business_delta(
+pub(crate) fn seed_business_delta(
     conn: &mut PgConnection,
     scope: &PackScope,
     run: Uuid,

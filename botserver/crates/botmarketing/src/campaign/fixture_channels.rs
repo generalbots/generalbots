@@ -18,7 +18,7 @@ pub(super) fn seed_email_campaign(
     counts: &mut FixtureCounts,
 ) -> Result<(), diesel::result::Error> {
     let fixed: DateTime<Utc> = fixed_time();
-    let campaign_id = super::fixture_id(context.branch, "campaign:email-sent");
+    let campaign_id = super::fixture::fixture_id(context.branch, "campaign:email-sent");
     let extra = json!({
         "audience": { "eligible": 12, "excluded": 1 },
         "approval": approval(),
@@ -159,7 +159,7 @@ pub(super) fn seed_whatsapp_campaign(
     counts: &mut FixtureCounts,
 ) -> Result<(), diesel::result::Error> {
     let fixed = fixed_time();
-    let campaign_id = super::fixture_id(context.branch, "campaign:whatsapp-sent");
+    let campaign_id = super::fixture::fixture_id(context.branch, "campaign:whatsapp-sent");
     let extra = json!({
         "audience": { "eligible": 12, "excluded": 1 },
         "approval": approval(),

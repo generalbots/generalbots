@@ -9,13 +9,12 @@ use diesel::prelude::*;
 use diesel::sql_query;
 use diesel::sql_types::Uuid as SqlUuid;
 
-mod fixture_rows;
-use fixture_rows::*;
+use crate::fixture_rows::*;
 
 #[derive(Debug, QueryableByName)]
-struct IdRow {
+pub(crate) struct IdRow {
     #[diesel(sql_type = SqlUuid)]
-    id: Uuid,
+    pub(crate) id: Uuid,
 }
 
 #[derive(Debug, QueryableByName)]
@@ -31,7 +30,7 @@ pub(crate) fn fixture_id(branch_id: Uuid, kind: &str, key: &str) -> Uuid {
     )
 }
 
-fn db_err(context: &str, error: diesel::result::Error) -> String {
+pub(crate) fn db_err(context: &str, error: diesel::result::Error) -> String {
     format!("people fixture {context}: {error}")
 }
 

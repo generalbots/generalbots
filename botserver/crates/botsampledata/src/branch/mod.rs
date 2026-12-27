@@ -60,7 +60,7 @@ pub use seed::EnableReport;
 pub use store::PurgeReport;
 
 /// The operator-selected branch resolved to the scope columns the packs need.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct PackScope {
     pub branch_id: Uuid,
     pub org_id: Uuid,

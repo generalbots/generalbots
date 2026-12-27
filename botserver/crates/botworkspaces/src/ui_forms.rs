@@ -87,7 +87,7 @@ pub async fn workspace_settings(
 <h3 data-i18n="workspace-settings">Workspace settings</h3>
 <button type="button" class="btn-close" onclick="closeWorkspaceModal()">&times;</button>
 </div>
-<form class="workspace-settings-form" hx-ext="json-enc" hx-put="/api/workspaces/{workspace_id}" hx-swap="none" hx-on::after-request="if (event.detail.successful) { closeWorkspaceModal(); window.WorkspaceSwitch && window.WorkspaceSwitch.reload(); }">
+<form class="workspace-settings-form" hx-ext="json-enc" hx-put="/api/workspaces/{workspace_id}" hx-swap="none" hx-on::after-request="if (event.detail.successful) {{ closeWorkspaceModal(); window.WorkspaceSwitch && window.WorkspaceSwitch.reload(); }}">
 <div class="form-group">
 <label data-i18n="workspace-name-label">Name</label>
 <input type="text" name="name" value="{name}" required />
@@ -119,7 +119,7 @@ pub async fn add_member_form(
 <h3 data-i18n="workspace-add-member">Add member</h3>
 <button type="button" class="btn-close" onclick="closeWorkspaceModal()">&times;</button>
 </div>
-<form class="add-member-form" hx-ext="json-enc" hx-post="{action}" hx-swap="none" hx-on::after-request="if (event.detail.successful) { closeWorkspaceModal(); window.workspaceMembers && window.workspaceMembers.reload(); }">
+<form class="add-member-form" hx-ext="json-enc" hx-post="{action}" hx-swap="none" hx-on::after-request="if (event.detail.successful) {{ closeWorkspaceModal(); window.workspaceMembers && window.workspaceMembers.reload(); }}">
 <div class="form-group">
 <label data-i18n="workspace-member-user-id">User ID</label>
 <input type="text" name="user_id" placeholder="User UUID" data-i18n-placeholder="workspace-member-user-id-placeholder" required />

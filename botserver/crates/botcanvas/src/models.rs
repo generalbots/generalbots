@@ -354,7 +354,7 @@ pub struct UiListQuery {
     pub is_template: Option<bool>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct CollaborationSession {
     pub canvas_id: Uuid,
     pub user_id: Uuid,

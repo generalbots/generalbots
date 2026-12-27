@@ -18,7 +18,7 @@ use botooxml::units::Unit;
 
 use crate::ooxml::plan::{GeometryPx, GroupOffsetPatch};
 use crate::ooxml::scan::Shape;
-use crate::ooxml::timing_model::TimingInfo;
+use crate::ooxml::timing::TimingInfo;
 use crate::types::{PptxPatchReport, PptxPatchWarning};
 
 use super::model::ModelSlide;

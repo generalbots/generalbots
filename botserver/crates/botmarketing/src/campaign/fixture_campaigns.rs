@@ -86,7 +86,7 @@ pub(super) fn seed_experiment_campaign(
     counts: &mut FixtureCounts,
 ) -> Result<(), diesel::result::Error> {
     let fixed: DateTime<Utc> = fixed_time();
-    let campaign_id = super::fixture_id(context.branch, "campaign:ab-holdout");
+    let campaign_id = super::fixture::fixture_id(context.branch, "campaign:ab-holdout");
     let weights = ExperimentWeights { a: 45.0, b: 45.0, holdout: 10.0 };
     let subject_a = "Your sample invite";
     let body_a = "<p>Hello {{first_name}}, join our fictional launch.</p>";

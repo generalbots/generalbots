@@ -37,6 +37,7 @@ mod activity;
 mod org_chart;
 mod manage_org;
 mod fixture;
+mod fixture_rows;
 
 pub use get_default_bot_fn::*;
 pub use org_chart_entry::*;

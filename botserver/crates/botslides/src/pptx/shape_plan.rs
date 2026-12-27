@@ -131,7 +131,7 @@ pub fn plan_shapes(
         report.re_emitted = report.re_emitted.saturating_add(plan.re_emitted);
 
         let geometry = if group_moves.covered.contains(&source_index) {
-            Some(None)
+            None
         } else {
             moved_geometry(
                 index,

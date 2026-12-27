@@ -268,7 +268,7 @@ fn insert_research_finding(
     Ok(1)
 }
 
-pub(super) fn seed_research_delta(
+pub(crate) fn seed_research_delta(
     conn: &mut PgConnection,
     scope: &PackScope,
     run: Uuid,
