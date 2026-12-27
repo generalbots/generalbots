@@ -407,11 +407,20 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         window.schedulePost = schedulePost;
         window.populateSidebars = populateSidebars;
 
+        function requireSocialSuccess(response, action) {
+            if (!response || !response.ok) {
+                throw new Error(action + " failed (HTTP " + (response ? response.status : "unknown") + ")");
+            }
+            return response;
+        }
+
         window.likePost = function(postId) {
             fetch('/api/social/posts/' + postId + '/react', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({reaction_type: 'like'})
+            }).then(function(response){
+                return requireSocialSuccess(response, "Like");
             }).then(function(){
                 htmx.trigger('#social-content', 'refresh');
             })
@@ -428,6 +437,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                 method: 'POST',
                 headers: {'Content-Type':'application/json'},
                 body: JSON.stringify({content: input.value.trim()})
+            }).then(function(response){
+                return requireSocialSuccess(response, "Comment");
             }).then(function(){
                 input.value = '';
                 htmx.trigger('#social-content', 'refresh');
@@ -443,6 +454,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({reaction_type: 'share'})
+            }).then(function(response){
+                return requireSocialSuccess(response, "Share");
             }).then(function(){
                 if (window.GBAlerts) window.GBAlerts.info('Social', 'Post shared!');
             })
