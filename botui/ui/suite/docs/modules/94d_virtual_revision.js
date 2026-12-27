@@ -14,6 +14,20 @@
   var D = C.Dom || {};
 
   M.REVISION = M.REVISION || 1;
+  var saveSeq = 0;
+
+  function nextSaveId() {
+    saveSeq += 1;
+    return "vs-" + saveSeq.toString(36);
+  }
+
+  function ensureSaveIds(model) {
+    var blocks = (model && model.blocks) || [];
+    for (var i = 0; i < blocks.length; i += 1) {
+      if (!blocks[i].saveId) blocks[i].saveId = nextSaveId();
+    }
+    return blocks;
+  }
 
   /* The base model predates revisions; stamp every model and block here so the
    * canonical build is revisioned without touching the shared model module. */
@@ -27,6 +41,7 @@
         block.rev = model.revision;
         if (block.anchorId == null) block.anchorId = "";
         if (block.measured == null) block.measured = false;
+        if (!block.saveId) block.saveId = nextSaveId();
       });
       return model;
     };
@@ -116,8 +131,9 @@
       if (!block) continue;
       if (previous && previous.id) block.id = previous.id;
       /* The paragraph changed but it is still the same paragraph: keep its
-       * comment anchor so threads on it re-resolve by quote, not by index. */
+       * comment anchor and save identity so a delta save replaces it in place. */
       if (previous && previous.anchorId) block.anchorId = previous.anchorId;
+      if (previous && previous.saveId) block.saveId = previous.saveId;
       middle.push(block);
       changed.push(i);
     }
@@ -209,6 +225,13 @@
     settle(ctrl, top);
     var mapped = remapSelection(model, selection, startId, endId);
     if (mapped && ctrl.restoreSelection) ctrl.restoreSelection(mapped, { remount: false });
+    /* A remote revision is the new base for delta saves; a local whole-body
+     * assignment (revision == null) keeps the baseline so its edit is sent. */
+    if (revision != null) {
+      captureSaveBase(model);
+      var remoteVersion = Number(revision);
+      if (isFinite(remoteVersion)) model.savedVersion = remoteVersion;
+    }
     return summary;
   }
   C.applyRemote = applyRemote;
@@ -244,13 +267,131 @@
     ctrl[name] = wrapped;
   }
 
-  function stamp(ctrl) {
-    ctrl.revision = ctrl.model ? ctrl.model.revision : 0;
+  function stamp(ctrl) { ctrl.revision = ctrl.model ? ctrl.model.revision : 0; }
+
+  /* #4833 — block-aligned save baseline. The virtual editor already keeps every
+   * top-level block in the model; a save only needs the blocks changed since
+   * the stored version, addressed by their position in that base body. */
+  function blockSnapshot(model) {
+    ensureSaveIds(model);
+    return ((model && model.blocks) || []).map(function (block) {
+      return { id: block.saveId, html: String(block.html == null ? "" : block.html) };
+    });
+  }
+  function captureSaveBase(model, version) {
+    if (!model) return null;
+    model.__saveBase = { revision: model.revision, blocks: blockSnapshot(model) };
+    var numeric = version == null ? NaN : Number(version);
+    if (isFinite(numeric)) model.savedVersion = numeric;
+    return model.__saveBase;
+  }
+  function ensureSaveBase(model) { if (!model.__saveBase) captureSaveBase(model); return model.__saveBase; }
+  function markSaved(model, version) { return captureSaveBase(model, version); }
+
+  function diffBlockSnapshots(oldBlocks, newBlocks) {
+    oldBlocks = oldBlocks || [];
+    newBlocks = newBlocks || [];
+    var oldById = {};
+    oldBlocks.forEach(function (block, index) {
+      if (!Object.prototype.hasOwnProperty.call(oldById, block.id)) oldById[block.id] = index;
+    });
+    var anchors = [];
+    var lastOld = -1;
+    newBlocks.forEach(function (block, index) {
+      var oldIndex = Object.prototype.hasOwnProperty.call(oldById, block.id) ? oldById[block.id] : -1;
+      if (oldIndex > lastOld && oldBlocks[oldIndex].html === block.html) {
+        anchors.push({ oldIndex: oldIndex, newIndex: index });
+        lastOld = oldIndex;
+      }
+    });
+    anchors.push({ oldIndex: oldBlocks.length, newIndex: newBlocks.length });
+    var ops = [];
+    var previousOld = -1;
+    var previousNew = -1;
+    anchors.forEach(function (anchor) {
+      var oldStart = previousOld + 1;
+      var newStart = previousNew + 1;
+      if (anchor.oldIndex > oldStart || anchor.newIndex > newStart) {
+        ops.push({
+          index: oldStart,
+          delete: Math.max(0, anchor.oldIndex - oldStart),
+          blocks: newBlocks.slice(newStart, anchor.newIndex).map(function (block) { return block.html; })
+        });
+      }
+      previousOld = anchor.oldIndex;
+      previousNew = anchor.newIndex;
+    });
+    return ops;
+  }
+
+  function applyBlockOps(htmls, ops) {
+    var list = (htmls || []).slice();
+    (ops || []).slice().sort(function (a, b) {
+      return (Number(b.index) || 0) - (Number(a.index) || 0);
+    }).forEach(function (op) {
+      var index = Number(op.index) || 0;
+      var remove = Math.max(0, Number(op.delete) || 0);
+      var insert = Array.isArray(op.blocks) ? op.blocks.slice() : [];
+      if (index < 0 || index > list.length) return;
+      list.splice.apply(list, [index, Math.min(remove, list.length - index)].concat(insert));
+    });
+    return list;
+  }
+
+  /* Returns the compact payload for one save flush. `null` means the caller
+   * must fall back to the existing whole-body save (no expected version, or an
+   * irreversible model change the block diff cannot verify). */
+  function savePatch(model, options) {
+    if (!model) return null;
+    var opts = options || {};
+    if (opts.expectedVersion == null) return null;
+    var expectedVersion = Number(opts.expectedVersion);
+    if (!isFinite(expectedVersion) || expectedVersion < 0 ||
+        Math.floor(expectedVersion) !== expectedVersion) return null;
+    var base = ensureSaveBase(model);
+    var current = blockSnapshot(model);
+    var ops = diffBlockSnapshots(base.blocks, current);
+    var fullBytes = 0;
+    ((model && model.blocks) || []).forEach(function (block) {
+      fullBytes += String(block.html == null ? "" : block.html).length;
+    });
+    var summary = {
+      changed: ops.length > 0, ops: ops, payload: null, bytes: 0, fullBytes: fullBytes,
+      savedBytes: 0, ratio: 0, blocks: current.length,
+      baseRevision: base.revision, modelRevision: model.revision
+    };
+    if (!ops.length) return summary;
+    var rebuilt = applyBlockOps(base.blocks.map(function (block) { return block.html; }), ops);
+    var valid = rebuilt.length === current.length;
+    for (var i = 0; valid && i < current.length; i += 1) {
+      if (rebuilt[i] !== current[i].html) valid = false;
+    }
+    if (!valid) return null;
+    var payload = {
+      expected_version: expectedVersion,
+      block_patch: { ops: ops, client_revision: model.revision }
+    };
+    if (opts.id != null && opts.id !== "") payload.id = String(opts.id);
+    if (typeof opts.title === "string") payload.title = opts.title;
+    if (opts.allowRegenerate === true) payload.allow_regenerate = true;
+    summary.payload = payload;
+    summary.bytes = JSON.stringify(payload).length;
+    summary.savedBytes = Math.max(0, fullBytes - summary.bytes);
+    summary.ratio = fullBytes > 0 ? summary.bytes / fullBytes : 0;
+    return summary;
   }
 
   function decorate(ctrl) {
     if (!ctrl || ctrl.__docsRevision) return ctrl;
     ctrl.__docsRevision = true;
+    if (ctrl.model) {
+      ensureSaveIds(ctrl.model);
+      if (!ctrl.model.__saveBase) captureSaveBase(ctrl.model);
+      if (ctrl.article && ctrl.article.dataset) {
+        var serverVersion = Number(ctrl.article.dataset.serverVersion);
+        if (isFinite(serverVersion)) ctrl.model.savedVersion = serverVersion;
+      }
+    }
     stamp(ctrl);
     installSetter(ctrl);
     wrapMethod(ctrl, "commitInput", function (changed) {
@@ -284,11 +425,23 @@
     };
   }
 
+  M.ensureSaveIds = ensureSaveIds;
+  M.blockSnapshot = blockSnapshot;
+  M.captureSaveBase = captureSaveBase;
+  M.markSaved = markSaved;
+  M.diffBlockSnapshots = diffBlockSnapshots;
+  M.applyBlockOps = applyBlockOps;
+  M.savePatch = savePatch;
+
   V.Revision = {
     bump: bump,
     applySnapshot: applySnapshot,
     applyRemote: applyRemote,
     indexOfId: indexOfId,
-    remapSelection: remapSelection
+    remapSelection: remapSelection,
+    markSaved: markSaved,
+    diffBlockSnapshots: diffBlockSnapshots,
+    applyBlockOps: applyBlockOps,
+    savePatch: savePatch
   };
 })(typeof window !== "undefined" ? window : globalThis);
