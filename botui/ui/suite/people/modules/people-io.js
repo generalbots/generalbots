@@ -21,7 +21,15 @@
     const contactsQuery = scope.contactsQuery;
 
     function peopleT(key, fallback, params) {
-        return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+        const values = params || {};
+        const translated = typeof window.gbT === "function"
+            ? window.gbT(key, fallback, values) : fallback;
+        let text = translated == null ? String(fallback) : String(translated);
+        Object.keys(values).forEach(function (name) {
+            const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            text = text.replace(new RegExp("\\{\\s*\\$?" + escapedName + "\\s*\\}", "g"), String(values[name]));
+        });
+        return text;
     }
 
     function exportParameters() {
