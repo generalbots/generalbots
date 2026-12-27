@@ -1,0 +1,12 @@
+/* #4788 — explicit unsupported-mode notice for the Vision app. */
+[data-gb-app="vision"] .mode-notice {
+  margin: 0;
+  padding: var(--id-space-2) var(--id-space-6);
+  border-bottom: 1px solid var(--id-line);
+  background: var(--id-warn-soft);
+  color: var(--id-warn-text);
+  font-size: var(--id-text-sm);
+}
+[data-gb-app="vision"] .mode-notice[hidden] {
+  display: none;
+}

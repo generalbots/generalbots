@@ -25,7 +25,9 @@
     ocr: { key: "vision-tab-ocr", fallback: "OCR", icon: "📝" },
     objects: { key: "vision-tab-objects", fallback: "Object detection", icon: "🔍" },
     damage: { key: "vision-tab-damage", fallback: "Damage analysis", icon: "🔧" },
-    plates: { key: "vision-license-plate-recognition", fallback: "License plate recognition", icon: "🚗" }
+    plates: { key: "vision-license-plate-recognition", fallback: "License plate recognition", icon: "🚗" },
+    barcodes: { key: "vision-tab-barcodes", fallback: "Read codes", icon: "▦" },
+    describe: { key: "vision-alt-tab", fallback: "Write alternative text", icon: "✎" }
   };
 
   function t(key, fallback, params) {

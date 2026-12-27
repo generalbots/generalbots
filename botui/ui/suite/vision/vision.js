@@ -43,15 +43,16 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     reviewItems: [],
     historyQuery: "",
     historyStatus: "loading",
+    historyError: "",
     historyRequest: 0,
     queue: [],
     queueToken: 0,
     queueIndex: -1,
     queueRunning: false
   };
-  // Only OCR is connected to BotModels. Keep the other modes visible as a
-  // truthful roadmap without allowing a click to create a fake analysis run.
-  var TABS = { ocr: true, objects: false, damage: false, plates: false, barcodes: true, describe: true };
+  // OCR is connected to BotModels; object/damage/plate runs are recorded with
+  // an explicit unsupported outcome and verifiable file evidence (#4788).
+  var TABS = { ocr: true, objects: true, damage: true, plates: true, barcodes: true, describe: true };
 
   // #3673 — several app windows share one document. Resolve the window that
   // owns an element so tab work never reaches into a sibling window.
@@ -77,6 +78,25 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
 
   function evidenceModule() {
     return window.GBVisionEvidence || null;
+  }
+
+  function appStateModule() {
+    return window.GBVisionAppState || null;
+  }
+
+  function analysisFailureMessage(error) {
+    var code = error && error.status;
+    if (code && appStateModule()) return appStateModule().analysisError(code);
+    return t("vision-analysis-failed", "Analysis failed") +
+      (error && error.message ? ": " + error.message : "");
+  }
+
+  function updateModeNotice() {
+    var notice = document.getElementById("visionModeNotice");
+    if (!notice) return;
+    var text = appStateModule() ? appStateModule().modeNotice(state.tab) : "";
+    notice.textContent = text || "";
+    notice.hidden = !text;
   }
 
   function tabLabel(tab) {
@@ -598,7 +618,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
         var barcodeResponse = await fetch(BARCODE_API, {
           method: "POST", mode: "same-origin", headers: uploadHeaders(false), body: barcodeBody
         });
-        if (!barcodeResponse.ok) throw new Error("HTTP " + barcodeResponse.status);
+        if (!barcodeResponse.ok) {
+          var barcodeError = new Error("HTTP " + barcodeResponse.status);
+          barcodeError.status = barcodeResponse.status;
+          throw barcodeError;
+        }
         var barcodeData = await barcodeResponse.json();
         if (!isCurrentRequest(request)) return { cancelled: true };
         state.lastData = barcodeData;
@@ -608,8 +632,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
         return { ok: true, data: barcodeData };
       } catch (error) {
         if (!isCurrentRequest(request)) return { cancelled: true };
-        renderFailure(error.message || t("vision-analysis-failed", "Analysis failed"));
-        return { ok: false, error: error.message || t("vision-analysis-failed", "Analysis failed") };
+        renderFailure(analysisFailureMessage(error));
+        return { ok: false, error: analysisFailureMessage(error) };
       } finally {
         if (token === state.token && isCurrentRequest(request) && progressBar) progressBar.classList.remove("active");
       }
@@ -645,7 +669,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
           parameters: parameters
         })
       });
-      if (!response.ok) throw new Error("HTTP " + response.status);
+      if (!response.ok) {
+        var httpError = new Error("HTTP " + response.status);
+        httpError.status = response.status;
+        throw httpError;
+      }
       var data = await response.json();
       if (token !== state.token || !isCurrentRequest(request)) return { cancelled: true };
       state.lastData = data;
@@ -655,9 +683,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       return { ok: true, data: data };
     } catch (error) {
       if (token !== state.token || !isCurrentRequest(request)) return { cancelled: true };
-      renderFailure(t("vision-analysis-failed", "Analysis failed") + ": " + (error.message || ""));
+      var failure = analysisFailureMessage(error);
+      renderFailure(failure);
       showToast(t("vision-analysis-failed", "Analysis failed"), "error");
-      return { ok: false, error: error.message || t("vision-analysis-failed", "Analysis failed") };
+      return { ok: false, error: failure };
     } finally {
       if (token === state.token && isCurrentRequest(request) && progressBar) progressBar.classList.remove("active");
     }
@@ -716,7 +745,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
   }
 
   function validFile(file) {
-    if (!file || !file.type || file.type.indexOf("image/") !== 0) {
+    if (!file || file.size <= 0 || !isImageFile(file)) {
       showToast(t("vision-invalid-file-type", "Invalid file type"), "error");
       return false;
     }
@@ -727,6 +756,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     return true;
   }
 
+  function isImageFile(file) {
+    if (!file) return false;
+    if (file.type) return file.type.indexOf("image/") === 0;
+    return /\.(png|jpe?g|gif|webp)$/i.test(file.name || "");
+  }
+
   function handleFile(file) {
     enqueueFiles(file ? [file] : []);
   }
@@ -735,18 +770,26 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     if (!historyList) return;
     var request = ++state.historyRequest;
     state.historyStatus = "loading";
+    state.historyError = "";
     renderHistory();
     try {
       var response = await fetch(API_BASE + "/history");
-      if (!response.ok) throw new Error("HTTP " + response.status);
+      if (!response.ok) {
+        if (response.status === 401) state.historyError = "auth";
+        else if (response.status === 403) state.historyError = "forbidden";
+        else state.historyError = "failed";
+        throw new Error("HTTP " + response.status);
+      }
       var data = await response.json();
       if (request !== state.historyRequest) return;
       var items = Array.isArray(data) ? data : (data.items || data.data || []);
       state.reviewItems = Array.isArray(items) ? items : [];
       state.historyStatus = "ready";
+      state.historyError = "";
     } catch (error) {
       if (request !== state.historyRequest) return;
       state.historyStatus = "failed";
+      if (!state.historyError) state.historyError = "failed";
     }
     renderHistory();
   }
@@ -765,7 +808,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     });
     var message = "";
     if (state.historyStatus === "failed") {
-      message = t("vision-history-load-failed", "Could not load history");
+      message = appStateModule() ? appStateModule().historyError(state.historyError)
+        : t("vision-history-load-failed", "Could not load history");
     } else if (!visible.length && state.historyStatus === "loading") {
       message = t("status-loading", "Loading");
     } else if (!visible.length) {
@@ -838,11 +882,43 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     }
     try {
       var detailResponse = await fetch(API_BASE + "/history/" + encodeURIComponent(String(item.id)));
-      if (detailResponse.ok) item = await detailResponse.json();
-    } catch (error) { void error; }
-    if (token !== state.token || state.reviewId === null) return;
+      if (token !== state.token || state.reviewId === null) return;
+      if (!detailResponse.ok) {
+        renderReviewFailure(appStateModule()
+          ? appStateModule().reviewErrorCode(detailResponse.status) : "failed", item);
+        return;
+      }
+      var detail = await detailResponse.json();
+      if (token !== state.token || state.reviewId === null) return;
+      if (!detail || typeof detail !== "object") {
+        renderReviewFailure("failed", item);
+        return;
+      }
+      item = detail;
+    } catch (error) {
+      if (token !== state.token || state.reviewId === null) return;
+      renderReviewFailure("failed", item);
+      return;
+    }
     renderResults(item, { fromReview: true });
     setStoredPreview(item);
+    if (evidenceModule()) setStatus(evidenceModule().statusKey(item.status));
+  }
+
+  function renderReviewFailure(code, item) {
+    var body = document.getElementById("resultsBody");
+    if (!body) return;
+    var message = appStateModule() ? appStateModule().reviewError(code)
+      : t("vision-review-load-failed", "Could not reopen this analysis.");
+    body.innerHTML = '<div class="empty-state" role="status" aria-live="polite">' +
+      escapeHtml(message) +
+      ' <button type="button" class="btn btn-sm" id="visionReviewRetry">' +
+      escapeHtml(t("action-retry", "Retry")) + "</button></div>";
+    var retry = document.getElementById("visionReviewRetry");
+    if (retry) retry.addEventListener("click", function () {
+      if (item) selectReview(item.id);
+    });
+    setStatus("failed");
   }
 
   function restoreCurrent() {
@@ -992,6 +1068,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       tab.classList.add("active");
       tab.setAttribute("aria-selected", "true");
       state.tab = tab.dataset.tab;
+      updateModeNotice();
       if (selection) {
         // Writing alternative text describes the whole picture, so the area
         // controls stay out of that tab; other tabs restore the frame.
@@ -1122,6 +1199,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     if (chooseImage) chooseImage.focus();
   });
 
+  updateModeNotice();
   loadHistory();
   var assistantHost = document.getElementById("visionAssistant");
   if (window.GBEntityChat && assistantHost) {

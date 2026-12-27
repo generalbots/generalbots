@@ -59,3 +59,16 @@ vision-scan-invalid-id = ID de tâche invalide
 
 # CI i18n remediation
 vision-tab-barcodes = Read codes
+
+# #4788 — Vision MVP: explicit unsupported modes and honest permission/error states
+vision-mode-notice-unsupported = La reconnaissance pour ce mode n'est pas encore disponible sur ce serveur. Téléversez une image pour enregistrer des preuves vérifiables et un résultat non pris en charge explicite.
+vision-analysis-sign-in = Connectez-vous pour analyser des images.
+vision-analysis-forbidden = Vous n'avez pas l'autorisation d'analyser des images.
+vision-analysis-invalid-image = Le serveur n'a pas pu lire ce fichier comme une image prise en charge.
+vision-analysis-rate-limited = Trop de requêtes. Patientez un instant et réessayez.
+vision-history-sign-in = Connectez-vous pour voir votre historique d'analyse.
+vision-history-forbidden = Vous n'avez pas l'autorisation de voir cet historique d'analyse.
+vision-review-sign-in = Connectez-vous pour rouvrir cette analyse.
+vision-review-forbidden = Vous n'avez pas l'autorisation de rouvrir cette analyse.
+vision-review-not-found = Cette analyse n'est plus disponible.
+vision-review-load-failed = Impossible de rouvrir cette analyse. Vérifiez votre connexion et réessayez.

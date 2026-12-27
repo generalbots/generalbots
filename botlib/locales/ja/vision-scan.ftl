@@ -59,3 +59,16 @@ vision-scan-invalid-id = 無効なジョブ ID
 
 # CI i18n remediation
 vision-tab-barcodes = Read codes
+
+# #4788 — Vision MVP: explicit unsupported modes and honest permission/error states
+vision-mode-notice-unsupported = このモードの認識は、このサーバーではまだ利用できません。画像をアップロードして、検証可能な証拠と未対応であることを明示した結果を記録してください。
+vision-analysis-sign-in = 画像を分析するにはサインインしてください。
+vision-analysis-forbidden = 画像を分析する権限がありません。
+vision-analysis-invalid-image = サーバーはこのファイルを対応画像として読み取れませんでした。
+vision-analysis-rate-limited = リクエストが多すぎます。少し待ってから再試行してください。
+vision-history-sign-in = 分析履歴を表示するにはサインインしてください。
+vision-history-forbidden = この分析履歴を表示する権限がありません。
+vision-review-sign-in = この分析を再度開くにはサインインしてください。
+vision-review-forbidden = この分析を再度開く権限がありません。
+vision-review-not-found = この分析実行はもう利用できません。
+vision-review-load-failed = この分析を再度開けませんでした。接続を確認して再試行してください。

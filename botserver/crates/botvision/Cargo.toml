@@ -8,6 +8,7 @@ license = "MIT"
 axum = { workspace = true }
 base64 = { workspace = true }
 botcore = { workspace = true }
+botlib = { workspace = true }
 botcoresecrets = { workspace = true }
 botsecurity-core = { workspace = true }
 chrono = { workspace = true, features = ["serde", "clock"] }

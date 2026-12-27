@@ -14,6 +14,7 @@ pub mod layout_handlers;
 pub mod models;
 pub mod queue;
 pub mod routes;
+pub mod sample;
 pub mod storage;
 
 pub use evidence::{decode_data_url, inspect, ImageEvidence, MAX_IMAGE_BYTES};
