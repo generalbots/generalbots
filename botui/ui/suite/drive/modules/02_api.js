@@ -104,7 +104,9 @@ async function downloadFile(path, bucket) {
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            /* Give the browser's download handler time to consume the object
+               URL after the synthetic click before releasing its backing data. */
+            setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
             showNotification("Downloaded " + fileName, "success");
         }
     } catch (err) {
