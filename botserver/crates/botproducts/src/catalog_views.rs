@@ -56,6 +56,7 @@ pub(super) async fn handle_products_categories(
     let delete_label = botlib::i18n::get(&locale, "action-delete");
     let mut html = String::new();
     for category in categories {
+        let id = category.id;
         let status_class = if category.is_active {
             "status-active"
         } else {

@@ -7,7 +7,7 @@ pub async fn add_column(
     Json(payload): Json<AddColumnRequest>,
 ) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
     require_database_admin(&headers)?;
-    add_column_authorized(state, headers, Path(name), Json(payload)).await
+    add_column_authorized(State(state), headers, Path(name), Json(payload)).await
 }
 
 /// Caller must already have enforced administrator authorization (chat

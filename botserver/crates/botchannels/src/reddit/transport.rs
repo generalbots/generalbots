@@ -94,7 +94,7 @@ impl Default for ReqwestRedditTransport {
     }
 }
 
-fn read_capped(response: reqwest::Response, cap: usize) -> Result<Vec<u8>, String> {
+async fn read_capped(response: reqwest::Response, cap: usize) -> Result<Vec<u8>, String> {
     let mut body = Vec::new();
     let mut response = response;
     loop {

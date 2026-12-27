@@ -111,17 +111,18 @@ pub(crate) fn suite_sso_hop(
     destination: &url::Url,
     token: &str,
 ) -> Result<String, String> {
-    let redirect = destination
-        .path_and_query()
-        .map(|value| value.as_str())
-        .unwrap_or("/");
+    let mut redirect = destination.path().to_owned();
+    if let Some(query) = destination.query() {
+        redirect.push('?');
+        redirect.push_str(query);
+    }
     let mut hop = destination.clone();
     hop.set_path("/api/auth/suite-sso");
     hop.set_query(None);
     hop.set_fragment(None);
     hop.query_pairs_mut()
         .append_pair("token", token)
-        .append_pair("redirect", redirect);
+        .append_pair("redirect", &redirect);
     Ok(hop.to_string())
 }
 

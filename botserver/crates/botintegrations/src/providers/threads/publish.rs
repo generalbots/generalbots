@@ -275,7 +275,7 @@ pub async fn publish_threads_request(
         });
     }
     validate_text(&text).map_err(PublishError::InvalidRequest)?;
-    let (media_type, image_url, video_url) = match request.media_kind {
+    let (media_type, image_url, video_url): (&str, Option<String>, Option<String>) = match request.media_kind {
         MediaKind::Image => {
             let url = required_asset_url(request, "image")?;
             validate_image_asset(provider, request).await?;

@@ -7,7 +7,7 @@ pub async fn batch_delete(
     Json(payload): Json<BatchDeleteRequest>,
 ) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
     require_database_admin(&headers)?;
-    batch_delete_authorized(state, headers, Path(name), Json(payload)).await
+    batch_delete_authorized(State(state), headers, Path(name), Json(payload)).await
 }
 
 /// Caller must already have enforced administrator authorization (chat

@@ -183,7 +183,7 @@ impl ProviderAdapter for MastodonAdapter {
                     let (body, status) = client
                         .list_timeline(&credentials.access_token, limit)
                         .await
-                        .map_err(publish_error_to_action)?;
+                        ?;
                     Ok(ActionOutcome {
                         summary: format!("mastodon.posts.list completed (status {status})"),
                         data: body,
@@ -195,7 +195,7 @@ impl ProviderAdapter for MastodonAdapter {
                     let (body, status) = client
                         .search(&credentials.access_token, &query, 20)
                         .await
-                        .map_err(publish_error_to_action)?;
+                        ?;
                     Ok(ActionOutcome {
                         summary: format!("mastodon.posts.search completed (status {status})"),
                         data: body,
@@ -208,7 +208,7 @@ impl ProviderAdapter for MastodonAdapter {
                     let (body, status) = client
                         .get_status(&credentials.access_token, &resource_id)
                         .await
-                        .map_err(publish_error_to_action)?;
+                        ?;
                     Ok(ActionOutcome {
                         summary: format!("mastodon.posts.get completed (status {status})"),
                         data: body,
@@ -241,7 +241,7 @@ impl ProviderAdapter for MastodonAdapter {
                     let body = client
                         .delete_status(&credentials.access_token, &resource_id)
                         .await
-                        .map_err(publish_error_to_action)?;
+                        ?;
                     Ok(ActionOutcome {
                         summary: format!("mastodon.posts.delete completed: {resource_id}"),
                         data: body,
@@ -267,7 +267,7 @@ impl ProviderAdapter for MastodonAdapter {
                     let (body, status) = client
                         .get_media(&credentials.access_token, &resource_id)
                         .await
-                        .map_err(publish_error_to_action)?;
+                        ?;
                     Ok(ActionOutcome {
                         summary: format!("mastodon.media.get completed (status {status})"),
                         data: body,

@@ -214,7 +214,7 @@ pub fn normalize_payload(payload: &Value) -> Result<Value, String> {
         out.insert("title".to_string(), json!(truncate_chars(&brief, 60)));
     }
     out.insert("duration".to_string(), json!(parse_duration(object)));
-    Ok(out)
+    Ok(Value::Object(out))
 }
 
 #[cfg(test)]
