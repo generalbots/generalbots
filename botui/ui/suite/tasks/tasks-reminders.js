@@ -11,6 +11,7 @@
     task: null,
     detail: null,
     notice: "",
+    loadError: "",
     busy: false,
     requestId: ""
   };
@@ -31,10 +32,16 @@
   function headers(extra) {
     var base = Object.assign({ "Content-Type": "application/json" }, extra || {});
     if (typeof window.authHeaders === "function") {
-      try { return window.authHeaders(base); } catch (_error) { /* fall through */ }
+      try { base = window.authHeaders(base); } catch (_error) { /* keep base */ }
+    } else if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") {
+      try { base = window.GBShared.auth.headers(base); } catch (_error) { /* keep base */ }
     }
-    if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") {
-      try { return window.GBShared.auth.headers(base); } catch (_error) { /* fall through */ }
+    var hasCsrf = Object.keys(base).some(function (key) { return key.toLowerCase() === "x-csrf-token"; });
+    if (!hasCsrf) {
+      var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      if (match) {
+        try { base["X-CSRF-Token"] = decodeURIComponent(match[1]); } catch (_error) { base["X-CSRF-Token"] = match[1]; }
+      }
     }
     return base;
   }
@@ -160,6 +167,10 @@
       : t("tasks-reminder-next-none", "No reminder scheduled", {});
 
     var hints = "";
+    if (state.loadError) {
+      hints += '<div class="status-text task-capacity-error" role="alert" data-reminder-load-error>' +
+        esc(state.loadError) + "</div>";
+    }
     if (!task.assignee_id) {
       hints += '<div class="status-text" data-reminder-hint="unassigned">' +
         esc(t("tasks-reminder-unassigned", "Task is unassigned; no reminder will be sent.", {})) + "</div>";
@@ -274,6 +285,9 @@
         request_id: state.requestId
       };
       if (state.task && state.task.updated_at) body.expected_updated_at = state.task.updated_at;
+      if (state.detail && state.detail.latest_owner_reminder_id) {
+        body.reminder_id = state.detail.latest_owner_reminder_id;
+      }
       if (action === "eta") {
         var etaField = document.getElementById("task-reminder-eta");
         var raw = etaField && etaField.value ? etaField.value : "";
@@ -300,8 +314,10 @@
       body: JSON.stringify(body)
     })
       .then(function (response) {
-        return response.json().then(function (data) {
-          return { ok: response.ok, data: data || {} };
+        return response.text().then(function (text) {
+          var data = {};
+          try { data = text ? JSON.parse(text) : {}; } catch (_error) { data = {}; }
+          return { ok: response.ok, status: response.status, data: data || {} };
         });
       })
       .then(function (result) {
@@ -309,7 +325,9 @@
         if (state.taskId !== taskId) return;
         if (!result.ok) {
           state.notice = result.data.message || result.data.error ||
-            t("tasks-reminder-error", "Could not update the reminder policy.", {});
+            (result.status === 401 || result.status === 403
+              ? t("tasks-sign-in-to-load", "Sign in to load tasks.", {})
+              : t("tasks-reminder-error", "Could not update the reminder policy.", {}));
           if (state.task) renderPanel(ensureHost(), state.task);
           return;
         }
@@ -318,6 +336,8 @@
         if (result.data.task) state.task = result.data.task;
         if (result.data.deadline) state.detail = result.data.deadline;
         if (action === "preview" && result.data.next_action) {
+          state.detail = state.detail || {};
+          state.detail.next_action = result.data.next_action;
           state.notice = t("tasks-reminder-preview-result", "Next reminder: {stage} at {time}", {
             stage: stageLabel(result.data.next_action.next_stage),
             time: formatTime(result.data.next_action.next_at)
@@ -355,6 +375,7 @@
       state.taskId = taskId;
       state.detail = null;
       state.notice = "";
+      state.loadError = "";
       state.requestId = "";
     }
     state.task = task;
@@ -364,18 +385,30 @@
       credentials: "same-origin"
     })
       .then(function (response) {
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        return response.json();
+        return response.text().then(function (text) {
+          var data = {};
+          try { data = text ? JSON.parse(text) : {}; } catch (_error) { data = {}; }
+          if (!response.ok) {
+            var failure = new Error(data.message || data.error || ("HTTP " + response.status));
+            failure.status = response.status;
+            throw failure;
+          }
+          return data;
+        });
       })
       .then(function (data) {
         if (seq !== state.seq || state.taskId !== taskId) return;
         state.detail = (data && data.deadline) || {};
+        state.loadError = "";
         if (data && data.task) state.task = data.task;
         renderPanel(host, state.task);
       })
-      .catch(function () {
+      .catch(function (error) {
         if (seq !== state.seq || state.taskId !== taskId) return;
         state.detail = {};
+        state.loadError = (error && (error.status === 401 || error.status === 403))
+          ? ((error && error.message) || t("tasks-sign-in-to-load", "Sign in to load tasks.", {}))
+          : t("tasks-load-error", "Could not load tasks.", {});
         renderPanel(host, state.task);
       });
   }
