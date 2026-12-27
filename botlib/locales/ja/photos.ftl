@@ -169,3 +169,4 @@ photos-album-undo = 元に戻す
 photos-album-undone = { $name } を「{ $album }」に戻しました。
 photos-album-missing = { $name } は Drive に存在しません。
 photos-album-preview = プレビュー
+photos-album-not-found = このアルバムは利用できなくなりました。アルバム一覧を更新して、もう一度お試しください。

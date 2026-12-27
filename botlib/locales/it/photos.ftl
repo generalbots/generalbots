@@ -169,3 +169,4 @@ photos-album-undo = Annulla
 photos-album-undone = { $name } ripristinata in "{ $album }".
 photos-album-missing = { $name } non è più nel tuo Drive.
 photos-album-preview = Anteprima
+photos-album-not-found = Questo album non è più disponibile. Aggiorna l’elenco degli album e riprova.

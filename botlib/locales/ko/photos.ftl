@@ -169,3 +169,4 @@ photos-album-undo = 실행 취소
 photos-album-undone = { $name }을(를) "{ $album }"에 복원했습니다.
 photos-album-missing = { $name }이(가) Drive에 없습니다.
 photos-album-preview = 미리보기
+photos-album-not-found = 이 앨범은 더 이상 사용할 수 없습니다. 앨범 목록을 새로 고친 후 다시 시도하세요.

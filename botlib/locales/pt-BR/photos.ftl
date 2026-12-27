@@ -169,3 +169,4 @@ photos-album-undo = Desfazer
 photos-album-undone = { $name } restaurada em "{ $album }".
 photos-album-missing = { $name } não está mais no seu Drive.
 photos-album-preview = Pré-visualizar
+photos-album-not-found = Este álbum não está mais disponível. Atualize a lista de álbuns e tente novamente.

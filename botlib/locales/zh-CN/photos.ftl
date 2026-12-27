@@ -169,3 +169,4 @@ photos-album-undo = 撤销
 photos-album-undone = 已将 { $name } 恢复至“{ $album }”。
 photos-album-missing = { $name } 已不在你的 Drive 中。
 photos-album-preview = 预览
+photos-album-not-found = 此相册已不可用。请刷新相册列表后重试。

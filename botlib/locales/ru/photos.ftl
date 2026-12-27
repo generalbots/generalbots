@@ -169,3 +169,4 @@ photos-album-undo = Отменить
 photos-album-undone = { $name } восстановлена в "{ $album }".
 photos-album-missing = { $name } больше нет в вашем Drive.
 photos-album-preview = Просмотр
+photos-album-not-found = Этот альбом больше недоступен. Обновите список альбомов и повторите попытку.

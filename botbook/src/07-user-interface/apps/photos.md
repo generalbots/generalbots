@@ -28,6 +28,7 @@ Photos is a **supported** application. Open **Photos** from the app menu.
 - Formats are limited to what the browser can decode; unsupported images report a decode error rather than being converted.
 - An album is membership only: it keeps the Drive paths of the selected photos, so it never copies, moves or deletes the originals. A member is marked missing only after a successful gallery listing confirms its path is absent; loading and failed listings do not imply missing files.
 - Albums are saved only in this browser profile under your account. They do not sync across devices; sign in with the same account in this profile to reopen them.
+- If another tab removes an album while its card is open here, renaming that stale card reports that the album is unavailable and does not claim a save.
 - The editor is for quick corrections, not composite work. For layered editing, use [Canvas](./canvas.md).
 
 ## See Also

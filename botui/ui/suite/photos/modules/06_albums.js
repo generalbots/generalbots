@@ -163,6 +163,10 @@
       setStatus("photos-album-name-required", "Enter a name for the album.", null, true);
       return false;
     }
+    if (!find(id)) {
+      setStatus("photos-album-not-found", "This album is no longer available. Refresh the album list and try again.", null, true);
+      return false;
+    }
     var next = albums.map(function (album) {
       if (album.id !== id) return album;
       return Object.assign({}, album, { name: clean, updatedAt: new Date().toISOString() });
