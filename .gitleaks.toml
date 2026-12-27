@@ -205,6 +205,7 @@ paths = [
   '''^botserver/crates/botconsent/src/api\.rs$''',
   '''^botserver/crates/botlearn/src/routes_learn\.rs$''',
   '''^botserver/crates/botchannelbindings/src/api\.rs$''',
+  '''^botserver/crates/botcloud/src/api/saas_provider_admin_tests\.rs$''',
 ]
 regexTarget = "match"
 regexes = ['''^eyJhbGciOiJub25lIn0\..*''']
@@ -296,3 +297,47 @@ description = "Chat history grant test: fixed UUID used as an x-gb-conversation-
 paths = ['''^botserver/src/main_module/routes/chat_history/messages\.rs$''']
 regexTarget = "match"
 regexes = ['''44a458f5-fbe8-4c86-be92-422a1106d921''']
+
+# ---------------------------------------------------------------------------
+# 2026-12-27 full-history triage (CI run on 49ee86835a)
+# ---------------------------------------------------------------------------
+# These 22 hits are deterministic fixtures, not live credentials. Each entry
+# is scoped to its test/fixture path AND the matched literal so a real value
+# added to the same file is still reported.
+#
+# #4593 — Cloud OIDC login fixture: the JWTs are minted with the test RSA key
+# embedded in the same JSON file (`kid: fixture-key-1`), plus one deliberately
+# unsigned alg:none token. They are only decoded by unit tests against that
+# fixture; no live issuer, key or session exists.
+[[allowlists]]
+description = "#4593 OIDC fixture JWTs: synthetic RS256 tokens signed by the in-file fixture-key-1 and one unsigned alg:none sample; no live credential."
+condition = "AND"
+paths = ['''^botserver/crates/botsecurity-auth/src/oidc_login/fixtures/id_tokens_4593\.json$''']
+regexTarget = "match"
+regexes = ['''^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$''']
+
+# Brevo sanitizer unit test: synthetic xkeysib-shaped key split across a
+# concat so the assertion can prove it is redacted from provider echoes.
+[[allowlists]]
+description = "Brevo sanitizer test: synthetic xkeysib-shaped fragment `syntheticfixturekey123456`; asserts redaction, authenticates nothing."
+condition = "AND"
+paths = ['''^botserver/crates/botintegrations/src/providers/brevo/tests\.rs$''']
+regexTarget = "match"
+regexes = ['''syntheticfixturekey123456''']
+
+# Vault integrations test fixture carries a placeholder secret value.
+[[allowlists]]
+description = "BotIntegrations Vault credentials fixture: placeholder value `synthetic-fixture-key-v1`, not a credential."
+condition = "AND"
+paths = ['''^botserver/crates/botintegrations/tests/fixtures/vault_credentials_fixture\.json$''']
+regexTarget = "match"
+regexes = ['''synthetic-fixture-key-v1''']
+
+# #2996 UAT fixture: the generic-api-key rule matches the key name
+# `goals:key-result` plus its deterministic row UUID; it is a data-row id.
+[[allowlists]]
+description = "#2996 two-user UAT fixture: `goals:key-result` row UUID, not a credential."
+condition = "AND"
+paths = ['''^scripts/tests/fixtures/issue_2996_two_user_uat\.json$''']
+regexTarget = "match"
+regexes = ['''key-result": "1c9a8e18-7015-5dde-90bb-24a93c349c7f"''']
