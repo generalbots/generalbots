@@ -21,6 +21,8 @@ The preview is a preflight, not a promise. An app that the running build does no
 compile, that needs a component this image does not install, or that has no launch
 route is shown as **Can open: No** with the reason, and its **Preview** action stays
 disabled. Previewing opens the app without installing it.
+The launch route must resolve to this installation's own HTTP(S) origin; fragment,
+external-host and non-web-protocol routes are not considered openable.
 
 ## How this relates to the Preview switch
 
