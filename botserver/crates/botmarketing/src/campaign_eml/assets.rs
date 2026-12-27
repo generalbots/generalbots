@@ -12,7 +12,6 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::time::Duration;
-use url::Url;
 
 use crate::campaign_eml::asset_urls::{
     allowed_content_type, filename_for, host_allowed, is_tracking_url, sanitized_content_type,

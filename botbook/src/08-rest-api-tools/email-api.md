@@ -34,6 +34,7 @@ feature (`botserver/Cargo.toml:81`). The router itself is
 - [Read tracking](#read-tracking)
 - [Chat: `SEND MAIL` and `mail.send`](#chat-send-mail-and-mailsend)
 - [Click tracking on campaign mail](#click-tracking-on-campaign-mail)
+- [Campaign EML archive](#campaign-eml-archive)
 - [Stalwart provisioning](#stalwart-provisioning)
 - [Not present](#not-present)
 - [Known defects (docs-only pass, not fixed)](#known-defects-docs-only-pass-not-fixed)
@@ -389,6 +390,25 @@ mirrored to the campaign timeline **only when the link verifies**
 (`routes.rs:192-241`): a forged or unsigned request writes nothing. Rotating
 `MARKETING_TRACKING_SECRET`, or the persisted SaaS secret it falls back to,
 invalidates every previously issued link.
+
+## Campaign EML archive
+
+Email campaign sends store a self-contained RFC 5322/MIME `.eml` snapshot per
+recipient attempt (including failed attempts and retries) correlated with the
+campaign, run, recipient/contact, template revision, provider message ID,
+delivery status and timestamp. The snapshot lives in
+`marketing_recipients.response.eml_snapshots`; the latest copy is mirrored into
+`marketing_campaigns.email_eml`. External assets are recorded in a manifest
+and embedded as `cid:` inline parts within policy/size limits, so the archived
+message renders even after the source URLs change. Credentials and
+credential-like headers are stripped before storage; legal hold blocks
+deletion and retention expiry purges archived snapshots.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/xrm/campaigns/:id/eml` | download `.eml` (`recipient_id`, `contact_id`, `email`, `message_id`, `run_id` filters) |
+| GET | `/api/xrm/campaigns/:id/eml/snapshots` | list correlated metadata and asset manifests |
+| GET | `/api/xrm/campaigns/:id/eml/render` | archived HTML preview with embedded assets |
 
 ## Stalwart provisioning
 

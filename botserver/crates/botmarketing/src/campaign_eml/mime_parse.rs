@@ -3,6 +3,12 @@
 use crate::campaign_eml::assets::InlineAsset;
 use crate::campaign_eml::mime::base64_encode;
 
+#[derive(Debug, Clone)]
+pub struct RenderedEmail {
+    pub html: String,
+    pub text: Option<String>,
+}
+
 fn split_headers_body(raw: &str) -> Option<(&str, &str)> {
     if let Some(index) = raw.find("\r\n\r\n") {
         return Some((&raw[..index], &raw[index + 4..]));
