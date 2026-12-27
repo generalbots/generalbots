@@ -264,7 +264,7 @@
     function chatConfig(question) {
         var config = {
             id: 'database',
-            entity: { type: 'app', id: 'database', name: 'Database' },
+            entity: { type: 'app', id: 'database', name: t('db-database', 'Database') },
             question: question || t('db-chat-field-q', 'Explain this field type and what values it accepts.'),
             recheck: function () {
                 if (!DB.chatContext || !column(DB.chatContext.column)) {

@@ -62,7 +62,7 @@ pub(super) async fn execute(
                 .get("values")
                 .cloned()
                 .ok_or_else(|| "params.values is required".to_string())?;
-            let result = botdatabase::handlers::insert_row(
+            let result = botdatabase::handlers::insert_row_authorized(
                 axum::extract::State(Arc::clone(state)),
                 database_bot_headers(bot_uuid),
                 axum::extract::Path(table),
@@ -79,7 +79,7 @@ pub(super) async fn execute(
                 .get("values")
                 .cloned()
                 .ok_or_else(|| "params.values is required".to_string())?;
-            let result = botdatabase::handlers::update_row(
+            let result = botdatabase::handlers::update_row_authorized(
                 axum::extract::State(Arc::clone(state)),
                 database_bot_headers(bot_uuid),
                 axum::extract::Path(table),
@@ -96,7 +96,7 @@ pub(super) async fn execute(
         "database.rows.delete" => {
             let table = str_of("table").ok_or_else(|| "params.table is required".to_string())?;
             let id = str_of("id").ok_or_else(|| "params.id is required".to_string())?;
-            let result = botdatabase::handlers::delete_row(
+            let result = botdatabase::handlers::delete_row_authorized(
                 axum::extract::State(Arc::clone(state)),
                 database_bot_headers(bot_uuid),
                 axum::extract::Path((table, id)),
@@ -113,7 +113,7 @@ pub(super) async fn execute(
                     .ok_or_else(|| "params.ids is required".to_string())?,
             )
             .map_err(|_| "params.ids must be a JSON array of row ids".to_string())?;
-            let result = botdatabase::handlers::batch_delete(
+            let result = botdatabase::handlers::batch_delete_authorized(
                 axum::extract::State(Arc::clone(state)),
                 database_bot_headers(bot_uuid),
                 axum::extract::Path(table),
@@ -131,7 +131,7 @@ pub(super) async fn execute(
                     .ok_or_else(|| "params.columns is required".to_string())?,
             )
             .map_err(|_| "params.columns must be a JSON array of {name, type}".to_string())?;
-            let result = botdatabase::handlers::create_table(
+            let result = botdatabase::handlers::create_table_authorized(
                 axum::extract::State(Arc::clone(state)),
                 database_bot_headers(bot_uuid),
                 axum::extract::Json(botdatabase::handlers::CreateTableRequest {
@@ -148,7 +148,7 @@ pub(super) async fn execute(
             let table = str_of("table").ok_or_else(|| "params.table is required".to_string())?;
             let name = str_of("name").ok_or_else(|| "params.name is required".to_string())?;
             let data_type = str_of("type").ok_or_else(|| "params.type is required".to_string())?;
-            let result = botdatabase::handlers::add_column(
+            let result = botdatabase::handlers::add_column_authorized(
                 axum::extract::State(Arc::clone(state)),
                 database_bot_headers(bot_uuid),
                 axum::extract::Path(table),
@@ -173,7 +173,7 @@ pub(super) async fn execute(
             }
             let mut inserted = 0usize;
             for row in rows {
-                botdatabase::handlers::insert_row(
+                botdatabase::handlers::insert_row_authorized(
                     axum::extract::State(Arc::clone(state)),
                     database_bot_headers(bot_uuid),
                     axum::extract::Path(table.clone()),

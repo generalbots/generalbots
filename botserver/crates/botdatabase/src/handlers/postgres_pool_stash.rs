@@ -309,16 +309,39 @@ pub async fn execute_query(
     match kind {
         sql_policy::StatementKind::Mutation => {
             let mut conn = get_bot_conn_for_env(&state, bot_id, &headers)?;
-            let affected = diesel::sql_query(&payload.query)
-                .execute(&mut conn)
-                .map_err(|e| sanitized_error("botdatabase::execute_query::mutation", &e))?;
+            let outcome = diesel::sql_query(&payload.query).execute(&mut conn);
+            let duration = start.elapsed().as_millis();
+            let affected = match outcome {
+                Ok(affected) => affected,
+                Err(error) => {
+                    record_query_history(
+                        &headers,
+                        bot_id,
+                        &payload.query,
+                        true,
+                        None,
+                        duration,
+                        Some("Mutation failed"),
+                    );
+                    return Err(sanitized_error("botdatabase::execute_query::mutation", &error));
+                }
+            };
+            record_query_history(
+                &headers,
+                bot_id,
+                &payload.query,
+                true,
+                Some(i64::try_from(affected).unwrap_or(i64::MAX)),
+                duration,
+                None,
+            );
 
             Ok(Json(QueryResult {
                 columns: Vec::new(),
                 rows: Vec::new(),
-                row_count: affected as i64,
+                row_count: i64::try_from(affected).unwrap_or(i64::MAX),
                 is_mutation: true,
-                duration_ms: start.elapsed().as_millis(),
+                duration_ms: duration,
             }))
         }
         sql_policy::StatementKind::Read => {
@@ -332,14 +355,37 @@ pub async fn execute_query(
 
             let duration = start.elapsed().as_millis();
             match pg_result {
-                Ok((columns, rows)) => Ok(Json(QueryResult {
-                    row_count: rows.len() as i64,
-                    columns,
-                    rows,
-                    is_mutation: false,
-                    duration_ms: duration,
-                })),
-                Err(e) => Err(read_failure_response(&e)),
+                Ok((columns, rows)) => {
+                    let row_count = i64::try_from(rows.len()).unwrap_or(i64::MAX);
+                    record_query_history(
+                        &headers,
+                        bot_id,
+                        &payload.query,
+                        false,
+                        Some(row_count),
+                        duration,
+                        None,
+                    );
+                    Ok(Json(QueryResult {
+                        row_count,
+                        columns,
+                        rows,
+                        is_mutation: false,
+                        duration_ms: duration,
+                    }))
+                }
+                Err(e) => {
+                    record_query_history(
+                        &headers,
+                        bot_id,
+                        &payload.query,
+                        false,
+                        None,
+                        duration,
+                        Some("Read query failed"),
+                    );
+                    Err(read_failure_response(&e))
+                }
             }
         }
     }

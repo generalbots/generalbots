@@ -18,10 +18,11 @@
     }
 
     function notify(message) {
+        var title = t('db-database', 'Database');
         if (window.GBToasts && window.GBToasts.show) {
-            window.GBToasts.show('Database', message, 'error');
+            window.GBToasts.show(title, message, 'error');
         } else if (window.GBModal && window.GBModal.alert) {
-            window.GBModal.alert(message, 'Database');
+            window.GBModal.alert(message, title);
         }
     }
 

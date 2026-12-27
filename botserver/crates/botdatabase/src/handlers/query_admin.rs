@@ -9,7 +9,8 @@
 
 use super::*;
 use botsecurity_auth::rbac_middleware::is_admin_group_name;
-use botsecurity_core::verified_jwt::{bearer_token, verify_saas_jwt, VerifiedJwt};
+use botsecurity_core::scope::credential_token;
+use botsecurity_core::verified_jwt::{verify_saas_jwt, VerifiedJwt};
 
 /// The administrator role name the rest of the API uses.
 const ADMIN_ROLE: &str = "admin";
@@ -20,24 +21,51 @@ const ADMIN_ROLE: &str = "admin";
 /// and therefore no token: its local owner is the only principal, the same rule
 /// the RBAC middleware applies (`AccessDecisionResult::allow("no_security
 /// product: single-user install")`). Every other deployment needs a verified
-/// administrator token.
+/// administrator credential, carried either by `Authorization: Bearer` or by
+/// the HttpOnly `gb-access-token` cookie. Opaque suite session tokens are
+/// resolved through the shared session cache (roles first, then the RBAC
+/// tables), matching the middleware's route decision.
 pub(super) fn require_database_admin(
     headers: &HeaderMap,
 ) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
     if single_user_install() {
         return Ok(());
     }
-    let token = bearer_token(headers)
+    let token = credential_token(headers)
         .ok_or_else(|| unauthorized("A signed-in administrator session is required to run SQL"))?;
-    let claims = verify_saas_jwt(token).map_err(|reason| {
-        log::debug!("database runner token refused: {reason}");
-        unauthorized("A verified administrator session is required to run SQL")
-    })?;
 
-    if claims_are_admin(&claims) {
-        return Ok(());
+    match verify_saas_jwt(&token) {
+        Ok(claims) => {
+            if claims_are_admin(&claims) {
+                return Ok(());
+            }
+            return Err(forbidden("The administrator role is required to run SQL"));
+        }
+        Err(reason) => {
+            log::debug!("database runner token is not a signed JWT: {reason}");
+        }
     }
-    Err(forbidden("The administrator role is required to run SQL"))
+
+    if let Some(entry) = botsecurity_core::lookup_session_cache(&token) {
+        if roles_are_admin(&entry.roles) {
+            return Ok(());
+        }
+        let user_id = uuid::Uuid::parse_str(&entry.user_id)
+            .unwrap_or_else(|_| stable_user_uuid(&entry.user_id));
+        if rbac_says_admin_identity(user_id, Some(entry.email.as_str())) {
+            return Ok(());
+        }
+        return Err(forbidden("The administrator role is required to run SQL"));
+    }
+
+    Err(unauthorized("A verified administrator session is required to run SQL"))
+}
+
+/// Whether a role list contains the exact administrator role.
+fn roles_are_admin(roles: &[String]) -> bool {
+    roles
+        .iter()
+        .any(|role| role.trim().eq_ignore_ascii_case(ADMIN_ROLE))
 }
 
 /// Whether this process serves the single-user desktop profile. Always `false`
@@ -56,7 +84,7 @@ fn single_user_install() -> bool {
 /// database lookup.
 fn claims_are_admin(claims: &VerifiedJwt) -> bool {
     if !claims.roles.is_empty() {
-        return claims.roles.iter().any(|role| role == ADMIN_ROLE);
+        return roles_are_admin(&claims.roles);
     }
     rbac_says_admin(claims)
 }
@@ -68,6 +96,10 @@ fn claims_are_admin(claims: &VerifiedJwt) -> bool {
 /// created under a different id derivation (same rule as `resolve_user_role`).
 /// A database failure answers "not admin" — the gate fails closed.
 fn rbac_says_admin(claims: &VerifiedJwt) -> bool {
+    rbac_says_admin_identity(stable_user_uuid(&claims.sub), claims.email.as_deref())
+}
+
+fn rbac_says_admin_identity(user_id: uuid::Uuid, email: Option<&str>) -> bool {
     let pool = match db::pool() {
         Ok(pool) => pool,
         Err((_, message)) => {
@@ -98,8 +130,8 @@ fn rbac_says_admin(claims: &VerifiedJwt) -> bool {
                                  WHERE lower(u.email) = lower($2) AND u.is_active = true \
                                  LIMIT 1))",
     )
-    .bind::<diesel::sql_types::Uuid, _>(stable_user_uuid(&claims.sub))
-    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(claims.email.as_deref())
+    .bind::<diesel::sql_types::Uuid, _>(user_id)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(email)
     .load(&mut conn)
     {
         Ok(rows) => rows,
@@ -113,7 +145,7 @@ fn rbac_says_admin(claims: &VerifiedJwt) -> bool {
 }
 
 /// Maps a verified `sub` to the stable user UUID the RBAC tables use.
-fn stable_user_uuid(sub: &str) -> uuid::Uuid {
+pub(super) fn stable_user_uuid(sub: &str) -> uuid::Uuid {
     let sub = sub.trim();
     match uuid::Uuid::parse_str(sub) {
         Ok(id) => id,
