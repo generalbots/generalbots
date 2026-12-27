@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="/suite/identity/fonts.css" />
   <link rel="stylesheet" href="/cloud/css/cloud-fragments.css?v=1" />
   <link rel="stylesheet" href="/cloud/css/auth-shell.css?v=1" />
+  <link rel="stylesheet" href="/js/pair-device.css?v=1" />
   <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/suite/assets/icons/apple-touch-icon.png">
@@ -56,6 +57,23 @@
       </div>
       <button type="submit" class="btn" id="login-btn" data-i18n="login-submit">Sign In</button>
     </form>
+
+    <div class="pair-device-toggle-row">
+      <button type="button" class="auth-link-btn" id="pair-device-toggle" data-i18n="login-pair-toggle" aria-expanded="false" aria-controls="pair-device-panel">Sign in with a device code</button>
+    </div>
+
+    <div id="pair-device-panel" class="pair-device-panel" hidden>
+      <h2 class="pair-device-title" data-i18n="login-pair-title">Sign in with a device</h2>
+      <p class="form-help" data-i18n="login-pair-help">Scan the QR code shown on your signed-in device or enter the pairing code from Settings → Security.</p>
+      <form id="pair-device-form" method="post" action="/login" onsubmit="return onPairDeviceSubmit(event)" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="pair-device-code" data-i18n="login-pair-code-label">Pairing code</label>
+          <input id="pair-device-code" class="form-input pair-device-code" type="text" name="code" placeholder="XXXX-XXXX-XXXX" data-i18n-placeholder="login-pair-code-placeholder" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+        </div>
+        <button type="submit" class="btn" id="pair-device-submit" data-i18n="login-pair-submit">Pair this device</button>
+      </form>
+      <div id="pair-device-status" class="pair-device-status" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+    </div>
 
     <div class="alt"><span data-i18n="login-no-account">Don't have an account?</span> <a href="/signup" data-i18n="login-create-account-link">Create a free account</a></div>
   </div>
@@ -96,6 +114,7 @@ window.CLOUD_CONFIG = {
 <script src="/js/i18n-switcher.js"></script>
 <script src="/js/sso-handoff.js"></script>
 <script src="/js/cloud-auth.js"></script>
+<script src="/js/pair-device.js"></script>
 <script>
 (async function(){if(location.hostname!=='localhost'&&location.hostname!=='127.0.0.1')return;
 if(sessionStorage.getItem('gb-signed-out')==='true')return;

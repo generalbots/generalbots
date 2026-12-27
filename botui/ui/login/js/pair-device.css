@@ -1,0 +1,82 @@
+/* #4638 — device pairing panel on the login page. Tokens only. */
+.pair-device-toggle-row {
+  width: 100%;
+  text-align: center;
+  margin-top: var(--id-space-2);
+}
+
+.auth-link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--id-ink);
+  font: inherit;
+  font-size: var(--id-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.auth-link-btn:focus-visible {
+  box-shadow: var(--id-focus);
+  border-radius: var(--id-radius-sm);
+  outline: none;
+}
+
+.pair-device-panel {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-3);
+  margin-top: var(--id-space-4);
+  padding-top: var(--id-space-4);
+  border-top: var(--id-stroke) solid var(--id-line);
+}
+
+.pair-device-title {
+  font-size: var(--id-text-lg);
+  font-weight: 700;
+  text-align: center;
+  margin: 0;
+}
+
+.pair-device-panel .form-group {
+  width: 100%;
+  margin-bottom: var(--id-space-2);
+}
+
+.pair-device-panel .form-help {
+  text-align: center;
+  line-height: 1.4;
+}
+
+.pair-device-status {
+  width: 100%;
+  padding: var(--id-space-2) var(--id-space-3);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-fill);
+  color: var(--id-text);
+  font-size: var(--id-text-sm);
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.pair-device-status[data-kind="error"] {
+  background: var(--id-danger-soft);
+  border-color: var(--id-danger-line);
+  color: var(--id-danger-text);
+}
+
+.pair-device-status[data-kind="ok"] {
+  background: var(--id-success-soft);
+  border-color: var(--id-success-line);
+  color: var(--id-success-text);
+}
+
+.pair-device-code {
+  font-family: var(--id-font-mono);
+  font-size: var(--id-text-xl);
+  letter-spacing: 0.08em;
+}

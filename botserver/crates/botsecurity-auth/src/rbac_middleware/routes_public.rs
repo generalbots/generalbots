@@ -58,12 +58,21 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         // Auth routes - login must be anonymous
         RoutePermission::new("/api/auth", "GET", "").with_anonymous(true),
         RoutePermission::new("/api/auth/login", "POST", "").with_anonymous(true),
+        // #4638 — login device pairing claim consumes a short-lived code from
+        // an already signed-in page; start/status stay authenticated.
+        RoutePermission::new("/api/auth/pair/claim", "POST", "").with_anonymous(true),
         RoutePermission::new("/api/cloud/auth/login", "POST", "").with_anonymous(true),
         RoutePermission::new("/api/cloud/auth/signup", "POST", "").with_anonymous(true),
         // #4591 — login provider discovery is anonymous read-only and returns
         // only enabled, usable providers. Admin writes below keep the handler
         // platform-admin gate.
         RoutePermission::new("/api/cloud/auth/providers", "GET", "").with_anonymous(true),
+        // #4593 — Cloud OIDC login start/callback are browser navigations with
+        // no session yet; the handlers verify signed state/nonce/PKCE/claims.
+        RoutePermission::new("/api/cloud/auth/oauth/:provider/start", "GET", "")
+            .with_anonymous(true),
+        RoutePermission::new("/api/cloud/auth/oauth/:provider/callback", "GET", "")
+            .with_anonymous(true),
         // #4227 — public storefront reads and browser-bound signup selection.
         // Reads expose only active opted-in sellers and published offers; the
         // selection writes create no account/customer/auth state.
@@ -338,6 +347,27 @@ mod tests {
                 .is_allowed(),
             "discovery must stay read-only"
         );
+        for path in [
+            "/api/cloud/auth/oauth/google/start",
+            "/api/cloud/auth/oauth/google/callback",
+            "/api/cloud/auth/oauth/microsoft/start",
+            "/api/cloud/auth/oauth/microsoft/callback",
+        ] {
+            assert!(
+                manager
+                    .check_route_access(path, "GET", &anonymous)
+                    .await
+                    .is_allowed(),
+                "GET {path} must be public OIDC navigation"
+            );
+            assert!(
+                !manager
+                    .check_route_access(path, "POST", &anonymous)
+                    .await
+                    .is_allowed(),
+                "POST {path} must stay authenticated"
+            );
+        }
 
         let routes = anonymous_routes();
         for (method, path) in [

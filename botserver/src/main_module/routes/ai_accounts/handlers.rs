@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::{Extension, Json};
 use botcore::shared::state::AppState;
 use serde_json::{json, Value};
@@ -21,16 +21,13 @@ use crate::security::auth_api::types::AuthenticatedUser;
 pub async fn list(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
 ) -> Json<Value> {
     let mut accounts = ai_accounts::list_accounts(&state.conn, user.user_id);
     if !crate::llm::free_relay::is_connected(user.user_id) {
-        if let Some(code) = super::free::active_pairing_code(user.user_id) {
-            for account in accounts.iter_mut() {
-                if account.get("provider").and_then(Value::as_str) == Some(ai_accounts::FREE) {
-                    if let Some(fields) = account.as_object_mut() {
-                        fields.insert("pairing_code".into(), json!(code));
-                    }
-                }
+        for account in accounts.iter_mut() {
+            if account.get("provider").and_then(Value::as_str) == Some(ai_accounts::FREE) {
+                super::free::attach_pairing(account, user.user_id, &headers);
             }
         }
     }
@@ -56,6 +53,7 @@ pub async fn connect(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     request_locale: botcore::i18n::RequestLocale,
+    headers: HeaderMap,
     Path(provider): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     let locale = request_locale.locale();
@@ -66,7 +64,7 @@ pub async fn connect(
         ai_accounts::CHATGPT_PLAN => connect_chatgpt(&state, user.user_id).await,
         ai_accounts::CODEX_CLI => connect_codex(locale, &state, user.user_id).await,
         ai_accounts::ANTIGRAVITY => connect_antigravity(locale, &state, user.user_id).await,
-        ai_accounts::FREE => connect_free(&state, user.user_id),
+        ai_accounts::FREE => super::free::connect_free(locale, &state, user.user_id, &headers),
         _ => Err(err(
             locale,
             StatusCode::BAD_REQUEST,
@@ -81,45 +79,12 @@ async fn connect_chatgpt(state: &Arc<AppState>, user_id: Uuid) -> Result<Json<Va
         .map_err(|(code, message)| err_upstream(code, &message))
 }
 
-fn connect_free(state: &Arc<AppState>, user_id: Uuid) -> Result<Json<Value>, ApiError> {
-    if crate::llm::free_relay::is_connected(user_id) {
-        let info = crate::llm::free_relay::info(user_id).unwrap_or_default();
-        if let Err(error) = ai_accounts::mark_linked(
-            &state.conn,
-            user_id,
-            ai_accounts::FREE,
-            info.email.as_deref(),
-            info.plan.as_deref().or(Some("free")),
-            None,
-            None,
-        ) {
-            log::warn!("free connect: mark_linked failed: {error}");
-        }
-        Ok(Json(json!({
-            "provider": ai_accounts::FREE,
-            "state": "linked",
-            "status": "linked",
-            "plan": info.plan,
-            "account_email": info.email,
-            "message": "The free AI router is connected through the General Bots browser extension."
-        })))
-    } else {
-        let code = super::free::create_pairing_code(user_id);
-        Ok(Json(json!({
-            "provider": ai_accounts::FREE,
-            "state": "waiting",
-            "status": "connecting",
-            "pairing_code": code,
-            "message": "Enter this pairing code in the General Bots browser extension → Free AI Router."
-        })))
-    }
-}
-
 /// POST /api/ai-accounts/:provider/reconnect
 pub async fn reconnect(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     request_locale: botcore::i18n::RequestLocale,
+    headers: HeaderMap,
     Path(provider): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     // Reconnect is the same flow; the provider decides whether an existing
@@ -128,6 +93,7 @@ pub async fn reconnect(
         State(state),
         Extension(user),
         request_locale,
+        headers,
         Path(provider),
     )
     .await
@@ -138,6 +104,7 @@ pub async fn status(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     request_locale: botcore::i18n::RequestLocale,
+    headers: HeaderMap,
     Path(provider): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     let locale = request_locale.locale();
@@ -339,11 +306,6 @@ pub async fn status(
             .unwrap_or_else(|| json!({"provider": ai_accounts::FREE, "status": "unlinked"}));
         if let Some(fields) = account.as_object_mut() {
             fields.insert("online".into(), json!(connected));
-            if !connected {
-                if let Some(code) = super::free::active_pairing_code(user.user_id) {
-                    fields.insert("pairing_code".into(), json!(code));
-                }
-            }
             if connected {
                 if let Some(email) = info.email {
                     fields.insert("account_email".into(), json!(email));
@@ -352,6 +314,9 @@ pub async fn status(
                     fields.insert("plan".into(), json!(plan));
                 }
             }
+        }
+        if !connected {
+            super::free::attach_pairing(&mut account, user.user_id, &headers);
         }
         return Ok(Json(json!({
             "account": account,

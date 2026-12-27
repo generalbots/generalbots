@@ -26,6 +26,19 @@ Auth provides secure authentication for General Bots Suite. Manage user login, r
 | **MFA** | Multi-factor authentication |
 | **Remember Me** | Persistent session option |
 | **Social Login** | Google, Microsoft, GitHub |
+| **Device pairing** | QR code or short code generated from an already signed-in page (`Settings → Security`), redeemed on the login page; sets the HttpOnly `gb-access-token` cookie without typing a password |
+| **Free AI browser pairing** | QR code or pairing code generated from `Settings → AI accounts` and entered in the General Bots browser extension (`Free AI Router`) |
+
+### Device pairing (#4638)
+
+A signed-in page creates a ten-minute, single-use code bound to its account and
+purpose (`login` or `free-ai`). The signed-in page receives the formatted code,
+the verification URL and a local SVG QR code; no external QR service is used.
+Redeeming a login code on another device consumes it and sets the HttpOnly
+session cookie. The login page reads `?pair=<code>` (auto-claiming login
+pairing) or `?pair=<code>&purpose=free-ai` (showing the code to enter in the
+browser extension). Creating a new code invalidates the caller's previous code
+for the same purpose.
 
 ### Register
 
@@ -99,6 +112,9 @@ Auth provides secure authentication for General Bots Suite. Manage user login, r
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/api/auth/login` | POST | User login |
+| `/api/auth/pair/start` | POST | Generate a login pairing code/QR for the signed-in caller |
+| `/api/auth/pair/status` | GET | Read the caller's active login pairing code |
+| `/api/auth/pair/claim` | POST | Redeem a login pairing code and set the HttpOnly session cookie |
 | `/api/auth/logout` | POST | User logout |
 | `/api/auth/register` | POST | Create account |
 | `/api/auth/forgot-password` | POST | Request password reset |

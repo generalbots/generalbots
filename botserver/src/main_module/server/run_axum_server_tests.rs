@@ -216,9 +216,24 @@ mod csrf_exemption_tests {
             "/forms/contact",
             "/caldav/principal",
             "/api/ai-accounts/free/pair",
+            "/api/auth/pair/claim",
         ] {
             assert!(manager.is_exempt_path(path), "{path} must stay exempt");
         }
+    }
+
+    /// #4638 — login device pairing claim is a credential-entry POST: exempt
+    /// from the double-submit header but still fenced to the same origin.
+    #[test]
+    fn login_pair_claim_is_same_origin_exempt() {
+        let manager = production_manager();
+        assert!(manager.is_exempt_path("/api/auth/pair/claim"));
+        assert!(manager
+            .config()
+            .origin_check_paths
+            .iter()
+            .any(|path| path == "/api/auth/pair/claim"));
+        assert!(!manager.is_exempt_path("/api/auth/pair/start"));
     }
 
     #[test]

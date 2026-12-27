@@ -459,6 +459,8 @@ mod bucket_tests {
         auth("/api/cloud/auth/login");
         auth("/api/cloud/auth/refresh");
         auth("/api/cloud/auth/providers");
+        auth("/api/cloud/auth/oauth/google/start");
+        auth("/api/cloud/auth/oauth/microsoft/callback");
         let signup = rate_limit_bucket(&Method::POST, "/api/cloud/auth/signup");
         assert!(signup == RateLimitBucket::Signup, "signup");
         let other = rate_limit_bucket(&Method::GET, "/api/products/items");
