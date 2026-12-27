@@ -31,6 +31,32 @@ fn unknown_and_outage_verdicts_never_verify() {
 }
 
 #[test]
+fn provider_outage_and_unknown_reviews_block_verification_with_positive_checks() {
+    for model in [
+        ModelReviewOutcome::Rejected,
+        ModelReviewOutcome::Inconclusive,
+        ModelReviewOutcome::Timeout,
+        ModelReviewOutcome::ProviderError,
+        ModelReviewOutcome::Malformed,
+    ] {
+        let report = evaluate_verification(
+            VerificationCheck::passed("entry", "entry is present"),
+            false,
+            None,
+            VerificationCheck::passed("readiness", "preview answered HTTP 200"),
+            model,
+        );
+        assert!(!report.verified(), "model outcome {model:?} cannot pass");
+        assert_eq!(
+            report.check("model_review").map(|check| check.outcome),
+            Some(model.outcome()),
+            "model outcome {model:?} must remain visible in the report"
+        );
+        assert!(!report.failure_reason().is_empty());
+    }
+}
+
+#[test]
 fn verification_prioritizes_executed_checks_over_model_prose() {
     let entry = VerificationCheck::passed("entry", "Node entry 'index.js' is present.");
     let readiness = VerificationCheck::passed("readiness", "preview answered HTTP 200");
