@@ -58,7 +58,7 @@ pub async fn migrate_legacy(
 }
 
 /// POST /api/bots/:bot_id/integration-connections/credentials/rollback
-pub fn rollback(
+pub async fn rollback(
     State(state): State<Arc<IntegrationState>>,
     user: AuthenticatedUser,
     Path(bot_id): Path<String>,
