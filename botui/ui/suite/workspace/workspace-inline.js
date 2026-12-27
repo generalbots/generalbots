@@ -218,6 +218,36 @@
         });
     }
 
+    // #4542 — show the user's role-visible, enabled app shortcuts while no
+    // Workspace page is selected. The launcher registry remains authoritative
+    // for preview/admin visibility, so this list cannot reveal hidden apps.
+    function renderWorkspacePinnedApps() {
+        var section = document.getElementById("workspace-pinned-apps-section");
+        var grid = document.getElementById("workspace-pinned-apps-grid");
+        var launcher = window.GBSidebarApps;
+        if (!section || !grid || !launcher || typeof launcher.railApps !== "function" ||
+            typeof window.openDeepLink !== "function") return;
+
+        var pinnedIds = ["xrm", "people", "campaigns", "products", "tasks", "project", "plan", "docs", "research", "mail", "calendar", "settings"];
+        var preferences = window.GBLauncherAppsPrefs;
+        var visible = launcher.railApps().filter(function (app) {
+            return pinnedIds.indexOf(app.id) !== -1 && !app.unavailable_reason &&
+                (!preferences || preferences.isEnabled(app.id));
+        });
+        grid.innerHTML = "";
+        section.hidden = visible.length === 0;
+        visible.forEach(function (app) {
+            var button = document.createElement("button");
+            button.type = "button";
+            button.className = "btn-secondary workspace-pinned-app";
+            button.textContent = app.title || app.id;
+            button.addEventListener("click", function () {
+                window.openDeepLink(app.id, {});
+            });
+            grid.appendChild(button);
+        });
+    }
+
     function setEditorBusy(busy) {
         var content = document.getElementById("page-content");
         var title = document.getElementById("page-title");
@@ -371,6 +401,7 @@
     });
 
     function initWorkspace() {
+        renderWorkspacePinnedApps();
         var title = document.getElementById("page-title");
         if (title) {
             title.addEventListener("blur", function () {

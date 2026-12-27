@@ -210,6 +210,10 @@
             <div class="empty-state-icon" aria-hidden="true" data-icon="note" data-icon-size="40"></div>
             <h2 data-i18n="workspace-empty-title">Select a page or create a new one</h2>
             <p data-i18n="workspace-empty-hint">Your workspace pages will appear in the sidebar</p>
+            <section class="workspace-pinned-apps" id="workspace-pinned-apps-section" aria-labelledby="workspace-pinned-apps-title" hidden>
+                <h3 id="workspace-pinned-apps-title" data-i18n="workspace-home-pinned-apps">Pinned apps</h3>
+                <div class="workspace-pinned-apps-grid" id="workspace-pinned-apps-grid" role="group" aria-labelledby="workspace-pinned-apps-title"></div>
+            </section>
             <button
                 class="btn-primary"
                 hx-post="/api/ui/workspaces/current/pages"

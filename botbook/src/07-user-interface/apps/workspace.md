@@ -18,6 +18,8 @@ Workspace is the Notion-style page editor and knowledge base module in General B
 
 Create and organize pages in a hierarchical structure.
 
+When no page is selected, Workspace shows shortcuts for enabled apps that the current user can see. Admin-only and unavailable apps stay out of that list.
+
 | Action | Description |
 |--------|-------------|
 | **Create Page** | Start new document with title |

@@ -166,6 +166,7 @@ workspace-title = 작업공간
 workspace-search-pages = 페이지 검색...
 workspace-recent = 최근
 workspace-favorites = 즐겨찾기
+workspace-home-pinned-apps = 고정된 앱
 workspace-pages = 페이지
 workspace-templates = 템플릿
 workspace-trash = 휴지통

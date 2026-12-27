@@ -166,6 +166,7 @@ workspace-title = Рабочее пространство
 workspace-search-pages = Поиск страниц...
 workspace-recent = Последние
 workspace-favorites = Любимые
+workspace-home-pinned-apps = Закреплённые приложения
 workspace-pages = Стр.
 workspace-templates = Типовые формы
 workspace-trash = Мусор
