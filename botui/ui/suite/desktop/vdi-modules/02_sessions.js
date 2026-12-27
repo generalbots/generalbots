@@ -10,7 +10,11 @@ var RECONNECT_LIMIT = 5;
 var RECONNECT_BASE_MS = 1000;
 
 function t(key, fallback, params) {
-    return typeof window.gbT === "function" ? window.gbT(key, fallback, params || {}) : fallback;
+    var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params || {}) : fallback;
+    if (!params || typeof params !== "object") return text;
+    return String(text == null ? "" : text).replace(/\{\s*\$?([A-Za-z_][A-Za-z0-9_]*)\s*\}/g, function (match, name) {
+        return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match;
+    });
 }
 function updateSessionBadge() {
     var badge = document.getElementById("session-count");
@@ -59,7 +63,7 @@ async function startSession(host, port, protocol, password, displayName) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
         });
-        if (!reg.ok) throw new Error("registration failed");
+        if (!reg.ok) throw new Error("HTTP " + reg.status);
         var regData = await reg.json();
         var sessionId = (regData.data && regData.data.id) || (regData.data && regData.data.connection_id) || regData.id;
         if (!sessionId) throw new Error("no session id returned");
