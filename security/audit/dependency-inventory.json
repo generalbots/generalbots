@@ -81,6 +81,25 @@
       "notes": "Resolves botserver, botui, botapp, botlib, botschema, bottest, workspace crates and path vendored office crates."
     },
     {
+      "path": "3rdparty/alterion-mpp-parser/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "vendored",
+      "product": "vendored",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": ["cargo-deny", "osv-rust"],
+      "update_policy": "excluded",
+      "rationale": "Vendored Apache-2.0 alterion-mpp-parser 0.2.0 for the evaluated MPP14 candidate writer; local fixes are documented in VENDORED.md and it is resolved by root Cargo.lock.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4266",
+      "consumers": [
+        "Cargo.toml",
+        "Cargo.lock",
+        ".github/workflows/security.yml",
+        ".forgejo/workflows/security.yml"
+      ],
+      "resolved_by": "Cargo.lock"
+    },
+    {
       "path": "3rdparty/docx-rs/Cargo.toml",
       "ecosystem": "cargo",
       "kind": "manifest",

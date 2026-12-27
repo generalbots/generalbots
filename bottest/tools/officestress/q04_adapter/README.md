@@ -21,8 +21,7 @@ Each app is driven in-process through its public library surface:
 After the timed save, each adapter reopens the saved bytes from a fresh library
 reader (`convert_docx_to_html` + semantic parse, `import_spreadsheet_bytes`,
 `load_pptx`) and fails nonzero if the deterministic edit or decoded model is
-missing. The reopen validation runs outside `save_latency_ms` and does not add
-an eighth field to the seven-field sample contract.
+missing. The reopen validation runs outside `save_latency_ms` and does not add an eighth field to the seven-field sample contract.
 Timings are wall-clock milliseconds from `Instant`, rounded to 0.000001 ms.
 The first-viewport and edit-latency phases warm up once and then time batches of
 repeated deterministic operations spanning at least 5 ms, reporting the average
