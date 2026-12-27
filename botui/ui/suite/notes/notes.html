@@ -26,6 +26,7 @@
             <span class="notes-count" id="notesCount" role="status" aria-live="polite" aria-atomic="true">0 notes</span>
             <span class="notes-groups-status" id="notesGroupsStatus" role="status" aria-live="polite" aria-atomic="true" hidden></span>
             <span class="notes-add-status" id="notesAddStatus" role="status" aria-live="polite" aria-atomic="true"></span>
+            <span class="notes-add-status" id="notesSyncStatus" role="status" aria-live="polite" aria-atomic="true" hidden></span>
             <span class="notes-reminder-status" id="notesReminderStatus" role="status" aria-live="polite" aria-atomic="true" hidden></span>
             <span class="notes-undo-status" id="notesUndoStatus" role="status" aria-live="polite" aria-atomic="true" hidden></span>
         </div>
@@ -62,17 +63,20 @@
     <script src="/suite/js/gb-states.js?v=1"></script>
     <!-- #3038 — per-note sharing uses the shared collab ACL dialog. -->
     <script src="/suite/js/collab-share.js"></script>
-    <script src="/suite/notes/notes.js?v=7"></script>
-    <script src="/suite/notes/modules/19_pin.js?v=1"></script>
+    <script src="/suite/notes/notes.js?v=8"></script>
+    <script src="/suite/notes/modules/09_sync.js?v=1"></script>
+    <script src="/suite/notes/modules/09_legacy.js?v=1"></script>
+    <script src="/suite/notes/modules/19_pin.js?v=2"></script>
     <script src="/suite/notes/modules/11_render.js?v=4"></script>
     <script src="/suite/notes/modules/16_placement.js?v=2"></script>
-    <script src="/suite/notes/modules/18_groups.js?v=1"></script>
+    <script src="/suite/notes/modules/18_groups.js?v=2"></script>
+    <script src="/suite/notes/modules/18a_groups_sync.js?v=1"></script>
     <script src="/suite/notes/modules/18b_group_editor.js?v=1"></script>
-    <script src="/suite/notes/modules/10_view.js?v=3"></script>
+    <script src="/suite/notes/modules/10_view.js?v=4"></script>
     <script src="/suite/notes/modules/12_actions.js?v=2"></script>
-    <script src="/suite/notes/modules/14_reminders.js?v=1"></script>
-    <script src="/suite/notes/modules/14b_reminder_editor.js?v=1"></script>
-    <script src="/suite/notes/modules/15_status.js?v=2"></script>
+    <script src="/suite/notes/modules/14_reminders.js?v=2"></script>
+    <script src="/suite/notes/modules/14b_reminder_editor.js?v=2"></script>
+    <script src="/suite/notes/modules/15_status.js?v=3"></script>
     <script src="/suite/notes/modules/17_pending.js?v=1"></script>
     <script src="/suite/notes/modules/20_arrange.js?v=5"></script>
     <script src="/suite/notes/modules/30_recover.js?v=2"></script>

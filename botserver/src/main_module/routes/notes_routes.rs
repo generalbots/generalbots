@@ -1,24 +1,23 @@
-//! Sticky notes (#3038).
+//! Sticky notes (#3038, #4660).
 //!
-//! Notes were stored only in `localStorage`, so a note could never be seen by
-//! a colleague and nothing survived a browser profile change. They now live in
-//! `app_notes` (owner + branch-agnostic owner id) and are shared through the
-//! same `resource_permissions` grants the rest of the suite uses
-//! (`resource_type = "note"`): `viewer`/`commenter` can read, `editor` can
-//! write, and only the owner may delete.
+//! PostgreSQL is the source of truth for note content (shared through
+//! `resource_permissions` with `resource_type = "note"`), per-user groups,
+//! reminders, pins and board view preferences. A viewer/commenter can read a
+//! shared note; only the owner or an editor can change content or personal
+//! note state, and only the owner can delete. Updates carry an optimistic
+//! version/updated_at token and stale writes return `409` with the current row.
 //!
-//! Raw SQL keeps this module independent of the Diesel schema crate; the table
-//! is created by migration `6.9.7-app-notes`.
+//! Raw SQL keeps this module independent of the Diesel schema crate; tables
+//! are created by migrations `6.9.7-app-notes` and `7.0.3-app-notes-state`.
 
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
     response::Json,
-    routing::{get, patch},
+    routing::{get, patch, post},
     Extension, Router,
 };
 use diesel::prelude::*;
-use diesel::sql_types::{Bool, Double, Integer, Nullable, Text};
+use diesel::sql_types::{Integer, Nullable, Text, Timestamptz};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -27,187 +26,26 @@ use uuid::Uuid;
 use crate::security::auth::AuthenticatedUser;
 use botcore::shared::state::AppState;
 
-type NoteError = (StatusCode, Json<Value>);
+mod access;
+mod groups;
+mod legacy;
+mod legacy_support;
+mod model;
+mod personal;
+#[cfg(test)]
+mod tests;
 
-#[derive(QueryableByName)]
-struct NoteRow {
-    #[diesel(sql_type = Text)]
-    id: String,
-    #[diesel(sql_type = Text)]
-    owner_id: String,
-    #[diesel(sql_type = Text)]
-    body: String,
-    #[diesel(sql_type = Text)]
-    color: String,
-    #[diesel(sql_type = Nullable<Integer>)]
-    pos_x: Option<i32>,
-    #[diesel(sql_type = Nullable<Integer>)]
-    pos_y: Option<i32>,
-    #[diesel(sql_type = Double)]
-    ts: f64,
-    #[diesel(sql_type = Bool)]
-    mine: bool,
-    #[diesel(sql_type = Nullable<Text>)]
-    role: Option<String>,
-}
+use access::*;
+use model::*;
 
-#[derive(QueryableByName)]
-struct CreatedRow {
-    #[diesel(sql_type = Text)]
-    id: String,
-    #[diesel(sql_type = Double)]
-    ts: f64,
-}
-
-#[derive(QueryableByName)]
-struct OwnerRow {
-    #[diesel(sql_type = Text)]
-    owner_id: String,
-}
-
-#[derive(QueryableByName)]
-struct RoleRow {
-    #[diesel(sql_type = Text)]
-    role: String,
-}
-
-struct Caller {
-    key: String,
-    email: String,
-    uuid: String,
-}
-
-fn caller(user: &AuthenticatedUser) -> Option<Caller> {
-    let email = user.email.clone().unwrap_or_else(Default::default);
-    let uuid = if user.user_id.is_nil() {
-        String::new()
-    } else {
-        user.user_id.to_string()
-    };
-    if uuid.is_empty() && (email.trim().is_empty() || email == "session-user") {
-        return None;
-    }
-    let key = if email.trim().is_empty() || email == "session-user" {
-        uuid.clone()
-    } else {
-        email.clone()
-    };
-    Some(Caller { key, email, uuid })
-}
-
-fn unauthorized() -> NoteError {
-    (
-        StatusCode::UNAUTHORIZED,
-        Json(json!({ "error": "Authentication required", "code": "notes_unauthenticated" })),
-    )
-}
-
-fn db_error(e: impl std::fmt::Display) -> NoteError {
-    botlog::safe_error!("notes: database error: {e}");
-    (
-        StatusCode::INTERNAL_SERVER_ERROR,
-        Json(json!({ "error": "Could not complete the notes request" })),
-    )
-}
-
-fn forbidden() -> NoteError {
-    (
-        StatusCode::FORBIDDEN,
-        Json(json!({
-            "error": "This note does not allow this action",
-            "code": "notes_acl_denied",
-            "reason": "insufficient-role",
-        })),
-    )
-}
-
-/// Reads the caller's grant role for a note. `None` when the note does not
-/// exist or the caller has no grant.
-fn grant_role(conn: &mut PgConnection, note_id: &str, who: &Caller) -> Option<String> {
-    diesel::sql_query(
-        "SELECT role FROM resource_permissions \
-         WHERE resource_type = 'note' AND resource_id = $1 \
-           AND lower(btrim(grantee_type)) = 'user' \
-           AND (lower(btrim(grantee_id)) = lower(btrim($2)) \
-                OR lower(btrim(grantee_id)) = lower(btrim($3))) \
-         LIMIT 1",
-    )
-    .bind::<Text, _>(note_id)
-    .bind::<Text, _>(&who.email)
-    .bind::<Text, _>(&who.uuid)
-    .load::<RoleRow>(conn)
-    .ok()
-    .and_then(|mut rows| rows.pop())
-    .map(|row| row.role.trim().to_ascii_lowercase())
-}
-
-fn is_owner(note_owner: &str, who: &Caller) -> bool {
-    note_owner.eq_ignore_ascii_case(&who.key)
-        || (!who.email.is_empty() && note_owner.eq_ignore_ascii_case(&who.email))
-        || (!who.uuid.is_empty() && note_owner.eq_ignore_ascii_case(&who.uuid))
-}
-
-/// `app_notes.id` is a uuid column: every path-parameter lookup must bind a
-/// real uuid or PostgreSQL answers "operator does not exist: uuid = text".
-fn note_uuid(note_id: &str) -> Result<Uuid, NoteError> {
-    Uuid::parse_str(note_id).map_err(|_| {
-        (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": "Note not found", "code": "notes_not_found" })),
-        )
-    })
-}
-
-/// `GET /api/notes` — the caller's notes plus every note shared with them.
+/// `GET /api/notes` — caller notes, shared notes plus personal state.
 pub async fn list_notes(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
 ) -> Result<Json<Value>, NoteError> {
     let who = caller(&user).ok_or_else(unauthorized)?;
     let mut conn = state.conn.get().map_err(db_error)?;
-    let rows = diesel::sql_query(
-        "SELECT n.id::text AS id, n.owner_id, n.body, n.color, n.pos_x, n.pos_y, \
-                (extract(epoch FROM n.created_at) * 1000)::double precision AS ts, \
-                (lower(n.owner_id) = lower($1) OR lower(n.owner_id) = lower($2)) AS mine, \
-                g.role AS role \
-         FROM app_notes n \
-         LEFT JOIN resource_permissions g \
-           ON g.resource_type = 'note' AND g.resource_id = n.id::text \
-          AND lower(btrim(g.grantee_type)) = 'user' \
-          AND (lower(btrim(g.grantee_id)) = lower(btrim($1)) \
-               OR lower(btrim(g.grantee_id)) = lower(btrim($2))) \
-         WHERE lower(n.owner_id) = lower($1) OR lower(n.owner_id) = lower($2) \
-            OR g.role IS NOT NULL \
-         ORDER BY n.updated_at DESC \
-         LIMIT 200",
-    )
-    .bind::<Text, _>(&who.key)
-    .bind::<Text, _>(&who.uuid)
-    .load::<NoteRow>(&mut conn)
-    .map_err(db_error)?;
-
-    let notes: Vec<Value> = rows
-        .into_iter()
-        .map(|row| {
-            let role = row
-                .role
-                .map(|stored| stored.trim().to_ascii_lowercase())
-                .unwrap_or_else(|| "owner".to_string());
-            json!({
-                "id": row.id,
-                "owner_id": row.owner_id,
-                "text": row.body,
-                "color": row.color,
-                "x": row.pos_x,
-                "y": row.pos_y,
-                "ts": row.ts,
-                "mine": row.mine || role == "owner",
-                "role": role,
-            })
-        })
-        .collect();
-
-    Ok(Json(json!({ "notes": notes })))
+    Ok(Json(notes_payload(&mut conn, &who)?))
 }
 
 #[derive(Debug, Deserialize)]
@@ -218,6 +56,7 @@ pub struct CreateNoteBody {
     pub color: String,
     pub x: Option<i32>,
     pub y: Option<i32>,
+    pub client_key: Option<String>,
 }
 
 /// `POST /api/notes` — create a note owned by the caller.
@@ -227,35 +66,52 @@ pub async fn create_note(
     Json(body): Json<CreateNoteBody>,
 ) -> Result<Json<Value>, NoteError> {
     let who = caller(&user).ok_or_else(unauthorized)?;
+    let client_key = clean_client_key(body.client_key.as_deref())?;
     let color = if body.color.trim().is_empty() {
         "#fef3c7".to_string()
     } else {
-        body.color
+        body.color.trim().to_string()
     };
     let mut conn = state.conn.get().map_err(db_error)?;
-    let created = diesel::sql_query(
-        "INSERT INTO app_notes (owner_id, owner_name, body, color, pos_x, pos_y) \
-         VALUES ($1, $2, $3, $4, $5, $6) \
-         RETURNING id::text AS id, (extract(epoch FROM created_at) * 1000)::double precision AS ts",
+    let inserted = diesel::sql_query(
+        "INSERT INTO app_notes \
+            (owner_id, owner_name, body, color, pos_x, pos_y, client_key) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7) \
+         ON CONFLICT (owner_id, client_key) WHERE client_key IS NOT NULL \
+         DO NOTHING RETURNING id::text AS id",
     )
     .bind::<Text, _>(&who.key)
-    .bind::<Text, _>(who.email.clone())
+    .bind::<Text, _>(&who.email)
     .bind::<Text, _>(&body.text)
-    .bind::<Text, _>(color)
+    .bind::<Text, _>(&color)
     .bind::<Nullable<Integer>, _>(body.x)
     .bind::<Nullable<Integer>, _>(body.y)
-    .load::<CreatedRow>(&mut conn)
-    .map_err(db_error)?
-    .pop()
-    .ok_or_else(|| db_error("insert returned no row"))?;
+    .bind::<Nullable<Text>, _>(client_key.clone())
+    .load::<IdRow>(&mut conn)
+    .map_err(db_error)?;
 
-    Ok(Json(json!({
-        "id": created.id,
-        "ts": created.ts,
-        "text": body.text,
-        "role": "owner",
-        "mine": true,
-    })))
+    let (note_pk, deduplicated) = match inserted.into_iter().next() {
+        Some(row) => (Uuid::parse_str(&row.id).map_err(db_error)?, false),
+        None => {
+            let existing_key = client_key.clone().ok_or_else(|| db_error("insert returned no row"))?;
+            let existing = diesel::sql_query(
+                "SELECT id::text AS id FROM app_notes \
+                 WHERE owner_id = $1 AND client_key = $2 LIMIT 1",
+            )
+            .bind::<Text, _>(&who.key)
+            .bind::<Text, _>(&existing_key)
+            .load::<IdRow>(&mut conn)
+            .map_err(db_error)?;
+            let row = existing.into_iter().next().ok_or_else(|| db_error("duplicate note missing"))?;
+            (Uuid::parse_str(&row.id).map_err(db_error)?, true)
+        }
+    };
+    let mut note = load_note_json(&mut conn, note_pk, &who)?;
+    if let Some(object) = note.as_object_mut() {
+        object.insert("ok".to_string(), json!(true));
+        object.insert("deduplicated".to_string(), json!(deduplicated));
+    }
+    Ok(Json(note))
 }
 
 #[derive(Debug, Deserialize)]
@@ -264,9 +120,25 @@ pub struct UpdateNoteBody {
     pub color: Option<String>,
     pub x: Option<i32>,
     pub y: Option<i32>,
+    #[serde(alias = "version")]
+    pub expected_version: Option<i64>,
+    pub expected_updated_at: Option<String>,
 }
 
-/// `PATCH /api/notes/:id` — owner or editor grant only.
+fn conflict_current(
+    conn: &mut PgConnection,
+    note_pk: Uuid,
+    who: &Caller,
+) -> Result<NoteError, NoteError> {
+    let current = load_note_for_caller(conn, note_pk, who)?.unwrap_or(Value::Null);
+    Ok(conflict(
+        "notes_conflict",
+        "Note changed on the server",
+        current,
+    ))
+}
+
+/// `PATCH /api/notes/:id` — owner or editor grant only, versioned.
 pub async fn update_note(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
@@ -274,41 +146,97 @@ pub async fn update_note(
     Json(body): Json<UpdateNoteBody>,
 ) -> Result<Json<Value>, NoteError> {
     let who = caller(&user).ok_or_else(unauthorized)?;
-    let mut conn = state.conn.get().map_err(db_error)?;
     let note_pk = note_uuid(&note_id)?;
-    let owner = diesel::sql_query("SELECT owner_id FROM app_notes WHERE id = $1")
-        .bind::<diesel::sql_types::Uuid, _>(note_pk)
-        .load::<OwnerRow>(&mut conn)
-        .map_err(db_error)?
-        .pop()
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(json!({ "error": "Note not found", "code": "notes_not_found" })),
+    let mut conn = state.conn.get().map_err(db_error)?;
+    let meta = require_meta(&mut conn, note_pk)?;
+    require_write(&mut conn, &meta, &who)?;
+
+    let expected_at = match body.expected_updated_at.as_deref() {
+        Some(raw) => Some(parse_rfc3339(raw).ok_or_else(|| {
+            bad_request(
+                "notes_invalid_timestamp",
+                "expected_updated_at must be an ISO-8601 timestamp",
             )
-        })?;
-    if !is_owner(&owner.owner_id, &who) {
-        let role = grant_role(&mut conn, &note_id, &who);
-        if !matches!(role.as_deref(), Some("editor" | "owner")) {
-            return Err(forbidden());
+        })?),
+        None => None,
+    };
+    if let Some(expected) = body.expected_version {
+        if expected != meta.version {
+            return Err(conflict_current(&mut conn, note_pk, &who)?);
         }
     }
-    diesel::sql_query(
-        "UPDATE app_notes SET \
-           body = COALESCE($2, body), color = COALESCE($3, color), \
-           pos_x = COALESCE($4, pos_x), pos_y = COALESCE($5, pos_y), \
-           updated_at = NOW() \
-         WHERE id = $1",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(note_pk)
-    .bind::<Nullable<Text>, _>(body.text)
-    .bind::<Nullable<Text>, _>(body.color)
-    .bind::<Nullable<Integer>, _>(body.x)
-    .bind::<Nullable<Integer>, _>(body.y)
-    .execute(&mut conn)
-    .map_err(db_error)?;
+    if let Some(expected) = expected_at.as_ref() {
+        if expected != &meta.updated_at {
+            return Err(conflict_current(&mut conn, note_pk, &who)?);
+        }
+    }
 
-    Ok(Json(json!({ "ok": true })))
+    let updated = if let Some(expected) = body.expected_version {
+        diesel::sql_query(
+            "UPDATE app_notes SET body = COALESCE($2, body), \
+                color = COALESCE($3, color), pos_x = COALESCE($4, pos_x), \
+                pos_y = COALESCE($5, pos_y), version = version + 1, \
+                updated_at = NOW() \
+             WHERE id = $1 AND version = $6 RETURNING updated_at",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(note_pk)
+        .bind::<Nullable<Text>, _>(body.text.clone())
+        .bind::<Nullable<Text>, _>(body.color.clone())
+        .bind::<Nullable<Integer>, _>(body.x)
+        .bind::<Nullable<Integer>, _>(body.y)
+        .bind::<diesel::sql_types::BigInt, _>(expected)
+        .load::<TimestampRow>(&mut conn)
+        .map_err(db_error)?
+        .into_iter()
+        .next()
+        .is_some()
+    } else if let Some(expected) = expected_at {
+        diesel::sql_query(
+            "UPDATE app_notes SET body = COALESCE($2, body), \
+                color = COALESCE($3, color), pos_x = COALESCE($4, pos_x), \
+                pos_y = COALESCE($5, pos_y), version = version + 1, \
+                updated_at = NOW() \
+             WHERE id = $1 AND updated_at = $6 RETURNING updated_at",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(note_pk)
+        .bind::<Nullable<Text>, _>(body.text.clone())
+        .bind::<Nullable<Text>, _>(body.color.clone())
+        .bind::<Nullable<Integer>, _>(body.x)
+        .bind::<Nullable<Integer>, _>(body.y)
+        .bind::<Timestamptz, _>(expected)
+        .load::<TimestampRow>(&mut conn)
+        .map_err(db_error)?
+        .into_iter()
+        .next()
+        .is_some()
+    } else {
+        let changed = diesel::sql_query(
+            "UPDATE app_notes SET body = COALESCE($2, body), \
+                color = COALESCE($3, color), pos_x = COALESCE($4, pos_x), \
+                pos_y = COALESCE($5, pos_y), version = version + 1, \
+                updated_at = NOW() WHERE id = $1",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(note_pk)
+        .bind::<Nullable<Text>, _>(body.text.clone())
+        .bind::<Nullable<Text>, _>(body.color.clone())
+        .bind::<Nullable<Integer>, _>(body.x)
+        .bind::<Nullable<Integer>, _>(body.y)
+        .execute(&mut conn)
+        .map_err(db_error)?;
+        changed > 0
+    };
+    if !updated {
+        return Err(conflict_current(&mut conn, note_pk, &who)?);
+    }
+    let note = load_note_json(&mut conn, note_pk, &who)?;
+    let version = note.get("version").cloned().unwrap_or(Value::Null);
+    let updated_at = note.get("updated_at").cloned().unwrap_or(Value::Null);
+    Ok(Json(json!({
+        "ok": true,
+        "note": note,
+        "version": version,
+        "updated_at": updated_at,
+    })))
 }
 
 /// `DELETE /api/notes/:id` — owner only.
@@ -318,20 +246,10 @@ pub async fn delete_note(
     Path(note_id): Path<String>,
 ) -> Result<Json<Value>, NoteError> {
     let who = caller(&user).ok_or_else(unauthorized)?;
-    let mut conn = state.conn.get().map_err(db_error)?;
     let note_pk = note_uuid(&note_id)?;
-    let owner = diesel::sql_query("SELECT owner_id FROM app_notes WHERE id = $1")
-        .bind::<diesel::sql_types::Uuid, _>(note_pk)
-        .load::<OwnerRow>(&mut conn)
-        .map_err(db_error)?
-        .pop()
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(json!({ "error": "Note not found", "code": "notes_not_found" })),
-            )
-        })?;
-    if !is_owner(&owner.owner_id, &who) {
+    let mut conn = state.conn.get().map_err(db_error)?;
+    let meta = require_meta(&mut conn, note_pk)?;
+    if !is_owner(&meta.owner_id, &who) {
         return Err(forbidden());
     }
     diesel::sql_query("DELETE FROM app_notes WHERE id = $1")
@@ -344,5 +262,45 @@ pub async fn delete_note(
 pub fn configure_notes_routes() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/notes", get(list_notes).post(create_note))
+        .route(
+            "/api/notes/groups",
+            get(groups::list_groups_handler).post(groups::create_group),
+        )
+        .route(
+            "/api/notes/groups/:id",
+            patch(groups::update_group)
+                .put(groups::update_group)
+                .delete(groups::delete_group),
+        )
+        .route(
+            "/api/notes/preferences",
+            get(groups::get_preferences)
+                .patch(groups::update_preferences)
+                .put(groups::put_preferences)
+                .post(groups::put_preferences),
+        )
+        .route("/api/notes/reminders", get(personal::list_reminders))
+        .route("/api/notes/import", post(legacy::import_legacy))
+        .route("/api/notes/migrate", post(legacy::import_legacy))
         .route("/api/notes/:id", patch(update_note).delete(delete_note))
+        .route(
+            "/api/notes/:id/reminder",
+            post(personal::update_reminder)
+                .patch(personal::update_reminder)
+                .delete(personal::delete_reminder),
+        )
+        .route(
+            "/api/notes/:id/pin",
+            post(personal::update_pin)
+                .patch(personal::update_pin)
+                .put(personal::update_pin)
+                .delete(personal::delete_pin),
+        )
+        .route(
+            "/api/notes/:id/group",
+            post(personal::assign_group)
+                .patch(personal::assign_group)
+                .put(personal::assign_group)
+                .delete(personal::unassign_group),
+        )
 }

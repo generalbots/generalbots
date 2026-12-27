@@ -119,8 +119,8 @@
     });
     var limits = document.createElement("p");
     limits.className = "note-reminder-limits";
-    limits.textContent = t("notes-reminder-limits",
-      "Reminders stay in this browser and appear when you return to Sticky Notes.");
+    limits.textContent = t("notes-reminder-server-limits",
+      "Reminders follow your account and stay in sync across browsers.");
     panel.appendChild(limits);
     card.appendChild(panel);
     if (typeof input.focus === "function") input.focus();
