@@ -43,7 +43,7 @@ names the remaining UI limits honestly.
 | Capability | Status | Notes |
 |---|---|---|
 | Add key result | Available | Title, metric type, start/target, unit, weight and due date; `POST /api/goals/objectives/:id/key-results`. |
-| Check in | Available | The modal reads `GET /api/goals/key-results/:id/check-in` and posts the value; human check-ins keep `source=manual`. |
+| Check in | Available | The modal reads `GET /api/goals/key-results/:id/check-in` and posts the value; human check-ins keep `source=manual`. The keyboard shortcut distinguishes a failed key-result lookup from a successful empty result. |
 | Check-in history | Available | `GET /api/goals/key-results/:id/history` plus the recent-check-ins panel. |
 | Live metric source | Available | A read-only SQL source (`PUT …/source`, `POST …/refresh`) updates `current_value`; the source and an AutoTask are mutually exclusive per key result. |
 | Grade results (0–1) | Available | `GET/PUT /api/goals/objectives/:id/grade`, `GET /api/goals/key-results/:id/grade`; pace-derived suggestion with a validated manual override. |
