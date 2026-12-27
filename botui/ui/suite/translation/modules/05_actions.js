@@ -4,6 +4,7 @@
   if (!A) return;
   var api = A.api;
   var render = A.render;
+  var detectSequence = 0;
 
   function fail(error) {
     var message = A.t("translation-error-generic");
@@ -190,6 +191,7 @@
   function detectLanguage() {
     var text = value("trText");
     var host = document.getElementById("trDetected");
+    var sequence = ++detectSequence;
     if (!text.trim()) {
       if (host) host.textContent = "";
       return;
@@ -197,6 +199,7 @@
     api
       .detect(text)
       .then(function (data) {
+        if (sequence !== detectSequence || value("trText") !== text) return;
         A.state.detected = data;
         if (host) {
           host.textContent =
@@ -207,7 +210,9 @@
         var select = document.getElementById("trSourceLang");
         if (select && data.language && data.language !== "und") select.value = data.language;
       })
-      .catch(fail);
+      .catch(function (error) {
+        if (sequence === detectSequence && value("trText") === text) fail(error);
+      });
   }
 
   function createGlossary() {

@@ -18,7 +18,7 @@ previous approved version untouched.
 | Capability | Detail |
 |---|---|
 | **New draft** | Title, source text, source and target language, strategy, mode and glossaries |
-| **Detect language** | Calls the detection route and fills the source language with its confidence |
+| **Detect language** | Calls the detection route and fills the source language with its confidence; a late response is ignored if the source text has changed or a newer detection has finished |
 | **Fast / Faithful** | Fast translates in one pass; Faithful enforces the selected glossary on every segment |
 | **Glossaries** | Create one from `source = target` lines and attach any number to a draft |
 | **Translate** | Segments the draft and translates pending segments, charging the caller's budget |
