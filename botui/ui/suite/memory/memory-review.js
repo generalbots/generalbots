@@ -140,7 +140,7 @@ function renderDetail() {
     const disabled = busy ? " disabled" : "";
     detail.innerHTML =
         '<header class="mem-detail-head">' +
-        '<span class="mem-kind-badge">' + memEsc(item.kind || "fact") + "</span>" +
+        '<span class="mem-kind-badge">' + memEsc(typeof memKindLabel === "function" ? memKindLabel(item.kind || "fact") : (item.kind || "fact")) + "</span>" +
         '<span class="mem-detail-meta">' + memEsc(item.source || "") + " · " +
         memEsc(memDate(item.updated_at || item.created_at)) + "</span>" +
         '<button type="button" class="mem-pin-btn' + (item.pinned ? " pinned" : "") +

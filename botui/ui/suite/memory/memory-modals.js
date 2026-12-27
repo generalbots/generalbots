@@ -90,11 +90,18 @@ function renderImportReport(report, isDryRun) {
     const updated = report.superseded ?? report.updated ?? 0;
     const skipped = report.skipped != null ? report.skipped : 0;
     const errors = Array.isArray(report.errors) ? report.errors : [];
-    let html = "<strong>" + (isDryRun ? "Dry run complete — nothing was written." : "Import complete.") + "</strong>";
-    html += '<ul><li>Created: ' + created + "</li><li>Updated: " + updated +
-        "</li><li>Skipped: " + skipped + "</li></ul>";
+    const title = isDryRun
+        ? memT("memory-import-dry-run-complete", "Dry run complete — nothing was written.")
+        : memT("memory-import-complete", "Import complete.");
+    let html = "<strong>" + memEsc(title) + "</strong>";
+    html += '<ul><li>' + memEsc(memT("memory-import-created", "Created: {count}", { count: created })) +
+        "</li><li>" + memEsc(memT("memory-import-updated", "Updated: {count}", { count: updated })) +
+        "</li><li>" + memEsc(memT("memory-import-skipped", "Skipped: {count}", { count: skipped })) +
+        "</li></ul>";
     if (errors.length) {
-        html += '<div class="mem-report-error"><strong>Errors (' + errors.length + "):</strong><ul>" +
+        html += '<div class="mem-report-error"><strong>' +
+            memEsc(memT("memory-import-errors", "Errors ({count}):", { count: errors.length })) +
+            "</strong><ul>" +
             errors.slice(0, 10).map(e => "<li>" + memEsc(typeof e === "string" ? e : JSON.stringify(e)) + "</li>").join("") +
             "</ul></div>";
     }
