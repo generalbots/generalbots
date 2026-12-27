@@ -1,5 +1,5 @@
 use axum::http::StatusCode;
-use diesel::RunQueryDsl;
+use diesel::{PgConnection, RunQueryDsl};
 
 use crate::db;
 
@@ -12,8 +12,17 @@ use crate::db;
 /// no-ops once the migration table exists).
 pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
     let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    ensure_schema_with_conn(&mut conn)
+}
 
+/// Same reconciliation on a caller-owned connection, used by the sample
+/// fixture so it never needs a second pool connection while seeding.
+pub(crate) fn ensure_schema_with_conn(
+    conn: &mut PgConnection,
+) -> Result<(), (StatusCode, String)> {
     diesel::sql_query(
         "CREATE TABLE IF NOT EXISTS identity_kyc_workflows (
             id UUID PRIMARY KEY,
@@ -29,7 +38,7 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
             branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'
         )",
     )
-    .execute(&mut conn)
+    .execute(conn)
     .map_err(db::map_diesel_err)?;
     // Migration-owned table may already exist; add the columns this crate's
     // handlers query.
@@ -42,14 +51,14 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
          ADD COLUMN IF NOT EXISTS contact_id UUID,
          ADD COLUMN IF NOT EXISTS branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'",
     )
-    .execute(&mut conn)
+    .execute(conn)
     .map_err(db::map_diesel_err)?;
     // #3080 — a case is reachable from the XRM contact it belongs to.
     diesel::sql_query(
         "CREATE INDEX IF NOT EXISTS idx_identity_kyc_workflows_contact
              ON identity_kyc_workflows (contact_id)",
     )
-    .execute(&mut conn)
+    .execute(conn)
     .map_err(db::map_diesel_err)?;
     // #3080 — append-only decision trail (mirrors migration 6.9.13).
     diesel::sql_query(
@@ -65,13 +74,13 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
             decided_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )",
     )
-    .execute(&mut conn)
+    .execute(conn)
     .map_err(db::map_diesel_err)?;
     diesel::sql_query(
         "CREATE INDEX IF NOT EXISTS idx_identity_kyc_decisions_case
              ON identity_kyc_decisions (branch_id, case_id, decided_at)",
     )
-    .execute(&mut conn)
+    .execute(conn)
     .map_err(db::map_diesel_err)?;
 
     diesel::sql_query(
@@ -89,17 +98,22 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
             branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'
         )",
     )
-    .execute(&mut conn)
+    .execute(conn)
     .map_err(db::map_diesel_err)?;
     // Migration table may already exist; add this crate's display columns.
     diesel::sql_query(
         "ALTER TABLE identity_signatures ADD COLUMN IF NOT EXISTS signer_name TEXT NOT NULL DEFAULT '',
          ADD COLUMN IF NOT EXISTS signer_email TEXT NOT NULL DEFAULT '',
          ADD COLUMN IF NOT EXISTS status VARCHAR(30) NOT NULL DEFAULT 'pending',
+         ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
          ADD COLUMN IF NOT EXISTS branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'",
     )
-    .execute(&mut conn)
+    .execute(conn)
     .map_err(db::map_diesel_err)?;
+    // Pending requests have no signing time yet.
+    diesel::sql_query("ALTER TABLE identity_signatures ALTER COLUMN signed_at DROP NOT NULL")
+        .execute(conn)
+        .map_err(db::map_diesel_err)?;
 
     diesel::sql_query(
         "CREATE TABLE IF NOT EXISTS identity_certificates (
@@ -113,7 +127,7 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
             branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'
         )",
     )
-    .execute(&mut conn)
+    .execute(conn)
     .map_err(db::map_diesel_err)?;
     Ok(())
 }

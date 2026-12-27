@@ -73,7 +73,9 @@
     function identityCheck(caseRow) {
         var reasons = Array.isArray(caseRow.reasons) ? caseRow.reasons : [];
         var missing = reasons.indexOf('missing-legal-name') !== -1 ||
-            reasons.indexOf('missing-tax-id') !== -1;
+            reasons.indexOf('missing_legal_name') !== -1 ||
+            reasons.indexOf('missing-tax-id') !== -1 ||
+            reasons.indexOf('missing_tax_id') !== -1;
         return {
             key: 'identity',
             label: t('kyc-check-identity', 'Identity profile'),
@@ -86,9 +88,35 @@
         };
     }
 
+    function documentList(caseRow) {
+        var detail = Array.isArray(caseRow && caseRow.documents_detail)
+            ? caseRow.documents_detail : [];
+        if (detail.length) {
+            return detail.filter(function (doc) { return doc && String(doc.document_number || '').trim() !== ''; })
+                .map(function (doc) {
+                    var status = String(doc.status || '').toLowerCase();
+                    var state = status === 'verified' || status === 'valid' ? 'verified'
+                        : status === 'expired' ? 'expired'
+                        : status === 'missing' ? 'missing'
+                        : status === 'rejected' || status === 'failed' ? 'failed' : 'pending';
+                    return {
+                        label: String(doc.document_number),
+                        hintType: String(doc.document_type || 'other'),
+                        state: state,
+                        expiry: doc.expiry_date || null,
+                        raw: doc
+                    };
+                });
+        }
+        return (Array.isArray(caseRow && caseRow.documents) ? caseRow.documents : [])
+            .filter(function (name) { return String(name || '').trim() !== ''; })
+            .map(function (name) {
+                return { label: String(name), hintType: '', state: stepState(caseRow), raw: null };
+            });
+    }
+
     function documentChecks(caseRow, showEvidence) {
-        var docs = (Array.isArray(caseRow.documents) ? caseRow.documents : [])
-            .filter(function (name) { return String(name || '').trim() !== ''; });
+        var docs = documentList(caseRow);
         if (!docs.length) {
             return [{
                 key: 'documents',
@@ -99,18 +127,18 @@
                 required: true
             }];
         }
-        return docs.map(function (name, index) {
+        return docs.map(function (doc, index) {
+            var label = showEvidence ? doc.label : t('kyc-evidence-item', 'Evidence item {index}', { index: index + 1 });
+            if (showEvidence && doc.hintType) label += ' · ' + doc.hintType;
             return {
                 key: 'document-' + (index + 1),
-                label: showEvidence
-                    ? String(name)
-                    : t('kyc-evidence-item', 'Evidence item {index}', { index: index + 1 }),
+                label: label,
                 hint: showEvidence
                     ? t('kyc-check-documents-hint',
                         'Confirm every document belongs to this customer and is still valid.')
                     : t('kyc-check-document-restricted',
                         'Evidence is restricted for your role; confirm the checklist item without opening it.'),
-                state: stepState(caseRow),
+                state: doc.state,
                 required: true
             };
         });
@@ -190,18 +218,26 @@
     }
 
     function evidenceFor(caseRow, visible) {
-        var docs = (Array.isArray(caseRow && caseRow.documents) ? caseRow.documents : [])
-            .filter(function (name) { return String(name || '').trim() !== ''; });
+        var docs = documentList(caseRow);
         return {
             allowed: visible === true,
             count: docs.length,
-            items: visible === true ? docs.map(function (name, index) {
+            items: visible === true ? docs.map(function (doc, index) {
                 return {
                     reference: 'restricted://kyc/case/' + String(caseRow.id || '') + '/' + (index + 1),
-                    name: String(name)
+                    name: doc.label,
+                    state: doc.state,
+                    expiry: doc.expiry,
+                    image: doc.raw && doc.raw.image_url ? String(doc.raw.image_url) : null
                 };
             }) : []
         };
+    }
+
+    function flagSummary(caseRow) {
+        if (!caseRow || !caseRow.flagged) return '';
+        return t('kyc-mvp-flag-reason', 'Flag reason') + ': ' +
+            String(caseRow.flag_reason || t('kyc-mvp-flagged-badge', 'Flagged'));
     }
 
     function riskSummary(caseRow) {
@@ -226,6 +262,7 @@
         stateMark: stateMark,
         checksFor: checksFor,
         evidenceFor: evidenceFor,
-        riskSummary: riskSummary
+        riskSummary: riskSummary,
+        flagSummary: flagSummary
     };
 })(window);

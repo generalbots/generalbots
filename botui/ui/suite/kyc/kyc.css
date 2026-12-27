@@ -226,6 +226,15 @@
 }
 
 .kyc-container .kyc-signature-review[hidden] { display: none; }
+.kyc-panel-toolbar { margin-bottom: 12px; padding: 14px 16px; border: 1px solid var(--id-line); border-radius: var(--id-radius-control); background: var(--id-surface-solid); box-shadow: var(--id-shadow-card); }
+.kyc-panel-toolbar h3 { font-size: var(--id-text-sm); font-weight: 600; margin: 0; }
+.kyc-evidence-item[data-step-state="verified"] { border-color: var(--id-success-line); }
+.kyc-evidence-item[data-step-state="expired"],
+.kyc-evidence-item[data-step-state="missing"],
+.kyc-evidence-item[data-step-state="failed"] { border-color: var(--id-danger-line); }
+.kyc-evidence-link { color: var(--id-accent-text); font-size: var(--text-2xs); font-weight: 600; text-decoration: underline; }
+.kyc-modal form.kyc-modal-body { margin: 0; }
+.kyc-modal-overlay .kyc-form-group input[type="date"] { min-height: 44px; }
 .kyc-table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
 .kyc-table-scroll:focus-visible { outline: 2px solid var(--id-accent); outline-offset: -2px; }
 .kyc-table-scroll th { white-space: nowrap; }

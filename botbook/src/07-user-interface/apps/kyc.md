@@ -18,10 +18,12 @@ KYC is the identity verification module of General Bots Suite. Manage customer v
 
 Submit and track identity verifications:
 
-- **Submit** — Start a new verification for a customer
-- **Track** — Monitor verification progress in real time
-- **Review** — Approve or reject submitted documents
-- **Re-Request** — Ask for additional documents if needed
+- **Submit** — **New verification** (or shortcut `N`) opens the profile form, creates or reuses the legal profile, opens a pending case and can attach the first document with its type, number and expiry.
+- **Track** — Monitor verification progress in real time from the branch-scoped case list.
+- **Review** — Open a case, inspect its structured documents, liveness score and decision history, then approve, reject or flag it.
+- **Add document** — Attach or refresh a document on an open case; an expired date becomes `expired`, while a reviewer can mark it `verified` or `missing`.
+- **Re-Request** — Add a document marked `missing` to ask for the missing evidence.
+- **Flag** — Record an explicit reason without closing the case; the flag stays visible until a later approve/reject decision.
 
 **Verification Statuses:**
 
@@ -39,12 +41,13 @@ Submit and track identity verifications:
 The Verifications panel groups the review queue by state and by queue age. Selecting a case opens a review detail beside the queue with a checklist built from the case facts:
 
 - **Identity profile** — whether the legal name and tax id are present.
-- **Document evidence** — one row per document on file, with its state and the requirement to confirm that it belongs to this customer.
+- **Document evidence** — one row per document on file with its own state (verified/valid, pending, expired, missing or failed), expiry date and optional sample-evidence link; the document rows drive the checklist instead of the case status alone.
+- **Liveness score** — the latest face quality score shows beside the case summary so the reviewer sees the stored liveness signal.
 - **Risk signals** — one row per stored reason code behind the risk score.
 - **Liveness challenge** — an outstanding challenge when the case is in `liveness_required`.
 - **Decision readiness** — the explicit point at which a decision may be recorded.
 
-Each row shows its state (verified, pending, needs attention, missing, failed or expired) and a short guidance line. A reviewer must confirm every required row before **Approve** is enabled; **Reject** still requires a reason. A closed case is shown read-only.
+Each row shows its state (verified, pending, needs attention, missing, failed or expired) and a short guidance line. A reviewer must confirm every required row before **Approve** is enabled; **Reject** still requires a reason and **Flag** requires a flag reason. A closed case is shown read-only. Flagging keeps the case open, records the actor/reason in the decision history, and shows a **Flagged** badge until the next decision.
 
 ### Loading and empty states
 
@@ -68,10 +71,10 @@ Evidence is separated from the review card. A reviewer whose role can view evide
 
 Request and manage electronic signatures:
 
-- **Request** — Send a signature request to a customer or partner
-- **Sign** — Provide your electronic signature on documents
-- **Status** — Track who has signed and who is pending
-- **Templates** — Use predefined signature templates
+- **Request** — **New signature request** (shortcut `S`) creates a branch-scoped pending request for a document; when no existing document is chosen, a document row is created for the request.
+- **Sign** — Draw on the pad or use keyboard strokes, review the exact document revision and confirm before submitting. Signing stores the stroke image, marks the request `signed`, verifies its document and appends a signed-document hash record. Repeating the action is idempotent.
+- **Decline** — Decline an open request; a signed request cannot be declined.
+- **Status** — Track who has signed and who is pending; signing actions appear only for pending requests.
 
 **Signature Statuses:**
 
@@ -88,10 +91,11 @@ Request and manage electronic signatures:
 
 Issue and verify digital certificates:
 
-- **Issue** — Generate certificates for verified customers
-- **Verify** — Validate an existing certificate by ID
-- **Revoke** — Revoke a compromised or invalid certificate
-- **Expiry Tracking** — Monitor certificate expiration dates
+- **Issue** — **Issue certificate** (shortcut `C`) creates a branch-scoped certificate for a subject with an issuer, serial and bounded validity window (1–3650 days).
+- **Verify** — Validate an existing certificate; the result reports valid or a localized reason (`expired`, `revoked`, `invalid`).
+- **Revoke** — Revoke a certificate after confirmation; the revoked state is shown on reload and can no longer verify as valid.
+- **Renew** — Extend a certificate with the existing renewal dialog.
+- **Expiry Tracking** — Cards show issued/valid-until dates and an expired/revoked badge.
 
 **Certificate Types:**
 
@@ -106,11 +110,20 @@ Issue and verify digital certificates:
 
 Secure document management for verification:
 
-- **Upload** — Accept documents via drag-and-drop or file picker
-- **Formats** — PDF, JPEG, PNG, TIFF
-- **Validation** — Automatic format and size checks
+- **Add document** — Reviewers add a branch-scoped document with type, number, expiry, state and optional evidence path from the review detail.
+- **Formats** — PDF, JPEG, PNG, TIFF (evidence paths are relative bot Drive keys or the shipped sample paths).
+- **Validation** — Expiry dates classify new documents as expired; states are validated against pending, verified, expired, missing, rejected and failed.
 - **Encryption** — TLS in transit; documents are not encrypted at rest by the platform
 - **Retention** — Configurable retention policies per document type
+
+### Sample fixture
+
+The sample tenant ships a deterministic KYC fixture (fixed UUID namespace, branch/bot scoped, `ON CONFLICT (id) DO NOTHING`):
+
+- **Two synthetic profiles** (`Sample Customer One`, `Sample Customer Two`) with workflows in `under_review` and `rejected`.
+- **Documents** with `verified`/valid, `expired` and `missing` states (`SAMPLE-ID-0001`, `SAMPLE-POA-0002`, `SAMPLE-AGREEMENT-0003`, `SAMPLE-SIGNATURE-0005`, `SAMPLE-SELFIE-0004`).
+- **Liveness scores** (`0.92`, `0.41`), one rejection decision with reason, one signed signature with a signed-document hash, one pending signature request, and one valid certificate (`GB-KYC-SAMPLE-0001`).
+- **Synthetic evidence files** under `/suite/kyc/samples/` (`sample-id-card.svg`, `sample-proof-of-address.svg`, `sample-selfie.svg`, `sample-agreement.svg`); no real PII, secrets, outbound sends or paid calls. Rerunning the seeder never duplicates rows.
 
 ### Status Tracking
 
@@ -127,12 +140,10 @@ End-to-end visibility on every request:
 
 | Shortcut | Action |
 |----------|--------|
-| `N` | New verification request |
-| `S` | Request signature |
-| `C` | Issue certificate |
-| `Escape` | Close modal |
-| `/` | Focus search |
-| `Ctrl+F` | Filter verification list |
+| `N` | Open the new verification request dialog |
+| `S` | Open the new signature request dialog |
+| `C` | Open the issue certificate dialog |
+| `Escape` | Close the open modal |
 
 ---
 
@@ -181,22 +192,28 @@ End-to-end visibility on every request:
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/api/kyc/verifications` | GET | List verification requests |
-| `/api/kyc/verifications` | POST | Create verification request |
-| `/api/kyc/verifications/:id` | GET | Get verification details |
-| `/api/kyc/verifications/:id/approve` | POST | Approve verification |
-| `/api/kyc/verifications/:id/reject` | POST | Reject verification |
-| `/api/kyc/verifications/:id/documents` | POST | Upload verification documents |
-| `/api/kyc/verifications/:id/timeline` | GET | Get verification timeline |
+| `/api/kyc/verifications` | POST | Create verification request/profile |
+| `/api/kyc/verifications/:id` | GET | Get verification details with documents |
+| `/api/kyc/verifications/:id` | PUT | Update verification status |
+| `/api/kyc/verifications/:id/verify` | POST | Approve verification (`confirmed: true`) |
+| `/api/kyc/verifications/:id/reject` | POST | Reject verification (`confirmed: true` + reason) |
+| `/api/kyc/verifications/:id/flag` | POST | Flag an open case with a reason |
+| `/api/kyc/verifications/:id/documents` | POST | Add or refresh a verification document |
+| `/api/kyc/verifications/:id/decisions` | GET | Decision history |
+| `/api/kyc/verifications/:id/timeline` | GET | Created, document and decision timeline |
+| `/api/kyc/contacts/:contact_id` | GET | Customer KYC pack from CRM |
+| `/api/kyc/contacts/:contact_id/request` | POST | Open a check from CRM |
 | `/api/kyc/signatures` | GET | List signature requests |
 | `/api/kyc/signatures` | POST | Create signature request |
 | `/api/kyc/signatures/:id` | GET | Get signature request details |
-| `/api/kyc/signatures/:id/sign` | POST | Submit signature |
+| `/api/kyc/signatures/:id/sign` | POST | Submit reviewed signature |
 | `/api/kyc/signatures/:id/decline` | POST | Decline signature request |
 | `/api/kyc/certificates` | GET | List certificates |
 | `/api/kyc/certificates` | POST | Issue new certificate |
 | `/api/kyc/certificates/:id` | GET | Get certificate details |
 | `/api/kyc/certificates/:id/verify` | POST | Verify a certificate |
 | `/api/kyc/certificates/:id/revoke` | POST | Revoke a certificate |
+| `/api/kyc/certificates/:id/renew` | POST | Renew a certificate |
 
 ---
 

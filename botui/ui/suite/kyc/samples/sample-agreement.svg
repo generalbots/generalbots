@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400" role="img" aria-label="Synthetic sample agreement document">
+  <rect width="640" height="400" rx="24" fill="#f4f6f9"/>
+  <rect x="24" y="24" width="592" height="352" rx="18" fill="#ffffff" stroke="#c9d2e0" stroke-width="2"/>
+  <text x="56" y="84" font-family="sans-serif" font-size="24" font-weight="700" fill="#182230">SAMPLE AGREEMENT</text>
+  <text x="56" y="122" font-family="sans-serif" font-size="16" fill="#526071">Synthetic fixture — signature capture sample</text>
+  <rect x="56" y="162" width="520" height="12" fill="#eef2f8"/>
+  <rect x="56" y="190" width="470" height="12" fill="#eef2f8"/>
+  <rect x="56" y="218" width="500" height="12" fill="#eef2f8"/>
+  <rect x="56" y="246" width="390" height="12" fill="#eef2f8"/>
+  <line x1="56" y1="328" x2="292" y2="328" stroke="#526071" stroke-width="2"/>
+  <text x="56" y="356" font-family="sans-serif" font-size="14" fill="#526071">Sample signature line — SAMPLE-AGREEMENT-0003</text>
+</svg>

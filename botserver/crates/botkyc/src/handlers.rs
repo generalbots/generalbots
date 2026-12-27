@@ -124,7 +124,7 @@ fn audit_actor_from_claim(claim: Option<String>) -> String {
 
 /// Resolves the reviewer identity from the request credentials only: verified
 /// JWT claims first, then the opaque suite session cache.
-fn audit_actor_from_request(headers: &HeaderMap) -> String {
+pub(crate) fn audit_actor_from_request(headers: &HeaderMap) -> String {
     let identity = botcore::shared::tenant::user_id_from_request(headers)
         .or_else(|| botcore::shared::tenant::email_from_request(headers));
     audit_actor_from_claim(identity)
