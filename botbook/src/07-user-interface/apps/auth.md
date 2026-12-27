@@ -50,6 +50,17 @@ for the same purpose.
 | **Organization** | Optional org invitation |
 | **Terms** | Accept terms of service |
 
+The signup form offers Free (1 bot, 1 user, 20 MB storage) and Private Server
+(quote request). A new signup creates only a resumable attempt and address
+reservation until the email address is verified; the Free plan is the default and
+fallback for organizations without an active or trialing contract.
+
+Standard trials are not self-service. Standard and trial aliases are rejected
+with `402 trial_requires_checkout`; a trial starts from a single-use voucher or a
+paid checkout, and the signup review marks any Standard trial offer as requiring
+a voucher or checkout instead of presenting a "Start trial" action
+(`botui/ui/login/js/signup-review.js`).
+
 ### Forgot Password
 
 | Step | Description |
