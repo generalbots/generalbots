@@ -55,7 +55,13 @@ tenant, allowed e-mail domains, redirect URI, version, secret_version,
 updated_by, updated_at). The client secret is write-only: it is stored only in
 Vault at `secret/gbo/cloud/auth-providers/{provider}` under `client_secret`,
 never stored in PostgreSQL, returned by the API, or written to audit logs.
-Responses expose `configured` and `secret_version` only.
+Responses expose `configured`, `secret_version`, the copyable `login_url`
+(`/api/cloud/auth/oauth/{provider}/start`) and `callback_path`
+(`/api/cloud/auth/oauth/{provider}/callback`) only. The Cloud portal screen at
+`/admin/authentication` (`botui/ui/cloud/admin.html`, Authentication →
+Identity providers) consumes this API for super-admin configuration; its
+provider list only renders normalized non-secret fields and the client secret
+input is write-only and cleared after save.
 
 Validation rejects blank client IDs/redirect URIs, non-http(s) or credential- or
 wildcard-bearing redirect URIs, `http` redirects outside loopback, invalid

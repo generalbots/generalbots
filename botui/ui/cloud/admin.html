@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en" data-i18n-document-title="cloud-auth-providers-document-title">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Identity providers — General Bots Cloud</title>
+  <script src="/cloud/js/cloud-shell.js"></script>
+  <script src="/cloud/js/cloud-shell-context.js"></script>
+  <script src="/cloud/js/cloud-shell-nav.js"></script>
+  <script src="/suite/js/vendor/htmx.min.js"></script>
+  <script src="/cloud/js/cloud-hx.js"></script>
+  <script src="/cloud/js/i18n-lite.js"></script>
+  <script src="/cloud/js/i18n-switcher.js"></script>
+  <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+  <link rel="stylesheet" href="/suite/css/identity-tokens.css" />
+  <link rel="stylesheet" href="/suite/identity/fonts.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/suite/assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/cloud/css/cloud-responsive.css?v=1">
+  <link rel="stylesheet" href="/cloud/css/cloud-fragments.css?v=1">
+  <link rel="stylesheet" href="/cloud/css/cloud-auth-providers.css?v=1">
+</head>
+<body class="mgmt-layout">
+  <main class="mgmt-main" id="app-root">
+    <div class="mgmt-topbar">
+      <span class="mgmt-page-title" data-i18n="cloud-auth-providers-nav-title">Authentication</span>
+      <div class="mgmt-topbar-actions">
+        <div class="theme-toggle cloud-theme-toggle" role="radiogroup" aria-label="Theme switcher" data-i18n-aria-label="cloud-auth-providers-theme-switcher">
+          <button type="button" data-theme="system" class="active" title="System theme" data-i18n-title="cloud-auth-providers-theme-system" aria-label="Use system theme" data-i18n-aria-label="cloud-auth-providers-theme-system">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          </button>
+          <button type="button" data-theme="light" title="Light theme" data-i18n-title="cloud-auth-providers-theme-light" aria-label="Use light theme" data-i18n-aria-label="cloud-auth-providers-theme-light">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
+          </button>
+          <button type="button" data-theme="dark" title="Dark theme" data-i18n-title="cloud-auth-providers-theme-dark" aria-label="Use dark theme" data-i18n-aria-label="cloud-auth-providers-theme-dark">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" focusable="false"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+          </button>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" id="auth-reload-btn" data-i18n="cloud-auth-providers-reload">Reload</button>
+      </div>
+    </div>
+
+    <section class="auth-admin" aria-labelledby="auth-admin-title">
+      <header class="auth-admin-head">
+        <p class="auth-eyebrow" data-i18n="cloud-auth-providers-eyebrow">Authentication</p>
+        <h1 id="auth-admin-title" data-i18n="cloud-auth-providers-title">Identity providers</h1>
+        <p class="auth-hint" data-i18n="cloud-auth-providers-subtitle">Configure Google and Microsoft sign-in for the General Bots login app. Client secrets are stored in Vault and never shown again.</p>
+      </header>
+
+      <p id="auth-status" class="auth-status" role="status" aria-live="polite"></p>
+      <p id="auth-denied" class="auth-hint" hidden data-i18n="cloud-auth-providers-superadmin-required">Platform superadmin access is required to manage sign-in providers.</p>
+
+      <div id="auth-admin-area" hidden>
+        <section class="auth-list-section" aria-labelledby="auth-list-title">
+          <h2 id="auth-list-title" data-i18n="cloud-auth-providers-list-title">Providers</h2>
+          <div id="provider-list" class="auth-provider-list" role="region" aria-label="Identity providers" data-i18n-aria-label="cloud-auth-providers-aria-provider-list"></div>
+        </section>
+
+        <form id="provider-form" class="auth-card auth-detail" aria-labelledby="auth-detail-title" novalidate>
+          <input type="hidden" id="auth-provider-id" value="google">
+          <input type="hidden" id="auth-expected-version" value="">
+          <div class="auth-detail-head">
+            <div>
+              <p class="auth-eyebrow" data-i18n="cloud-auth-providers-detail-eyebrow">Provider configuration</p>
+              <h2 id="auth-detail-title" tabindex="-1">Google</h2>
+            </div>
+            <span id="auth-detail-status" class="auth-badge auth-badge--not_configured">Not configured</span>
+          </div>
+
+          <div class="auth-field-row">
+            <div class="auth-field">
+              <label for="auth-client-id" data-i18n="cloud-auth-providers-client-id-label">Client ID</label>
+              <input id="auth-client-id" name="client_id" type="text" autocomplete="off" spellcheck="false" placeholder="OAuth client ID" data-i18n-placeholder="cloud-auth-providers-client-id-placeholder" required>
+            </div>
+            <div class="auth-field auth-checkbox-field">
+              <label class="auth-checkbox-label" for="auth-enabled">
+                <input id="auth-enabled" name="enabled" type="checkbox">
+                <span data-i18n="cloud-auth-providers-enabled-label">Provider enabled on the login page</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="auth-field">
+            <label for="auth-client-secret" data-i18n="cloud-auth-providers-secret-label">Client secret</label>
+            <div class="auth-inline-field">
+              <input id="auth-client-secret" name="client_secret" type="password" autocomplete="new-password" spellcheck="false" placeholder="Enter a new client secret" data-i18n-placeholder="cloud-auth-providers-secret-placeholder">
+              <button type="button" class="btn btn-outline" id="auth-secret-btn" data-i18n="cloud-auth-providers-save-secret">Save secret</button>
+            </div>
+            <p id="auth-secret-status" class="auth-field-note" role="status" aria-live="polite"></p>
+            <p class="auth-field-note" data-i18n="cloud-auth-providers-secret-write-only">Write-only. The existing secret is never loaded into this page.</p>
+          </div>
+
+          <div class="auth-field" id="auth-tenant-field" hidden>
+            <label for="auth-tenant" data-i18n="cloud-auth-providers-tenant-label">Microsoft tenant</label>
+            <input id="auth-tenant" name="microsoft_tenant" type="text" autocomplete="off" spellcheck="false" placeholder="common" value="common">
+            <p class="auth-field-note" data-i18n="cloud-auth-providers-tenant-help">Use common for multi-tenant accounts or a tenant UUID to restrict sign-in to one directory.</p>
+          </div>
+
+          <div class="auth-field">
+            <label for="auth-domains" data-i18n="cloud-auth-providers-domains-label">Allowed email domains</label>
+            <textarea id="auth-domains" name="allowed_email_domains" rows="2" autocomplete="off" spellcheck="false" placeholder="example.com, subsidiary.example.com" data-i18n-placeholder="cloud-auth-providers-domains-placeholder"></textarea>
+            <p class="auth-field-note" data-i18n="cloud-auth-providers-domains-help">Optional comma-separated bare domains. Leave empty to allow any verified email from the provider.</p>
+          </div>
+
+          <div class="auth-field">
+            <label for="auth-redirect-uri" data-i18n="cloud-auth-providers-redirect-label">Redirect URI</label>
+            <input id="auth-redirect-uri" name="redirect_uri" type="url" autocomplete="off" spellcheck="false" placeholder="https://login.example.com/api/cloud/auth/oauth/google/callback" data-i18n-placeholder="cloud-auth-providers-redirect-placeholder" required>
+            <p class="auth-field-note" data-i18n="cloud-auth-providers-redirect-hint">Register this exact callback URI in the provider console.</p>
+          </div>
+
+          <div class="auth-endpoints">
+            <div class="auth-endpoint">
+              <span class="auth-endpoint-label" data-i18n="cloud-auth-providers-login-url-label">Login button target</span>
+              <code id="auth-login-url" class="auth-code"></code>
+              <button type="button" class="auth-copy-btn" id="auth-copy-login" data-action="copy" data-copy-value="" data-i18n="cloud-auth-providers-copy">Copy</button>
+            </div>
+            <div class="auth-endpoint">
+              <span class="auth-endpoint-label" data-i18n="cloud-auth-providers-callback-url-label">Callback URL</span>
+              <code id="auth-callback-url" class="auth-code"></code>
+              <button type="button" class="auth-copy-btn" id="auth-copy-callback" data-action="copy" data-copy-value="" data-i18n="cloud-auth-providers-copy">Copy</button>
+            </div>
+            <p class="auth-field-note" data-i18n="cloud-auth-providers-login-url-help">The login page links enabled providers to this start URL.</p>
+          </div>
+
+          <div class="auth-actions">
+            <button type="submit" class="btn btn-primary" id="auth-save-btn" data-i18n="cloud-auth-providers-save">Save configuration</button>
+            <button type="button" class="btn btn-outline" id="auth-test-btn" data-i18n="cloud-auth-providers-test">Test connection</button>
+            <button type="button" class="btn btn-outline" id="auth-toggle-btn" hidden data-i18n="cloud-auth-providers-disable">Disable provider</button>
+            <button type="button" class="btn btn-ghost" id="auth-reset-btn" data-i18n="cloud-auth-providers-reset">Clear changes</button>
+          </div>
+
+          <div id="auth-test-result" class="auth-test-result" role="status" aria-live="polite" hidden></div>
+          <p class="auth-field-note" data-i18n="cloud-auth-providers-refresh-hint">Changes take effect on the login page the next time it loads.</p>
+        </form>
+
+        <details class="auth-card auth-help">
+          <summary data-i18n="cloud-auth-providers-help-title">Setup help</summary>
+          <div class="auth-help-section">
+            <h3 data-i18n="cloud-auth-providers-help-google-title">Google Cloud Console</h3>
+            <p data-i18n="cloud-auth-providers-help-google-body">Create an OAuth 2.0 Web application, add the callback URL above, and request the openid, email and profile scopes. Enable the Google identity provider here with its client ID and Vault-backed client secret.</p>
+          </div>
+          <div class="auth-help-section">
+            <h3 data-i18n="cloud-auth-providers-help-microsoft-title">Microsoft Entra ID</h3>
+            <p data-i18n="cloud-auth-providers-help-microsoft-body">Register a Web application in Microsoft Entra ID, add the callback URL above, and add the openid, email and profile delegated permissions. Choose common for multi-tenant or your tenant UUID for single-directory sign-in.</p>
+          </div>
+          <p class="auth-field-note" data-i18n="cloud-auth-providers-help-secret-note">Secrets are never returned by the API or rendered into the page; rotating a secret replaces the Vault entry immediately.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <script src="/cloud/js/gb-shared.js"></script>
+  <script src="/cloud/js/cloud-theme.js"></script>
+  <script src="/cloud/js/cloud-auth-providers-data.js?v=1"></script>
+  <script src="/cloud/js/cloud-auth-providers-render.js?v=1"></script>
+  <script src="/cloud/js/cloud-auth-providers-form.js?v=1"></script>
+  <script src="/cloud/js/cloud-auth-providers.js?v=1"></script>
+  <script src="/cloud/js/cloud.js?v=20260801-2"></script>
+</body>
+</html>

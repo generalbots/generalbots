@@ -40,6 +40,24 @@ pairing) or `?pair=<code>&purpose=free-ai` (showing the code to enter in the
 browser extension). Creating a new code invalidates the caller's previous code
 for the same purpose.
 
+### Cloud identity-provider administration (#4594)
+
+A platform super admin configures Google and Microsoft sign-in in the Cloud
+portal under **Authentication → Identity providers** (`/admin/authentication`,
+`botui/ui/cloud/admin.html`). The screen lists each provider's state (enabled,
+disabled, needs attention, not configured), last audit update, client ID,
+write-only client secret state and copyable login/callback URIs, and lets the
+admin save metadata, store or rotate the Vault-backed secret, run the bounded
+discovery test and enable or disable the provider. Non-admin users do not see
+the navigation entry and receive `403` from the `/api/cloud/admin/auth-providers`
+endpoints. The API never returns an existing secret; saving a new secret
+replaces the Vault entry immediately.
+
+The screen uses the shared identity tokens and light/dark/system appearance
+(`gb-theme` + the `gb-theme-pref` cookie) so Cloud, the Assistant shell and the
+login app stay visually aligned. Provider changes are picked up by the login
+page's public discovery endpoint the next time it loads.
+
 ### Register
 
 | Field | Description |
@@ -134,6 +152,12 @@ a voucher or checkout instead of presenting a "Start trial" action
 | `/api/auth/verify` | GET | Verify authentication |
 | `/api/auth/bootstrap` | POST | Initial system setup |
 | `/api/cloud/auth/providers` | GET | Public Google/Microsoft provider discovery for the login shell |
+| `/api/cloud/admin/auth-providers` | GET | List Google/Microsoft provider metadata and configured/version state (super admin) |
+| `/api/cloud/admin/auth-providers/{provider}` | GET, PUT, POST | Read or versioned upsert one login provider (super admin) |
+| `/api/cloud/admin/auth-providers/{provider}/secret` | POST, PUT | Store or rotate the write-only client secret in Vault (super admin) |
+| `/api/cloud/admin/auth-providers/{provider}/enable` | POST | Enable a configured login provider (super admin) |
+| `/api/cloud/admin/auth-providers/{provider}/disable` | POST | Disable a login provider (super admin) |
+| `/api/cloud/admin/auth-providers/{provider}/test` | POST | Run the bounded provider discovery test (super admin) |
 | `/api/cloud/auth/oauth/{provider}/start` | GET | Start Cloud OIDC login (Google/Microsoft) |
 | `/api/cloud/auth/oauth/{provider}/callback` | GET | Verify the provider callback and issue the Cloud session |
 
