@@ -1,9 +1,45 @@
 {
   "decoder": [
-    { "text": "a\t\tb\r\nc\t", "rows": [["a", "", "b"], ["c", ""]] },
-    { "text": "x\ty\n", "rows": [["x", "y"]] },
-    { "text": "\"a\tb\"\tc", "rows": [["a\tb", "c"]] },
-    { "text": "=1+1", "rows": [["=1+1"]] }
+    {
+      "text": "a\t\tb\r\nc\t",
+      "rows": [
+        [
+          "a",
+          "",
+          "b"
+        ],
+        [
+          "c",
+          ""
+        ]
+      ]
+    },
+    {
+      "text": "x\ty\n",
+      "rows": [
+        [
+          "x",
+          "y"
+        ]
+      ]
+    },
+    {
+      "text": "\"a\tb\"\tc",
+      "rows": [
+        [
+          "a\tb",
+          "c"
+        ]
+      ]
+    },
+    {
+      "text": "=1+1",
+      "rows": [
+        [
+          "=1+1"
+        ]
+      ]
+    }
   ],
   "plan": {
     "source_start_row": 0,
@@ -25,21 +61,63 @@
   "expected": {
     "values": {
       "address": "B2",
-      "value": { "action": "replace", "value": "10" },
-      "formula": { "action": "clear", "value": "" },
-      "style": { "action": "keep", "value": "" }
+      "value": {
+        "action": "replace",
+        "value": "10"
+      },
+      "formula": {
+        "action": "clear",
+        "value": ""
+      },
+      "style": {
+        "action": "keep",
+        "value": ""
+      }
     },
     "formats": {
       "address": "B2",
-      "value": { "action": "keep", "value": "" },
-      "formula": { "action": "keep", "value": "" },
-      "style": { "action": "replace", "value": "{\"font_weight\":\"bold\"}" }
+      "value": {
+        "action": "keep",
+        "value": ""
+      },
+      "formula": {
+        "action": "keep",
+        "value": ""
+      },
+      "style": {
+        "action": "replace",
+        "value": "{\"font_weight\":\"bold\"}"
+      }
     },
     "all": {
       "address": "B2",
-      "value": { "action": "replace", "value": "10" },
-      "formula": { "action": "replace", "value": "=A2*2" },
-      "style": { "action": "replace", "value": "{\"font_weight\":\"bold\"}" }
+      "value": {
+        "action": "replace",
+        "value": "10"
+      },
+      "formula": {
+        "action": "replace",
+        "value": "=A2*2"
+      },
+      "style": {
+        "action": "replace",
+        "value": "{\"font_weight\":\"bold\"}"
+      }
+    },
+    "formulas": {
+      "address": "B2",
+      "value": {
+        "action": "replace",
+        "value": "10"
+      },
+      "formula": {
+        "action": "replace",
+        "value": "=A2*2"
+      },
+      "style": {
+        "action": "keep",
+        "value": ""
+      }
     }
   }
 }

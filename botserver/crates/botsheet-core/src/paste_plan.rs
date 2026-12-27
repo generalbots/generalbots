@@ -20,7 +20,9 @@ pub const MAX_GRID_COLS: u32 = 16_384;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PasteMode {
     Values,
+    ValuesFormats,
     Formulas,
+    FormulasFormats,
     Formats,
     All,
 }
@@ -34,23 +36,54 @@ pub struct PasteFields {
 
 impl PasteMode {
     pub fn parse(raw: &str) -> Result<Self, PasteRefusal> {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "" | "all" => Ok(Self::All),
-            "values" | "value" | "values_only" | "values-only" => Ok(Self::Values),
-            "formulas" | "formula" | "formulas_only" | "formulas-only" => Ok(Self::Formulas),
-            "formats" | "format" | "formats_only" | "formats-only" | "formatting" => {
-                Ok(Self::Formats)
+        let lower = raw.trim().to_ascii_lowercase();
+        if lower.is_empty() || lower == "all" {
+            return Ok(Self::All);
+        }
+        let mut values = false;
+        let mut formulas = false;
+        let mut formats = false;
+        for token in lower
+            .split(|c: char| matches!(c, '+' | ',' | '&' | '|' | ' ' | '\t'))
+            .map(str::trim)
+            .filter(|token| !token.is_empty())
+        {
+            match token {
+                "all" => return Ok(Self::All),
+                "values" | "value" | "values_only" | "values-only" => values = true,
+                "formulas" | "formula" | "formulas_only" | "formulas-only" => formulas = true,
+                "formats" | "format" | "formats_only" | "formats-only" | "formatting" => {
+                    formats = true
+                }
+                _ => {
+                    return Err(PasteRefusal::UnknownMode(
+                        "Unknown paste mode; use all, values, formulas, formats or values+formats"
+                            .to_string(),
+                    ))
+                }
             }
-            _ => Err(PasteRefusal::UnknownMode(
-                "Unknown paste mode; use all, values, formulas or formats".to_string(),
-            )),
+        }
+        if formulas && formats {
+            Ok(Self::FormulasFormats)
+        } else if formulas {
+            Ok(Self::Formulas)
+        } else if values && formats {
+            Ok(Self::ValuesFormats)
+        } else if values {
+            Ok(Self::Values)
+        } else if formats {
+            Ok(Self::Formats)
+        } else {
+            Ok(Self::All)
         }
     }
 
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Values => "values",
+            Self::ValuesFormats => "values+formats",
             Self::Formulas => "formulas",
+            Self::FormulasFormats => "formulas+formats",
             Self::Formats => "formats",
             Self::All => "all",
         }
@@ -64,10 +97,20 @@ impl PasteMode {
                 formula: false,
                 style: false,
             },
+            Self::ValuesFormats => PasteFields {
+                value: true,
+                formula: false,
+                style: true,
+            },
             Self::Formulas => PasteFields {
                 value: true,
                 formula: true,
                 style: false,
+            },
+            Self::FormulasFormats => PasteFields {
+                value: true,
+                formula: true,
+                style: true,
             },
             Self::Formats => PasteFields {
                 value: false,

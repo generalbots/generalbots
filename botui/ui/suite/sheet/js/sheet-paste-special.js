@@ -253,7 +253,8 @@
     (cells || []).forEach(function (cell) {
       lookup[cell.row + "," + cell.col] = cell;
     });
-    var html = ['<table data-gb-paste-special="1"><tbody>'];
+    var html = ['<table data-gb-paste-special="1" data-gb-source-start-row="' + box.startRow +
+      '" data-gb-source-start-col="' + box.startCol + '"><tbody>'];
     for (var r = box.startRow; r <= box.endRow; r += 1) {
       html.push("<tr>");
       for (var c = box.startCol; c <= box.endCol; c += 1) {

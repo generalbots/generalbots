@@ -18,7 +18,9 @@ fn independent_fields() {
         (f.value, f.formula, f.style)
     };
     assert_eq!(fields(PasteMode::Values), (true, false, false));
+    assert_eq!(fields(PasteMode::ValuesFormats), (true, false, true));
     assert_eq!(fields(PasteMode::Formulas), (true, true, false));
+    assert_eq!(fields(PasteMode::FormulasFormats), (true, true, true));
     assert_eq!(fields(PasteMode::Formats), (false, false, true));
     assert_eq!(fields(PasteMode::All), (true, true, true));
 }
@@ -135,6 +137,14 @@ fn unknown_mode_over_budget_and_bounds_are_refused() {
     assert_eq!(refusal.code(), "unknown-mode");
     assert_eq!(PasteMode::parse("").expect("default"), PasteMode::All);
     assert_eq!(PasteMode::parse("formulas").expect("formulas"), PasteMode::Formulas);
+    assert_eq!(
+        PasteMode::parse("values+formats").expect("values+formats"),
+        PasteMode::ValuesFormats
+    );
+    assert_eq!(
+        PasteMode::parse("formulas+formats").expect("formulas+formats"),
+        PasteMode::FormulasFormats
+    );
 
     let over = PastePlanRequest {
         mode: PasteMode::Values,

@@ -30,16 +30,30 @@
   function parseMode(raw) {
     var normalized = String(raw == null ? "" : raw).trim().toLowerCase();
     if (normalized === "" || normalized === "all") return "all";
-    if (normalized === "value" || normalized === "values" || normalized === "values_only" || normalized === "values-only") return "values";
-    if (normalized === "formula" || normalized === "formulas" || normalized === "formulas_only" || normalized === "formulas-only") return "formulas";
-    if (normalized === "format" || normalized === "formats" || normalized === "formats_only" || normalized === "formats-only" || normalized === "formatting") return "formats";
-    throw refusal("unknown-mode", "Unknown paste mode; use all, values, formulas or formats");
+    var values = false, formulas = false, formats = false;
+    var tokens = normalized.split(/[+,&| \t]+/).filter(function (token) { return !!token; });
+    for (var i = 0; i < tokens.length; i += 1) {
+      var token = tokens[i];
+      if (token === "all") return "all";
+      else if (token === "value" || token === "values" || token === "values_only" || token === "values-only") values = true;
+      else if (token === "formula" || token === "formulas" || token === "formulas_only" || token === "formulas-only") formulas = true;
+      else if (token === "format" || token === "formats" || token === "formats_only" || token === "formats-only" || token === "formatting") formats = true;
+      else throw refusal("unknown-mode", "Unknown paste mode; use all, values, formulas, formats or values+formats");
+    }
+    if (formulas && formats) return "formulas+formats";
+    if (formulas) return "formulas";
+    if (values && formats) return "values+formats";
+    if (values) return "values";
+    if (formats) return "formats";
+    return "all";
   }
 
   function fields(mode) {
     switch (parseMode(mode)) {
       case "values": return { value: true, formula: false, style: false };
+      case "values+formats": return { value: true, formula: false, style: true };
       case "formulas": return { value: true, formula: true, style: false };
+      case "formulas+formats": return { value: true, formula: true, style: true };
       case "formats": return { value: false, formula: false, style: true };
       default: return { value: true, formula: true, style: true };
     }

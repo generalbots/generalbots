@@ -1004,6 +1004,15 @@
   }
 
   function parseClipboardText(text) {
+    var decoder = window.GBTabularText;
+    if (decoder && typeof decoder.decodeSafe === "function") {
+      var decoded = decoder.decodeSafe(text);
+      if (decoded.ok) return decoded.rows;
+      if (sheet && typeof sheet().setStatus === "function") {
+        sheet().setStatus(decoded.message, "error");
+      }
+      return [];
+    }
     var delimiter = text.indexOf("\t") >= 0 ? "\t" : ",";
     var rows = [];
     var row = [];
