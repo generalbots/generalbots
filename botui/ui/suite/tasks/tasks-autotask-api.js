@@ -28,8 +28,11 @@
     if (!list) return;
     var botId = resolveBotId();
     var url = "/api/autotask/tasks" + (botId ? "?bot_id=" + encodeURIComponent(botId) : "");
-    fetch(url, { headers: authHeaders() })
-      .then(function (r) { return r.json(); })
+    return fetch(url, { headers: authHeaders() })
+      .then(function (r) {
+        if (!r.ok) throw new Error("AutoTask list request failed (" + r.status + ")");
+        return r.json();
+      })
       .then(function (rows) {
         if (!list.isConnected) return;
         if (!Array.isArray(rows) || !rows.length) {
