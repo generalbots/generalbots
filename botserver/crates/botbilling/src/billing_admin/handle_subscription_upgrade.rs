@@ -161,7 +161,7 @@ pub async fn handle_invoices_unpaid(State(state): State<Arc<BillingApiState>>) -
     }
 
     let rows: Vec<InvRow> = diesel::sql_query(
-        "SELECT id, invoice_number AS number FROM billing_invoices WHERE branch_id = $1 AND (status = 'sent' OR status = 'overdue' OR status IS NULL) ORDER BY created_at DESC LIMIT 50",
+        "SELECT id, invoice_number AS number FROM billing_invoices WHERE branch_id = $1 AND (status = 'sent' OR status = 'overdue' OR status = 'partial' OR status IS NULL) ORDER BY created_at DESC LIMIT 50",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .load(&mut conn)
