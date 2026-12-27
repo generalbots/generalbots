@@ -119,6 +119,7 @@
                         try {
                             var body = JSON.parse(text);
                             message = body.error || body.message || message;
+                            if (body.error_key) message = t(body.error_key, message);
                         } catch (error) { /* keep the raw text */ }
                         throw new Error(message || ("HTTP " + response.status));
                     });

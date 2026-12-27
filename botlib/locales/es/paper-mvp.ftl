@@ -1,0 +1,33 @@
+# Paper MVP — documents, version history and AI panel strings.
+
+paper-load-failed = No se pudieron cargar los documentos.
+paper-document-not-found = Documento no encontrado
+paper-empty-title = Aún no hay documentos
+paper-empty-cta = Crea tu primer documento
+paper-search-empty = No se encontraron documentos
+paper-history = Historial de versiones
+paper-history-title = Historial de versiones
+paper-history-empty = Aún no hay versiones guardadas. Guarda el documento para crear una.
+paper-history-save-first = Guarda el documento antes de ver su historial de versiones.
+paper-history-load-failed = No se pudo cargar el historial de versiones.
+paper-history-preview = Vista previa
+paper-history-preview-empty = Selecciona una versión para verla.
+paper-history-restore = Restaurar esta versión
+paper-history-restoring = Restaurando…
+paper-history-restored = Versión restaurada.
+paper-history-restore-failed = No se pudo restaurar esta versión.
+paper-history-words = { $count } palabras
+paper-save-copy = Guardar una copia
+paper-save-copy-title = Guardar copia como
+paper-save-copy-confirm = Guardar copia
+paper-save-copy-default = { $title } copia
+paper-save-copy-done = Copia guardada.
+paper-save-copy-failed = No se pudo guardar la copia.
+paper-ai-thinking = Pensando…
+paper-ai-empty-selection = Selecciona un texto primero.
+paper-ai-custom-required = Escribe un comando de IA personalizado.
+paper-ai-unavailable = La IA no está disponible ahora. Revisa la configuración del modelo e inténtalo de nuevo.
+paper-ai-error = No se pudo ejecutar el comando de IA.
+paper-export-not-found = No se encontró el documento.
+paper-history-loading = Cargando versión…
+paper-auth-required = Se requiere autenticación

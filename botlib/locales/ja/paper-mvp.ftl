@@ -1,0 +1,33 @@
+# Paper MVP — documents, version history and AI panel strings.
+
+paper-load-failed = ドキュメントを読み込めませんでした。
+paper-document-not-found = ドキュメントが見つかりません
+paper-empty-title = ドキュメントはまだありません
+paper-empty-cta = 最初のドキュメントを作成
+paper-search-empty = ドキュメントが見つかりません
+paper-history = 版履歴
+paper-history-title = 版履歴
+paper-history-empty = 保存された版はまだありません。ドキュメントを保存して作成してください。
+paper-history-save-first = 版履歴を見る前にドキュメントを保存してください。
+paper-history-load-failed = 版履歴を読み込めませんでした。
+paper-history-preview = プレビュー
+paper-history-preview-empty = 版を選んでプレビューできます。
+paper-history-restore = この版を復元
+paper-history-restoring = 復元中…
+paper-history-restored = 版を復元しました。
+paper-history-restore-failed = この版を復元できませんでした。
+paper-history-words = { $count } 語
+paper-save-copy = コピーを保存
+paper-save-copy-title = 別名でコピーを保存
+paper-save-copy-confirm = コピーを保存
+paper-save-copy-default = { $title } のコピー
+paper-save-copy-done = コピーを保存しました。
+paper-save-copy-failed = コピーを保存できませんでした。
+paper-ai-thinking = 考えています…
+paper-ai-empty-selection = 先にテキストを選択してください。
+paper-ai-custom-required = カスタム AI コマンドを入力してください。
+paper-ai-unavailable = AI は現在利用できません。モデル設定を確認して再試行してください。
+paper-ai-error = AI コマンドを実行できませんでした。
+paper-export-not-found = ドキュメントが見つかりませんでした。
+paper-history-loading = 版を読み込み中…
+paper-auth-required = 認証が必要です

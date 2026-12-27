@@ -1,0 +1,33 @@
+# Paper MVP — documents, version history and AI panel strings.
+
+paper-load-failed = Не удалось загрузить документы.
+paper-document-not-found = Документ не найден
+paper-empty-title = Документов пока нет
+paper-empty-cta = Создайте первый документ
+paper-search-empty = Документы не найдены
+paper-history = История версий
+paper-history-title = История версий
+paper-history-empty = Сохранённых версий пока нет. Сохраните документ, чтобы создать версию.
+paper-history-save-first = Сохраните документ перед просмотром истории версий.
+paper-history-load-failed = Не удалось загрузить историю версий.
+paper-history-preview = Предпросмотр
+paper-history-preview-empty = Выберите версию для предпросмотра.
+paper-history-restore = Восстановить эту версию
+paper-history-restoring = Восстановление…
+paper-history-restored = Версия восстановлена.
+paper-history-restore-failed = Не удалось восстановить эту версию.
+paper-history-words = { $count } слов
+paper-save-copy = Сохранить копию
+paper-save-copy-title = Сохранить копию как
+paper-save-copy-confirm = Сохранить копию
+paper-save-copy-default = { $title } копия
+paper-save-copy-done = Копия сохранена.
+paper-save-copy-failed = Не удалось сохранить копию.
+paper-ai-thinking = Думаю…
+paper-ai-empty-selection = Сначала выделите текст.
+paper-ai-custom-required = Введите пользовательскую команду ИИ.
+paper-ai-unavailable = ИИ сейчас недоступен. Проверьте настройку модели и повторите попытку.
+paper-ai-error = Не удалось выполнить команду ИИ.
+paper-export-not-found = Документ не найден.
+paper-history-loading = Загрузка версии…
+paper-auth-required = Требуется аутентификация

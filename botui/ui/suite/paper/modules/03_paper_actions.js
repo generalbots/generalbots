@@ -28,6 +28,8 @@
     var text = String(range.toString() || "").trim();
     if (!text) return;
     saved = { range: range.cloneRange(), text: text, noteId: noteId() };
+    var selectionInput = document.getElementById("selected-text-input");
+    if (selectionInput && selectionInput.value !== text) selectionInput.value = text;
     var excerpt = document.getElementById("paper-selection-excerpt");
     if (excerpt) excerpt.textContent = text.length > 160 ? text.slice(0, 160) + "…" : text;
   }

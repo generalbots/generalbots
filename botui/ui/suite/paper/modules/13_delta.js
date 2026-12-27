@@ -15,17 +15,43 @@
   function paperMarkdown(text) {
     var html = "";
     var list = null;
+    var codeLines = null;
     function closeList() { if (list) { html += "</" + list + ">"; list = null; } }
+    function bold(value) {
+      var escaped = escText(value);
+      return escaped.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*(.+?)\*/g, "<em>$1</em>");
+    }
     String(text).split(/\r?\n/).forEach(function (line) {
       var trimmed = line.trim();
+      if (/^```/.test(trimmed)) {
+        if (codeLines !== null) {
+          closeList();
+          html += "<pre><code>" + codeLines.map(escText).join("\n") + "</code></pre>";
+          codeLines = null;
+        } else {
+          closeList();
+          codeLines = [];
+        }
+        return;
+      }
+      if (codeLines !== null) {
+        codeLines.push(line);
+        return;
+      }
       if (!trimmed) { closeList(); return; }
-      var bold = function (value) {
-        var escaped = escText(value);
-        return escaped.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-      };
       if (/^#{1,3}\s+/.test(trimmed)) {
         closeList();
         html += "<h2>" + bold(trimmed.replace(/^#{1,3}\s+/, "")) + "</h2>";
+      } else if (/^>\s?/.test(trimmed)) {
+        closeList();
+        html += "<blockquote><p>" + bold(trimmed.replace(/^>\s?/, "")) + "</p></blockquote>";
+      } else if (/^---+$/.test(trimmed)) {
+        closeList();
+        html += "<hr>";
+      } else if (/^- \[[ xX]\]\s+/.test(trimmed)) {
+        if (list !== "ul") { closeList(); html += "<ul class=\"todo-list\">"; list = "ul"; }
+        var checked = /^- \[[xX]\]/.test(trimmed) ? " checked" : "";
+        html += "<li><input type=\"checkbox\"" + checked + "> " + bold(trimmed.replace(/^- \[[ xX]\]\s+/, "")) + "</li>";
       } else if (/^[-*]\s+/.test(trimmed)) {
         if (list !== "ul") { closeList(); html += "<ul>"; list = "ul"; }
         html += "<li>" + bold(trimmed.replace(/^[-*]\s+/, "")) + "</li>";
@@ -37,6 +63,9 @@
         html += "<p>" + bold(trimmed) + "</p>";
       }
     });
+    if (codeLines !== null) {
+      html += "<pre><code>" + codeLines.map(escText).join("\n") + "</code></pre>";
+    }
     closeList();
     return html;
   }
@@ -132,6 +161,8 @@
     var appRoot = document.getElementById("paper-app");
     if (appRoot && root.innerHTML.trim()) persist(appRoot, root);
   }
+
+  window.__gbPaperMarkdown = paperMarkdown;
 
   function tryRegisterPaper() {
     if (window.GBDocDelta) window.GBDocDelta.register("paper", apply);

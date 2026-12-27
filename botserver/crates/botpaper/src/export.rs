@@ -13,7 +13,7 @@ use super::export_files::{docx_bytes, export_name, pdf_bytes};
 use super::models::{Document, ExportQuery};
 use super::state::PaperState;
 use super::storage::load_document_from_drive;
-use super::utils::{html_escape, markdown_to_html, strip_markdown};
+use super::utils::{document_to_html, html_escape, html_to_markdown, looks_like_html, strip_document_text};
 
 #[derive(Clone, Copy)]
 enum ExportFormat {
@@ -52,8 +52,8 @@ struct ExportFile {
     bytes: Vec<u8>,
 }
 
-fn failure(status: StatusCode, message: &str) -> Response {
-    (status, axum::Json(json!({ "error": message }))).into_response()
+fn failure(status: StatusCode, key: &str, message: &str) -> Response {
+    (status, axum::Json(json!({ "error_key": key, "error": message }))).into_response()
 }
 
 fn header_name(name: &str) -> String {
@@ -93,18 +93,25 @@ fn build_file(format: ExportFormat, doc: &Document) -> Result<ExportFile, Respon
                 log::warn!("paper docx export failed: {error}");
                 return Err(failure(
                     StatusCode::INTERNAL_SERVER_ERROR,
+                    "paper-export-failed",
                     "The Word file could not be built.",
                 ));
             }
         },
-        ExportFormat::Markdown => doc.content.as_bytes().to_vec(),
+        ExportFormat::Markdown => {
+            if looks_like_html(&doc.content) {
+                html_to_markdown(&doc.content).into_bytes()
+            } else {
+                doc.content.as_bytes().to_vec()
+            }
+        }
         ExportFormat::Html => format!(
             "<!DOCTYPE html>\n<html>\n<head>\n<title>{}</title>\n<meta charset=\"utf-8\">\n</head>\n<body>\n<article>\n{}\n</article>\n</body>\n</html>",
             html_escape(&doc.title),
-            markdown_to_html(&doc.content)
+            document_to_html(&doc.content)
         )
         .into_bytes(),
-        ExportFormat::Text => strip_markdown(&doc.content).into_bytes(),
+        ExportFormat::Text => strip_document_text(&doc.content).into_bytes(),
     };
     Ok(ExportFile {
         name,
@@ -144,6 +151,7 @@ async fn export(
     let Some(doc_id) = params.id else {
         return failure(
             StatusCode::BAD_REQUEST,
+            "paper-export-save-first",
             "Save the document before exporting it.",
         );
     };
@@ -155,11 +163,16 @@ async fn export(
             }
             Err(response) => response,
         },
-        Ok(None) => failure(StatusCode::NOT_FOUND, "Document not found."),
+        Ok(None) => failure(
+            StatusCode::NOT_FOUND,
+            "paper-export-not-found",
+            "Document not found.",
+        ),
         Err(error) => {
             log::error!("paper export load failed for {doc_id}: {error}");
             failure(
                 StatusCode::INTERNAL_SERVER_ERROR,
+                "paper-export-failed",
                 "The document could not be loaded.",
             )
         }

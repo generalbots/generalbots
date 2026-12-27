@@ -31,6 +31,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
     let aiPanel = null;
     let sidebar = null;
     let documentRevision = 0;
+    let lastPersisted = "";
+    let autosaveTimer = null;
 
     let slashTrigger = null;
 
@@ -160,6 +162,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         editor.addEventListener("input", function (e) {
             documentRevision += 1;
             updateWordCount();
+            scheduleAutosave();
 
             const range = selectionInsideEditor();
             if (!range) {
@@ -192,6 +195,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         if (title) {
             title.addEventListener("input", function () {
                 documentRevision += 1;
+                scheduleAutosave();
             });
         }
 
@@ -508,28 +512,16 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             const charEl = scopedById("char-count");
 
             if (wordEl) {
-                if (window.i18n && window.i18n.loaded) {
-                    wordEl.textContent = window.i18n.t("paper-word-count", {
-                        count: words,
-                    });
-                } else {
-                    wordEl.textContent = words + " words";
-                }
+                wordEl.textContent = paperText("paper-word-count", words + " words", { count: words });
             }
             if (charEl) {
-                if (window.i18n && window.i18n.loaded) {
-                    charEl.textContent = window.i18n.t("paper-char-count", {
-                        count: chars,
-                    });
-                } else {
-                    charEl.textContent = chars + " characters";
-                }
+                charEl.textContent = paperText("paper-char-count", chars + " characters", { count: chars });
             }
         }
 
-        function paperText(key, fallback) {
-            if (typeof window.gbT === "function") return window.gbT(key, fallback);
-            if (window.i18n && window.i18n.loaded) return window.i18n.t(key);
+        function paperText(key, fallback, params) {
+            if (typeof window.gbT === "function") return window.gbT(key, fallback, params);
+            if (window.i18n && window.i18n.loaded) return window.i18n.t(key, params);
             return fallback;
         }
 
@@ -665,24 +657,205 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             return false;
         }
 
+        function contentLooksHtml(content) {
+            return /^\s*<[a-z][\s\S]*>/i.test(String(content || ""));
+        }
+
+        function paperContentHtml(content) {
+            const value = String(content || "");
+            if (contentLooksHtml(value)) return value;
+            if (typeof window.__gbPaperMarkdown === "function") return window.__gbPaperMarkdown(value);
+            const escaped = value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            return "<p>" + escaped.split(/\r?\n/).join("<br>") + "</p>";
+        }
+
+        function currentTitle() {
+            const value = title && title.innerText ? title.innerText.trim() : "";
+            return value || paperText("paper-untitled", "Untitled");
+        }
+
+        function newId() {
+            if (window.crypto && typeof window.crypto.randomUUID === "function") {
+                return window.crypto.randomUUID();
+            }
+            return "note-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+        }
+
+        function setSaveStatus(state, label, retry) {
+            const status = scopedById("save-status");
+            if (!status) return;
+            status.className = "status-item save-status " + (state === "saved" ? "saved" : state === "syncing" ? "saving" : "error");
+            status.setAttribute("data-state", state);
+            status.textContent = label;
+            status.title = "";
+            status.onclick = retry || null;
+        }
+
+        function setActiveItem(id) {
+            const host = sidebar || scopedById("paper-sidebar") || document;
+            const items = host.querySelectorAll ? host.querySelectorAll(".paper-item") : [];
+            Array.prototype.forEach.call(items, function (item) {
+                item.classList.toggle("is-active", item.getAttribute("data-id") === id);
+            });
+        }
+
+        function updateLastEdited(updatedAt) {
+            const node = scopedById("last-edited");
+            if (!node) return;
+            const date = updatedAt ? new Date(updatedAt) : new Date();
+            const time = isNaN(date.getTime())
+                ? new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                : date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            node.textContent = paperText("paper-last-edited", "Last edited: {time}", { time: time });
+        }
+
+        function applyDocument(doc) {
+            if (!doc || !doc.id) return;
+            const appRoot = scopedById("paper-app");
+            if (appRoot) appRoot.setAttribute("data-note-id", doc.id);
+            if (title) title.textContent = doc.title || paperText("paper-untitled", "Untitled");
+            editor.innerHTML = paperContentHtml(doc.content || "");
+            documentRevision = 0;
+            lastPersisted = JSON.stringify({ title: currentTitle(), content: editor.innerHTML });
+            updateWordCount();
+            updateLastEdited(doc.updated_at);
+            setSaveStatus("saved", paperText("paper-saved", "Saved"));
+            setActiveItem(doc.id);
+            const response = scopedById("ai-response");
+            if (response) response.classList.add("hidden");
+            const aiInput = scopedById("selected-text-input");
+            if (aiInput) aiInput.value = "";
+        }
+
+        function openDocument(id) {
+            if (!id) return Promise.resolve(null);
+            return fetch("/api/ui/paper/" + encodeURIComponent(id), {
+                method: "GET",
+                headers: { Accept: "application/json" },
+                credentials: "same-origin",
+            }).then(function (resp) {
+                if (!resp.ok) throw new Error("HTTP " + resp.status);
+                return resp.json();
+            }).then(function (doc) {
+                applyDocument(doc);
+                return doc;
+            }).catch(function (error) {
+                console.warn("[paper] open failed:", error);
+                setSaveStatus("error", paperText("paper-load-failed", "Could not load documents."));
+                return null;
+            });
+        }
+
+        function refreshList() {
+            const list = scopedById("paper-list");
+            if (!list) return;
+            if (window.htmx && typeof window.htmx.ajax === "function") {
+                window.htmx.ajax("GET", "/api/ui/paper/list", { target: list, swap: "innerHTML" });
+                return;
+            }
+            fetch("/api/ui/paper/list", { credentials: "same-origin" })
+                .then(function (resp) { return resp.ok ? resp.text() : ""; })
+                .then(function (html) {
+                    if (!html) return;
+                    list.innerHTML = html;
+                    if (window.gbTranslations && typeof window.gbTranslations.translatePage === "function") {
+                        window.gbTranslations.translatePage();
+                    }
+                    openFirstIfNeeded();
+                })
+                .catch(function (error) { console.warn("[paper] list refresh failed:", error); });
+        }
+
+        function openFirstIfNeeded() {
+            const appRoot = scopedById("paper-app");
+            if (appRoot && appRoot.getAttribute("data-note-id")) return;
+            if ((editor.innerText || "").trim()) return;
+            const host = sidebar || scopedById("paper-sidebar") || document;
+            const first = host.querySelector ? host.querySelector(".paper-item[data-id]") : null;
+            if (first) openDocument(first.getAttribute("data-id"));
+        }
+
+        function createDocument(endpoint) {
+            return fetch(endpoint, {
+                method: "POST",
+                headers: { Accept: "application/json" },
+                credentials: "same-origin",
+            }).then(function (resp) {
+                if (!resp.ok) throw new Error("HTTP " + resp.status);
+                return resp.json();
+            }).then(function (doc) {
+                applyDocument(doc);
+                refreshList();
+                return doc;
+            }).catch(function (error) {
+                console.warn("[paper] create failed:", error);
+                setSaveStatus("error", paperText("paper-save-failed", "Not saved — retry"), saveDocument);
+                return null;
+            });
+        }
+
+        function scheduleAutosave() {
+            if (autosaveTimer) clearTimeout(autosaveTimer);
+            autosaveTimer = setTimeout(function () {
+                autosaveTimer = null;
+                autosaveDocument();
+            }, 3500);
+        }
+
+        function autosaveDocument() {
+            const saveId = documentId();
+            const saveTitle = currentTitle();
+            const saveContent = editor.innerHTML;
+            const snapshot = JSON.stringify({ title: saveTitle, content: saveContent });
+            if (snapshot === lastPersisted && scopedById("paper-app") && scopedById("paper-app").getAttribute("data-note-id")) {
+                return;
+            }
+            const saveRevision = documentRevision;
+            setSaveStatus("syncing", paperText("paper-saving", "Saving..."));
+            fetch("/api/ui/paper/autosave", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Accept: "application/json" },
+                credentials: "same-origin",
+                body: JSON.stringify({ id: saveId, title: saveTitle, content: saveContent }),
+            }).then(function (resp) {
+                if (!resp.ok) throw new Error("HTTP " + resp.status);
+                lastPersisted = snapshot;
+                if (saveRevision !== documentRevision) {
+                    scheduleAutosave();
+                    return;
+                }
+                setSaveStatus("saved", paperText("paper-saved", "Saved"));
+                refreshList();
+            }).catch(function (error) {
+                console.warn("[paper] autosave failed:", error);
+                const local = persistLocalDraft();
+                setSaveStatus("error", local
+                    ? paperText("paper-save-offline", "Saved locally — retry when online")
+                    : paperText("paper-save-failed", "Not saved — retry"), saveDocument);
+            });
+        }
+
         function saveDocument() {
             const status = scopedById("save-status");
             if (!status) return;
             const saveRevision = documentRevision;
             const saveId = documentId();
-            const saveTitle = (title && title.innerText ? title.innerText : "").trim() || "Untitled";
+            const saveTitle = currentTitle();
             const saveContent = editor.innerHTML;
+            const snapshot = JSON.stringify({ title: saveTitle, content: saveContent });
+            if (autosaveTimer) {
+                clearTimeout(autosaveTimer);
+                autosaveTimer = null;
+            }
             status.textContent = paperText("paper-saving", "Saving...");
             status.className = "status-item save-status saving";
             status.setAttribute("data-state", "syncing");
             status.onclick = null;
 
-            // #3362 — only a 2xx response is an acknowledged write. The old
-            // htmx form post always resolved, so Ctrl+S announced "Saved" even
-            // when the JSON route rejected the body.
+            // #3362 — only a 2xx response is an acknowledged write.
             fetch("/api/ui/paper/save", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: { "Content-Type": "application/json", Accept: "application/json" },
                 credentials: "same-origin",
                 body: JSON.stringify({
                     id: saveId,
@@ -691,6 +864,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 }),
             }).then(function (resp) {
                 if (!resp.ok) throw new Error("HTTP " + resp.status);
+                lastPersisted = snapshot;
                 if (saveRevision !== documentRevision) {
                     persistLocalDraft();
                     status.textContent = paperText("paper-save-offline", "Saved locally — retry when online");
@@ -707,6 +881,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 status.setAttribute("data-state", "saved");
                 status.title = "";
                 status.onclick = null;
+                updateLastEdited(null);
+                refreshList();
             }).catch(function (error) {
                 console.warn("[paper] save failed:", error);
                 // #3506 — a failed write keeps the note and the selection and is
@@ -722,6 +898,50 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             });
         }
 
+        function bindDelegated() {
+            const scopeRoot = moduleRoot && moduleRoot !== document ? moduleRoot : document;
+            scopeRoot.addEventListener("click", function (event) {
+                const target = event.target;
+                if (!target || !target.closest) return;
+                const item = target.closest("[data-paper-open]");
+                if (item && (!moduleRoot || moduleRoot === document || moduleRoot.contains(item))) {
+                    event.preventDefault();
+                    openDocument(item.getAttribute("data-id"));
+                    return;
+                }
+                const newButton = target.closest("[data-paper-new]");
+                if (newButton && (!moduleRoot || moduleRoot === document || moduleRoot.contains(newButton))) {
+                    event.preventDefault();
+                    createDocument("/api/ui/paper/new");
+                    return;
+                }
+                const templateButton = target.closest("[data-paper-template]");
+                if (templateButton && (!moduleRoot || moduleRoot === document || moduleRoot.contains(templateButton))) {
+                    event.preventDefault();
+                    const name = templateButton.getAttribute("data-paper-template") || "blank";
+                    createDocument("/api/ui/paper/template/" + encodeURIComponent(name));
+                }
+            });
+            scopeRoot.addEventListener("keydown", function (event) {
+                if (event.key !== "Enter" && event.key !== " ") return;
+                const item = event.target && event.target.closest ? event.target.closest("[data-paper-open]") : null;
+                if (!item) return;
+                event.preventDefault();
+                openDocument(item.getAttribute("data-id"));
+            });
+            const onAfterSwap = function (event) {
+                const target = event.detail && event.detail.target;
+                if (!target || target.id !== "paper-list") return;
+                if (window.gbTranslations && typeof window.gbTranslations.translatePage === "function") {
+                    window.gbTranslations.translatePage();
+                }
+                openFirstIfNeeded();
+            };
+            document.addEventListener("htmx:afterSwap", onAfterSwap);
+        }
+
+        bindDelegated();
+
         app.bindToolbar({
             editor: editor,
             sidebar: sidebar,
@@ -734,10 +954,19 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             insertImage: insertImage,
         });
 
-        restoreLocalDraft();
+        const restoredLocal = restoreLocalDraft();
         updateWordCount();
+        if (!restoredLocal) {
+            setTimeout(openFirstIfNeeded, 250);
+        }
         app.saveDocument = saveDocument;
         app.persistLocalDraft = persistLocalDraft;
+        app.openDocument = openDocument;
+        app.applyDocument = applyDocument;
+        app.refreshList = refreshList;
+        app.newId = newId;
+        app.scheduleAutosave = scheduleAutosave;
+        app.setSaveStatus = setSaveStatus;
     }
 
     Object.assign(app, { boot: boot, init: init });

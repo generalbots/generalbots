@@ -8,9 +8,8 @@
                 aria-label="New Note"
                 data-i18n-title="paper-new-note"
                 data-i18n-aria-label="paper-new-note"
-                hx-post="/api/ui/paper/new"
-                hx-target="#paper-list"
-                hx-swap="afterbegin"
+                type="button"
+                data-paper-new="1"
             >
                 <svg
                     width="18"
@@ -67,32 +66,32 @@
             <div class="template-grid">
                 <button
                     class="template-btn"
-                    hx-post="/api/ui/paper/template/blank"
-                    hx-target="#editor-content"
+                    type="button"
+                    data-paper-template="blank"
                 >
                     <span class="template-icon" data-icon="file" data-icon-size="22"></span>
                     <span data-i18n="paper-template-blank">Blank</span>
                 </button>
                 <button
                     class="template-btn"
-                    hx-post="/api/ui/paper/template/meeting"
-                    hx-target="#editor-content"
+                    type="button"
+                    data-paper-template="meeting"
                 >
                     <span class="template-icon" data-icon="clipboard" data-icon-size="22"></span>
                     <span data-i18n="paper-template-meeting">Meeting</span>
                 </button>
                 <button
                     class="template-btn"
-                    hx-post="/api/ui/paper/template/todo"
-                    hx-target="#editor-content"
+                    type="button"
+                    data-paper-template="todo"
                 >
                     <span class="template-icon" data-icon="check" data-icon-size="22"></span>
                     <span data-i18n="paper-template-todo">To-Do</span>
                 </button>
                 <button
                     class="template-btn"
-                    hx-post="/api/ui/paper/template/research"
-                    hx-target="#editor-content"
+                    type="button"
+                    data-paper-template="research"
                 >
                     <span class="template-icon" data-icon="microscope" data-icon-size="22"></span>
                     <span data-i18n="paper-template-research">Research</span>
