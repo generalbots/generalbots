@@ -186,6 +186,69 @@ th.sortable[data-dir="desc"]::after { content: " ▴"; }
 .saas-activity-links { display: flex; flex-wrap: wrap; gap: var(--id-space-2); }
 .saas-activity :is(a, button) { min-height: 44px; align-items: center; }
 .saas-activity .is-error { color: var(--id-danger-text); }
+.saas-activity .saas-activity-list { margin: var(--id-space-2) 0 0; }
+.xrm-provider-panel {
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    padding: var(--id-space-3);
+    margin-block: var(--id-space-3);
+    background: var(--id-surface-solid, var(--surface, var(--id-surface-solid)));
+}
+.xrm-provider-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--id-space-2) var(--id-space-3);
+    min-width: 0;
+}
+.xrm-provider-panel-title { margin: 0; font-size: var(--id-text-sm); }
+.xrm-provider-panel-head label { display: grid; gap: var(--id-space-1); font-size: var(--id-text-2xs); color: var(--id-muted); }
+.xrm-provider-select,
+.xrm-provider-retry-form input {
+    min-height: 44px;
+    min-width: min(100%, 180px);
+    max-width: 100%;
+    padding: 4px 8px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+}
+.xrm-provider-panel-head .btn-secondary { min-height: 44px; }
+.xrm-provider-counts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+    gap: var(--id-space-2);
+    margin-block: var(--id-space-2);
+}
+.xrm-provider-count {
+    display: grid;
+    gap: var(--id-space-1);
+    padding: var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    min-width: 0;
+}
+.xrm-provider-count-label { font-size: var(--id-text-2xs); color: var(--id-muted); overflow-wrap: anywhere; }
+.xrm-provider-count-value { font-size: var(--id-text-lg); }
+.xrm-provider-review {
+    display: grid;
+    gap: var(--id-space-2);
+    padding: var(--id-space-2);
+    border-inline-start: 2px solid var(--id-warning, var(--id-accent));
+    margin-block: var(--id-space-2);
+    overflow-wrap: anywhere;
+}
+.xrm-provider-review-title { margin: 0; font-size: var(--id-text-sm); }
+.xrm-provider-review-list { margin: 0; padding-inline-start: var(--id-space-5); display: grid; gap: var(--id-space-1); }
+.xrm-provider-review-item { display: grid; gap: var(--id-space-1); }
+.xrm-provider-retry-form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--id-space-2); }
+.xrm-provider-retry-form label { display: grid; gap: var(--id-space-1); font-size: var(--id-text-2xs); color: var(--id-muted); }
+.xrm-provider-retry-form input { flex: 1 1 180px; }
+.xrm-provider-retry-form .btn-secondary { min-height: 44px; }
+.saas-activity-badge { font-size: var(--id-text-2xs); }
+.saas-activity-badge.is-failed,
+.saas-activity-badge.is-review { color: var(--id-danger-text); }
 .record-detail-fields .detail-field span {
     min-width: 0;
     white-space: normal;

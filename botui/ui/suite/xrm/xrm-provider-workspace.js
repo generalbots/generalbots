@@ -251,6 +251,7 @@
 
   function timelineModel(entry) {
     var links = entry && entry.links ? entry.links : {};
+    var owner = entry && entry.owner && typeof entry.owner === "object" ? entry.owner : {};
     return {
       id: entry && entry.id ? String(entry.id) : "",
       kind: entry && entry.kind ? String(entry.kind) : "event",
@@ -259,6 +260,11 @@
         ? String(entry.amount) : null,
       currency: entry && entry.currency ? String(entry.currency) : null,
       offerRevision: entry && entry.offer_revision ? String(entry.offer_revision) : null,
+      status: entry && entry.status ? String(entry.status) : "",
+      source: entry && entry.source ? String(entry.source) : "",
+      customerName: entry && entry.customer_name ? String(entry.customer_name) : "",
+      ownerEmail: owner.email ? String(owner.email) : "",
+      ownerLabel: owner.label ? String(owner.label) : "",
       quoteUrl: links.quote || null,
       invoiceUrl: links.invoice || null,
       serviceUrl: links.service || null

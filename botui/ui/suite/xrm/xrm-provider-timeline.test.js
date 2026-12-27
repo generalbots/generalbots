@@ -1,0 +1,95 @@
+"use strict";
+
+/* Offline regression for #4238 — run with `node xrm-provider-timeline.test.js`. */
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+
+const root = path.resolve(__dirname, "../../../../");
+const read = (rel) => fs.readFileSync(path.join(__dirname, rel), "utf8");
+const timeline = read("xrm-provider-timeline.js");
+const panel = read("xrm-provider-panel.js");
+const workspace = read("xrm-provider-workspace.js");
+const html = read("xrm.html");
+const css = read("xrm-crud.css");
+const model = require("./xrm-provider-workspace.js");
+
+const checks = [];
+function check(name, condition) {
+  checks.push(name);
+  assert.ok(condition, name);
+}
+
+check("xrm.html loads workspace model before timeline", html.indexOf("/suite/xrm/xrm-provider-workspace.js") >= 0 &&
+  html.indexOf("/suite/xrm/xrm-provider-workspace.js") < html.indexOf("/suite/xrm/xrm-provider-timeline.js"));
+check("timeline script loads panel controller", timeline.includes("xrm-provider-panel.js"));
+check("account timeline mounts on record open", timeline.includes('document.addEventListener("xrm:record-opened"'));
+check("account timeline checks provider ownership", timeline.includes('fields.commercial_owner !== "provider"'));
+check("account timeline handles delegated denial", timeline.includes("response.status === 401 || response.status === 403"));
+check("account timeline renders safe text", timeline.includes("textContent = text"));
+check("timeline uses owned XRM API", timeline.includes("/api/xrm/provider-timeline") && panel.includes("/api/xrm/provider-timeline"));
+check("retry requires audit reason", timeline.includes("reason.length < 4") && panel.includes("reason.length < 4"));
+check("retry only for server-granted scope", timeline.includes("data.incomplete_sync && data.can_retry") &&
+  panel.includes("data.incomplete_sync && data.can_retry"));
+check("provider switcher exists", panel.includes("xrm-provider-switcher") && panel.includes("xrm-provider-select"));
+check("customer filter exists", panel.includes("xrm-provider-customer"));
+check("honest empty and error states exist", panel.includes("xrm-provider-empty") &&
+  panel.includes("xrm-provider-no-access") && panel.includes("xrm-provider-load-error") &&
+  panel.includes("xrm-provider-forbidden") && panel.includes("xrm-provider-signin"));
+check("stale panel responses are ignored", panel.includes("generation !== state.generation"));
+check("panel uses safe DOM construction", !panel.includes("innerHTML") && !timeline.includes("innerHTML") &&
+  !panel.includes("eval(") && !timeline.includes("eval("));
+
+const mapped = model.timelineModel({
+  id: "e1",
+  kind: "payment_settled",
+  occurred_at: "2026-01-02T03:04:05Z",
+  amount: 100,
+  currency: "USD",
+  status: "processed",
+  source: "checkout",
+  customer_name: "Buyer Co",
+  owner: { id: "u1", email: "sales@example.test", label: "sales@example.test" },
+  links: {
+    quote: "/suite/billing/billing.html?quote=1",
+    invoice: "/suite/billing/billing.html?invoice=2",
+    service: "/suite/xrm/xrm.html?branch=3"
+  }
+});
+check("timeline model maps owner and status", mapped.ownerEmail === "sales@example.test" && mapped.status === "processed");
+check("timeline model maps customer and source", mapped.customerName === "Buyer Co" && mapped.source === "checkout");
+check("timeline model maps deep links", mapped.quoteUrl.endsWith("quote=1") &&
+  mapped.invoiceUrl.endsWith("invoice=2") && mapped.serviceUrl.endsWith("branch=3"));
+check("denied links are absent from safe rendering", timeline.includes('href.charAt(0) !== "/"') &&
+  timeline.includes("safeLink"));
+
+check("css uses identity tokens and 44px targets", css.includes("var(--id-") && css.includes("min-height: 44px"));
+
+const locales = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
+const requiredKeys = [
+  "xrm-provider-timeline-title", "xrm-provider-switcher-label", "xrm-provider-customer-label",
+  "xrm-provider-all-customers", "xrm-provider-refresh", "xrm-provider-loading",
+  "xrm-provider-no-access", "xrm-provider-signin", "xrm-provider-forbidden",
+  "xrm-provider-access-denied", "xrm-provider-load-error", "xrm-provider-empty",
+  "xrm-provider-counts-label", "xrm-provider-count-total", "xrm-provider-count-signup",
+  "xrm-provider-count-quote", "xrm-provider-count-invoice", "xrm-provider-count-renewal",
+  "xrm-provider-count-refund", "xrm-provider-owner-label", "xrm-provider-unassigned",
+  "xrm-provider-review-title", "xrm-provider-retry", "xrm-provider-retry-reason-label",
+  "xrm-provider-retry-reason-required", "xrm-provider-retry-sent", "xrm-provider-retry-failed",
+  "xrm-provider-audit-reason-placeholder", "xrm-provider-open-quote", "xrm-provider-open-invoice",
+  "xrm-provider-view-service", "xrm-provider-incomplete", "xrm-provider-status-pending",
+  "xrm-provider-status-failed", "xrm-provider-status-review", "xrm-provider-status-processed",
+  "xrm-event-unknown", "xrm-event-signup", "xrm-event-quote-requested", "xrm-event-quote-accepted",
+  "xrm-event-quote-declined", "xrm-event-order-created", "xrm-event-payment-settled",
+  "xrm-event-payment-failed", "xrm-event-renewal-charged", "xrm-event-refunded",
+  "xrm-event-order-cancelled", "xrm-event-provisioning-started", "xrm-event-provisioning-failed",
+  "xrm-event-subscription-ended"
+];
+locales.forEach((locale) => {
+  const catalog = fs.readFileSync(path.join(root, "botlib/locales", locale, "ui-xrm-workspace.ftl"), "utf8");
+  requiredKeys.forEach((key) => {
+    assert.ok(new RegExp("^" + key + " = .+$", "m").test(catalog), locale + " missing " + key);
+  });
+});
+checks.push("all ten locale catalogs contain new timeline keys");
+console.log("PASS " + checks.length + " checks");

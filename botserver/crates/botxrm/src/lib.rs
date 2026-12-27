@@ -158,6 +158,8 @@ pub mod sales_funnel;
 pub mod schema;
 pub mod schema_ext;
 pub mod scope;
+/// #4238 — selling-organization customer timeline for XRM.
+pub mod provider_timeline;
 pub mod stages;
 pub mod ui;
 
