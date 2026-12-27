@@ -4,6 +4,18 @@
 if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
 
         var newPostReturnFocus = null;
+        var contentLoadSequence = 0;
+        var contentLoadByNode = new WeakMap();
+
+        function beginContentLoad(content) {
+            var sequence = ++contentLoadSequence;
+            contentLoadByNode.set(content, sequence);
+            return sequence;
+        }
+
+        function ownsContentLoad(content, sequence) {
+            return !!content && content.isConnected && contentLoadByNode.get(content) === sequence;
+        }
 
         function showNewPostModal() {
             var active = document.activeElement;
@@ -123,9 +135,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         window.showFeed = function(shouldApply, trigger) {
             var content = contentFor(trigger);
             if (!content) return;
+            var request = beginContentLoad(content);
             var guarded = typeof shouldApply === "function";
             var isCurrent = function () {
-                return content.isConnected && !content.querySelector("[data-analytics-view]") &&
+                return ownsContentLoad(content, request) && !content.querySelector("[data-analytics-view]") &&
                     (!guarded || shouldApply());
             };
             content.replaceChildren(socialStateMessage('social-feed-loading', 'Loading feed…'));
@@ -159,9 +172,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
 
         window.showCommunities = function(trigger) {
             var content = contentFor(trigger);
+            if (!content) return;
+            var request = beginContentLoad(content);
+            var isCurrent = function () {
+                return ownsContentLoad(content, request) && !content.querySelector("[data-analytics-view]");
+            };
             content.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-secondary)">Loading communities...</div>';
             fetch('/api/social/communities').then(function(r){return r.json()}).then(function(d){
-                if (!content.isConnected || content.querySelector("[data-analytics-view]")) return;
+                if (!isCurrent()) return;
                 if (!d || !d.length) {
                     content.innerHTML = '<div class="empty-feed"><p>No communities yet.</p></div>';
                     return;
@@ -170,7 +188,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                     return '<div class="social-post"><div class="post-header"><strong>' + escapeHtml(c.name || 'Community') + '</strong></div><div class="post-body">' + escapeHtml(c.description || '') + '</div></div>';
                 }).join('');
             }).catch(function(){
-                if (!content.isConnected || content.querySelector("[data-analytics-view]")) return;
+                if (!isCurrent()) return;
                 content.innerHTML = '<div class="empty-feed"><p>Could not load communities.</p></div>';
             });
         };
