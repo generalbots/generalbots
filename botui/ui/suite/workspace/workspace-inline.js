@@ -90,6 +90,15 @@
         return block.url || block.src || "";
     }
 
+    function safeBlockLinkUrl(value) {
+        var url = String(value || "").trim();
+        if (!url) return "";
+        if (/^https?:\/\//i.test(url) || url.charAt(0) === "/" || url.indexOf("./") === 0 || url.indexOf("../") === 0) {
+            return url;
+        }
+        return /^[a-z][a-z0-9+.-]*:/i.test(url) ? "" : url;
+    }
+
     function blockNode(block, index) {
         var type = blockType(block);
         var item = document.createElement("div");
@@ -114,8 +123,14 @@
             return item;
         }
         if (type === "file" || type === "embed" || type === "bookmark") {
+            var safeUrl = safeBlockLinkUrl(url);
+            if (!safeUrl) {
+                item.textContent = caption || url || wsT("workspace-media-alt", "Media");
+                item.setAttribute("data-block-opaque", "1");
+                return item;
+            }
             var link = document.createElement("a");
-            link.href = url;
+            link.href = safeUrl;
             link.target = "_blank";
             link.rel = "noopener noreferrer";
             link.textContent = caption || url || wsT("workspace-media-alt", "Media");
