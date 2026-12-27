@@ -2281,3 +2281,7 @@ project-import-restore-action = Restaurar revisión anterior
 project-import-restored = Revisión anterior restaurada como revisión {revision}.
 project-import-preview-stale = La vista previa está desactualizada. Vuelva a previsualizar la revisión antes de aplicarla.
 project-import-approval-required = Vuelva a previsualizar la revisión para obtener una aprobación actual antes de aplicarla.
+slides-ai-failed = No se pudieron generar las diapositivas. Inténtelo de nuevo.
+slides-ai-generating = Generando diapositivas…
+slides-ai-prompt-required = Describa la presentación antes de continuar.
+slides-input-destination = la presentación de diapositivas

@@ -44,7 +44,8 @@ installation (`botserver/src/sheet/user_middleware.rs:23-52`).
 |---|---|
 | Documents | `GET list`, `GET search`, `GET load`, `GET :id`, `GET new`, `POST new`, `POST save`, `POST delete`, `POST fixture`, `POST load-from-drive`, `POST share` |
 | Windows and oplog | `GET :id/window`, `GET :id/ops` |
-| Cells | `POST cell`, `POST cells`, `POST cells/set`, `POST range`, `POST format`, `POST formula`, `POST worksheet-meta`, `POST resize`, `POST paste` |
+| Cells | `POST cell`, `POST cells`, `POST cells/set`, `POST cells/batch`, `POST range`, `POST format`, `POST formula`, `POST worksheet-meta`, `POST resize`, `POST paste` |
+| Scenarios | `GET scenarios`, `POST scenarios/save`, `POST scenarios/delete` |
 | Worksheets | `POST worksheets/{add,switch,delete,rename}` |
 | Structure | `POST merge`, `POST unmerge`, `POST freeze`, `POST sort`, `POST filter`, `POST filter/clear`, `POST table`, `POST table/delete`, `POST tables` |
 | Charts | `POST chart`, `POST chart/update`, `POST chart/delete`, `POST chart/position` |
@@ -144,9 +145,11 @@ and within the window limits (`handlers/window.rs:184-292`).
 `GET /api/sheet/:id/ops?since=<n>` returns `{version, ops}` so a reconnecting
 client can replay the operations it missed; `since=0` returns all of them
 (`handlers/crud/handle_save_sheet.rs:280-305`). Mutations take the session's
-write lock, and the version counter is what the grid compares against. No route
-takes an expected version and no handler answers `409` for a stale write, so
-concurrent editors are serialized rather than rejected.
+write lock, and the version counter is what the grid compares against. Cell
+writes accept an optional `since` version cursor; a write based on an older
+cell version is rejected with `409 code: "sheet_write_stale"` and a `conflict`
+body instead of overwriting silently, and the collaboration socket supplies the
+same ordering for concurrent editors.
 
 ## Cells
 
@@ -154,6 +157,7 @@ concurrent editors are serialized rather than rejected.
 |---|---|---|
 | `POST /api/sheet/cell` | `CellUpdateRequest` | `SaveResponse` |
 | `POST /api/sheet/cells`, `/cells/set` | `SetCellsRequest` | `SaveResponse` |
+| `POST /api/sheet/cells/batch` | `BatchCellsRequest` | `CellUpdateResponse` |
 | `POST /api/sheet/range` | `RangeRequest` | `RangeResponse` |
 | `POST /api/sheet/format` | `FormatRequest` | `SaveResponse` |
 | `POST /api/sheet/formula` | `FormulaRequest` | `{value, error?}` |
@@ -196,13 +200,46 @@ worksheet and the session revision plus workbook timestamp, so an unchanged
 viewport does not rescan every cell (`handlers/range_bounds.rs:50-106`).
 
 `PasteRequest` is `{sheet_id, worksheet_index, start_row, start_col, html,
-mode}` where `mode` is `"all"`, `"values"` or `"formats"`; `html` is the
-clipboard's HTML table. Value modes validate the whole block before writing any
-cell, so one invalid cell refuses the entire paste; `"formats"` changes no
-values and skips value validation (`handlers/paste.rs`). Tables are created and
+mode}` where `mode` is `"all"`, `"values"`, `"formulas"` or `"formats"`, or an
+independent combination such as `"values+formats"`; unknown modes are refused
+with `400`. `html` is the clipboard's HTML table and may carry
+`data-formula`, `data-format` and inline `style` attributes (including
+`mso-number-format`). Values mode pastes displayed values without formulas and
+preserves destination formatting; formulas mode pastes formulas/values without
+source formatting; formats mode replaces styles and number formats while
+preserving existing values and formulas (`handlers/paste.rs`,
+`handlers/paste_html.rs`). Value and formula modes validate the whole block
+before writing any cell, so one invalid cell refuses the entire paste;
+`"formats"` changes no values and skips value validation. Tables are created and
 deleted with `TableRequest` `{sheet_id, worksheet_index, start_row, start_col,
 end_row, end_col, name?}`; `GET`-style listing is `POST /api/sheet/tables` with
 the same body and answers the workbook's tables.
+
+`BatchCellsRequest` is `{sheet_id, worksheet_index?, cells: [{row?, col?, ref?,
+value, formula?, text?}], since?}`. Each cell names `row`/`col` or an A1 `ref`
+(zero-based coordinates win when both are sent); `since` is the optional sheet
+version cursor. The whole batch is validated against protection, enterprise
+policy and cell rules, preflighted for recalculation and checked against the
+cursor before any cell changes. A refused cell rejects the entire batch with
+no partial write, one `success: false` body, and a stale cursor answers `409
+code: "sheet_write_stale"` with `conflict`. Accepted cells take one sheet
+sequence, one undo group, one recalculation and one persistence pass; the
+same `seq` is broadcast to collaborators and replayed as a `cells_batch` op.
+
+Saved what-if scenarios live in the workbook JSON under the `scenarios` key
+next to `settings` and `policy`:
+
+| Route | Body / query | Answer |
+|---|---|---|
+| `GET /api/sheet/scenarios?sheet_id=<id>` | `sheet_id` (aliases `id`, `file_id`) | `{success, sheet_id, scenarios[]}` |
+| `POST /api/sheet/scenarios/save` | `{sheet_id, scenario: {id?, name, description?, values: [{ref, value}]}}` | `{success, sheet_id, scenarios[]}` |
+| `POST /api/sheet/scenarios/delete` | `{sheet_id, scenario_id}` | `{success, sheet_id, scenarios[]}` |
+
+The server trims names/descriptions, normalizes A1 refs to uppercase, rejects
+duplicate names or refs, caps a scenario at 500 cells and 32,767 characters per
+value and a workbook at 100 scenarios. Deleting an unknown id is idempotent;
+an unsaved `current` draft has no shared list and the browser keeps those
+scenarios local.
 
 ### Cell validation
 
@@ -223,9 +260,9 @@ unresolved?, advisory?}` where `status` is `accepted`, `rejected` or
 `unresolved`. A formula is evaluated against the current workbook before
 checking. An advisory violation answers `valid: false` with `advisory: true`.
 
-Write enforcement is shared by `POST /api/sheet/cell`, `/cells` and
-`/cells/set`, `/paste` (value modes), `/find-replace`, WebSocket cell edits and
-`offline_replay` (`handlers/write_validation.rs`). Validation runs under the
+Write enforcement is shared by `POST /api/sheet/cell`, `/cells`,
+`/cells/set`, `/cells/batch`, `/paste` (value modes), `/find-replace`,
+WebSocket cell edits and `offline_replay` (`handlers/write_validation.rs`). Validation runs under the
 worksheet write guard after access, protection and enterprise-policy checks,
 against the worksheet's current rules; formula results are evaluated against
 the proposed workbook state first. A refused block, paste, find-and-replace or
@@ -298,7 +335,7 @@ leaves the register, undo history, sequence log and cells untouched
 |---|---|
 | `POST /api/sheet/merge` / `unmerge` | `MergeCellsRequest` `{sheet_id, worksheet_index, start_row, start_col, end_row, end_col}` |
 | `POST /api/sheet/freeze` | `FreezePanesRequest` `{sheet_id, worksheet_index, frozen_rows, frozen_cols}` |
-| `POST /api/sheet/sort` | `SortRequest` `{sheet_id, worksheet_index, start_row, start_col, end_row, end_col, sort_col, ascending}` |
+| `POST /api/sheet/sort` | `SortRequest` `{sheet_id, worksheet_index, start_row, start_col, end_row, end_col, sort_col, ascending, follow_references?}` |
 | `POST /api/sheet/filter` | `FilterRequest` `{sheet_id, worksheet_index, col, filter_type, values[], condition?, value1?, value2?}` |
 | `POST /api/sheet/filter/clear` | `ClearFilterRequest` `{sheet_id, worksheet_index, col?}` |
 | `POST /api/sheet/chart` | `ChartRequest` `{sheet_id, worksheet_index?, chart_type, data_range, label_range?, title?, position?, anchor?}` |
@@ -309,6 +346,19 @@ leaves the register, undo history, sequence log and cells untouched
 | `POST /api/sheet/data-validation` | `DataValidationRequest` |
 | `POST /api/sheet/validate-cell` | `ValidateCellRequest` `{sheet_id, worksheet_index, row, col, value}` |
 | `POST /api/sheet/note` | `AddNoteRequest` `{sheet_id, worksheet_index, row, col, note}` |
+
+A sort plan is shared by the native handler and the WASM/worker planner
+(`botsheet-core/src/sort_plan.rs`). Sorting moves the requested rectangle only,
+translates relative row references inside moved formulas, recalculates workbook
+dependents (including other worksheets) and records one undoable group.
+`follow_references` defaults to `false`, which keeps external references
+address-based (`=B2` keeps reading `B2`); `true` rewrites external single-cell
+references to the destination of the moved record (`=B2` → `=B3`), preserves
+quoted literals and sheet names, leaves a range covering the whole permutation
+unchanged and refuses a partially overlapping range with `400`
+`code: "partial-range"` before mutating cells. Protected targets are refused
+before mutation as well; invalid rectangles answer `invalid-range` and a sort
+column outside the selection answers `sort-column-outside-range`.
 
 A chart position is `{row, col, width, height}`; the toolbar may send `anchor`
 (`"B5"`) instead and the handler derives the position

@@ -223,7 +223,11 @@ fn table_rank(table: &str) -> u8 {
     match table {
         "product_prices" | "product_stock" | "product_variations" => 0,
         "billing_invoice_items" | "calendar_events" => 1,
-        "dashboard_widgets" | "billing_quote_items" | "calendar_event_attendees" => 0,
+        "dashboard_widgets"
+        | "billing_quote_items"
+        | "calendar_event_attendees"
+        | "calendar_event_reminders"
+        | "calendar_shares" => 0,
         "handoff_events" | "canvas_elements" | "workspace_pages" | "translation_jobs" => 1,
         "approval_requests" | "research_findings" | "okr_key_results" => 1,
         "player_playlist_items" | "player_playback_events" | "okr_objectives" => 1,

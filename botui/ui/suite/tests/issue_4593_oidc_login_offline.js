@@ -72,6 +72,8 @@ for (const code of requiredStates) {
 }
 assert.strictEqual(oidc.errorMessage("unknown_code"), oidc.errorMessage("signin_failed"));
 assert.strictEqual(oidc.errorMessage(""), "");
+assert.ok(js.includes('addEventListener("localeChanged"'), "OIDC labels and errors refresh on locale change");
+assert.ok(js.includes("refreshProviderLabels") && js.includes("refreshError"), "dynamic OIDC copy has explicit locale refresh");
 
 // Fixture discovery keeps only enabled providers.
 const enabledFixture = fixture.providers.filter((p) => p.enabled);

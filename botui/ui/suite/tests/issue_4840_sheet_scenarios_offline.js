@@ -26,6 +26,24 @@ assert.ok(!/\bXMLHttpRequest|new\s+WebSocket/.test(sharedSource), "no legacy tra
 assert.ok(sheetHtml.indexOf("42a_structured_scenarios_shared.js") >= 0, "shared helper script is loaded");
 assert.ok(batchApiSource.indexOf("/api/sheet/cells/batch") >= 0, "SheetAPI exposes the batch endpoint");
 assert.ok(sheetHtml.indexOf("05a4_sheet_api_batch.js") >= 0, "batch SheetAPI script is loaded");
+assert.ok(sheetHtml.indexOf("05_sheet_api.js") < sheetHtml.indexOf("05a4_sheet_api_batch.js"), "batch writer loads after SheetAPI");
+assert.ok(sheetHtml.indexOf("42a_structured_scenarios_shared.js") < sheetHtml.indexOf("42_structured_scenarios.js"), "scenario helpers load before the dialog");
+
+// Every scenario string key in the UI exists in all ten locale catalogs.
+const scenarioKeys = new Set();
+for (const source of [sharedSource, scenariosSource]) {
+  for (const match of source.matchAll(/["'](sheet-structured-(?:scenario|save)[a-z0-9-]*)["']/g)) {
+    scenarioKeys.add(match[1]);
+  }
+}
+const locales = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
+for (const locale of locales) {
+  const catalog = read("botlib/locales/" + locale + "/sheet-structured.ftl");
+  const present = new Set(Array.from(catalog.matchAll(/^([a-z0-9-]+)\s*=/gm), (match) => match[1]));
+  for (const key of scenarioKeys) {
+    assert.ok(present.has(key), "missing " + key + " in " + locale);
+  }
+}
 
 const storage = new Map();
 const calls = [];
@@ -175,6 +193,36 @@ const dialog = {
   assert.strictEqual(grid.cells.get("1,1").value, "20");
   assert.strictEqual(applyTrigger.disabled, false);
   assert.strictEqual(statuses[statuses.length - 1].isError, false);
+
+  // A refused batch changes zero cells and keeps the entries for a retry.
+  sandbox.window.SheetAPI.updateCells = () => Promise.resolve({
+    ok: false, success: false, code: "sheet_range_protected", error: "Range is protected",
+  });
+  const refusedTrigger = { disabled: true };
+  const refused = await Scenarios.apply(
+    { id: "scenario-1", name: "Base", description: "", values: [{ ref: "A1", value: "999" }] },
+    dialog,
+    refusedTrigger,
+  );
+  assert.strictEqual(refused, false);
+  assert.strictEqual(grid.cells.get("0,0").value, "10", "refused batch leaves the grid untouched");
+  assert.strictEqual(refusedTrigger.disabled, false);
+  assert.strictEqual(refusedTrigger.__gbPending.length, 1);
+  assert.strictEqual(statuses[statuses.length - 1].isError, true);
+  assert.ok(statuses[statuses.length - 1].message.indexOf("protected") >= 0);
+
+  // An unsaved draft stays browser-local and never calls the server.
+  const callsBeforeDraft = calls.length;
+  sandbox.window.__LOADED_SHEET.id = "current";
+  let draftShared = null;
+  assert.strictEqual(await Shared.persistEntry(dialog, {
+    id: "scenario-draft", name: "Draft", description: "", values: [{ ref: "A1", value: "5" }],
+  }, null, {
+    onSaved: (_entry, shared) => { draftShared = shared; },
+  }), true);
+  assert.strictEqual(draftShared, false);
+  assert.strictEqual(calls.length, callsBeforeDraft);
+  assert.ok(S.state().scenarios.some((entry) => entry.name === "Draft"));
 
   console.log("issue 4840 sheet scenarios offline: PASS");
 })().catch((error) => {

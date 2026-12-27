@@ -621,3 +621,5 @@ terminal-history-decision-column = 决定
 terminal-history-when-column = 时间
 terminal-history-exit-column = 退出
 terminal-history-output = 输出
+recycle-empty-failed = 清空失败。
+recycle-restore-failed = 恢复失败。

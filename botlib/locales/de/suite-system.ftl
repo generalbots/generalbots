@@ -621,3 +621,5 @@ terminal-history-decision-column = Entscheidung
 terminal-history-when-column = Wann
 terminal-history-exit-column = Beendet
 terminal-history-output = Ausgabe
+recycle-empty-failed = Leeren fehlgeschlagen.
+recycle-restore-failed = Wiederherstellen fehlgeschlagen.

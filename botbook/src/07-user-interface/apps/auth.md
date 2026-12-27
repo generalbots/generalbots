@@ -56,7 +56,9 @@ replaces the Vault entry immediately.
 The screen uses the shared identity tokens and light/dark/system appearance
 (`gb-theme` + the `gb-theme-pref` cookie) so Cloud, the Assistant shell and the
 login app stay visually aligned. Provider changes are picked up by the login
-page's public discovery endpoint the next time it loads.
+page's public discovery endpoint the next time it loads. Provider buttons,
+OIDC error copy and device-pairing status messages are localized in all ten
+catalogues and refresh when the user changes language without reloading.
 
 ### Register
 

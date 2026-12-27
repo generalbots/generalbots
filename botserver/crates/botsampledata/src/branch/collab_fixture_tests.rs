@@ -32,11 +32,11 @@ fn collaboration_fixture_ids_are_complete_unique_and_branch_scoped() {
     for id in COLLAB_FIXTURE_IDS {
         assert!(seen.insert(*id), "duplicate collab fixture id {id}");
         assert!(id.starts_with("GB-COLLAB-"), "fixture {id} needs GB-COLLAB prefix");
-        let key = row_id(branch, "office", id);
-        assert_eq!(key, row_id(branch, "office", id), "fixture {id} must be stable");
+        let key = row_id(branch, "office", *id);
+        assert_eq!(key, row_id(branch, "office", *id), "fixture {id} must be stable");
         assert_ne!(
             key,
-            row_id(other, "office", id),
+            row_id(other, "office", *id),
             "fixture {id} must not collide across branches"
         );
         assert_ne!(
@@ -54,7 +54,7 @@ fn collaboration_fixture_ids_are_complete_unique_and_branch_scoped() {
 fn office_calendar_task_note_goal_and_meet_writers_are_branch_scoped_and_idempotent() {
     let source = include_str!("common/collab.rs");
     for id in COLLAB_FIXTURE_IDS {
-        assert!(source.contains(id), "collab fixture writer omits {id}");
+        assert!(source.contains(*id), "collab fixture writer omits {id}");
     }
     for marker in [
         "ON CONFLICT (id) DO NOTHING",
@@ -94,6 +94,21 @@ fn office_calendar_task_note_goal_and_meet_writers_are_branch_scoped_and_idempot
     assert!(include_str!("common/workplace.rs").contains("collab::seed_note_fixture"));
     assert!(include_str!("common/workplace.rs").contains("collab::seed_goal_fixture"));
     assert!(include_str!("common/platform.rs").contains("collab::seed_meet_fixture"));
+    let store = include_str!("store.rs");
+    for table in [
+        "calendar_event_attendees",
+        "calendar_event_reminders",
+        "calendar_shares",
+    ] {
+        assert!(
+            store.contains(table),
+            "branch purge ranking omits child table {table}"
+        );
+    }
+    assert!(
+        source.contains("let room_code = format!(\"{MEET_FIXTURE}-{suffix}\");"),
+        "meeting room fixture must branch-scope its unique room code"
+    );
 }
 
 #[test]
@@ -136,6 +151,6 @@ fn collaborator_identity_is_synthetic_deterministic_and_branch_scoped() {
     assert_ne!(first, collaborator_email(other));
     assert!(first.starts_with("collab-"));
     assert!(first.ends_with("@example.com"));
-    assert!(first.contains(&branch_suffix(branch)));
-    assert!(!first.contains('@') || first.matches('@').count() == 1);
+    assert!(first.contains(branch_suffix(branch).as_str()));
+    assert_eq!(first.matches('@').count(), 1);
 }

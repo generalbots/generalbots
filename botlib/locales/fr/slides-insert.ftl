@@ -97,6 +97,7 @@ slides-insert-icon-chart = Icône graphique
 slides-insert-icon-folder = Dossier
 slides-insert-icon-bolt = Éclair
 slides-insert-chart-bar = Graphique en barres
+slides-insert-chart-column = Graphique à colonnes
 slides-insert-chart-line = Graphique en courbes
 slides-insert-chart-pie = Graphique circulaire
 slides-insert-chart-doughnut = Graphique en anneau

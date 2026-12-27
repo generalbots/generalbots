@@ -285,6 +285,24 @@
     });
     if (!existing) working.id = "";
     var holder = {};
+    holder.elementId = C.columnChart && typeof C.columnChart.newElementId === "function"
+      ? C.columnChart.newElementId() : "";
+    function columnPreview(api) {
+      if (!C.columnChart || typeof C.columnChart.preview !== "function") return;
+      var geometry = typeof C.columnChart.geometryFor === "function"
+        ? C.columnChart.geometryFor(working) : { x: 80, y: 80, width: 520, height: 310, rotation: 0 };
+      C.columnChart.preview(working, geometry, holder, function (outcome) {
+        if (!outcome || !outcome.ok) {
+          if (typeof C.columnChart.statusFor === "function") C.columnChart.statusFor(api, outcome);
+        } else {
+          api.setStatus("slides-charts-status-preview", "Preview updated");
+        }
+      }, holder.elementId);
+      if (holder.columnOutcome && !holder.columnOutcome.ok &&
+          typeof C.columnChart.statusFor === "function") {
+        C.columnChart.statusFor(api, holder.columnOutcome);
+      }
+    }
     var dialog = U.openDialog({
       titleKey: "slides-charts-title",
       titleFallback: "Chart editor (local)",
@@ -298,13 +316,26 @@
           if (structure === true) {
             api.body.textContent = "";
             E.compose(api, working, existing, holder);
+            columnPreview(api);
             return;
           }
           if (typeof holder.refreshPreview === "function") holder.refreshPreview();
           if (typeof holder.refreshA11y === "function") holder.refreshA11y();
           api.setStatus("slides-charts-status-preview", "Preview updated");
+          columnPreview(api);
         };
         api.addButton("slides-charts-save", "Save chart", function () {
+          // #4843 — a new chart is validated by the shared column-chart
+          // builder worker and persisted through element/add before it is
+          // reported saved. Unsupported families/limits keep the dialog open
+          // with the working input intact.
+          if (!existing && C.columnChart && typeof C.columnChart.saveNew === "function") {
+            api.setStatus("slides-charts-status-preview", "Preview updated");
+            C.columnChart.saveNew(working, holder, api, C.num(working.slideIndex, 0))
+              .then(function () { holder.saved = working; })
+              .catch(function () {});
+            return;
+          }
           var saved = existing ? C.update(existing.id, working) : C.create(working);
           if (!saved) { api.setStatus("slides-charts-status-invalid", "Could not save this chart."); return; }
           api.setStatus(existing ? "slides-charts-status-saved" : "slides-charts-status-created",
@@ -474,6 +505,19 @@
       '<div style="flex:1;display:flex;align-items:flex-end;gap:6px;min-height:40px;">' + groups + '</div></div>';
   };
 
+  function deckRevisionOf(deckJson) {
+    if (!deckJson || typeof deckJson !== "object") return null;
+    var value = deckJson.model_revision !== undefined ? deckJson.model_revision
+      : (deckJson.revision !== undefined ? deckJson.revision : deckJson.updated_at);
+    if (typeof value === "number" && isFinite(value)) return value;
+    if (typeof value === "string" && value.trim()) {
+      if (/^\d+$/.test(value.trim())) return Number(value.trim());
+      var parsed = Date.parse(value);
+      if (isFinite(parsed)) return parsed;
+    }
+    return null;
+  }
+
   E.openModel = function (elementId, slideIndex) {
     var deck = C.deckId();
     var slide = C.num(slideIndex, 0);
@@ -490,8 +534,16 @@
         if (!element || !element.content || !element.content.chart_data) {
           throw new Error("chart element not found");
         }
+        element.__deckRevision = deckRevisionOf(deckJson);
         return element;
       });
+    }
+    function failureOutcome(error) {
+      return {
+        ok: false,
+        code: error && error.code ? error.code : "save-failed",
+        message: error && error.message ? error.message : "save failed"
+      };
     }
     return loadElement().then(function (element) {
       var working = E.fromModel(element.content.chart_data, slide);
@@ -500,6 +552,30 @@
       existing.__modelSlide = slide;
       var holder = {};
       holder.currentElement = element;
+      holder.currentRevision = element.__deckRevision;
+      holder.elementId = elementId;
+      function columnPreview(api) {
+        if (!C.columnChart || typeof C.columnChart.preview !== "function") return;
+        var original = holder.currentElement && holder.currentElement.content
+          && holder.currentElement.content.chart_data
+          ? String(holder.currentElement.content.chart_data.chart_type || "column").toLowerCase()
+          : "column";
+        if (original !== "column" && String(working.type || "").toLowerCase() !== "column") return;
+        var geometry = typeof C.columnChart.elementGeometry === "function"
+          ? C.columnChart.elementGeometry(holder.currentElement || element)
+          : { x: element.x, y: element.y, width: element.width, height: element.height, rotation: element.rotation };
+        C.columnChart.preview(working, geometry, holder, function (outcome) {
+          if (!outcome || !outcome.ok) {
+            if (typeof C.columnChart.statusFor === "function") C.columnChart.statusFor(api, outcome);
+          } else {
+            api.setStatus("slides-charts-status-preview", "Preview updated");
+          }
+        }, elementId);
+        if (holder.columnOutcome && !holder.columnOutcome.ok &&
+            typeof C.columnChart.statusFor === "function") {
+          C.columnChart.statusFor(api, holder.columnOutcome);
+        }
+      }
       var dialog = U.openDialog({
         titleKey: "slides-charts-title",
         titleFallback: "Chart editor",
@@ -509,6 +585,7 @@
             if (structure === true) {
               api.body.textContent = "";
               E.compose(api, working, existing, holder);
+              columnPreview(api);
               return;
             }
             if (typeof holder.refreshPreview === "function") holder.refreshPreview();
@@ -517,33 +594,82 @@
             if (C.binding && typeof C.binding.preview === "function") {
               C.binding.preview(holder.currentElement || existing, working, holder, api);
             }
+            columnPreview(api);
           };
           api.addButton("slides-charts-save", "Save chart", function () {
             loadElement().then(function (current) {
               holder.currentElement = current;
-              var before = JSON.parse(JSON.stringify(current));
-              var updated = JSON.parse(JSON.stringify(current));
-              updated.content.chart_data = E.toModel(working);
-              if (C.binding && typeof C.binding.preview === "function") {
-                C.binding.preview(current, working, holder, null);
-              }
-              return fetch("/api/slides/element/update", {
-                method: "POST",
-                credentials: "same-origin",
-                headers: chartAuthHeaders(),
-                body: JSON.stringify({ presentation_id: deck, slide_index: slide, element: updated })
-              }).then(function (response) {
-                if (!response.ok) throw new Error("HTTP " + response.status);
-                if (window.SlidesUndo && typeof window.SlidesUndo.recordElementChange === "function") {
-                  window.SlidesUndo.recordElementChange(elementId, before, updated, slide);
+              holder.currentRevision = current.__deckRevision;
+              function persistUpdated() {
+                var before = JSON.parse(JSON.stringify(current));
+                var updated = JSON.parse(JSON.stringify(current));
+                updated.content.chart_data = E.toModel(working);
+                if (C.binding && typeof C.binding.preview === "function") {
+                  C.binding.preview(current, working, holder, null);
                 }
-                var node = document.querySelector('#slide-canvas .sl-element[data-id="' + elementId + '"]');
-                if (node) E.renderModelPreview(node, updated.content.chart_data);
-                holder.saved = working;
-                api.setStatus("slides-charts-status-saved", "Chart saved");
-              });
-            }).catch(function () {
-              api.setStatus("slides-charts-status-invalid", "Could not save this chart.");
+                var requestBody = {
+                  presentation_id: deck, slide_index: slide, element: updated
+                };
+                if (holder.currentRevision !== null && holder.currentRevision !== undefined) {
+                  requestBody.expected_revision = holder.currentRevision;
+                }
+                return fetch("/api/slides/element/update", {
+                  method: "POST",
+                  credentials: "same-origin",
+                  headers: chartAuthHeaders(),
+                  body: JSON.stringify(requestBody)
+                }).then(function (response) {
+                  if (!response.ok) {
+                    if (response.status === 409 && typeof response.json === "function") {
+                      return response.json().catch(function () { return {}; }).then(function (body) {
+                        var stale = new Error(body && body.error ? body.error : "stale revision");
+                        stale.code = body && body.code ? body.code : "stale_revision";
+                        throw stale;
+                      });
+                    }
+                    throw new Error("HTTP " + response.status);
+                  }
+                  return response.json().catch(function () { return {}; }).then(function (savedBody) {
+                    if (savedBody && savedBody.model_revision !== undefined) {
+                      holder.currentRevision = savedBody.model_revision;
+                    }
+                    if (window.SlidesUndo && typeof window.SlidesUndo.recordElementChange === "function") {
+                      window.SlidesUndo.recordElementChange(elementId, before, updated, slide);
+                    }
+                    var node = document.querySelector('#slide-canvas .sl-element[data-id="' + elementId + '"]');
+                    if (node) E.renderModelPreview(node, updated.content.chart_data);
+                    holder.saved = working;
+                    api.setStatus("slides-charts-status-saved", "Chart saved");
+                  });
+                });
+              }
+              var original = current.content.chart_data
+                ? String(current.content.chart_data.chart_type || "column").toLowerCase()
+                : "column";
+              var needsColumn = original === "column" ||
+                String(working.type || "").toLowerCase() === "column";
+              if (!needsColumn || !C.columnChart || typeof C.columnChart.validate !== "function") {
+                return persistUpdated();
+              }
+              return C.columnChart.validate(working, C.columnChart.elementGeometry(current))
+                .then(function (outcome) {
+                  if (!outcome || !outcome.ok) {
+                    if (typeof C.columnChart.statusFor === "function") C.columnChart.statusFor(api, outcome);
+                    var refused = new Error(outcome && outcome.message ? outcome.message : "chart refused");
+                    refused.code = outcome && outcome.code;
+                    refused.outcome = outcome;
+                    throw refused;
+                  }
+                  return persistUpdated();
+                });
+            }).catch(function (error) {
+              if (error && error.outcome && C.columnChart && typeof C.columnChart.statusFor === "function") {
+                C.columnChart.statusFor(api, error.outcome);
+              } else if (C.columnChart && typeof C.columnChart.statusFor === "function") {
+                C.columnChart.statusFor(api, failureOutcome(error));
+              } else {
+                api.setStatus("slides-charts-status-invalid", "Could not save this chart.");
+              }
             });
           }, "primary");
           api.addButton("slides-charts-close", "Close", function () { api.close(); });

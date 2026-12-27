@@ -190,6 +190,22 @@
         var touched = 0;
         for (var i = 0; i < ops.length; i += 1) {
           var op = ops[i];
+          if (op.kind === "cells_batch") {
+            var cells = op.payload && Array.isArray(op.payload.cells) ? op.payload.cells : [];
+            if (!cells.length) return reload(docId, data.version);
+            for (var c = 0; c < cells.length; c += 1) {
+              var batchCell = cells[c] || {};
+              if (applyRemote(docId, grid, {
+                row: batchCell.row,
+                col: batchCell.col,
+                worksheet_index: batchCell.worksheet_index,
+                value: batchCell.value,
+                seq: op.seq,
+                user_id: op.user_id
+              })) touched += 1;
+            }
+            continue;
+          }
           if (op.kind !== "cell_update") return reload(docId, data.version);
           var payload = op.payload || {};
           if (applyRemote(docId, grid, {

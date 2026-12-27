@@ -4,10 +4,10 @@
 
 use super::column_chart::{
     build_column_chart, ColumnChartDiagnostic, ColumnChartGeometry, ColumnChartInput,
-    ColumnChartPlan, ColumnChartSeriesInput,
+    ColumnChartPlan, ColumnChartSeriesInput, COLUMN_CHART_PROTOCOL,
 };
 
-const HEADER: &str = "gb-column-chart-v1";
+const HEADER: &str = COLUMN_CHART_PROTOCOL;
 
 fn escape_field(value: &str) -> String {
     let mut out = String::with_capacity(value.len());

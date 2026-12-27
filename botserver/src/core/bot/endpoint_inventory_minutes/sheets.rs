@@ -76,6 +76,11 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
     },
     ApiEndpoint {
         method: "POST",
+        path: "/api/sheet/cells/batch",
+        summary: "registered in crates/botsheet/src/routes.rs",
+    },
+    ApiEndpoint {
+        method: "POST",
         path: "/api/sheet/chart",
         summary: "registered in crates/botsheet/src/routes.rs",
     },
@@ -157,6 +162,11 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint {
         method: "POST",
         path: "/api/sheet/filter/clear",
+        summary: "registered in crates/botsheet/src/routes.rs",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/sheet/fixture",
         summary: "registered in crates/botsheet/src/routes.rs",
     },
     ApiEndpoint {
@@ -272,6 +282,21 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint {
         method: "POST",
         path: "/api/sheet/save",
+        summary: "registered in crates/botsheet/src/routes.rs",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/sheet/scenarios",
+        summary: "registered in crates/botsheet/src/routes.rs",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/sheet/scenarios/save",
+        summary: "registered in crates/botsheet/src/routes.rs",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/sheet/scenarios/delete",
         summary: "registered in crates/botsheet/src/routes.rs",
     },
     ApiEndpoint {

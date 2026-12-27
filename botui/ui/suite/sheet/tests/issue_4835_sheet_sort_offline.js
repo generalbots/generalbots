@@ -58,6 +58,9 @@ assert.deepStrictEqual(
   [3, 2], "source rows 2,3 map to destinations 3,2"
 );
 assert.strictEqual(address.plan.edits.length, 2);
+assert.strictEqual(planner.asciiLower("DataÉ"), "dataÉ", "sheet matching lowercases ASCII only like Rust");
+assert.strictEqual(planner.planRowSort(fixture("follow", { start_row: -1 })).ok, false,
+  "malformed negative bounds are refused");
 assert.strictEqual(editOf(address, "Data", 1, 2), "=B3*2");
 assert.strictEqual(editOf(address, "Data", 2, 2), "=B2*2");
 assert.strictEqual(editOf(address, "Data", 0, 4), null);
@@ -256,6 +259,53 @@ function runClientChecks() {
   assert.strictEqual(workerless.source, "fallback");
   assert.strictEqual(workerless.saved, false);
   assert.strictEqual(workerless.outcome.ok, true);
+
+  // createWorker must construct a real Worker from its URL instead of
+  // silently disabling itself before trying.
+  const originalWorker = global.Worker;
+  let createdUrl = null;
+  function FakeWorker(url) {
+    createdUrl = url;
+    this.messages = [];
+    this.listeners = {};
+    this.postMessage = function (message) { this.messages.push(message); };
+    this.addEventListener = function (type, fn) { this.listeners[type] = fn; };
+  }
+  global.Worker = FakeWorker;
+  try {
+    const auto = clientApi.createWorker({ workerUrl: "/suite/sheet/js/sheet-sort-worker.js" });
+    assert.strictEqual(auto.disabled, false, "createWorker enables URL-backed worker");
+    assert.ok(auto.worker instanceof FakeWorker);
+    assert.strictEqual(createdUrl, "/suite/sheet/js/sheet-sort-worker.js");
+    const autoRecord = auto.plan(input, 3);
+    assert.strictEqual(autoRecord.done, false);
+    assert.strictEqual(autoRecord.saved, false);
+    assert.strictEqual(auto.worker.messages.length, 1);
+    assert.strictEqual(auto.worker.messages[0].type, "gb-sheet-sort-plan");
+    assert.strictEqual(typeof auto.worker.listeners.message, "function");
+    assert.strictEqual(typeof auto.worker.listeners.error, "function");
+    auto.worker.listeners.message({
+      data: {
+        type: "gb-sheet-sort-response",
+        requestId: autoRecord.requestId,
+        revision: 3,
+        outcome: planner.planRowSort(input),
+        mode: "rules",
+        saved: false,
+      },
+    });
+    assert.strictEqual(autoRecord.done, true);
+    assert.strictEqual(autoRecord.source, "worker");
+    assert.strictEqual(editOf(autoRecord.outcome, "Data", 0, 4), "=B3");
+    const disabledAuto = clientApi.createWorker({
+      workerUrl: "/suite/sheet/js/sheet-sort-worker.js",
+      disabled: true,
+    });
+    assert.strictEqual(disabledAuto.disabled, true);
+  } finally {
+    if (originalWorker === undefined) delete global.Worker;
+    else global.Worker = originalWorker;
+  }
   return Promise.resolve();
 }
 
@@ -285,11 +335,21 @@ function runSourceChecks() {
     previewSource.includes("sheet-sort-follow-label") &&
     previewSource.includes("sheet-sort-preview-ready"));
   const locales = ["en", "pt-BR", "es", "fr", "de", "it", "ja", "ko", "ru", "zh-CN"];
+  const sortKeys = [
+    "sheet-sort-menu-label", "sheet-sort-column", "sheet-sort-resolved-range",
+    "sheet-sort-no-range", "sheet-sort-ascending", "sheet-sort-descending",
+    "sheet-sort-partial-warning", "sheet-sort-partial-ascending",
+    "sheet-sort-partial-descending", "sheet-sort-clear-filters",
+    "sheet-sort-follow-label", "sheet-sort-follow-hint",
+    "sheet-sort-preview-pending", "sheet-sort-preview-ready",
+    "sheet-sort-preview-refused", "sheet-sort-preview-native",
+    "sheet-sort-open", "sheet-filter-open",
+  ];
   for (const locale of locales) {
     const ftl = read("botlib/locales/" + locale + "/sheet-filter.ftl");
-    assert.ok(ftl.includes("sheet-sort-follow-label"), "missing follow label in " + locale);
-    assert.ok(ftl.includes("sheet-sort-follow-hint"), "missing follow hint in " + locale);
-    assert.ok(ftl.includes("sheet-sort-preview-ready"), "missing preview key in " + locale);
+    for (const key of sortKeys) {
+      assert.ok(ftl.includes(key), "missing " + key + " in " + locale);
+    }
   }
   // Preview request is bounded and never mutates cells.
   const cells = new Map([
@@ -337,5 +397,17 @@ function runSourceChecks() {
   assert.strictEqual(plannedRequest.formulas.length, 2);
   assert.strictEqual(cells.get("1,0").value, "Z", "preview never mutates cells");
   assert.strictEqual(preview.saved, false);
+  // An invalid or oversized selection resolves to the native-server status
+  // instead of leaving the menu stuck on its pending preview copy.
+  let nullRecord = "unset";
+  const skipped = previewContext.SheetSortPreview.preview(null, 0, true, false, (record) => {
+    nullRecord = record;
+  });
+  assert.strictEqual(skipped, null);
+  assert.strictEqual(nullRecord, null, "skipped preview notifies the status callback");
+  const oversized = previewContext.SheetSortPreview.preview(
+    { start_row: 0, start_col: 0, end_row: 500, end_col: 1 }, 0, true, false, () => {}
+  );
+  assert.strictEqual(oversized, null, "oversized selection skips the local preview");
   return Promise.resolve();
 }

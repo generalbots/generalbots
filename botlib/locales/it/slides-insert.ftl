@@ -97,6 +97,7 @@ slides-insert-icon-chart = Icona del grafico
 slides-insert-icon-folder = Cartella
 slides-insert-icon-bolt = BoltCity name (optional, probably does not need a translation)
 slides-insert-chart-bar = Grafico a barre
+slides-insert-chart-column = Grafico a colonne
 slides-insert-chart-line = Cartella riga
 slides-insert-chart-pie = Cartella torta
 slides-insert-chart-doughnut = Grafico a ciambella

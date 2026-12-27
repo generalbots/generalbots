@@ -97,6 +97,7 @@ slides-insert-icon-chart = 차트 아이콘
 slides-insert-icon-folder = 폴더
 slides-insert-icon-bolt = 번개
 slides-insert-chart-bar = 막대 차트
+slides-insert-chart-column = 세로 막대형 차트
 slides-insert-chart-line = 선 차트
 slides-insert-chart-pie = 원형 차트
 slides-insert-chart-doughnut = 도넛 차트

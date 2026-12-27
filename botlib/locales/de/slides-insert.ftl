@@ -97,6 +97,7 @@ slides-insert-icon-chart = Diagramm-Symbol
 slides-insert-icon-folder = Ordner
 slides-insert-icon-bolt = Blitz
 slides-insert-chart-bar = Balkendiagramm
+slides-insert-chart-column = Säulendiagramm
 slides-insert-chart-line = Liniendiagramm
 slides-insert-chart-pie = Kreisdiagramm
 slides-insert-chart-doughnut = Ringdiagramm

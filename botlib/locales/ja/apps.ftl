@@ -2244,3 +2244,4 @@ learn-app-status-unavailable = 利用できません
 retail-replenish-unlimited = 在庫は無制限です。購入は提案されません。
 retail-replenish-supply-unavailable = 在庫供給が利用できないため、購入は提案されません。
 retail-replenish-stock-unavailable = 現在在庫データを利用できないため、補充を計画できません。
+notes-board = ノートボード

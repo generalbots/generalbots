@@ -14,6 +14,15 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
+  function asciiLower(value) {
+    var text = String(value == null ? "" : value);
+    var out = "";
+    for (var i = 0; i < text.length; i += 1) {
+      var code = text.charCodeAt(i);
+      out += code >= 65 && code <= 90 ? String.fromCharCode(code + 32) : text.charAt(i);
+    }
+    return out;
+  }
   function compareText(a, b) {
     var i = 0;
     var j = 0;
@@ -199,7 +208,7 @@
       var token = readReferenceToken(body, index);
       if (token) {
         var targetSheet = token.sheet_name !== null ? token.sheet_name : currentSheet;
-        var targets = targetSheet.toLowerCase() === request.sheet_name.toLowerCase();
+        var targets = asciiLower(targetSheet) === asciiLower(request.sheet_name);
         if (targets) {
           var parts = tokenParts(token);
           if (parts.length === 1) {
@@ -243,6 +252,7 @@
   }
 
   return {
+    asciiLower: asciiLower,
     compareText: compareText,
     numericText: numericText,
     sortKey: sortKey,

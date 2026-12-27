@@ -64,11 +64,6 @@ pub(super) fn push_range_edits(
                     "{part}: paragraph {index} run {run_index} is a protected field"
                 ));
             }
-            if meta.link {
-                return Err(format!(
-                    "{part}: paragraph {index} run {run_index} carries a protected link"
-                ));
-            }
             seen_runs.push(run_index);
             let (start, end) = paragraph.runs.get(run_index).copied().ok_or_else(|| {
                 format!("{part}: paragraph {index} run {run_index} does not exist")

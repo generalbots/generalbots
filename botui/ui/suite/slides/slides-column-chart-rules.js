@@ -192,9 +192,25 @@
     return String(value === null || value === undefined ? "" : value)
       .replace(/%/g, "%25").replace(/\t/g, "%09").replace(/\n/g, "%0A").replace(/\r/g, "%0D");
   }
+  function unescapeResult(value) {
+    var text = String(value === null || value === undefined ? "" : value);
+    if (text.indexOf("%") < 0) return { ok: true, value: text };
+    for (var i = 0; i < text.length; i += 1) {
+      if (text.charAt(i) !== "%") continue;
+      if (!/^[0-9a-f]{2}$/i.test(text.slice(i + 1, i + 3))) {
+        return { ok: false, error: "invalid escape" };
+      }
+      i += 2;
+    }
+    try {
+      return { ok: true, value: decodeURIComponent(text) };
+    } catch (error) {
+      return { ok: false, error: "invalid escaped text" };
+    }
+  }
   function unescapeField(value) {
-    return String(value || "").replace(/%0A/g, "\n").replace(/%0D/g, "\r")
-      .replace(/%09/g, "\t").replace(/%25/g, "%");
+    var result = unescapeResult(value);
+    return result.ok ? result.value : String(value === null || value === undefined ? "" : value);
   }
   function hexF64(value) {
     var view = new DataView(new ArrayBuffer(8));
@@ -253,28 +269,38 @@
       var line = lines[i];
       if (!line) continue;
       var fields = line.split("\t");
-      if (fields[0] === "T" && fields.length === 2 && chartType === null) {
-        chartType = unescapeField(fields[1]);
-      } else if (fields[0] === "N" && fields.length === 2 && title === null) {
-        title = unescapeField(fields[1]);
-      } else if (fields[0] === "G" && fields.length === 6 && geometry === null) {
-        var parsed = [1, 2, 3, 4, 5].map(function (slot) { return parseHexF64(fields[slot]); });
-        if (parsed.some(Number.isNaN)) return { error: "invalid number encoding" };
+      var tag = fields[0];
+      if (tag === "T") {
+        if (fields.length !== 2 || chartType !== null) return { error: "malformed chart type row" };
+        var typeField = unescapeResult(fields[1]);
+        if (!typeField.ok) return { error: typeField.error };
+        chartType = typeField.value;
+      } else if (tag === "N") {
+        if (fields.length !== 2 || title !== null) return { error: "malformed chart title row" };
+        var titleField = unescapeResult(fields[1]);
+        if (!titleField.ok) return { error: titleField.error };
+        title = titleField.value;
+      } else if (tag === "G") {
+        if (fields.length !== 6 || geometry !== null) return { error: "malformed chart bounds row" };
+        for (var slot = 1; slot <= 5; slot += 1) {
+          if (!/^[0-9a-f]{16}$/i.test(fields[slot])) {
+            return { error: "invalid number encoding" };
+          }
+        }
+        var parsed = [1, 2, 3, 4, 5].map(function (index) { return parseHexF64(fields[index]); });
         geometry = { x: parsed[0], y: parsed[1], width: parsed[2], height: parsed[3], rotation: parsed[4] };
-      } else if (fields[0] === "C" && fields.length === 2) {
-        categories.push(unescapeField(fields[1]));
-      } else if (fields[0] === "S" && fields.length === 3) {
+      } else if (tag === "C") {
+        if (fields.length !== 2) return { error: "malformed category row" };
+        var category = unescapeResult(fields[1]);
+        if (!category.ok) return { error: category.error };
+        categories.push(category.value);
+      } else if (tag === "S") {
+        if (fields.length !== 3) return { error: "malformed series row" };
+        var seriesName = unescapeResult(fields[1]);
+        if (!seriesName.ok) return { error: seriesName.error };
         var values = parseHexList(fields[2]);
         if (!values.ok) return { error: values.error };
-        series.push({ name: unescapeField(fields[1]), values: values.values });
-      } else if (fields[0] === "T" || fields[0] === "N") {
-        return { error: "malformed chart type row" };
-      } else if (fields[0] === "G") {
-        return { error: "malformed chart bounds row" };
-      } else if (fields[0] === "C") {
-        return { error: "malformed category row" };
-      } else if (fields[0] === "S") {
-        return { error: "malformed series row" };
+        series.push({ name: seriesName.value, values: values.values });
       } else {
         return { error: "unknown column chart row" };
       }

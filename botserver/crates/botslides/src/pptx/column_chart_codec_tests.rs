@@ -4,7 +4,7 @@ use super::{
     build_column_chart_text, decode_column_chart_request, encode_column_chart_outcome,
     encode_column_chart_request,
 };
-use crate::pptx::column_chart::{
+use super::super::column_chart::{
     build_column_chart, ColumnChartGeometry, ColumnChartInput, ColumnChartSeriesInput,
 };
 

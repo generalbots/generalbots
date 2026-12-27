@@ -2,10 +2,12 @@
 //! its data.
 
 use super::chart::chart_part_xml;
+use super::chart_workbook::parse_embedded_workbook;
 use super::model_slides;
 use super::preserve::{preserve_pptx, PreservedPptx};
 use super::test_support::{add_part, full_deck, part, raw_entry, source_of, text_box};
 use super::{load_pptx, ModelSlide};
+use crate::ooxml::package::read_part_bytes;
 use crate::types::{
     ChartData, ChartDataset, ElementContent, ElementStyle, SlideElement,
 };
@@ -77,6 +79,19 @@ fn patched(original: &[u8], model: &[ModelSlide]) -> Vec<u8> {
     }
 }
 
+fn workbook_cell(bytes: &[u8], cell: &str) -> Option<f64> {
+    let part_name = "ppt/embeddings/workbook1.xlsx";
+    let workbook = read_part_bytes(bytes, part_name)
+        .expect("read embedded workbook")
+        .expect("embedded workbook part");
+    let parsed = parse_embedded_workbook(part_name.to_string(), workbook)
+        .expect("parse embedded workbook");
+    parsed
+        .parsed
+        .get("Sheet1")
+        .and_then(|sheet| sheet.cells.get(cell).copied().flatten())
+}
+
 #[test]
 fn inserted_column_chart_is_a_native_chart_part_and_reopens_editable() {
     let (original, model) = imported_with_chart();
@@ -103,6 +118,19 @@ fn inserted_column_chart_is_a_native_chart_part_and_reopens_editable() {
         chart_xml.contains("<a:t>Sales</a:t>"),
         "chart title written: {chart_xml}"
     );
+    assert!(
+        chart_xml.contains("<c:externalData r:id=\"rIdWorkbook\">"),
+        "chart points at its embedded workbook: {chart_xml}"
+    );
+    let chart_rels = part(&bytes, "ppt/charts/_rels/chart1.xml.rels");
+    assert!(
+        chart_rels.contains("../embeddings/workbook1.xlsx"),
+        "chart relationship targets the workbook: {chart_rels}"
+    );
+    assert!(types.contains("/ppt/embeddings/workbook1.xlsx"), "{types}");
+    assert!(types.contains("spreadsheetml.sheet"), "{types}");
+    assert_eq!(workbook_cell(&bytes, "B2"), Some(10.0));
+    assert_eq!(workbook_cell(&bytes, "B3"), Some(20.0));
     assert_eq!(
         raw_entry(&original, "ppt/slideMasters/slideMaster1.xml"),
         raw_entry(&bytes, "ppt/slideMasters/slideMaster1.xml"),
@@ -140,6 +168,8 @@ fn inserted_column_chart_is_a_native_chart_part_and_reopens_editable() {
     let updated_xml = part(&updated, "ppt/charts/chart1.xml");
     assert!(updated_xml.contains("<c:v>35</c:v>"), "{updated_xml}");
     assert!(!updated_xml.contains("<c:v>20</c:v>"), "{updated_xml}");
+    assert_eq!(workbook_cell(&updated, "B2"), Some(10.0));
+    assert_eq!(workbook_cell(&updated, "B3"), Some(35.0));
     let reopened_again = load_pptx(&updated).expect("reopen edited deck");
     let updated_data = reopened_again.slides[0]
         .elements
@@ -259,5 +289,47 @@ fn added_chart_without_data_is_still_refused_without_writing() {
             assert_eq!(report.slides_patched, 0);
         }
         other => panic!("a chart without structured data must refuse: {other:?}"),
+    }
+}
+
+#[test]
+fn inserted_chart_outside_the_column_builder_is_refused_with_a_typed_code() {
+    let original = full_deck(
+        &[&text_box(10, 20, 400, 100, &["Body"], true)],
+        &[None],
+    );
+    let mut presentation = load_pptx(&original).expect("import source deck");
+    presentation.slides[0].elements.push(chart_element(
+        None,
+        "line",
+        &["May", "June"],
+        "Units",
+        &[3.0, 8.0],
+        "#445566",
+    ));
+    let model = model_slides(&presentation);
+    match preserve_pptx(&original, &source_of(&original), &model).expect("preserve") {
+        PreservedPptx::Refused(report) => {
+            assert_eq!(report.warning_codes(), "chart_insert_unsupported");
+            assert_eq!(report.slides_patched, 0);
+        }
+        other => panic!("a non-column chart must refuse: {other:?}"),
+    }
+
+    presentation.slides[0].elements.push(chart_element(
+        None,
+        "column",
+        &["May", "June"],
+        "Units",
+        &[3.0],
+        "#445566",
+    ));
+    let mismatched = model_slides(&presentation);
+    match preserve_pptx(&original, &source_of(&original), &mismatched).expect("preserve") {
+        PreservedPptx::Refused(report) => {
+            assert_eq!(report.warning_codes(), "chart_insert_unsupported");
+            assert_eq!(report.slides_patched, 0);
+        }
+        other => panic!("a mismatched column chart must refuse: {other:?}"),
     }
 }

@@ -97,6 +97,7 @@ slides-insert-icon-chart = Chart icon
 slides-insert-icon-folder = Folder
 slides-insert-icon-bolt = Bolt
 slides-insert-chart-bar = Bar chart
+slides-insert-chart-column = Column chart
 slides-insert-chart-line = Line chart
 slides-insert-chart-pie = Pie chart
 slides-insert-chart-doughnut = Doughnut chart

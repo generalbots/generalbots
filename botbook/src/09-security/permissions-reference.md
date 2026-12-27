@@ -174,10 +174,12 @@ token; each handler verifies the call itself.
 | `/api/apps/catalog` | GET |
 | `/api/auth`, `/api/auth/me` | GET |
 | `/api/auth/login`, `/api/auth/refresh`, `/api/auth/bootstrap` | POST |
+| `/api/auth/pair/claim` | POST (consumes a single-use login pairing code; start/status stay authenticated) |
 | `/api/bot/config`, `/api/product`, `/api/version`, `/api/weather` | GET |
 | `/api/bots/{bot_name}/access` | GET |
 | `/api/chat/**` | GET, POST |
 | `/api/cloud/auth/login`, `/api/cloud/auth/signup` | POST |
+| `/api/cloud/auth/oauth/:provider/start`, `/api/cloud/auth/oauth/:provider/callback` | GET (signed state, browser-bound nonce, PKCE, verified ID token) |
 | `/api/cloud/auth/providers` | GET (enabled + usable login providers only) |
 | `/api/health`, `/health`, `/healthz` | GET |
 | `/api/i18n/**` | GET |
@@ -197,7 +199,11 @@ token; each handler verifies the call itself.
 authenticated callers and gated inside every handler by the canonical
 platform-admin helper (`require_platform_admin` -> root-org/dev admin); tenant
 admins receive `403` before any provider metadata is read. `/api/cloud/auth/*`
-paths share the strict per-client auth rate-limit bucket.
+paths share the strict per-client auth rate-limit bucket. The login device
+pairing claim is anonymous because the new device has no session yet; it
+consumes a short-lived, single-use code generated from the authenticated
+`POST /api/auth/pair/start` page, while `GET /api/auth/pair/status` stays
+session-authenticated.
 
 The WhatsApp row was registered for the legacy `/webhook/whatsapp/{bot_id}`
 path. The handler the channel actually serves is `/api/whatsapp/webhook`

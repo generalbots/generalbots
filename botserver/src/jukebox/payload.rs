@@ -206,6 +206,14 @@ pub fn normalize_payload(payload: &Value) -> Result<Value, String> {
                 out.remove("source_track_id");
             }
         }
+    } else {
+        out.remove("variation_of");
+        out.remove("source_track_id");
+    }
+    if mode == SongMode::Instrumental {
+        for key in ["vocal_style", "voice", "vocal_type", "vocal"] {
+            out.remove(key);
+        }
     }
     if let Some(title) = text_field(object, "title") {
         let title = truncate_chars(&collapse_whitespace(&title), MAX_TITLE_CHARS);

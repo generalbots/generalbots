@@ -174,3 +174,25 @@ fn replay_ignores_non_cell_operations() {
     replay(&mut state, &[rename]);
     assert!(state.is_empty());
 }
+
+#[test]
+fn replay_applies_every_cell_of_an_atomic_batch_under_its_seq() {
+    let mut state = CellState::new();
+    let batch = SheetOp {
+        seq: 7,
+        user_id: "alice".to_string(),
+        op_id: "alice:7".to_string(),
+        kind: "cells_batch".to_string(),
+        payload: serde_json::json!({
+            "cells": [
+                { "row": 0, "col": 0, "worksheet_index": 0, "value": "10" },
+                { "row": 1, "col": 2, "worksheet_index": 1, "value": "=A1+5" },
+            ]
+        }),
+        at: 0,
+    };
+    replay(&mut state, &[batch]);
+    assert_eq!(state.value(&CellKey::new(0, 0, 0)), Some("10"));
+    assert_eq!(state.value(&CellKey::new(1, 1, 2)), Some("=A1+5"));
+    assert_eq!(state.max_clock(), 7);
+}

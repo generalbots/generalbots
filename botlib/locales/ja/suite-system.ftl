@@ -621,3 +621,5 @@ terminal-history-decision-column = 判断
 terminal-history-when-column = 日時
 terminal-history-exit-column = 終了
 terminal-history-output = 出力
+recycle-empty-failed = 空にできませんでした。
+recycle-restore-failed = 復元に失敗しました。

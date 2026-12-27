@@ -10,6 +10,11 @@ pub mod engine;
 pub mod filter;
 pub mod formulas;
 pub mod limits;
+pub mod paste_formula;
+pub mod paste_plan;
+pub mod paste_plan_codec;
+pub mod paste_plan_response;
+pub mod paste_text;
 pub mod recalc;
 pub mod sessions;
 pub mod sort_plan;
@@ -20,6 +25,8 @@ pub mod types;
 pub mod validation;
 pub mod validation_codec;
 pub mod validation_rule;
+#[cfg(test)]
+mod paste_plan_tests;
 #[cfg(test)]
 mod validation_eval_tests;
 

@@ -17,6 +17,7 @@
   }
 })(typeof globalThis !== "undefined" ? globalThis : this, function (rules) {
   "use strict";
+  var host = typeof globalThis !== "undefined" ? globalThis : {};
   function createClient(options) {
     var config = options || {};
     var client = {
@@ -27,8 +28,8 @@
       sequence: 0,
       pending: Object.create(null)
     };
-    if (!client.worker && client.workerUrl && typeof root.Worker === "function" && !client.disabled) {
-      try { client.worker = new root.Worker(client.workerUrl); } catch (error) { client.worker = null; }
+    if (!client.worker && client.workerUrl && typeof host.Worker === "function" && !client.disabled) {
+      try { client.worker = new host.Worker(client.workerUrl); } catch (error) { client.worker = null; }
       client.disabled = !client.worker;
     }
     if (client.worker && typeof client.worker.addEventListener === "function") {
@@ -46,8 +47,9 @@
       try { record.onDone(record); } catch (error) { /* preview listener is host-owned */ }
     }
   }
-  function fallback(client, record) {
+  function fallback(client, record, error) {
     record.source = "fallback";
+    record.error = error || record.error || null;
     record.output = rules && typeof rules.planText === "function" ? rules.planText(record.input) : "";
     record.done = true;
     record.saved = false;
@@ -72,9 +74,7 @@
       onDone: typeof onDone === "function" ? onDone : null
     };
     if (client.disabled || !client.worker) {
-      fallback(client, record);
-      record.error = "worker-disabled";
-      return record;
+      return fallback(client, record, "worker-disabled");
     }
     client.pending[record.requestId] = record;
     try {
@@ -87,8 +87,7 @@
       });
     } catch (error) {
       delete client.pending[record.requestId];
-      fallback(client, record);
-      record.error = "worker-unavailable";
+      fallback(client, record, "worker-unavailable");
     }
     return record;
   }
@@ -111,8 +110,10 @@
         typeof message.output !== "string" ||
         !message.output.length ||
         message.output.length > 524288) {
-      fallback(client, record);
-      record.error = message.code || "malformed-response";
+      var reason = client.disabled
+        ? "worker-disabled"
+        : (message.type === "gb-column-chart-error" ? message.code : "malformed-response");
+      fallback(client, record, reason || "malformed-response");
       return record;
     }
     record.source = "worker";
@@ -127,8 +128,7 @@
     Object.keys(client.pending).forEach(function (key) {
       var record = client.pending[key];
       if (!record) return;
-      fallback(client, record);
-      record.error = "worker-disabled";
+      fallback(client, record, "worker-disabled");
       delete client.pending[key];
     });
   }

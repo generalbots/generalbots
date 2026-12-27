@@ -97,6 +97,7 @@ slides-insert-icon-chart = Значок карты
 slides-insert-icon-folder = Папка
 slides-insert-icon-bolt = Болт
 slides-insert-chart-bar = Карта баров
+slides-insert-chart-column = Столбчатая диаграмма
 slides-insert-chart-line = Линия
 slides-insert-chart-pie = Рисунок пирога
 slides-insert-chart-doughnut = График погрешности

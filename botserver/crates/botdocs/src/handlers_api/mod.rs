@@ -19,6 +19,7 @@ pub mod notes;
 pub mod open_from_drive;
 pub mod release_write_gate;
 pub mod review_pair;
+pub mod save_block_patch;
 pub mod structure;
 pub mod styles;
 pub mod templates;

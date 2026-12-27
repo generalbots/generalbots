@@ -2288,3 +2288,7 @@ project-import-restore-action = Restore prior revision
 project-import-restored = Prior revision restored as revision {revision}.
 project-import-preview-stale = The preview is stale. Preview the revision again before applying.
 project-import-approval-required = Preview the revision again to get a fresh approval before applying.
+slides-ai-failed = Could not generate the slides. Try again.
+slides-ai-generating = Generating slides…
+slides-ai-prompt-required = Describe the presentation before continuing.
+slides-input-destination = the slide presentation

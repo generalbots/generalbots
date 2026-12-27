@@ -127,7 +127,7 @@ fn reference_day_reconciles_switches_breaks_and_unallocated_time() {
 }
 
 #[test]
-fn epic_reference_day_reconciles_four_tasks_and_break() {
+fn epic_reference_day_reconciles_switches_and_break() {
     let scope = scope();
     let fixture = day_fixture(epic_reference_day(&scope, false));
     let result = reconcile(&scope, &fixture);
