@@ -150,6 +150,7 @@ photos-selection-remove = Quitar { $name } de la selección
 photos-select-photo = Seleccionar { $name }
 photos-albums-title = Álbumes
 photos-albums-desc = Agrupa fotos sin copiarlas.
+photos-albums-storage-note = Los álbumes solo se guardan en este perfil del navegador y no se sincronizan entre dispositivos.
 photos-albums-empty = Los álbumes guardados aparecen aquí.
 photos-album-review-title = Revisar selección
 photos-album-name-label = Nombre del álbum

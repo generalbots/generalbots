@@ -150,6 +150,7 @@ photos-selection-remove = { $name } を選択から外す
 photos-select-photo = { $name } を選択
 photos-albums-title = アルバム
 photos-albums-desc = 写真をコピーせずにまとめます。
+photos-albums-storage-note = アルバムはこのブラウザプロファイルにのみ保存され、デバイス間では同期されません。
 photos-albums-empty = 保存したアルバムがここに表示されます。
 photos-album-review-title = 選択を確認
 photos-album-name-label = アルバム名

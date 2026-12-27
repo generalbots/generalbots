@@ -150,6 +150,7 @@ photos-selection-remove = Убрать { $name } из выбора
 photos-select-photo = Выбрать { $name }
 photos-albums-title = Альбомы
 photos-albums-desc = Группируйте фотографии, не копируя их.
+photos-albums-storage-note = Альбомы сохраняются только в этом профиле браузера и не синхронизируются между устройствами.
 photos-albums-empty = Сохранённые альбомы появятся здесь.
 photos-album-review-title = Проверить выбор
 photos-album-name-label = Название альбома

@@ -150,6 +150,7 @@ photos-selection-remove = 선택에서 { $name } 제거
 photos-select-photo = { $name } 선택
 photos-albums-title = 앨범
 photos-albums-desc = 사진을 복사하지 않고 묶습니다.
+photos-albums-storage-note = 앨범은 이 브라우저 프로필에만 저장되며 기기 간에 동기화되지 않습니다.
 photos-albums-empty = 저장한 앨범이 여기에 표시됩니다.
 photos-album-review-title = 선택 검토
 photos-album-name-label = 앨범 이름

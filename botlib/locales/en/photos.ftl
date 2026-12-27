@@ -150,6 +150,7 @@ photos-selection-remove = Remove { $name } from the selection
 photos-select-photo = Select { $name }
 photos-albums-title = Albums
 photos-albums-desc = Group photos without copying them.
+photos-albums-storage-note = Albums are saved only in this browser profile and do not sync across devices.
 photos-albums-empty = Saved albums appear here.
 photos-album-review-title = Review selection
 photos-album-name-label = Album name

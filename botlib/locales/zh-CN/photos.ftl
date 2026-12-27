@@ -150,6 +150,7 @@ photos-selection-remove = 从选择中移除 { $name }
 photos-select-photo = 选择 { $name }
 photos-albums-title = 相册
 photos-albums-desc = 对照片分组，不复制文件。
+photos-albums-storage-note = 相册仅保存在此浏览器配置中，不会在设备间同步。
 photos-albums-empty = 已保存的相册会显示在这里。
 photos-album-review-title = 查看选择
 photos-album-name-label = 相册名称
