@@ -39,6 +39,7 @@ uuid = { workspace = true, features = ["serde", "v4", "v5"] }
 zip = { workspace = true }
 
 botcore = { workspace = true }
+botooxml = { workspace = true }
 
 [dev-dependencies]
 hmac = { workspace = true }

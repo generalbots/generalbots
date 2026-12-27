@@ -6,6 +6,7 @@ pub mod filter;
 pub mod formulas;
 pub mod limits;
 pub mod recalc;
+pub mod scenario;
 pub mod sessions;
 pub mod state;
 pub mod types;

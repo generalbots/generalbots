@@ -19,6 +19,7 @@ pub mod flow;
 pub mod image;
 pub mod layout;
 pub mod model;
+pub mod portable_pagination;
 pub mod structure;
 pub mod style;
 pub mod table;
@@ -35,6 +36,10 @@ pub use layout::{
 };
 pub use table::{CellBlock, CellBlockKind, Table, TableCell, TableRow};
 pub use model::PdfMetadata;
+pub use portable_pagination::{
+    blocks_to_constrained_document, paginate_blocks, render_pdf_with_pagination_preview,
+    PaginationPreviewError, PdfExportRender, PdfPaginationPreview,
+};
 
 /// A filed export failure, mapped to an HTTP status by the handler.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -127,6 +132,15 @@ pub fn html_to_pdf(html: &str) -> Vec<u8> {
 /// Renders editor HTML as a PDF document with explicit metadata, returning a
 /// typed error when `options.strict` refuses an embedded object.
 pub fn render_pdf(html: &str, options: &PdfOptions) -> Result<Vec<u8>, PdfError> {
+    let (pages, metadata) = layout_pdf_pages(html, options)?;
+    Ok(writer::write_document(&pages, &metadata))
+}
+
+/// Lays out the pages and resolves metadata for PDF export.
+pub(crate) fn layout_pdf_pages(
+    html: &str,
+    options: &PdfOptions,
+) -> Result<(Vec<Page>, PdfMetadata), PdfError> {
     let (body, hf) = split_header_footer(html);
     let blocks = parse_blocks(&body);
     let metadata = resolve_metadata(html, &blocks, &options.metadata);
@@ -140,7 +154,7 @@ pub fn render_pdf(html: &str, options: &PdfOptions) -> Result<Vec<u8>, PdfError>
     } else {
         layout_pages_with_geometry(&blocks, &hf, geometry)
     };
-    Ok(writer::write_document(&pages, &metadata))
+    Ok((pages, metadata))
 }
 
 /// Reads the Docs page-setup marker (`docs-page-setup` with

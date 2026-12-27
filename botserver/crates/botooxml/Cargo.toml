@@ -1,0 +1,11 @@
+[package]
+name = "botooxml"
+version.workspace = true
+edition = "2021"
+description = "General Bots constrained Office document pagination"
+license = "MIT"
+authors = ["General Bots"]
+repository = "https://github.com/generalbots/generalbots"
+
+[lints]
+workspace = true

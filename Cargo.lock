@@ -2214,6 +2214,7 @@ dependencies = [
  "botcore",
  "botdrive",
  "botlib",
+ "botooxml",
  "botscale-pg",
  "botsecurity-auth",
  "botsecurity-core",
@@ -2973,6 +2974,10 @@ dependencies = [
  "botscale",
  "botscale-pg",
 ]
+
+[[package]]
+name = "botooxml"
+version = "7.2.2"
 
 [[package]]
 name = "botpaper"
