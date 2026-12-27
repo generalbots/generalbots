@@ -146,9 +146,12 @@ if (tasksWindow && tasksBindOnce(tasksWindow, "keydown")) {
 function selectTask(taskId) {
   TasksState.selectedTaskId = taskId;
 
-  document.getElementById("window-tasks").querySelectorAll(".task-card").forEach((card) => {
-    card.classList.toggle("selected", card.dataset.taskId == taskId);
-  }, 100);
+  var tasksRoot = getTasksWindow();
+  if (tasksRoot) {
+    tasksRoot.querySelectorAll(".task-card").forEach((card) => {
+      card.classList.toggle("selected", card.dataset.taskId == taskId);
+    });
+  }
 
   loadTaskDetails(taskId);
 
