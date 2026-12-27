@@ -117,3 +117,4 @@ video-publishing-review-clip = 发布此片段
 video-publishing-review-clip-label = 片段 {id}
 video-publishing-default-caption = 生成的视频片段
 video-publishing-load-error-extra = 发布目标不可用。
+video-publishing-title = Publish clip

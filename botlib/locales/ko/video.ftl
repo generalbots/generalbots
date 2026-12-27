@@ -119,3 +119,4 @@ video-publishing-review-clip = 이 클립 게시
 video-publishing-review-clip-label = 클립 {id}
 video-publishing-default-caption = 생성된 비디오 클립
 video-publishing-load-error-extra = 게시 대상을 사용할 수 없습니다.
+video-publishing-title = Publish clip

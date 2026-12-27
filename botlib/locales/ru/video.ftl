@@ -119,3 +119,4 @@ video-publishing-review-clip = Опубликовать этот клип
 video-publishing-review-clip-label = Клип {id}
 video-publishing-default-caption = Сгенерированный видеоклип
 video-publishing-load-error-extra = Назначения публикации недоступны.
+video-publishing-title = Publish clip

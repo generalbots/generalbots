@@ -37,7 +37,7 @@
   }
 
   function makeTranslator(prefix) {
-    return function t(name, fallback, params) {
+    return function tr(name, fallback, params) {
       var key = prefix ? prefix + "-" + name : name;
       var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
       if (params && typeof params === "object" && typeof window.gbT !== "function") {
@@ -95,55 +95,55 @@
     return bytes + " B";
   }
 
-  function mediaLabels(capability, t) {
+  function mediaLabels(capability, tr) {
     var labels = [];
-    if (capability.supports_text) labels.push(t("media-text", "text"));
-    if (capability.supports_image) labels.push(t("media-image", "image"));
-    if (capability.supports_video) labels.push(t("media-video", "video"));
-    if (capability.supports_link) labels.push(t("media-link", "link"));
+    if (capability.supports_text) labels.push(tr("media-text", "text"));
+    if (capability.supports_image) labels.push(tr("media-image", "image"));
+    if (capability.supports_video) labels.push(tr("media-video", "video"));
+    if (capability.supports_link) labels.push(tr("media-link", "link"));
     return labels.join(" / ");
   }
 
-  function capabilityLimits(capability, kind, t) {
-    var parts = [t("limits-chars", "{count} chars", { count: capability.max_caption_chars || 0 })];
+  function capabilityLimits(capability, kind, tr) {
+    var parts = [tr("limits-chars", "{count} chars", { count: capability.max_caption_chars || 0 })];
     var limit = capability.max_bytes || 0;
     if (kind === "image" && capability.max_image_bytes) limit = capability.max_image_bytes;
     if (kind === "video" && capability.max_video_bytes) limit = capability.max_video_bytes;
     if (limit) parts.push(formatBytes(limit));
     if (kind === "video" && capability.max_video_duration_secs) {
-      parts.push(t("limits-video-duration", "up to {seconds}s", { seconds: capability.max_video_duration_secs }));
+      parts.push(tr("limits-video-duration", "up to {seconds}s", { seconds: capability.max_video_duration_secs }));
     }
     return parts.join(" · ");
   }
 
-  function destinationState(capability, connection, kind, t) {
+  function destinationState(capability, connection, kind, tr) {
     var supported = supportsKind(capability, kind);
     var requires = !!capability.requires_connection;
     var healthy = !requires || !!(connection && connection.can_publish);
     var reason = "";
-    if (!supported) reason = t("unsupported-media", "Unsupported media");
-    else if (requires && !connection) reason = t("not-connected", "Not connected");
+    if (!supported) reason = tr("unsupported-media", "Unsupported media");
+    else if (requires && !connection) reason = tr("not-connected", "Not connected");
     else if (connection && !connection.can_publish) {
-      reason = connection.reconnect_required ? t("reconnect-needed", "Reconnect needed") : t("connection-unavailable", "Connection unavailable");
+      reason = connection.reconnect_required ? tr("reconnect-needed", "Reconnect needed") : tr("connection-unavailable", "Connection unavailable");
     }
-    var health = !requires ? t("double", "Offline double") : connection
-      ? (connection.can_publish ? t("connected", "Connected") : reason) : t("not-connected", "Not connected");
+    var health = !requires ? tr("double", "Offline double") : connection
+      ? (connection.can_publish ? tr("connected", "Connected") : reason) : tr("not-connected", "Not connected");
     if (connection && connection.selected_target && connection.can_publish) health += " · " + connection.selected_target;
     return { supported: supported, available: supported && healthy, health: health, reason: reason };
   }
 
   function renderDestinations(config) {
-    var t = config.t;
+    var tr = config.t;
     var providers = config.capabilities && Array.isArray(config.capabilities.providers) ? config.capabilities.providers.slice() : [];
     var kind = config.mediaKind || "text";
     var idPrefix = config.idPrefix || "gb-publishing";
     var selection = config.selection || {};
     if (!providers.length) {
-      return '<p class="gb-publishing-hint">' + escapeHtml(t("no-destinations", "No publishing destinations support this media type.")) + "</p>";
+      return '<p class="gb-publishing-hint">' + escapeHtml(tr("no-destinations", "No publishing destinations support this media type.")) + "</p>";
     }
     var rows = providers.map(function (capability) {
       var connection = connectionFor(config.connections, capability.provider_id);
-      return { capability: capability, connection: connection, row: destinationState(capability, connection, kind, t) };
+      return { capability: capability, connection: connection, row: destinationState(capability, connection, kind, tr) };
     });
     rows.sort(function (a, b) {
       var ar = a.row.available ? 0 : (a.connection ? 1 : 2);
@@ -156,7 +156,7 @@
       var provider = capability.provider_id;
       var metaId = idPrefix + "-meta-" + String(provider).replace(/[^a-z0-9_-]/gi, "-");
       var checked = row.available && selection[provider] !== false;
-      var meta = mediaLabels(capability, t) + " · " + capabilityLimits(capability, kind, t) + " · " + row.health;
+      var meta = mediaLabels(capability, tr) + " · " + capabilityLimits(capability, kind, tr) + " · " + row.health;
       if (!row.supported && row.reason && row.health !== row.reason) meta += " · " + row.reason;
       return '<label class="gb-publishing-destination' + (row.available ? "" : " is-disabled") + '">' +
         '<input type="checkbox" data-publishing-destination value="' + escapeHtml(provider) + '"' +
@@ -166,28 +166,28 @@
         '<span class="gb-publishing-meta" id="' + escapeHtml(metaId) + '">' + escapeHtml(meta) + "</span></label>";
     }).join("");
     return '<div class="gb-publishing-list" role="group" aria-label="' +
-      escapeHtml(t("destinations-title", "Publish to destinations")) + '">' + html + "</div>";
+      escapeHtml(tr("destinations-title", "Publish to destinations")) + '">' + html + "</div>";
   }
 
   function safeHttpUrl(value) {
     return typeof value === "string" && /^https?:\/\//i.test(value.trim()) ? value.trim() : "";
   }
 
-  function statusLabel(status, t) {
+  function statusLabel(status, tr) {
     var labels = {
-      published: t("status-sent", "Sent"), failed: t("status-failed", "Failed"),
-      queued: t("status-queued", "Queued"), in_progress: t("status-in-progress", "In progress"),
-      skipped: t("status-skipped", "Skipped")
+      published: tr("status-sent", "Sent"), failed: tr("status-failed", "Failed"),
+      queued: tr("status-queued", "Queued"), in_progress: tr("status-in-progress", "In progress"),
+      skipped: tr("status-skipped", "Skipped")
     };
     return labels[status] || status || "";
   }
 
   function renderReceipts(config) {
-    var t = config.t;
+    var tr = config.t;
     var receipts = Array.isArray(config.receipts) ? config.receipts : [];
     var localErrors = Array.isArray(config.localErrors) ? config.localErrors : [];
     var rows = localErrors.concat(receipts);
-    if (!rows.length) return '<p class="gb-publishing-hint">' + escapeHtml(t("no-receipts", "No receipts yet.")) + "</p>";
+    if (!rows.length) return '<p class="gb-publishing-hint">' + escapeHtml(tr("no-receipts", "No receipts yet.")) + "</p>";
     function labelFor(provider) {
       return typeof config.labelFor === "function" ? (config.labelFor(provider) || provider) : (provider || "");
     }
@@ -199,11 +199,11 @@
       var link = safeHttpUrl(receipt.permalink);
       if (link) reference.push('<a href="' + escapeHtml(link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(link) + "</a>");
       var retry = status === "failed" && receipt.id
-        ? '<button type="button" class="btn-secondary gb-publishing-retry" data-publishing-retry="' + escapeHtml(receipt.id) + '">' + escapeHtml(t("retry", "Retry")) + "</button>"
+        ? '<button type="button" class="btn-secondary gb-publishing-retry" data-publishing-retry="' + escapeHtml(receipt.id) + '">' + escapeHtml(tr("retry", "Retry")) + "</button>"
         : "";
       return '<tr data-publishing-receipt="' + escapeHtml(receipt.id || "") + '" data-publishing-receipt-status="' + escapeHtml(status) + '">' +
         "<td>" + escapeHtml(labelFor(receipt.destination)) + "</td>" +
-        '<td><span class="gb-publishing-status ' + cls + '">' + escapeHtml(statusLabel(status, t)) + "</span></td>" +
+        '<td><span class="gb-publishing-status ' + cls + '">' + escapeHtml(statusLabel(status, tr)) + "</span></td>" +
         "<td>" + escapeHtml(receipt.attempts === undefined ? 0 : receipt.attempts) + "</td>" +
         '<td class="gb-publishing-reference">' + reference.join(" ") + "</td>" +
         "<td>" + escapeHtml(receipt.error || "") + "</td>" +
@@ -211,15 +211,15 @@
         "<td>" + retry + "</td></tr>";
     }).join("");
     return '<div class="gb-publishing-table-wrap"><table class="gb-publishing-table">' +
-      "<caption>" + escapeHtml(t("receipts-caption", "Per-destination publishing receipts")) + "</caption>" +
+      "<caption>" + escapeHtml(tr("receipts-caption", "Per-destination publishing receipts")) + "</caption>" +
       "<thead><tr>" +
-      '<th scope="col">' + escapeHtml(t("col-destination", "Destination")) + "</th>" +
-      '<th scope="col">' + escapeHtml(t("col-status", "Status")) + "</th>" +
-      '<th scope="col">' + escapeHtml(t("col-attempts", "Attempts")) + "</th>" +
-      '<th scope="col">' + escapeHtml(t("col-reference", "Remote id / link")) + "</th>" +
-      '<th scope="col">' + escapeHtml(t("col-error", "Error")) + "</th>" +
-      '<th scope="col">' + escapeHtml(t("col-idempotency", "Idempotency key")) + "</th>" +
-      '<th scope="col">' + escapeHtml(t("col-action", "Action")) + "</th>" +
+      '<th scope="col">' + escapeHtml(tr("col-destination", "Destination")) + "</th>" +
+      '<th scope="col">' + escapeHtml(tr("col-status", "Status")) + "</th>" +
+      '<th scope="col">' + escapeHtml(tr("col-attempts", "Attempts")) + "</th>" +
+      '<th scope="col">' + escapeHtml(tr("col-reference", "Remote id / link")) + "</th>" +
+      '<th scope="col">' + escapeHtml(tr("col-error", "Error")) + "</th>" +
+      '<th scope="col">' + escapeHtml(tr("col-idempotency", "Idempotency key")) + "</th>" +
+      '<th scope="col">' + escapeHtml(tr("col-action", "Action")) + "</th>" +
       "</tr></thead><tbody>" + body + "</tbody></table></div>";
   }
 

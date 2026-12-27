@@ -119,3 +119,4 @@ video-publishing-review-clip = Publicar este clipe
 video-publishing-review-clip-label = Clipe {id}
 video-publishing-default-caption = Clipe de vídeo gerado
 video-publishing-load-error-extra = Os destinos de publicação estão indisponíveis.
+video-publishing-title = Publish clip

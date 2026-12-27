@@ -15,8 +15,8 @@
   function create(options) {
     var opts = options || {};
     var prefix = opts.prefix || "publishing";
-    var t = Render.makeTranslator(prefix);
-    var requestJson = Render.makeRequester(opts, t);
+    var tr = Render.makeTranslator(prefix);
+    var requestJson = Render.makeRequester(opts, tr);
     var host = opts.container || null;
     var listenerBound = false;
     var state = {
@@ -54,9 +54,9 @@
       try {
         var payload = await requestJson("/api/apps/integrations/context");
         if (isUuid(payload.bot_id)) return { id: String(payload.bot_id).trim(), source: "context" };
-        return { id: "", source: "", error: t("no-workspace", "No active workspace for publishing destinations.") };
+        return { id: "", source: "", error: tr("no-workspace", "No active workspace for publishing destinations.") };
       } catch (error) {
-        return { id: "", source: "", error: error.message || t("no-workspace", "No active workspace for publishing destinations.") };
+        return { id: "", source: "", error: error.message || tr("no-workspace", "No active workspace for publishing destinations.") };
       }
     }
 
@@ -74,33 +74,33 @@
       var disabled = state.loading || !state.botId || !!state.botError || !isUuid(state.sourceId) || !state.capabilities;
       var queued = state.receipts.some(function (row) { return row && row.status === "queued"; });
       var content = typeof opts.mediaKind === "function" ? opts.mediaKind() : (opts.mediaKind || "text");
-      var title = t("destinations-title", "Publish to destinations");
+      var title = tr("destinations-title", "Publish to destinations");
       var html = '<div class="gb-publishing-panel">' +
         '<div class="gb-publishing-head"><h3>' + escapeHtml(title) + "</h3>" +
         '<p class="gb-publishing-hint" id="' + escapeHtml(prefix + "-hint") + '">' +
-        escapeHtml(t("destinations-hint", "No contact list required; each destination gets its own receipt.")) + "</p></div>";
+        escapeHtml(tr("destinations-hint", "No contact list required; each destination gets its own receipt.")) + "</p></div>";
       if (state.botError || state.error) {
         html += '<div class="gb-publishing-state is-error" role="alert">' + escapeHtml(state.botError || state.error) + "</div>";
       } else if (!state.capabilities) {
-        html += '<p class="gb-publishing-hint">' + escapeHtml(t("loading", "Loading destinations…")) + "</p>";
+        html += '<p class="gb-publishing-hint">' + escapeHtml(tr("loading", "Loading destinations…")) + "</p>";
       } else {
         html += '<fieldset class="gb-publishing-destinations" aria-describedby="' + escapeHtml(prefix + "-hint") + '">' +
           "<legend>" + escapeHtml(title) + "</legend>" +
           Render.renderDestinations({ capabilities: state.capabilities, connections: state.connections,
-            mediaKind: content, selection: state.selection, t: t, idPrefix: prefix }) + "</fieldset>";
+            mediaKind: content, selection: state.selection, t: tr, idPrefix: prefix }) + "</fieldset>";
       }
       html += '<div class="gb-publishing-actions">' +
         '<button type="button" class="btn-primary gb-publishing-submit" data-publishing-submit' + (disabled ? " disabled" : "") + ">" +
-        escapeHtml(t("submit", "Publish to selected destinations")) + "</button>" +
+        escapeHtml(tr("submit", "Publish to selected destinations")) + "</button>" +
         '<button type="button" class="btn-secondary" data-publishing-refresh' + (state.loading || !state.botId ? " disabled" : "") + ">" +
-        escapeHtml(t("refresh", "Refresh receipts")) + "</button>" +
+        escapeHtml(tr("refresh", "Refresh receipts")) + "</button>" +
         '<button type="button" class="btn-secondary" data-publishing-process' + (state.loading || !state.botId || !queued ? " disabled" : "") + ">" +
-        escapeHtml(t("process", "Process queued receipts")) + "</button></div>" +
+        escapeHtml(tr("process", "Process queued receipts")) + "</button></div>" +
         '<p class="gb-publishing-status-message' + (state.statusKind === "error" ? " is-error" : "") +
         '" id="' + escapeHtml(opts.statusId || prefix + "-status") + '" role="status" aria-live="polite">' +
         escapeHtml(state.status) + "</p>" +
         '<div class="gb-publishing-receipts" data-publishing-receipts aria-live="polite">' +
-        Render.renderReceipts({ receipts: state.receipts, localErrors: state.localErrors, t: t,
+        Render.renderReceipts({ receipts: state.receipts, localErrors: state.localErrors, t: tr,
           labelFor: function (provider) {
             var cap = Render.capabilityFor(state.capabilities, provider);
             return cap ? (cap.display_name || provider) : provider;
@@ -118,7 +118,7 @@
           state.localErrors = [];
           render();
         } catch (error) {
-          state.error = error.message || t("load-error", "Could not load publishing destinations.");
+          state.error = error.message || tr("load-error", "Could not load publishing destinations.");
           setStatus(state.error, "error");
           render();
         }
@@ -133,7 +133,7 @@
         var resolved = await resolveBotId();
         state.botId = resolved.id || "";
         state.botSource = resolved.source || "";
-        state.botError = resolved.id ? "" : (resolved.error || t("no-workspace", "No active workspace for publishing destinations."));
+        state.botError = resolved.id ? "" : (resolved.error || tr("no-workspace", "No active workspace for publishing destinations."));
         if (!state.botId) {
           state.capabilities = null;
           setStatus(state.botError, "error");
@@ -147,9 +147,9 @@
         state.connections = Array.isArray(results[1].items) ? results[1].items : [];
         state.loaded = true;
         if (isUuid(state.sourceId)) await loadReceipts();
-        setStatus(t("ready", "Pick destinations; each gets its own receipt."));
+        setStatus(tr("ready", "Pick destinations; each gets its own receipt."));
       } catch (error) {
-        state.error = error.message || t("load-error", "Could not load publishing destinations.");
+        state.error = error.message || tr("load-error", "Could not load publishing destinations.");
         setStatus(state.error, "error");
       } finally {
         state.loading = false;
@@ -172,18 +172,18 @@
     async function publishTo(destinations, contentOverride) {
       if (state.loading) return null;
       if (!state.botId || state.botError) {
-        setStatus(state.botError || t("no-workspace", "No active workspace for publishing destinations."), "error");
+        setStatus(state.botError || tr("no-workspace", "No active workspace for publishing destinations."), "error");
         render();
         return null;
       }
       if (!isUuid(state.sourceId)) {
-        setStatus(t("invalid-source", "This item has no valid source id for publishing."), "error");
+        setStatus(tr("invalid-source", "This item has no valid source id for publishing."), "error");
         render();
         return null;
       }
       var selected = Array.from(new Set(Array.isArray(destinations) ? destinations : [])).filter(Boolean);
       if (!selected.length) {
-        setStatus(t("pick-destination", "Pick at least one publishing destination."), "error");
+        setStatus(tr("pick-destination", "Pick at least one publishing destination."), "error");
         render();
         return null;
       }
@@ -192,7 +192,7 @@
       var content = Render.normalizeContent(rawContent);
       state.loading = true;
       state.localErrors = [];
-      setStatus(t("sending", "Publishing to destinations…"));
+      setStatus(tr("sending", "Publishing to destinations…"));
       render();
       for (var i = 0; i < selected.length; i += 1) {
         var destination = selected[i];
@@ -200,18 +200,18 @@
         var connection = Render.connectionFor(state.connections, destination);
         var key = keyFor(destination, state.sourceId, content);
         var localError = "";
-        if (!capability) localError = t("failed", "Publishing failed.");
-        else if (!Render.supportsKind(capability, content.media_kind)) localError = t("unsupported-media", "Unsupported media");
+        if (!capability) localError = tr("failed", "Publishing failed.");
+        else if (!Render.supportsKind(capability, content.media_kind)) localError = tr("unsupported-media", "Unsupported media");
         else if (content.caption && capability.max_caption_chars && content.caption.length > capability.max_caption_chars) {
-          localError = t("caption-too-long", "Caption is {count} characters; {destination} allows {limit}.", {
+          localError = tr("caption-too-long", "Caption is {count} characters; {destination} allows {limit}.", {
             count: content.caption.length, destination: capability.display_name || destination, limit: capability.max_caption_chars
           });
         } else if ((content.media_kind === "image" || content.media_kind === "video") && !content.asset_url) {
-          localError = t("missing-asset", "Missing media asset.");
+          localError = tr("missing-asset", "Missing media asset.");
         } else if (content.media_kind === "link" && !content.link) {
-          localError = t("missing-asset", "Missing media asset.");
+          localError = tr("missing-asset", "Missing media asset.");
         } else if (content.media_kind === "text" && !String(content.caption || "").trim()) {
-          localError = t("content-required", "Write content before publishing.");
+          localError = tr("content-required", "Write content before publishing.");
         }
         if (localError) {
           state.localErrors.push({ destination: destination, status: "failed", attempts: 0, error: localError, idempotency_key: key });
@@ -232,7 +232,7 @@
           }
         } catch (error) {
           state.localErrors.push({ destination: destination, status: "failed", attempts: 0,
-            error: error.message || t("failed", "Publishing failed."), idempotency_key: key });
+            error: error.message || tr("failed", "Publishing failed."), idempotency_key: key });
         }
       }
       var processError = "";
@@ -243,15 +243,15 @@
             await processQueuedRequest();
             await loadReceipts();
           } catch (error) {
-            processError = error.message || t("failed", "Publishing failed.");
+            processError = error.message || tr("failed", "Publishing failed.");
           }
         }
       } catch (error) {
-        processError = error.message || t("load-error", "Could not load publishing destinations.");
+        processError = error.message || tr("load-error", "Could not load publishing destinations.");
       }
       state.loading = false;
-      if (processError) setStatus(t("process-failed", "Could not process queued receipts: {error}", { error: processError }), "error");
-      else setStatus(t("done", "Publishing finished; review each destination receipt."));
+      if (processError) setStatus(tr("process-failed", "Could not process queued receipts: {error}", { error: processError }), "error");
+      else setStatus(tr("done", "Publishing finished; review each destination receipt."));
       render();
       return { receipts: state.receipts.slice(), localErrors: state.localErrors.slice() };
     }
@@ -259,7 +259,7 @@
     async function retry(receiptId) {
       if (!receiptId || !state.botId || state.loading) return null;
       state.loading = true;
-      setStatus(t("retrying", "Retrying failed destination…"));
+      setStatus(tr("retrying", "Retrying failed destination…"));
       render();
       var processError = "";
       try {
@@ -278,18 +278,18 @@
             await processQueuedRequest();
             await loadReceipts();
           } catch (error) {
-            processError = error.message || t("failed", "Publishing failed.");
+            processError = error.message || tr("failed", "Publishing failed.");
           }
         }
       } catch (error) {
         state.loading = false;
-        setStatus(error.message || t("retry-error", "Could not retry this receipt."), "error");
+        setStatus(error.message || tr("retry-error", "Could not retry this receipt."), "error");
         render();
         return null;
       }
       state.loading = false;
-      if (processError) setStatus(t("process-failed", "Could not process queued receipts: {error}", { error: processError }), "error");
-      else setStatus(t("retried", "Retry recorded for the failed destination only."));
+      if (processError) setStatus(tr("process-failed", "Could not process queued receipts: {error}", { error: processError }), "error");
+      else setStatus(tr("retried", "Retry recorded for the failed destination only."));
       render();
       return state.receipts.slice();
     }
@@ -297,14 +297,14 @@
     async function processQueued() {
       if (!state.botId || state.loading) return null;
       state.loading = true;
-      setStatus(t("processing", "Processing queued receipts…"));
+      setStatus(tr("processing", "Processing queued receipts…"));
       render();
       try {
         await processQueuedRequest();
         await loadReceipts();
-        setStatus(t("processed", "Queued receipts processed."));
+        setStatus(tr("processed", "Queued receipts processed."));
       } catch (error) {
-        setStatus(t("process-failed", "Could not process queued receipts: {error}", { error: error.message || t("failed", "Publishing failed.") }), "error");
+        setStatus(tr("process-failed", "Could not process queued receipts: {error}", { error: error.message || tr("failed", "Publishing failed.") }), "error");
       } finally {
         state.loading = false;
         render();
@@ -318,9 +318,9 @@
       render();
       try {
         await loadReceipts();
-        setStatus(t("ready", "Pick destinations; each gets its own receipt."));
+        setStatus(tr("ready", "Pick destinations; each gets its own receipt."));
       } catch (error) {
-        setStatus(error.message || t("load-error", "Could not load publishing destinations."), "error");
+        setStatus(error.message || tr("load-error", "Could not load publishing destinations."), "error");
       } finally {
         state.loading = false;
         render();
@@ -364,7 +364,7 @@
     var controller = {
       state: state, mount: mount, prepare: prepare, render: render, refresh: refresh,
       publishTo: publishTo, retry: retry, processQueued: processQueued,
-      resolveBotId: resolveBotId, t: t
+      resolveBotId: resolveBotId, t: tr
     };
     if (host) bindHost(host);
     return controller;

@@ -117,3 +117,4 @@ video-publishing-review-clip = このクリップを公開
 video-publishing-review-clip-label = クリップ {id}
 video-publishing-default-caption = 生成された動画クリップ
 video-publishing-load-error-extra = 公開先を利用できません。
+video-publishing-title = Publish clip
