@@ -192,6 +192,11 @@
         syncSigningState();
     }
 
+    function clearUploadInput() {
+        var input = el('fileInput');
+        if (input) input.value = '';
+    }
+
     function openPreview(file) {
         if (!supported()) {
             setStatus(t('plugins-unsupported-upload',
@@ -203,6 +208,7 @@
         reader.onload = function () {
             var result = validateManifest(String(reader.result || ''));
             if (result.error) {
+                clearUploadInput();
                 setStatus(result.error, 'error');
                 return;
             }
@@ -223,6 +229,7 @@
             dialog.focus();
         };
         reader.onerror = function () {
+            clearUploadInput();
             setStatus(t('plugins-upload-failed', 'Upload failed'), 'error');
         };
         reader.readAsText(file);

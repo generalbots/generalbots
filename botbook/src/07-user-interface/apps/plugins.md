@@ -28,6 +28,8 @@ runs only from the preview's **Install plugin** button, and the browser reports
 success only when the server response marks the upload as installed and the
 plugin card is present. A rejected manifest, an unreadable response or a
 signing failure is reported as a failure; nothing is labelled installed.
+After a file read or manifest validation failure, the picker resets so the same
+file can be selected again after correction.
 The preview rejects function entries without a name, HTTP method, path and
 parameter list, and permission entries that are not non-empty names.
 
