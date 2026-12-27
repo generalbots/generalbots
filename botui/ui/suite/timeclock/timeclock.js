@@ -159,6 +159,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
         setStatus(message, true, statusId);
         if (manual) manual.setAttribute("aria-describedby", statusId || "tc-status");
     }
+    function employeeEntries(data) {
+        if (Array.isArray(data)) return data;
+        if (!data || typeof data !== "object") return [];
+        if (Array.isArray(data.items)) return data.items;
+        return Array.isArray(data.employees) ? data.employees : [];
+    }
     async function fillEmployeeSelect(selectId, manualId, statusId, focusManual) {
         var select = document.getElementById(selectId);
         var manual = document.getElementById(manualId);
@@ -168,7 +174,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
             var resp = await fetch("/api/hr/employees", { credentials: "same-origin" });
             if (!resp.ok) throw new Error("HTTP " + resp.status);
             var data = await resp.json();
-            var list = Array.isArray(data) ? data : (data.items || data.employees || []);
+            var list = employeeEntries(data);
             var current = select.value;
             var validEmployees = 0;
             while (select.options.length > 1) select.remove(1);
