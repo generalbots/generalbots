@@ -40,3 +40,20 @@ campaigns-publishing-done = Veröffentlichung abgeschlossen; prüfen Sie jede Zi
 campaigns-publishing-retrying = Fehlgeschlagenes Ziel wird erneut versucht…
 campaigns-publishing-retried = Wiederholung nur für das fehlgeschlagene Ziel gespeichert.
 campaigns-publishing-retry-error = Diese Quittung konnte nicht wiederholt werden.
+
+# #4577 shared publishing destinations and receipts
+campaigns-publishing-process = Wartende Belege verarbeiten
+campaigns-publishing-unsupported-media = Nicht unterstütztes Medium
+campaigns-publishing-status-sent = Gesendet
+campaigns-publishing-col-idempotency = Idempotenzschlüssel
+campaigns-publishing-content-required = Schreiben Sie vor dem Veröffentlichen Inhalt.
+campaigns-publishing-caption-too-long = Die Bildunterschrift hat {count} Zeichen; {destination} erlaubt {limit}.
+campaigns-publishing-missing-asset = Medienasset fehlt.
+campaigns-publishing-invalid-source = Dieses Element hat keine gültige Quell-ID für die Veröffentlichung.
+campaigns-publishing-process-failed = Wartende Belege konnten nicht verarbeitet werden: {error}
+campaigns-publishing-processing = Wartende Belege werden verarbeitet…
+campaigns-publishing-processed = Wartende Belege verarbeitet.
+campaigns-publishing-limits-chars = {count} Zeichen
+campaigns-publishing-limits-video-duration = bis {seconds}s
+campaigns-publishing-no-destinations = Kein Veröffentlichungsziel unterstützt diesen Medientyp.
+campaigns-publishing-connection-unavailable = Verbindung nicht verfügbar

@@ -1,6 +1,7 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <link rel="stylesheet" href="/suite/video/video.css?v=5">
+<link rel="stylesheet" href="/suite/video/video-publishing.css?v=1">
 <div class="gb-app" data-gb-app="video">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="video-loading-cameras">Loading cameras…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="video-camera-service-unavailable">Camera service unavailable</span></div>
@@ -122,6 +123,11 @@
     </section>
   </section>
 
+  <section class="panel video-publishing" id="videoPublishingPanel" hidden data-i18n-aria-label="video-publishing-title" aria-label="Publish clip">
+    <p id="videoPublishingClip" class="video-publishing-clip" role="status" aria-live="polite"></p>
+    <div id="videoPublishingHost"></div>
+  </section>
+
   <div class="modal-overlay" id="addCameraModal" role="dialog" aria-modal="true" aria-labelledby="addCameraModalTitle">
     <div class="modal">
       <div class="modal-header">
@@ -153,7 +159,10 @@
 
 </div>
   <script src="/suite/js/entity-chat.js?v=1"></script>
-  <script src="/suite/video/modules/10_image_to_video.js?v=2"></script>
+  <script src="/suite/js/publishing-render.js?v=1"></script>
+  <script src="/suite/js/publishing-client.js?v=1"></script>
+  <script src="/suite/video/modules/10_image_to_video.js?v=3"></script>
   <script src="/suite/video/modules/20_camera_review.js"></script>
-  <script src="/suite/video/video.js?v=4"></script>
+  <script src="/suite/video/modules/30_publishing.js?v=1"></script>
+  <script src="/suite/video/video.js?v=5"></script>
 

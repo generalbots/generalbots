@@ -245,3 +245,99 @@ fn all_ten_locale_catalogs_carry_the_receipt_strings() {
         );
     }
 }
+
+
+#[test]
+fn shared_publishing_surfaces_carry_capabilities_receipts_and_retry() {
+    let client = read("botui/ui/suite/js/publishing-client.js");
+    let render = read("botui/ui/suite/js/publishing-render.js");
+    let campaign = read("botui/ui/suite/campaigns/campaigns-publishing.js");
+    let social = read("botui/ui/suite/social/social-publishing.js");
+    let video = read("botui/ui/suite/video/modules/30_publishing.js");
+    let video_html = read("botui/ui/suite/video/video.html");
+    let video_module = read("botui/ui/suite/video/modules/10_image_to_video.js");
+
+    contains(&client, "resolveBotIdFromPage", "client resolves scoped bot id");
+    contains(&client, "if (!state.botId || state.botError)", "client blocks unscoped bot routes");
+    contains(&client, "outbox/process", "client drains queued receipts");
+    contains(&client, "outbox/\" + encodeURIComponent(receiptId) + \"/retry", "client retries failed receipt only");
+    contains(&render, "data-publishing-destination", "shared destination selector");
+    contains(&render, "data-publishing-retry", "shared retry control");
+    contains(&render, "gb-publishing-status", "shared receipt status");
+    contains(&render, "col-idempotency", "shared idempotency column");
+    contains(&campaign, "GBPublishing.create", "campaigns uses shared client");
+    contains(&social, "GBPublishing.create", "social composer uses shared client");
+    contains(&social, "sourceKind: \"social_post\"", "social source kind");
+    contains(&video, "GBPublishing.create", "video review uses shared client");
+    contains(&video, "sourceKind: \"video_asset\"", "video source kind");
+    contains(&video_html, "publishing-client.js", "video page loads shared client");
+    contains(&video_html, "videoPublishingPanel", "video page carries review panel");
+    contains(&video_module, "gb:video-publish-ready", "video review emits publish event");
+}
+
+#[test]
+fn provider_aware_worker_processes_bluesky_discord_and_deterministic_receipts() {
+    let worker = read("botserver/crates/botintegrations/src/publishing_worker.rs");
+    let production = worker.split("#[cfg(test)]").next().unwrap_or(&worker);
+    for needle in [
+        "process_publishing_outbox",
+        "\"discord\"",
+        "\"bluesky\"",
+        "\"deterministic\"",
+        "BlueskyCredentials::from_envelope",
+        "BlueskyPublishAdapter::new",
+        "RestAtpTransport",
+        "DiscordCredentials::from_stored",
+        "DiscordPublishAdapter::with_provider",
+        "DeterministicPublishAdapter::new",
+        "append_receipt",
+        "provider_errors",
+    ] {
+        contains(production, needle, "provider-aware worker");
+    }
+    assert!(
+        !production.contains("unwrap(")
+            && !production.contains("expect(")
+            && !production.contains("panic!("),
+        "worker production code must not use unwrap/expect/panic"
+    );
+    let routes = read("botserver/crates/botintegrations/src/routes.rs");
+    contains(&routes, "/api/bots/:bot_id/publishing/outbox/process", "process route");
+    contains(&routes, "process_publishing_outbox", "provider-aware handler mounted");
+}
+
+#[test]
+fn every_locale_carries_shared_surface_publishing_strings() {
+    for locale in LOCALES {
+        let campaign = read(&format!("botlib/locales/{locale}/campaigns-publishing.ftl"));
+        let social = read(&format!("botlib/locales/{locale}/suite-social.ftl"));
+        let video = read(&format!("botlib/locales/{locale}/video.ftl"));
+        for key in [
+            "campaigns-publishing-destinations-title =",
+            "campaigns-publishing-col-idempotency =",
+            "campaigns-publishing-status-sent =",
+            "campaigns-publishing-caption-too-long =",
+            "campaigns-publishing-process-failed =",
+        ] {
+            contains(&campaign, key, &format!("{locale} campaign catalog"));
+        }
+        for key in [
+            "social-publishing-destinations-title =",
+            "social-publishing-col-idempotency =",
+            "social-publishing-status-sent =",
+            "social-publishing-caption-too-long =",
+            "social-publishing-process-failed =",
+        ] {
+            contains(&social, key, &format!("{locale} social catalog"));
+        }
+        for key in [
+            "video-publishing-destinations-title =",
+            "video-publishing-col-idempotency =",
+            "video-publishing-status-sent =",
+            "video-publishing-review-clip =",
+            "video-publishing-limits-video-duration =",
+        ] {
+            contains(&video, key, &format!("{locale} video catalog"));
+        }
+    }
+}

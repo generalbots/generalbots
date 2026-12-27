@@ -40,3 +40,20 @@ campaigns-publishing-done = Publishing finished; review each destination receipt
 campaigns-publishing-retrying = Retrying failed destination…
 campaigns-publishing-retried = Retry recorded for the failed destination only.
 campaigns-publishing-retry-error = Could not retry this receipt.
+
+# #4577 shared publishing destinations and receipts
+campaigns-publishing-process = Process queued receipts
+campaigns-publishing-unsupported-media = Unsupported media
+campaigns-publishing-status-sent = Sent
+campaigns-publishing-col-idempotency = Idempotency key
+campaigns-publishing-content-required = Write content before publishing.
+campaigns-publishing-caption-too-long = Caption is {count} characters; {destination} allows {limit}.
+campaigns-publishing-missing-asset = Missing media asset.
+campaigns-publishing-invalid-source = This item has no valid source id for publishing.
+campaigns-publishing-process-failed = Could not process queued receipts: {error}
+campaigns-publishing-processing = Processing queued receipts…
+campaigns-publishing-processed = Queued receipts processed.
+campaigns-publishing-limits-chars = {count} chars
+campaigns-publishing-limits-video-duration = up to {seconds}s
+campaigns-publishing-no-destinations = No publishing destinations support this media type.
+campaigns-publishing-connection-unavailable = Connection unavailable

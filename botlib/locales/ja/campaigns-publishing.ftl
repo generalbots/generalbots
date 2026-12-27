@@ -40,3 +40,20 @@ campaigns-publishing-done = 配信完了。各公開先の受領書を確認し�
 campaigns-publishing-retrying = 失敗した公開先を再試行中…
 campaigns-publishing-retried = 失敗した公開先のみ再試行を記録しました。
 campaigns-publishing-retry-error = この受領書を再試行できませんでした。
+
+# #4577 shared publishing destinations and receipts
+campaigns-publishing-process = 待機中の受領書を処理
+campaigns-publishing-unsupported-media = 未対応のメディア
+campaigns-publishing-status-sent = 送信済み
+campaigns-publishing-col-idempotency = 冪等キー
+campaigns-publishing-content-required = 公開する内容を入力してください。
+campaigns-publishing-caption-too-long = キャプションは{count}文字です。{destination}の上限は{limit}文字です。
+campaigns-publishing-missing-asset = メディア素材がありません。
+campaigns-publishing-invalid-source = この項目には公開用の有効なソースIDがありません。
+campaigns-publishing-process-failed = 待機中の受領書を処理できませんでした: {error}
+campaigns-publishing-processing = 待機中の受領書を処理中…
+campaigns-publishing-processed = 待機中の受領書を処理しました。
+campaigns-publishing-limits-chars = {count}文字
+campaigns-publishing-limits-video-duration = 最大{seconds}秒
+campaigns-publishing-no-destinations = このメディア形式に対応する公開先がありません。
+campaigns-publishing-connection-unavailable = 接続を利用できません

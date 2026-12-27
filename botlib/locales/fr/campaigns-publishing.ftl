@@ -40,3 +40,20 @@ campaigns-publishing-done = Publication terminée ; vérifiez le reçu de chaque
 campaigns-publishing-retrying = Nouvelle tentative pour la destination en échec…
 campaigns-publishing-retried = Nouvelle tentative enregistrée pour la destination en échec uniquement.
 campaigns-publishing-retry-error = Impossible de réessayer ce reçu.
+
+# #4577 shared publishing destinations and receipts
+campaigns-publishing-process = Traiter les reçus en file
+campaigns-publishing-unsupported-media = Média non pris en charge
+campaigns-publishing-status-sent = Envoyé
+campaigns-publishing-col-idempotency = Clé d'idempotence
+campaigns-publishing-content-required = Rédigez le contenu avant de publier.
+campaigns-publishing-caption-too-long = La légende fait {count} caractères ; {destination} autorise {limit}.
+campaigns-publishing-missing-asset = Média manquant.
+campaigns-publishing-invalid-source = Cet élément n'a pas d'identifiant source valide pour la publication.
+campaigns-publishing-process-failed = Impossible de traiter les reçus en file : {error}
+campaigns-publishing-processing = Traitement des reçus en file…
+campaigns-publishing-processed = Reçus en file traités.
+campaigns-publishing-limits-chars = {count} caractères
+campaigns-publishing-limits-video-duration = jusqu'à {seconds}s
+campaigns-publishing-no-destinations = Aucune destination de publication ne prend en charge ce type de média.
+campaigns-publishing-connection-unavailable = Connexion indisponible

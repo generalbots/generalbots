@@ -43,7 +43,9 @@
 <!-- #4310 — install the recovery/publish guard before 99_init starts the
      initial monitor.load() and before any click can reach doPublish(). -->
 <script src="/suite/campaigns/campaigns-recovery.js?v=3"></script>
-<script src="/suite/campaigns/campaigns-publishing.js?v=1"></script>
+<script src="/suite/js/publishing-render.js?v=1"></script>
+<script src="/suite/js/publishing-client.js?v=1"></script>
+<script src="/suite/campaigns/campaigns-publishing.js?v=2"></script>
 <script src="/suite/js/campaigns/99_init.js"></script>
 <div class="gb-app xrm-container" data-gb-app="campaigns">
     <!-- #3363 — the state markers belong INSIDE the .gb-app root: the shared
@@ -393,7 +395,6 @@ async function saveList() {
         if (saveBtn) { saveBtn.disabled = false; saveBtn.setAttribute('aria-busy', 'false'); }
     }
 }
-
 async function deleteList(id, trigger) {
     if (deletingList) return;
     if (!window.GBModal || typeof window.GBModal.confirm !== 'function') {
@@ -424,7 +425,6 @@ async function deleteList(id, trigger) {
     }
     deletingList = false;
 }
-
 async function loadLists() {
     var grid = document.getElementById('campaigns-list-grid');
     if (!grid) return;
@@ -442,7 +442,6 @@ async function loadLists() {
         console.error('loadLists error:', err);
     }
 }
-
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadLists);
 else loadLists();
 return { open: showListModal, close: closeListModal, save: saveList, remove: deleteList };

@@ -40,3 +40,20 @@ campaigns-publishing-done = 게시 완료. 대상별 영수증을 확인하세�
 campaigns-publishing-retrying = 실패한 대상 재시도 중…
 campaigns-publishing-retried = 실패한 대상만 재시도가 기록되었습니다.
 campaigns-publishing-retry-error = 이 영수증을 재시도하지 못했습니다.
+
+# #4577 shared publishing destinations and receipts
+campaigns-publishing-process = 대기 영수증 처리
+campaigns-publishing-unsupported-media = 지원되지 않는 미디어
+campaigns-publishing-status-sent = 전송됨
+campaigns-publishing-col-idempotency = 멱등 키
+campaigns-publishing-content-required = 게시하기 전에 내용을 입력하세요.
+campaigns-publishing-caption-too-long = 캡션이 {count}자입니다. {destination}은(는) {limit}자까지 허용합니다.
+campaigns-publishing-missing-asset = 미디어 자산이 없습니다.
+campaigns-publishing-invalid-source = 이 항목에는 게시할 유효한 소스 ID가 없습니다.
+campaigns-publishing-process-failed = 대기 영수증을 처리할 수 없습니다: {error}
+campaigns-publishing-processing = 대기 영수증 처리 중…
+campaigns-publishing-processed = 대기 영수증을 처리했습니다.
+campaigns-publishing-limits-chars = {count}자
+campaigns-publishing-limits-video-duration = 최대 {seconds}초
+campaigns-publishing-no-destinations = 이 미디어 유형을 지원하는 게시 대상이 없습니다.
+campaigns-publishing-connection-unavailable = 연결을 사용할 수 없음

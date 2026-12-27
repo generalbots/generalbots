@@ -40,3 +40,20 @@ campaigns-publishing-done = Publicação concluída; revise o recibo de cada des
 campaigns-publishing-retrying = Tentando novamente o destino com falha…
 campaigns-publishing-retried = Nova tentativa registrada apenas para o destino com falha.
 campaigns-publishing-retry-error = Não foi possível repetir este recibo.
+
+# #4577 shared publishing destinations and receipts
+campaigns-publishing-process = Processar recibos na fila
+campaigns-publishing-unsupported-media = Mídia não suportada
+campaigns-publishing-status-sent = Enviado
+campaigns-publishing-col-idempotency = Chave de idempotência
+campaigns-publishing-content-required = Escreva o conteúdo antes de publicar.
+campaigns-publishing-caption-too-long = A legenda tem {count} caracteres; {destination} permite {limit}.
+campaigns-publishing-missing-asset = Ativo de mídia ausente.
+campaigns-publishing-invalid-source = Este item não tem um source id válido para publicação.
+campaigns-publishing-process-failed = Não foi possível processar os recibos na fila: {error}
+campaigns-publishing-processing = Processando recibos na fila…
+campaigns-publishing-processed = Recibos na fila processados.
+campaigns-publishing-limits-chars = {count} caracteres
+campaigns-publishing-limits-video-duration = até {seconds}s
+campaigns-publishing-no-destinations = Nenhum destino de publicação suporta este tipo de mídia.
+campaigns-publishing-connection-unavailable = Conexão indisponível

@@ -40,3 +40,20 @@ campaigns-publishing-done = 发布完成；请查看各目的地的回执。
 campaigns-publishing-retrying = 正在重试失败的目的地…
 campaigns-publishing-retried = 仅为失败的目的地记录重试。
 campaigns-publishing-retry-error = 无法重试此回执。
+
+# #4577 shared publishing destinations and receipts
+campaigns-publishing-process = 处理排队回执
+campaigns-publishing-unsupported-media = 不支持的媒体
+campaigns-publishing-status-sent = 已发送
+campaigns-publishing-col-idempotency = 幂等键
+campaigns-publishing-content-required = 发布前请填写内容。
+campaigns-publishing-caption-too-long = 说明文字为 {count} 个字符；{destination} 最多允许 {limit} 个。
+campaigns-publishing-missing-asset = 缺少媒体资源。
+campaigns-publishing-invalid-source = 此项目没有可用于发布的有效来源 ID。
+campaigns-publishing-process-failed = 无法处理排队回执：{error}
+campaigns-publishing-processing = 正在处理排队回执…
+campaigns-publishing-processed = 排队回执已处理。
+campaigns-publishing-limits-chars = {count} 字符
+campaigns-publishing-limits-video-duration = 最长 {seconds} 秒
+campaigns-publishing-no-destinations = 没有支持此媒体类型的发布目标。
+campaigns-publishing-connection-unavailable = 连接不可用

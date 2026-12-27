@@ -40,3 +40,20 @@ campaigns-publishing-done = Pubblicazione terminata; controlla la ricevuta di og
 campaigns-publishing-retrying = Nuovo tentativo per la destinazione fallita…
 campaigns-publishing-retried = Nuovo tentativo registrato solo per la destinazione fallita.
 campaigns-publishing-retry-error = Impossibile riprovare questa ricevuta.
+
+# #4577 shared publishing destinations and receipts
+campaigns-publishing-process = Elabora ricevute in coda
+campaigns-publishing-unsupported-media = Media non supportato
+campaigns-publishing-status-sent = Inviato
+campaigns-publishing-col-idempotency = Chiave di idempotenza
+campaigns-publishing-content-required = Scrivi il contenuto prima di pubblicare.
+campaigns-publishing-caption-too-long = La didascalia ha {count} caratteri; {destination} ne consente {limit}.
+campaigns-publishing-missing-asset = Asset multimediale mancante.
+campaigns-publishing-invalid-source = Questo elemento non ha un ID sorgente valido per la pubblicazione.
+campaigns-publishing-process-failed = Impossibile elaborare le ricevute in coda: {error}
+campaigns-publishing-processing = Elaborazione ricevute in coda…
+campaigns-publishing-processed = Ricevute in coda elaborate.
+campaigns-publishing-limits-chars = {count} caratteri
+campaigns-publishing-limits-video-duration = fino a {seconds}s
+campaigns-publishing-no-destinations = Nessuna destinazione supporta questo tipo di media.
+campaigns-publishing-connection-unavailable = Connessione non disponibile

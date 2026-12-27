@@ -199,7 +199,7 @@ pub fn configure_connection_routes() -> Router<Arc<IntegrationState>> {
         )
         .route(
             "/api/bots/:bot_id/publishing/outbox/process",
-            post(crate::publishing_worker::process_discord_outbox),
+            post(crate::publishing_worker::process_publishing_outbox),
         )
 }
 

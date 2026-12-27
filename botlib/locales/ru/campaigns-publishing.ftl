@@ -40,3 +40,20 @@ campaigns-publishing-done = Публикация завершена; прове�
 campaigns-publishing-retrying = Повторная попытка для неудавшегося назначения…
 campaigns-publishing-retried = Повторная попытка записана только для неудавшегося назначения.
 campaigns-publishing-retry-error = Не удалось повторить эту квитанцию.
+
+# #4577 shared publishing destinations and receipts
+campaigns-publishing-process = Обработать очередь квитанций
+campaigns-publishing-unsupported-media = Неподдерживаемый тип медиа
+campaigns-publishing-status-sent = Отправлено
+campaigns-publishing-col-idempotency = Ключ идемпотентности
+campaigns-publishing-content-required = Напишите содержимое перед публикацией.
+campaigns-publishing-caption-too-long = Подпись содержит {count} символов; {destination} допускает {limit}.
+campaigns-publishing-missing-asset = Отсутствует медиафайл.
+campaigns-publishing-invalid-source = У элемента нет корректного source id для публикации.
+campaigns-publishing-process-failed = Не удалось обработать очередь квитанций: {error}
+campaigns-publishing-processing = Обработка очереди квитанций…
+campaigns-publishing-processed = Очередь квитанций обработана.
+campaigns-publishing-limits-chars = {count} симв.
+campaigns-publishing-limits-video-duration = до {seconds} с
+campaigns-publishing-no-destinations = Нет назначений, поддерживающих этот тип медиа.
+campaigns-publishing-connection-unavailable = Соединение недоступно
