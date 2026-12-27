@@ -52,7 +52,7 @@
     }
 
     function hasStrokes() {
-      return state.strokes.length > 0 || (state.current && state.current.length > 0);
+      return state.strokes.length > 0 || !!(state.current && state.current.length > 0);
     }
 
     function methodKey() {
@@ -199,7 +199,6 @@
     function onPointerDown(event) {
       if (state.disabled) return;
       if (event.button != null && event.button !== 0) return;
-      state.pointerUsed = true;
       state.drawing = true;
       state.pointerId = event.pointerId;
       state.current = [pointFromEvent(event)];
@@ -222,12 +221,24 @@
     }
 
     function onPointerUp(event) {
+      if (!state.drawing) return;
       if (state.pointerId != null && event.pointerId != null && event.pointerId !== state.pointerId) return;
+      state.pointerUsed = true;
       finishStroke();
       if (canvas.releasePointerCapture && event.pointerId != null) {
         try { canvas.releasePointerCapture(event.pointerId); } catch (err) { /* already released */ }
       }
       redraw();
+    }
+
+    function onPointerCancel(event) {
+      if (!state.drawing) return;
+      if (state.pointerId != null && event.pointerId != null && event.pointerId !== state.pointerId) return;
+      state.current = null;
+      state.drawing = false;
+      state.pointerId = null;
+      redraw();
+      notify();
     }
 
     function setStrokes(strokes) {
@@ -244,7 +255,7 @@
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerUp);
-    canvas.addEventListener("pointercancel", onPointerUp);
+    canvas.addEventListener("pointercancel", onPointerCancel);
     canvas.addEventListener("keydown", onKeyDown);
     canvas.addEventListener("focus", function () { state.focused = true; redraw(); });
     canvas.addEventListener("blur", function () { state.focused = false; redraw(); });
