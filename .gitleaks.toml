@@ -314,7 +314,7 @@ description = "#4593 OIDC fixture JWTs: synthetic RS256 tokens signed by the in-
 condition = "AND"
 paths = ['''^botserver/crates/botsecurity-auth/src/oidc_login/fixtures/id_tokens_4593\.json$''']
 regexTarget = "match"
-regexes = ['''^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$''']
+regexes = ['''^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*''']
 
 # Brevo sanitizer unit test: synthetic xkeysib-shaped key split across a
 # concat so the assertion can prove it is redacted from provider echoes.

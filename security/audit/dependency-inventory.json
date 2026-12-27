@@ -538,6 +538,129 @@
       "rationale": "Lockfile currently contains only its own package; no external dependency graph exists to audit until review adds one.",
       "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
       "consumers": ["scripts/botcheck/static-server/Cargo.toml"]
+    },
+    {
+      "path": "botserver/crates/botsheet-core/paste-wasm/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "runtime",
+      "product": "platform",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Standalone dependency-free wasm32 leaf crate compiled from shared botcore sources; excluded from the native Cargo workspace and has no external dependencies or lockfile. Gaining any external dependency requires review.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        "botui/ui/suite/sheet/tests/issue_4836_paste_special_offline.js",
+        "botserver/crates/botsheet-core/paste-wasm/scripts/wasm_runtime_smoke.js"
+      ],
+      "expected_external_dependencies": []
+    },
+    {
+      "path": "botserver/crates/botsheet-core/sort-wasm/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "runtime",
+      "product": "platform",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Standalone dependency-free wasm32 leaf crate compiled from shared botcore sources; excluded from the native Cargo workspace and has no external dependencies or lockfile. Gaining any external dependency requires review.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        "botui/ui/suite/sheet/js/sheet-sort-plan.js",
+        "botui/ui/suite/sheet/js/modules-sheet-advanced/11b_sort_preview.js",
+        "botserver/crates/botsheet-core/sort-wasm/scripts/wasm_runtime_smoke.js"
+      ],
+      "expected_external_dependencies": []
+    },
+    {
+      "path": "botserver/crates/botsheet-core/validation-wasm/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "runtime",
+      "product": "platform",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Standalone dependency-free wasm32 leaf crate compiled from shared botcore sources; excluded from the native Cargo workspace and has no external dependencies or lockfile. Gaining any external dependency requires review.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        "botui/ui/suite/sheet/js/sheet-validation-rules.js",
+        "botui/ui/suite/sheet/js/modules-sheet-advanced/09a_validation_preflight.js",
+        "botserver/crates/botsheet-core/validation-wasm/scripts/wasm_runtime_smoke.js"
+      ],
+      "expected_external_dependencies": []
+    },
+    {
+      "path": "botserver/crates/botslides/chart-binding-wasm/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "runtime",
+      "product": "platform",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Standalone dependency-free wasm32 leaf crate compiled from shared slides sources; excluded from the native Cargo workspace and has no external dependencies or lockfile. Gaining any external dependency requires review.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["botui/ui/suite/slides/slides-chart-binding-rules.js"],
+      "expected_external_dependencies": []
+    },
+    {
+      "path": "botserver/crates/botslides/column-chart-wasm/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "runtime",
+      "product": "platform",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Standalone dependency-free wasm32 leaf crate compiled from shared slides sources; excluded from the native Cargo workspace and has no external dependencies or lockfile. Gaining any external dependency requires review.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["botui/ui/suite/slides/slides-column-chart-rules.js"],
+      "expected_external_dependencies": []
+    },
+    {
+      "path": "botserver/crates/botslides/diagram-wasm/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "runtime",
+      "product": "platform",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Standalone dependency-free wasm32 leaf crate compiled from shared slides sources; excluded from the native Cargo workspace and has no external dependencies or lockfile. Gaining any external dependency requires review.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["botui/ui/suite/slides/slides-diagram-rules.js"],
+      "expected_external_dependencies": []
+    },
+    {
+      "path": "botserver/crates/botslides/group-move-wasm/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "runtime",
+      "product": "platform",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Standalone dependency-free wasm32 leaf crate compiled from shared slides sources; excluded from the native Cargo workspace and has no external dependencies or lockfile. Gaining any external dependency requires review.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["botui/ui/suite/slides/slides-group-move-rules.js"],
+      "expected_external_dependencies": []
+    },
+    {
+      "path": "botserver/crates/botslides/table-merged-wasm/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "runtime",
+      "product": "platform",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Standalone dependency-free wasm32 leaf crate compiled from shared slides sources; excluded from the native Cargo workspace and has no external dependencies or lockfile. Gaining any external dependency requires review.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["botui/ui/suite/slides/slides-table-merged-rules.js"],
+      "expected_external_dependencies": []
     }
   ]
 }
