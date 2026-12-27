@@ -178,6 +178,8 @@ xrm-record-updated = { $entity } actualizado
 xrm-record-created = { $entity } creado
 xrm-stage-move-failed = El cambio de fase no se guardó. Revisa tu acceso e inténtalo de nuevo.
 xrm-stage-request-failed = La solicitud no llegó al servidor. Revisa tu conexión e inténtalo de nuevo.
+xrm-stage-load-failed = No se pudieron cargar las etapas del flujo. Comprueba tu acceso o conexión e inténtalo de nuevo.
+xrm-stages-empty = Este flujo no tiene etapas todavía.
 xrm-delete-confirm = ¿Eliminar este { $entity }? La acción se registra en la auditoría.
 
 # #4448 — compact record details and activity form

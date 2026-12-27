@@ -178,6 +178,8 @@ xrm-record-updated = { $entity } aktualisiert
 xrm-record-created = { $entity } erstellt
 xrm-stage-move-failed = Die Phasenänderung wurde nicht gespeichert. Prüfen Sie Ihren Zugriff und versuchen Sie es erneut.
 xrm-stage-request-failed = Die Anfrage hat den Server nicht erreicht. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.
+xrm-stage-load-failed = Pipeline-Phasen konnten nicht geladen werden. Prüfen Sie Zugriff oder Verbindung und versuchen Sie es erneut.
+xrm-stages-empty = Diese Pipeline hat noch keine Phasen.
 xrm-delete-confirm = Diesen { $entity } löschen? Die Aktion wird im Prüfprotokoll festgehalten.
 
 # #4448 — compact record details and activity form

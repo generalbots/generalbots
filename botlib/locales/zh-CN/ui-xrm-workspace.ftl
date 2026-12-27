@@ -172,6 +172,8 @@ xrm-record-updated = 已更新 { $entity }
 xrm-record-created = 已创建 { $entity }
 xrm-stage-move-failed = 阶段更改未保存。请检查您的访问权限后重试。
 xrm-stage-request-failed = 请求未到达服务器。请检查您的连接后重试。
+xrm-stage-load-failed = 无法加载销售流程阶段。请检查访问权限或网络连接后重试。
+xrm-stages-empty = 此销售流程尚无阶段。
 xrm-delete-confirm = 删除此 { $entity }？该操作将记录在审计日志中。
 
 # #4448 — compact record details and activity form

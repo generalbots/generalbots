@@ -172,6 +172,8 @@ xrm-record-updated = { $entity } を更新しました
 xrm-record-created = { $entity } を作成しました
 xrm-stage-move-failed = ステージの変更は保存されませんでした。アクセス権を確認して再試行してください。
 xrm-stage-request-failed = リクエストがサーバーに届きませんでした。接続を確認して再試行してください。
+xrm-stage-load-failed = パイプラインのステージを読み込めませんでした。アクセス権または接続を確認して再試行してください。
+xrm-stages-empty = このパイプラインにはまだステージがありません。
 xrm-delete-confirm = この { $entity } を削除しますか？操作は監査ログに記録されます。
 
 # #4448 — compact record details and activity form

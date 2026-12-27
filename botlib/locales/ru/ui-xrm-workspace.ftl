@@ -178,6 +178,8 @@ xrm-record-updated = { $entity } обновлён
 xrm-record-created = { $entity } создан
 xrm-stage-move-failed = Изменение стадии не сохранено. Проверьте доступ и повторите попытку.
 xrm-stage-request-failed = Запрос не дошёл до сервера. Проверьте соединение и повторите попытку.
+xrm-stage-load-failed = Не удалось загрузить этапы воронки. Проверьте доступ или соединение и повторите попытку.
+xrm-stages-empty = В этой воронке пока нет этапов.
 xrm-delete-confirm = Удалить этот { $entity }? Действие будет записано в журнал аудита.
 
 # #4448 — compact record details and activity form

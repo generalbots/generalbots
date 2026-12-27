@@ -178,6 +178,8 @@ xrm-record-updated = { $entity } aggiornato
 xrm-record-created = { $entity } creato
 xrm-stage-move-failed = La modifica di fase non è stata salvata. Controlla i permessi e riprova.
 xrm-stage-request-failed = La richiesta non ha raggiunto il server. Controlla la connessione e riprova.
+xrm-stage-load-failed = Impossibile caricare le fasi della pipeline. Controlla l’accesso o la connessione e riprova.
+xrm-stages-empty = Questa pipeline non ha ancora fasi.
 xrm-delete-confirm = Eliminare questo { $entity }? L’azione viene registrata nel registro di controllo.
 
 # #4448 — compact record details and activity form

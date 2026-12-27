@@ -149,17 +149,34 @@
         var select = document.getElementById('xrm-stage');
         if (!select || select.dataset.filled === '1') return;
         request('/api/xrm/pipeline/stages', { headers: headers() })
-            .then(function(r) { return r.ok ? r.json() : []; })
+            .then(function(r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
             .then(function(stages) {
-                var names = (stages.length ? stages : [{ name: 'new' }, { name: 'qualified' }])
-                    .map(function(s) { return s.name; });
+                if (!Array.isArray(stages)) throw new Error('Invalid pipeline stage response');
+                var names = stages.filter(function(stage) {
+                    return stage && typeof stage.name === 'string' && stage.name.trim();
+                }).map(function(stage) { return stage.name.trim(); });
+                if (!names.length) {
+                    select.innerHTML = '<option value="">' +
+                        esc(t('xrm-stages-empty', 'This pipeline has no stages yet')) + '</option>';
+                    select.disabled = true;
+                    select.dataset.filled = '1';
+                    return;
+                }
                 select.innerHTML = names.map(function(n) {
                     return '<option value="' + esc(n) + '">' + esc(n) + '</option>';
                 }).join('');
                 select.dataset.filled = '1';
                 if (current) select.value = current;
             })
-            .catch(function() {   });
+            .catch(function() {
+                select.innerHTML = '<option value="">' +
+                    esc(t('xrm-stage-load-failed', 'Pipeline stages could not be loaded. Check your access or connection and try again.')) + '</option>';
+                select.disabled = true;
+                select.dataset.filled = '1';
+            });
     }
 
     function setField(id, value) {
