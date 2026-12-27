@@ -1,0 +1,190 @@
+/* #4234 seller reconciliation view — identity tokens only. */
+.reconcile {
+    display: grid;
+    gap: var(--id-space-3);
+    min-inline-size: 0;
+    padding: var(--id-space-4);
+    color: var(--id-ink);
+}
+
+.reconcile-head {
+    display: grid;
+    gap: var(--id-space-1);
+}
+
+.reconcile-head h2,
+.reconcile-panel h3,
+.reconcile-panel h4 {
+    margin: 0;
+    color: var(--id-ink);
+}
+
+.reconcile-intro,
+.reconcile-selected {
+    margin: 0;
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+}
+
+.reconcile-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--id-space-3);
+}
+
+.reconcile-filters label,
+.reconcile-panel label {
+    display: grid;
+    gap: var(--id-space-1);
+    min-inline-size: 0;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.reconcile-filters input,
+.reconcile-filters button,
+.reconcile-filters .reconcile-link,
+.reconcile-panel input,
+.reconcile-panel textarea,
+.reconcile-panel button {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    font: inherit;
+    padding: var(--id-space-2) var(--id-space-3);
+    box-sizing: border-box;
+}
+
+.reconcile-filters input { max-inline-size: 10rem; }
+.reconcile-filters .reconcile-link {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+}
+
+.reconcile-filters :is(button, .reconcile-link, input):focus-visible,
+.reconcile-panel :is(button, input, textarea):focus-visible,
+.reconcile-queue button:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.reconcile-output {
+    display: grid;
+    gap: var(--id-space-3);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-inline-start: var(--id-space-1) solid var(--id-accent);
+    border-radius: var(--id-radius-panel);
+    padding: var(--id-space-4);
+}
+
+.reconcile-output:empty { display: none; }
+.reconcile-output [data-tone="error"] { color: var(--id-danger-text); }
+.reconcile-output [data-tone="success"] { color: var(--id-success-text); }
+.reconcile-output [data-tone="warn"] { color: var(--id-accent-text); }
+
+.reconcile-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: var(--id-space-3);
+}
+
+.reconcile-card {
+    display: grid;
+    gap: var(--id-space-1);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+    padding: var(--id-space-3);
+    min-inline-size: 0;
+}
+
+.reconcile-card strong {
+    font-size: var(--id-text-lg);
+    font-variant-numeric: tabular-nums;
+}
+
+.reconcile-card span {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.reconcile-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: var(--id-space-4);
+    align-items: start;
+}
+
+.reconcile-panel {
+    display: grid;
+    gap: var(--id-space-3);
+    min-inline-size: 0;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-panel);
+    background: var(--id-surface-solid);
+    padding: var(--id-space-4);
+}
+
+.reconcile-queue {
+    display: grid;
+    gap: var(--id-space-2);
+    max-block-size: 28rem;
+    overflow: auto;
+}
+
+.reconcile-queue button {
+    display: grid;
+    gap: 2px;
+    inline-size: 100%;
+    text-align: start;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+    color: var(--id-ink);
+    padding: var(--id-space-3);
+    cursor: pointer;
+}
+
+.reconcile-queue button[aria-pressed="true"] {
+    background: var(--id-selected-bg);
+    color: var(--id-selected-text);
+    border-color: var(--id-selected-line);
+}
+
+.reconcile-queue small { color: var(--id-muted); overflow-wrap: anywhere; }
+
+.reconcile-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+}
+
+.reconcile-audit {
+    margin: 0;
+    padding-inline-start: var(--id-space-5);
+    display: grid;
+    gap: var(--id-space-2);
+    max-block-size: 16rem;
+    overflow: auto;
+    font-size: var(--id-text-xs);
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+    .reconcile { padding: var(--id-space-3); }
+    .reconcile-grid { grid-template-columns: minmax(0, 1fr); }
+    .reconcile-filters > * { flex: 1 1 9rem; min-inline-size: 0; }
+    .reconcile-filters input { max-inline-size: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .reconcile * { scroll-behavior: auto; }
+}

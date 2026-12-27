@@ -28,6 +28,7 @@ mod private_cloud_order;
 pub mod credit_review;
 pub mod entitlements;
 pub mod payment_posting;
+pub mod reconciliation;
 pub mod private_cloud;
 pub mod quotas;
 pub mod storage;
