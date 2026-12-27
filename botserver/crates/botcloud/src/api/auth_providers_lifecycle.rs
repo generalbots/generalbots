@@ -174,7 +174,7 @@ async fn run_provider_test(url: &str) -> ProviderTestOutcome {
             )
         }
     };
-    let response = match client
+    let mut response = match client
         .get(url)
         .header(reqwest::header::ACCEPT, "application/json")
         .send()
@@ -214,29 +214,34 @@ async fn run_provider_test(url: &str) -> ProviderTestOutcome {
             "The provider response was too large.",
         );
     }
-    let bytes = match response.bytes().await {
-        Ok(bytes) => bytes,
-        Err(error) if error.is_timeout() => {
-            return ProviderTestOutcome::failure(
-                "provider_timeout",
-                Some(status.as_u16()),
-                "The provider did not finish within the test timeout.",
-            )
-        }
-        Err(_) => {
+    let mut bytes = Vec::new();
+    loop {
+        let chunk = match response.chunk().await {
+            Ok(Some(chunk)) => chunk,
+            Ok(None) => break,
+            Err(error) if error.is_timeout() => {
+                return ProviderTestOutcome::failure(
+                    "provider_timeout",
+                    Some(status.as_u16()),
+                    "The provider did not finish within the test timeout.",
+                )
+            }
+            Err(_) => {
+                return ProviderTestOutcome::failure(
+                    "invalid_response",
+                    Some(status.as_u16()),
+                    "The provider discovery response could not be read.",
+                )
+            }
+        };
+        if bytes.len() as u64 + chunk.len() as u64 > PROVIDER_TEST_MAX_RESPONSE_BYTES {
             return ProviderTestOutcome::failure(
                 "invalid_response",
                 Some(status.as_u16()),
-                "The provider discovery response could not be read.",
-            )
+                "The provider response was too large.",
+            );
         }
-    };
-    if bytes.len() as u64 > PROVIDER_TEST_MAX_RESPONSE_BYTES {
-        return ProviderTestOutcome::failure(
-            "invalid_response",
-            Some(status.as_u16()),
-            "The provider response was too large.",
-        );
+        bytes.extend_from_slice(&chunk);
     }
     let body: serde_json::Value = match serde_json::from_slice(&bytes) {
         Ok(body) => body,
