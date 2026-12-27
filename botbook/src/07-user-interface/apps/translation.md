@@ -27,13 +27,23 @@ previous approved version untouched.
 | **Versions** | List approved versions and restore an earlier one as a new version |
 | **Export** | Download the reviewed result as CSV or plain text |
 
+The review header shows the draft's language direction and, while pending
+segments remain, an estimate of the tokens the next paid run will spend. The
+estimate updates as segments stream in.
+
 ## Budget and failure
 
 `GET /api/translation/budget` reports the cap, today's spend and what is left;
 a run that reaches the cap stops with `translation_budget_exceeded` rather than
-charging past it. Failures carry a machine-readable code (`translation_glossary_required`,
-`translation_not_found`, `translation_unauthenticated`, and the run refusal
-codes) so the panel can show the reason rather than a generic error.
+charging past it. Streaming and non-streaming runs both charge the draft and
+the caller's daily spend ledger, including a run that stops after persisting
+some segments. Cancelling a stream stops it before the next segment is written
+back and leaves the cancelled state intact. Approving or restoring a draft that
+is not the caller's answers like a missing draft (`404
+translation_not_found`) and never writes a version. Failures carry a
+machine-readable code (`translation_glossary_required`, `translation_not_found`,
+`translation_unauthenticated`, and the run refusal codes) so the panel can show
+the reason rather than a generic error.
 
 The full route list is in the generated
 [API / translation](../../08-rest-api-tools/generated/api-translation.md) table;

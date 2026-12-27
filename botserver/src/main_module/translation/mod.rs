@@ -54,3 +54,7 @@ pub use types::{
     BudgetReport, Draft, DraftSummary, Glossary, GlossaryDifference, GlossaryTerm, JobFailure,
     JobMode, JobRun, Segment, Strategy, Version, VersionDetail,
 };
+
+#[path = "fixture_tests.rs"]
+#[cfg(test)]
+mod fixture_tests;

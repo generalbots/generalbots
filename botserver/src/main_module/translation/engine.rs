@@ -212,7 +212,8 @@ pub(super) async fn finish(
     let (enforced, mut report) = glossary::enforce(&segment.source, &target, &plan.terms);
     target = enforced;
     if !report.misses.is_empty() {
-        let follow_up = prompt::correction(&[segment.source.clone()], 1, &report.misses);
+        let rules = prompt::correction_rules(&plan.terms, &report.misses);
+        let follow_up = prompt::correction(&[segment.source.clone()], 1, &rules);
         let retry = call_model(session, &follow_up).await?;
         charge(
             ledger,

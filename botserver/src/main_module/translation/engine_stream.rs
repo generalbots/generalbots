@@ -21,6 +21,8 @@ use super::engine::{
 };
 use super::prompt;
 use super::store;
+use super::store_spend;
+use super::types::run_state;
 use super::{job, store_job};
 
 /// Budget position, streamed so the client can show what a run is costing.
@@ -64,9 +66,11 @@ pub async fn run_stream(
     let failure = sender.clone();
     let owner_id = plan.owner_id.clone();
     let job_id = plan.job_id.clone();
+    let mut ledger = ledger;
     tokio::spawn(async move {
-        let outcome = drive(state.clone(), plan, pending, ledger, pricing, sender).await;
-        settle(&state, &owner_id, &job_id, &outcome);
+        let outcome = drive(state.clone(), plan, pending, &mut ledger, pricing, sender).await;
+        let cost_micro = ledger.spent_micro();
+        settle(&state, &owner_id, &job_id, &outcome, cost_micro);
         if let Err(error) = outcome {
             let _ = failure
                 .send(StreamEvent::Failed(error.code().to_string()))
@@ -78,7 +82,16 @@ pub async fn run_stream(
 
 /// Records how a streamed run ended, so a status request after the stream
 /// closed reports the state the engine reached instead of `running` forever.
-fn settle(state: &Arc<AppState>, owner_id: &str, job_id: &str, outcome: &Result<(), EngineError>) {
+/// The cost already incurred (even by a failed or cancelled run that persisted
+/// some segments) is charged to the draft and to the caller's daily ledger,
+/// exactly like the non-streaming route.
+fn settle(
+    state: &Arc<AppState>,
+    owner_id: &str,
+    job_id: &str,
+    outcome: &Result<(), EngineError>,
+    cost_micro: i64,
+) {
     let mut conn = match state.conn.get() {
         Ok(conn) => conn,
         Err(error) => {
@@ -86,6 +99,14 @@ fn settle(state: &Arc<AppState>, owner_id: &str, job_id: &str, outcome: &Result<
             return;
         }
     };
+    if cost_micro > 0 {
+        if let Err(error) = store::add_job_cost(&mut conn, job_id, cost_micro) {
+            log::warn!("translation: run cost could not be charged to the draft: {error}");
+        }
+        if let Err(error) = store_spend::charge_spend(&mut conn, owner_id, cost_micro) {
+            log::warn!("translation: run cost could not be charged to spend: {error}");
+        }
+    }
     let settled = match outcome {
         Ok(()) => store_job::mark_done(&mut conn, owner_id, job_id),
         Err(error) => {
@@ -104,11 +125,31 @@ fn settle(state: &Arc<AppState>, owner_id: &str, job_id: &str, outcome: &Result<
     }
 }
 
+/// True once a cancel landed while the stream was producing segments. A
+/// cancelled run stops before writing the next segment back.
+fn is_cancelled(state: &Arc<AppState>, owner_id: &str, job_id: &str) -> bool {
+    let mut conn = match state.conn.get() {
+        Ok(conn) => conn,
+        Err(error) => {
+            log::warn!("translation: cannot check run state: {error}");
+            return false;
+        }
+    };
+    match store_job::load_state(&mut conn, owner_id, job_id) {
+        Ok(Some(current)) => current == run_state::CANCELLED,
+        Ok(None) => true,
+        Err(error) => {
+            log::warn!("translation: run state check failed: {error}");
+            false
+        }
+    }
+}
+
 async fn drive(
     state: Arc<AppState>,
     plan: Plan,
     pending: Vec<PendingSegment>,
-    mut ledger: CostLedger,
+    ledger: &mut CostLedger,
     pricing: Pricing,
     sender: tokio::sync::mpsc::Sender<StreamEvent>,
 ) -> Result<(), EngineError> {
@@ -118,6 +159,9 @@ async fn drive(
     let started = Instant::now();
     let mut translated = 0usize;
     for group in batches(&pending) {
+        if is_cancelled(&state, &plan.owner_id, &plan.job_id) {
+            return Ok(());
+        }
         let sources: Vec<String> = group.iter().map(|segment| segment.source.clone()).collect();
         let instruction =
             prompt::system_instruction(plan.strategy, &plan.source_language, &plan.target_language);
@@ -154,10 +198,13 @@ async fn drive(
                     &plan,
                     group[index],
                     translation.clone(),
-                    &mut ledger,
+                    &mut *ledger,
                     &pricing,
                 )
                 .await?;
+                if is_cancelled(&state, &plan.owner_id, &plan.job_id) {
+                    return Ok(());
+                }
                 texts[index] = Some(translation);
                 persist(&state, &plan, &segment);
                 translated += 1;
@@ -175,10 +222,13 @@ async fn drive(
                     &plan,
                     group[index],
                     translation,
-                    &mut ledger,
+                    &mut *ledger,
                     &pricing,
                 )
                 .await?;
+                if is_cancelled(&state, &plan.owner_id, &plan.job_id) {
+                    return Ok(());
+                }
                 persist(&state, &plan, &segment);
                 translated += 1;
                 let _ = sender.send(StreamEvent::Segment(segment)).await;
@@ -193,7 +243,10 @@ async fn drive(
             .map(|(segment, _)| *segment)
             .collect();
         if !missing.is_empty() {
-            for segment in direct(&session, &plan, &missing, &mut ledger, &pricing).await? {
+            for segment in direct(&session, &plan, &missing, &mut *ledger, &pricing).await? {
+                if is_cancelled(&state, &plan.owner_id, &plan.job_id) {
+                    return Ok(());
+                }
                 persist(&state, &plan, &segment);
                 translated += 1;
                 let _ = sender.send(StreamEvent::Segment(segment)).await;
@@ -202,12 +255,17 @@ async fn drive(
         // The strategy's follow-up passes run over the whole batch; each segment
         // whose text changed is sent again, so the review table ends on the
         // text the chosen strategy promised.
-        let refined = apply_passes(&session, &plan, &sources, texts, &mut ledger, &pricing).await?;
+        let refined =
+            apply_passes(&session, &plan, &sources, texts, &mut *ledger, &pricing).await?;
         for (segment, answer) in group.iter().zip(refined.into_iter()) {
             let Some(answer) = answer else {
                 continue;
             };
-            let segment = finish(&session, &plan, segment, answer, &mut ledger, &pricing).await?;
+            let segment =
+                finish(&session, &plan, segment, answer, &mut *ledger, &pricing).await?;
+            if is_cancelled(&state, &plan.owner_id, &plan.job_id) {
+                return Ok(());
+            }
             persist(&state, &plan, &segment);
             let _ = sender.send(StreamEvent::Segment(segment)).await;
         }
@@ -219,7 +277,6 @@ async fn drive(
             .await;
     }
     let cost_micro = ledger.spent_micro();
-    charge_job(&state, &plan, cost_micro);
     let _ = sender
         .send(StreamEvent::Done(RunSummary {
             translated,
@@ -229,20 +286,4 @@ async fn drive(
         }))
         .await;
     Ok(())
-}
-
-/// Adds the run's cost to the draft's total. A failure is logged and the run
-/// still reports the cost it charged, so the reviewer is never told a run was
-/// free when it was not.
-fn charge_job(state: &Arc<AppState>, plan: &Plan, cost_micro: i64) {
-    let mut conn = match state.conn.get() {
-        Ok(conn) => conn,
-        Err(error) => {
-            log::warn!("translation: cannot reach the database to charge the run: {error}");
-            return;
-        }
-    };
-    if let Err(error) = store::add_job_cost(&mut conn, &plan.job_id, cost_micro) {
-        log::warn!("translation: run cost could not be charged to the draft: {error}");
-    }
 }

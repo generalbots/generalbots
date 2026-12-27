@@ -128,8 +128,8 @@ translation-error-difference = Это расхождение с глоссари
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
 translation-next-unreviewed = Следующий непроверенный
-translation-direction = {source} → {target}
+translation-direction = { $source } → { $target }
 translation-estimate-done = Платных операций не ожидается.
-translation-estimate-usage = Ожидаемый расход: ~{tokens} токенов на {count} сегмент(ов)
+translation-estimate-usage = Ожидаемый расход: ~{ $tokens } токенов на { $count } сегмент(ов)
 translation-review-complete = Проверка завершена. Непроверенных фрагментов не осталось.
 translation-review-wrap = Достигнут конец проверки. Возврат к первому непроверенному фрагменту.

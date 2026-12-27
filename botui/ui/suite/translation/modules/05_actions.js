@@ -5,15 +5,25 @@
   var api = A.api;
   var render = A.render;
 
-  function fail(error) {
+  function messageForCode(code) {
     var message = A.t("translation-error-generic");
-    var code = error && error.code;
     if (code === "translation_provider_unavailable") message = A.t("translation-error-no-provider");
     else if (code === "translation_budget_exhausted") message = A.t("translation-error-budget");
     else if (code === "translation_nothing_pending") message = A.t("translation-error-nothing-pending");
     else if (code === "translation_glossary_required") message = A.t("translation-glossary-required");
     else if (code === "translation_empty_source") message = A.t("translation-empty-source");
-    else if (error && error.message) message = A.t("translation-error-generic") + " " + error.message;
+    return message;
+  }
+
+  function fail(error) {
+    var message = messageForCode(error && error.code);
+    if (error && error.message && error.code !== "translation_provider_unavailable" &&
+        error.code !== "translation_budget_exhausted" &&
+        error.code !== "translation_nothing_pending" &&
+        error.code !== "translation_glossary_required" &&
+        error.code !== "translation_empty_source") {
+      message = message + " " + error.message;
+    }
     A.setStatus(message, "error");
     setBusy(false);
   }
@@ -130,6 +140,10 @@
         render.draftMeta(data.draft);
         render.segments(data.draft);
         revealReview(trigger);
+        if (data.draft && data.draft.source_language) {
+          var source = document.getElementById("trSourceLang");
+          if (source) source.value = data.draft.source_language;
+        }
         if (data.draft && data.draft.target_language) {
           var target = document.getElementById("trTargetLang");
           if (target) target.value = data.draft.target_language;
@@ -228,6 +242,8 @@
         );
         var box = document.getElementById("trGlossaryTerms");
         if (box) box.value = "";
+        var nameBox = document.getElementById("trGlossaryName");
+        if (nameBox) nameBox.value = "";
         return api.glossaries().then(function (list) {
           render.glossaries(list.glossaries);
         });
@@ -321,6 +337,7 @@
 
   A.actions = {
     fail: fail,
+    messageForCode: messageForCode,
     setBusy: setBusy,
     loadAll: loadAll,
     openDraft: openDraft,

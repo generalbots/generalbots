@@ -9,6 +9,7 @@
 use diesel::prelude::*;
 use diesel::sql_types::{Integer, Nullable, Text};
 use diesel::PgConnection;
+use uuid::Uuid;
 
 use super::store::parse_uuid;
 use super::types::{Segment, Version, VersionDetail};
@@ -55,7 +56,21 @@ pub fn approve(
     restored_from: Option<i32>,
 ) -> Result<Version, diesel::result::Error> {
     let job = parse_uuid(job_id)?;
-    let version = next_version(conn, job_id)?;
+    conn.transaction(|tx| approve_inner(tx, owner_id, job, job_id, note, restored_from))
+}
+
+/// The approval body, run inside the caller's transaction so the ownership
+/// check, the snapshot and the status update are one atomic fact.
+fn approve_inner(
+    conn: &mut PgConnection,
+    owner_id: &str,
+    job: Uuid,
+    job_id: &str,
+    note: &str,
+    restored_from: Option<i32>,
+) -> Result<Version, diesel::result::Error> {
+    ensure_owner(conn, job, owner_id)?;
+    let version = next_version(conn, job)?;
     let id = diesel::sql_query(
         "INSERT INTO translation_versions (job_id, version, note, created_by, restored_from) \
          VALUES ($1, $2, $3, $4, $5) RETURNING id::text AS id",
@@ -79,7 +94,7 @@ pub fn approve(
     .bind::<diesel::sql_types::Uuid, _>(job)
     .bind::<diesel::sql_types::Uuid, _>(version_id)
     .execute(conn)?;
-    diesel::sql_query(
+    let changed = diesel::sql_query(
         "UPDATE translation_jobs SET status = 'approved', current_version = $2, \
                 updated_at = NOW() WHERE id = $1 AND owner_id = $3",
     )
@@ -87,7 +102,30 @@ pub fn approve(
     .bind::<Integer, _>(version)
     .bind::<Text, _>(owner_id)
     .execute(conn)?;
+    if changed == 0 {
+        return Err(diesel::result::Error::NotFound);
+    }
     load_version(conn, &id)
+}
+
+/// A draft belongs to exactly one caller; approving another owner's draft is
+/// indistinguishable from a missing draft and never creates a version row.
+fn ensure_owner(
+    conn: &mut PgConnection,
+    job: Uuid,
+    owner_id: &str,
+) -> Result<(), diesel::result::Error> {
+    let owned = diesel::sql_query(
+        "SELECT id::text AS id FROM translation_jobs WHERE id = $1 AND owner_id = $2",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(job)
+    .bind::<Text, _>(owner_id)
+    .get_result::<IdRow>(conn)
+    .optional()?;
+    match owned {
+        Some(_) => Ok(()),
+        None => Err(diesel::result::Error::NotFound),
+    }
 }
 
 /// Loads an earlier version back into the working draft and records the restore
@@ -116,6 +154,7 @@ pub fn restore(
     // One transaction: a restore that failed halfway must not leave a draft
     // without its segments.
     conn.transaction(|tx| {
+        ensure_owner(tx, job, owner_id)?;
         diesel::sql_query(
             "DELETE FROM translation_segments WHERE job_id = $1 AND job_id IN \
              (SELECT id FROM translation_jobs WHERE owner_id = $2)",
@@ -132,7 +171,7 @@ pub fn restore(
         .bind::<diesel::sql_types::Uuid, _>(job)
         .bind::<diesel::sql_types::Uuid, _>(parse_uuid(&source.id)?)
         .execute(tx)?;
-        approve(tx, owner_id, job_id, &note, Some(version))
+        approve_inner(tx, owner_id, job, job_id, &note, Some(version))
     })
 }
 
@@ -218,8 +257,7 @@ fn load_version(
 }
 
 /// Next version number for a draft: one past the highest approved so far.
-fn next_version(conn: &mut PgConnection, job_id: &str) -> Result<i32, diesel::result::Error> {
-    let job = parse_uuid(job_id)?;
+fn next_version(conn: &mut PgConnection, job: Uuid) -> Result<i32, diesel::result::Error> {
     let row = diesel::sql_query(
         "SELECT COALESCE(MAX(version), 0)::int AS version FROM translation_versions \
          WHERE job_id = $1",
