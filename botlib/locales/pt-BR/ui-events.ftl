@@ -68,3 +68,22 @@ events-stream-retry = Tentar novamente
 events-stream-retry-aria = Tentar novamente o fluxo de eventos
 events-chat-denied = O Chat exige uma sessão de administrador para este evento.
 events-chat-gone = Este evento não está mais na linha do tempo. Selecione-o novamente para perguntar.
+
+# #4742 — MVP fixture, publish states and mark-review labels.
+events-mark-review = Marcar para revisão
+events-clear-mark = Limpar marcação
+events-return-to-mark = Voltar à marcação
+events-reveal-mark = Revelar evento marcado
+events-marked = Marcado
+events-mark-hidden = O evento marcado está oculto pelo filtro atual.
+events-mark-evicted = O evento marcado não está mais na linha do tempo retida.
+events-catalog-example-payload = evt_01J8Z3KQ2M · doc_456 · somente metadados (sem corpo)
+events-automation-loading = Carregando a fila de eventos…
+events-automation-denied = A publicação exige uma conta de administrador.
+events-automation-unavailable = A publicação fica desativada até o serviço de eventos voltar.
+events-automation-publishing = Publicando {type}…
+events-automation-published = {type} publicado — evento {id}. Aguardando a reação da assinatura nativa…
+events-automation-publish-denied = Sem autorização para publicar eventos. Fale com um administrador.
+events-automation-publish-unavailable = O serviço de eventos está indisponível. O evento de teste não foi publicado.
+events-automation-publish-uncertain = A confirmação da publicação foi perdida. Atualize antes de publicar novamente.
+events-automation-reacted = Assinatura nativa reagiu a {type} ({id}).

@@ -68,3 +68,22 @@ events-stream-retry = Retry
 events-stream-retry-aria = Retry the event stream
 events-chat-denied = Chat needs an administrator session for this event.
 events-chat-gone = This event is no longer in the timeline. Select it again to ask about it.
+
+# #4742 — MVP fixture, publish states and mark-review labels.
+events-mark-review = Mark for review
+events-clear-mark = Clear mark
+events-return-to-mark = Return to mark
+events-reveal-mark = Reveal marked event
+events-marked = Marked
+events-mark-hidden = The marked event is hidden by the current filter.
+events-mark-evicted = The marked event is no longer in the retained timeline.
+events-catalog-example-payload = evt_01J8Z3KQ2M · doc_456 · metadata only (no body)
+events-automation-loading = Loading the event queue…
+events-automation-denied = Publishing requires an administrator account.
+events-automation-unavailable = Publishing stays disabled until the events service returns.
+events-automation-publishing = Publishing {type}…
+events-automation-published = Published {type} — event {id}. Waiting for the native subscription reaction…
+events-automation-publish-denied = Not authorized to publish events. Ask an administrator.
+events-automation-publish-unavailable = The event service is unavailable. The test event was not published.
+events-automation-publish-uncertain = The publish acknowledgment was lost. Refresh before publishing again.
+events-automation-reacted = Native subscription reacted to {type} ({id}).

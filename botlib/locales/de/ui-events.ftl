@@ -68,3 +68,22 @@ events-stream-retry = Erneut versuchen
 events-stream-retry-aria = Ereignisstrom erneut versuchen
 events-chat-denied = Chat benötigt für dieses Ereignis eine Administrator-Sitzung.
 events-chat-gone = Dieses Ereignis ist nicht mehr in der Zeitleiste. Wählen Sie es erneut aus, um danach zu fragen.
+
+# #4742 — MVP fixture, publish states and mark-review labels.
+events-mark-review = Zur Prüfung markieren
+events-clear-mark = Markierung entfernen
+events-return-to-mark = Zur Markierung zurück
+events-reveal-mark = Markiertes Ereignis anzeigen
+events-marked = Markiert
+events-mark-hidden = Das markierte Ereignis ist durch den aktuellen Filter ausgeblendet.
+events-mark-evicted = Das markierte Ereignis ist nicht mehr in der gespeicherten Zeitleiste.
+events-catalog-example-payload = evt_01J8Z3KQ2M · doc_456 · nur Metadaten (kein Inhalt)
+events-automation-loading = Ereigniswarteschlange wird geladen…
+events-automation-denied = Zum Veröffentlichen ist ein Administratorkonto erforderlich.
+events-automation-unavailable = Das Veröffentlichen bleibt deaktiviert, bis der Ereignisdienst zurück ist.
+events-automation-publishing = {type} wird veröffentlicht…
+events-automation-published = {type} veröffentlicht — Ereignis {id}. Warten auf die Reaktion des nativen Abonnements…
+events-automation-publish-denied = Nicht berechtigt, Ereignisse zu veröffentlichen. Fragen Sie einen Administrator.
+events-automation-publish-unavailable = Der Ereignisdienst ist nicht verfügbar. Das Testereignis wurde nicht veröffentlicht.
+events-automation-publish-uncertain = Die Veröffentlichungsbestätigung ging verloren. Aktualisieren Sie, bevor Sie erneut veröffentlichen.
+events-automation-reacted = Das native Abonnement reagierte auf {type} ({id}).
