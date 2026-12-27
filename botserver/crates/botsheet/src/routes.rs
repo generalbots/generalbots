@@ -13,6 +13,7 @@ use crate::handlers::advanced_ranges::{
 use crate::handlers::ai::{handle_batch_evaluate_ai, handle_evaluate_ai_prompt, handle_sheet_ai};
 use crate::handlers::cash_flow::handle_create_cash_flow;
 use crate::handlers::cell_ops::{handle_evaluate_formula, handle_format_cells, handle_update_cell};
+use crate::handlers::cells_batch::handle_update_cells_batch;
 use crate::handlers::cell_structure::{
     handle_freeze_panes, handle_get_range, handle_merge_cells, handle_unmerge_cells,
     handle_worksheet_meta,
@@ -50,6 +51,9 @@ use crate::handlers::print_report::handle_print_report;
 use crate::handlers::resize::handle_resize;
 use crate::handlers::save_copy::handle_save_copy;
 use crate::handlers::save_status::handle_save_status;
+use crate::handlers::scenarios::{
+    handle_delete_scenario, handle_list_scenarios, handle_save_scenario,
+};
 use crate::handlers::validation::{handle_add_note, handle_data_validation, handle_validate_cell};
 use crate::handlers::window::handle_sheet_window;
 use crate::handlers::worksheets::{
@@ -69,6 +73,11 @@ pub fn configure_sheet_routes() -> Router<Arc<SheetState>> {
         .route("/api/sheet/list", get(handle_list_sheets))
         .route("/api/sheet/search", get(handle_search_sheets))
         .route("/api/sheet/load", get(handle_load_sheet))
+        // #4774 — deterministic Q3 Sales fixture in the caller's Drive sheets.
+        .route(
+            "/api/sheet/fixture",
+            post(crate::handlers::fixture::handle_sheet_fixture),
+        )
         .route("/api/sheet/find-replace", post(handle_find_replace))
         .route("/api/sheet/print-preview", post(handle_print_preview))
         // #3200 — the print-and-report workspace downloads a real PDF: one
@@ -89,6 +98,7 @@ pub fn configure_sheet_routes() -> Router<Arc<SheetState>> {
         )
         .route("/api/sheet/delete", post(handle_delete_sheet))
         .route("/api/sheet/cell", post(handle_update_cell))
+        .route("/api/sheet/cells/batch", post(handle_update_cells_batch))
         .route("/api/sheet/format", post(handle_format_cells))
         .route("/api/sheet/formula", post(handle_evaluate_formula))
         .route("/api/sheet/range", post(handle_get_range))
@@ -159,6 +169,12 @@ pub fn configure_sheet_routes() -> Router<Arc<SheetState>> {
         .route(
             "/api/sheet/policy",
             get(handle_get_policy).post(handle_update_policy),
+        )
+        .route("/api/sheet/scenarios", get(handle_list_scenarios))
+        .route("/api/sheet/scenarios/save", post(handle_save_scenario))
+        .route(
+            "/api/sheet/scenarios/delete",
+            post(handle_delete_scenario),
         )
         .route("/api/sheet/policy/audit", post(handle_append_audit))
         // #3198 — snapshots are signed and verified by the server; `vault://`

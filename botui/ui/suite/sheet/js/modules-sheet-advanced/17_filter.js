@@ -181,19 +181,45 @@
   }
 
   function showFilterMenu(col, anchor) {
+    if (isNaN(col) || col < 0) return;
     const host = window.SheetFilterMenu;
     if (!host || typeof host.open !== "function") return;
     const g = grid();
+    const columnName = g && g.colName
+      ? g.colName(col)
+      : (window.SheetCore && window.SheetCore.colName ? window.SheetCore.colName(col) : "");
     host.open({
       col: col,
       anchor: anchor,
       values: distinctValues(col),
       current: currentFilters()[col],
-      columnName: g && g.colName ? g.colName(col) : "",
+      columnName: columnName,
       persist: persistFilter,
       clear: clearFilter,
       reload: reloadLocal,
     });
+  }
+
+  function activeColumn() {
+    const adv = window.SheetAdvanced;
+    const sel = adv && typeof adv.getSelection === "function" ? adv.getSelection() : null;
+    if (sel && typeof sel.startCol === "number") return sel.startCol;
+    const g = grid();
+    return g && typeof g.selectedCol === "number" ? g.selectedCol : 0;
+  }
+
+  // #4774 — the toolbar and header buttons share one entry point so filter is
+  // reachable on a workbook with no table/autofilter.
+  function openForSelection(anchor) {
+    const col = activeColumn();
+    const g = grid();
+    let target = anchor || null;
+    if (!target && g && g.headerRow && g.headerRow.querySelector) {
+      target = g.headerRow.querySelector('.ss-filter-head[data-col="' + col + '"]') || g.headerRow;
+    }
+    if (!target) return false;
+    showFilterMenu(col, target);
+    return true;
   }
 
   function closeMenu() {
@@ -201,6 +227,8 @@
       window.SheetFilterMenu.close();
     }
   }
+
+  let documentBound = false;
 
   function wire() {
     const g = grid();
@@ -212,17 +240,27 @@
     if (g.headerRow && !g.headerRow.__filterBound) {
       g.headerRow.__filterBound = true;
       g.headerRow.addEventListener("pointerdown", function (e) {
-        const h = e.target.closest(".ss-filter-head");
+        const h = e.target && e.target.closest ? e.target.closest(".ss-filter-head") : null;
         if (!h) return;
         e.preventDefault();
         e.stopPropagation();
         showFilterMenu(parseInt(h.dataset.col, 10), h);
       }, true);
     }
-    document.addEventListener("pointerdown", function (e) {
-      const host = window.SheetFilterMenu;
-      if (host && typeof host.contains === "function" && !host.contains(e.target)) closeMenu();
-    }, true);
+    if (!documentBound) {
+      documentBound = true;
+      document.addEventListener("pointerdown", function (e) {
+        const host = window.SheetFilterMenu;
+        if (host && typeof host.contains === "function" && !host.contains(e.target)) closeMenu();
+      }, true);
+      const button = document.getElementById("sheetFilterMenuBtn");
+      if (button && !button.dataset.filterWired) {
+        button.dataset.filterWired = "1";
+        button.addEventListener("click", function (event) {
+          openForSelection(event.currentTarget || button);
+        });
+      }
+    }
     renderFilterHeads();
   }
 
@@ -242,14 +280,28 @@
       const baseX = window.SheetCore && window.SheetCore.colX ? window.SheetCore.colX(c) : HEADER_WIDTH + c * COL_WIDTH;
       const w = window.SheetCore && window.SheetCore.colWidth ? window.SheetCore.colWidth(c) : COL_WIDTH;
       if (w < 56) continue;
+      const columnName = g.colName
+        ? g.colName(c)
+        : (window.SheetCore && window.SheetCore.colName ? window.SheetCore.colName(c) : "");
+      const label = t("sheet-filter-title", "Filter column {column}", { column: columnName });
       const head = document.createElement("div");
       head.className = "ss-filter-head";
       head.dataset.col = c;
-      head.title = "Filter";
+      head.setAttribute("role", "button");
+      head.setAttribute("tabindex", "0");
+      head.setAttribute("aria-label", label);
+      head.title = label;
       head.style.cssText =
-        "position:absolute;left:" + (baseX + w - 18) + "px;top:2px;width:16px;height:16px;color:" + (active[c] ? "var(--id-accent)" : "#475569") +
+        "position:absolute;left:" + (baseX + w - 18) + "px;top:2px;width:16px;height:16px;color:" +
+        (active[c] ? "var(--id-accent)" : "var(--sheet-muted, var(--id-gray-400))") +
         ";cursor:pointer;z-index:6;font-size: var(--id-text-xs);line-height:16px;text-align:center;";
       head.textContent = "▾";
+      head.addEventListener("keydown", function (event) {
+        if (event.key !== "Enter" && event.key !== " " && event.key !== "Spacebar") return;
+        event.preventDefault();
+        event.stopPropagation();
+        showFilterMenu(parseInt(head.dataset.col, 10), head);
+      });
       g.headerRow.appendChild(head);
     }
   }
@@ -262,6 +314,8 @@
     hidePass: hideRowsPass,
     renderHeads: renderFilterHeads,
     openMenu: showFilterMenu,
+    openForSelection: openForSelection,
+    activeColumn: activeColumn,
   };
 
   document.addEventListener("gb-sheet-tab", function () { setTimeout(wire, 60); });

@@ -196,6 +196,12 @@
         h.appendChild(hd);
       }
       g.headerColPool = [];
+      if (window.SheetSort && typeof window.SheetSort.refreshHandles === "function") {
+        window.SheetSort.refreshHandles();
+      }
+      if (window.SheetFilter && typeof window.SheetFilter.renderHeads === "function") {
+        window.SheetFilter.renderHeads();
+      }
     };
 
     g.renderRow = function (row) {
@@ -208,6 +214,7 @@
           ? String(cellData.value) : "";
         const formula = cellData ? (cellData.formula || "") : "";
         const node = g.getOrCreateNode();
+        if (!node) continue;
         node.style.display = "block";
         node.dataset.ref = ref;
         node.dataset.row = row;

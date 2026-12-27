@@ -124,6 +124,43 @@
     });
   }
 
+  // #4840 — a scenario applies every changing cell as one workbook change.
+  // The batch writer receives the whole list and answers one settlement, so a
+  // refused batch changes zero cells instead of leaving half a scenario.
+  function timedBatchRequest(writer, work, options) {
+    return new Promise(function (resolve) {
+      let settled = false;
+      const timer = typeof window.setTimeout === "function"
+        ? window.setTimeout(function () {
+          if (settled) return;
+          settled = true;
+          resolve({ ok: false, success: false, timedOut: true });
+        }, timeoutMs())
+        : null;
+      function finish(result) {
+        if (settled) return;
+        settled = true;
+        if (timer !== null && typeof window.clearTimeout === "function") window.clearTimeout(timer);
+        resolve(result || { ok: false, success: false });
+      }
+      const cells = work.map(function (item) {
+        return { ref: item.entry.ref, value: item.value };
+      });
+      const previous = window.__gbSuspendUndo;
+      window.__gbSuspendUndo = true;
+      let request;
+      try {
+        request = writer.updateCells(cells, options && options.ctx);
+      } catch (error) {
+        finish(failedResult(error));
+        return;
+      } finally {
+        window.__gbSuspendUndo = previous;
+      }
+      Promise.resolve(request).then(finish, failedResult);
+    });
+  }
+
   function commit(entries, labelKey, labelFallback, options) {
     const grid = S.activeGrid();
     const prepared = prepare(entries);
@@ -163,6 +200,42 @@
       // Snapshot before the request leaves, so a collaboration echo cannot
       // turn the undo entry into a no-op.
       undo.beforeBulk(t(labelKey, labelFallback), work.map(function (item) { return item.key; }));
+    }
+    if (window.SheetAPI && typeof window.SheetAPI.updateCells === "function") {
+      return timedBatchRequest(window.SheetAPI, work, options).then(function (result) {
+        if (!acceptedWrite(result)) {
+          if (bulkStarted && undo.cancelBulk) undo.cancelBulk();
+          const pending = work.map(function (item) {
+            return {
+              ref: item.entry.ref,
+              value: item.value,
+              uncertain: Boolean(result && result.timedOut),
+            };
+          });
+          return {
+            ok: false,
+            success: false,
+            changed: 0,
+            written: 0,
+            reconciled: reconciled.length,
+            total: total,
+            partial: false,
+            uncertain: pending.some(function (item) { return item.uncertain; }),
+            failed: work.map(function (item) { return item.entry.ref; }),
+            pending: pending,
+            error: writeFailure(result),
+          };
+        }
+        applyGridWrites(grid, work, labelKey, labelFallback, bulkStarted);
+        return {
+          ok: true,
+          success: true,
+          changed: work.length + reconciled.length,
+          written: work.length,
+          reconciled: reconciled.length,
+          total: total,
+        };
+      });
     }
     return Promise.all(work.map(function (item) {
       return timedRequest(window.SheetAPI, item);

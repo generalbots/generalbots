@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use super::drive_catalog::{belongs_to, canonical_keys, META_READ_TIMEOUT};
 use super::*;
-use crate::types::forget_workbook_settings;
+use crate::types::{forget_workbook_scenarios, forget_workbook_settings};
 
 /// Objects deleted concurrently in one batch.
 const DELETE_BATCH: usize = 8;
@@ -128,6 +128,7 @@ pub async fn delete_sheet_from_drive(
     if !existed {
         if listing_ok {
             forget_workbook_settings(id);
+            forget_workbook_scenarios(id);
             return Err(SHEET_NOT_FOUND.to_string());
         }
         // The listing failed, so it says nothing about presence: probe the
@@ -142,6 +143,7 @@ pub async fn delete_sheet_from_drive(
             Ok(Ok(_)) => {}
             Ok(Err(e)) if e.contains("404") => {
                 forget_workbook_settings(id);
+                forget_workbook_scenarios(id);
                 return Err(SHEET_NOT_FOUND.to_string());
             }
             Ok(Err(e)) => {
@@ -154,6 +156,7 @@ pub async fn delete_sheet_from_drive(
         }
     }
     forget_workbook_settings(id);
+    forget_workbook_scenarios(id);
 
     // Bounded passes of concurrent deletes, each followed by a verification
     // listing. Success is reported only when the prefix no longer holds the

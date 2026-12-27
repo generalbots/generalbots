@@ -63,6 +63,9 @@
                     <button class="btn-icon" id="findReplaceBtn" data-gb-command="sheet.find" hx-post="/suite/sheet/modals/find-replace" hx-vals='{"id":"current"}' hx-target="#sheet-modal-container" hx-swap="innerHTML" data-i18n-title="command-find" data-i18n-aria-label="command-find">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                     </button>
+                    <button class="btn-icon" id="sheetPasteSpecialBtn" type="button" onclick="if(window.SheetPasteSpecial)window.SheetPasteSpecial.open()" title="Paste Special (Ctrl+Alt+V)" aria-label="Paste Special" aria-keyshortcuts="Control+Alt+V" data-i18n-title="sheet-paste-special-title" data-i18n-aria-label="sheet-paste-special-title">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1"></rect><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"></path><path d="M8 12h8M8 16h5"></path></svg>
+                    </button>
                 </div>
                 <span class="toolbar-divider"></span>
                 <div class="toolbar-group">
@@ -74,6 +77,14 @@
                     </button>
                     <button class="btn-icon" id="dataValidationBtn" data-i18n-title="sheet-data-validation" hx-post="/suite/sheet/modals/data-validation" hx-vals='{"id":"current"}' hx-target="#sheet-modal-container" hx-swap="innerHTML" title="Data Validation" aria-label="Data validation" data-i18n-aria-label="sheet-data-validation">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                    </button>
+                </div>
+                <div class="toolbar-group">
+                    <button class="btn-icon" id="sheetSortMenuBtn" type="button" title="Sort column" aria-label="Sort column" data-i18n-title="sheet-sort-open" data-i18n-aria-label="sheet-sort-open">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 4v16M7 4l-3 3M7 4l3 3"></path><path d="M17 20V4M17 20l-3-3M17 20l3-3"></path></svg>
+                    </button>
+                    <button class="btn-icon" id="sheetFilterMenuBtn" type="button" title="Filter column" aria-label="Filter column" data-i18n-title="sheet-filter-open" data-i18n-aria-label="sheet-filter-open">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z"></path></svg>
                     </button>
                 </div>
                 <span class="toolbar-divider"></span>
@@ -275,8 +286,6 @@
     <div class="modal-host" id="sheet-modal-container"></div>
     <input type="file" id="sheetImportInput" accept=".xlsx,.xls,.ods" style="display:none" onchange="GBSheetImportFile(this)" />
 </div>
-<div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
-<div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/standalone-security-bootstrap.js"></script>
 <script src="/suite/sheet/sheet-inline/01_sidebar_a.js"></script>
 <script src="/suite/sheet/sheet-inline/01e_share_target.js"></script>
@@ -306,6 +315,7 @@
 <script src="/suite/js/botplugin-bridge.js?v=1"></script> <!-- #4799: BotPlugin detection + install hint -->
 <script src="/suite/sheet/js/modules-sheet-advanced/00_registry.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/01_core_a.js?v=2"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/01a_core_columns.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/01_core_b.js?v=2"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/02_conditional.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/03_charts.js"></script>
@@ -314,7 +324,8 @@
 <script src="/suite/sheet/js/modules-sheet-advanced/04c_undo_format.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/04b_undo_preview.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/04a_undo_keys.js"></script>
-<script src="/suite/sheet/js/modules-sheet-advanced/05_clipboard.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/05b_clipboard_paste.js"></script>
+<script src="/suite/sheet/js/sheet-paste-special.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/05_clipboard.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/05b_clipboard_paste.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/05c_paste_special.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/19_fill_menu.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/06_tabs.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/07b_rule_formula_parse.js"></script>
@@ -323,8 +334,11 @@
 <script src="/suite/sheet/js/modules-sheet-advanced/08_statusbar.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/09_validation_editor.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/09a_validation_preflight.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/10_i18n.js"></script>
+<script src="/suite/sheet/js/sheet-sort-refs.js"></script><script src="/suite/sheet/js/sheet-sort-plan.js"></script><script src="/suite/sheet/js/sheet-sort-client.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/11a_sort_range.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/11b_sort_preview.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/11_sort.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/11b_sort_toolbar.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/12_export.js?v=2"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/12a_print.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/13_merge.js?v=2"></script>
@@ -363,6 +377,7 @@
 <script src="/suite/js/office-task-dialog-fields.js?v=1"></script>
 <script src="/suite/js/office-task-dialog.js?v=1"></script>
 <script src="/suite/sheet/js/constants/05_sheet_api.js?v=2"></script>
+<script src="/suite/sheet/js/constants/05a4_sheet_api_batch.js"></script>
 <script src="/suite/sheet/js/constants/05a_recalc_warning.js"></script><script src="/suite/sheet/js/constants/05a1_save_status_model.js"></script><script src="/suite/sheet/js/constants/05a2_save_status.js"></script><script src="/suite/sheet/js/constants/05a3_viewport_geometry.js"></script><script src="/suite/sheet/js/constants/05b_open_pipeline.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/46_window_cache.js"></script><script src="/suite/sheet/js/constants/06a_offline_replay.js"></script><script src="/suite/sheet/js/constants/06_boot.js"></script>
 <script src="/suite/js/toolbar-command.js"></script>
 <script src="/suite/js/toolbar-overflow.js"></script>
@@ -395,6 +410,7 @@
 <script src="/suite/sheet/js/modules-sheet-advanced/40_structured_slicer.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/41a_structured_goalseek_solver.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/41_structured_goalseek.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/42a_structured_scenarios_shared.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/42_structured_scenarios.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/43_structured_boot.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/44_controls_core.js"></script>

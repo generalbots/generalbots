@@ -321,11 +321,22 @@
     };
   }
 
+  let followReferences = false;
+  function followMode() {
+    return followReferences;
+  }
+  function setFollowMode(enabled) {
+    followReferences = !!enabled;
+    return followReferences;
+  }
+
   window.SheetSortRange = {
     resolve: resolveSortRange,
     rangeLabel: rangeLabel,
     parseA1Range: parseA1Range,
     tableBody: tableBody,
     contiguousBlock: contiguousBlock,
+    followReferences: followMode,
+    setFollowReferences: setFollowMode,
   };
 })();

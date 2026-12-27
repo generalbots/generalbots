@@ -1,13 +1,15 @@
-//! Clipboard-table paste write path (#787, #4834).
+//! Clipboard-table paste write path (#787, #4834, #4836).
 //!
 //! Kept separate from `grid_ops` so the validation gate, proposed-state
 //! payload plan and single atomic write pass stay reviewable under one module.
-//! An invalid paste refuses the whole batch before any cell, graph or session
-//! state is touched.
+//! Paste Special copies values, formulas and formats independently: values
+//! mode drops formulas and keeps destination formatting, formulas mode keeps
+//! formulas/values and destination formatting, formats mode changes only
+//! presentation and leaves values/formulas untouched.
 
 use crate::auth::{resolve_user_id, SheetUser};
 use crate::handlers::cascade::{batch_response, preflight_recalc_with_graph};
-use crate::handlers::paste_html::{parse_html_table, style_for};
+use crate::handlers::paste_html::{mode_includes_formats, number_format_for, parse_html_table, style_for};
 use crate::handlers::write_validation;
 use crate::state::SheetState;
 use crate::types::{CellData, CellUpdateResponse, PasteRequest};
@@ -28,20 +30,83 @@ fn bad_request(msg: &str) -> (StatusCode, Json<serde_json::Value>) {
     )
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PasteContents {
+    None,
+    ValuesOnly,
+    FormulasOrValues,
+}
+
+#[derive(Clone, Copy)]
+struct PasteOptions {
+    contents: PasteContents,
+    formats: bool,
+}
+
+impl PasteOptions {
+    fn parse(mode: &str) -> Result<Self, String> {
+        let lower = mode.trim().to_ascii_lowercase();
+        if lower.is_empty() || lower == "all" {
+            return Ok(Self {
+                contents: PasteContents::FormulasOrValues,
+                formats: true,
+            });
+        }
+        let mut values = false;
+        let mut formulas = false;
+        let mut formats = false;
+        for token in lower
+            .split(|c: char| matches!(c, '+' | ',' | '&' | '|' | ' ' | '\t'))
+            .map(str::trim)
+            .filter(|token| !token.is_empty())
+        {
+            match token {
+                "all" => {
+                    return Ok(Self {
+                        contents: PasteContents::FormulasOrValues,
+                        formats: true,
+                    })
+                }
+                "values" | "value" | "values_only" | "values-only" => values = true,
+                "formulas" | "formula" | "formulas_only" | "formulas-only" => formulas = true,
+                "formats" | "format" | "formats_only" | "formats-only" | "formatting" => {
+                    formats = true
+                }
+                other => return Err(format!("Unsupported paste mode: {other}")),
+            }
+        }
+        if !values && !formulas && !formats {
+            return Err("Unsupported paste mode".to_string());
+        }
+        let contents = if formulas {
+            PasteContents::FormulasOrValues
+        } else if values {
+            PasteContents::ValuesOnly
+        } else {
+            PasteContents::None
+        };
+        Ok(Self { contents, formats })
+    }
+
+    fn writes_contents(self) -> bool {
+        !matches!(self.contents, PasteContents::None)
+    }
+}
+
 #[derive(Clone)]
 struct PastePayload {
     display: Option<String>,
     formula: Option<String>,
     typed: Option<botsheet_core::engine::CellValue>,
-    style: Option<crate::types::CellStyle>,
 }
 
 struct PlannedCell {
     row: u32,
     col: u32,
     text: String,
-    is_formula: bool,
+    formula: Option<String>,
     style: Option<crate::types::CellStyle>,
+    number_format: Option<String>,
 }
 
 pub async fn handle_paste(
@@ -50,6 +115,7 @@ pub async fn handle_paste(
     Json(req): Json<PasteRequest>,
 ) -> Result<Json<CellUpdateResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = resolve_user_id(user.as_deref())?;
+    let options = PasteOptions::parse(&req.mode).map_err(|message| bad_request(&message))?;
 
     if req.html.trim().is_empty() {
         return Err(bad_request("Clipboard content is empty"));
@@ -88,8 +154,9 @@ pub async fn handle_paste(
         return Err(bad_request("Invalid worksheet index"));
     }
 
-    let mode = req.mode.to_ascii_lowercase();
-    let formats_only = mode == "formats";
+    let mode = req.mode.trim().to_ascii_lowercase();
+    let formats_only = !options.writes_contents();
+    let copy_formats = options.formats && mode_includes_formats(&req.mode);
     let mut planned: Vec<PlannedCell> = Vec::new();
     let mut paste_roots: Vec<(u32, u32)> = Vec::new();
     for (row_offset, cells) in grid.iter().enumerate() {
@@ -103,17 +170,36 @@ pub async fn handle_paste(
                 break;
             }
             paste_roots.push((target_row, target_col));
-            let style = style_for(cell.style.as_deref(), &mode);
+            let formula = if options.contents == PasteContents::FormulasOrValues {
+                cell.formula.clone().or_else(|| {
+                    if cell.value.starts_with('=') {
+                        Some(cell.value.clone())
+                    } else {
+                        None
+                    }
+                })
+            } else {
+                None
+            };
+            let style = if copy_formats {
+                style_for(cell.style.as_deref(), &req.mode)
+            } else {
+                None
+            };
+            let number_format = if copy_formats {
+                cell.format
+                    .clone()
+                    .or_else(|| cell.style.as_deref().and_then(number_format_for))
+            } else {
+                None
+            };
             planned.push(PlannedCell {
                 row: target_row,
                 col: target_col,
-                text: if formats_only {
-                    String::new()
-                } else {
-                    cell.value.clone()
-                },
-                is_formula: !formats_only && cell.value.starts_with('='),
+                text: cell.value.clone(),
+                formula,
                 style,
+                number_format,
             });
         }
     }
@@ -138,13 +224,24 @@ pub async fn handle_paste(
     // #4834 — resolve every proposed value against the proposed workbook
     // state, then enforce cell validation for the whole paste before any
     // graph, sequence, cell or session mutation. One invalid cell refuses the
-    // entire paste and changes zero cells.
+    // entire paste and changes zero cells. Formats-only never touches values,
+    // so value validation is skipped for it.
     let inputs: Vec<(u32, u32, String, bool)> = if formats_only {
         Vec::new()
     } else {
         planned
             .iter()
-            .map(|cell| (cell.row, cell.col, cell.text.clone(), false))
+            .map(|cell| {
+                let (text, force_text) = match options.contents {
+                    PasteContents::ValuesOnly => (cell.text.clone(), true),
+                    PasteContents::FormulasOrValues => match &cell.formula {
+                        Some(formula) => (formula.clone(), false),
+                        None => (cell.text.clone(), false),
+                    },
+                    PasteContents::None => (String::new(), false),
+                };
+                (cell.row, cell.col, text, force_text)
+            })
             .collect()
     };
     let proposed = write_validation::propose_batch_values(
@@ -169,7 +266,6 @@ pub async fn handle_paste(
                 display: None,
                 formula: None,
                 typed: None,
-                style: cell.style.clone(),
             });
             continue;
         }
@@ -177,20 +273,22 @@ pub async fn handle_paste(
             .get(index)
             .cloned()
             .unwrap_or(botsheet_core::engine::CellValue::Empty);
-        payloads.push(PastePayload {
-            display: Some(if cell.is_formula {
-                typed.display()
-            } else {
-                cell.text.clone()
-            }),
-            formula: if cell.is_formula {
-                Some(cell.text.clone())
-            } else {
-                None
-            },
-            typed: Some(typed),
-            style: cell.style.clone(),
-        });
+        match (options.contents, &cell.formula) {
+            (PasteContents::FormulasOrValues, Some(formula)) => {
+                payloads.push(PastePayload {
+                    display: Some(typed.display()),
+                    formula: Some(formula.clone()),
+                    typed: Some(typed),
+                });
+            }
+            _ => {
+                payloads.push(PastePayload {
+                    display: Some(cell.text.clone()),
+                    formula: None,
+                    typed: Some(typed),
+                });
+            }
+        }
     }
 
     // #2435: price the paste's cascade before any cell is written, so a
@@ -224,10 +322,20 @@ pub async fn handle_paste(
                 has_comment: None,
                 array_formula_id: None,
             });
-            entry.value = payload.display;
-            entry.formula = payload.formula;
-            entry.typed = payload.typed;
-            entry.style = payload.style;
+            if formats_only {
+                // Formats-only replaces presentation and keeps the existing
+                // value, formula, typed result, note and protection intact.
+                entry.style = cell.style.clone();
+                entry.format = cell.number_format.clone();
+            } else {
+                entry.value = payload.display;
+                entry.formula = payload.formula;
+                entry.typed = payload.typed;
+                if copy_formats {
+                    entry.style = cell.style.clone();
+                    entry.format = cell.number_format.clone();
+                }
+            }
             written += 1;
             pasted_keys.push((cell.row, cell.col));
         }

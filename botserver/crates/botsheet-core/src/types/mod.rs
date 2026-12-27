@@ -18,6 +18,7 @@ pub mod requests;
 pub mod requests_feature;
 pub mod rich_text;
 pub mod rich_text_report;
+pub mod scenarios;
 pub mod workbook_settings;
 pub mod workbook_settings_store;
 pub mod workbook_snapshot;
@@ -57,6 +58,13 @@ pub use requests::*;
 pub use requests_feature::*;
 pub use rich_text::{assign_stable_spans, utf16_len, RichTextRun, RichTextSpan};
 pub use rich_text_report::{RichTextFeature, RichTextFeatureEntry, RichTextReport};
+pub use scenarios::{
+    embed_scenarios_in_workbook_json, forget_workbook_scenarios, normalize_scenario,
+    scenarios_from_workbook_bytes, scenarios_from_workbook_json, set_workbook_scenarios,
+    workbook_scenarios, SavedScenario, ScenarioError, ScenarioValue, MAX_SCENARIOS,
+    MAX_SCENARIO_DESCRIPTION_CHARS, MAX_SCENARIO_NAME_CHARS, MAX_SCENARIO_VALUES,
+    MAX_SCENARIO_VALUE_CHARS,
+};
 pub use workbook_settings::{
     embed_settings_in_workbook_json, settings_from_workbook_bytes, settings_from_workbook_json,
     CalcMode, DateSystem, FormulaLocale, IterativeSettings, Separators, WorkbookSettings,

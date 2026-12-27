@@ -30,6 +30,26 @@ mod validation_write_tests;
 
 // Co-editing correctness primitives (#2447). Re-exported so callers can adopt
 // them incrementally without changing the transport path in this slice.
+#[cfg(test)]
+pub(crate) async fn undo_sheet_for_test(
+    state: &std::sync::Arc<SheetState>,
+    sheet_id: &str,
+    actor: &str,
+) -> Vec<CollabMessage> {
+    let requester = control_dispatch::Requester {
+        id: actor,
+        name: "Test",
+        color: "#000000",
+    };
+    control_dispatch::handle(
+        state,
+        sheet_id,
+        requester,
+        control::SheetCollabFrame::Undo { target: None },
+    )
+    .await
+    .broadcasts
+}
 pub use anchors::{AnchorId, AnchorRegistry, AnchorStatus, Axis, GridPoint, StructuralOp};
 pub use audience::{
     for_classification, scrub_presence, scrub_selections, sheet_audience, AudiencePolicy,
@@ -66,7 +86,9 @@ use tokio::sync::broadcast;
 /// The per-workbook register (cell state, undo history, anchors) and the one
 /// commit path every write goes through. Values are re-exported here so callers
 /// keep using `collaboration::…` paths.
-pub use register::{commit_cell_write, forget_merge_state, CommitSource};
+pub use register::{
+    commit_cell_batch, commit_cell_write, commit_sort_changes, forget_merge_state, CommitSource,
+};
 
 /// Everything the collaboration path keeps for one workbook: the convergent
 /// cell register, the per-author undo history and the comment anchors (#3210).

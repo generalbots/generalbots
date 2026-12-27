@@ -482,17 +482,17 @@ routes = ["/api/settings", "/api/settings/search", "/api/settings/accounts/smtp"
 [app.sheet]
 qa_owner = "office"
 qa_decision = "pending"
-qa_fixture = "pending"
+qa_fixture = "authored"
 qa_issue = 4163
-qa_fixture_issue = 4163
+qa_fixture_issue = 4774
 routes = ["/api/sheet", "/api/sheet/ai", "/api/sheet/worksheets/add"]
 
 [app.slides]
 qa_owner = "office"
 qa_decision = "decided"
-qa_fixture = "pending"
+qa_fixture = "authored"
 qa_issue = 4163
-qa_fixture_issue = 4163
+qa_fixture_issue = 4776
 routes = ["/api/slides", "/api/slides/ai", "/api/slides/cursor"]
 
 [app.social]

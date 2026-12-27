@@ -4,6 +4,11 @@ pub mod auth;
 pub mod collaboration;
 pub mod credentials;
 pub mod export;
+pub mod fixture;
+mod fixture_locale;
+#[cfg(test)]
+#[path = "fixture_tests.rs"]
+mod fixture_tests;
 pub mod handlers;
 mod import_notice;
 #[cfg(feature = "xlsx")]
