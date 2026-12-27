@@ -80,35 +80,40 @@ async function confirmTransfer() {
         return;
     }
     const reasonInput = document.getElementById("transferReason");
+    const reason = reasonInput ? reasonInput.value : "";
+    const conv = conversations.find((item) => item.session_id === currentSessionId);
+    const sessionId = currentSessionId;
     try {
-        await attendantApi("/api/attendance/transfer", {
-            method: "POST",
+        const transferOptions = {
+            method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-                session_id: currentSessionId,
-                from_attendant_id: currentAttendantId,
-                to_attendant_id: selectedTransferTarget,
-                reason: reasonInput ? reasonInput.value : "",
+                to_agent_id: selectedTransferTarget,
+                from_agent_id: currentAttendantId,
+                reason: reason,
+                expected_transfer_count: conv ? conv.transfer_count : undefined,
             }),
-        });
+        };
+        try {
+            await attendantApi(
+                "/api/attendant/sessions/" + encodeURIComponent(sessionId) + "/transfer",
+                transferOptions,
+            );
+        } catch (error) {
+            if (error.status !== 404 && error.status !== 405) throw error;
+            await attendantApi("/api/attendance/transfer", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    session_id: sessionId,
+                    from_attendant_id: currentAttendantId,
+                    to_attendant_id: selectedTransferTarget,
+                    reason: reason,
+                }),
+            });
+        }
         showToast(at("attendant-toast-transferred", "Conversation transferred successfully"), "success");
         closeTransferModal();
-        closeConversation();
-        await loadQueue();
-    } catch (error) {
-        showToast(attendantApiError(error), "error");
-    }
-}
-
-async function resolveConversation() {
-    if (!currentSessionId) return;
-    try {
-        await attendantApi("/api/attendance/resolve", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ session_id: currentSessionId }),
-        });
-        showToast(at("attendant-toast-resolved", "Conversation marked as resolved"), "success");
         closeConversation();
         await loadQueue();
     } catch (error) {
@@ -140,7 +145,13 @@ async function setStatus(status) {
     const dropdown = document.getElementById("statusDropdown");
     if (dropdown) dropdown.classList.remove("show");
     try {
-        const agent = await attendantApi(
+        const agent = await attendantApiFallback(
+            "/api/attendant/agents/" + encodeURIComponent(currentAttendantId) + "/status",
+            {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ status: status }),
+            },
             "/api/attendance/agents/" + encodeURIComponent(currentAttendantId) + "/status",
             {
                 method: "PUT",

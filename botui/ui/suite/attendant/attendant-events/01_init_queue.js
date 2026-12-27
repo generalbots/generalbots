@@ -18,6 +18,7 @@ async function bootstrapConsole() {
         return;
     }
     await loadAgents();
+    if (typeof loadReferenceData === "function") await loadReferenceData();
     await loadQueue();
     startPolling();
 }
@@ -115,8 +116,15 @@ async function loadQueue() {
     const list = document.getElementById("conversationList");
     if (list && !conversations.length) list.setAttribute("aria-busy", "true");
     try {
-        const rows = await attendantApi("/api/attendance/queue");
-        conversations = Array.isArray(rows) ? rows : [];
+        const rows = await attendantApiFallback(
+            "/api/attendant/sessions?status=all&limit=100",
+            {},
+            "/api/attendance/queue",
+            {},
+        );
+        conversations = (Array.isArray(rows) ? rows : [])
+            .map(attendantNormalizeSession)
+            .filter((conv) => conv && conv.session_id);
         renderConversations();
         updateStats();
         updateClaimNextButton();
@@ -147,11 +155,29 @@ async function claimConversation(sessionId) {
         return;
     }
     try {
-        await attendantApi("/api/attendance/assign", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ session_id: sessionId, attendant_id: currentAttendantId }),
-        });
+        let updated = null;
+        try {
+            updated = await attendantApi(
+                "/api/attendant/sessions/" + encodeURIComponent(sessionId) + "/assign",
+                {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ agent_id: currentAttendantId }),
+                },
+            );
+        } catch (error) {
+            if (error.status !== 404 && error.status !== 405) throw error;
+            updated = await attendantApi("/api/attendance/assign", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ session_id: sessionId, attendant_id: currentAttendantId }),
+            });
+        }
+        const normalized = attendantNormalizeSession(updated);
+        if (normalized) {
+            const existing = conversations.find((item) => item.session_id === sessionId);
+            if (existing) Object.assign(existing, normalized);
+        }
         showToast(at("attendant-toast-assigned", "Conversation assigned to you"), "success");
         await loadQueue();
     } catch (error) {
@@ -198,11 +224,20 @@ async function claimNextConversation() {
     setClaimNextState(at("attendant-claim-next-in-progress", "Claiming the next conversation…"), "busy");
     updateClaimNextButton();
     try {
-        const result = await attendantApi("/api/attendance/claim-next", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ attendant_id: currentAttendantId }),
-        });
+        const result = await attendantApiFallback(
+            "/api/attendant/claim-next",
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ agent_id: currentAttendantId }),
+            },
+            "/api/attendance/claim-next",
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ attendant_id: currentAttendantId }),
+            },
+        );
         if (!result || result.status === "empty") {
             setClaimNextState(at("attendant-claim-next-empty", "No conversations are waiting. The queue is empty."), "empty");
             showToast(at("attendant-claim-next-empty", "No conversations are waiting. The queue is empty."), "info");
@@ -310,9 +345,8 @@ async function selectConversation(sessionId) {
     const email = document.getElementById("detailEmail");
     if (email) email.textContent = conv.user_email || "—";
     const phone = document.getElementById("detailPhone");
-    if (phone) phone.textContent = "—";
-    const tags = document.getElementById("detailTags");
-    if (tags) tags.innerHTML = "";
+    if (phone) phone.textContent = conv.user_phone || "—";
+    if (typeof renderSessionTags === "function") renderSessionTags(conv);
 
     await loadMessages(sessionId);
     if (!selectionIsCurrent(selection)) return;
@@ -323,7 +357,12 @@ async function selectConversation(sessionId) {
     if (window.AttendantQueueToggle) window.AttendantQueueToggle(false);
     if (!selectionIsCurrent(selection)) return;
 
-    if (!attendantIsJoined(conv.assigned_to)) {
+    const needsClaim =
+        conv.status !== "resolved" &&
+        conv.status !== "ended" &&
+        (conv.status === "waiting" || conv.status === "queued" || !conv.assigned_to) &&
+        conv.assigned_to !== currentAttendantId;
+    if (needsClaim) {
         await claimConversation(sessionId);
     }
 }

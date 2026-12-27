@@ -8,7 +8,16 @@
 
 ## Overview
 
-Attendant is the human agent console in General Bots Suite. Accept conversations transferred from bots, view customer history, and respond in real time. Attendant provides AI-assisted suggestions, queue management, and seamless bot-to-human handoff for exceptional customer support.
+Attendant is the human agent console in General Bots Suite. The console works
+against the standalone contact-centre records in `botserver/crates/botattendant/`
+under `/api/attendant/*`: queues, sessions, messages, attachments, transfers,
+agent presence, tags, canned responses and wrap-up records. The chat-side
+`needs_human` queue, skill routing and LLM assist remain in the `botattendance`
+crate under `/api/attendance/*`.
+
+A signed-in agent joins the roster, views the waiting queue, accepts a session,
+replies, transfers to another agent, tags the conversation, inserts a canned
+response and completes a wrap-up with an optional note and follow-up date.
 
 ---
 
@@ -19,245 +28,211 @@ Attendant is the human agent console in General Bots Suite. Accept conversations
 | Status | Description |
 |--------|-------------|
 | 🟢 Waiting | New conversations awaiting acceptance |
-| 🟡 In Progress | Conversations being handled |
-| 🔴 Escalated | Urgent or complex issues |
-| ⚪ Offline | Agents currently unavailable |
+| 🟡 Active | Conversations being handled by an agent |
+| ⚪ Resolved | Ended conversations kept for history |
+
+The queue sidebar filters by All, Waiting, Mine and Priority. **Claim next**
+(button or `N`) atomically takes the head waiting session, ordered by priority
+descending and then oldest first.
 
 ### Chat
 
 | Feature | Description |
 |---------|-------------|
-| Message Area | Real-time conversation view; the pane always shows the selected thread, so a late reply from a previously selected conversation is never shown under another customer's header |
+| Message Area | Real-time conversation view; a late reply from a previously selected conversation is never shown under another customer's header |
 | Drafts | Unsent text stays with its conversation; a confirmed reply clears only the version it sent |
-| AI Suggestions | Bot-generated response drafts |
-| Quick Replies | Predefined response templates |
-| File Sharing | Send and receive attachments |
+| Reply | Posts to `/api/attendant/sessions/:id/messages`; empty content is rejected and ended sessions refuse new messages |
+| File Sharing | Uploads via `/api/attendant/sessions/:id/attachments`; messages render stored attachment links |
+| Quick Replies | Canned responses loaded from `/api/attendant/canned`; using one fills the composer and records usage when sent |
 | Emoji | Express tone with reactions |
 
-### Info Panel
+### Info Panel and workflow
 
 | Section | Description |
 |---------|-------------|
-| User Details | Name, email, phone, company |
-| History | Previous conversations and tickets |
-| Context | Current bot session data |
-| Notes | Internal agent notes |
-| Tags | Conversation categorization |
+| User Details | Name, email, phone and channel |
+| Tags | Applied tags rendered from the session; **Tags** opens the catalog from `/api/attendant/tags` and saves through `/api/attendant/sessions/:id/tags` |
+| Transfer | Sends the active session to another available agent through `PUT /api/attendant/sessions/:id/transfer` |
+| Wrap up | **Resolve** opens the wrap-up dialog: code from `/api/attendant/wrap-up-codes`, notes, follow-up flag and date; `PUT /api/attendant/sessions/:id/end` stores the terminal state and the `attendant_session_wrap_up` record |
+| History | Resolved conversations from the loaded queue |
 
 ### Status
 
 | State | Icon | Description |
 |-------|------|-------------|
 | Online | 🟢 | Available for new conversations |
-| Away | 🟡 | Temporary unavailability |
+| Busy | 🟡 | Handling conversations |
+| Away | 🟠 | Temporary unavailability |
 | Offline | ⚪ | Not accepting conversations |
-| Do Not Disturb | 🔴 | No notifications |
 
-### Transfer
+Joining registers the signed-in account in the workspace roster through
+`POST /api/attendant/join` and marks it online. Status changes use
+`PUT /api/attendant/agents/:id/status`; Online and Break stamp the availability
+and break timestamps.
+
+### Transfer and wrap-up
 
 | Step | Action |
 |------|--------|
-| 1 | Bot detects escalation trigger |
-| 2 | Conversation enters agent queue |
-| 3 | Agent accepts from queue |
-| 4 | Full context transfers to agent |
-| 5 | Agent handles conversation |
-| 6 | Agent returns to bot or closes |
+| 1 | Agent selects a waiting session or claims the next one |
+| 2 | Agent replies from the composer or inserts a canned response |
+| 3 | Agent tags the session or transfers it to another agent |
+| 4 | Agent wraps up with a code, note and optional follow-up date |
+| 5 | The session becomes `ended`, disappears from the waiting queue and appears in history |
+
+Wrap-up codes with `requires_notes` refuse an empty note. Ending an already
+ended session is idempotent and returns the saved row without changing its
+timestamps.
 
 ---
 
-## Keyboard Shortcuts
+## Sample fixture
+
+The fixture is deterministic, idempotent, branch-scoped and synthetic. It seeds
+the dedicated sample branch lazily on console reads and can be loaded explicitly
+into the caller's workspace by an administrator with **Load sample data** in the
+queue header, `?fixture=1`, or `POST /api/attendant/fixture`.
+
+The fixture creates:
+
+- the **Support** queue and two online agents (with queue-agent assignments);
+- a waiting session, an active session with messages, an internal note and a
+  text attachment, and an ended session with messages;
+- a transfer history row on the active session;
+- tags (`Billing`, `Technical`, `Priority`) and the active session's tag;
+- three canned responses with shortcuts;
+- two wrap-up codes (`resolved` and `follow_up` requiring notes) and one stored
+  wrap-up record on the ended session.
+
+Every row uses a fixed UUID derived from the branch and a stable key, with
+`ON CONFLICT DO NOTHING`, so rerunning returns zero inserted rows and never
+duplicates data. Customer names are synthetic (`Sample Customer …`), addresses
+use `@sample.com`, and there are no secrets, real PII, outbound sends, payments,
+VM starts or paid model calls. Non-administrators receive `403`; a workspace
+without a bot receives `409`.
+
+---
+
+## Keyboard shortcuts
 
 | Shortcut | Action |
 |----------|--------|
-| `1`-`9` | Select queue item by position |
-| `Enter` | Accept selected conversation |
-| `Escape` | Release conversation back to queue |
-| `Tab` | Toggle between chat and info panel |
-| `Ctrl+Enter` | Send message |
-| `Ctrl+Shift+A` | Accept all waiting conversations |
-| `Ctrl+Shift+R` | Refresh queue |
+| `N` | Claim the next waiting conversation |
+| `Enter` | Send the composer message (Shift+Enter inserts a newline) |
+| `Escape` | Close the open modal or mobile queue drawer |
 
 ---
 
-## Attendant via Chat
-
-### Bot-to-Human Transfer
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>I need to speak with a human agent</p>
-      <div class="wa-time">09:00</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>🔄 I'm transferring you to a human agent now.</p>
-      <p>Please hold while I connect you with the next available representative.</p>
-      <div class="wa-time">09:00</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>👋 You're now connected with <strong>Agent Maria</strong>.</p>
-      <p>I have your full conversation history. How can I help?</p>
-      <div class="wa-time">09:01</div>
-    </div>
-  </div>
-</div>
-
-### Agent Accepting a Queue Item
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>How do I reset my password?</p>
-      <div class="wa-time">09:15</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>🤖 I can help with basic password questions, but for security-related resets I'll connect you with a specialist.</p>
-      <p>Transferring now...</p>
-      <div class="wa-time">09:15</div>
-    </div>
-  </div>
-</div>
-
-### Agent Following Up
-
-<div class="wa-chat">
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>👤 <strong>Agent Maria</strong> has joined the conversation.</p>
-      <p>Hi! I see you're having trouble with a password reset. I've verified your identity and can proceed with the reset now. You'll receive an email shortly.</p>
-      <div class="wa-time">09:16</div>
-    </div>
-  </div>
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Thank you, that worked!</p>
-      <div class="wa-time">09:17</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>Great! Is there anything else I can help you with today?</p>
-      <div class="wa-time">09:17</div>
-    </div>
-  </div>
-</div>
-
----
-
-## API Endpoints
+## API Reference
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/attendant/queue` | GET | List conversations in queue |
-| `/api/attendant/accept/:id` | POST | Accept a conversation |
-| `/api/attendant/release/:id` | POST | Release back to queue |
-| `/api/attendant/close/:id` | POST | Close conversation |
-| `/api/attendant/transfer/:id` | POST | Transfer to another agent |
-| `/api/attendant/messages/:id` | GET | Get conversation messages |
-| `/api/attendant/messages/:id` | POST | Send a message |
-| `/api/attendant/status` | PUT | Update agent status |
-| `/api/attendant/stats` | GET | Agent performance stats |
-| `/api/attendant/history/:user_id` | GET | User conversation history |
+| `/api/attendant/join` | POST | Register the signed-in account as an online agent |
+| `/api/attendant/claim-next` | POST | Atomically claim the head waiting session |
+| `/api/attendant/sessions` | GET, POST | List sessions (`status=all`) or create one |
+| `/api/attendant/sessions/:id` | GET | Session with ordered messages and optional wrap-up record |
+| `/api/attendant/sessions/:id/assign` | PUT | Accept/assign a session to an agent |
+| `/api/attendant/sessions/:id/messages` | POST | Send an agent reply, optionally with a canned response id |
+| `/api/attendant/sessions/:id/tags` | PUT | Replace the session tags |
+| `/api/attendant/sessions/:id/transfer` | PUT | Transfer to another agent or back to a queue; idempotent per destination |
+| `/api/attendant/sessions/:id/end` | PUT | End and wrap up a session, persisting code/notes/follow-up |
+| `/api/attendant/sessions/:id/rate` | PUT | Record a 1–5 satisfaction rating |
+| `/api/attendant/sessions/:id/attachments` | POST | Upload an attachment |
+| `/api/attendant/attachments/:id/download` | GET | Download an attachment |
+| `/api/attendant/agents` | GET | Agent roster for the branch |
+| `/api/attendant/agents/:id/status` | PUT | Change agent presence |
+| `/api/attendant/queues` | GET, POST | List or create queues |
+| `/api/attendant/canned` | GET, POST | List or create canned responses |
+| `/api/attendant/tags` | GET | List active tags |
+| `/api/attendant/wrap-up-codes` | GET | List active wrap-up codes |
+| `/api/attendant/stats` | GET | Branch session and agent counters with averages |
+| `/api/attendant/fixture` | POST | Administrator-only idempotent sample fixture for the caller's branch |
 
-### Queue Response
+All reads and writes resolve the branch from verified claims, the opaque suite
+session binding, or the configured default branch. Requests carrying no
+verified caller scope fall back to the workspace default configured on the
+server.
 
-```json
-{
-    "queue": [
-        {
-            "id": "conv-789",
-            "user": {
-                "id": "usr-123",
-                "name": "John Doe",
-                "email": "john@example.com"
-            },
-            "status": "waiting",
-            "bot_messages": 5,
-            "escalation_reason": "complex_issue",
-            "wait_time_seconds": 45,
-            "priority": "high"
-        }
-    ],
-    "total_waiting": 3,
-    "agents_online": 2
-}
-```
-
-### Accept Request
+### Session response shape
 
 ```json
 {
-    "agent_id": "agent-456",
-    "notes": "Handling password reset request"
+  "id": "00000000-0000-0000-0000-000000000000",
+  "session_number": "SES-000101",
+  "channel": "web",
+  "customer_name": "Sample Customer One",
+  "status": "waiting",
+  "priority": 2,
+  "agent_id": null,
+  "queue_id": "…",
+  "subject": "Question about a recent invoice",
+  "tags": ["Billing"],
+  "transfer_count": 0,
+  "branch_id": "…"
 }
 ```
 
-### Message Response
+### Accept request
 
 ```json
 {
-    "id": "msg-012",
-    "conversation_id": "conv-789",
-    "sender": {
-        "type": "agent",
-        "name": "Maria",
-        "id": "agent-456"
-    },
-    "content": "I've verified your identity and can proceed.",
-    "timestamp": "2025-05-15T09:16:30Z"
+  "agent_id": "00000000-0000-0000-0000-000000000000"
 }
 ```
+
+### Reply response
+
+The inserted message is returned with `content`, `sender_type`, `attachments`,
+`is_internal` and `created_at`, plus `"success": true`, `"delivery":
+"persisted"` and `"duplicate": false` so the composer can confirm delivery and
+clear only the submitted draft revision.
 
 ---
 
 ## Configuration
 
-Attendant settings can be configured in `config.csv`:
-
-```csv
-key,value
-max-concurrent-chats,5
-queue-timeout-seconds,300
-auto-assign,true
-escalation-keywords,billing,security,complaint
-```
+Attendant has no `config.csv` setting. The five optional model-assist switches
+live in the per-bot settings store and are edited in **Settings → Agent**:
+`attendant-llm-tips`, `attendant-polish-message`, `attendant-smart-replies`,
+`attendant-auto-summary` and `attendant-sentiment-analysis`. The console reads
+and writes them through `/api/attendance/llm/config/{bot_id}` and calls the
+assist routes under `/api/attendance/llm/*`.
 
 ---
 
 ## Troubleshooting
 
-### Queue Not Populating
+### Queue not populating
 
-1. Verify bot escalation rules are configured
-2. Check that the attendant service is running
-3. Ensure agents are set to Online status
-4. Review bot logs for transfer errors
+1. Select **Load sample data** (requires administrator access) or open the
+   dedicated sample branch.
+2. Confirm the workspace has a bot row; `/api/attendant/fixture` answers `409`
+   otherwise.
+3. If a 401/403 state is shown, sign in with a role permitted for
+   `/api/attendant/**`.
 
-### Messages Not Delivering
+### Messages or wrap-up not saving
 
-1. Check WebSocket connection stability
-2. Verify conversation hasn't been closed
-3. Check for rate limiting on message API
-4. Review agent permissions
+1. A `409` on reply or transfer means the session already ended; reopen the
+   resolved list to inspect it.
+2. A wrap-up code that requires notes rejects an empty note with `400`.
+3. `409` on transfer means another agent changed the owner or transfer count;
+   the queue refreshes automatically.
 
-### Context Not Transferring
+### Tags or canned responses missing
 
-1. Verify the bot session is still active
-2. Check Redis connection for session data
-3. Ensure the conversation ID matches
-4. Review the transfer payload in logs
+1. The catalog endpoints return active rows for the current branch; load the
+   sample fixture or create canned responses through
+   `POST /api/attendant/canned`.
+2. Failed loads show a localized toast and leave the composer's built-in quick
+   replies available.
 
 ---
 
 ## See Also
 
 - [Suite Manual](../suite-manual.md) - Complete user guide
+- [Attendant Console API](../../08-rest-api-tools/attendant-api.md) - HTTP contract reference
 - [Chat App](./chat.md) - Direct messaging
+- [Handoff](./handoff.md) - Bot-to-human transition queue
 - [Tickets](./tickets.md) - Support ticket management

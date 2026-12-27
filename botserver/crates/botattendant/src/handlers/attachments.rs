@@ -9,7 +9,7 @@ use diesel::prelude::*;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::handlers::db_conn;
+use crate::handlers::{db_conn, resolve_branch};
 use crate::models::*;
 use crate::schema::*;
 use botsecurity_core::content_disposition::attachment_disposition;
@@ -43,8 +43,10 @@ pub async fn upload_attachment(
 
     {
         let mut conn = db_conn!(config);
+        let branch_id = resolve_branch(&config, &headers, &mut conn);
         let exists: i64 = attendant_sessions::table
             .filter(attendant_sessions::id.eq(session_id))
+            .filter(attendant_sessions::branch_id.eq(Some(branch_id)))
             .count()
             .get_result(&mut conn)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
@@ -129,14 +131,25 @@ pub async fn upload_attachment(
 /// sessions they are assigned to); the UUID acts as an unguessable token.
 pub async fn download_attachment(
     State(config): State<Arc<crate::AttendantConfig>>,
+    headers: axum::http::HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Response, (StatusCode, String)> {
     let mut conn = db_conn!(config);
+    let branch_id = resolve_branch(&config, &headers, &mut conn);
 
     let row: AttendantAttachment = attendant_attachments::table
         .filter(attendant_attachments::id.eq(id))
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Attachment not found".to_string()))?;
+    let session_in_branch: i64 = attendant_sessions::table
+        .filter(attendant_sessions::id.eq(row.session_id))
+        .filter(attendant_sessions::branch_id.eq(Some(branch_id)))
+        .count()
+        .get_result(&mut conn)
+        .unwrap_or(0);
+    if session_in_branch == 0 {
+        return Err((StatusCode::NOT_FOUND, "Attachment not found".to_string()));
+    }
 
     let mut response = Response::new(axum::body::Body::from(row.data));
     response

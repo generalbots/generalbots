@@ -1,5 +1,7 @@
+pub mod auth;
 pub mod handlers;
 pub mod lifecycle;
+pub mod sample;
 pub mod scope;
 pub mod models;
 pub mod routes;
