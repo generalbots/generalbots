@@ -4,6 +4,7 @@ use axum::Router;
 
 use crate::handlers::*;
 use crate::handlers_activity::*;
+use crate::executive::handle_executive_dashboard;
 use crate::handlers_charts::*;
 use crate::handlers_dashboard::*;
 use crate::handlers_drilldown::handle_metric_drilldown;
@@ -43,6 +44,9 @@ pub fn create_analytics_router(pool: Arc<DbPool>) -> Router {
         .route("/api/ui/analytics/queries/top", axum::routing::get(handle_top_queries))
         .route("/api/ui/analytics/chat", axum::routing::post(handle_analytics_chat))
         .route("/api/ui/analytics/dashboard", axum::routing::get(handle_dashboard_cards))
+        // #4722 — executive dashboard + widget values, branch-scoped.
+        .route("/api/ui/analytics/executive", axum::routing::get(handle_executive_dashboard))
+        .route("/api/analytics/executive", axum::routing::get(handle_executive_dashboard))
         .route("/api/ui/analytics/metric", axum::routing::get(handle_metric_chart))
         // #3477 — records behind a brushed interval. Same handler under both
         // prefixes, like the rest of this router.
