@@ -72,7 +72,20 @@ impl ChannelProvider for PinterestProvider {
             MediaSource::ImageUrl {
                 url: image_url.clone(),
             }
-        } else if let Some(video_url) = &content.video_url {
+        } else if content.video_url.is_some() {
+            // Pinterest's `video_id` source expects an ID returned by its media
+            // registration flow, not the public URL supplied by PostContent.
+            // Until registration is wired here, only accept an explicitly
+            // registered ID supplied by the caller.
+            let media_id = content
+                .metadata
+                .get("pinterest_media_id")
+                .and_then(|value| value.as_str())
+                .filter(|value| !value.trim().is_empty())
+                .ok_or_else(|| ChannelError::ApiError {
+                    code: None,
+                    message: "Pinterest video publishing requires a registered pinterest_media_id; video URL upload is not supported yet".to_string(),
+                })?;
             MediaSource::VideoId {
                 cover_image_url: content
                     .metadata
@@ -80,7 +93,7 @@ impl ChannelProvider for PinterestProvider {
                     .and_then(|v| v.as_str())
                     .unwrap_or("")
                     .to_string(),
-                media_id: video_url.clone(),
+                media_id: media_id.to_string(),
             }
         } else {
             return Err(ChannelError::ApiError {
