@@ -28,7 +28,7 @@ assignees: ''
 - [ ] Behavior works in the real app/API
 - [ ] Offline regression test(s) added and passing
 - [ ] Localization/docs updated where applicable
-- [ ] Verification evidence recorded in the PR and issue
+- [ ] Verification evidence recorded in the issue/commit (or numbered branch if used)
 
 ## Own-cloud / company milestone (optional)
 
