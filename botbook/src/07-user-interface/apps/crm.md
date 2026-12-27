@@ -172,6 +172,9 @@ apps=...,xrm
 | `/api/xrm/campaigns` | GET, POST | List and create campaigns |
 | `/api/xrm/lists` | GET, POST | List and create marketing lists |
 
+Contact list pagination clamps the requested page size and saturates the offset
+calculation for extreme page numbers instead of overflowing.
+
 ---
 
 ## @ Mentions in Chat

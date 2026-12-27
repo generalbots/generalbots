@@ -4,7 +4,8 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::contacts_api_helpers::{
-    add_contact_to_group_internal, log_activity, row_to_contact, ContactRow, CountRow,
+    add_contact_to_group_internal, contact_page_offset, log_activity, row_to_contact, ContactRow,
+    CountRow,
 };
 use crate::error::ContactsError;
 use crate::models::*;
@@ -131,7 +132,7 @@ impl ContactsService {
 
         let page = query.page.unwrap_or(1).max(1);
         let per_page = query.per_page.unwrap_or(25).clamp(1, 100);
-        let offset = (page - 1) * per_page;
+        let offset = contact_page_offset(page, per_page);
 
         let mut where_clauses = vec!["organization_id = $1".to_string()];
         let mut param_count = 1;
