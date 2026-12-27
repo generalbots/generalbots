@@ -70,7 +70,11 @@
         }
 
         function isUrl(str) {
-            return /^(https?:\/\/|\/|localhost|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/i.test(str);
+            var value = String(str || "").trim();
+            if (/^(https?:\/\/|\/)/i.test(value)) return true;
+            if (/^localhost(?::\d+)?(?:[/?#]|$)/i.test(value)) return true;
+            var ip = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?::\d+)?(?:[/?#]|$)/.exec(value);
+            return !!ip && ip.slice(1, 5).every(function (octet) { return Number(octet) <= 255; });
         }
 
         function sanitizeHtml(html) {

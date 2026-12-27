@@ -59,6 +59,8 @@ Standard browser navigation controls.
 ### URL Bar
 
 Address bar with search and navigation capabilities.
+HTTP(S), root-relative paths, `localhost` and valid IPv4 addresses navigate
+directly; other text is sent to the default search engine.
 
 | Feature | Description |
 |---------|-------------|
