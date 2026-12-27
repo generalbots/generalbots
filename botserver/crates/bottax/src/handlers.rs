@@ -302,7 +302,7 @@ pub async fn calculate_tax(
     headers: HeaderMap,
     Json(req): Json<TaxCalculationRequest>,
 ) -> Result<Json<crate::calculator::TaxBreakdown>, (StatusCode, String)> {
-    let service_value = parse_decimal(&req.service_value)?;
+    let service_value = validate_service_value(parse_decimal(&req.service_value)?)?;
     let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
@@ -322,6 +322,16 @@ pub async fn calculate_tax(
         if loaded.is_some() { "billing_tax_rates" } else { "default" },
     )?;
     Ok(Json(breakdown))
+}
+
+fn validate_service_value(value: Decimal) -> Result<Decimal, (StatusCode, String)> {
+    if value < Decimal::ZERO {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "service_value must be non-negative".to_string(),
+        ));
+    }
+    Ok(value)
 }
 
 /// Inserts an audit row for a tax calculation (issue #722 acceptance criteria).
@@ -415,7 +425,8 @@ pub async fn list_calculations(
 
 #[cfg(test)]
 mod tests {
-    use super::require_cnpj;
+    use super::{require_cnpj, validate_service_value};
+    use rust_decimal::Decimal;
 
     #[test]
     fn valid_cnpj_passes_the_check_digit_test() {
@@ -427,5 +438,13 @@ mod tests {
         let err = require_cnpj("recipient", "11.222.333/0001-80").expect_err("bad check digit");
         assert_eq!(err.0, axum::http::StatusCode::BAD_REQUEST);
         assert!(err.1.contains("recipient"), "field name must be reported: {}", err.1);
+    }
+
+    #[test]
+    fn service_tax_rejects_negative_values_but_accepts_zero() {
+        let error = validate_service_value(Decimal::new(-1, 2)).expect_err("negative base");
+        assert_eq!(error.0, axum::http::StatusCode::BAD_REQUEST);
+        assert!(error.1.contains("non-negative"));
+        assert_eq!(validate_service_value(Decimal::ZERO), Ok(Decimal::ZERO));
     }
 }
