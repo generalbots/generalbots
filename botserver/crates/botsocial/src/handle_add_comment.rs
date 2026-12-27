@@ -1,12 +1,15 @@
 use super::*;
+use axum::extract::Extension;
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 
 pub async fn handle_add_comment(
     State(state): State<Arc<SocialState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(post_id): Path<Uuid>,
     Json(req): Json<CreateCommentRequest>,
 ) -> Result<Json<Comment>, SocialError> {
     let pool = state.pool.clone();
-    let user_id = Uuid::nil();
+    let user_id = user.user_id;
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| SocialError::Database(e.to_string()))?;
