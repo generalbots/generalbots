@@ -208,6 +208,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         window.showAnnouncements = function(trigger) {
             var content = contentFor(trigger);
             if (!content) return;
+            var request = beginContentLoad(content);
+            var isCurrent = function () {
+                return ownsContentLoad(content, request) && !content.querySelector("[data-analytics-view]");
+            };
             function stateMessage(key, fallback) {
                 var message = document.createElement('p');
                 message.setAttribute('role', 'status');
@@ -223,7 +227,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                 if (!response.ok) throw new Error('announcements_unavailable');
                 return response.json();
             }).then(function(posts){
-                if (!content.isConnected || content.querySelector("[data-analytics-view]")) return;
+                if (!isCurrent()) return;
                 if (!Array.isArray(posts)) throw new Error('invalid_announcements_response');
                 if (!posts.length) {
                     content.replaceChildren(stateMessage('social-announcements-empty', 'No announcements yet.'));
@@ -234,7 +238,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                     return '<div class="social-post announcement"><div class="post-header"><strong>' + escapeHtml(authorName) + '</strong> <span class="badge-announcement">Announcement</span></div><div class="post-body">' + escapeHtml(p.content || '') + '</div></div>';
                 }).join('');
             }).catch(function(){
-                if (!content.isConnected || content.querySelector("[data-analytics-view]")) return;
+                if (!isCurrent()) return;
                 content.replaceChildren(stateMessage('social-announcements-failed', 'Could not load announcements. Try again.'));
             });
         };
