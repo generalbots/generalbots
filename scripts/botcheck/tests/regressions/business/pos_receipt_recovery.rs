@@ -304,3 +304,98 @@ fn pos_sale_branch_isolation_is_enforced_in_schema_catalog_and_writes() {
         "explicit mapping is resolved inside the verified branch",
     );
 }
+
+#[test]
+fn pos_checkout_merges_alias_lines_and_rejects_duplicate_branch_sku() {
+    let product_map = read("botserver/crates/botpos/src/product_map.rs");
+    contains(
+        &product_map,
+        "pub(crate) fn find_pos_product_by_sku(",
+        "register SKU lookup helper exists",
+    );
+    contains(
+        &product_map,
+        "FROM pos_products \\\n         WHERE branch_id = $1 AND sku = $2 LIMIT 1",
+        "duplicate register SKU check stays inside the caller branch",
+    );
+
+    let catalog = read("botserver/crates/botpos/src/catalog.rs");
+    contains(
+        &catalog,
+        "crate::product_map::find_pos_product_by_sku(&mut conn, branch, &req.sku)",
+        "register creation checks duplicates only in its own branch",
+    );
+    contains(
+        &catalog,
+        "diesel::result::DatabaseErrorKind::UniqueViolation",
+        "branch SKU race maps to a recoverable conflict",
+    );
+    contains(
+        &catalog,
+        "SKU {sku} already exists in this branch",
+        "duplicate SKU conflict names the branch scope",
+    );
+
+    let validation = read("botserver/crates/botpos/src/validation.rs");
+    for needle in [
+        "enum AuthorityKey",
+        "AuthorityKey::Managed(product.id)",
+        "pub(crate) fn merge_loaded_lines(",
+        "candidate.authority_key() == key && candidate.unit_price == line.unit_price",
+        "candidate.quantity.checked_add(line.quantity)",
+        "Item quantity is too large.",
+    ] {
+        contains(&validation, needle, "alias register rows merge onto one authoritative item");
+    }
+    let validation_tests = read("botserver/crates/botpos/src/validation_tests.rs");
+    contains(
+        &validation_tests,
+        "fn finite_stock_is_checked_after_alias_lines_are_merged()",
+        "offline test covers alias lines against combined stock",
+    );
+    contains(
+        &validation_tests,
+        "fn stale_price_is_rejected_without_changing_quantity()",
+        "offline test covers stale price rejection",
+    );
+    contains(
+        &validation_tests,
+        "fn out_of_stock_and_unlimited_are_distinguished()",
+        "offline test covers out-of-stock vs unlimited",
+    );
+
+    let checkout = read("botserver/crates/botpos/src/checkout.rs");
+    contains(
+        &checkout,
+        "let loaded = merge_loaded_lines(loaded).map_err(TxError::Api)?;",
+        "checkout validates merged lines inside the sale transaction",
+    );
+    assert_eq!(
+        checkout.matches("UPDATE products SET stock_quantity").count(),
+        1,
+        "one authoritative stock update path per validated line"
+    );
+    assert_eq!(
+        checkout.matches("INSERT INTO inventory_movements").count(),
+        1,
+        "one movement path per validated line"
+    );
+
+    let branch_scope = read("botserver/crates/botpos/src/branch_scope.rs");
+    contains(
+        &branch_scope,
+        "branch_for_opaque_session(tenant::branch_from_request(headers, &mut conn))",
+        "opaque sessions use the resolved active branch",
+    );
+    contains(
+        &branch_scope,
+        "StatusCode::FORBIDDEN",
+        "an opaque session without an active branch fails closed",
+    );
+    assert!(
+        !branch_scope.contains(
+            "tenant::branch_from_request(headers, &mut conn).unwrap_or_else(Uuid::nil)"
+        ),
+        "opaque sessions must never fall into the global nil branch"
+    );
+}

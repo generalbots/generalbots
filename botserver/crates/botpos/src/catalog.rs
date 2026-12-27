@@ -100,12 +100,35 @@ pub async fn list_products(headers: HeaderMap) -> Result<Json<Vec<Product>>, (St
     Ok(Json(out))
 }
 
+fn duplicate_sku(sku: &str) -> (StatusCode, String) {
+    (
+        StatusCode::CONFLICT,
+        format!("SKU {sku} already exists in this branch"),
+    )
+}
+
+fn map_insert_error(error: diesel::result::Error, sku: &str) -> (StatusCode, String) {
+    match error {
+        diesel::result::Error::DatabaseError(
+            diesel::result::DatabaseErrorKind::UniqueViolation,
+            _,
+        ) => duplicate_sku(sku),
+        other => db::map_diesel_err(other),
+    }
+}
+
 pub async fn create_product(headers: HeaderMap, Json(req): Json<NewProduct>) -> Result<Json<Product>, (StatusCode, String)> {
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers)?;
     let price = parse_decimal(&req.price)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    if crate::product_map::find_pos_product_by_sku(&mut conn, branch, &req.sku)
+        .map_err(db::map_diesel_err)?
+        .is_some()
+    {
+        return Err(duplicate_sku(&req.sku));
+    }
     let has_products = crate::product_map::relation_exists(&mut conn, "products")
         .map_err(db::map_diesel_err)?;
     let mapped = if let Some(product_id) = req.product_id {
@@ -156,7 +179,7 @@ pub async fn create_product(headers: HeaderMap, Json(req): Json<NewProduct>) -> 
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(mapped_id)
     .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
+    .map_err(|error| map_insert_error(error, &req.sku))?;
     let sample = is_sample_sku(Some(&req.sku))
         || mapped.as_ref().is_some_and(|product| is_sample_sku(product.sku.as_deref()));
     let (name, price_out, stock_out, active_out, product_id_out) = match mapped {
