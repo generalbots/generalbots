@@ -370,9 +370,12 @@
         if (!view) return;
         view.hidden = false;
         view.replaceChildren();
-        view.append(el("p", "billing-credit-empty",
+        const status = el("p", "billing-credit-empty",
             "Imported credits could not be loaded. The balance review is still available.",
-            "billing-credits-unavailable"));
+            "billing-credits-unavailable");
+        status.setAttribute("role", "status");
+        status.setAttribute("aria-live", "polite");
+        view.append(status);
     }
 
     app.state = state;

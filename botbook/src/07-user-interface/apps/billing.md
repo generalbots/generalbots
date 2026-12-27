@@ -118,6 +118,9 @@ the balance again. A later bank correction keeps the allocation and raises a
 reviewable discrepancy. Provider setup remains in Integrations → Explore →
 Banking.
 
+If the imported-credit request fails, the panel keeps the manual balance
+review available and announces the unavailable state to assistive technology.
+
 Rollback of this feature is the `6.10.4-billing-credit-review` down migration:
 it removes only the review and discrepancy tables while preserving invoices,
 payments, allocations and reversals.
