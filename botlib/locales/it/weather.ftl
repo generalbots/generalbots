@@ -11,3 +11,6 @@ weather-hourly-copy-manual = Copia manualmente il riepilogo delle previsioni sel
 weather-use-location = Usa la mia posizione
 weather-fixture-location = Posizione di esempio
 weather-fixture-notice = Dati di esempio — il servizio meteo live non è disponibile.
+weather-copy-summary = Copia il riepilogo delle previsioni
+weather-summary-copied = Riepilogo delle previsioni copiato.
+weather-summary-copy-manual = Copia manualmente il riepilogo delle previsioni.

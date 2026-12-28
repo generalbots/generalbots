@@ -11,3 +11,6 @@ weather-hourly-copy-manual = Kopieren Sie die ausgewählte Zusammenfassung der V
 weather-use-location = Meinen Standort verwenden
 weather-fixture-location = Beispielstandort
 weather-fixture-notice = Beispieldaten — der Live-Wetterdienst ist nicht verfügbar.
+weather-copy-summary = Vorhersagezusammenfassung kopieren
+weather-summary-copied = Vorhersagezusammenfassung kopiert.
+weather-summary-copy-manual = Kopieren Sie die Vorhersagezusammenfassung manuell.

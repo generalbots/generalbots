@@ -11,3 +11,6 @@ weather-hourly-copy-manual = Copiez manuellement le résumé des prévisions sé
 weather-use-location = Utiliser ma position
 weather-fixture-location = Position d’exemple
 weather-fixture-notice = Données d’exemple — le service météo en direct est indisponible.
+weather-copy-summary = Copier le résumé des prévisions
+weather-summary-copied = Résumé des prévisions copié.
+weather-summary-copy-manual = Copiez manuellement le résumé des prévisions.

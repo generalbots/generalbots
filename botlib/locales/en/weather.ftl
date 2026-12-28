@@ -11,3 +11,6 @@ weather-hourly-copy-manual = Copy the selected forecast summary manually.
 weather-use-location = Use my location
 weather-fixture-location = Sample location
 weather-fixture-notice = Sample data — live weather service unavailable.
+weather-copy-summary = Copy forecast summary
+weather-summary-copied = Forecast summary copied.
+weather-summary-copy-manual = Copy the forecast summary manually.

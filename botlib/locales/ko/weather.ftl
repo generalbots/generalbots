@@ -11,3 +11,6 @@ weather-hourly-copy-manual = 선택한 예보 요약을 직접 복사하세요.
 weather-use-location = 내 위치 사용
 weather-fixture-location = 샘플 위치
 weather-fixture-notice = 샘플 데이터 — 실시간 날씨 서비스를 사용할 수 없습니다.
+weather-copy-summary = 예보 요약 복사
+weather-summary-copied = 예보 요약을 복사했습니다.
+weather-summary-copy-manual = 예보 요약을 직접 복사하세요.

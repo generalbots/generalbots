@@ -11,3 +11,6 @@ weather-hourly-copy-manual = Скопируйте выбранную сводк�
 weather-use-location = Использовать моё местоположение
 weather-fixture-location = Примерное местоположение
 weather-fixture-notice = Демонстрационные данные — онлайн-сервис погоды недоступен.
+weather-copy-summary = Копировать сводку прогноза
+weather-summary-copied = Сводка прогноза скопирована.
+weather-summary-copy-manual = Скопируйте сводку прогноза вручную.

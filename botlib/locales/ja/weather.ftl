@@ -11,3 +11,6 @@ weather-hourly-copy-manual = 選択した予報の概要を手動でコピーし
 weather-use-location = 現在地を使う
 weather-fixture-location = サンプルの場所
 weather-fixture-notice = サンプルデータ — ライブ天気サービスを利用できません。
+weather-copy-summary = 予報の概要をコピー
+weather-summary-copied = 予報の概要をコピーしました。
+weather-summary-copy-manual = 予報の概要を手動でコピーしてください。
