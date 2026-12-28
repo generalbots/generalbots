@@ -253,37 +253,51 @@ fn welcome_page_properties() -> serde_json::Value {
     })
 }
 
+// Match botworkspaces::seed_id even when the optional Workspace app is disabled.
+fn product_workspace_ids(branch: Uuid) -> [Uuid; 3] {
+    let namespace = Uuid::from_u128(0x4790_0000_0000_4000_8000_0000_0000_0001);
+    ["workspace:product", "page:product:home", "page:product:roadmap"]
+        .map(|key| Uuid::new_v5(&namespace, format!("{branch}:{key}").as_bytes()))
+}
+
 pub(super) fn seed_workspaces(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
     let org = s.org_id;
     let bot = s.bot_id;
     let branch = s.branch_id;
     let user = s.user_id;
 
-    let n = count(conn, "SELECT count(*) AS n FROM aiworkspaces WHERE branch_id::text = $1 AND name = 'Product Workspace'", &[&s.branch_str])?;
-    let ws_id = if n == 0 {
+    let [product_id, home_id, roadmap_id] = product_workspace_ids(branch);
+    // Reuse legacy random IDs and keep renamed deterministic rows intact.
+    let existing = sql_query(
+        "SELECT id FROM aiworkspaces WHERE branch_id = $1 AND (id = $2 OR name = 'Product Workspace') \
+         ORDER BY (id = $2) DESC, created_at ASC LIMIT 1",
+    )
+    .bind::<SqlUuid, _>(branch)
+    .bind::<SqlUuid, _>(product_id)
+    .get_result::<UuidRowNamed>(conn)
+    .optional()
+    .map_err(|e| e.to_string())?;
+    let ws_id = if let Some(row) = existing {
+        row.id
+    } else {
         sql_query(
             "INSERT INTO aiworkspaces (id, org_id, bot_id, name, description, icon_type, icon_value, settings, created_by, created_at, updated_at, branch_id)
-             VALUES ($1, $2, $3, 'Product Workspace', 'Shared product documentation and welcome home', 'emoji', '🚀', '{\"default_page_width\":\"wide\"}'::jsonb, $4, NOW(), NOW(), $5) RETURNING id",
+             VALUES ($1, $2, $3, 'Product Workspace', 'Shared product documentation and welcome home', 'emoji', '🚀', '{\"default_page_width\":\"wide\"}'::jsonb, $4, NOW(), NOW(), $5) ON CONFLICT (id) DO NOTHING",
         )
-        .bind::<SqlUuid, _>(Uuid::new_v4())
+        .bind::<SqlUuid, _>(product_id)
         .bind::<SqlUuid, _>(org)
         .bind::<SqlUuid, _>(bot)
         .bind::<SqlUuid, _>(user)
         .bind::<SqlUuid, _>(branch)
-        .get_result::<UuidRowNamed>(conn)
-        .map(|r| r.id)
-        .map_err(|e| e.to_string())?
-    } else {
-        sql_query("SELECT id FROM aiworkspaces WHERE branch_id = $1 AND name = 'Product Workspace' LIMIT 1")
-            .bind::<SqlUuid, _>(branch)
-            .get_result::<UuidRowNamed>(conn)
-            .map(|r| r.id)
-            .map_err(|e| e.to_string())?
+        .execute(conn)
+        .map_err(|e| e.to_string())?;
+        product_id
     };
 
     let welcome_content = welcome_page_blocks().to_string();
     let welcome_properties = welcome_page_properties().to_string();
-    for (position, (title, icon)) in [("Home", "🏠"), ("Roadmap", "🗺️")].into_iter().enumerate() {
+    let pages = [(home_id, "Home", "🏠"), (roadmap_id, "Roadmap", "🗺️")];
+    for (position, (page_id, title, icon)) in pages.into_iter().enumerate() {
         let n = count(conn, "SELECT count(*) AS n FROM aiworkspace_pages WHERE workspace_id::text = $1 AND title = $2", &[&ws_id.to_string(), title])?;
         if n == 0 {
             let (content, properties) = if title == "Home" {
@@ -293,9 +307,9 @@ pub(super) fn seed_workspaces(conn: &mut diesel::PgConnection, s: &Scopes) -> Re
             };
             sql_query(
                 "INSERT INTO aiworkspace_pages (id, workspace_id, parent_id, title, icon_type, icon_value, content, properties, is_template, is_public, public_edit, position, created_by, last_edited_by, created_at, updated_at)
-                 VALUES ($1, $2, NULL, $3, 'emoji', $4, $5::jsonb, $6::jsonb, false, false, false, $7, $8, $8, NOW(), NOW())",
+                 VALUES ($1, $2, NULL, $3, 'emoji', $4, $5::jsonb, $6::jsonb, false, false, false, $7, $8, $8, NOW(), NOW()) ON CONFLICT (id) DO NOTHING",
             )
-                .bind::<SqlUuid, _>(Uuid::new_v4())
+                .bind::<SqlUuid, _>(page_id)
                 .bind::<SqlUuid, _>(ws_id)
                 .bind::<Text, _>(title)
                 .bind::<Text, _>(icon)
@@ -320,4 +334,20 @@ pub(super) fn seed_workspaces(conn: &mut diesel::PgConnection, s: &Scopes) -> Re
         }
     }
     Ok(())
+}
+
+#[test]
+fn workspace_ids_match_the_workspace_fixture() {
+    let branch = crate::sample::SAMPLE_BRANCH_ID;
+    let ids = product_workspace_ids(branch);
+    assert_eq!(
+        ids,
+        [
+            Uuid::from_u128(0xa0d535d8_7451_53f5_b0b1_f6ba308b7438),
+            Uuid::from_u128(0xa8840b12_6d74_58d6_936b_80385c9942cd),
+            Uuid::from_u128(0x012728fa_4590_5447_97d6_562f0bf3f842),
+        ]
+    );
+    let other = product_workspace_ids(Uuid::from_u128(42));
+    assert!(ids.iter().all(|id| !other.contains(id)));
 }

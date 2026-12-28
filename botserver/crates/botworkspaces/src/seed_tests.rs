@@ -94,3 +94,71 @@ fn fixture_is_stable_and_contains_no_pointer_to_the_nil_scope() {
         assert!(!id.is_nil());
     }
 }
+
+#[test]
+fn product_ids_match_the_common_workspace_seed() {
+    let s = scope(0x7000_0000_0000_0000_0000_0000_0000_0003);
+    let (workspaces, pages, ..) = fixture_plan(&s);
+    assert_eq!(
+        [workspaces[0].id, pages[0].id, pages[1].id],
+        [
+            Uuid::from_u128(0xa0d535d8_7451_53f5_b0b1_f6ba308b7438),
+            Uuid::from_u128(0xa8840b12_6d74_58d6_936b_80385c9942cd),
+            Uuid::from_u128(0x012728fa_4590_5447_97d6_562f0bf3f842),
+        ]
+    );
+}
+
+#[test]
+fn team_editor_and_comment_author_are_the_same_seeded_account() {
+    let s = scope(0x7000_0000_0000_0000_0000_0000_0000_0003);
+    let alice = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0011);
+    let (workspaces, _, members, _, comments, ..) = fixture_plan(&s);
+    let team = workspaces[1].id;
+    assert_ne!(s.user_id, alice);
+    assert!(members.iter().any(|m| {
+        m.workspace_id == team && m.role == "editor" && m.user_id == alice
+            && m.id == seed_id(s.branch_id, "member:team:collaborator")
+    }));
+    assert!(comments.iter().any(|c| c.workspace_id == team && c.author_id == alice));
+
+    let mut foreign_org = s;
+    foreign_org.org_id = Uuid::from_u128(42);
+    for other in [scope(42), foreign_org] {
+        let (_, _, members, _, comments, ..) = fixture_plan(&other);
+        assert!(members.iter().all(|m| m.user_id != alice));
+        assert!(comments.iter().all(|c| c.author_id != alice));
+    }
+}
+
+#[test]
+fn missing_sample_editor_keeps_the_fixture_owner_only() {
+    let s = scope(0x7000_0000_0000_0000_0000_0000_0000_0003);
+    let full = fixture_plan(&s);
+    let (workspaces, pages, members, versions, comments, templates, permissions) =
+        fixture_plan_for_editor(&s, None);
+
+    assert_eq!(workspaces.len(), 2);
+    assert_eq!(members.len(), 2);
+    for workspace in &workspaces {
+        assert!(members.iter().any(|m| {
+            m.workspace_id == workspace.id && m.role == "owner" && m.user_id == s.user_id
+        }));
+    }
+    assert_eq!(pages.len(), 5);
+    assert_eq!(pages[3].parent_id, Some(pages[2].id));
+    assert_eq!(pages[4].parent_id, Some(pages[3].id));
+    assert_eq!(versions[0].id, full.3[0].id);
+    assert_eq!(templates[0].id, full.5[0].id);
+    assert_eq!(comments.len(), 1);
+    assert_eq!(comments[0].id, full.4[0].id);
+    assert_eq!(comments[0].author_id, s.user_id);
+    assert_eq!(permissions.len(), 1);
+    assert_eq!(permissions[0].page_id, pages[2].id);
+    assert_eq!(permissions[0].role, "owner");
+    assert_eq!(permissions[0].permission, "edit");
+    assert_eq!(full.6[0].role, "editor");
+    assert_ne!(permissions[0].id, full.6[0].id);
+    let rerun = fixture_plan_for_editor(&s, None);
+    assert_eq!(permissions[0].id, rerun.6[0].id);
+}

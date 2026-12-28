@@ -225,7 +225,7 @@ pub fn ensure_sample_scope(conn: &mut diesel::PgConnection) -> Result<SampleScop
             let user_missing = existing_user == 0;
             let membership_missing = existing_membership == 0;
             let role = if *is_admin { "admin" } else { "member" };
-            botbilling::entitlements::with_org_entitlement(
+            let result = botbilling::entitlements::with_org_entitlement(
                 conn,
                 scope.org_id,
                 Some(scope.branch_id),
@@ -255,12 +255,29 @@ pub fn ensure_sample_scope(conn: &mut diesel::PgConnection) -> Result<SampleScop
                     }
                     Ok(())
                 },
-            )
-            .map_err(|e| format!("fail to create sample user {username} in org: {e}"))?;
+            );
+            // The primary account is required. Optional collaborators may
+            // exceed the plan's seat limit, but never justify skipping all
+            // app fixtures for the existing primary account.
+            if optional_seat_limit(*user_id, &result) {
+                log::info!("botsampledata: user limit reached, skipping optional demo accounts");
+                break;
+            }
+            result.map_err(|e| format!("fail to create sample user {username} in org: {e}"))?;
         }
     }
 
     Ok(scope)
+}
+
+fn optional_seat_limit(
+    user_id: Uuid,
+    result: &Result<(), botbilling::entitlements::EntitlementError>,
+) -> bool {
+    use botbilling::entitlements::{EntitlementError, EntitlementResource};
+    user_id != SAMPLE_USER_ID
+        && matches!(result, Err(EntitlementError::LimitExceeded(decision))
+            if decision.resource == EntitlementResource::Users)
 }
 
 #[derive(diesel::QueryableByName)]
