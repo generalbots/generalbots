@@ -17,7 +17,6 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
     let mut conn = pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    crate::schema::ensure_schema(&mut conn).map_err(map_diesel_err)?;
-    crate::fixtures::ensure_sample_fixture(&mut conn).map_err(map_diesel_err)?;
+    crate::seed_sample_fixture(&mut conn).map_err(map_diesel_err)?;
     Ok(())
 }

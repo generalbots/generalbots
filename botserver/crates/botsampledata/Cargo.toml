@@ -34,6 +34,10 @@ botproject = { workspace = true }
 # The Time Clock fixture is owned by bottimeclock; keep sample-data seeding
 # on the app's typed, deterministic contract instead of duplicating SQL here.
 bottimeclock = { workspace = true }
+# Retail owns the app's table shape and deterministic branch fixture. The
+# sample-data boot path invokes its public seed hook so the fixture is present
+# before the first Retail page request.
+botretail = { workspace = true }
 
 [dev-dependencies]
 # Offline proof that the pack's AutoTask programs are loadable (#3229): the

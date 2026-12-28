@@ -86,7 +86,9 @@ fn sample_fixture_has_no_secrets_or_real_personal_data() {
 #[test]
 fn sample_fixture_is_idempotent_and_scoped_to_the_sample_branch() {
     let source = include_str!("fixtures.rs");
-    assert!(source.contains("if !sample_branch_exists(conn)? || fixture_present(conn)?"));
+    assert!(source.contains("if !sample_branch_exists(conn)?"));
+    assert!(source.contains("Every row has a stable primary key"));
+    assert!(!source.contains("fixture_present(conn)?"));
     assert!(source.contains("FROM branches WHERE id = $1"));
     assert!(source.contains("SAMPLE_BRANCH_ID"));
     assert!(!source.contains("Uuid::nil()"));

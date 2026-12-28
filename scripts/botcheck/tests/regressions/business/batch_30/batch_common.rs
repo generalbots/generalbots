@@ -29,6 +29,9 @@ pub mod issue_3528;
 #[path = "issue_3529.rs"]
 pub mod issue_3529;
 #[cfg(test)]
+#[path = "issue_4772.rs"]
+pub mod issue_4772;
+#[cfg(test)]
 #[path = "issue_3530.rs"]
 pub mod issue_3530;
 #[cfg(test)]

@@ -3,7 +3,7 @@
 //! Only the dedicated sample branch receives these rows. Every insert uses a
 //! fixed UUID and `ON CONFLICT DO NOTHING`, so rerunning never duplicates rows
 //! and a real tenant is never populated. Values are synthetic, user-facing
-//! texts stay in the locale catalogs, and no secrets or real PII are stored.
+//! texts stay in the locale catalogs, and no credentials or real PII are stored.
 
 use diesel::prelude::*;
 use diesel::sql_types::{Bool, Integer, Nullable, Numeric, Text, Uuid as SqlUuid};
@@ -238,23 +238,13 @@ fn sample_branch_exists(conn: &mut PgConnection) -> Result<bool, diesel::result:
     Ok(row.n > 0)
 }
 
-fn fixture_present(conn: &mut PgConnection) -> Result<bool, diesel::result::Error> {
-    #[derive(diesel::QueryableByName)]
-    struct CountRow {
-        #[diesel(sql_type = diesel::sql_types::BigInt)]
-        n: i64,
-    }
-    let row: CountRow = diesel::sql_query(
-        "SELECT COUNT(*)::bigint AS n FROM retail_reorders WHERE id = $1",
-    )
-    .bind::<SqlUuid, _>(REORDER_LOW_ID)
-    .get_result(conn)?;
-    Ok(row.n > 0)
-}
-
-/// Inserts the deterministic fixture once when the sample branch exists.
+/// Inserts or repairs the deterministic fixture when the sample branch exists.
+///
+/// Every row has a stable primary key and uses `ON CONFLICT DO NOTHING`, so a
+/// complete rerun is idempotent while a partially completed prior run is able
+/// to fill in the missing rows.
 pub(crate) fn ensure_sample_fixture(conn: &mut PgConnection) -> Result<(), diesel::result::Error> {
-    if !sample_branch_exists(conn)? || fixture_present(conn)? {
+    if !sample_branch_exists(conn)? {
         return Ok(());
     }
     for branch in branches() {

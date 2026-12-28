@@ -41,6 +41,10 @@ pub fn seed(conn: &mut diesel::PgConnection) -> Result<(), String> {
         // #3229 — the clothing-retailer launch pack: three focus objectives with
         // measurable key results, the unit tree they need and one template.
         ("goals_pack", seed_goals_pack),
+        // Retail owns its lazily-created tables and deterministic fixture;
+        // keep it as an independent domain so a missing optional app table
+        // cannot prevent the remaining sample domains from seeding.
+        ("retail", seed_retail),
         ("workspaces", seed_workspaces),
         ("skills", seed_default_skills),
         ("social", seed_social),
@@ -66,6 +70,10 @@ pub fn seed(conn: &mut diesel::PgConnection) -> Result<(), String> {
     }
 
     Ok(())
+}
+
+fn seed_retail(conn: &mut diesel::PgConnection, _s: &Scopes) -> Result<(), String> {
+    botretail::seed_sample_fixture(conn).map_err(|error| format!("retail fixture: {error}"))
 }
 pub(super) fn count(
     conn: &mut diesel::PgConnection,

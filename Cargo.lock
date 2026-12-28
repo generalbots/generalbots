@@ -3240,6 +3240,7 @@ dependencies = [
  "botlib",
  "botproducts",
  "botproject",
+ "botretail",
  "botsecurity-crypto",
  "chrono",
  "diesel",

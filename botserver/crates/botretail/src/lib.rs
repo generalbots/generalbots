@@ -24,12 +24,24 @@ mod promotions;
 mod suppliers;
 
 use axum::Router;
+use diesel::PgConnection;
 
 pub use product::{Product, Variation, VariationKind, ProductStatus};
 pub use stock::{StockLevel, StockMovement, MovementKind, Branch};
 pub use pricing::{PriceList, PriceListEntry, PriceTier};
 pub use promotion::{Promotion, DiscountKind, PromotionWindow};
 pub use pos::{PosSession, PosLineItem, PosSale, PosPayment, PosError, PaymentMethod};
+
+/// Ensures the Retail tables and the deterministic sample-tenant fixture.
+///
+/// The sample-data service calls this during its independent Retail seed
+/// domain, while request handlers call the same path lazily as a recovery for
+/// databases that were upgraded without a restart. The fixture itself refuses
+/// to write outside the dedicated sample branch.
+pub fn seed_sample_fixture(conn: &mut PgConnection) -> Result<(), diesel::result::Error> {
+    schema::ensure_schema(conn)?;
+    fixtures::ensure_sample_fixture(conn)
+}
 
 /// Builds the Axum router exposing the retail management HTTP handlers.
 ///
