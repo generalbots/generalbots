@@ -161,6 +161,7 @@ pub async fn clock_in_out(headers: HeaderMap, Json(req): Json<NewClockEvent>) ->
     })?;
     // #3534 — recheck the server before retrying a punch, so a repeated
     // submission (or a lost response) never creates two punches.
+    let _worker = crate::worker_lock::acquire(branch, req.employee_id);
     let now = Utc::now();
     let day = reconcile::workday_date_for(branch, req.employee_id, now)?;
     let events = reconcile::events_for_day(branch, req.employee_id, day)?;
@@ -191,6 +192,7 @@ pub async fn clock_in_out(headers: HeaderMap, Json(req): Json<NewClockEvent>) ->
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
+    drop(conn);
     // Keep the Records tab in step with the event log (#3534).
     reconcile::reconcile_record(branch, req.employee_id, day)?;
     // Mirror the accepted punch into reconciled task allocations (#4532).

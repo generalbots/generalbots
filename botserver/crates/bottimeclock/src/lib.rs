@@ -16,6 +16,7 @@ pub mod reports;
 pub mod routes;
 pub mod storage;
 mod workday_access;
+mod worker_lock;
 pub mod workday_handlers;
 mod workday_queries;
 pub mod workday_reconcile;

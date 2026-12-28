@@ -331,6 +331,7 @@ pub fn reconcile_workday_for_user(
     if !access.can_allocate {
         return Err(access_error(&access));
     }
+    let _worker = crate::worker_lock::acquire(branch_id, employee);
     let now = Utc::now();
     let day = match workday {
         Some(day) => day,

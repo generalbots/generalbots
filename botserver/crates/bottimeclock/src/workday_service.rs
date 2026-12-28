@@ -72,6 +72,7 @@ pub fn set_task_allocation(
         return Err(access_error(&access));
     }
     drop(conn);
+    let _worker = crate::worker_lock::acquire(branch_id, employee_id);
     let now = Utc::now();
     let current_day = reconcile::workday_date_for(branch_id, employee_id, now)
         .map_err(|error| db_error("workday date", error))?;
