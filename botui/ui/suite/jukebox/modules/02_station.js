@@ -111,7 +111,7 @@
       return typeof deps.getPlayback === "function" ? deps.getPlayback() : deps.playback;
     }
 
-    root.addEventListener("keydown", function (event) {
+    deps.root.addEventListener("keydown", function (event) {
       if ((deps.isDisposed && deps.isDisposed()) || event.defaultPrevented || event.code !== "Space" || !menu.hidden) return;
       var tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : "";
       if (tag === "input" || tag === "textarea" || tag === "select" || tag === "button") return;
@@ -120,11 +120,11 @@
       if (engine) engine.togglePlayback();
     });
 
-    root.addEventListener("click", function (event) {
+    deps.root.addEventListener("click", function (event) {
       if (deps.isDisposed && deps.isDisposed()) return;
       var action = event.target.closest ? event.target.closest("[data-queue-action]") : null;
       var engine = currentPlayback();
-      if (!action || !root.contains(action) || !engine) return;
+      if (!action || !deps.root.contains(action) || !engine) return;
       event.preventDefault();
       var trackId = action.getAttribute("data-track-id");
       if (action.getAttribute("data-queue-action") === "play-next") engine.queueTrackNext(trackId);
