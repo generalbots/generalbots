@@ -165,7 +165,7 @@
         ui.unitLabel(),
         ...metrics(hour),
         freshness,
-        ...(data.fixture ? [t("weather-fixture-notice", "Sample data — live weather service unavailable.")] : []),
+        ...(data.fixture ? [t("weather-fixture-notice", "Sample data — not a live forecast.")] : []),
       ].join(" · ");
       try {
         await navigator.clipboard.writeText(value);

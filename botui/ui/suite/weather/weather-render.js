@@ -124,7 +124,7 @@
         return label + ": " + temp(day.min) + "–" + temp(day.max);
       }).join("; "));
     }
-    if (d.fixture) lines.push(text("weather-fixture-notice", "Sample data — live weather service unavailable."));
+    if (d.fixture) lines.push(text("weather-fixture-notice", "Sample data — not a live forecast."));
     return lines.filter(Boolean).join(" · ");
   }
 
@@ -206,7 +206,7 @@
     if (d.fixture) {
       parts.push(
         '<span class="wm-fixture">' +
-        escapeHtml(text("weather-fixture-notice", "Sample data — live weather service unavailable.")) +
+        escapeHtml(text("weather-fixture-notice", "Sample data — not a live forecast.")) +
         "</span>"
       );
     }
