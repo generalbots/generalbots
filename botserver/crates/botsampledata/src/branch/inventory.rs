@@ -171,8 +171,16 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "translation",
         apps: &["translation"],
-        tables: &["translation_glossaries", "translation_jobs", "translation_segments"],
-        planned_rows: 3,
+        tables: &[
+            "translation_glossaries",
+            "translation_terms",
+            "translation_jobs",
+            "translation_segments",
+            "translation_versions",
+            "translation_version_segments",
+            "translation_spend",
+        ],
+        planned_rows: 12,
     },
     ModuleSpec {
         name: "meet",

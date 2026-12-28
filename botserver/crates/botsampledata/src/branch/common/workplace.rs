@@ -60,7 +60,7 @@ pub(super) fn seed_translation(
     sql_query(
         "INSERT INTO translation_glossaries \
          (id, owner_id, name, description, term_count, created_at, updated_at) \
-         VALUES ($1, $2, 'Sample Glossary', 'Sample terms', 1, NOW(), NOW()) \
+         VALUES ($1, $2, 'Sample Glossary', 'Invoice and ledger terminology', 2, NOW(), NOW()) \
          ON CONFLICT (id) DO NOTHING",
     )
     .bind::<SqlUuid, _>(glossary_id)
@@ -76,12 +76,40 @@ pub(super) fn seed_translation(
         glossary_id,
     )?;
 
+    for (key, source, target) in [
+        ("term-invoice", "invoice", "fatura"),
+        ("term-ledger", "ledger", "livro razão"),
+    ] {
+        let term_id = row_id(branch, "translation", key);
+        sql_query(
+            "INSERT INTO translation_terms \
+             (id, glossary_id, source_text, target_text, note, case_sensitive) \
+             VALUES ($1, $2, $3, $4, 'Sample glossary term', false) \
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(term_id)
+        .bind::<SqlUuid, _>(glossary_id)
+        .bind::<Text, _>(source)
+        .bind::<Text, _>(target)
+        .execute(conn)
+        .map_err(|error| format!("translation term {source}: {error}"))?;
+        record(
+            conn,
+            run,
+            branch,
+            "translation",
+            "translation_terms",
+            term_id,
+        )?;
+    }
+
     let job_id = row_id(branch, "translation", "job");
     sql_query(
         "INSERT INTO translation_jobs \
          (id, owner_id, bot_id, title, source_language, target_language, strategy, status, \
-          glossary_ids, current_version, cost_micro, created_at, updated_at) \
-         VALUES ($1, $2, $3, 'Sample Translation', 'en', 'pt-BR', 'direct', 'draft', $4, 0, 0, \
+          glossary_ids, current_version, cost_micro, state, mode, created_at, updated_at) \
+         VALUES ($1, $2, $3, 'Sample Translation Draft', 'en', 'pt-BR', 'direct', 'approved', $4, 1, 0, \
+                 'done', 'faithful', \
                  NOW(), NOW()) \
          ON CONFLICT (id) DO NOTHING",
     )
@@ -100,27 +128,118 @@ pub(super) fn seed_translation(
         job_id,
     )?;
 
-    let segment_id = row_id(branch, "translation", "segment");
+    let segments = [
+        (
+            "segment-0",
+            0,
+            "Quarterly invoice report.",
+            "Relatório trimestral da fatura.",
+            "translated",
+            "invoice",
+        ),
+        (
+            "segment-1",
+            1,
+            "The invoice is overdue.",
+            "O pagamento está atrasado.",
+            "edited",
+            "",
+        ),
+        (
+            "segment-2",
+            2,
+            "Please confirm the ledger.",
+            "Confirme o Livro Razão.",
+            "translated",
+            "ledger",
+        ),
+    ];
+    for (key, position, source, target, status, hits) in segments {
+        let segment_id = row_id(branch, "translation", key);
+        sql_query(
+            "INSERT INTO translation_segments \
+             (id, job_id, position, source_text, target_text, status, glossary_hits, created_at, \
+              updated_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW()) \
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(segment_id)
+        .bind::<SqlUuid, _>(job_id)
+        .bind::<Integer, _>(position)
+        .bind::<Text, _>(source)
+        .bind::<Text, _>(target)
+        .bind::<Text, _>(status)
+        .bind::<Text, _>(hits)
+        .execute(conn)
+        .map_err(|error| format!("translation segment {position}: {error}"))?;
+        record(
+            conn,
+            run,
+            branch,
+            "translation",
+            "translation_segments",
+            segment_id,
+        )?;
+    }
+
+    let version_id = row_id(branch, "translation", "version-1");
     sql_query(
-        "INSERT INTO translation_segments \
-         (id, job_id, position, source_text, target_text, status, glossary_hits, created_at, \
-          updated_at) \
-         VALUES ($1, $2, 0, 'Sample source text', '', 'pending', '', NOW(), NOW()) \
+        "INSERT INTO translation_versions \
+         (id, job_id, version, note, created_by, restored_from, created_at) \
+         VALUES ($1, $2, 1, 'Seeded approved version', $3, NULL, NOW()) \
          ON CONFLICT (id) DO NOTHING",
     )
-    .bind::<SqlUuid, _>(segment_id)
+    .bind::<SqlUuid, _>(version_id)
     .bind::<SqlUuid, _>(job_id)
+    .bind::<Text, _>(&scope.user_str)
     .execute(conn)
-    .map_err(|error| format!("translation segment: {error}"))?;
+    .map_err(|error| format!("translation version: {error}"))?;
     record(
         conn,
         run,
         branch,
         "translation",
-        "translation_segments",
-        segment_id,
+        "translation_versions",
+        version_id,
     )?;
-    Ok(3)
+
+    for (key, position, source, target, status, hits) in segments {
+        let version_segment_id = row_id(branch, "translation", &format!("version-segment-{position}"));
+        sql_query(
+            "INSERT INTO translation_version_segments \
+             (id, version_id, position, source_text, target_text, status, glossary_hits) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7) \
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(version_segment_id)
+        .bind::<SqlUuid, _>(version_id)
+        .bind::<Integer, _>(position)
+        .bind::<Text, _>(source)
+        .bind::<Text, _>(target)
+        .bind::<Text, _>(status)
+        .bind::<Text, _>(hits)
+        .execute(conn)
+        .map_err(|error| format!("translation version segment {key}: {error}"))?;
+        record(
+            conn,
+            run,
+            branch,
+            "translation",
+            "translation_version_segments",
+            version_segment_id,
+        )?;
+    }
+
+    sql_query(
+        "INSERT INTO translation_spend (owner_id, day, spent_micro) \
+         VALUES ($1, CURRENT_DATE, 0) \
+         ON CONFLICT (owner_id, day) DO NOTHING",
+    )
+    .bind::<Text, _>(&scope.user_str)
+    .execute(conn)
+    .map_err(|error| format!("translation spend: {error}"))?;
+
+    Ok(12)
 }
 
 pub(super) fn seed_notes(
