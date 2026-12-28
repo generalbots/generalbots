@@ -15,12 +15,13 @@ const keys = [
   "memory-import-skipped",
   "memory-import-errors",
 ];
-assert.match(source, /memT\(isDryRun \? "memory-import-dry-run-complete" : "memory-import-complete"/);
+assert.match(source, /isDryRun\s*\?\s*memT\("memory-import-dry-run-complete"/);
+assert.match(source, /memT\("memory-import-complete"/);
 keys.slice(2).forEach((key) => assert.match(source, new RegExp('memT\\("' + key + '"')));
 assert.doesNotMatch(source, /"(?:Dry run complete — nothing was written\.|Import complete\.|Created: |Updated: |Skipped: |Errors \()'/);
 
 for (const locale of ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"]) {
-  const catalog = fs.readFileSync(path.join(root, "botlib/locales", locale, "apps.ftl"), "utf8");
+  const catalog = fs.readFileSync(path.join(root, "botlib/locales", locale, "memory.ftl"), "utf8");
   for (const key of keys) assert.match(catalog, new RegExp("^" + key + " = .+", "m"), `${locale}: ${key}`);
 }
 
