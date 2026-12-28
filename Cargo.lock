@@ -3238,6 +3238,7 @@ dependencies = [
  "botemail",
  "botlib",
  "botproducts",
+ "botproject",
  "botsecurity-crypto",
  "chrono",
  "diesel",
