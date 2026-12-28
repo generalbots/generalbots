@@ -152,7 +152,133 @@ pub(super) fn seed_retail(
         "retail_promotions",
         promo_id,
     )?;
-    Ok(2)
+
+    // The branch pack owns the complete Retail read model as well as the
+    // branch/promotion header rows.  Keep these IDs branch-derived so the
+    // disposable UAT workspace never receives the fixed demo-tenant fixture.
+    let mall_id = row_id(branch, "retail", "branch-mall");
+    sql_query(
+        "INSERT INTO retail_branches \
+         (id, branch_id, code, name, address, manager, stock_value, status, pricing_rules, created_at) \
+         VALUES ($1, $2, 'SAMPLE-02', 'Sample Mall Store', 'Sample Avenue 2', 'Sample Manager', \
+                 720.00, 'active', '[]'::jsonb, NOW()) \
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(mall_id)
+    .bind::<SqlUuid, _>(branch)
+    .execute(conn)
+    .map_err(|error| format!("retail mall branch: {error}"))?;
+    record(conn, run, branch, "retail", "retail_branches", mall_id)?;
+
+    let supplier_id = row_id(branch, "retail", "supplier");
+    sql_query(
+        "INSERT INTO retail_suppliers \
+         (id, branch_id, cnpj, name, contact, email, lead_time_days, rating, created_at) \
+         VALUES ($1, $2, '00000000000191', 'Sample Supplier', 'Sample Contact', \
+                 'supplier@sample.invalid', 5, 4.50, NOW()) \
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(supplier_id)
+    .bind::<SqlUuid, _>(branch)
+    .execute(conn)
+    .map_err(|error| format!("retail supplier: {error}"))?;
+    record(conn, run, branch, "retail", "retail_suppliers", supplier_id)?;
+
+    let stock_rows = [
+        ("stock-tshirt-downtown", store_id, "SKU-TSHIRT", "Sample T-Shirt", "apparel", 40_i64, 5_i64, 10_i64, "49.90"),
+        ("stock-mug-downtown", store_id, "SKU-MUG", "Sample Ceramic Mug", "home", 3_i64, 0_i64, 5_i64, "24.90"),
+        ("stock-tshirt-mall", mall_id, "SKU-TSHIRT", "Sample T-Shirt", "apparel", 22_i64, 2_i64, 8_i64, "49.90"),
+        ("stock-mug-mall", mall_id, "SKU-MUG", "Sample Ceramic Mug", "home", 12_i64, 0_i64, 5_i64, "24.90"),
+    ];
+    for (key, store, sku, product, category, on_hand, reserved, min_stock, price) in stock_rows {
+        let id = row_id(branch, "retail", key);
+        sql_query(
+            "INSERT INTO retail_product_stock \
+             (id, branch_id, store_id, sku, product, category, price, on_hand, reserved, min_stock, active) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8, $9, $10, true) \
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(branch)
+        .bind::<SqlUuid, _>(store)
+        .bind::<Text, _>(sku)
+        .bind::<Text, _>(product)
+        .bind::<Text, _>(category)
+        .bind::<Text, _>(price)
+        .bind::<diesel::sql_types::BigInt, _>(on_hand)
+        .bind::<diesel::sql_types::BigInt, _>(reserved)
+        .bind::<diesel::sql_types::BigInt, _>(min_stock)
+        .execute(conn)
+        .map_err(|error| format!("retail stock {key}: {error}"))?;
+        record(conn, run, branch, "retail", "retail_product_stock", id)?;
+    }
+
+    let price_rows = [
+        ("price-tshirt-retail", store_id, "SKU-TSHIRT", "Sample T-Shirt", "Retail", "49.90", 1_i32),
+        ("price-tshirt-wholesale", store_id, "SKU-TSHIRT", "Sample T-Shirt", "Wholesale", "42.00", 10_i32),
+        ("price-mug-retail", mall_id, "SKU-MUG", "Sample Ceramic Mug", "Retail", "24.90", 1_i32),
+    ];
+    for (key, store, sku, product, tier, price, min_qty) in price_rows {
+        let id = row_id(branch, "retail", key);
+        sql_query(
+            "INSERT INTO retail_product_prices \
+             (id, branch_id, store_id, sku, product, tier, price, min_qty, currency, effective_from) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8, 'BRL', CURRENT_DATE - 30) \
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(branch)
+        .bind::<SqlUuid, _>(store)
+        .bind::<Text, _>(sku)
+        .bind::<Text, _>(product)
+        .bind::<Text, _>(tier)
+        .bind::<Text, _>(price)
+        .bind::<Integer, _>(min_qty)
+        .execute(conn)
+        .map_err(|error| format!("retail price {key}: {error}"))?;
+        record(conn, run, branch, "retail", "retail_product_prices", id)?;
+    }
+
+    let movement_rows = [
+        ("movement-inbound", "Inbound", 45_i64, "Purchase order received", "PO-SAMPLE-001"),
+        ("movement-outbound", "Outbound", -5_i64, "Sample sale", "SALE-SAMPLE-001"),
+    ];
+    for (key, kind, delta, reason, reference) in movement_rows {
+        let id = row_id(branch, "retail", key);
+        sql_query(
+            "INSERT INTO retail_stock_movements \
+             (id, branch_id, store_id, sku, product, kind, delta, reason, reference, created_at) \
+             VALUES ($1, $2, $3, 'SKU-TSHIRT', 'Sample T-Shirt', $4, $5, $6, $7, NOW() - INTERVAL '2 days') \
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(branch)
+        .bind::<SqlUuid, _>(store_id)
+        .bind::<Text, _>(kind)
+        .bind::<diesel::sql_types::BigInt, _>(delta)
+        .bind::<Text, _>(reason)
+        .bind::<Text, _>(reference)
+        .execute(conn)
+        .map_err(|error| format!("retail movement {key}: {error}"))?;
+        record(conn, run, branch, "retail", "retail_stock_movements", id)?;
+    }
+
+    let reorder_id = row_id(branch, "retail", "reorder-low-stock");
+    sql_query(
+        "INSERT INTO retail_reorders \
+         (id, branch_id, store_id, supplier_id, sku, product, quantity, status) \
+         VALUES ($1, $2, $3, $4, 'SKU-MUG', 'Sample Ceramic Mug', 24, 'planned') \
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(reorder_id)
+    .bind::<SqlUuid, _>(branch)
+    .bind::<SqlUuid, _>(store_id)
+    .bind::<diesel::sql_types::Nullable<SqlUuid>, _>(Some(supplier_id))
+    .execute(conn)
+    .map_err(|error| format!("retail reorder: {error}"))?;
+    record(conn, run, branch, "retail", "retail_reorders", reorder_id)?;
+
+    Ok(2 + 1 + stock_rows.len() + price_rows.len() + movement_rows.len() + 1)
 }
 
 pub(super) fn seed_integrations(

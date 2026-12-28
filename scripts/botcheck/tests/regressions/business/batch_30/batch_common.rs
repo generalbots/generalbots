@@ -32,6 +32,12 @@ pub mod issue_3529;
 #[path = "issue_4772.rs"]
 pub mod issue_4772;
 #[cfg(test)]
+#[path = "issue_4782.rs"]
+pub mod issue_4782;
+#[cfg(test)]
+#[path = "issue_4769.rs"]
+pub mod issue_4769;
+#[cfg(test)]
 #[path = "issue_3530.rs"]
 pub mod issue_3530;
 #[cfg(test)]

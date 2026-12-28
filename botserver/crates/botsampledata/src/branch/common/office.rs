@@ -44,14 +44,14 @@ pub(super) fn seed(
             "/sheets/Sample Tracker.xlsx",
             "xlsx",
             "Sample Tracker.xlsx",
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/xlsx",
         ),
         (
             "slides-recap",
             "/slides/Sample Recap.pptx",
             "pptx",
             "Sample Recap.pptx",
-            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "application/pptx",
         ),
         (
             "paper-note",

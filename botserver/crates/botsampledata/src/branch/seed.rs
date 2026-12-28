@@ -64,6 +64,18 @@ pub(super) fn seed_module(
             let extra = super::common::seed_products_extra(conn, scope, run)?;
             Ok(base + extra)
         }
+        "hr" => super::common::atomic(conn, |conn| {
+            let base = super::common::seed(conn, scope, run, "hr")?;
+            let fixture = bottimeclock::seed_timeclock_fixture(
+                conn,
+                &bottimeclock::FixtureScope::new(scope.branch_id, scope.bot_id, scope.user_id),
+            )
+            .map_err(|error| format!("timeclock fixture: {error}"))?;
+            for row in &fixture.rows {
+                super::store::record_object(conn, run, scope.branch_id, "hr", row.table, row.id)?;
+            }
+            Ok(base + fixture.rows.len())
+        }),
         "people" => {
             let base = seed_people(conn, scope, run)?;
             let extra = super::common::seed_people_extra(conn, scope, run)?;
@@ -329,7 +341,7 @@ fn seed_people(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Result<
              ON CONFLICT (id) DO NOTHING",
         )
         .bind::<SqlUuid, _>(id)
-        .bind::<SqlUuid, _>(scope.org_id)
+        .bind::<SqlUuid, _>(scope.branch_id)
         .bind::<SqlUuid, _>(scope.bot_id)
         .bind::<Text, _>(first)
         .bind::<Text, _>(last)
@@ -587,7 +599,7 @@ fn seed_billing(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Result
          ON CONFLICT (id) DO NOTHING",
     )
     .bind::<SqlUuid, _>(invoice_id)
-    .bind::<SqlUuid, _>(scope.org_id)
+    .bind::<SqlUuid, _>(scope.branch_id)
     .bind::<SqlUuid, _>(scope.bot_id)
     .bind::<SqlUuid, _>(branch)
     .bind::<Text, _>(format!("SAMPLE-INV-{suffix}"))

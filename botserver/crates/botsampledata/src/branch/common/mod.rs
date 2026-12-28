@@ -7,6 +7,7 @@
 //! failure rolls back the whole module through a savepoint.
 
 pub(super) use super::{branch_suffix, row_id, PackScope, MARKER};
+use diesel::Connection;
 pub(super) use diesel::prelude::*;
 pub(super) use diesel::sql_query;
 pub(super) use diesel::sql_types::{Integer, Text, Uuid as SqlUuid};
@@ -141,22 +142,24 @@ pub(super) fn atomic<F>(conn: &mut PgConnection, task: F) -> Result<usize, Strin
 where
     F: FnOnce(&mut PgConnection) -> Result<usize, String>,
 {
-    sql_query("SAVEPOINT gb_sample_atomic")
-        .execute(conn)
-        .map_err(|error| format!("savepoint start: {error}"))?;
-    match task(conn) {
-        Ok(rows) => {
-            sql_query("RELEASE SAVEPOINT gb_sample_atomic")
-                .execute(conn)
-                .map_err(|error| format!("savepoint release: {error}"))?;
-            Ok(rows)
-        }
-        Err(error) => {
-            let _ = sql_query("ROLLBACK TO SAVEPOINT gb_sample_atomic").execute(conn);
-            let _ = sql_query("RELEASE SAVEPOINT gb_sample_atomic").execute(conn);
-            Err(error)
+    // Diesel owns the transaction state.  Calling SAVEPOINT directly only
+    // works when a caller already opened a transaction; the CLI and the
+    // settings endpoint pass a plain pooled connection.  `transaction` starts
+    // the outer transaction and automatically uses a savepoint for nested
+    // calls, while preserving the seed error for the operator report.
+    #[derive(Debug)]
+    struct AtomicError(String);
+
+    impl From<diesel::result::Error> for AtomicError {
+        fn from(error: diesel::result::Error) -> Self {
+            Self(error.to_string())
         }
     }
+
+    conn.transaction::<usize, AtomicError, _>(|conn| {
+        task(conn).map_err(AtomicError)
+    })
+    .map_err(|error| error.0)
 }
 
 pub(super) fn record(

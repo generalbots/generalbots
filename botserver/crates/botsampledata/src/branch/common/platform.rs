@@ -1,10 +1,11 @@
 use super::*;
+use diesel::sql_types::SmallInt;
 
 struct CanvasElementSpec<'a> {
     module: &'a str,
     key: &'a str,
     canvas_id: Uuid,
-    element_type: &'a str,
+    element_type: i16,
     properties: &'a str,
 }
 
@@ -116,7 +117,7 @@ pub(super) fn seed_canvas(
             module: "canvas",
             key: "element",
             canvas_id,
-            element_type: "note",
+            element_type: 8,
             properties: "{\"text\":\"Sample canvas note\"}",
         },
     )?;
@@ -139,7 +140,7 @@ fn insert_canvas_element(
     )
     .bind::<SqlUuid, _>(id)
     .bind::<SqlUuid, _>(spec.canvas_id)
-    .bind::<Text, _>(spec.element_type)
+    .bind::<SmallInt, _>(spec.element_type)
     .bind::<Text, _>(spec.properties)
     .bind::<SqlUuid, _>(scope.user_id)
     .execute(conn)
@@ -410,7 +411,7 @@ pub(crate) fn seed_canvas_delta(
             module,
             key,
             canvas_id,
-            element_type: "card",
+            element_type: 0,
             properties: "{\"role\":\"overlay-case\"}",
         },
     )

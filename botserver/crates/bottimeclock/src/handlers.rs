@@ -12,15 +12,32 @@ use crate::db;
 use crate::reconcile;
 use crate::storage::ensure_schema_sync;
 
-use botcore::shared::tenant::{branch_from_claims, user_id_from_request};
+use botcore::shared::tenant::{
+    branch_from_claims, branch_from_request, org_from_request, user_id_from_request,
+};
 
 fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
-    branch_from_claims(headers).ok_or_else(|| {
-        (
-            StatusCode::FORBIDDEN,
-            "A verified branch claim is required for Timeclock access".to_string(),
-        )
-    })
+    if let Some(branch) = branch_from_claims(headers).filter(|id| !id.is_nil()) {
+        return Ok(branch);
+    }
+    // Browser suite logins use an opaque cookie session. Resolve its verified
+    // organization to the first active branch, matching the other branch-
+    // scoped suite handlers without trusting client-supplied headers.
+    if org_from_request(headers).is_some() {
+        if let Ok(pool) = db::pool() {
+            if let Ok(mut conn) = pool.get() {
+                if let Some(branch) = branch_from_request(headers, &mut conn)
+                    .filter(|id| !id.is_nil())
+                {
+                    return Ok(branch);
+                }
+            }
+        }
+    }
+    Err((
+        StatusCode::FORBIDDEN,
+        "A verified workspace branch is required for Timeclock access".to_string(),
+    ))
 }
 
 /// CLT band split of a requested overtime, owned by `botclock` (#1502).

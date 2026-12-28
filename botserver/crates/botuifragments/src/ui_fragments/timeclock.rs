@@ -9,16 +9,34 @@ use super::timeclock_workday::{dashboard_markup, today_markup, PunchQuery};
 use axum::Json;
 use axum::http::HeaderMap;
 use bottimeclock::handlers as timeclock;
+use crate::db;
 
 /// Branch resolved from the same tenant claims the punch handlers use, so
 /// dashboard/today/records/overtime reads and form writes share one scope.
 fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
-    botcore::shared::tenant::branch_from_claims(headers).ok_or_else(|| {
-        (
-            StatusCode::FORBIDDEN,
-            "A verified branch claim is required for Timeclock access".to_string(),
-        )
-    })
+    if let Some(branch) = botcore::shared::tenant::branch_from_claims(headers)
+        .filter(|id| !id.is_nil())
+    {
+        return Ok(branch);
+    }
+    if botcore::shared::tenant::org_from_request(headers).is_some() {
+        if let Ok(pool) = db::pool() {
+            if let Ok(mut conn) = pool.get() {
+                if let Some(branch) = botcore::shared::tenant::branch_from_request(
+                    headers,
+                    &mut conn,
+                )
+                .filter(|id| !id.is_nil())
+                {
+                    return Ok(branch);
+                }
+            }
+        }
+    }
+    Err((
+        StatusCode::FORBIDDEN,
+        "A verified workspace branch is required for Timeclock access".to_string(),
+    ))
 }
 
 pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {

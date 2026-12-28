@@ -224,6 +224,33 @@ pub(super) fn seed_crm(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<()
     Ok(())
 }
 
+/// Seed the deterministic XRM fixture for a branch-pack scope.
+///
+/// The boot-time sample tenant and Settings → Sample workday packs must use
+/// the same account/contact/pipeline/deal fixture.  Keeping the construction
+/// in one place prevents the browser UAT tenant from drifting from the boot
+/// tenant while the caller remains responsible for recording branch-ledger
+/// rows.
+pub(crate) fn seed_xrm_fixture(
+    conn: &mut diesel::PgConnection,
+    org_id: Uuid,
+    branch_id: Uuid,
+    bot_id: Uuid,
+    user_id: Uuid,
+) -> Result<(), String> {
+    let s = Scopes {
+        org_id,
+        branch_id,
+        bot_id,
+        user_id,
+        org_str: org_id.to_string(),
+        branch_str: branch_id.to_string(),
+        bot_str: bot_id.to_string(),
+        user_str: user_id.to_string(),
+    };
+    seed_crm(conn, &s)
+}
+
 fn xrm_fixture_id(s: &Scopes, key: &str) -> Uuid {
     crate::branch::row_id(s.branch_id, "xrm", key)
 }
@@ -425,7 +452,7 @@ fn ensure_xrm_lead(
          ON CONFLICT (id) DO NOTHING",
     )
     .bind::<SqlUuid, _>(id)
-    .bind::<SqlUuid, _>(s.branch_id)
+    .bind::<SqlUuid, _>(s.org_id)
     .bind::<SqlUuid, _>(s.bot_id)
     .bind::<Nullable<SqlUuid>, _>(Some(contact_id))
     .bind::<Nullable<SqlUuid>, _>(Some(account_id))
@@ -447,7 +474,7 @@ fn ensure_xrm_deal(
     title: &str,
     contact_id: Uuid,
     account_id: Uuid,
-    lead_id: Option<Uuid>,
+    _lead_id: Option<Uuid>,
     stage_id: Uuid,
     stage: &str,
     value: f64,
@@ -476,7 +503,11 @@ fn ensure_xrm_deal(
     .bind::<Nullable<SqlUuid>, _>(Some(contact_id))
     .bind::<Nullable<SqlUuid>, _>(Some(account_id))
     .bind::<Nullable<SqlUuid>, _>(Some(s.user_id))
-    .bind::<Nullable<SqlUuid>, _>(lead_id)
+    // Current migrations make xrm_deals.lead_id a self-referencing deal
+    // pointer.  The synthetic lead rows live in xrm_leads, so retaining that
+    // UUID here violates the database contract.  The lead/deal relationship
+    // remains visible through the fixture's titles and task payload.
+    .bind::<Nullable<SqlUuid>, _>(None::<Uuid>)
     .bind::<Text, _>(title)
     .bind::<diesel::sql_types::Double, _>(value)
     .bind::<Nullable<SqlUuid>, _>(Some(stage_id))

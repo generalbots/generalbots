@@ -27,6 +27,48 @@ pub(super) fn people(
     scope: &PackScope,
     run: Uuid,
 ) -> Result<usize, String> {
+    crate::db::seed_xrm_fixture(
+        conn,
+        scope.org_id,
+        scope.branch_id,
+        scope.bot_id,
+        scope.user_id,
+    )?;
+
+    for (table, key) in [
+        ("xrm_accounts", "account-1"),
+        ("xrm_accounts", "account-2"),
+        ("xrm_contacts", "contact-1"),
+        ("xrm_contacts", "contact-2"),
+        ("xrm_pipelines", "pipeline-business"),
+        ("xrm_pipeline_stages", "stage-new"),
+        ("xrm_pipeline_stages", "stage-qualified"),
+        ("xrm_pipeline_stages", "stage-proposal"),
+        ("xrm_pipeline_stages", "stage-negotiation"),
+        ("xrm_pipeline_stages", "stage-won"),
+        ("xrm_pipeline_stages", "stage-lost"),
+        ("xrm_leads", "lead-1"),
+        ("xrm_leads", "lead-2"),
+        ("xrm_deals", "deal-open"),
+        ("xrm_deals", "deal-won"),
+        ("xrm_deals", "deal-lost"),
+        ("xrm_activities", "activity-lead"),
+        ("xrm_activities", "activity-deal"),
+        ("xrm_notes", "note-account"),
+        ("xrm_notes", "note-deal"),
+        ("xrm_tasks", "task-follow-up"),
+        ("xrm_attachments", "attachment-proposal"),
+    ] {
+        record(
+            conn,
+            run,
+            scope.branch_id,
+            "people",
+            table,
+            row_id(scope.branch_id, "xrm", key),
+        )?;
+    }
+
     let lead_id = insert_xrm_lead(
         conn,
         scope,
@@ -61,7 +103,7 @@ pub(super) fn people(
         "xrm_activities",
         activity_id,
     )?;
-    Ok(2)
+    Ok(24)
 }
 
 fn insert_xrm_lead(
@@ -180,7 +222,7 @@ pub(super) fn billing(
          ON CONFLICT (id) DO NOTHING",
     )
     .bind::<SqlUuid, _>(quote_id)
-    .bind::<SqlUuid, _>(scope.org_id)
+    .bind::<SqlUuid, _>(scope.branch_id)
     .bind::<SqlUuid, _>(scope.bot_id)
     .bind::<SqlUuid, _>(scope.branch_id)
     .bind::<Text, _>(format!("SAMPLE-QUO-{suffix}"))

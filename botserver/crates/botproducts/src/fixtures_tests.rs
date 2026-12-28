@@ -33,7 +33,11 @@ fn fixture_covers_catalog_categories_services_and_price_lists() {
     }
     assert!(catalog.services.iter().any(|item| !item.is_active));
 
-    assert!(catalog.price_lists.iter().any(|list| list.is_default));
+    assert_eq!(
+        catalog.price_lists.iter().filter(|list| list.is_default).count(),
+        1,
+        "fixture has exactly one default price list"
+    );
     assert!(catalog
         .price_lists
         .iter()
@@ -54,6 +58,12 @@ fn fixture_covers_catalog_categories_services_and_price_lists() {
         if let Some(service_id) = item.service_id {
             assert!(service_ids.contains(&service_id));
         }
+        assert_eq!(
+            item.product_id.is_some() as u8 + item.service_id.is_some() as u8,
+            1,
+            "each price-list item targets exactly one catalog entry"
+        );
+        assert!(item.min_quantity > 0, "price-list quantities are positive");
     }
 }
 

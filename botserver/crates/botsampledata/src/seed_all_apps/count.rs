@@ -157,6 +157,13 @@ pub(super) fn seed_products(conn: &mut diesel::PgConnection, s: &Scopes) -> Resu
             .map_err(|e| e.to_string())?;
         }
     }
+    botproducts::fixtures::seed_sample_catalog(
+        conn,
+        s.branch_id,
+        Some(s.org_id),
+        Some(s.bot_id),
+    )
+    .map_err(|error| format!("products fixture: {error}"))?;
     Ok(())
 }
 pub(super) fn seed_dashboards(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {

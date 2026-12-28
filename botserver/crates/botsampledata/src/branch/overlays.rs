@@ -317,7 +317,11 @@ pub fn enable_overlay(
                     missing.join(", ")
                 ));
             }
-            common::seed(conn, scope, run, module_name)?;
+            if *module_name == "people" {
+                super::seed::seed_module(conn, scope, run, module_name)?;
+            } else {
+                common::seed(conn, scope, run, module_name)?;
+            }
         }
         seed_overlay_delta(conn, scope, run, overlay)
     })

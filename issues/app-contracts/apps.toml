@@ -432,10 +432,19 @@ issue = 2119
 [app.products]
 qa_owner = "business"
 qa_decision = "mixed"
-qa_fixture = "pending"
-qa_issue = 4163
-qa_fixture_issue = 4163
-routes = ["/api/products", "/api/products/categories", "/api/catalog/products"]
+qa_fixture = "available"
+qa_issue = 4769
+qa_fixture_issue = 4769
+routes = [
+  "/api/products/items",
+  "/api/products/services",
+  "/api/products/categories",
+  "/api/products/price-lists",
+  "/api/products/price-lists/:price_list_id/items",
+  "/api/products/items/:id/stock",
+  "/api/products/low-stock",
+  "/api/products/stats",
+]
 
 [app.project]
 qa_owner = "office"
@@ -464,10 +473,24 @@ routes = ["/api/ui/research/collections", "/api/ui/paper/template/research"]
 [app.retail]
 qa_owner = "business"
 qa_decision = "decided"
-qa_fixture = "pending"
-qa_issue = 4163
-qa_fixture_issue = 4163
-routes = ["/api/retail", "/api/retail/branches", "/api/retail/promotions"]
+qa_fixture = "available"
+qa_issue = 4772
+qa_fixture_issue = 4772
+routes = [
+  "/api/retail",
+  "/api/retail/branches",
+  "/api/retail/branches/:id",
+  "/api/retail/promotions",
+  "/api/retail/promotions/:id",
+  "/api/retail/suppliers",
+  "/api/retail/prices",
+  "/api/retail/movements",
+  "/api/retail/reorders",
+  "/api/retail/reorders/:id",
+  "/api/retail/stock",
+  "/api/retail/top-products",
+  "/api/retail/orders-summary",
+]
 
 [app.settings]
 qa_owner = "platform"
