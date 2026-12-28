@@ -64,7 +64,7 @@ jobs:
       ui: ${{ steps.classify.outputs.ui }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 2
       - name: Classify changed paths
@@ -122,10 +122,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Cache botcheck target
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: scripts/botcheck/target
           key: ${{ runner.os }}-botcheck-guards-${{ hashFiles('scripts/botcheck/Cargo.lock') }}
@@ -171,7 +171,7 @@ jobs:
       SRV1_KNOWN_HOSTS: ${{ secrets.SRV1_KNOWN_HOSTS }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Download tested server bundle
         if: needs.platform.result == 'success'

@@ -12,6 +12,7 @@ use crate::storage_docx_source::DocxSourceStore;
 use crate::storage_docx_story::{doc_path, meta_path, package_path};
 use botooxml::text_revision::{RevisionDecision, RevisionKind};
 
+#[derive(Debug)]
 struct MemoryStore {
     objects: Mutex<HashMap<String, Vec<u8>>>,
 }

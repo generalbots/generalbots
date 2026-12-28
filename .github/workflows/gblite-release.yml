@@ -54,7 +54,7 @@ jobs:
     steps:
       # Full history + tags are needed on manual dispatch to compute the next
       # version from the existing gblite-v* releases.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
           fetch-tags: true
@@ -512,7 +512,7 @@ jobs:
       # same notes the website shows), in Portuguese and English. Without that
       # file the release keeps only GitHub's generated notes.
       - name: Check out the release notes
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           path: notes-src
           persist-credentials: false

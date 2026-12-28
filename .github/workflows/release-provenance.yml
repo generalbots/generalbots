@@ -56,7 +56,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Check out the gate
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Prove the chain check fails closed
         run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- release_supply_chain --self-test
 
@@ -72,7 +72,7 @@ jobs:
       actions: read
     steps:
       - name: Check out the released commit
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
           ref: ${{ github.event.release.tag_name || inputs.tag }}
