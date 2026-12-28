@@ -151,14 +151,9 @@ pub(crate) async fn create_order(
 
         let order_id = Uuid::new_v4();
         let now = Utc::now();
-        let committed_items: Vec<OrderItem> = validated
-            .iter()
-            .map(|line| OrderItem {
-                product_id: line.product_id,
-                quantity: line.quantity,
-                unit_price: money_string(line.unit_price),
-            })
-            .collect();
+        // Stock is merged by authoritative product, but the retry key is
+        // compared against the validated register IDs, including each alias.
+        let committed_items = snapshot.clone();
         let items_json = serde_json::to_value(&committed_items).map_err(|error| {
             TxError::Api(CheckoutError::new(
                 StatusCode::INTERNAL_SERVER_ERROR,

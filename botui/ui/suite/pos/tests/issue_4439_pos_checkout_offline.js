@@ -202,6 +202,9 @@ const settle = async () => {
     await settle();
     assert.strictEqual(server.orders.length, 0, "stale price commits no order");
     assert.strictEqual(app.state.pendingOrder, null, "stale price clears pending marker");
+    const stored = JSON.parse(context.sessionStorage.getItem("gb-pos-cart-recovery"));
+    assert.strictEqual(stored.pendingOrder, null, "reload must not retry a rejected sale");
+    assert.strictEqual(stored.cart[0].qty, 2, "reload retains the rejected cart");
     assert.strictEqual(app.state.cart.length, 1);
     assert.strictEqual(app.state.cart[0].qty, 2, "cart quantity retained");
     assert.strictEqual(app.state.cart[0].price, "12.50", "stale cart price retained for review");
