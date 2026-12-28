@@ -213,6 +213,41 @@ mod tests {
             assert!(!route.matches_path("/api/ui/pluginsx/upload"));
         }
     }
+
+    /// #4722 — the MVP explicitly promises a signed-in user can open the
+    /// executive dashboard and Operations view. These read-only paths must
+    /// match before the legacy admin-only analytics wildcard; anonymous users
+    /// still fail the session check.
+    #[tokio::test]
+    async fn analytics_mvp_reads_allow_members_and_deny_anonymous() {
+        let manager = RbacManager::with_defaults();
+        manager
+            .register_routes(build_default_route_permissions())
+            .await;
+        let user = AuthenticatedUser::new(Uuid::new_v4(), "member@example.com".to_string())
+            .with_role(Role::User);
+        let anonymous = AuthenticatedUser::anonymous();
+
+        for path in [
+            "/api/analytics/executive",
+            "/api/ui/analytics/executive",
+            "/api/analytics/ops/slo",
+            "/api/ui/analytics/ops/traffic",
+            "/api/ui/analytics/ops/endpoints",
+            "/api/ui/analytics/ops/queue",
+            "/api/ui/analytics/ops/cost",
+        ] {
+            let allowed = manager.check_route_access(path, "GET", &user).await;
+            assert!(
+                allowed.is_allowed(),
+                "GET {path} must be allowed for a signed-in member: {}",
+                allowed.reason
+            );
+            let denied = manager.check_route_access(path, "GET", &anonymous).await;
+            assert!(!denied.is_allowed(), "GET {path} must stay closed to anonymous callers");
+        }
+    }
+
     /// #4555 — signed-in admins must reach Settings saves; ordinary users and
     /// anonymous callers must remain denied by the role/session gate.
     #[tokio::test]

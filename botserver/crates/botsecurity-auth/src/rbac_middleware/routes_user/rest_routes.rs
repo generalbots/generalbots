@@ -101,6 +101,15 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/dashboards/**", "PUT", ""),
         RoutePermission::new("/api/dashboards/**", "DELETE", ""),
 
+        // #4722 — Analytics is a tenant-scoped business dashboard, not an
+        // administrator-only surface. The executive view and Operations
+        // panels perform their own branch-scoped reads; admit signed-in
+        // members before the legacy admin-only analytics wildcard below.
+        RoutePermission::new("/api/analytics/executive", "GET", ""),
+        RoutePermission::new("/api/analytics/ops/**", "GET", ""),
+        RoutePermission::new("/api/ui/analytics/executive", "GET", ""),
+        RoutePermission::new("/api/ui/analytics/ops/**", "GET", ""),
+
         // DB/Table access
         RoutePermission::new("/api/db/**", "GET", ""),
         RoutePermission::new("/api/db/**", "POST", ""),
