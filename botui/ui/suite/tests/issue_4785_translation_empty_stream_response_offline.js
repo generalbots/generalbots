@@ -6,65 +6,57 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const source = fs.readFileSync(
-  path.join(__dirname, "../translation/modules/06_run.js"),
-  "utf8"
-);
-const currentStart = source.indexOf("  function isCurrentDraft(");
-const currentEnd = source.indexOf("\n\n  function patchSegment(", currentStart);
-const translateStart = source.indexOf("  function translate() {");
-const translateEnd = source.indexOf("\n\n  function fileName(", translateStart);
-assert.ok(currentStart >= 0 && currentEnd > currentStart, "current-draft guard remains available");
-assert.ok(translateStart >= 0 && translateEnd > translateStart, "translate action remains available");
-
+const draft = { id: "draft-1", segments: [{ id: "seg-1", status: "done" }] };
+const calls = [];
 const A = {
-  state: { draft: { id: "draft-1" }, activeDraftId: "draft-1", loadSequence: 4 },
-  actions: { setBusy() {}, fail(error) { throw error; } },
+  state: { draft, activeDraftId: draft.id, loadSequence: 4 },
   setStatus(message) { this.status = message; },
-  t(key) { return key; }
-};
-let translateCalls = 0;
-let refreshed = 0;
-let rendered = 0;
-const context = {
-  A,
+  t(key) { return `localized:${key}`; },
   api: {
-    stream() {
-      return Promise.resolve({
-        ok: true,
-        body: {},
-        headers: { get: () => "application/json" },
-        json: () => Promise.resolve({ code: "translation_nothing_pending", segments: [] })
+    async stream(id) {
+      calls.push(["stream", id]);
+      return Response.json({
+        code: "translation_nothing_pending",
+        segments: [],
+        cost_micro: 0,
+        latency_ms: 0
       });
     },
-    getDraft() {
-      refreshed += 1;
-      return Promise.resolve({ draft: { id: "draft-1", segments: [{ id: "seg-1", status: "done" }] } });
+    async getDraft(id) {
+      calls.push(["getDraft", id]);
+      return { draft };
     },
-    translate() {
-      translateCalls += 1;
-      return Promise.resolve({ draft: { id: "draft-1" } });
+    async translate(id) {
+      calls.push(["translate", id]);
+      return { draft };
     }
   },
   render: {
-    draftMeta() {},
-    segments() { rendered += 1; }
+    draftMeta() { calls.push(["draftMeta"]); },
+    segments() { calls.push(["segments"]); }
   }
 };
-vm.runInNewContext(
-  source.slice(currentStart, currentEnd) + "\n" +
-  source.slice(translateStart, translateEnd) +
-  "\nthis.translate = translate;",
-  context
-);
+
+const context = vm.createContext({
+  window: { GBTranslation: A },
+  document: { getElementById() { return null; } }
+});
+for (const filename of ["05_actions.js", "06_run.js"]) {
+  const source = fs.readFileSync(path.join(__dirname, "../translation/modules", filename), "utf8");
+  vm.runInContext(source, context, { filename });
+}
 
 (async () => {
-  context.translate();
-  await new Promise(resolve => setTimeout(resolve, 0));
-  assert.equal(translateCalls, 0, "an already-complete job does not start a second translation");
-  assert.equal(refreshed, 1, "the current draft is refreshed from the server");
-  assert.equal(rendered, 1, "the refreshed segments replace stale client state");
-  assert.equal(A.status, "translation-notice-translated", "the stale translating notice is cleared");
+  A.actions.translate();
+  assert.equal(A.state.busy, true);
+  assert.equal(A.status, "localized:translation-notice-translating");
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.deepEqual(calls, [["stream", draft.id]], "no retry, draft refresh or re-render");
+  assert.equal(A.state.draft, draft);
+  assert.deepEqual(A.state.draft.segments, [{ id: "seg-1", status: "done" }]);
+  assert.equal(A.status, "localized:translation-error-nothing-pending");
+  assert.equal(A.state.busy, false, "translation controls are released");
   console.log("issue 4785 Translation empty stream response: PASS");
 })().catch(error => {
   console.error(error);
