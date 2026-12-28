@@ -42,6 +42,14 @@ var fixture = read("botserver/src/vault/fixture.rs");
 assert.ok(fixture.indexOf("ON CONFLICT DO NOTHING") !== -1, "fixture inserts are idempotent");
 assert.ok(fixture.indexOf("seed_sample_tenant") !== -1, "fixture exposes sample tenant seed");
 assert.ok(fixture.indexOf('"password".to_string()') !== -1, "fixture synthetic secret only in Vault path");
+assert.ok(fixture.indexOf("WHERE item_id = $1 AND org_id = $2") !== -1,
+  "fixture audit idempotency remains item-scoped");
+var startup = read("botserver/src/main_module/init.rs");
+assert.ok(startup.indexOf("crate::vault::fixture::seed_sample_tenant") !== -1,
+  "fresh sample startup invokes the Vault fixture");
+var book = read("botbook/src/07-user-interface/apps/vault.md");
+assert.ok(book.indexOf("sample tenant") !== -1 && book.indexOf("Vault KV") !== -1,
+  "Vault BotBook documents the sample data scope");
 var importSrc = read("botserver/src/vault/handlers_import.rs");
 assert.ok(importSrc.indexOf(".bind::<SqlUuid, _>(id)\n    .bind::<SqlUuid, _>(org)") !== -1,
   "import update binds id and org once each");

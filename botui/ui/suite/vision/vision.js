@@ -785,7 +785,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       var data = await response.json();
       if (request !== state.historyRequest) return;
       var items = Array.isArray(data) ? data : (data.items || data.data || []);
-      state.reviewItems = Array.isArray(items) ? items : [];
+      state.reviewItems = evidenceModule() ? evidenceModule().historyRows(items) : [];
       state.historyStatus = "ready";
       state.historyError = "";
     } catch (error) {

@@ -313,11 +313,15 @@
       (bytes ? " · " + esc(bytes) : "") + "</div></div></div>";
   }
 
-  function renderHistory(items, options) {
-    var list = Array.isArray(items) ? items.filter(function (item) {
+  function historyRows(items) {
+    return Array.isArray(items) ? items.filter(function (item) {
       return !!item && typeof item === "object" && !Array.isArray(item) &&
-        item.id != null && String(item.id).trim() !== "";
+        ((typeof item.id === "string" && item.id.trim() !== "") || Number.isFinite(item.id));
     }) : [];
+  }
+
+  function renderHistory(items, options) {
+    var list = historyRows(items);
     if (!list.length) {
       return '<div class="empty-state">' +
         esc(t("vision-review-empty", "No analysis runs recorded yet.")) + "</div>";
@@ -355,6 +359,7 @@
     findingsFor: findingsFor,
     renderAnalysis: renderAnalysis,
     renderHistoryItem: renderHistoryItem,
+    historyRows: historyRows,
     renderHistory: renderHistory,
     sha256Hex: sha256Hex
   };

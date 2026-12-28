@@ -544,9 +544,9 @@ routes = [
 [app.translation]
 qa_owner = "office"
 qa_decision = "mixed"
-qa_fixture = "pending"
-qa_issue = 4163
-qa_fixture_issue = 4163
+qa_fixture = "available"
+qa_issue = 4785
+qa_fixture_issue = 4785
 routes = ["/api/translation", "/api/translation/jobs", "/api/translation/glossaries"]
 
 [app.tickets]

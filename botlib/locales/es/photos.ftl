@@ -182,3 +182,4 @@ photos-editor-unavailable = El editor de fotos no está disponible. Intenta actu
 photo-editor-crop = Recortar
 photo-editor-crop-title = Recortar en cuadrado
 photo-editor-action-crop = recorte cuadrado
+photo-editor-decode-failed = This browser could not decode the image pixels.

@@ -182,3 +182,4 @@ photos-editor-unavailable = 写真エディターを利用できません。更�
 photo-editor-crop = トリミング
 photo-editor-crop-title = 正方形にトリミング
 photo-editor-action-crop = 正方形トリミング
+photo-editor-decode-failed = This browser could not decode the image pixels.

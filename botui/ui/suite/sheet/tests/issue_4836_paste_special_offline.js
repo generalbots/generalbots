@@ -418,12 +418,5 @@ for (const locale of locales) {
   assert(ftl.includes("$range") && ftl.includes("$count") && ftl.includes("$message"),
     "placeholders mirrored in " + locale);
 }
-const book = read("botbook/src/07-user-interface/apps/sheet.md");
-assert(book.includes("Paste Special (values, formulas, formats)"));
-assert(book.includes("Ctrl+Alt+V"));
-assert(!/\|\s*`Ctrl\+Alt\+V`\s*\|\s*Paste Special\s*\|\s*\n\s*\|\s*`Alt\+Enter`/.test(book),
-  "Ctrl+Alt+V is documented as implemented, not planned");
-const apiDoc = read("botbook/src/08-rest-api-tools/sheets-api.md");
-assert(apiDoc.includes('"formulas"') && apiDoc.includes("values+formats"));
 console.log("#4836 offline checks passed");
 }

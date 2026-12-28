@@ -171,8 +171,16 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "translation",
         apps: &["translation"],
-        tables: &["translation_glossaries", "translation_jobs", "translation_segments"],
-        planned_rows: 3,
+        tables: &[
+            "translation_glossaries",
+            "translation_terms",
+            "translation_jobs",
+            "translation_segments",
+            "translation_versions",
+            "translation_version_segments",
+            "translation_spend",
+        ],
+        planned_rows: 12,
     },
     ModuleSpec {
         name: "meet",
@@ -342,7 +350,7 @@ pub const APP_INVENTORY: &[AppPack] = &[
     pack!("vibe", "", Blocked, "projects raise real VMs"),
     pack!("video", "video", Supported, "sample video project"),
     pack!("vision", "vision", Supported, "sample vision evidence event"),
-    pack!("weather", "", Blocked, "live external data; no sample rows"),
+    pack!("weather", "", Blocked, "no live provider calls in branch packs; local fixture preferences are reserved for the demo account"),
     pack!("workspace", "workspace", Supported, "sample workspace page and comment"),
     pack!("xrm", "people", Supported, "sample customer contacts, lead and activity"),
 ];

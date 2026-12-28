@@ -205,10 +205,8 @@
       tab.term.onScroll(function () {
         if (tab.disposed) return;
         var buffer = tab.term.buffer.active;
-        if (buffer.viewportY >= buffer.baseY && tab.pending) {
-          tab.pending = 0;
-          termApp.updateLive();
-        }
+        if (buffer.viewportY >= buffer.baseY) tab.pending = 0;
+        if (tab === termApp.activeTab()) termApp.updateLive();
       });
     },
     focusTab: function (index) {
@@ -342,7 +340,9 @@
           : "";
         this.liveCount.hidden = !pending;
       }
-      if (this.liveBtn) this.liveBtn.disabled = !pending;
+      // Find can scroll back even when the shell is idle.
+      var buffer = tab && tab.term.buffer.active;
+      if (this.liveBtn) this.liveBtn.disabled = !pending && !(buffer && buffer.viewportY < buffer.baseY);
     },
     updateStatus: function (size) {
       var tab = this.activeTab();

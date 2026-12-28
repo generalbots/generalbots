@@ -182,3 +182,4 @@ photos-editor-unavailable = 사진 편집기를 사용할 수 없습니다. 새�
 photo-editor-crop = 자르기
 photo-editor-crop-title = 정사각형으로 자르기
 photo-editor-action-crop = 정사각형 자르기
+photo-editor-decode-failed = This browser could not decode the image pixels.

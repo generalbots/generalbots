@@ -182,3 +182,4 @@ photos-editor-unavailable = Der Fotoeditor ist nicht verfügbar. Versuche, die S
 photo-editor-crop = Zuschneiden
 photo-editor-crop-title = Quadratisch zuschneiden
 photo-editor-action-crop = quadratischer Zuschnitt
+photo-editor-decode-failed = This browser could not decode the image pixels.

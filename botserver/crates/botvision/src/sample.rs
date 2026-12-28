@@ -21,9 +21,17 @@ use crate::evidence;
 pub const SAMPLE_BRANCH_ID: Uuid = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0003);
 /// Dedicated sample bot bound to the sample branch.
 pub const SAMPLE_BOT_ID: Uuid = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0004);
-/// Sample org Drive bucket and the sample bot's Drive prefix.
-pub const SAMPLE_DRIVE_BUCKET: &str = "sample.gborg";
-pub const SAMPLE_DRIVE_PREFIX: &str = "sample.gbai/sample.gbdrive/vision/";
+/// The sample Vision documents are user-scoped, matching the Vision UI's
+/// `/api/files/*?scope=user` contract and `botdrive::user_scope` resolution.
+pub fn sample_drive_bucket() -> String {
+    format!("user-{SAMPLE_USER_ID}")
+}
+
+pub fn sample_drive_key(file_name: &str) -> String {
+    format!("users/{SAMPLE_USER_ID}/vision/{file_name}")
+}
+
+const SAMPLE_USER_ID: Uuid = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0010);
 
 const SAMPLE_RECEIPT_PNG: &[u8] =
     include_bytes!("../../../../botui/ui/suite/vision/fixtures/sample-receipt.png");
@@ -192,7 +200,7 @@ pub fn ensure_sample_fixture(conn: &mut PgConnection) -> Result<(), diesel::resu
     Ok(())
 }
 
-/// Uploads the three fixture documents to the sample bot's Drive folder.
+/// Uploads the three fixture documents to the sample user's Drive folder.
 /// Shared bootstrap calls this after the Drive client is ready; reruns skip
 /// objects that already exist. No document leaves the local stack.
 pub async fn seed_drive_documents(
@@ -214,15 +222,16 @@ pub async fn seed_drive_documents(
     if exists == 0 {
         return Ok(0);
     }
+    let bucket = sample_drive_bucket();
     drive
-        .create_bucket_if_not_exists(SAMPLE_DRIVE_BUCKET)
+        .create_bucket_if_not_exists(&bucket)
         .await
-        .map_err(|error| format!("create bucket {SAMPLE_DRIVE_BUCKET}: {error}"))?;
+        .map_err(|error| format!("create bucket {bucket}: {error}"))?;
     let mut created = 0usize;
     for document in sample_documents() {
-        let key = format!("{SAMPLE_DRIVE_PREFIX}{}", document.file_name);
+        let key = sample_drive_key(document.file_name);
         if drive
-            .object_exists(SAMPLE_DRIVE_BUCKET, &key)
+            .object_exists(&bucket, &key)
             .await
             .unwrap_or(false)
         {
@@ -230,7 +239,7 @@ pub async fn seed_drive_documents(
         }
         drive
             .put_object(
-                SAMPLE_DRIVE_BUCKET,
+                &bucket,
                 &key,
                 document.bytes.to_vec(),
                 Some(document.mime_type),
@@ -280,6 +289,18 @@ mod tests {
             .unwrap_or(&documents[2]);
         assert!(pdf.bytes.starts_with(b"%PDF-1.4"));
         assert!(pdf.bytes.len() > 100);
+    }
+
+    #[test]
+    fn drive_fixture_uses_the_user_scope_bucket_and_key() {
+        let bucket = sample_drive_bucket();
+        assert_eq!(bucket, format!("user-{SAMPLE_USER_ID}"));
+        assert_eq!(
+            sample_drive_key("sample-receipt.png"),
+            format!("users/{SAMPLE_USER_ID}/vision/sample-receipt.png")
+        );
+        assert!(!bucket.ends_with(".gborg"));
+        assert!(!sample_drive_key("sample-receipt.png").contains("sample.gbai"));
     }
 
     #[test]
