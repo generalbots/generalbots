@@ -91,8 +91,9 @@ pub fn resolve_branch_context(
 }
 
 /// Seeds the deterministic fixture into the dedicated sample branch when that
-/// branch exists. Safe to call on reads: a pre-seeded sample tenant returns
-/// immediately and real tenants are untouched.
+/// branch exists. Safe to call on reads: every insert is deterministic and
+/// conflict-safe, so a complete fixture is also repaired after an interrupted
+/// or partial seed. Real tenants are untouched.
 pub fn ensure_sample_fixture(
     conn: &mut diesel::PgConnection,
 ) -> Result<(), diesel::result::Error> {
@@ -102,15 +103,6 @@ pub fn ensure_sample_fixture(
         SAMPLE_BRANCH_ID,
     )?;
     if branch_exists == 0 {
-        return Ok(());
-    }
-    let marker = sample_row_id(SAMPLE_BRANCH_ID, "attendant", "active-billing");
-    let already_seeded = scalar_count(
-        conn,
-        "SELECT COUNT(*)::BIGINT AS count FROM attendant_sessions WHERE id = $1",
-        marker,
-    )?;
-    if already_seeded > 0 {
         return Ok(());
     }
     let Some((org_id, bot_id)) = resolve_branch_context(conn, SAMPLE_BRANCH_ID)? else {

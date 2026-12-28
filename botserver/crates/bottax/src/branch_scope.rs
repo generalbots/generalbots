@@ -13,6 +13,8 @@ use axum::http::{HeaderMap, StatusCode};
 use botcore::shared::tenant;
 use uuid::Uuid;
 
+use crate::db;
+
 const DENIED: &str = "missing tenant claims: sign in again";
 
 /// Resolves the caller's branch from verified claims only.
@@ -20,8 +22,31 @@ pub(crate) fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, S
     // `sub` is mandatory in a verified SaaS JWT. Its presence proves the
     // token passed signature/expiry verification, so a forged or anonymous
     // caller can never reach the global-scope fallback below.
-    let verified = tenant::user_id_from_claims(headers).is_some();
-    branch_for_verified_claims(verified, tenant::branch_from_claims(headers))
+    if tenant::user_id_from_claims(headers).is_some() {
+        return branch_for_verified_claims(true, tenant::branch_from_claims(headers));
+    }
+
+    if tenant::email_from_request(headers).is_none() {
+        return Err((StatusCode::UNAUTHORIZED, DENIED.to_string()));
+    }
+
+    // The suite login may intentionally use an opaque, server-cached session
+    // instead of a JWT. Resolve its organization to the first active branch
+    // through the trusted session cache; never accept a client branch header.
+    let pool = db::pool().map_err(|error| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Tax database pool unavailable: {error:?}"),
+        )
+    })?;
+    let mut conn = pool.get().map_err(|error| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Tax database connection unavailable: {error}"),
+        )
+    })?;
+    tenant::branch_from_request(headers, &mut conn)
+        .ok_or_else(|| (StatusCode::UNAUTHORIZED, DENIED.to_string()))
 }
 
 /// Pure decision helper: keeps the accept/reject boundary testable offline

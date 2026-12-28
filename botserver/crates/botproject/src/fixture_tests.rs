@@ -24,6 +24,9 @@ fn fixture_builder_is_deterministic_and_rejects_nil_scope() {
             assert!(left.tasks.iter().any(|task| task.is_milestone));
             assert!(left.tasks.iter().any(|task| !task.dependencies.is_empty()));
             assert_eq!(left.project.name, DEMO_FIXTURE_NAME);
+            assert_eq!(left.project.baselines.len(), 1);
+            assert_eq!(left.project.baselines[0].revisions[0].tasks.len(), 4);
+            assert_eq!(left.project.baselines[0].revisions[0].assignments.len(), 3);
         }
         (left, right) => {
             assert!(left.is_ok(), "first fixture build failed");
@@ -48,6 +51,7 @@ async fn seed_demo_fixture_is_idempotent_and_tenant_branch_scoped() -> Result<()
     assert_eq!(first.tasks.len(), 4);
     assert_eq!(first.resources.len(), 2);
     assert_eq!(first.assignments.len(), 3);
+    assert_eq!(first.project.baselines.len(), 1);
 
     let second = service
         .seed_demo_fixture(org, branch, owner)

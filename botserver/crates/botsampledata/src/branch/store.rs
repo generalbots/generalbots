@@ -101,7 +101,10 @@ fn row_hash(conn: &mut PgConnection, table: &str, row_id: Uuid) -> Result<Option
     if !table_exists(conn, table) {
         return Ok(None);
     }
-    let sql = format!("SELECT md5(to_jsonb(t)::text) AS hash FROM {table} t WHERE id = $1");
+    let key_column = if table == "project_snapshots" { "org_id" } else { "id" };
+    let sql = format!(
+        "SELECT md5(to_jsonb(t)::text) AS hash FROM {table} t WHERE {key_column} = $1"
+    );
     let row: Option<HashRow> = sql_query(sql)
         .bind::<SqlUuid, _>(row_id)
         .get_result(conn)
@@ -115,7 +118,8 @@ fn delete_row(conn: &mut PgConnection, table: &str, row_id: Uuid) -> Result<usiz
     if !table_exists(conn, table) {
         return Ok(0);
     }
-    let sql = format!("DELETE FROM {table} WHERE id = $1");
+    let key_column = if table == "project_snapshots" { "org_id" } else { "id" };
+    let sql = format!("DELETE FROM {table} WHERE {key_column} = $1");
     sql_query(sql)
         .bind::<SqlUuid, _>(row_id)
         .execute(conn)

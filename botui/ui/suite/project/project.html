@@ -25,13 +25,12 @@
                 <button
                     class="btn-icon"
                     id="new-project-btn"
+                    type="button"
                     title="New Project"
                     data-i18n-title="deploy-new-project"
                     aria-label="New Project"
                     data-i18n-aria-label="deploy-new-project"
-                    hx-get="/api/ui/project/new"
-                    hx-target="#project-modal"
-                    hx-swap="innerHTML"
+                    onclick="openNewProjectForm()"
                 >
                     <span>+</span>
                 </button>
@@ -525,9 +524,8 @@
             <div class="project-empty-actions">
                 <button
                     class="btn-primary"
-                    hx-get="/api/ui/project/new"
-                    hx-target="#project-modal"
-                    hx-swap="innerHTML"
+                    type="button"
+                    onclick="openNewProjectForm()"
                 >
                     <span>+</span> <span data-i18n="project-form-create">Create Project</span>
                 </button>

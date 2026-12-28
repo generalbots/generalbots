@@ -199,18 +199,9 @@ pub(super) fn seed_tax(
     scope: &PackScope,
     run: Uuid,
 ) -> Result<usize, String> {
-    let id = row_id(scope.branch_id, "tax", "calculation");
-    sql_query(
-        "INSERT INTO tax_calculations \
-         (id, branch_id, service_name, service_value, total_taxes, effective_rate, rate_source, \
-          created_at) \
-         VALUES ($1, $2, 'Sample consulting service', 1000.00, 136.33, 0.1363, 'sample', NOW()) \
-         ON CONFLICT (id) DO NOTHING",
-    )
-    .bind::<SqlUuid, _>(id)
-    .bind::<SqlUuid, _>(scope.branch_id)
-    .execute(conn)
-    .map_err(|error| format!("tax calculation: {error}"))?;
-    record(conn, run, scope.branch_id, "tax", "tax_calculations", id)?;
-    Ok(1)
+    let inserted = crate::tax_fixture::seed_tax_rows(conn, scope.branch_id)?;
+    for (table, id) in crate::tax_fixture::fixture_objects(scope.branch_id) {
+        record(conn, run, scope.branch_id, "tax", table, id)?;
+    }
+    Ok(inserted)
 }

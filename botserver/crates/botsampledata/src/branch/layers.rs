@@ -76,7 +76,19 @@ const BILLING_TABLES: &[&str] = &[
     "billing_quote_items",
 ];
 const CANVAS_TABLES: &[&str] = &["canvases", "canvas_elements"];
-const PROJECT_TABLES: &[&str] = &["projects", "project_tasks", "execution_plans"];
+const PROJECT_TABLES: &[&str] = &[
+    "projects",
+    "project_tasks",
+    "execution_plans",
+    "project_snapshots",
+];
+const TAX_TABLES: &[&str] = &[
+    "brazil_nfe",
+    "brazil_nfse",
+    "brazil_cte",
+    "brazil_sped",
+    "tax_calculations",
+];
 const MEDIA_TABLES: &[&str] = &[
     "player_playlists",
     "player_playlist_items",
@@ -143,7 +155,7 @@ pub const APP_LAYERS: &[AppClassification] = &[
     layer!("social", Blocked, "", &[], "social posts are outbound messages"),
     layer!("store", Blocked, "", &[], "checkout can charge a real payment"),
     layer!("tasks", Overlay, "tasks", &["tasks"], "sample task plus personal productivity overlay"),
-    layer!("tax", Common, "tax", &["tax_calculations"], "sample tax calculation"),
+    layer!("tax", Common, "tax", TAX_TABLES, "sample fiscal documents, SPED periods and calculation history"),
     layer!("templates", Blocked, "", &[], "templates are tenant-owned"),
     layer!("terminal", ClientFixture, "", &[], "terminal sessions are client state"),
     layer!(

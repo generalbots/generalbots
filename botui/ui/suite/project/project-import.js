@@ -1065,6 +1065,22 @@ async function exportProject(format) {
     }
 }
 
+async function openNewProjectForm() {
+    const modal = document.getElementById('project-modal');
+    if (!modal) return;
+    try {
+        const response = await fetch('/api/ui/project/new', { credentials: 'same-origin' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        modal.innerHTML = await response.text();
+    } catch (error) {
+        projectAlert(projectT(
+            'project-create-form-failed',
+            'Could not open the project form: ' + (error.message || String(error)),
+            { error: error.message || String(error) }
+        ));
+    }
+}
+
 function showNewTaskForm() {
     if (!currentProjectId) return;
     if (typeof projectIsLoaded === 'function' && !projectIsLoaded()) {

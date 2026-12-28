@@ -251,3 +251,17 @@ fn two_user_uat_fixture_writers_are_branch_scoped_and_idempotent() {
         "chat remains a client fixture, not seeded conversation rows"
     );
 }
+
+#[test]
+fn project_pack_writes_the_typed_durable_snapshot_fixture() {
+    let layers = include_str!("layers.rs");
+    let work = include_str!("common/work.rs");
+    let store = include_str!("store.rs");
+    assert!(layers.contains("\"project_snapshots\""));
+    assert!(work.contains("botproject::fixture::build_demo_fixture"));
+    assert!(work.contains("fixture.project.revision = 1"));
+    assert!(work.contains("INSERT INTO project_snapshots"));
+    assert!(work.contains("ON CONFLICT (org_id) DO NOTHING"));
+    assert!(work.contains("record(\n            conn,\n            run,\n            branch,\n            \"projects\",\n            \"project_snapshots\""));
+    assert!(store.contains("table == \"project_snapshots\""));
+}

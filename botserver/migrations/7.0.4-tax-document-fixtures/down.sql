@@ -1,0 +1,4 @@
+DROP TABLE IF EXISTS brazil_sped;
+DROP TABLE IF EXISTS brazil_cte;
+DROP TABLE IF EXISTS brazil_nfse;
+DROP TABLE IF EXISTS brazil_nfe;

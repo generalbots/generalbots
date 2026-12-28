@@ -112,40 +112,8 @@ pub(super) fn seed_hr(conn: &mut diesel::PgConnection, _s: &Scopes) -> Result<()
     }
     Ok(())
 }
-pub(super) fn seed_tax(conn: &mut diesel::PgConnection, _s: &Scopes) -> Result<(), String> {
-    if table_exists(conn, "brazil_nfe") {
-        let n = count(
-            conn,
-            "SELECT count(*) AS n FROM brazil_nfe WHERE number = 'NFe-2026-0001'",
-            &[],
-        )?;
-        if n == 0 {
-            sql_query(
-                "INSERT INTO brazil_nfe (id, number, series, emitter_cnpj, recipient_cnpj, total, status, created_at)
-                 VALUES ($1, 'NFe-2026-0001', '1', '00000000000191', '00000000000283', 1250.00, 'authorized', NOW() - INTERVAL '5 days')",
-            )
-            .bind::<SqlUuid, _>(Uuid::new_v4())
-            .execute(conn)
-            .map_err(|e| e.to_string())?;
-        }
-    }
-    if table_exists(conn, "brazil_nfse") {
-        let n2 = count(
-            conn,
-            "SELECT count(*) AS n FROM brazil_nfse WHERE number = 'NFS-e-2026-001'",
-            &[],
-        )?;
-        if n2 == 0 {
-            sql_query(
-                "INSERT INTO brazil_nfse (id, number, service_code, provider_cnpj, total, status, created_at)
-                 VALUES ($1, 'NFS-e-2026-001', '0101', '00000000000191', 480.00, 'issued', NOW() - INTERVAL '3 days')",
-            )
-            .bind::<SqlUuid, _>(Uuid::new_v4())
-            .execute(conn)
-            .map_err(|e| e.to_string())?;
-        }
-    }
-    Ok(())
+pub(super) fn seed_tax(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
+    crate::tax_fixture::seed_tax_rows(conn, s.branch_id).map(|_| ())
 }
 pub(super) fn seed_kyc(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
     // identity_kyc_workflows has a NOT NULL profile_id FK -> identity_profiles.
