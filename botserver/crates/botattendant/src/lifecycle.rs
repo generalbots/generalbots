@@ -39,6 +39,14 @@ pub fn handle_seconds(assigned_at: Option<DateTime<Utc>>, now: DateTime<Utc>) ->
     assigned_at.map(|assigned| (now - assigned).num_seconds().clamp(0, i32::MAX as i64) as i32)
 }
 
+/// Whether a wrap-up request contains the date required by a follow-up.
+pub fn follow_up_has_required_date(
+    follow_up_required: bool,
+    follow_up_date: Option<chrono::NaiveDate>,
+) -> bool {
+    !follow_up_required || follow_up_date.is_some()
+}
+
 /// Lifecycle status of a session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SessionStatus {

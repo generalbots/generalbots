@@ -267,6 +267,12 @@ pub async fn end_session(
         ),
         None => None,
     };
+    if !crate::lifecycle::follow_up_has_required_date(follow_up_required, follow_up_date) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "A follow-up date is required when follow-up is enabled".to_string(),
+        ));
+    }
 
     let handle_time = crate::lifecycle::handle_seconds(session.assigned_at, now);
     diesel::update(

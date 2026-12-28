@@ -45,6 +45,14 @@ fn the_handle_timer_is_only_defined_after_assignment() {
 }
 
 #[test]
+fn a_required_follow_up_must_have_a_date() {
+    let date = chrono::NaiveDate::from_ymd_opt(2027, 1, 15);
+    assert!(follow_up_has_required_date(false, None));
+    assert!(follow_up_has_required_date(true, date));
+    assert!(!follow_up_has_required_date(true, None));
+}
+
+#[test]
 fn session_statuses_round_trip_through_the_wire_format() {
     for (wire, status) in [
         ("waiting", SessionStatus::Waiting),
