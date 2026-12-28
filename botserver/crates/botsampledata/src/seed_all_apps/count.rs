@@ -80,6 +80,7 @@ pub fn seed(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
         ("database", seed_database),
         ("sales", seed_sales),
         ("hr", seed_hr),
+        ("timeclock", seed_timeclock),
         ("tax", seed_tax),
         ("kyc", seed_kyc),
         ("fraud", seed_fraud),

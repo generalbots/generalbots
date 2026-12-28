@@ -560,9 +560,9 @@ routes = ["/api/tickets", "/api/tickets/canned", "/api/tickets/categories"]
 [app.timeclock]
 qa_owner = "office"
 qa_decision = "decided"
-qa_fixture = "pending"
-qa_issue = 4163
-qa_fixture_issue = 4163
+qa_fixture = "available"
+qa_issue = 4782
+qa_fixture_issue = 4782
 routes = ["/api/timeclock", "/api/timeclock/clock", "/api/timeclock/forms/break-end"]
 
 [app.timer]

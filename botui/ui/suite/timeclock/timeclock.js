@@ -197,7 +197,20 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
                 manual.hidden = true;
                 manual.disabled = true;
             }
-            if (current) select.value = current;
+            // Pick a real employee when the placeholder is still selected. A
+            // fresh sample tenant should show the next valid punch without
+            // requiring an extra, unexplained selection step. Preserve an
+            // existing selection only when it is still present in the list.
+            var hasCurrent = false;
+            if (current) {
+                for (var optionIndex = 1; optionIndex < select.options.length; optionIndex++) {
+                    if (select.options[optionIndex].value === current) {
+                        hasCurrent = true;
+                        break;
+                    }
+                }
+            }
+            select.value = hasCurrent ? current : select.options[1].value;
             setStatus("", false, statusId);
             return true;
         } catch (err) {
@@ -220,7 +233,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
         var content = document.getElementById("tc-content");
         var tab = currentTabTrigger();
         if (tab && tab.getAttribute("data-tab-trigger") !== "dashboard") return;
-        if (!employee || !content || content.querySelector(".tc-dashboard")) return;
+        if (!employee || !content) return;
+        // The dashboard fragment replaces only the panel contents, so retain
+        // the employee key on the panel itself. This lets a second employee
+        // selection reload the dashboard while avoiding duplicate requests
+        // for the same employee during the punch-change event.
+        if (content.getAttribute("data-timeclock-employee") === employee && content.querySelector(".tc-dashboard")) return;
+        content.setAttribute("data-timeclock-employee", employee);
         if (window.htmx && typeof window.htmx.ajax === "function") {
             window.htmx.ajax("GET", "/suite/timeclock/fragments/dashboard", {
                 target: "#tc-content",

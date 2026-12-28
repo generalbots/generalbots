@@ -31,6 +31,9 @@ botproducts = { workspace = true }
 # Project's typed fixture is the source of truth for the durable Project
 # snapshot seeded by the branch sample pack.
 botproject = { workspace = true }
+# The Time Clock fixture is owned by bottimeclock; keep sample-data seeding
+# on the app's typed, deterministic contract instead of duplicating SQL here.
+bottimeclock = { workspace = true }
 
 [dev-dependencies]
 # Offline proof that the pack's AutoTask programs are loadable (#3229): the

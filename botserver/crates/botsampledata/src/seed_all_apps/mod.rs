@@ -27,6 +27,8 @@ pub(crate) use uuid::Uuid;
 
 mod count;
 mod seed_sales;
+mod seed_timeclock;
 
 pub use count::*;
 use seed_sales::*;
+use seed_timeclock::*;
