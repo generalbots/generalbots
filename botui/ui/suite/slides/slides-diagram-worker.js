@@ -183,7 +183,7 @@
     } else if (message.type === "gb-diagram-cancel") {
       if (validRequestId(message.requestId)) cancelled[message.requestId] = true;
     } else {
-      postError(message.requestId, "malformed-encoding", message.revision);
+      postError(message.requestId, "malformed-type", message.revision);
     }
   };
 })(typeof self !== "undefined" ? self : this);

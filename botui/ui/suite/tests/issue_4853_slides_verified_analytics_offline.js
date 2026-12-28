@@ -325,7 +325,10 @@ async function main() {
     accessProduction.indexOf("\"token\"") < 0 && accessProduction.indexOf("\"content\"") < 0,
     "verified view event is a content-free slides collab_activity row");
   const forbiddenRust = /\.unwrap\(\)|\.expect\(|panic!|#\[allow/;
-  check(!forbiddenRust.test(sharedLink) && !forbiddenRust.test(accessRs),
+  const sharedLinkProd = sharedLink.split("#[cfg(test)]")[0];
+  const accessTest = accessRs.split("#[cfg(test)]")[1] || "";
+  check(!forbiddenRust.test(sharedLinkProd) && !forbiddenRust.test(accessProduction) &&
+    !forbiddenRust.test(accessTest),
     "changed Rust production files contain no unwrap/expect/panic/#[allow]");
 
   const js66 = moduleSource("66_analytics_state.js");

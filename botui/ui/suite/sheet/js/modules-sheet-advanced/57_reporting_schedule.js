@@ -53,7 +53,7 @@
     if (FREQUENCIES.indexOf(p.frequency) < 0) {
       errors.push({ key: "sheet-rpt-policy-frequency-invalid", fallback: "Choose daily, weekly or monthly." });
     }
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(p.timeOfDay || ""))) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(p.timeOfDay || "09:00"))) {
       errors.push({ key: "sheet-rpt-policy-time-invalid", fallback: "Enter a valid local time (HH:MM)." });
     }
     var list = recipients(p.recipientList);
@@ -230,7 +230,7 @@
       frequency: fields.frequency,
       dayOfWeek: Number(fields.dayOfWeek),
       dayOfMonth: Number(fields.dayOfMonth),
-      timeOfDay: String(fields.timeOfDay || "09:00"),
+      timeOfDay: String(fields.timeOfDay || "09:00").trim() || "09:00",
       recipientList: recipients(fields.recipientList).join(", "),
       enabled: Boolean(fields.enabled),
       ownerId: String(fields.ownerId || "").trim().slice(0, 120),

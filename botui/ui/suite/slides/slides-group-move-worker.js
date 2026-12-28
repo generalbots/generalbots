@@ -34,6 +34,7 @@
     return autoInit.then(function () { return undefined; });
   }
   var cancelled = Object.create(null);
+  var wasmReady = false;
 
   function post(message) {
     if (typeof scope.postMessage === "function") scope.postMessage(message);
@@ -181,11 +182,13 @@
         });
       }).catch(function (error) { postError(message.requestId, errorCode(error), null); });
     } else if (message.type === "gb-group-move-translate") {
-      ensureWasm().then(function () { handleTranslate(message); }, function () { handleTranslate(message); });
+      if (wasmContext) { handleTranslate(message); return; }
+      if (wasmReady) { handleTranslate(message); return; }
+      ensureWasm().then(function () { wasmReady = true; handleTranslate(message); }, function () { wasmReady = true; handleTranslate(message); });
     } else if (message.type === "gb-group-move-cancel") {
       if (validRequestId(message.requestId)) cancelled[message.requestId] = true;
     } else {
-      postError(message.requestId, "malformed-encoding", message.revision);
+      postError(message.requestId, "malformed-type", message.revision);
     }
   };
 })(typeof self !== "undefined" ? self : this);
