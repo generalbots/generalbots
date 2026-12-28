@@ -3,11 +3,12 @@
 (function () {
   if (window.GBWeather) return;
 
-  const CACHE_KEY = "gb-weather-cache";
-  const CITY_KEY = "gb-weather-city";
-  const PLACES_KEY = "gb-weather-places";
-  const UNITS_KEY = "gb-weather-units";
   const LOCATION = window.GBWeatherLocation || {};
+  const suffix = fixtureRequested() ? "-fixture" : "";
+  const CACHE_KEY = "gb-weather-cache" + suffix;
+  const CITY_KEY = "gb-weather-city" + suffix;
+  const PLACES_KEY = "gb-weather-places" + suffix;
+  const UNITS_KEY = "gb-weather-units";
   const FIXTURE_FORECAST_URL = "/suite/weather/fixtures/sample-forecast.json";
   const FORECAST_DAYS = 7;
 
@@ -152,7 +153,7 @@
     } catch (e) {
       debugLog("could not store the chosen city", e);
     }
-    persistCityToProfile(safeStr(city));
+    if (!fixtureRequested()) persistCityToProfile(safeStr(city));
   }
 
   function cityFromProfileHtml(html) {
@@ -329,7 +330,8 @@
       request.lon = Number(options.coords.lon);
     }
     return fetchForecastProxy(request)
-      .catch(function () {
+      .catch(function (error) {
+        if (fixtureRequested()) throw error;
         // Several places can share a name; ask for five and let the user pick
         // instead of guessing one and leaving cached figures under it (#3548).
         return geocodeCity(label)
@@ -468,7 +470,10 @@
     if (cityLabel) request.city = cityLabel;
     GBWeatherRender.setStatus(t("weather-locating", "Locating…"), null, false);
     fetchForecastProxy(request)
-      .catch(function () { return fetchForecast(lat, lon, label); })
+      .catch(function (error) {
+        if (fixtureRequested()) throw error;
+        return fetchForecast(lat, lon, label);
+      })
       .then(function (data) {
         if (generation !== discoverGeneration) return;
         GBWeatherRender.clearStatus();
@@ -510,11 +515,8 @@
 
   function useMyLocation() {
     if (!document.getElementById("weatherCurrent")) return;
+    if (fixtureRequested()) return useFixtureLocation();
     if (!navigator.geolocation) {
-      if (fixtureRequested()) {
-        useFixtureLocation();
-        return;
-      }
       GBWeatherRender.setStatus(t("weather-location-unavailable", "Location unavailable — {reason}.", {
         reason: t("weather-location-denied", "the browser denied or could not find your location"),
       }), useMyLocation, true);
@@ -526,10 +528,6 @@
     const fail = function (reason) {
       if (timer !== null) clearTimeout(timer);
       if (generation !== discoverGeneration) return;
-      if (fixtureRequested()) {
-        useFixtureLocation();
-        return;
-      }
       GBWeatherRender.setStatus(t("weather-location-unavailable", "Location unavailable — {reason}.", {
         reason: reason || t("weather-location-hint", "type a city name"),
       }), useMyLocation, true);

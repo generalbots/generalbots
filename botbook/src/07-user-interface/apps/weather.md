@@ -8,8 +8,8 @@ clipboard is unavailable, the app exposes a selectable manual-copy fallback.
 
 ## Sample data and scope
 
-The local sample tenant uses deterministic current, seven-day, hourly and
-geolocation fixtures. The fixture is selected only for local UAT, is safe to
-rerun, contains no real PII or secrets, and makes no outbound or paid-model
-call. Provider failures render an honest localized unavailable/stale state
-instead of silently presenting invented live weather.
+Open the desktop with `?fixture=1` for repeatable current, seven-day and
+hourly forecasts. **Use my location** then reads sample coordinates without
+requesting device location. Sample searches use separate browser storage
+for the city, saved places and forecast and leave the profile city unchanged.
+If both local sources fail, Weather shows an unavailable or stale state.
