@@ -36,6 +36,12 @@ def provision(run):
       VALUES ('{branch}', '{key}', '{org}', 'Local UAT', '{slug}') ON CONFLICT (id) DO NOTHING;
     CREATE TEMP TABLE fixtures (id uuid PRIMARY KEY, email text UNIQUE) ON COMMIT DROP;
     INSERT INTO fixtures VALUES ('{members[0][0]}','{members[0][1]}'), ('{members[1][0]}','{members[1][1]}');
+    -- Directory identities are not guaranteed to have local auth rows yet.
+    -- Seed the minimum local projection required by the membership foreign key;
+    -- passwordless Directory authentication remains the source of login truth.
+    INSERT INTO users (id, username, email, password_hash, is_active, is_admin, created_at, updated_at)
+      SELECT id, split_part(email, '@', 1), email, '', true, false, NOW(), NOW()
+      FROM fixtures ON CONFLICT (id) DO NOTHING;
     DO $$ BEGIN
       IF (SELECT count(*) FROM fixtures f JOIN users u USING(id,email) WHERE u.is_active) <> 2
          OR EXISTS (SELECT FROM user_organizations m JOIN fixtures f ON m.user_id=f.id WHERE m.org_id <> '{org}')

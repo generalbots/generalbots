@@ -164,6 +164,9 @@ for (const token of [
   '"uat-" + key.hex[:16]',
   'uuid.uuid5(key, "organization")',
   'uuid.uuid5(key, "branch")',
+  "INSERT INTO users (id, username, email, password_hash, is_active, is_admin, created_at, updated_at)",
+  "split_part(email, '@', 1)",
+  "FROM fixtures ON CONFLICT (id) DO NOTHING",
   "'member',true",
   "api_calls_per_day",
   "10000",
@@ -172,6 +175,9 @@ for (const token of [
 ]) {
   assert(provisioner.includes(token), `uat_workspace.py contract: ${token}`);
 }
+const usersInsert = provisioner.indexOf("INSERT INTO users (id, username, email, password_hash");
+const membershipInsert = provisioner.indexOf("INSERT INTO user_organizations");
+assert(usersInsert >= 0 && usersInsert < membershipInsert, "local users rows precede memberships");
 assert(exists("scripts/local-uat.sh"), "local UAT launcher present");
 assert(read("scripts/local-uat.sh").includes("--cdp"), "local UAT launcher exposes --cdp");
 assert(exists("scripts/uat_browser_step.py"), "local UAT browser step helper present");
