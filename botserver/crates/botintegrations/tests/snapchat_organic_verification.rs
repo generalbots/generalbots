@@ -66,10 +66,13 @@ fn snapchat_metadata_is_ads_only_and_matches_the_fixture(
     assert_eq!(SNAPCHAT_CAPABILITY.verified_at, "2026-12-27");
 
     let fixture = fixture()?;
-    assert_eq!(str_field(&fixture, "decision")?, "ads_only_organic_unsupported");
+    assert_eq!(str_field(&fixture, "decision")?, "ads_client_only_profile_api_allowlist_required");
     assert_eq!(str_field(&fixture, "display_name")?, SNAPCHAT_CAPABILITY.display_name);
     assert_eq!(str_field(&fixture, "verified_at")?, SNAPCHAT_CAPABILITY.verified_at);
-    for field in ["public_profiles", "spotlight", "stories", "destination_registered", "endpoint_documented"] {
+    assert!(bool_field(&fixture, "organic", "endpoint_documented")?);
+    assert!(bool_field(&fixture, "organic", "allowlist_required")?);
+    assert_eq!(fixture["organic"]["oauth_scope"], "snapchat-profile-api");
+    for field in ["public_profiles", "spotlight", "stories", "destination_registered"] {
         assert!(!bool_field(&fixture, "organic", field)?, "{field}");
     }
     assert!(bool_field(&fixture, "ads", "marketing_api")?);
@@ -121,7 +124,7 @@ fn snapchat_metadata_is_ads_only_and_matches_the_fixture(
         assert!(url.starts_with("https://"), "source must use https: {url}");
         assert_eq!(
             source.get("accessed").and_then(Value::as_str),
-            Some("2026-12-27")
+            Some(if url.contains("/Public-Profile-API/") { "2026-12-28" } else { "2026-12-27" })
         );
     }
     Ok(())
@@ -183,9 +186,11 @@ fn snapchat_has_no_organic_publishing_destination() -> Result<(), Box<dyn std::e
 #[test]
 fn snapchat_verification_doc_records_official_ads_only_evidence(
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let doc = read("botbook/src/07-user-interface/apps/integrations.md")?;
+    let doc = read("botbook/src/07-user-interface/apps/snapchat.md")?;
     for needle in [
-        "Snapchat — ads-only, organic publishing unsupported (verified 2026-12-27)",
+        "snapchat-profile-api",
+        "allowlist",
+        "2026-12-28",
         "https://developers.snap.com/api/marketing-api/",
         "https://forbusiness.snapchat.com/",
         "https://businesshelp.snapchat.com/",
@@ -196,10 +201,7 @@ fn snapchat_verification_doc_records_official_ads_only_evidence(
         "Public Profiles",
         "Spotlight",
         "Stories",
-        "no Snapchat row",
-        "no Snapchat seed",
-        "label it **Snapchat Ads**",
-        "Do not add a Snapchat organic seed",
+        "**Snapchat Ads**",
     ] {
         assert!(doc.contains(needle), "BotBook verification missing `{needle}`");
     }
