@@ -84,6 +84,13 @@ vm.runInNewContext(
   assert.match(copied[0], /Monday, December 14, 2026: 19°C–29°C/);
   assert.match(copied[0], /Sample data/);
   assert.equal(status.textContent, "Forecast summary copied.");
+  context.navigator.clipboard = { writeText() { return Promise.resolve(); } };
+  button.listeners.click();
+  await new Promise(resolve => setImmediate(resolve));
+  const manual = current.children.find(node => node.className === "weather-current-copy-manual");
+  assert.equal(manual.hidden, false);
+  assert.equal(manual.value, copied[0]);
+  assert.equal(status.textContent, "Copy the forecast summary manually.");
   for (const locale of ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"]) {
     const catalog = fs.readFileSync(`botlib/locales/${locale}/weather.ftl`, "utf8");
     for (const key of ["weather-copy-summary =", "weather-summary-copied =", "weather-summary-copy-manual ="]) {

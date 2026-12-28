@@ -146,7 +146,9 @@
     button.addEventListener("click", function () {
       var value = summary(d);
       var clipboard = typeof navigator !== "undefined" ? navigator.clipboard : null;
-      if (!clipboard || typeof clipboard.writeText !== "function") {
+      // WebIDL writeText requires one argument. Some embedded browsers expose
+      // a zero-argument stub that resolves without copying anything.
+      if (!clipboard || typeof clipboard.writeText !== "function" || clipboard.writeText.length === 0) {
         manual.value = value;
         manual.hidden = false;
         manual.focus();

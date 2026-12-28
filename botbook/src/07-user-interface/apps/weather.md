@@ -4,7 +4,8 @@ Weather shows current conditions and a seven-day forecast for a searched city
 or the browser's location. Each daily row can be expanded for hourly
 temperature, precipitation probability and wind readings. The current forecast
 and a selected hourly reading can be copied as a localized summary; when the
-clipboard is unavailable, the app exposes a selectable manual-copy fallback.
+clipboard is unavailable or exposes a zero-argument stub, the app selects the
+summary in a text box for manual copying.
 
 ## Sample data and scope
 

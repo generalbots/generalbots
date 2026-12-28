@@ -170,6 +170,7 @@
         ...(data.fixture ? [t("weather-fixture-notice", "Sample data — not a live forecast.")] : []),
       ].join(" · ");
       try {
+        if (navigator.clipboard.writeText.length === 0) throw new Error("Clipboard stub");
         await navigator.clipboard.writeText(value);
         status.textContent = t("weather-hourly-copied", "Forecast summary copied.");
       } catch (error) {
