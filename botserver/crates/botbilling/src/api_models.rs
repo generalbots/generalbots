@@ -257,6 +257,8 @@ pub struct ReversePaymentRequest {
 
 #[derive(Debug, Deserialize)]
 pub struct CreateQuoteRequest {
+    #[serde(default)]
+    pub action: Option<String>,
     pub customer_name: Option<String>,
     pub customer_email: Option<String>,
     pub customer_address: Option<String>,

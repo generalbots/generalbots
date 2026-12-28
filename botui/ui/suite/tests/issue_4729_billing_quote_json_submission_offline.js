@@ -21,6 +21,7 @@ assert.match(source, /fetch\('\/api\/billing\/quotes',\s*\{[\s\S]*method: 'POST'
 assert.match(source, /'Content-Type': 'application\/json'/);
 assert.match(source, /customer_id:\s*account\.value/);
 assert.match(source, /customer_name:\s*selected \? selected\.textContent\.trim\(\) : null/);
+assert.match(source, /action:\s*event\.submitter && event\.submitter\.value === 'send' \? 'send' : 'draft'/);
 assert.match(source, /items:\s*items/);
 assert.match(source, /target: '#quotes-table-body'/);
 assert.match(source, /id="quote-form-status"[^>]*role="status"[^>]*aria-live="polite"/);
@@ -39,5 +40,14 @@ for (const locale of ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "
     assert.match(catalog, new RegExp(`^${key}\\s*=`, "m"), `${locale} has ${key}`);
   }
 }
+
+const quoteApi = fs.readFileSync(
+  path.join(root, "botserver/crates/botbilling/src/api/record_payment.rs"),
+  "utf8"
+);
+assert.match(quoteApi, /let action = req\.action\.as_deref\(\)\.unwrap_or\("draft"\);/);
+assert.match(quoteApi, /action must be draft or send/);
+assert.match(quoteApi, /let status = if action == "send" \{ "sent" \} else \{ "draft" \};/);
+assert.match(quoteApi, /sent_at: \(action == "send"\)\.then_some\(now\)/);
 
 console.log("issue 4729 Billing quote JSON submission offline: PASS");

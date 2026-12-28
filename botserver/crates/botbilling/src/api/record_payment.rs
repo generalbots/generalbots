@@ -257,6 +257,15 @@ pub async fn create_quote(
     let now = Utc::now();
     let quote_number = generate_quote_number(&mut conn, branch_id);
 
+    let action = req.action.as_deref().unwrap_or("draft");
+    if !matches!(action, "draft" | "send") {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "action must be draft or send".to_string(),
+        ));
+    }
+    let status = if action == "send" { "sent" } else { "draft" };
+
     let issue_date = req
         .issue_date
         .and_then(|d| NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok())
@@ -308,7 +317,7 @@ pub async fn create_quote(
         customer_email: req.customer_email.clone(),
         total: totals.total.clone(),
         currency: calculated.currency.clone(),
-        status: "draft".to_string(),
+        status: status.to_string(),
         valid_until,
         notes: req.notes.clone(),
         created_at: now,
@@ -325,7 +334,7 @@ pub async fn create_quote(
         accepted_at: None,
         rejected_at: None,
         converted_invoice_id: None,
-        sent_at: None,
+        sent_at: (action == "send").then_some(now),
     };
 
     diesel::insert_into(billing_quotes::table)

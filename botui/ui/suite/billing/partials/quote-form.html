@@ -380,6 +380,7 @@
             const payload = {
                 customer_id: account.value,
                 customer_name: selected ? selected.textContent.trim() : null,
+                action: event.submitter && event.submitter.value === 'send' ? 'send' : 'draft',
                 issue_date: document.getElementById('quote-date').value || null,
                 valid_until: document.getElementById('quote-valid-until').value || null,
                 currency: document.getElementById('quote-currency').value,

@@ -414,3 +414,11 @@ fn report_json_is_honest_when_empty_and_exposes_balanced_currency_totals() {
         Some(2)
     );
 }
+
+#[test]
+fn runtime_schema_setup_is_serialized_for_concurrent_summary_and_queue_loads() {
+    let source = include_str!("records.rs");
+    assert!(source.contains("conn.transaction(|conn|"));
+    assert!(source.contains("pg_advisory_xact_lock(hashtext($1))"));
+    assert!(source.contains("botbilling.reconciliation.schema"));
+}

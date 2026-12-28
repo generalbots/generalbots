@@ -156,7 +156,17 @@ pub(crate) const EVENT_COLS: &str = "id, org_id, branch_id, processor, environme
     created_at, updated_at";
 
 pub(crate) fn ensure_schema(conn: &mut PgConnection) -> Result<(), diesel::result::Error> {
-    for statement in [
+    // Summary and queue are loaded independently by the billing page and can
+    // initialize the runtime tables at the same time on a fresh tenant.  Keep
+    // the CREATE TABLE IF NOT EXISTS sequence in one transaction: PostgreSQL
+    // can otherwise race while registering the same relation type and return
+    // pg_type_typname_nsp_index, which surfaced as a summary-only HTTP 500.
+    conn.transaction(|conn| {
+        diesel::sql_query("SELECT pg_advisory_xact_lock(hashtext($1))")
+            .bind::<diesel::sql_types::Text, _>("botbilling.reconciliation.schema")
+            .execute(conn)?;
+
+        for statement in [
         "CREATE TABLE IF NOT EXISTS billing_reconciliation_events (
             id UUID PRIMARY KEY,
             org_id UUID NOT NULL,
@@ -230,9 +240,10 @@ pub(crate) fn ensure_schema(conn: &mut PgConnection) -> Result<(), diesel::resul
         "CREATE UNIQUE INDEX IF NOT EXISTS uq_billing_reconciliation_audit_idem
             ON billing_reconciliation_audit (branch_id, idempotency_key)
             WHERE idempotency_key IS NOT NULL",
-    ] {
-        diesel::sql_query(statement).execute(conn)?;
-    }
-    Ok(())
+        ] {
+            diesel::sql_query(statement).execute(conn)?;
+        }
+        Ok(())
+    })
 }
 
