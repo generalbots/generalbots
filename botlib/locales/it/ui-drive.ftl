@@ -258,6 +258,7 @@ drive-format-fact-vertices = Vertici
 drive-format-fact-subject = Oggetto
 drive-format-fact-from = Da
 drive-format-fact-date = Data
+drive-format-fact-modified = Modificato
 
 # #4740 — Drive MVP fixture, archive preview/compression and localized states
 drive-add-starred = Aggiungi ai preferiti

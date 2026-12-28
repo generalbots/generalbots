@@ -260,6 +260,7 @@
     }
     push("size", formatBytes(metadata.file && metadata.file.size));
     if (metadata.file && metadata.file.sha256) push("sha256", metadata.file.sha256);
+    if (metadata.file && metadata.file.modified) push("modified", metadata.file.modified);
     if (metadata.detection) {
       push("detection", metadata.detection.method + " / " + metadata.detection.confidence);
       push("confidence", metadata.detection.confidence);

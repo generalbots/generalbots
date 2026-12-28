@@ -258,6 +258,7 @@ drive-format-fact-vertices = 頂点
 drive-format-fact-subject = 件名
 drive-format-fact-from = 差出人
 drive-format-fact-date = 日付
+drive-format-fact-modified = 更新日時
 
 # #4740 — Drive MVP fixture, archive preview/compression and localized states
 drive-add-starred = スターに追加

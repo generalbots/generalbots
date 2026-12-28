@@ -34,14 +34,17 @@ const FRAME_OPTIONS: &str = "SAMEORIGIN";
 
 /// Builds the browser-facing profile consumed by the shared header layer.
 ///
-/// The shared permissions policy is kept as-is: it already disables
-/// geolocation and deliberately delegates camera/microphone to `(self)` for
-/// chat voice, camera capture and Meet (`getUserMedia` in
-/// `suite/chat/modules/76_voice.js`, `77_camera.js` and `suite/meet/`).
-/// Overriding those two to `()` as the literal #2376 text suggests would
-/// silently kill the browser prompts (#1691 follow-up).
+/// The shared permissions policy deliberately delegates the browser features
+/// used by the suite to `(self)`: Weather needs geolocation, while chat voice,
+/// camera capture and Meet use `getUserMedia` (`suite/chat/modules/76_voice.js`,
+/// `77_camera.js` and `suite/meet/`). Other sensors remain disabled.
 pub fn ui_security_headers_config() -> SecurityHeadersConfig {
-    SecurityHeadersConfig::from_env().with_frame_options(FRAME_OPTIONS)
+    SecurityHeadersConfig::from_env()
+        .with_frame_options(FRAME_OPTIONS)
+        .with_permissions_policy(
+            "accelerometer=(), camera=(self), geolocation=(self), gyroscope=(), \
+             magnetometer=(), microphone=(self), payment=(), usb=()",
+        )
 }
 
 /// Rewrites the shared layer's output after the response has been produced, so
@@ -142,7 +145,7 @@ mod tests {
         assert_eq!(config.x_frame_options.as_deref(), Some(FRAME_OPTIONS));
         assert!(config.content_security_policy.is_some());
         let policy = config.permissions_policy.as_deref().unwrap_or_default();
-        assert!(policy.contains("geolocation=()"));
+        assert!(policy.contains("geolocation=(self)"));
         assert!(policy.contains("camera=(self)"));
         assert!(policy.contains("microphone=(self)"));
     }

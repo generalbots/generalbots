@@ -27,6 +27,11 @@ function gbChatWelcomeMatches(data, expected) {
 }
 window.gbChatWelcomeMatches = gbChatWelcomeMatches;
 
+function gbChatFrameMatchesSession(data, sessionId) {
+  return !data || !data.session_id || String(data.session_id) === String(sessionId);
+}
+window.gbChatFrameMatchesSession = gbChatFrameMatchesSession;
+
 function parseThemeEventContent(c) {
   if (typeof c !== "string" || c.trim().charAt(0) !== "{") return null;
   try { var o = JSON.parse(c); return o && o.event === "change_theme" ? o : null; } catch (e) { return null; }
@@ -130,6 +135,8 @@ function dialChatSocket(seq) {
       var data = JSON.parse(event.data);
       if (ChatState.pendingSocket === ws && data.type !== "connected") return;
       ChatState.lastFrameAt = Date.now();
+
+      if (!gbChatFrameMatchesSession(data, requested.session)) return;
 
       if (data.type === "message_received") {
         var pending = ChatState.pendingSend;

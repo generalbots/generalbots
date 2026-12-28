@@ -163,6 +163,14 @@ test("image, PDF and text metadata extractors are bounded and explicit", () => {
   eq(R.extractMetadata(new Uint8Array(0), "empty.bin").status_code, "metadata-empty");
 });
 
+test("generic metadata facts retain the file modified timestamp", () => {
+  const metadata = R.extractMetadata(new TextEncoder().encode("hello"), "notes.txt", {
+    modified: "2026-12-28T09:00:00Z"
+  });
+  const modified = R.keyFacts(metadata).find(fact => fact.key === "modified");
+  eq(modified && modified.value, "2026-12-28T09:00:00Z");
+});
+
 test("metadata card renders from registry for 7z, tar.gz, zip listing, text and unknown formats", async () => {
   const h = loadPreviewHarness();
   const { body, registry } = h;
@@ -245,10 +253,14 @@ test("metadata card renders from registry for 7z, tar.gz, zip listing, text and 
     { name: "xl/worksheets/sheet1.xml", body: "<worksheet/>" }
   ]), "budget.xlsx");
   h.showOfficePreviewModal("budget.xlsx", "<table><tr><td>42</td></tr></table>", {
-    path: "budget.xlsx", bucket: "main.gbai", metadata: officeMeta
+    path: "budget.xlsx", bucket: "main.gbai", metadata: Object.assign(officeMeta, {
+      file: Object.assign({}, officeMeta.file, { modified: "2026-12-28T09:00:00Z" })
+    })
   });
   eq(h.all(body, el => el.getAttribute("data-format-metadata") === "1").length, 1, "office modal metadata panel");
   eq(h.all(body, el => /gb-preview-office/.test(el.className)).length, 1);
+  eq(h.all(body, el => el.getAttribute("data-fact-key") === "modified").length, 1,
+    "office metadata card renders the modified timestamp fact");
   h.closeModal();
 });
 
@@ -280,7 +292,8 @@ test("new Drive locale keys exist in every product locale", () => {
     "drive-format-spoofed", "drive-format-encrypted-detail", "drive-format-truncated",
     "drive-format-corrupt", "drive-format-uncatalogued-title", "drive-format-archive-contents",
     "drive-format-status-encrypted", "drive-format-category-archive",
-    "drive-format-fact-entry-count", "drive-format-fact-sha256", "drive-preview-reading-metadata"
+    "drive-format-fact-entry-count", "drive-format-fact-sha256", "drive-format-fact-modified",
+    "drive-preview-reading-metadata"
   ];
   for (const locale of locales) {
     const text = fs.readFileSync(path.join(ROOT, "botlib", "locales", locale, "ui-drive.ftl"), "utf8");

@@ -58,8 +58,9 @@ fn issue_4404_shared_stage_weighting_is_pipeline_scoped() {
         "the category default pipeline is loaded with branch shadowing"
     );
     assert!(
-        matches(r"stage_probability_for\(", &deals) && matches(r"pipeline_id", &deals),
-        "the stage move still persists the shared stage probability"
+        matches(r"catalog\.probability_for\(&stage, pipeline_id\)", &deals)
+            && matches(r"pipeline_id", &deals),
+        "the stage move still persists the pipeline-scoped stage probability"
     );
 }
 

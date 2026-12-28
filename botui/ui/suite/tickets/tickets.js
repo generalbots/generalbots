@@ -214,14 +214,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
 
     window.assignTicket = function (ticketId) {
         GBModal.prompt(t("tickets-assign-prompt", "Assign to (email or name):"), function (assignee) {
-            if (!assignee) return;
+            var normalizedAssignee = String(assignee || "").trim();
+            if (!normalizedAssignee) return;
             fetch("/api/tickets/" + ticketId + "/assign", {
                 method: "PUT",
                 credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ assignee: assignee })
-            }).then(function(r) {
-                if (!r.ok) GBModal.alert(t("tickets-assign-failed", "Could not assign ticket. Use an existing user email."));
+                body: JSON.stringify({ assignee: normalizedAssignee })
+            }).then(requireSuccessfulTicketAction).then(function() {
                 htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
                 refreshTicketsList();
             })
@@ -264,7 +264,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
 
     window.deleteTicket = function (ticketId) {
         GBModal.confirm(t("tickets-delete-confirm", "Are you sure you want to delete this ticket?"), function () {
-            fetch("/api/tickets/" + ticketId, { method: "DELETE", credentials: "same-origin" }).then(function() {
+            fetch("/api/tickets/" + ticketId, { method: "DELETE", credentials: "same-origin" }).then(requireSuccessfulTicketAction).then(function() {
                 document.getElementById("ticket-detail").innerHTML =
                     '<div class="ticket-detail-empty"><p>' +
                     t("tickets-select-case", "Select a case to view details") + '</p></div>';
@@ -349,9 +349,18 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
                         category: data.suggested_category || "-",
                         priority: data.suggested_priority || "-"
                     }) + " — " + t("tickets-ai-unavailable", "No suggestion available.");
-                el.innerHTML = '<div class="ai-suggestion-result">'
-                    + '<strong>' + esc(t("tickets-ai-suggestion", "AI Suggestion")) + ':</strong><br>' + esc(suggestion)
-                    + '</div>';
+                var card = document.createElement("div");
+                card.className = "ai-suggestion-result";
+                var heading = document.createElement("strong");
+                heading.textContent = window.gbT
+                    ? window.gbT("tickets-ai-suggestion", "AI Suggestion")
+                    : t("tickets-ai-suggestion", "AI Suggestion");
+                var detail = document.createElement("span");
+                detail.textContent = String(suggestion);
+                card.appendChild(heading);
+                card.appendChild(document.createElement("br"));
+                card.appendChild(detail);
+                el.replaceChildren(card);
             }
         })
           .catch(function (fetchError) {

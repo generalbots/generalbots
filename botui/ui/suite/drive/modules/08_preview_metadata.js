@@ -71,7 +71,8 @@ var DRIVE_FORMAT_FACT_LABELS = {
   vertices: "Vertices",
   subject: "Subject",
   from: "From",
-  date: "Date"
+  date: "Date",
+  modified: "Modified"
 };
 
 function drivePreviewT(key, fallback) {

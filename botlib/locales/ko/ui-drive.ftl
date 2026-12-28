@@ -257,6 +257,7 @@ drive-format-fact-vertices = 정점
 drive-format-fact-subject = 제목
 drive-format-fact-from = 보낸 사람
 drive-format-fact-date = 날짜
+drive-format-fact-modified = 수정됨
 
 # #4740 — Drive MVP fixture, archive preview/compression and localized states
 drive-add-starred = 별표에 추가

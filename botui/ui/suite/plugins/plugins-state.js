@@ -79,6 +79,29 @@
             return items.map(function (item) { return '<span class="meta-item">' + esc(item.trim()) + '</span>'; }).join(' ');
         }
 
+        function invalidFunction() {
+            return t('plugins-invalid-functions',
+                'Functions must include valid names, methods, paths, and parameter lists.');
+        }
+
+        function validFunction(value) {
+            if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+            var name = typeof value.name === 'string' ? value.name.trim() : '';
+            var method = typeof value.method === 'string' ? value.method.trim().toUpperCase() : '';
+            var path = typeof value.path === 'string' ? value.path : '';
+            var methods = { GET: true, POST: true, PUT: true, PATCH: true, DELETE: true };
+            if (!name || !method || !methods[method] || !path || path.trim() !== path ||
+                /[\u0000-\u0020\u007f]/.test(path) || path.charAt(0) !== '/') return false;
+            if (path.split('/').some(function (part) { return part === '..'; })) return false;
+            if (!Array.isArray(value.parameters)) return false;
+            return value.parameters.every(function (parameter) {
+                if (!parameter || typeof parameter !== 'object' || Array.isArray(parameter)) return false;
+                if (typeof parameter.name !== 'string' || !parameter.name.trim()) return false;
+                if (typeof parameter.param_type !== 'string' || !parameter.param_type.trim()) return false;
+                return parameter.required == null || typeof parameter.required === 'boolean';
+            });
+        }
+
         function validateManifest(text) {
             var parsed;
             try { parsed = JSON.parse(text); }
@@ -86,8 +109,12 @@
             if (!parsed || typeof parsed !== 'object') return { error: t('plugins-invalid-manifest', 'The file is not valid JSON.') };
             if (!String(parsed.name || '').trim()) return { error: t('plugins-invalid-name', 'The manifest needs a plugin name.') };
             if (!String(parsed.version || '').trim()) return { error: t('plugins-invalid-version', 'The manifest needs a version.') };
-            if (parsed.functions != null && !Array.isArray(parsed.functions)) return { error: t('plugins-invalid-functions', 'Functions must be a list.') };
-            if (parsed.permissions != null && !Array.isArray(parsed.permissions)) return { error: t('plugins-invalid-permissions', 'Permissions must be a list.') };
+            if (parsed.functions != null && !Array.isArray(parsed.functions)) return { error: invalidFunction() };
+            if (parsed.permissions != null && !Array.isArray(parsed.permissions)) return { error: t('plugins-invalid-permissions', 'Permissions must be a list of non-empty names.') };
+            if (parsed.functions && parsed.functions.some(function (value) { return !validFunction(value); })) return { error: invalidFunction() };
+            if (parsed.permissions && parsed.permissions.some(function (value) {
+                return typeof value !== 'string' || !value.trim() || /[\u0000-\u0020\u007f]/.test(value);
+            })) return { error: t('plugins-invalid-permissions', 'Permissions must be a list of non-empty names.') };
             parsed.functions = parsed.functions || [];
             parsed.permissions = parsed.permissions || [];
             return { manifest: parsed };
