@@ -9,9 +9,9 @@
 use std::alloc::{alloc, dealloc, Layout};
 use std::slice;
 
-#[path = "../src/pptx/column_chart.rs"]
+#[path = "../../src/pptx/column_chart.rs"]
 mod column_chart;
-#[path = "../src/pptx/column_chart_codec.rs"]
+#[path = "../../src/pptx/column_chart_codec.rs"]
 mod column_chart_codec;
 
 const MAX_INPUT_BYTES: usize = 128 * 1024;

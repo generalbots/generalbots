@@ -8,11 +8,11 @@
 use std::alloc::{alloc, dealloc, Layout};
 use std::slice;
 
-#[path = "../src/pptx/chart_binding_types.rs"]
+#[path = "../../src/pptx/chart_binding_types.rs"]
 mod chart_binding_types;
-#[path = "../src/pptx/chart_binding.rs"]
+#[path = "../../src/pptx/chart_binding.rs"]
 mod chart_binding;
-#[path = "../src/pptx/chart_binding_codec.rs"]
+#[path = "../../src/pptx/chart_binding_codec.rs"]
 mod chart_binding_codec;
 
 const MAX_INPUT_BYTES: usize = 64 * 1024;

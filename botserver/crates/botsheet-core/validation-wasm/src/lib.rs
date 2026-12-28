@@ -9,9 +9,9 @@
 use std::alloc::{alloc, dealloc, Layout};
 use std::slice;
 
-#[path = "../src/validation.rs"]
+#[path = "../../src/validation.rs"]
 mod validation;
-#[path = "../src/validation_codec.rs"]
+#[path = "../../src/validation_codec.rs"]
 mod validation_codec;
 
 const MAX_INPUT_BYTES: usize = 512 * 1024;

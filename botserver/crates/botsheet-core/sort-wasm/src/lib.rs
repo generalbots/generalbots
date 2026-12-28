@@ -8,11 +8,11 @@
 use std::alloc::{alloc, dealloc, Layout};
 use std::slice;
 
-#[path = "../src/sort_plan.rs"]
+#[path = "../../src/sort_plan.rs"]
 mod sort_plan;
-#[path = "../src/sort_plan_refs.rs"]
+#[path = "../../src/sort_plan_refs.rs"]
 mod sort_plan_refs;
-#[path = "../src/sort_plan_codec.rs"]
+#[path = "../../src/sort_plan_codec.rs"]
 mod sort_plan_codec;
 
 const MAX_INPUT_BYTES: usize = 512 * 1024;

@@ -19,6 +19,20 @@
   }
   var rules = scope.GBSlidesDiagramRules;
   var wasmContext = null;
+  var defaultWasmUrl = "";
+  try {
+    var workerHref = String((scope.location && scope.location.href) || "");
+    defaultWasmUrl = workerHref.replace(/-worker\.js(\?.*)?$/, ".wasm");
+    if (defaultWasmUrl === workerHref) defaultWasmUrl = "";
+  } catch (error) { defaultWasmUrl = ""; }
+  var autoInit = null;
+  function ensureWasm() {
+    if (wasmContext) return Promise.resolve();
+    if (!autoInit) {
+      autoInit = defaultWasmUrl ? initWasm({ wasmUrl: defaultWasmUrl }) : Promise.resolve({ mode: "rules" });
+    }
+    return autoInit.then(function () { return undefined; });
+  }
   var cancelled = Object.create(null);
 
   function post(message) {
@@ -165,7 +179,7 @@
         });
       }).catch(function (error) { postError(message.requestId, errorCode(error), null); });
     } else if (message.type === "gb-diagram-plan") {
-      handlePlan(message);
+      ensureWasm().then(function () { handlePlan(message); }, function () { handlePlan(message); });
     } else if (message.type === "gb-diagram-cancel") {
       if (validRequestId(message.requestId)) cancelled[message.requestId] = true;
     } else {

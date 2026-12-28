@@ -11,15 +11,15 @@
 use std::alloc::{alloc, dealloc, Layout};
 use std::slice;
 
-#[path = "../src/paste_formula.rs"]
+#[path = "../../src/paste_formula.rs"]
 mod paste_formula;
-#[path = "../src/paste_plan.rs"]
+#[path = "../../src/paste_plan.rs"]
 mod paste_plan;
-#[path = "../src/paste_plan_codec.rs"]
+#[path = "../../src/paste_plan_codec.rs"]
 mod paste_plan_codec;
-#[path = "../src/paste_plan_response.rs"]
+#[path = "../../src/paste_plan_response.rs"]
 mod paste_plan_response;
-#[path = "../src/paste_text.rs"]
+#[path = "../../src/paste_text.rs"]
 mod paste_text;
 
 const MAX_INPUT_BYTES: usize = 512 * 1024;

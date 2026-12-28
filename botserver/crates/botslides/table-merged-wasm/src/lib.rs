@@ -9,9 +9,9 @@
 use std::alloc::{alloc, dealloc, Layout};
 use std::slice;
 
-#[path = "../src/pptx/table_merged.rs"]
+#[path = "../../src/pptx/table_merged.rs"]
 mod table_merged;
-#[path = "../src/pptx/table_merged_codec.rs"]
+#[path = "../../src/pptx/table_merged_codec.rs"]
 mod table_merged_codec;
 
 const MAX_INPUT_BYTES: usize = 64 * 1024;
