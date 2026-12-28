@@ -1,9 +1,8 @@
 //! Compatibility post-processing for MPP14 bytes from the vendored writer.
 //!
-//! The vendored `alterion-mpp-parser` writer is intentionally left untouched
-//! so upstream updates remain drop-in. Its MPP14 output is missing presentation
-//! storage and uses a calendar day layout that MPXJ and ProjectLibre reject.
-//! This module patches the compound file after the vendored writer returns:
+//! The vendored writer already encodes MPP14 calendar shifts at the offsets
+//! used by MPXJ and ProjectLibre. Validate those fields without repacking them.
+//! This module handles compatibility after the vendored writer returns:
 //!
 //! - `/   214` presentation storage (`Props` and empty view/table streams)
 //! - table `Props` custom-field slots for tasks, resources and assignments
@@ -254,27 +253,23 @@ fn rewrite_assignments(
 }
 
 fn convert_day_block(block: &[u8]) -> Result<Vec<u8>, String> {
-    let kind = read_u16(block, 0).ok_or_else(|| "calendar day block is truncated".to_string())?;
-    let count = read_u16(block, 2).ok_or_else(|| "calendar day block is truncated".to_string())? as usize;
+    if block.len() != DAY_BLOCK {
+        return Err("calendar day block is truncated".to_string());
+    }
+    let count = usize::from(u16::from_le_bytes([block[2], block[3]]));
     if count > MAX_SHIFTS {
         return Err("calendar day has too many shifts".to_string());
     }
-    let mut out = vec![0u8; DAY_BLOCK];
-    out[0..2].copy_from_slice(&kind.to_le_bytes());
-    out[2..4].copy_from_slice(&(count as u16).to_le_bytes());
     for index in 0..count {
-        let start = read_u32(block, 4 + index * 4)
+        let start = read_u16(block, 8 + index * 2)
             .ok_or_else(|| "calendar shift start is truncated".to_string())?;
-        let length = read_u32(block, 24 + index * 4)
+        let length = read_u16(block, 20 + index * 4)
             .ok_or_else(|| "calendar shift length is truncated".to_string())?;
-        let start = u16::try_from(start)
-            .map_err(|_| "calendar shift start does not fit u16".to_string())?;
-        let length = u16::try_from(length)
-            .map_err(|_| "calendar shift length does not fit u16".to_string())?;
-        out[8 + index * 2..10 + index * 2].copy_from_slice(&start.to_le_bytes());
-        out[20 + index * 4..22 + index * 4].copy_from_slice(&length.to_le_bytes());
+        if length == 0 || u32::from(start) + u32::from(length) > 24 * 60 * 10 {
+            return Err("calendar shift is outside the day".to_string());
+        }
     }
-    Ok(out)
+    Ok(block.to_vec())
 }
 
 fn copy_calendar_name(value: &[u8], at: usize, out: &mut Vec<u8>) -> Result<usize, String> {
@@ -386,20 +381,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn calendar_day_block_moves_shift_fields_to_mpxj_offsets() {
+    fn calendar_day_block_preserves_adjacent_native_shift_starts() {
         let mut block = vec![0u8; DAY_BLOCK];
         block[0..2].copy_from_slice(&2u16.to_le_bytes());
         block[2..4].copy_from_slice(&2u16.to_le_bytes());
-        block[4..8].copy_from_slice(&4800u32.to_le_bytes());
-        block[8..12].copy_from_slice(&7800u32.to_le_bytes());
-        block[24..28].copy_from_slice(&2400u32.to_le_bytes());
-        block[28..32].copy_from_slice(&2400u32.to_le_bytes());
-        let out = convert_day_block(&block).expect("converts");
-        assert_eq!(read_u16(&out, 8), Some(4800));
-        assert_eq!(read_u16(&out, 10), Some(7800));
-        assert_eq!(read_u16(&out, 20), Some(2400));
-        assert_eq!(read_u16(&out, 24), Some(2400));
-        assert!(out[4..8].iter().all(|byte| *byte == 0));
+        block[8..10].copy_from_slice(&4800u16.to_le_bytes());
+        block[10..12].copy_from_slice(&7800u16.to_le_bytes());
+        block[20..22].copy_from_slice(&2400u16.to_le_bytes());
+        block[24..26].copy_from_slice(&2400u16.to_le_bytes());
+        assert_eq!(convert_day_block(&block).expect("valid shifts"), block);
+        assert!(convert_day_block(&block[..40]).is_err());
+        block[24..26].copy_from_slice(&u16::MAX.to_le_bytes());
+        assert!(convert_day_block(&block).is_err());
     }
 
     #[test]

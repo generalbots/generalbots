@@ -172,6 +172,8 @@ fn licensed_local_writer_generates_native_mpp14_that_reopens_independently() {
     assert_eq!(by_uid[&2].predecessors[0].uid, 1);
     assert_eq!(by_uid[&2].predecessors[0].kind, LinkKind::FinishToStart);
     assert!(by_uid[&3].is_milestone);
+    assert!(by_uid[&3].start.is_some());
+    assert_eq!(by_uid[&3].start, by_uid[&3].finish);
     assert_eq!(by_uid[&3].duration_minutes, Some(0));
     assert_eq!(by_uid[&3].predecessors.len(), 1);
     assert_eq!(by_uid[&3].predecessors[0].uid, 2);

@@ -167,18 +167,19 @@ pub fn candidate_copy(
     let mut mpp_tasks = Vec::with_capacity(tasks.len());
     for task in tasks {
         let uid = *task_uid_by_id.get(&task.id).unwrap_or(&1);
-        let start = task
-            .meta
-            .start_datetime
-            .unwrap_or_else(|| day_start(task.start_date));
-        let finish = if task.is_milestone {
-            task.meta
-                .end_datetime
-                .unwrap_or_else(|| day_finish(task.end_date))
+        let (start, finish) = if task.is_milestone
+            && task.duration_working_minutes.unwrap_or(0) == 0
+            && task.start_date == task.end_date
+        {
+            // A date-only milestone is one instant, not an entire shift.
+            let instant = task.meta.start_datetime.or(task.meta.end_datetime)
+                .unwrap_or_else(|| day_start(task.start_date));
+            (instant, task.meta.end_datetime.unwrap_or(instant))
         } else {
-            task.meta
-                .end_datetime
-                .unwrap_or_else(|| day_finish(task.end_date))
+            (
+                task.meta.start_datetime.unwrap_or_else(|| day_start(task.start_date)),
+                task.meta.end_datetime.unwrap_or_else(|| day_finish(task.end_date)),
+            )
         };
         let duration_minutes = task
             .duration_working_minutes
