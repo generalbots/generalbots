@@ -42,6 +42,8 @@
     setStatus("");
     var lightbox = root.gbPhotosLightbox;
     var next = latestSaved || activeContext;
+    latestSaved = null;
+    wallpaperButton();
     if (next && lightbox && typeof lightbox.open === "function") {
       lightbox.open({ path: next.path, name: next.name });
     }
@@ -86,8 +88,11 @@
     var button = el("photosEditorWallpaper");
     if (button) button.disabled = true;
     setStatus(t("photos-editor-wallpaper-saving", "Applying the saved image as your background…"));
+    // Each save creates a new object, even when the user reuses a path.
+    var requested = latestSaved;
     return root.gbPhotos.blobUrlFor(latestSaved.path, latestSaved.name, "wallpaper")
       .then(function (url) {
+        if (requested !== latestSaved) return false;
         var wallpapers = window.GBPhotosWallpapers;
         var applied = wallpapers && typeof wallpapers.setPhoto === "function"
           ? wallpapers.setPhoto({ path: latestSaved.path, name: latestSaved.name, url: url }) : false;
@@ -104,6 +109,7 @@
         return true;
       })
       .catch(function (error) {
+        if (requested !== latestSaved) return false;
         if (button) button.disabled = false;
         setStatus(t("photos-editor-wallpaper-failed",
           "Could not apply the saved image as your background. Your saved copy is unchanged."), true);
