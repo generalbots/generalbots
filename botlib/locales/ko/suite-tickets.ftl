@@ -63,7 +63,6 @@ tickets-state-empty-action = 티켓 열기
 tickets-ai-analyzing = 분석 중...
 tickets-ai-category-priority = 분류: {category}, 우선순위: {priority}
 tickets-ai-unavailable = 제안이 없습니다.
-tickets-ai-suggestion = AI 제안
 tickets-action-failed = 티켓 작업에 실패했습니다. 다시 시도해 주세요.
 tickets-assign-failed = 케이스를 할당할 수 없습니다. 기존 사용자의 이메일을 사용하세요.
 tickets-assign-prompt = 할당 대상(이메일 또는 이름):

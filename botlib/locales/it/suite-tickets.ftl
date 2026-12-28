@@ -63,7 +63,6 @@ tickets-state-empty-action = Aprire un biglietto
 tickets-ai-analyzing = Analisi in corso...
 tickets-ai-category-priority = Categoria: {category}, Priorità: {priority}
 tickets-ai-unavailable = Nessun suggerimento disponibile.
-tickets-ai-suggestion = Suggerimento IA
 tickets-action-failed = Azione sul ticket non riuscita. Riprova.
 tickets-assign-failed = Impossibile assegnare il caso. Usa l'email di un utente esistente.
 tickets-assign-prompt = Assegna a (email o nome):

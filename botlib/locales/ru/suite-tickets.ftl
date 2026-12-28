@@ -63,7 +63,6 @@ tickets-state-empty-action = Откройте билет
 tickets-ai-analyzing = Анализ...
 tickets-ai-category-priority = Категория: {category}, Приоритет: {priority}
 tickets-ai-unavailable = Нет предложений.
-tickets-ai-suggestion = Предложение ИИ
 tickets-action-failed = Не удалось выполнить действие с заявкой. Повторите попытку.
 tickets-assign-failed = Не удалось назначить обращение. Укажите email существующего пользователя.
 tickets-assign-prompt = Назначить (email или имя):

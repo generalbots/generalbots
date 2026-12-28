@@ -63,7 +63,6 @@ tickets-state-empty-action = チケットを開く
 tickets-ai-analyzing = 分析中...
 tickets-ai-category-priority = カテゴリ: {category}、優先度: {priority}
 tickets-ai-unavailable = 提案はありません。
-tickets-ai-suggestion = AI による提案
 tickets-action-failed = チケット操作に失敗しました。もう一度お試しください。
 tickets-assign-failed = ケースを割り当てできませんでした。既存ユーザーのメールを使用してください。
 tickets-assign-prompt = 割り当て先 (メールまたは名前):

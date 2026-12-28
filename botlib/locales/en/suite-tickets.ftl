@@ -63,7 +63,6 @@ tickets-state-empty-action = Open a ticket
 tickets-ai-analyzing = Analyzing...
 tickets-ai-category-priority = Category: {category}, Priority: {priority}
 tickets-ai-unavailable = No suggestion available.
-tickets-ai-suggestion = AI Suggestion
 tickets-action-failed = Ticket action failed. Please try again.
 tickets-assign-failed = Could not assign ticket. Use an existing user email.
 tickets-assign-prompt = Assign to (email or name):
