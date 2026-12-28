@@ -8,6 +8,7 @@ const root = path.resolve(__dirname, "../../../..");
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
 const source = read("botui/ui/suite/tickets/tickets.js");
 const controls = read("botui/ui/suite/tickets/tickets-controls.js");
+const pane = read("botui/ui/suite/tickets/tickets-pane.js");
 assert.match(source, /function requireSuccessfulTicketAction\(response\)[\s\S]*?if\s*\(!response\.ok\)\s*throw/,
   "non-success HTTP results reject before refresh");
 assert.match(source, /function reportTicketActionFailure[\s\S]*?tickets-action-failed[\s\S]*?GBModal\.alert/,
@@ -16,6 +17,8 @@ assert.match(source, /function ticketWriteHeaders[\s\S]*?csrf_token[\s\S]*?X-CSR
   "ticket mutations include the readable CSRF cookie as a request header");
 assert.match(controls, /function ticketWriteHeaders[\s\S]*?csrf_token[\s\S]*?X-CSRF-Token/,
   "ticket triage controls include the readable CSRF cookie as a request header");
+assert.match(pane, /function ticketWriteHeaders[\s\S]*?csrf_token[\s\S]*?X-CSRF-Token/,
+  "ticket replies include the readable CSRF cookie as a request header");
 
 for (const action of ["changeTicketStatus", "assignTicket", "deleteTicket", "resolveTicket", "closeTicket", "reopenTicket"]) {
   const start = source.indexOf(`window.${action} = function`);
