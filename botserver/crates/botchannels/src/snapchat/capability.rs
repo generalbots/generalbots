@@ -1,8 +1,7 @@
 //! Verified Snapchat capability metadata (#4586).
 //!
-//! Snapchat's official developer surface is the Marketing/Ads API. No general
-//! organic publishing API for Public Profiles, Spotlight or Stories could be
-//! verified as of 2026-12-27, so this provider stays ads-only.
+//! These flags describe the Ads client. Snap's separate Public Profile API
+//! requires allowlisting and a different OAuth scope for organic publishing.
 
 /// Machine-readable boundary between Snapchat Ads and organic publishing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

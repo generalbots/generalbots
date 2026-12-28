@@ -1,7 +1,7 @@
 {
   "issue": 4586,
   "verified_at": "2026-12-27",
-  "decision": "ads_only_organic_unsupported",
+  "decision": "ads_client_only_profile_api_allowlist_required",
   "provider_id": "snapchat",
   "display_name": "Snapchat Ads",
   "organic": {
@@ -9,7 +9,9 @@
     "spotlight": false,
     "stories": false,
     "destination_registered": false,
-    "endpoint_documented": false
+    "endpoint_documented": true,
+    "allowlist_required": true,
+    "oauth_scope": "snapchat-profile-api"
   },
   "ads": {
     "marketing_api": true,
@@ -26,6 +28,18 @@
   },
   "sources": [
     {
+      "title": "Public Profile API authorization",
+      "url": "https://developers.snap.com/marketing-api/Public-Profile-API/GetStarted",
+      "accessed": "2026-12-28",
+      "scope": "profile_authorization"
+    },
+    {
+      "title": "Public Profile content management",
+      "url": "https://developers.snap.com/marketing-api/Public-Profile-API/ProfileAssetManagement",
+      "accessed": "2026-12-28",
+      "scope": "profile_publishing"
+    },
+    {
       "title": "Snapchat Marketing API",
       "url": "https://developers.snap.com/api/marketing-api/",
       "accessed": "2026-12-27",
@@ -41,7 +55,7 @@
       "title": "Snapchat Business Help Center",
       "url": "https://businesshelp.snapchat.com/",
       "accessed": "2026-12-27",
-      "scope": "organic_surface_without_public_publishing_api"
+      "scope": "business_help"
     },
     {
       "title": "Snap Kit",
