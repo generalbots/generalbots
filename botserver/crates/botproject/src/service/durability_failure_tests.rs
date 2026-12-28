@@ -221,3 +221,52 @@ async fn import_retries_are_idempotent_and_leave_no_partial_revision() {
     .await;
 }
 
+#[tokio::test]
+async fn retried_create_acknowledges_existing_snapshot_without_resetting_children() {
+    let store = Arc::new(TestSnapshotStore::new());
+    let service = ProjectService::with_test_store(store.clone());
+    let (project, tasks, _resources, _assignments) = two_task_plan();
+    let created = ok(
+        service
+            .create_project_durable(project.clone())
+            .await,
+    );
+    assert_eq!(created.revision, 1);
+
+    for (index, task) in tasks.iter().enumerate() {
+        ok(service
+            .create_task_durable(task.clone(), Some((index + 1) as u64))
+            .await);
+    }
+    let revision_after_children = service
+        .get_project(project.id)
+        .await
+        .map(|current| current.revision)
+        .expect("created project");
+    assert_eq!(revision_after_children, 3);
+
+    let mut retried = project.clone();
+    retried.name = "lost-response retry".to_string();
+    let acknowledged = ok(service.create_project_durable(retried).await);
+
+    let stored = service.get_project(project.id).await.expect("project");
+    assert_eq!(acknowledged.id, stored.id);
+    assert_eq!(acknowledged.name, stored.name);
+    assert_eq!(acknowledged.updated_at, stored.updated_at);
+    assert_eq!(acknowledged.revision, revision_after_children);
+    assert_eq!(acknowledged.name, project.name);
+    let stored_task_ids: Vec<_> = service
+        .get_tasks_for_project(project.id)
+        .await
+        .into_iter()
+        .map(|task| task.id)
+        .collect();
+    assert_eq!(
+        stored_task_ids,
+        tasks.iter().map(|task| task.id).collect::<Vec<_>>()
+    );
+    assert!(service.get_resources_for_project(project.id).await.is_empty());
+    assert!(service.get_assignments_for_project(project.id).await.is_empty());
+    assert_eq!(store.writes().len(), 3);
+}
+

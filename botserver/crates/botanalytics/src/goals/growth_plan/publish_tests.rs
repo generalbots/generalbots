@@ -210,10 +210,13 @@ fn publish_source_contract_orders_scope_before_approval_and_uses_new_consent() {
 #[test]
 fn missing_project_source_stays_failed_for_a_safe_retry() {
     let publish = include_str!("publish.rs");
-    assert!(publish.contains("initiative_not_found:{key}"));
-    assert!(publish.contains("return Err(GoalsError::NotFound(format!("));
+    let start = publish.find("fn apply_project_item(").unwrap_or(0);
+    let end = publish.find("fn apply_task_item(").unwrap_or(publish.len());
+    let project_apply = &publish[start..end];
+    assert!(project_apply.contains("initiative_not_found:{key}"));
+    assert!(project_apply.contains("return Err(GoalsError::NotFound(format!("));
     assert!(
-        !publish.contains("return Ok((item.stable_id, false));"),
+        !project_apply.contains("return Ok((item.stable_id, false));"),
         "a project without its source initiative must not be reported as created"
     );
 }

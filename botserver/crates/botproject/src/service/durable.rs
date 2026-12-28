@@ -364,6 +364,13 @@ impl ProjectService {
     ) -> Result<Project, ProjectStoreError> {
         let id = project.id;
         self.commit_staged(id, None, move |maps| {
+            // A retried create must acknowledge the already durable snapshot
+            // instead of resetting its revision while leaving the existing
+            // child rows in place.  The latter would publish a mixed project
+            // snapshot after a client lost the first response.
+            if let Some(existing) = maps.0.get(&id).cloned() {
+                return Ok((existing, false));
+            }
             let mut created = project;
             created.revision = 1;
             maps.0.insert(id, created.clone());
