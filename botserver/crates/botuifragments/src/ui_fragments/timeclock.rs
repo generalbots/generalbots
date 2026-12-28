@@ -46,7 +46,7 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
 }
 
 async fn dashboard(headers: HeaderMap, Query(q): Query<PunchQuery>) -> Result<Html<String>, (StatusCode, String)> {
-    let branch = resolve_branch(&headers);
+    let branch = resolve_branch(&headers)?;
     match dashboard_markup(&q, branch, &headers) {
         Ok(html) => Ok(Html(html)),
         Err((_, e)) => Ok(Html(err_fragment(&format!("dashboard: {e}")))),
