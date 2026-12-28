@@ -61,6 +61,67 @@ pub async fn list_price_list_items(
     Ok(Json(items))
 }
 
+pub async fn create_price_list_item(
+    State(state): State<Arc<ProductsState>>,
+    headers: HeaderMap,
+    Path(price_list_id): Path<Uuid>,
+    Json(req): Json<CreatePriceListItemRequest>,
+) -> Result<Json<PriceListItem>, ApiError> {
+    let locale = locale_from_headers(&headers);
+    let branch_id = verified_branch(&headers, &state.pool).ok_or_else(|| unauthorized(&locale))?;
+    let item_kind_count = (req.product_id.is_some() as usize) + (req.service_id.is_some() as usize);
+    if item_kind_count != 1 || !req.price.is_finite() || req.price < 0.0 || req.min_quantity < 1 {
+        return Err(api_error(&locale, StatusCode::BAD_REQUEST, "error-invalid-value"));
+    }
+    let mut conn = state
+        .pool
+        .get()
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    price_lists::table
+        .filter(price_lists::id.eq(price_list_id))
+        .filter(price_lists::branch_id.eq(branch_id))
+        .select(price_lists::id)
+        .first::<Uuid>(&mut conn)
+        .optional()
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?
+        .ok_or_else(|| api_error(&locale, StatusCode::NOT_FOUND, "error-price-list-not-found"))?;
+
+    if let Some(product_id) = req.product_id {
+        products::table
+            .filter(products::id.eq(product_id))
+            .filter(products::branch_id.eq(branch_id))
+            .select(products::id)
+            .first::<Uuid>(&mut conn)
+            .optional()
+            .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?
+            .ok_or_else(|| api_error(&locale, StatusCode::NOT_FOUND, "error-product-not-found"))?;
+    }
+    if let Some(service_id) = req.service_id {
+        services::table
+            .filter(services::id.eq(service_id))
+            .filter(services::branch_id.eq(branch_id))
+            .select(services::id)
+            .first::<Uuid>(&mut conn)
+            .optional()
+            .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?
+            .ok_or_else(|| api_error(&locale, StatusCode::NOT_FOUND, "error-service-not-found"))?;
+    }
+    let item = PriceListItem {
+        id: Uuid::new_v4(),
+        price_list_id,
+        product_id: req.product_id,
+        service_id: req.service_id,
+        price: bd(req.price),
+        min_quantity: req.min_quantity,
+        created_at: Utc::now(),
+    };
+    diesel::insert_into(price_list_items::table)
+        .values(&item)
+        .execute(&mut conn)
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    Ok(Json(item))
+}
+
 pub(crate) fn parse_price_list_validity(
     valid_from: Option<&str>,
     valid_until: Option<&str>,
@@ -334,7 +395,10 @@ pub fn configure_products_api_routes() -> Router<Arc<ProductsState>> {
             "/api/products/price-lists/:price_list_id",
             put(update_price_list).delete(delete_price_list),
         )
-        .route("/api/products/price-lists/:price_list_id/items", get(list_price_list_items))
+        .route(
+            "/api/products/price-lists/:price_list_id/items",
+            get(list_price_list_items).post(create_price_list_item),
+        )
         .route("/api/products/cloud-offers", get(list_cloud_offers).post(save_cloud_offer_draft))
         .route("/api/products/cloud-offers/:offer_id", get(get_cloud_offer_draft))
         .route("/api/products/cloud-offers/preview", post(preview_cloud_offer))

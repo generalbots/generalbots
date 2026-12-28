@@ -33,6 +33,20 @@ pub struct UpdatePriceListRequest {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct CreatePriceListItemRequest {
+    pub product_id: Option<Uuid>,
+    pub service_id: Option<Uuid>,
+    pub price: f64,
+    #[serde(default = "default_min_quantity")]
+    pub min_quantity: i32,
+}
+
+fn default_min_quantity() -> i32 {
+    1
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateCategoryRequest {
     #[serde(default)]
     pub name: Option<String>,
