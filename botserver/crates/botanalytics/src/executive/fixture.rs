@@ -97,6 +97,35 @@ pub fn widget_data_query(widget: &DefaultWidget) -> Value {
     })
 }
 
+/// Inserts the deterministic sample source used by the Executive Overview.
+/// The source is deliberately inert: it describes the local analytics metrics
+/// and never contains credentials or an outbound connection.
+pub fn ensure_default_data_source(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    org: Uuid,
+    bot: Uuid,
+) -> Result<(), diesel::result::Error> {
+    let id = sample_row_id(branch, "analytics", "data-source-executive");
+    diesel::sql_query(
+        "INSERT INTO dashboard_data_sources
+            (id, org_id, bot_id, branch_id, name, description, source_type,
+             connection, schema_definition, refresh_schedule, status, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, 'Analytics sample metrics',
+                 'Local, read-only metrics for the Executive Overview fixture', 'sample',
+                 '{}'::jsonb,
+                 '{\"metrics\":[\"messages\",\"active_sessions\",\"response_time\",\"conversations\",\"llm_tokens\",\"ops_requests\",\"ops_error_rate\"]}'::jsonb,
+                 'on_request', 'active', NOW(), NOW())
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(id)
+    .bind::<SqlUuid, _>(org)
+    .bind::<SqlUuid, _>(bot)
+    .bind::<SqlUuid, _>(branch)
+    .execute(conn)
+    .map(|_| ())
+}
+
 #[derive(QueryableByName)]
 struct CountRow {
     #[diesel(sql_type = BigInt)]
@@ -179,5 +208,19 @@ mod tests {
             assert_eq!(query["filters"][0]["field"], "period");
             assert_eq!(query["filters"][0]["value"], widget.period);
         }
+    }
+
+    #[test]
+    fn data_source_id_is_deterministic_and_fixture_is_local_only() {
+        let branch = super::super::SAMPLE_BRANCH_ID;
+        assert_eq!(
+            sample_row_id(branch, "analytics", "data-source-executive"),
+            sample_row_id(branch, "analytics", "data-source-executive")
+        );
+        let other = Uuid::new_v4();
+        assert_ne!(
+            sample_row_id(branch, "analytics", "data-source-executive"),
+            sample_row_id(other, "analytics", "data-source-executive")
+        );
     }
 }

@@ -132,11 +132,13 @@ fn ensure_dashboard(
     let deterministic_id = sample_row_id(caller.branch_id, "analytics", "dashboard-executive");
 
     if let Some(dashboard) = find_dashboard_by_id(conn, caller.branch_id, deterministic_id)? {
+        fixture::ensure_default_data_source(conn, caller.branch_id, caller.org_id, caller.bot_id)?;
         fixture::ensure_default_widgets(conn, caller.branch_id, dashboard.id)?;
         return Ok(dashboard);
     }
 
     if let Some(dashboard) = find_dashboard_by_name(conn, caller.branch_id)? {
+        fixture::ensure_default_data_source(conn, caller.branch_id, caller.org_id, caller.bot_id)?;
         fixture::ensure_default_widgets(conn, caller.branch_id, dashboard.id)?;
         return Ok(dashboard);
     }
@@ -163,6 +165,7 @@ fn ensure_dashboard(
     let Some(dashboard) = find_dashboard_by_id(conn, caller.branch_id, deterministic_id)? else {
         return Err(diesel::result::Error::NotFound);
     };
+    fixture::ensure_default_data_source(conn, caller.branch_id, caller.org_id, caller.bot_id)?;
     fixture::ensure_default_widgets(conn, caller.branch_id, dashboard.id)?;
     Ok(dashboard)
 }

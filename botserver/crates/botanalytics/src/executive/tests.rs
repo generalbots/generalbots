@@ -73,6 +73,10 @@ fn backend_registers_scoped_executive_route_and_fixture_sql() {
     assert!(store.contains("dashboards.branch_id = '00000000-0000-0000-0000-000000000000'"));
     let fixture = read_repo("botserver/crates/botanalytics/src/executive/fixture.rs");
     assert!(fixture.contains("ON CONFLICT (id) DO NOTHING"));
+    assert!(fixture.contains("dashboard_data_sources"));
+    assert!(fixture.contains("data-source-executive"));
+    assert!(fixture.contains("Local, read-only metrics for the Executive Overview fixture"));
+    assert!(fixture.contains("ensure_default_data_source"));
     assert!(fixture.contains("ensure_default_widgets"));
     let scope = read_repo("botserver/crates/botanalytics/src/executive/scope.rs");
     assert!(scope.contains("branch_from_request"));
