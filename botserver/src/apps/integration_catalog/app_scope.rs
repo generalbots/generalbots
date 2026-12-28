@@ -247,6 +247,7 @@ pub(super) fn resolve(
 pub(super) fn require_workspace_admin(
     conn: &mut diesel::PgConnection,
     user: &AuthenticatedUser,
+    org_id: Uuid,
 ) -> Result<(), ApiError> {
     if user.is_admin() || user.is_super_admin() {
         return Ok(());
@@ -263,12 +264,13 @@ pub(super) fn require_workspace_admin(
                     AND (id = $1::uuid OR ($2 <> '' AND lower(email) = lower($2)))) \
             OR EXISTS (SELECT 1 FROM user_organizations uo \
                        JOIN users u ON u.id = uo.user_id \
-                       WHERE lower(uo.role) IN ('admin', 'administrator', 'owner', 'super_admin') \
+                       WHERE uo.org_id = $3 AND lower(uo.role) IN ('admin', 'administrator', 'owner', 'super_admin') \
                          AND (u.id = $1::uuid OR ($2 <> '' AND lower(u.email) = lower($2)))) \
          ) AS is_admin",
     )
     .bind::<diesel::sql_types::Uuid, _>(user.user_id)
     .bind::<diesel::sql_types::Text, _>(email.as_str())
+    .bind::<diesel::sql_types::Uuid, _>(org_id)
     .get_result::<AdminRow>(conn)
     .map_err(|error| storage_error("admin role lookup", &error.to_string()))?;
     if row.is_admin {

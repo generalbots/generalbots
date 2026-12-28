@@ -135,6 +135,8 @@ function namespaceSandbox(extra) {
 async function testPanelRequests() {
     var requests = [];
     var sandbox = namespaceSandbox();
+    loadModule("botui/ui/suite/integrations/modules/01_state.js", sandbox);
+    loadModule("botui/ui/suite/integrations/modules/02a_render_test_cell.js", sandbox);
     loadModule("botui/ui/suite/integrations/modules/13_access.js", sandbox);
     loadModule("botui/ui/suite/integrations/modules/14_etl.js", sandbox);
     loadModule("botui/ui/suite/integrations/modules/15_fixture.js", sandbox);
@@ -150,6 +152,12 @@ async function testPanelRequests() {
         if (url.indexOf("/fixture") !== -1) return Promise.resolve({ total_inserted: 9 });
         return Promise.resolve({ items: [] });
     };
+    sandbox.window.gbT = function (_, fallback) { return fallback; };
+    var cell = ns.buildTestCell({ latency_ms: 0 }, { expiryState: function () { return ""; } });
+    assert.ok(cell.includes("Latency: 0 ms"), "unresolved Fluent placeholders get values");
+    assert.match(ns.requestFailure({ status: 429 }, "failed"), /quota/);
+    assert.match(ns.requestFailure({ status: 403 }, "failed"), /permission/);
+    assert.match(ns.requestFailure({ code: "sample_scope_required", status: 403 }, "failed"), /sample workspace/);
     var state = {};
     ns.getState = function () { return state; };
 
@@ -173,6 +181,15 @@ async function testPanelRequests() {
     assert.ok(urls.indexOf("/api/user/integrations/connectors?bot_id=" + ns.context.botId) !== -1, "connectors listed with bot_id");
     assert.ok(urls.indexOf("/api/user/integrations/etl?bot_id=" + ns.context.botId) !== -1, "ETL jobs listed with bot_id");
 
+    var originalFetch = ns.fetchJson;
+    ns.fetchJson = function () {
+        return Promise.resolve({ items: [{ id: "disabled", is_active: false, status: "disabled" }] });
+    };
+    ns.reloadAccessPanels(root);
+    await new Promise(function (resolve) { setTimeout(resolve, 0); });
+    assert.ok(list.innerHTML.includes("access-webhook-deliveries"), "disabled webhook history available");
+    assert.ok(!list.innerHTML.includes("access-webhook-test"), "disabled webhook cannot send");
+    ns.fetchJson = originalFetch;
     var reloads = [];
     ns.loadConnected = function () { reloads.push("connected"); };
     ns.reloadAccessPanels = function () { reloads.push("access"); };
@@ -240,7 +257,8 @@ async function testPanelRequests() {
     assert.ok(hooks.indexOf("put_secret") !== -1 && hooks.indexOf("delete_secret") !== -1, "Vault secret lifecycle handled");
 
     var connectors = read("botserver/src/apps/integration_catalog/connectors_routes.rs");
-    assert.ok(connectors.indexOf("branch_id = $1 AND bot_id = $2") !== -1, "connector queries are branch/bot scoped");
+    assert.ok(connectors.includes("WHERE branch_id = $2 AND bot_id = $3") &&
+        connectors.includes("WHERE id = $2 AND branch_id = $3 AND bot_id = $4"), "connector queries are branch/bot scoped");
     assert.ok(connectors.indexOf("key_is_secretish") !== -1, "secretish connector keys stripped");
     assert.ok(connectors.indexOf("last_test_status = 'ok'") !== -1 || connectors.indexOf("last_sync_status = 'success'") !== -1,
         "connector test/sync outcomes recorded");
@@ -255,7 +273,10 @@ async function testPanelRequests() {
     assert.ok(fixture.indexOf("ON CONFLICT (id) DO NOTHING") !== -1, "fixture is idempotent");
     assert.ok(fixture.indexOf("require_workspace_admin") !== -1, "fixture is admin-only");
     assert.ok(fixture.indexOf("total_inserted") !== -1, "fixture reports insert count");
-    assert.ok(fixture.indexOf("fixture_api_secret") !== -1, "fixture key hash is scoped");
+    assert.ok(fixture.includes("disabled:{api_key_id}"), "disabled key is unique and cannot authenticate");
+    assert.ok(!/put_secret|hash_secret|fixture_api_secret/.test(fixture), "no usable credentials");
+    assert.ok(fixture.includes("conn.transaction") && fixture.includes("if !sample_scope(&scope)"), "atomic sample-only seed");
+    assert.ok(fixture.includes("sample_row") && !fixture.includes("@hourly"), "offline source row");
 
     var lifecycle = read("botserver/crates/botintegrations/src/handlers_lifecycle.rs");
     var biRoutes = read("botserver/crates/botintegrations/src/routes.rs");

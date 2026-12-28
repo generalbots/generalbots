@@ -1,0 +1,37 @@
+# Integrations
+
+Search **Explore** by provider or action. Open a card to inspect permissions,
+authentication fields and available actions. Viewing a profile does not connect
+the account.
+
+## Access and data scope
+
+**API keys & webhooks** lists the signed-in user's keys and endpoints. Copy
+each new secret when it appears. Only the key prefix and metadata remain
+visible after reload. Registering a webhook requires an HTTPS endpoint and
+available Vault storage. **Send test** queues an external delivery for an
+active endpoint. **Webhook deliveries** reads the existing log, including
+response codes and retry counts, without sending anything.
+
+**ETL & connectors** lists connectors and jobs for the selected bot and
+branch. Test checks the saved connector locally. Sync and Run now record
+local previews. A successful preview does not verify provider credentials or
+indicate delivery to an external system.
+
+## Sample data
+
+In a build with sample data enabled, select the sample organization, branch
+and bot. An administrator can choose **Load sample data** or open
+`/suite/integrations/integrations.html?fixture=1`. Repeating the load preserves
+existing rows. The fixture creates no usable credentials.
+
+The sample REST source and CSV destination are disabled for external work.
+Sync the sample source or run **Sample ETL sync** to copy one example row
+between those records locally. Inspect the job's last run and run count.
+The disabled sample webhook has two example deliveries, with HTTP 200 and
+502 responses. Its history remains available without a send action.
+
+The connector pair and job are shared within the sample bot. The revoked
+provider records, inactive key metadata, disabled webhook and delivery log
+belong to the administrator who loaded them. Keys and webhooks are personal
+resources and remain visible to their owner when switching bots.

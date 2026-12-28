@@ -5,7 +5,7 @@
 
     function t(key, fallback, params) {
         var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
-        if (typeof window.gbT !== "function" && params && typeof params === "object" && typeof text === "string") {
+        if (params && typeof params === "object" && typeof text === "string") {
             return text.replace(/\{\s*\$?\s*([^{}]+?)\s*\}/g, function (token, name) {
                 return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token;
             });

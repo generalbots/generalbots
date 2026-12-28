@@ -509,7 +509,7 @@
                     <div>
                         <p class="integrations-eyebrow" data-i18n="integrations-etl-eyebrow">Data movement</p>
                         <h2 data-i18n="integrations-etl-tab">ETL &amp; connectors</h2>
-                        <p data-i18n="integrations-etl-desc">Create ETL connectors, test and sync them, and inspect ETL jobs and their last delivery outcome.</p>
+                        <p data-i18n="integrations-etl-desc">Tests and syncs run locally. No external services are contacted.</p>
                     </div>
                 </div>
                 <div class="integrations-access-grid">
@@ -560,7 +560,7 @@
                             <button class="integrations-button integrations-button-subtle" type="button"
                                 data-action="etl-jobs-refresh" data-i18n="integrations-etl-jobs-refresh">Refresh ETL jobs</button>
                         </div>
-                        <p class="integrations-readonly-note" data-i18n="integrations-etl-jobs-desc">Each job moves data from a source connector to a destination connector.</p>
+                        <p class="integrations-readonly-note" data-i18n="integrations-etl-jobs-desc">Job runs are local previews. No data is sent to external destinations.</p>
                         <form class="integrations-connect-form" data-etl-form novalidate>
                             <label class="integrations-field"><span class="integrations-field-label"><span data-i18n="integrations-etl-jobs-name">Job name</span></span>
                                 <input type="text" name="name" required maxlength="255" autocomplete="off"
@@ -649,11 +649,11 @@
 <div id="integrations-chat-host" class="integrations-chat-host" aria-live="polite"></div>
 <script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/integrations/modules/02_source_kind.js?v=1"></script>
-<script src="/suite/integrations/modules/01_state.js?v=5"></script>
+<script src="/suite/integrations/modules/01_state.js?v=6"></script>
 <script src="/suite/integrations/modules/01b_clipboard.js"></script>
 <script src="/suite/integrations/modules/02_render.js?v=5"></script>
 <script src="/suite/integrations/modules/02_render_connected.js?v=2"></script>
-<script src="/suite/integrations/modules/02a_render_test_cell.js?v=2"></script>
+<script src="/suite/integrations/modules/02a_render_test_cell.js?v=3"></script>
 <script src="/suite/integrations/modules/03_details_fields.js?v=5"></script>
 <script src="/suite/integrations/modules/03b_connect_form.js?v=2"></script>
 <script src="/suite/integrations/modules/03c_setup_guide.js?v=2"></script>
@@ -705,8 +705,8 @@
 <script src="/suite/integrations/modules/12_publishing.js?v=2"></script>
 <script src="/suite/integrations/modules/12b_discord.js?v=1"></script>
 <script src="/suite/integrations/modules/12c_telegram.js?v=1"></script>
-<script src="/suite/integrations/modules/13_access.js?v=1"></script>
-<script src="/suite/integrations/modules/14_etl.js?v=1"></script>
-<script src="/suite/integrations/modules/15_fixture.js?v=1"></script>
+<script src="/suite/integrations/modules/13_access.js?v=2"></script>
+<script src="/suite/integrations/modules/14_etl.js?v=2"></script>
+<script src="/suite/integrations/modules/15_fixture.js?v=2"></script>
 <script src="/suite/integrations/modules/99_init.js?v=3"></script>
 <script src="/suite/integrations/tour.js?v=1"></script>

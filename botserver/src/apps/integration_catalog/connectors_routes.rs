@@ -53,6 +53,8 @@ struct ConnectorRow {
     description: String,
     #[diesel(sql_type = Bool)]
     is_active: bool,
+    #[diesel(sql_type = Bool)]
+    has_sample_row: bool,
     #[diesel(sql_type = Text)]
     schedule: String,
     #[diesel(sql_type = Nullable<Timestamptz>)]
@@ -76,6 +78,7 @@ impl ConnectorRow {
             "connector_type": self.connector_type,
             "description": self.description,
             "active": self.is_active,
+            "sample_row": self.has_sample_row.then(|| super::fixture::sample_rows()[0]["sample_row"].clone()),
             "schedule": self.schedule,
             "last_test_at": self.last_test_at.map(|time| time.to_rfc3339()),
             "last_test_status": self.last_test_status,
@@ -88,7 +91,8 @@ impl ConnectorRow {
 
 const CONNECTOR_SELECT: &str =
     "SELECT id, name, connector_type, COALESCE(description, '') AS description, \
-     is_active, COALESCE(schedule, 'manual') AS schedule, last_test_at, \
+     is_active, (NOT is_active AND endpoints = $1::jsonb) AS has_sample_row, \
+     COALESCE(schedule, 'manual') AS schedule, last_test_at, \
      COALESCE(last_test_status, '') AS last_test_status, last_sync_at, \
      COALESCE(last_sync_status, '') AS last_sync_status, created_at FROM connectors";
 
@@ -123,8 +127,9 @@ fn load_connector(
     id: Uuid,
 ) -> Result<Option<ConnectorRow>, ApiError> {
     diesel::sql_query(format!(
-        "{CONNECTOR_SELECT} WHERE id = $1 AND branch_id = $2 AND bot_id = $3"
+        "{CONNECTOR_SELECT} WHERE id = $2 AND branch_id = $3 AND bot_id = $4"
     ))
+    .bind::<Text, _>(super::fixture::sample_rows().to_string())
     .bind::<SqlUuid, _>(id)
     .bind::<SqlUuid, _>(scope.branch_id)
     .bind::<SqlUuid, _>(scope.bot_id)
@@ -141,8 +146,9 @@ pub(super) async fn list_connectors(
     let scope = resolve(pool, &user, query.bot_id)?;
     let mut conn = connection(pool)?;
     let rows = diesel::sql_query(format!(
-        "{CONNECTOR_SELECT} WHERE branch_id = $1 AND bot_id = $2 ORDER BY created_at DESC"
+        "{CONNECTOR_SELECT} WHERE branch_id = $2 AND bot_id = $3 ORDER BY created_at DESC"
     ))
+    .bind::<Text, _>(super::fixture::sample_rows().to_string())
     .bind::<SqlUuid, _>(scope.branch_id)
     .bind::<SqlUuid, _>(scope.bot_id)
     .load::<ConnectorRow>(&mut conn)
@@ -266,29 +272,37 @@ pub(super) async fn sync_connector(
     let pool = db_pool()?;
     let scope = resolve(pool, &user, query.bot_id)?;
     let mut conn = connection(pool)?;
-    if load_connector(&mut conn, &scope, id)?.is_none() {
+    let (affected, copied) = conn.transaction::<_, diesel::result::Error, _>(|conn| {
+        let affected = diesel::sql_query(
+            "UPDATE connectors SET last_sync_at = NOW(), last_sync_status = 'success', \
+             updated_at = NOW() WHERE id = $1 AND branch_id = $2 AND bot_id = $3",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(scope.branch_id)
+        .bind::<SqlUuid, _>(scope.bot_id)
+        .execute(conn)?;
+        let copied = if affected == 1 {
+            super::fixture::preview_sample(conn, &scope, id, false)?
+        } else {
+            0
+        };
+        Ok((affected, copied))
+    })
+    .map_err(|error| storage_error("connector sync", &error.to_string()))?;
+    if affected == 0 {
         return Err(api_error(
             StatusCode::NOT_FOUND,
             "connector_not_found",
             "Connector not found in this workspace.",
         ));
     }
-    diesel::sql_query(
-        "UPDATE connectors SET last_sync_at = NOW(), last_sync_status = 'success', \
-         updated_at = NOW() WHERE id = $1 AND branch_id = $2 AND bot_id = $3",
-    )
-    .bind::<SqlUuid, _>(id)
-    .bind::<SqlUuid, _>(scope.branch_id)
-    .bind::<SqlUuid, _>(scope.bot_id)
-    .execute(&mut conn)
-    .map_err(|error| storage_error("connector sync", &error.to_string()))?;
     Ok(Json(json!({
         "connector_id": id,
         "outcome": "synced",
         "status": "success",
-        "records_synced": 0,
+        "records_synced": copied,
         "synced_at": Utc::now().to_rfc3339(),
-        "detail": "Sync completed with 0 records; no endpoint rows are configured for this connector.",
+        "detail": "Local preview only. No external endpoint was contacted.",
     })))
 }
 

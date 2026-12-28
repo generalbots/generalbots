@@ -104,3 +104,49 @@ fn enforcement_classifier_charges_actions_and_skips_health_reports_and_ws_handsh
     assert_eq!(classify("/api/ui/billing/dashboard/quotas", "GET"), None);
     assert_eq!(classify("/", "GET"), None);
 }
+
+#[test]
+fn self_service_posts_consume_api_calls_without_reserving_users() {
+    for path in [
+        "/api/user/integrations/connectors?bot_id=example",
+        "/api/user/integrations/connectors/42/test",
+        "/api/user/integrations/connectors/42/sync",
+        "/api/user/integrations/api-keys",
+        "/api/user/integrations/api-keys/42/rotate",
+        "/api/user/integrations/webhooks",
+        "/api/user/integrations/etl",
+        "/api/user/integrations/etl/42/run",
+        "/api/user/integrations/fixture",
+        "/api/user/webhooks/42/test",
+        "/api/user/password",
+    ] {
+        assert_eq!(metric(path, "POST"), "ApiCalls", "{path}");
+        let request = Request::post(path).body(Body::empty()).expect("valid POST");
+        assert_eq!(
+            determine_quota_metric(&request),
+            Some(super::UsageMetric::ApiCalls),
+            "{path}"
+        );
+    }
+}
+
+#[test]
+fn account_creation_provisioning_and_invitations_still_reserve_users() {
+    for path in [
+        "/api/user",
+        "/api/users",
+        "/api/users/create",
+        "/api/users/register",
+        "/api/directory/users/create",
+        "/api/directory/users/provision",
+        "/api/organizations/42/users",
+        "/api/invitations",
+    ] {
+        let request = Request::post(path).body(Body::empty()).expect("valid POST");
+        assert_eq!(
+            determine_quota_metric(&request),
+            Some(super::UsageMetric::Users),
+            "{path}"
+        );
+    }
+}

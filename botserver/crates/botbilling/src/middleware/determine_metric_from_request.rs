@@ -1,5 +1,17 @@
 use super::*;
 
+// The /api/user/ prefix also owns personal settings and Integrations.
+// Only a user collection or an account creation action reserves a seat here.
+// Invitations are classified separately below.
+fn creates_user(path: &str) -> bool {
+    let mut segments = path.trim_end_matches('/').rsplit('/');
+    match segments.next() {
+        Some("user" | "users") => true,
+        Some("create" | "register" | "provision") => matches!(segments.next(), Some("user" | "users")),
+        _ => false,
+    }
+}
+
 pub(crate) fn determine_metric_from_request(request: &Request<Body>) -> UsageMetric {
     let path = request.uri().path();
     let method = request.method();
@@ -16,7 +28,7 @@ pub(crate) fn determine_metric_from_request(request: &Request<Body>) -> UsageMet
         return UsageMetric::Bots;
     }
 
-    if path.contains("/user") && method == "POST" {
+    if method == "POST" && creates_user(path) {
         return UsageMetric::Users;
     }
 

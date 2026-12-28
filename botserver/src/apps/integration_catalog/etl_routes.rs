@@ -207,15 +207,23 @@ pub(super) async fn run_job(
     let pool = db_pool()?;
     let scope = resolve(pool, &user, query.bot_id)?;
     let mut conn = connection(pool)?;
-    let affected = diesel::sql_query(
-        "UPDATE etl_jobs SET last_run_at = NOW(), last_run_status = 'success', \
-         status = 'completed', run_count = run_count + 1, error_log = NULL, updated_at = NOW() \
-         WHERE id = $1 AND branch_id = $2 AND bot_id = $3",
-    )
-    .bind::<SqlUuid, _>(id)
-    .bind::<SqlUuid, _>(scope.branch_id)
-    .bind::<SqlUuid, _>(scope.bot_id)
-    .execute(&mut conn)
+    let (affected, copied) = conn.transaction::<_, diesel::result::Error, _>(|conn| {
+        let affected = diesel::sql_query(
+            "UPDATE etl_jobs SET last_run_at = NOW(), last_run_status = 'success', \
+             status = 'completed', run_count = run_count + 1, error_log = NULL, updated_at = NOW() \
+             WHERE id = $1 AND branch_id = $2 AND bot_id = $3",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(scope.branch_id)
+        .bind::<SqlUuid, _>(scope.bot_id)
+        .execute(conn)?;
+        let copied = if affected == 1 {
+            super::fixture::preview_sample(conn, &scope, id, true)?
+        } else {
+            0
+        };
+        Ok((affected, copied))
+    })
     .map_err(|error| storage_error("etl job run", &error.to_string()))?;
     if affected == 0 {
         return Err(api_error(
@@ -229,7 +237,8 @@ pub(super) async fn run_job(
     Ok(Json(json!({
         "job": row.as_json(),
         "outcome": "completed",
-        "detail": "ETL job completed with 0 delivered rows for the sample connector set.",
+        "records_delivered": copied,
+        "detail": "Local preview only. No external destination was contacted.",
     })))
 }
 
