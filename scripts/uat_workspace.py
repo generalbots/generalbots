@@ -42,6 +42,18 @@ def provision(run):
       SELECT id, split_part(email, '@', 1), email, 'directory-session-only', true
       FROM fixtures
       ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, is_active = true;
+    -- A reused generated fixture may already have a membership from an
+    -- earlier local stack. Remove only those stale memberships, then pin both
+    -- clients to this run's isolated organization so /api/auth/me and the
+    -- browser session cannot resolve a previous tenant.
+    DELETE FROM user_organizations
+      WHERE user_id IN (SELECT id FROM fixtures) AND org_id <> '{org}';
+    UPDATE user_organizations SET is_default = false
+      WHERE user_id IN (SELECT id FROM fixtures) AND org_id <> '{org}';
+    INSERT INTO user_organizations (user_id,org_id,role,is_default)
+      SELECT id,'{org}','member',true FROM fixtures
+      ON CONFLICT (user_id,org_id) DO UPDATE
+        SET role = EXCLUDED.role, is_default = EXCLUDED.is_default;
     DO $$ BEGIN
       IF (SELECT count(*) FROM fixtures f JOIN users u USING(id,email) WHERE u.is_active) <> 2
          OR EXISTS (SELECT FROM user_organizations m JOIN fixtures f ON m.user_id=f.id WHERE m.org_id <> '{org}')
@@ -50,9 +62,6 @@ def provision(run):
             AND t.id='{key}' AND t.is_active AND b.is_active AND b.slug='{slug}' AND o.slug='{slug}' AND t.slug='{slug}')
       THEN RAISE EXCEPTION 'Local fixture identity or organization mismatch'; END IF;
     END $$;
-    INSERT INTO user_organizations (user_id,org_id,role,is_default)
-      SELECT id,'{org}','member',true FROM fixtures
-      WHERE NOT EXISTS (SELECT FROM user_organizations WHERE user_id=fixtures.id) RETURNING 1;
     -- Two running desktops poll throughout UAT. Keep a finite test-only budget.
     INSERT INTO billing_quota_settings (branch_id,quota_key,quota_limit)
       VALUES ('{branch}','api_calls_per_day',10000) ON CONFLICT DO NOTHING;

@@ -283,6 +283,28 @@ pub async fn init_database(
                 // (`GB_ALLOW_SAMPLEDATA=1`); a release build never reads it.
                 if botlib::dev_env_present!("GB_ALLOW_SAMPLEDATA") {
                     botsampledata::seed_all(&pool);
+
+                    // #4790 — the Workspace MVP fixture lives with the
+                    // Workspace domain so its schema contract stays close to
+                    // the handlers. Run it after the common sample seed has
+                    // established the deterministic tenant rows. Builds that
+                    // omit the Workspace app retain the common Home/Roadmap
+                    // seed above and do not pull this domain in.
+                    #[cfg(feature = "workspaces")]
+                    if let Ok(mut conn) = pool.get() {
+                        let sample = botsampledata::sample::SampleScope::build();
+                        let scope = botworkspaces::WorkspaceSeedScope {
+                            org_id: sample.org_id,
+                            branch_id: sample.branch_id,
+                            bot_id: sample.bot_id,
+                            user_id: sample.user_id,
+                        };
+                        if let Err(e) = botworkspaces::seed_sample_workspace(&mut conn, &scope) {
+                            warn!("botsampledata: Workspace MVP fixture seeding failed: {e}");
+                        } else {
+                            info!("botsampledata: Workspace MVP fixture seeded");
+                        }
+                    }
                 } else {
                     info!("botsampledata: DB demo seeding skipped (GB_ALLOW_SAMPLEDATA not set)");
                 }
