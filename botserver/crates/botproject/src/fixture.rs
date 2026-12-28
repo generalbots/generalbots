@@ -11,9 +11,10 @@ use uuid::Uuid;
 
 use crate::import::{ImportError, ImportResult, ImportStats, ImportWarning};
 use crate::{
-    AssignmentMeta, DependencyType, Project, ProjectSettings, ProjectStatus, ProjectTask,
+    AssignmentMeta, BaselineApproval, BaselineAssignment, BaselineRevision, BaselineTask,
+    DependencyType, Project, ProjectBaselineSlot, ProjectSettings, ProjectStatus, ProjectTask,
     ProjectStoreError, Resource, ResourceAssignment, ResourceMeta, ResourceType, TaskDependency,
-    TaskMeta, TaskPriority, TaskStatus, TaskType, RESOURCE_UNITS_PERCENT_VERSION,
+    TaskMeta, TaskPriority, TaskStatus, TaskType, TimePhasedValue, RESOURCE_UNITS_PERCENT_VERSION,
 };
 
 pub const DEMO_FIXTURE_NAME: &str = "Website Redesign";
@@ -202,6 +203,98 @@ fn fixture_assignment(
     }
 }
 
+fn fixture_baseline(
+    seed: &str,
+    project: &Project,
+    tasks: &[ProjectTask],
+    resources: &[Resource],
+    assignments: &[ResourceAssignment],
+    owner_id: Uuid,
+    timestamp: DateTime<Utc>,
+) -> ProjectBaselineSlot {
+    let baseline_tasks = tasks
+        .iter()
+        .map(|task| {
+            let work_hours = task.estimated_hours.unwrap_or(0.0);
+            let cost = assignments
+                .iter()
+                .filter(|assignment| assignment.task_id == task.id)
+                .map(|assignment| assignment.cost)
+                .sum();
+            BaselineTask {
+                task_id: task.id,
+                name: task.name.clone(),
+                wbs: task.wbs.clone(),
+                outline_level: task.outline_level,
+                start_date: task.start_date,
+                end_date: task.end_date,
+                duration_days: task.duration_days,
+                duration_working_minutes: task.duration_working_minutes,
+                work_hours,
+                actual_hours: task.actual_hours.unwrap_or(0.0),
+                cost,
+                percent_complete: task.percent_complete,
+                is_summary: task.is_summary,
+                is_milestone: task.is_milestone,
+                time_phased: vec![TimePhasedValue {
+                    date: task.start_date,
+                    planned_work_hours: work_hours,
+                    actual_work_hours: 0.0,
+                    planned_cost: cost,
+                    earned_cost: 0.0,
+                    actual_cost: 0.0,
+                }],
+            }
+        })
+        .collect();
+    let baseline_assignments = assignments
+        .iter()
+        .map(|assignment| {
+            let resource = resources
+                .iter()
+                .find(|resource| resource.id == assignment.resource_id);
+            BaselineAssignment {
+                assignment_id: assignment.id,
+                task_id: assignment.task_id,
+                resource_id: assignment.resource_id,
+                resource_name: resource
+                    .map(|value| value.name.clone())
+                    .unwrap_or_else(|| assignment.resource_id.to_string()),
+                units: assignment.units,
+                work_hours: assignment.work_hours,
+                cost: assignment.cost,
+                start_date: assignment.start_date,
+                end_date: assignment.end_date,
+                standard_rate: resource.and_then(|value| value.standard_rate),
+                overtime_rate: resource.and_then(|value| value.overtime_rate),
+            }
+        })
+        .collect();
+    ProjectBaselineSlot {
+        slot: 0,
+        name: "Initial baseline".to_string(),
+        revisions: vec![BaselineRevision {
+            id: stable_uuid(seed, "baseline:revision"),
+            revision: 1,
+            author: "Sample Owner".to_string(),
+            reason: "Deterministic demo baseline".to_string(),
+            approval: BaselineApproval {
+                approved: true,
+                approved_by: "Sample Owner".to_string(),
+                approver_id: Some(owner_id),
+                approved_at: timestamp,
+                effective_at: timestamp,
+            },
+            captured_at: timestamp,
+            project_start: project.start_date,
+            project_finish: project.end_date,
+            currency: project.settings.currency.clone(),
+            tasks: baseline_tasks,
+            assignments: baseline_assignments,
+        }],
+    }
+}
+
 /// Build the deterministic fixture rows for one organization + branch scope.
 pub fn build_demo_fixture(
     organization_id: Uuid,
@@ -229,7 +322,7 @@ pub fn build_demo_fixture(
         source_plan_id: Some(format!("fixture:{branch_id}")),
         ..ProjectSettings::default()
     };
-    let project = Project {
+    let mut project = Project {
         id: project_id,
         organization_id,
         name: DEMO_FIXTURE_NAME.to_string(),
@@ -339,6 +432,19 @@ pub fn build_demo_fixture(
     let tasks = vec![planning, design, build, launch];
     let resources = vec![alice, bruno];
     let assignments = vec![planning_assignment, design_assignment, build_assignment];
+    project.settings.contractual_milestone_id = tasks
+        .iter()
+        .find(|task| task.is_milestone)
+        .map(|task| task.id);
+    project.baselines = vec![fixture_baseline(
+        &key,
+        &project,
+        &tasks,
+        &resources,
+        &assignments,
+        owner_id,
+        timestamp,
+    )];
 
     Ok(FixtureSeed {
         project,

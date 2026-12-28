@@ -28,6 +28,9 @@ botemail = { workspace = true }
 # Reuse the Products app's canonical deterministic fixture so the sample pack
 # and the app-level fixture cannot drift apart.
 botproducts = { workspace = true }
+# Project's typed fixture is the source of truth for the durable Project
+# snapshot seeded by the branch sample pack.
+botproject = { workspace = true }
 
 [dev-dependencies]
 # Offline proof that the pack's AutoTask programs are loadable (#3229): the

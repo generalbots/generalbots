@@ -1,4 +1,6 @@
 use super::*;
+use diesel::sql_types::Jsonb;
+use serde_json::json;
 
 pub(super) fn seed_approvals(
     conn: &mut PgConnection,
@@ -149,8 +151,50 @@ pub(super) fn seed_projects(
     .map_err(|error| format!("project task: {error}"))?;
     record(conn, run, branch, "projects", "project_tasks", task_id)?;
 
+    // Keep the app-facing durable snapshot aligned with the typed Project
+    // service fixture. The legacy rows above remain for older projections,
+    // while the Project UI reads this complete, restart-safe payload.
+    let owner_id = if scope.user_id.is_nil() {
+        scope.bot_id
+    } else {
+        scope.user_id
+    };
+    let mut fixture = botproject::fixture::build_demo_fixture(scope.org_id, branch, owner_id)
+        .map_err(|error| format!("project snapshot fixture: {error}"))?;
+    // `seed_demo_fixture` normally gets revision 1 from the durable import
+    // path. Branch packs write the snapshot directly, so keep the embedded
+    // project revision consistent with the snapshot revision as well.
+    fixture.project.revision = 1;
+    let payload = json!({
+        "revision": 1,
+        "projects": [fixture.project],
+        "tasks": fixture.tasks,
+        "resources": fixture.resources,
+        "assignments": fixture.assignments,
+        "retained_sources": []
+    });
+    let snapshot_rows = sql_query(
+        "INSERT INTO project_snapshots (org_id, payload, updated_at) \
+         VALUES ($1, $2, NOW()) \
+         ON CONFLICT (org_id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(scope.org_id)
+    .bind::<Jsonb, _>(payload)
+    .execute(conn)
+    .map_err(|error| format!("project snapshot: {error}"))?;
+    if snapshot_rows > 0 {
+        record(
+            conn,
+            run,
+            branch,
+            "projects",
+            "project_snapshots",
+            scope.org_id,
+        )?;
+    }
+
     insert_execution_plan(conn, scope, run, "projects", "plan", "Sample plan checkpoint")?;
-    Ok(3)
+    Ok(3 + snapshot_rows)
 }
 
 fn insert_execution_plan(
