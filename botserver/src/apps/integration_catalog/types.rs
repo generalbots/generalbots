@@ -69,6 +69,17 @@ pub enum Strategy {
     Verify,
 }
 
+impl Strategy {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Integrate => "integrate",
+            Self::Improve => "improve",
+            Self::NewApp => "new_app",
+            Self::Verify => "verify",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
