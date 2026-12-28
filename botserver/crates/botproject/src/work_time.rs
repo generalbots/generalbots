@@ -177,6 +177,50 @@ fn windows_for_day(settings: &ProjectSettings, date: NaiveDate) -> Vec<(u32, u32
     windows
 }
 
+/// Return the working windows that cover timestamps on `date`.
+///
+/// An overnight window belongs to the day on which it starts, but its
+/// after-midnight portion is still working time on the following civil date.
+/// Keeping that carry-over here prevents an explicit Saturday 01:00 start from
+/// being skipped to Monday when Friday has a 22:00-02:00 shift.
+fn windows_for_timestamp_day(settings: &ProjectSettings, date: NaiveDate) -> Vec<(u32, u32)> {
+    let mut windows = Vec::new();
+    if let Some(previous) = date.pred_opt() {
+        for (_, to) in windows_for_day(settings, previous) {
+            if to > 1440 {
+                windows.push((0, to - 1440));
+            }
+        }
+    }
+    windows.extend(windows_for_day(settings, date));
+    windows.sort_unstable();
+
+    let mut merged = Vec::with_capacity(windows.len());
+    for (from, to) in windows {
+        if let Some((_, previous_to)) = merged.last_mut() {
+            if from <= *previous_to {
+                *previous_to = (*previous_to).max(to);
+                continue;
+            }
+        }
+        merged.push((from, to));
+    }
+    merged
+}
+
+fn next_timestamp_day(settings: &ProjectSettings, mut date: NaiveDate) -> NaiveDate {
+    for _ in 0..MAX_STEPS {
+        if !windows_for_timestamp_day(settings, date).is_empty() {
+            return date;
+        }
+        date = match date.succ_opt() {
+            Some(next) => next,
+            None => return date,
+        };
+    }
+    date
+}
+
 impl WorkingWindow {
     fn minutes(&self) -> (u32, u32) {
         let end = if self.end_minute <= self.start_minute {
@@ -208,7 +252,7 @@ fn minute_of_day(datetime: NaiveDateTime) -> u32 {
 /// Exact timestamp of the first working minute on `date`, or `None` when the
 /// date is closed.
 pub(crate) fn working_day_start(settings: &ProjectSettings, date: NaiveDate) -> Option<NaiveDateTime> {
-    let windows = windows_for_day(settings, date);
+    let windows = windows_for_timestamp_day(settings, date);
     let (from, _) = windows.first()?;
     Some(datetime_of(date, *from))
 }
@@ -216,7 +260,7 @@ pub(crate) fn working_day_start(settings: &ProjectSettings, date: NaiveDate) -> 
 /// Exact timestamp of the finish boundary of the last working window on
 /// `date` (overnight windows may land on the following civil day).
 pub(crate) fn working_day_end(settings: &ProjectSettings, date: NaiveDate) -> Option<NaiveDateTime> {
-    let windows = windows_for_day(settings, date);
+    let windows = windows_for_timestamp_day(settings, date);
     let (_, to) = windows.last()?;
     Some(datetime_of(date, *to))
 }
@@ -240,12 +284,12 @@ pub(crate) fn add_working_minutes(
     let mut day = start.date();
     let mut cursor = minute_of_day(start);
     for _ in 0..MAX_STEPS {
-        if !is_working_day(settings, day) {
-            day = next_working(settings, day);
+        let windows = windows_for_timestamp_day(settings, day);
+        if windows.is_empty() {
+            day = next_timestamp_day(settings, day.succ_opt().unwrap_or(day));
             cursor = 0;
             continue;
         }
-        let windows = windows_for_day(settings, day);
         let mut consumed_any = false;
         for (from_raw, to_raw) in windows {
             let from = from_raw.max(cursor);
@@ -262,10 +306,7 @@ pub(crate) fn add_working_minutes(
             cursor = to_raw;
         }
         if remaining > 0 || !consumed_any {
-            day = match day.succ_opt() {
-                Some(next) => next_working(settings, next),
-                None => break,
-            };
+            day = next_timestamp_day(settings, day.succ_opt().unwrap_or(day));
             cursor = 0;
         }
     }
@@ -369,4 +410,122 @@ pub(crate) fn datetime_from_date_and_minute(date: NaiveDate, minute: u32) -> Nai
     let time = NaiveTime::from_num_seconds_from_midnight_opt((minute % 1440) * 60, 0)
         .unwrap_or_else(|| NaiveTime::from_hms_opt(0, 0, 0).unwrap_or_default());
     date.and_time(time)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::{ProjectSettings, Weekday, WorkingWindow};
+
+    fn date(value: &str) -> NaiveDate {
+        NaiveDate::parse_from_str(value, "%Y-%m-%d").expect("valid test date")
+    }
+
+    fn datetime(value: &str) -> NaiveDateTime {
+        NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M").expect("valid test timestamp")
+    }
+
+    fn split_shift_settings() -> ProjectSettings {
+        let working_days = vec![
+            Weekday::Monday,
+            Weekday::Tuesday,
+            Weekday::Wednesday,
+            Weekday::Thursday,
+            Weekday::Friday,
+        ];
+        let working_windows = working_days
+            .iter()
+            .flat_map(|weekday| {
+                [
+                    WorkingWindow {
+                        weekday: *weekday,
+                        start_minute: 8 * 60,
+                        end_minute: 12 * 60,
+                    },
+                    WorkingWindow {
+                        weekday: *weekday,
+                        start_minute: 13 * 60,
+                        end_minute: 17 * 60,
+                    },
+                ]
+            })
+            .collect();
+        ProjectSettings {
+            working_days,
+            working_windows,
+            hours_per_day: 8.0,
+            ..ProjectSettings::default()
+        }
+    }
+
+    #[test]
+    fn friday_to_monday_counts_two_working_days() {
+        let settings = split_shift_settings();
+        let start = datetime("2026-09-04 08:00");
+        let finish = add_working_minutes(&settings, start, 16 * 60, false);
+
+        assert_eq!(finish, datetime("2026-09-07 17:00"));
+        assert_eq!(working_duration_days(&settings, start.date(), finish.date()), 2);
+        assert_eq!(working_minutes_between(&settings, start, finish), 16 * 60);
+    }
+
+    #[test]
+    fn split_shift_preserves_the_start_time_when_duration_is_edited() {
+        let settings = split_shift_settings();
+        for (start, expected_finish) in [
+            (datetime("2026-09-07 10:00"), datetime("2026-09-07 15:00")),
+            (datetime("2026-09-07 11:00"), datetime("2026-09-07 16:00")),
+        ] {
+            assert_eq!(add_working_minutes(&settings, start, 4 * 60, false), expected_finish);
+            assert_eq!(working_minutes_between(&settings, start, expected_finish), 4 * 60);
+        }
+    }
+
+    #[test]
+    fn overnight_shift_carries_work_into_the_following_civil_date() {
+        let mut settings = ProjectSettings {
+            working_days: vec![
+                Weekday::Monday,
+                Weekday::Tuesday,
+                Weekday::Wednesday,
+                Weekday::Thursday,
+                Weekday::Friday,
+            ],
+            hours_per_day: 4.0,
+            ..ProjectSettings::default()
+        };
+        settings.working_windows = settings
+            .working_days
+            .iter()
+            .map(|weekday| WorkingWindow {
+                weekday: *weekday,
+                start_minute: 22 * 60,
+                end_minute: 2 * 60,
+            })
+            .collect();
+
+        let friday = date("2026-09-04");
+        let saturday = date("2026-09-05");
+        assert_eq!(
+            working_day_start(&settings, saturday),
+            Some(datetime("2026-09-05 00:00"))
+        );
+        assert_eq!(
+            add_working_minutes(&settings, datetime("2026-09-04 23:00"), 4 * 60, false),
+            datetime("2026-09-05 01:00")
+        );
+        assert_eq!(
+            add_working_minutes(&settings, datetime("2026-09-05 01:00"), 60, false),
+            datetime("2026-09-05 02:00")
+        );
+        assert_eq!(
+            working_minutes_between(
+                &settings,
+                datetime("2026-09-04 23:00"),
+                datetime("2026-09-05 01:00")
+            ),
+            120
+        );
+        assert_eq!(working_duration_days(&settings, friday, saturday), 1);
+    }
 }
