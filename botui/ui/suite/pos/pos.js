@@ -394,12 +394,18 @@ const PosApp = {
 
     markSold(orderId, order) {
         const key = String(orderId || 'pending');
-        if (this.state.receiptFor === key) return;
+        // A cashier may open the receipt from history while an earlier
+        // confirmation is still being recovered. In that case the receipt id
+        // already matches, but the cart is still locked by `pendingOrder`.
+        // Treat the sale as settled only when both recovery state and cart are
+        // already clear; otherwise the matching id must still finish cleanup.
+        const alreadySettled = this.state.receiptFor === key &&
+            !this.state.pendingOrder && !this.state.cart.length;
         this.state.receiptFor = key;
         this.state.pendingOrder = null;
         this.state.cart = [];
         this.renderCart();
-        this.loadProducts();
+        if (!alreadySettled) this.loadProducts();
         const receipt = document.getElementById('pos-receipt');
         if (receipt) {
             receipt.hidden = false;
@@ -407,8 +413,8 @@ const PosApp = {
                 this.esc(this.t('pos-receipt-once', 'One receipt was stored for this sale.')) +
                 (orderId ? ' <code>' + this.esc(String(orderId).slice(0, 12)) + '</code>' : '');
         }
-        this.announce(this.t('pos-sale-confirmed', 'Sale recorded.'), 'status');
-        if (window.GBToasts && typeof window.GBToasts.show === 'function') {
+        if (!alreadySettled) this.announce(this.t('pos-sale-confirmed', 'Sale recorded.'), 'status');
+        if (!alreadySettled && window.GBToasts && typeof window.GBToasts.show === 'function') {
             window.GBToasts.show('POS', this.t('pos-sale-confirmed', 'Sale recorded.'), 'success');
         }
     },

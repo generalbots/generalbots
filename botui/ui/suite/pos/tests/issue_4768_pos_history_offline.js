@@ -317,6 +317,19 @@ function order(id, status, handoff, pendingStep, contactId, method, total) {
     assert.ok(receiptHtml.includes("Retry linking"), "pending handoff exposes retry");
     assert.strictEqual(context.window.sessionStorage.getItem("gb-pos-last-receipt"), "cccccccc-cccc-4ccc-8ccc-cccccccccccc");
 
+    // Recovery must still clear the cart when history opened the same receipt
+    // first. `showOrderReceipt` sets receiptFor, so a matching status result
+    // used to hit markSold's early return and leave the cart/pending lock stuck.
+    const recoveredId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    app.state.cart = [{ id: "pos-demo-latte", name: "Demo Counter Latte", price: 4.50, qty: 1 }];
+    app.state.pendingOrder = { order: { client_reference: "lost-response" } };
+    await app.showOrderReceipt(recoveredId);
+    assert.strictEqual(app.state.receiptFor, recoveredId, "history opened the recovered receipt");
+    app.markSold(recoveredId, server.orderById[recoveredId]);
+    assert.strictEqual(app.state.cart.length, 0, "recovery clears the cart after history viewed the receipt");
+    assert.strictEqual(app.state.pendingOrder, null, "recovery releases the pending-sale lock");
+    await settle();
+
     // History lists completed/pending/failed orders and retries only named pending/failed links.
     server.orders = [
         order("11111111-1111-4111-8111-111111111111", "completed", "walk_in", null, null, "cash", "4.50"),
