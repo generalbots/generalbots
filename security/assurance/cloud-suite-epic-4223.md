@@ -4,7 +4,7 @@ This is an offline assurance and evidence checklist for epic #4223 and its
 children #4224–#4244. It records what the current working tree implements,
 which source gaps remain, and which evidence is still required before any child
 can close. It is not a roadmap; implementation plans stay in GitHub issues.
-This audit ran offline against the shared `dev2` worktree with uncommitted and
+This audit ran offline against the shared `ci-fast` worktree with uncommitted and
 untracked changes from several agents. It is not a release or UAT sign-off.
 
 No real charges, production migrations or live customer data are part of this

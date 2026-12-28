@@ -204,6 +204,7 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         // permission found" before the handler could run.
         RoutePermission::new("/api/notes/**", "GET", ""),
         RoutePermission::new("/api/notes/**", "POST", ""),
+        RoutePermission::new("/api/notes/**", "PUT", ""),
         RoutePermission::new("/api/notes/**", "PATCH", ""),
         RoutePermission::new("/api/notes/**", "DELETE", ""),
         // Tasks

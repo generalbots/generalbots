@@ -423,5 +423,3 @@ player-help-denied = 此媒体已不在您的库中。
 player-queue-now-viewing = 正在查看：{name}
 player-text-too-large = 此文本文件过大，无法预览。请下载后打开。
 player-text-invalid-utf8 = 此文本文件不是有效的 UTF-8。请下载后打开。
-
-player-document-preview = 文档预览

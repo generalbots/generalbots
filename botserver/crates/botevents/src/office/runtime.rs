@@ -370,11 +370,7 @@ impl OfficeEventsRuntime {
     pub fn dead_letters_scoped(&self, scope: &EventTenantScope) -> Vec<DeadLetterView> {
         let Some(tenant) = self.ensure_tenant(scope) else {
             return Vec::new();
-        }
-        // Initialize the deterministic per-tenant walkthrough on the first
-        // queue read, so a fresh admin session can inspect and replay it before
-        // publishing another event.
-        let tenant = self.tenant_or_create(scope);
+        };
         tenant
             .dispatcher
             .dlq()

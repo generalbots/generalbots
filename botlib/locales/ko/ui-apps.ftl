@@ -423,5 +423,3 @@ player-help-denied = 이 미디어는 더 이상 라이브러리에 없습니다
 player-queue-now-viewing = 보는 중: {name}
 player-text-too-large = 이 텍스트 파일은 미리 보기에는 너무 큽니다. 다운로드하여 여세요.
 player-text-invalid-utf8 = 이 텍스트 파일은 유효한 UTF-8이 아닙니다. 다운로드하여 여세요.
-
-player-document-preview = 문서 미리 보기

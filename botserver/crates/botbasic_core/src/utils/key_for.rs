@@ -1,19 +1,6 @@
 use super::*;
 
 impl BotDriveLocation {
-    /// Sibling archive bucket for the branch workspace. Organization-backed
-    /// bots use the branch encoded in `bot_prefix`; standalone bots use their
-    /// own name, matching the fallback branch in `resolve_bot_drive_location`.
-    pub fn archive_bucket(&self) -> String {
-        let branch = self
-            .bot_prefix
-            .strip_suffix(".gbai/")
-            .filter(|value| !value.is_empty())
-            .or_else(|| self.bucket.strip_suffix(".gbai"))
-            .unwrap_or(&self.bucket);
-        format!("{branch}.gbarchive")
-    }
-
     /// Bucket plus the bot's Drive directory, i.e. what a LIST must target to
     /// enumerate this bot's files.
     pub fn drive_prefix(&self) -> String {
@@ -91,14 +78,14 @@ mod archive_bucket_tests {
     #[test]
     fn archive_bucket_uses_the_branch_not_the_bot_or_org_name() {
         let loc = resolve_bot_drive_location(
-            "oppbot",
-            Some("opportunity-oppbot"),
-            Some("opportunity"),
+            "salesbot",
+            Some("sales-branch"),
+            Some("sales"),
         );
-        assert_eq!(loc.bucket, "opportunity.gborg");
-        assert_eq!(loc.archive_bucket(), "opportunity-oppbot.gbarchive");
-        assert!(!loc.archive_bucket().starts_with("oppbot"));
-        assert!(!loc.archive_bucket().starts_with("opportunity.gb"));
+        assert_eq!(loc.bucket, "sales.gborg");
+        assert_eq!(loc.archive_bucket(), "sales-branch.gbarchive");
+        assert!(!loc.archive_bucket().starts_with("salesbot"));
+        assert!(!loc.archive_bucket().starts_with("sales.gb"));
     }
 
     #[test]
@@ -131,10 +118,10 @@ mod archive_bucket_tests {
 /// `branch_slug` and `org_slug` must be the `branches.slug` and
 /// `organizations.slug` columns, never the UUIDs. The branch decides the
 /// workspace prefix inside the org bucket (`{branch}.gbai/`) — a bot whose
-/// branch differs from its name (`oppbot` in branch `opportunity-oppbot`)
-/// would otherwise write outside its own workspace. It falls back to the bot
-/// name only when the caller has no branch information, which is correct for
-/// every single-bot branch (`beiner`, `cristo`, …).
+/// branch differs from its name would otherwise write outside its own
+/// workspace. It falls back to the bot name only when the caller has no
+/// branch information, which is correct for every single-bot branch
+/// (`beiner`, `cristo`, …).
 pub fn resolve_bot_drive_location(
     bot_name: &str,
     branch_slug: Option<&str>,

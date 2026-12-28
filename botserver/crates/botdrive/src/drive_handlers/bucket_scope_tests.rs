@@ -78,21 +78,21 @@ fn standalone_bot_keeps_its_own_bucket_and_has_no_workspace() {
 #[test]
 fn branch_slug_not_bot_name_decides_the_workspace() {
     let location =
-        resolve_bot_drive_location("oppbot", Some("opportunity-oppbot"), Some("opportunity"));
+        resolve_bot_drive_location("salesbot", Some("sales-branch"), Some("sales"));
     let context = reconcile_bucket(
         &location,
-        "oppbot",
+        "salesbot",
         None,
-        &allowed(&["opportunity.gborg"]),
+        &allowed(&["sales.gborg"]),
         false,
     )
     .expect("org bucket is granted");
 
-    assert_eq!(context.bucket, "opportunity.gborg");
-    assert_eq!(context.workspace, "opportunity-oppbot");
+    assert_eq!(context.bucket, "sales.gborg");
+    assert_eq!(context.workspace, "sales-branch");
     assert_eq!(
         context.key_prefix,
-        "opportunity-oppbot.gbai/oppbot.gbdrive/"
+        "sales-branch.gbai/salesbot.gbdrive/"
     );
 }
 

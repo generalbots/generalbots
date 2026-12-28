@@ -1,3 +1,4 @@
+if (!window.gbLog) window.gbLog = { debug: function () {} };
 function showModal(id) {
   const modal = document.getElementById(id);
   if (modal) {

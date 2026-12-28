@@ -427,5 +427,3 @@ player-help-denied = This media is no longer in your library.
 player-queue-now-viewing = Viewing: {name}
 player-text-too-large = This text file is too large to preview. Download it to open it.
 player-text-invalid-utf8 = This text file is not valid UTF-8. Download it to open it.
-
-player-document-preview = Document preview

@@ -72,3 +72,7 @@ vision-review-sign-in = Войдите, чтобы повторно открыт
 vision-review-forbidden = У вас нет прав на повторное открытие этого анализа.
 vision-review-not-found = Этот запуск анализа больше недоступен.
 vision-review-load-failed = Не удалось повторно открыть этот анализ. Проверьте подключение и повторите попытку.
+
+# Barcode list labels (#4788)
+vision-barcode-list-label = Обнаруженные коды
+vision-barcode-empty = В изображении не найден штрихкод

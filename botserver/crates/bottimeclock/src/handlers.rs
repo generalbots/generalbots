@@ -271,7 +271,7 @@ pub async fn approve_overtime(headers: HeaderMap, Path(id): Path<String>) -> Res
     let parsed = Uuid::parse_str(&id)
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id '{id}': {e}")))?;
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
+    let branch = resolve_branch(&headers)?;
     let approver = user_id_from_request(&headers)
         .and_then(|value| Uuid::parse_str(value.trim()).ok());
     let pool = db::pool()?;

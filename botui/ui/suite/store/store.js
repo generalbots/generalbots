@@ -74,7 +74,10 @@
   function isPinned(id) {
     if (window.GBPinnedLauncher && typeof window.GBPinnedLauncher.isPinned === "function") {
       try {
-        return !!window.GBPinnedLauncher.isPinned(id);
+        const launcher = window.GBPinnedLauncher;
+        if (launcher.isPinned({ kind: "app", appId: id })) return true;
+        const fallback = launcher.isPinned(id);
+        if (fallback === true) return true;
       } catch (e) {
         logStoreError(e, "readPinned");
       }
@@ -355,6 +358,7 @@
         if (mode === "install") {
           window.dispatchEvent(new CustomEvent("gb-app-installed", { detail: { id: id, title: title } }));
           window.dispatchEvent(new CustomEvent("gb-launcher-pin-request", { detail: { kind: "app", appId: id } }));
+          render();
         } else {
           if (isPinned(id)) setPinnedLocal(id, false);
           window.dispatchEvent(new CustomEvent("gb-app-uninstalled", { detail: { id: id, title: title } }));

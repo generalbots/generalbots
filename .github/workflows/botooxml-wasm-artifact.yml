@@ -5,7 +5,7 @@ name: botooxml WASM artifact
 # static UI deployment. Rust compilation stays in GitHub Actions.
 on:
   push:
-    branches: [dev2]
+    branches: [ci-fast]
     paths:
       - .github/workflows/botooxml-wasm-artifact.yml
   workflow_dispatch:

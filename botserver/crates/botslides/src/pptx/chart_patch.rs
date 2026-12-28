@@ -398,22 +398,6 @@ pub(super) fn plan_chart_updates(
             } else {
                 ChartPatchOutcome::Staged(updates)
             }
-            // #4188 — PowerPoint Edit Data reads the embedded workbook, not the
-            // chart cache. Keep the workbook cells referenced by the chart's
-            // series formulas in sync with the same edited model values.
-            if let Some(workbook_part) = chart_workbook_part(original, part, &working_xml) {
-                if let Some(workbook_bytes) =
-                    read_part_bytes(original, &workbook_part).ok().flatten()
-                {
-                    if let Some(updated_workbook) =
-                        patch_workbook_xlsx(&workbook_bytes, &working_xml, data)
-                    {
-                        if updated_workbook != workbook_bytes {
-                            updates.insert(workbook_part, updated_workbook);
-                        }
-                    }
-                }
-            }
         }
     }
 }

@@ -403,12 +403,12 @@ mod bot_info_drive_tests {
 
     #[test]
     fn dialog_folder_follows_the_branch_not_the_bot_name() {
-        // Prod shape: bot `oppbot` lives in branch `opportunity-oppbot`.
-        let i = info("oppbot", Some("opportunity-oppbot"), Some("opportunity-oppbot-org"));
-        assert_eq!(i.bucket_name(), "opportunity-oppbot.gborg");
+        // Bot `salesbot` lives in branch `sales-branch`.
+        let i = info("salesbot", Some("sales-branch"), Some("sales"));
+        assert_eq!(i.bucket_name(), "sales.gborg");
         assert_eq!(
             i.dialog_folder(),
-            "opportunity-oppbot.gbai/oppbot.gbdialog"
+            "sales-branch.gbai/salesbot.gbdialog"
         );
     }
 

@@ -90,7 +90,7 @@ directory configuration and login/signup fails with invalid directory credential
 ./scripts/local-uat.sh --restart
 
 # Lightpanda CDP endpoint (preferred for browser automation; reuse the process)
-lightpanda serve --host 127.0.0.1 --port 9222 --http-timeout 60000 &
+lightpanda serve --host 127.0.0.1 --port 9222 --http-timeout 60000 --load-resources stylesheet &
 ```
 
 - The stack defaults to `${GB_LOCAL_PREFIX:-.local}/web-stack`; set
@@ -142,7 +142,7 @@ while migrations are failing.
 ### Mandatory Browser Testing
 - 🚨 **ALL bot tests MUST be done via Lightpanda, driven by Python over the CDP port.** ❌ **Playwright/Puppeteer/Selenium FORBIDDEN** (no dependency, import, script or CI install). Lightpanda is mandatory for **speed and performance** — it starts in milliseconds, uses tens of MB of RAM instead of hundreds, and serves many pages from one process; recycle pages and reuse the process rather than launching per assertion. ❌ Do not drive the product's chat/suite through raw application WebSocket scripts — only the browser reflects the real state of chat, suggestions, buttons, network errors; CDP itself is the browser transport.
 - 🚨 EVERY web-facing task (login, dashboard, settings, etc.) MUST be browser-tested before marking complete. **At most 4 pages/tabs open at once, one per active issue; recycle a finished issue's page immediately; NEVER close the Lightpanda process itself.**
-- 🔧 No Lightpanda on PATH? Install the `lightpanda-x86_64-linux` release at `~/.local/bin/lightpanda`, then run `lightpanda serve --host 127.0.0.1 --port 9222 --http-timeout 60000`; keep the CDP endpoint on loopback and never expose it. Raise `--http-timeout` when prod APIs are slow (default 15 s fails with `fetch error`; prod `/api/files/*` can take 16–32 s). `scripts/uat_browser_step.py` is the one-short-action helper; see [UAT.md](UAT.md) for the current session and evidence flow.
+- 🔧 No Lightpanda on PATH? Run `./DEV-DEPENDENCIES.sh --user` (pinned `1.0.11`, installed under `.local/bin/lightpanda`), or install `/usr/local/bin/lightpanda` system-wide; then run `lightpanda serve --host 127.0.0.1 --port 9222 --http-timeout 60000 --load-resources stylesheet`. Keep the CDP endpoint on loopback and never expose it. Raise `--http-timeout` when prod APIs are slow (default 15 s fails with `fetch error`; prod `/api/files/*` can take 16–32 s). `scripts/uat_browser_step.py` is the one-short-action helper; see [UAT.md](UAT.md) for the current session and evidence flow and the Browser CDP Testing section below for the Lightpanda CDP/stylesheet/login rules.
 - Tool trouble? Go to the official website for proper install/instructions.
 
 ### Secrets & IPs
@@ -202,7 +202,7 @@ health/status; do not claim browser PASS from an offline-only check.
 |------|------|
 | **Issue scope** | Work the next open issue in this repository. **Another colleague works in this same worktree** — never edit or commit files they own; stage explicit paths only |
 | **Agents per batch** | Up to **60** parallel lanes on offline office issues (no UAT while the user tests later); one issue per agent, never two agents on the same issue. `vibe3` is an active parallel bucket; lanes may take issues from either label. Interactive browser UAT is limited by the UAT browser slots below |
-| **Offline batch workflow** | Work the open `vibe2` office issues one by one, 50-60 per batch across `vibe2` and `vibe3`: each lane edits code and its offline regression only — no server, no browser, no cargo; the driver commits the batch with explicit paths, pushes to `dev2` per CI, and applies the `committed` label. The user runs the live tests afterwards |
+| **Offline batch workflow** | Work the open `vibe2` office issues one by one, 50-60 per batch across `vibe2` and `vibe3`: each lane edits code and its offline regression only — no server, no browser, no cargo; the driver commits the batch with explicit paths, pushes to `ci-fast` per CI, and applies the `committed` label. The user runs the live tests afterwards |
 | **Lane I/O** | Lanes read files with the file tools/API (read/grep), not with heavy shell/pty sessions, so fifty parallel lanes do not overload the machine |
 | **UAT browser slots** | Every UAT lane keeps **one page**, and at most **6 Lightpanda pages** may run on this host at once (reuse the running process; recycle pages). A lane that cannot get a slot waits and retries; it never opens a second page or kills another lane's Lightpanda process |
 | **When a code lane finishes** | The driver commits the paths, pushes per CI, and applies the `committed` label to the issue with the commit sha in the closing comment |
@@ -213,7 +213,7 @@ health/status; do not claim browser PASS from an offline-only check.
 | **Compilation** | ❌ NEVER run `cargo` while another build is running — check `ps aux \| grep -E "[c]argo\|[r]ustc"` first. The driver builds the ten-binary runtime set (gateway, realtime, office, agents, inference, Vibe control/host, mail, scheduler and integrations) plus `botui` in one shared Cargo graph; the repo job cap protects memory while independent link steps overlap |
 | **Server** | ❌ Agents never restart, rebuild or kill gateway/realtime services — only the driver does, after a build completes |
 | **Browser** | Lightpanda driven by Python over CDP — fast, low-memory and recycled. At most **4 pages** open at once, one per active issue; recycle a finished issue's page immediately and reuse the running Lightpanda process. ❌ No Playwright/Puppeteer/Selenium. Never navigate or close a page another **active** agent owns; close the Lightpanda process only on explicit request |
-| **Shared worktree** | A colleague commits to the same `dev2` worktree. ❌ Never `git add -A` or stage a whole directory; stage **explicit file paths** from the lane report only. Check `git log -3` and `git diff --cached --name-only` before each commit, `git pull --rebase --autostash` before each push, never force-push, and never touch files outside your issue (vibe, store, notepad, monitoring, clock, recycle) |
+| **Shared worktree** | A colleague commits to the same `ci-fast` worktree. ❌ Never `git add -A` or stage a whole directory; stage **explicit file paths** from the lane report only. Check `git log -3` and `git diff --cached --name-only` before each commit, `git pull --rebase --autostash` before each push, never force-push, and never touch files outside your issue (vibe, store, notepad, monitoring, clock, recycle) |
 | **Screenshots** | `~/.cache/vibe/opencode/uat<issue>_<case>.png` — never in the repo |
 | **Closure** | Only the driver closes an issue, and only when the comment body shows per-criterion evidence (screenshot paths, command output, file:line) |
 
@@ -248,7 +248,7 @@ Read AGENTS.md. You own issue #<N> "<title>". Root-cause it offline and fix it.
 - [ ] Issues with evidence closed; issues with gaps commented and still open
 - [ ] Build finished → restart the affected services → re-run the targeted UAT → update the comment
 - [ ] `cargo test -p <touched crate>` green before commit
-- [ ] Commit split by area (sheet, docs, chat, …), stage explicit paths, and push to the agreed remote/branch (`dev2` is the deploy branch on `origin`)
+- [ ] Commit split by area (sheet, docs, chat, …), stage explicit paths, and push to the agreed remote/branch (`ci-fast` is the deploy branch on `origin`)
 - [ ] `botbook/` updated when user-facing behaviour changed
 - [ ] `gh issue list --state open` re-read and the next batch started
 
@@ -297,7 +297,7 @@ Run `./PROD-DEPENDENCIES.sh --check` when you only need to run published binarie
 | `SECURITY.md` | Security policy, reporting and deployment hardening guidance |
 | `UAT.md` | User-acceptance test procedures and evidence expectations; pair with the Local UAT stack and browser-testing sections above |
 | `workspace-test-matrix.toml` | Crate/package test matrix for targeted `cargo test` runs and CI parity; selects which packages a change must test |
-| `.github/workflows/` | GitHub Actions CI, deploy, release, security and BotBook publishing definitions that run the gates after pushing `dev2`/`main` |
+| `.github/workflows/` | GitHub Actions CI, deploy, release, security and BotBook publishing definitions that run the gates after pushing `ci-fast`/`main` |
 | `.forgejo/workflows/` | Forgejo/ALM mirror workflows (ALM remote checks and sync); not a substitute for GitHub CI gates |
 
 
@@ -532,17 +532,21 @@ Use the `oc` client installed with the bundle (inside the drive container or `PA
 Lightpanda is the mandatory browser driver: startup is milliseconds, memory is tens of MB per process instead of hundreds, and one long-lived process serves many pages. Reusing the process and recycling pages is the performance rule, not an optimization detail.
 
 ```bash
-# If not running:
-lightpanda serve --host 127.0.0.1 --port 9222 --http-timeout 60000 &
+# If not running (stylesheet loading is required for CSS/computed styles):
+lightpanda serve --host 127.0.0.1 --port 9222 --http-timeout 60000 --load-resources stylesheet &
 ```
 Check first: `pgrep -af "lightpanda serve"`
 
+- **Pinned version:** `1.0.11` (`DEV-DEPENDENCIES.sh` installs the verified release binary: `.local/bin/lightpanda` in `--user` mode, `/usr/local/bin/lightpanda` system-wide).
 - `--http-timeout 60000` (milliseconds) overrides Lightpanda's 15 s default; prod `/api/files/*` calls can take 16–32 s and would otherwise surface as `fetch error`.
-- Install if missing: download `lightpanda-x86_64-linux` from the Lightpanda releases and place it at `~/.local/bin/lightpanda`.
-- Reuse one running process and CDP connection; do not start a new Lightpanda per step or per assertion.
+- 🎨 **`--load-resources stylesheet` is mandatory for styled screenshots/computed CSS.** `serve` defaults to **no sub-resources** (`--load-resources none`), unlike `mcp`/`agent` which default to stylesheet. Without it, external `<link rel="stylesheet">` files are never fetched, computed styles/cascade/visibility are wrong, and `Page.captureScreenshot` produces raw unstyled text. Add `--load-resources worker` for Web Worker/WASM flows and `--load-resources image` when image `load/error` probing matters (Lightpanda never decodes images for screenshot pixels). Flags are repeatable; passing any replaces the default.
+- 🧭 **CDP connection shape:** Lightpanda `serve` uses the browser WebSocket root (`ws://127.0.0.1:9222/`); `/json/new` returns HTTP 404 and `/json/list` may stay empty. Create pages over the browser socket: `Target.createBrowserContext {}` → `Target.createTarget {url, browserContextId}` → `Target.attachToTarget {targetId, flatten:true}`; then send page commands (`Page.enable`, `Runtime.enable`, `Page.navigate`, `Runtime.evaluate`, `Page.captureScreenshot`) with the returned `sessionId`.
+- 🔐 **Production login origin:** authenticate on `https://login.generalbots.org/` (the only login/signup origin), e.g. `fetch('/api/auth/login', {method:'POST', credentials:'same-origin', ...})` from that page. The session cookie is scoped to `.generalbots.org`; then navigate to the target platform (e.g. `https://pragmatismo.generalbots.org/suite/desktop.html`) and verify `/api/auth/me`. Logging in directly on a product subdomain is not the supported flow.
+- Reuse one running process and CDP connection; do not start a new Lightpanda per step or per assertion. Keep at most 4 pages open, recycle finished pages, and **never close the Lightpanda process itself** during the session.
+- Evidence caveat: Lightpanda is not Chromium; prefer DOM/computed-style/API state dumps for assertions and keep screenshots as supporting evidence.
 
 ### Workflow
-1. **One page per active parallel issue** — keep open only as many pages as the current batch needs (typically 3–4, one per issue being worked together). Reuse/recycle a finished issue's page rather than stacking new ones. Open via the CDP endpoint (`Target.createTarget`), the launcher helper, or the CLI.
+1. **One page per active parallel issue** — keep open only as many pages as the current batch needs (typically 3–4, one per issue being worked together). Reuse/recycle a finished issue's page rather than stacking new ones. Open via the browser WebSocket flow above (`Target.createBrowserContext` → `Target.createTarget` → `Target.attachToTarget`), the launcher helper, or the CLI.
 2. Navigate: `http://localhost:3000/{bot}` (bot chat) or `http://localhost:4000/cloud` (SaaS cloud).
 3. Interact: type messages, click suggestion buttons, execute tools.
 4. 🚨 **NEVER close the Lightpanda process itself** — it must stay running for the session. Individual pages belonging to finished issues may be closed/recycled; keep the active batch's pages as trace evidence until their issue is closed.
@@ -770,7 +774,7 @@ DB → commit the migration and the `botschema` change together. See
 - NEVER search compiled artifacts under `/target` instead of source
 - ❌ NEVER build in release mode for local development / server work — use debug builds. The **only** exception is the desktop packaging pipeline (`.github/workflows/release.yml`, version tags), which builds `--release` for the installers.
 - ❌ NEVER run `cargo check` synchronously — run long checks in the background with output under `~/.cache/vibe/tmp/` (or `~/.cache/vibe/opencode/`)
-- ❌ NEVER compile directly for production / copy binaries manually or SSH into the bot container to deploy — push to `dev2` and let GitHub Actions `.github/workflows/srv1-bot-deploy.yml` build, test and deploy the verified server bundle (`scripts/install-server-bundle.sh`). See [INFRA.md](INFRA.md) for the deployment/rollback contract.
+- ❌ NEVER compile directly for production / copy binaries manually or SSH into the bot container to deploy — push to `ci-fast` and let GitHub Actions `.github/workflows/srv1-bot-deploy.yml` build, test and deploy the verified server bundle (`scripts/install-server-bundle.sh`). See [INFRA.md](INFRA.md) for the deployment/rollback contract.
 - ❌ NEVER change git branches without explicit user approval
 - ❌ NEVER use `panic!()`, `todo!()`, `unimplemented!()`
 - ❌ NEVER use `Command::new()` directly — use `SafeCommand`
@@ -907,7 +911,7 @@ cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-defa
 ```
 
 ### Step 7: Commit
-Stage explicit paths, commit with a focused English message, and push to the agreed remote/branch (`dev2` is the deploy branch on `origin`; `.github/workflows/srv1-bot-deploy.yml` builds/tests/deploys it). Never use `git add -A` in a shared worktree.
+Stage explicit paths, commit with a focused English message, and push to the agreed remote/branch (`ci-fast` is the deploy branch on `origin`; `.github/workflows/srv1-bot-deploy.yml` builds/tests/deploys it). Never use `git add -A` in a shared worktree.
 
 ---
 
@@ -945,7 +949,7 @@ Stage explicit paths, commit with a focused English message, and push to the agr
 2. **Find the code:** search the owning crate and route registrations; check `mod.rs` structure and related tests.
 3. **Fix minimal changes:** correct the wrong variable/validation/race/config and search for identical patterns elsewhere.
 4. **Test locally:** run scoped `cargo check`/`cargo test`, then start/restart through the supported lifecycle (`./restart.sh --user` or system-wide `./restart.sh`) and verify the scenario in the browser with evidence.
-5. **Commit & deploy:** stage explicit paths, commit in area-sized changes, and push to `dev2`; GitHub CI builds/tests/deploys through `srv1-bot-deploy.yml` (see [INFRA.md](INFRA.md)). Never copy binaries or restart production by hand.
+5. **Commit & deploy:** stage explicit paths, commit in area-sized changes, and push to `ci-fast`; GitHub CI builds/tests/deploys through `srv1-bot-deploy.yml` (see [INFRA.md](INFRA.md)). Never copy binaries or restart production by hand.
 6. **Document:** update `botbook/` for user-facing behavior, `INFRA.md` for operational changes, and code comments for invariants.
 
 ---
@@ -991,7 +995,7 @@ Continue in this workspace following AGENTS.md:
    use scoped cargo check/test or scripts/verify-rust-syntax.sh for quick checks.
 3. Fix warnings and errors in source; never add #[allow()] or dead-code suppressions.
 4. Validate with focused tests and browser UAT evidence where UI-visible.
-5. Stage explicit paths, commit by area, and push to the agreed remote/branch (dev2 deploys via GitHub CI).
+5. Stage explicit paths, commit by area, and push to the agreed remote/branch (ci-fast deploys via GitHub CI).
 ```
 
 **Remember:** offline first · batch by file · write once · verify last · never block on a build · delete dead code · never commit secrets · update `botbook/` when behavior changes.
@@ -1000,7 +1004,7 @@ Continue in this workspace following AGENTS.md:
 
 ## Deployment and Production Safety
 
-- **CI/CD authority:** GitHub Actions `.github/workflows/ci.yml` runs quality/security/test gates; `.github/workflows/server.yml` builds and smoke-tests the 13-binary server bundle (`scripts/server-binaries.txt`); `.github/workflows/srv1-bot-deploy.yml` runs on `dev2` and deploys the tested bundle to the `srv1` bot container through SSH + `incus exec bot` + `scripts/install-server-bundle.sh` (with backup, rollback and health checks). `.github/workflows/release.yml` builds tagged desktop/server releases.
+- **CI/CD authority:** GitHub Actions `.github/workflows/ci.yml` runs quality/security/test gates; `.github/workflows/server.yml` builds and smoke-tests the 13-binary server bundle (`scripts/server-binaries.txt`); `.github/workflows/srv1-bot-deploy.yml` runs on `ci-fast` and deploys the tested bundle to the `srv1` bot container through SSH + `incus exec bot` + `scripts/install-server-bundle.sh` (with backup, rollback and health checks). `.github/workflows/release.yml` builds tagged desktop/server releases.
 - **ALM/Forgejo:** `.forgejo/workflows/` runs the supply-chain/security mirrors on the `gbo` host executor; `.forgejo/workflows/README.md` is the source of truth. Do not rely on old `alm-ci` container or manual deploy instructions.
 - **Server roles:** `bot` runs `botgateway` (API/HTTP on port 5858 via the `botserver.service` drop-in) and `botrealtime` (suite/cloud/login on 5859 via `botui.service`), with the gateway supervising the eight workers (`botoffice`, `botagents`, `botinference`, `botvibe-control`, `botvibe-host`, `botmail`, `botscheduler`, `botintegrationworker`). `GB_SERVER_ROLE=all` selects the compatibility `botserver` + `botui` pair. See `botbook/src/11-hardware-scaling/multi-machine.md` and [INFRA.md](INFRA.md).
 - **Infrastructure:** Incus containers follow `{tenant}-{component}`; component ids, pins and ports live in `botserver/3rdparty.toml` and `botserver/crates/botcorepkg/src/installer_regs/`; `conf/topology.json` is the generated contract for Caddy, DNS and service ports. The default install set is `vault` (OpenBao), `tables` (PostgreSQL 18), `cache` (Valkey), `vector_db` (Qdrant), `drive` (OtterIO), `directory` (Zitadel 4.20 on 8300), `llm`, `dns`, `email` (Stalwart 0.15; 25/465/993/8025), `proxy`, `meet`; desktop editions install the reduced set (`tables`, `cache`, `drive`, `directory`, `llm`, `vector_db`).

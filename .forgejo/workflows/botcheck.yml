@@ -1,7 +1,7 @@
 name: Botcheck offline suite
 on:
   push:
-    branches: [dev2, main]
+    branches: [ci-fast, main]
   workflow_dispatch:
 
 permissions:
