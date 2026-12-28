@@ -77,6 +77,9 @@ assert.ok(renderJs.includes("if (d.fixture)"));
 assert.ok(renderJs.includes('box.className = "weather-empty weather-offline"'));
 
 const hourlyJs = read("botui/ui/suite/weather/modules/01_hourly.js");
+assert.ok(hourlyJs.includes('data.fixture ? "gb-weather-hourly-fixture" : "gb-weather-hourly"'));
+assert.ok(hourlyJs.includes("localStorage.getItem(cacheKey(data))"));
+assert.ok(hourlyJs.includes("localStorage.setItem(cacheKey(data),"));
 assert.ok(hourlyJs.includes("&fixture=1"));
 assert.ok(hourlyJs.includes("/suite/weather/fixtures/sample-hourly.json"));
 
