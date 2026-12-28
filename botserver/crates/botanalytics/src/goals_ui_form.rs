@@ -10,8 +10,18 @@ use diesel::prelude::*;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::schema::users;
 use crate::{DbPool, GetDefaultBotFn};
+
+const MAX_OWNER_OPTIONS: i64 = 100;
+
+#[derive(Debug, QueryableByName)]
+#[diesel(check_for_backend(diesel::pg::Pg))]
+struct OwnerRow {
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    username: String,
+}
 
 /// Escape usernames used as `<option>` labels; the users table is not a
 /// trusted constant (#3625 follow-up).
@@ -25,14 +35,23 @@ fn html_escape(input: &str) -> String {
 }
 
 pub async fn new_objective_form(
-    State((pool, _)): State<(Arc<DbPool>, GetDefaultBotFn)>,
+    State((pool, get_default_bot)): State<(Arc<DbPool>, GetDefaultBotFn)>,
 ) -> Html<String> {
     let users_list = match tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().ok()?;
-        users::table
-            .select((users::id, users::username))
-            .order(users::username.asc())
-            .load::<(Uuid, String)>(&mut conn)
+        let bot_id = get_default_bot(&mut conn);
+        let sql = format!(
+            "SELECT DISTINCT u.id, u.username \
+             FROM users u \
+             JOIN user_organizations uo ON uo.user_id = u.id \
+             JOIN bots b ON b.org_id = uo.org_id \
+             WHERE b.id = $1 AND COALESCE(u.is_active, TRUE) \
+             ORDER BY u.username ASC \
+             LIMIT {MAX_OWNER_OPTIONS}"
+        );
+        diesel::sql_query(sql)
+            .bind::<diesel::sql_types::Uuid, _>(bot_id)
+            .load::<OwnerRow>(&mut conn)
             .ok()
     })
     .await
