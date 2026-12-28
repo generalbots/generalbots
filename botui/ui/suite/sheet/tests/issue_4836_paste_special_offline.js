@@ -196,6 +196,10 @@ const context = {
 context.window = context;
 context.globalThis = context;
 vm.createContext(context);
+vm.runInContext(read("botui/ui/suite/sheet/js/sheet-paste-host.js"), context,
+  { filename: "sheet-paste-host.js" });
+vm.runInContext(read("botui/ui/suite/sheet/js/sheet-paste-apply.js"), context,
+  { filename: "sheet-paste-apply.js" });
 vm.runInContext(dialog, context, { filename: "05c_paste_special.js" });
 assert(context.SheetPasteSpecial && typeof context.SheetPasteSpecial.open === "function");
 assert(typeof context.SheetPasteSpecial.readClipboard === "function");
@@ -235,6 +239,14 @@ for (const mode of ["values", "formulas", "formats", "all"]) {
   assert.strictEqual(codec.encodePlanResponse(roundTrip), codec.processPasteText(encoded));
 }
 assert.deepStrictEqual(planApi.fields("formulas"), { value: true, formula: true, style: false });
+assert.deepStrictEqual(planApi.fields("values+formats"), { value: true, formula: false, style: true });
+assert.strictEqual(planApi.parseMode("values+formats"), "values+formats");
+assert.strictEqual(planApi.parseMode("formulas+formats"), "formulas+formats");
+const comboRequest = planApi.buildPlanRequest(Object.assign({}, fixture.plan, { mode: "values+formats" }));
+const comboPlan = planApi.planPaste(comboRequest).plan;
+assert.strictEqual(comboPlan.mode, "values+formats");
+assert.strictEqual(comboPlan.cells[0].formula.action, "clear");
+assert.strictEqual(comboPlan.cells[0].style.action, "replace");
 assert.strictEqual(planApi.translateFormula("=SUM(A1:$B$2)", 1, 1), "=SUM(B2:$B$2)");
 assert.strictEqual(planApi.planPaste(planApi.buildPlanRequest(Object.assign({}, fixture.plan, { mode: "mystery" }))).code, "unknown-mode");
 assert.strictEqual(planApi.planPaste(planApi.buildPlanRequest(Object.assign({}, fixture.plan, { rows: 101, cols: 100, cells: [] }))).code, "over-budget");
@@ -368,6 +380,10 @@ function checkFinalSources() {
   assert(sheetHtml.includes("sheet-paste-plan.js"));
   assert(sheetHtml.includes("sheet-paste-codec.js"));
   assert(sheetHtml.includes("sheet-paste-client.js"));
+  assert(sheetHtml.includes("sheet-paste-host.js"));
+  assert(sheetHtml.includes("sheet-paste-apply.js"));
+  assert(sheetHtml.indexOf("sheet-paste-host.js") < sheetHtml.indexOf("05c_paste_special.js"));
+  assert(sheetHtml.indexOf("sheet-paste-apply.js") < sheetHtml.indexOf("05c_paste_special.js"));
   assert(sheetHtml.indexOf("tabular-text.js") < sheetHtml.indexOf("sheet-paste-plan.js"));
   assert(sheetHtml.indexOf("sheet-paste-client.js") < sheetHtml.indexOf("05c_paste_special.js"));
   const preview = read("botui/ui/suite/sheet/js/modules-sheet-advanced/05c_paste_special.js");

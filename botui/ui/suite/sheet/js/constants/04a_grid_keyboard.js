@@ -168,6 +168,15 @@
       return;
     }
 
+    if (mod && (e.altKey || shift) && key.toLowerCase() === "v") {
+      var pasteSpecialHandled = e.defaultPrevented;
+      e.preventDefault();
+      if (!pasteSpecialHandled && window.SheetPasteSpecial &&
+          typeof window.SheetPasteSpecial.open === "function") {
+        window.SheetPasteSpecial.open();
+      }
+      return;
+    }
     if (key === "F2") {
       e.preventDefault();
       g.startEditingCell(cell);

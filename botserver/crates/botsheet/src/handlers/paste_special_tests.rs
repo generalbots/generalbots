@@ -284,3 +284,6 @@ async fn unsupported_mode_is_refused_without_writing() {
     let sheet = load(&state, &sheet_id).await;
     assert!(sheet.worksheets[0].data.get("0,0").is_none());
 }
+
+#[path = "paste_special_fixture_tests.rs"]
+mod fixture_tests;

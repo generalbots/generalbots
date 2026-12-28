@@ -48,14 +48,10 @@
     return shared;
   }
   function cellText(key) {
-    const g = grid();
-    const data = g && g.cells ? g.cells.get(key) : null;
-    if (!data) return "";
-    return data.formula || (data.value != null ? String(data.value) : "");
+    const g = grid(); const data = g && g.cells ? g.cells.get(key) : null;
+    if (!data) return ""; return data.formula || (data.value != null ? String(data.value) : "");
   }
-  function readKey(key) {
-    return cellText(key);
-  }
+  function readKey(key) { return cellText(key); }
   let renderPending = false;
   function applyKey(key, value) {
     const g = grid();
@@ -176,10 +172,9 @@
   }
   function formatStep(direction, entry, stack) {
     const handler = window.SheetFormatUndo;
-    if (handler && typeof handler.apply === "function") {
-      if (direction === "undo") handler.apply(entry.old, entry.new, entry.owner);
-      else handler.apply(entry.new, entry.old, entry.owner);
-    }
+    if (!handler || typeof handler.apply !== "function") return true;
+    if (direction === "undo") handler.apply(entry.old, entry.new, entry.owner);
+    else handler.apply(entry.new, entry.old, entry.owner);
     return true;
   }
   function persistSnapshot(snap, owner) {
@@ -223,8 +218,7 @@
     bindDocument();
     const anchors = owner && owner.foreign ? {} : cellAnchors(newSnap);
     const shared = engine();
-    if (shared && !(owner && owner.foreign) &&
-      !shared.noteBulk(changesOf({ old: oldSnap, new: newSnap, anchors: anchors }))) return;
+    if (shared && !(owner && owner.foreign) && !shared.noteBulk(changesOf({ old: oldSnap, new: newSnap, anchors: anchors }))) return;
     const entry = { label: label, old: oldSnap, new: newSnap, anchors: anchors, author: me(), owner: owner || null };
     undoStack.push(entry);
     if (undoStack.length > MAX_UNDO) undoStack.shift();
@@ -280,8 +274,16 @@
     formatSnapshot: formatSnapshot,
     recordFormat: function (label, before, after, owner) {
       bindDocument();
-      const entry = { kind: "format", label: label, old: before, new: after,
-        anchors: cellAnchors(after), author: me(), owner: owner || null };
+      const entry = { kind: "format", label: label, old: before, new: after, anchors: cellAnchors(after), author: me(), owner: owner || null };
+      undoStack.push(entry);
+      if (undoStack.length > MAX_UNDO) undoStack.shift();
+      redoStack = [];
+    },
+    recordPaste: function (label, before, after, owner) {
+      const h = window.SheetPasteUndo;
+      if (!before || !after || (h && typeof h.equal === "function" && h.equal(before, after))) return;
+      bindDocument();
+      const entry = { kind: "paste", label: label, old: before, new: after, anchors: cellAnchors(after), author: me(), owner: owner || null };
       undoStack.push(entry);
       if (undoStack.length > MAX_UNDO) undoStack.shift();
       redoStack = [];
@@ -295,12 +297,13 @@
     undo: function () {
       bindDocument();
       const top = peekMine(undoStack);
-      if (top && top.kind === "format") {
+      if (top && (top.kind === "format" || top.kind === "paste")) {
         const entry = popMine(undoStack);
         const away = blockedReason(entry);
         if (away) return refuse(entry, undoStack, away);
         redoStack.push(entry);
-        formatStep("undo", entry, undoStack);
+        if (entry.kind === "paste") window.SheetPasteUndo.apply(entry.old, entry.new, entry.owner);
+        else formatStep("undo", entry, undoStack);
         updateButtons();
         return true;
       }
@@ -340,12 +343,13 @@
     redo: function () {
       bindDocument();
       const top = peekMine(redoStack);
-      if (top && top.kind === "format") {
+      if (top && (top.kind === "format" || top.kind === "paste")) {
         const entry = popMine(redoStack);
         const away = blockedReason(entry);
         if (away) return refuse(entry, redoStack, away);
         undoStack.push(entry);
-        formatStep("redo", entry, redoStack);
+        if (entry.kind === "paste") window.SheetPasteUndo.apply(entry.new, entry.old, entry.owner);
+        else formatStep("redo", entry, redoStack);
         updateButtons();
         return true;
       }

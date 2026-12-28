@@ -140,7 +140,17 @@ pub fn parse_html_table(html: &str) -> Vec<Vec<HtmlCell>> {
 
     grid
 }
-
+/// Reads the source origin recorded on the internal clipboard payload table.
+/// Relative formula references are translated from this origin to the paste
+/// target, while external spreadsheets without the metadata paste as-is.
+pub fn parse_html_source_origin(html: &str) -> Option<(u32, u32)> {
+    let lower = html.to_ascii_lowercase();
+    let table_start = find_tag(&lower, "table", 0)?;
+    let attrs = extract_tag_attrs(html, &lower, table_start);
+    let row = attrs.get("data-gb-source-start-row")?.trim().parse::<u32>().ok()?;
+    let col = attrs.get("data-gb-source-start-col")?.trim().parse::<u32>().ok()?;
+    Some((row, col))
+}
 fn find_tag(haystack: &str, tag: &str, from: usize) -> Option<usize> {
     let needle = format!("<{tag}");
     let mut idx = from;
@@ -436,70 +446,5 @@ pub fn number_format_for(style: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_basic_html_table() {
-        let html = "<table><tr><td>A1</td><td>B1</td></tr><tr><td>A2</td><td>42</td></tr></table>";
-        let grid = parse_html_table(html);
-        assert_eq!(grid.len(), 2);
-        assert_eq!(grid[0].len(), 2);
-        assert_eq!(grid[0][0].value, "A1");
-        assert_eq!(grid[0][1].value, "B1");
-        assert_eq!(grid[1][1].value, "42");
-    }
-
-    #[test]
-    fn parses_th_headers_and_styles() {
-        let html = "<table><tr><th style=\"font-weight:bold\">Name</th><th>Qty</th></tr><tr><td>x</td><td>1</td></tr></table>";
-        let grid = parse_html_table(html);
-        assert_eq!(grid[0][0].value, "Name");
-        assert_eq!(grid[0][0].style.as_deref(), Some("font-weight:bold"));
-        assert_eq!(grid[1][0].value, "x");
-    }
-
-    #[test]
-    fn handles_colspan() {
-        let html =
-            "<table><tr><td colspan=\"2\">wide</td></tr><tr><td>a</td><td>b</td></tr></table>";
-        let grid = parse_html_table(html);
-        assert_eq!(grid[0].len(), 2);
-        assert_eq!(grid[0][0].value, "wide");
-    }
-
-    #[test]
-    fn keeps_spaced_styles_non_formula_metadata_and_entities() {
-        let html = concat!(
-            "<table><tr><td style=\"font-weight: bold; background-color: #ff0000; ",
-            "mso-number-format: &quot;0\\.00&quot;\" data-formula=\"=SUM(A1:A2)\">",
-            "1 &amp; 2&nbsp;units</td></tr></table>"
-        );
-        let grid = parse_html_table(html);
-        let cell = &grid[0][0];
-        assert_eq!(cell.value, "1 & 2 units");
-        assert_eq!(cell.formula.as_deref(), Some("=SUM(A1:A2)"));
-        assert_eq!(cell.format.as_deref(), Some("0.00"));
-        let style = style_for(cell.style.as_deref(), "formats").expect("style parsed");
-        assert_eq!(style.font_weight.as_deref(), Some("bold"));
-        assert_eq!(style.background.as_deref(), Some("#ff0000"));
-        assert!(style.border.is_none(), "raw CSS is not stored as a border");
-    }
-
-    #[test]
-    fn style_for_drops_styling_for_values_and_formulas_modes() {
-        assert!(style_for(Some("font-weight: bold"), "values").is_none());
-        assert!(style_for(Some("font-weight: bold"), "formulas").is_none());
-        let style = style_for(
-            Some("font-family: Arial; font-size: 12pt; font-style: italic; color: #123456; text-align: right; border-bottom: 1px solid #000"),
-            "all",
-        )
-        .expect("all includes formatting");
-        assert_eq!(style.font_family.as_deref(), Some("Arial"));
-        assert_eq!(style.font_size, Some(16));
-        assert_eq!(style.font_style.as_deref(), Some("italic"));
-        assert_eq!(style.color.as_deref(), Some("#123456"));
-        assert_eq!(style.text_align.as_deref(), Some("right"));
-        assert_eq!(style.border.as_deref(), Some("1px solid #000"));
-    }
-}
+#[path = "paste_html_tests.rs"]
+mod tests;

@@ -358,6 +358,7 @@ fn edge_4159_scope_slash_redaction_and_policy_models() {
     require_text(&wizard, "if (fieldValue(pending.field) !== pending.beforeValue) {", "stale preview refusal");
     require_text(&wizard, "var row = provenance && provenance.record ? provenance.record({", "accept records provenance");
     require_text(&wizard, "setAttr(pending.field, \"data-gb-ai-applied\", pending.result.model || \"local\");", "applied marker");
+    require_text(&wizard, "focusPreviewField(field, scope);", "preview returns focus so Enter accepts");
     require_text(&wizard, "if (p.overlay && p.overlay.parentNode) p.overlay.parentNode.removeChild(p.overlay);", "ghost cleared");
 }
 

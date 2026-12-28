@@ -51,7 +51,7 @@ for (const sample of fixture.decoder) {
   assert.notStrictEqual(output, null);
 }
 
-for (const mode of ["values", "formats", "all"]) {
+for (const mode of ["values", "formulas", "formats", "all"]) {
   const request = planApi.buildPlanRequest(Object.assign({}, fixture.plan, { mode }));
   const encoded = codec.encodePlanRequest(request);
   const output = call(encoded);

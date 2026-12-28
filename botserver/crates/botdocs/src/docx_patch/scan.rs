@@ -27,7 +27,13 @@ pub(crate) fn scan_paragraphs(xml: &str) -> Vec<ParagraphSpan> {
         if qualified_name(tag.body) != "w:p" {
             continue;
         }
-        if tag.opening {
+        if tag.self_closing {
+            spans.push(ParagraphSpan {
+                start: tag.start,
+                end: tag.end,
+                depth: stack.len(),
+            });
+        } else if tag.opening {
             stack.push(tag.start);
         } else if tag.closing {
             if let Some(start) = stack.pop() {

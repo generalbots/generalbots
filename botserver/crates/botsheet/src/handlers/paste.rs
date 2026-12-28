@@ -9,7 +9,9 @@
 
 use crate::auth::{resolve_user_id, SheetUser};
 use crate::handlers::cascade::{batch_response, preflight_recalc_with_graph};
-use crate::handlers::paste_html::{mode_includes_formats, number_format_for, parse_html_table, style_for};
+use crate::handlers::paste_html::{
+    mode_includes_formats, number_format_for, parse_html_source_origin, parse_html_table, style_for,
+};
 use crate::handlers::write_validation;
 use crate::state::SheetState;
 use crate::types::{CellData, CellUpdateResponse, PasteRequest};
@@ -130,6 +132,15 @@ pub async fn handle_paste(
     if grid.is_empty() {
         return Err(bad_request("No table cells found in clipboard content"));
     }
+    let source_origin = parse_html_source_origin(&req.html);
+    let (formula_dr, formula_dc) = source_origin
+        .map(|(row, col)| {
+            (
+                i64::from(req.start_row) - i64::from(row),
+                i64::from(req.start_col) - i64::from(col),
+            )
+        })
+        .unwrap_or((0, 0));
 
     let session = state
         .sessions
@@ -171,13 +182,22 @@ pub async fn handle_paste(
             }
             paste_roots.push((target_row, target_col));
             let formula = if options.contents == PasteContents::FormulasOrValues {
-                cell.formula.clone().or_else(|| {
-                    if cell.value.starts_with('=') {
-                        Some(cell.value.clone())
-                    } else {
-                        None
-                    }
-                })
+                cell.formula
+                    .clone()
+                    .or_else(|| {
+                        if cell.value.starts_with('=') {
+                            Some(cell.value.clone())
+                        } else {
+                            None
+                        }
+                    })
+                    .map(|formula| {
+                        botsheet_core::paste_formula::translate_formula(
+                            &formula,
+                            formula_dr,
+                            formula_dc,
+                        )
+                    })
             } else {
                 None
             };
@@ -206,17 +226,19 @@ pub async fn handle_paste(
 
     // #3197 — paste is a bulk write: the worksheet protection the server
     // models and the workbook policy both apply before a cell is touched.
-    if let (Some(first), Some(last)) = (paste_roots.first(), paste_roots.last()) {
-        let rows = (first.0.min(last.0)..=first.0.max(last.0)).count() as u32;
-        let cols = (first.1.min(last.1)..=first.1.max(last.1)).count() as u32;
+    if !paste_roots.is_empty() {
+        let min_row = paste_roots.iter().map(|(row, _)| *row).min().unwrap_or(0);
+        let max_row = paste_roots.iter().map(|(row, _)| *row).max().unwrap_or(0);
+        let min_col = paste_roots.iter().map(|(_, col)| *col).min().unwrap_or(0);
+        let max_col = paste_roots.iter().map(|(_, col)| *col).max().unwrap_or(0);
         crate::handlers::policy::guard_block(
             &sheet,
             &user_id,
             req.worksheet_index,
-            first.0.min(last.0),
-            first.1.min(last.1),
-            rows,
-            cols,
+            min_row,
+            min_col,
+            max_row - min_row + 1,
+            max_col - min_col + 1,
             formats_only,
         )?;
     }
@@ -233,7 +255,13 @@ pub async fn handle_paste(
             .iter()
             .map(|cell| {
                 let (text, force_text) = match options.contents {
-                    PasteContents::ValuesOnly => (cell.text.clone(), true),
+                    // Values are parsed as typed numbers/dates again, except a
+                    // literal text that only looks like a formula: typing
+                    // `=1+1` stays text instead of being evaluated.
+                    PasteContents::ValuesOnly => {
+                        let literal = cell.text.starts_with('=');
+                        (cell.text.clone(), literal)
+                    }
                     PasteContents::FormulasOrValues => match &cell.formula {
                         Some(formula) => (formula.clone(), false),
                         None => (cell.text.clone(), false),
