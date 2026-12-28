@@ -170,7 +170,7 @@ pub async fn handle_shared_presentation<D: DriveOps>(
         Ok(deck) => {
             let ip = addr.ip().to_string();
             crate::access::record_shared_link_view(&state, &deck.id, Some(ip.as_str()));
-            Ok(Json(audience_deck(deck))
+            Ok(Json(audience_deck(deck)))
         }
         Err(e) => {
             log::warn!("slides shared link: deck load failed: {e}");
