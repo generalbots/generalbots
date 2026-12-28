@@ -1,5 +1,3 @@
-// The HR policy is exercised in isolation until it is attached to the private routes.
-#[cfg(test)]
 mod access;
 pub mod candidates;
 mod dashboard;
