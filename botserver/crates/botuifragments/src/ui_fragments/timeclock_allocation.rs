@@ -7,7 +7,7 @@
 use axum::extract::{Form, Query};
 use axum::http::HeaderMap;
 use axum::response::Html;
-use botcore::shared::tenant::{branch_from_claims, user_id_from_request};
+use botcore::shared::tenant::user_id_from_request;
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -22,7 +22,7 @@ use bottimeclock::workday_view::{
 use super::{htmx_escape, timeclock_workday::PunchQuery};
 
 fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    branch_from_claims(headers).unwrap_or_else(Uuid::nil)
+    bottimeclock::handlers::resolve_branch(headers).unwrap_or_else(|_| Uuid::nil())
 }
 
 fn parse_employee(q: &PunchQuery) -> Option<Uuid> {

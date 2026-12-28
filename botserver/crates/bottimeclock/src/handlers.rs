@@ -12,25 +12,32 @@ use crate::db;
 use crate::reconcile;
 use crate::storage::ensure_schema_sync;
 
-use botcore::shared::tenant::{
-    branch_from_claims, branch_from_request, org_from_request, user_id_from_request,
-};
+use botcore::shared::tenant::{branch_from_claims, org_from_request, user_id_from_request};
 
-fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
+/// An opaque session can resolve its verified organization only if there is
+/// exactly one active branch. Never choose the first of several branches.
+pub fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
     if let Some(branch) = branch_from_claims(headers).filter(|id| !id.is_nil()) {
         return Ok(branch);
     }
-    // Browser suite logins use an opaque cookie session. Resolve its verified
-    // organization to the first active branch, matching the other branch-
-    // scoped suite handlers without trusting client-supplied headers.
-    if org_from_request(headers).is_some() {
-        if let Ok(pool) = db::pool() {
-            if let Ok(mut conn) = pool.get() {
-                if let Some(branch) = branch_from_request(headers, &mut conn)
-                    .filter(|id| !id.is_nil())
-                {
-                    return Ok(branch);
-                }
+    if let Some(org) = org_from_request(headers).filter(|id| !id.is_nil()) {
+        #[derive(diesel::QueryableByName)]
+        struct Branch {
+            #[diesel(sql_type = diesel::sql_types::Uuid)]
+            id: Uuid,
+        }
+        let mut conn = db::pool()?.get().map_err(|_| {
+            (StatusCode::SERVICE_UNAVAILABLE, "Workspace unavailable".to_string())
+        })?;
+        let rows = diesel::sql_query(
+            "SELECT id FROM branches WHERE org_id = $1 AND is_active LIMIT 2",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(org)
+        .load::<Branch>(&mut conn)
+        .map_err(db::map_diesel_err)?;
+        if let [branch] = rows.as_slice() {
+            if !branch.id.is_nil() {
+                return Ok(branch.id);
             }
         }
     }

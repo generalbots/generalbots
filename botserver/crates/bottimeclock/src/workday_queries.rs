@@ -198,9 +198,17 @@ pub fn workday_view_for_user(
     let (employee, access) = match employee_id {
         Some(employee) => {
             let access = resolve_explicit_access(branch_id, &mut conn, user, employee)?;
+            // An employee selector is not a grant. Keep the attendance pane
+            // independent, but never fetch another worker's attribution.
+            if !access.can_allocate {
+                return Ok(WorkdayView::empty(access, workday));
+            }
             (Some(employee), access)
         }
         None => match resolve_self_employee(branch_id, &mut conn, user)? {
+            Some((_, access)) if !access.can_allocate => {
+                return Ok(WorkdayView::empty(access, workday));
+            }
             Some(value) => (Some(value.0), value.1),
             None => {
                 let access = AllocationAccess::unavailable(

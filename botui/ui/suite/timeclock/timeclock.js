@@ -172,9 +172,22 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
         var message = t("timeclock-employees-failed", "Could not load employees. Enter an employee id instead.");
         try {
             var resp = await fetch("/api/hr/employees", { credentials: "same-origin" });
-            if (!resp.ok) throw new Error("HTTP " + resp.status);
-            var data = await resp.json();
-            var list = employeeEntries(data);
+            var list;
+            if (resp.status === 403) {
+                // A worker can use their own verified link without HR directory access.
+                var own = await fetch("/api/timeclock/workday", { credentials: "same-origin" });
+                if (!own.ok) throw new Error("HTTP " + own.status);
+                var day = await own.json();
+                if (!day.employee_id || !day.can_allocate) {
+                    if (day.allocation_message_key) message = t(day.allocation_message_key, message);
+                    useManualSelect(select, manual, message, statusId, focusManual);
+                    return false;
+                }
+                list = [{ id: day.employee_id, name: t("timeclock-employee", "Employee") }];
+            } else {
+                if (!resp.ok) throw new Error("HTTP " + resp.status);
+                list = employeeEntries(await resp.json());
+            }
             var current = select.value;
             var validEmployees = 0;
             while (select.options.length > 1) select.remove(1);

@@ -58,6 +58,27 @@ const SELECT_COLUMNS: &str =
     "id, branch_id, source_task_id, employee_id, workday, minutes, revision, status, updated_at";
 
 /// Lists branch-scoped allocations, optionally narrowed to one workday.
+pub(crate) fn employee_allocations(
+    branch: Uuid,
+    employee: Uuid,
+    workday: Option<NaiveDate>,
+) -> Result<Vec<TimeclockAllocation>, (StatusCode, String)> {
+    ensure_schema_sync()?;
+    let mut conn = db::pool()?.get()
+        .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "Workspace unavailable".to_string()))?;
+    let rows = diesel::sql_query(format!(
+        "SELECT {SELECT_COLUMNS} FROM timeclock_allocations
+         WHERE branch_id = $1 AND employee_id = $2 AND ($3::date IS NULL OR workday = $3)
+         ORDER BY workday ASC, id ASC"
+    ))
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .bind::<diesel::sql_types::Uuid, _>(employee)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Date>, _>(workday)
+    .load::<AllocationRow>(&mut conn)
+    .map_err(db::map_diesel_err)?;
+    rows.into_iter().map(AllocationRow::into_allocation).collect()
+}
+
 pub fn list_allocations(
     branch: Uuid,
     workday: Option<NaiveDate>,

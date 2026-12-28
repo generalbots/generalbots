@@ -11,6 +11,11 @@ The app-owned fixture is safe to rerun and never uses real identities or sends
 external messages. The sample actor receives one verified employee link so the
 workday allocation view can be exercised without weakening authorization.
 
+If your organization has several active branches, select a branch before
+opening the workday. A session without a selected branch can use only the
+organization's sole active branch. Your allocation list requires a verified
+employee link and shows only that employee's time.
+
 Primary routes include:
 
 - `GET /api/hr/employees`

@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
 
-use botcore::shared::tenant::{branch_from_claims, user_id_from_request};
+use botcore::shared::tenant::user_id_from_request;
 
 use crate::workday_service;
 use crate::workday_view::{AllocationError, TaskAllocationOutcome, TaskAllocationRequest, WorkdayView};
@@ -30,11 +30,10 @@ fn to_api_error(error: AllocationError) -> ApiError {
 }
 
 fn branch_or_error(headers: &HeaderMap) -> Result<Uuid, ApiError> {
-    branch_from_claims(headers)
-        .filter(|branch| !branch.is_nil())
-        .ok_or_else(|| {
+    crate::handlers::resolve_branch(headers)
+        .map_err(|(status, _)| {
             json_error(
-                StatusCode::FORBIDDEN,
+                status,
                 "missing_branch",
                 "timeclock-allocation-cross-branch",
                 "A validated workspace branch is required for task allocations.",

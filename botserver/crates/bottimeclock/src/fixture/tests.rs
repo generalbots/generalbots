@@ -61,7 +61,9 @@ fn plan() -> FixturePlan {
 fn fixture_covers_the_required_mvp_rows() {
     let plan = plan();
     assert_eq!(plan.employees.len(), 2, "two HR employees");
-    assert_eq!(plan.punches.len(), 13, "today and last week punches");
+    // Seven current punches include a second shift for employee one.
+    // Each employee also has a complete four-punch day last week.
+    assert_eq!(plan.punches.len(), 15, "today and last week punches");
     assert_eq!(plan.records.len(), 4, "open today + complete last week");
     assert_eq!(plan.overtime.len(), 2, "pending and approved overtime");
     assert_eq!(plan.schedules.len(), 10, "weekday schedules for both");
