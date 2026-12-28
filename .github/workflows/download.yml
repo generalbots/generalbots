@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Build (delegates to release pipeline logic)
         run: echo Desktop full Linux x86_64 stub - see release.yml issue 1925
 
@@ -47,7 +47,7 @@ jobs:
     timeout-minutes: 150
     continue-on-error: true
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Build (delegates to release pipeline logic)
         shell: bash
         run: echo Desktop full Windows x86_64 stub - see release.yml issue 1925

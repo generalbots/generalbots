@@ -388,4 +388,5 @@ pub fn audit_coverage_errors(
 }
 
 #[cfg(test)]
+#[path = "audit_inputs/tests.rs"]
 mod tests;
