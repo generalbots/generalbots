@@ -111,6 +111,7 @@ translation-notice-glossary = 术语表已保存。
 translation-empty-source = 请先粘贴要翻译的文本。
 translation-empty-glossary = 无法从该文本中读取任何术语对。
 translation-error-generic = 工作台无法完成该请求。
+translation-error-access-denied = 您无权访问此翻译工作区。
 translation-error-no-provider = 此机器人未配置翻译提供方。
 translation-error-budget = 本次运行的翻译预算已用尽。
 translation-error-nothing-pending = 此草稿的所有片段都已翻译。

@@ -111,6 +111,7 @@ translation-notice-glossary = 用語集を保存しました。
 translation-empty-source = 先に翻訳するテキストを貼り付けてください。
 translation-empty-glossary = そのテキストから用語の組を読み取れませんでした。
 translation-error-generic = このリクエストを完了できませんでした。
+translation-error-access-denied = この翻訳ワークスペースにアクセスする権限がありません。
 translation-error-no-provider = このボットには翻訳プロバイダーが設定されていません。
 translation-error-budget = この実行の翻訳予算は使い切りました。
 translation-error-nothing-pending = この下書きのセグメントはすべて翻訳済みです。

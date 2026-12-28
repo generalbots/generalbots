@@ -382,10 +382,10 @@ routes = ["/api/people", "/api/people/departments", "/api/people/skills"]
 [app.photos]
 qa_owner = "desktop"
 qa_decision = "decided"
-qa_fixture = "pending"
-qa_issue = 4163
-qa_fixture_issue = 4163
-routes = ["/api/files", "/api/files/download", "/api/files/download-inline"]
+qa_fixture = "available"
+qa_issue = 4763
+qa_fixture_issue = 4763
+routes = ["/api/files", "/api/files/search", "/api/files/download", "/api/files/download-inline", "/api/files/write"]
 
 [app.plan]
 qa_owner = "office"

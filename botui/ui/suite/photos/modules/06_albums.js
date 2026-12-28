@@ -12,6 +12,8 @@
   if (window.GBPhotosAlbums) return;
 
   var STORE_PREFIX = "gb-photos-albums:";
+  var SAMPLE_USER_ID = "70000000-0000-0000-0000-000000000010";
+  var SAMPLE_ALBUM_ID = "sample-photo-album-v1";
   var injectedStore = null;
   var injectedUser = "";
   var albums = [];
@@ -157,6 +159,52 @@
     return listAlbums().filter(function (item) { return item.id === album.id; })[0] || null;
   }
 
+  function seedSampleAlbum(refs) {
+    if (userScope() !== SAMPLE_USER_ID || !loadedScope || !Array.isArray(refs)) return false;
+    if (find(SAMPLE_ALBUM_ID)) return false;
+    var members = refs.filter(function (ref) {
+      return ref && /^Photos\//.test(String(ref.path || ""));
+    }).slice(0, 3).map(memberOf).filter(Boolean);
+    if (!members.length) return false;
+    var album = {
+      id: SAMPLE_ALBUM_ID,
+      name: window.gbT ? window.gbT("photos-album-fixture-name", "Sample highlights") : "Sample highlights",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      members: members,
+    };
+    var next = [album].concat(albums);
+    if (!writeAll(next)) {
+      setStatus("photos-album-save-error", "Could not save the album on this device.", null, true);
+      return false;
+    }
+    albums = next;
+    notify();
+    return true;
+  }
+
+  function seedFixture(fixture) {
+    if (!fixture || !fixture.id || !fixture.name || !Array.isArray(fixture.members) ||
+        !loadedScope || find(String(fixture.id))) return false;
+    var members = fixture.members.map(memberOf).filter(Boolean);
+    if (!members.length) return false;
+    var album = {
+      id: String(fixture.id),
+      name: String(fixture.name).trim(),
+      createdAt: String(fixture.createdAt || ""),
+      updatedAt: String(fixture.updatedAt || ""),
+      members: members,
+    };
+    var next = [album].concat(albums);
+    if (!writeAll(next)) {
+      setStatus("photos-album-save-error", "Could not save the album on this device.", null, true);
+      return false;
+    }
+    albums = next;
+    notify();
+    return true;
+  }
+
   function renameAlbum(id, name) {
     var clean = String(name || "").trim();
     if (!clean) {
@@ -297,6 +345,8 @@
     init: init,
     configure: configure,
     createAlbum: createAlbum,
+    seedSampleAlbum: seedSampleAlbum,
+    seedFixture: seedFixture,
     renameAlbum: renameAlbum,
     removeMember: removeMember,
     hasUndo: hasUndo,

@@ -42,12 +42,25 @@
     if (!list) return;
     var botId = resolveBotId();
     var url = "/api/autotask/tasks" + (botId ? "?bot_id=" + encodeURIComponent(botId) : "");
+    var timedOut = false;
+    var scheduleTimeout = typeof window.setTimeout === "function" ? window.setTimeout : setTimeout;
+    var cancelTimeout = typeof window.clearTimeout === "function"
+      ? window.clearTimeout
+      : (typeof clearTimeout === "function" ? clearTimeout : function () {});
+    var timeoutId = scheduleTimeout(function () {
+      timedOut = true;
+      var target = listEl();
+      if (target && target.isConnected) {
+        target.innerHTML = '<div class="autotask-items-empty">Could not load AutoTask items.</div>';
+      }
+    }, LIST_TIMEOUT_MS);
     return fetch(url, { headers: authHeaders() })
       .then(function (r) {
         if (!r.ok) throw new Error("AutoTask list request failed (" + r.status + ")");
         return r.json();
       })
       .then(function (rows) {
+        if (timedOut) return;
         var target = listEl();
         if (!target || !target.isConnected) return;
         if (!Array.isArray(rows) || !rows.length) {
@@ -78,13 +91,14 @@
         });
       })
       .catch(function () {
+        if (timedOut) return;
         var target = listEl();
         if (target && target.isConnected) {
           target.innerHTML = '<div class="autotask-items-empty">Could not load AutoTask items.</div>';
         }
       })
       .then(function () {
-        window.clearTimeout(timeoutId);
+        cancelTimeout(timeoutId);
       });
   }
 

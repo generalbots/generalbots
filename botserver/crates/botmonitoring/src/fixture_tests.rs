@@ -75,8 +75,14 @@ fn tenants_and_branches_are_isolated() {
 #[test]
 fn headers_resolve_scope_and_blank_values_fall_back_to_default() {
     let mut headers = HeaderMap::new();
-    headers.insert("x-tenant-id", "acme".parse().unwrap_or_default());
-    headers.insert("x-branch-id", "  south  ".parse().unwrap_or_default());
+    headers.insert(
+        "x-tenant-id",
+        axum::http::HeaderValue::from_static("acme"),
+    );
+    headers.insert(
+        "x-branch-id",
+        axum::http::HeaderValue::from_static("  south  "),
+    );
     let scoped = MonitoringScope::from_headers(&headers);
     assert_eq!(scoped.tenant_id, "acme");
     assert_eq!(scoped.branch_id, "south");
@@ -90,6 +96,19 @@ fn headers_resolve_scope_and_blank_values_fall_back_to_default() {
     let capped = MonitoringScope::new(long.as_str(), " ");
     assert_eq!(capped.tenant_id.len(), MAX_SCOPE_COMPONENT_LEN);
     assert_eq!(capped.branch_id, "default");
+}
+
+#[test]
+fn long_scope_components_remain_distinct_after_bounding() {
+    let shared_prefix = "x".repeat(MAX_SCOPE_COMPONENT_LEN + 20);
+    let first = MonitoringScope::new(format!("{shared_prefix}-first"), "branch-a");
+    let second = MonitoringScope::new(format!("{shared_prefix}-second"), "branch-a");
+
+    assert_eq!(first.tenant_id.len(), MAX_SCOPE_COMPONENT_LEN);
+    assert_eq!(second.tenant_id.len(), MAX_SCOPE_COMPONENT_LEN);
+    assert_ne!(first.tenant_id, second.tenant_id);
+    assert_ne!(first.key(), second.key());
+    assert_ne!(seed(&first).markers, seed(&second).markers);
 }
 
 #[test]

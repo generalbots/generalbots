@@ -235,6 +235,7 @@
       suffix: applied.suffix,
       expected_revision: revision,
       expectedText: local.result.combined_text,
+      paragraph_before: context.runs.map(function (run) { return run.text; }).join(""),
       fragments: local.result.fragments || [],
       caret: applied.caret,
       source: "local",
@@ -343,12 +344,26 @@
       return payload;
     }
     var finalText = plainParagraph(paragraph);
-    if (finalText.indexOf(record.prefix) !== 0 || finalText.length < record.prefix.length + record.suffix.length ||
-        finalText.slice(finalText.length - record.suffix.length) !== record.suffix) {
-      el._gbRangeEdit = null;
-      return payload;
+    var before = typeof record.paragraph_before === "string" ? record.paragraph_before : null;
+    var replacement;
+    if (before !== null) {
+      var expectedPrefix = before.slice(0, record.start_utf16);
+      var expectedSuffix = before.slice(record.end_utf16);
+      if (finalText.indexOf(expectedPrefix) !== 0 ||
+          finalText.length < expectedPrefix.length + expectedSuffix.length ||
+          finalText.slice(finalText.length - expectedSuffix.length) !== expectedSuffix) {
+        el._gbRangeEdit = null;
+        return payload;
+      }
+      replacement = finalText.slice(expectedPrefix.length, finalText.length - expectedSuffix.length);
+    } else {
+      if (finalText.indexOf(record.prefix) !== 0 || finalText.length < record.prefix.length + record.suffix.length ||
+          finalText.slice(finalText.length - record.suffix.length) !== record.suffix) {
+        el._gbRangeEdit = null;
+        return payload;
+      }
+      replacement = finalText.slice(record.prefix.length, finalText.length - record.suffix.length);
     }
-    var replacement = finalText.slice(record.prefix.length, finalText.length - record.suffix.length);
     payload.paragraphs = paragraphs;
     payload.text_run = {
       paragraph: record.paragraph,

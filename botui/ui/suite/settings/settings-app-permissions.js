@@ -58,6 +58,11 @@
     node.textContent = message || "";
   }
 
+  function setListAnnouncement(list, isError) {
+    list.setAttribute("role", isError ? "alert" : "status");
+    list.setAttribute("aria-live", isError ? "assertive" : "polite");
+  }
+
   function scopeLabel(scope) {
     var kind = scope && typeof scope === "object" ? String(scope.kind || "") : "";
     if (!kind || kind === "always") return t("settings-app-permissions-scope-always", "Always");
@@ -96,6 +101,7 @@
   function render(rows) {
     var list = document.getElementById("app-permissions-list");
     if (!list) return;
+    setListAnnouncement(list, false);
     list.replaceChildren();
     list.setAttribute("aria-busy", "false");
     if (!rows.length) {
@@ -125,11 +131,13 @@
     if (!list || loading) return;
     loading = true;
     list.setAttribute("aria-busy", "true");
+    setListAnnouncement(list, false);
     try {
       var body = await request(API);
       render(Array.isArray(body.permissions) ? body.permissions : []);
     } catch (error) {
       list.replaceChildren();
+      setListAnnouncement(list, true);
       list.setAttribute("aria-busy", "false");
       if (error.status === 403) {
         add(list, "p", t("settings-app-permissions-denied", "You do not have permission to view app permissions."), "setting-desc");

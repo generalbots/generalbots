@@ -53,6 +53,7 @@
     st.rotation = 0;
     st.flipH = false;
     st.flipV = false;
+    st.crop = false;
     [
       ["peBrightness", "peBrightnessVal", "100"],
       ["peContrast", "peContrastVal", "100"],
@@ -68,6 +69,8 @@
       var input = q(root, id);
       if (input) input.checked = false;
     });
+    var crop = q(root, "peCropBtn");
+    if (crop) crop.setAttribute("aria-pressed", "false");
   }
   function resolveState(winId) {
     if (winId && states[winId]) return states[winId];
@@ -106,8 +109,9 @@
     var original = !!st.showOriginal;
     var rot = original ? 0 : st.rotation % 360;
     var swap = rot === 90 || rot === 270;
-    cv.width = swap ? st.img.naturalHeight : st.img.naturalWidth;
-    cv.height = swap ? st.img.naturalWidth : st.img.naturalHeight;
+    var cropSize = Math.min(st.img.naturalWidth, st.img.naturalHeight);
+    cv.width = st.crop ? cropSize : (swap ? st.img.naturalHeight : st.img.naturalWidth);
+    cv.height = st.crop ? cropSize : (swap ? st.img.naturalWidth : st.img.naturalHeight);
     ctx.save();
     ctx.translate(cv.width / 2, cv.height / 2);
     if (rot === 90) ctx.rotate(Math.PI / 2);
@@ -115,7 +119,13 @@
     else if (rot === 270) ctx.rotate(-Math.PI / 2);
     ctx.scale(original ? 1 : (st.flipH ? -1 : 1), original ? 1 : (st.flipV ? -1 : 1));
     try { ctx.filter = original ? "none" : (filterCss(st) || "none"); } catch (e) {   }
-    ctx.drawImage(st.img, -st.img.naturalWidth / 2, -st.img.naturalHeight / 2);
+    if (st.crop) {
+      var cropX = (st.img.naturalWidth - cropSize) / 2;
+      var cropY = (st.img.naturalHeight - cropSize) / 2;
+      ctx.drawImage(st.img, cropX, cropY, cropSize, cropSize, -cropSize / 2, -cropSize / 2, cropSize, cropSize);
+    } else {
+      ctx.drawImage(st.img, -st.img.naturalWidth / 2, -st.img.naturalHeight / 2);
+    }
     ctx.restore();
     var meta = q(root, "peMeta");
     if (meta) meta.textContent = cv.width + "×" + cv.height;
@@ -135,6 +145,10 @@
 
   function saveAsState(st, savePath) {
     if (!st || st.saving || !savePath) return;
+    if (!st.img || !st.img.naturalWidth || !st.img.naturalHeight) {
+      setStatus(st, t("photo-editor-decode-failed", "This browser could not decode the image pixels."));
+      return;
+    }
     var ext = extensionOf(savePath);
     if (!ext) {
       savePath += ".png";
@@ -175,6 +189,9 @@
             if (res.ok) {
               setStatus(st, "Saved: " + savePath);
               st.path = savePath;
+              if (typeof st.onSaved === "function") {
+                try { st.onSaved(savePath, st); } catch (e) { /* UI callback must not break save */ }
+              }
             } else {
               setStatus(st, "Save failed: " + ((res.d && res.d.error) || "unknown"));
             }
@@ -270,6 +287,14 @@
       renderState(st);
       history.commit(st, "flipV", deps);
     });
+    var crop = q(root, "peCropBtn");
+    if (crop) crop.addEventListener("click", function () {
+      history.begin(st, deps);
+      st.crop = !st.crop;
+      crop.setAttribute("aria-pressed", st.crop ? "true" : "false");
+      renderState(st);
+      history.commit(st, "crop", deps);
+    });
     var reset = q(root, "peResetBtn");
     if (reset) reset.addEventListener("click", function () {
       history.begin(st, deps);
@@ -347,7 +372,8 @@
     }
     fetch("/api/files/download-inline", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders(),
+      credentials: "same-origin",
       body: JSON.stringify({ bucket: st.bucket, path: st.path, scope: st.scope || "user" }),
     })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); })
@@ -364,6 +390,12 @@
         var img = new Image();
         img.onload = function () {
           URL.revokeObjectURL(url);
+          if (!img.naturalWidth || !img.naturalHeight) {
+            var failed = q(root, "peLoading");
+            if (failed) failed.textContent = t("photo-editor-decode-failed", "This browser could not decode the image pixels.");
+            setStatus(st, t("photo-editor-decode-failed", "This browser could not decode the image pixels."));
+            return;
+          }
           st.img = img;
           var l = q(root, "peLoading");
           if (l) l.remove();
@@ -390,13 +422,14 @@
     var map = (window.__PHOTO_FILE_CTX && window.__PHOTO_FILE_CTX[winId]) ||
       (window.__GB_WINDOW_FILE_CTX && window.__GB_WINDOW_FILE_CTX[winId]) || {};
     var st = states[winId] || {
-      bucket: null, path: null, scope: null, img: null, rotation: 0, flipH: false, flipV: false,
+      bucket: null, path: null, scope: null, img: null, rotation: 0, flipH: false, flipV: false, crop: false,
       saving: false, showOriginal: false, gestureStart: null, history: window.GBPhotoEditorHistory.create(), winId: winId,
     };
     st.winId = winId;
     st.bucket = ds.gbFileBucket || map.bucket || window.__PHOTO_FILE_BUCKET || st.bucket;
     st.path = ds.gbFilePath || map.path || window.__PHOTO_FILE_PATH || st.path;
     st.scope = ds.gbFileScope || map.scope || window.__PHOTO_FILE_SCOPE || st.scope;
+    st.onSaved = typeof map.onSaved === "function" ? map.onSaved : null;
     try {
       var qp = new URLSearchParams(window.location.search);
       if (!st.bucket && qp.get("bucket")) st.bucket = qp.get("bucket");

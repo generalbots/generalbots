@@ -39,6 +39,7 @@ assert.match(TERMINAL, /ws\.onopen = ws\.onmessage = ws\.onerror = ws\.onclose =
 assert.match(TERMINAL, /search: \{ query: "", matches: \[\], index: -1 \}/);
 assert.match(SESSION, /tab\.preReady = \[\];/);
 assert.match(SESSION, /if \(tab\.intentional \|\| tab\.failureShown/);
+assert.match(SESSION, /if \(stateName === "ready"\) \{[\s\S]*?tab\.attempts = 0;/);
 assert.match(TERMINAL, /previous commands are not resent/);
 
 // Search state is stored on each tab and navigation selects the active tab's match.

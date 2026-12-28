@@ -18,7 +18,8 @@
         if (typeof window.gbT === "function") return window.gbT(key, fallback, params);
         let text = String(fallback == null ? "" : fallback);
         Object.keys(params || {}).forEach(function (name) {
-            text = text.split("{" + name + "}").split("{$" + name + "}").join(String(params[name]));
+            const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            text = text.replace(new RegExp("\\{\\s*\\$?" + escapedName + "\\s*\\}", "g"), String(params[name]));
         });
         return text;
     }

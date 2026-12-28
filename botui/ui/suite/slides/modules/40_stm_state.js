@@ -74,7 +74,19 @@
     if (security && typeof security.buildAuthHeaders === "function") {
       headers = security.buildAuthHeaders(headers);
     }
-    return typeof slidesCsrfHeaders === "function" ? slidesCsrfHeaders(headers) : headers;
+    if (typeof slidesCsrfHeaders === "function") return slidesCsrfHeaders(headers);
+    // Keep table/media writes usable in the standalone module harness too:
+    // the full Slides bootstrap defines slidesCsrfHeaders, but this module is
+    // also loaded independently by imported-object editors.
+    if (!headers["X-CSRF-Token"] && !headers["x-csrf-token"]) {
+      var match = String((window.document && window.document.cookie) || "")
+        .match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      if (match) {
+        try { headers["X-CSRF-Token"] = decodeURIComponent(match[1]); }
+        catch (error) { headers["X-CSRF-Token"] = match[1]; }
+      }
+    }
+    return headers;
   };
   STM.postJson = function (path, payload) {
     return fetch(path, {

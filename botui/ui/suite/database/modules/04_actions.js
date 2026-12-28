@@ -222,7 +222,10 @@
                     result.innerHTML = '<div class="db-success" role="status">' + DB.sanitize(DB.t('db-query-success', 'Query executed successfully')) + '</div>';
                 }
             } catch (e) {
-                result.innerHTML = '<div class="db-error" role="alert">' + DB.sanitize(e.message) + '</div>';
+                var message = e.status === 401 || e.status === 403
+                    ? DB.t('db-readonly-hint', 'Reads run in a read-only transaction. Row edits, imports and schema changes require an administrator.')
+                    : e.message;
+                result.innerHTML = '<div class="db-error" role="alert">' + DB.sanitize(message) + '</div>';
             } finally {
                 result.setAttribute('aria-busy', 'false');
                 if (DBApp.loadQueryHistory) DBApp.loadQueryHistory();

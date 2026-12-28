@@ -308,7 +308,7 @@ async function loadTrashFiles() {
         html += '</div>';
         content.innerHTML = html;
     } catch (err) {
-        content.innerHTML = '<div class="empty-state" role="alert" aria-live="assertive"><h3>' + escapeHtml(driveT("drive-state-trash-is-empty", "Trash is empty")) + '</h3><p>' + escapeHtml(humanizeError(err.message)) + '</p></div>';
+        content.innerHTML = '<div class="empty-state" role="alert" aria-live="assertive"><h3>' + escapeHtml(driveT("drive-state-could-not-load-files", "Could not load files")) + '</h3><p>' + escapeHtml(humanizeError(err.message)) + '</p></div>';
     }
 }
 

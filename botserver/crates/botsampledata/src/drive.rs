@@ -12,6 +12,8 @@ use botlib::traits::DriveRepository;
 use diesel::prelude::*;
 use diesel::sql_query;
 use diesel::sql_types::Text;
+use crate::photos::{object_key, user_bucket, PHOTO_FIXTURES};
+use crate::sample::SAMPLE_USER_ID;
 /// Name, branch slug and org slug of the default bot.
 ///
 /// The slugs are not optional decoration: the org decides whether the files
@@ -255,6 +257,31 @@ pub async fn seed_drive_objects(
 
     seed_sample_prompt(pool, drive).await?;
 
+    Ok(())
+}
+
+/// Seeds the real user-scoped Drive objects consumed by the Photos MVP.
+///
+/// The companion metadata rows are created by the DB sample seed.  Both sides
+/// use the same stable `/photos/...` paths, and object existence guards make a
+/// second boot a no-op.
+pub async fn seed_photo_objects(drive: &dyn DriveRepository) -> Result<(), String> {
+    let bucket = user_bucket(SAMPLE_USER_ID);
+    drive
+        .create_bucket_if_not_exists(&bucket)
+        .await
+        .map_err(|e| format!("create Photos fixture bucket {bucket}: {e}"))?;
+
+    for photo in PHOTO_FIXTURES {
+        let key = object_key(SAMPLE_USER_ID, photo.path);
+        if drive.object_exists(&bucket, &key).await.unwrap_or(false) {
+            continue;
+        }
+        drive
+            .put_object(&bucket, &key, photo.bytes.to_vec(), Some(photo.mime))
+            .await
+            .map_err(|e| format!("seed Photos fixture {}: {e}", photo.name))?;
+    }
     Ok(())
 }
 

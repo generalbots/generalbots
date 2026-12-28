@@ -111,6 +111,7 @@ translation-notice-glossary = Glossar gespeichert.
 translation-empty-source = Fügen Sie zuerst einen Text zum Übersetzen ein.
 translation-empty-glossary = Aus diesem Text konnte kein Begriffspaar gelesen werden.
 translation-error-generic = Die Werkstatt konnte diese Anfrage nicht abschließen.
+translation-error-access-denied = Sie haben keinen Zugriff auf diesen Übersetzungsarbeitsbereich.
 translation-error-no-provider = Für diesen Bot ist kein Übersetzungsanbieter eingerichtet.
 translation-error-budget = Das Übersetzungsbudget für diesen Lauf ist erschöpft.
 translation-error-nothing-pending = Alle Segmente dieses Entwurfs sind bereits übersetzt.

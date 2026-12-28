@@ -17,11 +17,14 @@ const stars = { "folder/item.txt": true };
 const context = {
   document: { querySelector: () => ({ dataset: { view: activeView } }) },
   window: {},
+  sessionStorage: { getItem: (key) => key === "drive-tab" && activeView === "starred" ? "starred" : null },
   apiRequest: async () => ({}),
   getEffectiveBucket: () => "user-files",
   currentScope: "user",
   starredPathSet: () => stars,
   refreshRowStars() {},
+  driveT: (key, fallback) => fallback,
+  humanizeError: (value) => String(value),
   showNotification() {},
   loadStarredFiles() { refreshes += 1; },
 };

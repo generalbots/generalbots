@@ -1,0 +1,21 @@
+# Authentication
+
+## Device pairing (#4638)
+
+The signed-in General Bots suite can start a short-lived device-pairing
+request for the Free AI browser connection. The QR payload contains only an
+opaque, single-use handle. The login app shows the requesting device and
+purpose, requires explicit approval, and supports manual code entry as a
+fallback. Tokens are never written to the settings page or encoded in the QR.
+
+The suite starts a request with `POST /api/auth/pair/start`. A signed-in login
+page approves it with `POST /api/auth/pair/claim`; expiry, cancellation and
+replay are rejected. The existing text pairing code remains available for
+older browser extensions.
+
+### Free AI browser pairing
+
+Pairing is scoped to the Free AI relay and is retained by the server for the
+short device-request lifetime. The settings page displays the QR and short
+code, status announcements, and the current device result without exposing a
+session token.

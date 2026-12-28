@@ -258,6 +258,7 @@ drive-format-fact-vertices = Eckpunkte
 drive-format-fact-subject = Betreff
 drive-format-fact-from = Von
 drive-format-fact-date = Datum
+drive-format-fact-modified = Geändert
 
 # #4740 — Drive MVP fixture, archive preview/compression and localized states
 drive-add-starred = Zu Favoriten hinzufügen

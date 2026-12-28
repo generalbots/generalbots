@@ -51,10 +51,14 @@ fn status_key(status: &str) -> (&'static str, &'static str) {
     }
 }
 
-fn task_link(task_id: Uuid, title: Option<&str>) -> String {
-    let label = title
+fn task_link(task_id: Uuid, title: Option<&str>, project_id: Option<Uuid>) -> String {
+    let mut label = title
         .map(str::to_string)
         .unwrap_or_else(|| short_ref(task_id));
+    label.push_str(&format!(" · {}", short_ref(task_id)));
+    if let Some(project_id) = project_id {
+        label.push_str(&format!(" / {}", short_ref(project_id)));
+    }
     format!(
         r##"<a class="tc-alloc-task-link" href="/tasks?task_id={id}" aria-label="Open task" data-i18n-aria-label="timeclock-allocation-open-task">{label}</a>"##,
         id = task_id,
@@ -100,7 +104,7 @@ fn allocations_table(view: &WorkdayView) -> String {
             format!(
                 r#"<tr data-task-id="{id}"><td>{task}</td><td class="tc-alloc-minutes">{minutes}</td><td><span class="tc-alloc-badge" data-status="{status}"><span data-i18n="{key}">{fallback}</span></span></td></tr>"#,
                 id = row.task_id,
-                task = task_link(row.task_id, row.title.as_deref()),
+                task = task_link(row.task_id, row.title.as_deref(), row.project_id),
                 minutes = format_minutes(i64::from(row.minutes)),
                 status = row.status.as_str(),
                 key = key,
@@ -120,7 +124,7 @@ fn running_block(view: &WorkdayView, hidden_common: &str) -> String {
     };
     let mut html = format!(
         r#"<div class="tc-alloc-running" role="group" aria-label="Running task" data-i18n-aria-label="timeclock-allocation-running"><span class="tc-alloc-label" data-i18n="timeclock-allocation-running">Running task</span><strong class="tc-alloc-running-name">{task}</strong>"#,
-        task = task_link(running.task_id, running.title.as_deref()),
+        task = task_link(running.task_id, running.title.as_deref(), running.project_id),
     );
     if !running.available {
         html.push_str(r#"<p class="tc-alloc-warning" role="status" data-i18n="timeclock-allocation-task-unavailable">This task is no longer available. Choose another task; you can still stop the current task.</p>"#);

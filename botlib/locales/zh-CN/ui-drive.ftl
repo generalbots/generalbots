@@ -258,6 +258,7 @@ drive-format-fact-vertices = 顶点
 drive-format-fact-subject = 主题
 drive-format-fact-from = 发件人
 drive-format-fact-date = 日期
+drive-format-fact-modified = 修改时间
 
 # #4740 — Drive MVP fixture, archive preview/compression and localized states
 drive-add-starred = 添加到星标

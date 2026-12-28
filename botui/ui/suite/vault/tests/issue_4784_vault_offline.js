@@ -252,6 +252,33 @@ async function run() {
     "reveal succeeds after step-up retry");
   assert.ok(F.state.stepUp && F.state.stepUp.token === "token-ok", "valid grant is cached");
 
+  // A repeated Share refresh must keep the newest response. An older request
+  // may finish later on a slow connection and must not resurrect stale access.
+  var shareNode = { innerHTML: "" };
+  var shareContext = makeContext({
+    querySelector: function (selector) {
+      return selector === "#vault-dialog-form [data-vault-shares]" ? shareNode : null;
+    }
+  });
+  runScript(shareContext, "botui/ui/suite/vault/modules/01_state.js");
+  runScript(shareContext, "botui/ui/suite/vault/modules/09_activity_revoke.js");
+  var S = shareContext.window.Vault;
+  var shareItem = { id: "share-item" };
+  S.dialog = { type: "share", item: shareItem };
+  var shareWaiters = [];
+  S.loadShares = function () {
+    return new Promise(function (resolve) { shareWaiters.push(resolve); });
+  };
+  var firstShareLoad = S.refreshShares(shareItem);
+  var secondShareLoad = S.refreshShares(shareItem);
+  shareWaiters[1]({ shares: [{ user_id: "new-user", username: "new-user", role: "viewer" }] });
+  await secondShareLoad;
+  assert.ok(shareNode.innerHTML.indexOf("new-user") !== -1, "newest share response renders");
+  shareWaiters[0]({ shares: [{ user_id: "old-user", username: "old-user", role: "viewer" }] });
+  await firstShareLoad;
+  assert.ok(shareNode.innerHTML.indexOf("new-user") !== -1 && shareNode.innerHTML.indexOf("old-user") === -1,
+    "stale share response cannot overwrite newest listing");
+
   // Cancelled confirmation sends no reveal request.
   var cancel = makeContext();
   runScript(cancel, "botui/ui/suite/vault/modules/01_state.js");

@@ -215,6 +215,11 @@ impl SecurityHeadersConfig {
         self
     }
 
+    pub fn with_permissions_policy(mut self, policy: impl Into<String>) -> Self {
+        self.permissions_policy = Some(policy.into());
+        self
+    }
+
     pub fn with_custom_header(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
         self.custom_headers.insert(name.into(), value.into());
         self

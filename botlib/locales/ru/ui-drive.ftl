@@ -258,6 +258,7 @@ drive-format-fact-vertices = Вершины
 drive-format-fact-subject = Тема
 drive-format-fact-from = От
 drive-format-fact-date = Дата
+drive-format-fact-modified = Изменено
 
 # #4740 — Drive MVP fixture, archive preview/compression and localized states
 drive-add-starred = Добавить в избранное

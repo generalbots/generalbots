@@ -111,6 +111,7 @@ translation-notice-glossary = 용어집을 저장했습니다.
 translation-empty-source = 먼저 번역할 텍스트를 붙여넣으세요.
 translation-empty-glossary = 그 텍스트에서 용어 쌍을 읽을 수 없습니다.
 translation-error-generic = 이 요청을 완료하지 못했습니다.
+translation-error-access-denied = 이 번역 작업 공간에 액세스할 권한이 없습니다.
 translation-error-no-provider = 이 봇에는 번역 제공자가 설정되어 있지 않습니다.
 translation-error-budget = 이 실행의 번역 예산이 소진되었습니다.
 translation-error-nothing-pending = 이 초안의 모든 세그먼트가 이미 번역되었습니다.

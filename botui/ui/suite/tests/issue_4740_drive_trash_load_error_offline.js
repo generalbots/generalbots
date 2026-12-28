@@ -17,6 +17,7 @@ const context = {
   currentScope: "user",
   apiRequest: async () => { throw new Error("HTTP 503: backend unavailable"); },
   escapeHtml: value => String(value).replaceAll("<", "&lt;").replaceAll(">", "&gt;"),
+  driveT: (key, fallback) => key,
   humanizeError: value => String(value),
 };
 vm.runInNewContext(source.slice(start, end) + "\nthis.loadTrashFiles = loadTrashFiles;", context);

@@ -34,15 +34,15 @@
     var client = {
       worker: config.worker || null,
       workerUrl: config.workerUrl || "",
-      disabled: !!config.disabled || !config.worker,
+      disabled: !!config.disabled,
       revision: config.revision || 0,
       sequence: 0,
       pending: Object.create(null)
     };
     if (!client.worker && client.workerUrl && typeof root.Worker === "function" && !client.disabled) {
       try { client.worker = new root.Worker(client.workerUrl); } catch (error) { client.worker = null; }
-      client.disabled = !client.worker;
     }
+    if (!client.worker) client.disabled = true;
     if (client.worker && typeof client.worker.addEventListener === "function") {
       client.onMessage = function (event) {
         return client.receive(event && event.data !== undefined ? event.data : event);

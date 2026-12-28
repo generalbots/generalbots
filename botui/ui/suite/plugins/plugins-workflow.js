@@ -50,6 +50,11 @@
         return !list || list.getAttribute('data-signing') !== 'configured';
     }
 
+    function clearUploadInput() {
+        var input = el('fileInput');
+        if (input) input.value = '';
+    }
+
     function installButton() {
         return document.querySelector('[data-plugin-preview-install]');
     }
@@ -171,6 +176,7 @@
         reader.onload = function () {
             var result = stateApi.validateManifest(String(reader.result || ''));
             if (result.error) {
+                clearUploadInput();
                 stateApi.setStatus(result.error, 'error');
                 return;
             }
@@ -191,6 +197,7 @@
             dialog.focus();
         };
         reader.onerror = function () {
+            clearUploadInput();
             stateApi.setStatus(t('plugins-upload-failed', 'Upload failed'), 'error');
         };
         reader.readAsText(file);
