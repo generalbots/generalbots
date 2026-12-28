@@ -237,16 +237,10 @@
             parsed.current.replaceWith(root);
         }
         if (window.htmx) htmx.process(document.body);
-        syncSigningState();
-        stateApi.syncConfirmAttributes();
-        applyPluginSearch();
+        syncList();
         return root;
     }
 
-    /* The server answers a refusal with a real error status and the same
-     * fragment. HTMX does not swap an error body, so read the notice the
-     * server sent with the replacement list instead of showing a generic
-     * failure (#3383). */
     function rootCard(root, name, version) {
         var cards = root.querySelectorAll('.plugin-card');
         for (var i = 0; i < cards.length; i += 1) {
@@ -287,9 +281,6 @@
             credentials: 'same-origin'
         })
             .then(function (response) {
-                /* A refusal carries a real status (400/403/5xx) but keeps the
-                 * same fragment, so parse the body either way; only a body that
-                 * is not a plugin fragment counts as a hard failure. */
                 responseStatus = response.status;
                 return response.text();
             }).then(function (html) {
@@ -300,24 +291,28 @@
                     }
                     throw new Error(t('plugins-upload-bad-response', 'Upload response invalid'));
                 }
-                if (uploadOutcome(parsed.root, name, version) === 'installed') {
-                    installing = false;
+                installing = false;
+                if (responseStatus >= 200 && responseStatus < 300 &&
+                    uploadOutcome(parsed.root, name, version) === 'installed') {
                     commitList(parsed);
                     closePreview();
                     stateApi.setStatus(t('plugins-installed', 'Plugin installed. Activation is a separate step.'), 'success');
                     return;
                 }
                 if (parsed.root.getAttribute('data-signing') === 'missing') {
-                    installing = false;
-                    commitList(parsed);
+                    // The signing refusal is an error panel, not an installed list.
+                    if (parsed.current) {
+                        parsed.current.setAttribute('data-signing', 'missing');
+                        parsed.current.querySelectorAll('[hx-post$="/toggle"]').forEach(function (button) {
+                            button.disabled = true;
+                        });
+                    }
+                    syncSigningState();
                     closePreview();
                     stateApi.setStatus(t('plugins-signing-blocked',
                         'No manifest can be installed until the server has a signing key.'), 'error');
                     return;
                 }
-                /* A rejected manifest keeps the list: only the status region
-                 * changes, so installed capabilities stay visible. */
-                installing = false;
                 stateApi.setStatus(stateApi.uploadErrorMessage(html) || t('plugins-upload-denied',
                     'The server did not accept the manifest. Nothing was installed.'), 'error');
                 if (install) install.disabled = false;
@@ -367,6 +362,11 @@
         if (focusTarget) focusTarget.focus();
         else if (el('plugins-find')) el('plugins-find').focus();
     }
+    function syncList() {
+        syncSigningState();
+        stateApi.syncConfirmAttributes();
+        applyPluginSearch();
+    }
     function boot() {
         var btn = el('pluginUploadBtn');
         var input = el('fileInput');
@@ -412,16 +412,8 @@
             if (el('plugin-preview') && !el('plugin-preview').hidden) closePreview();
             else if (el('plugin-detail') && !el('plugin-detail').hidden) closeDetails();
         });
-        document.body.addEventListener('htmx:afterSwap', function () {
-            syncSigningState();
-            stateApi.syncConfirmAttributes();
-            applyPluginSearch();
-        });
-        document.body.addEventListener('htmx:afterSettle', function () {
-            syncSigningState();
-            stateApi.syncConfirmAttributes();
-            applyPluginSearch();
-        });
+        document.body.addEventListener('htmx:afterSwap', syncList);
+        document.body.addEventListener('htmx:afterSettle', syncList);
         document.body.addEventListener('htmx:responseError', function (event) {
             if (!event.target) return;
             var xhr = event.detail && event.detail.xhr;
@@ -449,9 +441,7 @@
             syncSigningState();
         });
         if (window.GBPluginControls) window.GBPluginControls(el, t);
-        syncSigningState();
-        stateApi.syncConfirmAttributes();
-        applyPluginSearch();
+        syncList();
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();
