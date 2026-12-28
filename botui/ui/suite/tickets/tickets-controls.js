@@ -23,6 +23,18 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  function ticketWriteHeaders(headers) {
+    var out = Object.assign({}, headers || {});
+    if (!out["X-CSRF-Token"] && !out["x-csrf-token"]) {
+      var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      if (match && match[1]) {
+        try { out["X-CSRF-Token"] = decodeURIComponent(match[1]); }
+        catch (_error) { out["X-CSRF-Token"] = match[1]; }
+      }
+    }
+    return out;
+  }
+
   function fetchJson(url) {
     return fetch(url, {
       method: "GET",
@@ -192,7 +204,7 @@
         return fetch(url, {
           method: method,
           credentials: "same-origin",
-          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          headers: ticketWriteHeaders({ "Content-Type": "application/json", "Accept": "application/json" }),
           body: JSON.stringify(payload)
         }).then(function (response) {
           if (!response.ok) throw new Error("HTTP " + response.status);

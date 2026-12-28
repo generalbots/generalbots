@@ -8,6 +8,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
             .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
+    function ticketWriteHeaders(headers) {
+        const out = Object.assign({}, headers || {});
+        if (!out["X-CSRF-Token"] && !out["x-csrf-token"]) {
+            const match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+            if (match && match[1]) {
+                try { out["X-CSRF-Token"] = decodeURIComponent(match[1]); }
+                catch (_error) { out["X-CSRF-Token"] = match[1]; }
+            }
+        }
+        return out;
+    }
     const tabs = document.querySelectorAll(".tickets-header .tickets-tab");
     const filters = document.querySelectorAll(".tickets-list-header .list-filters select");
     function loadFilteredTickets() {
@@ -201,7 +212,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
     window.changeTicketStatus = function (ticketId, newStatus) {
         fetch("/api/tickets/" + ticketId + "/status", {
             method: "PUT",
-            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            headers: ticketWriteHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({ status: newStatus })
         }).then(requireSuccessfulTicketAction).then(function() {
             htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
@@ -219,7 +231,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
             fetch("/api/tickets/" + ticketId + "/assign", {
                 method: "PUT",
                 credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
+                headers: ticketWriteHeaders({ "Content-Type": "application/json" }),
                 body: JSON.stringify({ assignee: normalizedAssignee })
             }).then(requireSuccessfulTicketAction).then(function() {
                 htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
@@ -239,7 +251,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
         var requestId = noteRequestId(ticketId, trimmed);
         fetch("/api/tickets/" + ticketId + "/activities", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            headers: ticketWriteHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({
                 activity_type: "internal_note",
                 description: trimmed,
@@ -264,7 +277,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
 
     window.deleteTicket = function (ticketId) {
         GBModal.confirm(t("tickets-delete-confirm", "Are you sure you want to delete this ticket?"), function () {
-            fetch("/api/tickets/" + ticketId, { method: "DELETE", credentials: "same-origin" }).then(requireSuccessfulTicketAction).then(function() {
+            fetch("/api/tickets/" + ticketId, {
+                method: "DELETE",
+                credentials: "same-origin",
+                headers: ticketWriteHeaders()
+            }).then(requireSuccessfulTicketAction).then(function() {
                 document.getElementById("ticket-detail").innerHTML =
                     '<div class="ticket-detail-empty"><p>' +
                     t("tickets-select-case", "Select a case to view details") + '</p></div>';
@@ -277,7 +294,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
     };
 
     window.resolveTicket = function (ticketId) {
-        fetch("/api/tickets/" + ticketId + "/resolve", { method: "PUT" }).then(requireSuccessfulTicketAction).then(function() {
+        fetch("/api/tickets/" + ticketId + "/resolve", {
+            method: "PUT", credentials: "same-origin", headers: ticketWriteHeaders()
+        }).then(requireSuccessfulTicketAction).then(function() {
             htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
             refreshTicketsList();
         })
@@ -287,7 +306,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
     };
 
     window.closeTicket = function (ticketId) {
-        fetch("/api/tickets/" + ticketId + "/close", { method: "PUT" }).then(requireSuccessfulTicketAction).then(function() {
+        fetch("/api/tickets/" + ticketId + "/close", {
+            method: "PUT", credentials: "same-origin", headers: ticketWriteHeaders()
+        }).then(requireSuccessfulTicketAction).then(function() {
             htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
             refreshTicketsList();
         })
@@ -297,7 +318,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
     };
 
     window.reopenTicket = function (ticketId) {
-        fetch("/api/tickets/" + ticketId + "/reopen", { method: "PUT" }).then(requireSuccessfulTicketAction).then(function() {
+        fetch("/api/tickets/" + ticketId + "/reopen", {
+            method: "PUT", credentials: "same-origin", headers: ticketWriteHeaders()
+        }).then(requireSuccessfulTicketAction).then(function() {
             htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
             refreshTicketsList();
         })
