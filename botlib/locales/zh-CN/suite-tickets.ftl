@@ -144,3 +144,5 @@ tickets-change-status = 状态
 tickets-change-priority = 优先级
 tickets-change-category = 类别
 tickets-category-none = 无类别
+tickets-action-failed = 无法完成工单操作。
+tickets-ai-suggestion = AI 建议

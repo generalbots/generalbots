@@ -110,6 +110,37 @@ fn module_tables_are_unique_and_safe_identifiers() {
 }
 
 #[test]
+fn tickets_pack_covers_the_business_mvp_fixture() {
+    let tickets = MODULES
+        .iter()
+        .find(|module| module.name == "tickets")
+        .unwrap_or_else(|| panic!("tickets module is missing"));
+    for table in [
+        "support_tickets",
+        "ticket_categories",
+        "ticket_sla_policies",
+        "ticket_canned_responses",
+        "ticket_tags",
+        "ticket_comments",
+        "ticket_kb_articles",
+    ] {
+        assert!(tickets.tables.contains(&table), "tickets owns {table}");
+    }
+    assert_eq!(tickets.planned_rows, 20);
+    let source = include_str!("seed.rs");
+    for marker in [
+        "INSERT INTO ticket_categories",
+        "INSERT INTO ticket_sla_policies",
+        "INSERT INTO ticket_canned_responses",
+        "INSERT INTO ticket_tags",
+        "INSERT INTO ticket_comments",
+        "INSERT INTO ticket_kb_articles",
+    ] {
+        assert!(source.contains(marker), "tickets fixture is missing {marker}");
+    }
+}
+
+#[test]
 fn two_user_uat_apps_have_explicit_layers_and_branch_scoped_ids() {
     let expected = [
         ("chat", PackLayer::ClientFixture, ""),

@@ -144,3 +144,5 @@ tickets-change-status = Status
 tickets-change-priority = Priorität
 tickets-change-category = Kategorie
 tickets-category-none = Keine Kategorie
+tickets-action-failed = Ticket-Aktion konnte nicht abgeschlossen werden.
+tickets-ai-suggestion = KI-Vorschlag

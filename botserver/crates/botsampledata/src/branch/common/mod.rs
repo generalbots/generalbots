@@ -66,7 +66,49 @@ pub(super) fn seed_products_extra(
     scope: &PackScope,
     run: Uuid,
 ) -> Result<usize, String> {
-    atomic(conn, |conn| extras::products(conn, scope, run))
+    atomic(conn, |conn| {
+        let base = extras::products(conn, scope, run)?;
+        let fixture = seed_products_fixture(conn, scope, run)?;
+        Ok(base + fixture)
+    })
+}
+
+fn seed_products_fixture(
+    conn: &mut PgConnection,
+    scope: &PackScope,
+    run: Uuid,
+) -> Result<usize, String> {
+    let catalog = botproducts::fixtures::scoped_sample_catalog(
+        scope.branch_id,
+        Some(scope.org_id),
+        Some(scope.bot_id),
+    )
+    .map_err(|error| format!("products fixture: {error}"))?;
+    let report = botproducts::fixtures::seed_sample_catalog(
+        conn,
+        scope.branch_id,
+        Some(scope.org_id),
+        Some(scope.bot_id),
+    )
+    .map_err(|error| format!("products fixture seed: {error}"))?;
+
+    for category in &catalog.categories {
+        record(conn, run, scope.branch_id, "products", "product_categories", category.id)?;
+    }
+    for product in &catalog.products {
+        record(conn, run, scope.branch_id, "products", "products", product.id)?;
+    }
+    for service in &catalog.services {
+        record(conn, run, scope.branch_id, "products", "services", service.id)?;
+    }
+    for price_list in &catalog.price_lists {
+        record(conn, run, scope.branch_id, "products", "price_lists", price_list.id)?;
+    }
+    for item in &catalog.price_list_items {
+        record(conn, run, scope.branch_id, "products", "price_list_items", item.id)?;
+    }
+
+    Ok(report.inserted)
 }
 
 pub(super) fn seed_people_extra(

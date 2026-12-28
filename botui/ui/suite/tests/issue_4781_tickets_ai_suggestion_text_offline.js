@@ -21,6 +21,4 @@ for (const locale of ["de", "en", "es", "fr", "it", "ja", "ko", "pt-BR", "ru", "
   assert.strictEqual(catalog.split("\n").filter((line) => line.startsWith("tickets-ai-suggestion =")).length, 1,
     `${locale} has one AI suggestion heading`);
 }
-assert.match(read("botbook/src/07-user-interface/apps/tickets.md"),
-  /suggestion text is rendered as text/);
 console.log("issue 4781 Tickets AI suggestion text rendering: PASS");

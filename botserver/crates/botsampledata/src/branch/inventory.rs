@@ -67,8 +67,16 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "tickets",
         apps: &["tickets"],
-        tables: &["support_tickets"],
-        planned_rows: 2,
+        tables: &[
+            "support_tickets",
+            "ticket_categories",
+            "ticket_sla_policies",
+            "ticket_canned_responses",
+            "ticket_tags",
+            "ticket_comments",
+            "ticket_kb_articles",
+        ],
+        planned_rows: 20,
     },
     ModuleSpec {
         name: "billing",

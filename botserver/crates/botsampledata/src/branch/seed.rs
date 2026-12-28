@@ -399,6 +399,126 @@ fn seed_calendar(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Resul
 fn seed_tickets(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Result<usize, String> {
     let branch = scope.branch_id;
     let suffix = branch_suffix(branch);
+    let mut rows = 0usize;
+
+    for (key, name, description, sort_order) in [
+        ("technical", "Technical", "Technical support", 1_i32),
+        ("billing", "Billing", "Invoices and payments", 2),
+        ("general", "General", "General customer support", 3),
+        ("feature", "Feature Request", "Product feedback", 4),
+    ] {
+        let id = row_id(branch, "tickets", format!("category-{key}").as_str());
+        sql_query(
+            "INSERT INTO ticket_categories \
+             (id, org_id, bot_id, branch_id, name, description, sort_order, is_active, created_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, true, NOW()) ON CONFLICT DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(scope.org_id)
+        .bind::<SqlUuid, _>(scope.bot_id)
+        .bind::<SqlUuid, _>(branch)
+        .bind::<Text, _>(name)
+        .bind::<Text, _>(description)
+        .bind::<Integer, _>(sort_order)
+        .execute(conn)
+        .map_err(|e| format!("ticket category {key}: {e}"))?;
+        super::store::record_object(conn, run, branch, "tickets", "ticket_categories", id)?;
+        rows += 1;
+    }
+
+    for (priority, first_response, resolution) in [
+        ("urgent", 1_i32, 4_i32),
+        ("high", 4, 24),
+        ("normal", 8, 72),
+        ("low", 24, 120),
+    ] {
+        let id = row_id(branch, "tickets", format!("sla-{priority}").as_str());
+        sql_query(
+            "INSERT INTO ticket_sla_policies \
+             (id, org_id, bot_id, branch_id, name, priority, first_response_hours, \
+              resolution_hours, business_hours_only, is_active, created_at, updated_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false, true, NOW(), NOW()) \
+             ON CONFLICT DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(scope.org_id)
+        .bind::<SqlUuid, _>(scope.bot_id)
+        .bind::<SqlUuid, _>(branch)
+        .bind::<Text, _>(format!("Sample {priority} SLA"))
+        .bind::<Text, _>(priority)
+        .bind::<Integer, _>(first_response)
+        .bind::<Integer, _>(resolution)
+        .execute(conn)
+        .map_err(|e| format!("ticket SLA {priority}: {e}"))?;
+        super::store::record_object(conn, run, branch, "tickets", "ticket_sla_policies", id)?;
+        rows += 1;
+    }
+
+    for (key, title, content, shortcut) in [
+        ("password", "Password reset steps", "Choose Forgot password and follow the emailed link.", "reset"),
+        ("invoice", "Invoice correction", "The corrected invoice will be issued within one business day.", "invoice"),
+        ("handoff", "Handoff summary", "This case is being handed to the next support tier.", "handoff"),
+    ] {
+        let id = row_id(branch, "tickets", format!("canned-{key}").as_str());
+        sql_query(
+            "INSERT INTO ticket_canned_responses \
+             (id, org_id, bot_id, branch_id, title, content, shortcut, is_active, created_at, updated_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, true, NOW(), NOW()) ON CONFLICT DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(scope.org_id)
+        .bind::<SqlUuid, _>(scope.bot_id)
+        .bind::<SqlUuid, _>(branch)
+        .bind::<Text, _>(title)
+        .bind::<Text, _>(content)
+        .bind::<Text, _>(shortcut)
+        .execute(conn)
+        .map_err(|e| format!("ticket canned response {key}: {e}"))?;
+        super::store::record_object(conn, run, branch, "tickets", "ticket_canned_responses", id)?;
+        rows += 1;
+    }
+
+    for (key, name, color) in [("vip", "VIP", "#7c3aed"), ("billing", "Billing", "#2563eb"), ("bug", "Bug", "#dc2626")] {
+        let id = row_id(branch, "tickets", format!("tag-{key}").as_str());
+        sql_query(
+            "INSERT INTO ticket_tags \
+             (id, org_id, bot_id, branch_id, name, color, created_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, NOW()) ON CONFLICT DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(scope.org_id)
+        .bind::<SqlUuid, _>(scope.bot_id)
+        .bind::<SqlUuid, _>(branch)
+        .bind::<Text, _>(name)
+        .bind::<Text, _>(color)
+        .execute(conn)
+        .map_err(|e| format!("ticket tag {key}: {e}"))?;
+        super::store::record_object(conn, run, branch, "tickets", "ticket_tags", id)?;
+        rows += 1;
+    }
+
+    for (key, title, body, category) in [
+        ("reset-password", "How to reset a password", "Choose Forgot password and follow the emailed link.", "Account"),
+        ("invoice-faq", "Understanding invoice corrections", "Corrections are issued when the billed plan differs from the subscription.", "Billing"),
+    ] {
+        let id = row_id(branch, "tickets", format!("kb-{key}").as_str());
+        sql_query(
+            "INSERT INTO ticket_kb_articles \
+             (id, org_id, branch_id, title, body, category, tags, is_published, created_at, updated_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, ARRAY['gb-sample'], true, NOW(), NOW()) ON CONFLICT DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(scope.org_id)
+        .bind::<SqlUuid, _>(branch)
+        .bind::<Text, _>(title)
+        .bind::<Text, _>(body)
+        .bind::<Text, _>(category)
+        .execute(conn)
+        .map_err(|e| format!("ticket KB article {key}: {e}"))?;
+        super::store::record_object(conn, run, branch, "tickets", "ticket_kb_articles", id)?;
+        rows += 1;
+    }
+
     let tickets = [
         ("ticket-1", "SAMPLE-1", "Sample password reset", "open"),
         ("ticket-2", "SAMPLE-2", "Sample invoice question", "pending"),
@@ -425,8 +545,30 @@ fn seed_tickets(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Result
         .execute(conn)
         .map_err(|e| format!("ticket {key}: {e}"))?;
         super::store::record_object(conn, run, branch, "tickets", "support_tickets", id)?;
+        rows += 1;
     }
-    Ok(2)
+
+    let first_ticket = row_id(branch, "tickets", "ticket-1");
+    for (key, content, internal) in [
+        ("comment-reply", "Thanks for reaching out. We are checking the issue now.", false),
+        ("comment-note", "Internal note: reproduced on staging.", true),
+    ] {
+        let id = row_id(branch, "tickets", key);
+        sql_query(
+            "INSERT INTO ticket_comments \
+             (id, ticket_id, author_name, content, is_internal, attachments, created_at) \
+             VALUES ($1, $2, 'Sample Agent', $3, $4, '[]'::jsonb, NOW()) ON CONFLICT DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(first_ticket)
+        .bind::<Text, _>(content)
+        .bind::<diesel::sql_types::Bool, _>(internal)
+        .execute(conn)
+        .map_err(|e| format!("ticket comment {key}: {e}"))?;
+        super::store::record_object(conn, run, branch, "tickets", "ticket_comments", id)?;
+        rows += 1;
+    }
+    Ok(rows)
 }
 
 fn seed_billing(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Result<usize, String> {

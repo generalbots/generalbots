@@ -144,3 +144,5 @@ tickets-change-status = 状態
 tickets-change-priority = 優先度
 tickets-change-category = カテゴリ
 tickets-category-none = カテゴリなし
+tickets-action-failed = チケットの操作を完了できませんでした。
+tickets-ai-suggestion = AIの提案

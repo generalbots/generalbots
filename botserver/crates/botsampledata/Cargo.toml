@@ -25,6 +25,9 @@ botsecurity-crypto = { workspace = true }
 # Demo mail rows must store the same sealed envelope as the Mail app
 # (GHSA-c5rc-7x8x-v9hr) — never a reversible credential.
 botemail = { workspace = true }
+# Reuse the Products app's canonical deterministic fixture so the sample pack
+# and the app-level fixture cannot drift apart.
+botproducts = { workspace = true }
 
 [dev-dependencies]
 # Offline proof that the pack's AutoTask programs are loadable (#3229): the

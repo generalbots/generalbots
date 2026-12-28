@@ -165,6 +165,23 @@ fn ten_uat_vertical_overlays_compose_over_common_modules_only() {
 }
 
 #[test]
+fn products_pack_uses_the_canonical_catalog_fixture() {
+    let common = include_str!("common/mod.rs");
+    let layers = include_str!("layers.rs");
+
+    assert!(
+        common.contains("botproducts::fixtures::scoped_sample_catalog"),
+        "the branch pack must use the Products fixture rather than a second catalog"
+    );
+    for table in ["services", "price_lists", "price_list_items"] {
+        assert!(
+            layers.contains(&format!("\"{table}\"")),
+            "Products pack must declare {table} as an owned table"
+        );
+    }
+}
+
+#[test]
 fn overlay_layer_apps_participate_in_a_vertical() {
     let overlay_apps: Vec<&str> = OVERLAYS
         .iter()

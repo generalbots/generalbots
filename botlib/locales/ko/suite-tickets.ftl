@@ -144,3 +144,5 @@ tickets-change-status = 상태
 tickets-change-priority = 우선순위
 tickets-change-category = 분류
 tickets-category-none = 분류 없음
+tickets-action-failed = 티켓 작업을 완료할 수 없습니다.
+tickets-ai-suggestion = AI 제안

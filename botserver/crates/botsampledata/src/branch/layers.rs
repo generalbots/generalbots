@@ -51,6 +51,9 @@ macro_rules! layer {
 const OFFICE_TABLES: &[&str] = &["drive_files", "drive_shares", "drive_starred"];
 const PRODUCT_TABLES: &[&str] = &[
     "products",
+    "services",
+    "price_lists",
+    "price_list_items",
     "product_price_lists",
     "product_prices",
     "product_variations",
@@ -143,7 +146,21 @@ pub const APP_LAYERS: &[AppClassification] = &[
     layer!("tax", Common, "tax", &["tax_calculations"], "sample tax calculation"),
     layer!("templates", Blocked, "", &[], "templates are tenant-owned"),
     layer!("terminal", ClientFixture, "", &[], "terminal sessions are client state"),
-    layer!("tickets", Common, "tickets", &["support_tickets"], "sample support tickets"),
+    layer!(
+        "tickets",
+        Common,
+        "tickets",
+        &[
+            "support_tickets",
+            "ticket_categories",
+            "ticket_sla_policies",
+            "ticket_canned_responses",
+            "ticket_tags",
+            "ticket_comments",
+            "ticket_kb_articles",
+        ],
+        "sample tickets, SLA, responses, tags, comments and KB articles"
+    ),
     layer!("timeclock", Common, "hr", &["hr_holidays", "hr_clock_entries"], "sample time clock entry"),
     layer!("timer", ClientFixture, "", &[], "pure client-side timer"),
     layer!("translation", Common, "translation", &["translation_glossaries", "translation_jobs", "translation_segments"], "sample glossary, job and segment"),
