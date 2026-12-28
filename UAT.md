@@ -55,14 +55,14 @@ origin; do not switch to `/api/auth/login` or hardcode another tenant.
 ### Local Alice and Bob sessions
 
 Use this on a private Linux development machine with the rootless stack
-running, Chromium or Google Chrome, Python 3 with `websockets>=15`, and the
+running Lightpanda, Python 3 with `websockets>=15`, and the
 Rust toolchain from `./DEV-DEPENDENCIES.sh --user`. The launcher uses the
 suite on localhost port 3000 and the local directory on port 8300. Set
 `BOTSERVER_STACK_PATH` for a non-default stack.
 
 | Explicit command | Result |
 | --- | --- |
-| `./scripts/local-uat.sh --check` | Start two isolated headless Chromium profiles, sign in, verify both desktop identities after reload and exit. A failure returns a nonzero status. |
+| `./scripts/local-uat.sh --check` | Start two isolated Lightpanda browser sessions, sign in, verify both desktop identities after reload and exit. A failure returns a nonzero status. |
 | `./scripts/local-uat.sh --cdp` | Run the same checks and keep both browsers open. The last two endpoint lines identify Alice and Bob. Stop the launcher with Ctrl+C after testing. |
 | `./scripts/local-uat.sh --status` | Show the active browser endpoints for this checkout without signing in. |
 | `./scripts/local-uat.sh --stop` | Close the local CDP sessions created by this launcher. The stack, accounts and saved files remain available. |
@@ -112,22 +112,40 @@ evidence when the deployed commit is ready.
   backend/API changes wait for the normal deploy. Never bypass a red guard or
   hand-sync a stale UI tree while CI is red.
 
-### 2. Recycle Chromium and the Python CDP driver on this machine
+### 2. Reuse Lightpanda and the Python CDP driver on this machine
 
-- Keep **one visible headed Chromium** on `DISPLAY=:0` for production UAT
-  (`headed=true`, no headless/Xvfb fallback) and reuse its process and Python
-  CDP driver across scenarios. Open a second headed Chromium only for a
-  simultaneous two-user login test, then close the extra one.
+- Keep **one Lightpanda process** and reuse its Python CDP driver across
+  scenarios. Keep the two Alice/Bob pages in that process for simultaneous
+  two-user login tests; never launch a second browser process.
 - Use a **tab pool** (maximum 4 tabs, one per active issue). Recycle a finished
   issue's tab immediately; never launch a fresh browser per assertion or per
   agent. One short Python script = one action; print compact JSON state and stop.
 - Recycle worker state per run: use a per-run download/profile directory, wait
   for downloads by comparing the directory before/after (unique fixture titles
   avoid filename collisions), and remove disposable profiles and orphan
-  Chromium/Python processes after the run.
+  worker processes after the run.
 - Reuse the shared CDP helper rather than duplicating login/navigation code in
   each script. Credentials come only from the machine's ignored secret files;
   never print or persist passwords/tokens.
+
+#### Browser persistence and tool recovery
+
+- Treat the existing browser session as a shared UAT resource. Keep the
+  currently running Lightpanda process and the Alice/Bob browser sessions open
+  between actions and issue checks; do not stop, replace, or relaunch them just
+  because a tool call or UI bridge failed.
+- Reuse the existing CDP endpoint and pages first. Check the endpoint and
+  `./scripts/local-uat.sh --status` before creating anything new. A new page is
+  allowed only when an active issue has no reusable page and the tab pool limit
+  is still respected.
+- If the desktop/UI automation bridge is unavailable, record the exact bridge
+  error, preserve the running browser and Lightpanda processes, and continue
+  with the supported Python-over-CDP helper or other non-destructive checks.
+  Do not claim browser PASS from an offline-only check, and do not close the
+  UAT session merely to recover a tool.
+- Only `./scripts/local-uat.sh --stop` or an explicit operator request may
+  close the UAT browser sessions. Never close the Lightpanda process as part
+  of routine cleanup or tool recovery.
 
 ### 3. Parallelism without collisions
 
@@ -147,8 +165,8 @@ evidence when the deployed commit is ready.
 
 ### 4. Progressive evidence and closure
 
-- Every browser run records: `/api/product` commit prefix, visible headed
-  Chromium, a compact `criterion | observed | PASS/FAIL` table, JSON evidence
+- Every browser run records: `/api/product` commit prefix, the reused
+  Lightpanda process, a compact `criterion | observed | PASS/FAIL` table, JSON evidence
   under the run directory, screenshot paths, and real artifact validation
   (ZIP/OOXML package inspection and LibreOffice substitution when native
   Microsoft Office is unavailable).
@@ -1764,7 +1782,7 @@ close #3060 until both identities have observed every criterion.
 ## Mobile verification matrix (#2421)
 
 A mobile claim is PASS only with browser evidence from all five viewports below.
-`scripts/check_viewports.py` opens one new tab per row against a running Chrome
+`scripts/check_viewports.py` opens one new tab per row against the running Lightpanda
 CDP endpoint and prints one compact JSON line per viewport (`inner_width`,
 `inner_height`, `scroll_width`, `horizontal_overflow`, `screenshot`). It never
 navigates or closes another tab; the five screenshot files stay under
@@ -1775,7 +1793,7 @@ navigates or closes another tab; the five screenshot files stay under
 | `phone` | 390×844 | coarse | mobile, scale 3 | one pane, drawer, back button, keyboard, safe areas | `/tmp/opencode/viewport_phone_390x844.png` |
 | `phone-small` | 320×568 | coarse | mobile, scale 3 | no clipping, no horizontal scroll | `/tmp/opencode/viewport_phone-small_320x568.png` |
 | `tablet-p` | 768×1024 | coarse | mobile, scale 3 | two panes, no drag needed | `/tmp/opencode/viewport_tablet-p_768x1024.png` |
-| `tablet-l` | 1024×768 | coarse | mobile, scale 3 | two panes + window chrome still usable | `/tmp/opencode/viewport_tablet-l_1024x768.png` |
+| `tablet-l` | 1024×768 | coarse | mobile, scale 3 | two panes + browser frame still usable | `/tmp/opencode/viewport_tablet-l_1024x768.png` |
 | `desktop` | 1440×900 | fine | desktop, scale 1 | unchanged from `main` (screenshot diff) | `/tmp/opencode/viewport_desktop_1440x900.png` |
 
 Manual gate (needs an already-running browser; no local model calls):
