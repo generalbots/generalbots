@@ -31,10 +31,11 @@ async function load(rows, formatter) {
   const context = {
     window,
     document,
-    fetch: async () => ({ json: async () => rows }),
+    fetch: async () => ({ ok: true, json: async () => rows }),
     Date,
     encodeURIComponent,
     setTimeout,
+    clearTimeout,
     console,
   };
   vm.runInNewContext(source, context, { filename: "tasks-autotask-api.js" });
