@@ -6,7 +6,19 @@
   var state = N.state;
   var byId = N.byId;
   var status = N.status;
-  var authHeaders = N.authHeaders;
+  function authHeaders(extra) {
+    var headers = Object.assign({}, extra || {});
+    try {
+      if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function") {
+        return window.GBSecurity.buildAuthHeaders(headers) || headers;
+      }
+      if (!headers["X-CSRF-Token"] && !headers["x-csrf-token"]) {
+        var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+        if (match) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+      }
+    } catch (e) { /* same-origin cookie fallback */ }
+    return headers;
+  }
   var fetchPreviewFile = N.fetchPreviewFile;
   var fileUrl = N.fileUrl;
   var mimeOf = N.mimeOf;

@@ -191,7 +191,10 @@
     if (disposition === "public") return "";
     if (disposition === "inherited") {
       var parent = rule[3] === "caller" ? opts && opts.callerId : rule[3];
-      return parent ? reason(parent, opts) : (signedIn(opts) || isLocalOwner(opts) ? "" : "login");
+      if (!parent || parent === resolved) {
+        return signedIn(opts) || isLocalOwner(opts) ? "" : "login";
+      }
+      return reason(parent, opts);
     }
     if (isLocalOwner(opts)) return "";
     if (disposition === "role" && !hasRole(roles, opts)) return "admin";
