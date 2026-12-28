@@ -179,7 +179,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
                 if (!own.ok) throw new Error("HTTP " + own.status);
                 var day = await own.json();
                 if (!day.employee_id || !day.can_allocate) {
-                    if (day.allocation_message_key) message = t(day.allocation_message_key, message);
+                    if (day.allocation_message_key) {
+                        message = t(day.allocation_message_key, day.allocation_message || message);
+                    }
                     useManualSelect(select, manual, message, statusId, focusManual);
                     return false;
                 }
