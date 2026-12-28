@@ -631,7 +631,14 @@
         document.body.addEventListener("pageCreated", function (e) {
             var detail = e.detail || {};
             var id = detail.id || (detail.value && detail.value.id);
-            if (id) openWorkspacePage(id);
+            if (id) {
+                // The form's inline HTMX handler may be disabled by the host.
+                var modal = document.getElementById("workspace-modal");
+                if (modal && e.target === modal.querySelector("form.page-form")) {
+                    window.closeWorkspaceModal();
+                }
+                openWorkspacePage(id);
+            }
             refreshSidebar();
         });
 
