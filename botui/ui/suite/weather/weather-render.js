@@ -111,6 +111,66 @@
     );
   }
 
+  function summary(d) {
+    var lines = [
+      d.city || text("weather-current-location", "Current location"),
+      d.desc || text("weather-conditions-fallback", "Current conditions"),
+      text("weather-hourly-temperature", "Temperature {value}", { value: temp(d.temp) }),
+      text("weather-hourly-wind", "Wind {value}", { value: speed(d.wind) }),
+    ];
+    if (Array.isArray(d.daily) && d.daily.length) {
+      lines.push(d.daily.map(function (day) {
+        var label = day.accessibleDay || day.day || day.date || "";
+        return label + ": " + temp(day.min) + "–" + temp(day.max);
+      }).join("; "));
+    }
+    if (d.fixture) lines.push(text("weather-fixture-notice", "Sample data — not a live forecast."));
+    return lines.filter(Boolean).join(" · ");
+  }
+
+  function bindSummaryCopy(current, d) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "weather-retry weather-current-copy";
+    button.textContent = text("weather-copy-summary", "Copy forecast summary");
+    button.setAttribute("aria-label", text("weather-copy-summary", "Copy forecast summary"));
+    var status = document.createElement("span");
+    status.className = "weather-current-copy-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    var manual = document.createElement("div");
+    manual.className = "weather-current-copy-manual";
+    manual.tabIndex = 0;
+    manual.setAttribute("role", "textbox");
+    manual.setAttribute("aria-readonly", "true");
+    manual.hidden = true;
+    manual.setAttribute("aria-label", text("weather-summary-copy-manual", "Copy the forecast summary manually."));
+    function selectSummary(value) {
+      manual.textContent = value;
+      manual.hidden = false;
+      manual.focus();
+      status.textContent = text("weather-summary-copy-manual", "Copy the forecast summary manually.");
+      var selection = window.getSelection && window.getSelection();
+      if (selection && selection.selectAllChildren) selection.selectAllChildren(manual);
+    }
+    button.addEventListener("click", function () {
+      var value = summary(d);
+      var clipboard = typeof navigator !== "undefined" ? navigator.clipboard : null;
+      // WebIDL writeText requires one argument. Some embedded browsers expose
+      // a zero-argument stub that resolves without copying anything.
+      if (!clipboard || typeof clipboard.writeText !== "function" || clipboard.writeText.length === 0) {
+        selectSummary(value);
+        return;
+      }
+      clipboard.writeText(value).then(function () {
+        status.textContent = text("weather-summary-copied", "Forecast summary copied.");
+      }).catch(function () {
+        selectSummary(value);
+      });
+    });
+    current.append(button, status, manual);
+  }
+
   function retryButton(retry) {
     if (typeof retry !== "function") return null;
     var button = document.createElement("button");
@@ -150,7 +210,7 @@
     if (d.fixture) {
       parts.push(
         '<span class="wm-fixture">' +
-        escapeHtml(text("weather-fixture-notice", "Sample data — live weather service unavailable.")) +
+        escapeHtml(text("weather-fixture-notice", "Sample data — not a live forecast.")) +
         "</span>"
       );
     }
@@ -202,6 +262,7 @@
     var forecast = document.getElementById("weatherForecast");
     if (!current) return;
     current.innerHTML = currentBlock(d);
+    bindSummaryCopy(current, d);
     if (forecast) {
       var openDays = new Set();
       if (renderedData.get(current) === d && window.GBWeatherHourly) {
@@ -302,6 +363,7 @@
     clearStatus: clearStatus,
     escapeHtml: escapeHtml,
     text: text,
+    summary: summary,
     units: units,
     unitLabel: unitLabel,
     temp: temp,

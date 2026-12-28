@@ -47,6 +47,13 @@ class CdpSession:
             if message.get("sessionId") == self.session_id:
                 return json.dumps(message)
 
+    def detach(self):
+        self.browser.send(json.dumps({
+            "id": 99,
+            "method": "Target.detachFromTarget",
+            "params": {"sessionId": self.session_id},
+        }))
+
 
 def attach(browser, page_url):
     browser.send(json.dumps({
@@ -87,6 +94,31 @@ def call(ws, method, **params):
 def evaluate(ws, expression):
     return call(ws, "Runtime.evaluate", expression=expression, returnByValue=True,
                 awaitPromise=True)["result"].get("value")
+
+
+COOKIE_KEYS = {
+    "name", "value", "url", "domain", "path", "secure", "httpOnly",
+    "sameSite", "expires", "priority", "sameParty", "sourceScheme", "sourcePort",
+}
+
+
+def save_cookies(ws, profile):
+    result = call(ws, "Network.getAllCookies")
+    cookies = [
+        {key: value for key, value in cookie.items() if key in COOKIE_KEYS}
+        for cookie in result.get("cookies", [])
+        if cookie.get("domain") in ("localhost", "127.0.0.1")
+    ]
+    (profile / "Cookies.json").write_text(json.dumps(cookies))
+
+
+def restore_cookies(ws, profile):
+    path = profile / "Cookies.json"
+    if not path.exists():
+        return
+    cookies = json.loads(path.read_text())
+    if cookies:
+        call(ws, "Network.setCookies", cookies=cookies)
 
 
 def fixture(name):
@@ -176,19 +208,27 @@ def main():
     browser_url, page_url = target(args.profile, url)
     with connect(browser_url, proxy=None, open_timeout=6) as browser:
         ws = attach(browser, page_url)
-        if args.action == "open":
-            call(ws, "Page.navigate", url=ORIGIN + "/health")
-            print(f"{args.profile.name}: opening local health page")
-        elif args.action == "login":
-            login(ws, args.profile)
-        elif args.action == "desktop":
-            call(ws, "Page.navigate", url=DESKTOP)
-            print(f"{args.profile.name}: opening desktop")
-        elif args.action == "reload":
-            call(ws, "Page.reload", ignoreCache=True)
-            print(f"{args.profile.name}: reloading desktop")
-        else:
-            verify(ws, args.profile)
+        try:
+            if args.action == "open":
+                call(ws, "Page.navigate", url=ORIGIN + "/health")
+                print(f"{args.profile.name}: opening local health page")
+            elif args.action == "login":
+                login(ws, args.profile)
+                save_cookies(ws, args.profile)
+            elif args.action == "desktop":
+                restore_cookies(ws, args.profile)
+                call(ws, "Page.navigate", url=DESKTOP)
+                print(f"{args.profile.name}: opening desktop")
+            elif args.action == "reload":
+                restore_cookies(ws, args.profile)
+                call(ws, "Page.reload", ignoreCache=True)
+                print(f"{args.profile.name}: reloading desktop")
+            else:
+                restore_cookies(ws, args.profile)
+                call(ws, "Page.navigate", url=DESKTOP)
+                verify(ws, args.profile)
+        finally:
+            ws.detach()
 
 
 if __name__ == "__main__":

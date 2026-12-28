@@ -18,6 +18,7 @@ const context = {
   fetch() { return Promise.resolve(response); },
   encodeURIComponent,
   setTimeout,
+  clearTimeout,
   Date,
   gbFormatDateTime() { return ""; }
 };

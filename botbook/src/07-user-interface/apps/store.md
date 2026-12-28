@@ -1,0 +1,12 @@
+# App Store
+
+Search by app name and open **Details** to check commands and whether
+the current build and account can open the app. **Install** adds the app to
+this browser. The server tracks popularity for your organization and branch.
+Fresh scopes start with sample counts for Chat, Drive, Calendar and Docs.
+The counters and server-side membership are held in memory and reset when
+the server process restarts.
+
+Use **Pin** to add an installed app to the desktop launcher. **Unpin** keeps
+the app installed. **Remove** clears its installation and launcher pin in
+this browser. Other app, widget and website pins keep their order.

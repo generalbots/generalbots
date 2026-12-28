@@ -1,6 +1,7 @@
 "use strict";
 (function () {
   var LIST_TIMEOUT_MS = 15000;
+  var latestRequest = 0;
 
   function authHeaders() {
     var session = window.GBSessionCompat;
@@ -42,12 +43,14 @@
     if (!list) return;
     var botId = resolveBotId();
     var url = "/api/autotask/tasks" + (botId ? "?bot_id=" + encodeURIComponent(botId) : "");
+    var request = ++latestRequest;
     var timedOut = false;
     var scheduleTimeout = typeof window.setTimeout === "function" ? window.setTimeout : setTimeout;
     var cancelTimeout = typeof window.clearTimeout === "function"
       ? window.clearTimeout
       : (typeof clearTimeout === "function" ? clearTimeout : function () {});
     var timeoutId = scheduleTimeout(function () {
+      if (request !== latestRequest) return;
       timedOut = true;
       var target = listEl();
       if (target && target.isConnected) {
@@ -60,7 +63,7 @@
         return r.json();
       })
       .then(function (rows) {
-        if (timedOut) return;
+        if (timedOut || request !== latestRequest) return;
         var target = listEl();
         if (!target || !target.isConnected) return;
         if (!Array.isArray(rows) || !rows.length) {
@@ -91,7 +94,7 @@
         });
       })
       .catch(function () {
-        if (timedOut) return;
+        if (timedOut || request !== latestRequest) return;
         var target = listEl();
         if (target && target.isConnected) {
           target.innerHTML = '<div class="autotask-items-empty">Could not load AutoTask items.</div>';
@@ -136,13 +139,15 @@
       });
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
-    loadItems();
+  // The desktop shell can inject Tasks repeatedly after DOMContentLoaded.
+  if (!window.gbTasksLoadAutoTaskItems) {
+    window.gbTasksLoadAutoTaskItems = loadItems;
     document.addEventListener("taskCreated", function () {
-      setTimeout(loadItems, 1500);
+      if (listEl()) setTimeout(loadItems, 1500);
     });
-  });
-  if (document.readyState !== "loading") {
-    loadItems();
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", loadItems, { once: true });
+    }
   }
+  if (document.readyState !== "loading") window.gbTasksLoadAutoTaskItems();
 })();

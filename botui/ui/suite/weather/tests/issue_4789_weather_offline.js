@@ -77,6 +77,9 @@ assert.ok(renderJs.includes("if (d.fixture)"));
 assert.ok(renderJs.includes('box.className = "weather-empty weather-offline"'));
 
 const hourlyJs = read("botui/ui/suite/weather/modules/01_hourly.js");
+assert.ok(hourlyJs.includes('data.fixture ? "gb-weather-hourly-fixture" : "gb-weather-hourly"'));
+assert.ok(hourlyJs.includes("localStorage.getItem(cacheKey(data))"));
+assert.ok(hourlyJs.includes("localStorage.setItem(cacheKey(data),"));
 assert.ok(hourlyJs.includes("&fixture=1"));
 assert.ok(hourlyJs.includes("/suite/weather/fixtures/sample-hourly.json"));
 
@@ -102,6 +105,39 @@ assert.strictEqual(helper.SAMPLE_CITY, "São Paulo");
 
 (async () => {
   const coords = await helper.loadGeolocation();
+  const calls = [];
+  const storage = new Map([["gb-weather-city", "Original"]]);
+  let deviceRequests = 0;
+  const render = {
+    text: (_, fallback) => fallback, setStatus() {}, clearStatus() {},
+    clearMatches() {}, render() {}, renderOffline() {}, renderStale() {},
+  };
+  const page = {
+    window: { GBWeatherLocation: helper, __GB_COOKIE_SESSION__: true },
+    GBWeatherRender: render,
+    document: { readyState: "loading", addEventListener() {}, getElementById: () => ({ value: "" }) },
+    navigator: { geolocation: { getCurrentPosition() { deviceRequests++; } } },
+    localStorage: { setItem: (key, value) => storage.set(key, value), getItem: key => storage.get(key) },
+    fetch: async url => {
+      calls.push(url);
+      return { ok: true, json: async () => ({ ...forecast, city: "Recife" }) };
+    },
+  };
+  vm.runInNewContext(weatherJs, page);
+  await page.window.GBWeather.search("Recife");
+  assert.strictEqual(storage.get("gb-weather-city"), "Original");
+  assert.strictEqual(storage.get("gb-weather-city-fixture"), "Recife");
+  page.window.GBWeather.locate();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.strictEqual(deviceRequests, 0);
+  assert.strictEqual(calls.length, 2);
+  assert.ok(calls.every(url => url.startsWith("/api/weather?") && url.includes("fixture=1")));
+  assert.ok(calls[1].includes("lat=" + coords.latitude));
+  calls.length = 0;
+  page.fetch = async url => { calls.push(url); throw new Error("offline"); };
+  await page.window.GBWeather.search("Recife");
+  assert.strictEqual(calls.length, 2);
+  assert.ok(calls.every(url => url.startsWith("/")), "failed fixtures stay local");
   assert.strictEqual(coords.latitude, geolocation.latitude);
   assert.strictEqual(coords.longitude, geolocation.longitude);
   assert.strictEqual(coords.city, "São Paulo");

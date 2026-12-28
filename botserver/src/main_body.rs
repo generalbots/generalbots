@@ -286,6 +286,17 @@ pub(super) async fn boot(args: Vec<String>) -> std::io::Result<()> {
             let seed_pool = app_state.conn.clone();
             tokio::spawn(async move {
                 botsampledata::seed_drive_fiscal(&seed_pool, drive.as_ref()).await;
+                #[cfg(feature = "vision")]
+                {
+                    // #4788 — Vision's deterministic two-image/PDF fixture
+                    // must be present in the same user-scoped Drive tree that
+                    // `/suite/vision` lists (`scope=user`).
+                    if let Err(error) =
+                        botvision::sample::seed_drive_documents(&seed_pool, drive.as_ref()).await
+                    {
+                        log::warn!("botsampledata: Vision fixture seeding skipped: {error}");
+                    }
+                }
                 #[cfg(feature = "slides")]
                 {
                     // #4776 — fresh sample tenants get the deterministic four-slide

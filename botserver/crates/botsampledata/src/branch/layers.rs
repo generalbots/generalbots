@@ -180,7 +180,7 @@ pub const APP_LAYERS: &[AppClassification] = &[
     layer!("vibe", Blocked, "", &[], "projects raise real VMs"),
     layer!("video", Common, "video", &["video_projects"], "sample video project"),
     layer!("vision", Common, "vision", &["monitoring_events"], "sample vision evidence event"),
-    layer!("weather", Blocked, "", &[], "live external data; no sample rows"),
+    layer!("weather", Blocked, "", &[], "no live provider calls in branch packs; local fixture preferences are reserved for the demo account"),
     layer!("workspace", Common, "workspace", &["workspaces", "workspace_pages"], "sample workspace page and comment"),
     layer!("xrm", Overlay, "people", PEOPLE_TABLES, "sample customer contacts plus business overlay"),
 ];

@@ -1,7 +1,9 @@
 "use strict";
 
 (function () {
-  const CACHE_KEY = "gb-weather-hourly";
+  function cacheKey(data) {
+    return data.fixture ? "gb-weather-hourly-fixture" : "gb-weather-hourly";
+  }
   const FIELDS = ["temperature_2m", "precipitation_probability", "wind_speed_10m"];
   const HOUR = 3600000;
   const requests = new WeakMap();
@@ -34,7 +36,7 @@
     const { lat, lon, timeZone } = source;
     const key = JSON.stringify([lat, lon, timeZone, data.updated]);
     try {
-      const cached = JSON.parse(localStorage.getItem(CACHE_KEY));
+      const cached = JSON.parse(localStorage.getItem(cacheKey(data)));
       if (cached && cached.key === key && Number.isFinite(cached.updated) && readSeries(cached)) {
         const result = Promise.resolve(cached);
         requests.set(data, result);
@@ -165,9 +167,10 @@
         ui.unitLabel(),
         ...metrics(hour),
         freshness,
-        ...(data.fixture ? [t("weather-fixture-notice", "Sample data — live weather service unavailable.")] : []),
+        ...(data.fixture ? [t("weather-fixture-notice", "Sample data — not a live forecast.")] : []),
       ].join(" · ");
       try {
+        if (navigator.clipboard.writeText.length === 0) throw new Error("Clipboard stub");
         await navigator.clipboard.writeText(value);
         status.textContent = t("weather-hourly-copied", "Forecast summary copied.");
       } catch (error) {
@@ -195,7 +198,7 @@
         if (result) {
           const hours = readings(result.hourly, day.date, data.hourlySource.timeZone);
           if (hours.length) {
-            try { localStorage.setItem(CACHE_KEY, JSON.stringify(result)); } catch (error) { /* Optional cache. */ }
+            try { localStorage.setItem(cacheKey(data), JSON.stringify(result)); } catch (error) { /* Optional cache. */ }
             showHours(panel, data, day, result, hours);
             if (restoreFocus && disclosure.open) panel.querySelector("input").focus();
             return;

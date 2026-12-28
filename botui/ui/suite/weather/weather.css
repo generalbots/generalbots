@@ -240,6 +240,8 @@
     gap: var(--id-space-1) var(--id-space-3);
 }
 .gb-weather .weather-hourly-copy { min-block-size: 44px; margin-block: var(--id-space-2); }
+.gb-weather .weather-current-copy-manual { user-select: all; text-align: start; }
+.gb-weather .weather-current-copy-manual,
 .gb-weather .weather-hourly-summary {
     box-sizing: border-box;
     inline-size: 100%;
@@ -251,6 +253,7 @@
     border-radius: var(--id-radius-sm);
     font: inherit;
 }
+.gb-weather .weather-current-copy-manual:focus-visible,
 .gb-weather .weather-hourly-summary:focus-visible { box-shadow: var(--id-focus); }
 
 @container weather (max-width: 42rem) {

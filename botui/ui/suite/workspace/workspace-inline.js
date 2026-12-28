@@ -212,6 +212,8 @@
     }
 
     function resetEditor() {
+        // A workspace switch or trash action supersedes any page still opening.
+        pageRequestSeq += 1;
         currentPageId = null;
         currentBlocks = [];
         var title = document.getElementById("page-title");
@@ -221,6 +223,9 @@
         }
         renderBlocks([]);
         setActivePage(null);
+        setEditorBusy(false);
+        setWorkspaceHomeVisible(true);
+        status("");
         var results = document.getElementById("search-results");
         if (results) results.innerHTML = "";
         var input = document.getElementById("workspace-search-input");
@@ -626,7 +631,14 @@
         document.body.addEventListener("pageCreated", function (e) {
             var detail = e.detail || {};
             var id = detail.id || (detail.value && detail.value.id);
-            if (id) openWorkspacePage(id);
+            if (id) {
+                // The form's inline HTMX handler may be disabled by the host.
+                var modal = document.getElementById("workspace-modal");
+                if (modal && e.target === modal.querySelector("form.page-form")) {
+                    window.closeWorkspaceModal();
+                }
+                openWorkspacePage(id);
+            }
             refreshSidebar();
         });
 

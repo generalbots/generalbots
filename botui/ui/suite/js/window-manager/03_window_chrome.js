@@ -348,6 +348,16 @@
       '<div class="gb-window-content"></div>';
     const content = body.querySelector(".gb-window-content");
     content.innerHTML = tempDiv.innerHTML;
+    // Obscura leaves stylesheet links parsed through innerHTML inert. Keep
+    // the app's cascade order and lifetime by activating them in place.
+    content.querySelectorAll('link[rel="stylesheet"][href]').forEach((link) => {
+      if (link.sheet) return;
+      const active = document.createElement("link");
+      for (const attr of Array.from(link.attributes)) {
+        active.setAttribute(attr.name, attr.value);
+      }
+      link.replaceWith(active);
+    });
     const VENDOR = /(xterm|vendor\/|amd-loader|monaco|@|three\.)/;
     window.__gbLoadedScripts = window.__gbLoadedScripts || {};
     scripts.forEach((s) => {

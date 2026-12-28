@@ -13,7 +13,7 @@
   let catalogStatus = "idle";
   let installedSnapshot = null;
   let catalogLabels = {};
-  let pinnedSnapshot = null;
+  const PIN_STORAGE_KEY = "gb-pinned-launcher";
   const pendingActions = {};
   const pendingPins = {};
 
@@ -71,24 +71,25 @@
       : t("store-action-pin", "Pin");
   }
 
+  // Standalone Store shares the desktop launcher's ordered app, web and widget pins.
+  function readLauncherPins() {
+    const raw = window.localStorage.getItem(PIN_STORAGE_KEY);
+    const pins = raw === null ? [] : JSON.parse(raw);
+    if (!Array.isArray(pins)) throw new Error("Invalid launcher pins");
+    return pins;
+  }
+
+  function isAppPin(item, id) {
+    return item && item.kind === "app" && item.appId === id;
+  }
+
   function isPinned(id) {
-    if (window.GBPinnedLauncher && typeof window.GBPinnedLauncher.isPinned === "function") {
-      try {
-        const launcher = window.GBPinnedLauncher;
-        if (launcher.isPinned({ kind: "app", appId: id })) return true;
-        const fallback = launcher.isPinned(id);
-        if (fallback === true) return true;
-      } catch (e) {
-        logStoreError(e, "readPinned");
-      }
-    }
     try {
-      const raw = window.localStorage ? window.localStorage.getItem("gb-pinned-apps") : null;
-      if (!raw) return false;
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return false;
-      pinnedSnapshot = parsed.filter(function (value) { return typeof value === "string"; });
-      return pinnedSnapshot.indexOf(id) !== -1;
+      const launcher = window.GBPinnedLauncher;
+      if (launcher && typeof launcher.isPinned === "function") {
+        return launcher.isPinned({ kind: "app", appId: id });
+      }
+      return readLauncherPins().some(item => isAppPin(item, id));
     } catch (e) {
       logStoreError(e, "readPinned");
       return false;
@@ -96,27 +97,19 @@
   }
 
   function setPinnedLocal(id, pinned) {
-    const launcher = window.GBPinnedLauncher;
-    if (launcher) {
-      if (pinned && typeof launcher.pinApp === "function") {
-        launcher.pinApp(id);
-        return true;
-      }
-      if (!pinned && typeof launcher.unpinApp === "function") {
-        launcher.unpinApp(id);
-        return true;
-      }
-    }
     try {
-      const raw = window.localStorage ? window.localStorage.getItem("gb-pinned-apps") : null;
-      let list = raw ? JSON.parse(raw) : [];
-      if (!Array.isArray(list)) list = [];
-      list = list.filter(function (value) { return typeof value === "string"; });
+      const launcher = window.GBPinnedLauncher;
+      if (launcher) {
+        if (pinned) return launcher.pinApp(id) !== false;
+        return launcher.unpinApp(id) !== false;
+      }
+      const pins = readLauncherPins();
+      if (pins.some(item => isAppPin(item, id)) === pinned) return true;
+      const app = findCatalogApp(id);
       const next = pinned
-        ? (list.indexOf(id) === -1 ? list.concat(id) : list)
-        : list.filter(function (value) { return value !== id; });
-      if (window.localStorage) window.localStorage.setItem("gb-pinned-apps", JSON.stringify(next));
-      pinnedSnapshot = next;
+        ? pins.concat({ kind: "app", appId: id, title: app ? app.title : id })
+        : pins.filter(item => !isAppPin(item, id));
+      window.localStorage.setItem(PIN_STORAGE_KEY, JSON.stringify(next));
       return true;
     } catch (e) {
       logStoreError(e, "writePinned");
