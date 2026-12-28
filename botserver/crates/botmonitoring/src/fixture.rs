@@ -266,7 +266,16 @@ fn component(raw: &str, fallback: &str) -> String {
     if trimmed.is_empty() {
         return fallback.to_string();
     }
-    trimmed.chars().take(MAX_SCOPE_COMPONENT_LEN).collect()
+    if trimmed.chars().count() <= MAX_SCOPE_COMPONENT_LEN {
+        return trimmed.to_string();
+    }
+
+    // Keep long tenant/branch identifiers bounded without making different
+    // scopes collide just because they share the same prefix.
+    let suffix = format!("-{:016x}", stable_hash(trimmed));
+    let prefix_len = MAX_SCOPE_COMPONENT_LEN - suffix.chars().count();
+    let prefix: String = trimmed.chars().take(prefix_len).collect();
+    format!("{prefix}{suffix}")
 }
 
 /// FNV-1a 64-bit — stable across builds and platforms (unlike DefaultHasher).
