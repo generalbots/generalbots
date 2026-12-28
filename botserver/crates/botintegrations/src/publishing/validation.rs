@@ -154,12 +154,14 @@ pub fn validate_request<'a>(
         });
     }
     if matches!(request.media_kind, MediaKind::Image | MediaKind::Video)
-        && request.asset_url.is_none()
-        && request.asset_bytes.is_none()
+        && request.asset_url.as_deref().is_none_or(|url| url.trim().is_empty())
+        && request.asset_bytes.as_ref().is_none_or(Vec::is_empty)
     {
         return Err(PublishError::MissingAsset);
     }
-    if request.media_kind == MediaKind::Link && request.link.is_none() {
+    if request.media_kind == MediaKind::Link
+        && request.link.as_deref().is_none_or(|link| link.trim().is_empty())
+    {
         return Err(PublishError::MissingAsset);
     }
     if request.media_kind == MediaKind::Text

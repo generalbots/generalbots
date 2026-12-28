@@ -6,6 +6,7 @@ use std::pin::Pin;
 use std::sync::Mutex;
 
 use chrono::{DateTime, Utc};
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use super::capability::CapabilityMatrix;
@@ -37,20 +38,30 @@ pub trait PublishAdapter: Send + Sync {
 
 /// Deterministic provider double for contract tests and offline browser UAT.
 /// It never performs network I/O and never calls public provider APIs.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct DeterministicPublishDouble {
     matrix: CapabilityMatrix,
-    receipts: BTreeMap<String, PublishReceipt>,
+    records: BTreeMap<String, (PublishRequest, PublishReceipt)>,
     calls: usize,
     fail_destinations: Vec<String>,
     fail_once_destinations: Vec<String>,
+}
+
+// Request bodies may contain binary assets. Keep them out of debug output.
+impl std::fmt::Debug for DeterministicPublishDouble {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DeterministicPublishDouble")
+            .field("calls", &self.calls)
+            .field("receipts", &self.records.len())
+            .finish_non_exhaustive()
+    }
 }
 
 impl DeterministicPublishDouble {
     pub fn new(matrix: CapabilityMatrix) -> Self {
         Self {
             matrix,
-            receipts: BTreeMap::new(),
+            records: BTreeMap::new(),
             calls: 0,
             fail_destinations: Vec::new(),
             fail_once_destinations: Vec::new(),
@@ -83,42 +94,50 @@ impl DeterministicPublishDouble {
     }
 
     pub fn receipt(&self, idempotency_key: &str) -> Option<&PublishReceipt> {
-        self.receipts.get(idempotency_key)
+        self.records.get(idempotency_key).map(|(_, receipt)| receipt)
     }
 
     pub fn receipts(&self) -> Vec<PublishReceipt> {
-        self.receipts.values().cloned().collect()
+        self.records.values().map(|(_, receipt)| receipt.clone()).collect()
     }
 
-    /// Publishes one destination. Replaying the same idempotency key returns
-    /// the stored receipt without another provider call. A failed target can
-    /// be retried while only that destination is sent.
+    /// An exact replay reuses the receipt. Only failed destinations retry.
     pub fn publish(&mut self, request: PublishRequest) -> Result<PublishReceipt, PublishError> {
-        if let Some(existing) = self.receipts.get(&request.idempotency_key) {
-            match existing.status {
-                PublishStatus::Published => return Ok(existing.clone()),
-                PublishStatus::Failed => {
-                    // Retry only the failed destination; never touch siblings.
-                }
-                PublishStatus::Queued | PublishStatus::InProgress | PublishStatus::Skipped => {
-                    return Ok(existing.clone());
-                }
-            }
-            if existing.content_fingerprint != request.content_fingerprint() {
+        self.publish_at(request, Utc::now())
+    }
+
+    /// Supply a fixed clock for reproducible offline receipts.
+    pub fn publish_at(
+        &mut self,
+        request: PublishRequest,
+        now: DateTime<Utc>,
+    ) -> Result<PublishReceipt, PublishError> {
+        let previous = self.records.get(&request.idempotency_key);
+        if let Some((original, receipt)) = previous {
+            // The public content fingerprint excludes schedule and metadata.
+            // Compare the entire typed request before replaying or retrying.
+            if original != &request {
                 return Err(PublishError::IdempotencyConflict);
+            }
+            if !receipt.is_failed() {
+                return Ok(receipt.clone());
             }
         }
         validate_request(&self.matrix, &request)?;
-        let now = Utc::now();
-        let previous = self.receipts.get(&request.idempotency_key).cloned();
-        let id = previous
-            .as_ref()
-            .map(|existing| existing.id)
-            .unwrap_or_else(Uuid::new_v4);
-        let attempts = previous
-            .as_ref()
-            .map(|existing| existing.attempts.saturating_add(1))
-            .unwrap_or(1);
+        let (id, attempts, created_at) = match previous {
+            Some((_, receipt)) => (
+                receipt.id,
+                receipt.attempts.saturating_add(1),
+                receipt.created_at,
+            ),
+            None => {
+                // The idempotency key is unique within this offline double.
+                let digest = Sha256::digest(request.idempotency_key.as_bytes());
+                let mut bytes = [0; 16];
+                bytes.copy_from_slice(&digest[..16]);
+                (uuid::Builder::from_custom_bytes(bytes).into_uuid(), 1, now)
+            }
+        };
         self.calls += 1;
         let should_fail = self
             .fail_destinations
@@ -132,16 +151,13 @@ impl DeterministicPublishDouble {
         let mut receipt = PublishReceipt::from_request(
             id,
             &request,
-            previous.as_ref().and_then(|existing| existing.connection_id),
+            None,
             if should_fail {
                 PublishStatus::Failed
             } else {
                 PublishStatus::Published
             },
-            previous
-                .as_ref()
-                .map(|existing| existing.created_at)
-                .unwrap_or(now),
+            created_at,
         );
         receipt.attempts = attempts;
         receipt.updated_at = now;
@@ -151,8 +167,8 @@ impl DeterministicPublishDouble {
             receipt.remote_id = Some(format!("double:{}", request.idempotency_key));
             receipt.permalink = Some(format!("https://double.invalid/{}", request.idempotency_key));
         }
-        self.receipts
-            .insert(request.idempotency_key.clone(), receipt.clone());
+        self.records
+            .insert(request.idempotency_key.clone(), (request, receipt.clone()));
         Ok(receipt)
     }
 }
@@ -196,6 +212,11 @@ impl PublishAdapter for DeterministicPublishAdapter {
         request: &'a PublishRequest,
     ) -> Pin<Box<dyn Future<Output = Result<AdapterOutcome, PublishError>> + Send + 'a>> {
         Box::pin(async move {
+            if request.destination.as_str() != self.provider {
+                return Err(PublishError::InvalidRequest(
+                    "destination does not match the publishing adapter".to_string(),
+                ));
+            }
             let mut inner = self.inner.lock().map_err(|_| {
                 PublishError::ProviderFailure("deterministic double lock poisoned".to_string())
             })?;

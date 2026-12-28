@@ -7,7 +7,7 @@ use std::sync::Arc;
 use botintegrations::publishing::{
     built_in_publishing_matrix, process_due_entries, publishing_capabilities_response,
     validate_request, DeterministicPublishAdapter, DeterministicPublishDouble, MediaKind,
-    ProviderId, PublishError, PublishOutbox, PublishRequest, PublishStatus,
+    ProviderId, PublishAdapter, PublishError, PublishOutbox, PublishRequest, PublishStatus,
 };
 use chrono::Utc;
 use uuid::Uuid;
@@ -143,4 +143,106 @@ fn worker_processes_due_entries_and_retries_only_failed_destinations() {
     assert_eq!(recovered.receipt.attempts, 2);
     let untouched = outbox.get(ok.receipt.id).expect("healthy entry");
     assert_eq!(untouched.receipt.attempts, 1);
+}
+
+#[test]
+fn only_an_exact_request_can_replay_or_retry_a_receipt() {
+    let original = request("deterministic", MediaKind::Image, "exact");
+    let changes: &[fn(&mut PublishRequest)] = &[
+        |r| r.source_id = Uuid::from_u128(22),
+        |r| r.source_kind = "social_post".into(),
+        |r| r.destination = ProviderId::parse("deterministic-flaky").expect("provider"),
+        |r| r.media_kind = MediaKind::Video,
+        |r| r.asset_url = Some("https://assets.invalid/second.png".into()),
+        |r| r.asset_bytes = Some(vec![1, 2, 3]),
+        |r| r.caption = Some("edited".into()),
+        |r| r.link = Some("https://example.invalid/post".into()),
+        |r| r.schedule_at = Some(chrono::DateTime::UNIX_EPOCH),
+        |r| r.target_account = Some("another-account".into()),
+        |r| r.target_page = Some("another-page".into()),
+        |r| r.target_channel = Some("another-channel".into()),
+        |r| { r.metadata.insert("locale".into(), "de".into()); },
+    ];
+    let mut double = DeterministicPublishDouble::new(built_in_publishing_matrix());
+    double.fail_once_destination("deterministic");
+    for expected in [PublishStatus::Failed, PublishStatus::Published] {
+        let receipt = double.publish(original.clone()).expect("publish");
+        assert_eq!(receipt.status, expected);
+        let calls = double.calls();
+        for change in changes {
+            let mut changed = original.clone();
+            change(&mut changed);
+            assert_eq!(double.publish(changed), Err(PublishError::IdempotencyConflict));
+            assert_eq!(double.calls(), calls);
+            assert_eq!(double.receipt("exact"), Some(&receipt));
+        }
+    }
+    let replay = double.publish(original).expect("replay");
+    assert_eq!(replay.attempts, 2);
+    assert_eq!(double.calls(), 2);
+    assert_eq!(double.receipts(), vec![replay]);
+}
+
+#[test]
+fn empty_media_and_unsupported_formats_never_reach_the_provider() {
+    let mut double = DeterministicPublishDouble::new(built_in_publishing_matrix());
+    let mut image = request("deterministic", MediaKind::Image, "empty");
+    image.asset_url = Some("  ".into());
+    image.asset_bytes = Some(Vec::new());
+    assert_eq!(double.publish(image), Err(PublishError::MissingAsset));
+    let mut link = request("deterministic", MediaKind::Link, "blank");
+    link.link = Some(" ".into());
+    assert_eq!(double.publish(link), Err(PublishError::MissingAsset));
+    assert!(matches!(
+        double.publish(request("reddit", MediaKind::Video, "unsupported")),
+        Err(PublishError::UnsupportedMedia { media_kind: MediaKind::Video, .. })
+    ));
+    assert_eq!(double.calls(), 0);
+    assert!(double.receipts().is_empty());
+}
+
+#[test]
+fn typed_adapter_rejects_a_misrouted_destination_before_claiming_the_key() {
+    let adapter: &dyn PublishAdapter = &DeterministicPublishAdapter::new(
+        built_in_publishing_matrix(),
+        "deterministic",
+    );
+    let runtime = tokio::runtime::Builder::new_current_thread().build().expect("runtime");
+    let mut req = request("deterministic-flaky", MediaKind::Image, "route");
+    assert!(matches!(
+        runtime.block_on(adapter.publish(&req)),
+        Err(PublishError::InvalidRequest(_))
+    ));
+    req.destination = ProviderId::parse(adapter.provider()).expect("provider");
+    let result = runtime.block_on(adapter.publish(&req)).expect("correct provider");
+    assert_eq!(result.remote_id, "double:route");
+    assert_eq!(runtime.block_on(adapter.publish(&req)), Ok(result));
+}
+
+#[test]
+fn fixed_clock_receipts_are_reproducible_across_independent_doubles() {
+    let start = chrono::DateTime::from_timestamp(1_767_225_600, 0).expect("fixture time");
+    let retry_at = start + chrono::Duration::seconds(30);
+    let mut req = request("deterministic-flaky", MediaKind::Image, "fixture-4577");
+    req.asset_url = None;
+    req.asset_bytes = Some(vec![1, 2, 3]);
+    let run = || {
+        let mut double = DeterministicPublishDouble::new(built_in_publishing_matrix());
+        double.fail_once_destination("deterministic-flaky");
+        let failed = double.publish_at(req.clone(), start).expect("first attempt");
+        let success = double.publish_at(req.clone(), retry_at).expect("retry");
+        assert_eq!(failed.status, PublishStatus::Failed);
+        assert_eq!(success.status, PublishStatus::Published);
+        assert_eq!(failed.id, success.id);
+        assert_eq!(success.attempts, 2);
+        assert_eq!(success.created_at, start);
+        assert_eq!(success.updated_at, retry_at);
+        assert!(success.error.is_none());
+        assert_eq!(success.remote_id.as_deref(), Some("double:fixture-4577"));
+        let json = serde_json::to_value(&success).expect("receipt JSON");
+        assert!(json.get("asset_bytes").is_none());
+        assert!(!format!("{double:?}").contains("asset_bytes"));
+        (failed, success)
+    };
+    assert_eq!(run(), run());
 }

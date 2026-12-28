@@ -349,9 +349,19 @@ fn connection_health_and_reconnect_flags_are_derived_from_records() {
 fn connection_serialization_never_exposes_secrets_or_vault_paths() {
     let now = Utc::now();
     let matrix = built_in_publishing_matrix();
-    let record = connection_record("instagram", "active");
+    let mut record = connection_record("instagram", "active");
+    record.configuration["access_token"] = json!("synthetic-private-value");
+    record.configuration["vault_path"] = json!("synthetic-private-path");
+    record.vault_item_id = Some(Uuid::from_u128(0x4540));
     let connection = from_connection_record(record, &matrix, now).expect("connection");
-    let serialized = serde_json::to_string(&connection).expect("serialize connection");
+    let mut view = serde_json::to_value(&connection).expect("serialize connection");
+    // The capability is public metadata. Check its type before excluding
+    // this one field from the credential scan.
+    let capability = view["capability"].as_object_mut().expect("capability");
+    assert!(capability.remove("token_refresh").is_some_and(|flag| flag.is_boolean()));
+    let serialized = view.to_string();
+    assert!(!serialized.contains("synthetic-private"));
+    assert!(!serialized.contains("vault_item_id"));
     assert!(!serialized.contains("vault_path"));
     assert!(!serialized.contains("secret"));
     assert!(!serialized.contains("token"));
