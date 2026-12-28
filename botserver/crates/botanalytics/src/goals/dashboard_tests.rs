@@ -76,8 +76,11 @@ fn initial_dashboard_load_waits_for_the_period_scope_to_be_initialized() {
     let eager_load = boot.rfind("\n  loadGoalsStats();\n");
     assert!(eager_load.is_none(), "boot must not fetch before the shared filter initializes");
     assert!(selector_init < boot.find("document.body.addEventListener").unwrap());
-    assert!(
-        boot.contains("if (typeof window.loadGoalsStats === \"function\") window.loadGoalsStats();"),
-        "the shared period filter owns the first dashboard read after it sets scope"
-    );
+    let hierarchy = include_str!("../../../../../botui/ui/suite/goals/modules/14c_hierarchy_boot.js");
+    let (_, initialized) = hierarchy.split_once("select.value = current")
+        .expect("the shared period filter selects the initial scope");
+    let (before_change, _) = initialized.split_once("select.addEventListener(\"change\"")
+        .expect("period change handler");
+    assert_eq!(before_change.matches("window.loadGoalsStats();").count(), 1,
+        "the shared period filter reads once after setting scope, before any change");
 }

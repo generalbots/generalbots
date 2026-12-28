@@ -95,7 +95,7 @@ pub(crate) fn validate_api_command_expression(raw: &str) -> Result<String, Sourc
 pub(crate) fn parse_sheet_selector(raw: &str) -> Result<SheetSelector, SourceError> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        return Err(SourceError::ExpressionEmpty);
+        return Err(SourceError::InvalidSelector);
     }
     if trimmed.chars().count() > MAX_LIVE_EXPRESSION_CHARS {
         return Err(SourceError::ExpressionTooLong);
