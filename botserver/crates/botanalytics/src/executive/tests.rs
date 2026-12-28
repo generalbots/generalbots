@@ -66,7 +66,11 @@ fn backend_registers_scoped_executive_route_and_fixture_sql() {
     assert!(routes.contains("/api/analytics/executive"));
     let store = read_repo("botserver/crates/botanalytics/src/executive/store.rs");
     assert!(store.contains("branch_id = $1"));
-    assert!(store.contains("ON CONFLICT (id) DO NOTHING"));
+    assert!(store.contains("owner_id, branch_id, name, description, layout"));
+    assert!(store.contains("VALUES ($1, $2, $3, $4, $5, 'Executive Overview'"));
+    assert!(store.contains(".bind::<SqlUuid, _>(caller.branch_id)"));
+    assert!(store.contains("ON CONFLICT (id) DO UPDATE"));
+    assert!(store.contains("dashboards.branch_id = '00000000-0000-0000-0000-000000000000'"));
     let fixture = read_repo("botserver/crates/botanalytics/src/executive/fixture.rs");
     assert!(fixture.contains("ON CONFLICT (id) DO NOTHING"));
     assert!(fixture.contains("ensure_default_widgets"));

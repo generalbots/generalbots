@@ -144,16 +144,19 @@ fn ensure_dashboard(
     let layout = json!({ "columns": 12, "row_height": 80, "gap": 16 });
     diesel::sql_query(
         "INSERT INTO dashboards
-            (id, org_id, bot_id, owner_id, name, description, layout, refresh_interval,
-             is_public, is_template, tags, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, 'Executive Overview', 'Company KPIs', $5, 300,
+            (id, org_id, bot_id, owner_id, branch_id, name, description, layout,
+             refresh_interval, is_public, is_template, tags, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, 'Executive Overview', 'Company KPIs', $6, 300,
                  FALSE, FALSE, ARRAY['kpi','finance'], NOW(), NOW())
-         ON CONFLICT (id) DO NOTHING",
+         ON CONFLICT (id) DO UPDATE
+            SET branch_id = EXCLUDED.branch_id, updated_at = NOW()
+          WHERE dashboards.branch_id = '00000000-0000-0000-0000-000000000000'",
     )
     .bind::<SqlUuid, _>(deterministic_id)
     .bind::<SqlUuid, _>(caller.org_id)
     .bind::<SqlUuid, _>(caller.bot_id)
     .bind::<SqlUuid, _>(caller.user_id)
+    .bind::<SqlUuid, _>(caller.branch_id)
     .bind::<Jsonb, _>(layout)
     .execute(conn)?;
 
