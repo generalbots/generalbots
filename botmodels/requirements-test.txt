@@ -18,6 +18,6 @@ pydantic==2.9.0
 pydantic-settings==2.5.2
 python-json-logger==4.2.0
 python-multipart==0.0.37
-structlog==25.5.0
+structlog==26.1.0
 torch==2.16.0+cpu
 typing-extensions==4.16.0
