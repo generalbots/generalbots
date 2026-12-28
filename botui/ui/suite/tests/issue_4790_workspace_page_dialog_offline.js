@@ -2,6 +2,12 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const source = fs.readFileSync(require.resolve("../workspace/workspace-inline.js"), "utf8");
+const css = fs.readFileSync(require.resolve("../workspace/workspace-inline.css"), "utf8");
+assert.match(css, /\.gb-app\.workspace-app\s*\{[^}]*flex-direction:\s*row/,
+    "override the desktop column layout so the editor keeps its height");
+const pattern = new RegExp("^" + source.match(/userId\.pattern = "([^"]+)"/)[1] + "$");
+assert.ok(pattern.test("12345678-abcd-4321-abcd-123456789012"));
+assert.ok(!pattern.test("123456789012345678"), "reject numeric Directory subjects");
 const listener = source.match(/document\.body\.addEventListener\("pageCreated",[\s\S]*?\n        \}\);/)[0];
 const form = { matches: selector => selector.includes("form.page-form") };
 const template = { matches: selector => selector.includes("button.workspace-template-btn") };

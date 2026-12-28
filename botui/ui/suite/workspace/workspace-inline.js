@@ -644,6 +644,10 @@
         });
 
         document.body.addEventListener("htmx:afterSwap", function (e) {
+            if (e.target && e.target.id === "workspace-modal") {
+                var userId = e.target.querySelector("#workspace-invite-user");
+                if (userId) userId.pattern = "[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}";
+            }
             if (e.target && e.target.id === "page-tree" && !currentPageId) {
                 var first = e.target.querySelector(".page-title[data-page-id]");
                 if (first) openWorkspacePage(first.dataset.pageId);
