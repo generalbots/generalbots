@@ -32,6 +32,7 @@ pub mod email;
 mod recycle;
 pub mod sample;
 pub mod seed_all_apps;
+mod tax_fixture;
 
 use botcore::shared::utils::DbPool;
 
