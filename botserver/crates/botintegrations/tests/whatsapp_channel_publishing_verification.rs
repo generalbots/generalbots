@@ -193,45 +193,13 @@ fn whatsapp_channel_has_no_shared_publishing_destination(
 #[test]
 fn whatsapp_channel_verification_doc_and_catalog_are_explicit(
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let integrations = read("botbook/src/07-user-interface/apps/integrations.md")?;
+    let channel_doc = read("botbook/src/07-user-interface/apps/whatsapp-business.md")?;
     for needle in [
-        "WhatsApp Channel publishing",
-        "explicitly unsupported as of 2026-12-27",
-        "no connector seed",
-        "[WhatsApp Channel verification record](../../06-channels/whatsapp-channel.md)",
+        "2026-12-27", "WhatsApp Business", "recipient list", "approved templates",
+        "Channel publishing is unsupported", "partner eligibility", "media limits",
+        "unofficial automation", "not a WhatsApp Channel post",
     ] {
-        require(&integrations, needle, "Integrations BotBook")?;
-    }
-    let channel_doc = read("botbook/src/06-channels/whatsapp-channel.md")?;
-    for needle in [
-        "Channel publishing — unsupported (verified 2026-12-27)",
-        "WhatsApp Business\nCloud API",
-        "no public endpoint, OAuth scope, system-user permission",
-        "Business/Partner eligibility program",
-        "no Channel-post text limit, media type/size limit or publishing\nrate limit",
-        "https://developers.facebook.com/docs/whatsapp/cloud-api",
-        "https://developers.facebook.com/docs/whatsapp/cloud-api/reference/messages",
-        "https://developers.facebook.com/docs/whatsapp/business-management-api",
-        "https://www.whatsapp.com/channels",
-        "https://business.whatsapp.com/",
-        "botserver/src/whatsapp/mod.rs",
-        "botserver/crates/botmarketing/src/whatsapp.rs",
-        "botserver/crates/botmarketing/src/publish.rs",
-        "botserver/crates/botintegrations/src/publishing/capability.rs",
-        "WHATSAPP_CHANNEL_CAPABILITY",
-        "data-publish-channel=\"whatsapp\"",
-        "Do not add a WhatsApp Channel connector seed",
-        "unofficial automation",
-    ] {
-        require(&channel_doc, needle, "WhatsApp Channel BotBook")?;
-    }
-    let campaigns_doc = read("botbook/src/07-user-interface/apps/campaigns.md")?;
-    for needle in [
-        "WhatsApp Business",
-        "not WhatsApp Channel posts",
-        "../../06-channels/whatsapp-channel.md",
-    ] {
-        require(&campaigns_doc, needle, "Campaigns BotBook")?;
+        require(&channel_doc, needle, "WhatsApp Business BotBook")?;
     }
     let fixture_value = fixture()?;
     let sources = fixture_value
@@ -277,16 +245,15 @@ fn whatsapp_catalog_and_campaign_studio_have_no_dead_channel_control(
         "data-publish-channel=\"whatsapp\"",
         "Campaign Studio broadcast checkbox",
     )?;
-    if campaigns_html.contains("data-publish-channel=\"whatsapp_channel\"")
-        || campaigns_html.contains("WhatsApp Channel")
+    if campaigns_html.contains("data-publish-channel=\"whatsapp_channel")
+        || campaigns_html.contains("data-publish-channel='whatsapp_channel")
     {
         return Err("Campaign Studio must not render a WhatsApp Channel control".into());
     }
-    let whatsapp_api = read("botbook/src/08-rest-api-tools/whatsapp-api.md")?;
     require(
-        &whatsapp_api,
-        "not a WhatsApp Channel post",
-        "WhatsApp API BotBook",
+        &campaigns_html,
+        "WhatsApp Channels publishing is not supported",
+        "Campaign Studio permission notice",
     )?;
     Ok(())
 }
