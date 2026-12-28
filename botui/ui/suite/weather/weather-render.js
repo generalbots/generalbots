@@ -138,32 +138,34 @@
     status.className = "weather-current-copy-status";
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
-    var manual = document.createElement("textarea");
+    var manual = document.createElement("div");
     manual.className = "weather-current-copy-manual";
-    manual.readOnly = true;
+    manual.tabIndex = 0;
+    manual.setAttribute("role", "textbox");
+    manual.setAttribute("aria-readonly", "true");
     manual.hidden = true;
     manual.setAttribute("aria-label", text("weather-summary-copy-manual", "Copy the forecast summary manually."));
+    function selectSummary(value) {
+      manual.textContent = value;
+      manual.hidden = false;
+      manual.focus();
+      status.textContent = text("weather-summary-copy-manual", "Copy the forecast summary manually.");
+      var selection = window.getSelection && window.getSelection();
+      if (selection && selection.selectAllChildren) selection.selectAllChildren(manual);
+    }
     button.addEventListener("click", function () {
       var value = summary(d);
       var clipboard = typeof navigator !== "undefined" ? navigator.clipboard : null;
       // WebIDL writeText requires one argument. Some embedded browsers expose
       // a zero-argument stub that resolves without copying anything.
       if (!clipboard || typeof clipboard.writeText !== "function" || clipboard.writeText.length === 0) {
-        manual.value = value;
-        manual.hidden = false;
-        manual.focus();
-        manual.select();
-        status.textContent = text("weather-summary-copy-manual", "Copy the forecast summary manually.");
+        selectSummary(value);
         return;
       }
       clipboard.writeText(value).then(function () {
         status.textContent = text("weather-summary-copied", "Forecast summary copied.");
       }).catch(function () {
-        manual.value = value;
-        manual.hidden = false;
-        manual.focus();
-        manual.select();
-        status.textContent = text("weather-summary-copy-manual", "Copy the forecast summary manually.");
+        selectSummary(value);
       });
     });
     current.append(button, status, manual);

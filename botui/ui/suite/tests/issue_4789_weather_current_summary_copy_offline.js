@@ -89,7 +89,7 @@ vm.runInNewContext(
   await new Promise(resolve => setImmediate(resolve));
   const manual = current.children.find(node => node.className === "weather-current-copy-manual");
   assert.equal(manual.hidden, false);
-  assert.equal(manual.value, copied[0]);
+  assert.equal(manual.textContent, copied[0]);
   assert.equal(status.textContent, "Copy the forecast summary manually.");
   for (const locale of ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"]) {
     const catalog = fs.readFileSync(`botlib/locales/${locale}/weather.ftl`, "utf8");

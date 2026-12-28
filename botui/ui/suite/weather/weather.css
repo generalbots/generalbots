@@ -240,6 +240,7 @@
     gap: var(--id-space-1) var(--id-space-3);
 }
 .gb-weather .weather-hourly-copy { min-block-size: 44px; margin-block: var(--id-space-2); }
+.gb-weather .weather-current-copy-manual { user-select: all; text-align: start; }
 .gb-weather .weather-current-copy-manual,
 .gb-weather .weather-hourly-summary {
     box-sizing: border-box;
