@@ -42,6 +42,7 @@
 }
 
 .project-timeclock-panel .form-input:focus,
+.project-timeclock-panel .project-report-table-wrap:focus-visible,
 .project-timeclock-panel button:focus-visible {
     box-shadow: var(--id-focus);
 }

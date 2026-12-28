@@ -112,3 +112,40 @@ async fn link_confirmation_requires_authorized_project_scope_and_write_role() {
         .iter()
         .any(|link| link.active && link.activity_id == activity));
 }
+
+#[tokio::test]
+async fn project_owner_without_verified_branch_scope_cannot_preview_or_apply() {
+    use crate::timeclock_types::{ApplyTimeclockActualsRequest, TimeclockPreviewQuery};
+    use axum::http::HeaderMap;
+
+    let service = Arc::new(ProjectService::new());
+    let org = Uuid::new_v4();
+    let owner = Uuid::new_v4();
+    let project = stored_project(&service, org, owner).await;
+
+    let preview = get_timeclock_actuals(
+        State(service.clone()),
+        Extension(caller(org, owner)),
+        HeaderMap::new(),
+        Path(project.id),
+        Query(TimeclockPreviewQuery { workday: None }),
+    )
+    .await
+    .expect_err("missing scope is an authorization failure");
+    assert_eq!(preview.0, StatusCode::FORBIDDEN);
+
+    let apply = apply_timeclock_actuals(
+        State(service),
+        Extension(caller(org, owner)),
+        HeaderMap::new(),
+        Path(project.id),
+        Json(ApplyTimeclockActualsRequest {
+            workday: None,
+            status_date: None,
+            base_revision: Some(project.revision),
+        }),
+    )
+    .await
+    .expect_err("missing scope cannot authorize a write");
+    assert_eq!(apply.0, StatusCode::FORBIDDEN);
+}

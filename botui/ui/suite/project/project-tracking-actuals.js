@@ -300,11 +300,26 @@
       "</section>";
   }
 
+  function openTimeclock() {
+    open(null);
+    var panel = document.getElementById("project-timeclock-review");
+    if (panel) {
+      panel.tabIndex = -1;
+      panel.focus();
+      panel.scrollIntoView({ block: "nearest" });
+    }
+  }
+
   function init() {
     var button = document.getElementById("project-record-actuals-btn");
     if (button && !button.getAttribute("data-bound")) {
       button.setAttribute("data-bound", "1");
       button.addEventListener("click", function () { open(null); });
+    }
+    var timeclock = document.getElementById("project-timeclock-btn");
+    if (timeclock && !timeclock.getAttribute("data-bound")) {
+      timeclock.setAttribute("data-bound", "1");
+      timeclock.addEventListener("click", openTimeclock);
     }
   }
 
@@ -312,20 +327,6 @@
     open: open,
     revisionComparison: revisionComparison
   };
-  document.addEventListener("DOMContentLoaded", function () {
-    init();
-    var timeclockButton = document.getElementById("project-timeclock-btn");
-    if (timeclockButton && !timeclockButton.getAttribute("data-bound")) {
-      timeclockButton.setAttribute("data-bound", "1");
-      timeclockButton.addEventListener("click", function () { open(null); });
-    }
-  });
-  if (document.readyState !== "loading") {
-    init();
-    var existingTimeclockButton = document.getElementById("project-timeclock-btn");
-    if (existingTimeclockButton && !existingTimeclockButton.getAttribute("data-bound")) {
-      existingTimeclockButton.setAttribute("data-bound", "1");
-      existingTimeclockButton.addEventListener("click", function () { open(null); });
-    }
-  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
 })(window, document);
