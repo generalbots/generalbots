@@ -24,7 +24,7 @@ GOAL: Process all GitHub issues offline first, let GitHub CI do the work, downlo
 | **Branching** | ❌ NEVER change git branches without explicit user approval |
 | **Todos** | 📋 Update the todo list REGULARLY — after every completed step, when starting a new phase, and whenever priorities change. Long stretches without todo updates are forbidden |
 | **CDP control** | 🖥️ Browser automation MUST be fragmented: one short script = ONE action, print state, STOP. NEVER generate long all-in-one CDP scripts that batch many steps silently |
-| **Browser driver** | 🌐 **Chromium**, driven by **Python over CDP**. Background/parallel UAT lanes MUST use one shared **headless single-process Chromium** per user identity with the flags in [Browser CDP Testing](#browser-cdp-testing); use visible Chromium when the operator asks to watch a lane. ❌ **Playwright, Puppeteer and Selenium are FORBIDDEN** — no dependency, no import, no script, no CI install. One user per process/profile: never share cookies or sessions between users. Keep up to **6 tabs/headless lanes** on the shared process (one tab per active issue), recycle finished tabs, and never launch a new browser per agent or per assertion. Never close the shared Chromium process itself. Measured on this host: **461 MB with 1 tab → 554 MB with 5 tabs**; each additional tab in one shared instance costs only ~20–30 MB once Chromium is running |
+| **Browser driver** | 🌐 **Chromium**, driven by **Python over CDP**. Background/parallel UAT lanes MUST use one shared **headless single-process Chromium** per user identity with the flags in [Browser CDP Testing](#browser-cdp-testing); use visible Chromium when the operator asks to watch a lane. ❌ **Playwright, Puppeteer and Selenium are FORBIDDEN** — no dependency, no import, no script, no CI install. One user per process/profile: never share cookies or sessions between users. Scale tabs/headless lanes on the shared process to the host memory budget (no fixed cap; see [Browser CDP Testing](#browser-cdp-testing)), one tab per active issue; recycle finished tabs, and never launch a new browser per agent or per assertion. Never close the shared Chromium process itself. Measured baseline: **461 MB with 1 tab → 554 MB with 5 tabs**; each additional tab in one shared instance costs only ~20–30 MB once Chromium is running; start with 6 lanes on the 3.7 GB host and scale up on larger-RAM machines |
 | **Containers** | 🧱 Everything runs on **Incus** (`incus` CLI, `images:ubuntu/24.04`). ❌ NEVER document or script `lxc`/`lxd` as the container layer — LXC is not a supported runtime for us (`raw.lxc` in an `incus config set` is an Incus config key and stays). |
 | **License** | The project is **MIT** and the copyright holder is **General Bots**. ❌ NEVER describe our own code as AGPL/GPL. ✅ Third-party AGPL notices (Stalwart, Forgejo, Garage, Skytable) are correct and MUST stay |
 | **Diesel schema** | 🗄️ `table!`/`joinable!` live ONLY in the `botschema` crate (#1497). NEVER copy a table into a feature crate — re-export `pub use botschema::<table>;`. Change schema via a migration → `diesel migration run` → `diesel print-schema` → update `botschema` → commit. The adequacy/quality guards and review enforce this; see [Diesel Schema Ownership](#diesel-schema-ownership-1497). |
@@ -89,7 +89,7 @@ directory configuration and login/signup fails with invalid directory credential
 ./scripts/local-uat.sh --stop
 ./scripts/local-uat.sh --restart
 
-# Chromium headless single-process CDP endpoint (reuse one process per user, up to 6 tabs)
+# Chromium headless single-process CDP endpoint (one process per user; scale tabs to available RAM, no fixed cap)
 chromium --headless=new \
   --no-sandbox --single-process --no-zygote --in-process-gpu \
   --disable-gpu-compositing \
@@ -149,7 +149,7 @@ while migrations are failing.
 
 ### Mandatory Browser Testing
 - 🚨 **ALL bot tests MUST be done via Chromium, driven by Python over the CDP port.** ❌ **Playwright/Puppeteer/Selenium FORBIDDEN** (no dependency, import, script or CI install). Background and parallel UAT lanes MUST share one **headless single-process Chromium** process per user identity using the exact flags in [Browser CDP Testing](#browser-cdp-testing); use visible Chromium on the operator's display when asked to watch. One user per process/profile — never mix cookies or sessions between users. Measured on this host: **461 MB with 1 tab → 554 MB with 5 tabs**; extra tabs in the shared instance cost only ~20–30 MB each. ❌ Do not drive the product's chat/suite through raw application WebSocket scripts — only the browser reflects the real state of chat, suggestions, buttons, network errors; CDP itself is the browser transport.
-- 🚨 EVERY web-facing task (login, dashboard, settings, etc.) MUST be browser-tested before marking complete. **A shared Chromium process supports up to 6 tabs / 6 concurrent headless agent lanes, one tab per active issue; recycle a finished issue's tab immediately; NEVER close the Chromium process itself.**
+- 🚨 EVERY web-facing task (login, dashboard, settings, etc.) MUST be browser-tested before marking complete. **A shared Chromium process supports memory-scaled concurrent headless tabs/lanes with no fixed cap** (6-lane baseline on the 3.7 GB host; larger-RAM hosts run more; see [Browser CDP Testing](#browser-cdp-testing)), one tab per active issue; recycle a finished issue's tab immediately; NEVER close the Chromium process itself.
 - 🔧 **Use installed Chromium** (`command -v chromium`, or `.local/bin/chromium` in rootless installs). Keep the CDP endpoint on loopback (`127.0.0.1`) and never expose it. Launch one headless single-process Chromium per user with the documented flags, then let each lane open/reuse its own tab via CDP. `scripts/uat_browser_step.py` is the one-short-action helper; see [UAT.md](UAT.md) for the session/evidence flow and [Browser CDP Testing](#browser-cdp-testing) for the flags and tab-pool rules.
 - 🧪 **CI-controlled builds/deploys:** CI and `srv1-bot-deploy` are the build/deploy authority; do not launch local `cargo` builds for parallel lanes. Run headless UAT against the deployed commit and require `/api/product` to match before asserting behavior.
 - ⚠️ `--single-process` is an intentional memory optimization for Chromium UAT and is experimental: a crashed tab can take down all tabs in that instance. Keep the watched visible Chromium in a separate process from background headless lanes, and use the multi-process fallback flags if exact font/pixel fidelity is required.
@@ -180,7 +180,7 @@ while migrations are failing.
 ```
 1. Pick the next OPEN issue(s)                          → gh issue list --state open
 2. Let CI build/test/deploy (ci-fast → srv1-bot-deploy); do not start local cargo builds while headless UAT lanes run
-3. Fan out up to 6 disjoint headless issue lanes, ONE ISSUE EACH → subagent(background=true), one shared Chromium tab per lane
+3. Fan out disjoint headless issue lanes as memory allows (6-lane baseline on the 3.7 GB host; scale higher on larger-RAM hosts), ONE ISSUE EACH → subagent(background=true), one shared Chromium tab per lane
 4. While they run: continue with non-overlapping work    → never poll, never sleep
 5. Agent result arrives → driver checks the evidence
 6. Evidence good → gh issue close --reason completed
@@ -199,7 +199,7 @@ deployed commit. `UAT.md` is the executable acceptance contract: use its synthet
 fixture IDs, existing user fixtures, **headless single-process Chromium over CDP**,
 one short Python CDP action per step, and write the required criterion table plus
 evidence under `~/.cache/vibe/opencode/uat<issue>_<case>.*`. One shared Chromium
-process per user supports up to **6 concurrent headless tabs/lanes**; never launch a
+process per user supports memory-scaled concurrent headless tabs/lanes with **no fixed cap** (6-lane baseline on the 3.7 GB host; scale higher on larger-RAM machines — see [Browser CDP Testing](#browser-cdp-testing)); never launch a
 new Chromium process per assertion or per issue — recycle tabs and reuse the running
 process. If the deployed stack is not ready, keep the issue open and record the exact
 service health/status; do not claim browser PASS from an offline-only check.
@@ -209,10 +209,10 @@ service health/status; do not claim browser PASS from an offline-only check.
 | Item | Rule |
 |------|------|
 | **Issue scope** | Work the next open issue in this repository. **Another colleague works in this same worktree** — never edit or commit files they own; stage explicit paths only |
-| **Agents per batch** | Offline code prep has a workflow cap of **60** parallel lanes; live headless UAT/closure has **6 concurrent agent lanes** (max 6 tabs on the shared headless Chromium process per user). One issue per agent, never two agents on the same issue. `vibe3` is an active parallel bucket; lanes may take issues from either label |
+| **Agents per batch** | Offline code prep has a workflow cap of **60** parallel lanes; live headless UAT/closure scales to the **memory budget with no fixed cap** (6-lane baseline on this 3.7 GB host; larger-RAM hosts run more; one shared headless Chromium process per user, one tab per lane). One issue per agent, never two agents on the same issue. `vibe3` is an active parallel bucket; lanes may take issues from either label |
 | **Offline batch workflow** | Work the open `vibe2` office issues one by one, 50-60 per offline batch across `vibe2` and `vibe3`: each lane edits code and its offline regression only — no server, no browser, no cargo; the driver commits the batch with explicit paths, pushes to `ci-fast` per CI, and applies the `committed` label. Live headless UAT lanes verify only the deployed CI commit |
-| **Lane I/O** | Lanes read files with the file tools/API (read/grep); keep active host work to the **6 headless UAT lanes** so the Atom CPU/RAM is not overloaded |
-| **UAT browser slots** | Every headless UAT lane keeps **one tab** on the shared Chromium process for its user (up to **6 tabs/headless lanes** across the host, one shared **headless single-process Chromium per user identity**). Recycle a finished issue's tab immediately; never launch a Chromium per lane/assertion; never navigate or close another lane's tab; never close the user's Chromium process |
+| **Lane I/O** | Lanes read files with the file tools/API (read/grep); set active host work from the memory budget (no fixed 6 cap; baseline 6 headless UAT lanes on the 3.7 GB host, scale up on larger machines until `MemAvailable` approaches the reserve) |
+| **UAT browser slots** | Every headless UAT lane keeps **one tab** on the shared Chromium process for its user. Lane count is memory-scaled with no fixed cap (see [Browser CDP Testing](#browser-cdp-testing)); baseline 6 tabs/headless lanes on this 3.7 GB host, more on larger-RAM hosts. Recycle a finished issue's tab immediately; never launch a Chromium per lane/assertion; never navigate or close another lane's tab; never close the user's Chromium process |
 | **When a code lane finishes** | The driver commits the paths, pushes per CI, and applies the `committed` label to the issue with the commit sha in the closing comment |
 | **Closure gate** | Close an issue only with (a) a passing regression run quoted in the comment and (b) a real-browser UAT verdict from Chromium for every visual/interaction criterion, or an explicitly recorded gap the driver accepts. An offline-only run is not UAT; say so in the comment instead of implying it |
 | **Overlap** | Agents must own **disjoint files**. Two agents may never edit the same crate/UI app |
@@ -220,7 +220,7 @@ service health/status; do not claim browser PASS from an offline-only check.
 | **UAT agents** | Browser-only on their assigned headless Chromium tab: run the flow, screenshot/state dump, report PASS/FAIL; no code changes, no commit/push |
 | **Compilation** | ❌ NEVER run `cargo` locally for the parallel lanes — CI (`ci.yml` / `srv1-bot-deploy`) is the build/deploy authority. Local cargo is only for targeted offline checks when explicitly needed and never while headless UAT is running |
 | **Server** | ❌ Agents never restart, rebuild, hotfix or kill production services — only CI/deploy or the driver does |
-| **Browser** | **Chromium headless single-process** per user identity using the flags in [Browser CDP Testing](#browser-cdp-testing), driven by Python over CDP. Up to **6 tabs/headless lanes** on the shared process; recycle a finished issue's tab immediately. Keep visible watched Chromium in a separate process. ❌ No Playwright/Puppeteer/Selenium. Never navigate or close a tab another **active** agent owns; close the shared Chromium process only on explicit request |
+| **Browser** | **Chromium headless single-process** per user identity using the flags in [Browser CDP Testing](#browser-cdp-testing), driven by Python over CDP. Memory-scaled **tabs/headless lanes with no fixed cap** (baseline 6 on this 3.7 GB host, more on larger-RAM hosts); recycle a finished issue's tab immediately. Keep visible watched Chromium in a separate process. ❌ No Playwright/Puppeteer/Selenium. Never navigate or close a tab another **active** agent owns; close the shared Chromium process only on explicit request |
 | **Shared worktree** | A colleague commits to the same `ci-fast` worktree. ❌ Never `git add -A` or stage a whole directory; stage **explicit file paths** from the lane report only. Check `git log -3` and `git diff --cached --name-only` before each commit, `git pull --rebase --autostash` before each push, never force-push, and never touch files outside your issue (vibe, store, notepad, monitoring, clock, recycle) |
 | **Screenshots** | `~/.cache/vibe/opencode/uat<issue>_<case>.png` — never in the repo |
 | **Closure** | Only the driver closes an issue, and only when the comment body shows per-criterion evidence (screenshot paths, command output, file:line) |
@@ -229,7 +229,7 @@ service health/status; do not claim browser PASS from an offline-only check.
 
 ```
 Read AGENTS.md. You own issue #<N> "<title>". Run its UAT in the live app:
-- Headless Chromium CDP endpoint assigned by the driver (Python, no Playwright); share the single-process Chromium instance for your user, open/reuse your OWN tab, and keep at most 6 active headless tabs/agents host-wide. NEVER close the Chromium process or navigate/close another tab.
+- Headless Chromium CDP endpoint assigned by the driver (Python, no Playwright); share the single-process Chromium instance for your user, open/reuse your OWN tab, and stay within the host memory-scaled lane budget set by the driver (baseline 6 on this 3.7 GB host; no fixed cap on larger machines). NEVER close the Chromium process or navigate/close another tab.
 - Test the CI-deployed production URL (or local stack URL assigned by the driver) using short one-action CDP scripts; check `/api/product` commit when CI-controlled.
 - One message/action at a time: send, wait, read the reply, decide the next step.
 - Screenshots/state → ~/.cache/vibe/opencode/uat<N>_case<k>.png and raw JSON.
@@ -537,10 +537,10 @@ Use the `oc` client installed with the bundle (inside the drive container or `PA
 ## Browser CDP Testing
 
 ### Start Chromium headless single-process (one user per process, shared tabs)
-Chromium is the browser driver: it renders with the real Blink/V8 engine (same as visible Chromium) while one long-lived headless process serves multiple tabs. Use **one Chromium process per user identity** and share its tabs across parallel headless lanes for that user. Measured on this host: **461 MB with 1 tab → 554 MB with 5 tabs**; each extra tab in the shared instance costs only ~20–30 MB once Chromium is running. The shared process supports **6 concurrent headless tabs/lanes**.
+Chromium is the browser driver: it renders with the real Blink/V8 engine (same as visible Chromium) while one long-lived headless process serves multiple tabs. Use **one Chromium process per user identity** and share its tabs across parallel headless lanes for that user. Measured on this host: **461 MB with 1 tab → 554 MB with 5 tabs**; each extra tab in the shared instance costs only ~20–30 MB once Chromium is running. The shared process supports **memory-scaled concurrent headless tabs/lanes with no fixed cap** — 6 lanes is the verified baseline on the 3.7 GB host, and larger-RAM machines scale higher.
 
 ```bash
-# Background/parallel UAT lanes — one user per process/profile, up to 6 tabs
+# Background/parallel UAT lanes — one user per process/profile; scale tabs to the memory budget
 chromium --headless=new \
   --no-sandbox --single-process --no-zygote --in-process-gpu \
   --disable-gpu-compositing \
@@ -554,15 +554,16 @@ chromium --headless=new \
 Check first: `pgrep -af "chromium.*--headless=new"`
 
 - **One user per process/profile:** each identity gets its own `--user-data-dir` and cookie/session state; never mix two users in one Chromium process. Multiple tabs/agents for the same user share that user's process. A two-user UAT uses two isolated processes (one per user).
+- **Memory-scaled parallelism budget (no fixed 6-lane cap):** before fan-out, launch one Chromium process per active user identity, then read available RAM (`free -m` or `/proc/meminfo` `MemAvailable`). Reserve `max(1024 MB, 20% of MemTotal)` for the OS, OpenCode/subagents and tooling. Estimate browser use as `~461 MB × active user processes + ~25 MB × extra tabs` (measured: 461 MB 1 tab → 554 MB 5 tabs; ~20–30 MB per extra tab). Add tabs/lanes one at a time while disjoint issues remain and `MemAvailable` stays above the reserve. On the 3.7 GB host start with **6 concurrent headless lanes** as the verified baseline (not a cap); 8/16/32 GB hosts scale to their computed memory budget. If `MemAvailable` approaches the reserve, recycle finished tabs or shrink the wave; never exceed the memory budget.
 - **Visible watched lane:** when the operator asks to watch, launch visible Chromium on the operator display with the same flags **without `--headless=new`**; keep it in a separate process from background headless lanes so a background tab crash cannot kill the watched session.
 - **Loopback CDP only:** keep `--remote-debugging-address=127.0.0.1` and never expose the endpoint. Chromium exposes `/json/version` and `/json/list`; use the browser `webSocketDebuggerUrl` from `/json/version` (or a page target's `webSocketDebuggerUrl` directly). Each lane opens/reuses its own tab via CDP (`Target.createTarget` → `Target.attachToTarget`).
 - 🔐 **Production login origin:** authenticate on `https://login.generalbots.org/` (the only login/signup origin), e.g. `fetch('/api/auth/login', {method:'POST', credentials:'same-origin', ...})` from that page. The session cookie is scoped to `.generalbots.org`; then navigate to the target platform (e.g. `https://pragmatismo.generalbots.org/slides`) and verify `/api/auth/me`. Logging in directly on a product subdomain is not the supported flow.
-- **Reuse rule:** never launch a new Chromium per step, per assertion or per issue. Keep at most **6 tabs/headless lanes** on the shared process (one tab per active issue), recycle a finished issue's tab immediately, and **never close the user's Chromium process** during the session.
+- **Reuse rule:** never launch a new Chromium per step, per assertion or per issue. Keep only as many tabs/headless lanes as the memory budget allows (one tab per active issue; 6-lane baseline on this 3.7 GB host, no fixed cap on larger machines), recycle a finished issue's tab immediately, and **never close the user's Chromium process** during the session.
 - ⚠️ **Single-process caveat:** `--single-process` is an experimental memory optimization; a crashed tab can take down all tabs in that instance. If a lane needs exact local-font/pixel fidelity or maximum stability, use the multi-process fallback (same flags minus `--single-process`, keeping `--no-zygote --in-process-gpu --renderer-process-limit=1 --disable-site-isolation-trials`) or visible Chromium; measured ~977 MB for 4 tabs.
 - Verified on this host with production `/slides`: Chromium DOM, Web Worker and WASM all work in the headless single-process pool.
 
 ### Workflow
-1. **One tab per active headless lane/issue** — keep open only as many tabs as active lanes (up to **6 tabs / 6 concurrent headless agents** across the shared Chromium process per user). Reuse/recycle a finished issue's tab immediately. Open via the browser WebSocket flow (`Target.createTarget` → `Target.attachToTarget`) or the launcher helper; never share a tab between active agents.
+1. **One tab per active headless lane/issue** — keep open only as many tabs as the memory budget allows (no fixed cap: 6-lane baseline on the 3.7 GB host, more on larger-RAM hosts; see the memory-scaled parallelism budget above). Reuse/recycle a finished issue's tab immediately. Open via the browser WebSocket flow (`Target.createTarget` → `Target.attachToTarget`) or the launcher helper; never share a tab between active agents.
 2. Navigate: `http://localhost:3000/{bot}` (bot chat) or `http://localhost:4000/cloud` (SaaS cloud), or the assigned production direct URL.
 3. Interact: type messages, click suggestion buttons, execute tools.
 4. 🚨 **NEVER close the Chromium process itself** — it must stay running for the session. Individual tabs belonging to finished issues may be closed/recycled; keep the active batch's tabs as trace evidence until their issue is closed.
@@ -609,12 +610,12 @@ Conventions:
 
 **Verification:** after login/SSO hop to `/drive`, the desktop shell must be visible (window manager, taskbar, app icons, title bar). Drive appears as a **window inside the desktop**, NOT a standalone full-page view.
 
-**Test in Chromium:** open `http://localhost:3000/`, log in (or SSO redirect), type `/drive` in the desktop launcher; or open a tab over CDP (Python, no Playwright) on the shared headless Chromium process, keeping up to 6 tabs/one per active headless lane.
+**Test in Chromium:** open `http://localhost:3000/`, log in (or SSO redirect), type `/drive` in the desktop launcher; or open a tab over CDP (Python, no Playwright) on the shared headless Chromium process, keeping tabs within the memory-scaled lane budget (one per active headless lane; 6-lane baseline here, no fixed cap).
 
 ### Three Pillars of Bot Testing
 - **Drive (oc)** — bot runtime files come from OtterIO, manipulated via `oc` with Vault credentials; git-owned `.gbdialog`/`.gbot` sources stay in the bot's repository
 - **Vault/OpenBao (`VAULT_*`)** — credentials ALWAYS from the secrets engine; only Vault connection variables may be in `.env`
-- **Browser CDP** — browser debugging via Chromium (headless single-process pool per user; visible separate when watched) driven by Python over CDP (never Playwright) — up to 6 tabs/headless lanes, one per active issue; recycle finished issues' tabs and reuse the running process without closing it. Never drive the product through raw application WebSocket scripts
+- **Browser CDP** — browser debugging via Chromium (headless single-process pool per user; visible separate when watched) driven by Python over CDP (never Playwright) — memory-scaled tabs/headless lanes with no fixed cap (6-lane baseline on 3.7 GB; more on larger machines), one per active issue; recycle finished issues' tabs and reuse the running process without closing it. Never drive the product through raw application WebSocket scripts
 
 ---
 
@@ -857,7 +858,7 @@ modules/
 2. Start/verify the stack through the supported lifecycle (`./restart.sh --user` + `./scripts/local-uat.sh --check|--cdp`, or the deployed environment). Never launch `target/debug/botserver` directly.
 3. Find the bot in Drive (`oc ls local/`), respecting the org/workspace layout; if it is missing, ask the user where to get it — never copy a local `work/` tree.
 4. Verify loading in logs (`[drive_monitor]`) and read `/api/product` on deployed/preview builds before asserting behavior.
-5. Use Chromium (headless single-process shared pool for parallel lanes, or visible when watched) over CDP (Python, no Playwright), up to 6 tabs/one per active headless lane; never close the Chromium process; recycle finished tabs and reuse the running process.
+5. Use Chromium (headless single-process shared pool for parallel lanes, or visible when watched) over CDP (Python, no Playwright), with tabs/headless lanes scaled to the memory budget (6-lane baseline here; no fixed cap) and one per active headless lane; never close the Chromium process; recycle finished tabs and reuse the running process.
 6. Send **one** message per browser step, read the reply, then decide the next message. Never batch-send or pre-define all fields.
 7. Capture screenshots and copy console/network errors under `~/.cache/vibe/opencode/` (never repo root); never print tokens/passwords.
 8. Report per-case evidence: message sent, observed reply/dialog, suggestions/tools, screenshot path, PASS/FAIL. Close an issue only with that evidence.
