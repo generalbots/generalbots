@@ -86,7 +86,7 @@ pub(crate) fn credit_trace_links(
 }
 
 const CREDIT_SELECT: &str = "SELECT t.id, t.kind, t.side, t.amount, t.currency, t.status, \
-    t.external_reference, t.counterparty, t.booked_at, t.connection_id, t.import_run_id, \
+    t.external_reference, t.source_reference, t.counterparty, t.booked_at, t.connection_id, t.import_run_id, \
     a.bank AS account_bank, a.account_number AS account_number, \
     a.branch_id AS account_branch, a.status AS account_status \
     FROM banking_transactions t \

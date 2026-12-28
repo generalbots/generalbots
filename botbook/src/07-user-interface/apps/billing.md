@@ -1,0 +1,12 @@
+# Billing
+
+Billing's invoice balance review shows manual payments and eligible imported
+bank credits together. Opening the review, previewing a match, or canceling it
+does not change the invoice. A reviewer must explicitly select a posted credit
+and confirm the allocation; the preview shows the before and after balance.
+
+Imported credits keep their masked account, booking date, safe payer/reference
+evidence and review history. Provider-feed references are preserved for
+matching an existing payment without recording a second receipt. Pending,
+outgoing, cross-branch, incompatible-currency and overpayment candidates are
+not posted. A failed credit load announces the unavailable state to assistive technology while leaving manual balance review available.

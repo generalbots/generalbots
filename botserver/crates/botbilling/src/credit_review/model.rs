@@ -29,6 +29,8 @@ pub(crate) struct CreditRow {
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
     pub external_reference: Option<String>,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub source_reference: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
     pub counterparty: Option<String>,
     #[diesel(sql_type = diesel::sql_types::Timestamptz)]
     pub booked_at: DateTime<Utc>,
@@ -230,6 +232,12 @@ pub(crate) fn safe_payer_reference(row: &CreditRow) -> Option<String> {
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .or_else(|| {
+            row.source_reference
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+        })
+        .or_else(|| {
             row.external_reference
                 .as_deref()
                 .map(str::trim)
@@ -246,11 +254,17 @@ pub(crate) fn safe_payer_reference(row: &CreditRow) -> Option<String> {
 }
 
 pub(crate) fn credit_revision(row: &CreditRow) -> String {
+    let reference = row
+        .source_reference
+        .as_deref()
+        .or(row.external_reference.as_deref())
+        .unwrap_or_default();
     format!(
-        "{}:{}:{}",
+        "{}:{}:{}:{}",
         row.status.trim().to_ascii_lowercase(),
         row.amount.normalized(),
-        row.booked_at.timestamp_millis()
+        row.booked_at.timestamp_millis(),
+        reference,
     )
 }
 
@@ -324,7 +338,10 @@ pub(crate) fn credit_from_row(
         allocated_minor,
         linked_payment_id,
         safe_payer_reference: safe_payer_reference(row),
-        source_reference: row.external_reference.clone(),
+        source_reference: row
+            .source_reference
+            .clone()
+            .or_else(|| row.external_reference.clone()),
         revision: 1,
     }
 }
@@ -392,6 +409,7 @@ mod tests {
             currency: "BRL".to_string(),
             status: status.to_string(),
             external_reference: None,
+            source_reference: None,
             counterparty: None,
             booked_at: Utc::now(),
             account_bank: None,
@@ -441,5 +459,20 @@ mod tests {
             "posted",
             -600
         )));
+    }
+
+    #[test]
+    fn imported_source_reference_is_review_evidence_and_revision_input() {
+        let mut row = credit("credit", Some("bank"), "posted", 600);
+        row.external_reference = Some("legacy-reference".to_string());
+        row.source_reference = Some("provider-reference".to_string());
+
+        let mapped = credit_from_row(&row, 0, None);
+        assert_eq!(mapped.source_reference.as_deref(), Some("provider-reference"));
+        assert_eq!(safe_payer_reference(&row).as_deref(), Some("provider-reference"));
+
+        let first_revision = credit_revision(&row);
+        row.source_reference = Some("corrected-provider-reference".to_string());
+        assert_ne!(first_revision, credit_revision(&row));
     }
 }
