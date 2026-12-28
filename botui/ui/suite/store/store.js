@@ -358,6 +358,7 @@
         if (mode === "install") {
           window.dispatchEvent(new CustomEvent("gb-app-installed", { detail: { id: id, title: title } }));
           window.dispatchEvent(new CustomEvent("gb-launcher-pin-request", { detail: { kind: "app", appId: id } }));
+          render();
         } else {
           if (isPinned(id)) setPinnedLocal(id, false);
           window.dispatchEvent(new CustomEvent("gb-app-uninstalled", { detail: { id: id, title: title } }));
