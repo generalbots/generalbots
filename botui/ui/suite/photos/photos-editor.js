@@ -347,7 +347,8 @@
     }
     fetch("/api/files/download-inline", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders(),
+      credentials: "same-origin",
       body: JSON.stringify({ bucket: st.bucket, path: st.path, scope: st.scope || "user" }),
     })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); })
