@@ -104,17 +104,17 @@ mod bot_drive_location_tests {
 
     #[test]
     fn branch_decides_the_workspace_prefix_not_the_bot_name() {
-        // Prod shape: bot `oppbot` lives in branch `opportunity-oppbot`, whose
-        // workspace inside `opportunity-oppbot.gborg` is `opportunity-oppbot.gbai/`.
+        // Bot `salesbot` lives in branch `sales-branch`, whose workspace
+        // inside `sales.gborg` is `sales-branch.gbai/`.
         let loc = resolve_bot_drive_location(
-            "oppbot",
-            Some("opportunity-oppbot"),
-            Some("opportunity-oppbot-org"),
+            "salesbot",
+            Some("sales-branch"),
+            Some("sales"),
         );
-        assert_eq!(loc.bucket, "opportunity-oppbot.gborg");
-        assert_eq!(loc.key_prefix, "opportunity-oppbot.gbai/oppbot.gbdrive/");
-        assert_eq!(loc.bot_prefix, "opportunity-oppbot.gbai/");
-        assert_eq!(loc.archive_bucket(), "opportunity-oppbot.gbarchive");
+        assert_eq!(loc.bucket, "sales.gborg");
+        assert_eq!(loc.key_prefix, "sales-branch.gbai/salesbot.gbdrive/");
+        assert_eq!(loc.bot_prefix, "sales-branch.gbai/");
+        assert_eq!(loc.archive_bucket(), "sales-branch.gbarchive");
     }
 
     #[test]

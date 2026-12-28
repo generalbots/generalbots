@@ -56,23 +56,23 @@ fn restore_input(overwrite: bool, dry_run: bool) -> ArchiveRestoreInput {
 #[test]
 fn resolver_builds_branch_sibling_and_mirrors_the_relative_path() {
     let org = botbasic_core::utils::resolve_bot_drive_location(
-        "oppbot",
-        Some("opportunity-oppbot"),
-        Some("opportunity"),
+        "salesbot",
+        Some("sales-branch"),
+        Some("sales"),
     );
     let targets = build_targets(
-        "opportunity.gborg",
+        "sales.gborg",
         "",
-        "opportunity-oppbot.gbai/oppbot.gbdrive/Clients/Acme/p.pdf",
+        "sales-branch.gbai/salesbot.gbdrive/Clients/Acme/p.pdf",
         Some(&org),
     );
-    assert_eq!(targets.archive_bucket, "opportunity-oppbot.gbarchive");
+    assert_eq!(targets.archive_bucket, "sales-branch.gbarchive");
     assert_eq!(
         targets.active_prefix,
-        "opportunity-oppbot.gbai/oppbot.gbdrive/"
+        "sales-branch.gbai/salesbot.gbdrive/"
     );
     assert_eq!(targets.archive_prefix, targets.active_prefix);
-    assert_eq!(targets.workspace, "opportunity-oppbot");
+    assert_eq!(targets.workspace, "sales-branch");
     assert!(targets.is_org);
 
     assert_eq!(

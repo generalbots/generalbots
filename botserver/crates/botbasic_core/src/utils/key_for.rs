@@ -78,14 +78,14 @@ mod archive_bucket_tests {
     #[test]
     fn archive_bucket_uses_the_branch_not_the_bot_or_org_name() {
         let loc = resolve_bot_drive_location(
-            "oppbot",
-            Some("opportunity-oppbot"),
-            Some("opportunity"),
+            "salesbot",
+            Some("sales-branch"),
+            Some("sales"),
         );
-        assert_eq!(loc.bucket, "opportunity.gborg");
-        assert_eq!(loc.archive_bucket(), "opportunity-oppbot.gbarchive");
-        assert!(!loc.archive_bucket().starts_with("oppbot"));
-        assert!(!loc.archive_bucket().starts_with("opportunity.gb"));
+        assert_eq!(loc.bucket, "sales.gborg");
+        assert_eq!(loc.archive_bucket(), "sales-branch.gbarchive");
+        assert!(!loc.archive_bucket().starts_with("salesbot"));
+        assert!(!loc.archive_bucket().starts_with("sales.gb"));
     }
 
     #[test]
@@ -118,10 +118,10 @@ mod archive_bucket_tests {
 /// `branch_slug` and `org_slug` must be the `branches.slug` and
 /// `organizations.slug` columns, never the UUIDs. The branch decides the
 /// workspace prefix inside the org bucket (`{branch}.gbai/`) — a bot whose
-/// branch differs from its name (`oppbot` in branch `opportunity-oppbot`)
-/// would otherwise write outside its own workspace. It falls back to the bot
-/// name only when the caller has no branch information, which is correct for
-/// every single-bot branch (`beiner`, `cristo`, …).
+/// branch differs from its name would otherwise write outside its own
+/// workspace. It falls back to the bot name only when the caller has no
+/// branch information, which is correct for every single-bot branch
+/// (`beiner`, `cristo`, …).
 pub fn resolve_bot_drive_location(
     bot_name: &str,
     branch_slug: Option<&str>,

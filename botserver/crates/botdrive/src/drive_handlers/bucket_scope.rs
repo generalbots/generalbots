@@ -61,7 +61,8 @@ pub struct DriveBucketContext {
     pub bucket: String,
     /// Branch workspace inside that bucket, i.e. the `{workspace}.gbai/` part
     /// of the key prefix. UI path builders must use this, not the bot name:
-    /// `oppbot` lives in `opportunity-oppbot.gbai/`.
+    /// a bot whose branch differs from its name lives under that branch's
+    /// `.gbai/` workspace.
     pub workspace: String,
     pub bot: String,
     /// Full key prefix of the bot's Drive directory.
