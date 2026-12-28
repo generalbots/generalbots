@@ -1066,3 +1066,19 @@ goals-dashboard-completed = Завершённые
 goals-check-in-no-note = Без заметки
 goals-check-in-none = Нет недавних отметок
 goals-followup-unverifiable = У этого сопровождения нет измеримой цели для проверки.
+
+goals-plan-unsaved-split = Несохранённое распределение
+
+goals-base-manual = Ручная база
+goals-base-report = Кто подтвердил и отчёт
+goals-base-confirm = Подтверждаю сумму и источник
+goals-base-prior = Сравнить с тем же периодом прошлого года
+goals-base-net = Чистая выручка по счетам
+goals-base-recognized = Признанная выручка
+goals-base-cash = Поступления
+goals-base-source = Первичный источник
+goals-base-treatment = Брутто или нетто
+goals-base-cancelled = Включая отмены
+goals-base-returns = Включая возвраты
+goals-base-tax = Включая налоги
+goals-base-filter = Фильтр филиала

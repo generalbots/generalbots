@@ -425,6 +425,16 @@ fn validate_approval_for_publish(
     let input = request.revalidate.as_ref();
     // The stored financial source revision is authoritative; a client cannot
     // supply a matching revision to bypass a changed source.
+    let revenue = &draft.revenue;
+    if revenue.provisional || revenue.stale_source
+        || revenue.unresolved.iter().any(|item| item.material)
+        || (revenue.source_kind == "manual"
+            && (revenue.baseline_provenance.is_none()
+                || revenue.source_revision.as_deref().is_none_or(|value| value.trim().is_empty())
+                || !super::money::source_freshness(revenue.as_of, Utc::now(), None).0))
+    {
+        return Err(GrowthPlanError::conflict("baseline_review_required", draft.draft_id));
+    }
     let current_source_revision = draft.revenue.source_revision.clone();
     let approved_source_revision = checked.financial_source_revision.clone();
     let (roles_ok, membership_ok, dates_ok, availability_ok) = resolve_revalidation_flags(

@@ -140,7 +140,7 @@
       G.summaryRow(t("goals-plan-supporting-total", "Supporting total (not revenue)"), money(rec.supporting_total)) +
       G.summaryRow(t("goals-plan-nonrevenue", "Non-revenue components"),
         (rec.non_revenue_components || []).map(function (kind) {
-          return G.contributionKindLabel(kind);
+          return escapeHtml(G.contributionKindLabel(kind));
         }).join(", ") || t("goals-plan-none", "None")) +
       "</dl>";
     if (rec.has_duplicate_coverage) {
@@ -153,8 +153,8 @@
         escapeHtml(t("goals-plan-overallocation-detected",
           "Over-allocation detected: contributions exceed the approved delta.")) + "</p>";
     }
-    const gap = (rec.gaps || [])[0];
-    if (rec.has_gap || (rec.uncovered && String(rec.uncovered) !== "0" && String(rec.uncovered) !== "0.00")) {
+    const gap = (rec.gaps || []).find(function (entry) { return entry.reason === "uncovered_delta"; });
+    if (rec.has_gap || (rec.has_gap == null && Number(rec.uncovered) > 0)) {
       const question = (gap && gap.question) || t("goals-plan-uncovered-question",
         "How should the uncovered {amount} be closed between departments?",
         { amount: money(rec.uncovered) });
@@ -214,6 +214,67 @@
       "<td>" + rationaleCell + "</td></tr>";
   }
 
+  // The saved reconciliation stays intact until the server accepts an edit.
+  // Use minor units and include hidden departments in a detail view.
+  G.splitPreview = function (draft, components) {
+    const rec = draft.contribution_reconciliation || {};
+    const target = String(rec.approved_delta || rec.target_delta || "");
+    if (!/^\d+(\.\d{1,3})?$/.test(target) || !G.canEditDraft(draft)) return null;
+    const scale = (target.split(".")[1] || "").length;
+    const factor = 10n ** BigInt(scale);
+    function minor(raw) {
+      let text = String(raw || "0").trim().replace(/\s/g, "");
+      if (text.includes(",") && text.includes(".")) {
+        text = text.lastIndexOf(",") > text.lastIndexOf(".")
+          ? text.replace(/\./g, "").replace(",", ".") : text.replace(/,/g, "");
+      } else if (/^\d{1,3}([.,]\d{3}){2,}$/.test(text)) {
+        text = text.replace(/[.,]/g, "");
+      } else text = text.replace(",", ".");
+      if (!/^\d{1,19}(\.\d{1,18})?$/.test(text)) return null;
+      const [whole, fraction = ""] = text.split(".");
+      const digits = fraction.padEnd(scale, "0");
+      return BigInt(whole) * factor + BigInt(digits.slice(0, scale) || "0") +
+        (Number(digits[scale]) >= 5 ? 1n : 0n);
+    }
+    const approved = minor(target);
+    if (approved == null || approved === 0n) return null;
+    let allocated = 0n;
+    for (const item of components) {
+      if (item.kind !== "incremental_revenue") continue;
+      const amount = minor(item.amount);
+      if (amount == null || (item.currency && item.currency !== draft.currency)) return null;
+      allocated += amount;
+    }
+    const show = function (n) {
+      return String(n / factor) + (scale ? "." + String(n % factor).padStart(scale, "0") : "");
+    };
+    return {
+      allocated: show(allocated),
+      uncovered: allocated < approved ? show(approved - allocated) : null,
+      over: allocated > approved ? show(allocated - approved) : null,
+    };
+  };
+
+  G.bindSplitPreview = function (root, table) {
+    const output = root.querySelector("[data-split-preview]");
+    if (!output) return;
+    table.addEventListener("input", function (event) {
+      if (event.target.getAttribute("data-contribution-field") !== "amount") return;
+      const draft = G.currentDraft;
+      const split = G.splitPreview(draft, G.collectContributions());
+      if (!split) { output.textContent = ""; return; }
+      const currency = " " + draft.currency;
+      let text = t("goals-plan-unsaved-split", "Unsaved allocation") + " · " +
+        t("goals-plan-allocated", "Allocated incremental") + " " + split.allocated + currency;
+      if (split.uncovered) text += " · " + t("goals-plan-uncovered-question",
+        "How should the uncovered {amount} be closed between departments?",
+        { amount: split.uncovered + currency });
+      if (split.over) text += " · " + t("goals-plan-overallocated", "Over-allocated") +
+        " " + split.over + currency;
+      output.textContent = text;
+    });
+  };
+
   function tableHtml(draft, contributions, canEdit) {
     const list = Array.isArray(contributions) ? contributions : [];
     let html = '<section class="growth-plan-section" data-contribution-section><h3>' +
@@ -223,6 +284,7 @@
         escapeHtml(t("goals-plan-empty-contributions",
           "No departments were added because none were provided.")) + "</p></section>";
     }
+    if (canEdit) html += '<div data-split-preview role="status" aria-live="polite"></div>';
     html += '<div class="growth-plan-table-wrap"><table class="growth-plan-table" data-contribution-table>' +
       "<thead><tr>" +
       "<th>" + escapeHtml(t("goals-plan-department", "Department")) + "</th>" +
@@ -328,7 +390,7 @@
   }
 
   G.cascadeHtml = function (draft, objectives, contributions) {
-    const canEdit = !draft.review || draft.review.can_edit !== false;
+    const canEdit = G.canEditDraft(draft);
     const units = draft.org_units || [];
     let html = '<section class="growth-plan-section" data-cascade-tree><h3>' +
       escapeHtml(t("goals-plan-department-tree", "Department tree")) + "</h3>" +

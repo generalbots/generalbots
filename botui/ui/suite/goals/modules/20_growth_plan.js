@@ -95,7 +95,13 @@
         if (!out[key] && query.get(key)) out[key] = query.get(key);
       });
     } catch (error) { /* fragment shell */ }
+    if (!out.tab && window.location.hash === "#growth-plan") out.tab = "growth-plan";
     return out;
+  };
+
+  G.canEditDraft = function (draft) {
+    return !!(draft && draft.review && draft.review.can_edit === true &&
+      !draft.review.restricted_finance && !(draft.revenue && draft.revenue.finance_detail_restricted));
   };
 
   G.isReadOnlyQuestion = function (text) {

@@ -1066,3 +1066,19 @@ goals-dashboard-completed = 완료
 goals-check-in-no-note = 메모 없음
 goals-check-in-none = 최근 체크인이 없습니다
 goals-followup-unverifiable = 이 후속 조치에는 검증할 측정 가능한 목표가 없습니다.
+
+goals-plan-unsaved-split = 저장되지 않은 배분
+
+goals-base-manual = 수동 기준값
+goals-base-report = 확인자 및 출처 보고서
+goals-base-confirm = 금액 및 출처 확인
+goals-base-prior = 전년 동기 비교
+goals-base-net = 순 청구 매출
+goals-base-recognized = 인식 매출
+goals-base-cash = 수금액
+goals-base-source = 공식 출처
+goals-base-treatment = 총액 또는 순액
+goals-base-cancelled = 취소 포함
+goals-base-returns = 반품 포함
+goals-base-tax = 세금 포함
+goals-base-filter = 지점 필터

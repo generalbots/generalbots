@@ -335,3 +335,21 @@
   .growth-plan-preview-links a,
   .growth-plan-initiative-links a { width: 100%; }
 }
+
+#growth-plan-view { font-family: var(--id-font-sans); color: var(--id-ink); }
+.growth-plan-cascade-grid > * { min-width: 0; overflow-wrap: anywhere; }
+.growth-plan-table th, .growth-plan-table td { overflow-wrap: normal; }
+.growth-plan-table td:first-child { min-width: 7rem; }
+.growth-plan-table td:nth-child(3), .growth-plan-table td:nth-child(5) { min-width: 10rem; }
+[data-split-preview]:not(:empty) {
+  padding: var(--id-space-3);
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
+  border-radius: var(--id-radius-sm);
+  margin-bottom: var(--id-space-2);
+}
+
+.growth-plan-manual { margin-block-end: var(--id-space-3); }
+.growth-plan-manual summary { cursor: pointer; margin-block-end: var(--id-space-2); }
+.growth-plan-manual select { width: 100%; padding: var(--id-space-2); font: inherit; }
+.growth-plan-manual input[type="checkbox"] { width: auto; }

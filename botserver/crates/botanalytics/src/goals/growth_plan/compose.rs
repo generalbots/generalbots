@@ -69,6 +69,7 @@ pub struct ComposeInput<'a> {
     pub branch_id: Uuid,
     pub created_by: Uuid,
     pub request: &'a GrowthPlanDraftRequest,
+    pub prior_revenue: Option<&'a RevenueResolution>,
     pub units: Vec<OrgUnitRecord>,
     pub members: Vec<OrgUnitMemberRecord>,
     pub member_names: std::collections::HashMap<Uuid, String>,
@@ -124,7 +125,7 @@ pub fn intent_key(branch_id: Uuid, intent: &IntentInterpretation, period: &str, 
     )
 }
 
-pub fn compose_draft(input: ComposeInput<'_>) -> GrowthPlanDraft {
+pub fn compose_draft(input: ComposeInput<'_>) -> Result<GrowthPlanDraft, GrowthPlanError> {
     let intent = interpret_request(input.request, input.request.period.as_deref());
     let revenue_input = input.request.revenue.clone().unwrap_or_default();
     let period = intent
@@ -162,6 +163,19 @@ pub fn compose_draft(input: ComposeInput<'_>) -> GrowthPlanDraft {
         input.restricted_finance,
         input.now,
     );
+    // A refinement that changes only the wording has no new financial input.
+    // Retain the original baseline, provenance and target in that case.
+    let revenue = match input.prior_revenue {
+        Some(prior) if input.request.revenue.is_none()
+            && input.request.baseline.is_none()
+            && prior.currency == currency
+            && prior.metric == intent.metric
+            && prior.target_period.as_deref() == Some(period.as_str())
+            && intent.relative_change_percent.as_ref().is_none_or(|change| {
+                prior.requested_relative_change.as_ref() == Some(change)
+            }) => prior.clone(),
+        _ => revenue,
+    };
     let delta_minor = revenue.incremental_delta.as_ref().map(|value| value.minor_units);
     let org_units = build_org_units(&UnitBuildInput {
         units: input.units,
@@ -191,8 +205,7 @@ pub fn compose_draft(input: ComposeInput<'_>) -> GrowthPlanDraft {
         &contributions,
         &input.existing_objectives,
         &period,
-    )
-    .unwrap_or_default();
+    )?;
     let mut available_hours_by_unit = std::collections::BTreeMap::new();
     for person in &input.request.people {
         if let Some(hours) = person.working_hours {
@@ -338,7 +351,7 @@ pub fn compose_draft(input: ComposeInput<'_>) -> GrowthPlanDraft {
         updated_at: input.now,
     };
     let _ = intent_key(input.branch_id, &draft.intent, &draft.period, &draft.currency);
-    draft
+    Ok(draft)
 }
 
 fn degraded_notice(

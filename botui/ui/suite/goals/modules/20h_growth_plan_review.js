@@ -388,7 +388,7 @@
 
   G.reviewHtml = function (draft) {
     const review = draft.review || {};
-    const canEdit = review.can_edit !== false;
+    const canEdit = G.canEditDraft(draft);
     const currency = (review.revenue && review.revenue.currency) || draft.currency || "";
     let html = '<div class="growth-plan-review" data-review-panel>' +
       '<div class="form-actions">' +

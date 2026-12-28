@@ -1066,3 +1066,19 @@ goals-dashboard-completed = Completed
 goals-check-in-no-note = No note
 goals-check-in-none = No recent check-ins
 goals-followup-unverifiable = This follow-up has no measurable target to verify.
+
+goals-plan-unsaved-split = Unsaved allocation
+
+goals-base-manual = Manual baseline
+goals-base-report = Confirmed by and source report
+goals-base-confirm = I confirm the amount and source
+goals-base-prior = Compare the same period last year
+goals-base-net = Net invoiced revenue
+goals-base-recognized = Recognized revenue
+goals-base-cash = Collected cash
+goals-base-source = Authoritative source
+goals-base-treatment = Gross or net
+goals-base-cancelled = Includes cancellations
+goals-base-returns = Includes returns
+goals-base-tax = Includes taxes
+goals-base-filter = Branch filter

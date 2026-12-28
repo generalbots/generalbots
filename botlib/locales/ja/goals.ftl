@@ -1066,3 +1066,19 @@ goals-dashboard-completed = 完了
 goals-check-in-no-note = メモなし
 goals-check-in-none = 最近のチェックインはありません
 goals-followup-unverifiable = このフォローアップには検証可能な測定目標がありません。
+
+goals-plan-unsaved-split = 未保存の配分
+
+goals-base-manual = 手動の基準値
+goals-base-report = 確認者と出典レポート
+goals-base-confirm = 金額と出典を確認しました
+goals-base-prior = 前年同期と比較
+goals-base-net = 純請求売上高
+goals-base-recognized = 認識済み収益
+goals-base-cash = 入金額
+goals-base-source = 正式な出典
+goals-base-treatment = 総額または純額
+goals-base-cancelled = 取消を含む
+goals-base-returns = 返品を含む
+goals-base-tax = 税込み
+goals-base-filter = 支店フィルター

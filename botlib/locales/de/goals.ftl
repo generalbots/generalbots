@@ -1066,3 +1066,19 @@ goals-dashboard-completed = Abgeschlossen
 goals-check-in-no-note = Keine Notiz
 goals-check-in-none = Keine aktuellen Check-ins
 goals-followup-unverifiable = Diese Nachverfolgung hat kein messbares Ziel zur Überprüfung.
+
+goals-plan-unsaved-split = Nicht gespeicherte Aufteilung
+
+goals-base-manual = Manuelle Basis
+goals-base-report = Bestätigt durch und Quellbericht
+goals-base-confirm = Ich bestätige Betrag und Quelle
+goals-base-prior = Gleichen Vorjahreszeitraum vergleichen
+goals-base-net = Nettorechnungsumsatz
+goals-base-recognized = Realisierter Umsatz
+goals-base-cash = Zahlungseingänge
+goals-base-source = Maßgebliche Quelle
+goals-base-treatment = Brutto oder netto
+goals-base-cancelled = Inklusive Stornierungen
+goals-base-returns = Inklusive Retouren
+goals-base-tax = Inklusive Steuern
+goals-base-filter = Filialfilter

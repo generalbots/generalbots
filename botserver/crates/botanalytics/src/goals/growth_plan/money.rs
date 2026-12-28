@@ -278,10 +278,17 @@ fn convert_minor(
     round_bigdecimal_minor(&converted, to_currency)
 }
 
-/// Redacts computed money details while keeping the definition and provenance
-/// visible to a caller without finance access.
+/// Manual source labels can embed private report references and amounts.
 pub fn redact_revenue(revenue: &mut RevenueResolution) {
     revenue.finance_detail_restricted = true;
+    revenue.authoritative_source = "restricted".to_string();
+    revenue.source_ref = None;
+    revenue.source_revision = None;
+    revenue.baseline_provenance = None;
+    revenue.annual_forecast = None;
+    revenue.seasonality_assumption = None;
+    revenue.equivalent_prior_year_window = None;
+    revenue.historical_change_note = None;
     revenue.calculation = "finance detail hidden for this caller".to_string();
     for value in [
         revenue.baseline.as_mut(),
@@ -459,7 +466,7 @@ pub fn source_freshness(
         ),
         Some(at) => {
             let age = now.signed_duration_since(at);
-            if age > Duration::hours(limit) {
+            if age < Duration::zero() || age > Duration::hours(limit) {
                 (
                     false,
                     Some(format!("source_stale:last_verified_at={}", at.to_rfc3339())),
@@ -812,7 +819,7 @@ pub fn resolve_revenue(
                                     let verified = baseline_input
                                         .and_then(|b| b.verified)
                                         .unwrap_or(false);
-                                    if !verified {
+                                    if !verified || source_revision.as_deref().is_none_or(|v| v.trim().is_empty()) {
                                         provisional = true;
                                         warnings.push("manual_baseline_unverified".to_string());
                                     }
@@ -899,7 +906,16 @@ pub fn resolve_revenue(
         }
         if let Some(rows) = baseline.duplicate_import_rows {
             if rows > 0 {
-                warnings.push(format!("duplicate_import_rows_ignored:{rows}"));
+                // An aggregate has no invoice IDs to deduplicate here.
+                provisional = true;
+                warnings.push(format!("duplicate_import_rows:{rows}"));
+                unresolved.push(UnresolvedInput {
+                    field: "baseline".to_string(),
+                    reason: "duplicate_import_rows".to_string(),
+                    material: true,
+                    question: "Confirm a deduplicated baseline before approval.".to_string(),
+                    provisional_allowed: false,
+                });
             }
         }
     }
@@ -1021,10 +1037,35 @@ pub fn resolve_revenue(
             }
         }
     }
-    let partial_period = input.partial_period.unwrap_or_else(|| {
-        is_partial_year(target_window_start, target_window_end)
-            || is_partial_year(baseline_window_start, baseline_window_end)
-    });
+    if baseline_minor.is_some() && (target_window_start.is_none() || target_window_end.is_none()
+        || baseline_window_start.is_none() || baseline_window_end.is_none()
+        || (comparison_period_text.is_none() && explicit_baseline_start.is_none()))
+    {
+        provisional = true;
+    }
+    let partial_period = input.partial_period.unwrap_or(false)
+        || is_partial_year(target_window_start, target_window_end)
+        || is_partial_year(baseline_window_start, baseline_window_end);
+    if let (Some(start), Some(end), Some(base_start), Some(base_end)) =
+        (target_window_start, target_window_end, baseline_window_start, baseline_window_end)
+    {
+        if start > end || base_start > base_end || base_end >= start
+            || shift_year(start, base_start.year() - start.year()) != Some(base_start)
+            || shift_year(end, base_start.year() - start.year()) != Some(base_end)
+        {
+            provisional = true;
+            target_value = None;
+            delta_value = None;
+            calculation = "comparison period requires review".to_string();
+            unresolved.push(UnresolvedInput {
+                field: "comparison_period".to_string(),
+                reason: "incomparable_windows".to_string(),
+                material: true,
+                question: "Which earlier period covers the same calendar window?".to_string(),
+                provisional_allowed: false,
+            });
+        }
+    }
     let seasonality_assumption = input
         .seasonality_assumption
         .clone()

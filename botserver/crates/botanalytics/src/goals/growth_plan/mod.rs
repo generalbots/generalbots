@@ -9,6 +9,8 @@ use super::*;
 
 mod assign;
 mod cascade;
+#[cfg(test)]
+mod cascade_tests;
 mod compose;
 mod handlers;
 mod handlers_preview;

@@ -191,18 +191,7 @@
         escapeHtml(G.degradedMessage(String(degraded.reason))) + "</p></div>";
     }
     html += '<dl class="growth-plan-summary">' +
-      G.summaryRow(t("goals-plan-metric", "Metric"),
-        G.humanValue(intent.metric || revenue.metric_label || revenue.metric)) +
-      G.summaryRow(t("goals-plan-change", "Relative change"),
-        G.humanValue(intent.relative_change_percent || revenue.requested_relative_change)) +
-      G.summaryRow(t("goals-plan-comparison-period", "Comparison period"),
-        G.humanValue(intent.comparison_period || revenue.comparison_period)) +
-      G.summaryRow(t("goals-plan-target-period", "Target period"),
-        G.humanValue(intent.target_period || draft.period)) +
-      G.summaryRow(t("goals-plan-scope", "Organizational scope"),
-        G.humanValue(intent.organizational_scope || revenue.entity_scope)) +
-      G.summaryRow(t("goals-plan-baseline", "Baseline"), G.moneyText(revenue.baseline)) +
-      G.summaryRow(t("goals-plan-target", "Target"), G.moneyText(revenue.absolute_target)) +
+      G.revenueSummary(draft) +
       G.summaryRow(t("goals-plan-branch", "Branch"), G.humanValue(draft.branch_id)) +
       G.summaryRow(t("goals-plan-period", "Period"), G.humanValue(draft.period)) +
       "</dl>";
@@ -227,7 +216,7 @@
     };
     const visibleObjectives = (draft.objectives || []).filter(inScope);
     const visibleContributions = (draft.contributions || []).filter(inScope);
-    const canEdit = !draft.review || draft.review.can_edit !== false;
+    const canEdit = G.canEditDraft(draft);
     const activeTab = ["plan", "review", "reconcile"].indexOf(G.activeTab || "plan") >= 0
       ? (G.activeTab || "plan") : "plan";
     const hide = function (name) { return activeTab === name ? "" : ' style="display:none"'; };
@@ -246,6 +235,9 @@
           "Read-only role: editing, approval and publishing are disabled.")) + "</p>";
     }
     html += '<div class="growth-plan-panel" data-growth-plan-panel="plan"' + hide("plan") + ">";
+    const manualEdit = canEdit && draft.review.can_edit_revenue &&
+      ["manual", "unconnected"].includes(revenue.source_kind);
+    if (manualEdit) html += '<div class="growth-plan-form">' + G.manualFields(revenue) + '</div>';
     if (G.cascadeHtml) {
       html += G.cascadeHtml(draft, visibleObjectives, visibleContributions);
     } else {
@@ -285,6 +277,17 @@
       (G.reconcileHtml ? G.reconcileHtml(draft) : "") + "</div>";
     html += "</div>";
     root.innerHTML = html;
+    if (manualEdit) {
+      root.querySelector("#base-amount").value = revenue.baseline?.amount || "";
+      root.querySelector("#base-metric").value = revenue.metric || "";
+      root.querySelector("#base-report").value = revenue.baseline_provenance || "";
+      root.querySelector("#base-revision").value = revenue.source_revision || "";
+    }
+    if (!canEdit) {
+      root.querySelectorAll("input, select, textarea, [data-growth-plan-propose-initiatives], " +
+        "[data-growth-plan-refine], [data-growth-plan-panel=reconcile] button")
+        .forEach(function (control) { control.disabled = true; });
+    }
     G.status("");
     G.bindDraftEvents(root);
     if (G.bindReviewEvents) G.bindReviewEvents(root);
@@ -292,6 +295,8 @@
   };
 
   G.bindDraftEvents = function (root) {
+    const table = root.querySelector("[data-contribution-table]");
+    if (table && G.bindSplitPreview) G.bindSplitPreview(root, table);
     const save = root.querySelector("#growth-plan-save");
     if (save) save.addEventListener("click", function () { G.saveDraftEdits(); });
     const refine = root.querySelector("[data-growth-plan-refine]");
@@ -334,9 +339,11 @@
     const base = Array.isArray(G.currentDraft.contributions) ? G.currentDraft.contributions : [];
     const rows = Array.from(root.querySelectorAll("[data-contribution-index]"));
     return base.map(function (item, index) {
+      // A filtered row's display index need not match its position in the draft.
       const row = rows.find(function (candidate) {
-        return candidate.getAttribute("data-contribution-key") === String(item.item_key || "");
-      }) || root.querySelector('[data-contribution-index="' + index + '"]');
+        const key = candidate.getAttribute("data-contribution-key");
+        return key ? key === item.item_key : candidate.getAttribute("data-contribution-index") === String(index);
+      });
       if (!row) return item;
       const amount = row.querySelector('[data-contribution-field="amount"]');
       const rationale = row.querySelector('[data-contribution-field="rationale"]');

@@ -891,6 +891,8 @@ pub struct PlanReview {
     pub consent_history: Vec<ConsentRecord>,
     pub approver_id: Option<Uuid>,
     pub approver_role: Option<String>,
+    #[serde(default)]
+    pub can_edit_revenue: bool,
     pub can_edit: bool,
     pub restricted_finance: bool,
 }

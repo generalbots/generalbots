@@ -26,7 +26,7 @@
       }
       const draft = await response.json();
       G.renderDraft(draft);
-      G.status(t("goals-plan-created", "Editable draft ready. Nothing has been published."));
+      if (G.canEditDraft(draft)) G.status(t("goals-plan-created", "Editable draft ready. Nothing has been published."));
     } catch (error) {
       G.status(G.errorMessage(null));
     }
@@ -93,7 +93,8 @@
   };
 
   G.saveDraftEdits = async function () {
-    if (!G.currentDraft || !G.currentDraft.draft_id) return;
+    const draft = G.currentDraft;
+    if (!G.canEditDraft(draft) || !draft.draft_id) return;
     const payload = {
       expected_revision: G.currentDraft.revision,
       contributions: G.collectContributions(),
@@ -101,6 +102,7 @@
       included_initiative_keys: G.collectIncludedInitiatives(),
       note: "edited in Goals preview",
     };
+    if (!G.confirmRevenueEdit(document, draft, payload)) return;
     G.status(t("goals-plan-loading", "Loading the plan…"));
     try {
       const response = await fetch(
@@ -114,13 +116,20 @@
       );
       if (!response.ok) {
         const refusal = await G.readError(response);
-        if (refusal.code === "growth_plan_conflict") {
-          G.loadGrowthPlanDraft(G.currentDraft.draft_id, G.readSelection().detail_unit || "");
+        if (G.currentDraft !== draft) return;
+        if (response.status === 403 && ["read_only_observer", "editor_without_department_scope"]
+          .includes(refusal.reason)) {
+          G.renderDraft(Object.assign({}, draft, {
+            review: Object.assign({}, draft.review, { can_edit: false }),
+          }));
+        } else if (refusal.code === "growth_plan_conflict") {
+          G.loadGrowthPlanDraft(draft.draft_id, G.readSelection().detail_unit || "");
         }
         G.status(G.errorMessage(refusal));
         return;
       }
       const updated = await response.json();
+      if (G.currentDraft !== draft) return;
       G.lastPublishPayload = null;
       G.lastPublishDraftId = null;
       G.renderDraft(updated);
@@ -155,7 +164,35 @@
       period: selection.period || G.currentDraft.period || undefined,
       currency: selection.currency || G.currentDraft.currency || undefined,
     };
-    G.createGrowthPlanDraft(payload);
+    // Carry only a user-entered baseline. Never turn a connected or redacted
+    // source into a manual amount when asking for another preview.
+    const revenue = G.currentDraft.revenue || {};
+    if (G.canEditDraft(G.currentDraft) && revenue.source_kind === "manual" &&
+        revenue.baseline && /^\d+(\.\d+)?$/.test(revenue.baseline.amount) &&
+        payload.currency === revenue.baseline.currency && payload.period === G.currentDraft.period) {
+      payload.baseline = {
+        amount: revenue.baseline.amount,
+        currency: revenue.baseline.currency,
+        source_kind: "manual",
+        source_ref: revenue.source_ref,
+        source_revision: revenue.source_revision,
+        manual_provenance: revenue.baseline_provenance,
+        verified: !!revenue.baseline_provenance && revenue.provisional === false,
+        entity_scope: revenue.entity_scope,
+        branch_filter: revenue.branch_filter,
+        gross_or_net: revenue.gross_or_net,
+        includes_cancellations: revenue.includes_cancellations,
+        includes_returns: revenue.includes_returns,
+        includes_taxes: revenue.includes_taxes,
+        as_of: revenue.as_of,
+        as_of_period_start: revenue.baseline_window_start,
+        as_of_period_end: revenue.baseline_window_end,
+      };
+      if (revenue.comparison_period) {
+        payload.revenue = { comparison_period: revenue.comparison_period, metric: revenue.metric };
+      }
+    }
+    return G.createGrowthPlanDraft(payload);
   };
 
   G.cancelDraft = async function () {
@@ -260,8 +297,12 @@
     booted = true;
     G.ensureShell();
     const params = G.deepLinkParams();
-    if (G.applyDeepLink(params)) return;
     const saved = G.readSelection();
+    if (params.tab === "growth-plan" && !params.plan_id && !params.mode && saved.plan_id) {
+      params.plan_id = saved.plan_id;
+      params.detail_unit = params.detail_unit || saved.detail_unit;
+    }
+    if (G.applyDeepLink(params)) return;
     if (saved && saved.view === "growth-plan" && (saved.plan_id || saved.mode)) {
       G.showGrowthPlanView();
       if (saved.plan_id) G.loadGrowthPlanDraft(saved.plan_id, saved.detail_unit || "");
@@ -283,5 +324,5 @@
   });
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", G.boot);
-  window.setTimeout(G.boot, 0);
+  else window.setTimeout(G.boot, 0);
 })(window.__gbGoals = window.__gbGoals || {});

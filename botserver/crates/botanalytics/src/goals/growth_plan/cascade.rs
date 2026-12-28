@@ -723,20 +723,28 @@ pub fn match_existing_objective(
     existing: &[ExistingObjectiveRef],
 ) -> Option<Uuid> {
     let wanted = candidate_title.trim().to_ascii_lowercase();
-    existing.iter().find_map(|objective| {
-        let title = objective.title.trim().to_ascii_lowercase();
-        let same_period = objective.period.eq_ignore_ascii_case(period);
-        let same_unit = objective.unit_id == unit_id;
-        let similar = title == wanted
-            || title.contains(&wanted)
-            || wanted.contains(&title)
-            || jaccard(&title, &wanted) >= 0.6;
-        if same_period && same_unit && similar {
-            Some(objective.id)
-        } else {
-            None
+    if wanted.is_empty() {
+        return None;
+    }
+    // A recent partial match must not supersede an exact title. Ambiguous
+    // candidates are never silently bound to an existing commitment.
+    let mut exact = Vec::new();
+    let mut similar = Vec::new();
+    for objective in existing {
+        if !objective.period.eq_ignore_ascii_case(period) || objective.unit_id != unit_id {
+            continue;
         }
-    })
+        let title = objective.title.trim().to_ascii_lowercase();
+        if title == wanted {
+            exact.push(objective.id);
+        } else if !title.is_empty() && jaccard(&title, &wanted) >= 0.6 {
+            similar.push(objective.id);
+        }
+    }
+    match (exact.as_slice(), similar.as_slice()) {
+        ([id], _) | ([], [id]) => Some(*id),
+        _ => None,
+    }
 }
 
 fn jaccard(left: &str, right: &str) -> f32 {
@@ -817,7 +825,7 @@ pub fn propose_cascade(
         .iter()
         .find(|unit| unit.kind == "company")
         .copied();
-    let company_title = "Grow net invoiced revenue as approved".to_string();
+    let company_title = format!("Grow {} as approved", revenue.metric_label);
     let company_key = "objective:company".to_string();
     let company_owner = company.and_then(|unit| unit.lead_user_id);
     let company_reused = match_existing_objective(&company_title, period, None, existing);

@@ -285,7 +285,7 @@ pub fn interpret_request(
                 .and_then(|baseline| baseline.metric.clone())
                 .filter(|value| !value.trim().is_empty())
         });
-    let explicit_metric = parsed.metric.clone().or(request_metric);
+    let explicit_metric = request_metric.or_else(|| parsed.metric.clone());
     let metric = match explicit_metric.as_deref() {
         Some(value) => canonical_metric(Some(value)),
         None => super::money::default_metric(),
