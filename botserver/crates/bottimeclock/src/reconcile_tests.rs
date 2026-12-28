@@ -20,6 +20,9 @@ use crate::reconcile_fixture::{
 };
 use crate::workday_reconcile::{reconcile_workday, workday_date_for_punches};
 
+#[path = "projection_tests.rs"]
+mod projection_tests;
+
 fn scope() -> ReconcileScope {
     let branch = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0001);
     ReconcileScope::new(

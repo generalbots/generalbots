@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use axum::http::StatusCode;
 use chrono::NaiveDate;
 use diesel::sql_types::{BigInt, Date, Double, Nullable, Text, Uuid as SqlUuid};
-use diesel::{OptionalExtension, RunQueryDsl};
+use diesel::{Connection, OptionalExtension, RunQueryDsl};
 use uuid::Uuid;
 
 use crate::allocation::{AllocationStatus, MAX_WORKDAY_MINUTES};
@@ -200,6 +200,16 @@ fn update_task_total(
     branch_id: Uuid,
     task_id: Uuid,
 ) -> Result<(), (StatusCode, String)> {
+    // Lock the task before summing. Different employees can finish work on
+    // the same task concurrently. The caller visits tasks in stable ID order.
+    let task: Option<TaskHoursRow> = diesel::sql_query(
+        "SELECT actual_hours FROM tasks WHERE id = $1 AND branch_id = $2 FOR UPDATE",
+    )
+    .bind::<SqlUuid, _>(task_id)
+    .bind::<SqlUuid, _>(branch_id)
+    .get_result(conn)
+    .optional()
+    .map_err(db::map_diesel_err)?;
     let total: ConfirmedMinutesRow = diesel::sql_query(
         "SELECT COALESCE(SUM(minutes), 0)::bigint AS minutes
          FROM timeclock_allocations
@@ -223,14 +233,6 @@ fn update_task_total(
     if source_hours <= 0.0 && previous_hours <= 0.0 {
         return Ok(());
     }
-    let task: Option<TaskHoursRow> = diesel::sql_query(
-        "SELECT actual_hours FROM tasks WHERE id = $1 AND branch_id = $2",
-    )
-    .bind::<SqlUuid, _>(task_id)
-    .bind::<SqlUuid, _>(branch_id)
-    .get_result(conn)
-    .optional()
-    .map_err(db::map_diesel_err)?;
     if let Some(task) = task {
         let existing = task.actual_hours.unwrap_or(0.0).max(0.0);
         let manual_base = (existing - previous_hours).max(0.0);
@@ -269,18 +271,17 @@ fn update_task_totals(
     branch_id: Uuid,
     task_ids: &BTreeSet<Uuid>,
 ) -> Result<(), (StatusCode, String)> {
-    let mut first_error: Option<(StatusCode, String)> = None;
     for task_id in task_ids {
-        if let Err((status, message)) = update_task_total(conn, branch_id, *task_id) {
-            log::warn!("timeclock task total update failed for task {task_id}: {message}");
-            if first_error.is_none() {
-                first_error = Some((status, message));
-            }
-        }
+        update_task_total(conn, branch_id, *task_id)?;
     }
-    match first_error {
-        Some(error) => Err(error),
-        None => Ok(()),
+    Ok(())
+}
+
+struct SyncError((StatusCode, String));
+
+impl From<diesel::result::Error> for SyncError {
+    fn from(error: diesel::result::Error) -> Self {
+        Self(db::map_diesel_err(error))
     }
 }
 
@@ -294,7 +295,39 @@ pub fn sync_reconciled_allocations(
 ) -> Result<u64, (StatusCode, String)> {
     ensure_schema_sync()?;
     let mut conn = connect()?;
-    let existing = load_rows(&mut conn, branch_id, employee_id, workday)?;
+    sync_on_connection(&mut conn, branch_id, employee_id, workday, reconciliation)
+}
+
+pub(crate) fn sync_on_connection(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+    employee_id: Uuid,
+    workday: NaiveDate,
+    reconciliation: &AllocationReconciliation,
+) -> Result<u64, (StatusCode, String)> {
+    // Source punches and switch events are already durable. If a downstream
+    // write fails, roll back the entire projection so a retry cannot count
+    // a partial contribution twice or overwrite manual hours.
+    conn.transaction::<_, SyncError, _>(|conn| {
+        diesel::sql_query(
+            "SELECT pg_advisory_xact_lock(hashtextextended($1::text || ':' || $2::text, 4531))",
+        )
+        .bind::<SqlUuid, _>(branch_id)
+        .bind::<SqlUuid, _>(employee_id)
+        .execute(conn)?;
+        project_workday(conn, branch_id, employee_id, workday, reconciliation).map_err(SyncError)
+    })
+    .map_err(|error| error.0)
+}
+
+fn project_workday(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+    employee_id: Uuid,
+    workday: NaiveDate,
+    reconciliation: &AllocationReconciliation,
+) -> Result<u64, (StatusCode, String)> {
+    let existing = load_rows(conn, branch_id, employee_id, workday)?;
     let desired = desired_map(reconciliation);
     let max_existing = existing
         .iter()
@@ -315,7 +348,7 @@ pub fn sync_reconciled_allocations(
             if row.minutes != 0 || row.status != "confirmed" {
                 let next_revision = revision.saturating_add(1).max(1);
                 apply_row_update(
-                    &mut conn,
+                    conn,
                     branch_id,
                     row,
                     0,
@@ -334,7 +367,7 @@ pub fn sync_reconciled_allocations(
                 if minutes != *target_minutes || row.status != target_status.as_str() {
                     let next_revision = revision.saturating_add(1).max(1);
                     apply_row_update(
-                        &mut conn,
+                        conn,
                         branch_id,
                         row,
                         *target_minutes,
@@ -351,7 +384,7 @@ pub fn sync_reconciled_allocations(
                 if minutes != 0 || row.status != "confirmed" {
                     let next_revision = revision.saturating_add(1).max(1);
                     apply_row_update(
-                        &mut conn,
+                        conn,
                         branch_id,
                         row,
                         0,
@@ -374,7 +407,7 @@ pub fn sync_reconciled_allocations(
         }
         let revision = max_existing.saturating_add(1).max(2);
         insert_row(
-            &mut conn,
+            conn,
             branch_id,
             employee_id,
             workday,
@@ -386,7 +419,7 @@ pub fn sync_reconciled_allocations(
         highest_revision = highest_revision.max(revision);
     }
 
-    update_task_totals(&mut conn, branch_id, &affected)?;
+    update_task_totals(conn, branch_id, &affected)?;
     Ok(highest_revision.max(1))
 }
 
