@@ -637,14 +637,15 @@
         const action = actionFor(a);
         const verdict = openVerdict(a);
         const count = serverInstalls[a.id] || 0;
-        const iconColor = a.color || "var(--id-accent)";
+        const iconColor = safeColor(a.color);
+        const iconMarkup = safeIcon(a.icon);
         const matched = search ? search.renderMatch(a, entry.match, verdict, blockerLabel) : "";
         const installed = installedNow(a.id);
         const pinned = installed && isPinned(a.id);
         return (
           '<div class="store-card" data-detail="' + escapeHtml(a.id) + '" tabindex="0">' +
           '<div class="store-card-top">' +
-          '<div class="store-app-icon" style="background:color-mix(in srgb, ' + iconColor + ' 14%, transparent);color:' + iconColor + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (a.icon || "") + "</svg></div>" +
+          '<div class="store-app-icon" style="background:color-mix(in srgb, ' + iconColor + ' 14%, transparent);color:' + iconColor + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + iconMarkup + "</svg></div>" +
           '<div><div class="store-app-name">' + escapeHtml(a.title) + '</div><div class="store-app-cat">' + escapeHtml(a.category) + "</div>" + matched + "</div>" +
           "</div>" +
           '<div class="store-app-desc">' + escapeHtml(a.description || "") + "</div>" +
@@ -859,6 +860,50 @@
 
   function escapeHtml(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  // Catalog presentation fields are rendered into an HTML fragment below.
+  // Keep the shipped SVG glyphs working while refusing arbitrary markup or
+  // CSS declarations from a malformed/third-party catalog entry.
+  function safeIcon(value) {
+    const source = String(value == null ? "" : value).trim();
+    if (!source) return "";
+    const allowedTags = {
+      path: true, circle: true, line: true, rect: true,
+      polyline: true, polygon: true, ellipse: true,
+    };
+    const allowedAttrs = {
+      d: true, cx: true, cy: true, r: true, x: true, y: true,
+      x1: true, y1: true, x2: true, y2: true, points: true,
+      rx: true, ry: true, fill: true, stroke: true,
+      "stroke-width": true, "stroke-linecap": true,
+      "stroke-linejoin": true, "fill-rule": true, "clip-rule": true,
+    };
+    const tagPattern = /<([a-z][a-z0-9:-]*)\s*([^<>]*?)\/>/gi;
+    let cursor = 0;
+    let output = "";
+    let tag;
+    while ((tag = tagPattern.exec(source))) {
+      if (tag.index !== cursor || !allowedTags[tag[1].toLowerCase()]) return "";
+      const attrs = tag[2];
+      const attrPattern = /([a-z][a-z0-9:-]*)\s*=\s*"([^\"]*)"/gi;
+      let attrCursor = 0;
+      let attr;
+      while ((attr = attrPattern.exec(attrs))) {
+        if (attrs.slice(attrCursor, attr.index).trim()) return "";
+        if (!allowedAttrs[attr[1].toLowerCase()] || /[<>&]/.test(attr[2])) return "";
+        attrCursor = attrPattern.lastIndex;
+      }
+      if (attrs.slice(attrCursor).trim()) return "";
+      output += tag[0];
+      cursor = tagPattern.lastIndex;
+    }
+    return output && cursor === source.length ? output : "";
+  }
+
+  function safeColor(value) {
+    const color = String(value == null ? "" : value).trim();
+    return /^#[0-9a-f]{3,8}$/i.test(color) ? color : "var(--id-accent)";
   }
 
   function safeToggleClass(el, cls, on) {
