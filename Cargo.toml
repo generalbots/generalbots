@@ -413,7 +413,7 @@ ring = "=0.17.14"
 # ─── TLS / CERTIFICATES ───
 rustls = { version = "=0.23.49", default-features = false }
 rcgen = { version = "=0.14.12", default-features = false }
-x509-parser = "=0.15.1"
+x509-parser = "=0.18.1"
 native-tls = "=0.2.18"
 
 # ─── REGEX / TEXT ───
