@@ -15,7 +15,7 @@ use rust_decimal::Decimal;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use crate::{db, storage::ensure_schema_sync};
+use crate::{access::can_view_directory, db, storage::ensure_schema_sync};
 
 type Error = (StatusCode, String);
 type Connection = PooledConnection<ConnectionManager<PgConnection>>;
@@ -69,6 +69,14 @@ fn authorize(user: &AuthenticatedUser) -> Result<(), Error> {
         Ok(())
     } else {
         Err((StatusCode::FORBIDDEN, "HR administrator required".into()))
+    }
+}
+
+fn authorize_directory(user: &AuthenticatedUser) -> Result<(), Error> {
+    if can_view_directory(user) {
+        Ok(())
+    } else {
+        Err((StatusCode::FORBIDDEN, "HR directory access required".into()))
     }
 }
 
@@ -212,17 +220,31 @@ pub async fn employee_details(
     Extension(user): Extension<AuthenticatedUser>,
     Path(id): Path<Uuid>,
 ) -> Result<Response, Error> {
-    authorize(&user)?;
+    authorize_directory(&user)?;
     let (mut conn, branch) = connection(&headers)?;
-    let item = diesel::sql_query(
-        "SELECT id, name, email, department, role, status, hired_at, created_at, location,
-                employment_type, manager, salary::text AS salary
-         FROM hr_employees WHERE id = $1 AND branch_id = $2",
-    )
-    .bind::<SqlUuid, _>(id)
-    .bind::<SqlUuid, _>(branch)
-    .get_result::<EmployeeDetails>(&mut conn)
-    .map_err(db::map_diesel_err)?;
+    let item = if can_manage(&user) {
+        let item = diesel::sql_query(
+            "SELECT id, name, email, department, role, status, hired_at, created_at, location,
+                    employment_type, manager, salary::text AS salary
+             FROM hr_employees WHERE id = $1 AND branch_id = $2",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(branch)
+        .get_result::<EmployeeDetails>(&mut conn)
+        .map_err(db::map_diesel_err)?;
+        serde_json::to_value(item).map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?
+    } else {
+        let item = diesel::sql_query(
+            "SELECT id, name, email, department, role, status, hired_at, created_at, location,
+                    employment_type
+             FROM hr_employees WHERE id = $1 AND branch_id = $2",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(branch)
+        .get_result::<Employee>(&mut conn)
+        .map_err(db::map_diesel_err)?;
+        serde_json::to_value(item).map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?
+    };
     Ok(response(json!({"item": item})))
 }
 
@@ -343,10 +365,12 @@ mod tests {
     }
 
     #[test]
-    fn only_admins_can_open_a_profile_and_salary_is_not_in_the_directory() {
+    fn directory_viewers_can_open_a_redacted_profile_but_only_admins_can_edit() {
         let user = AuthenticatedUser::new(Uuid::new_v4(), "employee".into());
         assert!(authorize(&user).is_err());
-        assert!(authorize(&user.with_role(Role::Admin)).is_ok());
+        assert!(authorize(&user.clone().with_role(Role::Admin)).is_ok());
+        assert!(authorize_directory(&user).is_err());
+        assert!(authorize_directory(&user.with_role(Role::Admin)).is_ok());
         let details = EmployeeDetails {
             employee: Employee {
                 id: Uuid::new_v4(), name: "Ana".into(), email: String::new(),

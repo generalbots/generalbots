@@ -109,6 +109,71 @@ fn internal_hr_api_is_authorized_without_gating_public_careers() {
 }
 
 #[test]
+fn employee_profile_uses_directory_access_and_redacts_private_fields() {
+    let access = read("botserver/crates/bothr/src/access.rs");
+    require(
+        &access,
+        "if employee_detail && (method == Method::GET || method == Method::HEAD)",
+        "employee profile directory access",
+    );
+    let employees = read("botserver/crates/bothr/src/employees.rs");
+    require(
+        &employees,
+        "authorize_directory(&user)?",
+        "employee profile authorization",
+    );
+    require(
+        &employees,
+        "if can_manage(&user)",
+        "admin-only private profile fields",
+    );
+    require(
+        &employees,
+        "employment_type\n             FROM hr_employees",
+        "redacted directory profile query",
+    );
+}
+
+#[test]
+fn performance_review_uses_the_canonical_reviews_route() {
+    let routes = read("botserver/crates/bothr/src/routes.rs");
+    require(&routes, "\"/api/hr/reviews\"", "performance review roster route");
+    require(
+        &routes,
+        "\"/api/hr/reviews/:employee_id\"",
+        "performance review detail route",
+    );
+    let ui = read("botui/ui/suite/hr/modules/08c_review_progress_actions.js");
+    require(&ui, "fetchApi('/reviews')", "canonical review roster client path");
+    require(&ui, "fetchApi('/reviews/'", "canonical review detail client path");
+    assert!(
+        !ui.contains("/performance/reviews"),
+        "HR UI must not call the undefined /performance/reviews path"
+    );
+}
+
+#[test]
+fn recruitment_queue_is_an_hr_admin_surface() {
+    let access = read("botserver/crates/bothr/src/access.rs");
+    require(
+        &access,
+        "(Method::GET, \"/api/hr/candidates\")",
+        "candidate queue authorization coverage",
+    );
+    require(
+        &access,
+        "Err(StatusCode::FORBIDDEN)",
+        "unauthorized HR queue rejection",
+    );
+    let routes = read("botserver/crates/bothr/src/routes.rs");
+    require(
+        &routes,
+        ".route(\"/api/hr/candidates\", get(candidates::list_candidate_reviews))",
+        "candidate queue route",
+    );
+}
+
+#[test]
 fn deterministic_fixture_and_localized_catalogs_exist() {
     let fixture = read("botserver/crates/bothr/src/fixture.rs");
     require(&fixture, "pub fn seed_sample_fixture", "fixture entry point");

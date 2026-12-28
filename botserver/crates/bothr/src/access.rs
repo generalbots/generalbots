@@ -10,6 +10,20 @@ use botsecurity_auth::{AuthenticatedUser, Permission};
 
 /// Directory visibility alone never grants access to payroll, applicant
 /// records, attendance or reviews. Anything unrecognized is admin only.
+fn directory_permissions(admin: bool, has: &impl Fn(&Permission) -> bool) -> bool {
+    admin
+        || has(&Permission::ManageUsers)
+        || has(&Permission::SecurityCanManageUsers)
+        || has(&Permission::AdministrationCanManageMembers)
+        || has(&Permission::PeopleCanViewDirectory)
+        || has(&Permission::AdministrationCanViewMembers)
+}
+
+pub(crate) fn can_view_directory(user: &AuthenticatedUser) -> bool {
+    user.is_authenticated()
+        && directory_permissions(user.is_admin(), &|permission| user.has_permission(permission))
+}
+
 fn allows(method: &Method, path: &str, admin: bool, has: impl Fn(&Permission) -> bool) -> bool {
     if admin || has(&Permission::Admin) {
         return true;
@@ -18,14 +32,21 @@ fn allows(method: &Method, path: &str, admin: bool, has: impl Fn(&Permission) ->
     let employee_detail = path
         .strip_prefix("/api/hr/employees/")
         .is_some_and(|id| uuid::Uuid::parse_str(id).is_ok());
-    let manage_users = has(&Permission::ManageUsers)
-        || has(&Permission::SecurityCanManageUsers)
-        || has(&Permission::AdministrationCanManageMembers);
+    let directory = directory_permissions(false, &has);
     if employee_list && (method == Method::GET || method == Method::HEAD) {
-        return manage_users
-            || has(&Permission::PeopleCanViewDirectory)
-            || has(&Permission::AdministrationCanViewMembers);
+        return directory;
     }
+    if employee_detail && (method == Method::GET || method == Method::HEAD) {
+        return directory;
+    }
+    let manage_users = directory_permissions(false, &|permission| {
+        matches!(
+            permission,
+            &Permission::ManageUsers
+                | &Permission::SecurityCanManageUsers
+                | &Permission::AdministrationCanManageMembers
+        ) && has(permission)
+    });
     manage_users
         && ((employee_list && method == Method::POST) || (employee_detail && method == Method::PUT))
 }
@@ -114,6 +135,9 @@ mod tests {
     fn directory_and_user_permissions_are_narrow() {
         let directory = |p: &Permission| p == &Permission::PeopleCanViewDirectory;
         assert!(allows(&Method::GET, "/api/hr/employees", false, directory));
+        let detail = format!("/api/hr/employees/{}", Uuid::new_v4());
+        assert!(allows(&Method::GET, &detail, false, directory));
+        assert!(allows(&Method::HEAD, &detail, false, directory));
         assert!(!allows(
             &Method::POST,
             "/api/hr/employees",
@@ -128,7 +152,6 @@ mod tests {
         ));
         let manager = |p: &Permission| p == &Permission::SecurityCanManageUsers;
         assert!(allows(&Method::POST, "/api/hr/employees", false, manager));
-        let detail = format!("/api/hr/employees/{}", Uuid::new_v4());
         assert!(allows(&Method::PUT, &detail, false, manager));
         assert!(!allows(
             &Method::PUT,
