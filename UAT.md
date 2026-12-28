@@ -112,11 +112,13 @@ evidence when the deployed commit is ready.
   backend/API changes wait for the normal deploy. Never bypass a red guard or
   hand-sync a stale UI tree while CI is red.
 
-### 2. Reuse Lightpanda and the Python CDP driver on this machine
+### 2. Reuse Lightpanda processes and the Python CDP driver on this machine
 
-- Keep **one Lightpanda process** and reuse its Python CDP driver across
-  scenarios. Keep the two Alice/Bob pages in that process for simultaneous
-  two-user login tests; never launch a second browser process.
+- Keep **one dedicated Lightpanda process per simultaneous user** and reuse
+  each process with its Python CDP driver across scenarios. For an Alice/Bob
+  test, run exactly two isolated Lightpanda processes and one authenticated
+  page per process; never share a browser profile, cookie jar, or debugging
+  endpoint between identities.
 - Use a **tab pool** (maximum 4 tabs, one per active issue). Recycle a finished
   issue's tab immediately; never launch a fresh browser per assertion or per
   agent. One short Python script = one action; print compact JSON state and stop.
@@ -130,10 +132,10 @@ evidence when the deployed commit is ready.
 
 #### Browser persistence and tool recovery
 
-- Treat the existing browser session as a shared UAT resource. Keep the
-  currently running Lightpanda process and the Alice/Bob browser sessions open
-  between actions and issue checks; do not stop, replace, or relaunch them just
-  because a tool call or UI bridge failed.
+- Treat each existing browser session as a shared UAT resource. Keep the
+  currently running Lightpanda processes and the Alice/Bob sessions open
+  between actions and issue checks; do not stop, replace, or relaunch them
+  just because a tool call or UI bridge failed.
 - Reuse the existing CDP endpoint and pages first. Check the endpoint and
   `./scripts/local-uat.sh --status` before creating anything new. A new page is
   allowed only when an active issue has no reusable page and the tab pool limit
@@ -144,8 +146,8 @@ evidence when the deployed commit is ready.
   Do not claim browser PASS from an offline-only check, and do not close the
   UAT session merely to recover a tool.
 - Only `./scripts/local-uat.sh --stop` or an explicit operator request may
-  close the UAT browser sessions. Never close the Lightpanda process as part
-  of routine cleanup or tool recovery.
+  close the UAT browser sessions. Never close either Lightpanda process as
+  part of routine cleanup or tool recovery.
 
 ### 3. Parallelism without collisions
 

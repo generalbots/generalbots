@@ -113,6 +113,7 @@ translation-notice-glossary = Glossary saved.
 translation-empty-source = Paste a text to translate first.
 translation-empty-glossary = No terminology pair could be read from that text.
 translation-error-generic = The workspace could not complete that request.
+translation-error-access-denied = You do not have access to this translation workspace.
 translation-error-no-provider = No translation provider is configured for this bot.
 translation-error-budget = The translation budget for this run is exhausted.
 translation-error-nothing-pending = Every segment of this draft is already translated.

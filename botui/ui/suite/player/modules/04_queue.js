@@ -262,7 +262,7 @@ async function plQueuePlayAt(index) {
         entry.playlistItemId = item.id;
         entry.playlistId = PL.playlist ? PL.playlist.id : null;
     }
-    plPlayEntry(entry, owner);
+    return plPlayEntry(entry, owner);
 }
 
 function plPlayQueueIndex(index) {

@@ -6,7 +6,8 @@
   var render = A.render;
   var detectSequence = 0;
 
-  function messageForCode(code) {
+  function messageForCode(code, status) {
+    if (status === 401 || status === 403) return A.t("translation-error-access-denied");
     var message = A.t("translation-error-generic");
     if (code === "translation_provider_unavailable") message = A.t("translation-error-no-provider");
     else if (code === "translation_budget_exhausted") message = A.t("translation-error-budget");
@@ -17,8 +18,9 @@
   }
 
   function fail(error) {
-    var message = messageForCode(error && error.code);
-    if (error && error.message && error.code !== "translation_provider_unavailable" &&
+    var message = messageForCode(error && error.code, error && error.status);
+    if (error && error.message && error.status !== 401 && error.status !== 403 &&
+        error.code !== "translation_provider_unavailable" &&
         error.code !== "translation_budget_exhausted" &&
         error.code !== "translation_nothing_pending" &&
         error.code !== "translation_glossary_required" &&

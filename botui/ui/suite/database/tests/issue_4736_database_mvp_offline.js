@@ -114,6 +114,8 @@ check(html.includes('data-i18n-aria-label="db-aria-grid"') && html.includes('dat
 check(savedUi.includes("/saved-queries") && savedUi.includes("/query-history") && savedUi.includes("/fixture")
     && savedUi.includes("db-saved-created") && savedUi.includes("db-fixture-forbidden"),
     "saved-query UI calls the routes and reports localized states");
+check(actions.includes("e.status === 401 || e.status === 403") && actions.includes("DB.t('db-readonly-hint'"),
+    "SQL console maps permission-denied query errors to localized administrator guidance");
 check(!actions.includes("EXPLAIN ANALYZE"), "EXPLAIN helper does not prefix the refused EXPLAIN ANALYZE form");
 check(importUi.includes("error.status") && importUi.includes("db-readonly-hint"),
     "CSV import uses HTTP status for row outcomes and reports the admin requirement");
