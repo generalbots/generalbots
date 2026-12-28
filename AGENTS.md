@@ -24,7 +24,7 @@ GOAL: Process all GitHub issues offline first, let GitHub CI do the work, downlo
 | **Branching** | ❌ NEVER change git branches without explicit user approval |
 | **Todos** | 📋 Update the todo list REGULARLY — after every completed step, when starting a new phase, and whenever priorities change. Long stretches without todo updates are forbidden |
 | **CDP control** | 🖥️ Browser automation MUST be fragmented: one short script = ONE action, print state, STOP. NEVER generate long all-in-one CDP scripts that batch many steps silently |
-| **Browser driver** | 🌐 **Obscura**, driven by **Python over the CDP endpoint** (typically 9222; use the endpoint the launcher prints). Obscura is mandatory for **speed and performance**: lightweight startup, low memory use, and many pages served by one process. ❌ **Playwright, Puppeteer and Selenium are FORBIDDEN** — no dependency, no import, no script, no CI install. Keep at most **4 pages/tabs** open at once (one per active issue); recycle a finished issue's page immediately and reuse the running Obscura process instead of launching a new browser per action. Never close the Obscura process itself |
+| **Browser driver** | 🌐 **Chromium**, driven by **Python over CDP**. Background/parallel UAT lanes MUST use one shared **headless single-process Chromium** per user identity with the flags in [Browser CDP Testing](#browser-cdp-testing); use visible Chromium when the operator asks to watch a lane. ❌ **Playwright, Puppeteer and Selenium are FORBIDDEN** — no dependency, no import, no script, no CI install. One user per process/profile: never share cookies or sessions between users. Keep up to **6 tabs/headless lanes** on the shared process (one tab per active issue), recycle finished tabs, and never launch a new browser per agent or per assertion. Never close the shared Chromium process itself. Measured on this host: **461 MB with 1 tab → 554 MB with 5 tabs**; each additional tab in one shared instance costs only ~20–30 MB once Chromium is running |
 | **Containers** | 🧱 Everything runs on **Incus** (`incus` CLI, `images:ubuntu/24.04`). ❌ NEVER document or script `lxc`/`lxd` as the container layer — LXC is not a supported runtime for us (`raw.lxc` in an `incus config set` is an Incus config key and stays). |
 | **License** | The project is **MIT** and the copyright holder is **General Bots**. ❌ NEVER describe our own code as AGPL/GPL. ✅ Third-party AGPL notices (Stalwart, Forgejo, Garage, Skytable) are correct and MUST stay |
 | **Diesel schema** | 🗄️ `table!`/`joinable!` live ONLY in the `botschema` crate (#1497). NEVER copy a table into a feature crate — re-export `pub use botschema::<table>;`. Change schema via a migration → `diesel migration run` → `diesel print-schema` → update `botschema` → commit. The adequacy/quality guards and review enforce this; see [Diesel Schema Ownership](#diesel-schema-ownership-1497). |
@@ -89,8 +89,16 @@ directory configuration and login/signup fails with invalid directory credential
 ./scripts/local-uat.sh --stop
 ./scripts/local-uat.sh --restart
 
-# Obscura CDP endpoint (preferred for browser automation; reuse the process)
-obscura serve --host 127.0.0.1 --port 9222 --allow-private-network &
+# Chromium headless single-process CDP endpoint (reuse one process per user, up to 6 tabs)
+chromium --headless=new \
+  --no-sandbox --single-process --no-zygote --in-process-gpu \
+  --disable-gpu-compositing \
+  --renderer-process-limit=1 --disable-site-isolation-trials \
+  --disable-extensions --disable-sync --disable-background-networking \
+  --disable-component-update --disable-default-apps --disable-translate \
+  --disk-cache-size=52428800 --media-cache-size=52428800 \
+  --js-flags=--max-old-space-size=256 --disable-dev-shm-usage --mute-audio \
+  --user-data-dir=<profile> --remote-debugging-port=9222 &
 ```
 
 - The stack defaults to `${GB_LOCAL_PREFIX:-.local}/web-stack`; set
@@ -140,10 +148,11 @@ catalog `name[]` comparisons. Do not mark a stack provisioned or close an issue
 while migrations are failing.
 
 ### Mandatory Browser Testing
-- 🚨 **ALL bot tests MUST be done via Obscura, driven by Python over the CDP port.** ❌ **Playwright/Puppeteer/Selenium FORBIDDEN** (no dependency, import, script or CI install). Obscura is mandatory for **speed and performance** — it starts quickly, uses low memory, and serves many pages from one process; recycle pages and reuse the process rather than launching per assertion. ❌ Do not drive the product's chat/suite through raw application WebSocket scripts — only the browser reflects the real state of chat, suggestions, buttons, network errors; CDP itself is the browser transport.
-- 🚨 EVERY web-facing task (login, dashboard, settings, etc.) MUST be browser-tested before marking complete. **At most 4 pages/tabs open at once, one per active issue; recycle a finished issue's page immediately; NEVER close the Obscura process itself.**
-- 🔧 No Obscura on PATH? Run `./DEV-DEPENDENCIES.sh --user` (pinned `0.3.0`, installed under `.local/bin/obscura`), or install `/usr/local/bin/obscura` system-wide; then run `obscura serve --host 127.0.0.1 --port 9222 --allow-private-network`. Keep the CDP endpoint on loopback and never expose it. `scripts/uat_browser_step.py` is the one-short-action helper; see [UAT.md](UAT.md) for the current session and evidence flow and the Browser CDP Testing section below for the Obscura/login rules.
-- Tool trouble? Go to the official website for proper install/instructions.
+- 🚨 **ALL bot tests MUST be done via Chromium, driven by Python over the CDP port.** ❌ **Playwright/Puppeteer/Selenium FORBIDDEN** (no dependency, import, script or CI install). Background and parallel UAT lanes MUST share one **headless single-process Chromium** process per user identity using the exact flags in [Browser CDP Testing](#browser-cdp-testing); use visible Chromium on the operator's display when asked to watch. One user per process/profile — never mix cookies or sessions between users. Measured on this host: **461 MB with 1 tab → 554 MB with 5 tabs**; extra tabs in the shared instance cost only ~20–30 MB each. ❌ Do not drive the product's chat/suite through raw application WebSocket scripts — only the browser reflects the real state of chat, suggestions, buttons, network errors; CDP itself is the browser transport.
+- 🚨 EVERY web-facing task (login, dashboard, settings, etc.) MUST be browser-tested before marking complete. **A shared Chromium process supports up to 6 tabs / 6 concurrent headless agent lanes, one tab per active issue; recycle a finished issue's tab immediately; NEVER close the Chromium process itself.**
+- 🔧 **Use installed Chromium** (`command -v chromium`, or `.local/bin/chromium` in rootless installs). Keep the CDP endpoint on loopback (`127.0.0.1`) and never expose it. Launch one headless single-process Chromium per user with the documented flags, then let each lane open/reuse its own tab via CDP. `scripts/uat_browser_step.py` is the one-short-action helper; see [UAT.md](UAT.md) for the session/evidence flow and [Browser CDP Testing](#browser-cdp-testing) for the flags and tab-pool rules.
+- 🧪 **CI-controlled builds/deploys:** CI and `srv1-bot-deploy` are the build/deploy authority; do not launch local `cargo` builds for parallel lanes. Run headless UAT against the deployed commit and require `/api/product` to match before asserting behavior.
+- ⚠️ `--single-process` is an intentional memory optimization for Chromium UAT and is experimental: a crashed tab can take down all tabs in that instance. Keep the watched visible Chromium in a separate process from background headless lanes, and use the multi-process fallback flags if exact font/pixel fidelity is required.
 
 ### Secrets & IPs
 - ❌ NEVER create files with secrets in the repository root. Secret files go in `~/.cache/vibe/tmp/` only (persists across reboot, not git-tracked, prevents accidental commits):
@@ -170,49 +179,48 @@ while migrations are failing.
 
 ```
 1. Pick the next OPEN issue(s)                          → gh issue list --state open
-2. Start the ten-binary runtime build in the background (never block) → nohup cargo build -p botgateway -p botrealtime-role -p botoffice -p botagents -p botinference -p botvibe-control -p botvibe-host -p botmail -p botscheduler -p botintegrationworker -p botui > ~/.cache/vibe/opencode/build.log 2>&1 &
-3. Fan out disjoint issue lanes, ONE ISSUE EACH                → subagent(background=true)
+2. Let CI build/test/deploy (ci-fast → srv1-bot-deploy); do not start local cargo builds while headless UAT lanes run
+3. Fan out up to 6 disjoint headless issue lanes, ONE ISSUE EACH → subagent(background=true), one shared Chromium tab per lane
 4. While they run: continue with non-overlapping work    → never poll, never sleep
 5. Agent result arrives → driver checks the evidence
 6. Evidence good → gh issue close --reason completed
    Evidence bad  → comment the FAIL table, leave OPEN
-7. Restart the affected services with the new binaries, re-run the UAT that the fix targets
+7. Verify the CI-deployed commit via `/api/product`, then re-run the targeted headless UAT
 8. Repeat from 1 until `gh issue list --state open` is empty
+```
 
 ### Fast UAT hand-off (mandatory)
 
-Do not make the driver sit idle for a local Cargo build. Start the documented
-split-binary build with `nohup` and continue the offline regression, fixture
-preparation, and issue evidence in parallel. The driver may run browser UAT
-only after the affected service is rebuilt; if CI/deploy is the source of the
-binary, poll `/api/product` until its `commit` prefix equals the pushed commit.
-`UAT.md` is the executable acceptance contract: use its synthetic fixture IDs,
-the existing Alice/Bob fixtures, Obscura over CDP, one short Python
-CDP action per step, and write the required criterion table plus evidence
-under `~/.cache/vibe/opencode/uat<issue>_<case>.*`. Never launch a new Obscura
-process per assertion — recycle pages and reuse the running process — and never
-wait on `cargo` while other offline work is available.
-If the stack is not ready, keep the issue open and record the exact service
-health/status; do not claim browser PASS from an offline-only check.
-```
+CI is the build/deploy authority for the parallel lanes. Push the focused correction
+to `ci-fast` and let CI + `srv1-bot-deploy` build, guard and deploy; do not block
+live lanes on a local Cargo build. Continue offline regression, fixture preparation
+and issue evidence in parallel, and run live UAT only after `/api/product` shows the
+deployed commit. `UAT.md` is the executable acceptance contract: use its synthetic
+fixture IDs, existing user fixtures, **headless single-process Chromium over CDP**,
+one short Python CDP action per step, and write the required criterion table plus
+evidence under `~/.cache/vibe/opencode/uat<issue>_<case>.*`. One shared Chromium
+process per user supports up to **6 concurrent headless tabs/lanes**; never launch a
+new Chromium process per assertion or per issue — recycle tabs and reuse the running
+process. If the deployed stack is not ready, keep the issue open and record the exact
+service health/status; do not claim browser PASS from an offline-only check.
 
 ### Fan-out contract
 
 | Item | Rule |
 |------|------|
 | **Issue scope** | Work the next open issue in this repository. **Another colleague works in this same worktree** — never edit or commit files they own; stage explicit paths only |
-| **Agents per batch** | Up to **60** parallel lanes on offline office issues (no UAT while the user tests later); one issue per agent, never two agents on the same issue. `vibe3` is an active parallel bucket; lanes may take issues from either label. Interactive browser UAT is limited by the UAT browser slots below |
-| **Offline batch workflow** | Work the open `vibe2` office issues one by one, 50-60 per batch across `vibe2` and `vibe3`: each lane edits code and its offline regression only — no server, no browser, no cargo; the driver commits the batch with explicit paths, pushes to `ci-fast` per CI, and applies the `committed` label. The user runs the live tests afterwards |
-| **Lane I/O** | Lanes read files with the file tools/API (read/grep), not with heavy shell/pty sessions, so fifty parallel lanes do not overload the machine |
-| **UAT browser slots** | Every UAT lane keeps **one page**, and at most **6 Obscura pages** may run on this host at once (reuse the running process; recycle pages). A lane that cannot get a slot waits and retries; it never opens a second page or kills another lane's Obscura process |
+| **Agents per batch** | Offline code prep has a workflow cap of **60** parallel lanes; live headless UAT/closure has **6 concurrent agent lanes** (max 6 tabs on the shared headless Chromium process per user). One issue per agent, never two agents on the same issue. `vibe3` is an active parallel bucket; lanes may take issues from either label |
+| **Offline batch workflow** | Work the open `vibe2` office issues one by one, 50-60 per offline batch across `vibe2` and `vibe3`: each lane edits code and its offline regression only — no server, no browser, no cargo; the driver commits the batch with explicit paths, pushes to `ci-fast` per CI, and applies the `committed` label. Live headless UAT lanes verify only the deployed CI commit |
+| **Lane I/O** | Lanes read files with the file tools/API (read/grep); keep active host work to the **6 headless UAT lanes** so the Atom CPU/RAM is not overloaded |
+| **UAT browser slots** | Every headless UAT lane keeps **one tab** on the shared Chromium process for its user (up to **6 tabs/headless lanes** across the host, one shared **headless single-process Chromium per user identity**). Recycle a finished issue's tab immediately; never launch a Chromium per lane/assertion; never navigate or close another lane's tab; never close the user's Chromium process |
 | **When a code lane finishes** | The driver commits the paths, pushes per CI, and applies the `committed` label to the issue with the commit sha in the closing comment |
-| **Closure gate** | Close an issue only with (a) a passing regression run quoted in the comment and (b) a real-browser UAT verdict for every visual/interaction criterion, or an explicitly recorded gap the driver accepts. An offline-only run is not UAT; say so in the comment instead of implying it |
+| **Closure gate** | Close an issue only with (a) a passing regression run quoted in the comment and (b) a real-browser UAT verdict from Chromium for every visual/interaction criterion, or an explicitly recorded gap the driver accepts. An offline-only run is not UAT; say so in the comment instead of implying it |
 | **Overlap** | Agents must own **disjoint files**. Two agents may never edit the same crate/UI app |
 | **Code agents** | Read the issue + comments, fix in the working tree, **no commit / no push** — the driver commits |
-| **UAT agents** | Browser-only: run the dialog, screenshot, comment PASS/FAIL; no code changes |
-| **Compilation** | ❌ NEVER run `cargo` while another build is running — check `ps aux \| grep -E "[c]argo\|[r]ustc"` first. The driver builds the ten-binary runtime set (gateway, realtime, office, agents, inference, Vibe control/host, mail, scheduler and integrations) plus `botui` in one shared Cargo graph; the repo job cap protects memory while independent link steps overlap |
-| **Server** | ❌ Agents never restart, rebuild or kill gateway/realtime services — only the driver does, after a build completes |
-| **Browser** | Obscura driven by Python over CDP — fast, low-memory and recycled. At most **4 pages** open at once, one per active issue; recycle a finished issue's page immediately and reuse the running Obscura process. ❌ No Playwright/Puppeteer/Selenium. Never navigate or close a page another **active** agent owns; close the Obscura process only on explicit request |
+| **UAT agents** | Browser-only on their assigned headless Chromium tab: run the flow, screenshot/state dump, report PASS/FAIL; no code changes, no commit/push |
+| **Compilation** | ❌ NEVER run `cargo` locally for the parallel lanes — CI (`ci.yml` / `srv1-bot-deploy`) is the build/deploy authority. Local cargo is only for targeted offline checks when explicitly needed and never while headless UAT is running |
+| **Server** | ❌ Agents never restart, rebuild, hotfix or kill production services — only CI/deploy or the driver does |
+| **Browser** | **Chromium headless single-process** per user identity using the flags in [Browser CDP Testing](#browser-cdp-testing), driven by Python over CDP. Up to **6 tabs/headless lanes** on the shared process; recycle a finished issue's tab immediately. Keep visible watched Chromium in a separate process. ❌ No Playwright/Puppeteer/Selenium. Never navigate or close a tab another **active** agent owns; close the shared Chromium process only on explicit request |
 | **Shared worktree** | A colleague commits to the same `ci-fast` worktree. ❌ Never `git add -A` or stage a whole directory; stage **explicit file paths** from the lane report only. Check `git log -3` and `git diff --cached --name-only` before each commit, `git pull --rebase --autostash` before each push, never force-push, and never touch files outside your issue (vibe, store, notepad, monitoring, clock, recycle) |
 | **Screenshots** | `~/.cache/vibe/opencode/uat<issue>_<case>.png` — never in the repo |
 | **Closure** | Only the driver closes an issue, and only when the comment body shows per-criterion evidence (screenshot paths, command output, file:line) |
@@ -221,13 +229,13 @@ health/status; do not claim browser PASS from an offline-only check.
 
 ```
 Read AGENTS.md. You own issue #<N> "<title>". Run its UAT in the live app:
-- Obscura CDP endpoint assigned by the launcher (typically 9222; Python, no Playwright); open your OWN new page at http://localhost:3000/default
-  (authenticated). Keep at most 4 tabs; NEVER close or navigate other tabs.
-- One message at a time: send, wait, read the reply, decide the next message.
-- Screenshots → ~/.cache/vibe/opencode/uat<N>_case<k>.png
-- Never restart/rebuild botserver, never run cargo, never commit or push.
-- Finish with ONE issue comment: per-criterion table (criterion | observed | PASS/FAIL),
-  screenshot paths, broken behaviour. Close ONLY if every criterion passes with evidence.
+- Headless Chromium CDP endpoint assigned by the driver (Python, no Playwright); share the single-process Chromium instance for your user, open/reuse your OWN tab, and keep at most 6 active headless tabs/agents host-wide. NEVER close the Chromium process or navigate/close another tab.
+- Test the CI-deployed production URL (or local stack URL assigned by the driver) using short one-action CDP scripts; check `/api/product` commit when CI-controlled.
+- One message/action at a time: send, wait, read the reply, decide the next step.
+- Screenshots/state → ~/.cache/vibe/opencode/uat<N>_case<k>.png and raw JSON.
+- Never restart/rebuild/hotfix services, never run cargo, never commit or push.
+- Finish with ONE issue comment/report: per-criterion table (criterion | observed | PASS/FAIL),
+  screenshot/raw paths, broken behaviour. Close ONLY if every criterion passes with evidence.
 ```
 
 ### Code agent prompt template
@@ -352,7 +360,7 @@ Prefer a host with accessible KVM. Software emulation can time out. The helper c
 
 Record the Rust checks, emulator boot and app launch separately. The helper does not install an APK. For an APK, follow `.github/workflows/mobile-artifacts.yml` with a reachable HTTPS `GB_MOBILE_SERVER_URL` serving both `/suite/desktop.html` and the API. Keep credentials out of build inputs.
 
-For a quick check, open BotUI's `/mail`, `/calendar` and `/chat` in Obscura at 390 × 844 and desktop width. Check that the drawer leaves titles readable, the inbox finishes loading or explains why it cannot, the calendar changes weeks, and typing and Send fit in the viewport. Report signed-out or unavailable services separately from layout results. A browser viewport check does not verify the Android WebView.
+For a quick check, open BotUI's `/mail`, `/calendar` and `/chat` in Chromium (headless or visible) at 390 × 844 and desktop width. Check that the drawer leaves titles readable, the inbox finishes loading or explains why it cannot, the calendar changes weeks, and typing and Send fit in the viewport. Report signed-out or unavailable services separately from layout results. A browser viewport check does not verify the Android WebView.
 
 ### Absolute Paths for HTMX Apps
 Subdirectory apps (e.g. `/suite/social/social.html`) injected into `/suite/desktop.html` via HTMX: relative paths resolve against `/suite/desktop.html`, NOT the app's directory → 404s (`/suite/social.css`).
@@ -528,29 +536,37 @@ Use the `oc` client installed with the bundle (inside the drive container or `PA
 
 ## Browser CDP Testing
 
-### Start Obscura (reuse one process for speed and low memory)
-Obscura is the mandatory browser driver: it is lightweight and one long-lived process serves many pages. Reusing the process and recycling pages is the performance rule, not an optimization detail.
+### Start Chromium headless single-process (one user per process, shared tabs)
+Chromium is the browser driver: it renders with the real Blink/V8 engine (same as visible Chromium) while one long-lived headless process serves multiple tabs. Use **one Chromium process per user identity** and share its tabs across parallel headless lanes for that user. Measured on this host: **461 MB with 1 tab → 554 MB with 5 tabs**; each extra tab in the shared instance costs only ~20–30 MB once Chromium is running. The shared process supports **6 concurrent headless tabs/lanes**.
 
 ```bash
-# If not running (allow-private-network is required for the local stack):
-obscura serve --host 127.0.0.1 --port 9222 --allow-private-network &
+# Background/parallel UAT lanes — one user per process/profile, up to 6 tabs
+chromium --headless=new \
+  --no-sandbox --single-process --no-zygote --in-process-gpu \
+  --disable-gpu-compositing \
+  --renderer-process-limit=1 --disable-site-isolation-trials \
+  --disable-extensions --disable-sync --disable-background-networking \
+  --disable-component-update --disable-default-apps --disable-translate \
+  --disk-cache-size=52428800 --media-cache-size=52428800 \
+  --js-flags=--max-old-space-size=256 --disable-dev-shm-usage --mute-audio \
+  --user-data-dir=<profile-for-one-user> --remote-debugging-port=<port>
 ```
-Check first: `pgrep -af "obscura serve"`
+Check first: `pgrep -af "chromium.*--headless=new"`
 
-- **Pinned version:** `0.3.0` (`DEV-DEPENDENCIES.sh` installs the verified release binary: `.local/bin/obscura` in `--user` mode, `/usr/local/bin/obscura` system-wide).
-- `--allow-private-network` is required for local stack URLs; keep the CDP endpoint on loopback and never expose it.
-- 🎨 Obscura's rendering build loads stylesheets and decodes image resources for screenshots. Use `--allow-private-network` for local UAT and prefer DOM/computed-style/API state for assertions with screenshots as supporting evidence.
-- 🧭 **CDP connection shape:** Obscura `serve` exposes the standard CDP discovery endpoints at `/json/version` and `/json/list`, with the browser WebSocket at `/devtools/browser`; connect page actions through each page's `webSocketDebuggerUrl`.
-- 🔐 **Production login origin:** authenticate on `https://login.generalbots.org/` (the only login/signup origin), e.g. `fetch('/api/auth/login', {method:'POST', credentials:'same-origin', ...})` from that page. The session cookie is scoped to `.generalbots.org`; then navigate to the target platform (e.g. `https://pragmatismo.generalbots.org/suite/desktop.html`) and verify `/api/auth/me`. Logging in directly on a product subdomain is not the supported flow.
-- Reuse one running process and CDP connection; do not start a new Obscura per step or per assertion. Keep at most 4 pages open, recycle finished pages, and **never close the Obscura process itself** during the session.
-- Evidence caveat: Obscura is not Chromium; prefer DOM/computed-style/API state dumps for assertions and keep screenshots as supporting evidence.
+- **One user per process/profile:** each identity gets its own `--user-data-dir` and cookie/session state; never mix two users in one Chromium process. Multiple tabs/agents for the same user share that user's process. A two-user UAT uses two isolated processes (one per user).
+- **Visible watched lane:** when the operator asks to watch, launch visible Chromium on the operator display with the same flags **without `--headless=new`**; keep it in a separate process from background headless lanes so a background tab crash cannot kill the watched session.
+- **Loopback CDP only:** keep `--remote-debugging-address=127.0.0.1` and never expose the endpoint. Chromium exposes `/json/version` and `/json/list`; use the browser `webSocketDebuggerUrl` from `/json/version` (or a page target's `webSocketDebuggerUrl` directly). Each lane opens/reuses its own tab via CDP (`Target.createTarget` → `Target.attachToTarget`).
+- 🔐 **Production login origin:** authenticate on `https://login.generalbots.org/` (the only login/signup origin), e.g. `fetch('/api/auth/login', {method:'POST', credentials:'same-origin', ...})` from that page. The session cookie is scoped to `.generalbots.org`; then navigate to the target platform (e.g. `https://pragmatismo.generalbots.org/slides`) and verify `/api/auth/me`. Logging in directly on a product subdomain is not the supported flow.
+- **Reuse rule:** never launch a new Chromium per step, per assertion or per issue. Keep at most **6 tabs/headless lanes** on the shared process (one tab per active issue), recycle a finished issue's tab immediately, and **never close the user's Chromium process** during the session.
+- ⚠️ **Single-process caveat:** `--single-process` is an experimental memory optimization; a crashed tab can take down all tabs in that instance. If a lane needs exact local-font/pixel fidelity or maximum stability, use the multi-process fallback (same flags minus `--single-process`, keeping `--no-zygote --in-process-gpu --renderer-process-limit=1 --disable-site-isolation-trials`) or visible Chromium; measured ~977 MB for 4 tabs.
+- Verified on this host with production `/slides`: Chromium DOM, Web Worker and WASM all work in the headless single-process pool.
 
 ### Workflow
-1. **One page per active parallel issue** — keep open only as many pages as the current batch needs (typically 3–4, one per issue being worked together). Reuse/recycle a finished issue's page rather than stacking new ones. Open via the browser WebSocket flow above (`Target.createBrowserContext` → `Target.createTarget` → `Target.attachToTarget`), the launcher helper, or the CLI.
-2. Navigate: `http://localhost:3000/{bot}` (bot chat) or `http://localhost:4000/cloud` (SaaS cloud).
+1. **One tab per active headless lane/issue** — keep open only as many tabs as active lanes (up to **6 tabs / 6 concurrent headless agents** across the shared Chromium process per user). Reuse/recycle a finished issue's tab immediately. Open via the browser WebSocket flow (`Target.createTarget` → `Target.attachToTarget`) or the launcher helper; never share a tab between active agents.
+2. Navigate: `http://localhost:3000/{bot}` (bot chat) or `http://localhost:4000/cloud` (SaaS cloud), or the assigned production direct URL.
 3. Interact: type messages, click suggestion buttons, execute tools.
-4. 🚨 **NEVER close the Obscura process itself** — it must stay running for the session. Individual pages belonging to finished issues may be closed/recycled; keep the active batch's pages as trace evidence until their issue is closed.
-5. Evidence at `~/.cache/vibe/tmp/{bot}_case{N}_{desc}.png` (or DOM/state dump when the engine has no visual output).
+4. 🚨 **NEVER close the Chromium process itself** — it must stay running for the session. Individual tabs belonging to finished issues may be closed/recycled; keep the active batch's tabs as trace evidence until their issue is closed.
+5. Evidence at `~/.cache/vibe/opencode/uat<issue>_<case>.png` plus JSON/state dumps under the run directory (never repo root).
 
 ### Fragmented CDP Control (MANDATORY)
 ❌ NEVER generate long, all-in-one automation scripts that batch navigation + login + clicks + assertions in a single run. They hide progress, fail opaquely mid-way, and orphan state (e.g. a crashed step closed a tab and every later step died silently).
@@ -593,12 +609,12 @@ Conventions:
 
 **Verification:** after login/SSO hop to `/drive`, the desktop shell must be visible (window manager, taskbar, app icons, title bar). Drive appears as a **window inside the desktop**, NOT a standalone full-page view.
 
-**Test in Obscura:** open `http://localhost:3000/`, log in (or SSO redirect), type `/drive` in the desktop launcher; or open a page over CDP (Python, no Playwright), keeping at most 4 pages.
+**Test in Chromium:** open `http://localhost:3000/`, log in (or SSO redirect), type `/drive` in the desktop launcher; or open a tab over CDP (Python, no Playwright) on the shared headless Chromium process, keeping up to 6 tabs/one per active headless lane.
 
 ### Three Pillars of Bot Testing
 - **Drive (oc)** — bot runtime files come from OtterIO, manipulated via `oc` with Vault credentials; git-owned `.gbdialog`/`.gbot` sources stay in the bot's repository
 - **Vault/OpenBao (`VAULT_*`)** — credentials ALWAYS from the secrets engine; only Vault connection variables may be in `.env`
-- **Browser CDP** — browser debugging via Obscura driven by Python over CDP (never Playwright) — fast, low-memory and recycled; at most 4 pages, one per active issue; recycle finished issues' pages and reuse the running process. Never drive the product through raw application WebSocket scripts
+- **Browser CDP** — browser debugging via Chromium (headless single-process pool per user; visible separate when watched) driven by Python over CDP (never Playwright) — up to 6 tabs/headless lanes, one per active issue; recycle finished issues' tabs and reuse the running process without closing it. Never drive the product through raw application WebSocket scripts
 
 ---
 
@@ -841,7 +857,7 @@ modules/
 2. Start/verify the stack through the supported lifecycle (`./restart.sh --user` + `./scripts/local-uat.sh --check|--cdp`, or the deployed environment). Never launch `target/debug/botserver` directly.
 3. Find the bot in Drive (`oc ls local/`), respecting the org/workspace layout; if it is missing, ask the user where to get it — never copy a local `work/` tree.
 4. Verify loading in logs (`[drive_monitor]`) and read `/api/product` on deployed/preview builds before asserting behavior.
-5. Use Obscura over CDP (Python, no Playwright), at most 4 pages/one per active issue; never close the Obscura process; recycle finished pages and reuse the running process.
+5. Use Chromium (headless single-process shared pool for parallel lanes, or visible when watched) over CDP (Python, no Playwright), up to 6 tabs/one per active headless lane; never close the Chromium process; recycle finished tabs and reuse the running process.
 6. Send **one** message per browser step, read the reply, then decide the next message. Never batch-send or pre-define all fields.
 7. Capture screenshots and copy console/network errors under `~/.cache/vibe/opencode/` (never repo root); never print tokens/passwords.
 8. Report per-case evidence: message sent, observed reply/dialog, suggestions/tools, screenshot path, PASS/FAIL. Close an issue only with that evidence.
