@@ -32,6 +32,26 @@ losing each other's work?**
 5. File one issue per failed scenario using its ID in the title
    (`UAT DOC-03: …`).
 
+### Production direct app URLs and org sessions
+
+Production browser UAT opens each app through its direct route
+`https://<bot>.<platform>/<appname>` (for example
+`https://pragmatismo.generalbots.org/hr` or `/pos`, `/store`, `/calendar`),
+not the legacy desktop query form `/suite/desktop.html?app=...`. The suite app
+route resolves the app shell and signed-in workspace directly and must remain
+usable on reload and direct navigation.
+
+Use the target organization's two production identities from the private
+`~/.prod` file (`PROD_USER1_*` and `PROD_USER2_*`, typically the organization's
+two named users, such as the `rodriguez` and `eric` accounts for Pragmatismo).
+Sign in through `https://login.generalbots.org/` and
+`POST /api/cloud/auth/login`; reuse the resulting signed-in cookie session or
+owner-only cookie file
+(`~/.cache/vibe/tmp/lp_session_cookies.json`) read-only across lanes. Never
+print passwords, tokens or cookie values in logs, evidence, comments or
+repository files. If a session expires, refresh it once through the login
+origin; do not switch to `/api/auth/login` or hardcode another tenant.
+
 ### Local Alice and Bob sessions
 
 Use this on a private Linux development machine with the rootless stack
