@@ -420,3 +420,54 @@ pub(crate) fn format_money_text(amount: &BigDecimal, currency: &str, force_code:
 pub(crate) use crate::stats_money_render::{
     render_forecast_fragment, render_money_fragment, render_unavailable,
 };
+
+#[cfg(test)]
+mod forecast_tests {
+    use super::*;
+
+    fn row(probability: i32, stage: &str) -> ForecastDealRow {
+        ForecastDealRow {
+            stage: Some(stage.to_string()),
+            value: Some(1_000.0),
+            currency: Some("usd".to_string()),
+            probability: Some(probability),
+            custom_fields: None,
+            category_slug: None,
+        }
+    }
+
+    #[test]
+    fn forecast_uses_each_deals_effective_pipeline_weight() {
+        let rows = vec![row(20, "proposal"), row(70, "proposal")];
+        let metrics = summarize_forecast(&rows, &|deal| {
+            deal.probability
+                .map(|probability| f64::from(probability) / 100.0)
+        });
+        let confidence = metrics.confidence_percent();
+        let ForecastSum::Complete(buckets) = &metrics.forecast else {
+            panic!("forecast should be available");
+        };
+        assert_eq!(metrics.open_count, 2);
+        assert_eq!(buckets[0].open_value, BigDecimal::from(2_000));
+        assert_eq!(buckets[0].weighted, BigDecimal::from(900));
+        assert_eq!(confidence, Some(45.0));
+    }
+
+    #[test]
+    fn terminal_rows_can_be_excluded_without_losing_their_stored_probability() {
+        let rows = vec![row(20, "proposal"), row(100, "won")];
+        let metrics = summarize_forecast(&rows, &|deal| {
+            (deal.stage.as_deref() != Some("won")).then(|| {
+                deal.probability
+                    .map(|probability| f64::from(probability) / 100.0)
+            })
+            .flatten()
+        });
+        let ForecastSum::Complete(buckets) = &metrics.forecast else {
+            panic!("forecast should be available");
+        };
+        assert_eq!(metrics.open_count, 1);
+        assert_eq!(buckets[0].open_value, BigDecimal::from(1_000));
+        assert_eq!(buckets[0].weighted, BigDecimal::from(200));
+    }
+}

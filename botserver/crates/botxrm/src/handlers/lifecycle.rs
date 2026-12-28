@@ -329,6 +329,12 @@ pub async fn update_lead(
         Some(&custom_fields),
         before.category_slug.as_deref(),
     );
+    let previous_pipeline_id = crate::handlers::stage_preview::pipeline_id_for_branch(
+        &mut conn,
+        branch_id,
+        before.custom_fields.as_ref(),
+        before.category_slug.as_deref(),
+    );
 
     diesel::update(
         xrm_deals::table
@@ -346,6 +352,35 @@ pub async fn update_lead(
             format!("Update error: {e}"),
         )
     })?;
+
+    // Keep lead forecasts correct when only the pipeline assignment changes.
+    // The stage remains visible, but its persisted probability must be
+    // recalculated against the new pipeline (#4404).
+    if stage_target.is_none()
+        && crate::handlers::stage_preview::pipeline_changed(previous_pipeline_id, pipeline_id)
+        && before.closed_at.is_none()
+    {
+        let stage = before.stage.as_deref().unwrap_or("new");
+        let probability = crate::handlers::stage_preview::stage_probability_for(
+            &mut conn,
+            branch_id,
+            stage,
+            pipeline_id,
+        );
+        diesel::update(
+            xrm_deals::table
+                .filter(xrm_deals::id.eq(id))
+                .filter(xrm_deals::branch_id.eq(branch_id)),
+        )
+        .set(xrm_deals::probability.eq(Some(probability)))
+        .execute(&mut conn)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update probability error: {e}"),
+            )
+        })?;
+    }
 
     if let Some(title) = req.title {
         diesel::update(

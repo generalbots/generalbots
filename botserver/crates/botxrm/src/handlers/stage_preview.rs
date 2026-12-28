@@ -94,6 +94,13 @@ pub(crate) fn pipeline_id_for_branch(
         })
 }
 
+/// A pipeline switch changes the meaning of the persisted stage probability.
+/// Callers use this to refresh an unchanged stage when a record is moved to a
+/// different pipeline without making the user submit a second stage update.
+pub(crate) fn pipeline_changed(before: Option<Uuid>, after: Option<Uuid>) -> bool {
+    before != after
+}
+
 #[derive(Debug, Clone)]
 struct StageDefinition {
     pipeline_id: Option<Uuid>,
@@ -494,5 +501,13 @@ mod stage_target_validation_tests {
         assert!(validate_stage_target("qualified", &cat, Some(Uuid::nil())).is_ok());
         assert!(validate_stage_target("won", &cat, None).is_ok());
         assert!(validate_stage_target("proposal", &cat, None).is_ok());
+    }
+
+    #[test]
+    fn changing_pipeline_context_requires_reweighting_the_current_stage() {
+        assert!(!pipeline_changed(None, None));
+        assert!(!pipeline_changed(Some(Uuid::nil()), Some(Uuid::nil())));
+        assert!(pipeline_changed(None, Some(Uuid::nil())));
+        assert!(pipeline_changed(Some(Uuid::nil()), Some(Uuid::new_v4())));
     }
 }
