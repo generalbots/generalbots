@@ -72,3 +72,7 @@ vision-review-sign-in = 请登录以重新打开此分析。
 vision-review-forbidden = 您没有重新打开此分析的权限。
 vision-review-not-found = 此分析运行已不再可用。
 vision-review-load-failed = 无法重新打开此分析。请检查连接并重试。
+
+# Barcode list labels (#4788)
+vision-barcode-list-label = 检测到的代码
+vision-barcode-empty = 图像中未找到条码

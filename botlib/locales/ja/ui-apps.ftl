@@ -423,5 +423,3 @@ player-help-denied = このメディアはライブラリにありません。
 player-queue-now-viewing = 表示中: {name}
 player-text-too-large = このテキストファイルはプレビューするには大きすぎます。ダウンロードして開いてください。
 player-text-invalid-utf8 = このテキストファイルは有効な UTF-8 ではありません。ダウンロードして開いてください。
-
-player-document-preview = ドキュメントのプレビュー

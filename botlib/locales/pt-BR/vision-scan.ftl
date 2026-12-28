@@ -72,3 +72,7 @@ vision-review-sign-in = Entre para reabrir esta análise.
 vision-review-forbidden = Você não tem permissão para reabrir esta análise.
 vision-review-not-found = Esta análise não está mais disponível.
 vision-review-load-failed = Não foi possível reabrir esta análise. Verifique sua conexão e tente novamente.
+
+# Barcode list labels (#4788)
+vision-barcode-list-label = Códigos detectados
+vision-barcode-empty = Nenhum código de barras encontrado na imagem

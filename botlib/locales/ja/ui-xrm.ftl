@@ -315,7 +315,6 @@ xrm-save-failed = Save failed
 xrm-saved = Saved
 xrm-cloned = Pipeline cloned
 xrm-pipelines-editor = Pipelines
-xrm-stages-empty = This pipeline has no stages yet
 xrm-required-fields = Required fields (comma separated)
 xrm-move-up = Move up
 xrm-move-down = Move down

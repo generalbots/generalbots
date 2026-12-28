@@ -3808,6 +3808,7 @@ dependencies = [
  "botooxml",
  "botsecurity-auth",
  "botsecurity-core",
+ "botslides-core",
  "botuifragments",
  "chrono",
  "diesel",
@@ -3824,6 +3825,14 @@ dependencies = [
  "tower 0.4.13",
  "uuid",
  "zip",
+]
+
+[[package]]
+name = "botslides-core"
+version = "7.2.2"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
