@@ -47,6 +47,12 @@
   Vault.refreshShares = async function (item) {
     var dialog = Vault.dialog;
     if (!dialog || dialog.type !== "share" || !dialog.item || dialog.item.id !== item.id) return;
+    var request = (dialog.shareRequest || 0) + 1;
+    dialog.shareRequest = request;
+    function current() {
+      return Vault.dialog === dialog && dialog.item && dialog.item.id === item.id &&
+        dialog.shareRequest === request;
+    }
     var target = document.querySelector("#vault-dialog-form [data-vault-shares]");
     if (target) {
       target.innerHTML = '<p class="vault-muted">' + esc(Vault.t("vault-shares-loading",
@@ -54,11 +60,11 @@
     }
     try {
       var result = await Vault.loadShares(item.id);
-      if (Vault.dialog !== dialog || dialog.item.id !== item.id) return;
+      if (!current()) return;
       var node = document.querySelector("#vault-dialog-form [data-vault-shares]");
       if (node) node.innerHTML = renderShares(Array.isArray(result.shares) ? result.shares : []);
     } catch (error) {
-      if (Vault.dialog !== dialog) return;
+      if (!current()) return;
       var box = document.querySelector("#vault-dialog-form [data-vault-shares]");
       if (box) box.innerHTML = '<p class="vault-dialog-error">' +
         esc(Vault.errorMessage(error, "vault-shares-error", "Could not load shares.")) + "</p>";
