@@ -204,8 +204,23 @@
       esc(json) + "</pre></details>";
   }
 
+  function findingsFor(record) {
+    var candidates = [
+      record && record.findings,
+      record && record.results,
+      record && record.detections
+    ];
+    var empty = null;
+    for (var index = 0; index < candidates.length; index += 1) {
+      if (!Array.isArray(candidates[index])) continue;
+      if (candidates[index].length) return candidates[index];
+      if (!empty) empty = candidates[index];
+    }
+    return empty || [];
+  }
+
   function renderFindings(record) {
-    var items = record.findings || record.results || record.detections;
+    var items = findingsFor(record);
     if (!Array.isArray(items) || !items.length) return "";
     return '<h4 class="evidence-heading">' +
       esc(t("vision-results", "Results")) + "</h4><ul class=\"vision-findings\">" +
@@ -337,6 +352,7 @@
     explanationFor: explanationFor,
     renderEvidence: renderEvidence,
     renderTextReview: renderTextReview,
+    findingsFor: findingsFor,
     renderAnalysis: renderAnalysis,
     renderHistoryItem: renderHistoryItem,
     renderHistory: renderHistory,

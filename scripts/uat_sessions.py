@@ -1,4 +1,4 @@
-"""Inspect or stop only this checkout's local Chromium UAT launchers on Linux."""
+"""Inspect or stop only this checkout's local Obscura UAT launchers on Linux."""
 import os
 from pathlib import Path
 import select
@@ -15,7 +15,7 @@ def arguments(proc):
 
 
 def profiles(proc):
-    """Only read debugger ports from the launcher's own Chromium children."""
+    """Only read debugger ports from the launcher's own Obscura children."""
     for child in Path("/proc").glob("[0-9]*"):
         try:
             if child.stat().st_uid != os.getuid():
@@ -25,7 +25,7 @@ def profiles(proc):
                 continue
             args = arguments(child)
             for arg in args:
-                if not arg.startswith("--user-data-dir="):
+                if not arg.startswith("--storage-dir="):
                     continue
                 profile = Path(arg.split("=", 1)[1]).resolve()
                 if (profile.parent.parent != CACHE or not profile.parent.name.startswith("gb-browsers.")

@@ -20,6 +20,18 @@ if [ "${1:-}" = "--user" ]; then
   export PATH="$CARGO_HOME/bin:$prefix/bin:$PATH"
   export BOTSERVER_STACK_PATH="${BOTSERVER_STACK_PATH:-$prefix/web-stack}"
   export BOTSERVER_INSTALLERS_PATH="${BOTSERVER_INSTALLERS_PATH:-$BOTSERVER_STACK_PATH/botserver-installers}"
+  # Reuse the stack-owned Vault configuration on every restart. Without this,
+  # a previously provisioned stack can start its gateway without the Vault
+  # address/token context needed to reconcile Directory and Drive credentials.
+  if [ -f "$BOTSERVER_STACK_PATH/.env" ]; then
+    set -a
+    . "$BOTSERVER_STACK_PATH/.env"
+    set +a
+  fi
+  if [ -z "${VAULT_TOKEN:-}" ] && [ -n "${VAULT_TOKEN_FILE:-}" ] && [ -r "$VAULT_TOKEN_FILE" ]; then
+    VAULT_TOKEN="$(tr -d '\n' < "$VAULT_TOKEN_FILE")"
+    export VAULT_TOKEN
+  fi
   ./DEV-DEPENDENCIES.sh --user
   export LIBRARY_PATH="$prefix/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
   export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -65,6 +77,16 @@ if [ "${1:-}" = "--user" ]; then
         "$build_dir/botgateway" --provision-stack
     )
     touch "$BOTSERVER_STACK_PATH/.provisioned"
+  elif ! curl -q --noproxy '*' --max-time 5 -fsS http://localhost:8300/debug/ready >/dev/null 2>&1; then
+    # `.provisioned` records completed setup, not that every dependency is
+    # still running. A service restart must repair a stopped local Directory
+    # (and any sibling component the provisioner owns) before UAT starts.
+    echo "Local service stack is incomplete; restarting provisioned components..."
+    (
+      cd "$BOTSERVER_STACK_PATH"
+      GB_WIZARD_WITH_BOTMODELS="${GB_WIZARD_WITH_BOTMODELS:-0}" \
+        "$build_dir/botgateway" --provision-stack
+    )
   fi
   if [[ "${2:-}" == "--uat" ]]; then
     cargo run --manifest-path scripts/botcheck/Cargo.toml --locked --bin uat-drive-directory -- --verify-logins

@@ -111,6 +111,7 @@ translation-notice-glossary = Глоссарий сохранён.
 translation-empty-source = Сначала вставьте текст для перевода.
 translation-empty-glossary = Из этого текста не удалось прочитать ни одной пары терминов.
 translation-error-generic = Не удалось выполнить этот запрос.
+translation-error-access-denied = У вас нет доступа к этому рабочему пространству перевода.
 translation-error-no-provider = Для этого бота не настроен поставщик перевода.
 translation-error-budget = Бюджет перевода для этого запуска исчерпан.
 translation-error-nothing-pending = Все фрагменты этого черновика уже переведены.

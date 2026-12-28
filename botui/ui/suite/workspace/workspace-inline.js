@@ -511,7 +511,13 @@
             title.addEventListener("blur", function () {
                 var targetPageId = title.dataset.pageId || currentPageId;
                 if (!targetPageId) return;
-                savePage({ title: title.value.trim() || wsT("workspace-untitled", "Untitled") }, targetPageId).catch(function (error) {
+                var editedValue = title.value;
+                var savedValue = normalizedPageTitle(editedValue);
+                savePage({ title: savedValue }, targetPageId).then(function () {
+                    // Do not replace a newer draft while an older blur save is in flight.
+                    if (title.value === editedValue) title.value = savedValue;
+                    refreshSidebar();
+                }).catch(function (error) {
                     if (targetPageId === currentPageId) {
                         status(error && error.status === 403
                             ? wsT("workspace-permission-denied", "You do not have permission for this action.")

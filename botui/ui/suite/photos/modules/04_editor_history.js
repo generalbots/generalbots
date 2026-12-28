@@ -15,7 +15,7 @@
     { id: "peInvert", key: "invert", action: "invert" },
   ];
   var KEYS = [
-    "rotation", "flipH", "flipV", "brightness", "contrast", "saturation", "blur",
+    "rotation", "flipH", "flipV", "crop", "brightness", "contrast", "saturation", "blur",
     "grayscale", "sepia", "invert",
   ];
 
@@ -33,6 +33,7 @@
       rotation: st.rotation || 0,
       flipH: !!st.flipH,
       flipV: !!st.flipV,
+      crop: !!st.crop,
     };
     RANGE_FIELDS.forEach(function (field) {
       var el = deps.q(root, field.id);
@@ -53,7 +54,7 @@
     var fallbacks = {
       brightness: "photo-editor-action-brightness", contrast: "photo-editor-action-contrast", saturation: "photo-editor-action-saturation", blur: "photo-editor-action-blur",
       grayscale: "photo-editor-action-grayscale", sepia: "photo-editor-action-sepia", invert: "photo-editor-action-invert", rotate: "photo-editor-action-rotate",
-      flipH: "photo-editor-action-flip-h", flipV: "photo-editor-action-flip-v", reset: "photo-editor-action-reset",
+      flipH: "photo-editor-action-flip-h", flipV: "photo-editor-action-flip-v", crop: "photo-editor-action-crop", reset: "photo-editor-action-reset",
     };
     return deps.t(fallbacks[action] || "photo-editor-action-adjustment");
   }
@@ -87,6 +88,9 @@
     st.rotation = snapshot.rotation;
     st.flipH = snapshot.flipH;
     st.flipV = snapshot.flipV;
+    st.crop = !!snapshot.crop;
+    var crop = deps.q(root, "peCropBtn");
+    if (crop) crop.setAttribute("aria-pressed", st.crop ? "true" : "false");
     RANGE_FIELDS.forEach(function (field) {
       var el = deps.q(root, field.id);
       var value = deps.q(root, field.valueId);

@@ -126,7 +126,7 @@
         }
         var state = {
             mode: "workspace", activePath: "", savedContent: "", revision: "",
-            files: [], loaded: false, openSeq: 0, started: false, gitSelected: ""
+            files: [], loaded: false, openSeq: 0, started: false, gitSelected: "", gitDiffSeq: 0
         };
         function syncDirty() {
             var dirty = state.activePath && editorContent() !== state.savedContent;

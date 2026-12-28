@@ -248,9 +248,9 @@ async fn frame_and_sensor_policy_match_the_project_baseline() {
         "strict-origin-when-cross-origin"
     );
     let policy = header(&headers, "permissions-policy");
-    // geolocation is fully disabled; camera/microphone stay delegated to
+    // Weather uses browser geolocation; camera/microphone stay delegated to
     // (self) so chat voice, camera capture and Meet keep working (#1691).
-    for directive in ["geolocation=()", "camera=(self)", "microphone=(self)"] {
+    for directive in ["geolocation=(self)", "camera=(self)", "microphone=(self)"] {
         assert!(
             policy.contains(directive),
             "permissions-policy missing {directive}"

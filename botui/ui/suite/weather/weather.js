@@ -537,17 +537,21 @@
     timer = setTimeout(function () {
       fail(t("weather-location-timeout", "location lookup timed out"));
     }, 4000);
-    navigator.geolocation.getCurrentPosition(
-      function (pos) {
-        if (timer !== null) clearTimeout(timer);
-        if (generation !== discoverGeneration) return;
-        searchByCoords(pos.coords.latitude, pos.coords.longitude);
-      },
-      function () {
-        fail(t("weather-location-denied", "the browser denied or could not find your location"));
-      },
-      { timeout: 4000, maximumAge: 600000 }
-    );
+    try {
+      navigator.geolocation.getCurrentPosition(
+        function (pos) {
+          if (timer !== null) clearTimeout(timer);
+          if (generation !== discoverGeneration) return;
+          searchByCoords(pos.coords.latitude, pos.coords.longitude);
+        },
+        function () {
+          fail(t("weather-location-denied", "the browser denied or could not find your location"));
+        },
+        { timeout: 4000, maximumAge: 600000 }
+      );
+    } catch (error) {
+      fail(t("weather-location-denied", "the browser denied or could not find your location"));
+    }
   }
 
   function render(data) {

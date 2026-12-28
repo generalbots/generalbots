@@ -32,4 +32,16 @@ assert.match(selectTask[0], /var tasksRoot = getTasksWindow\(\);[\s\S]*?if \(tas
   "card highlighting is guarded when the root is absent");
 assert.match(selectTask[0], /loadTaskDetails\(taskId\);/,
   "details still load when card highlighting has no root");
+
+const allocationFragment = read("botserver/crates/botuifragments/src/ui_fragments/timeclock_allocation.rs");
+assert.match(allocationFragment, /fn task_link\(task_id: Uuid, title: Option<&str>, project_id: Option<Uuid>\)/,
+  "allocation task links accept project identity");
+assert.match(allocationFragment, /label\.push_str\(&format!\(" · \{\}", short_ref\(task_id\)\)\)/,
+  "allocation task links include the task reference");
+assert.match(allocationFragment, /if let Some\(project_id\) = project_id \{[\s\S]*?short_ref\(project_id\)/,
+  "allocation task links include the project reference when present");
+assert.match(allocationFragment, /task_link\(row\.task_id, row\.title\.as_deref\(\), row\.project_id\)/,
+  "allocation rows preserve task identity in the return link");
+assert.match(allocationFragment, /task_link\(running\.task_id, running\.title\.as_deref\(\), running\.project_id\)/,
+  "the running task preserves task identity in the return link");
 console.log("issue 4532 task selection root fallback: PASS");

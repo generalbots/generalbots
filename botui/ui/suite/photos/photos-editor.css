@@ -174,3 +174,40 @@
     min-height: 44px;
   }
 }
+
+/* The Photos lightbox uses the same editor surface in a bounded overlay. */
+.photos-editor-overlay[hidden] { display: none; }
+.photos-editor-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--id-space-3);
+  background: color-mix(in srgb, var(--id-ink) 42%, transparent);
+}
+.photos-editor-card {
+  width: min(1100px, 96vw);
+  height: min(760px, 92vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-md);
+  background: var(--id-paper);
+  box-shadow: var(--id-shadow-float);
+}
+.photos-editor-head,
+.photos-editor-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-2);
+  padding: var(--id-space-2) var(--id-space-3);
+  background: var(--id-surface-solid);
+  border-bottom: 1px solid var(--id-line);
+}
+.photos-editor-head strong { flex: 1; }
+.photos-editor-body { flex: 1; min-height: 0; }
+.photos-editor-footer { border-top: 1px solid var(--id-line); border-bottom: none; }
+.photos-editor-status { margin: 0; color: var(--id-muted); font-size: var(--id-text-xs); }

@@ -139,6 +139,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
       .replace(/\"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  function jsArg(value) {
+    return escapeHtml(JSON.stringify(String(value == null ? "" : value)));
+  }
+
   function renderCourses() {
     var grid = document.getElementById("la-courses-grid");
     if (!grid) return;

@@ -152,7 +152,7 @@
   // and posts them once, so a quick Add is never dropped (#4134).
   function syncFromServer() {
     syncInFlight = true;
-    api("/api/notes")
+    return api("/api/notes")
       .then(function (data) {
         if (window.GBNotesLegacy && typeof window.GBNotesLegacy.migrate === "function") {
           return window.GBNotesLegacy.migrate(api).then(function (migrated) {
@@ -163,6 +163,7 @@
       })
       .then(function (data) {
         applyServerData(data);
+        denied = false;
         if (window.GBNotesPending) window.GBNotesPending.merge(serverNotes);
         serverMode = true; render(); updateStatus(); syncInFlight = false;
         if (window.GBNotesStatus && window.GBNotesStatus.settleCount) window.GBNotesStatus.settleCount();
@@ -184,7 +185,18 @@
         }
       })
       .catch(function (err) {
-        serverMode = false; syncInFlight = false;
+        if (err && (err.status === 401 || err.status === 403)) {
+          // Authentication/authorization failures are not offline mode. Do
+          // not expose a browser-local profile when PostgreSQL has rejected
+          // the request; the server remains the authority for this session.
+          denied = true;
+          serverMode = true;
+          serverNotes = [];
+        } else {
+          serverMode = false;
+        }
+        syncInFlight = false;
+        if (window.GBNotesSync) window.GBNotesSync.reportError(err, "notes-sync-failed");
         window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: server sync failed: " + err) : null;
         render();
         if (window.GBNotesStatus && window.GBNotesStatus.settleCount) window.GBNotesStatus.settleCount();

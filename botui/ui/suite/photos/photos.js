@@ -151,6 +151,12 @@
         });
         allImages = images;
         imageListLoaded = true;
+        if (typeof window.GBPhotosSampleFixtureSeed === "function") {
+          window.GBPhotosSampleFixtureSeed();
+        }
+        if (window.GBPhotosAlbums && typeof window.GBPhotosAlbums.seedSampleAlbum === "function") {
+          window.GBPhotosAlbums.seedSampleAlbum(images);
+        }
         if (!images.length) {
           grid.innerHTML = '<div class="photos-empty" role="status" aria-live="polite">' +
             escapeHtml(t("photos-empty", "No images found in your Drive yet. Upload some and refresh.")) + "</div>";
@@ -316,6 +322,10 @@
       img.decoding = "async";
       img.alt = name;
       img.onerror = function () {
+        if (markTileUnavailable(tile, path, generation)) media.revokeUrlFor(path, generation);
+      };
+      img.onload = function () {
+        if (img.naturalWidth && img.naturalHeight) return;
         if (markTileUnavailable(tile, path, generation)) media.revokeUrlFor(path, generation);
       };
       img.src = url;

@@ -7,9 +7,12 @@ const path = require("path");
 const vm = require("vm");
 
 const root = path.resolve(__dirname, "../../../../");
-const source = fs.readFileSync(path.join(root, "botui/ui/suite/player/modules/03_playback.js"), "utf8");
+// Stage rendering owns the document preview helper; playback only selects the
+// document branch. Keep this regression coupled to the module that defines the
+// behavior so a module split does not create a false failure.
+const source = fs.readFileSync(path.join(root, "botui/ui/suite/player/modules/03a_stage.js"), "utf8");
 const start = source.indexOf("function plShowDocument(url, name) {");
-const end = source.indexOf("\nfunction plShowTextDocument", start);
+const end = source.indexOf("\nfunction plSyncActions", start);
 assert.ok(start >= 0 && end > start, "document preview function remains present");
 function node() {
   return {
@@ -37,7 +40,7 @@ context.showDocument("/signed-preview", "brief.pdf");
 assert.strictEqual(frame.attrs.title, "brief.pdf", "the file name remains the title when available");
 
 for (const locale of ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"]) {
-  const catalog = fs.readFileSync(path.join(root, "botlib/locales", locale, "ui-apps.ftl"), "utf8");
+  const catalog = fs.readFileSync(path.join(root, "botlib/locales", locale, "player.ftl"), "utf8");
   assert.match(catalog, /^player-document-preview = .+$/m, `${locale} has the preview title`);
 }
 console.log("issue 4765 player document title: PASS");

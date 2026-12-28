@@ -285,6 +285,10 @@
                 var stateName = message.type === "exit" ? "exited" : message.state;
                 if (stateName === "ready") {
                     if (tab.failureShown) return;
+                    // A ready shell establishes a fresh reconnect budget. Do
+                    // not let earlier transient drops make a later session
+                    // look permanently disconnected after only a few retries.
+                    tab.attempts = 0;
                     tab.state = "connected";
                     tab.term.options.disableStdin = false;
                     if (!tab.connectedShown) {

@@ -6,6 +6,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         var newPostReturnFocus = null;
         var contentLoadSequence = 0;
         var contentLoadByNode = new WeakMap();
+        var trendingLoadRevision = 0;
 
         function beginContentLoad(content) {
             var sequence = ++contentLoadSequence;
@@ -301,7 +302,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         function loadTrending() {
             var el = document.getElementById('trending-topics');
             if (!el) return;
+            var revision = ++trendingLoadRevision;
             fetch('/api/social/trending').then(function(r){return r.json()}).then(function(list){
+                if (revision !== trendingLoadRevision) return;
                 if (!list || !list.length) { el.innerHTML = '<p class="empty-state">No trending topics</p>'; return; }
                 el.innerHTML = list.map(function(t){
                     return '<div class="trending-item" data-tag="' + escapeAttr(t.tag) + '">#' + escapeHtml(t.tag) + ' <span class="trending-count">' + escapeHtml(t.count) + '</span></div>';
@@ -314,7 +317,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                         applyTrending(encodeURIComponent(item.getAttribute('data-tag') || ''));
                     });
                 }
-            }).catch(function(){ el.innerHTML = '<p class="empty-state">Could not load</p>'; });
+            }).catch(function(){
+                if (revision !== trendingLoadRevision) return;
+                el.innerHTML = '<p class="empty-state">Could not load</p>';
+            });
         }
 
         function applyTrending(tag) {

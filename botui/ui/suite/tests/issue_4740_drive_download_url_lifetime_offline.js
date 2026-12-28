@@ -37,6 +37,13 @@ const context = {
   currentScope: "user",
   getEffectiveBucket: () => "user-files",
   driveAuthHeaders: () => ({}),
+  driveT: (key, fallback, params) => {
+    let value = fallback;
+    Object.entries(params || {}).forEach(([name, replacement]) => {
+      value = value.replace("{" + name + "}", String(replacement));
+    });
+    return value;
+  },
   showNotification: (...args) => notices.push(args),
 };
 vm.runInNewContext(source.slice(start, end) + "\nthis.downloadFile = downloadFile;", context);

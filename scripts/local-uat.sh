@@ -28,8 +28,8 @@ export CARGO_HOME="${CARGO_HOME:-$prefix/cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$pr
 export PATH="$CARGO_HOME/bin:$prefix/bin:$PATH"
 export LIBRARY_PATH="$prefix/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
 export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-browser="$(command -v chromium || command -v google-chrome || true)"
-[[ -n "$browser" ]] || { echo "Chromium or Chrome is required" >&2; exit 2; }
+browser="$(command -v obscura || true)"
+[[ -n "$browser" ]] || { echo "Obscura is required" >&2; exit 2; }
 python3 -c 'from websockets.sync.client import connect' || {
   echo 'Install the Python websockets package (>=15) for local CDP.' >&2
   exit 2
@@ -52,12 +52,23 @@ trap 'exit 130' INT TERM
 for name in alice bob; do
   profile="$run/$name"
   mkdir "$profile"
-  "$browser" --headless=new --no-first-run --no-default-browser-check \
-    --disable-sync --disable-background-networking --disable-extensions \
-    --remote-debugging-address=127.0.0.1 --remote-debugging-port=0 \
-    --user-data-dir="$profile" --window-size=1440,960 \
-    http://localhost:3000/health 9<&- >"$run/$name.log" 2>&1 &
+  "$browser" serve --host 127.0.0.1 --port 0 --allow-private-network \
+    --storage-dir="$profile" --ready-file="$profile/ready.json" \
+    9<&- >"$run/$name.log" 2>&1 &
   pids+=("$!")
+  for attempt in $(seq 1 30); do
+    [[ -s "$profile/ready.json" ]] && break
+    sleep 0.2
+  done
+  python3 - "$profile/ready.json" "$profile/DevToolsActivePort" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+ready = json.loads(Path(sys.argv[1]).read_text())
+Path(sys.argv[2]).write_text(f"{ready['port']}\n")
+PY
+  python3 scripts/uat_browser_step.py "$profile" open
   python3 scripts/uat_browser_step.py "$profile" login
 done
 python3 -B scripts/uat_workspace.py "$run"

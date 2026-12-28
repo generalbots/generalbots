@@ -36,12 +36,12 @@ def provision(run):
       VALUES ('{branch}', '{key}', '{org}', 'Local UAT', '{slug}') ON CONFLICT (id) DO NOTHING;
     CREATE TEMP TABLE fixtures (id uuid PRIMARY KEY, email text UNIQUE) ON COMMIT DROP;
     INSERT INTO fixtures VALUES ('{members[0][0]}','{members[0][1]}'), ('{members[1][0]}','{members[1][1]}');
-    -- Directory identities are not guaranteed to have local auth rows yet.
-    -- Seed the minimum local projection required by the membership foreign key;
-    -- passwordless Directory authentication remains the source of login truth.
-    INSERT INTO users (id, username, email, password_hash, is_active, is_admin, created_at, updated_at)
-      SELECT id, split_part(email, '@', 1), email, '', true, false, NOW(), NOW()
-      FROM fixtures ON CONFLICT (id) DO NOTHING;
+    -- Directory login identities are authoritative for credentials, while the
+    -- local API still needs matching user rows for tenant-scoped foreign keys.
+    INSERT INTO users (id, username, email, password_hash, is_active)
+      SELECT id, split_part(email, '@', 1), email, 'directory-session-only', true
+      FROM fixtures
+      ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, is_active = true;
     DO $$ BEGIN
       IF (SELECT count(*) FROM fixtures f JOIN users u USING(id,email) WHERE u.is_active) <> 2
          OR EXISTS (SELECT FROM user_organizations m JOIN fixtures f ON m.user_id=f.id WHERE m.org_id <> '{org}')
@@ -65,9 +65,11 @@ def provision(run):
         [stack / "bin/vault/bao", "kv", "get", "-field=password", "secret/gbo/tables"],
         env={"VAULT_ADDR": "https://localhost:8200", "VAULT_CACERT": str(ca), "VAULT_TOKEN": token},
         text=True, timeout=15).strip()
+    # The rootless local PostgreSQL listener is plain TCP; TLS is terminated by
+    # the service boundary, not by this loopback fixture connection.
     created = subprocess.run([stack / "bin/tables/bin/psql", "-XqAtw", "-v", "ON_ERROR_STOP=1",
                     "-h", "localhost", "-p", "5432", "-U", "gbuser", "-d", "botserver"],
-                   env={"PGPASSWORD": password, "PGSSLMODE": "verify-ca", "PGSSLROOTCERT": str(ca),
+                   env={"PGPASSWORD": password, "PGSSLMODE": "disable",
                         "LD_LIBRARY_PATH": str(stack / "bin/tables/lib")},
                    input=sql, text=True, check=True, timeout=20, stdout=subprocess.PIPE)
     if created.stdout.strip():

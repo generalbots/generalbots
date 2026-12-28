@@ -239,6 +239,36 @@ pub(super) fn seed_drive(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<
             })?;
         }
     }
+
+    // #4763 — Photos reads real user-scoped Drive objects. Keep deterministic
+    // index rows alongside the object fixture seeded after the Drive client is
+    // available, so the sample tenant has both metadata and bytes.
+    for photo in crate::photos::PHOTO_FIXTURES {
+        let n = count(
+            conn,
+            "SELECT count(*) AS n FROM drive_files WHERE branch_id::text = $1 AND user_id::text = $2 AND file_path = $3",
+            &[&s.branch_str, &s.user_str, photo.path],
+        )?;
+        if n == 0 {
+            with_seeded_drive_file_entitlement(conn, s, "png", |tx| {
+                sql_query(
+                    "INSERT INTO drive_files (id, bot_id, file_path, file_type, last_modified, file_size, indexed, user_id, scope, branch_id, path, name, mime_type, created_at, updated_at)
+                     VALUES ($1, $2, $3, 'png', NOW(), $4, true, $5, 'user', $6, $3, $7, $8, NOW(), NOW())",
+                )
+                .bind::<SqlUuid, _>(crate::photos::row_id(s.branch_id, photo.key))
+                .bind::<SqlUuid, _>(s.bot_id)
+                .bind::<Text, _>(photo.path)
+                .bind::<diesel::sql_types::BigInt, _>(photo.bytes.len() as i64)
+                .bind::<SqlUuid, _>(user)
+                .bind::<SqlUuid, _>(branch)
+                .bind::<Text, _>(photo.name)
+                .bind::<Text, _>(photo.mime)
+                .execute(tx)
+                .map_err(|e| e.to_string())?;
+                Ok(())
+            })?;
+        }
+    }
     Ok(())
 }
 

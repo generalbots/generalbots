@@ -29,6 +29,7 @@ pub mod branch;
 pub mod db;
 pub mod drive;
 pub mod email;
+pub mod photos;
 mod recycle;
 pub mod sample;
 pub mod seed_all_apps;
@@ -78,5 +79,9 @@ pub async fn seed_drive_fiscal(pool: &DbPool, drive: &dyn botlib::traits::DriveR
     match drive::seed_drive_objects(pool, drive).await {
         Ok(()) => log::info!("botsampledata: fiscal drive objects seeded"),
         Err(e) => log::error!("botsampledata: fiscal drive seeding failed: {e}"),
+    }
+    match drive::seed_photo_objects(drive).await {
+        Ok(()) => log::info!("botsampledata: Photos fixture objects seeded"),
+        Err(e) => log::error!("botsampledata: Photos fixture seeding failed: {e}"),
     }
 }
