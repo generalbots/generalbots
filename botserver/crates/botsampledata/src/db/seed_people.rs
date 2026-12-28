@@ -93,114 +93,505 @@ pub(super) fn seed_people(conn: &mut diesel::PgConnection, s: &Scopes) -> Result
     Ok(())
 }
 pub(super) fn seed_crm(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
-    let branch = s.branch_id;
-    let bot = s.bot_id;
-    let user = s.user_id;
-
-    let n = count(
+    // Keep the boot-time sample tenant aligned with the branch-pack contract:
+    // every XRM row is deterministic, branch-scoped and safe to re-run. The
+    // natural-key probes retain the two historical sample accounts/contacts
+    // when an older boot has already created them with random UUIDs.
+    let account_one = ensure_xrm_account(
         conn,
-        "SELECT count(*) AS n FROM xrm_accounts WHERE org_id::text = $1 AND name = 'Sample1 Company'",
-        &[&s.branch_str],
+        s,
+        "account-1",
+        "Sample1 Company",
+        "Technology",
+        "https://sample1.example.com",
+        "+1 555 1000",
     )?;
-    let account_id = if n == 0 {
-        sql_query(
-            "INSERT INTO xrm_accounts (id, org_id, bot_id, name, industry, website, phone, created_at, updated_at, branch_id)
-             VALUES ($1, $2, $3, 'Sample1 Company', 'Technology', 'https://sample1.example.com', '+1 555 1000', NOW(), NOW(), $2)
-             RETURNING id",
-        )
-        .bind::<SqlUuid, _>(Uuid::new_v4())
-        .bind::<SqlUuid, _>(branch)
-        .bind::<SqlUuid, _>(bot)
-        .get_result::<UuidRowNamed>(conn)
-        .map(|r| r.id)
-        .map_err(|e| e.to_string())?
-    } else {
-        sql_query("SELECT id FROM xrm_accounts WHERE org_id = $1 AND name = 'Sample1 Company' LIMIT 1")
-            .bind::<SqlUuid, _>(branch)
-            .get_result::<UuidRowNamed>(conn)
-            .map(|r| r.id)
-            .map_err(|e| e.to_string())?
-    };
-
-    let n = count(
+    let account_two = ensure_xrm_account(
         conn,
-        "SELECT count(*) AS n FROM xrm_accounts WHERE org_id::text = $1 AND name = 'Sample2 Company'",
-        &[&s.branch_str],
+        s,
+        "account-2",
+        "Sample2 Company",
+        "Retail",
+        "https://sample2.example.com",
+        "+1 555 2000",
     )?;
-    if n == 0 {
-        sql_query("INSERT INTO xrm_accounts (id, org_id, bot_id, name, industry, website, phone, created_at, updated_at, branch_id)
-                   VALUES ($1, $2, $3, 'Sample2 Company', 'Retail', 'https://sample2.example.com', '+1 555 2000', NOW(), NOW(), $2)")
-            .bind::<SqlUuid, _>(Uuid::new_v4())
-            .bind::<SqlUuid, _>(branch)
-            .bind::<SqlUuid, _>(bot)
-            .execute(conn)
-            .map_err(|e| e.to_string())?;
-    }
+    let contact_one = ensure_xrm_contact(
+        conn,
+        s,
+        "contact-1",
+        "John",
+        "Doe",
+        "john.doe@sample1.example.com",
+        "Sample1 Company",
+        "CTO",
+        "+1 555 1100",
+        "web",
+    )?;
+    let contact_two = ensure_xrm_contact(
+        conn,
+        s,
+        "contact-2",
+        "Jane",
+        "Roe",
+        "jane.roe@sample2.example.com",
+        "Sample2 Company",
+        "Head of Ops",
+        "+1 555 2100",
+        "referral",
+    )?;
 
-    let n = count(conn, "SELECT count(*) AS n FROM xrm_contacts WHERE org_id::text = $1 AND email = 'john.doe@sample1.example.com'", &[&s.branch_str])?;
-    let contact_id = if n == 0 {
-        sql_query(
-            "INSERT INTO xrm_contacts (id, org_id, bot_id, first_name, last_name, email, phone, company, job_title, source, status, tags, custom_fields, city, state, country, notes, owner_id, created_at, updated_at, branch_id)
-             VALUES ($1, $2, $3, 'John', 'Doe', 'john.doe@sample1.example.com', '+1 555 1100', 'Sample1 Company', 'CTO', 'web', 'active', ARRAY['enterprise','warm'], '{}', 'Austin', 'TX', 'US', 'Primary technical contact', $4, NOW(), NOW(), $2)
-             RETURNING id",
-        )
-        .bind::<SqlUuid, _>(Uuid::new_v4())
+    let pipeline_id = ensure_xrm_pipeline(conn, s)?;
+    let stages = ensure_xrm_stages(conn, s, pipeline_id)?;
+
+    let lead_one = ensure_xrm_lead(
+        conn,
+        s,
+        "lead-1",
+        "Sample1 expansion lead",
+        contact_one,
+        account_one,
+        stages[1],
+        "qualified",
+        40,
+    )?;
+    let lead_two = ensure_xrm_lead(
+        conn,
+        s,
+        "lead-2",
+        "Sample2 operations lead",
+        contact_two,
+        account_two,
+        stages[0],
+        "new",
+        10,
+    )?;
+
+    let open_deal = ensure_xrm_deal(
+        conn,
+        s,
+        "deal-open",
+        "Sample1 Company expansion",
+        contact_one,
+        account_one,
+        Some(lead_one),
+        stages[2],
+        "proposal",
+        45_000.0,
+        60,
+        None,
+        None,
+    )?;
+    let won_deal = ensure_xrm_deal(
+        conn,
+        s,
+        "deal-won",
+        "Sample2 Company renewal",
+        contact_two,
+        account_two,
+        Some(lead_two),
+        stages[4],
+        "won",
+        12_000.0,
+        100,
+        Some(true),
+        None,
+    )?;
+    let lost_deal = ensure_xrm_deal(
+        conn,
+        s,
+        "deal-lost",
+        "Sample1 Company pilot",
+        contact_one,
+        account_one,
+        None,
+        stages[5],
+        "lost",
+        8_000.0,
+        0,
+        Some(false),
+        Some("Budget moved to next quarter"),
+    )?;
+
+    ensure_xrm_activity(conn, s, "activity-lead", Some(contact_one), Some(lead_one), Some(account_one), "call", "Sample lead follow-up", "Review the expansion requirements")?;
+    ensure_xrm_activity(conn, s, "activity-deal", Some(contact_two), None, Some(account_two), "meeting", "Sample renewal review", "Confirm the renewal timeline")?;
+    ensure_xrm_note(conn, s, "note-account", Some(account_one), Some(lead_one), "Sample account note: technical validation is complete.")?;
+    ensure_xrm_note(conn, s, "note-deal", Some(account_two), None, "Sample account note: renewal owner confirmed.")?;
+    ensure_xrm_task(conn, s, "task-follow-up", open_deal, lead_one)?;
+    ensure_xrm_attachment(conn, s, open_deal)?;
+    // Keep the terminal records referenced by the fixture explicit so future
+    // edits cannot accidentally collapse the won/lost/open acceptance case.
+    let _ = (won_deal, lost_deal);
+    Ok(())
+}
+
+fn xrm_fixture_id(s: &Scopes, key: &str) -> Uuid {
+    crate::branch::row_id(s.branch_id, "xrm", key)
+}
+
+fn existing_xrm_id(
+    conn: &mut diesel::PgConnection,
+    sql: &str,
+    branch: Uuid,
+    value: &str,
+) -> Option<Uuid> {
+    sql_query(sql)
         .bind::<SqlUuid, _>(branch)
-        .bind::<SqlUuid, _>(bot)
-        .bind::<Nullable<SqlUuid>, _>(Some(user))
+        .bind::<Text, _>(value)
         .get_result::<UuidRowNamed>(conn)
-        .map(|r| r.id)
-        .map_err(|e| e.to_string())?
-    } else {
-        sql_query("SELECT id FROM xrm_contacts WHERE org_id = $1 AND email = 'john.doe@sample1.example.com' LIMIT 1")
-            .bind::<SqlUuid, _>(branch)
-            .get_result::<UuidRowNamed>(conn)
-            .map(|r| r.id)
-            .map_err(|e| e.to_string())?
-    };
+        .ok()
+        .map(|row| row.id)
+}
 
-    let n = count(conn, "SELECT count(*) AS n FROM xrm_contacts WHERE org_id::text = $1 AND email = 'jane.roe@sample2.example.com'", &[&s.branch_str])?;
-    if n == 0 {
-        sql_query("INSERT INTO xrm_contacts (id, org_id, bot_id, first_name, last_name, email, phone, company, job_title, source, status, tags, custom_fields, city, state, country, owner_id, created_at, updated_at, branch_id)
-                   VALUES ($1, $2, $3, 'Jane', 'Roe', 'jane.roe@sample2.example.com', '+1 555 2100', 'Sample2 Company', 'Head of Ops', 'referral', 'active', ARRAY['retail','new'], '{}', 'Seattle', 'WA', 'US', $4, NOW(), NOW(), $2)")
-            .bind::<SqlUuid, _>(Uuid::new_v4())
-            .bind::<SqlUuid, _>(branch)
-            .bind::<SqlUuid, _>(bot)
-            .bind::<Nullable<SqlUuid>, _>(Some(user))
-            .execute(conn)
-            .map_err(|e| e.to_string())?;
+fn ensure_xrm_account(
+    conn: &mut diesel::PgConnection,
+    s: &Scopes,
+    key: &str,
+    name: &str,
+    industry: &str,
+    website: &str,
+    phone: &str,
+) -> Result<Uuid, String> {
+    if let Some(id) = existing_xrm_id(
+        conn,
+        "SELECT id FROM xrm_accounts WHERE branch_id = $1 AND name = $2 LIMIT 1",
+        s.branch_id,
+        name,
+    ) {
+        return Ok(id);
     }
+    let id = xrm_fixture_id(s, key);
+    sql_query(
+        "INSERT INTO xrm_accounts (id, org_id, bot_id, name, industry, website, phone, tags, custom_fields, created_at, updated_at, branch_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, ARRAY['gb-sample'], '{}'::jsonb, NOW(), NOW(), $8)
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(id)
+    .bind::<SqlUuid, _>(s.branch_id)
+    .bind::<SqlUuid, _>(s.bot_id)
+    .bind::<Text, _>(name)
+    .bind::<Text, _>(industry)
+    .bind::<Text, _>(website)
+    .bind::<Text, _>(phone)
+    .bind::<SqlUuid, _>(s.branch_id)
+    .execute(conn)
+    .map_err(|e| format!("xrm account {name}: {e}"))?;
+    Ok(id)
+}
 
-    let deals: &[(&str, &str, f64, &str, i32)] = &[
-        ("Sample1 Company expansion", "Sample1 Company expansion", 45000.0, "proposal", 60),
-        ("Sample2 Company pilot", "Sample2 Company pilot", 12000.0, "discovery", 20),
+fn ensure_xrm_contact(
+    conn: &mut diesel::PgConnection,
+    s: &Scopes,
+    key: &str,
+    first_name: &str,
+    last_name: &str,
+    email: &str,
+    company: &str,
+    job_title: &str,
+    phone: &str,
+    source: &str,
+) -> Result<Uuid, String> {
+    if let Some(id) = existing_xrm_id(
+        conn,
+        "SELECT id FROM xrm_contacts WHERE branch_id = $1 AND lower(email) = lower($2) LIMIT 1",
+        s.branch_id,
+        email,
+    ) {
+        return Ok(id);
+    }
+    let id = xrm_fixture_id(s, key);
+    sql_query(
+        "INSERT INTO xrm_contacts (id, org_id, bot_id, first_name, last_name, email, phone, company, job_title, source, status, tags, custom_fields, owner_id, created_at, updated_at, branch_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active', ARRAY['gb-sample'], '{}'::jsonb, $11, NOW(), NOW(), $12)
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(id)
+    .bind::<SqlUuid, _>(s.branch_id)
+    .bind::<SqlUuid, _>(s.bot_id)
+    .bind::<Text, _>(first_name)
+    .bind::<Text, _>(last_name)
+    .bind::<Text, _>(email)
+    .bind::<Text, _>(phone)
+    .bind::<Text, _>(company)
+    .bind::<Text, _>(job_title)
+    .bind::<Text, _>(source)
+    .bind::<Nullable<SqlUuid>, _>(Some(s.user_id))
+    .bind::<SqlUuid, _>(s.branch_id)
+    .execute(conn)
+    .map_err(|e| format!("xrm contact {email}: {e}"))?;
+    Ok(id)
+}
+
+fn ensure_xrm_pipeline(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<Uuid, String> {
+    let name = "Sample business pipeline";
+    if let Some(id) = existing_xrm_id(
+        conn,
+        "SELECT id FROM xrm_pipelines WHERE branch_id = $1 AND name = $2 LIMIT 1",
+        s.branch_id,
+        name,
+    ) {
+        return Ok(id);
+    }
+    let id = xrm_fixture_id(s, "pipeline-business");
+    sql_query(
+        "INSERT INTO xrm_pipelines (id, org_id, branch_id, category_slug, name, entity_type, is_default, metadata, created_at, updated_at)
+         VALUES ($1, $2, $3, 'customer', $4, 'deal', true, '{\"synthetic\":true}'::jsonb, NOW(), NOW())
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(id)
+    .bind::<SqlUuid, _>(s.org_id)
+    .bind::<SqlUuid, _>(s.branch_id)
+    .bind::<Text, _>(name)
+    .execute(conn)
+    .map_err(|e| format!("xrm pipeline: {e}"))?;
+    Ok(id)
+}
+
+fn ensure_xrm_stages(
+    conn: &mut diesel::PgConnection,
+    s: &Scopes,
+    pipeline_id: Uuid,
+) -> Result<[Uuid; 6], String> {
+    let definitions = [
+        ("new", "New", 1, 10, false, false, "#94a3b8"),
+        ("qualified", "Qualified", 2, 25, false, false, "#3b82f6"),
+        ("proposal", "Proposal", 3, 50, false, false, "#8b5cf6"),
+        ("negotiation", "Negotiation", 4, 75, false, false, "#f59e0b"),
+        ("won", "Won", 5, 100, true, false, "#22c55e"),
+        ("lost", "Lost", 6, 0, false, true, "#ef4444"),
     ];
-    for (title, name, value, stage, probability) in deals {
-        let n = count(
-            conn,
-            "SELECT count(*) AS n FROM xrm_deals WHERE org_id::text = $1 AND title = $2",
-            &[&s.branch_str, title],
-        )?;
-        if n == 0 {
-            sql_query(
-                "INSERT INTO xrm_deals (id, org_id, bot_id, contact_id, account_id, owner_id, title, name, description, value, currency, stage, probability, won, source, created_at, updated_at, branch_id)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Demo deal', $9, 'USD', $10, $11, false, 'web', NOW(), NOW(), $2)",
-            )
-                .bind::<SqlUuid, _>(Uuid::new_v4())
-                .bind::<SqlUuid, _>(branch)
-                .bind::<SqlUuid, _>(bot)
-                .bind::<Nullable<SqlUuid>, _>(Some(contact_id))
-                .bind::<Nullable<SqlUuid>, _>(Some(account_id))
-                .bind::<Nullable<SqlUuid>, _>(Some(user))
-                .bind::<Text, _>(title)
-                .bind::<Text, _>(name)
-                .bind::<diesel::sql_types::Double, _>(value)
-                .bind::<Text, _>(stage)
-                .bind::<Integer, _>(*probability)
-                .execute(conn)
-                .map_err(|e| e.to_string())?;
-        }
+    let mut ids = [Uuid::nil(); 6];
+    for (index, (key, label, order, probability, is_won, is_lost, color)) in
+        definitions.into_iter().enumerate()
+    {
+        let id = xrm_fixture_id(s, &format!("stage-{key}"));
+        let existing: Option<Uuid> = sql_query(
+            "SELECT id FROM xrm_pipeline_stages WHERE branch_id = $1 AND pipeline_id = $2 AND key = $3 LIMIT 1",
+        )
+        .bind::<SqlUuid, _>(s.branch_id)
+        .bind::<SqlUuid, _>(pipeline_id)
+        .bind::<Text, _>(key)
+        .get_result::<UuidRowNamed>(conn)
+        .ok()
+        .map(|row| row.id);
+        let stage_id = existing.unwrap_or(id);
+        sql_query(
+            "INSERT INTO xrm_pipeline_stages (id, org_id, bot_id, name, stage_order, probability, is_won, is_lost, color, created_at, branch_id, pipeline_id, key, label, required_fields, metadata)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), $10, $11, $12, $13, '[]'::jsonb, '{}'::jsonb)
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(stage_id)
+        .bind::<SqlUuid, _>(s.org_id)
+        .bind::<SqlUuid, _>(s.bot_id)
+        .bind::<Text, _>(key)
+        .bind::<Integer, _>(order)
+        .bind::<Integer, _>(probability)
+        .bind::<diesel::sql_types::Bool, _>(is_won)
+        .bind::<diesel::sql_types::Bool, _>(is_lost)
+        .bind::<Text, _>(color)
+        .bind::<SqlUuid, _>(s.branch_id)
+        .bind::<SqlUuid, _>(pipeline_id)
+        .bind::<Text, _>(key)
+        .bind::<Text, _>(label)
+        .execute(conn)
+        .map_err(|e| format!("xrm stage {key}: {e}"))?;
+        ids[index] = stage_id;
     }
+    Ok(ids)
+}
+
+fn ensure_xrm_lead(
+    conn: &mut diesel::PgConnection,
+    s: &Scopes,
+    key: &str,
+    title: &str,
+    contact_id: Uuid,
+    account_id: Uuid,
+    stage_id: Uuid,
+    stage: &str,
+    probability: i32,
+) -> Result<Uuid, String> {
+    if let Some(id) = existing_xrm_id(
+        conn,
+        "SELECT id FROM xrm_leads WHERE branch_id = $1 AND title = $2 LIMIT 1",
+        s.branch_id,
+        title,
+    ) {
+        return Ok(id);
+    }
+    let id = xrm_fixture_id(s, key);
+    sql_query(
+        "INSERT INTO xrm_leads (id, org_id, bot_id, contact_id, account_id, title, description, value, currency, stage_id, stage, probability, source, owner_id, tags, custom_fields, created_at, updated_at, branch_id)
+         VALUES ($1, $2, $3, $4, $5, $6, 'Synthetic MVP lead', 15000, 'USD', $7, $8, $9, 'sample', $10, ARRAY['gb-sample'], '{}'::jsonb, NOW(), NOW(), $11)
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(id)
+    .bind::<SqlUuid, _>(s.branch_id)
+    .bind::<SqlUuid, _>(s.bot_id)
+    .bind::<Nullable<SqlUuid>, _>(Some(contact_id))
+    .bind::<Nullable<SqlUuid>, _>(Some(account_id))
+    .bind::<Text, _>(title)
+    .bind::<Nullable<SqlUuid>, _>(Some(stage_id))
+    .bind::<Text, _>(stage)
+    .bind::<Integer, _>(probability)
+    .bind::<Nullable<SqlUuid>, _>(Some(s.user_id))
+    .bind::<SqlUuid, _>(s.branch_id)
+    .execute(conn)
+    .map_err(|e| format!("xrm lead {title}: {e}"))?;
+    Ok(id)
+}
+
+fn ensure_xrm_deal(
+    conn: &mut diesel::PgConnection,
+    s: &Scopes,
+    key: &str,
+    title: &str,
+    contact_id: Uuid,
+    account_id: Uuid,
+    lead_id: Option<Uuid>,
+    stage_id: Uuid,
+    stage: &str,
+    value: f64,
+    probability: i32,
+    won: Option<bool>,
+    lost_reason: Option<&str>,
+) -> Result<Uuid, String> {
+    if let Some(id) = existing_xrm_id(
+        conn,
+        "SELECT id FROM xrm_deals WHERE branch_id = $1 AND title = $2 LIMIT 1",
+        s.branch_id,
+        title,
+    ) {
+        return Ok(id);
+    }
+    let id = xrm_fixture_id(s, key);
+    let closed = won.is_some();
+    sql_query(
+        "INSERT INTO xrm_deals (id, org_id, bot_id, contact_id, account_id, owner_id, lead_id, title, name, description, value, currency, stage_id, stage, probability, won, source, expected_close_date, actual_close_date, closed_at, notes, tags, custom_fields, created_at, updated_at, lost_reason, branch_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, 'Synthetic XRM MVP deal', $9, 'USD', $10, $11, $12, $13, 'sample', CURRENT_DATE + 30, CASE WHEN $14 THEN CURRENT_DATE ELSE NULL END, CASE WHEN $14 THEN NOW() ELSE NULL END, 'Synthetic fixture record', ARRAY['gb-sample'], '{}'::jsonb, NOW(), NOW(), $15, $16)
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(id)
+    .bind::<SqlUuid, _>(s.branch_id)
+    .bind::<SqlUuid, _>(s.bot_id)
+    .bind::<Nullable<SqlUuid>, _>(Some(contact_id))
+    .bind::<Nullable<SqlUuid>, _>(Some(account_id))
+    .bind::<Nullable<SqlUuid>, _>(Some(s.user_id))
+    .bind::<Nullable<SqlUuid>, _>(lead_id)
+    .bind::<Text, _>(title)
+    .bind::<diesel::sql_types::Double, _>(value)
+    .bind::<Nullable<SqlUuid>, _>(Some(stage_id))
+    .bind::<Text, _>(stage)
+    .bind::<Integer, _>(probability)
+    .bind::<Nullable<diesel::sql_types::Bool>, _>(won)
+    .bind::<diesel::sql_types::Bool, _>(closed)
+    .bind::<Nullable<Text>, _>(lost_reason)
+    .bind::<SqlUuid, _>(s.branch_id)
+    .execute(conn)
+    .map_err(|e| format!("xrm deal {title}: {e}"))?;
+    Ok(id)
+}
+
+fn ensure_xrm_activity(
+    conn: &mut diesel::PgConnection,
+    s: &Scopes,
+    key: &str,
+    contact_id: Option<Uuid>,
+    lead_id: Option<Uuid>,
+    account_id: Option<Uuid>,
+    activity_type: &str,
+    subject: &str,
+    description: &str,
+) -> Result<(), String> {
+    sql_query(
+        "INSERT INTO xrm_activities (id, org_id, bot_id, contact_id, lead_id, account_id, activity_type, subject, description, due_date, owner_id, created_at, branch_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW() + INTERVAL '1 day', $10, NOW(), $11)
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(xrm_fixture_id(s, key))
+    .bind::<SqlUuid, _>(s.org_id)
+    .bind::<SqlUuid, _>(s.bot_id)
+    .bind::<Nullable<SqlUuid>, _>(contact_id)
+    .bind::<Nullable<SqlUuid>, _>(lead_id)
+    .bind::<Nullable<SqlUuid>, _>(account_id)
+    .bind::<Text, _>(activity_type)
+    .bind::<Text, _>(subject)
+    .bind::<Text, _>(description)
+    .bind::<Nullable<SqlUuid>, _>(Some(s.user_id))
+    .bind::<SqlUuid, _>(s.branch_id)
+    .execute(conn)
+    .map_err(|e| format!("xrm activity {key}: {e}"))?;
+    Ok(())
+}
+
+fn ensure_xrm_note(
+    conn: &mut diesel::PgConnection,
+    s: &Scopes,
+    key: &str,
+    account_id: Option<Uuid>,
+    lead_id: Option<Uuid>,
+    content: &str,
+) -> Result<(), String> {
+    sql_query(
+        "INSERT INTO xrm_notes (id, org_id, lead_id, account_id, content, author_id, created_at, updated_at, branch_id)
+         VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW(), $7)
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(xrm_fixture_id(s, key))
+    .bind::<SqlUuid, _>(s.org_id)
+    .bind::<Nullable<SqlUuid>, _>(lead_id)
+    .bind::<Nullable<SqlUuid>, _>(account_id)
+    .bind::<Text, _>(content)
+    .bind::<Nullable<SqlUuid>, _>(Some(s.user_id))
+    .bind::<SqlUuid, _>(s.branch_id)
+    .execute(conn)
+    .map_err(|e| format!("xrm note {key}: {e}"))?;
+    Ok(())
+}
+
+fn ensure_xrm_task(
+    conn: &mut diesel::PgConnection,
+    s: &Scopes,
+    key: &str,
+    deal_id: Uuid,
+    lead_id: Uuid,
+) -> Result<(), String> {
+    sql_query(
+        "INSERT INTO xrm_tasks (id, org_id, branch_id, task_key, task_type, title, lane, priority, status, owner_id, payload, evidence, due_at, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, 'human_review', 'Review the sample expansion', 'sales', 10, 'open', $5, jsonb_build_object('deal_id', $6::text, 'lead_id', $7::text), '{\"synthetic\":true}'::jsonb, NOW() + INTERVAL '2 days', NOW(), NOW())
+         ON CONFLICT (org_id, branch_id, task_key) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(xrm_fixture_id(s, key))
+    .bind::<SqlUuid, _>(s.org_id)
+    .bind::<SqlUuid, _>(s.branch_id)
+    .bind::<Text, _>(key)
+    .bind::<Nullable<SqlUuid>, _>(Some(s.user_id))
+    .bind::<SqlUuid, _>(deal_id)
+    .bind::<SqlUuid, _>(lead_id)
+    .execute(conn)
+    .map_err(|e| format!("xrm task {key}: {e}"))?;
+    Ok(())
+}
+
+fn ensure_xrm_attachment(
+    conn: &mut diesel::PgConnection,
+    s: &Scopes,
+    deal_id: Uuid,
+) -> Result<(), String> {
+    let name = "sample-proposal.pdf";
+    let object_key = format!("xrm/{deal_id}/sample-proposal.pdf");
+    sql_query(
+        "INSERT INTO xrm_attachments (id, opportunity_id, branch_id, name, bucket, object_key, mime, size, uploaded_by, created_at)
+         VALUES ($1, $2, $3, $4, '', $5, 'application/pdf', 2048, $6, NOW())
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(xrm_fixture_id(s, "attachment-proposal"))
+    .bind::<SqlUuid, _>(deal_id)
+    .bind::<SqlUuid, _>(s.branch_id)
+    .bind::<Text, _>(name)
+    .bind::<Text, _>(&object_key)
+    .bind::<Text, _>(&s.user_str)
+    .execute(conn)
+    .map_err(|e| format!("xrm attachment: {e}"))?;
     Ok(())
 }
 pub(super) fn seed_tickets(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {

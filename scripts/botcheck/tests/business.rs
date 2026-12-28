@@ -229,6 +229,8 @@ mod xrm_currency_aggregation;
 mod xrm_document_form;
 #[path = "regressions/business/xrm_lead_conversion.rs"]
 mod xrm_lead_conversion;
+#[path = "regressions/business/xrm_mvp_fixture.rs"]
+mod xrm_mvp_fixture;
 #[path = "regressions/business/xrm_terminal_transition.rs"]
 mod xrm_terminal_transition;
 #[path = "regressions/business/zero_duration_milestone.rs"]
