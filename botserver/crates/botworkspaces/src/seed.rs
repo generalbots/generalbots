@@ -87,6 +87,17 @@ pub fn seed_id(branch_id: Uuid, key: &str) -> Uuid {
     Uuid::new_v5(&FIXTURE_NAMESPACE, format!("{branch_id}:{key}").as_bytes())
 }
 
+// botsampledata::sample may provision Alice when the account quota permits.
+// Never attach that account to an unrelated branch or organization.
+const SAMPLE_ORG: Uuid = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0002);
+
+pub(crate) fn sample_editor(scope: &WorkspaceSeedScope) -> Option<Uuid> {
+    let sample_branch = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0003);
+    let alice = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0011);
+    (scope.org_id == SAMPLE_ORG && scope.branch_id == sample_branch && scope.user_id != alice)
+        .then_some(alice)
+}
+
 fn rich_blocks() -> serde_json::Value {
     serde_json::json!([
         {"type": "heading1", "content": "Release Plan"},
@@ -165,7 +176,7 @@ fn template_blocks() -> serde_json::Value {
     ])
 }
 
-pub fn fixture_plan(scope: &WorkspaceSeedScope) -> (
+pub type WorkspaceFixturePlan = (
     Vec<SeedWorkspace>,
     Vec<SeedPage>,
     Vec<SeedMember>,
@@ -173,7 +184,17 @@ pub fn fixture_plan(scope: &WorkspaceSeedScope) -> (
     Vec<SeedComment>,
     Vec<SeedTemplate>,
     Vec<SeedPermission>,
-) {
+);
+
+/// Full fixture for offline planning. The database writer checks availability first.
+pub fn fixture_plan(scope: &WorkspaceSeedScope) -> WorkspaceFixturePlan {
+    fixture_plan_for_editor(scope, sample_editor(scope))
+}
+
+pub(crate) fn fixture_plan_for_editor(
+    scope: &WorkspaceSeedScope,
+    editor: Option<Uuid>,
+) -> WorkspaceFixturePlan {
     let branch = scope.branch_id;
     let product_id = seed_id(branch, "workspace:product");
     let team_id = seed_id(branch, "workspace:team");
@@ -182,7 +203,11 @@ pub fn fixture_plan(scope: &WorkspaceSeedScope) -> (
     let plan_id = seed_id(branch, "page:team:release-plan");
     let checklist_id = seed_id(branch, "page:team:launch-checklist");
     let notes_id = seed_id(branch, "page:team:launch-notes");
-    let collaborator = seed_id(branch, "member:collaborator");
+    let collaborator = if scope.org_id == SAMPLE_ORG {
+        sample_editor(scope).filter(|id| Some(*id) == editor)
+    } else {
+        Some(seed_id(branch, "member:collaborator"))
+    };
 
     let workspaces = vec![
         SeedWorkspace {
@@ -262,7 +287,7 @@ pub fn fixture_plan(scope: &WorkspaceSeedScope) -> (
         },
     ];
 
-    let members = vec![
+    let mut members = vec![
         SeedMember {
             id: seed_id(branch, "member:product:owner"),
             workspace_id: product_id,
@@ -275,13 +300,15 @@ pub fn fixture_plan(scope: &WorkspaceSeedScope) -> (
             user_id: scope.user_id,
             role: "owner",
         },
-        SeedMember {
+    ];
+    if let Some(user_id) = collaborator {
+        members.push(SeedMember {
             id: seed_id(branch, "member:team:collaborator"),
             workspace_id: team_id,
-            user_id: collaborator,
+            user_id,
             role: "editor",
-        },
-    ];
+        });
+    }
 
     let versions = vec![SeedVersion {
         id: seed_id(branch, "version:team:release-plan:1"),
@@ -296,7 +323,7 @@ pub fn fixture_plan(scope: &WorkspaceSeedScope) -> (
         id: seed_id(branch, "comment:team:release-plan:1"),
         workspace_id: team_id,
         page_id: plan_id,
-        author_id: collaborator,
+        author_id: collaborator.unwrap_or(scope.user_id),
         content: "Please review the launch checklist before we announce the release.",
     }];
 
@@ -309,10 +336,17 @@ pub fn fixture_plan(scope: &WorkspaceSeedScope) -> (
         content: template_blocks(),
     }];
 
+    // Owners already have edit access. A distinct key permits a later quota
+    // increase without colliding with the owner-only fixture on rerun.
+    let role = if collaborator.is_some() {
+        "editor"
+    } else {
+        "owner"
+    };
     let permissions = vec![SeedPermission {
-        id: seed_id(branch, "permission:team:release-plan:editor"),
+        id: seed_id(branch, &format!("permission:team:release-plan:{role}")),
         page_id: plan_id,
-        role: "editor",
+        role,
         permission: "edit",
     }];
 

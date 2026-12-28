@@ -2,8 +2,7 @@
 
 use super::*;
 use crate::seed::{
-    fixture_plan, SeedComment, SeedMember, SeedPage, SeedPermission, SeedTemplate, SeedVersion,
-    SeedWorkspace, WorkspaceSeedScope,
+    fixture_plan_for_editor, sample_editor, seed_id, SeedPage, SeedWorkspace, WorkspaceSeedScope,
 };
 use diesel::prelude::*;
 use diesel::sql_query;
@@ -138,8 +137,24 @@ pub fn seed_sample_workspace(
     if scope.branch_id.is_nil() || scope.org_id.is_nil() || scope.user_id.is_nil() {
         return Err("workspace fixture requires a concrete sample scope".to_string());
     }
+    // A quota-limited tenant may have only the owner. A missing account or
+    // organization membership is expected, while query errors still surface.
+    let editor = if let Some(user_id) = sample_editor(scope) {
+        sql_query(
+            "SELECT u.id FROM users u JOIN user_organizations m ON m.user_id = u.id \
+             WHERE u.id = $1 AND m.org_id = $2 LIMIT 1",
+        )
+        .bind::<SqlUuid, _>(user_id)
+        .bind::<SqlUuid, _>(scope.org_id)
+        .get_result::<IdRow>(conn)
+        .optional()
+        .map_err(|e| format!("workspace sample editor: {e}"))?
+        .map(|row| row.id)
+    } else {
+        None
+    };
     let (workspaces, pages, members, versions, comments, templates, permissions) =
-        fixture_plan(scope);
+        fixture_plan_for_editor(scope, editor);
     let branch = scope.branch_id;
 
     // Resolve the existing Product Workspace first so the legacy random-id
@@ -156,14 +171,10 @@ pub fn seed_sample_workspace(
         };
         workspace_ids.push(id);
     }
-    let product_id = workspace_ids
-        .first()
-        .copied()
-        .unwrap_or_else(|| workspaces.first().map(|w| w.id).unwrap_or_else(Uuid::new_v4));
-    let team_id = workspace_ids
-        .get(1)
-        .copied()
-        .unwrap_or_else(|| workspaces.get(1).map(|w| w.id).unwrap_or_else(Uuid::new_v4));
+    let [product_id, team_id] = workspace_ids.as_slice() else {
+        return Err("expected Product and Team workspace fixtures".to_string());
+    };
+    let (product_id, team_id) = (*product_id, *team_id);
 
     // Keep Home welcome and upgrade the old empty Roadmap without clobbering edits.
     let mut actual_page_ids: std::collections::HashMap<Uuid, Uuid> =
@@ -201,6 +212,22 @@ pub fn seed_sample_workspace(
         .copied()
         .unwrap_or(pages[3].id);
 
+    let legacy_editor = seed_id(branch, "member:collaborator");
+    if let Some(user_id) = editor {
+        // Only reassign the original editor placeholder. Never transfer a
+        // modified role or overwrite an independently granted membership.
+        sql_query(
+            "UPDATE aiworkspace_members SET user_id = $1 \
+             WHERE id = $2 AND workspace_id = $3 AND user_id = $4 AND role = 'editor' \
+             AND NOT EXISTS (SELECT 1 FROM aiworkspace_members WHERE workspace_id = $3 AND user_id = $1)",
+        )
+        .bind::<SqlUuid, _>(user_id)
+        .bind::<SqlUuid, _>(seed_id(branch, "member:team:collaborator"))
+        .bind::<SqlUuid, _>(team_id)
+        .bind::<SqlUuid, _>(legacy_editor)
+        .execute(conn)
+        .map_err(|e| e.to_string())?;
+    }
     for member in &members {
         let workspace_id = if member.workspace_id == workspaces[0].id {
             product_id
@@ -210,7 +237,7 @@ pub fn seed_sample_workspace(
         sql_query(
             "INSERT INTO aiworkspace_members (id, workspace_id, user_id, role, invited_by, joined_at) \
              VALUES ($1, $2, $3, $4, $5, NOW()) \
-             ON CONFLICT (workspace_id, user_id) DO NOTHING",
+             ON CONFLICT DO NOTHING",
         )
         .bind::<SqlUuid, _>(member.id)
         .bind::<SqlUuid, _>(workspace_id)
@@ -263,13 +290,17 @@ pub fn seed_sample_workspace(
              (id, workspace_id, page_id, block_id, parent_comment_id, author_id, content, resolved, \
               resolved_by, resolved_at, created_at, updated_at) \
              VALUES ($1, $2, $3, NULL, NULL, $4, $5, false, NULL, NULL, NOW(), NOW()) \
-             ON CONFLICT (id) DO NOTHING",
+             ON CONFLICT (id) DO UPDATE SET author_id = EXCLUDED.author_id \
+             WHERE aiworkspace_comments.workspace_id = EXCLUDED.workspace_id \
+               AND aiworkspace_comments.page_id = EXCLUDED.page_id \
+               AND aiworkspace_comments.author_id = $6 AND EXCLUDED.author_id <> $6",
         )
         .bind::<SqlUuid, _>(comment.id)
         .bind::<SqlUuid, _>(workspace_id)
         .bind::<SqlUuid, _>(page_id)
         .bind::<SqlUuid, _>(comment.author_id)
         .bind::<Text, _>(comment.content)
+        .bind::<SqlUuid, _>(legacy_editor)
         .execute(conn)
         .map_err(|e| e.to_string())?;
     }

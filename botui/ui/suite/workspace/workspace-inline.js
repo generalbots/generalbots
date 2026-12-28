@@ -634,7 +634,8 @@
             if (id) {
                 // The form's inline HTMX handler may be disabled by the host.
                 var modal = document.getElementById("workspace-modal");
-                if (modal && e.target === modal.querySelector("form.page-form")) {
+                if (modal && modal.contains(e.target) &&
+                    e.target.matches("form.page-form, button.workspace-template-btn")) {
                     window.closeWorkspaceModal();
                 }
                 openWorkspacePage(id);

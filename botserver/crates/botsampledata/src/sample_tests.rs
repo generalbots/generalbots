@@ -6,6 +6,22 @@ use argon2::password_hash::{PasswordHash, PasswordVerifier};
 use argon2::Argon2;
 
 #[test]
+fn seed_only_skips_optional_accounts_when_seats_are_full() -> Result<(), String> {
+    use botbilling::entitlements::{evaluate_entitlement, EntitlementError, EntitlementResource};
+    let optional = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0011);
+    let decision = evaluate_entitlement("free", EntitlementResource::Users, u64::MAX, 0)
+        .map_err(|error| error.to_string())?;
+    assert!(!decision.allowed);
+    let full = Err(EntitlementError::LimitExceeded(decision));
+    assert!(optional_seat_limit(optional, &full));
+    assert!(!optional_seat_limit(SAMPLE_USER_ID, &full));
+    assert!(!optional_seat_limit(optional, &Ok(())));
+    let database = Err(EntitlementError::Database("fixture failure".into()));
+    assert!(!optional_seat_limit(optional, &database));
+    Ok(())
+}
+
+#[test]
 fn the_scope_ids_are_the_published_constants() {
     let scope = SampleScope::build();
 
