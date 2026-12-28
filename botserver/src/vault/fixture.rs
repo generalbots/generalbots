@@ -178,7 +178,7 @@ fn insert_fixture_event(
          SELECT $1, $2, $3, $4, TRUE, $5, $6 \
          WHERE NOT EXISTS ( \
            SELECT 1 FROM vault_item_events \
-           WHERE org_id = $2 AND metadata ->> 'fixture_key' = $7 \
+           WHERE item_id = $1 AND org_id = $2 AND metadata ->> 'fixture_key' = $7 \
          )",
     )
     .bind::<SqlUuid, _>(item_id)

@@ -304,6 +304,24 @@ pub async fn init_database(
                         } else {
                             info!("botsampledata: Workspace MVP fixture seeded");
                         }
+
+                    }
+
+                    // #4784 — Vault metadata, shares and audit history belong
+                    // to the same deterministic sample tenant. Secret values
+                    // remain in Vault KV and are only written by the explicit
+                    // admin fixture endpoint.
+                    if let Ok(mut conn) = pool.get() {
+                        match crate::vault::fixture::seed_sample_tenant(&mut conn) {
+                            Ok(Some(outcome)) => info!(
+                                "botsampledata: Vault MVP fixture seeded ({} items, {} shares, {} events)",
+                                outcome.items_inserted,
+                                outcome.shares_inserted,
+                                outcome.events_inserted
+                            ),
+                            Ok(None) => warn!("botsampledata: Vault MVP fixture skipped (sample tenant unavailable)"),
+                            Err(e) => warn!("botsampledata: Vault MVP fixture seeding failed: {e}"),
+                        }
                     }
                 } else {
                     info!("botsampledata: DB demo seeding skipped (GB_ALLOW_SAMPLEDATA not set)");
