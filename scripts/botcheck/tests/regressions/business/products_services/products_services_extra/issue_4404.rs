@@ -42,9 +42,10 @@ fn issue_4404_shared_stage_weighting_is_pipeline_scoped() {
     assert!(
         matches(r"pub\(crate\) struct StageCatalog", &preview)
             && matches(r"pub\(crate\) fn load_stage_catalog", &preview)
-            && matches(r"row\.pipeline_id == Some\(id\)", &preview)
-            && matches(r"row\.pipeline_id\.is_none\(\)", &preview),
-        "the stage catalogue resolves pipeline-specific rows then branch-wide rows only"
+            && matches(r"row\.pipeline_id == pipeline", &preview)
+            && matches(r"row\.branch_id == Uuid::nil\(\)", &preview)
+            && matches(r"xrm_pipeline_stages::branch_id\.eq\(Uuid::nil\(\)\)", &preview),
+        "the stage catalogue resolves branch overrides, global pipeline rows and branch-wide rows"
     );
     assert!(
         matches(r"pub\(crate\) fn pipeline_for", &preview)
@@ -58,8 +59,8 @@ fn issue_4404_shared_stage_weighting_is_pipeline_scoped() {
         "the category default pipeline is loaded with branch shadowing"
     );
     assert!(
-        matches(r"catalog\.probability_for\(&stage, pipeline_id\)", &deals)
-            && matches(r"pipeline_id", &deals),
+        matches(r"let target = catalog\.target_for\(&stage, pipeline_id\)\?", &deals)
+            && matches(r"let probability = target\.probability", &deals),
         "the stage move still persists the pipeline-scoped stage probability"
     );
 }
@@ -69,14 +70,12 @@ fn issue_4404_preview_terminal_target_contributes_zero() {
     let preview = source("botserver/crates/botxrm/src/handlers/stage_preview.rs");
 
     assert!(
-        matches(r"weighted_delta: weighted_after - weighted_before", &preview),
+        matches(r"weighted_delta: weights\.after - weights\.before", &preview),
         "the preview still reports the weighted delta from the shared values"
     );
     assert!(
-        matches(
-            r"(?s)if catalog\.is_terminal_for\(&to_stage, pipeline_id\) \{\s*0\.0\s*\} else \{\s*value \* f64::from\(probability_after\) / 100\.0\s*\}",
-            &preview,
-        ),
+        matches(r"target\.terminal_kind\.is_some\(\)", &preview)
+            && matches(r"if target_terminal \{\s*0\.0\s*\} else", &preview),
         "a terminal target has zero open-forecast contribution while keeping probability_after"
     );
     assert!(
@@ -84,7 +83,7 @@ fn issue_4404_preview_terminal_target_contributes_zero() {
         "the before value uses the same open-row rule as the forecast"
     );
     assert!(
-        matches(r"required_fields_for\(&mut conn, branch_id, &to_stage, pipeline_id\)", &preview)
+        matches(r"let required_fields = target\.required_fields", &preview)
             && matches(r"can_move: !same_stage && missing_fields\.is_empty\(\)", &preview),
         "required fields and move eligibility stay read-only and unchanged"
     );
@@ -143,5 +142,21 @@ fn issue_4404_panel_refreshes_forecast_only_after_commit() {
             && matches(r"addEventListener\('xrm:stage-changed'", &board)
             && matches(r"'#xrm-forecast-card'", &board),
         "cancel closes without a refresh while a confirmed commit refreshes the existing forecast"
+    );
+}
+
+#[test]
+fn issue_4404_all_stage_write_paths_share_preview_validation() {
+    let preview = source("botserver/crates/botxrm/src/handlers/stage_preview.rs");
+    let lead_write = source("botserver/crates/botxrm/src/handlers/deals.rs");
+    let lead_update = source("botserver/crates/botxrm/src/handlers/lifecycle.rs");
+    let deal_update = source("botserver/crates/botxrm/src/handlers/deals_mutate.rs");
+
+    assert!(
+        matches(r"catalog\.target_for\(&to_stage, pipeline_id\)\?", &preview)
+            && matches(r"catalog\.target_for\(&stage, pipeline_id\)\?", &lead_write)
+            && matches(r"catalog\.target_for\(stage, pipeline_id\)\?", &lead_update)
+            && matches(r"catalog\.target_for\(stage, pipeline_id\)\?", &deal_update),
+        "preview, lead-stage, lead-edit and deal-edit writes resolve the same stage target"
     );
 }

@@ -470,4 +470,19 @@ mod forecast_tests {
         assert_eq!(buckets[0].open_value, BigDecimal::from(1_000));
         assert_eq!(buckets[0].weighted, BigDecimal::from(200));
     }
+
+    #[test]
+    fn incomplete_forecast_is_unavailable_not_zero() {
+        let mut incomplete = row(70, "proposal");
+        incomplete.currency = None;
+        let rows = vec![row(20, "proposal"), incomplete];
+        let metrics = summarize_forecast(&rows, &|deal| {
+            deal.probability
+                .map(|probability| f64::from(probability) / 100.0)
+        });
+
+        assert_eq!(metrics.open_count, 2);
+        assert_eq!(metrics.forecast, ForecastSum::Unavailable);
+        assert_eq!(metrics.confidence_percent(), None);
+    }
 }
