@@ -83,7 +83,12 @@
         }
       })
       .catch(function (err) {
-        status(t("preview-save-failed", "Save failed: {error}", { error: err.message }), "error");
+        var message = t("preview-save-failed", "Save failed: {error}", { error: err.message });
+        if (source.generation === state.generation && source.path === state.path) {
+          status(message, "error");
+        } else if (window.GBToasts && typeof window.GBToasts.show === "function") {
+          window.GBToasts.show(message, source.name, "error");
+        }
       });
   }
 
