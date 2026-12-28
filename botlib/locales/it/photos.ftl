@@ -182,3 +182,4 @@ photos-editor-unavailable = L’editor foto non è disponibile. Prova ad aggiorn
 photo-editor-crop = Ritaglia
 photo-editor-crop-title = Ritaglia in quadrato
 photo-editor-action-crop = ritaglio quadrato
+photo-editor-decode-failed = This browser could not decode the image pixels.

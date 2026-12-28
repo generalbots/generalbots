@@ -182,3 +182,4 @@ photos-editor-unavailable = The photo editor is unavailable. Try refreshing.
 photo-editor-crop = Crop
 photo-editor-crop-title = Crop to square
 photo-editor-action-crop = square crop
+photo-editor-decode-failed = This browser could not decode the image pixels.

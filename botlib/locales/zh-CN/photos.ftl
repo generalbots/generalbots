@@ -182,3 +182,4 @@ photos-editor-unavailable = 照片编辑器不可用。请尝试刷新。
 photo-editor-crop = 裁剪
 photo-editor-crop-title = 裁剪为正方形
 photo-editor-action-crop = 正方形裁剪
+photo-editor-decode-failed = This browser could not decode the image pixels.

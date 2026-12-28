@@ -182,3 +182,4 @@ photos-editor-unavailable = L’éditeur photo est indisponible. Essayez d’act
 photo-editor-crop = Recadrer
 photo-editor-crop-title = Recadrer en carré
 photo-editor-action-crop = recadrage carré
+photo-editor-decode-failed = This browser could not decode the image pixels.

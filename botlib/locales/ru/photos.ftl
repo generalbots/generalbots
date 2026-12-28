@@ -182,3 +182,4 @@ photos-editor-unavailable = Редактор фото недоступен. По
 photo-editor-crop = Обрезать
 photo-editor-crop-title = Обрезать до квадрата
 photo-editor-action-crop = квадратная обрезка
+photo-editor-decode-failed = This browser could not decode the image pixels.
