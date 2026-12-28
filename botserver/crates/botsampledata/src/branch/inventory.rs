@@ -123,8 +123,8 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "kyc",
         apps: &["kyc"],
-        tables: &["identity_profiles", "identity_kyc_workflows", "identity_kyc_decisions"],
-        planned_rows: 3,
+        tables: &["identity_profiles", "identity_kyc_workflows", "identity_documents", "identity_faces", "identity_kyc_decisions", "identity_signatures", "identity_signed_documents", "identity_certificates"],
+        planned_rows: 16,
     },
     ModuleSpec {
         name: "fraud",
@@ -147,8 +147,8 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "lists",
         apps: &["lists"],
-        tables: &["marketing_lists", "marketing_contacts"],
-        planned_rows: 2,
+        tables: &["marketing_lists", "marketing_contacts", "marketing_list_contacts", "xrm_contacts", "marketing_suppressions"],
+        planned_rows: 13,
     },
     ModuleSpec {
         name: "projects",
@@ -308,9 +308,9 @@ pub const APP_INVENTORY: &[AppPack] = &[
     pack!("hr", "hr", Supported, "sample holiday and attendance rows"),
     pack!("integrations", "integrations", Supported, "disabled sample connector without credentials"),
     pack!("jukebox", "media", Supported, "sample completed audio playlist item"),
-    pack!("kyc", "kyc", Supported, "synthetic KYC profile, workflow and decision; no real evidence"),
+    pack!("kyc", "kyc", Supported, "synthetic profiles, workflows, evidence, decision, signatures and certificate"),
     pack!("learn", "learn", Supported, "sample course, lesson and progress"),
-    pack!("lists", "lists", Supported, "sample marketing list and contact"),
+    pack!("lists", "lists", Supported, "static audience, dynamic segment, five contacts and one opt-out"),
     pack!("mail", "", Blocked, "sample data never sends or queues mail"),
     pack!("meet", "meet", Supported, "sample meeting room and minutes"),
     pack!("memory", "memory", Supported, "sample bot memory row"),

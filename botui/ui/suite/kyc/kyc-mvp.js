@@ -108,6 +108,7 @@
             if (expiry) payload.document_expiry = expiry;
         }
         postJson('/api/kyc/verifications', payload).then(function (result) {
+            if (result.status === 403) return;
             if (!result.ok || !result.data) {
                 feedback(t('kyc-mvp-create-failed', 'Could not create the verification request.'), 'error');
                 return;
@@ -146,6 +147,7 @@
         if (expiry) payload.expiry_date = expiry;
         postJson('/api/kyc/verifications/' + encodeURIComponent(caseId) + '/documents', payload)
             .then(function (result) {
+                if (result.status === 403) return;
                 if (!result.ok || !result.data) {
                     feedback(t('kyc-mvp-document-failed', 'Could not add the document.'), 'error');
                     return;
@@ -183,6 +185,7 @@
             }
             postJson('/api/kyc/verifications/' + encodeURIComponent(caseId) + '/flag', { reason: text })
                 .then(function (result) {
+                    if (result.status === 403) return;
                     if (!result.ok || !result.data) {
                         feedback(t('kyc-mvp-flag-failed', 'Could not flag the case.'), 'error');
                     } else {
@@ -207,6 +210,7 @@
             signer_email: value('kyc-sig-signer-email') || null
         };
         postJson('/api/kyc/signatures', payload).then(function (result) {
+            if (result.status === 403) return;
             if (!result.ok || !result.data) {
                 feedback(t('kyc-mvp-signature-create-failed', 'Could not create the signature request.'), 'error');
                 return;
@@ -231,6 +235,7 @@
             validity_days: parseInt(value('kyc-cert-validity') || '365', 10)
         };
         postJson('/api/kyc/certificates', payload).then(function (result) {
+            if (result.status === 403) return;
             if (!result.ok || !result.data) {
                 feedback(t('kyc-mvp-certificate-failed', 'Could not issue the certificate.'), 'error');
                 return;
@@ -245,6 +250,7 @@
     function verifyCertificate(id) {
         if (!id) return;
         postJson('/api/kyc/certificates/' + encodeURIComponent(id) + '/verify', {}).then(function (result) {
+            if (result.status === 403) return;
             if (!result.ok || !result.data) {
                 feedback(t('kyc-mvp-verify-failed', 'Could not verify the certificate.'), 'error');
                 return;
@@ -264,6 +270,7 @@
         confirmAction(t('kyc-mvp-revoke-confirm',
             'Revoke this certificate? It can no longer be verified as valid.'), function () {
             postJson('/api/kyc/certificates/' + encodeURIComponent(id) + '/revoke', {}).then(function (result) {
+                if (result.status === 403) return;
                 if (!result.ok || !result.data) {
                     feedback(t('kyc-mvp-revoke-failed', 'Could not revoke the certificate.'), 'error');
                 } else {

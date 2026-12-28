@@ -225,6 +225,10 @@ pub(super) fn status(conn: &mut PgConnection, branch_id: Uuid) -> Result<StatusR
 /// registered children had a chance to go.
 fn table_rank(table: &str) -> u8 {
     match table {
+        "identity_signed_documents" | "identity_kyc_decisions" => 0,
+        "identity_signatures" | "identity_kyc_workflows" | "identity_faces" => 1,
+        "identity_documents" => 2,
+        "identity_profiles" => 3,
         "product_prices" | "product_stock" | "product_variations" => 0,
         "billing_invoice_items" | "calendar_events" => 1,
         "dashboard_widgets"

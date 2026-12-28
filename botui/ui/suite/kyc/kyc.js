@@ -9,11 +9,25 @@ var selectedSignDoc=null;
 var kit = window.GBAppKit;
 function gbT(key,fallback){ return typeof window.gbT==='function'?window.gbT(key,fallback):fallback; }
 function escapeHtml(str){ return kit.escapeHtml(str); }
-function showFeedback(msg,type){ return kit.showFeedback('kyc', msg, type); }
-function apiCall(url,options){ return kit.apiCall('kyc', url, options); }
-function apiDetailed(url,options){
-    if(kit && typeof kit.apiCallDetailed==='function') return kit.apiCallDetailed('kyc', url, options);
-    return apiCall(url,options).then(function(data){ return {ok:data!==null,status:data!==null?200:0,data:data}; });
+function showFeedback(msg,type){
+    var host=document.querySelector('.kyc-modal-overlay.visible [data-kyc-feedback]') ||
+        document.querySelector('.kyc-container [data-kyc-feedback]');
+    if(host){
+        host.textContent=msg;
+        if(type==='error') host.scrollIntoView({block:'nearest'});
+    }
+    else kit.showFeedback('kyc', msg, type);
+}
+async function apiCall(url,options){
+    var result=await apiDetailed(url,options);
+    return result.ok ? result.data : null;
+}
+async function apiDetailed(url,options){
+    var result=await kit.apiCallDetailed('kyc', url, options);
+    if(result.status===403){
+        showFeedback(gbT('error-permission-denied',"You don't have permission to perform this action."),'error');
+    }
+    return result;
 }
 
 function resetStateHost(host){ if(host) host.innerHTML=''; }
@@ -391,6 +405,7 @@ async function renewCertificate(){
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({validity_days:parseInt(validity,10)})
     });
+    if(result.status===403) return;
     if(result.ok && result.data){
         hideModal('renew-modal');
         showFeedback(gbT('kyc-mvp-certificate-renewed','Certificate renewed.'),'success');
@@ -401,14 +416,24 @@ async function renewCertificate(){
     }
 }
 
-function showModal(id){ return kit.showModal(id, {className:'visible'}); }
+function showModal(id){
+    var host=document.querySelector('#'+id+' [data-kyc-feedback]');
+    if(host) host.textContent='';
+    return kit.showModal(id, {className:'visible'});
+}
 function hideModal(id){ return kit.hideModal(id, {className:'visible'}); }
 
 function bindDelegated(){
     var root = document.querySelector('[data-gb-app="kyc"]') || document;
     if (root.__kycBound) return;
     root.__kycBound = true;
-    root.addEventListener('click', function(e){
+    root.addEventListener('click', handleClick);
+    if(root!==document){
+        document.querySelectorAll('.kyc-modal-overlay').forEach(function(modal){
+            if(!root.contains(modal)) modal.addEventListener('click', handleClick);
+        });
+    }
+    function handleClick(e){
         var tab = e.target.closest('.kyc-tabs [data-tab]');
         if (tab) { switchTab(tab.getAttribute('data-tab') || 'verifications', tab); return; }
         var btn = e.target.closest('[data-kyc-action]');
@@ -429,7 +454,7 @@ function bindDelegated(){
         else if (action === 'submit-signature') submitSignature();
         else if (action === 'hide-modal') hideModal(btn.getAttribute('data-kyc-modal') || 'renew-modal');
         else if (action === 'renew-cert') renewCertificate();
-    });
+    }
     document.addEventListener('keydown', function(e){
         var tab = e.target.closest('.kyc-tabs [role="tab"]');
         if (!tab) return;
@@ -462,5 +487,6 @@ function init(){
 }
 
 window._kyc={switchTab:switchTab,verifyUser:verifyUser,rejectUser:rejectUser,openSignaturePad:openSignaturePad,clearSignature:clearSignature,undoSignature:undoSignature,cancelSigning:cancelSigning,submitSignature:submitSignature,showRenewModal:showRenewModal,renewCertificate:renewCertificate,showModal:showModal,hideModal:hideModal,loadVerifications:loadVerifications,loadSignatures:loadSignatures,loadCertificates:loadCertificates,renderVerifications:renderVerifications,renderSignatures:renderSignatures,renderCertificates:renderCertificates,loadAll:loadAll,getVerifications:function(){return verifications;},apiCall:apiCall,apiDetailed:apiDetailed,showFeedback:showFeedback};
-init();
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init,{once:true});
+else init();
 })();

@@ -29,6 +29,8 @@ pub fn enable(
             .tables
             .iter()
             .copied()
+            // The KYC fixture creates its certificate table on first use.
+            .filter(|table| module.name != "kyc" || *table != "identity_certificates")
             .filter(|table| !super::store::table_exists(conn, table))
             .collect();
         if !missing.is_empty() {

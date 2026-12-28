@@ -184,8 +184,8 @@
     var sourceKind = result && result.source ? result.source : "unavailable";
     var known = result && result.matched !== null && result.matched !== undefined;
     var isSample = sourceKind === "sample";
-    var isUnavailable = sourceKind === "unavailable" || sourceKind === "denied";
-    source.textContent = ns.previewSourceLabel(result);
+    var isUnavailable = sourceKind === "invalid" || sourceKind === "unavailable" || sourceKind === "denied";
+    source.textContent = sourceKind === "invalid" ? ns.t(result.error.key, result.error.fallback) : ns.previewSourceLabel(result);
     source.className = "gb-segment-source " +
       (isSample ? "is-sample" : isUnavailable ? "is-unavailable" : "is-server");
     count.textContent = known ? String(result.matched) : "—";
@@ -212,7 +212,7 @@
       unavailable: ns.t("segments-preview-source-unavailable", "Preview unavailable — no server response")
     }[sourceKind] || ns.t("segments-preview-empty-server", "No contacts match these conditions.");
     empty.textContent = emptyText;
-    empty.hidden = !isUnavailable && !!(result && result.items && result.items.length);
+    empty.hidden = sourceKind === "invalid" || (!isUnavailable && !!(result && result.items && result.items.length));
     if (note) note.hidden = !isSample;
   };
 
@@ -228,6 +228,13 @@
 
   ns.buildPreview = function () {
     var model = ns.state.model;
+    var error = ns.validate(model)[0];
+    if (error) {
+      ns.cancelPreview();
+      ns.renderPreview({ source: "invalid", error: error, matched: null, items: [] });
+      ns.setStatus("");
+      return;
+    }
     ns.setStatus(ns.t("segments-preview-loading", "Calculating preview…"));
     ns.requestPreview(model, function (result) {
       ns.renderPreview(result);

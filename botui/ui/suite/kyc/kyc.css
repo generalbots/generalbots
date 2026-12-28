@@ -257,3 +257,6 @@
     overflow-wrap: anywhere;
   }
 }
+
+.kyc-modal-overlay { font-family:var(--id-font-sans); color:var(--id-text) }
+[data-kyc-feedback]:not(:empty) { padding:12px 16px; background:var(--id-fill); color:var(--id-ink) }

@@ -20,31 +20,40 @@
   function t(key, fallback, params) { return M.t(key, fallback, params); }
   function esc(value) { return M.esc(value); }
 
-  function parseCsvLine(line) {
-    var cells = [], value = "", quoted = false;
-    for (var i = 0; i < line.length; i += 1) {
-      var ch = line[i];
+  function parseCsv(text) {
+    var csv = String(text || "").replace(/^\uFEFF/, "");
+    var rows = [], cells = [], value = "", quoted = false;
+    var line = 1, start = 1, first = true;
+    for (var i = 0; i <= csv.length; i += 1) {
+      var ch = csv[i];
       if (ch === '"') {
-        if (quoted && line[i + 1] === '"') { value += '"'; i += 1; } else quoted = !quoted;
+        if (quoted && csv[i + 1] === '"') { value += '"'; i += 1; }
+        else quoted = !quoted;
       } else if (ch === "," && !quoted) {
-        cells.push(value.trim()); value = "";
+        cells.push(value.trim());
+        value = "";
+      } else if (ch === "\r" || ch === "\n" || i === csv.length) {
+        if (ch === "\r" && csv[i + 1] === "\n") i += 1;
+        line += 1;
+        if (quoted && i < csv.length) {
+          value += "\n";
+          continue;
+        }
+        if (cells.length || value.trim() || quoted) {
+          cells.push(value.trim());
+          if (quoted || !first || !/^name$/i.test(cells[0]) || !/^email$/i.test(cells[1])) {
+            // An unterminated record must never import a partial address.
+            rows.push({ name: cells[0], email: quoted ? "" : (cells[1] || "").toLowerCase(), line: start });
+          }
+          first = false;
+        }
+        cells = [];
+        value = "";
+        start = line;
       } else {
         value += ch;
       }
     }
-    cells.push(value.trim());
-    return cells;
-  }
-
-  function parseCsv(text) {
-    var lines = String(text || "").split(/\r?\n/).filter(function (line) { return line.trim(); });
-    var rows = [];
-    lines.forEach(function (line, index) {
-      var clean = line.replace(/^\uFEFF/, "");
-      var cols = parseCsvLine(clean);
-      if (index === 0 && /name/i.test(cols[0] || "") && /email/i.test(cols[1] || "")) return;
-      rows.push({ name: cols[0] || "", email: (cols[1] || "").toLowerCase(), line: index + 1 });
-    });
     return rows;
   }
 

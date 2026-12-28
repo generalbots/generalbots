@@ -17,4 +17,12 @@ assert.deepEqual(JSON.parse(JSON.stringify(rows)), [
   { name: 'Lovelace, Ada', email: 'ada@example.test', line: 2 },
   { name: 'Grace "Amazing" Hopper', email: 'grace@example.test', line: 3 },
 ]);
+const multiline = membership.parseCsv(
+  '\nName,Email\r\n"One, ""Two""\r\nThree",A@example.test\r\n\r\nFour,b@example.test\nBad,"c@example.test'
+);
+assert.deepEqual(JSON.parse(JSON.stringify(multiline)), [
+  { name: 'One, "Two"\nThree', email: 'a@example.test', line: 3 },
+  { name: 'Four', email: 'b@example.test', line: 6 },
+  { name: 'Bad', email: '', line: 7 },
+]);
 console.log('issue 4751 lists quoted CSV import offline: PASS');

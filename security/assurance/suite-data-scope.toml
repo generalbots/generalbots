@@ -66,7 +66,11 @@ decided = [
   "handoff/queues-transfers-transcripts",
   "hr/employees-directory",
   "integrations/transfers-mcp-tokens",
+  # KYC uses the active branch for workflows, evidence, decisions, signatures
+  # and certificates. The common sample ledger tracks all 16 synthetic rows.
   "kyc/verifications-signatures-certificates",
+  # The sample branch owns the two audiences, contacts and suppression.
+  # Campaign previews apply the suppression to both audience types.
   "lists/crud-segment-previews",
   "mail/account-list",
   "meet/conversations-trunks-moderation",

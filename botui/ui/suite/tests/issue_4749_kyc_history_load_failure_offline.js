@@ -29,6 +29,12 @@ vm.runInNewContext(source.slice(start, end) + "\nthis.loadHistory = loadHistory;
   assert.match(host.innerHTML, /No decisions recorded/);
   assert.doesNotMatch(host.innerHTML, /Could not load/);
 
+  // GBAppKit resolves failed HTTP calls to null.
+  response = Promise.resolve(null);
+  await context.loadHistory("case-1");
+  assert.match(host.innerHTML, /Could not load decision history/);
+  assert.doesNotMatch(host.innerHTML, /No decisions recorded/);
+
   response = Promise.reject(new Error("offline"));
   await context.loadHistory("case-1");
   assert.match(host.innerHTML, /Could not load decision history/);

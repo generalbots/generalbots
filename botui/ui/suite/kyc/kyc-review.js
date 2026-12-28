@@ -4,11 +4,12 @@
     var M = window.GBKycReviewModel;
     if (!M) return;
     var selectedId = null;
-    var accessAllowed = null;
+    var accessAllowed = false;
+    var currentRole = '';
     var checked = {};
 
-    var DECIDE_ROLES = ['admin', 'owner', 'superadmin', 'compliance', 'reviewer', 'kyc'];
-    var VIEW_ROLES = DECIDE_ROLES.concat(['auditor']);
+    var DECIDE_ROLES = ['admin', 'superadmin'];
+    var VIEW_ROLES = DECIDE_ROLES.concat(['owner', 'compliance', 'reviewer', 'kyc', 'auditor']);
 
     function t(key, fallback, params) {
         var text = fallback;
@@ -25,16 +26,8 @@
             .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    function role() {
-        var session = window.__GB_SESSION__ || {};
-        return String(session.role || '').toLowerCase();
-    }
-
     function allowed(roles) {
-        if (accessAllowed === false) return false;
-        var current = role();
-        if (!current) return accessAllowed === true;
-        return roles.indexOf(current) !== -1;
+        return accessAllowed && roles.indexOf(currentRole) !== -1;
     }
 
     function canDecide() { return allowed(DECIDE_ROLES); }
@@ -205,7 +198,8 @@
         try {
             var data = await window._kyc.apiCall('/api/kyc/verifications/' +
                 encodeURIComponent(id) + '/decisions');
-            var list = Array.isArray(data) ? data : [];
+            if (!Array.isArray(data)) throw new TypeError("Invalid KYC history response");
+            var list = data;
             host.innerHTML = list.length ? list.map(function (entry) {
                 return '<div class="kyc-history-row"><span>' + esc(formatDate(entry.decided_at)) +
                     '</span><span>' + esc(entry.actor_name || entry.actor || '—') + '</span><span>' +
@@ -325,6 +319,7 @@
     }
 
     async function recheckAccess(clearWhenDenied) {
+        var hadEvidenceAccess = canViewEvidence();
         try {
             var response = await fetch('/api/auth', { credentials: 'same-origin' });
             if (!response.ok) {
@@ -332,17 +327,13 @@
             } else {
                 var data = await response.json();
                 var authRole = String((data && data.role) || '').toLowerCase();
-                if (authRole) {
-                    window.__GB_SESSION__ = Object.assign({}, window.__GB_SESSION__ || {},
-                        { role: authRole });
-                }
-                accessAllowed = !!(data && (authRole || data.is_authenticated === true ||
-                    data.status === 'authenticated')) || canDecide();
+                accessAllowed = !!authRole && data.is_authenticated !== false;
+                currentRole = authRole;
             }
         } catch (error) {
             accessAllowed = false;
         }
-        if (!canViewEvidence() && clearWhenDenied) {
+        if (hadEvidenceAccess && !canViewEvidence() && clearWhenDenied && selectedId) {
             selectedId = null;
             checked = {};
             renderDetail(null);
@@ -351,7 +342,7 @@
                     'Access changed. The review detail was cleared.'), 'error');
             }
         }
-        render(allRows());
+        if (allRows().length) render(allRows());
         return accessAllowed;
     }
 

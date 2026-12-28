@@ -49,6 +49,7 @@ pub fn seed(conn: &mut diesel::PgConnection) -> Result<(), String> {
         ("skills", seed_default_skills),
         ("social", seed_social),
         ("marketing", seed_marketing),
+        ("lists", crate::branch::seed_sample_lists),
         ("o365", seed_m365),
         ("drive", seed_drive),
         ("fiscal", seed_fiscal),

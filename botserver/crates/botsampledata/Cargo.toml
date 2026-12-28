@@ -17,6 +17,7 @@ serde_json = { workspace = true }
 sha2 = { workspace = true }
 tokio = { workspace = true, features = ["sync", "time", "rt", "macros", "io-util"] }
 uuid = { workspace = true, features = ["serde", "v4", "v5"] }
+botkyc = { workspace = true }
 botcore = { workspace = true }
 botbilling = { workspace = true }
 botbasic_core = { workspace = true }

@@ -266,10 +266,10 @@ routes = ["/api/jukebox", "/api/jukebox/audio", "/api/jukebox/format"]
 [app.kyc]
 qa_owner = "business"
 qa_decision = "decided"
-qa_fixture = "pending"
+qa_fixture = "authored"
 qa_issue = 4163
-qa_fixture_issue = 4163
-routes = ["/api/kyc", "/api/kyc/certificates", "/api/kyc/signatures"]
+qa_fixture_issue = 4749
+routes = ["/api/kyc/verifications", "/api/kyc/certificates", "/api/kyc/signatures"]
 
 [app.learn]
 qa_owner = "chat-ai"
@@ -282,9 +282,9 @@ routes = ["/api/learn", "/api/learn/ai-assist", "/api/learn/badges"]
 [app.lists]
 qa_owner = "business"
 qa_decision = "mixed"
-qa_fixture = "pending"
+qa_fixture = "authored"
 qa_issue = 4163
-qa_fixture_issue = 4163
+qa_fixture_issue = 4751
 routes = ["/api/xrm/lists"]
 
 [app.mail]

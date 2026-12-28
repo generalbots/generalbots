@@ -1,18 +1,18 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/kyc/kyc.css?v=7">
-<div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
-<div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
+<link rel="stylesheet" href="/suite/kyc/kyc.css?v=8">
+<link rel="stylesheet" href="/suite/css/identity-tokens.css" />
+<script src="/suite/js/gb-modal.js"></script>
 <script src="/suite/js/gb-app-kit.js?v=2"></script>
 <script src="/suite/js/gb-states.js?v=1"></script>
 <script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/kyc/kyc-signature-pad.js?v=1"></script>
 <script src="/suite/kyc/kyc-signature.js?v=1"></script>
-<script src="/suite/kyc/kyc-review-model.js?v=1"></script>
+<script src="/suite/kyc/kyc-review-model.js?v=2"></script>
 <script src="/suite/kyc/kyc-review-nav.js?v=2"></script>
-<script src="/suite/kyc/kyc-review.js?v=5"></script>
-<script src="/suite/kyc/kyc.js?v=4"></script>
-<script src="/suite/kyc/kyc-mvp.js?v=1"></script>
+<script src="/suite/kyc/kyc-review.js?v=6"></script>
+<script src="/suite/kyc/kyc.js?v=5"></script>
+<script src="/suite/kyc/kyc-mvp.js?v=2"></script>
 
 <div class="kyc-container" data-gb-app="kyc">
     <header class="kyc-header">
@@ -28,6 +28,7 @@
             </button>
         </div>
     </header>
+    <div data-kyc-feedback role="status" aria-live="polite"></div>
 
     <div class="kyc-stats">
         <div class="kyc-stat-card"><span class="kyc-stat-label" data-i18n="label-pending">Pending</span><span class="kyc-stat-value yellow" id="kyc-stat-pending">0</span></div>
@@ -132,6 +133,7 @@
             <button type="button" class="kyc-modal-close" data-kyc-action="hide-modal" data-kyc-modal="renew-modal" data-i18n-aria-label="action-close" data-i18n-title="action-close">&times;</button>
         </div>
         <div class="kyc-modal-body">
+            <div data-kyc-feedback role="status" aria-live="polite"></div>
             <div class="kyc-form-group">
                 <label data-i18n="kyc-label-certificate-id" for="renew-cert-id">Certificate ID</label>
                 <input type="text" id="renew-cert-id" readonly>
@@ -160,6 +162,7 @@
             <button type="button" class="kyc-modal-close" data-kyc-action="hide-modal" data-kyc-modal="new-verification-modal" data-i18n-aria-label="action-close" data-i18n-title="action-close">&times;</button>
         </div>
         <form class="kyc-modal-body" id="kyc-new-verification-form">
+            <div data-kyc-feedback role="status" aria-live="polite"></div>
             <div class="kyc-form-group">
                 <label for="kyc-new-legal-name" data-i18n="kyc-mvp-legal-name">Legal name</label>
                 <input type="text" id="kyc-new-legal-name" name="legal_name" required maxlength="200" autocomplete="off">
@@ -213,6 +216,7 @@
             <button type="button" class="kyc-modal-close" data-kyc-action="hide-modal" data-kyc-modal="add-document-modal" data-i18n-aria-label="action-close" data-i18n-title="action-close">&times;</button>
         </div>
         <form class="kyc-modal-body" id="kyc-add-document-form">
+            <div data-kyc-feedback role="status" aria-live="polite"></div>
             <input type="hidden" id="kyc-add-doc-case">
             <div class="kyc-form-group">
                 <label for="kyc-add-doc-type" data-i18n="kyc-mvp-document-type">Document type</label>
@@ -260,6 +264,7 @@
             <button type="button" class="kyc-modal-close" data-kyc-action="hide-modal" data-kyc-modal="new-signature-modal" data-i18n-aria-label="action-close" data-i18n-title="action-close">&times;</button>
         </div>
         <form class="kyc-modal-body" id="kyc-new-signature-form">
+            <div data-kyc-feedback role="status" aria-live="polite"></div>
             <div class="kyc-form-group">
                 <label for="kyc-sig-doc-type" data-i18n="kyc-mvp-document-type">Document type</label>
                 <select id="kyc-sig-doc-type" name="document_type">
@@ -294,6 +299,7 @@
             <button type="button" class="kyc-modal-close" data-kyc-action="hide-modal" data-kyc-modal="new-certificate-modal" data-i18n-aria-label="action-close" data-i18n-title="action-close">&times;</button>
         </div>
         <form class="kyc-modal-body" id="kyc-new-certificate-form">
+            <div data-kyc-feedback role="status" aria-live="polite"></div>
             <div class="kyc-form-group">
                 <label for="kyc-cert-subject" data-i18n="kyc-mvp-subject">Subject</label>
                 <input type="text" id="kyc-cert-subject" name="subject" required maxlength="200" autocomplete="off">

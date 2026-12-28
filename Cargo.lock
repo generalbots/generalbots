@@ -3236,6 +3236,7 @@ dependencies = [
  "botbilling",
  "botcore",
  "botemail",
+ "botkyc",
  "botlib",
  "botproducts",
  "botproject",

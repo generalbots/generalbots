@@ -5,69 +5,18 @@ pub(super) fn seed_kyc(
     scope: &PackScope,
     run: Uuid,
 ) -> Result<usize, String> {
-    let branch = scope.branch_id;
-    let profile_id = row_id(branch, "kyc", "profile");
-    sql_query(
-        "INSERT INTO identity_profiles \
-         (id, bot_id, branch_id, person_id, legal_name, tax_id, nationality, email, risk_score, \
-          kyc_status, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4, 'Sample Profile', '000.000.000-00', 'BR', \
-                 'sample.kyc@example.com', 10, 'pending', NOW(), NOW()) \
-         ON CONFLICT (id) DO NOTHING",
-    )
-    .bind::<SqlUuid, _>(profile_id)
-    .bind::<SqlUuid, _>(scope.bot_id)
-    .bind::<SqlUuid, _>(branch)
-    .bind::<SqlUuid, _>(scope.user_id)
-    .execute(conn)
-    .map_err(|error| format!("kyc profile: {error}"))?;
-    record(conn, run, branch, "kyc", "identity_profiles", profile_id)?;
-
-    let workflow_id = row_id(branch, "kyc", "workflow");
-    sql_query(
-        "INSERT INTO identity_kyc_workflows \
-         (id, bot_id, branch_id, profile_id, workflow_name, current_step, steps_completed, \
-          total_steps, status, started_at) \
-         VALUES ($1, $2, $3, $4, 'Sample Onboarding', 'document_upload', '[]'::jsonb, 3, \
-                 'in_progress', NOW()) \
-         ON CONFLICT (id) DO NOTHING",
-    )
-    .bind::<SqlUuid, _>(workflow_id)
-    .bind::<SqlUuid, _>(scope.bot_id)
-    .bind::<SqlUuid, _>(branch)
-    .bind::<SqlUuid, _>(profile_id)
-    .execute(conn)
-    .map_err(|error| format!("kyc workflow: {error}"))?;
-    record(
-        conn,
-        run,
-        branch,
-        "kyc",
-        "identity_kyc_workflows",
-        workflow_id,
-    )?;
-
-    let decision_id = row_id(branch, "kyc", "decision");
-    sql_query(
-        "INSERT INTO identity_kyc_decisions \
-         (id, case_id, branch_id, actor, from_status, to_status, reason, risk_score, decided_at) \
-         VALUES ($1, $2, $3, 'sample', 'pending', 'in_review', 'Sample review', 10, NOW()) \
-         ON CONFLICT (id) DO NOTHING",
-    )
-    .bind::<SqlUuid, _>(decision_id)
-    .bind::<SqlUuid, _>(workflow_id)
-    .bind::<SqlUuid, _>(branch)
-    .execute(conn)
-    .map_err(|error| format!("kyc decision: {error}"))?;
-    record(
-        conn,
-        run,
-        branch,
-        "kyc",
-        "identity_kyc_decisions",
-        decision_id,
-    )?;
-    Ok(3)
+    let fixture = botkyc::fixture::FixtureScope {
+        org_id: scope.org_id,
+        branch_id: scope.branch_id,
+        bot_id: scope.bot_id,
+        user_id: scope.user_id,
+    };
+    botkyc::fixture::seed(conn, &fixture)?;
+    let rows = fixture.rows();
+    for (table, id) in rows {
+        record(conn, run, scope.branch_id, "kyc", table, id)?;
+    }
+    Ok(rows.len())
 }
 
 pub(super) fn seed_fraud(
