@@ -88,6 +88,27 @@ fn workforce_attendance_time_off_and_onboarding_are_surfaced() {
 }
 
 #[test]
+fn internal_hr_api_is_authorized_without_gating_public_careers() {
+    let routes = read("botserver/crates/bothr/src/routes.rs");
+    require(&routes, "let api = Router::<S>::new()", "internal HR route group");
+    require(
+        &routes,
+        ".route_layer(axum::middleware::from_fn(crate::access::require_hr_access))",
+        "HR authorization middleware",
+    );
+    let api_end = routes
+        .find(".route_layer(axum::middleware::from_fn(crate::access::require_hr_access))")
+        .expect("HR API middleware should be wired");
+    let public_start = routes
+        .find(".route(\"/careers/sitemap.xml\"")
+        .expect("public careers routes should remain mounted");
+    assert!(
+        api_end < public_start,
+        "public careers routes must be outside the internal HR middleware group"
+    );
+}
+
+#[test]
 fn deterministic_fixture_and_localized_catalogs_exist() {
     let fixture = read("botserver/crates/bothr/src/fixture.rs");
     require(&fixture, "pub fn seed_sample_fixture", "fixture entry point");

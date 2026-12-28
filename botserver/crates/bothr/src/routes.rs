@@ -5,7 +5,7 @@ use crate::{employees, handlers};
 use crate::{recruitment_apply, recruitment_public, recruitment_publish};
 
 pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
-    Router::new()
+    let api = Router::<S>::new()
         .route("/api/hr/dashboard", get(crate::dashboard::load))
         .route("/api/hr/employees", get(employees::list_employees).post(employees::create_employee))
         .route("/api/hr/employees/:id", get(employees::employee_details).put(employees::update_employee))
@@ -21,20 +21,6 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route(
             "/api/hr/recruitment/:id/applications/:application_id/stage",
             post(crate::recruitment_stage::update_application_stage),
-        )
-        .route("/careers/sitemap.xml", get(recruitment_public::sitemap_all))
-        .route("/careers/:organization", get(recruitment_public::list_public_vacancies))
-        .route(
-            "/careers/:organization/sitemap.xml",
-            get(recruitment_public::sitemap_org),
-        )
-        .route(
-            "/careers/:organization/:vacancy",
-            get(recruitment_public::show_public_vacancy),
-        )
-        .route(
-            "/careers/:organization/:vacancy/apply",
-            post(recruitment_apply::apply_public_vacancy),
         )
         .route("/api/hr/attendance", get(handlers::list_attendance))
         .route("/api/hr/performance", get(handlers::list_performance))
@@ -66,4 +52,24 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route("/api/hr/training", get(handlers::list_training).post(handlers::add_course))
         .route("/api/hr/review-cycles", get(handlers::list_review_cycles).post(handlers::start_review_cycle))
         .route("/api/hr/reports", get(handlers::list_reports))
+        .route_layer(axum::middleware::from_fn(crate::access::require_hr_access));
+
+    Router::new()
+        .merge(api)
+        // Career pages and applications are intentionally public; only the
+        // internal HR API above needs the HR authorization middleware.
+        .route("/careers/sitemap.xml", get(recruitment_public::sitemap_all))
+        .route("/careers/:organization", get(recruitment_public::list_public_vacancies))
+        .route(
+            "/careers/:organization/sitemap.xml",
+            get(recruitment_public::sitemap_org),
+        )
+        .route(
+            "/careers/:organization/:vacancy",
+            get(recruitment_public::show_public_vacancy),
+        )
+        .route(
+            "/careers/:organization/:vacancy/apply",
+            post(recruitment_apply::apply_public_vacancy),
+        )
 }
