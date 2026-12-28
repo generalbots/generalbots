@@ -67,10 +67,11 @@ pub async fn new_objective_form(
 
     let owner_options: String = users_list
         .iter()
-        .map(|(id, name)| {
+        .map(|row| {
             format!(
                 r#"<option value="{id}">{name}</option>"#,
-                name = html_escape(name)
+                id = row.id,
+                name = html_escape(&row.username)
             )
         })
         .collect();

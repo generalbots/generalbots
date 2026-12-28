@@ -29,6 +29,10 @@ impl DecimalInput {
     pub fn as_str(&self) -> &str {
         &self.raw
     }
+
+    pub fn from_decimal(value: &BigDecimal) -> Self {
+        Self { raw: value.to_string() }
+    }
 }
 
 impl<'de> Deserialize<'de> for DecimalInput {

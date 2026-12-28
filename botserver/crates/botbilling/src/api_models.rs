@@ -274,6 +274,30 @@ pub struct CreateQuoteRequest {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct UpdateQuoteRequest {
+    #[serde(default)]
+    pub action: Option<String>,
+    pub customer_name: Option<String>,
+    pub customer_email: Option<String>,
+    pub customer_address: Option<String>,
+    pub customer_id: Option<Uuid>,
+    pub issue_date: Option<String>,
+    pub valid_until: Option<String>,
+    pub tax_rate: Option<DecimalInput>,
+    pub discount_percent: Option<DecimalInput>,
+    pub currency: Option<String>,
+    pub notes: Option<String>,
+    pub terms: Option<String>,
+    pub items: Option<Vec<InvoiceItemRequest>>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct QuoteConversionResponse {
+    pub quote: BillingQuote,
+    pub invoice: BillingInvoice,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct ListQuery {
     pub search: Option<String>,
     pub status: Option<String>,
