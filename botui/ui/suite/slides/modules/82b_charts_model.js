@@ -2,6 +2,7 @@
 (function (window) {
   var C = (window.GBSlidesCharts = window.GBSlidesCharts || {});
   var E = (C.editor = C.editor || {});
+  var U = C.ui;
   var S = C.style;
 
   // #4188 — imported chart elements live in the deck model as chart_data. The
