@@ -600,7 +600,12 @@ fn apply_project_item(
         .iter()
         .find(|initiative| initiative.item_key == key)
     else {
-        return Ok((item.stable_id, false));
+        // Never turn a missing source proposal into a successful publication
+        // item. A retry must keep this item resumable and must not let a
+        // dependent task link to a project id that was never persisted.
+        return Err(GoalsError::NotFound(format!(
+            "initiative_not_found:{key}"
+        )));
     };
     if initiative.existing_project_id.is_some()
         || matches!(initiative.kind.as_str(), "reuse_existing" | "extend_existing")

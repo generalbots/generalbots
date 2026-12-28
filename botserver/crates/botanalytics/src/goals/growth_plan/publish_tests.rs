@@ -206,3 +206,14 @@ fn publish_source_contract_orders_scope_before_approval_and_uses_new_consent() {
     assert!(handlers.contains("rejector_without_department_scope"));
     assert!(handlers.contains("canceller_without_department_scope"));
 }
+
+#[test]
+fn missing_project_source_stays_failed_for_a_safe_retry() {
+    let publish = include_str!("publish.rs");
+    assert!(publish.contains("initiative_not_found:{key}"));
+    assert!(publish.contains("return Err(GoalsError::NotFound(format!("));
+    assert!(
+        !publish.contains("return Ok((item.stable_id, false));"),
+        "a project without its source initiative must not be reported as created"
+    );
+}
