@@ -104,7 +104,9 @@ async function downloadFile(path, bucket) {
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            // Keep the object URL alive briefly so browser download handling
+            // can consume it after the click has returned.
+            setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
             showNotification(driveT("drive-downloaded-name", "Downloaded {name}", { name: fileName }), "success");
         }
     } catch (err) {
