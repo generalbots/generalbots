@@ -1,6 +1,7 @@
 //! Offline fixture and scope checks for the Products MVP fixture (#4769).
 
 use super::*;
+use crate::fixtures::{sample_catalog_fixture, scoped_id, scoped_sample_catalog};
 use std::collections::HashSet;
 
 #[test]
