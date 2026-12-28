@@ -212,6 +212,8 @@
     }
 
     function resetEditor() {
+        // A workspace switch or trash action supersedes any page still opening.
+        pageRequestSeq += 1;
         currentPageId = null;
         currentBlocks = [];
         var title = document.getElementById("page-title");
@@ -221,6 +223,9 @@
         }
         renderBlocks([]);
         setActivePage(null);
+        setEditorBusy(false);
+        setWorkspaceHomeVisible(true);
+        status("");
         var results = document.getElementById("search-results");
         if (results) results.innerHTML = "";
         var input = document.getElementById("workspace-search-input");
