@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import time
+import urllib.request
 from urllib.parse import urlsplit
 
 from websockets.sync.client import connect
@@ -19,21 +20,58 @@ def target(profile, expected):
     while time.monotonic() < deadline:
         try:
             port = int((profile / "DevToolsActivePort").read_text().splitlines()[0])
-            client = http.client.HTTPConnection("localhost", port, timeout=3)
-            try:
-                client.request("GET", "/json/list")
-                pages = [t for t in json.load(client.getresponse()) if t["type"] == "page"]
-            finally:
-                client.close()
-            if len(pages) == 1 and pages[0]["url"].split("?", 1)[0].split("#", 1)[0] == expected:
-                url = urlsplit(pages[0]["webSocketDebuggerUrl"])
-                if url.port != port or not re.fullmatch(r"/devtools/page/[a-fA-F0-9]+", url.path):
-                    raise SystemExit("Unexpected browser debugging endpoint")
-                return f"ws://localhost:{port}{url.path}"
+            version = json.load(urllib.request.urlopen(f"http://localhost:{port}/json/version"))
+            browser_url = urlsplit(version["webSocketDebuggerUrl"])
+            if browser_url.port != port or browser_url.path != "/devtools/browser":
+                raise SystemExit("Unexpected browser debugging endpoint")
+            return f"ws://localhost:{port}{browser_url.path}", expected
         except (OSError, IndexError, ValueError, http.client.HTTPException):
             pass
         time.sleep(0.25)
     raise SystemExit(f"{profile.name}: expected a single local tab at {expected}")
+
+
+class CdpSession:
+    def __init__(self, browser, session_id):
+        self.browser = browser
+        self.session_id = session_id
+
+    def send(self, message):
+        payload = json.loads(message)
+        payload["sessionId"] = self.session_id
+        self.browser.send(json.dumps(payload))
+
+    def recv(self, timeout=None):
+        while True:
+            message = json.loads(self.browser.recv(timeout=timeout))
+            if message.get("sessionId") == self.session_id:
+                return json.dumps(message)
+
+
+def attach(browser, page_url):
+    browser.send(json.dumps({
+        "id": 1,
+        "method": "Target.createTarget",
+        "params": {"url": page_url},
+    }))
+    while True:
+        message = json.loads(browser.recv(timeout=30))
+        if message.get("id") == 1:
+            if "error" in message:
+                raise SystemExit("Unable to create the Obscura page")
+            target_id = message["result"]["targetId"]
+            break
+    browser.send(json.dumps({
+        "id": 2,
+        "method": "Target.attachToTarget",
+        "params": {"targetId": target_id, "flatten": True},
+    }))
+    while True:
+        message = json.loads(browser.recv(timeout=30))
+        if message.get("id") == 2:
+            if "error" in message:
+                raise SystemExit("Unable to attach to the Obscura page")
+            return CdpSession(browser, message["result"]["sessionId"])
 
 
 def call(ws, method, **params):
@@ -41,7 +79,7 @@ def call(ws, method, **params):
     while True:
         message = json.loads(ws.recv(timeout=45))
         if message.get("id") == 1:
-            if "error" in message or "exceptionDetails" in message["result"]:
+            if "error" in message or message.get("result", {}).get("exceptionDetails"):
                 raise SystemExit(f"Browser action failed in {method}")
             return message["result"]
 
@@ -130,13 +168,18 @@ def verify(ws, profile):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("profile", type=Path)
-    parser.add_argument("action", choices=["login", "desktop", "verify", "reload"])
+    parser.add_argument("action", choices=["open", "login", "desktop", "verify", "reload"])
     args = parser.parse_args()
     if args.profile.name not in ("alice", "bob"):
         raise SystemExit("Invalid local fixture name")
-    url = ORIGIN + "/health" if args.action in ("login", "desktop") else DESKTOP
-    with connect(target(args.profile, url), proxy=None, open_timeout=6) as ws:
-        if args.action == "login":
+    url = "about:blank" if args.action == "open" else ORIGIN + "/health" if args.action in ("login", "desktop") else DESKTOP
+    browser_url, page_url = target(args.profile, url)
+    with connect(browser_url, proxy=None, open_timeout=6) as browser:
+        ws = attach(browser, page_url)
+        if args.action == "open":
+            call(ws, "Page.navigate", url=ORIGIN + "/health")
+            print(f"{args.profile.name}: opening local health page")
+        elif args.action == "login":
             login(ws, args.profile)
         elif args.action == "desktop":
             call(ws, "Page.navigate", url=DESKTOP)

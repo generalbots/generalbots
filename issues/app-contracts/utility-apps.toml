@@ -82,7 +82,7 @@ test = "photos.js"
 smoke = "available"
 smoke_evidence = "webtest-apps/photos.js"
 journey = "available"
-journey_evidence = "offline photos fixture"
+journey_evidence = "issue_4763_photos_fixture_offline.js; server + client fixture contract"
 
 [app.translation]
 test = "translation.js"

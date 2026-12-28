@@ -55,14 +55,14 @@ origin; do not switch to `/api/auth/login` or hardcode another tenant.
 ### Local Alice and Bob sessions
 
 Use this on a private Linux development machine with the rootless stack
-running Lightpanda, Python 3 with `websockets>=15`, and the
+running Obscura, Python 3 with `websockets>=15`, and the
 Rust toolchain from `./DEV-DEPENDENCIES.sh --user`. The launcher uses the
 suite on localhost port 3000 and the local directory on port 8300. Set
 `BOTSERVER_STACK_PATH` for a non-default stack.
 
 | Explicit command | Result |
 | --- | --- |
-| `./scripts/local-uat.sh --check` | Start two isolated Lightpanda browser sessions, sign in, verify both desktop identities after reload and exit. A failure returns a nonzero status. |
+| `./scripts/local-uat.sh --check` | Start two isolated Obscura browser sessions, sign in, verify both desktop identities after reload and exit. A failure returns a nonzero status. |
 | `./scripts/local-uat.sh --cdp` | Run the same checks and keep both browsers open. The last two endpoint lines identify Alice and Bob. Stop the launcher with Ctrl+C after testing. |
 | `./scripts/local-uat.sh --status` | Show the active browser endpoints for this checkout without signing in. |
 | `./scripts/local-uat.sh --stop` | Close the local CDP sessions created by this launcher. The stack, accounts and saved files remain available. |
@@ -112,11 +112,11 @@ evidence when the deployed commit is ready.
   backend/API changes wait for the normal deploy. Never bypass a red guard or
   hand-sync a stale UI tree while CI is red.
 
-### 2. Reuse Lightpanda processes and the Python CDP driver on this machine
+### 2. Reuse Obscura processes and the Python CDP driver on this machine
 
-- Keep **one dedicated Lightpanda process per simultaneous user** and reuse
+- Keep **one dedicated Obscura process per simultaneous user** and reuse
   each process with its Python CDP driver across scenarios. For an Alice/Bob
-  test, run exactly two isolated Lightpanda processes and one authenticated
+  test, run exactly two isolated Obscura processes and one authenticated
   page per process; never share a browser profile, cookie jar, or debugging
   endpoint between identities.
 - Use a **tab pool** (maximum 4 tabs, one per active issue). Recycle a finished
@@ -133,7 +133,7 @@ evidence when the deployed commit is ready.
 #### Browser persistence and tool recovery
 
 - Treat each existing browser session as a shared UAT resource. Keep the
-  currently running Lightpanda processes and the Alice/Bob sessions open
+  currently running Obscura processes and the Alice/Bob sessions open
   between actions and issue checks; do not stop, replace, or relaunch them
   just because a tool call or UI bridge failed.
 - Reuse the existing CDP endpoint and pages first. Check the endpoint and
@@ -141,12 +141,12 @@ evidence when the deployed commit is ready.
   allowed only when an active issue has no reusable page and the tab pool limit
   is still respected.
 - If the desktop/UI automation bridge is unavailable, record the exact bridge
-  error, preserve the running browser and Lightpanda processes, and continue
+  error, preserve the running browser and Obscura processes, and continue
   with the supported Python-over-CDP helper or other non-destructive checks.
   Do not claim browser PASS from an offline-only check, and do not close the
   UAT session merely to recover a tool.
 - Only `./scripts/local-uat.sh --stop` or an explicit operator request may
-  close the UAT browser sessions. Never close either Lightpanda process as
+  close the UAT browser sessions. Never close either Obscura process as
   part of routine cleanup or tool recovery.
 
 ### 3. Parallelism without collisions
@@ -168,7 +168,7 @@ evidence when the deployed commit is ready.
 ### 4. Progressive evidence and closure
 
 - Every browser run records: `/api/product` commit prefix, the reused
-  Lightpanda process, a compact `criterion | observed | PASS/FAIL` table, JSON evidence
+  Obscura process, a compact `criterion | observed | PASS/FAIL` table, JSON evidence
   under the run directory, screenshot paths, and real artifact validation
   (ZIP/OOXML package inspection and LibreOffice substitution when native
   Microsoft Office is unavailable).
@@ -224,6 +224,7 @@ would need shared route registration in `botserver/src/main_module/routes/`
 | **Email / Mail** | `PackLayer::Blocked` for outbound rows; sample mailbox fixture attaches only to sample-org users (`botsampledata/email.rs`, `email_fixture.rs`, `email_objects.rs`): deterministic UUIDv5 messages/folders/labels/draft/rule/signature, no SMTP/IMAP send; local sends are recorded locally with explicit no-external-send state. | `botui/ui/suite/tests/issue_3680_mail_narrow_offline.js`, `issue_4620_mail_followup_handoff_offline.js`, `issue_4634_taskbar_mail_chat_search_offline.js`; `botsampledata/src/email_fixture.rs` tests (including per-user fixture IDs); `botemail` crate tests. | `email.ftl`, `ui-productivity.ftl` (mail keys), `errors.ftl` (`mail-ui-*`/model/attachment keys all ten locales). | `botbook/src/07-user-interface/apps/mail.md` (Sample mailbox fixture) | Day 4: compose/send/reply/forward/attachments/folders/search between Alice and Bob on a live stack (requires configured transport for real delivery or documented local delivery state). |
 | **Calendar** | Common-pack `calendar` module (`branch/seed.rs:seed_calendar` + `branch/common/extras.rs:calendar`) seeds calendar, two private events, room resource and attendee with branch-bound UUIDv5 IDs and `ON CONFLICT`; invitations/RSVP rows persist through `calendar_event_attendees` (`botcalendar/src/invitations.rs`). | `botui/ui/suite/tests/issue_4656_contact_calendar_events_scope_offline.js`, `issue_4620_mail_followup_handoff_offline.js`; `botcalendar` tests (`tests.rs`, `invitations.rs`, `imip*_tests.rs`, `scope.rs`, `free_slots_tests.rs`); branch fixture tests. | `ui-productivity.ftl` (calendar keys; `calendar-tasks.ftl` in es/pt-BR), `errors.ftl` calendar errors (all ten locales). | `botbook/src/07-user-interface/apps/calendar.md` | Day 5: create event, invite Bob, accept/decline, edit/delete, timezone/recurrence; no cross-user leakage. |
 | **Meet** | Common-pack `meet` module (`branch/common/platform.rs:seed_meet`) seeds room `SAMPLE-ROOM`, published minutes and open action with branch-bound UUIDv5 IDs and `ON CONFLICT`; meeting rooms are branch-scoped `meeting_rooms`. No live call is started by the fixture. | `botui/ui/suite/tests/issue_4620_mail_followup_handoff_offline.js`; `botmeet` tests (`secret_resolution_tests.rs`, signaling/room/store/webinar suites); branch fixture tests. | `meet.ftl`, `minutes.ftl`, `webinar.ftl`, `errors.ftl` (all ten locales). | `botbook/src/07-user-interface/apps/meet.md` | Day 6: Alice creates room, Bob joins from second browser, media controls, participant list, in-meeting chat, end session; live WebRTC/TURN requires two real browser sessions. |
+| **Photos** | Sample fixture owns three deterministic 64×64 PNG objects plus `drive_files` rows under the sample user's user-scoped bucket; the album membership fixture is browser-local and idempotent. The editor keeps crop/adjust/save-copy/wallpaper explicit and never changes the source until the user confirms. | `issue_4763_photos_fixture_offline.js`, `issue_4763_photos_editor_bridge_offline.js`, `issue_4763_photos_editor_crop_offline.js`, `issue_4763_photos_decode_state_offline.js`, existing `issue_4763_*offline.js`; `botsampledata` Photos fixture tests. | `photos.ftl` fixture/editor keys in all ten locales. | `botbook/src/07-user-interface/apps/photos.md` | Day 7: Alice browses the three Drive photos, opens lightbox, selects all three, saves/reopens an album, edits crop/adjustment, saves a copy, and explicitly applies that copy as wallpaper. Bob uses an isolated Obscura process; no album or private object crosses users. Obscura image decoding must be recorded as a limitation if it reports zero natural dimensions. |
 
 ### Offline check commands (no browser, no server)
 
@@ -1784,7 +1785,7 @@ close #3060 until both identities have observed every criterion.
 ## Mobile verification matrix (#2421)
 
 A mobile claim is PASS only with browser evidence from all five viewports below.
-`scripts/check_viewports.py` opens one new tab per row against the running Lightpanda
+`scripts/check_viewports.py` opens one new tab per row against the running Obscura
 CDP endpoint and prints one compact JSON line per viewport (`inner_width`,
 `inner_height`, `scroll_width`, `horizontal_overflow`, `screenshot`). It never
 navigates or closes another tab; the five screenshot files stay under

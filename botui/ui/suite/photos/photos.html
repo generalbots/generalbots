@@ -5,6 +5,7 @@
     <title>Photos</title>
     <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/photos/photos.css?v=4" />
+<link rel="stylesheet" href="/suite/photos/photos-editor.css?v=3" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
 </head>
 <body>
@@ -98,23 +99,70 @@
                     </select>
                 </label>
                 <button type="button" class="photos-retry" id="photosLbApply" data-i18n="photos-wallpaper-set">Set as background</button>
+                <button type="button" class="photos-retry" id="photosLbEdit" data-i18n="photos-lb-edit">Edit photo</button>
                 <button type="button" class="photos-retry" id="photosLbUndo" data-i18n="action-undo" hidden>Undo</button>
                 <button type="button" class="photos-retry" id="photosChatOpen" data-i18n="photos-chat-ask">Help me choose the best fit</button>
             </div>
             <p class="photos-lb-status" id="photosLbStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+        </div>
+        <div class="photos-editor-overlay" id="photosEditorOverlay" role="dialog" aria-modal="true" aria-hidden="true" hidden>
+            <div class="photos-editor-card">
+                <div class="photos-editor-head">
+                    <strong data-i18n="photos-lb-edit">Edit photo</strong>
+                    <button type="button" class="photos-lb-close" id="photosEditorClose" data-i18n-aria-label="action-close" data-i18n-title="action-close">×</button>
+                </div>
+                <div id="window-body-photos-inline-editor" class="photos-editor-body" data-gb-file-scope="user">
+                    <div class="gb-app photo-editor" data-gb-app="photo-editor" id="photoEditorInlineRoot">
+                        <div class="pe-toolbar">
+                            <span class="pe-filename" id="peFileName" data-i18n="photo-editor-image-label">image</span>
+                            <span class="pe-spacer"></span>
+                            <button type="button" class="pe-btn" id="peRotateBtn" data-i18n="photo-editor-rotate">Rotate</button>
+                            <button type="button" class="pe-btn" id="peFlipHBtn" data-i18n="photo-editor-flip-h">Flip H</button>
+                            <button type="button" class="pe-btn" id="peFlipVBtn" data-i18n="photo-editor-flip-v">Flip V</button>
+                            <button type="button" class="pe-btn" id="peCropBtn" data-i18n="photo-editor-crop">Crop</button>
+                            <button type="button" class="pe-btn" id="peResetBtn" data-i18n="photo-editor-reset">Reset</button>
+                            <button type="button" class="pe-btn pe-history-btn" id="peUndoBtn" data-i18n="photo-editor-undo" disabled>Undo</button>
+                            <button type="button" class="pe-btn pe-history-btn" id="peRedoBtn" data-i18n="photo-editor-redo" disabled>Redo</button>
+                            <button type="button" class="pe-btn" id="peCompareBtn" data-i18n="photo-editor-compare" aria-pressed="false">Compare</button>
+                            <span class="pe-sep"></span>
+                            <button type="button" class="pe-btn pe-primary" id="peSaveBtn" data-i18n="photo-editor-save">Save</button>
+                            <button type="button" class="pe-btn" id="peSaveAsBtn" data-i18n="photo-editor-save-as">Save As…</button>
+                        </div>
+                        <div class="pe-adjust">
+                            <label><span data-i18n="photo-editor-brightness">Brightness</span> <input type="range" id="peBrightness" min="0" max="200" value="100" /> <span id="peBrightnessVal">100</span>%</label>
+                            <label><span data-i18n="photo-editor-contrast">Contrast</span> <input type="range" id="peContrast" min="0" max="200" value="100" /> <span id="peContrastVal">100</span>%</label>
+                            <label><span data-i18n="photo-editor-saturation">Saturation</span> <input type="range" id="peSaturation" min="0" max="200" value="100" /> <span id="peSaturationVal">100</span>%</label>
+                            <label><span data-i18n="photo-editor-blur">Blur</span> <input type="range" id="peBlur" min="0" max="10" value="0" step="0.5" /> <span id="peBlurVal">0</span>px</label>
+                            <label><span data-i18n="photo-editor-grayscale">Grayscale</span> <input type="checkbox" id="peGrayscale" /></label>
+                            <label><span data-i18n="photo-editor-sepia">Sepia</span> <input type="checkbox" id="peSepia" /></label>
+                            <label><span data-i18n="photo-editor-invert">Invert</span> <input type="checkbox" id="peInvert" /></label>
+                        </div>
+                        <div class="pe-canvas-wrap" id="peCanvasWrap"><div class="pe-loading" id="peLoading">Loading image…</div><canvas id="peCanvas"></canvas></div>
+                        <div class="pe-statusbar"><span id="peStatus" role="status" aria-live="polite">Ready</span><span class="pe-spacer"></span><span id="peMeta"></span></div>
+                    </div>
+                </div>
+                <div class="photos-editor-footer">
+                    <button type="button" class="photos-retry" id="photosEditorWallpaper" data-i18n="photos-editor-wallpaper" disabled>Set saved image as background</button>
+                    <p class="photos-editor-status" id="photosEditorStatus" role="status" aria-live="polite"></p>
+                </div>
+            </div>
         </div>
         <div class="photos-chat-host" id="photosChat"></div>
     </div>
     <script src="/suite/photos/photos-session.js?v=1"></script>
     <script src="/suite/photos/modules/01_wallpapers.js?v=5"></script>
     <script src="/suite/photos/modules/09_media_store.js?v=3"></script>
+    <script src="/suite/photos/modules/04_editor_history.js?v=2"></script>
+    <script src="/suite/photos/photos-editor.js?v=3"></script>
     <script src="/suite/photos/modules/02_lightbox.js?v=6"></script>
     <script src="/suite/photos/modules/03_email.js?v=1"></script>
     <script src="/suite/photos/modules/05_selection.js?v=1"></script>
     <script src="/suite/photos/modules/06_albums.js?v=2"></script>
     <script src="/suite/photos/modules/07_gallery_selection.js?v=2"></script>
     <script src="/suite/photos/modules/08_album_panel.js?v=2"></script>
+    <script src="/suite/photos/modules/10_sample_fixture.js?v=1"></script>
     <script src="/suite/photos/photos.js?v=9"></script>
+    <script src="/suite/photos/modules/10_editor_bridge.js?v=1"></script>
     <script src="/suite/js/entity-chat.js"></script>
     <script src="/suite/photos/photos-chat.js?v=1"></script>
 </body>

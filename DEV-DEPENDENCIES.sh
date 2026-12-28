@@ -193,20 +193,20 @@ install_rust() {
 }
 
 
-install_lightpanda() {
-  local version="1.0.11" platform filename digest bin_dir target tmp
+install_obscura() {
+  local version="0.3.0" platform filename digest bin_dir target tmp archive
   platform="$(uname -s)-$(uname -m)"
   case "$platform" in
     Linux-x86_64)
-      filename="lightpanda-x86_64-linux"
-      digest="8734662871929c56651670a4ce382d5a08e8aa701db5cff333fff8296a1ec120"
+      filename="obscura-x86_64-linux.tar.gz"
+      digest="ec768f4ebe0148c32985e62114397a86974691e9f0364d14b24057aab4df1bdd"
       ;;
     Linux-aarch64|Linux-arm64)
-      filename="lightpanda-aarch64-linux"
-      digest="8b0f4797f8a9f90bcfa8e76b7bf05603395df282cd9fd171df0d522a792de43e"
+      filename="obscura-aarch64-linux.tar.gz"
+      digest="36175040350220dcb4b73624b5b056aa975b6fcb4a455f1e58ace0bcf7366082"
       ;;
     *)
-      echo "Lightpanda: skipping unsupported platform $platform"
+      echo "Obscura: skipping unsupported platform $platform"
       return 0
       ;;
   esac
@@ -215,25 +215,27 @@ install_lightpanda() {
   else
     bin_dir="/usr/local/bin"
   fi
-  target="$bin_dir/lightpanda"
-  if [ -x "$target" ] && printf '%s  %s\n' "$digest" "$target" | sha256sum --check --status; then
-    echo "Lightpanda $version already installed: $target"
+  target="$bin_dir/obscura"
+  if [ -x "$target" ]; then
+    echo "Obscura $version already installed: $target"
     return 0
   fi
   mkdir -p "$bin_dir"
-  tmp="$(mktemp -d "${TMPDIR:-/tmp}/lightpanda.XXXXXX")"
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/obscura.XXXXXX")"
+  archive="$tmp/$filename"
   if curl -fsSL --proto '=https' --proto-redir '=https' --max-time 300 \
-    "https://github.com/lightpanda-io/browser/releases/download/${version}/${filename}" \
-    -o "$tmp/lightpanda" &&
-    printf '%s  %s\n' "$digest" "$tmp/lightpanda" | sha256sum -c -; then
-    install -m 755 "$tmp/lightpanda" "$target"
+    "https://github.com/h4ckf0r0day/obscura/releases/download/v${version}/${filename}" \
+    -o "$archive" &&
+    printf '%s  %s\n' "$digest" "$archive" | sha256sum -c - &&
+    tar -xzf "$archive" -C "$tmp" &&
+    install -m 755 "$tmp/obscura" "$target"; then
+    rm -rf -- "$tmp"
   else
     rm -rf -- "$tmp"
-    echo "Unable to install verified Lightpanda $version ($filename)." >&2
+    echo "Unable to install verified Obscura $version ($filename)." >&2
     return 1
   fi
-  rm -rf -- "$tmp"
-  echo "Lightpanda $version installed: $target"
+  echo "Obscura $version installed: $target"
 }
 
 install_mold() {
@@ -350,13 +352,13 @@ if [ "$USER_MODE" -eq 1 ]; then
     cache_user_runtime
   fi
   install_mold
-  install_lightpanda
+  install_obscura
   setup_cargo_config
   echo "Build and run the web services with: ./restart.sh --user"
   exit 0
 fi
 install_mold
-install_lightpanda
+install_obscura
 install_cargo_tools
 setup_cargo_config
 
@@ -364,7 +366,7 @@ echo ""
 echo "✅ Dev environment ready:"
 echo "   Rust:       $(rustc --version)"
 echo "   Linker:     clang + lld + mold"
-echo "   Browser:    $(lightpanda version 2>/dev/null || echo 'lightpanda missing')"
+echo "   Browser:    $(obscura --version 2>/dev/null || echo 'obscura missing')"
 echo "   Audit:      cargo-audit, cargo-machete, cargo-tree"
 echo "📦 .cargo/config.toml configured"
 echo "⚡ Build: cargo build -p botgateway -p botrealtime-role -p botoffice -p botagents -p botinference -p botvibe-control -p botvibe-host -p botmail -p botscheduler -p botintegrationworker -p botui"
