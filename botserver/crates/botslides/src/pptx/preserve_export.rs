@@ -113,6 +113,8 @@ pub fn export_pptx_with_original(
                         patch,
                         refused: true,
                         in_place: false,
+                        retryable: false,
+                        source_failure: None,
                     });
                 }
             };
