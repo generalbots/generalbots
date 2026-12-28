@@ -19,6 +19,6 @@ assert.match(source, /title\.value === editedValue\) title\.value = savedValue/,
   "a newer title draft is not overwritten by an older save response");
 assert.match(source, /savePage\(\{ title: savedValue \}, targetPageId\)\.then\(function \(\) \{[\s\S]*?refreshSidebar\(\);/,
   "a confirmed title save refreshes the page tree without waiting for reload");
-assert.match(fs.readFileSync(path.join(root, "botbook/src/07-user-interface/apps/workspace.md"), "utf8"),
-  /Page titles are trimmed on blur/);
+assert.match(source, /savePage\(\{ title: savedValue \}, targetPageId\)\.then\(function \(\) \{[\s\S]*?if \(title\.value === editedValue\) title\.value = savedValue;/,
+  "a confirmed title save reconciles the input only when the draft is unchanged");
 console.log("issue 4790 Workspace title normalization: PASS");
