@@ -403,6 +403,9 @@ billing-invoice-save-failed = Could not save the invoice
 billing-invoice-operation-conflict = This invoice was already saved with different values. Reopen the form to edit it.
 billing-invoice-saved-sending = Invoice saved. Sending...
 billing-invoice-saved-send-failed = Invoice saved as {number}, but it could not be sent. Use Create & Send to retry without saving another invoice.
+billing-quote-required = Select an account and add at least one line item.
+billing-quote-saving = Saving quote...
+billing-quote-save-failed = Could not save the quote
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 analytics-tab-product = Product

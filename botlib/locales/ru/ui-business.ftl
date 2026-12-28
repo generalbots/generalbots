@@ -403,6 +403,9 @@ billing-invoice-save-failed = Не удалось сохранить счёт
 billing-invoice-operation-conflict = Этот счёт уже был сохранён с другими значениями. Откройте форму заново, чтобы изменить его.
 billing-invoice-saved-sending = Счёт сохранён. Отправка...
 billing-invoice-saved-send-failed = Счёт сохранён как {number}, но его не удалось отправить. Нажмите «Создать и отправить», чтобы повторить отправку без создания нового счёта.
+billing-quote-required = Выберите аккаунт и добавьте хотя бы одну позицию.
+billing-quote-saving = Сохранение предложения...
+billing-quote-save-failed = Не удалось сохранить предложение
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 analytics-tab-product = Продукт

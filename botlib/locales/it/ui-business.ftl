@@ -403,6 +403,9 @@ billing-invoice-save-failed = Impossibile salvare la fattura
 billing-invoice-operation-conflict = Questa fattura è già stata salvata con valori diversi. Riapri il modulo per modificarla.
 billing-invoice-saved-sending = Fattura salvata. Invio in corso...
 billing-invoice-saved-send-failed = La fattura è stata salvata come {number}, ma non è stato possibile inviarla. Usa Crea e invia per riprovare senza salvare un'altra fattura.
+billing-quote-required = Seleziona un account e aggiungi almeno una voce.
+billing-quote-saving = Salvataggio del preventivo...
+billing-quote-save-failed = Impossibile salvare il preventivo
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 analytics-tab-product = Prodotto

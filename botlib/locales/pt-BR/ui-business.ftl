@@ -403,6 +403,9 @@ billing-invoice-save-failed = Não foi possível salvar a fatura
 billing-invoice-operation-conflict = Esta fatura já foi salva com valores diferentes. Reabra o formulário para editá-la.
 billing-invoice-saved-sending = Fatura salva. Enviando...
 billing-invoice-saved-send-failed = Fatura salva como {number}, mas não pôde ser enviada. Use Criar e Enviar para tentar novamente sem salvar outra fatura.
+billing-quote-required = Selecione uma conta e adicione pelo menos um item.
+billing-quote-saving = Salvando a cotação...
+billing-quote-save-failed = Não foi possível salvar a cotação
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 analytics-tab-product = Produto

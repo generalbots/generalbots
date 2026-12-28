@@ -396,6 +396,9 @@ billing-invoice-save-failed = Rechnung konnte nicht gespeichert werden
 billing-invoice-operation-conflict = Diese Rechnung wurde bereits mit anderen Werten gespeichert. Öffnen Sie das Formular erneut, um sie zu bearbeiten.
 billing-invoice-saved-sending = Rechnung gespeichert. Wird gesendet...
 billing-invoice-saved-send-failed = Die Rechnung wurde als {number} gespeichert, konnte aber nicht gesendet werden. Verwenden Sie Create & Send, um erneut zu senden, ohne eine weitere Rechnung zu speichern.
+billing-quote-required = Wählen Sie ein Konto aus und fügen Sie mindestens eine Position hinzu.
+billing-quote-saving = Angebot wird gespeichert...
+billing-quote-save-failed = Angebot konnte nicht gespeichert werden
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 analytics-tab-product = Produkt

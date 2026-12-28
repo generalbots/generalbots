@@ -1,5 +1,5 @@
 <!-- Quote Form - Billing Partial -->
-<form class="invoice-form" hx-post="/api/billing/quotes" hx-target="#quotes-table-body" hx-swap="innerHTML" hx-on:htmx:after-request="if(event.detail.elt===this && event.detail.successful) closeBillingModal()">
+<form id="quote-form" class="invoice-form">
     <div class="invoice-form-header">
         <h2 class="invoice-form-title" data-i18n="billing-new-quote">New Quote</h2>
         <button type="button" class="form-close" onclick="closeBillingModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
@@ -150,6 +150,8 @@
         <textarea id="quote-notes" name="notes" class="form-textarea" rows="2" placeholder="Additional notes for the customer..." data-i18n-placeholder="billing-notes-placeholder"></textarea>
     </div>
 
+    <div id="quote-form-status" class="form-status" role="status" aria-live="polite" aria-atomic="true"></div>
+
     <div class="form-actions">
         <button type="button" class="form-btn secondary" onclick="closeBillingModal()" data-i18n="common-cancel">Cancel</button>
         <button type="submit" name="action" value="draft" class="form-btn secondary" data-i18n="billing-save-draft">Save as Draft</button>
@@ -196,6 +198,29 @@
     function refreshAllLineTotalLabels() {
         if (typeof document.querySelectorAll !== 'function') return;
         document.querySelectorAll('#quote-line-items .line-item-total').forEach(refreshLineTotalLabel);
+    }
+
+    function setFormStatus(message, isError) {
+        const status = document.getElementById('quote-form-status');
+        if (!status) return;
+        status.textContent = message || '';
+        status.classList.toggle('error', Boolean(isError));
+    }
+
+    function collectLineItems(form) {
+        const items = [];
+        form.querySelectorAll('.line-item').forEach(function(item) {
+            const description = item.querySelector('input[name*="description"]').value.trim();
+            const quantity = Number(item.querySelector('input[name*="quantity"]').value);
+            const unitPrice = Number(item.querySelector('input[name*="unit_price"]').value);
+            if (!description) return;
+            items.push({
+                description: description,
+                quantity: Number.isFinite(quantity) ? quantity : 0,
+                unit_price: Number.isFinite(unitPrice) ? unitPrice : 0
+            });
+        });
+        return items;
     }
 
     function focusLineItem(row) {
@@ -315,6 +340,79 @@
             { selector: 'input[name="quote_date"]' },
             { selector: 'input[name="valid_until"]', days: 30 }
         ]);
+    }
+
+    const quoteForm = document.getElementById('quote-form');
+    if (quoteForm) {
+        let submitting = false;
+        const submitButtons = quoteForm.querySelectorAll('button[type="submit"]');
+
+        function setSubmitting(value) {
+            submitting = value;
+            submitButtons.forEach(function(button) { button.disabled = value; });
+            quoteForm.setAttribute('aria-busy', value ? 'true' : 'false');
+        }
+
+        function refreshQuoteListAndClose() {
+            closeBillingModal();
+            if (window.htmx) {
+                htmx.ajax('GET', '/api/ui/billing/quotes', {
+                    target: '#quotes-table-body',
+                    swap: 'innerHTML'
+                });
+            }
+        }
+
+        quoteForm.addEventListener('submit', function(event) {
+            event.preventDefault();
+            if (submitting) return;
+
+            const account = document.getElementById('quote-account-id');
+            const selected = account && account.value ? account.options[account.selectedIndex] : null;
+            const items = collectLineItems(quoteForm);
+            if (!account || !account.value || !items.length) {
+                setFormStatus(t('billing-quote-required', 'Select an account and add at least one line item.'), true);
+                return;
+            }
+
+            const discountType = document.getElementById('quote-discount-type').value;
+            const discountValue = Number(document.getElementById('quote-discount-value').value);
+            const payload = {
+                customer_id: account.value,
+                customer_name: selected ? selected.textContent.trim() : null,
+                issue_date: document.getElementById('quote-date').value || null,
+                valid_until: document.getElementById('quote-valid-until').value || null,
+                currency: document.getElementById('quote-currency').value,
+                discount_percent: discountType === 'percent' && Number.isFinite(discountValue) ? discountValue : null,
+                terms: document.getElementById('quote-terms').value || null,
+                notes: document.getElementById('quote-notes').value || null,
+                items: items
+            };
+
+            setSubmitting(true);
+            setFormStatus(t('billing-quote-saving', 'Saving quote...'), false);
+            fetch('/api/billing/quotes', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+                .then(function(response) {
+                    if (!response.ok) {
+                        const error = new Error('HTTP ' + response.status);
+                        error.status = response.status;
+                        throw error;
+                    }
+                    return response.json();
+                })
+                .then(function() {
+                    setSubmitting(false);
+                    refreshQuoteListAndClose();
+                })
+                .catch(function(error) {
+                    setSubmitting(false);
+                    setFormStatus(t('billing-quote-save-failed', 'Could not save the quote') + (error && error.message ? ': ' + error.message : ''), true);
+                });
+        });
     }
 })();
 </script>

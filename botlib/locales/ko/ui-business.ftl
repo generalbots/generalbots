@@ -396,6 +396,9 @@ billing-invoice-save-failed = 청구서를 저장하지 못했습니다
 billing-invoice-operation-conflict = 이 청구서는 다른 값으로 이미 저장되었습니다. 수정하려면 양식을 다시 여세요.
 billing-invoice-saved-sending = 청구서가 저장되었습니다. 전송 중...
 billing-invoice-saved-send-failed = 청구서가 {number}(으)로 저장되었지만 전송하지 못했습니다. 새 청구서를 저장하지 않고 다시 보내려면 만들기 및 전송을 사용하세요.
+billing-quote-required = 계정을 선택하고 항목을 하나 이상 추가하세요.
+billing-quote-saving = 견적을 저장하는 중...
+billing-quote-save-failed = 견적을 저장하지 못했습니다
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 analytics-tab-product = 제품

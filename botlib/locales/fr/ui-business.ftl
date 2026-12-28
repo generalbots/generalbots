@@ -396,6 +396,9 @@ billing-invoice-save-failed = Impossible d'enregistrer la facture
 billing-invoice-operation-conflict = Cette facture a déjà été enregistrée avec des valeurs différentes. Rouvrez le formulaire pour la modifier.
 billing-invoice-saved-sending = Facture enregistrée. Envoi...
 billing-invoice-saved-send-failed = La facture a été enregistrée sous {number}, mais elle n'a pas pu être envoyée. Utilisez Create & Send pour réessayer sans enregistrer une autre facture.
+billing-quote-required = Sélectionnez un compte et ajoutez au moins une ligne.
+billing-quote-saving = Enregistrement du devis...
+billing-quote-save-failed = Impossible d’enregistrer le devis
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 analytics-tab-product = Produit

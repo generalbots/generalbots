@@ -403,6 +403,9 @@ billing-invoice-save-failed = No se pudo guardar la factura
 billing-invoice-operation-conflict = Esta factura ya se guardó con valores diferentes. Reabre el formulario para editarla.
 billing-invoice-saved-sending = Factura guardada. Enviando...
 billing-invoice-saved-send-failed = La factura se guardó como {number}, pero no se pudo enviar. Usa Crear y Enviar para reintentar sin guardar otra factura.
+billing-quote-required = Selecciona una cuenta y añade al menos una línea.
+billing-quote-saving = Guardando la cotización...
+billing-quote-save-failed = No se pudo guardar la cotización
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 analytics-tab-product = Producto

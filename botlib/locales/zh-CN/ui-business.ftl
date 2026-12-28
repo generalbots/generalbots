@@ -396,6 +396,9 @@ billing-invoice-save-failed = 无法保存发票
 billing-invoice-operation-conflict = 此发票已使用不同的值保存。请重新打开表单进行编辑。
 billing-invoice-saved-sending = 发票已保存，正在发送...
 billing-invoice-saved-send-failed = 发票已保存为 {number}，但无法发送。请使用“创建并发送”重试，无需再次保存发票。
+billing-quote-required = 请选择一个账户并至少添加一个项目。
+billing-quote-saving = 正在保存报价…
+billing-quote-save-failed = 无法保存报价
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 analytics-tab-product = 产品

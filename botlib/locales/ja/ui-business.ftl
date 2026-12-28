@@ -396,6 +396,9 @@ billing-invoice-save-failed = 請求書を保存できませんでした
 billing-invoice-operation-conflict = この請求書は異なる内容ですでに保存されています。編集するにはフォームを開き直してください。
 billing-invoice-saved-sending = 請求書を保存しました。送信中...
 billing-invoice-saved-send-failed = 請求書は {number} として保存されましたが、送信できませんでした。新しい請求書を保存せずに再送するには「作成して送信」を使用してください。
+billing-quote-required = アカウントを選択し、明細を1つ以上追加してください。
+billing-quote-saving = 見積もりを保存しています...
+billing-quote-save-failed = 見積もりを保存できませんでした
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 analytics-tab-product = プロダクト
