@@ -30,7 +30,7 @@ GROUP BY endpoint_class, status_class;
 ### Deploy
 
 The [srv1 workflow](https://github.com/generalbots/generalbots/blob/main/.github/workflows/srv1-bot-deploy.yml)
-runs on eligible changes to `dev2`. The manual workflow also supports a
+runs on eligible changes to `ci-fast`. The manual workflow also supports a
 build-only run with **Deploy after building** cleared. Confirm that the
 deployment job completed for the intended commit. A static UI update can
 leave the server process running.

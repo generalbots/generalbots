@@ -1,11 +1,11 @@
 # Suite data scope inventory
 
 Source review for [#3664](https://github.com/generalbots/generalbots/issues/3664)
-in the `dev2` worktree, starting at `af662714390ca98c2dd178a6d546d5821c0916f3`.
+in the `ci-fast` worktree, starting at `af662714390ca98c2dd178a6d546d5821c0916f3`.
 App IDs join
 to the [#3655 role matrix](https://github.com/generalbots/generalbots/issues/3655).
 This continuation reviewed base revision `702941789287496ba8a268c16bb2ecfa27f69c05`.
-The latest source pass reviewed `origin/dev2` at `30c687e6eb449f3b3423f2dddb87bc9aab2c66a5`,
+The latest source pass reviewed `origin/ci-fast` at `30c687e6eb449f3b3423f2dddb87bc9aab2c66a5`,
 which includes the Vision branch checks from `f2158e60095629e9af7948ee1ded096a25395b77`.
 The classified rows below were rechecked on `fd34395c1a` for the offline #3664 lane.
 Roles decide which operations a caller may perform. Data scope decides which

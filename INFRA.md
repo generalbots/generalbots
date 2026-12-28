@@ -539,7 +539,7 @@ GitHub Actions owns the pipeline:
   tests, botbook) and `.github/workflows/server.yml` (builds the 13-binary
   bundle per role, verifies it, boot-smokes it with disposable PostgreSQL/Redis).
 - **Deploy to srv1:** `.github/workflows/srv1-bot-deploy.yml` triggers on push
-  to `dev2` and manual dispatch. It runs guards, builds the tested server bundle
+  to `ci-fast` and manual dispatch. It runs guards, builds the tested server bundle
   (or packages static UI-only changes), then SSHes to the host, pushes the
   archive into the `bot` container and runs `scripts/install-server-bundle.sh`.
   The installer backs up the previous binaries, UI tree and systemd drop-ins,

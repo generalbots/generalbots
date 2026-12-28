@@ -17,11 +17,11 @@ name: srv1 bot deploy (fast)
 # Nothing here contains credentials. Manual build-only runs are available with
 # workflow_dispatch and the `deploy` input unchecked.
 #
-# WHY BRANCH `dev2`
+# WHY BRANCH `ci-fast`
 #   This is the fast production lane. `ci.yml` (main), `windows-testbuild.yml`
 #   (main), `desktop-os-hardening.yml` (main), `gbgov-*` and `release.yml`
-#   (tags) do not watch `dev2`, so pushing here starts ONLY this workflow.
-#   Keep `dev2` as a deploy branch: merge/cherry-pick code into it when you
+#   (tags) do not watch `ci-fast`, so pushing here starts ONLY this workflow.
+#   Keep `ci-fast` as a deploy branch: merge/cherry-pick code into it when you
 #   want srv1 updated. Scheduled workflows (ci nightly, security, etc.) still
 #   fire on their cron independently of this push.
 
@@ -29,7 +29,7 @@ run-name: "srv1 bot deploy ${{ github.ref_name }} ${{ github.sha }}"
 
 on:
   push:
-    branches: [dev2]
+    branches: [ci-fast]
     paths-ignore:
       - "docs/**"
   workflow_dispatch:

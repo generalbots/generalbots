@@ -11,9 +11,9 @@ losing each other's work?**
   are part of the phrase).
 - **Part II — collaboration UAT** (Docs, Sheet, Slides, Canvas, Plan, Tasks,
   Notes, notifications, desktop standalone, peer network, accessibility). Part II
-  covers **only behaviour implemented on `dev2`**; every vertical cites the
+  covers **only behaviour implemented on `ci-fast`**; every vertical cites the
   modules that make it real. Features with no implementation are listed in
-  [II.9 Out of scope](#ii9-out-of-scope--no-implementation-on-dev2) and must not
+  [II.9 Out of scope](#ii9-out-of-scope--no-implementation-on-ci-fast) and must not
   be filed as failures.
 - Each step ends in an explicit **OK** condition. A step is `PASS` only when the
   condition is observed; anything else is a failure with evidence.
@@ -1082,9 +1082,9 @@ Same as SHEET-01 in English; **OK** the column headers are English and the chart
 # Part II — Collaboration UAT (multi-user)
 
 **Scope rule.** This part is an acceptance script, not a wish list. Every
-scenario exercises code that exists on `dev2`; the modules that implement the
+scenario exercises code that exists on `ci-fast`; the modules that implement the
 behaviour are cited under each vertical. Behaviour the product does not
-implement is listed in [II.9 Out of scope](#ii9-out-of-scope--no-implementation-on-dev2)
+implement is listed in [II.9 Out of scope](#ii9-out-of-scope--no-implementation-on-ci-fast)
 and is **not** a test — do not open a UAT issue asking for it.
 
 **Lab setup (per run).**
@@ -1666,7 +1666,7 @@ cover its close control; share fields and buttons remain reachable; name tags
 stay inside the viewport; touch targets are at least 44 px; the document/table
 still scrolls while the panel is open.
 
-## II.9 Out of scope — no implementation on dev2
+## II.9 Out of scope — no implementation on ci-fast
 
 These items come from the audit brief but have **no implementation** in the
 codebase. They are not acceptance criteria and must not be filed as UAT

@@ -14,7 +14,7 @@ name: Security pages and advisories
 
 on:
   push:
-    branches: ["main", "dev2"]
+    branches: ["main", "ci-fast"]
     paths:
       - "security/pages/**"
       - "security/incidents/**"
@@ -25,7 +25,7 @@ on:
       - "scripts/botcheck/Cargo.lock"
       - ".github/workflows/security-pages.yml"
   pull_request:
-    branches: ["main", "dev2"]
+    branches: ["main", "ci-fast"]
     paths:
       - "security/pages/**"
       - "security/incidents/**"

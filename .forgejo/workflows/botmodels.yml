@@ -6,7 +6,7 @@ name: BotModels offline CPU tests
 
 on:
   push:
-    branches: [dev2, main]
+    branches: [ci-fast, main]
   pull_request:
     branches: [main]
   workflow_dispatch:
