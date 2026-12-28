@@ -15,6 +15,10 @@ const seed = read("botserver/crates/botattendant/src/sample/seed.rs");
 const data = read("botserver/crates/botattendant/src/sample/data.rs");
 const fixture = read("botserver/crates/botattendant/src/handlers/fixture.rs");
 const routes = read("botserver/crates/botattendant/src/routes.rs");
+const sampleHandlers = read("botserver/crates/botattendant/src/sample/mod.rs");
+const queueHandlers = read("botserver/crates/botattendant/src/handlers/queues.rs");
+const sessionsQueue = read("botserver/crates/botattendant/src/handlers/sessions_queue.rs");
+const agents = read("botserver/crates/botattendant/src/handlers/agents.rs");
 const sessions = read("botserver/crates/botattendant/src/handlers/sessions.rs");
 const sessionActions = read("botserver/crates/botattendant/src/handlers/session_actions.rs");
 const queues = read("botserver/crates/botattendant/src/handlers/queues.rs");
@@ -41,6 +45,15 @@ check(data.includes("waiting-billing") && data.includes("active-billing")
     "sample data covers queue, two agents and waiting/active/ended sessions");
 check(fixture.includes("require_admin") && fixture.includes("seed_fixture_for_branch"),
     "explicit fixture endpoint is admin gated and branch scoped");
+check(sampleHandlers.includes("every insert is deterministic and")
+    && sampleHandlers.includes("seed_fixture_for_branch(conn, SAMPLE_BRANCH_ID, bot_id, org_id)"),
+    "lazy sample reads repair a partial fixture instead of trusting one marker row");
+check(!sampleHandlers.includes("if already_seeded > 0"),
+    "lazy sample seeding does not short-circuit after a partial insert");
+check(queueHandlers.includes("ensure_sample_for_branch(&mut conn, branch_id);")
+    && sessionsQueue.includes("ensure_sample_for_branch(&mut conn, branch_id);")
+    && agents.includes("ensure_sample_for_branch(&mut conn, branch_id);"),
+    "queue, claim and stats reads materialize the complete sample surface");
 check(routes.includes("/api/attendant/join") && routes.includes("/api/attendant/claim-next")
     && routes.includes("/api/attendant/sessions/:id/tags")
     && routes.includes("/api/attendant/sessions/:id/end")

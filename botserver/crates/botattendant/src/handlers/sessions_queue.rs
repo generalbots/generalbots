@@ -220,6 +220,7 @@ pub async fn claim_next(
     };
     let mut conn = db_conn!(config);
     let branch_id = resolve_branch(&config, &headers, &mut conn);
+    ensure_sample_for_branch(&mut conn, branch_id);
     let now = Utc::now();
 
     let claimed = conn

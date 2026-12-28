@@ -77,6 +77,7 @@ pub async fn get_queue(
 ) -> Result<Json<QueueWithStats>, (StatusCode, String)> {
     let mut conn = db_conn!(config);
     let branch_id = resolve_branch(&config, &headers, &mut conn);
+    ensure_sample_for_branch(&mut conn, branch_id);
 
     let queue: AttendantQueue = attendant_queues::table
         .filter(attendant_queues::id.eq(id))
