@@ -37,6 +37,5 @@ manifest. `mpp14-nested.mpp` is decoder-authored synthetic coverage;
 authored by Microsoft Project 16.0.20326.20144. Future fixture edits require a
 reviewed replacement in this directory and updated manifest hashes.
 
-The fixture directory is an immutable checked-in release input: there is no
-Node.js/npm fixture generator, and no `build_fixtures.js` is used to create
-release artifacts.
+The fixture directory is an immutable checked-in release input: there is no Node.js/npm fixture generator;
+release artifacts are reviewed files, not generated during the build.
