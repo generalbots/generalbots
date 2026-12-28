@@ -6,7 +6,7 @@
    completely separate from active folders and never mixes archived rows into
    active listings. */
 (function () {
-    var archiveState = { data: null };
+    var archiveState = { data: null, requestId: 0 };
 
     function archiveParams() {
         var params = new URLSearchParams();
@@ -77,6 +77,7 @@
     }
 
     async function loadArchiveBucketTab() {
+        var requestId = ++archiveState.requestId;
         var content = document.getElementById("drive-content") || document.getElementById("file-grid");
         if (!content) return;
         content.setAttribute("aria-busy", "true");
@@ -86,9 +87,11 @@
             "</p></div>";
         try {
             var data = await apiRequest("/archive/list?" + archiveParams().toString());
+            if (requestId !== archiveState.requestId) return;
             archiveState.data = data;
             renderArchiveList(data);
         } catch (err) {
+            if (requestId !== archiveState.requestId) return;
             content.removeAttribute("aria-busy");
             content.innerHTML = '<div class="empty-state" role="alert"><h3>' +
                 escapeHtml(archiveT("drive-gbarchive-error", "Could not load the archive.")) +
