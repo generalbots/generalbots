@@ -81,6 +81,7 @@ pub(super) fn seed_attendant(
     )?;
 
     let handoff_id = row_id(branch, "attendant", "handoff");
+    let session_id = row_id(branch, "attendant", "handoff-session");
     sql_query(
         "INSERT INTO handoff_queue \
          (id, bot_id, branch_id, session_id, user_id, topic, reason, priority, status, metadata, \
@@ -92,11 +93,27 @@ pub(super) fn seed_attendant(
     .bind::<SqlUuid, _>(handoff_id)
     .bind::<SqlUuid, _>(scope.bot_id)
     .bind::<SqlUuid, _>(branch)
-    .bind::<SqlUuid, _>(row_id(branch, "attendant", "handoff-session"))
+    .bind::<SqlUuid, _>(session_id)
     .bind::<SqlUuid, _>(scope.user_id)
     .execute(conn)
     .map_err(|error| format!("handoff queue: {error}"))?;
     record(conn, run, branch, "attendant", "handoff_queue", handoff_id)?;
+
+    // The module transaction also repairs previously seeded queues. Bind the
+    // expected IDs so an edited queue cannot redirect the sample ledger.
+    sql_query(
+        "SELECT set_config('gb.handoff_branch', $1::uuid::text, true), \
+                set_config('gb.handoff_queue', $2::uuid::text, true), \
+                set_config('gb.handoff_session', $3::uuid::text, true)",
+    )
+    .bind::<SqlUuid, _>(branch)
+    .bind::<SqlUuid, _>(handoff_id)
+    .bind::<SqlUuid, _>(session_id)
+    .execute(conn)
+    .map_err(|error| format!("handoff scope: {error}"))?;
+    sql_query(include_str!("handoff_session.sql"))
+        .execute(conn)
+        .map_err(|error| format!("handoff session: {error}"))?;
 
     let event_id = row_id(branch, "attendant", "handoff-event");
     sql_query(
@@ -110,7 +127,7 @@ pub(super) fn seed_attendant(
     .execute(conn)
     .map_err(|error| format!("handoff event: {error}"))?;
     record(conn, run, branch, "attendant", "handoff_events", event_id)?;
-    Ok(3)
+    Ok(4)
 }
 
 pub(super) fn seed_projects(

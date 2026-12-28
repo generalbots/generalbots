@@ -168,7 +168,7 @@ pub async fn list_csat(
         channel: Option<String>,
     }
     let rows: Vec<Row> = diesel::sql_query(
-        "SELECT r.id, r.session_id, r.rating, r.comment, r.submitted_at, \
+        "SELECT r.id, r.session_id, r.rating::integer AS rating, r.comment, r.submitted_at, \
                 t.customer, t.agent, t.channel \
          FROM conversation_ratings r \
          LEFT JOIN handoff_transcripts t ON t.session_id = r.session_id AND t.branch_id = r.branch_id \

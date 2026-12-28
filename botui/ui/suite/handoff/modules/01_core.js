@@ -5,7 +5,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("handoff");
 
 function t(key, fallback, params) {
     if (typeof window.gbT === 'function') return window.gbT(key, fallback, params || {});
-    return fallback;
+    return fallback.replace(/\{(\w+)\}/g, (token, name) => params?.[name] ?? token);
 }
 
 Object.assign(app, {
@@ -54,6 +54,10 @@ Object.assign(app, {
         const options = Object.assign({ credentials: 'same-origin' }, opts || {});
         const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
         if (this.authToken()) headers.Authorization = 'Bearer ' + this.authToken();
+        if (path.startsWith('/api/handoff/') && !/^(GET|HEAD|OPTIONS)$/i.test(options.method || 'GET')) {
+            const csrf = (document.cookie || '').match(/(?:^|;\s*)csrf_token=([^;]+)/);
+            if (csrf) headers['X-CSRF-Token'] = decodeURIComponent(csrf[1]);
+        }
         options.headers = headers;
         const res = await fetch(path, options);
         if (res.status === 401) {

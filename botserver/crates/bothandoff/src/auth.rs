@@ -11,13 +11,13 @@ use uuid::Uuid;
 
 use crate::db;
 
-use botsecurity_core::tenant::{branch_from_claims, email_from_claims};
+use botsecurity_core::tenant;
 
 /// The account a handoff request acts for.
 #[derive(Debug, Clone)]
 pub struct Actor {
     pub branch_id: Uuid,
-    /// Verified e-mail claim. The console creates an agent from it when the
+    /// Verified session email. The console creates an agent from it when the
     /// workspace has none yet, so there is no separate seat provisioning step.
     pub email: Option<String>,
     /// `sub` claim when it is a UUID (Zitadel ids are not always UUIDs).
@@ -40,22 +40,37 @@ impl Actor {
 
 /// Resolves the caller or answers 401 with an explicit, actionable message.
 pub fn require_actor(headers: &HeaderMap) -> Result<Actor, (StatusCode, String)> {
-    let email = email_from_claims(headers);
-    let branch = branch_from_claims(headers).or_else(|| {
-        let email = email.as_deref()?;
-        let pool = db::pool().ok()?;
-        let mut conn = pool.get().ok()?;
-        botsecurity_core::tenant::branch_from_user_binding(&mut conn, email)
-    });
+    let email = tenant::email_from_request(headers);
+    let branch = if let Some(id) = tenant::branch_from_claims(headers) {
+        Some(id)
+    } else {
+        let has_org = tenant::org_from_request(headers).is_some();
+        if has_org || email.is_some() {
+            let mut conn = db::pool()?.get().map_err(|_| {
+                (StatusCode::SERVICE_UNAVAILABLE, "workspace unavailable".to_string())
+            })?;
+            // An organization with no active branch must never fall through
+            // to a different default membership.
+            if has_org {
+                tenant::branch_from_request(headers, &mut conn)
+            } else {
+                email.as_deref().and_then(|mail| {
+                    tenant::branch_from_user_binding(&mut conn, mail)
+                })
+            }
+        } else {
+            None
+        }
+    };
 
-    let Some(branch_id) = branch else {
+    let Some(branch_id) = branch.filter(|id| !id.is_nil()) else {
         return Err((
             StatusCode::UNAUTHORIZED,
             "authentication required: sign in to the workspace to open Handoff".to_string(),
         ));
     };
 
-    let user_id = botsecurity_core::tenant::user_id_from_claims(headers)
+    let user_id = tenant::user_id_from_request(headers)
         .and_then(|sub| Uuid::parse_str(&sub).ok());
 
     Ok(Actor {
@@ -119,6 +134,12 @@ pub fn require_admin(headers: &HeaderMap) -> Result<(), (StatusCode, String)> {
 #[cfg(test)]
 mod tests {
     use super::roles_are_admin;
+
+    #[test]
+    fn missing_session_is_unauthorized_without_opening_a_workspace() {
+        let result = super::require_actor(&super::HeaderMap::new());
+        assert!(matches!(result, Err((super::StatusCode::UNAUTHORIZED, _))));
+    }
 
     #[test]
     fn exact_admin_role_names_pass_and_near_misses_fail() {

@@ -105,8 +105,8 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "attendant",
         apps: &["attendant", "handoff"],
-        tables: &["attendant_queues", "handoff_queue", "handoff_events"],
-        planned_rows: 3,
+        tables: &["attendant_queues", "handoff_queue", "handoff_events", "user_sessions"],
+        planned_rows: 4,
     },
     ModuleSpec {
         name: "banking",

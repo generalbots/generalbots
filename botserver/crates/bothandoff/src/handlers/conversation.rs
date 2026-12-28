@@ -10,7 +10,7 @@ use axum::extract::{Json, Path};
 use axum::http::{HeaderMap, StatusCode};
 use chrono::{DateTime, Utc};
 use diesel::OptionalExtension;
-use diesel::sql_types::{Integer, Text, Timestamptz, Uuid as SqlUuid};
+use diesel::sql_types::{Integer, Nullable, Text, Timestamptz, Uuid as SqlUuid};
 use diesel::{QueryableByName, RunQueryDsl};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -163,19 +163,34 @@ pub async fn post_message(
 
     let message_id = Uuid::new_v4();
     let now = Utc::now();
-    diesel::sql_query(
-        "INSERT INTO message_history (id, session_id, user_id, role, content_encrypted, \
+    // Recheck ownership under the same row lock used by transfers. A stale
+    // conversation panel must not post for another agent after reassignment.
+    let self_id = super::self_agent_id(&mut conn, &actor)?;
+    let inserted = diesel::sql_query(format!(
+        "WITH writable AS (SELECT id FROM handoff_queue \
+         WHERE id = $6 AND branch_id = $7 AND session_id = $2 \
+         AND status IN {} AND (agent_id IS NULL OR agent_id = $8) FOR UPDATE) \
+         INSERT INTO message_history (id, session_id, user_id, role, content_encrypted, \
          message_type, token_count, created_at, message_index) \
-         VALUES ($1, $2, $3, 2, $4, 2, 0, $5, \
-            COALESCE((SELECT MAX(message_index) + 1 FROM message_history WHERE session_id = $2), 0))",
-    )
+         SELECT $1, $2, $3, 2, $4, 2, 0, $5, \
+            COALESCE((SELECT MAX(message_index) + 1 FROM message_history WHERE session_id = $2), 0) \
+         FROM writable",
+        super::OPEN_STATUSES,
+    ))
     .bind::<SqlUuid, _>(message_id)
     .bind::<SqlUuid, _>(session_id)
     .bind::<SqlUuid, _>(user_id)
     .bind::<Text, _>(encrypted.as_str())
     .bind::<Timestamptz, _>(now)
+    .bind::<SqlUuid, _>(id)
+    .bind::<SqlUuid, _>(actor.branch_id)
+    .bind::<Nullable<SqlUuid>, _>(self_id)
     .execute(&mut conn)
     .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("store reply: {e}")))?;
+
+    if inserted == 0 {
+        return Err(api_error(StatusCode::CONFLICT, "handoff ownership or status changed"));
+    }
 
     append_event(
         &mut conn,

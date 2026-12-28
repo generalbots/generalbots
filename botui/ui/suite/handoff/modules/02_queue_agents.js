@@ -15,17 +15,34 @@ Object.assign(app, {
         try {
             const data = await this.api('/api/handoff/queue');
             if (sequence !== queueLoadSequence) return;
-            this.state.queue = Array.isArray(data) ? data : [];
+            if (!Array.isArray(data)) throw new Error(t('error-unknown', 'An unknown error occurred.'));
+            this.state.queueError = false;
+            this.state.queue = data;
+            if (this.state.current) {
+                const current = data.find(item => item.id === this.state.current.id);
+                if (!current) this.closeConversation();
+                else {
+                    this.state.current = current;
+                    this.renderConversationContext?.(current);
+                }
+            }
             this.renderQueue();
         } catch (e) {
             if (sequence !== queueLoadSequence) return;
-            if (e.status === 401) return;
+            this.state.queueError = true;
             this.state.queue = [];
+            if (this.state.current) this.closeConversation();
+            const summary = document.getElementById('queue-summary');
+            if (summary) summary.textContent = '';
             this.renderStats();
+            if (e.status === 401) return;
             const list = document.getElementById('queue-list');
             if (list) {
+                const detail = e.status === 403
+                    ? t('error-permission-denied', "You don't have permission to perform this action.")
+                    : e.message;
                 list.innerHTML = '<div class="empty-state" role="alert"><p>' +
-                    this.esc(t('handoff-queue-error', 'The queue could not be loaded: {error}', { error: e.message })) +
+                    this.esc(t('handoff-queue-error', 'The queue could not be loaded: {error}', { error: detail })) +
                     '</p><button class="btn-sm" data-handoff-retry-queue>' + this.esc(t('action-retry', 'Retry')) + '</button></div>';
             }
         }
@@ -46,6 +63,8 @@ Object.assign(app, {
     },
 
     renderQueue() {
+        // Agent refreshes and filters must preserve the queue failure until retry.
+        if (this.state.queueError) return;
         const queue = this._filteredQueue();
         const pending = queue.filter(q => q.status === 'queued' || q.status === 'pending' || q.status === 'requested');
         const avgWait = queue.length ? queue.reduce((sum, q) => sum + waitSeconds(q.wait_seconds), 0) / queue.length : 0;

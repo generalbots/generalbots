@@ -234,10 +234,10 @@ routes = ["/api/goals", "/api/goals/ai/suggest", "/api/goals/alignment"]
 [app.handoff]
 qa_owner = "business"
 qa_decision = "decided"
-qa_fixture = "pending"
+qa_fixture = "authored"
 qa_issue = 4163
-qa_fixture_issue = 4163
-routes = ["/api/handoff", "/api/handoff/agents", "/api/handoff/analytics"]
+qa_fixture_issue = 4745
+routes = ["/api/handoff", "/api/handoff/queue", "/api/handoff/agents", "/api/handoff/analytics", "/api/handoff/transcripts", "/api/handoff/csat"]
 
 [app.hr]
 qa_owner = "business"

@@ -119,7 +119,13 @@ fn delete_row(conn: &mut PgConnection, table: &str, row_id: Uuid) -> Result<usiz
         return Ok(0);
     }
     let key_column = if table == "project_snapshots" { "org_id" } else { "id" };
-    let sql = format!("DELETE FROM {table} WHERE {key_column} = $1");
+    // Deleting a session cascades to message_history. Even a forced sample
+    // purge must leave replies and sessions used by retained queues intact.
+    let sql = if table == "user_sessions" {
+        include_str!("common/handoff_session_delete.sql").to_string()
+    } else {
+        format!("DELETE FROM {table} WHERE {key_column} = $1")
+    };
     sql_query(sql)
         .bind::<SqlUuid, _>(row_id)
         .execute(conn)
@@ -236,6 +242,7 @@ fn table_rank(table: &str) -> u8 {
         | "calendar_event_attendees"
         | "calendar_event_reminders"
         | "calendar_shares" => 0,
+        "user_sessions" => 3, // After handoff_queue (2) and its events (1).
         "handoff_events" | "canvas_elements" | "workspace_pages" | "translation_jobs" => 1,
         "approval_requests" | "research_findings" | "okr_key_results" => 1,
         "player_playlist_items" | "player_playback_events" | "okr_objectives" => 1,
@@ -313,6 +320,9 @@ fn purge_scoped(
                 skipped.push(format!("edited: {}/{}", entry.table_name, entry.row_id));
             }
             Some(_) => match delete_row(conn, &entry.table_name, entry.row_id) {
+                Ok(0) if entry.table_name == "user_sessions" => {
+                    skipped.push(format!("referenced or unowned: user_sessions/{}", entry.row_id));
+                }
                 Ok(_) => {
                     removed += 1;
                     remove_ledger(conn, entry.id)?;

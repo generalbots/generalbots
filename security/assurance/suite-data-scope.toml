@@ -203,6 +203,8 @@ pending = [
   "drive",
   "editor",
   "fraud",
+  # Handoff checks branch and conversation ownership before storing a reply.
+  # Fixture cleanup preserves sessions with message history.
   "handoff",
   "hr",
   "integrations",
