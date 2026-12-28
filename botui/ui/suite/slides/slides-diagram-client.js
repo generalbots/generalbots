@@ -10,11 +10,11 @@
 (function (root, factory) {
   "use strict";
   if (typeof module === "object" && module.exports) {
-    module.exports = factory(require("./slides-diagram-rules.js"));
+    module.exports = factory(require("./slides-diagram-rules.js"), typeof globalThis !== "undefined" ? globalThis : this);
   } else {
-    root.GBSlidesDiagram = factory(root.GBSlidesDiagramRules);
+    root.GBSlidesDiagram = factory(root.GBSlidesDiagramRules, root);
   }
-})(typeof globalThis !== "undefined" ? globalThis : this, function (rules) {
+})(typeof globalThis !== "undefined" ? globalThis : this, function (rules, root) {
   "use strict";
   function createClient(options) {
     var config = options || {};

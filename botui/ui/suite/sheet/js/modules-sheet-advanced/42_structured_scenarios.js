@@ -328,10 +328,10 @@
         name: name,
         description: descriptionInput.value.trim(),
         values: values,
-        sheetId: sheetId(),
+        sheetId: (window.__LOADED_SHEET && window.__LOADED_SHEET.id) || "current",
         worksheetId: String((window.__LOADED_SHEET && window.__LOADED_SHEET.worksheets || [])[S.worksheetIndex ? S.worksheetIndex() : 0]?.id || S.scopeInfo?.().worksheet || "current"),
         baseRevision: window.SheetVersion && window.SheetVersion.cursor
-          ? window.SheetVersion.cursor(sheetId()) : null,
+          ? window.SheetVersion.cursor((window.__LOADED_SHEET && window.__LOADED_SHEET.id) || "current") : null,
       };
       Shared.persistEntry(dialog, entry, save, {
         onSaved: function (savedEntry, shared) {

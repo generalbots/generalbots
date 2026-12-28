@@ -1,6 +1,21 @@
 "use strict";
 
 (function () {
+
+  function t(key, fallback, params) {
+    let text = fallback;
+    if (typeof window.gbT === "function") {
+      const value = window.gbT(key, fallback, params || {});
+      if (value != null && value !== "" && value !== key) text = String(value);
+    }
+    if (params && typeof params === "object") {
+      Object.keys(params).forEach(function (name) {
+        const replace = new RegExp("\\{\\s*\\$?\\s*" + name + "\\s*\\}", "g");
+        text = text.replace(replace, String(params[name] == null ? "" : params[name]));
+      });
+    }
+    return text;
+  }
   let hiddenRows = new Set();
   let wrapped = false;
 
