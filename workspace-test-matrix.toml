@@ -17,15 +17,15 @@ issue = 4162
 workflow = ".github/workflows/ci.yml"
 
 [expected]
-members = 143
-members_with_test_markers = 138
+members = 144
+members_with_test_markers = 140
 full_library = 35
 full_binary = 0
 filtered = 4
 platform_specific = 1
 integration_only = 2
-deferred = 101
-exclusions = 8
+deferred = 102
+exclusions = 9
 
 # Deterministic offline fixture selections. These are verified against the
 # owning crates' actual test names and the exact workflow invocation.
@@ -200,6 +200,7 @@ crates = [
   "botsecurity",
   "botsecurity-crypto",
   "botsecurity-protection",
+  "botslides-core",
   "botsocial",
   "bottax",
   "bottemplates",

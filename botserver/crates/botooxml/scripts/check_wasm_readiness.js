@@ -31,6 +31,7 @@ const REQUIRED_WASM_EXPORTS = [
   "gb_plan_body_edit",
   "gb_resolve_text_revision",
   "gb_replace_formatted_range",
+  "gb_xlsb_preview",
 ];
 const OPTIONAL_WASM_EXPORTS = [];
 
