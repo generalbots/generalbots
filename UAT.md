@@ -206,7 +206,10 @@ epic or its child cases can close.
 
 The two-user workspace provisioner (`scripts/uat_workspace.py`) creates a
 fixture-keyed `uat-<hash>` tenant/organization/branch and assigns both Directory
-identities as ordinary members. Branch-scoped sample rows come from the common
+identities as ordinary members. It also creates a private bot with model and
+context providers disabled when the branch has no bot. The Workspace app checks
+the bot's organization and branch. Verify that both signed-in sessions receive
+HTTP 200 from `/api/ui/workspaces/current/pages`. Branch-scoped sample rows come from the common
 sample pack in `botsampledata` (`botserver sampledata enable --branch <uuid>
 --yes --overlay all`; `preview` is read-only) or from the sample tenant seeded
 on boot. There is no dedicated `POST /api/<app>/fixture` route for these six

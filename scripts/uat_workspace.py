@@ -26,6 +26,7 @@ def provision(run):
     slug = "uat-" + key.hex[:16]
     org = uuid.uuid5(key, "organization")
     branch = uuid.uuid5(key, "branch")
+    bot = uuid.uuid5(key, "bot")
     sql = f"""
     BEGIN;
     INSERT INTO tenants (id, name, slug) VALUES ('{key}', 'Local UAT', '{slug}')
@@ -34,6 +35,14 @@ def provision(run):
       VALUES ('{org}', '{key}', 'Local UAT', '{slug}') ON CONFLICT (org_id) DO NOTHING;
     INSERT INTO branches (id, tenant_id, org_id, name, slug)
       VALUES ('{branch}', '{key}', '{org}', 'Local UAT', '{slug}') ON CONFLICT (id) DO NOTHING;
+    -- WorkspaceScope verifies the branch against an organization-owned bot.
+    -- Never use the global default bot or invoke a model for this fixture.
+    INSERT INTO bots (id, name, slug, org_id, branch_id, tenant_id, is_default_for_branch,
+                      is_active, is_public, llm_provider, context_provider)
+      SELECT '{bot}', '{slug}', '{slug}', '{org}', '{branch}', '{key}', true,
+             true, false, 'disabled', 'disabled'
+      WHERE NOT EXISTS (SELECT FROM bots WHERE branch_id='{branch}' AND org_id='{org}')
+      ON CONFLICT (id) DO NOTHING;
     CREATE TEMP TABLE fixtures (id uuid PRIMARY KEY, email text UNIQUE) ON COMMIT DROP;
     INSERT INTO fixtures VALUES ('{members[0][0]}','{members[0][1]}'), ('{members[1][0]}','{members[1][1]}');
     -- Directory login identities are authoritative for credentials, while the
@@ -48,8 +57,6 @@ def provision(run):
     -- browser session cannot resolve a previous tenant.
     DELETE FROM user_organizations
       WHERE user_id IN (SELECT id FROM fixtures) AND org_id <> '{org}';
-    UPDATE user_organizations SET is_default = false
-      WHERE user_id IN (SELECT id FROM fixtures) AND org_id <> '{org}';
     INSERT INTO user_organizations (user_id,org_id,role,is_default)
       SELECT id,'{org}','member',true FROM fixtures
       ON CONFLICT (user_id,org_id) DO UPDATE
@@ -57,6 +64,7 @@ def provision(run):
     DO $$ BEGIN
       IF (SELECT count(*) FROM fixtures f JOIN users u USING(id,email) WHERE u.is_active) <> 2
          OR EXISTS (SELECT FROM user_organizations m JOIN fixtures f ON m.user_id=f.id WHERE m.org_id <> '{org}')
+         OR NOT EXISTS (SELECT FROM bots WHERE branch_id='{branch}' AND org_id='{org}' AND tenant_id='{key}')
          OR NOT EXISTS (SELECT FROM branches b JOIN organizations o USING(org_id,tenant_id)
             JOIN tenants t ON t.id=b.tenant_id WHERE b.id='{branch}' AND b.org_id='{org}'
             AND t.id='{key}' AND t.is_active AND b.is_active AND b.slug='{slug}' AND o.slug='{slug}' AND t.slug='{slug}')
