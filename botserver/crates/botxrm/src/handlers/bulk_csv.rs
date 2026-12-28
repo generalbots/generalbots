@@ -14,7 +14,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::audit;
-use crate::handlers::stage_preview::{is_default_stage, load_stage_catalog, StageCatalog};
+use crate::handlers::stage_preview::{load_stage_catalog, StageCatalog};
 use crate::handlers::stage_transition::{apply_stage_transition, StageTransition};
 use crate::models::{XrmContact, XrmDeal};
 use crate::requests::{LeadBulkActionRequest, LeadBulkActionResult};
@@ -102,11 +102,10 @@ pub async fn bulk_leads(
             let pipeline_for = |row: &XrmDeal| {
                 catalog.pipeline_for(row.custom_fields.as_ref(), row.category_slug.as_deref())
             };
-            let stage_allowed = |pipeline_id: Option<Uuid>| {
-                catalog.has_definition(&stage, pipeline_id) || is_default_stage(&stage)
-            };
             if !before_rows.is_empty()
-                && !before_rows.iter().any(|row| stage_allowed(pipeline_for(row)))
+                && !before_rows.iter().any(|row| {
+                    catalog.target_for(&stage, pipeline_for(row)).is_ok()
+                })
             {
                 return Err((StatusCode::NOT_FOUND, "Stage not found".to_string()));
             }
@@ -119,27 +118,31 @@ pub async fn bulk_leads(
                     continue;
                 }
                 let pipeline_id = pipeline_for(row);
-                if !stage_allowed(pipeline_id) {
+                let target = match catalog.target_for(&stage, pipeline_id) {
+                    Ok(target) => target,
+                    Err(_) => {
+                        failed.push(row.id);
+                        continue;
+                    }
+                };
+                if target.required_fields.iter().any(|key| {
+                    row.custom_fields
+                        .as_ref()
+                        .and_then(|value| value.as_object())
+                        .map(|map| !map.contains_key(key))
+                        .unwrap_or(true)
+                }) {
                     failed.push(row.id);
                     continue;
                 }
-                let required = catalog.required_fields_for(&stage, pipeline_id);
-                let stored = row.custom_fields.as_ref().and_then(|value| value.as_object());
-                let missing = required
-                    .iter()
-                    .any(|key| stored.map(|map| !map.contains_key(key)).unwrap_or(true));
-                if missing {
-                    failed.push(row.id);
-                    continue;
-                }
-                let probability = catalog.probability_for(&stage, pipeline_id);
                 let outcome = apply_stage_transition(
                     &mut conn,
                     StageTransition {
                         branch_id,
                         deal_id: row.id,
                         stage: &stage,
-                        probability,
+                        probability: target.probability,
+                        terminal: target.terminal_kind,
                         close_date: None,
                         lost_reason: None,
                         now,

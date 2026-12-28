@@ -59,7 +59,7 @@ pub struct HistoricalDocument {
     pub lost_reason: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, Default)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, Default, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ImportMode {
     #[default]

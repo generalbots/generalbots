@@ -492,10 +492,12 @@ pub async fn update_lead_stage(
         catalog.pipeline_for(custom_fields.as_ref(), category_slug.as_deref())
     });
     crate::handlers::stage_preview::validate_stage_target(&stage, &catalog, pipeline_id)?;
-    let probability = catalog.probability_for(&stage, pipeline_id);
+    let target = catalog.target_for(&stage, pipeline_id)?;
+    let probability = target.probability;
+    let terminal_kind = target.terminal_kind;
 
     // A category pipeline may require fields before a stage is entered.
-    let required = catalog.required_fields_for(&stage, pipeline_id);
+    let required = target.required_fields;
     let stored = lead_row
         .as_ref()
         .and_then(|(custom_fields, _)| custom_fields.as_ref())
@@ -522,6 +524,7 @@ pub async fn update_lead_stage(
             deal_id: id,
             stage: &stage,
             probability,
+            terminal: terminal_kind,
             close_date: None,
             lost_reason: None,
             now,

@@ -68,6 +68,13 @@ pub async fn update_deal(
 
     // #4404 — resolve the target stage weight from the deal's own pipeline so
     // an edit persists the same probability preview and forecast calculate.
+    let catalog = match crate::handlers::stage_preview::load_stage_catalog(&mut conn, branch_id) {
+        Ok(catalog) => catalog,
+        Err(error) => {
+            log::warn!("XRM stage catalogue failed for deal update: {error}");
+            crate::handlers::stage_preview::StageCatalog::default()
+        }
+    };
     let pipeline_id = crate::handlers::stage_preview::pipeline_id_for_branch(
         &mut conn,
         branch_id,
@@ -80,14 +87,30 @@ pub async fn update_deal(
         before.custom_fields.as_ref(),
         before.category_slug.as_deref(),
     );
-    let stage_probability_value = stage_target.as_deref().map(|stage| {
-        crate::handlers::stage_preview::stage_probability_for(
-            &mut conn,
-            branch_id,
-            stage,
-            pipeline_id,
-        )
-    });
+    let stage_target_info = if let Some(stage) = stage_target.as_deref() {
+        crate::handlers::stage_preview::validate_stage_target(stage, &catalog, pipeline_id)?;
+        let target = catalog.target_for(stage, pipeline_id)?;
+        let required = &target.required_fields;
+        let stored = custom_fields.as_object();
+        let missing: Vec<String> = required
+            .iter()
+            .filter(|key| stored.map(|map| !map.contains_key(*key)).unwrap_or(true))
+            .cloned()
+            .collect();
+        if !missing.is_empty() {
+            return Err((
+                StatusCode::UNPROCESSABLE_ENTITY,
+                format!(
+                    "missing required fields for stage '{stage}': {}",
+                    missing.join(", ")
+                ),
+            ));
+        }
+        Some(target)
+    } else {
+        None
+    };
+    let stage_probability_value = stage_target_info.as_ref().map(|target| target.probability);
 
     diesel::update(
         xrm_deals::table
@@ -114,12 +137,7 @@ pub async fn update_deal(
         && before.closed_at.is_none()
     {
         let stage = before.stage.as_deref().unwrap_or("new");
-        let probability = crate::handlers::stage_preview::stage_probability_for(
-            &mut conn,
-            branch_id,
-            stage,
-            pipeline_id,
-        );
+        let probability = catalog.probability_for(stage, pipeline_id);
         diesel::update(
             xrm_deals::table
                 .filter(xrm_deals::id.eq(id))
@@ -200,14 +218,8 @@ pub async fn update_deal(
     }
 
     if let Some(stage) = stage_target.as_deref() {
-        let probability = stage_probability_value.unwrap_or_else(|| {
-            crate::handlers::stage_preview::stage_probability_for(
-                &mut conn,
-                branch_id,
-                stage,
-                pipeline_id,
-            )
-        });
+        let probability = stage_probability_value
+            .unwrap_or_else(|| catalog.probability_for(stage, pipeline_id));
         apply_stage_transition(
             &mut conn,
             StageTransition {
@@ -215,6 +227,9 @@ pub async fn update_deal(
                 deal_id: id,
                 stage,
                 probability,
+                terminal: stage_target_info
+                    .as_ref()
+                    .and_then(|target| target.terminal_kind),
                 close_date: None,
                 lost_reason: lost_reason_input.as_deref(),
                 now,
@@ -242,6 +257,7 @@ pub async fn update_deal(
                     deal_id: id,
                     stage: STAGE_LOST,
                     probability: 0,
+                    terminal: None,
                     close_date: None,
                     lost_reason: Some(reason),
                     now,

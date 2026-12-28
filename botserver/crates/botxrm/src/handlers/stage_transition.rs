@@ -81,6 +81,9 @@ pub struct StageTransition<'a> {
     pub deal_id: Uuid,
     pub stage: &'a str,
     pub probability: i32,
+    /// Pipeline stage metadata can mark a custom stage as terminal. Built-in
+    /// names still resolve through `terminal_kind` when this is absent.
+    pub terminal: Option<TerminalKind>,
     pub close_date: Option<NaiveDate>,
     pub lost_reason: Option<&'a str>,
     pub now: DateTime<Utc>,
@@ -110,7 +113,7 @@ fn clean_lost_reason(value: Option<&str>) -> Option<String> {
 
 fn next_state(before: &XrmDeal, transition: &StageTransition<'_>) -> NextState {
     let stage = transition.stage.trim().to_string();
-    let kind = terminal_kind(&stage);
+    let kind = transition.terminal.or_else(|| terminal_kind(&stage));
     let close_date = transition
         .close_date
         .unwrap_or_else(|| transition.now.date_naive());

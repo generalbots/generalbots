@@ -18,6 +18,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use uuid::Uuid;
 
+use crate::handlers::stage_transition::TerminalKind;
 use crate::models::stage_probability;
 use crate::schema::{
     xrm_accounts, xrm_categories, xrm_contacts, xrm_deals, xrm_pipeline_stages,
@@ -103,12 +104,20 @@ pub(crate) fn pipeline_changed(before: Option<Uuid>, after: Option<Uuid>) -> boo
 
 #[derive(Debug, Clone)]
 struct StageDefinition {
+    branch_id: Uuid,
     pipeline_id: Option<Uuid>,
     name: String,
     probability: i32,
     is_won: bool,
     is_lost: bool,
     required_fields: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct StageTarget {
+    pub probability: i32,
+    pub required_fields: Vec<String>,
+    pub terminal_kind: Option<TerminalKind>,
 }
 
 /// Branch-scoped stage catalogue and category pipeline map, loaded once per
@@ -124,10 +133,15 @@ pub(crate) fn load_stage_catalog(
     conn: &mut diesel::PgConnection,
     branch_id: Uuid,
 ) -> diesel::result::QueryResult<StageCatalog> {
-    let stage_rows: Vec<(Option<Uuid>, String, i32, bool, bool, serde_json::Value)> =
+    let stage_rows: Vec<(Uuid, Option<Uuid>, String, i32, bool, bool, serde_json::Value)> =
         xrm_pipeline_stages::table
-            .filter(xrm_pipeline_stages::branch_id.eq(branch_id))
+            .filter(
+                xrm_pipeline_stages::branch_id
+                    .eq(branch_id)
+                    .or(xrm_pipeline_stages::branch_id.eq(Uuid::nil())),
+            )
             .select((
+                xrm_pipeline_stages::branch_id,
                 xrm_pipeline_stages::pipeline_id,
                 xrm_pipeline_stages::name,
                 xrm_pipeline_stages::probability,
@@ -151,9 +165,9 @@ pub(crate) fn load_stage_catalog(
     for (slug, pipeline_id) in branch_categories {
         category_pipelines.insert(slug, pipeline_id);
     }
-    let stages = stage_rows.into_iter().map(|(pipeline_id, name, probability, is_won, is_lost, required_fields)| {
+    let stages = stage_rows.into_iter().map(|(branch_id, pipeline_id, name, probability, is_won, is_lost, required_fields)| {
         StageDefinition {
-            pipeline_id, name, probability, is_won, is_lost,
+            branch_id, pipeline_id, name, probability, is_won, is_lost,
             required_fields: required_fields.as_array().map(|fields| {
                 fields.iter().filter_map(|value| value.as_str().map(str::to_string)).collect()
             }).unwrap_or_default(),
@@ -182,16 +196,25 @@ impl StageCatalog {
     }
 
     fn definition_for(&self, stage: &str, pipeline_id: Option<Uuid>) -> Option<&StageDefinition> {
-        if let Some(id) = pipeline_id {
-            if let Some(row) = self.stages.iter().find(|row| {
-                row.pipeline_id == Some(id) && row.name.eq_ignore_ascii_case(stage)
-            }) {
-                return Some(row);
-            }
+        let matches = |row: &StageDefinition, pipeline: Option<Uuid>| {
+            row.pipeline_id == pipeline && row.name.eq_ignore_ascii_case(stage)
+        };
+        let branch_row = |pipeline: Option<Uuid>| {
+            self.stages
+                .iter()
+                .find(|row| row.branch_id != Uuid::nil() && matches(*row, pipeline))
+        };
+        let global_row = |pipeline: Option<Uuid>| {
+            self.stages
+                .iter()
+                .find(|row| row.branch_id == Uuid::nil() && matches(*row, pipeline))
+        };
+
+        if pipeline_id.is_some() {
+            branch_row(pipeline_id).or_else(|| global_row(pipeline_id))
+        } else {
+            branch_row(None).or_else(|| global_row(None))
         }
-        self.stages.iter().find(|row| {
-            row.pipeline_id.is_none() && row.name.eq_ignore_ascii_case(stage)
-        })
     }
 
     pub(crate) fn has_definition(&self, stage: &str, pipeline_id: Option<Uuid>) -> bool {
@@ -203,9 +226,6 @@ impl StageCatalog {
         stage: &str,
         pipeline_id: Option<Uuid>,
     ) -> Vec<String> {
-        if pipeline_id.is_none() {
-            return Vec::new();
-        }
         self.definition_for(stage, pipeline_id)
             .map(|row| row.required_fields.clone())
             .unwrap_or_default()
@@ -213,22 +233,46 @@ impl StageCatalog {
 
     pub(crate) fn probability_for(&self, stage: &str, pipeline_id: Option<Uuid>) -> i32 {
         self.definition_for(stage, pipeline_id)
-            .map(|row| row.probability)
+            .map(|row| {
+                if row.is_won {
+                    100
+                } else if row.is_lost {
+                    0
+                } else {
+                    row.probability
+                }
+            })
             .unwrap_or_else(|| stage_probability(stage))
     }
 
     pub(crate) fn is_terminal_for(&self, stage: &str, pipeline_id: Option<Uuid>) -> bool {
+        self.terminal_kind_for(stage, pipeline_id).is_some()
+    }
+
+    pub(crate) fn terminal_kind_for(
+        &self,
+        stage: &str,
+        pipeline_id: Option<Uuid>,
+    ) -> Option<TerminalKind> {
         match self.definition_for(stage, pipeline_id) {
-            Some(row) => row.is_won || row.is_lost,
-            None => is_builtin_terminal_stage(stage),
+            Some(row) if row.is_won => Some(TerminalKind::Won),
+            Some(row) if row.is_lost => Some(TerminalKind::Lost),
+            Some(_) | None => crate::handlers::stage_transition::terminal_kind(stage),
         }
     }
-}
 
-pub(crate) fn is_builtin_terminal_stage(stage: &str) -> bool {
-    ["won", "lost", "converted"]
-        .iter()
-        .any(|name| name.eq_ignore_ascii_case(stage))
+    pub(crate) fn target_for(
+        &self,
+        stage: &str,
+        pipeline_id: Option<Uuid>,
+    ) -> Result<StageTarget, (StatusCode, String)> {
+        validate_stage_target(stage, self, pipeline_id)?;
+        Ok(StageTarget {
+            probability: self.probability_for(stage, pipeline_id),
+            required_fields: self.required_fields_for(stage, pipeline_id),
+            terminal_kind: self.terminal_kind_for(stage, pipeline_id),
+        })
+    }
 }
 
 /// The probability the branch configured for a stage, falling back to the
@@ -278,22 +322,30 @@ pub(crate) fn validate_stage_target(
     }
 }
 
-pub(crate) fn required_fields_for(
-    conn: &mut diesel::PgConnection,
-    branch_id: Uuid,
-    stage: &str,
-    pipeline_id: Option<Uuid>,
-) -> Vec<String> {
-    let Some(pipeline_id) = pipeline_id else {
-        return Vec::new();
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct PreviewWeights {
+    before: f64,
+    after: f64,
+}
+
+fn preview_weights(
+    value: f64,
+    probability_before: i32,
+    probability_after: i32,
+    deal_open: bool,
+    target_terminal: bool,
+) -> PreviewWeights {
+    let before = if deal_open {
+        value * f64::from(probability_before) / 100.0
+    } else {
+        0.0
     };
-    match load_stage_catalog(conn, branch_id) {
-        Ok(catalog) => catalog.required_fields_for(stage, Some(pipeline_id)),
-        Err(error) => {
-            log::warn!("XRM stage catalogue failed for required fields lookup: {error}");
-            Vec::new()
-        }
-    }
+    let after = if target_terminal {
+        0.0
+    } else {
+        value * f64::from(probability_after) / 100.0
+    };
+    PreviewWeights { before, after }
 }
 
 fn contact_for(
@@ -372,29 +424,25 @@ pub async fn preview_lead_stage(
         }
     };
     validate_stage_target(&to_stage, &catalog, pipeline_id)?;
-
-    let probability_after =
-        stage_probability_for(&mut conn, branch_id, &to_stage, pipeline_id);
+    let target = catalog.target_for(&to_stage, pipeline_id)?;
+    let probability_after = target.probability;
     let probability_before = lead
         .probability
-        .unwrap_or_else(|| stage_probability_for(&mut conn, branch_id, &from_stage, pipeline_id));
+        .unwrap_or_else(|| catalog.probability_for(&from_stage, pipeline_id));
     let value = lead.value.unwrap_or(0.0);
     let deal_open =
         lead.closed_at.is_none() && !catalog.is_terminal_for(&from_stage, pipeline_id);
-    let weighted_before = if deal_open {
-        value * f64::from(probability_before) / 100.0
-    } else {
-        0.0
-    };
     // A terminal target leaves the open pipeline on commit, so its open
     // forecast contribution is zero while the deal keeps its win probability.
-    let weighted_after = if catalog.is_terminal_for(&to_stage, pipeline_id) {
-        0.0
-    } else {
-        value * f64::from(probability_after) / 100.0
-    };
+    let weights = preview_weights(
+        value,
+        probability_before,
+        probability_after,
+        deal_open,
+        target.terminal_kind.is_some(),
+    );
 
-    let required_fields = required_fields_for(&mut conn, branch_id, &to_stage, pipeline_id);
+    let required_fields = target.required_fields;
     let stored = lead.custom_fields.as_ref().and_then(|value| value.as_object());
     let missing_fields: Vec<String> = required_fields
         .iter()
@@ -431,9 +479,9 @@ pub async fn preview_lead_stage(
         expected_close: lead
             .expected_close_date
             .map(|date| date.format("%Y-%m-%d").to_string()),
-        weighted_before,
-        weighted_after,
-        weighted_delta: weighted_after - weighted_before,
+        weighted_before: weights.before,
+        weighted_after: weights.after,
+        weighted_delta: weights.after - weights.before,
         required_fields,
         missing_fields: missing_fields.clone(),
         account,
@@ -452,6 +500,7 @@ mod stage_target_validation_tests {
         StageCatalog {
             stages: vec![
                 StageDefinition {
+                    branch_id: Uuid::nil(),
                     pipeline_id: None,
                     name: "Proposal".to_string(),
                     probability: 20,
@@ -460,6 +509,7 @@ mod stage_target_validation_tests {
                     required_fields: vec![],
                 },
                 StageDefinition {
+                    branch_id: Uuid::nil(),
                     pipeline_id: Some(Uuid::nil()),
                     name: "Qualified".to_string(),
                     probability: 50,
@@ -509,5 +559,154 @@ mod stage_target_validation_tests {
         assert!(!pipeline_changed(Some(Uuid::nil()), Some(Uuid::nil())));
         assert!(pipeline_changed(None, Some(Uuid::nil())));
         assert!(pipeline_changed(Some(Uuid::nil()), Some(Uuid::new_v4())));
+    }
+
+    #[test]
+    fn branch_stage_overrides_global_pipeline_stage() {
+        let branch_id = Uuid::new_v4();
+        let pipeline_id = Uuid::new_v4();
+        let catalog = StageCatalog {
+            stages: vec![
+                StageDefinition {
+                    branch_id: Uuid::nil(),
+                    pipeline_id: Some(pipeline_id),
+                    name: "proposal".to_string(),
+                    probability: 20,
+                    is_won: false,
+                    is_lost: false,
+                    required_fields: vec![],
+                },
+                StageDefinition {
+                    branch_id,
+                    pipeline_id: Some(pipeline_id),
+                    name: "Proposal".to_string(),
+                    probability: 70,
+                    is_won: false,
+                    is_lost: false,
+                    required_fields: vec![],
+                },
+            ],
+            category_pipelines: HashMap::new(),
+        };
+
+        assert_eq!(catalog.probability_for("proposal", Some(pipeline_id)), 70);
+    }
+
+    #[test]
+    fn global_pipeline_stage_is_used_when_branch_has_no_override() {
+        let pipeline_id = Uuid::new_v4();
+        let catalog = StageCatalog {
+            stages: vec![StageDefinition {
+                branch_id: Uuid::nil(),
+                pipeline_id: Some(pipeline_id),
+                name: "proposal".to_string(),
+                probability: 20,
+                is_won: false,
+                is_lost: false,
+                required_fields: vec![],
+            }],
+            category_pipelines: HashMap::new(),
+        };
+
+        assert_eq!(catalog.probability_for("proposal", Some(pipeline_id)), 20);
+    }
+
+    #[test]
+    fn pipeline_specific_stage_names_do_not_share_weights() {
+        let first = Uuid::new_v4();
+        let second = Uuid::new_v4();
+        let catalog = StageCatalog {
+            stages: vec![
+                StageDefinition {
+                    branch_id: Uuid::nil(),
+                    pipeline_id: Some(first),
+                    name: "Proposal".to_string(),
+                    probability: 20,
+                    is_won: false,
+                    is_lost: false,
+                    required_fields: vec![],
+                },
+                StageDefinition {
+                    branch_id: Uuid::nil(),
+                    pipeline_id: Some(second),
+                    name: "Proposal".to_string(),
+                    probability: 70,
+                    is_won: false,
+                    is_lost: false,
+                    required_fields: vec![],
+                },
+            ],
+            category_pipelines: HashMap::new(),
+        };
+
+        assert_eq!(catalog.target_for("proposal", Some(first)).unwrap().probability, 20);
+        assert_eq!(catalog.target_for("proposal", Some(second)).unwrap().probability, 70);
+    }
+
+    #[test]
+    fn branch_stage_required_fields_are_preserved_without_pipeline_id() {
+        let branch_id = Uuid::new_v4();
+        let catalog = StageCatalog {
+            stages: vec![StageDefinition {
+                branch_id,
+                pipeline_id: None,
+                name: "Proposal".to_string(),
+                probability: 20,
+                is_won: false,
+                is_lost: false,
+                required_fields: vec!["budget".to_string()],
+            }],
+            category_pipelines: HashMap::new(),
+        };
+
+        let target = catalog.target_for("proposal", None).unwrap();
+        assert_eq!(target.required_fields, vec!["budget".to_string()]);
+    }
+
+    #[test]
+    fn preview_weights_match_the_move_delta_and_terminal_rule() {
+        let weights = preview_weights(1_000.0, 20, 50, true, false);
+        assert_eq!(weights.before, 200.0);
+        assert_eq!(weights.after, 500.0);
+        assert_eq!(weights.after - weights.before, 300.0);
+
+        let closed = preview_weights(1_000.0, 50, 100, true, true);
+        assert_eq!(closed.before, 500.0);
+        assert_eq!(closed.after, 0.0);
+
+        let already_closed = preview_weights(1_000.0, 100, 50, false, false);
+        assert_eq!(already_closed.before, 0.0);
+        assert_eq!(already_closed.after, 500.0);
+    }
+
+    #[test]
+    fn custom_terminal_probability_matches_the_transition_contract() {
+        let pipeline_id = Uuid::new_v4();
+        let catalog = StageCatalog {
+            stages: vec![
+                StageDefinition {
+                    branch_id: Uuid::nil(),
+                    pipeline_id: Some(pipeline_id),
+                    name: "closed-won".to_string(),
+                    probability: 80,
+                    is_won: true,
+                    is_lost: false,
+                    required_fields: vec![],
+                },
+                StageDefinition {
+                    branch_id: Uuid::nil(),
+                    pipeline_id: Some(pipeline_id),
+                    name: "closed-lost".to_string(),
+                    probability: 10,
+                    is_won: false,
+                    is_lost: true,
+                    required_fields: vec![],
+                },
+            ],
+            category_pipelines: HashMap::new(),
+        };
+
+        assert_eq!(catalog.probability_for("closed-won", Some(pipeline_id)), 100);
+        assert_eq!(catalog.probability_for("closed-lost", Some(pipeline_id)), 0);
     }
 }
