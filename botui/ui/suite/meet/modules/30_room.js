@@ -94,7 +94,6 @@
             switch (msg.type) {
                 case 'user_joined':
                     createOffer(msg.participant_id);
-                    break;
                     addChatMessage('System', msg.participant_name + ' joined the meeting');
                     break;
                 case 'offer':
