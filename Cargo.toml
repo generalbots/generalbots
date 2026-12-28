@@ -422,7 +422,7 @@ urlencoding = "2.1"
 url = "2.5"
 
 # ─── FILESYSTEM ───
-dirs = "5.0"
+dirs = "7.0"
 tempfile = "3"
 walkdir = "2.5.0"
 
