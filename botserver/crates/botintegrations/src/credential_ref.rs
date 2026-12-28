@@ -47,6 +47,23 @@ pub fn vault_item_id_from_configuration(configuration: &Value) -> Option<Uuid> {
         .and_then(parse_vault_ref)
 }
 
+/// Only absent keys identify legacy storage. Invalid or conflicting keys
+/// must never route a read back to the old per-connection secret.
+pub fn checked_vault_item_id(configuration: &Value) -> Result<Option<Uuid>, crate::error::IntegrationError> {
+    use crate::error::IntegrationError;
+    let mut result = None;
+    for key in [VAULT_ITEM_ID_KEY, VAULT_REF_KEY] {
+        if let Some(value) = configuration.get(key) {
+            let id = value.as_str().and_then(parse_vault_ref).ok_or(IntegrationError::NotFound)?;
+            if id.is_nil() || result.is_some_and(|previous| previous != id) {
+                return Err(IntegrationError::NotFound);
+            }
+            result = Some(id);
+        }
+    }
+    Ok(result)
+}
+
 /// Canonical Vault KV path owned by the Vault app for one item.
 pub fn vault_path_for_item(item_id: Uuid) -> String {
     format!("gbo/credentials/{item_id}")

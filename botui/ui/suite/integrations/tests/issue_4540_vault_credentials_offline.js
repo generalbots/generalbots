@@ -84,7 +84,8 @@ function loadNamespace() {
 
     var repository = read("botserver/crates/botintegrations/src/repository.rs");
     assert.ok(repository.indexOf("resolve_vault_reference") !== -1, "connection row resolves referenced item");
-    assert.ok(repository.indexOf("has_share") !== -1, "Vault shares gate connection use");
+    assert.ok(repository.indexOf("find_accessible_vault_item") !== -1, "Vault shares gate connection use");
+    assert.ok(read("botserver/crates/botintegrations/src/credential_store.rs").includes("s.role = 'revealer'"));
     assert.ok(repository.indexOf("credential_version = item.credential_version") !== -1, "rotation version pickup");
 
     var lifecycle = read("botserver/crates/botintegrations/src/handlers_lifecycle.rs");
@@ -150,6 +151,14 @@ function loadNamespace() {
         loaded: true, loading: false, error: false,
         items: [{ id: ITEM_ID, name: "Shared Provider Credential", category: "app", credential_version: 2, secret_present: true }]
     };
+    var item = ns.vaultCredentials.items[0];
+    assert.strictEqual(helpers.selectedVaultItemId(fakeForm), "", "missing permissions");
+    item.can_reveal = false;
+    assert.strictEqual(helpers.selectedVaultItemId(fakeForm), "", "viewer only");
+    item.can_reveal = true;
+    item.secret_present = false;
+    assert.strictEqual(helpers.selectedVaultItemId(fakeForm), "", "missing secret");
+    item.secret_present = true;
     assert.strictEqual(helpers.selectedVaultItemId(fakeForm), ITEM_ID, "existing selection read");
     helpers.syncCredentialMode(fakeForm);
     assert.strictEqual(wrapper.hidden, true, "inline credential inputs hidden for existing item");

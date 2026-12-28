@@ -69,7 +69,7 @@ pub fn find_vault_item_by_id(
     .optional()?)
 }
 
-/// Loads a Vault item only when the caller owns it, has a share on it, or is
+/// Loads a Vault item only when the caller owns it, has a revealer share, or is
 /// an administrator. Missing and unshared items both answer `None` so callers
 /// cannot probe another tenant's credential ids.
 pub fn find_accessible_vault_item(
@@ -86,7 +86,7 @@ pub fn find_accessible_vault_item(
          WHERE v.id = $1 AND v.org_id = $2 \
            AND ($3 OR v.owner_user_id = $4 \
                 OR EXISTS (SELECT 1 FROM vault_item_shares s \
-                           WHERE s.item_id = v.id AND s.user_id = $4)) \
+                           WHERE s.item_id = v.id AND s.user_id = $4 AND s.role = 'revealer')) \
          LIMIT 1",
     )
     .bind::<SqlUuid, _>(item_id)
@@ -104,7 +104,7 @@ pub fn has_share(
 ) -> Result<bool, IntegrationError> {
     let row: BoolRow = diesel::sql_query(
         "SELECT EXISTS (SELECT 1 FROM vault_item_shares \
-         WHERE item_id = $1 AND user_id = $2) AS shared",
+         WHERE item_id = $1 AND user_id = $2 AND role = 'revealer') AS shared",
     )
     .bind::<SqlUuid, _>(item_id)
     .bind::<SqlUuid, _>(user_id)

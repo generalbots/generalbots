@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::{json, Value};
+use serde_json::json;
 use uuid::Uuid;
 
 use crate::credential_fixture::{
@@ -139,28 +139,28 @@ impl CredentialOwnershipFixture {
         dry_run: bool,
     ) -> Result<usize, String> {
         let mut detached = 0usize;
-        for connection in self
-            .connections
-            .iter_mut()
-            .filter(|connection| connection.org_id == org_id)
-        {
-            if let Some(item_id) = vault_item_id_from_configuration(&connection.configuration) {
-                if item_ids.contains(&item_id) {
-                    connection.configuration =
-                        without_vault_reference(&connection.configuration);
-                    detached += 1;
-                }
-            }
-        }
-        if dry_run {
-            return Ok(detached);
-        }
         for item_id in item_ids {
-            let item = self.item(*item_id).cloned();
-            if let Some(item) = item {
-                let imported = item.metadata.get("source").and_then(Value::as_str)
-                    == Some("integration_legacy_import");
-                if imported && self.reference_count(*item_id) == 0 {
+            if let Some(item) = self.item(*item_id).cloned() {
+                if item.org_id != org_id || item.metadata["source"] != "integration_legacy_import"
+                    || self.share_roles.keys().any(|(id, _)| id == item_id) {
+                    continue;
+                }
+                let references = self.reference_count(*item_id);
+                let original = self.connections.iter_mut().find(|row| {
+                    row.org_id == org_id && row.vault_path == item.vault_path
+                        && item.metadata["connection_id"] == row.id.to_string()
+                        && vault_item_id_from_configuration(&row.configuration) == Some(*item_id)
+                });
+                if references != usize::from(original.is_some()) {
+                    continue;
+                }
+                if let Some(connection) = original {
+                    detached += 1;
+                    if !dry_run {
+                        connection.configuration = without_vault_reference(&connection.configuration);
+                    }
+                }
+                if !dry_run {
                     self.legacy_secrets
                         .insert(item.vault_path.clone(), item.secret.clone());
                     self.vault_items.retain(|candidate| candidate.id != *item_id);

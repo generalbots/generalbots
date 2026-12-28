@@ -93,7 +93,8 @@
     function selectedVaultItemId(form) {
         if (!form || typeof form.querySelector !== "function") return "";
         var picker = form.querySelector("[data-vault-item-picker]");
-        return picker ? String(picker.value || "").trim() : "";
+        var id = picker ? String(picker.value || "").trim() : "";
+        return usableVaultItems().some(function (item) { return item.id === id; }) ? id : "";
     }
 
     function selectedVaultItem(form) {
@@ -132,7 +133,7 @@
         var cache = namespace.vaultCredentials || {};
         var items = Array.isArray(cache.items) ? cache.items : [];
         return items.filter(function (item) {
-            return item && typeof item.id === "string" && item.id && item.secret_present !== false;
+            return item && typeof item.id === "string" && item.id && item.secret_present === true && item.can_reveal === true;
         });
     }
 
@@ -201,10 +202,6 @@
         };
         var cache = namespace.vaultCredentials;
         if (cache.loading && cache.promise) return cache.promise;
-        if (cache.loaded && !cache.error) {
-            updatePickerOptions();
-            return Promise.resolve(cache.items);
-        }
         cache.loading = true;
         cache.error = false;
         updatePickerOptions();

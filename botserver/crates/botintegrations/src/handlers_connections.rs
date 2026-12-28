@@ -77,7 +77,7 @@ pub async fn create(
     // existing accessible vault_items row or creates a new one through the
     // secrets manager; the connection configuration never carries plaintext.
     let existing_item_ref =
-        credential_ref::vault_item_id_from_configuration(&parsed.configuration);
+        credential_ref::checked_vault_item_id(&parsed.configuration)?;
     let has_secrets = parsed
         .secrets
         .as_object()
@@ -235,7 +235,10 @@ pub async fn create(
         }),
     );
     let stored =
-        repository::get(&mut conn, &scope, connection_id)?.ok_or(IntegrationError::NotFound)?;
+        repository::get_with_access(
+            &mut conn, &scope, connection_id, user.is_admin(), repository::CredentialAccess::Reveal,
+        )?
+        .ok_or(IntegrationError::NotFound)?;
     Ok(Json(record_to_value(stored.into_record())?))
 }
 
@@ -270,7 +273,10 @@ pub async fn get_one(
     let scope = resolve_scope(&state.pool, &user, bot_uuid)?;
     let mut conn = state.pool.get()?;
     let stored =
-        repository::get(&mut conn, &scope, connection_uuid)?.ok_or(IntegrationError::NotFound)?;
+        repository::get_with_access(
+            &mut conn, &scope, connection_uuid, user.is_admin(), repository::CredentialAccess::Reveal,
+        )?
+        .ok_or(IntegrationError::NotFound)?;
     let mut value = record_to_value(stored.into_record())?;
     banking_handlers::attach_consent(&mut conn, &scope, connection_uuid, &mut value);
     Ok(Json(value))
@@ -288,7 +294,7 @@ pub async fn remove(
 
     let (vault_path, provider_slug, configuration, display_name, vault_item_id) = {
         let mut conn = state.pool.get()?;
-        let stored = repository::get(&mut conn, &scope, connection_uuid)?
+        let stored = repository::get_for_detach(&mut conn, &scope, connection_uuid)?
             .ok_or(IntegrationError::NotFound)?;
         let vault_item_id =
             credential_ref::vault_item_id_from_configuration(&stored.configuration);
@@ -317,7 +323,7 @@ pub async fn remove(
             vault_item_id,
         )
     };
-    if provider_slug.eq_ignore_ascii_case("plaid") {
+    if vault_item_id.is_none() && provider_slug.eq_ignore_ascii_case("plaid") {
         let _ = crate::plaid_http::revoke_plaid_item(
             &state,
             &vault_path,

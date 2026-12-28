@@ -272,6 +272,19 @@ pub fn rollback_legacy_import(
     actor_email: Option<&str>,
     dry_run: bool,
 ) -> Result<LegacyRollbackReport, IntegrationError> {
+    conn.transaction(|conn| {
+        rollback_import_rows(conn, org_id, item_ids, actor_user_id, actor_email, dry_run)
+    })
+}
+
+fn rollback_import_rows(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    item_ids: &[Uuid],
+    actor_user_id: Uuid,
+    actor_email: Option<&str>,
+    dry_run: bool,
+) -> Result<LegacyRollbackReport, IntegrationError> {
     let mut items = Vec::with_capacity(item_ids.len());
     let mut total_detached = 0usize;
     let mut total_deleted = 0usize;
@@ -279,7 +292,8 @@ pub fn rollback_legacy_import(
     for item_id in item_ids {
         let item: Option<RollbackItemRow> = diesel::sql_query(
             "SELECT id, vault_path, metadata FROM vault_items \
-             WHERE id = $1 AND org_id = $2 LIMIT 1",
+             WHERE id = $1 AND org_id = $2 AND metadata->>'source' = 'integration_legacy_import' \
+               AND NOT EXISTS (SELECT 1 FROM vault_item_shares WHERE item_id = $1) FOR UPDATE",
         )
         .bind::<SqlUuid, _>(*item_id)
         .bind::<SqlUuid, _>(org_id)
@@ -294,13 +308,20 @@ pub fn rollback_legacy_import(
              FROM integration_connections \
              WHERE org_id = $1 \
                AND (configuration->>'vault_item_id' = $2 \
-                    OR configuration->>'vault_ref' = $3)",
+                    OR configuration->>'vault_ref' = $3) FOR UPDATE",
         )
         .bind::<SqlUuid, _>(org_id)
         .bind::<Text, _>(item_id.to_string())
         .bind::<Text, _>(vault_ref_for_item(*item_id))
         .load(conn)?;
 
+        // Never strip later bindings or restore a legacy path for a different row.
+        if referencing.iter().any(|row| {
+            row.vault_path != item.vault_path || item.metadata["connection_id"] != row.id.to_string()
+                || crate::credential_ref::checked_vault_item_id(&row.configuration).ok() != Some(Some(item.id))
+        }) {
+            continue;
+        }
         for row in &referencing {
             if !dry_run {
                 let configuration = without_vault_reference(&row.configuration);
@@ -325,13 +346,7 @@ pub fn rollback_legacy_import(
                 );
             }
         }
-        let created_by_import = item
-            .metadata
-            .get("source")
-            .and_then(Value::as_str)
-            == Some("integration_legacy_import");
-        let deleted_item = created_by_import && referencing.is_empty();
-        if deleted_item && !dry_run {
+        if !dry_run {
             credential_store::delete_vault_item_record(conn, org_id, *item_id)?;
             credential_store::audit_vault_event(
                 conn,
@@ -350,18 +365,12 @@ pub fn rollback_legacy_import(
             );
         }
         total_detached += referencing.len();
-        if deleted_item {
-            total_deleted += 1;
-        }
+        total_deleted += 1;
         items.push(LegacyRollbackItem {
-            vault_item_id: *item_id,
+            vault_item_id: item.id,
             detached_connections: referencing.len(),
-            deleted_item,
-            kept_legacy_path: if created_by_import {
-                Some(item.vault_path)
-            } else {
-                None
-            },
+            deleted_item: true,
+            kept_legacy_path: Some(item.vault_path),
         });
     }
 
