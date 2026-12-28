@@ -181,17 +181,20 @@
         }).join("");
     }
     async function loadGitDiff(file) {
+        var diffSeq = ++state.gitDiffSeq;
         state.gitSelected = file;
         C.qa("#editor-git-list .editor-git-row").forEach(function (node) {
             node.classList.toggle("active", node.getAttribute("data-git-file") === file);
         });
         try {
             var response = await api("/api/editor/git/diff/" + C.encodePath(file));
+            if (diffSeq !== state.gitDiffSeq) return;
             if (!response.ok) {
                 renderDiff(t("editor-git-diff-failed", "Could not load the diff for {path}.", { path: file }));
                 return;
             }
             var payload = await readJson(response);
+            if (diffSeq !== state.gitDiffSeq) return;
             if (!payload || payload.success === false || payload.state === "error") {
                 renderDiff(t("editor-git-diff-failed", "Could not load the diff for {path}.", { path: file }));
                 return;
@@ -202,6 +205,7 @@
             }
             renderDiff(payload.diff || "");
         } catch (err) {
+            if (diffSeq !== state.gitDiffSeq) return;
             renderDiff(t("editor-git-diff-failed", "Could not load the diff for {path}.", { path: file }));
         }
     }
