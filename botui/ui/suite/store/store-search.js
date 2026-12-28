@@ -26,12 +26,14 @@
   var indexedLocale = null;
 
   function t(key, fallback, params) {
-    if (typeof window.gbT !== "function") return fallback;
-    var text = window.gbT(key, fallback, params || {});
-    if (text == null) return fallback;
-    text = String(text);
-    Object.keys(params || {}).forEach(function (name) {
-      text = text.replace(new RegExp("\\{\\s*\\$?" + name + "\\s*\\}", "g"), String(params[name]));
+    var values = params || {};
+    var text = typeof window.gbT === "function"
+      ? window.gbT(key, fallback, values)
+      : fallback;
+    text = text == null ? String(fallback) : String(text);
+    Object.keys(values).forEach(function (name) {
+      var escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      text = text.replace(new RegExp("\\{\\s*\\$?" + escapedName + "\\s*\\}", "g"), String(values[name]));
     });
     return text;
   }
