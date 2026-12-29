@@ -137,6 +137,7 @@ async function plOpenPlaylist(playlistId, owner) {
         plRenderPicker();
         plRenderQueue();
         plQueueBanner("");
+        return true;
     } catch (error) {
         if (!plOwnerCanRender(owner) || (error && error.name === "AbortError")) return;
         plQueueBanner(
@@ -151,7 +152,7 @@ async function plOpenPlaylist(playlistId, owner) {
 async function plPlayPlaylist(playlistId) {
     const owner = PL.owner;
     if (!plOwnerCanRender(owner)) return;
-    await plOpenPlaylist(playlistId, owner);
+    if (!await plOpenPlaylist(playlistId, owner)) return;
     if (!plOwnerCanRender(owner) || !PL.playlist || PL.playlist.id !== playlistId) return;
     const items = Array.isArray(PL.playlist.items) ? PL.playlist.items : [];
     const index = items.findIndex((item) => plIsPlayable(item));
@@ -161,7 +162,7 @@ async function plPlayPlaylist(playlistId) {
     }
     PL.queue = items.slice();
     PL.queueIndex = index;
-    plQueuePlayAt(index);
+    return plQueuePlayAt(index);
 }
 
 async function plCreatePlaylist() {

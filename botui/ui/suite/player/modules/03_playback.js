@@ -229,7 +229,7 @@ async function plPlayEntry(entry, owner) {
     plMarkCurrent();
     plAnnounce(plTr("player-loading-media", "Loading {name}…", { name: entry.name }));
 
-    if (entry.kind === "document" && PL_INLINE_DOCS.indexOf(plExtension(entry.name)) === -1) {
+    if (entry.kind === "document" && PL_INLINE_DOCS.indexOf(plExtension(entry.fileName || entry.name)) === -1) {
         plShowEmpty(
             plTr("player-unsupported-title", "Preview not available"),
             plTr("player-unsupported", "This file type cannot be played here. Download it to open it."),
@@ -265,7 +265,7 @@ async function plPlayEntry(entry, owner) {
         if (!blob || blob.size === 0) {
             throw new Error(plTr("player-empty-file", "This file is empty."));
         }
-        const ext = plExtension(entry.name);
+        const ext = plExtension(entry.fileName || entry.name);
         if (entry.kind === "document" && (ext === "txt" || ext === "md")) {
             if (blob.size > 2 * 1024 * 1024) {
                 throw new Error(plTr("player-text-too-large", "This text file is too large to preview. Download it to open it."));
