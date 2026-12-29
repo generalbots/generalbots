@@ -255,6 +255,15 @@ pub fn evaluate_timeclock(input: TimeclockEvaluateInput<'_>) -> TimeclockEvaluat
         }
     }
 
+    // A withdrawn last allocation leaves no incoming group. Include previously
+    // applied days so the same stale-contribution check still runs.
+    for task in tasks {
+        for record in &task.meta.timeclock_applied {
+            if filter_workday.is_none_or(|day| day == record.workday) {
+                groups.entry((task.id, record.workday)).or_default();
+            }
+        }
+    }
     let outcome = process_timeclock_groups(
         GroupInput {
             project,
