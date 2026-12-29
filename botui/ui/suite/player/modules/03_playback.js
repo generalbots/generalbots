@@ -283,6 +283,13 @@ async function plPlayEntry(entry, owner) {
             plAnnounce(plTr("player-document-ready", "Showing {name}.", { name: entry.name }));
             return true;
         }
+        if (entry.kind === "document" && ext === "pdf") {
+            await plShowPdf(blob, entry.name, documentController.signal);
+            if (documentController.signal.aborted || !plOwnerCanRender(activeOwner)) return false;
+            plNoteDocumentPlayback(entry);
+            plAnnounce(plTr("player-document-ready", "Showing {name}.", { name: entry.name }));
+            return true;
+        }
         plRevokeBlob();
         PL.blobUrl = URL.createObjectURL(blob);
         if (entry.kind === "audio") {

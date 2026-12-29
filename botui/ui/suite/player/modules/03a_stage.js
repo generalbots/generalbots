@@ -114,3 +114,55 @@ function plMarkCurrent() {
     if (typeof plRenderNowPlaying === "function") plRenderNowPlaying();
     if (typeof plRenderNext === "function") plRenderNext();
 }
+
+async function plShowPdf(blob, name, signal) {
+    const base = "/suite/vendor/pdfjs/";
+    const pdf = await import(base + "pdf.min.js");
+    pdf.GlobalWorkerOptions.workerSrc = base + "pdf.worker.min.js";
+    const data = await blob.arrayBuffer();
+    if (signal.aborted) return;
+    const task = pdf.getDocument({data, isEvalSupported: false, standardFontDataUrl: base + "standard_fonts/"});
+    signal.addEventListener("abort", () => task.destroy(), {once: true});
+    const doc = await task.promise;
+    if (signal.aborted) return;
+    plShowTextDocument("", name);
+    const box = plElement("document-text");
+    const controls = document.createElement("div");
+    const canvas = document.createElement("canvas");
+    const prev = document.createElement("button");
+    const next = document.createElement("button");
+    const count = document.createElement("span");
+    prev.type = next.type = "button";
+    prev.textContent = "◀";
+    next.textContent = "▶";
+    prev.setAttribute("aria-label", plTr("player-previous", "Previous"));
+    next.setAttribute("aria-label", plTr("player-next", "Next"));
+    controls.append(prev, count, next);
+    if (doc.numPages > 1) box.append(controls);
+    box.append(canvas);
+    let current = 1;
+    async function render(n) {
+        prev.disabled = next.disabled = true;
+        const page = await doc.getPage(n);
+        if (signal.aborted) return;
+        const size = page.getViewport({scale: 1});
+        const scale = Math.min(2, 2400 / Math.max(size.width, size.height));
+        const viewport = page.getViewport({scale});
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        canvas.style.maxWidth = "100%";
+        canvas.setAttribute("aria-label", name + " " + n);
+        await page.render({canvasContext: canvas.getContext("2d"), viewport}).promise;
+        current = n;
+        count.textContent = " " + n + " / " + doc.numPages + " ";
+        prev.disabled = n === 1;
+        next.disabled = n === doc.numPages;
+        page.cleanup();
+    }
+    function failure() {
+        if (!signal.aborted) plShowError(plTr("player-unsupported-title", "Preview not available"));
+    }
+    prev.onclick = () => render(current - 1).catch(failure);
+    next.onclick = () => render(current + 1).catch(failure);
+    await render(1);
+}

@@ -41,3 +41,24 @@ vm.runInNewContext(source.slice(start, end) + "\nthis.playAt = plQueuePlayAt;", 
     console.error(error);
     process.exitCode = 1;
 });
+
+// A reference in a shared playlist does not guarantee a readable Drive file.
+const transport = fs.readFileSync(path.join(__dirname, "../player/modules/03b_transport.js"), "utf8");
+const missing = { ...item };
+let refreshed = false;
+const state = {
+    PL: { queue: [missing], playlist: { items: [missing] } },
+    plBaseName: context.plBaseName,
+    plMarkCurrent() {},
+    plRenderQueue() { refreshed = true; },
+    plElement() { return null; },
+    plAnnounce() {},
+    plShowError() {},
+    plTr: (_, fallback) => fallback,
+};
+vm.runInNewContext(transport, state);
+assert.strictEqual(state.plIsPlayable(missing), true);
+state.plHandleMissingItem({ path: missing.media_path });
+assert.ok(refreshed);
+assert.strictEqual(state.plIsPlayable(missing), false, "missing media loses the playable badge");
+assert.strictEqual(state.PL.playlist.items.length, 1, "read failure does not edit the playlist");

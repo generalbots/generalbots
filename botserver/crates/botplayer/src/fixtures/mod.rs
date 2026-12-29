@@ -140,9 +140,10 @@ struct CountRow {
 }
 
 fn branch_exists(conn: &mut PgConnection, branch: Uuid) -> Result<bool, diesel::result::Error> {
-    let row: CountRow = diesel::sql_query("SELECT COUNT(*)::bigint AS n FROM branches WHERE id = $1")
-        .bind::<SqlUuid, _>(branch)
-        .get_result(conn)?;
+    let row: CountRow =
+        diesel::sql_query("SELECT COUNT(*)::bigint AS n FROM branches WHERE id = $1")
+            .bind::<SqlUuid, _>(branch)
+            .get_result(conn)?;
     Ok(row.n > 0)
 }
 
@@ -245,12 +246,12 @@ pub async fn ensure_for_request(state: &Arc<AppState>, headers: &HeaderMap) {
         if SAMPLE_DRIVE_SEEDED.load(Ordering::Relaxed) {
             return;
         }
-        if drive::seed_drive_for_user(state, SAMPLE_USER_ID, true).await {
+        if drive::seed_drive_for_user(state, SAMPLE_USER_ID, SAMPLE_BRANCH_ID, true).await {
             SAMPLE_DRIVE_SEEDED.store(true, Ordering::Relaxed);
         }
         return;
     }
-    drive::seed_drive_for_user(state, caller, false).await;
+    drive::seed_drive_for_user(state, caller, scope.branch_id, false).await;
 }
 
 /// `POST /api/player/fixtures/seed` — explicitly seeds the caller's branch
@@ -261,19 +262,21 @@ pub async fn seed_fixture(
 ) -> Result<Json<FixtureReport>, (StatusCode, Json<serde_json::Value>)> {
     let pool = state.conn.clone();
     let hdrs = headers.clone();
-    let seeded = tokio::task::spawn_blocking(move || -> Result<(Uuid, Uuid, usize, bool), String> {
-        let mut conn = pool.get().map_err(|error| format!("Pool error: {error}"))?;
-        let scope = crate::playlists::resolve_scope(&hdrs, &mut conn);
-        let branch = if scope.branch_id.is_nil() {
-            SAMPLE_BRANCH_ID
-        } else {
-            scope.branch_id
-        };
-        let owner = scope.user_id.unwrap_or(SAMPLE_USER_ID);
-        let inserted = ensure_rows(&mut conn, branch, Some(owner)).map_err(|error| error.to_string())?;
-        Ok((branch, owner, inserted, branch == SAMPLE_BRANCH_ID))
-    })
-    .await;
+    let seeded =
+        tokio::task::spawn_blocking(move || -> Result<(Uuid, Uuid, usize, bool), String> {
+            let mut conn = pool.get().map_err(|error| format!("Pool error: {error}"))?;
+            let scope = crate::playlists::resolve_scope(&hdrs, &mut conn);
+            let branch = if scope.branch_id.is_nil() {
+                SAMPLE_BRANCH_ID
+            } else {
+                scope.branch_id
+            };
+            let owner = scope.user_id.unwrap_or(SAMPLE_USER_ID);
+            let inserted =
+                ensure_rows(&mut conn, branch, Some(owner)).map_err(|error| error.to_string())?;
+            Ok((branch, owner, inserted, branch == SAMPLE_BRANCH_ID))
+        })
+        .await;
 
     let (branch, owner, inserted, sample_branch) = match seeded {
         Ok(Ok(value)) => value,
@@ -298,7 +301,7 @@ pub async fn seed_fixture(
             ))
         }
     };
-    let drive_seeded = drive::seed_drive_for_user(&state, owner, sample_branch).await;
+    let drive_seeded = drive::seed_drive_for_user(&state, owner, branch, sample_branch).await;
     Ok(Json(FixtureReport {
         fixture: FIXTURE_VERSION.to_string(),
         branch_id: branch,
