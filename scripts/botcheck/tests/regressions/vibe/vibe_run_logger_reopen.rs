@@ -170,7 +170,10 @@ fn review_states_and_locale_catalogs_cover_the_reopened_dock() {
     contains(&review, "vibe-review-unavailable", "review shows retryable failure");
     contains(&review, "retryButton(function () { loadReview(); });", "review error retries only when requested");
     contains(&review, "if (!activeRoot()) return;", "review does not fetch while the dock is closed");
-    contains(&review, "String(current.projectName() || \"\") !== reviewProjectName", "late review responses are project-scoped");
+    contains(&review, "String(current.projectName() || \"\") === reviewProjectName", "late review responses are project-scoped");
+    contains(&review, "String(current.projectId() || \"\") === reviewProjectId", "review checks ID");
+    contains(&review, "String(current.branchName() || \"\") === reviewBranch", "review checks branch");
+    contains(&review, "generation !== reviewGeneration || !sameReviewContext(current)", "late responses are discarded");
     contains(&review, "clearReviewView();", "switching projects clears the old diff");
     contains(&partial, "id=\"vibeReviewStatus\" class=\"vibe-review-status\" role=\"status\" aria-live=\"polite\"", "review status region is announced");
 
@@ -212,7 +215,8 @@ fn failed_polls_mark_stale_after_api_normalizes_errors() {
     contains(&polling, "function pollResponseFailed(data)", "normalized failure detector");
     contains(&polling, "data.success === false", "HTTP failure bodies are treated as failures");
     contains(&polling, "data.network_error === true", "transport failures are treated as failures");
-    contains(&polling, "markPollStale(requestedRunId, requestedRevision, requestedProject);", "stale marker guards stale views/projects");
+    contains(&polling, "markPollStale(requestedRunId, requestedRevision, requestedProject, sequence);", "stale marker guards stale views/projects");
+    contains(&polling, "if (sequence !== pollRunSeq) return;", "discard out-of-order polls");
     contains(&polling, "state.pollStale = true;", "poll failure sets stale state");
     contains(&polling, "state.pollStaleFor = requestedRunId;", "stale state is scoped to the requested run");
 }
