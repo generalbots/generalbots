@@ -3,7 +3,9 @@
 
 mod apply;
 mod artifacts;
+mod kb_cleanup;
 mod model;
+mod reindex;
 mod routes;
 mod store;
 
@@ -16,6 +18,7 @@ use super::scope::TenantScope;
 use super::ApiError;
 
 pub use model::{DocumentDryRunRequest, DocumentFileInput};
+pub use reindex::reindex_persisted_kb_documents;
 pub use routes::{import_single_document, is_legacy_document_path, router};
 
 /// True when the import id belongs to a legacy document dry run, so the shared
