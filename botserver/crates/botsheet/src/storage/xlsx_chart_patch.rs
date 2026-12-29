@@ -8,7 +8,7 @@
 use super::xlsx_chart_drawing::{add_drawing_ref, append_anchor, update_anchor};
 use super::xlsx_chart_xml::{chart_xml, matches_model, title_only_patch};
 use crate::types::Spreadsheet;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 const PKG_REL_NS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
 const DRAWING_REL: &str =
@@ -34,6 +34,11 @@ pub(super) fn patch_chart_entries(
     }
     let workbook_xml = entry_text(entries, "xl/workbook.xml")
         .ok_or_else(|| "chart emission requires xl/workbook.xml".to_string())?;
+    let original_charts: HashSet<String> = entries
+        .iter()
+        .filter(|(name, _)| name.starts_with("xl/charts/chart") && name.ends_with(".xml"))
+        .map(|(name, _)| name.clone())
+        .collect();
     let workbook_rels = entry_text(entries, "xl/_rels/workbook.xml.rels").unwrap_or_else(|| {
         format!(
             r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="{PKG_REL_NS}"></Relationships>"#
@@ -121,8 +126,15 @@ pub(super) fn patch_chart_entries(
             let existing_path = chart
                 .definition
                 .as_ref()
+                .filter(|definition| {
+                    definition
+                        .drawing_part
+                        .as_deref()
+                        .is_some_and(|part| !part.trim().is_empty())
+                })
                 .map(|definition| definition.part.clone())
-                .filter(|part| !part.trim().is_empty());
+                .filter(|part| !part.trim().is_empty())
+                .filter(|part| original_charts.contains(part));
             let existing_xml = existing_path
                 .as_ref()
                 .and_then(|path| entry_text(entries, path));

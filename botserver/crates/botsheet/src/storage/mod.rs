@@ -5,7 +5,14 @@ mod chart_rich_tests;
 #[cfg(feature = "xlsx")]
 pub mod xlsx_chart_drawing;
 #[cfg(feature = "xlsx")]
+pub mod xlsx_chart_emit;
+#[cfg(feature = "xlsx")]
+mod xlsx_chart_series_emit;
+#[cfg(feature = "xlsx")]
 pub mod xlsx_chart_patch;
+#[cfg(all(test, feature = "xlsx"))]
+#[path = "xlsx_chart_advanced_tests.rs"]
+mod xlsx_chart_advanced_tests;
 #[cfg(all(test, feature = "xlsx"))]
 mod xlsx_chart_patch_tests;
 #[cfg(feature = "xlsx")]
@@ -120,6 +127,7 @@ pub mod xlsx_workbook;
 pub mod xlsx_workbook_meta;
 pub mod xlsx_workbook_patch;
 pub mod xlsx_write;
+mod xlsx_write_formula;
 pub mod xlsx_write_charts;
 pub mod xlsx_xml;
 pub mod xlsx_zip_preserve;

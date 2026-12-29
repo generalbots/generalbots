@@ -42,6 +42,7 @@ pub fn convert_to_xlsx(sheet: &Spreadsheet) -> Result<Vec<u8>, String> {
                     formula.as_str()
                 };
                 cell.set_formula(formula_str);
+                super::xlsx_write_formula::apply_formula_cache(cell, cell_data);
             } else if let Some(typed) = cell_data.typed.clone() {
                 // Prefer the typed payload (#781): keeps numbers exact and
                 // avoids re-parsing display strings.
@@ -182,15 +183,15 @@ pub fn convert_to_xlsx(sheet: &Spreadsheet) -> Result<Vec<u8>, String> {
 
     let bytes = buf.into_inner();
     #[cfg(feature = "xlsx")]
-    if sheet.worksheets.iter().any(|worksheet| {
-        worksheet
-            .pivots
-            .as_ref()
-            .map(|pivots| !pivots.is_empty())
-            .unwrap_or(false)
-    }) {
-        return super::xlsx_pivots_write::inject_into_bytes(&bytes, sheet);
+    {
+        let bytes = if sheet.worksheets.iter().any(|w| w.pivots.as_ref().is_some_and(|p| !p.is_empty())) {
+            super::xlsx_pivots_write::inject_into_bytes(&bytes, sheet)?
+        } else {
+            bytes
+        };
+        return super::xlsx_write_charts::inject_regenerated_charts(&bytes, sheet);
     }
+    #[cfg(not(feature = "xlsx"))]
     Ok(bytes)
 }
 
@@ -428,7 +429,6 @@ pub(crate) fn border_style_to_css(style: &str) -> Option<&'static str> {
         _ => Some("1px solid"),
     }
 }
-
 pub fn get_col_letter(col: u32) -> String {
     let mut result = String::new();
     let mut n = col;

@@ -273,7 +273,12 @@ const sandbox = {
     t: function (key, fallback) { return fallback || key; },
     renderSvg: function () { return '<svg aria-label="preview"></svg>'; },
     localCharts: function () { return localCharts; },
-    addLocal: function (def) { localCharts.push(def); return def; },
+    addLocal: function (def) {
+      if (!def.id || !/^local-/.test(String(def.id))) def.id = "local-test-" + (localCharts.length + 1);
+      def.localOnly = true;
+      localCharts.push(def);
+      return def;
+    },
     renderAll: function () {},
   },
   sheetNotify: function (message, isError) { notifications.push({ message: message, isError: !!isError }); },
@@ -469,6 +474,38 @@ function flush() {
   check(localCharts.length === 0, "new advanced chart is not written to local-only storage");
   check(fetchCalls.some(function (call) { return /\/api\/sheet\/load/.test(call.url); }),
     "advanced chart create reloads the workbook");
+
+  // Local-only chart creation and persistence when no persisted workbook id is available.
+  const originalCurrentSheetId = sandbox.SheetCharts.currentSheetId;
+  sandbox.SheetCharts.currentSheetId = function () { return "current"; };
+  fetchCalls.length = 0;
+  localCharts.length = 0;
+  Picker.open(undefined, doc.body);
+  doc.getElementById("ss-charting-title-input").value = "Local Persisted";
+  doc.querySelector(".ss-charting-apply").click();
+  await flush();
+  await flush();
+  check(localCharts.length === 1 && localCharts[0].title === "Local Persisted" &&
+    localCharts[0].localOnly === true && localCharts[0].options &&
+    localCharts[0].options.localOnly === true,
+    "local-only chart creation stores chart with local mark");
+  check(!fetchCalls.some(function (call) { return /\/api\/sheet\/chart$/.test(call.url); }),
+    "local-only chart creation sends no workbook API request");
+  const localDraft = localCharts[0];
+  Picker.open(localDraft, doc.body);
+  check(doc.getElementById("ss-charting-backing-warning").textContent.indexOf("Local only") === 0,
+    "local chart picker warns that it is local only");
+  doc.getElementById("ss-charting-title-input").value = "Local Persisted Renamed";
+  doc.querySelector(".ss-charting-apply").click();
+  await flush();
+  await flush();
+  check(localCharts.length === 1 && localCharts[0].title === "Local Persisted Renamed" &&
+    localCharts[0].id === localDraft.id,
+    "local-only chart edit updates the persisted local chart");
+  check(!fetchCalls.some(function (call) { return /\/api\/sheet\/chart\/update/.test(call.url); }),
+    "local-only chart edit sends no workbook update request");
+  sandbox.SheetCharts.currentSheetId = originalCurrentSheetId;
+  localCharts.length = 0;
 
   const render = fs.readFileSync(RENDER, "utf8");
   check(/if \(localOnly\)[\s\S]*sheet-charting-local-only/.test(render) &&
