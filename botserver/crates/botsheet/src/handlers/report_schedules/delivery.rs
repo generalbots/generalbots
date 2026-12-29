@@ -2,7 +2,7 @@
 
 use botcore::shared::utils::DbPool;
 use diesel::prelude::*;
-use diesel::sql_types::{BigInt, Integer, SqlUuid, Text};
+use diesel::sql_types::{BigInt, Integer, Text, Uuid as SqlUuid};
 use uuid::Uuid;
 
 use super::store::{IdRow, ScheduleRecord};
