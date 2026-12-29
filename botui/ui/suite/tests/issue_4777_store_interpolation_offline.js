@@ -24,6 +24,7 @@ async function main() {
       if (url === "/api/apps/install/stats") {
         return Promise.resolve({ json: () => Promise.resolve({ installs: { chat: 7 } }) });
       }
+      if (url === "/api/apps/pin") return Promise.resolve(Response.json({ok:true, installed:[], pinned:[]}));
       throw new Error("Unexpected fetch: " + url);
     },
     window: {

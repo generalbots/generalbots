@@ -502,6 +502,23 @@
     launch(app);
   }
 
+  function restoreLayout(layout) {
+    if (!layout || layout.ok !== true || !Array.isArray(layout.installed) ||
+        !Array.isArray(layout.pinned)) return;
+    try {
+      // Restore only a fresh profile. An explicit empty list is a user choice.
+      if (window.localStorage.getItem(STORAGE_KEY) !== null) return;
+      const ids = catalog.filter(app => layout.installed.includes(app.id) &&
+        openVerdict(app).openable).map(app => app.id);
+      if (!ids.length || !writeInstalledState(ids).ok) return;
+      if (window.localStorage.getItem(PIN_STORAGE_KEY) === null) {
+        ids.filter(id => layout.pinned.includes(id)).forEach(id => setPinnedLocal(id, true));
+      }
+    } catch (error) {
+      logStoreError(error, "restoreLayout");
+    }
+  }
+
   function loadCatalog() {
     const grid = document.getElementById("storeGrid");
     if (!grid) return;
@@ -514,6 +531,7 @@
         return r.json();
       }),
       fetch("/api/apps/install/stats").then(function (r) { return r.json(); }).catch(function () { return { installs: {} }; }),
+      fetch("/api/apps/pin").then(r => r.ok ? r.json() : null).catch(() => null),
     ])
       .then(function (results) {
         const data = results[0];
@@ -566,6 +584,7 @@
               deep_link_params: deepLinkValues,
             };
           });
+        restoreLayout(results[2]);
         renderCats();
         catalogStatus = "ready";
         render();
