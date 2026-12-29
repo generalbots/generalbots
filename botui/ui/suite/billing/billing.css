@@ -28,6 +28,12 @@
 }
 .billing-container .billing-list-header { flex: none; }
 @container gb-panes (max-width: 768px) {
+    .billing-container .billing-header {
+        flex-wrap: nowrap;
+    }
+    .billing-container :is(.billing-header-left, .billing-header-right) {
+        max-width: 100%;
+    }
     .billing-container .billing-table-scroll { flex: none; }
     .billing-container .billing-table-scroll :is(th, td) { padding: var(--id-space-3); }
     .billing-container .billing-list-header :is(.list-filters, .list-actions) {

@@ -80,11 +80,6 @@ fn check_invoice_scope(
         return Err("currency_mismatch");
     }
     if let Some(corrected) = event.correction_subscription_id {
-        if let Some(subscription) = event.subscription_id {
-            if corrected != subscription {
-                return Err("subscription_mismatch");
-            }
-        }
         if let Some(bound) = invoice.external_subscription_id {
             if corrected != bound {
                 return Err("subscription_mismatch");
@@ -102,7 +97,7 @@ fn check_invoice_scope(
         invoice.external_invoice_id.as_deref(),
         event.external_invoice_id.as_deref(),
     ) {
-        if !marker.trim().eq_ignore_ascii_case(provided.trim()) {
+        if marker.trim() != provided.trim() {
             return Err("external_invoice_mismatch");
         }
     }
@@ -122,6 +117,14 @@ pub fn decide_retry(event: &ReconEvent, invoice: Option<&TargetInvoiceState>) ->
     }
     if event.amount_is_invalid() {
         return RetryOutcome::NeedsReview("invalid_amount");
+    }
+    // Subscription-only corrections also reach this path for credits and renewals.
+    if let (Some(corrected), Some(original)) =
+        (event.correction_subscription_id, event.subscription_id)
+    {
+        if corrected != original {
+            return RetryOutcome::NeedsReview("subscription_mismatch");
+        }
     }
     let kind = event.event_kind.trim().to_ascii_lowercase();
     let is_refund = matches!(kind.as_str(), "refund" | "charge_refunded" | "refund_created");
