@@ -395,7 +395,7 @@
     var loading = q(root, "peLoading");
     if (loading) {
       loading.hidden = false;
-      loading.textContent = "Loading image…";
+      loading.textContent = t("photo-editor-loading", "Loading image…");
     }
     setStatus(st, "");
     if (st.sourceKey !== nextSource) {

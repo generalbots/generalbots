@@ -145,6 +145,11 @@ pub async fn get_campaign_eml(
     let disposition = HeaderValue::from_str(&disposition)
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Invalid filename".to_string()))?;
 
+    let eml_sha256 = resolved
+        .snapshot
+        .as_ref()
+        .map(|snapshot| snapshot.eml_sha256.clone())
+        .unwrap_or_else(|| hex::encode(sha2::Sha256::digest(resolved.eml.as_bytes())));
     let mut response = Response::new(Body::from(resolved.eml));
     let headers_mut = response.headers_mut();
     headers_mut.insert(
@@ -157,11 +162,6 @@ pub async fn get_campaign_eml(
         HeaderName::from_static("x-content-type-options"),
         HeaderValue::from_static("nosniff"),
     );
-    let eml_sha256 = resolved
-        .snapshot
-        .as_ref()
-        .map(|snapshot| snapshot.eml_sha256.clone())
-        .unwrap_or_else(|| hex::encode(sha2::Sha256::digest(resolved.eml.as_bytes())));
     if let Ok(value) = HeaderValue::from_str(&eml_sha256) {
         headers_mut.insert(HeaderName::from_static("x-campaign-eml-sha256"), value);
     }
