@@ -16,33 +16,33 @@ const plan = require(path.resolve(__dirname,
 const fixture = JSON.parse(fs.readFileSync(path.resolve(__dirname,
   "../fixtures/issue_4838_pivot_cache.json"), "utf8"));
 const bytes = fs.readFileSync(wasmPath);
-const module = new WebAssembly.Module(bytes);
-const imports = WebAssembly.Module.imports(module);
+const wasmModule = new WebAssembly.Module(bytes);
+const imports = WebAssembly.Module.imports(wasmModule);
 assert.strictEqual(imports.length, 0, "pivot wasm must declare no imports");
-const instance = new WebAssembly.Instance(module, {});
-const exports = instance.exports;
-assert.strictEqual(exports.gb_sheet_pivot_protocol_version(), 1);
+const instance = new WebAssembly.Instance(wasmModule, {});
+const wasmExports = instance.exports;
+assert.strictEqual(wasmExports.gb_sheet_pivot_protocol_version(), 1);
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const MAX_OUTPUT_BYTES = 1048576;
 
 function evaluate(text) {
   const input = encoder.encode(text);
-  const inputPtr = exports.gb_sheet_pivot_alloc(input.length);
-  const outputPtr = exports.gb_sheet_pivot_alloc(MAX_OUTPUT_BYTES);
+  const inputPtr = wasmExports.gb_sheet_pivot_alloc(input.length);
+  const outputPtr = wasmExports.gb_sheet_pivot_alloc(MAX_OUTPUT_BYTES);
   assert(inputPtr && outputPtr, "bounded allocations succeed");
   try {
-    new Uint8Array(exports.memory.buffer).set(input, inputPtr);
-    const written = exports.gb_sheet_pivot_eval(
+    new Uint8Array(wasmExports.memory.buffer).set(input, inputPtr);
+    const written = wasmExports.gb_sheet_pivot_eval(
       inputPtr, input.length, outputPtr, MAX_OUTPUT_BYTES
     );
     if (written <= 0) throw new Error("pivot eval failed: " + written);
     return decoder.decode(
-      new Uint8Array(exports.memory.buffer, outputPtr, written).slice()
+      new Uint8Array(wasmExports.memory.buffer, outputPtr, written).slice()
     );
   } finally {
-    exports.gb_sheet_pivot_free(inputPtr, input.length);
-    exports.gb_sheet_pivot_free(outputPtr, MAX_OUTPUT_BYTES);
+    wasmExports.gb_sheet_pivot_free(inputPtr, input.length);
+    wasmExports.gb_sheet_pivot_free(outputPtr, MAX_OUTPUT_BYTES);
   }
 }
 
@@ -73,17 +73,17 @@ assert.strictEqual(refused.code, "unresolved-item-index");
 
 // Malformed protocol returns -1; short output reports required capacity.
 const malformed = encoder.encode(fixture.malformed);
-const malformedPtr = exports.gb_sheet_pivot_alloc(malformed.length);
-const scratchPtr = exports.gb_sheet_pivot_alloc(8);
-new Uint8Array(exports.memory.buffer).set(malformed, malformedPtr);
-assert.strictEqual(exports.gb_sheet_pivot_eval(malformedPtr, malformed.length, scratchPtr, 8), -1);
+const malformedPtr = wasmExports.gb_sheet_pivot_alloc(malformed.length);
+const scratchPtr = wasmExports.gb_sheet_pivot_alloc(8);
+new Uint8Array(wasmExports.memory.buffer).set(malformed, malformedPtr);
+assert.strictEqual(wasmExports.gb_sheet_pivot_eval(malformedPtr, malformed.length, scratchPtr, 8), -1);
 const valid = encoder.encode(fixture.text_ids.request);
-const validPtr = exports.gb_sheet_pivot_alloc(valid.length);
-new Uint8Array(exports.memory.buffer).set(valid, validPtr);
-assert(exports.gb_sheet_pivot_eval(validPtr, valid.length, scratchPtr, 8) < 0);
-exports.gb_sheet_pivot_free(malformedPtr, malformed.length);
-exports.gb_sheet_pivot_free(validPtr, valid.length);
-exports.gb_sheet_pivot_free(scratchPtr, 8);
-assert.strictEqual(exports.gb_sheet_pivot_alloc(0), 0);
-assert.strictEqual(exports.gb_sheet_pivot_alloc(2 * 1024 * 1024), 0);
+const validPtr = wasmExports.gb_sheet_pivot_alloc(valid.length);
+new Uint8Array(wasmExports.memory.buffer).set(valid, validPtr);
+assert(wasmExports.gb_sheet_pivot_eval(validPtr, valid.length, scratchPtr, 8) < 0);
+wasmExports.gb_sheet_pivot_free(malformedPtr, malformed.length);
+wasmExports.gb_sheet_pivot_free(validPtr, valid.length);
+wasmExports.gb_sheet_pivot_free(scratchPtr, 8);
+assert.strictEqual(wasmExports.gb_sheet_pivot_alloc(0), 0);
+assert.strictEqual(wasmExports.gb_sheet_pivot_alloc(2 * 1024 * 1024), 0);
 console.log("#4838 pivot WASM runtime parity smoke passed");
