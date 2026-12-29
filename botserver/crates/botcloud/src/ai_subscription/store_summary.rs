@@ -5,8 +5,8 @@ use crate::ai_subscription::policy::{
 use crate::ai_subscription::store_common::{decode_json, open_conn, JsonRow};
 use crate::ai_subscription::store_subscriptions::{load_subscription, rollover_if_needed};
 use crate::ai_subscription::types::{
-    AiAllowanceMode, AiUsageVisibility, BillableSourceType, KeyOwnership, ProviderUsageCurrencyTotal,
-    ProviderUsageRow, ProviderUsageSummary,
+    AiAllowanceMode, AiNextUseCharge, AiSubscriptionStatus, AiUsageVisibility, BillableSourceType,
+    KeyOwnership, ProviderUsageCurrencyTotal, ProviderUsageRow, ProviderUsageSummary,
 };
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
@@ -84,21 +84,13 @@ pub fn usage_visibility(
             .and_then(serde_json::Value::as_i64)
             .unwrap_or(0);
 
-        let remaining_included = match subscription.allowance_mode {
-            AiAllowanceMode::Limited => subscription
-                .included_units
-                .unwrap_or(0)
-                .min(remaining_included_bucket)
-                .max(0),
-            AiAllowanceMode::Unlimited => subscription.included_units.unwrap_or(0),
-            AiAllowanceMode::Unknown => 0,
-        };
-        let used_included = match (subscription.allowance_mode, subscription.included_units) {
-            (AiAllowanceMode::Limited, Some(limit)) => {
-                (limit.saturating_sub(remaining_included_bucket)).max(0)
-            }
-            _ => included_consumed_bucket.max(0),
-        };
+        let balance = super::balance::included_balance(
+            subscription.included_units.unwrap_or(0),
+            included_consumed_bucket,
+            remaining_included_bucket,
+        );
+        let remaining_included = balance.available;
+        let used_included = balance.used;
         let hard_cap_remaining = match subscription.hard_cap_units {
             Some(cap) => {
                 let used: JsonRow = diesel::sql_query(
@@ -127,21 +119,31 @@ pub fn usage_visibility(
         } else {
             remaining_included
         };
-        let next_charge = next_use_charge(
-            key_ownership,
-            next_charge_included,
-            prepaid_remaining,
-            subscription.overage_consent,
-            subscription.revision.overage_rate_micros_per_unit,
-            hard_cap_remaining,
-            &subscription.revision.currency,
-            subscription.revision.platform_fee_micros_per_unit,
-        );
+        let next_charge = if subscription.status != AiSubscriptionStatus::Active {
+            AiNextUseCharge::Blocked {
+                reason: "subscription_inactive".to_string(),
+            }
+        } else {
+            next_use_charge(
+                key_ownership,
+                next_charge_included,
+                prepaid_remaining,
+                subscription.overage_consent,
+                subscription.revision.overage_rate_micros_per_unit,
+                hard_cap_remaining,
+                &subscription.revision.currency,
+                subscription.revision.platform_fee_micros_per_unit,
+            )
+        };
         let meter = allowance_meter(
             subscription.allowance_mode,
             subscription.included_units,
             used_included,
-        );
+        )
+        .map(|mut meter| {
+            meter.remaining_units = remaining_included;
+            meter
+        });
         Ok(AiUsageVisibility {
             subscription_id: subscription.id,
             customer_org_id: subscription.customer_org_id,

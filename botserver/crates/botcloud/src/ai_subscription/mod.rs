@@ -1,4 +1,5 @@
 pub mod api;
+mod balance;
 pub mod errors;
 pub mod policy;
 pub mod store_common;
@@ -47,10 +48,11 @@ pub async fn detect_key_ownership_from_vault(
     let manager = botcoresecrets::manager::SecretsManager::get_clone()
         .map_err(|_| AiSubscriptionError::Storage("vault"))?;
     let path = format!("gbo/{organization_id}/{branch_id}/{}", Uuid::nil());
-    let secrets = match manager.get_secret(&path).await {
-        Ok(values) => values,
-        Err(_) => std::collections::HashMap::new(),
-    };
+    let secrets = manager
+        .get_optional_secret_uncached(&path)
+        .await
+        .map_err(|_| AiSubscriptionError::Storage("vault"))?
+        .unwrap_or_default();
     let byok_key = format!("byok_{provider}");
     let has_byok = secrets
         .get(&byok_key)
@@ -88,6 +90,7 @@ pub async fn resolve_billable_source_for_use(
     if subscription.customer_branch_id != customer_branch_id {
         return Err(AuthError::BotOutsideCustomer.into());
     }
+    drop(conn);
     let key_ownership = detect_key_ownership_from_vault(
         provider,
         customer_org_id,
@@ -95,7 +98,6 @@ pub async fn resolve_billable_source_for_use(
         true,
     )
     .await?;
-    drop(conn);
     resolve_for_use(
         pool,
         subscription_id,
