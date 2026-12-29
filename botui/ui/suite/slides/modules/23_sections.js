@@ -4,9 +4,9 @@
   var STORE = "sections";
   var COLLAPSE = "sections-collapsed";
   var DELIVERY_PREFIX = "slides-delivery:";
-
   function slideCount() { return O.slides().length; }
   function deckId() { return O.deckId(); }
+  function model() { return window.GBSlidesSectionsModel; }
   function clampStart(value) {
     var max = Math.max(0, slideCount() - 1);
     var parsed = typeof value === "number" ? Math.floor(value) : parseInt(value, 10);
@@ -24,48 +24,26 @@
     return clampStart(section.start);
   }
   function defaultSection() {
-    return { id: "default", name: O.t("slides-outline-section-default", "Default section"), start: 0, startKey: keyAt(0) };
+    return { id: "default", name: O.t("slides-outline-section-default", "Default section"), start: 0, startKey: keyAt(0), slideIds: [] };
   }
   function cloneList(list) {
     return (list || []).map(function (section) {
-      return { id: section.id, name: section.name, start: section.start, startKey: section.startKey };
+      return { id: section.id, name: section.name, start: section.start, startKey: section.startKey,
+        slideIds: (section.slideIds || section.slide_ids || []).slice() };
     });
   }
-  function normalize(raw) {
-    var source = Array.isArray(raw) ? raw : [];
-    var seen = {};
-    var out = [];
-    source.forEach(function (item, position) {
-      if (!item || typeof item !== "object") return;
-      var name = String(item.name === null || item.name === undefined ? "" : item.name).trim();
-      if (!name) return;
-      var id = String(item.id || ("sec-" + position));
-      if (seen[id]) {
-        var suffix = 2;
-        while (seen[id + "-" + suffix]) suffix += 1;
-        id = id + "-" + suffix;
-      }
-      seen[id] = true;
-      out.push({
-        id: id, name: name, start: resolvedStart(item),
-        startKey: String(item.startKey || item.start_key || "")
-      });
+  function warnInvalid(error) {
+    try {
+      var code = error && error.message ? error.message : "invalid-sections";
+      O.status(O.t("slides-persistence-save-failed", "Save failed. Retry before closing.") + " (" + code + ")");
+    } catch (ignored) { /* status optional */ }
+  }
+  function parseStrict(raw, keys) {
+    var M = model();
+    if (!M) return (raw || []).map(function (section) {
+      return { id: section.id, name: section.name, start: section.start, startKey: section.startKey, slideIds: [] };
     });
-    out.sort(function (a, b) {
-      return (resolvedStart(a) - resolvedStart(b)) || String(a.id).localeCompare(String(b.id));
-    });
-    var used = {};
-    var list = [];
-    out.forEach(function (section) {
-      var start = clampStart(resolvedStart(section));
-      var max = Math.max(0, slideCount() - 1);
-      while (used[start] && start < max) start += 1;
-      used[start] = true;
-      list.push({ id: section.id, name: section.name, start: start, startKey: keyAt(start) });
-    });
-    if (!list.length) return [defaultSection()];
-    if (resolvedStart(list[0]) > 0) list.unshift(defaultSection());
-    return list;
+    return M.normalize(raw, deckId(), keys, O);
   }
   function readDeliveryLegacy() {
     try {
@@ -79,35 +57,45 @@
     var presentation = window.__SLIDES_PRESENTATION__ || window.__SLIDES_CURRENT_DECK__;
     var raw = presentation && Array.isArray(presentation.sections) ? presentation.sections : null;
     if (!raw || !raw.length) return [];
-    return raw.map(function (item, index) {
-      if (!item || typeof item !== "object") return null;
-      var startKey = String(item.start_key || item.startKey || "");
-      if (!startKey && Array.isArray(item.slide_ids) && item.slide_ids.length) {
-        startKey = String(item.slide_ids[0]);
-      }
-      if (!startKey && Array.isArray(item.slides) && item.slides.length) {
-        startKey = String(item.slides[0]);
-      }
-      var start = startKey ? O.slideIndexForKey(startKey) : -1;
-      if (start < 0) start = clampStart(item.start);
-      return {
-        id: String(item.id || ("sec-" + index)), name: item.name,
-        start: start, startKey: startKey || keyAt(start)
-      };
-    }).filter(Boolean);
+    return raw;
   }
   function sections() {
+    var keys = model() ? model().slideKeys(O) : null;
+    var server = serverSections();
+    if (server.length) {
+      try { return parseStrict(server, keys); } catch (error) { warnInvalid(error); return [defaultSection()]; }
+    }
     var stored = O.load(STORE, null);
-    if (Array.isArray(stored) && stored.length) return normalize(stored);
-    var imported = serverSections();
-    if (imported.length) return normalize(imported);
+    if (Array.isArray(stored) && stored.length) {
+      try { return parseStrict(stored, keys); } catch (error) { warnInvalid(error); return [defaultSection()]; }
+    }
     var legacy = readDeliveryLegacy();
-    if (legacy.length) return normalize(legacy);
-    return normalize([defaultSection()]);
+    if (legacy.length) {
+      try { return parseStrict(legacy, keys); } catch (error) { warnInvalid(error); return [defaultSection()]; }
+    }
+    return parseStrict([defaultSection()], keys);
+  }
+  function tracePlanner(edit, list) {
+    var M = model();
+    if (!M || typeof M.plan !== "function") return;
+    try {
+      M.plan(O, edit || { op: "validate" }, cloneList(list)).then(function (result) {
+        window.__GB_SLIDES_LAST_SECTION_PLAN__ = result;
+      }, function (error) {
+        window.__GB_SLIDES_LAST_SECTION_PLAN_ERROR__ = error && error.message ? error.message : String(error);
+      });
+    } catch (error) { /* planner trace is non-authoritative */ }
   }
   function persist(list) {
-    var normalized = normalize(list);
+    var normalized = parseStrict(list, model() ? model().slideKeys(O) : null);
     O.save(STORE, normalized);
+    var presentation = window.__SLIDES_PRESENTATION__ || window.__SLIDES_CURRENT_DECK__;
+    if (presentation && typeof presentation === "object") {
+      presentation.sections = cloneList(normalized).map(function (section) {
+        return { id: section.id, name: section.name, start: section.start,
+          start_key: section.startKey, slide_ids: section.slideIds };
+      });
+    }
     try {
       var key = DELIVERY_PREFIX + deckId();
       var raw = window.localStorage.getItem(key);
@@ -121,11 +109,26 @@
         window.dispatchEvent(new CustomEvent("gb-slides-sections-changed", { detail: { deckId: deckId() } }));
       }
     } catch (error) { /* event unavailable */ }
+    var M = model();
+    if (M && typeof M.save === "function") {
+      M.save(normalized, deckId()).then(function () {
+        try { O.status(O.t("slides-persistence-saved", "Saved")); } catch (ignored) { /* status optional */ }
+      }, function (error) {
+        warnInvalid(error);
+        try {
+          if (typeof window.dispatchEvent === "function") {
+            window.dispatchEvent(new CustomEvent("gb-slides-sections-save-failed", {
+              detail: { deckId: deckId(), code: error && error.code }
+            }));
+          }
+        } catch (ignored) { /* event optional */ }
+      });
+    }
+    tracePlanner({ op: "validate" }, normalized);
     return normalized;
   }
   function collapsed() { return O.load(COLLAPSE, {}); }
   function persistCollapsed(map) { O.save(COLLAPSE, map); }
-
   function owner(start, list) {
     var all = list || sections();
     var found = all[0];
@@ -145,7 +148,6 @@
     var to = next ? Math.max(from, clampStart(resolvedStart(next)) - 1) : Math.max(from, Math.max(0, slideCount() - 1));
     return { from: from, to: to };
   }
-
   function annotate(list) {
     var all = list || sections();
     O.slides().forEach(function (slide) {
@@ -164,7 +166,6 @@
       slide.thumb.removeAttribute("data-section-id");
     });
   }
-
   function create(name, start, startKey) {
     var clean = String(name === null || name === undefined ? "" : name).trim();
     if (!clean) return null;
@@ -176,15 +177,21 @@
     }
     var id = "sec-" + Date.now().toString(36);
     while (list.some(function (section) { return section.id === id; })) id += "x";
-    var section = { id: id, name: clean, start: startIndex, startKey: keyAt(startIndex) };
+    var section = { id: id, name: clean, start: startIndex, startKey: keyAt(startIndex), slideIds: [] };
+    var before = cloneList(list);
+    var edit = startIndex > 0
+      ? { op: "add_section", section_id: id, name: clean, slide_id: keyAt(startIndex) }
+      : { op: "validate" };
+    tracePlanner(edit, before);
     list.push(section);
-    persist(list);
+    try { persist(list); } catch (error) { warnInvalid(error); return null; }
     return section;
   }
   function rename(id, name) {
     var clean = String(name === null || name === undefined ? "" : name).trim();
     if (!clean) return false;
     var list = sections();
+    var before = cloneList(list);
     var found = false;
     list.forEach(function (section) {
       if (section.id !== id) return;
@@ -192,21 +199,28 @@
       found = true;
     });
     if (!found) return false;
-    persist(list);
+    tracePlanner({ op: "rename_section", section_id: id, name: clean }, before);
+    try {
+      persist(list);
+    } catch (error) { warnInvalid(error); return false; }
     return true;
   }
   function remove(id) {
     if (id === "default") return false;
     var list = sections();
     var before = list.length;
+    tracePlanner({ op: "remove_section", section_id: id }, list);
     list = list.filter(function (section) { return section.id !== id; });
     if (list.length === before) return false;
     if (!list.length) list = [defaultSection()];
     else if (resolvedStart(list[0]) > 0) {
       list[0].start = 0;
       list[0].startKey = keyAt(0);
+      list[0].slideIds = [];
     }
-    persist(list);
+    try {
+      persist(list);
+    } catch (error) { warnInvalid(error); return false; }
     return true;
   }
   function move(id, delta) {
@@ -221,9 +235,13 @@
     var startKey = current.startKey;
     current.start = other.start;
     current.startKey = other.startKey;
+    current.slideIds = [];
     other.start = start;
     other.startKey = startKey;
-    persist(list);
+    other.slideIds = [];
+    try {
+      persist(list);
+    } catch (error) { warnInvalid(error); return false; }
     return true;
   }
   function jumpSection(section) {
@@ -234,7 +252,6 @@
     O.jump(range.from);
     return true;
   }
-
   function askName(titleKey, title, value, onSave) {
     var dialog = O.dialog({ titleKey: titleKey, title: title });
     var label = O.el("label", "slides-tools-field-label",
@@ -246,7 +263,6 @@
     input.placeholder = O.t("slides-outline-section-name", "Section name");
     label.appendChild(input);
     dialog.body.appendChild(label);
-    dialog.body.appendChild(O.localBadge());
     var cancel = O.el("button", "slides-tools-btn", O.t("slides-outline-cancel", "Cancel"), "slides-outline-cancel");
     var save = O.el("button", "slides-tools-btn primary", O.t("slides-outline-save", "Save"), "slides-outline-save");
     cancel.type = "button"; save.type = "button";
@@ -261,7 +277,6 @@
     dialog.foot.appendChild(save);
     window.setTimeout(function () { input.focus(); input.select(); }, 0);
   }
-
   function mutateWithUndo(key, fallback, run, render) {
     var before = cloneList(sections());
     if (!run()) return false;
@@ -274,17 +289,15 @@
     });
     return true;
   }
-
   function createSection(render) {
     var count = slideCount();
     askName("slides-outline-section-create", "New section", "", function (name) {
       if (!mutateWithUndo("slides-outline-action-section-add", "add section", function () {
         return !!create(name, count ? count - 1 : 0);
       }, render)) return;
-      O.status(O.t("slides-outline-section-created", "Section added locally"));
+      O.status(O.t("slides-persistence-saved", "Saved"));
     });
   }
-
   function sectionRow(list, section, render, listHost) {
     var map = collapsed();
     var range = bounds(section, list);
@@ -356,7 +369,6 @@
       listHost.appendChild(group);
     }
   }
-
   function open() {
     var list = sections();
     var select = null;
@@ -364,12 +376,10 @@
       var root = O.el("section", "slides-tools-panel slides-sections-panel");
       var head = O.el("div", "slides-tools-panel-head");
       head.appendChild(O.el("h2", "", O.t("slides-outline-sections-title", "Sections"), "slides-outline-sections-title"));
-      head.appendChild(O.localBadge());
       var close = O.el("button", "slides-tools-close", O.t("slides-outline-close", "Close"), "slides-outline-close");
       close.type = "button"; close.addEventListener("click", function () { O.closePanels(); clearAnnotate(); });
       head.appendChild(close);
       root.appendChild(head);
-
       var nav = O.el("div", "slides-tools-toolbar");
       select = document.createElement("select");
       select.setAttribute("aria-label", O.t("slides-outline-section-nav", "Go to section"));
@@ -413,7 +423,6 @@
     O.updateUndoUI();
     return panel;
   }
-
   window.GBSlidesSections = {
     open: open,
     annotate: function () { annotate(sections()); },
@@ -426,6 +435,12 @@
     rename: rename,
     remove: remove,
     move: move,
-    jumpTo: jumpSection
+    jumpTo: jumpSection,
+    plan: function (edit) {
+      var M = model();
+      if (!M) return Promise.reject(new Error("planner-unavailable"));
+      return M.plan(O, edit, cloneList(sections()));
+    },
+    persist: function (list) { return persist(list); }
   };
 })();

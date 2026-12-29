@@ -117,3 +117,7 @@ slides-analytics-verified-signin = Accedi per vedere le visualizzazioni verifica
 slides-analytics-verified-title = Visualizzazioni verificate dei link condivisi
 slides-analytics-verified-unavailable = Le visualizzazioni verificate dei link condivisi non sono disponibili in questo momento.
 slides-analytics-verified-views = Visualizzazioni verificate dei link condivisi
+slides-analytics-verified-disabled = La misurazione è disattivata per questa presentazione. Nessuna visualizzazione verificata viene registrata.
+slides-analytics-verified-per-slide = Ingressi per diapositiva
+slides-analytics-verified-sessions = Sessioni verificate
+slides-analytics-verified-slide-entries = Ingressi diapositiva

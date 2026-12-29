@@ -95,3 +95,5 @@ slides-anim-save-failed = Could not save to the deck
 slides-export-images-warn = 印刷用に一部の画像を読み込めませんでした: { $assets }。[印刷を再試行] を選択して再試行してください。
 slides-export-asset-slide = スライド { $slide }、画像 { $index }
 slides-export-retry-print = 印刷を再試行
+slides-anim-status-invalid-duration = 再生時間は 0 より大きい必要があります
+slides-anim-status-invalid-delay = 遅延は負の値にできません

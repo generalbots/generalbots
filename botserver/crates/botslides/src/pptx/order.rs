@@ -349,11 +349,16 @@ fn parse_sections(
             ));
         }
         expected_start = last + 1;
+        let slide_ids = positions
+            .iter()
+            .map(|position| order[*position].key())
+            .collect();
         sections.push(PresentationSection {
             id,
             name,
             start: first,
             start_key: Some(order[first].key()),
+            slide_ids,
         });
     }
     if sections.is_empty() {
@@ -484,6 +489,10 @@ fn by_file_name<R: Read + Seek>(archive: &mut ZipArchive<R>) -> Vec<String> {
 #[cfg(test)]
 #[path = "issue_4851_tests.rs"]
 mod issue_4851_tests;
+
+#[cfg(test)]
+#[path = "issue_4851_package_tests.rs"]
+mod issue_4851_package_tests;
 
 #[cfg(test)]
 mod tests {

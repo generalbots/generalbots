@@ -9,8 +9,8 @@ use super::export::xml_escape;
 use crate::layouts::SlidePage;
 use crate::types::PresentationSection;
 
-const SECTION_LIST_NS: &str = "http://schemas.microsoft.com/office/powerpoint/2010/main";
-const SECTION_LIST_EXT_URI: &str = "{521415D9-36F7-43E2-AB2F-B90AF26B5E84}";
+pub(super) const SECTION_LIST_NS: &str = "http://schemas.microsoft.com/office/powerpoint/2010/main";
+pub(super) const SECTION_LIST_EXT_URI: &str = "{521415D9-36F7-43E2-AB2F-B90AF26B5E84}";
 
 #[derive(Debug, Clone)]
 pub(super) struct ImagePart {
@@ -60,10 +60,6 @@ pub(super) fn root_rels_xml() -> String {
         .to_string()
 }
 
-pub(super) fn presentation_xml(slide_count: usize, page: SlidePage) -> String {
-    presentation_xml_with_sections(slide_count, page, &[])
-}
-
 /// Presentation manifest with the named section list (#4851). The generated
 /// slide ids are `1..=slide_count`, so each section writes that ids range for
 /// the slides it covers; section names come from the shared section model.
@@ -89,7 +85,7 @@ pub(super) fn presentation_xml_with_sections(
     )
 }
 
-fn section_guid(id: &str, name: &str, index: usize) -> String {
+pub(super) fn section_guid(id: &str, name: &str, index: usize) -> String {
     let trimmed = id.trim();
     if trimmed.len() == 38
         && trimmed.starts_with('{')

@@ -57,6 +57,7 @@ fn presenter_summary_discloses_model_transitions_media_and_animations() {
         source_bucket: None,
         source_path: None,
         classification: None,
+        sections: Vec::new(),
     };
     let summary = summarize_presentation("deck-4202", &presentation, None);
     assert_eq!(summary.slides, 2);
@@ -90,6 +91,7 @@ fn presenter_summary_is_ready_for_a_static_deck() {
         source_bucket: None,
         source_path: None,
         classification: None,
+        sections: Vec::new(),
     };
     let summary = summarize_presentation("static-deck", &presentation, None);
     assert!(!summary.static_fallback);

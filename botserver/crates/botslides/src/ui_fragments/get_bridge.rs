@@ -143,6 +143,8 @@ pub(crate) fn blank_presentation(owner_id: &str, id: &str) -> Presentation {
         source_bucket: None,
         source_path: None,
         slide_size: None,
+        // A collaboration guest gets the same persisted named sections.
+        sections: Vec::new(),
         classification: Some(serde_json::json!({
             "level": "internal",
             "label": "Internal",

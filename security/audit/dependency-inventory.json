@@ -699,6 +699,23 @@
       "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
       "consumers": ["botui/ui/suite/slides/slides-table-merged-rules.js"],
       "expected_external_dependencies": []
+    },
+    {
+      "path": "botserver/crates/botslides/timeline-wasm/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "runtime",
+      "product": "platform",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Standalone dependency-free wasm32 leaf crate compiled from shared slides timeline sources; excluded from the native Cargo workspace and has no external dependencies or lockfile. Gaining any external dependency requires review.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        "botui/ui/suite/slides/slides-timeline-rules.js",
+        "botui/ui/suite/slides/slides-timeline-worker.js"
+      ],
+      "expected_external_dependencies": []
     }
   ]
 }

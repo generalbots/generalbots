@@ -180,6 +180,15 @@ pub struct PresentationSection {
     pub start: usize,
     #[serde(default, alias = "startKey", skip_serializing_if = "Option::is_none")]
     pub start_key: Option<String>,
+    /// #4851 — ordered stable slide IDs belonging to this section. Empty on
+    /// legacy decks whose boundaries are expressed only by `start`/`start_key`.
+    #[serde(
+        default,
+        alias = "slideIds",
+        alias = "slides",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub slide_ids: Vec<String>,
 }
 
 impl PresentationSection {
@@ -189,6 +198,11 @@ impl PresentationSection {
     pub fn resolved_start(&self, slide_keys: &[String]) -> usize {
         if let Some(key) = self.start_key.as_deref().map(str::trim).filter(|key| !key.is_empty()) {
             if let Some(index) = slide_keys.iter().position(|candidate| candidate == key) {
+                return index;
+            }
+        }
+        if let Some(first) = self.slide_ids.first() {
+            if let Some(index) = slide_keys.iter().position(|candidate| candidate == first) {
                 return index;
             }
         }
@@ -218,16 +232,101 @@ pub struct Presentation {
     /// #3718 — source classification for thumbnails/exports.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub classification: Option<serde_json::Value>,
+    /// #4851 — ordered named sections persisted with the deck. Absent on
+    /// legacy decks, which stay readable with no named sections.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sections: Vec<PresentationSection>,
 }
 
 impl Presentation {
     /// Named sections authored in a PowerPoint package (`p14:sectionLst`),
-    /// resolved to presentation order and stable slide keys (#4851). Kept as
-    /// an associated reader so callers can hydrate the section model without
-    /// changing the serialized deck shape.
+    /// resolved to presentation order and stable slide keys (#4851).
     pub fn sections_from_pptx(bytes: &[u8]) -> Result<Vec<PresentationSection>, String> {
         crate::pptx::order::slide_sections(bytes)
     }
+}
+
+/// One imported top-level `p:grpSp` preserved in the editable slide model
+/// (#4847). Child elements stay individually addressable; the group carries
+/// the persisted shape id and the authored group frame so the Objects panel
+/// and canvas can select/drag the group as one object.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SlideGroup {
+    /// Stable model id (the persisted shape id as a decimal string).
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub shape_id: u32,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default, alias = "parentId")]
+    pub parent_id: Option<String>,
+    /// Direct child element ids (and connector ids) owned by this group.
+    #[serde(default)]
+    pub children: Vec<String>,
+    #[serde(default)]
+    pub x: f64,
+    #[serde(default)]
+    pub y: f64,
+    #[serde(default)]
+    pub width: f64,
+    #[serde(default)]
+    pub height: f64,
+    #[serde(default)]
+    pub rotation: f64,
+    #[serde(default, alias = "flipH")]
+    pub flip_h: bool,
+    #[serde(default, alias = "flipV")]
+    pub flip_v: bool,
+    #[serde(default)]
+    pub nested: bool,
+    #[serde(default)]
+    pub top_level: bool,
+    #[serde(default)]
+    pub off_emu: [i64; 2],
+    #[serde(default)]
+    pub ext_emu: [i64; 2],
+    #[serde(default)]
+    pub ch_off_emu: [i64; 2],
+    #[serde(default)]
+    pub ch_ext_emu: [i64; 2],
+    #[serde(default)]
+    pub z_index: i32,
+}
+
+/// One imported `p:cxnSp` connector link preserved in the editable model
+/// (#4847). Endpoints reference the editable child element ids while
+/// `from_shape_id`/`to_shape_id` keep the persisted source identity.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SlideConnector {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub shape_id: u32,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub from_id: Option<String>,
+    #[serde(default)]
+    pub to_id: Option<String>,
+    #[serde(default)]
+    pub from_shape_id: Option<u32>,
+    #[serde(default)]
+    pub to_shape_id: Option<u32>,
+    #[serde(default)]
+    pub x: f64,
+    #[serde(default)]
+    pub y: f64,
+    #[serde(default)]
+    pub width: f64,
+    #[serde(default)]
+    pub height: f64,
+    #[serde(default)]
+    pub rotation: f64,
+    #[serde(default)]
+    pub group_id: Option<String>,
+    #[serde(default)]
+    pub z_index: i32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -248,6 +347,12 @@ pub struct Slide {
     /// legacy decks and serialized only when present.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagrams: Vec<ProcessDiagram>,
+    /// #4847 — imported `p:grpSp` groups preserved as editable objects.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<SlideGroup>,
+    /// #4847 — imported `p:cxnSp` connectors preserved as editable links.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub connectors: Vec<SlideConnector>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

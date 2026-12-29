@@ -244,6 +244,31 @@ check(html.indexOf("48a_om_draw.js") >= 0 &&
 const canvasSource = readModule("48_om_canvas.js");
 check(canvasSource.indexOf("Ops.cancelGroupMove()") >= 0 &&
   canvasSource.indexOf("Escape") >= 0, "Escape cancels group move preview");
+check(html.indexOf("46b_om_server.js") >= 0 &&
+  html.indexOf("46_om_state.js") < html.indexOf("46b_om_server.js") &&
+  html.indexOf("46b_om_server.js") < html.indexOf("48_om_canvas.js"),
+  "slides shell loads the imported group server bridge before the canvas");
+const serverBridgeSource = readModule("46b_om_server.js");
+check(serverBridgeSource.indexOf("slideGroups") >= 0 &&
+  serverBridgeSource.indexOf("slideConnectors") >= 0 &&
+  serverBridgeSource.indexOf("hydrate") >= 0 &&
+  serverBridgeSource.indexOf("move_group") >= 0 &&
+  serverBridgeSource.indexOf("commitGroupMove") >= 0,
+  "object model hydrates imported groups/connectors and persists group moves");
+check(canvasSource.indexOf("commitGroupMove") >= 0 &&
+  canvasSource.indexOf("__omBound") >= 0 &&
+  canvasSource.indexOf("htmx:afterSwap") >= 0,
+  "object layer drag commits server-backed groups and rebinds after swaps");
+const undoSource = readModule("09_undo.js");
+const canvasEditSource = readModule("03_canvas.js");
+check(undoSource.indexOf("recordMove") >= 0 &&
+  undoSource.indexOf('action.type === "move"') >= 0 &&
+  canvasEditSource.indexOf("SlidesUndo.recordMove") >= 0,
+  "editor and group drags record one-step geometry undo");
+const dialogSource = readModule("49_om_dialog.js");
+check(dialogSource.indexOf("hasLocalOnly") >= 0 &&
+  dialogSource.indexOf("hasServerObjects") >= 0,
+  "object dialog suppresses the local-only badge for server-backed groups");
 
 const originalWorker = global.Worker;
 let createdWorker = null;

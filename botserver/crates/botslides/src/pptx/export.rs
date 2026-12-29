@@ -6,6 +6,7 @@ use super::chart::{self, ChartPart};
 use super::geometry::preset_from_shape_type;
 use super::static_parts::{self, ImagePart};
 use super::table;
+use crate::timeline::{plan_slide_timeline, TimelineEffectInput, TimelineElement, TimelineInput, TimelinePlan};
 use crate::types::{ElementStyle, Presentation, Slide, SlideElement};
 
 #[path = "picture_insert.rs"]
@@ -363,7 +364,7 @@ pub(super) fn slide_xml(
 ) -> String {
     let bg = hex_color(slide.background.color.as_ref(), "FFFFFF");
     let mut shapes = String::new();
-    let mut timed: Vec<(u32, &crate::types::Animation)> = Vec::new();
+    let mut emitted: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     for (i, element) in slide.elements.iter().enumerate() {
         // The group root already owns nonvisual id 1; shapes start at 2 so
         // every drawing object on the slide has a unique p:cNvPr/@id.
@@ -388,9 +389,7 @@ pub(super) fn slide_xml(
             slide_shape_xml(element, id, images)
         };
         if !shape_xml.is_empty() {
-            for animation in &element.animations {
-                timed.push((id as u32, animation));
-            }
+            emitted.insert(element.id.clone());
         }
         shapes.push_str(&shape_xml);
     }
@@ -403,7 +402,8 @@ pub(super) fn slide_xml(
         shapes.push_str(&diagram_xml);
     }
     let transition = super::timing_export::transition_xml(slide);
-    let timing = super::timing_export::timing_xml(&timed);
+    let plan = timing_plan_for_slide(slide, &emitted);
+    let timing = super::timing_export::timing_xml(&plan);
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\
          <p:sld xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">\
@@ -412,6 +412,72 @@ pub(super) fn slide_xml(
          <p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>\
          {shapes}</p:spTree></p:cSld><p:clrMapOvr><a:overrideClrMapping/></p:clrMapOvr>{transition}{timing}</p:sld>"
     )
+}
+
+fn animation_ms(value: f64, duration: bool) -> Option<i64> {
+    if !value.is_finite() {
+        return None;
+    }
+    let ms = (value * 1000.0).round();
+    if !ms.is_finite() || ms < 0.0 || ms > crate::timeline::MAX_MS as f64 {
+        return None;
+    }
+    if duration && ms <= 0.0 {
+        return None;
+    }
+    Some(ms as i64)
+}
+
+/// Builds the shared planner input from the slide's current paint order and
+/// resolves every target element id to its emitted `p:cNvPr` shape id.
+fn timing_plan_for_slide(
+    slide: &Slide,
+    emitted: &std::collections::BTreeSet<String>,
+) -> TimelinePlan {
+    let elements: Vec<TimelineElement> = slide
+        .elements
+        .iter()
+        .enumerate()
+        .map(|(index, element)| TimelineElement {
+            id: element.id.clone(),
+            shape_id: (index + 2) as u32,
+        })
+        .collect();
+    let mut effects = Vec::new();
+    for (element_index, element) in slide.elements.iter().enumerate() {
+        if !emitted.contains(&element.id) {
+            continue;
+        }
+        for (animation_index, animation) in element.animations.iter().enumerate() {
+            if crate::timeline::normalize_effect(&animation.animation_type).is_none()
+                || crate::timeline::normalize_trigger(&animation.trigger).is_none()
+            {
+                continue;
+            }
+            let Some(duration_ms) = animation_ms(animation.duration, true) else {
+                continue;
+            };
+            let Some(delay_ms) = animation_ms(animation.delay, false) else {
+                continue;
+            };
+            effects.push(TimelineEffectInput {
+                id: format!("fx_{element_index}_{animation_index}"),
+                target_id: element.id.clone(),
+                effect: animation.animation_type.clone(),
+                trigger: animation.trigger.clone(),
+                duration_ms,
+                delay_ms,
+            });
+        }
+    }
+    match plan_slide_timeline(&TimelineInput { elements, effects }) {
+        Ok(plan) => plan,
+        Err(_) => TimelinePlan {
+            total_ms: 0,
+            elements: Vec::new(),
+            effects: Vec::new(),
+        },
+    }
 }
 
 /// Serialize a presentation to a valid `.pptx` byte stream.
@@ -425,6 +491,7 @@ pub fn export_to_pptx(presentation: &Presentation) -> Result<Vec<u8>, String> {
             )
         })?;
     }
+    let sections = crate::sections::normalize_requested(&presentation.slides, &presentation.sections)?;
     let slide_count = presentation.slides.len();
     let notes: Vec<bool> = presentation
         .slides
@@ -471,9 +538,10 @@ pub fn export_to_pptx(presentation: &Presentation) -> Result<Vec<u8>, String> {
             ),
         )?;
         write_part(&mut zip, "_rels/.rels", &static_parts::root_rels_xml())?;
-        let mut presentation_manifest = static_parts::presentation_xml(
+        let mut presentation_manifest = static_parts::presentation_xml_with_sections(
             slide_count,
             crate::layouts::page_for_presentation(presentation),
+            &sections,
         );
         if any_notes {
             presentation_manifest =

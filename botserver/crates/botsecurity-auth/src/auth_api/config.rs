@@ -34,6 +34,9 @@ pub enum PublicAccess {
     /// Read-only endpoint whose access is proven by an unguessable capability
     /// (public share token, terminal session id, tracking pixel token).
     Capability,
+    /// Anonymous write gated by an unguessable capability token in the path;
+    /// the handler validates the live token and applies its own rate limits.
+    CapabilityWrite,
     /// The request itself carries the credential being verified: login,
     /// signup, refresh, logout, bootstrap and 2FA. These are the only write
     /// endpoints allowed without a signature, because no session exists yet.
@@ -68,6 +71,7 @@ impl PublicAccess {
         match self {
             Self::AnonymousRead | Self::Capability => is_read_method(method),
             Self::Asset => method == Method::GET || method == Method::HEAD,
+            Self::CapabilityWrite => method == Method::POST,
             Self::CredentialEntry
             | Self::PublicForm
             | Self::VerifiedWebhook
@@ -80,6 +84,7 @@ impl PublicAccess {
             Self::AnonymousRead => "anonymous read",
             Self::Asset => "static asset",
             Self::Capability => "capability token",
+            Self::CapabilityWrite => "capability write",
             Self::CredentialEntry => "credential entry",
             Self::PublicForm => "published site form",
             Self::VerifiedWebhook => "verified webhook",
@@ -148,6 +153,11 @@ impl PublicRoute {
     /// A read-only route gated by an unguessable capability.
     pub fn capability(pattern: impl Into<String>) -> Result<Self, AuthConfigError> {
         Self::new(Method::GET, pattern, PublicAccess::Capability)
+    }
+
+    /// An anonymous POST gated by an unguessable capability and handler checks.
+    pub fn capability_write(method: Method, pattern: impl Into<String>) -> Result<Self, AuthConfigError> {
+        Self::new(method, pattern, PublicAccess::CapabilityWrite)
     }
 
     /// A login/signup/refresh/bootstrap endpoint.

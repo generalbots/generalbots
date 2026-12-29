@@ -117,3 +117,7 @@ slides-analytics-verified-signin = 登录后查看经验证的分享链接查看
 slides-analytics-verified-title = 经验证的分享链接查看记录
 slides-analytics-verified-unavailable = 当前无法获取经验证的分享链接查看记录。
 slides-analytics-verified-views = 经验证的分享链接查看记录
+slides-analytics-verified-disabled = 此演示文稿的测量已关闭。不会记录已验证的查看。
+slides-analytics-verified-per-slide = 按幻灯片统计的进入次数
+slides-analytics-verified-sessions = 已验证会话
+slides-analytics-verified-slide-entries = 幻灯片进入次数

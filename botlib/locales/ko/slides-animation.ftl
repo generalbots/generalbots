@@ -95,3 +95,5 @@ slides-anim-save-failed = Could not save to the deck
 slides-export-images-warn = 인쇄용으로 일부 이미지를 불러오지 못했습니다: { $assets }. [인쇄 다시 시도]를 선택하여 다시 시도하세요.
 slides-export-asset-slide = 슬라이드 { $slide }, 이미지 { $index }
 slides-export-retry-print = 인쇄 다시 시도
+slides-anim-status-invalid-duration = 지속 시간은 0보다 커야 합니다
+slides-anim-status-invalid-delay = 지연은 음수일 수 없습니다

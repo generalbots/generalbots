@@ -156,6 +156,7 @@ pub fn render_presentation_view(pres: &Presentation, requested: usize) -> String
         .map(|slide| slide_background_css(slide, &pres.theme.colors.background))
         .unwrap_or_else(|| css_color(Some(&bg), &pres.theme.colors.background));
     let slide_html = current_slide.map_or_else(String::new, render_slide);
+    let slide_objects = slide_objects_attrs(current_slide);
     let current_key = current_slide
         .map(|slide| {
             if slide.id.is_empty() {
@@ -179,7 +180,7 @@ pub fn render_presentation_view(pres: &Presentation, requested: usize) -> String
 </div>
 </div>
 <div class="sl-canvas-container sl-canvas-scroll" id="slides-canvas-container" style="background:#1e293b;padding:24px;display:flex;align-items:center;justify-content:center;min-height:60vh;overflow:auto;">
-<div class="sl-canvas" id="slide-canvas" data-bg="{bg}" data-slide-id="{cur0}" data-slide-key="{slide_key}" data-page-width="{pw}" data-page-height="{ph}" style="aspect-ratio:{pw}/{ph};width:{pw}px;height:{ph}px;flex:0 0 auto;background:{bg_css};border:1px solid #334155;border-radius:8px;position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.4);transform-origin:top left;">{slide_html}</div>
+<div class="sl-canvas" id="slide-canvas" data-bg="{bg}" data-slide-id="{cur0}" data-slide-key="{slide_key}" data-page-width="{pw}" data-page-height="{ph}"{slide_objects} style="aspect-ratio:{pw}/{ph};width:{pw}px;height:{ph}px;flex:0 0 auto;background:{bg_css};border:1px solid #334155;border-radius:8px;position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.4);transform-origin:top left;">{slide_html}</div>
 </div>
 <div class="sl-status-bar" style="padding:8px 12px;border-top:1px solid #334155;display:flex;justify-content:space-between;align-items:center;background:#0f172a;font-size:12px;color:#94a3b8;">
 <span>Slide {cur} de {total}</span>
@@ -193,6 +194,7 @@ pub fn render_presentation_view(pres: &Presentation, requested: usize) -> String
         cur = current + 1,
         cur0 = current,
         slide_key = html_escape(&current_key),
+        slide_objects = slide_objects,
         pw = page_w,
         ph = page_h,
         bg = html_escape(&bg),
@@ -220,6 +222,7 @@ pub async fn handle_slide_thumbnails(Json(payload): Json<serde_json::Value>) -> 
         .unwrap_or("");
     let idx = payload.get("index").and_then(|v| v.as_u64()).unwrap_or(0);
     let slide_html = slide.as_ref().map_or_else(String::new, render_slide);
+    let slide_objects = slide_objects_attrs(slide.as_ref());
     let bg = css_color(
         slide
             .as_ref()
@@ -256,7 +259,7 @@ pub async fn handle_slide_thumbnails(Json(payload): Json<serde_json::Value>) -> 
         .unwrap_or_else(|| idx.to_string());
     Html(format!(
         r##"<div class="sl-canvas-container sl-canvas-scroll" id="slides-canvas-container" data-current-slide="{idx}" style="background:#1e293b;padding:24px;display:flex;align-items:center;justify-content:center;min-height:60vh;overflow:auto;">
-<div class="sl-canvas" id="slide-canvas" data-bg="{bg}" data-slide-id="{idx}" data-slide-key="{slide_key}" data-page-width="{pw}" data-page-height="{ph}" style="aspect-ratio:{pw}/{ph};width:{pw}px;height:{ph}px;flex:0 0 auto;background:{bg_css};border:1px solid #334155;border-radius:8px;position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.4);transform-origin:top left;">{slide_html}</div>
+<div class="sl-canvas" id="slide-canvas" data-bg="{bg}" data-slide-id="{idx}" data-slide-key="{slide_key}" data-page-width="{pw}" data-page-height="{ph}"{slide_objects} style="aspect-ratio:{pw}/{ph};width:{pw}px;height:{ph}px;flex:0 0 auto;background:{bg_css};border:1px solid #334155;border-radius:8px;position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.4);transform-origin:top left;">{slide_html}</div>
 </div>
 <input type="hidden" id="current-presentation" value="{pid}" />
 <input type="hidden" id="current-slide-index" value="{idx}" />"##,
@@ -267,6 +270,7 @@ pub async fn handle_slide_thumbnails(Json(payload): Json<serde_json::Value>) -> 
         bg_css = html_escape(&bg_css),
         slide_html = slide_html,
         slide_key = html_escape(&slide_key),
+        slide_objects = slide_objects,
         pid = html_escape(pid)
     ))
 }
@@ -1086,6 +1090,26 @@ fn luminance_is_dark(color: &str) -> bool {
         }
     };
     0.2126 * linear(channel(0..2)) + 0.7152 * linear(channel(2..4)) + 0.0722 * linear(channel(4..6)) < 0.35
+}
+
+/// #4847 — server-side imported group/connector metadata for the canvas
+/// object-model layer. Empty decks keep the exact legacy markup.
+fn slide_objects_attrs(slide: Option<&Slide>) -> String {
+    let Some(slide) = slide else {
+        return String::new();
+    };
+    let mut attrs = String::new();
+    if !slide.groups.is_empty() {
+        if let Ok(json) = serde_json::to_string(&slide.groups) {
+            attrs.push_str(&format!(" data-slide-groups=\"{}\"", html_escape(&json)));
+        }
+    }
+    if !slide.connectors.is_empty() {
+        if let Ok(json) = serde_json::to_string(&slide.connectors) {
+            attrs.push_str(&format!(" data-slide-connectors=\"{}\"", html_escape(&json)));
+        }
+    }
+    attrs
 }
 
 fn render_slide_mode(slide: &Slide, interactive: bool) -> String {

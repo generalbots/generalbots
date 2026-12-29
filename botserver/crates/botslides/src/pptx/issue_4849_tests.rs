@@ -51,6 +51,8 @@ fn slide(id: &str, elements: Vec<SlideElement>) -> Slide {
         transition_config: None,
         media: None,
         diagrams: Vec::new(),
+        groups: Vec::new(),
+        connectors: Vec::new(),
     }
 }
 
@@ -67,6 +69,7 @@ fn deck(slides: Vec<Slide>) -> Presentation {
         source_path: None,
         slide_size: None,
         classification: None,
+        sections: Vec::new(),
     }
 }
 
@@ -343,10 +346,89 @@ fn hostile_values_and_unembeddable_elements_never_emit_invalid_timing() {
     assert!(!xml.contains("advTm="), "{xml}");
     assert!(!xml.contains("p14:dur="), "{xml}");
     let timing = timing_subtree(&xml);
-    assert_eq!(timing.matches("<p:animEffect ").count(), 1, "{timing}");
-    assert!(timing.contains("spid=\"3\""), "image without data emits no shape: {timing}");
-    assert!(!timing.contains("spid=\"2\""), "{timing}");
-    assert!(!timing.contains("spid=\"4\""), "unsupported effect omitted: {timing}");
-    assert!(timing.contains("dur=\"1\""), "{timing}");
-    assert!(timing.contains("<p:cond delay=\"0\"/>"), "{timing}");
+    assert!(timing.is_empty(), "invalid/unsupported timing is omitted: {timing}");
+    assert!(!xml.contains("dur=\"1\""), "{xml}");
+}
+
+#[test]
+fn reversed_paint_order_keeps_click_then_after_target_ids() {
+    let mut first = slide(
+        "s1",
+        vec![
+            element(
+                "el-a",
+                "text",
+                Some("A"),
+                vec![animation("fade", "on_click", 0.5, 0.0)],
+            ),
+            element(
+                "el-b",
+                "text",
+                Some("B"),
+                vec![animation("fade", "after_previous", 0.3, 0.2)],
+            ),
+        ],
+    );
+    first.elements.reverse();
+    let bytes = export_to_pptx(&deck(vec![first])).expect("export reversed timing");
+    let xml = part(&bytes, "ppt/slides/slide1.xml");
+    let timing = timing_subtree(&xml);
+    let a_target = timing.find("spid=\"3\"").expect("A keeps shape id 3");
+    let b_target = timing.find("spid=\"2\"").expect("B keeps shape id 2");
+    assert!(a_target < b_target, "click A precedes after B: {timing}");
+    assert!(timing.contains("nodeType=\"clickEffect\""), "{timing}");
+    assert!(timing.contains("nodeType=\"afterEffect\""), "{timing}");
+    assert_eq!(timing.matches("<p:animEffect ").count(), 2, "{timing}");
+    assert!(timing.contains("dur=\"500\""), "{timing}");
+    assert!(timing.contains("dur=\"300\""), "{timing}");
+    assert!(timing.contains("<p:cond delay=\"200\"/>"), "{timing}");
+}
+
+#[test]
+fn payload_validation_refuses_invalid_effects_and_duplicate_targets() {
+    let base_slide = slide(
+        "s1",
+        vec![
+            element("el-a", "text", Some("A"), Vec::new()),
+            element("el-b", "text", Some("B"), Vec::new()),
+        ],
+    );
+    let bad = serde_json::json!([
+        { "animation_type": "fade", "trigger": "on_click", "duration": 0, "delay": -2 }
+    ]);
+    assert_eq!(
+        crate::timing_validate::parse_animations_payload(
+            bad.as_array().map(|items| items.as_slice()).unwrap_or(&[]),
+            &base_slide,
+            "el-a"
+        ).err().as_deref(),
+        Some("invalid-duration")
+    );
+    for (entry, code) in [
+        (serde_json::json!({ "animation_type": "fade", "trigger": "on_click", "duration": 0.5, "delay": -2 }), "invalid-delay"),
+        (serde_json::json!({ "animation_type": "spiral", "trigger": "on_click", "duration": 0.5, "delay": 0 }), "unsupported-effect"),
+        (serde_json::json!({ "animation_type": "fade", "trigger": "on_click", "duration": 0.5, "delay": 0, "target_id": "missing-id" }), "missing-target"),
+    ] {
+        assert_eq!(
+            crate::timing_validate::parse_animations_payload(&[entry], &base_slide, "el-a")
+                .err().as_deref(),
+            Some(code)
+        );
+    }
+    let valid = serde_json::json!([
+        { "animation_type": "fade", "trigger": "on_click", "duration": 0.5, "delay": 0, "target_id": "el-a" },
+        { "animation_type": "fade", "trigger": "after_previous", "duration": 0.3, "delay": 0.2 }
+    ]);
+    assert!(crate::timing_validate::parse_animations_payload(
+        valid.as_array().map(|items| items.as_slice()).unwrap_or(&[]),
+        &base_slide,
+        "el-a"
+    )
+    .is_ok());
+    let mut duplicate = base_slide;
+    duplicate.elements[1].id = duplicate.elements[0].id.clone();
+    assert_eq!(
+        crate::timing_validate::validate_slide_timeline(&duplicate),
+        Err("duplicate-target".to_string())
+    );
 }

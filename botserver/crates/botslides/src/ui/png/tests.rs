@@ -127,6 +127,7 @@ fn the_deck_export_yields_one_png_per_slide() {
         source_path: None,
         slide_size: None,
         classification: None,
+        sections: Vec::new(),
     };
     let pages = export_deck_to_png(&presentation, 320).expect("pages");
     assert_eq!(pages.len(), 2);

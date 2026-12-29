@@ -9,7 +9,7 @@ pub async fn list_activity(
     Extension(user): Extension<AuthenticatedUser>,
     Query(params): Query<ActivityQuery>,
     request_locale: botcore::i18n::RequestLocale,
-) -> Result<Json<Vec<ActivityItem>>, (StatusCode, Json<serde_json::Value>)> {
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let locale = request_locale.locale();
     if !sanitize_resource(&params.resource_type, &params.resource_id) {
         return Err(err(
@@ -36,6 +36,37 @@ pub async fn list_activity(
         .conn
         .get()
         .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    // #4853 — Slides exposes only aggregate counts to the deck owner. Raw
+    // activity rows (actor/payload/IP), unrelated admins and viewers never
+    // receive the timeline through this endpoint.
+    if params.resource_type == "slides" {
+        if !slides_owner_only(&mut conn, &user, &params.resource_id) {
+            return Err(err(
+                locale,
+                StatusCode::FORBIDDEN,
+                "error-collab-owner-only",
+            ));
+        }
+        #[cfg(feature = "slides")]
+        {
+            let owner_hint = user.user_id.to_string();
+            let payload = botslides::analytics::summary::aggregate_for_deck(
+                &mut conn,
+                &params.resource_id,
+                &owner_hint,
+                None,
+            );
+            return Ok(Json(payload));
+        }
+        #[cfg(not(feature = "slides"))]
+        {
+            return Err(err(
+                locale,
+                StatusCode::FORBIDDEN,
+                "error-collab-owner-only",
+            ));
+        }
+    }
     // #2768 — the audit timeline can contain sensitive payloads; never expose
     // it for a resource the caller cannot access.
     if !has_collab_access(&mut conn, &user, &params.resource_type, &params.resource_id) {
@@ -77,7 +108,49 @@ pub async fn list_activity(
         })
         .collect();
 
-    Ok(Json(items))
+    Ok(Json(serde_json::json!(items)))
+}
+
+/// Strict explicit-owner check for Slides analytics reads. Deliberately does
+/// not grant the admin/super-admin bypass: an unrelated admin must not read a
+/// deck's counts before an explicit owner grant exists.
+fn slides_owner_only(
+    conn: &mut PgConnection,
+    user: &AuthenticatedUser,
+    deck_id: &str,
+) -> bool {
+    let uid = collab_user_id(user);
+    let uname = collab_user_name(user);
+    #[derive(QueryableByName)]
+    struct OwnerRow {
+        #[diesel(sql_type = Text)]
+        owner: String,
+    }
+    let row = diesel::sql_query(
+        "SELECT grantee_id AS owner FROM resource_permissions \
+         WHERE resource_type = 'slides' AND resource_id = $1 \
+           AND lower(btrim(grantee_type)) = 'user' \
+           AND lower(btrim(role)) = 'owner' \
+           AND (lower(btrim(grantee_id)) = lower(btrim($2)) \
+                OR lower(btrim(grantee_id)) = lower(btrim($3)) \
+                OR lower(btrim(grantee_id)) IN ( \
+                    SELECT lower(btrim(u.email)) FROM users u \
+                    WHERE u.id::text = $4 AND COALESCE(u.is_active, true) = true \
+                    UNION \
+                    SELECT lower(btrim(uea.email)) FROM user_email_accounts uea \
+                    WHERE uea.user_id::text = $4 AND COALESCE(uea.is_active, true) = true \
+                )) \
+         LIMIT 1",
+    )
+    .bind::<Text, _>(deck_id)
+    .bind::<Text, _>(&uid)
+    .bind::<Text, _>(&uname)
+    .bind::<Text, _>(user.user_id.to_string())
+    .get_result::<OwnerRow>(conn)
+    .optional()
+    .ok()
+    .flatten();
+    row.is_some()
 }
 
 /// `POST /api/activity` — record an audit event from a frontend mutation

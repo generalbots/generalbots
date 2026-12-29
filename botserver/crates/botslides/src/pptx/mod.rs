@@ -44,6 +44,7 @@ mod preserve;
 mod preserve_export;
 mod preserve_helpers;
 mod reference_fingerprint;
+pub(crate) mod sections;
 mod shape_align;
 mod shape_plan;
 mod source;

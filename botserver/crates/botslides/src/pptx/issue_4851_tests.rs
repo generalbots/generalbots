@@ -4,6 +4,7 @@
 //! generated manifest writes the same names and slide ranges back.
 
 use super::*;
+use super::super::static_parts::SECTION_LIST_EXT_URI;
 use crate::layouts::WIDE_PAGE;
 use crate::ooxml::xml::{OFFICE_REL_NS, PACKAGE_REL_NS, PRESENTATION_NS};
 use crate::types::{Presentation, PresentationSection};
@@ -81,12 +82,17 @@ fn sections_follow_presentation_order_and_carry_stable_keys() {
                 name: "Intro & Goals".to_string(),
                 start: 0,
                 start_key: Some("pptx:257:ppt/slides/slide2.xml".to_string()),
+                slide_ids: vec![
+                    "pptx:257:ppt/slides/slide2.xml".to_string(),
+                    "pptx:256:ppt/slides/slide1.xml".to_string(),
+                ],
             },
             PresentationSection {
                 id: SECTION_GUID_B.to_string(),
                 name: "Demo".to_string(),
                 start: 2,
                 start_key: Some("pptx:258:ppt/slides/slide3.xml".to_string()),
+                slide_ids: vec!["pptx:258:ppt/slides/slide3.xml".to_string()],
             },
         ]
     );
@@ -181,12 +187,14 @@ fn generated_sections_roundtrip_names_ranges_and_escape_xml() {
             name: "Intro & Goals".to_string(),
             start: 0,
             start_key: None,
+            slide_ids: Vec::new(),
         },
         PresentationSection {
             id: "sec-demo".to_string(),
             name: "Demo <live>".to_string(),
             start: 2,
             start_key: None,
+            slide_ids: Vec::new(),
         },
     ];
     let presentation =
@@ -233,6 +241,7 @@ fn resolved_start_prefers_the_stable_slide_key() {
         name: "Moved".to_string(),
         start: 0,
         start_key: Some("c".to_string()),
+        slide_ids: Vec::new(),
     };
     assert_eq!(moved.resolved_start(&keys), 2);
     let fallback = PresentationSection {
@@ -241,4 +250,10 @@ fn resolved_start_prefers_the_stable_slide_key() {
         ..PresentationSection::default()
     };
     assert_eq!(fallback.resolved_start(&keys), 1);
+    let membership = PresentationSection {
+        start: 0,
+        slide_ids: vec!["b".to_string()],
+        ..PresentationSection::default()
+    };
+    assert_eq!(membership.resolved_start(&keys), 1);
 }

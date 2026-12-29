@@ -25,13 +25,23 @@
     if ((event.ctrlKey || event.metaKey) && !event.altKey && key === "z") {
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (event.shiftKey) OM.redo(); else OM.undo();
+      var moveUndo = window.SlidesUndo && typeof window.SlidesUndo.peekAction === "function" &&
+        window.SlidesUndo.peekAction(event.shiftKey ? "redo" : "undo");
+      if (moveUndo && moveUndo.type === "move" && typeof window.SlidesUndo[event.shiftKey ? "redo" : "undo"] === "function") {
+        window.SlidesUndo[event.shiftKey ? "redo" : "undo"]();
+      } else if (event.shiftKey) OM.redo(); else OM.undo();
       return;
     }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && key === "y") {
       event.preventDefault();
       event.stopImmediatePropagation();
-      OM.redo();
+      var moveRedo = window.SlidesUndo && typeof window.SlidesUndo.peekAction === "function" &&
+        window.SlidesUndo.peekAction("redo");
+      if (moveRedo && moveRedo.type === "move" && typeof window.SlidesUndo.redo === "function") {
+        window.SlidesUndo.redo();
+      } else {
+        OM.redo();
+      }
       return;
     }
     if ((event.ctrlKey || event.metaKey) && key === "a") {
@@ -60,7 +70,7 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
     else bind();
     document.body.addEventListener("htmx:afterSwap", function () {
-      setTimeout(bindToolbar, 0);
+      setTimeout(bind, 0);
     });
   }
 

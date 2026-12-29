@@ -49,6 +49,7 @@ pub async fn handle_rename_presentation<D: DriveOps>(
             revision: None,
             new_blank: None,
             diagram_updates: None,
+            sections: None,
         }),
         false,
     )
@@ -171,6 +172,38 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
         presentation.theme = theme;
     }
     super::diagram_save::apply_save_payload(&mut presentation, req.slides, req.diagram_updates)?;
+    if let Err(code) = crate::timing_validate::validate_slides(&presentation.slides) {
+        log::warn!("slides save: refusing invalid slide timing for {presentation_id}: {code}");
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({
+                "error": &code,
+                "code": &code,
+                "retryable": false
+            })),
+        ));
+    }
+    let sections_result = match req.sections {
+        Some(sections) => crate::sections::normalize_requested(&presentation.slides, &sections),
+        None => crate::sections::sync_after_structural_change(
+            &presentation.slides,
+            &presentation.sections,
+        ),
+    };
+    match sections_result {
+        Ok(sections) => presentation.sections = sections,
+        Err(code) => {
+            log::warn!("slides save: refusing invalid sections for {presentation_id}: {code}");
+            return Err((
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(serde_json::json!({
+                    "error": &code,
+                    "code": &code,
+                    "retryable": false
+                })),
+            ));
+        }
+    }
     let now = Utc::now();
     presentation.updated_at = if now.timestamp_millis() > presentation.updated_at.timestamp_millis()
     {

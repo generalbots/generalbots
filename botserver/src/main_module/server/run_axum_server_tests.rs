@@ -247,6 +247,25 @@ mod csrf_exemption_tests {
     }
 
     #[test]
+    fn slides_share_event_exemptions_stay_same_origin_fenced() {
+        let manager = production_manager();
+        for path in [
+            "/api/slides/shared/abc/events",
+            "/api/slides/shared/abc/slide-enter",
+        ] {
+            assert!(manager.is_exempt_path(path), "{path} must be exempt");
+            assert!(
+                manager
+                    .config()
+                    .origin_check_paths
+                    .iter()
+                    .any(|entry| entry == "/api/slides/shared/*"),
+                "{path} must still require same-origin"
+            );
+        }
+    }
+
+    #[test]
     fn storefront_selection_exemptions_stay_same_origin_fenced() {
         let manager = production_manager();
         for path in [

@@ -10,6 +10,13 @@
   var currentTotal = 0;
   var lastTime = 0;
   var failedIds = [];
+  var timelineClient = null;
+  var timelineWorkerAttempted = false;
+  var timelineRevision = 1;
+  var timelineSource = "fallback";
+  var planCache = Object.create(null);
+  var planCacheKeys = [];
+  var MAX_PLAN_CACHE = 32;
 
   function status(message, key) {
     var node = document.getElementById("sl-anim-status") || document.getElementById("sl-trans-status");
@@ -18,27 +25,143 @@
   }
   function t(key, fallback, params) { return A.saT(key, fallback, params); }
 
-  function timeline(list) {
+  function rememberPlan(key, value) {
+    if (!planCache[key]) planCacheKeys.push(key);
+    planCache[key] = value;
+    while (planCacheKeys.length > MAX_PLAN_CACHE) {
+      var oldest = planCacheKeys.shift();
+      if (oldest) delete planCache[oldest];
+    }
+  }
+  function ensureTimelineClient() {
+    if (timelineClient || timelineWorkerAttempted) return timelineClient;
+    timelineWorkerAttempted = true;
+    var api = window.GBSlidesTimelineClient;
+    if (!api || typeof api.createWorker !== "function") return null;
+    try {
+      timelineClient = api.createWorker({ revision: timelineRevision });
+    } catch (e) { timelineClient = null; }
+    return timelineClient;
+  }
+  function triggerName(start) {
+    if (start === "with") return "with_previous";
+    if (start === "after") return "after_previous";
+    return "on_click";
+  }
+  function plannerInput(list) {
+    var dom = typeof A.elements === "function" ? A.elements() : [];
+    var elements = [];
+    var seen = Object.create(null);
+    for (var i = 0; i < dom.length; i += 1) {
+      var id = dom[i] && dom[i].dataset ? dom[i].dataset.id : "";
+      if (!id || seen[id]) continue;
+      seen[id] = true;
+      elements.push({ id: id, shape_id: elements.length + 2 });
+    }
+    var arr = Array.isArray(list) ? list : [];
+    for (var k = 0; k < arr.length; k += 1) {
+      var target = arr[k] && arr[k].elementId;
+      if (target && !seen[target]) {
+        seen[target] = true;
+        elements.push({ id: target, shape_id: elements.length + 2 });
+      }
+    }
+    var effects = [];
+    for (var j = 0; j < arr.length; j += 1) {
+      var fx = arr[j] || {};
+      effects.push({
+        id: String(fx.id || ("fx_" + j)),
+        target_id: fx.elementId || "",
+        effect: fx.effect || "",
+        trigger: triggerName(fx.start),
+        duration_ms: Math.round(Number(fx.duration) || 0),
+        delay_ms: Math.round(Number(fx.delay) || 0)
+      });
+    }
+    return { elements: elements, effects: effects };
+  }
+  function cacheKey(input, revision) {
+    return String(revision) + "|" + JSON.stringify(input);
+  }
+  function mapPlanToTimeline(plan, list) {
+    var byId = Object.create(null);
+    var arr = Array.isArray(list) ? list : [];
+    for (var i = 0; i < arr.length; i += 1) {
+      if (arr[i] && arr[i].id) byId[arr[i].id] = arr[i];
+    }
     var out = [];
-    var groupEnd = 0;
-    var prevStart = 0;
-    var prevEnd = 0;
-    for (var i = 0; i < list.length; i++) {
-      var fx = list[i] || {};
-      var dur = Math.max(0, Number(fx.duration) || 0);
-      var delay = Math.max(0, Number(fx.delay) || 0);
-      var start;
-      if (fx.start === "with") start = prevStart + delay;
-      else if (fx.start === "after") start = prevEnd + delay;
-      else start = groupEnd + delay;
-      var end = start + dur;
-      out.push({ effect: fx, start: start, end: end, duration: dur });
-      prevStart = start;
-      prevEnd = end;
-      if (fx.start === "click" || i === 0) groupEnd = end;
-      else groupEnd = Math.max(groupEnd, end);
+    var planned = (plan && plan.effects) || [];
+    var used = [];
+    for (var j = 0; j < planned.length; j += 1) {
+      var item = planned[j];
+      var fx = byId[item.effect_id] || null;
+      if (!fx) {
+        for (var k = 0; k < arr.length; k += 1) {
+          if (arr[k] && arr[k].elementId === item.target_id && used.indexOf(arr[k]) < 0) {
+            fx = arr[k];
+            break;
+          }
+        }
+      }
+      if (!fx) continue;
+      used.push(fx);
+      out.push({
+        effect: fx,
+        start: Number(item.start_ms) || 0,
+        end: Number(item.end_ms) || 0,
+        duration: Number(item.duration_ms) || 0,
+        group_index: item.group_index,
+        node_type: item.node_type,
+        shape_id: item.shape_id,
+        target_id: item.target_id
+      });
     }
     return out;
+  }
+  function requestWorkerPlan(input, key, revision) {
+    var client = ensureTimelineClient();
+    if (!client) return;
+    try {
+      client.plan(input, revision, function (record) {
+        if (!record || !record.plan || !record.plan.ok) return;
+        if (record.revision !== timelineRevision) return;
+        rememberPlan(key, { plan: record.plan, source: "worker", mode: record.mode || "worker" });
+        timelineSource = "worker";
+        A.emit("timeline", { key: key, source: "worker", mode: record.mode || "worker" });
+      });
+    } catch (e) { /* local fallback stays in effect */ }
+  }
+  function computePlan(list) {
+    var rules = window.GBSlidesTimelineRules;
+    var input = plannerInput(list);
+    var revision = timelineRevision;
+    var key = cacheKey(input, revision);
+    var cached = planCache[key];
+    if (cached) {
+      timelineSource = cached.source;
+      return { plan: cached.plan, input: input, key: key, revision: revision };
+    }
+    var plan = rules ? rules.plan(input) : null;
+    if (plan && plan.ok) {
+      rememberPlan(key, { plan: plan, source: "fallback" });
+      timelineSource = "fallback";
+      requestWorkerPlan(input, key, revision);
+    }
+    return { plan: plan, input: input, key: key, revision: revision };
+  }
+  function timeline(list) {
+    var computed = computePlan(list);
+    if (!computed.plan || !computed.plan.ok) return [];
+    return mapPlanToTimeline(computed.plan, list);
+  }
+  function bumpTimelineRevision() {
+    timelineRevision += 1;
+    if (timelineClient && typeof timelineClient.reset === "function") {
+      try { timelineClient.reset(timelineRevision, true); } catch (e) { /* ignore */ }
+    }
+  }
+  function warmTimeline() {
+    computePlan(A.effects ? A.effects() : []);
   }
   function totalOf(list) {
     var items = timeline(list);
@@ -251,9 +374,25 @@
     }, true);
   }
 
+  window.planSlideTimeline = function (input) {
+    var rules = window.GBSlidesTimelineRules;
+    return rules ? rules.plan(input) : { ok: false, code: "worker-unavailable", saved: false };
+  };
+  A.on("hydrated", function () { bumpTimelineRevision(); warmTimeline(); });
+  A.on("effects", function () { bumpTimelineRevision(); warmTimeline(); });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", warmTimeline);
+  else warmTimeline();
+
   window.SlidesAnimationEngine = {
     status: status,
     timeline: timeline,
+    planTimeline: function (list) { return computePlan(list).plan; },
+    timingSource: function () { return timelineSource; },
+    timelineClient: function () { return timelineClient; },
+    warmTimeline: warmTimeline,
+    injectTimelineResponse: function (message) {
+      return timelineClient && typeof timelineClient.receive === "function" ? timelineClient.receive(message) : null;
+    },
     totalOf: totalOf,
     applyFrame: applyFrame,
     revealAll: revealAll,

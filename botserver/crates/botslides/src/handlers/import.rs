@@ -206,6 +206,7 @@ pub async fn handle_import_presentation<D: DriveOps>(
 
     let ext = filename.rsplit('.').next().unwrap_or("").to_lowercase();
     let mut theme = create_default_theme();
+    let mut imported_sections = Vec::new();
 
     let slides = match ext.as_str() {
         "md" | "markdown" => {
@@ -217,6 +218,7 @@ pub async fn handle_import_presentation<D: DriveOps>(
             match pres {
                 Ok(p) => {
                     theme = p.theme;
+                    imported_sections = p.sections;
                     p.slides
                 }
                 Err(e) => {
@@ -241,6 +243,7 @@ pub async fn handle_import_presentation<D: DriveOps>(
                 )
             })?;
             theme = imported.theme;
+            imported_sections = imported.sections;
             imported.slides
         }
         _ => {
@@ -296,6 +299,20 @@ pub async fn handle_import_presentation<D: DriveOps>(
     // never persisted on either the new-deck or the re-open path.
     let pptx_bytes: Option<&[u8]> = if ext == "pptx" { Some(effective) } else { None };
 
+    let imported_sections = if imported_sections.is_empty() {
+        Vec::new()
+    } else {
+        crate::sections::normalize_requested(&slides, &imported_sections).map_err(|code| {
+            log::warn!("slides import: refusing invalid presentation sections: {code}");
+            (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({
+                    "error": format!("Invalid presentation sections: {code}"),
+                    "code": code
+                })),
+            )
+        })?
+    };
     let presentation = Presentation {
         id: source_id
             .clone()
@@ -331,6 +348,7 @@ pub async fn handle_import_presentation<D: DriveOps>(
                     })
                 })
             }),
+        sections: imported_sections,
     };
 
     let incoming_source = source_id.as_ref().map(|id| import_source::IncomingSource {

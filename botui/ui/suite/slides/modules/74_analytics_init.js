@@ -78,8 +78,49 @@
       error: error || "",
       reason: reason || "unavailable",
       deckId: deckId || "",
-      fetchedAt: Date.now()
+      fetchedAt: Date.now(),
+      aggregate: null,
+      summary: null,
+      sourceMode: ""
     };
+  }
+
+  var verifiedClient = null;
+  function ensureVerifiedClient() {
+    if (verifiedClient) return verifiedClient;
+    if (typeof window.Worker !== "function" || !window.GBSlidesAnalyticsClient ||
+        typeof window.GBSlidesAnalyticsClient.createWorker !== "function") {
+      return null;
+    }
+    try {
+      verifiedClient = window.GBSlidesAnalyticsClient.createWorker({
+        workerUrl: A.VERIFIED_ANALYTICS_WORKER
+      });
+    } catch (error) {
+      verifiedClient = null;
+    }
+    A.verifiedClient = verifiedClient;
+    return verifiedClient;
+  }
+
+  function scheduleVerifiedSummary(seq, deckId, aggregate) {
+    if (!aggregate) return;
+    var client = ensureVerifiedClient();
+    if (!client) {
+      if (A.verified && seq === verifiedSeq) A.verified.sourceMode = "native";
+      return;
+    }
+    var record = client.summarize(aggregate, seq, function (done) {
+      if (!done || done.stale || seq !== verifiedSeq) return;
+      if (!A.verified || A.verified.deckId !== deckId) return;
+      if (!done.summary || !done.summary.ok) return;
+      A.verified.summary = done.summary;
+      A.verified.sourceMode = done.mode || done.source || "worker";
+      renderVerifiedHosts();
+    });
+    if (seq === verifiedSeq && A.verified) {
+      A.verified.sourceMode = record.mode || record.source || "native";
+    }
   }
 
   function fetchJson(url, fetchFn) {
@@ -136,7 +177,10 @@
       error: "",
       reason: "",
       deckId: deckId,
-      fetchedAt: 0
+      fetchedAt: 0,
+      aggregate: null,
+      summary: null,
+      sourceMode: ""
     };
     renderVerifiedHosts();
     var items = [];
@@ -152,8 +196,33 @@
         error: "",
         reason: "",
         deckId: deckId,
-        fetchedAt: Date.now()
+        fetchedAt: Date.now(),
+        aggregate: null,
+        summary: null,
+        sourceMode: "native"
       };
+      renderVerifiedHosts();
+      return A.verified;
+    }
+
+    function doneAggregate(aggregate, pages, partial) {
+      if (seq !== verifiedSeq) return A.verified;
+      var status = aggregate.status === "disabled" ? "disabled" :
+        (aggregate.status === "unavailable" ? "unavailable" : "ready");
+      A.verified = {
+        status: status,
+        items: [],
+        pages: pages,
+        partial: partial || !!aggregate.partial,
+        error: "",
+        reason: aggregate.reason || "",
+        deckId: deckId,
+        fetchedAt: Date.now(),
+        aggregate: aggregate,
+        summary: null,
+        sourceMode: "native"
+      };
+      scheduleVerifiedSummary(seq, deckId, aggregate);
       renderVerifiedHosts();
       return A.verified;
     }
@@ -172,8 +241,15 @@
       if (seq !== verifiedSeq) return Promise.resolve(A.verified);
       return fetchJson(A.verifiedActivityUrl(deckId, before), options.fetch).then(function (response) {
         if (seq !== verifiedSeq) return A.verified;
-        if (!response || !response.ok || !Array.isArray(response.body)) {
+        if (!response || !response.ok || !response.body ||
+            (typeof response.body !== "object")) {
           return unavailable(response, "");
+        }
+        if (!Array.isArray(response.body)) {
+          var aggregate = A.buildVerifiedAggregate(response.body);
+          if (!aggregate) return unavailable(response, "");
+          pages += 1;
+          return doneAggregate(aggregate, pages, !!response.body.partial);
         }
         var batch = response.body;
         items = items.concat(batch);
@@ -224,14 +300,37 @@
     if (source.status === "idle" || source.status === "loading") {
       section.appendChild(A.el("p", "sa-hint", "slides-analytics-verified-loading",
         "Loading verified share-link views…"));
-    } else if (source.status === "ready") {
+    } else if (source.status === "disabled") {
+      section.appendChild(A.el("p", "sa-hint", "slides-analytics-verified-disabled",
+        "Measurement is off for this deck. No verified views are being recorded."));
+    } else if (source.status === "ready" || source.status === "empty") {
       section.appendChild(A.metric("slides-analytics-verified-views",
         "Verified share-link views", summary.views));
+      section.appendChild(A.metric("slides-analytics-verified-sessions",
+        "Verified sessions", summary.sessions));
+      section.appendChild(A.metric("slides-analytics-verified-slide-entries",
+        "Slide entries", summary.slideEntries));
       var none = A.tr("slides-analytics-verified-none", "None");
       section.appendChild(A.metric("slides-analytics-verified-first",
         "First verified view", summary.firstView || none));
       section.appendChild(A.metric("slides-analytics-verified-last",
         "Last verified view", summary.lastView || none));
+      if (Array.isArray(summary.perSlide) && summary.perSlide.length &&
+          typeof A.listRow === "function") {
+        var perSlide = A.section("slides-analytics-verified-per-slide",
+          "Entries by slide");
+        summary.perSlide.forEach(function (row) {
+          perSlide.appendChild(A.listRow([
+            A.text("sa-list-cell", A.tr("slides-analytics-follow-slide",
+              "Slide { $n }", { n: row.order + 1 })),
+            A.text("sa-list-cell", A.tr("slides-analytics-verified-slide-entries",
+              "Slide entries") + ": " + row.entries),
+            A.text("sa-list-cell", A.tr("slides-analytics-verified-sessions",
+              "Verified sessions") + ": " + row.sessions)
+          ]));
+        });
+        section.appendChild(perSlide);
+      }
       if (!summary.views) {
         section.appendChild(A.el("p", "sa-hint", "slides-analytics-verified-empty",
           "No verified share-link views yet."));

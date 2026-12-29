@@ -27,6 +27,12 @@ const cases = [
     ["theme", {}],
     ["theme", {snapshot:theme,edit:{revision:1,theme_id:"a",token:"accent1",color:"228855"}}],
     ["theme", {snapshot:theme,edit:{revision:0,theme_id:"a",token:"accent1",color:"228855"}}],
+    ["sections", {order:["Title","A","B","C","D"],sections:[
+        {id:"opening",name:"Opening",slide_ids:["Title","A","B"]},
+        {id:"results",name:"Results",slide_ids:["C","D"]}],edit:{op:"move_slide",slide_id:"B",section_id:"results",to_index:1}}],
+    ["plan_section_membership", {sections:[
+        {id:"opening",name:"Opening",slide_ids:["Title","A"]},
+        {id:"results",name:"Results",slide_ids:["A","C"]}],edit:{op:"validate"}}],
     ["picture", {header:pngHeader,byte_len:70,slide_width:960,slide_height:540,
         bounds:{x:0,y:0,width:200,height:200}}],
     ["unsupported", {}]
@@ -39,6 +45,19 @@ async function main() {
     for (const [op,input] of cases) {
         const request = {protocol:1,request_id:"parity-"+replies.length,session_id:"synthetic",
             revision:1,sequence:replies.length,op,input};
+        if (op === "sections") {
+            const native = cp.spawnSync(nativePath, [], {input:JSON.stringify(request),encoding:"utf8"});
+            assert.equal(native.status, 0, native.stderr);
+            self.onmessage({data:request});
+            await vm.runInContext("queue", runtime);
+            const worker = replies.at(-1);
+            assert.deepEqual(JSON.parse(JSON.stringify(worker)), JSON.parse(native.stdout));
+            assert.equal(worker.output.sections[0].slide_ids.join("|"), "Title|A");
+            assert.equal(worker.output.sections[1].slide_ids.join("|"), "C|B|D");
+            assert.equal(worker.output.order.join("|"), "Title|A|C|B|D");
+            assert.equal(worker.output.inverse.op, "move_slide");
+            continue;
+        }
         const native = cp.spawnSync(nativePath, [], {input:JSON.stringify(request),encoding:"utf8"});
         assert.equal(native.status, 0, native.stderr);
         self.onmessage({data:request});

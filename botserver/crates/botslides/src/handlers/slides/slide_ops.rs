@@ -111,14 +111,36 @@ pub async fn handle_add_slide<D: DriveOps>(
     };
     apply_slide_input(&mut new_slide, &input);
 
-    if let Some(position) = req.position {
+    let new_slide_id = new_slide.id.clone();
+    let inserted_index = if let Some(position) = req.position {
         if position <= presentation.slides.len() {
             presentation.slides.insert(position, new_slide);
+            position
         } else {
+            let at = presentation.slides.len();
             presentation.slides.push(new_slide);
+            at
         }
     } else {
+        let at = presentation.slides.len();
         presentation.slides.push(new_slide);
+        at
+    };
+    if !presentation.sections.is_empty() {
+        match crate::sections::after_insert(
+            &presentation.slides,
+            &presentation.sections,
+            inserted_index,
+            &new_slide_id,
+        ) {
+            Ok(sections) => presentation.sections = sections,
+            Err(code) => {
+                return Err((
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    Json(serde_json::json!({"error": &code, "code": &code, "retryable": false})),
+                ))
+            }
+        }
     }
 
     let revision = advance_revision(&mut presentation);
@@ -148,7 +170,25 @@ pub async fn handle_delete_slide<D: DriveOps>(
         ));
     }
 
+    let before = presentation.slides.clone();
+    let removed_id = before[req.slide_index].id.clone();
     presentation.slides.remove(req.slide_index);
+    if !presentation.sections.is_empty() {
+        match crate::sections::after_delete(
+            &before,
+            &presentation.slides,
+            &presentation.sections,
+            &removed_id,
+        ) {
+            Ok(sections) => presentation.sections = sections,
+            Err(code) => {
+                return Err((
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    Json(serde_json::json!({"error": &code, "code": &code, "retryable": false})),
+                ))
+            }
+        }
+    }
     presentation.updated_at = Utc::now();
     save_pres!(state, &user_id, &presentation);
 
@@ -176,7 +216,25 @@ pub async fn handle_duplicate_slide<D: DriveOps>(
 
     let mut duplicated = presentation.slides[req.slide_index].clone();
     duplicated.id = Uuid::new_v4().to_string();
-    presentation.slides.insert(req.slide_index + 1, duplicated);
+    let duplicated_id = duplicated.id.clone();
+    let inserted_index = req.slide_index + 1;
+    presentation.slides.insert(inserted_index, duplicated);
+    if !presentation.sections.is_empty() {
+        match crate::sections::after_insert(
+            &presentation.slides,
+            &presentation.sections,
+            inserted_index,
+            &duplicated_id,
+        ) {
+            Ok(sections) => presentation.sections = sections,
+            Err(code) => {
+                return Err((
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    Json(serde_json::json!({"error": &code, "code": &code, "retryable": false})),
+                ))
+            }
+        }
+    }
     presentation.updated_at = Utc::now();
     save_pres!(state, &user_id, &presentation);
 
@@ -208,6 +266,20 @@ pub async fn handle_reorder_slides<D: DriveOps>(
         .iter()
         .filter_map(|&idx| old_slides.get(idx).cloned())
         .collect();
+    if !presentation.sections.is_empty() {
+        match crate::sections::sync_after_structural_change(
+            &presentation.slides,
+            &presentation.sections,
+        ) {
+            Ok(sections) => presentation.sections = sections,
+            Err(code) => {
+                return Err((
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    Json(serde_json::json!({"error": &code, "code": &code, "retryable": false})),
+                ))
+            }
+        }
+    }
 
     presentation.updated_at = Utc::now();
     save_pres!(state, &user_id, &presentation);
@@ -277,6 +349,7 @@ mod notes_target_tests {
             source_bucket: None,
             source_path: None,
             classification: None,
+            sections: Vec::new(),
         }
     }
 

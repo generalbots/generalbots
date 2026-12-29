@@ -140,6 +140,7 @@ async fn diagram_update_persists_and_reloads_from_deck_model() {
                 slide_index: 0,
                 diagrams: vec![diagram("Check", 220.0, false)],
             }]),
+            sections: None,
         }),
     )
     .await;
@@ -199,6 +200,7 @@ async fn invalid_diagram_update_is_refused_without_partial_save() {
                     slide_index: 0,
                     diagrams: vec![diagram("Draft", 56.0, false), broken],
                 }]),
+                sections: None,
             }),
         )
         .await;
@@ -249,6 +251,7 @@ async fn full_slide_save_with_invalid_diagram_is_atomically_refused() {
             revision: None,
             new_blank: None,
             diagram_updates: None,
+            sections: None,
         }),
     )
     .await;

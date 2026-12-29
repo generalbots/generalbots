@@ -221,6 +221,15 @@ pub async fn handle_export_presentation<D: DriveOps>(
                     "warnings": exported.patch.warning_codes(),
                     "retryable": exported.retryable
                 });
+                // #4843 — carry each typed warning (including the shared
+                // column-chart builder diagnostic detail) alongside the stable
+                // warning codes so native refusals are actionable through the
+                // API like the worker/rules preview.
+                if !exported.patch.warnings.is_empty() {
+                    if let Ok(details) = serde_json::to_value(&exported.patch.warnings) {
+                        body["warning_details"] = details;
+                    }
+                }
                 if let Some(kind) = exported.source_failure {
                     body["failure"] = serde_json::json!(failure_label(kind));
                 }

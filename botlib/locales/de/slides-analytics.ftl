@@ -117,3 +117,7 @@ slides-analytics-verified-signin = Melde dich an, um verifizierte Freigabelink-A
 slides-analytics-verified-title = Verifizierte Freigabelink-Aufrufe
 slides-analytics-verified-unavailable = Verifizierte Freigabelink-Aufrufe sind derzeit nicht verfügbar.
 slides-analytics-verified-views = Verifizierte Freigabelink-Aufrufe
+slides-analytics-verified-disabled = Die Messung ist für diese Präsentation deaktiviert. Es werden keine verifizierten Ansichten aufgezeichnet.
+slides-analytics-verified-per-slide = Einträge pro Folie
+slides-analytics-verified-sessions = Verifizierte Sitzungen
+slides-analytics-verified-slide-entries = Folieneinträge

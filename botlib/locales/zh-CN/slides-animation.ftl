@@ -95,3 +95,5 @@ slides-anim-save-failed = Could not save to the deck
 slides-export-images-warn = 部分图像无法加载以进行打印：{ $assets }。请选择“重试打印”再试一次。
 slides-export-asset-slide = 幻灯片 { $slide }，图像 { $index }
 slides-export-retry-print = 重试打印
+slides-anim-status-invalid-duration = 持续时间必须大于零
+slides-anim-status-invalid-delay = 延迟不能为负数

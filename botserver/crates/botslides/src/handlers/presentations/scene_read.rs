@@ -47,6 +47,9 @@ pub struct PresentationReadResponse {
     pub scene_geometry_source: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scene_geometry_error: Option<SceneGeometryIssue>,
+    /// #4853 — explicit measurement/consent state for the deck owner.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub measurement: Option<crate::analytics::config::MeasurementConfig>,
 }
 
 fn issue(code: &str, message: &str, retryable: bool) -> SceneGeometryIssue {
@@ -103,6 +106,7 @@ pub async fn presentation_read_response<D: DriveOps>(
             scene_geometry: None,
             scene_geometry_source: None,
             scene_geometry_error: None,
+            measurement: None,
         };
     }
 
@@ -125,5 +129,6 @@ pub async fn presentation_read_response<D: DriveOps>(
         scene_geometry: geometry,
         scene_geometry_source: source,
         scene_geometry_error: error,
+        measurement: None,
     }
 }

@@ -72,6 +72,8 @@ fn deck_with(diagram: Option<ProcessDiagram>) -> Presentation {
             transition_config: None,
             media: None,
             diagrams: diagram.into_iter().collect(),
+            groups: Vec::new(),
+            connectors: Vec::new(),
         }],
         theme: crate::utils::create_default_theme(),
         created_at: Utc::now(),
@@ -80,6 +82,7 @@ fn deck_with(diagram: Option<ProcessDiagram>) -> Presentation {
         source_path: None,
         slide_size: None,
         classification: None,
+        sections: Vec::new(),
     }
 }
 

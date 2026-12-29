@@ -184,6 +184,8 @@ pub fn create_two_column_slide(theme: &PresentationTheme) -> Slide {
         transition_config: None,
         media: None,
         diagrams: Vec::new(),
+        groups: Vec::new(),
+        connectors: Vec::new(),
     }
 }
 
@@ -235,6 +237,8 @@ pub fn create_section_slide(theme: &PresentationTheme) -> Slide {
         transition_config: None,
         media: None,
         diagrams: Vec::new(),
+        groups: Vec::new(),
+        connectors: Vec::new(),
     }
 }
 
@@ -292,6 +296,8 @@ pub fn create_image_slide(theme: &PresentationTheme) -> Slide {
         transition_config: None,
         media: None,
         diagrams: Vec::new(),
+        groups: Vec::new(),
+        connectors: Vec::new(),
     }
 }
 

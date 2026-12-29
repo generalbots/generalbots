@@ -197,6 +197,12 @@ pub fn platform_public_routes() -> Vec<PublicRoute> {
     // #3059 — the same read-only capability for a shared deck: the token names
     // exactly one presentation and the handler never writes.
     routes.capability("/api/slides/shared/:token");
+    // #4853 — anonymous share-link viewers report bounded open/slide-enter
+    // analytics for exactly the deck named by the unguessable token. The
+    // handler verifies the live link, measurement consent, opaque IDs and
+    // per-session/deck rate limits, and writes only analytics rows.
+    routes.capability_write(Method::POST, "/api/slides/shared/:token/events");
+    routes.capability_write(Method::POST, "/api/slides/shared/:token/slide-enter");
 
     // ── Inbound provider webhooks (handler verifies the call) ───────────────
     // SCIM 2.0 (#3154): the request carries a dedicated SCIM bearer token, not
@@ -354,6 +360,10 @@ impl RouteList {
 
     fn capability(&mut self, pattern: &str) {
         self.push(PublicRoute::capability(pattern));
+    }
+
+    fn capability_write(&mut self, method: Method, pattern: &str) {
+        self.push(PublicRoute::capability_write(method, pattern));
     }
 
     fn credential(&mut self, method: Method, pattern: &str) {
@@ -566,6 +576,10 @@ mod tests {
         assert!(!is_public(Method::GET, "/api/docs/list"));
         assert!(is_public(Method::GET, "/api/slides/shared/abcd"));
         assert!(!is_public(Method::POST, "/api/slides/shared/abcd"));
+        assert!(is_public(Method::POST, "/api/slides/shared/abcd/events"));
+        assert!(is_public(Method::POST, "/api/slides/shared/abcd/slide-enter"));
+        assert!(!is_public(Method::GET, "/api/slides/shared/abcd/events"));
+        assert!(!is_public(Method::POST, "/api/slides/shared/abcd/events/extra"));
     }
 
     #[test]

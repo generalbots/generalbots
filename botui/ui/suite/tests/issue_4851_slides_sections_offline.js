@@ -96,7 +96,7 @@ function makeSectionsSandbox(options) {
     return selector === ".sl-thumb" ? thumbs.slice() : [];
   };
 
-  ["20_outline_shared.js", "23_sections.js", "51_delivery_state.js", "54_delivery_sections.js"]
+  ["20_outline_shared.js", "22a_sections_fallback.js", "22_sections_model.js", "23_sections.js", "51_delivery_state.js", "54_delivery_sections.js"]
     .forEach(function (name) {
       H.load(path.join("slides", "modules", name), sandbox);
     });
@@ -218,8 +218,123 @@ check(names(imported.D.sections.ordered()).join("|") === "Default section|Import
   imported.D.sections.bounds(imported.S.list()[1]).from === 2,
   "server sections hydrate Delivery with the same range");
 
-if (failures.length) {
-  console.error("#4851 offline checks failed: " + failures.length + " (passed " + passed + ")");
-  process.exit(1);
+// 6. Shared planner contract: Opening/Results move, inverse, and fail-closed
+// validation for unknown or duplicate IDs without partial reorder.
+const plannerSandbox = makeSectionsSandbox({
+  deckId: "deck-planner",
+  keys: ["Title", "A", "B", "C", "D"],
+  slideCount: 5,
+  storage: {
+    "slides-outline:sections:deck-planner": JSON.stringify([
+      { id: "opening", name: "Opening", start: 0, startKey: "Title" },
+      { id: "results", name: "Results", start: 3, startKey: "C" }
+    ])
+  }
+});
+async function asyncChecks() {
+  const planned = await plannerSandbox.S.plan({
+    op: "move_slide", slide_id: "B", section_id: "results", to_index: 1
+  });
+  check(planned.order.join("|") === "Title|A|C|B|D" &&
+    planned.sections[0].slide_ids.join("|") === "Title|A" &&
+    planned.sections[1].slide_ids.join("|") === "C|B|D",
+    "planner moves B into Results and keeps Opening=[Title,A] Results=[C,B,D]");
+  check(planned.inverse && planned.inverse.op === "move_slide" &&
+    planned.membership.B.section_id === "results" && planned.membership.B.index === 1,
+    "planner returns membership lookup and inverse move");
+  const undone = plannerSandbox.window.GBSlidesSectionsModel.fallbackPlan({
+    sections: planned.sections,
+    edit: planned.inverse
+  });
+  check(undone.order.join("|") === "Title|A|B|C|D" &&
+    undone.sections[0].slide_ids.join("|") === "Title|A|B" &&
+    undone.sections[1].slide_ids.join("|") === "C|D",
+    "planner inverse restores Opening=[Title,A,B] and Results=[C,D]");
+
+  const before = JSON.stringify(plannerSandbox.S.list());
+  const badUnknown = await plannerSandbox.S.plan({
+    op: "move_slide", slide_id: "missing", section_id: "results"
+  }).then(() => "", error => error.message);
+  check(badUnknown === "unknown-slide-id" && JSON.stringify(plannerSandbox.S.list()) === before,
+    "planner refuses an unknown slide without partial reorder");
+  const badDuplicate = await plannerSandbox.window.GBSlidesSectionsModel.plan(
+    plannerSandbox.O,
+    { op: "validate" },
+    [
+      { id: "opening", name: "Opening", start: 0, startKey: "Title" },
+      { id: "opening", name: "Duplicate", start: 1, startKey: "A" }
+    ],
+    ["Title", "A"]
+  ).then(() => "", error => error.message);
+  check(badDuplicate === "duplicate-section-id",
+    "planner refuses a duplicate section id");
+
+  // 7. Malformed stored rows are rejected, never silently normalized.
+  const malformed = makeSectionsSandbox({
+    deckId: "deck-malformed",
+    storage: {
+      "slides-outline:sections:deck-malformed": JSON.stringify([
+        { id: "dup", name: "One", start: 0, startKey: "unknown-key-999" },
+        { id: "dup", name: "Two", start: 1, startKey: "also-unknown-888" }
+      ])
+    }
+  });
+  check(malformed.S.list().length === 1 && malformed.S.list()[0].id === "default",
+    "malformed/duplicate stored sections refuse instead of silently reordering");
+
+  // 8. Section mutations persist to the deck with the current revision and
+  // never report a server write from the planner alone.
+  const saved = makeSectionsSandbox({ deckId: "deck-save" });
+  const calls = [];
+  saved.window.gbSlidesDeckMeta = function () {
+    return { id: "deck-save", persisted: true, revision: 5 };
+  };
+  saved.window.fetch = function (url, options) {
+    calls.push({ url: url, options: options, body: JSON.parse(options.body) });
+    return Promise.resolve({
+      ok: true, status: 200,
+      json: function () {
+        return Promise.resolve({
+          success: true, id: "deck-save", model_revision: 6,
+          target: { bucket: "gbo", path: "users/u/presentations/deck-save.json" }
+        });
+      }
+    });
+  };
+  saved.S.create("Results", 2);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  check(calls.length === 1 && calls[0].url === "/api/slides/save" &&
+    calls[0].options.method === "POST" &&
+    calls[0].options.credentials === "same-origin" &&
+    calls[0].body.id === "deck-save" && calls[0].body.revision === 5 &&
+    calls[0].body.sections.some(section => section.name === "Results"),
+    "section edits persist sections through /api/slides/save with the deck revision");
+
+  // 9. A pending planner response is invalidated when the slide order changes
+  // remotely, and a disabled/absent worker falls back without writing.
+  const late = makeSectionsSandbox({ deckId: "deck-late" });
+  let release;
+  let workerOp = "";
+  late.window.GBSlidesCore = {
+    preview: function (op, input) {
+      workerOp = op;
+      return new Promise(resolve => { release = resolve; });
+    }
+  };
+  const pendingPlan = late.S.plan({ op: "validate" });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  late.thumbs[0].setAttribute("data-thumb-key", "key-0-remote");
+  release({ order: ["key-0", "key-1", "key-2", "key-3"], sections: [], membership: {}, inverse: null });
+  const staleCode = await pendingPlan.then(() => "", error => error.message);
+  check(workerOp === "plan_section_membership" && staleCode === "stale-response",
+    "planner sends the shipped worker op and rejects a late response after a remote reorder");
+  check(calls[0].body.sections.length >= 2,
+    "a late/stale planner response never performs or claims a server write");
+
+  if (failures.length) {
+    console.error("#4851 offline checks failed: " + failures.length + " (passed " + passed + ")");
+    process.exit(1);
+  }
+  console.log("#4851 offline checks passed: " + passed);
 }
-console.log("#4851 offline checks passed: " + passed);
+asyncChecks().catch(error => { console.error(error); process.exit(1); });

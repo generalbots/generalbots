@@ -25,13 +25,15 @@
     return isFinite(n) && n > 0 ? Math.round(n * 1000) : 0;
   }
   function toServerAnimation(fx) {
-    return {
+    var payload = {
       animation_type: fx.effect,
       trigger: TRIGGER_TO_SERVER[fx.start] || "on_click",
       duration: msToSeconds(fx.duration),
       delay: msToSeconds(fx.delay),
       direction: fx.direction || null
     };
+    if (fx.elementId) payload.target_id = fx.elementId;
+    return payload;
   }
   function fromServerAnimation(animation, elementId, order) {
     var effect = (animation && animation.animation_type) || "fade";
@@ -211,6 +213,10 @@
           direction: slide.transition.direction,
           advance_on_click: true
         });
+      }
+      if (found.length && window.GBSlidesTimelineRules &&
+          typeof window.GBSlidesTimelineRules.orderEffects === "function") {
+        found = window.GBSlidesTimelineRules.orderEffects(found);
       }
       if (found.length || transition) fromServer.slides[String(i)] = { effects: found, transition: transition };
       if (i === 0 && transition) fromServer.defaultTransition = transition;
