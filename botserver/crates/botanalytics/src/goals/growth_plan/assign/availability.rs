@@ -26,12 +26,7 @@ fn booking_aliases(booking: &BookingInput, week_key: &str) -> Vec<String> {
     if !source_id.is_empty() {
         aliases.push(format!("source:{user}:{week_key}:{source_id}"));
     }
-    if aliases.is_empty() {
-        aliases.push(format!(
-            "{user}:{week_key}:{}:{}:{:.3}",
-            booking.source, booking.hours, booking.locked
-        ));
-    }
+    // Equal durations alone do not identify the same work.
     aliases.sort();
     aliases.dedup();
     aliases
@@ -120,10 +115,26 @@ pub fn resolve_availability(
     week_key: &str,
     locked_task_ids: &[Uuid],
 ) -> (Vec<PersonAvailability>, usize) {
-    let (deduped, duplicates) = dedupe_bookings(bookings, week_key);
     let locked: HashSet<Uuid> = locked_task_ids.iter().copied().collect();
+    // Filter before grouping so duplicate counts and locked hours use the
+    // same week. Carry explicit locks through cross-app alias resolution.
+    let bookings: Vec<_> = bookings
+        .iter()
+        .filter(|booking| booking_week(booking, week_key) == week_key)
+        .cloned()
+        .map(|mut booking| {
+            booking.locked |= booking.task_id.is_some_and(|id| locked.contains(&id))
+                || booking.project_task_id.is_some_and(|id| locked.contains(&id));
+            booking
+        })
+        .collect();
+    let (deduped, duplicates) = dedupe_bookings(&bookings, week_key);
+    let mut seen_users = HashSet::new();
     let mut rows = Vec::with_capacity(people.len());
     for person in people {
+        if !seen_users.insert(person.user_id) {
+            continue;
+        }
         let active = person.active.unwrap_or(true);
         let in_scope = person.in_scope.unwrap_or(true);
         let role_eligible = person.role_eligible.unwrap_or(true);
@@ -143,14 +154,7 @@ pub fn resolve_availability(
             .filter(|booking| booking.user_id == person.user_id)
         {
             let hours = booking.hours.max(0.0);
-            let is_locked = booking.locked
-                || booking
-                    .task_id
-                    .is_some_and(|id| locked.contains(&id))
-                || booking
-                    .project_task_id
-                    .is_some_and(|id| locked.contains(&id));
-            if is_locked {
+            if booking.locked {
                 locked_hours += hours;
             }
             if booking.source.to_ascii_lowercase().contains("project") {

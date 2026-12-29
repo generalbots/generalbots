@@ -1,0 +1,133 @@
+//! Offline assignment regressions for #4298.
+use super::*;
+
+fn rep(id: u128, hours: f64) -> PersonInput {
+    PersonInput {
+        user_id: Uuid::from_u128(id),
+        working_hours: Some(hours),
+        ..PersonInput::default()
+    }
+}
+
+fn sales_request() -> AssignmentRequest {
+    let item = WorkItemProposal {
+        item_key: "sales".into(),
+        stable_task_id: Uuid::from_u128(100),
+        title: "Sales".into(),
+        accountable_owner_id: None,
+        contributor_ids: vec![],
+        expected_output: "Report".into(),
+        acceptance_criteria: vec![],
+        required_skills: vec![],
+        effort_hours: 12.0,
+        due_date: None,
+        predecessor_keys: vec![],
+        predecessor_task_ids: vec![],
+        unit_id: Some(Uuid::from_u128(10)),
+        key_result_key: None,
+        initiative_key: None,
+        project_activity_key: None,
+        standalone_allowed: true,
+        assignment: None,
+        unassigned_reason: None,
+        linked_task_id: None,
+        linked_project_task_id: None,
+        linked_goal_id: None,
+        completion_credits_revenue: false,
+        owner_of_assignment: String::new(),
+        owner_of_due_date: String::new(),
+        owner_of_completion: String::new(),
+        make_task_consent: false,
+        autotask_consent: false,
+        outreach_consent: false,
+    };
+    let booking = BookingInput {
+        source: "Tasks".into(),
+        user_id: Uuid::from_u128(1),
+        hours: 4.0,
+        task_id: Some(Uuid::from_u128(20)),
+        ..BookingInput::default()
+    };
+    AssignmentRequest {
+        department_id: item.unit_id,
+        rerun_department_id: None,
+        preserve_department_ids: vec![],
+        work_items: vec![item],
+        people: vec![
+            PersonInput { leave_hours: Some(4.0), ..rep(1, 40.0) },
+            rep(2, 6.0),
+            PersonInput { active: Some(false), ..rep(3, 40.0) },
+            PersonInput { in_scope: Some(false), ..rep(4, 40.0) },
+            PersonInput { working_hours: None, ..rep(5, 40.0) },
+        ],
+        bookings: vec![
+            BookingInput { hours: 28.0, task_id: None, ..booking.clone() },
+            BookingInput { week_key: Some("next".into()), ..booking.clone() },
+            booking,
+        ],
+        pinned: vec![],
+        locked_task_ids: vec![Uuid::from_u128(21)],
+        week_key: Some("current".into()),
+        due_date: None,
+    }
+}
+
+#[test]
+fn weekly_split_survives_cross_app_duplicates_and_repeated_rows() {
+    let mut request = sales_request();
+    for mirrored in [false, true] {
+        if mirrored {
+            request.bookings.push(BookingInput {
+                source: "Project".into(),
+                project_task_id: Some(Uuid::from_u128(20)),
+                task_id: Some(Uuid::from_u128(21)),
+                ..request.bookings[2].clone()
+            });
+            request.people.push(request.people[0].clone());
+            request.work_items.push(request.work_items[0].clone());
+        }
+        let preview = assign_work(&request);
+        let split: Vec<_> = preview.assignments.iter().map(|a| (a.user_id, a.hours)).collect();
+        assert_eq!(split, [(Uuid::from_u128(2), 6.0), (Uuid::from_u128(1), 4.0)]);
+        assert_eq!(preview.unassigned.len(), 1);
+        assert_eq!(preview.unassigned[0].queue, "manager_unassigned");
+        assert_eq!(preview.uncovered_hours, 2.0);
+        assert_eq!(preview.unknown_availability_user_ids, [Uuid::from_u128(5)]);
+        let first = preview.people.iter().find(|p| p.user_id == Uuid::from_u128(1));
+        assert!(first.is_some());
+        let Some(first) = first else { return };
+        assert_eq!(first.booked_hours, 32.0);
+        assert_eq!(first.locked_hours, if mirrored { 4.0 } else { 0.0 });
+        assert_eq!(first.bookings_deduplicated, usize::from(mirrored));
+        apply_assignment_preview(&mut request.work_items, &preview);
+        assert!(!request.work_items[0].completion_credits_revenue);
+    }
+}
+
+#[test]
+fn pins_respect_scope_capacity_and_remaining_effort() {
+    let mut request = sales_request();
+    request.pinned = [3, 4, 5, 99, 1, 2].map(|id| WorkAssignment {
+        work_item_key: "sales".into(),
+        user_id: Uuid::from_u128(id),
+        hours: 20.0,
+        pinned: true,
+        reason: String::new(),
+    }).to_vec();
+    request.work_items[0].effort_hours = 7.0;
+    let preview = assign_work(&request);
+    assert_eq!(preview.assignments.len(), 2);
+    assert_eq!(preview.assignments[0].user_id, Uuid::from_u128(1));
+    assert_eq!(preview.assignments[0].hours, 4.0);
+    assert_eq!(preview.assignments[1].user_id, Uuid::from_u128(2));
+    assert_eq!(preview.assignments[1].hours, 3.0);
+}
+
+#[test]
+fn equal_anonymous_bookings_are_independent() {
+    let mut request = sales_request();
+    request.bookings = vec![BookingInput { hours: 4.0, task_id: None, ..request.bookings[0].clone() }; 2];
+    let (rows, duplicates) = resolve_availability(&request.people[..1], &request.bookings, "current", &[]);
+    assert_eq!(duplicates, 0);
+    assert_eq!(rows[0].available_hours, Some(28.0));
+}
