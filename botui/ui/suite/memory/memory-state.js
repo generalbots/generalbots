@@ -43,7 +43,11 @@ async function memApi(endpoint, options = {}) {
     if (!response.ok) {
         const body = await response.json().catch(() => ({}));
         const localized = memT("memory-request-failed", "Request failed ({status})", { status: response.status });
-        const error = new Error(body?.error || localized);
+        const unavailable = [403, 404].includes(response.status) &&
+            endpoint.startsWith("/api/memory/items/") && /^(PUT|PATCH|POST|DELETE)$/i.test(options.method);
+        const error = new Error(unavailable
+            ? memT("memory-write-unavailable", "This memory is unavailable or you cannot change it.")
+            : body?.error || localized);
         error.status = response.status;
         throw error;
     }
