@@ -1754,7 +1754,7 @@ fixtures for both identities: `common/collab.rs` seeds `GB-COLLAB-DOCS-001`,
 `GB-COLLAB-DRIVE-EDIT-001`, `GB-COLLAB-CALENDAR-001`, `GB-COLLAB-TASKS-001`,
 `GB-COLLAB-NOTES-001`, `GB-COLLAB-GOALS-001`, `GB-COLLAB-MEET-001`,
 `GB-COLLAB-MINUTES-001` and the synthetic collaborator
-`collab-<branch_suffix>@example.com`. Collaboration metadata (Drive shares,
+`collab-<branch_uuid_without_hyphens>@example.com`. Collaboration metadata (Drive shares,
 calendar reminders, attendee RSVP and minutes actions) stays branch-bound and
 is recorded in the sample ledger, so `sampledata disable` removes only those
 rows. `GB-COLLAB-P2P-001` is the operator-saved `.draw` canvas named by the

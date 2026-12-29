@@ -198,7 +198,7 @@ for (const fixture of provider.fixture_ids) {
 }
 for (const marker of [
   "pub(crate) fn collaborator_email",
-  "format!(\"collab-{}@example.com\", branch_suffix(branch))",
+  "format!(\"collab-{}@example.com\", branch.simple())",
   "pub(super) fn seed_office_fixtures",
   "pub(super) fn seed_calendar_fixture",
   "pub(super) fn seed_note_fixture",
@@ -249,7 +249,7 @@ assert(
 assert(
   branchMod.includes('pub fn branch_suffix(branch_id: Uuid) -> String') &&
     branchMod.includes("branch_id.simple().to_string()[..8]"),
-  "branch/mod.rs branch_suffix drives the synthetic collaborator"
+  "branch/mod.rs retains the short branch suffix for fixture names"
 );
 
 for (const caller of [

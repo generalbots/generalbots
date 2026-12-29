@@ -42,8 +42,8 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "products",
         apps: &["products"],
-        tables: &["products", "product_price_lists", "product_prices", "product_variations", "product_stock", "product_categories"],
-        planned_rows: 13,
+        tables: super::layers::PRODUCT_TABLES,
+        planned_rows: 28,
     },
     ModuleSpec {
         name: "people",
@@ -117,8 +117,8 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "tax",
         apps: &["tax"],
-        tables: &["tax_calculations"],
-        planned_rows: 1,
+        tables: super::layers::TAX_TABLES,
+        planned_rows: 8,
     },
     ModuleSpec {
         name: "kyc",
@@ -147,14 +147,15 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "lists",
         apps: &["lists"],
-        tables: &["marketing_lists", "marketing_contacts", "marketing_list_contacts", "xrm_contacts", "marketing_suppressions"],
+        // People owns xrm_contacts. Lists tracks its synthetic candidates by ledger row.
+        tables: &["marketing_lists", "marketing_contacts", "marketing_list_contacts", "marketing_suppressions"],
         planned_rows: 13,
     },
     ModuleSpec {
         name: "projects",
         apps: &["project", "plan"],
-        tables: &["projects", "project_tasks", "execution_plans"],
-        planned_rows: 3,
+        tables: super::layers::PROJECT_TABLES,
+        planned_rows: 4,
     },
     ModuleSpec {
         name: "tasks",
@@ -171,15 +172,7 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "translation",
         apps: &["translation"],
-        tables: &[
-            "translation_glossaries",
-            "translation_terms",
-            "translation_jobs",
-            "translation_segments",
-            "translation_versions",
-            "translation_version_segments",
-            "translation_spend",
-        ],
+        tables: super::layers::TRANSLATION_TABLES,
         planned_rows: 12,
     },
     ModuleSpec {
@@ -339,7 +332,7 @@ pub const APP_INVENTORY: &[AppPack] = &[
     pack!("social", "", Blocked, "social posts are outbound messages"),
     pack!("store", "", Blocked, "checkout can charge a real payment"),
     pack!("tasks", "tasks", Supported, "sample task"),
-    pack!("tax", "tax", Supported, "sample tax calculation"),
+    pack!("tax", "tax", Supported, "sample fiscal documents, SPED periods and calculation history"),
     pack!("templates", "", Blocked, "templates are tenant-owned"),
     pack!("terminal", "", Unsupported, "terminal sessions are client state"),
     pack!("tickets", "tickets", Supported, "sample support tickets"),

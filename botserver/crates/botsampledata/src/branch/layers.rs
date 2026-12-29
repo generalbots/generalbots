@@ -49,7 +49,7 @@ macro_rules! layer {
 }
 
 const OFFICE_TABLES: &[&str] = &["drive_files", "drive_shares", "drive_starred"];
-const PRODUCT_TABLES: &[&str] = &[
+pub(super) const PRODUCT_TABLES: &[&str] = &[
     "products",
     "services",
     "price_lists",
@@ -76,18 +76,27 @@ const BILLING_TABLES: &[&str] = &[
     "billing_quote_items",
 ];
 const CANVAS_TABLES: &[&str] = &["canvases", "canvas_elements"];
-const PROJECT_TABLES: &[&str] = &[
+pub(super) const PROJECT_TABLES: &[&str] = &[
     "projects",
     "project_tasks",
     "execution_plans",
     "project_snapshots",
 ];
-const TAX_TABLES: &[&str] = &[
+pub(super) const TAX_TABLES: &[&str] = &[
     "brazil_nfe",
     "brazil_nfse",
     "brazil_cte",
     "brazil_sped",
     "tax_calculations",
+];
+pub(super) const TRANSLATION_TABLES: &[&str] = &[
+    "translation_glossaries",
+    "translation_terms",
+    "translation_jobs",
+    "translation_segments",
+    "translation_versions",
+    "translation_version_segments",
+    "translation_spend",
 ];
 const MEDIA_TABLES: &[&str] = &[
     "player_playlists",
@@ -126,7 +135,7 @@ pub const APP_LAYERS: &[AppClassification] = &[
     layer!("jukebox", Common, "media", MEDIA_TABLES, "sample completed audio playlist item"),
     layer!("kyc", Common, "kyc", &["identity_profiles", "identity_kyc_workflows", "identity_documents", "identity_faces", "identity_kyc_decisions", "identity_signatures", "identity_signed_documents", "identity_certificates"], "synthetic profiles, workflows, evidence, decision, signatures and certificate"),
     layer!("learn", Common, "learn", super::learn::TABLES, "courses, lessons, progress, quiz attempt, certificate, assignment and path"),
-    layer!("lists", Common, "lists", &["marketing_lists", "marketing_contacts", "marketing_list_contacts", "xrm_contacts", "marketing_suppressions"], "static audience, dynamic segment, five contacts and one opt-out"),
+    layer!("lists", Common, "lists", &["marketing_lists", "marketing_contacts", "marketing_list_contacts", "marketing_suppressions"], "static audience, dynamic segment, five contacts and one opt-out"),
     layer!("mail", Blocked, "", &[], "sample data never sends or queues mail"),
     layer!("meet", Common, "meet", &["meeting_rooms", "meet_minutes", "minutes_actions"], "sample meeting room and minutes"),
     layer!("memory", Common, "memory", &["bot_memory_extended"], "sample bot memory row"),
@@ -175,7 +184,7 @@ pub const APP_LAYERS: &[AppClassification] = &[
     ),
     layer!("timeclock", Common, "hr", &["hr_holidays", "hr_clock_entries"], "sample time clock entry"),
     layer!("timer", ClientFixture, "", &[], "pure client-side timer"),
-    layer!("translation", Common, "translation", &["translation_glossaries", "translation_jobs", "translation_segments"], "sample glossary, job and segment"),
+    layer!("translation", Common, "translation", TRANSLATION_TABLES, "sample glossary, job and segment"),
     layer!("vault", Blocked, "", &[], "secrets are never sample data"),
     layer!("vibe", Blocked, "", &[], "projects raise real VMs"),
     layer!("video", Common, "video", &["video_projects"], "sample video project"),

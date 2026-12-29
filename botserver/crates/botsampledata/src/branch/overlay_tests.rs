@@ -261,9 +261,8 @@ fn common_pack_writes_are_idempotent_ledgered_atomic_and_offline() {
             module.name
         );
     }
-    assert!(common_mod.contains("SAVEPOINT gb_sample_atomic"));
-    assert!(common_mod.contains("ROLLBACK TO SAVEPOINT gb_sample_atomic"));
-    assert!(common_mod.contains("RELEASE SAVEPOINT gb_sample_atomic"));
+    assert!(common_mod.contains("conn.transaction::<usize, AtomicError, _>"));
+    assert!(common_mod.contains("task(conn).map_err(AtomicError)"));
     for source in COMMON_FILES {
         assert!(source.contains("ON CONFLICT (id) DO NOTHING"));
         assert!(source.contains("record("));

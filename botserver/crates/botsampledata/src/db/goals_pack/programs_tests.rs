@@ -360,14 +360,19 @@ fn every_demo_suggestion_names_an_associated_pack_tool() {
     // as ordinary tool calls, so a renamed or removed tool cannot produce a
     // dead button in a fresh organization.
     let start = read(&dialog_dir().join("start.bas"));
-    let associated: std::collections::BTreeSet<String> = PACK_PROGRAMS
-        .iter()
-        .filter_map(|program| program.tool_name())
-        .map(str::to_ascii_lowercase)
-        .collect();
+    // Interactive helpers such as seed-demo are registered in start.bas
+    // alongside scheduled programs. Check registration before each button.
+    let mut associated = std::collections::BTreeSet::new();
     let mut suggestions = std::collections::BTreeSet::new();
 
     for line in start.lines() {
+        if let Some(tool) = line.trim().strip_prefix("USE TOOL ") {
+            let name = tool.trim_matches('"').to_ascii_lowercase();
+            assert!(dialog_dir().join(format!("{name}.bas")).is_file(),
+                "registered tool {name} has no implementation");
+            associated.insert(name);
+            continue;
+        }
         let Some(rest) = line.trim().strip_prefix("ADD SUGGESTION TOOL ") else {
             continue;
         };
