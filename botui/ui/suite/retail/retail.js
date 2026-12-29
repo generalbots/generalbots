@@ -169,7 +169,7 @@ function renderStock(){
         var quantity=function(value){ return unlimited?label('retail-stock-unlimited','Unlimited'):String(value==null?'':value); };
         var subject = s.product_id || s.sku || s.id || '';
         return '<tr data-retail-sku="'+escapeHtml(String(s.sku||''))+'" data-retail-key="'+escapeHtml(stockSku(s))+'" data-retail-product="'+escapeHtml(String(s.product||''))+'" data-retail-branch="'+escapeHtml(stockBranch(s))+'">'
-            +'<td>'+escapeHtml(s.sku||'')+'</td>'
+            +'<td>'+escapeHtml(s.sku||'')+'<span class="retail-row-branch" aria-hidden="true">'+escapeHtml(s.branch_name||stockBranch(s))+'</span></td>'
             +'<td>'+escapeHtml(s.product||'')+'</td>'
             +'<td>'+escapeHtml(s.branch_name||'')+'</td>'
             +'<td>'+escapeHtml(quantity(s.on_hand))+'</td>'

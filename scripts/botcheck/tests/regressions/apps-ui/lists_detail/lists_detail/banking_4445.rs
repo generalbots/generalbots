@@ -64,24 +64,28 @@ fn banking_mobile_header_controls_shrink_wrap_and_localize() {
 fn banking_statements_keep_actions_outside_scroll_and_dialog_fits_keyboard() {
     let html = read("botui/ui/suite/banking/banking.html");
     let css = read("botui/ui/suite/banking/banking.css");
-    assert!(html.contains("class=\"banking-statements\""), "statement surface has its own pane layout");
+    let statements = html.split_once("class=\"banking-statements\"")
+        .and_then(|(_, pane)| pane.split_once("</table>"))
+        .map(|(table, _)| table)
+        .unwrap_or_default();
+    assert!(statements.contains("banking-statements-table"), "statement surface owns its table");
     assert!(
-        html.find("class=\"banking-statements-head\"").zip(html.find("class=\"banking-table-scroll\"")).map_or(false, |(head, scroll)| head < scroll),
+        statements.find("class=\"banking-statements-head\"").zip(statements.find("class=\"banking-table-scroll\"")).map_or(false, |(head, scroll)| head < scroll),
         "statement heading and action row stay outside the data scroller"
     );
     assert!(
-        html.find("id=\"banking-new-statement\"").zip(html.find("class=\"banking-table-scroll\"")).map_or(false, |(action, scroll)| action < scroll),
+        statements.find("id=\"banking-new-statement\"").zip(statements.find("class=\"banking-table-scroll\"")).map_or(false, |(action, scroll)| action < scroll),
         "New statement action remains outside horizontal scrolling"
     );
-    assert!(html.contains("onclick=\"BankingApp.showNewStatement(event)\""), "trigger is passed for focus return");
-    assert!(html.contains("data-i18n=\"banking-statement-new-action\""), "statement action is localized");
-    assert!(html.contains("class=\"banking-table-scroll\" role=\"region\" tabindex=\"0\""), "data region is keyboard reachable");
-    assert!(html.contains("class=\"banking-table banking-statements-table\""), "statement table has a dedicated scroll contract");
-    assert!(html.contains("id=\"statementsError\""), "statement errors have a status region");
-    assert!(html.contains("data-i18n=\"banking-statements-title\""), "statement title is localized");
-    assert!(html.contains("data-i18n=\"banking-statement-col-period\""), "period header is localized");
-    assert!(html.contains("data-i18n=\"banking-statement-format\""), "format header is localized");
-    assert!(html.contains("data-i18n=\"banking-statement-col-actions\""), "actions header is localized");
+    assert!(statements.contains("onclick=\"BankingApp.showNewStatement(event)\""), "trigger is passed for focus return");
+    assert!(statements.contains("data-i18n=\"banking-statement-new-action\""), "statement action is localized");
+    assert!(statements.contains("class=\"banking-table-scroll\" role=\"region\" tabindex=\"0\""), "data region is keyboard reachable");
+    assert!(statements.contains("class=\"banking-table banking-statements-table\""), "statement table has a dedicated scroll contract");
+    assert!(statements.contains("id=\"statementsError\""), "statement errors have a status region");
+    assert!(statements.contains("data-i18n=\"banking-statements-title\""), "statement title is localized");
+    assert!(statements.contains("data-i18n=\"banking-statement-col-period\""), "period header is localized");
+    assert!(statements.contains("data-i18n=\"banking-statement-format\""), "format header is localized");
+    assert!(statements.contains("data-i18n=\"banking-statement-col-actions\""), "actions header is localized");
 
     let modal_start = html.find("id=\"bankingStatementModal\"");
     assert!(modal_start.is_some(), "statement dialog exists");

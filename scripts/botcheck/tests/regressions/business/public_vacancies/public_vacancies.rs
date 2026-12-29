@@ -120,7 +120,10 @@ fn issue_4442_schema_is_private_by_default_and_count_is_derived() {
     require_text(&publish, "published_at = COALESCE(published_at, NOW())", "publish decision");
     require_text(&publish, "status = 'closed', closed_at = NOW()", "withdraw closes intake");
     require_text(&publish, "WHERE id = $1 AND branch_id = $2", "tenant-scoped withdraw");
-    require_text(&publish, "\"applied\": applied", "pipeline applied count derived");
+    require_text(&publish, "pipeline_counts(&mut conn, branch)?", "branch pipeline totals");
+    require_text(&publish, "if counts.total == 0", "distinguish an empty pipeline");
+    require_text(&publish, "\"applied\": counts.applied", "pipeline applied count derived");
+    require_text(&publish, "\"screening\": counts.screening", "stored screening count");
     require_text(&publish, "\"screening\": Value::Null", "unstored stages stay unavailable");
 }
 

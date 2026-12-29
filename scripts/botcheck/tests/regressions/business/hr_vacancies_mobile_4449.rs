@@ -36,13 +36,20 @@ fn vacancy_cards_and_pipeline_fit_the_hr_frame() {
     require(&html, "/suite/hr/hr-frame.css?v=5", "frame stylesheet cache busted");
     require_before(
         &html,
-        "04a_recruitment_modal.js?v=2",
-        "04_recruitment.js?v=5",
+        "/suite/hr/modules/04a_recruitment_modal.js?",
+        "/suite/hr/modules/04_recruitment.js?",
         "dialog helper loads before recruitment",
     );
 
     let frame = read("botui/ui/suite/hr/hr-frame.css");
-    require(&frame, "grid-column: 2;", "frame content keeps its column");
+    let apps = read("botui/ui/suite/js/gb-frame-apps.js");
+    require(&apps, r#"content: ".hr-frame-content""#, "HR registers its content pane");
+    let shared = read("botui/ui/suite/css/gb-frame.css");
+    require(
+        &shared,
+        ".gb-frame > .gb-frame-content {\n  grid-column: 2;",
+        "shared desktop frame places content beside the rail",
+    );
     require(&frame, "min-width: 0;", "frame content can shrink");
     require(&frame, "overflow-y: auto;", "frame content still scrolls vertically");
     require(&frame, "overflow-x: hidden;", "frame content cannot swipe horizontally");
