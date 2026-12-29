@@ -171,6 +171,11 @@ function docsArticleContent(article, docId) {
     var current = article.dataset ? article.dataset.docId : null;
     if (docId && current && String(current) !== String(docId)) return null;
     var html = article.innerHTML;
+    // #4833 — a virtualized article's model already carries the page-setup
+    // marker as a top-level block when the stored body has one. Prepending a
+    // second marker made the captured body differ from `article.innerHTML`,
+    // so the first (and every typed) save fell back to the whole document.
+    if (article.__docsVirtualCtrl) return html;
     // #3897 — the page setup lives in the saved body, not only in the live
     // article, so a reload restores the paper instead of the defaults.
     return typeof window.docsPageLayoutContent === "function"

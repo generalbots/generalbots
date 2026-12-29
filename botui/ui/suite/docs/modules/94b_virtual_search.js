@@ -183,7 +183,12 @@
       block.measuredHeight = 0;
       changed.push(index);
     });
-    if (changed.length) M.reindex(model);
+    if (changed.length) {
+      M.reindex(model);
+      // #4833 — a replace edit is a model revision too; without this the first
+      // patch after a find/replace still carried revision 1.
+      if (typeof M.bump === "function") M.bump(model, "replace");
+    }
     return { count: matches.length, changed: changed, first: matches[0] || null };
   }
   M.replace = replace;
