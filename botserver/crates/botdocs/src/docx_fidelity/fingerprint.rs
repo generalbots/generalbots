@@ -44,6 +44,9 @@ fn is_target(local: &str, targets: &[&str]) -> bool {
 
 fn tag_slices(xml: &str, targets: &[&str]) -> Vec<String> {
     let mut out = Vec::new();
+    if targets.iter().all(|target| !xml.contains(target)) {
+        return out;
+    }
     let mut pos = 0usize;
     while let Some(tag) = next_tag(xml, pos) {
         pos = tag.end;
@@ -57,6 +60,9 @@ fn tag_slices(xml: &str, targets: &[&str]) -> Vec<String> {
 pub(crate) fn outer_elements(xml: &str, targets: &[&str]) -> Vec<String> {
     let mut stack: Vec<(String, usize)> = Vec::new();
     let mut found: Vec<(usize, String)> = Vec::new();
+    if targets.iter().all(|target| !xml.contains(target)) {
+        return Vec::new();
+    }
     let mut pos = 0usize;
     while let Some(tag) = next_tag(xml, pos) {
         pos = tag.end;
@@ -153,37 +159,108 @@ pub fn count_logical_floating_objects(xml: &str) -> usize {
     count
 }
 
+fn contains_any(xml: &str, needles: &[&str]) -> bool {
+    needles.iter().any(|needle| xml.contains(needle))
+}
+
+fn paragraph_pPr(own: &str) -> Vec<String> {
+    let Some(start) = own.find("<w:pPr") else {
+        return if own.contains("pPr") {
+            outer_elements(own, &["pPr"])
+        } else {
+            Vec::new()
+        };
+    };
+    let boundary_ok = match own.as_bytes().get(start + "<w:pPr".len()) {
+        Some(b'>') | Some(b'/') => true,
+        Some(byte) => byte.is_ascii_whitespace(),
+        None => false,
+    };
+    if !boundary_ok {
+        return outer_elements(own, &["pPr"]);
+    }
+    // A paragraph carries at most one direct pPr; slice it without walking all
+    // tags in the paragraph.
+    let rest = &own[start..];
+    if let Some(tag_end) = rest.find('>') {
+        if rest[..tag_end].ends_with('/') {
+            return vec![rest[..=tag_end].to_string()];
+        }
+        if let Some(close) = rest.find("</w:pPr>") {
+            return vec![rest[..close + "</w:pPr>".len()].to_string()];
+        }
+    }
+    outer_elements(own, &["pPr"])
+}
+
+fn sect_pr_elements(xml: &str) -> Vec<String> {
+    if !xml.contains("sectPr") {
+        return Vec::new();
+    }
+    if xml.matches("<w:sectPr").count() == 1 {
+        if let Some(start) = xml.find("<w:sectPr") {
+            let rest = &xml[start..];
+            let name_end = "<w:sectPr".len();
+            let boundary_ok = match rest.as_bytes().get(name_end) {
+                Some(b'>') | Some(b'/') => true,
+                Some(byte) => byte.is_ascii_whitespace(),
+                None => false,
+            };
+            if boundary_ok {
+                if let Some(rel_end) = rest.find('>') {
+                    if rest[..rel_end].trim_end().ends_with('/') {
+                        return vec![rest[..rel_end + 1].to_string()];
+                    }
+                    if let Some(close) = rest.find("</w:sectPr>") {
+                        return vec![rest[..close + "</w:sectPr>".len()].to_string()];
+                    }
+                }
+            }
+        }
+    }
+    outer_elements(xml, &["sectPr"])
+}
+
 pub fn fingerprint_document(xml: &str) -> StructuralFingerprint {
-    let floating_raw = outer_elements(xml, &["drawing", "pict", "anchor", "inline", "txbxContent"]);
+    // #4833 — validate each structural feature only when its markup exists.
+    // Plain generated/virtualized documents have none of these; a cheap
+    // substring probe avoids a dozen full tag passes on both the before and
+    // after snapshots taken for every save.
+    let floating_raw = if contains_any(xml, &["drawing", "pict", "anchor", "inline", "txbxContent"]) {
+        outer_elements(xml, &["drawing", "pict", "anchor", "inline", "txbxContent"])
+    } else {
+        Vec::new()
+    };
     let floating_geometry = floating_raw
         .iter()
         .map(|fragment| mask_t_text(fragment))
         .collect();
+    let has_revisions = contains_any(xml, &["w:ins", "w:del", "w:moveFrom", "w:moveTo"]);
+    let has_simple_fields = xml.contains("fldSimple");
+    let has_field_markers = xml.contains("fldChar");
+    let has_field_instructions = contains_any(xml, &["instrText", "delInstrText"]);
+    let has_comment_markers = contains_any(
+        xml,
+        &["commentRangeStart", "commentRangeEnd", "commentReference"],
+    );
+    let has_bookmark_markers = contains_any(xml, &["bookmarkStart", "bookmarkEnd"]);
+    let has_note_references = contains_any(xml, &["footnoteReference", "endnoteReference"]);
+    let has_hyperlinks = xml.contains("hyperlink");
+    let has_sections = xml.contains("sectPr");
+    let has_numbering = xml.contains("numPr");
+    let has_floating_objects = contains_any(xml, &["drawing", "pict", "<w:object", "txbxContent"]);
     let spans = crate::docx_patch::scan_paragraphs(xml);
     // #4833 — a plain body has no source markers and no paragraph properties;
     // building the per-paragraph fingerprints without parsing every paragraph
     // keeps both the before and after preservation passes linear in the part.
-    let has_source_markers = [
-        "bookmarkStart",
-        "bookmarkEnd",
-        "commentRangeStart",
-        "commentRangeEnd",
-        "commentReference",
-        "footnoteReference",
-        "endnoteReference",
-        "fldChar",
-        "RangeStart",
-        "RangeEnd",
-        "drawing",
-        "pict",
-        "<w:object",
-        "<w:ins",
-        "<w:del",
-        "<w:moveFrom",
-        "<w:moveTo",
-    ]
-    .iter()
-    .any(|name| xml.contains(name));
+    let has_ranges = contains_any(xml, &["RangeStart", "RangeEnd"]);
+    let has_source_markers = has_bookmark_markers
+        || has_comment_markers
+        || has_note_references
+        || has_field_markers
+        || has_ranges
+        || has_floating_objects
+        || has_revisions;
     let has_paragraph_properties = xml.contains("pPr");
     let mut paragraph_anchors = Vec::with_capacity(spans.len());
     let mut paragraph_properties = Vec::with_capacity(spans.len());
@@ -215,8 +292,8 @@ pub fn fingerprint_document(xml: &str) -> StructuralFingerprint {
                 paragraph_anchors.push(Vec::new());
             }
             if has_paragraph_properties {
-                let own = crate::docx_patch::own_content(xml, &spans, index);
-                paragraph_properties.push(outer_elements(&own, &["pPr"]));
+                let own = crate::docx_patch::own_fragment(xml, &spans, index);
+                paragraph_properties.push(paragraph_pPr(&own));
             } else {
                 paragraph_properties.push(Vec::new());
             }
@@ -233,26 +310,70 @@ pub fn fingerprint_document(xml: &str) -> StructuralFingerprint {
             Err(error) => (Vec::new(), Some(error)),
         };
     StructuralFingerprint {
-        revisions: outer_elements(xml, &["ins", "del", "moveFrom", "moveTo"]),
-        simple_fields: outer_elements(xml, &["fldSimple"]),
-        field_markers: tag_slices(xml, &["fldChar"]),
-        field_instructions: outer_elements(xml, &["instrText", "delInstrText"]),
+        revisions: if has_revisions {
+            outer_elements(xml, &["ins", "del", "moveFrom", "moveTo"])
+        } else {
+            Vec::new()
+        },
+        simple_fields: if has_simple_fields {
+            outer_elements(xml, &["fldSimple"])
+        } else {
+            Vec::new()
+        },
+        field_markers: if has_field_markers {
+            tag_slices(xml, &["fldChar"])
+        } else {
+            Vec::new()
+        },
+        field_instructions: if has_field_instructions {
+            outer_elements(xml, &["instrText", "delInstrText"])
+        } else {
+            Vec::new()
+        },
         field_structures,
         field_structure_error,
-        comment_markers: tag_slices(
-            xml,
-            &["commentRangeStart", "commentRangeEnd", "commentReference"],
-        ),
-        bookmark_markers: tag_slices(xml, &["bookmarkStart", "bookmarkEnd"]),
+        comment_markers: if has_comment_markers {
+            tag_slices(
+                xml,
+                &["commentRangeStart", "commentRangeEnd", "commentReference"],
+            )
+        } else {
+            Vec::new()
+        },
+        bookmark_markers: if has_bookmark_markers {
+            tag_slices(xml, &["bookmarkStart", "bookmarkEnd"])
+        } else {
+            Vec::new()
+        },
         bookmarks,
         bookmark_error,
-        note_references: tag_slices(xml, &["footnoteReference", "endnoteReference"]),
-        hyperlink_anchors: hyperlink_anchors(xml),
+        note_references: if has_note_references {
+            tag_slices(xml, &["footnoteReference", "endnoteReference"])
+        } else {
+            Vec::new()
+        },
+        hyperlink_anchors: if has_hyperlinks {
+            hyperlink_anchors(xml)
+        } else {
+            Vec::new()
+        },
         protected_runs: protected_runs(xml),
-        sections: outer_elements(xml, &["sectPr"]),
-        numbering_references: outer_elements(xml, &["numPr"]),
+        sections: if has_sections {
+            sect_pr_elements(xml)
+        } else {
+            Vec::new()
+        },
+        numbering_references: if has_numbering {
+            outer_elements(xml, &["numPr"])
+        } else {
+            Vec::new()
+        },
         floating_geometry,
-        logical_floating_objects: count_logical_floating_objects(xml),
+        logical_floating_objects: if has_floating_objects {
+            count_logical_floating_objects(xml)
+        } else {
+            0
+        },
         paragraph_anchors,
         paragraph_properties,
     }

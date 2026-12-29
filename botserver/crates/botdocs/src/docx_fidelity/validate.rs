@@ -130,12 +130,31 @@ fn compare_fingerprints(
 }
 
 pub fn validate_document_preservation(before_xml: &str, after_xml: &str) -> Result<(), String> {
+    let before = fingerprint_document(before_xml);
+    let after = fingerprint_document(after_xml);
+    // #4833 — when neither side carries any paragraph anchor, revision,
+    // field/note marker or floating object, every pairing/field/comment/offset
+    // pass below can only re-prove an empty marker list. The fingerprint
+    // comparison still verifies paragraph counts, properties and every
+    // structural collection.
+    let has_paragraph_markers = |fp: &StructuralFingerprint| {
+        fp.paragraph_anchors.iter().any(|anchors| !anchors.is_empty())
+            || fp.logical_floating_objects > 0
+            || !fp.revisions.is_empty()
+            || !fp.field_markers.is_empty()
+            || !fp.simple_fields.is_empty()
+            || !fp.field_instructions.is_empty()
+            || !fp.comment_markers.is_empty()
+            || !fp.bookmark_markers.is_empty()
+            || !fp.note_references.is_empty()
+    };
+    if !has_paragraph_markers(&before) && !has_paragraph_markers(&after) {
+        return compare_fingerprints(&before, &after);
+    }
     validate_review_pairing(before_xml)?;
     validate_review_pairing(after_xml)?;
     validate_field_structure(before_xml, BODY_PART)?;
     validate_field_structure(after_xml, BODY_PART)?;
-    let before = fingerprint_document(before_xml);
-    let after = fingerprint_document(after_xml);
     compare_fingerprints(&before, &after)?;
     crate::docx_fidelity::review::validate_comment_range_semantics(before_xml, after_xml)?;
 

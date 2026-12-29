@@ -41,6 +41,29 @@ pub struct HeaderFooterBinding {
 /// and each `w:sectPr` closes the current section.
 pub fn section_page_ranges(document_xml: &str) -> Vec<SectionPageRange> {
     let mut ranges = Vec::new();
+    // #4833 — plain documents have no page breaks, textboxes or tracked
+    // deletions: every section is one page. Count section properties with a
+    // cheap substring scan instead of a full tag walk per validation pass.
+    if !document_xml.contains("<w:br")
+        && !document_xml.contains("lastRenderedPageBreak")
+        && !document_xml.contains("txbxContent")
+        && !document_xml.contains("Fallback")
+        && !document_xml.contains("<w:del")
+        && !document_xml.contains("w:moveFrom")
+        && !document_xml.contains("sectPrChange")
+        && document_xml.contains("<w:sectPr")
+    {
+        let sections = document_xml.matches("<w:sectPr").count();
+        for section in 0..sections {
+            let page = section + 1;
+            ranges.push(SectionPageRange {
+                section,
+                first_page: page,
+                last_page: page,
+            });
+        }
+        return ranges;
+    }
     let mut pages_in_section = 1usize;
     let mut next_page = 1usize;
     let mut section_index = 0usize;

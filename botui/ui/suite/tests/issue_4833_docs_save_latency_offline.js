@@ -104,7 +104,7 @@ function indexOfOrFail(source, needle, label) {
   assert.match(validate, /validate_text_edit_allowed_with_depth/);
 
   const fingerprint = read(`${BOTDOCS}/docx_fidelity/fingerprint.rs`);
-  assert.match(fingerprint, /let has_source_markers = \[/);
+  assert.match(fingerprint, /let has_source_markers =/);
   assert.match(fingerprint, /let has_paragraph_properties = xml\.contains\("pPr"\)/);
   assert.match(fingerprint, /paragraph_anchors\.resize_with\(spans\.len\(\), Vec::new\)/);
 
@@ -131,6 +131,111 @@ function indexOfOrFail(source, needle, label) {
     finish.includes("validate_document_preservation(before, after)"),
     false,
     "finish_patch must not repeat the preservation pass core already ran",
+  );
+}
+
+// 4. Remaining full-document passes on the 10k save path are gated by cheap
+//    probes or skipped entirely for plain virtualized documents.
+{
+  const fingerprint = read(`${BOTDOCS}/docx_fidelity/fingerprint.rs`);
+  for (const needle of [
+    "fn contains_any(xml: &str, needles: &[&str]) -> bool",
+    "let has_revisions = contains_any",
+    "let has_sections = xml.contains(\"sectPr\")",
+    "fn paragraph_pPr(own: &str) -> Vec<String>",
+    "fn sect_pr_elements(xml: &str) -> Vec<String>",
+  ]) {
+    assert.ok(fingerprint.includes(needle), `fingerprint missing fast guard: ${needle}`);
+  }
+  assert.ok(
+    fingerprint.includes("targets.iter().all(|target| !xml.contains(target))"),
+    "outer_elements/tag_slices must probe before walking every tag",
+  );
+
+  const validate = read(`${BOTDOCS}/docx_fidelity/validate.rs`);
+  assert.match(validate, /let has_paragraph_markers = \|fp: &StructuralFingerprint\|/);
+  assert.match(validate, /if !has_paragraph_markers\(&before\) && !has_paragraph_markers\(&after\)/);
+
+  const review = read(`${BOTDOCS}/docx_fidelity/review.rs`);
+  assert.match(
+    review,
+    /fn collect_comment_ids\(xml: &str\)[\s\S]{0,220}has_review_pairing_markup\(xml\)/,
+    "comment-id scan must stop when the part has no review markup",
+  );
+
+  const fidelityPackage = read(`${BOTDOCS}/docx_fidelity/package.rs`);
+  for (const needle of [
+    "fn read_parts_skipping(",
+    "fn validate_package_with_document(",
+    "skip == Some(name.as_str())",
+    "if !has_comment_anchor",
+    "part_names(original)",
+  ]) {
+    assert.ok(fidelityPackage.includes(needle), `package validation missing fast path: ${needle}`);
+  }
+  assert.equal(
+    fidelityPackage.includes("Cursor::new(bytes.to_vec())"),
+    false,
+    "package validation must borrow the archive bytes instead of cloning the whole package",
+  );
+
+  const scan = read(`${BOTDOCS}/docx_patch/scan.rs`);
+  for (const needle of [
+    "pub(crate) fn own_fragment",
+    "pub(crate) fn plain_paragraph_text",
+    "let next_open = xml[pos..].find(\"<w:p\")",
+  ]) {
+    assert.ok(scan.includes(needle), `paragraph scan missing fast path: ${needle}`);
+  }
+
+  const mod = read(`${BOTDOCS}/docx_patch/mod.rs`);
+  assert.ok(mod.includes("let plain_default_style = styles.map_or(true"), "plain source fast path missing");
+  assert.ok(mod.includes("visible_texts[slot] == rich.text"), "plain paragraph compare missing");
+  assert.ok(mod.includes("let has_zones = content_html.contains(\"docs-header-zone\")"));
+  assert.ok(mod.includes("windows(6)"), "table probe must not lowercase the full HTML body");
+
+  const tables = read(`${BOTDOCS}/docx_patch/tables.rs`);
+  assert.ok(tables.includes("plan_table_edits"), "table planner still present");
+  const tableScan = read(`${BOTDOCS}/docx_patch/table_scan.rs`);
+  assert.ok(tableScan.includes("if !contains_ascii_ci(html, b\"<table\")"));
+  assert.ok(tableScan.includes("if !xml.contains(\"<w:tbl\")"));
+
+  const patchPackage = read(`${BOTDOCS}/docx_patch/package.rs`);
+  assert.match(patchPackage, /fn rewrite_package_known/);
+  const finishSource = read(`${BOTDOCS}/docx_patch/finish.rs`);
+  assert.ok(
+    finishSource.includes("rewrite_package_known"),
+    "finish_patch must avoid inflating the original document part just to prove it changed",
+  );
+  assert.ok(
+    finishSource.includes("validate_package_with_document"),
+    "package validation must reuse the already decompressed document parts",
+  );
+
+  const upgrade = read(`${BOTDOCS}/storage_docx_upgrade.rs`);
+  for (const needle of [
+    "fn table_free_packages()",
+    "fn package_key(package_bytes: &[u8]) -> String",
+    "if known_table_free {",
+  ]) {
+    assert.ok(upgrade.includes(needle), `table upgrade probe missing cache: ${needle}`);
+  }
+  assert.equal(
+    upgrade.includes("stored_html.to_ascii_lowercase().contains"),
+    false,
+    "table probe must not allocate a lowercased copy of the whole body",
+  );
+
+  const sections = read(`${BOTDOCS}/docx_fidelity/sections.rs`);
+  assert.match(sections, /document_xml\.matches\("<w:sectPr"\)\.count\(\) == 1/);
+  const bindings = read(`${BOTDOCS}/docx_fidelity/section_bindings.rs`);
+  assert.match(bindings, /let sections = document_xml\.matches\("<w:sectPr"\)\.count\(\);/);
+
+  const history = read(`${BOTDOCS}/handlers_api/history.rs`);
+  assert.equal(
+    history.includes("serde_json::from_value::<Document>"),
+    false,
+    "history snapshot must not round-trip the body through JSON on every save",
   );
 }
 

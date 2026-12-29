@@ -18,23 +18,31 @@ pub struct HistoryRequest {
 
 /// Called by the save path BEFORE persisting the new content.
 pub async fn capture_snapshot(state: &Arc<DocState>, doc_id: &str, title: &str, content: &str) {
+    let now = chrono::Utc::now();
+    // #4833 — build the snapshot directly instead of serializing the whole
+    // body through a JSON value and parsing it back on every autosave.
+    let doc = Document {
+        id: doc_id.to_string(),
+        title: title.to_string(),
+        content: content.to_string(),
+        owner_id: String::new(),
+        storage_path: String::new(),
+        created_at: now,
+        updated_at: now,
+        collaborators: Vec::new(),
+        version: 0,
+        track_changes: None,
+        comments: None,
+        footnotes: None,
+        endnotes: None,
+        styles: None,
+        toc: None,
+        track_changes_enabled: false,
+        classification: None,
+    };
     let mut map = state.history.lock().await;
     let entry = map.entry(doc_id.to_string()).or_default();
-    // #1368 — a snapshot that cannot be parsed is skipped: nothing useful can
-    // be restored from it, and dropping it must never abort the process (a
-    // placeholder document would corrupt an undo into a bogus version).
-    match serde_json::from_value::<Document>(serde_json::json!({
-        "id": doc_id,
-        "title": title,
-        "content": content,
-        "owner_id": "",
-        "storage_path": "",
-        "created_at": chrono::Utc::now(),
-        "updated_at": chrono::Utc::now(),
-    })) {
-        Ok(doc) => entry.capture(doc),
-        Err(e) => log::warn!("history snapshot skipped: {e}"),
-    }
+    entry.capture(doc);
 }
 
 /// Test-only fixture: builds a minimal document with the given content.

@@ -36,14 +36,15 @@ mod table_scan;
 mod table_xml;
 mod tables;
 
-pub(crate) use scan::{own_content, scan_paragraphs, ParagraphSpan};
+pub(crate) use scan::{own_content, own_fragment, scan_paragraphs, ParagraphSpan};
 pub(crate) use package::read_styles_xml;
 pub use model::{DocxPatchError, DocxPatchOutcome, DocxPatchReport, DocxPatchWarning};
 pub use story_patch::{patch_story_paragraph, StoryPatchError};
 
 use crate::docx_fidelity::FieldDepthMap;
 use crate::docx_fidelity::{
-    parse_source_paragraph_with_depth, parse_source_paragraph_with_styles_depth, StyleTable,
+    parse_source_paragraph_with_depth, parse_source_paragraph_with_styles_depth, CharStyle,
+    StyleTable,
 };
 use finish::finish_patch;
 use package::read_document_part;
@@ -80,28 +81,36 @@ pub fn patch_docx_with_content(
     content_html: &str,
 ) -> Result<DocxPatchOutcome, DocxPatchError> {
     let xml = read_document_part(original)?;
-    let (_, header_zone, footer_zone) =
-        crate::storage_docx_hf::extract_header_footer_zones(content_html);
-    if header_zone.is_some() || footer_zone.is_some() {
-        // #4258 — a stored package may have per-section, first/even and linked
-        // header/footer parts; a single global editor zone cannot replace them.
-        return Ok(DocxPatchOutcome {
-            report: crate::docx_fidelity::attach_unsupported_display(
-                DocxPatchReport::refused(DocxPatchWarning::PreservationConflict {
-                    detail: "header/footer zones cannot be applied to a stored package; original section headers/footers are preserved".to_string(),
-                }),
-                &xml,
-                DOCUMENT_PART,
-            ),
-            bytes: None,
-        });
+    // #4833 — only split/scan the HTML for header/footer zones when the marker
+    // text exists; virtualized bodies otherwise copy the whole string needlessly.
+    let has_zones = content_html.contains("docs-header-zone")
+        || content_html.contains("docs-footer-zone");
+    if has_zones {
+        let (_, header_zone, footer_zone) =
+            crate::storage_docx_hf::extract_header_footer_zones(content_html);
+        if header_zone.is_some() || footer_zone.is_some() {
+            // #4258 — a stored package may have per-section, first/even and linked
+            // header/footer parts; a single global editor zone cannot replace them.
+            return Ok(DocxPatchOutcome {
+                report: crate::docx_fidelity::attach_unsupported_display(
+                    DocxPatchReport::refused(DocxPatchWarning::PreservationConflict {
+                        detail: "header/footer zones cannot be applied to a stored package; original section headers/footers are preserved".to_string(),
+                    }),
+                    &xml,
+                    DOCUMENT_PART,
+                ),
+                bytes: None,
+            });
+        }
     }
     // The editor HTML is generated from the package; compare its table
     // markup against the same package re-imported, so imported styles/empty
     // rows are accepted and real style/structure edits are refused.
-    let baseline_html = if xml.contains("<w:tbl")
-        || content_html.to_ascii_lowercase().contains("<table")
-    {
+    let has_html_table = content_html
+        .as_bytes()
+        .windows(6)
+        .any(|window| window.eq_ignore_ascii_case(b"<table"));
+    let baseline_html = if xml.contains("<w:tbl") || has_html_table {
         crate::storage_docx::convert_docx_to_html(original).ok()
     } else {
         None
@@ -167,6 +176,7 @@ fn patch_document_xml_core(
     let field_depths = FieldDepthMap::scan(xml);
     let mut targets: Vec<usize> = Vec::new();
     let mut visible_texts: Vec<String> = Vec::new();
+    let mut plain_paragraphs: Vec<bool> = Vec::new();
     for index in 0..spans.len() {
         // Alignment uses the same text the editor model holds, so a paragraph
         // with no patchable run (an unusual namespace prefix, `m:t` text) is
@@ -175,16 +185,27 @@ fn patch_document_xml_core(
         if skip_paragraph_starts.contains(&span.start) {
             continue;
         }
-        let visible = paragraph_model_text(xml, &spans, index);
+        let plain = scan::plain_paragraph_text(&xml[span.start..span.end]);
+        let is_plain = plain.is_some();
+        let visible = match plain {
+            Some(text) => text,
+            None => paragraph_model_text(xml, &spans, index),
+        };
         let blank_cell_target = blank_paragraph_starts.contains(&span.start);
         if visible.trim().is_empty() && !blank_cell_target {
             continue;
         }
         targets.push(index);
         visible_texts.push(visible);
+        plain_paragraphs.push(is_plain);
     }
 
     let mut report = DocxPatchReport::default();
+    let plain_default_style = styles.map_or(true, |table| {
+        !table.resolve_bold(None, None)
+            && !table.resolve_italic(None, None)
+            && !table.resolve_underline(None, None)
+    });
     if let Some(html) = content_html.filter(|s| s.contains(" data-gb-edit=")) {
         if table_splices.is_empty() && cleared_paragraphs == 0 {
             return body::patch(xml, model_paragraphs, html, targets.len());
@@ -216,6 +237,21 @@ fn patch_document_xml_core(
             .and_then(|items| items.get(slot))
             .filter(|rich| normalise(&rich.text) == normalise(model_paragraphs[slot].as_str()))
         {
+            // #4833 — a plain generated paragraph with only default inline
+            // styles is already fully described by its visible text. Comparing
+            // that avoids parsing every untouched paragraph into a full
+            // SourceParagraph on large virtualized documents; only the edited
+            // paragraph (or one with real formatting) takes the rich path.
+            let plain_rich = plain_default_style
+                && plain_paragraphs.get(slot).copied().unwrap_or(false)
+                && rich
+                    .styles
+                    .iter()
+                    .all(|style| *style == CharStyle::default());
+            if plain_rich && visible_texts[slot] == rich.text {
+                report.preserved += 1;
+                continue;
+            }
             let source = match styles {
                 Some(table) => parse_source_paragraph_with_styles_depth(
                     xml, span.start, span.end, table, depth,

@@ -222,6 +222,29 @@ fn section_summary(index: usize, raw: &str) -> SectionSummary {
 }
 
 pub fn section_summaries_from_document(document_xml: &str) -> Vec<SectionSummary> {
+    if !document_xml.contains("sectPr") {
+        return Vec::new();
+    }
+    // #4833 — generated documents carry exactly one body-level `<w:sectPr>`.
+    // Slice it directly instead of walking every paragraph tag in the part.
+    if !document_xml.contains("sectPrChange")
+        && document_xml.matches("<w:sectPr").count() == 1
+    {
+        if let Some(start) = document_xml.find("<w:sectPr") {
+            if document_xml[start..].starts_with("<w:sectPr/>")
+                || document_xml[start..].starts_with("<w:sectPr />")
+            {
+                let end = document_xml[start..].find('>').map(|rel| start + rel + 1);
+                if let Some(end) = end {
+                    return vec![section_summary(0, &document_xml[start..end])];
+                }
+            }
+            if let Some(close_rel) = document_xml[start..].find("</w:sectPr>") {
+                let end = start + close_rel + "</w:sectPr>".len();
+                return vec![section_summary(0, &document_xml[start..end])];
+            }
+        }
+    }
     outer_elements(document_xml, &["sectPr"])
         .iter()
         .enumerate()

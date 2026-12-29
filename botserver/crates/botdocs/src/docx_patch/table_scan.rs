@@ -77,7 +77,25 @@ struct PendingCell {
     start: usize,
 }
 
+fn contains_ascii_ci(haystack: &str, needle: &[u8]) -> bool {
+    let bytes = haystack.as_bytes();
+    if needle.is_empty() || bytes.len() < needle.len() {
+        return false;
+    }
+    bytes.windows(needle.len()).any(|window| {
+        window
+            .iter()
+            .zip(needle.iter())
+            .all(|(left, right)| left.eq_ignore_ascii_case(right))
+    })
+}
+
 pub(super) fn parse_html_tables(html: &str) -> Vec<HtmlTable> {
+    // #4833 — a table-free virtualized body must not pay a full HTML tag
+    // walk on every autosave.
+    if !contains_ascii_ci(html, b"<table") {
+        return Vec::new();
+    }
     let mut builders: Vec<HtmlTableBuilder> = Vec::new();
     let mut stack: Vec<usize> = Vec::new();
     let mut pos = 0;
@@ -276,6 +294,9 @@ fn push_cell(
 }
 
 pub(super) fn parse_xml_tables(xml: &str) -> Vec<XmlTable> {
+    if !xml.contains("<w:tbl") {
+        return Vec::new();
+    }
     let mut ranges: Vec<(usize, usize)> = Vec::new();
     let mut stack: Vec<usize> = Vec::new();
     let mut pos = 0;

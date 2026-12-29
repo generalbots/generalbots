@@ -7,10 +7,31 @@
 //! just to discover there is nothing to upgrade made every load (three per
 //! block-patch save) scale with the whole paragraph count.
 
+use std::collections::HashSet;
+use std::sync::{Mutex, OnceLock};
+
 use crate::state::DocState;
 use crate::storage_core::{get_user_docs_path, html_to_paragraphs};
 
 const DOCUMENT_PART: &str = "word/document.xml";
+
+/// #4833 — packages already proven table-free by their current bytes. Saves
+/// load the document once; without this probe a plain 10k-paragraph package is
+/// inflated and tag-scanned on every autosave just to discover there is still
+/// no `w:tbl`. Keyed by a content hash so a replaced package is checked again.
+fn table_free_packages() -> &'static Mutex<HashSet<String>> {
+    static CACHE: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
+fn package_key(package_bytes: &[u8]) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in package_bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("{hash:016x}:{}", package_bytes.len())
+}
 
 /// Whether the raw `word/document.xml` carries a Word table element.
 ///
@@ -37,7 +58,17 @@ fn package_has_table(package_bytes: &[u8]) -> bool {
 }
 
 fn stored_html_has_table(stored_html: &str) -> bool {
-    stored_html.to_ascii_lowercase().contains("<table")
+    let bytes = stored_html.as_bytes();
+    let mut index = 0usize;
+    while index + 6 <= bytes.len() {
+        if bytes[index] == b'<'
+            && bytes[index + 1..index + 6].eq_ignore_ascii_case(b"table")
+        {
+            return true;
+        }
+        index += 1;
+    }
+    false
 }
 
 fn upgrade_with_converter<F>(
@@ -103,7 +134,21 @@ pub async fn upgrade_loaded_content(
             }
         }
     };
+    let key = package_key(&package_bytes);
+    let known_table_free = table_free_packages()
+        .lock()
+        .ok()
+        .is_some_and(|cache| cache.contains(&key));
+    if known_table_free {
+        return;
+    }
     if !package_has_table(&package_bytes) {
+        if let Ok(mut cache) = table_free_packages().lock() {
+            if cache.len() >= 4096 {
+                cache.clear();
+            }
+            cache.insert(key);
+        }
         return;
     }
     if let Some(upgraded) = upgrade_stored_table_html(content, &package_bytes) {

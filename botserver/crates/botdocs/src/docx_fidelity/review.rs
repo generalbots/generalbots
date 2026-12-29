@@ -235,6 +235,7 @@ pub(crate) fn validate_comment_range_semantics(
 
 fn collect_comment_ids(xml: &str) -> Result<BTreeSet<String>, String> {
     let mut ids = BTreeSet::new();
+    if !review_threads::has_review_pairing_markup(xml) { return Ok(ids); }
     let mut pos = 0usize;
     while let Some(tag) = next_tag(xml, pos) {
         pos = tag.end;

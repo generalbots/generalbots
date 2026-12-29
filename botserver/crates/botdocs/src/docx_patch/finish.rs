@@ -2,7 +2,7 @@
 //! document part is validated, rewritten and the whole package is checked for
 //! section, relationship, numbering and settings preservation (#4258).
 
-use super::package::rewrite_package;
+use super::package::rewrite_package_known;
 use super::{
     DocxPatchError, DocxPatchOutcome, DocxPatchReport, DocxPatchWarning, DOCUMENT_PART,
 };
@@ -78,11 +78,17 @@ pub(super) fn finish_patch(
             bytes: None,
         });
     }
-    let bytes = rewrite_package(original, &patched)?;
+    let bytes = rewrite_package_known(original, &patched)?;
     // #4258 — verify the written OPC package itself: only word/document.xml may
     // differ, every section/relationship/settings/numbering part is intact and
     // every header/footer reference resolves to the right kind of part.
-    if let Err(errors) = crate::docx_fidelity::package::validate_package_with(original, &bytes, validate) {
+    if let Err(errors) = crate::docx_fidelity::package::validate_package_with_document(
+        original,
+        &bytes,
+        &xml,
+        &patched,
+        validate,
+    ) {
         let detail = errors.join("; ");
         log::warn!("docs: refusing DOCX patch that would violate package preservation: {detail}");
         return Ok(DocxPatchOutcome {
