@@ -59,6 +59,8 @@ async function test() {
     assert.equal(calls.at(-1).options.headers["X-CSRF-Token"], undefined);
     await api("/api/memory/export");
     assert.equal(calls.at(-1).options.headers["X-CSRF-Token"], undefined);
+    context.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) });
+    await assert.rejects(context.memApi("/api/memory/items/test", {method:"PATCH"}), /cannot change it/);
     context.window.gbT = () => "Erreur { $error }";
     assert.equal(context.memT("key", "", { error: "$&" }), "Erreur $&");
     console.log("Memory standalone writes and messages: PASS");
