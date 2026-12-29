@@ -63,3 +63,24 @@ test("a late rejection does not repaint a different selection", async () => {
     assert.deepEqual(f.cards, ["pending"]);
     assert.deepEqual(f.messages, []);
 });
+
+test("focus clears the old terminal ribbon before the first poll", () => {
+    const transport = fs.readFileSync(require.resolve("../vibe/run/04_transport.js"), "utf8");
+    const noop = () => {};
+    const state = { runId: "old", run: { state: "cancelled" }, viewRevision: 1 };
+    let ribbon = "CANCELLED";
+    const context = {
+        state, clearRunCardDisplay: noop, q: () => null, setText: noop,
+        shortRunId: id => id, vibeT: (_, fallback) => fallback,
+        renderRunCard: noop, renderEventLog: noop, renderTodoBoard: noop,
+        updateRibbonStatus: text => { ribbon = text; },
+        startPolling() {
+            assert.equal(state.runId, "new");
+            assert.equal(state.run, null);
+            assert.equal(ribbon, "LOADING");
+        },
+        startTicker: noop
+    };
+    vm.runInNewContext(transport.slice(0, transport.indexOf("function start(")), context);
+    context.runFocus("new", { skipLists: true });
+});

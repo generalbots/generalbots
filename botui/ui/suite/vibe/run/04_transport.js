@@ -28,6 +28,7 @@
         if (card) card.classList.add("visible");
         setText("vibeRunId", "RUN " + shortRunId(state.runId));
         setText("vibeRunState", vibeT("vibe-run-loading", "LOADING"));
+        updateRibbonStatus(vibeT("vibe-run-loading", "LOADING"), "running");
         var dock = q("vibeRunDockState");
         if (dock) {
             dock.textContent = vibeT("vibe-run-loading", "LOADING");
