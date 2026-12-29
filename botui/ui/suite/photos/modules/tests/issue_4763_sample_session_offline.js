@@ -32,8 +32,19 @@ for (const file of ["06_albums.js", "10_sample_fixture.js"]) {
 }
 const albums = window.GBPhotosAlbums;
 albums.init();
+window.GBSession = { ready: Promise.resolve() };
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../../photos-session.js"), "utf8"),
+  { window, document: {} });
+const actions = [];
+window.GBPhotosSession.watch({
+  gbPhotosEditorBridge: { discard() { actions.push("discard"); } },
+  gbPhotosLightbox: { close() { actions.push("close"); } }
+}, () => actions.push("reload"));
+switchTo(other);
+assert.deepEqual(actions, [], "same user keeps the current edit");
 assert.equal(stored.has(sampleKey), false);
 switchTo(sample);
+assert.deepEqual(actions, ["discard", "close", "reload"], "remove private editor state before reload");
 assert.equal(albums.list().length, 1, "seed on the first sample session before a gallery refresh");
 const saved = JSON.parse(stored.get(sampleKey)).albums[0];
 assert.equal(saved.id, "album-sample-4763");

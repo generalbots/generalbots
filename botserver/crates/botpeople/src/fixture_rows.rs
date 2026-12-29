@@ -43,8 +43,8 @@ pub(super) fn ensure_person(
     )? {
         if let Some(manager_id) = manager_id {
             sql_query(
-                "UPDATE people SET manager_id = COALESCE(manager_id, $3) \
-                 WHERE id = $1 AND branch_id = $2",
+                "UPDATE people SET manager_id = $3 \
+                 WHERE id = $1 AND branch_id = $2 AND manager_id IS NULL",
             )
             .bind::<SqlUuid, _>(id)
             .bind::<SqlUuid, _>(branch_id)
@@ -98,8 +98,8 @@ pub(super) fn ensure_department(
     if let Some(id) = existing {
         if let Some(head_id) = head_id {
             sql_query(
-                "UPDATE people_departments SET head_id = COALESCE(head_id, $3) \
-                 WHERE id = $1 AND branch_id = $2",
+                "UPDATE people_departments SET head_id = $3 \
+                 WHERE id = $1 AND branch_id = $2 AND head_id IS NULL",
             )
             .bind::<SqlUuid, _>(id)
             .bind::<SqlUuid, _>(branch_id)
@@ -183,8 +183,8 @@ pub(super) fn ensure_team(
     )? {
         if let Some(leader_id) = leader_id {
             sql_query(
-                "UPDATE people_teams SET leader_id = COALESCE(leader_id, $3) \
-                 WHERE id = $1 AND branch_id = $2",
+                "UPDATE people_teams SET leader_id = $3 \
+                 WHERE id = $1 AND branch_id = $2 AND leader_id IS NULL",
             )
             .bind::<SqlUuid, _>(id)
             .bind::<SqlUuid, _>(branch_id)
@@ -369,7 +369,7 @@ pub(super) fn ensure_contact(
 ) -> Result<Uuid, String> {
     if let Some(id) = find_id(
         conn,
-        "SELECT id FROM xrm_contacts WHERE branch_id = $1 AND email = $2 LIMIT 1",
+        "SELECT id FROM xrm_contacts WHERE branch_id = $1 AND lower(email) = lower($2) LIMIT 1",
         branch_id,
         email,
     )? {

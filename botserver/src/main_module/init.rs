@@ -11,6 +11,8 @@ use botlib::security::SafeCommand;
 use diesel::RunQueryDsl;
 use log::{error, info, trace, warn};
 use std::path::Path;
+#[cfg(feature = "sampledata")]
+mod sample_boot;
 
 pub fn init_logging_and_i18n(no_console: bool, no_ui: bool) {
     if no_console || no_ui {
@@ -276,58 +278,8 @@ pub async fn init_database(
             } else {
                 info!("Database migrations completed successfully");
             }
-
             #[cfg(feature = "sampledata")]
-            {
-                // PRODUCTION GUARD: demo data is a debug-build switch only
-                // (`GB_ALLOW_SAMPLEDATA=1`); a release build never reads it.
-                if botlib::dev_env_present!("GB_ALLOW_SAMPLEDATA") {
-                    botsampledata::seed_all(&pool);
-
-                    // #4790 — the Workspace MVP fixture lives with the
-                    // Workspace domain so its schema contract stays close to
-                    // the handlers. Run it after the common sample seed has
-                    // established the deterministic tenant rows. Builds that
-                    // omit the Workspace app retain the common Home/Roadmap
-                    // seed above and do not pull this domain in.
-                    #[cfg(feature = "workspaces")]
-                    if let Ok(mut conn) = pool.get() {
-                        let sample = botsampledata::sample::SampleScope::build();
-                        let scope = botworkspaces::WorkspaceSeedScope {
-                            org_id: sample.org_id,
-                            branch_id: sample.branch_id,
-                            bot_id: sample.bot_id,
-                            user_id: sample.user_id,
-                        };
-                        if let Err(e) = botworkspaces::seed_sample_workspace(&mut conn, &scope) {
-                            warn!("botsampledata: Workspace MVP fixture seeding failed: {e}");
-                        } else {
-                            info!("botsampledata: Workspace MVP fixture seeded");
-                        }
-
-                    }
-
-                    // #4784 — Vault metadata, shares and audit history belong
-                    // to the same deterministic sample tenant. Secret values
-                    // remain in Vault KV and are only written by the explicit
-                    // admin fixture endpoint.
-                    if let Ok(mut conn) = pool.get() {
-                        match crate::vault::fixture::seed_sample_tenant(&mut conn) {
-                            Ok(Some(outcome)) => info!(
-                                "botsampledata: Vault MVP fixture seeded ({} items, {} shares, {} events)",
-                                outcome.items_inserted,
-                                outcome.shares_inserted,
-                                outcome.events_inserted
-                            ),
-                            Ok(None) => warn!("botsampledata: Vault MVP fixture skipped (sample tenant unavailable)"),
-                            Err(e) => warn!("botsampledata: Vault MVP fixture seeding failed: {e}"),
-                        }
-                    }
-                } else {
-                    info!("botsampledata: DB demo seeding skipped (GB_ALLOW_SAMPLEDATA not set)");
-                }
-            }
-
+            sample_boot::seed(&pool);
             #[cfg(feature = "saas")]
             {
                 if let Ok(mut conn) = pool.get() {

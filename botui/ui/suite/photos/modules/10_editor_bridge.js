@@ -37,13 +37,23 @@
     button.disabled = !latestSaved;
     button.setAttribute("aria-disabled", latestSaved ? "false" : "true");
   }
-  function closeEditor() {
+  function discard() {
+    window.GBPhotoEditor?.discard?.(WIN_ID);
+    if (window.__PHOTO_FILE_CTX) delete window.__PHOTO_FILE_CTX[WIN_ID];
+    var body = el("window-body-" + WIN_ID);
+    if (body) {
+      delete body.dataset.gbFilePath;
+      delete body.dataset.gbFileBucket;
+    }
+    activeContext = latestSaved = null;
     setVisible(false);
     setStatus("");
+    wallpaperButton();
+  }
+  function closeEditor() {
     var lightbox = root.gbPhotosLightbox;
     var next = latestSaved || activeContext;
-    latestSaved = null;
-    wallpaperButton();
+    discard();
     if (next && lightbox && typeof lightbox.open === "function") {
       lightbox.open({ path: next.path, name: next.name });
     }
@@ -98,7 +108,7 @@
           ? wallpapers.setPhoto({ path: latestSaved.path, name: latestSaved.name, url: url }) : false;
         if (!applied) throw new Error("wallpaper-preference-not-saved");
         var saved = { path: latestSaved.path, name: latestSaved.name };
-        setVisible(false);
+        discard();
         root.gbPhotosLightbox.open(saved);
         var lightboxStatus = el("photosLbStatus");
         if (lightboxStatus) {
@@ -124,5 +134,5 @@
   if (close) close.addEventListener("click", closeEditor);
   var wallpaper = el("photosEditorWallpaper");
   if (wallpaper) wallpaper.addEventListener("click", setSavedWallpaper);
-  root.gbPhotosEditorBridge = { open: openEditor, close: closeEditor };
+  root.gbPhotosEditorBridge = { open: openEditor, close: closeEditor, discard: discard };
 })(window);

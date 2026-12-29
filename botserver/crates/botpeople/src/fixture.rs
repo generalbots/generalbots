@@ -49,17 +49,42 @@ pub fn seed_people_fixture(
     if branch_id.is_nil() {
         return Ok(0);
     }
-    let before = sql_query(
-        "SELECT (SELECT count(*) FROM people WHERE branch_id = $1) + \
-                (SELECT count(*) FROM people_teams WHERE branch_id = $1) + \
-                (SELECT count(*) FROM people_org_chart WHERE branch_id = $1) + \
+    conn.transaction::<usize, Box<dyn std::error::Error>, _>(|tx| {
+        Ok(seed_rows(tx, org_id, bot_id, branch_id, user_id)?)
+    })
+    .map_err(|error| error.to_string())
+}
+
+// The two link tables inherit their branch from the parent row.
+fn count_rows(conn: &mut PgConnection, branch_id: Uuid) -> Result<i64, String> {
+    sql_query(
+        "SELECT (SELECT count(*) FROM people WHERE branch_id = $1) +
+                (SELECT count(*) FROM people_departments WHERE branch_id = $1) +
+                (SELECT count(*) FROM people_skills WHERE branch_id = $1) +
+                (SELECT count(*) FROM people_teams WHERE branch_id = $1) +
+                (SELECT count(*) FROM people_team_members m JOIN people_teams t ON t.id = m.team_id
+                 WHERE t.branch_id = $1) +
+                (SELECT count(*) FROM people_org_chart WHERE branch_id = $1) +
+                (SELECT count(*) FROM people_person_skills s JOIN people p ON p.id = s.person_id
+                 WHERE p.branch_id = $1) +
+                (SELECT count(*) FROM people_time_off WHERE branch_id = $1) +
+                (SELECT count(*) FROM xrm_contacts WHERE branch_id = $1) +
                 (SELECT count(*) FROM xrm_activities WHERE branch_id = $1) AS id",
     )
     .bind::<SqlUuid, _>(branch_id)
     .get_result::<CountRow>(conn)
-    .map_err(|e| db_err("count before", e))?
-    .id;
+    .map(|row| row.id)
+    .map_err(|error| db_err("count rows", error))
+}
 
+fn seed_rows(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    bot_id: Uuid,
+    branch_id: Uuid,
+    user_id: Uuid,
+) -> Result<usize, String> {
+    let before = count_rows(conn, branch_id)?;
     let alice = ensure_person(
         conn, org_id, bot_id, branch_id, user_id, "alice", "Alice", "Sample",
         "alice@sample.com", "People Operations Lead", "Engineering", None,
@@ -109,14 +134,17 @@ pub fn seed_people_fixture(
     ensure_person_skill(conn, branch_id, carla, rust, "carla-rust")?;
 
     ensure_time_off(conn, org_id, bot_id, branch_id, "bruno-vacation", bruno, "pending", None)?;
-    ensure_time_off(conn, org_id, bot_id, branch_id, "carla-vacation", carla, "approved", Some(user_id))?;
+    // approved_by references people.id, whereas activity owners reference users.id.
+    ensure_time_off(conn, org_id, bot_id, branch_id, "carla-vacation", carla, "approved", Some(alice))?;
 
+    // The legacy xrm_contacts.org_id foreign key points to branches.id.
+    // Activity rows still reference organizations.org_id.
     let john = ensure_contact(
-        conn, org_id, bot_id, branch_id, user_id, "john", "John", "Doe",
+        conn, branch_id, bot_id, branch_id, user_id, "john", "John", "Doe",
         "john.doe@sample1.example.com", "Sample1 Company", "CTO",
     )?;
     let jane = ensure_contact(
-        conn, org_id, bot_id, branch_id, user_id, "jane", "Jane", "Roe",
+        conn, branch_id, bot_id, branch_id, user_id, "jane", "Jane", "Roe",
         "jane.roe@sample2.example.com", "Sample2 Company", "Head of Ops",
     )?;
 
@@ -141,16 +169,7 @@ pub fn seed_people_fixture(
         None, Some("2026-08-08T09:15:00Z"), Some("Done"),
     )?;
 
-    let after = sql_query(
-        "SELECT (SELECT count(*) FROM people WHERE branch_id = $1) + \
-                (SELECT count(*) FROM people_teams WHERE branch_id = $1) + \
-                (SELECT count(*) FROM people_org_chart WHERE branch_id = $1) + \
-                (SELECT count(*) FROM xrm_activities WHERE branch_id = $1) AS id",
-    )
-    .bind::<SqlUuid, _>(branch_id)
-    .get_result::<CountRow>(conn)
-    .map_err(|e| db_err("count after", e))?
-    .id;
+    let after = count_rows(conn, branch_id)?;
     Ok((after - before).max(0) as usize)
 }
 
