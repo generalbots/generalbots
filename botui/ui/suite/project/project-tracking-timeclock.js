@@ -35,11 +35,12 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
   function tasks() { return Array.isArray(window.currentTasks) ? window.currentTasks : []; }
-  function project() { return window.currentProjectData || {}; }
   function projectId() { return window.currentProjectId || null; }
-  function revision() {
-    var value = Number(project().revision);
-    return isFinite(value) ? value : null;
+  function requireRefresh() {
+    ["project-timeclock-apply", "project-timeclock-link-confirm"].forEach(function (id) {
+      var button = document.getElementById(id);
+      if (button) button.disabled = true;
+    });
   }
   function hours(value) {
     var number = Number(value || 0);
@@ -197,9 +198,9 @@
     var refreshButton = document.getElementById("project-timeclock-refresh");
     if (refreshButton) refreshButton.addEventListener("click", function () { refreshAll(); });
     var applyButton = document.getElementById("project-timeclock-apply");
-    if (applyButton) applyButton.addEventListener("click", applyHours);
+    if (applyButton) applyButton.addEventListener("click", function () { applyHours(preview); });
     var linkButton = document.getElementById("project-timeclock-link-confirm");
-    if (linkButton) linkButton.addEventListener("click", confirmLink);
+    if (linkButton) linkButton.addEventListener("click", function () { confirmLink(preview); });
     if (pendingNotice) {
       feedback(pendingNotice.message, pendingNotice.tone);
       pendingNotice = null;
@@ -222,7 +223,8 @@
     }
     apiJson("/api/projects/" + encodeURIComponent(projectKey) + "/timeclock-actuals", "GET").then(function (result) {
       if (seq !== renderSeq || box !== container() || projectId() !== projectKey) return;
-      if (!result.ok || !result.data) return showRetry(result.data);
+      if (!result.ok || !result.data || result.data.project_id !== projectKey ||
+          !Number.isSafeInteger(result.data.revision) || result.data.revision < 0) return showRetry(result.data);
       renderPreview(result.data);
     }).catch(function () { showRetry(null); });
   }
@@ -251,21 +253,21 @@
     pendingNotice = null;
     reloadProjectThenOpen(activeTaskId);
   }
-  function applyHours() {
+  function applyHours(preview) {
     var projectKey = projectId();
-    if (!projectKey) return;
+    if (!projectKey || projectKey !== preview.project_id) return;
     var statusInput = document.getElementById("project-actuals-status");
     var statusDate = statusInput ? String(statusInput.value || "").trim() : "";
     var body = {};
     if (statusDate) body.status_date = statusDate;
     var origin = container();
-    var currentRevision = revision();
-    if (currentRevision != null) body.base_revision = currentRevision;
+    var requestSeq = renderSeq;
+    body.base_revision = preview.revision;
     var button = document.getElementById("project-timeclock-apply");
     if (button) button.disabled = true;
     feedback(t("project-timeclock-applying", "Applying confirmed Timeclock hours…"), "info");
     apiJson("/api/projects/" + encodeURIComponent(projectKey) + "/timeclock-actuals/apply", "POST", body).then(function (result) {
-      if (origin !== container() || projectId() !== projectKey) return;
+      if (requestSeq !== renderSeq || origin !== container() || projectId() !== projectKey) return;
       if (!result.ok || !result.data || result.data.durable === false) {
         var conflict = result.status === 409 || (result.data && result.data.code === "revision_conflict");
         var message = conflict && typeof window.projectConflictMessage === "function"
@@ -273,7 +275,8 @@
           : issueText(result.data, t("project-timeclock-apply-failed", "Could not apply Timeclock hours; the project is unchanged."));
         feedback(message, "error");
         announce(message, "error");
-        if (button) button.disabled = false;
+        if (conflict) requireRefresh();
+        else if (button) button.disabled = false;
         return;
       }
       if (result.data.project) window.currentProjectData = result.data.project;
@@ -293,16 +296,16 @@
       announce(message, "success");
       reloadProjectThenOpen(activeTaskId);
     }).catch(function (error) {
-      if (origin !== container() || projectId() !== projectKey) return;
+      if (requestSeq !== renderSeq || origin !== container() || projectId() !== projectKey) return;
       var message = (error && error.message) || String(error);
       feedback(message, "error");
       announce(message, "error");
       if (button) button.disabled = false;
     });
   }
-  function confirmLink() {
+  function confirmLink(preview) {
     var projectKey = projectId();
-    if (!projectKey) return;
+    if (!projectKey || projectKey !== preview.project_id) return;
     var sourceInput = document.getElementById("project-timeclock-source-task");
     var activitySelect = document.getElementById("project-timeclock-activity");
     var sourceTaskId = sourceInput ? String(sourceInput.value || "").trim() : "";
@@ -313,16 +316,17 @@
     }
     var body = { source_task_id: sourceTaskId, activity_id: activityId };
     var origin = container();
-    var currentRevision = revision();
-    if (currentRevision != null) body.base_revision = currentRevision;
+    var requestSeq = renderSeq;
+    body.base_revision = preview.revision;
     feedback(t("project-timeclock-linking", "Confirming link…"), "info");
     apiJson("/api/projects/" + encodeURIComponent(projectKey) + "/timeclock-links", "POST", body).then(function (result) {
-      if (origin !== container() || projectId() !== projectKey) return;
+      if (requestSeq !== renderSeq || origin !== container() || projectId() !== projectKey) return;
       if (!result.ok || !result.data || result.data.durable === false) {
         var conflict = result.status === 409 || (result.data && result.data.code === "revision_conflict");
         var message = conflict && typeof window.projectConflictMessage === "function"
           ? window.projectConflictMessage(result.data)
           : issueText(result.data, t("project-timeclock-link-failed", "Could not confirm the link."));
+        if (conflict) requireRefresh();
         feedback(message, "error");
         return;
       }
@@ -334,7 +338,7 @@
       announce(message, "success");
       reloadProjectThenOpen(activeTaskId);
     }).catch(function (error) {
-      if (origin !== container() || projectId() !== projectKey) return;
+      if (requestSeq !== renderSeq || origin !== container() || projectId() !== projectKey) return;
       feedback((error && error.message) || String(error), "error");
     });
   }
