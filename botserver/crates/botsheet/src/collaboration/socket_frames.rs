@@ -40,12 +40,12 @@ pub(super) async fn handle_message(
     broadcast_tx: &broadcast::Sender<CollabMessage>,
     owners: &HashMap<String, HashMap<String, u64>>,
     generation: u64,
-) {
+) -> Option<CollabMessage> {
     let sheet_id = collab_msg.sheet_id.clone();
     let user_id = collab_msg.user_id.clone();
     if !owns_sheet_generation(owners, &sheet_id, &user_id, generation) {
         log::debug!("sheet collab: ignored stale socket frame for {user_id} on {sheet_id}");
-        return;
+        return None;
     }
     let user_name = collab_msg.user_name.clone();
     let user_color = collab_msg.user_color.clone();
@@ -55,7 +55,7 @@ pub(super) async fn handle_message(
     // aged past the 75 s TTL and the roster swept a connected participant.
     if collab_msg.msg_type == "ping" {
         touch_presence(&sheet_id, &user_id).await;
-        return;
+        return None;
     }
 
     match collab_msg.msg_type.as_str() {
@@ -71,12 +71,12 @@ pub(super) async fn handle_message(
                 }
             }
             if !audience.cursor {
-                return;
+                return None;
             }
         }
         "typing_start" => {
             if !audience.typing {
-                return;
+                return None;
             }
             if let (Some(row), Some(col), Some(ws_idx)) =
                 (collab_msg.row, collab_msg.col, collab_msg.worksheet_index)
@@ -99,12 +99,12 @@ pub(super) async fn handle_message(
                 indicators.retain(|t| t.user_id != user_id);
             }
             if !audience.typing {
-                return;
+                return None;
             }
         }
         "selection" => {
             if !audience.selection {
-                return;
+                return None;
             }
             if let Some(value) = &collab_msg.value {
                 if let Ok(sel) = serde_json::from_str::<serde_json::Value>(value) {
@@ -180,13 +180,19 @@ pub(super) async fn handle_message(
                 )
                 .await;
                 if let Some(frame) = frame {
+                    // Targeted frames (validation refusal, stale conflict) go
+                    // back to the writer on its private reply queue; the
+                    // broadcast sender would drop them as self-authored.
+                    if frame.target_user_id.as_deref() == Some(user_id.as_str()) {
+                        return Some(frame);
+                    }
                     if let Err(e) = broadcast_tx.send(frame) {
                         log::error!("Failed to broadcast sheet edit: {e}");
                     }
                 }
                 // The stamped frame (or the typed conflict) is the only thing
                 // peers may see; the raw inbound edit must not be echoed.
-                return;
+                return None;
             }
         }
         _ => {}
@@ -195,6 +201,7 @@ pub(super) async fn handle_message(
     if let Err(e) = broadcast_tx.send(collab_msg) {
         log::error!("Failed to broadcast message: {e}");
     }
+    None
 }
 
 async fn touch_presence(sheet_id: &str, user_id: &str) {

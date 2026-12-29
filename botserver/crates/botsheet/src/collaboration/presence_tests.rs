@@ -232,7 +232,7 @@ async fn reconnect_dedupes_presence_and_ping_refreshes_without_broadcast() {
     let mut ping = cursor(id, "u1");
     ping.msg_type = "ping".into();
     stamp_frame_identity(&mut ping, id, "u1", "Alice 2", "#222");
-    handle_message(&state, ping, &tx, &owners, second_generation).await;
+    let _ = handle_message(&state, ping, &tx, &owners, second_generation).await;
     let refreshed = get_presence().read().await.get(id).map(|r| r[0].last_active);
     assert!(refreshed.is_some_and(|now| now > stale), "ping refreshes activity");
     assert!(matches!(rx.try_recv(), Err(TryRecvError::Empty)), "ping is not broadcast");
@@ -258,16 +258,16 @@ async fn cursor_attribution_typing_clear_and_expiry() {
     assert_eq!(forged.value.as_deref(), Some("B3"));
 
     let (tx, mut rx) = tokio::sync::broadcast::channel(8);
-    handle_message(&state, forged, &tx, &owners, generation).await;
+    let _ = handle_message(&state, forged, &tx, &owners, generation).await;
     assert_eq!(rx.try_recv().expect("cursor").user_id, "u-alice");
     assert_eq!(
         get_presence().read().await.get(id).and_then(|r| r[0].current_cell.as_deref()),
         Some("B3")
     );
 
-    handle_message(&state, typed(id, "typing_start"), &tx, &owners, generation).await;
+    let _ = handle_message(&state, typed(id, "typing_start"), &tx, &owners, generation).await;
     assert_eq!(get_typing().read().await.get(id).map(Vec::len), Some(1));
-    handle_message(&state, typed(id, "typing_stop"), &tx, &owners, generation).await;
+    let _ = handle_message(&state, typed(id, "typing_stop"), &tx, &owners, generation).await;
     assert_eq!(get_typing().read().await.get(id).map(Vec::len), Some(0));
 
     let mut map = get_typing().write().await;
@@ -333,7 +333,7 @@ async fn stale_sheet_socket_late_cursor_typing_and_selection_are_ignored() {
 
     let mut old_cursor = cursor(id, "u1");
     stamp_frame_identity(&mut old_cursor, id, "u1", "Alice", "#111");
-    handle_message(&state, old_cursor, &tx, &owners, old_generation).await;
+    let _ = handle_message(&state, old_cursor, &tx, &owners, old_generation).await;
     assert!(matches!(rx.try_recv(), Err(TryRecvError::Empty)));
     assert_eq!(
         get_presence().read().await.get(id).and_then(|r| r[0].current_cell.clone()),
@@ -347,7 +347,7 @@ async fn stale_sheet_socket_late_cursor_typing_and_selection_are_ignored() {
     old_typing.col = Some(1);
     old_typing.worksheet_index = Some(0);
     stamp_frame_identity(&mut old_typing, id, "u1", "Alice", "#111");
-    handle_message(&state, old_typing, &tx, &owners, old_generation).await;
+    let _ = handle_message(&state, old_typing, &tx, &owners, old_generation).await;
     assert!(get_typing().read().await.get(id).map_or(true, Vec::is_empty));
 
     let mut old_selection = cursor(id, "u1");
@@ -363,13 +363,13 @@ async fn stale_sheet_socket_late_cursor_typing_and_selection_are_ignored() {
         .to_string(),
     );
     stamp_frame_identity(&mut old_selection, id, "u1", "Alice", "#111");
-    handle_message(&state, old_selection, &tx, &owners, old_generation).await;
+    let _ = handle_message(&state, old_selection, &tx, &owners, old_generation).await;
     assert!(get_selections().read().await.get(id).map_or(true, Vec::is_empty));
     assert!(matches!(rx.try_recv(), Err(TryRecvError::Empty)));
 
     let mut fresh = cursor(id, "u1");
     stamp_frame_identity(&mut fresh, id, "u1", "Alice 2", "#222");
-    handle_message(&state, fresh, &tx, &owners, new_generation).await;
+    let _ = handle_message(&state, fresh, &tx, &owners, new_generation).await;
     assert_eq!(rx.try_recv().expect("fresh cursor").msg_type, "cursor");
     assert_eq!(
         get_presence().read().await.get(id).and_then(|r| r[0].current_cell.as_deref()),
@@ -381,13 +381,13 @@ async fn stale_sheet_socket_late_cursor_typing_and_selection_are_ignored() {
     fresh_typing.col = Some(1);
     fresh_typing.worksheet_index = Some(0);
     stamp_frame_identity(&mut fresh_typing, id, "u1", "Alice 2", "#222");
-    handle_message(&state, fresh_typing, &tx, &owners, new_generation).await;
+    let _ = handle_message(&state, fresh_typing, &tx, &owners, new_generation).await;
     assert_eq!(get_typing().read().await.get(id).map(Vec::len), Some(1));
 
     let mut old_stop = cursor(id, "u1");
     old_stop.msg_type = "typing_stop".into();
     stamp_frame_identity(&mut old_stop, id, "u1", "Alice", "#111");
-    handle_message(&state, old_stop, &tx, &owners, old_generation).await;
+    let _ = handle_message(&state, old_stop, &tx, &owners, old_generation).await;
     assert_eq!(
         get_typing().read().await.get(id).map(Vec::len),
         Some(1),

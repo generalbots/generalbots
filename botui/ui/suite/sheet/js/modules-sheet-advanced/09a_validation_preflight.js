@@ -6,7 +6,8 @@
  *
  * This module never writes the workbook and never reports a saved edit. The
  * server re-validates every write against the current rules under its write
- * guard; an unresolved formula is deferred to that native evaluation.
+ * guard; unresolved rules and formulas from the local preflight fail closed
+ * instead of auto-passing before that native evaluation.
  */
 (function (window) {
   var client = null;
@@ -103,8 +104,7 @@
         }
       }
       if (!firstBlocked && result && result.status !== "accepted" &&
-          !(result.status === "rejected" && result.advisory) &&
-          result.reason !== "formula_requires_native") {
+          !(result.status === "rejected" && result.advisory)) {
         firstBlocked = { cell: cell, result: result };
       }
     });
@@ -121,7 +121,6 @@
       var result = results[i];
       if (!result || result.status === "accepted") continue;
       if (result.status === "rejected" && result.advisory === true) continue;
-      if (result.reason === "formula_requires_native") continue;
       var cell = cells[i] || {};
       return {
         cell: cell,

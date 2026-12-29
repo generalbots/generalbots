@@ -424,14 +424,24 @@ pub async fn handle_sheet_connection(
                             &user_name_clone,
                             &user_color_clone,
                         );
-                        super::socket_frames::handle_message(
+                        if let Some(targeted) = super::socket_frames::handle_message(
                             &state_clone,
                             collab_msg,
                             &broadcast_tx_clone,
                             &owners,
                             presence_generation,
                         )
-                        .await;
+                        .await
+                        {
+                            match serde_json::to_string(&targeted) {
+                                Ok(text) => {
+                                    let _ = reply_tx_receive.send(text);
+                                }
+                                Err(e) => {
+                                    log::error!("sheet collab: targeted reply encode failed: {e}");
+                                }
+                            }
+                        }
                     } else {
                         // #2447 — log length only; payload may contain cell content.
                         log::warn!(

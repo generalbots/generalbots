@@ -285,6 +285,7 @@ pub fn decode_validation_response(line: &str) -> Result<ValidationResponse, Stri
         "blank_not_allowed" => "blank_not_allowed",
         "list_unresolved" => "list_unresolved",
         "unsupported_rule_kind" => "unsupported_rule_kind",
+        "formula_requires_native" => "formula_requires_native",
         "invalid_operator" => "invalid_operator",
         "invalid_bound" => "invalid_bound",
         "missing_bound" => "missing_bound",
