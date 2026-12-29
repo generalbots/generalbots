@@ -99,8 +99,8 @@ pub(super) fn skip_rows_before<R: BufRead>(
                         // text; skip them without treating their contents as
                         // worksheet tags.
                         if tag.len() <= 9
-                            && (&b"<!--"[..].starts_with(tag.as_slice())
-                                || &b"<![CDATA["[..].starts_with(tag.as_slice()))
+                            && (b"<!--"[..].starts_with(tag.as_slice())
+                                || b"<![CDATA["[..].starts_with(tag.as_slice()))
                         {
                             if tag.as_slice() == &b"<!--"[..] {
                                 special = Some(Mode::Comment);
