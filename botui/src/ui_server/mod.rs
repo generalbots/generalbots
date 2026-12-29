@@ -179,7 +179,10 @@ async fn segment_fragment_proxy(
     {
         return StatusCode::METHOD_NOT_ALLOWED.into_response();
     }
-    if path == "/cloud/partials/sidebar.html" {
+    if matches!(
+        path.as_str(),
+        "/cloud/partials/sidebar" | "/cloud/partials/sidebar.html"
+    ) {
         let sidebar_path = "partials/sidebar.html".to_string();
         return if sidebar {
             login::serve_login_cloud(axum::extract::Path(sidebar_path)).await

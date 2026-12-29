@@ -277,6 +277,7 @@ pub async fn serve_login_suite(
     // #4241 — only the bundled HTMX runtime and the shared identity/icon
     // assets are exposed; no wildcard access to unrelated Suite files.
     let allowed = matches!(dir.as_str(), "css" | "assets" | "identity")
+        || (dir == "assistant" && path == "assistant-shell.css")
         || (dir == "js" && path == "vendor/htmx.min.js");
     if !allowed || !is_safe_relative_path(&path) {
         return StatusCode::NOT_FOUND.into_response();
@@ -404,6 +405,15 @@ mod tests {
         let fonts =
             serve_login_suite(Path(("identity".to_string(), "fonts.css".to_string()))).await;
         assert_eq!(fonts.status(), StatusCode::OK);
+        let shell = serve_login_suite(
+            Path(("assistant".to_string(), "assistant-shell.css".to_string())),
+        )
+        .await;
+        assert_eq!(shell.status(), StatusCode::OK);
+        assert_eq!(
+            shell.headers().get(axum::http::header::CONTENT_TYPE),
+            Some(&axum::http::HeaderValue::from_static("text/css"))
+        );
     }
 
     #[cfg(unix)]
