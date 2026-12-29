@@ -2,9 +2,15 @@
 //!
 //! Legacy document ingestion projects cited chunks into the process-local KB
 //! index and persists a `kb_documents` row. The in-memory index is empty after
-//! a restart/redeploy, so this best-effort loader replays the rows of every bot
-//! living in the current Drive bucket back into that index without requiring a
-//! re-import.
+//! a restart/redeploy, so this best-effort loader replays the rows of this
+//! deployment's bots back into that index without requiring a re-import.
+//!
+//! Production org bots live in `{org}.gborg` buckets while `state.bucket_name`
+//! is the instance base bucket (`gbot`), so matching only the configured
+//! bucket excluded every org KB row. Ingest writes rows for bots in this
+//! server's DB regardless of their org bucket; the reindex scope therefore
+//! includes those org-bucket bots while still excluding unrelated standalone
+//! buckets and rows whose `bot_id` is not a bot of this server.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -48,8 +54,31 @@ struct PersistedKbRow {
     metadata: Option<serde_json::Value>,
 }
 
-/// Bot ids whose Drive bucket matches the server's configured bucket. This
-/// keeps persisted rows of another tenant out of this process's KB index.
+/// Whether a bot row belongs to this deployment's KB index. The configured
+/// instance bucket is included verbatim, and org bots are included because
+/// their Drive tree lives in the `{org}.gborg` tenant bucket resolved from the
+/// bot's organization row (not from `state.bucket_name`). Standalone bots in a
+/// different `{bot}.gbai` bucket stay out of scope.
+fn bot_in_reindex_scope(row: &BotBucketRow, configured_bucket: &str) -> bool {
+    let location = botbasic_core::utils::resolve_bot_drive_location(
+        &row.name,
+        row.branch_slug.as_deref(),
+        row.org_slug.as_deref(),
+    );
+    location.bucket == configured_bucket || location.bucket.ends_with(".gborg")
+}
+
+fn scoped_bot_ids(
+    rows: impl IntoIterator<Item = BotBucketRow>,
+    configured_bucket: &str,
+) -> HashSet<Uuid> {
+    rows.into_iter()
+        .filter(|row| bot_in_reindex_scope(row, configured_bucket))
+        .map(|row| row.id)
+        .collect()
+}
+
+/// Bot ids whose persisted KB rows this deployment may reindex.
 fn bucket_bot_ids(
     conn: &mut PgConnection,
     bucket: &str,
@@ -61,19 +90,7 @@ fn bucket_bot_ids(
          LEFT JOIN organizations o ON o.org_id = b.org_id",
     )
     .load(conn)?;
-    Ok(rows
-        .into_iter()
-        .filter(|row| {
-            botbasic_core::utils::resolve_bot_drive_location(
-                &row.name,
-                row.branch_slug.as_deref(),
-                row.org_slug.as_deref(),
-            )
-            .bucket
-                == bucket
-        })
-        .map(|row| row.id)
-        .collect())
+    Ok(scoped_bot_ids(rows, bucket))
 }
 
 fn load_persisted_rows(
@@ -153,4 +170,66 @@ pub async fn reindex_persisted_kb_documents(
         );
     }
     indexed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bot(id: u128, name: &str, branch: Option<&str>, org: Option<&str>) -> BotBucketRow {
+        BotBucketRow {
+            id: Uuid::from_u128(id),
+            name: name.to_string(),
+            branch_slug: branch.map(str::to_string),
+            org_slug: org.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn reindex_scope_includes_org_bucket_bots_when_configured_bucket_differs() {
+        let org = bot(
+            1,
+            "pragmatismo",
+            Some("pragmatismo"),
+            Some("pragmatismo"),
+        );
+        let location = botbasic_core::utils::resolve_bot_drive_location(
+            &org.name,
+            org.branch_slug.as_deref(),
+            org.org_slug.as_deref(),
+        );
+        assert_eq!(location.bucket, "pragmatismo.gborg");
+        assert!(bot_in_reindex_scope(&org, "gbot"));
+
+        let legacy_org = bot(2, "cristo", Some("cristo"), Some("cristo-org"));
+        let legacy_location = botbasic_core::utils::resolve_bot_drive_location(
+            &legacy_org.name,
+            legacy_org.branch_slug.as_deref(),
+            legacy_org.org_slug.as_deref(),
+        );
+        assert_eq!(legacy_location.bucket, "cristo.gborg");
+        assert!(bot_in_reindex_scope(&legacy_org, "gbot"));
+    }
+
+    #[test]
+    fn scoped_bot_ids_keep_org_bots_and_configured_bucket_only() {
+        let org = bot(
+            1,
+            "pragmatismo",
+            Some("pragmatismo"),
+            Some("pragmatismo"),
+        );
+        let configured_standalone = bot(2, "default", None, None);
+        let other_standalone = bot(3, "other", None, None);
+        let ids = scoped_bot_ids(
+            vec![org.clone(), configured_standalone.clone(), other_standalone],
+            "default.gbai",
+        );
+        assert!(ids.contains(&org.id), "org-bucket bot must be reindexed");
+        assert!(ids.contains(&configured_standalone.id));
+        assert!(
+            !ids.contains(&Uuid::from_u128(3)),
+            "standalone bot from another bucket must stay out of this deployment's KB index"
+        );
+    }
 }
