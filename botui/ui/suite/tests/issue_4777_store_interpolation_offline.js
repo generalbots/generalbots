@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 async function main() {
+  let installs = 7;
   const grid = {
     innerHTML: "",
     querySelectorAll() { return []; },
@@ -22,7 +23,7 @@ async function main() {
         }] }) });
       }
       if (url === "/api/apps/install/stats") {
-        return Promise.resolve({ json: () => Promise.resolve({ installs: { chat: 7 } }) });
+        return Promise.resolve({ json: () => Promise.resolve({ installs: { chat: installs } }) });
       }
       if (url === "/api/apps/pin") return Promise.resolve(Response.json({ok:true, installed:[], pinned:[]}));
       throw new Error("Unexpected fetch: " + url);
@@ -62,6 +63,10 @@ async function main() {
   context.window.GBAppStore.loadCatalog();
   await new Promise((resolve) => setImmediate(resolve));
   assert.match(grid.innerHTML, /7 installs/);
+  installs = 1;
+  context.window.GBAppStore.loadCatalog();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.match(grid.innerHTML, />1 install</);
   assert.doesNotMatch(grid.innerHTML, /\{count\}/);
   assert.equal(pinCheckedObject, true);
   assert.match(grid.innerHTML, /aria-pressed="true"/);
