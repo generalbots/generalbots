@@ -1,0 +1,35 @@
+# Docs — tracked revisions
+
+Docs can track a text replacement inside a paragraph and review it later.
+
+## Track and review
+
+`POST /api/docs/:docId/revisions/track` records one pending replacement,
+binding the author to the authenticated user and the timestamp to the server.
+The replacement is stored as a `w:del` element containing `w:delText` and a
+`w:ins` element containing `w:t`; run formatting (`w:rPr`), whitespace
+(`xml:space="preserve"`) and XML escaping are preserved. Reopening the document
+reimports both wrappers as pending revisions.
+
+`GET /api/docs/:docId/revisions` returns the pending revisions and a requested
+view: original, final or markup. The Docs **Review** panel lists each pending
+revision with its author, timestamp and Accept/Reject actions. Original and
+Final previews use the shared revision rule, while accepting or rejecting
+remains a single-revision decision.
+
+`POST /api/docs/:docId/revisions/decide` accepts or rejects one revision.
+Accepting an insertion keeps its text as ordinary text; accepting a deletion
+removes its deleted text. Rejecting does the opposite. Other pending revisions
+remain untouched. Selections that overlap revisions, cross a protected field
+or move text are refused without changing the stored document, and the same
+refusal rules apply natively and in the browser worker.
+
+## Shared Rust and WebAssembly rule
+
+`resolve_text_revision` in `botserver/crates/botooxml/src/text_revision.rs`
+implements the decision rule for both the native server and the
+`wasm32-unknown-unknown` browser worker (`/suite/docs/docs-revisions-worker.js`).
+The worker uses the shipped `botooxml.wasm`; when it is disabled or a reply is
+stale, the client falls back to the server preview while preserving the user's
+current decision and never reporting an unsaved change as saved. Saving a
+no-op leaves the DOCX package entries byte-identical.
