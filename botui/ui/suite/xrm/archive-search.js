@@ -8,6 +8,10 @@
         return item;
     }
     class Archive extends HTMLElement {
+        disconnectedCallback() {
+            this.clearSearch?.();
+        }
+
         connectedCallback() {
             if (this.firstElementChild) return;
             const details = document.createElement("details");
@@ -30,11 +34,22 @@
                 ? t("xrm-archive-search", "Search archive") : heading), form, result);
             this.append(details);
             let active;
+            const invalidate = () => {
+                active?.abort();
+                active = undefined;
+                result.replaceChildren();
+            };
+            this.clearSearch = () => {
+                invalidate();
+                query.value = "";
+                details.open = false;
+            };
+            query.addEventListener("input", invalidate);
             form.addEventListener("submit", async event => {
                 event.preventDefault();
                 event.stopPropagation();
-                if (!query.value.trim()) return;
-                active?.abort();
+                invalidate();
+                if (!this.isConnected || !query.value.trim()) return;
                 const controller = new AbortController();
                 active = controller;
                 result.textContent = t("xrm-loading", "Loading…");
