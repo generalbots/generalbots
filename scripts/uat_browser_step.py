@@ -22,7 +22,21 @@ def target(profile, expected):
             port = int((profile / "DevToolsActivePort").read_text().splitlines()[0])
             version = json.load(urllib.request.urlopen(f"http://localhost:{port}/json/version"))
             browser_url = urlsplit(version["webSocketDebuggerUrl"])
-            if browser_url.port != port or browser_url.path != "/devtools/browser":
+            if browser_url.port != port:
+                raise SystemExit("Unexpected browser debugging port")
+            if re.fullmatch(r"/devtools/browser/[0-9a-f-]+", browser_url.path):
+                tabs = json.load(urllib.request.urlopen(f"http://localhost:{port}/json/list"))
+                pages = [tab for tab in tabs if tab["type"] == "page"]
+                if not pages or (len(pages) == 1 and pages[0]["url"] != expected):
+                    time.sleep(0.25)
+                    continue
+                if len(pages) != 1:
+                    raise SystemExit(f"{profile.name}: expected one Chromium tab at {expected}")
+                page_id = pages[0]["id"]
+                if not re.fullmatch(r"[A-Fa-f0-9]+", page_id):
+                    raise SystemExit("Unexpected Chromium page ID")
+                return f"ws://localhost:{port}/devtools/page/{page_id}", None
+            if browser_url.path != "/devtools/browser":
                 raise SystemExit("Unexpected browser debugging endpoint")
             return f"ws://localhost:{port}{browser_url.path}", expected
         except (OSError, IndexError, ValueError, http.client.HTTPException):
@@ -197,6 +211,22 @@ def verify(ws, profile):
     print(f"{profile.name}: authenticated account and workspace matched, Drive HTTP 200")
 
 
+def reload_chromium(ws):
+    # A successful Page.reload response only means navigation was requested.
+    # Wait for a new document before the next step verifies the session.
+    def loader():
+        return call(ws, "Page.getFrameTree")["frameTree"]["frame"]["loaderId"]
+
+    previous = loader()
+    call(ws, "Page.reload", ignoreCache=True)
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        if loader() != previous:
+            return
+        time.sleep(0.2)
+    raise SystemExit("Chromium did not reload the desktop")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("profile", type=Path)
@@ -207,28 +237,37 @@ def main():
     url = "about:blank" if args.action == "open" else ORIGIN + "/health" if args.action in ("login", "desktop") else DESKTOP
     browser_url, page_url = target(args.profile, url)
     with connect(browser_url, proxy=None, open_timeout=6) as browser:
-        ws = attach(browser, page_url)
+        # Chromium keeps one live page and its cookie jar across all steps.
+        chromium = page_url is None
+        ws = browser if chromium else attach(browser, page_url)
         try:
             if args.action == "open":
                 call(ws, "Page.navigate", url=ORIGIN + "/health")
                 print(f"{args.profile.name}: opening local health page")
             elif args.action == "login":
                 login(ws, args.profile)
-                save_cookies(ws, args.profile)
+                if not chromium:
+                    save_cookies(ws, args.profile)
             elif args.action == "desktop":
-                restore_cookies(ws, args.profile)
+                if not chromium:
+                    restore_cookies(ws, args.profile)
                 call(ws, "Page.navigate", url=DESKTOP)
                 print(f"{args.profile.name}: opening desktop")
             elif args.action == "reload":
-                restore_cookies(ws, args.profile)
-                call(ws, "Page.reload", ignoreCache=True)
+                if chromium:
+                    reload_chromium(ws)
+                else:
+                    restore_cookies(ws, args.profile)
+                    call(ws, "Page.reload", ignoreCache=True)
                 print(f"{args.profile.name}: reloading desktop")
             else:
-                restore_cookies(ws, args.profile)
-                call(ws, "Page.navigate", url=DESKTOP)
+                if not chromium:
+                    restore_cookies(ws, args.profile)
+                    call(ws, "Page.navigate", url=DESKTOP)
                 verify(ws, args.profile)
         finally:
-            ws.detach()
+            if not chromium:
+                ws.detach()
 
 
 if __name__ == "__main__":
