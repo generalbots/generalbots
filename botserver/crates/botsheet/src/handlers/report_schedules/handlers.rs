@@ -15,9 +15,10 @@ use serde_json::{json, Value};
 
 use super::{
     bad_request, forbidden, internal, load_sheet_session, not_found, recipient_values,
-    schedule_json, store, unprocessable, DeleteScheduleBody, RunBody, ScheduleQuery,
-    SaveScheduleBody, ScheduleRecord, TickBody,
+    run_schedule, schedule_json, store, tick_due, unprocessable, DeleteScheduleBody, RunBody,
+    ScheduleQuery, SaveScheduleBody, ScheduleRecord, TickBody,
 };
+use super::delivery::find_run_storage_key;
 use crate::auth::{resolve_user_id, resolve_user_name, SheetError, SheetUser};
 use crate::pdf::ReportRange;
 use crate::state::SheetState;
@@ -33,8 +34,8 @@ pub async fn handle_list_report_schedules(
         .or(query.id)
         .ok_or_else(|| bad_request("sheet_id_required", "sheet_id is required"))?;
     let (sheet_id, _sheet) = load_sheet_session(&state, &user_id, &requested).await?;
-    let pool = store::pool().map_err(|error| internal("pool", &error))?;
-    let records = store::list_for_sheet(&pool, &sheet_id).map_err(|error| internal("list", &error))?;
+    let pool = store::pool().map_err(|error| internal("pool", error.as_str()))?;
+    let records = store::list_for_sheet(&pool, &sheet_id).map_err(|error| internal("list", error.as_str()))?;
     let schedules: Vec<Value> = records.iter().map(schedule_json).collect();
     Ok(Json(json!({
         "success": true,
@@ -133,9 +134,9 @@ pub async fn handle_save_report_schedule(
         None => Err("invalid-recipients".to_string()),
     }
     .map_err(|_| unprocessable("sheet-rpt-policy-recipients-invalid", "Enter at least one valid email address."))?;
-    let pool = store::pool().map_err(|error| internal("pool", &error))?;
+    let pool = store::pool().map_err(|error| internal("pool", error.as_str()))?;
     let existing_by_id = if let Some(id) = body.id.as_deref() {
-        store::get(&pool, id).map_err(|error| internal("lookup", &error))?
+        store::get(&pool, id).map_err(|error| internal("lookup", error.as_str()))?
     } else {
         None
     };
@@ -143,10 +144,10 @@ pub async fn handle_save_report_schedule(
         Some(record) if record.sheet_id == sheet_id => Some(record.id),
         Some(_) => return Err(not_found()),
         None => store::find_id_by_name(&pool, &sheet_id, &name)
-            .map_err(|error| internal("lookup name", &error))?,
+            .map_err(|error| internal("lookup name", error.as_str()))?,
     };
     let schedule_id = existing_id.unwrap_or_else(|| format!("policy-{}", uuid::Uuid::new_v4().simple()));
-    let previous = store::get(&pool, &schedule_id).map_err(|error| internal("lookup", &error))?;
+    let previous = store::get(&pool, &schedule_id).map_err(|error| internal("lookup", error.as_str()))?;
     let acl = serde_json::to_value(&sheet.acl).unwrap_or_else(|_| json!({}));
     let record = ScheduleRecord {
         id: schedule_id,
@@ -171,7 +172,7 @@ pub async fn handle_save_report_schedule(
         created_at: previous.map(|item| item.created_at).unwrap_or_else(chrono::Utc::now),
         updated_at: chrono::Utc::now(),
     };
-    store::upsert(&pool, &record).map_err(|error| internal("upsert", &error))?;
+    store::upsert(&pool, &record).map_err(|error| internal("upsert", error.as_str()))?;
     Ok(Json(schedule_json(&record)))
 }
 
@@ -204,8 +205,8 @@ pub async fn handle_delete_report_schedule(
             "Only the workbook owner or an editor can manage report schedules",
         ));
     }
-    let pool = store::pool().map_err(|error| internal("pool", &error))?;
-    let removed = store::delete(&pool, &id, &sheet_id).map_err(|error| internal("delete", &error))?;
+    let pool = store::pool().map_err(|error| internal("pool", error.as_str()))?;
+    let removed = store::delete(&pool, &id, &sheet_id).map_err(|error| internal("delete", error.as_str()))?;
     if removed == 0 {
         return Err((
             StatusCode::NOT_FOUND,
@@ -239,13 +240,13 @@ pub async fn handle_tick_report_schedules(
             }
             let results = tick_due(&state, Some(&sheet_id), None, tick_at)
                 .await
-                .map_err(|error| internal("tick", &error))?;
+                .map_err(|error| internal("tick", error.as_str()))?;
             (sheet_id, results)
         }
         None => {
             let results = tick_due(&state, None, Some(&user_id), tick_at)
                 .await
-                .map_err(|error| internal("tick", &error))?;
+                .map_err(|error| internal("tick", error.as_str()))?;
             (String::new(), results)
         }
     };
@@ -287,7 +288,7 @@ pub async fn handle_run_report_schedule(
                     Json(json!({ "error": "Report schedule not found", "code": "sheet_report_schedule_not_found" })),
                 )
             } else {
-                internal("run", &error)
+                internal("run", error.as_str())
             }
         })?;
     Ok(Json(result))
@@ -304,10 +305,10 @@ pub async fn handle_list_report_runs(
         .or(query.id)
         .ok_or_else(|| bad_request("sheet_id_required", "sheet_id is required"))?;
     let (sheet_id, _sheet) = load_sheet_session(&state, &user_id, &requested).await?;
-    let pool = store::pool().map_err(|error| internal("pool", &error))?;
-    let runs = store::list_runs(&pool, &sheet_id, 50).map_err(|error| internal("runs", &error))?;
-    let deliveries = store::list_deliveries(&pool, &sheet_id).map_err(|error| internal("deliveries", &error))?;
-    let audit = store::list_audit(&pool, &sheet_id).map_err(|error| internal("audit", &error))?;
+    let pool = store::pool().map_err(|error| internal("pool", error.as_str()))?;
+    let runs = store::list_runs(&pool, &sheet_id, 50).map_err(|error| internal("runs", error.as_str()))?;
+    let deliveries = store::list_deliveries(&pool, &sheet_id).map_err(|error| internal("deliveries", error.as_str()))?;
+    let audit = store::list_audit(&pool, &sheet_id).map_err(|error| internal("audit", error.as_str()))?;
     Ok(Json(json!({
         "success": true,
         "sheet_id": sheet_id,
@@ -329,9 +330,9 @@ pub async fn handle_download_report_run(
         .or(query.id)
         .ok_or_else(|| bad_request("sheet_id_required", "sheet_id is required"))?;
     let (sheet_id, _sheet) = load_sheet_session(&state, &user_id, &requested).await?;
-    let pool = store::pool().map_err(|error| internal("pool", &error))?;
-    let key = store::find_run_storage_key(&pool, &run_id, &sheet_id)
-        .map_err(|error| internal("run pdf", &error))?
+    let pool = store::pool().map_err(|error| internal("pool", error.as_str()))?;
+    let key = find_run_storage_key(&pool, &run_id, &sheet_id)
+        .map_err(|error| internal("run pdf", error.as_str()))?
         .filter(|value| !value.trim().is_empty())
         .ok_or_else(|| {
             (

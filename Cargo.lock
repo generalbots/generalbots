@@ -3721,6 +3721,7 @@ dependencies = [
  "calamine",
  "cfb 0.14.0",
  "chrono",
+ "diesel",
  "futures-util",
  "hex",
  "hmac 0.12.1",

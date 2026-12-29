@@ -88,7 +88,7 @@ fn scaling_xml(min: Option<f64>, max: Option<f64>) -> String {
 fn axis_bounds(chart: &ChartConfig) -> (Option<f64>, Option<f64>) {
     let read = |key: &str| {
         extra(&chart.options, key).and_then(|value| match value {
-            Value::Number(number) => Some(*number),
+            Value::Number(number) => number.as_f64(),
             Value::String(text) => text.trim().parse::<f64>().ok(),
             _ => None,
         })
