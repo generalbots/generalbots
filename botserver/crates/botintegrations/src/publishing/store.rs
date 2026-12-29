@@ -21,15 +21,16 @@ use crate::scope::ConnectionScope;
 
 const RECEIPT_EVENT_TYPE: &str = "publishing.receipt";
 
-const RECENT_EVENTS_SQL: &str = "SELECT metadata \
+// Limiting the oldest events before folding hides new receipts and retries.
+// Select the latest visible transition for each receipt in PostgreSQL.
+const LATEST_EVENTS_SQL: &str = "SELECT DISTINCT ON (metadata #>> '{receipt,id}') metadata \
      FROM integration_connection_events \
      WHERE event_type = 'publishing.receipt' \
        AND org_id = $1 AND branch_id = $2 AND bot_id = $3 \
        AND (owner_user_id = $4 OR connection_id IN ( \
            SELECT id FROM integration_connections \
            WHERE org_id = $1 AND branch_id = $2 AND bot_id = $3 AND visibility = 'branch')) \
-     ORDER BY created_at ASC, id ASC \
-     LIMIT 2000";
+     ORDER BY metadata #>> '{receipt,id}', created_at DESC, id DESC";
 
 #[derive(diesel::QueryableByName)]
 struct PublishEventRow {
@@ -110,7 +111,7 @@ fn load_rows(
     conn: &mut PgConnection,
     scope: &ConnectionScope,
 ) -> Result<Vec<PublishEventRow>, IntegrationError> {
-    diesel::sql_query(RECENT_EVENTS_SQL)
+    diesel::sql_query(LATEST_EVENTS_SQL)
         .bind::<SqlUuid, _>(scope.org_id)
         .bind::<SqlUuid, _>(scope.branch_id)
         .bind::<SqlUuid, _>(scope.bot_id)
