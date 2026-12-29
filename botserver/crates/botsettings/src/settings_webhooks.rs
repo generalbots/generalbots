@@ -206,16 +206,12 @@ pub async fn webhooks_delete(
         Err(e) => return e,
     };
 
-    let deleted = diesel::sql_query("DELETE FROM webhooks WHERE id = $1 AND user_id = $2")
-        .bind::<diesel::sql_types::Uuid, _>(webhook_id)
-        .bind::<diesel::sql_types::Uuid, _>(user_id)
-        .execute(&mut conn);
-
+    let deleted = crate::webhook_delivery::delete_owned_webhook(&mut conn, webhook_id, user_id);
+    drop(conn);
     match deleted {
-        Ok(1) => {
-            // Best-effort cleanup of the Vault secret.
-            if let Ok(sm) = SecretsManager::get() {
-                if let Err(e) = sm.delete_secret(&crate::webhook_delivery::webhook_vault_path(webhook_id)).await {
+        Ok(Some(row)) => {
+            if let (Some(path), Ok(sm)) = (row.cleanup_path(webhook_id), SecretsManager::get()) {
+                if let Err(e) = sm.delete_secret(path).await {
                     log::warn!("webhook delete: Vault secret cleanup failed: {e}");
                 }
             }

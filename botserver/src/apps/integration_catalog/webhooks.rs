@@ -234,27 +234,19 @@ pub(super) async fn delete(
         "The webhook id is not valid.",
     )?;
     let pool = db_pool()?;
-    {
+    let deleted = {
         let mut conn = connection(pool)?;
-        let affected = diesel::sql_query("DELETE FROM webhooks WHERE id = $1 AND user_id = $2")
-            .bind::<SqlUuid, _>(id)
-            .bind::<SqlUuid, _>(user.user_id)
-            .execute(&mut conn)
-            .map_err(|error| storage_error("webhook delete", &error.to_string()))?;
-        if affected == 0 {
-            return Err(api_error(
+        botsettings::webhook_delivery::delete_owned_webhook(&mut conn, id, user.user_id)
+            .map_err(|error| storage_error("webhook delete", &error.to_string()))?
+            .ok_or_else(|| api_error(
                 StatusCode::NOT_FOUND,
                 "webhook_not_found",
                 "Webhook not found.",
-            ));
-        }
-    }
-    if let Ok(manager) = SecretsManager::get() {
-        if manager.is_enabled() {
-            let path = botsettings::webhook_delivery::webhook_vault_path(id);
-            if let Err(error) = manager.delete_secret(&path).await {
-                log::warn!("integrations app webhook {id} vault cleanup failed: {error}");
-            }
+            ))?
+    };
+    if let (Some(path), Ok(manager)) = (deleted.cleanup_path(id), SecretsManager::get()) {
+        if let Err(error) = manager.delete_secret(path).await {
+            log::warn!("integrations app webhook {id} vault cleanup failed: {error}");
         }
     }
     Ok(Json(json!({ "id": id, "deleted": true })))
