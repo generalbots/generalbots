@@ -44,6 +44,7 @@ pub mod semantic;
 pub mod shared_link;
 pub mod shared_link_gates;
 pub mod state;
+mod state_save_binding;
 pub mod storage;
 pub mod scale_outbox;
 mod storage_cache_scope;

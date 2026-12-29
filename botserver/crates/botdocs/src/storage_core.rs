@@ -56,6 +56,8 @@ pub async fn remove_from_cache(doc_id: &str) {
     cache.remove(doc_id);
     let suffix = format!("::{doc_id}");
     cache.retain(|key, _| !key.ends_with(&suffix));
+    drop(cache);
+    crate::storage_cache_scope::forget_document(doc_id);
 }
 
 pub fn count_words(content: &str) -> usize {

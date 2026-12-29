@@ -25,8 +25,11 @@ function docsSeedConflictEntry(entry, docId) {
   if (!entry.baseContent) entry.baseContent = state.baseContent;
   var article = typeof getActiveArticle === "function" ? getActiveArticle() : null;
   if (article && article.dataset && String(article.dataset.docId) === String(docId)) {
-    if (entry.baseVersion === null && article.dataset.serverVersion !== undefined) {
-      entry.baseVersion = Number(article.dataset.serverVersion);
+    if (entry.baseVersion === null && article.dataset &&
+        article.dataset.serverVersion !== undefined &&
+        String(article.dataset.serverVersion).trim() !== "") {
+      var serverVersion = Number(article.dataset.serverVersion);
+      if (isFinite(serverVersion) && serverVersion >= 0) entry.baseVersion = serverVersion;
     }
     if (!entry.baseContent && article.dataset.serverBase === "1") {
       entry.baseContent = article.innerHTML;
@@ -49,13 +52,35 @@ function docsShowRefusalOutcome(body, status) {
 // model and can send only the diff (#4833). Use that path when the active
 // article matches the body captured for this flush; a stale/merged body or a
 // page-setup wrapper falls back to the whole-body save below.
+// #4833 — a typing save passes the page-setup wrapper through the content
+// provider while the virtual model already serializes the same blocks without
+// it. Accept a default page-setup wrapper only for an unwrapped virtual body;
+// a changed page layout (or a wrapped article whose captured body is stale)
+// still falls back to the whole-body save so the settings are persisted.
+function docsVirtualBodyMatches(active, localBody) {
+  if (typeof localBody !== "string") return false;
+  var canonical = active.innerHTML;
+  if (canonical === localBody) return true;
+  if (canonical.indexOf("docs-page-setup") >= 0) return false;
+  if (typeof window.docsPageLayoutContent !== "function") return false;
+  var wrapped = null;
+  try { wrapped = window.docsPageLayoutContent(active, canonical); } catch (error) { wrapped = null; }
+  if (wrapped !== localBody) return false;
+  if (typeof readPageSettings !== "function" || typeof DOCS_PAGE_DEFAULT !== "object") return true;
+  var settings = readPageSettings(active);
+  var defaults = DOCS_PAGE_DEFAULT;
+  return !!settings && settings.size === defaults.size &&
+    settings.orientation === defaults.orientation &&
+    settings.marginPx === defaults.marginPx;
+}
+
 function docsVirtualPatchPlan(docId, entry, localBody, expectedVersion) {
   var active = typeof getActiveArticle === "function" ? getActiveArticle() : null;
   if (!active || !active.__docsVirtualCtrl) return null;
   if (!active.dataset || String(active.dataset.docId || "") !== String(docId)) return null;
   var editor = window.DocsLarge && window.DocsLarge.Virtual && window.DocsLarge.Virtual.Editor;
   if (!editor || typeof editor.blockSave !== "function") return null;
-  if (typeof localBody !== "string" || active.innerHTML !== localBody) return null;
+  if (!docsVirtualBodyMatches(active, localBody)) return null;
   var guard = docsConflictGuard();
   if (guard && typeof guard.pending === "function" && guard.pending(docId).length) return null;
   var opts = { id: docId, expectedVersion: expectedVersion };
@@ -141,11 +166,56 @@ function docsNormalizePatchPlan(plan, entry, expectedVersion) {
       settled = true;
       resolve(docsBlockDeltaOutcomeMatches(record && record.outcome, local) ? plan : null);
     }
-    var record = client.normalize(request, Number(expectedVersion) || 0, finish);
+    var record = null;
+    try {
+      record = client.normalize(request, Number(expectedVersion) || 0, finish);
+    } catch (error) {
+      record = null;
+    }
     if (record && record.done) finish(record);
-    else if (typeof setTimeout !== "function") finish({ outcome: local });
-    else setTimeout(function () { finish(null); }, 2000);
+    else if (!record || typeof setTimeout !== "function") finish({ outcome: local });
+    else setTimeout(function () {
+      // #4833 — the local planner already validated this exact payload. A slow
+      // cold worker/WASM start must not downgrade a compact edit into a
+      // whole-document save or add seconds before the request; send the
+      // locally validated patch and ignore any late worker answer.
+      finish({ outcome: local });
+    }, 250);
   });
+}
+
+// #4833 — a whole-body fallback (page setup change, conflict merge or a
+// refused worker parity check) still moves the server revision and may add a
+// page-setup block. Rebase the virtual model when the body still matches what
+// the editor shows, so the next small edit stays a block patch aligned with
+// the stored blocks instead of diffing against a stale baseline.
+function docsSyncVirtualAfterWholeSave(docId, body, saved, expectedVersion) {
+  if (!saved || saved.id !== docId || saved.success === false) return;
+  var active = typeof getActiveArticle === "function" ? getActiveArticle() : null;
+  if (!active || !active.__docsVirtualCtrl || typeof body !== "string") return;
+  var previous = saved.previous_version == null ? null : Number(saved.previous_version);
+  var expected = Number(expectedVersion);
+  if (previous !== null && isFinite(previous) && isFinite(expected) && previous !== expected) return;
+  var editor = window.DocsLarge && window.DocsLarge.Virtual && window.DocsLarge.Virtual.Editor;
+  var current = active.innerHTML;
+  if (body === current) {
+    if (editor && typeof editor.syncWholeSave === "function") {
+      editor.syncWholeSave(active, saved, expectedVersion);
+    }
+    return;
+  }
+  var bodyWithoutSetup = body.replace(
+    /<div[^>]*\bclass=["'][^"']*\bdocs-page-setup\b[^"']*["'][^>]*>\s*<\/div>/gi,
+    ""
+  );
+  if (bodyWithoutSetup !== current) return;
+  var virtual = window.DocsLarge && window.DocsLarge.Virtual;
+  var rawVersion = saved.new_version != null ? saved.new_version : saved.version;
+  var nextVersion = rawVersion == null ? null : Number(rawVersion);
+  if (virtual && typeof virtual.applyRemote === "function" &&
+      nextVersion !== null && isFinite(nextVersion)) {
+    virtual.applyRemote(active, body, nextVersion);
+  }
 }
 
 // Returns `{saved, body, prepared}`. A 409 is a real conditional-write refusal:
@@ -232,6 +302,8 @@ function docsSendSave(docId, entry, localBody, url) {
                 patchPlan.article, saved, expectedVersion, patchPlan.summary
               );
             }
+          } else if (!patchPlan) {
+            docsSyncVirtualAfterWholeSave(docId, body, saved, expectedVersion);
           }
           return saved;
         });

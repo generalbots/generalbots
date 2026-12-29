@@ -18,7 +18,14 @@
     var source = typeof opts.html === "string" ? opts.html : D.readHtml(article);
     var model = M.build(source, { pageH: D.pageHeight(article) });
     if (!opts.force && !D.shouldVirtualize(model)) return null;
-    return C.attach(article, { html: source, model: model, host: opts.host });
+    var ctrl = C.attach(article, { html: source, model: model, host: opts.host });
+    // #4833 — warm the block-delta worker/WASM as soon as a virtualized
+    // document is open, so the first small edit does not pay a cold worker
+    // start (and never falls back to a whole-body save while it loads).
+    if (ctrl && typeof window.docsBlockDeltaClient === "function") {
+      try { window.docsBlockDeltaClient(); } catch (error) { /* warm is best effort */ }
+    }
+    return ctrl;
   }
   C.afterLoad = afterLoad;
   C.isVirtual = function (article) { return !!(article && article.__docsVirtualCtrl); };
@@ -139,6 +146,17 @@
       revision: ctrl.model.revision,
       baseRevision: ctrl.model.__saveBase ? ctrl.model.__saveBase.revision : null
     };
+  };
+  /* #4833 — a successful whole-body fallback still advances the stored
+   * revision. Rebase the model without calling the block-patch acknowledgement
+   * so the next small edit diffs from the body the server now holds. */
+  C.syncWholeSave = function (article, saved, expectedVersion) {
+    var ctrl = sync(article);
+    if (!ctrl || !M.markSaved) return false;
+    var version = responseVersion(saved, expectedVersion);
+    M.markSaved(ctrl.model, version == null ? undefined : version);
+    if (version != null) ctrl.model.savedVersion = version;
+    return true;
   };
 
   C.stats = function (article) {
@@ -274,6 +292,7 @@
   V.blockSave = C.blockSave;
   V.markBlockSaved = C.markBlockSaved;
   V.blockSaveState = C.blockSaveState;
+  V.syncWholeSave = C.syncWholeSave;
 
   function installFormatHook() {
     if (window.__docsVirtualFormatWrapped || typeof window.gbFormat !== "function") return false;

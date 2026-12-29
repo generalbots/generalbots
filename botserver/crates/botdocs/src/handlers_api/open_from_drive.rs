@@ -206,6 +206,8 @@ pub async fn handle_open_from_drive(
             "docs editor: could not record the Drive source {}: {error}",
             req.path
         );
+    } else {
+        state.forget_save_binding_absent(user.id(), &doc_id).await;
     }
 
     // #3718 — the opened package keeps its own label. Plain text/HTML/CSV have

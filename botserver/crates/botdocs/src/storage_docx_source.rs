@@ -16,7 +16,9 @@ use botlib::traits::{BoxFutureUnit, BoxFutureVecU8, DriveRepository};
 
 use crate::docx_patch::{DocxPatchReport, DocxPatchWarning};
 use crate::state::{DbPool, DocState};
-use crate::storage_cache_scope::{cache_for_owner, get_for_owner};
+use crate::storage_cache_scope::{
+    cache_content_hash, cache_for_owner, cached_content_hash, get_for_owner,
+};
 use crate::storage_core::{get_user_docs_path, html_to_paragraphs};
 use crate::storage_docx::convert_html_to_docx;
 
@@ -231,6 +233,13 @@ async fn matches_last_saved_content(
     doc_id: &str,
     content: &str,
 ) -> bool {
+    let current = content_fingerprint(content);
+    // #4833 — the process already knows the stored package's fingerprint after
+    // a persist/read; comparing that avoids a Drive GET for the tiny sidecar on
+    // every block-patch save. A cold process still reads the durable copy.
+    if let Some(cached) = cached_content_hash(user_identifier, doc_id) {
+        return cached == current;
+    }
     let path = source_fingerprint_path(user_identifier, doc_id);
     let Ok(bytes) = store.read(&path).await else {
         return false;
@@ -238,11 +247,14 @@ async fn matches_last_saved_content(
     let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
         return false;
     };
-    value
+    let Some(stored) = value
         .get("content_hash")
         .and_then(serde_json::Value::as_str)
-        .map(|stored| stored == content_fingerprint(content))
-        .unwrap_or(false)
+    else {
+        return false;
+    };
+    cache_content_hash(user_identifier, doc_id, stored);
+    stored == current
 }
 
 /// #2042 — patch the edited text into the stored package when it exists,
@@ -385,8 +397,9 @@ pub(crate) async fn persist_original_to(
     bytes: &[u8],
     source_content: &str,
 ) -> Result<(), String> {
+    let content_hash = content_fingerprint(source_content);
     let fingerprint = serde_json::json!({
-        "content_hash": content_fingerprint(source_content),
+        "content_hash": content_hash,
         "docx_source": true,
     });
     let fingerprint_bytes = fingerprint.to_string().into_bytes();
@@ -420,6 +433,7 @@ pub(crate) async fn persist_original_to(
         .write(&fingerprint_key, fingerprint_bytes, "application/json")
         .await
         .map_err(|e| format!("Failed to store the DOCX fingerprint: {e}"))?;
+    cache_content_hash(user_identifier, doc_id, &content_hash);
     Ok(())
 }
 
@@ -432,8 +446,9 @@ pub async fn mark_docx_source_history(
     source_content: &str,
 ) -> Result<(), String> {
     let store = DriveDocxSourceStore::from_state(state);
+    let content_hash = content_fingerprint(source_content);
     let fingerprint = serde_json::json!({
-        "content_hash": content_fingerprint(source_content),
+        "content_hash": content_hash,
         "docx_source": true,
     });
     store
@@ -443,7 +458,9 @@ pub async fn mark_docx_source_history(
             "application/json",
         )
         .await
-        .map_err(|e| format!("Failed to store the DOCX source marker: {e}"))
+        .map_err(|e| format!("Failed to store the DOCX source marker: {e}"))?;
+    cache_content_hash(user_identifier, doc_id, &content_hash);
+    Ok(())
 }
 
 #[cfg(test)] #[path = "storage_docx_test_support.rs"] mod test_support;

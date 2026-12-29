@@ -208,7 +208,6 @@ impl DocHistory {
         }
         self.current = Some(doc);
     }
-
     pub fn undo(&mut self) -> Option<Document> {
         let previous = self.undo.pop_back()?;
         let restored = self.current.replace(previous.clone());
@@ -220,7 +219,6 @@ impl DocHistory {
         }
         self.current.clone()
     }
-
     pub fn redo(&mut self) -> Option<Document> {
         let next = self.redo.pop_back()?;
         let restored = self.current.replace(next.clone());
@@ -254,6 +252,8 @@ pub struct DocState {
     /// inside this process; a stale save from another replica is still refused
     /// by the version precondition.
     save_locks: tokio::sync::Mutex<std::collections::HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// #4833 — docs proven to have no Drive source binding skip the sidecar read.
+    pub(crate) save_binding_absent: tokio::sync::Mutex<std::collections::HashSet<String>>,
     /// Test-only source-store override for router/HTTP tests; production is `None`.
     pub(crate) story_store_override: Option<Arc<dyn crate::storage_docx_source::DocxSourceStore>>,
     pub(crate) release_rollout_override: Option<botsecurity_core::office_release_rollout::ResolvedRolloutPolicy>,
@@ -281,13 +281,13 @@ impl DocState {
             kb_index,
             metrics_collector,
             save_locks: tokio::sync::Mutex::new(std::collections::HashMap::new()),
+            save_binding_absent: tokio::sync::Mutex::new(std::collections::HashSet::new()),
             story_store_override: None,
             release_rollout_override: None,
             #[cfg(test)]
             skip_public_link_revocation: false,
         }
     }
-
     /// Install an in-memory source store for router/HTTP tests.
     #[cfg(test)]
     pub(crate) fn with_story_store(mut self, store: Arc<dyn crate::storage_docx_source::DocxSourceStore>) -> Self {
