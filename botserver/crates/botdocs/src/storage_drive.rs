@@ -393,7 +393,6 @@ pub async fn load_document_from_drive(
     let base_path = get_user_docs_path(user_identifier);
     let doc_path = format!("{base_path}/{doc_id}.html");
     let meta_path = format!("{base_path}/{doc_id}.meta.json");
-
     let mut content = match state.drive.get_object(&state.bucket_name, &doc_path).await {
         Ok(bytes) => String::from_utf8(bytes).map_err(|e| e.to_string())?,
         Err(_) => return Ok(None),

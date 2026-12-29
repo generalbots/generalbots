@@ -131,6 +131,11 @@ struct ActiveBookmark {
 
 /// Pairs every bookmark start/end in one story part and records its exact span.
 pub fn snapshot_bookmarks(xml: &str, part: &str) -> Result<Vec<BookmarkSnapshot>, String> {
+    // #4833 — plain documents have no bookmark anchors to snapshot; skip the
+    // per-paragraph source parser pass on every preservation check.
+    if !xml.contains("bookmarkStart") && !xml.contains("bookmarkEnd") {
+        return Ok(Vec::new());
+    }
     let spans = crate::docx_patch::scan_paragraphs(xml);
     let depths = FieldDepthMap::scan(xml);
     let mut paragraphs: Vec<(String, usize)> = Vec::with_capacity(spans.len());
@@ -230,6 +235,29 @@ pub(crate) fn bookmark_ownership_in_part(
 /// Exact raw XML of runs that carry field instructions, field results, review
 /// anchors or hidden content. Keeping this byte-exact preserves run boundaries.
 pub(crate) fn protected_runs(xml: &str) -> Vec<String> {
+    // #4833 — a plain body has no protected runs; skip the full tag pass on
+    // the two fingerprint snapshots taken for every save.
+    if ![
+        "w:ins",
+        "w:del",
+        "w:moveFrom",
+        "w:moveTo",
+        "w:fldSimple",
+        "w:fldChar",
+        "w:vanish",
+        "w:webHidden",
+        "w:specVanish",
+        "w:instrText",
+        "w:delInstrText",
+        "w:footnoteReference",
+        "w:endnoteReference",
+        "w:commentReference",
+    ]
+    .iter()
+    .any(|name| xml.contains(name))
+    {
+        return Vec::new();
+    }
     struct RunScan {
         start: usize,
         protected: bool,

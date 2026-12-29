@@ -15,7 +15,6 @@ use crate::docx_fidelity::FieldDepthMap;
 use crate::docx_fidelity::source::parse_source_paragraph_with_depth;
 use crate::docx_fidelity::fingerprint::attr_from_tag;
 use crate::math_omml_scan::next_tag;
-
 #[path = "review_threads.rs"]
 mod review_threads;
 
@@ -61,6 +60,7 @@ fn marker_id(tag: &str, label: &str) -> Result<String, String> {
 /// in `xml` pairs with its intended id and appears in document order. Zero-width
 /// anchors are valid when the start tag precedes its end tag.
 pub fn validate_review_pairing(xml: &str) -> Result<(), String> {
+    if !review_threads::has_review_pairing_markup(xml) { return Ok(()); }
     let spans = crate::docx_patch::scan_paragraphs(xml);
     let mut comments: BTreeMap<String, CommentSlots> = BTreeMap::new();
     let mut bookmarks: BTreeMap<String, (Option<Position>, Option<Position>)> = BTreeMap::new();
@@ -175,6 +175,7 @@ pub fn validate_review_pairing(xml: &str) -> Result<(), String> {
 fn collect_comment_bounds(
     xml: &str,
 ) -> Result<BTreeMap<String, (Position, Position)>, String> {
+    if !review_threads::has_comment_range_markup(xml) { return Ok(BTreeMap::new()); }
     let spans = crate::docx_patch::scan_paragraphs(xml);
     let mut starts: BTreeMap<String, Position> = BTreeMap::new();
     let mut ends: BTreeMap<String, Position> = BTreeMap::new();

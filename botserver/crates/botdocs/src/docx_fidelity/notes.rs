@@ -153,6 +153,11 @@ pub fn note_references_in_part(
     xml: &str,
     part: &str,
 ) -> Result<Vec<NoteReference>, String> {
+    // #4833 — most documents have no note references; avoid parsing every
+    // paragraph of the body just to find an empty marker list.
+    if !xml.contains("footnoteReference") && !xml.contains("endnoteReference") {
+        return Ok(Vec::new());
+    }
     let spans = crate::docx_patch::scan_paragraphs(xml);
     let depths = FieldDepthMap::scan(xml);
     let mut references = Vec::new();

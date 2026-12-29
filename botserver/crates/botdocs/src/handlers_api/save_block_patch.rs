@@ -12,9 +12,8 @@ use axum::Json;
 use serde_json::{json, Value};
 
 use crate::semantic::model::BlockPatch;
-use crate::state::DocState;
-use crate::storage::load_document_from_drive;
 use crate::storage_save_version::{versioned_block_patch, DocsSaveError};
+use crate::types::Document;
 use crate::types_core::DocsSaveRequest;
 
 /// #2530 — byte estimate of an already-deserialized save body. A block patch
@@ -72,14 +71,15 @@ fn stored_patch_content(
         .map(|result| result.content)
 }
 
-/// Resolve the body a save request writes. Without a `block_patch` the caller
-/// keeps the historical `content` (and `append`) behaviour; with one, only the
-/// stored body and the versioned splice decide what is written.
-pub(crate) async fn patch_content(
-    state: &DocState,
-    namespace: &str,
+/// Resolve the body a save request writes from the already loaded stored
+/// document. Without a `block_patch` the caller keeps the historical `content`
+/// (and `append`) behaviour; with one, only the stored body and the versioned
+/// splice decide what is written. `stored` is loaded once by the save handler
+/// with the guarded table-upgrade check already applied (#4833).
+pub(crate) fn patch_content(
     doc_id: &str,
     req: &DocsSaveRequest,
+    stored: Option<&Document>,
 ) -> Result<String, (StatusCode, Json<Value>)> {
     let Some(patch) = req.block_patch.as_ref() else {
         return Ok(req.content.clone());
@@ -90,21 +90,7 @@ pub(crate) async fn patch_content(
             "block_patch cannot be combined with mode=append",
         ));
     }
-    let stored = load_document_from_drive(state, namespace, doc_id)
-        .await
-        .map_err(|error| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(json!({
-                    "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(
-                        &error,
-                        "botdocs::save_block_patch",
-                        None
-                    ),
-                })),
-            )
-        })?;
-    let located = match stored.as_ref() {
+    let located = match stored {
         Some(doc) => {
             let updated_at = doc.updated_at.to_rfc3339();
             stored_patch_content(

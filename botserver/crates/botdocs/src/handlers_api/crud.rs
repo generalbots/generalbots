@@ -1,5 +1,8 @@
 use crate::auth::DocUser;
 use crate::handlers_api::admission::admit;
+use crate::handlers_api::save_prepare::{
+    effective_content, effective_title, save_namespace_with_stored, saved_stored_document,
+};
 use crate::state::DocState;
 use crate::storage::{
     create_document_with, create_new_document, delete_document_from_drive,
@@ -39,19 +42,19 @@ fn save_payload_bytes(content: &str, title: &str, mode: Option<&str>) -> u64 {
         .saturating_add(mode.map_or(0, str::len) as u64)
 }
 
-/// #4828 — resolve the body this request writes. A compact `block_patch` is
-/// applied to the stored document under the same version gate; legacy
-/// whole-body and `append` callers keep their historical content path.
-async fn save_content(
-    state: &DocState,
-    namespace: &str,
+/// #4828 — resolve the body this request writes from the stored document the
+/// save handler already loaded once. A compact `block_patch` is applied to that
+/// body under the same version gate; legacy whole-body and `append` callers
+/// keep their historical content path.
+fn save_content(
     doc_id: &str,
     req: &DocsSaveRequest,
+    stored: Option<&Document>,
 ) -> Result<String, (StatusCode, Json<serde_json::Value>)> {
     if req.block_patch.is_some() {
-        return super::save_block_patch::patch_content(state, namespace, doc_id, req).await;
+        return super::save_block_patch::patch_content(doc_id, req, stored);
     }
-    Ok(effective_content(state, namespace, doc_id, &req.content, req.mode.as_deref()).await)
+    Ok(effective_content(stored, &req.content, req.mode.as_deref()))
 }
 
 /// The namespace a save must write to (#3010, #3014).
@@ -63,55 +66,9 @@ async fn save_content(
 /// divergent private copy is not acceptable either, because two
 /// collaborators would then edit two different bodies of one document.
 pub(crate) async fn save_namespace(state: &DocState, user: &DocUser, doc_id: &str) -> Option<String> {
-    let user_id = user.id().to_string();
-    if load_document_from_drive(state, &user_id, doc_id)
+    save_namespace_with_stored(state, user, doc_id)
         .await
-        .ok()
-        .flatten()
-        .is_some()
-    {
-        return Some(user_id);
-    }
-    let role = super::export::export_acl::shared_write_role(state, user, doc_id)?;
-    if role.satisfies(crate::access_control::Action::Edit) {
-        super::export::export_acl::shared_owner_namespace(state, user, doc_id).await
-    } else {
-        None
-    }
-}
-
-/// Resolution of the title stored with a save. The editor autosave sends only
-/// `{id, content}`; an empty title must keep the existing one instead of
-/// renaming the document to "Untitled Document" on every keystroke.
-async fn effective_title(state: &DocState, user_id: &str, doc_id: &str, requested: &str) -> String {
-    if !requested.trim().is_empty() {
-        return requested.to_string();
-    }
-    match load_document_from_drive(state, user_id, doc_id).await {
-        Ok(Some(doc)) if !doc.title.trim().is_empty() => doc.title,
-        // #3014 — a body-only autosave must not downgrade the stored title
-        // just because the read failed or was slow: hand the storage layer
-        // an empty title so it keeps the sidecar's value.
-        _ => String::new(),
-    }
-}
-
-/// Resolution of the body stored with a save. `append` keeps the existing body
-/// and adds the new content after it; any other mode replaces it (#2143).
-async fn effective_content(
-    state: &DocState,
-    user_id: &str,
-    doc_id: &str,
-    requested: &str,
-    mode: Option<&str>,
-) -> String {
-    if mode != Some("append") {
-        return requested.to_string();
-    }
-    match load_document_from_drive(state, user_id, doc_id).await {
-        Ok(Some(doc)) => format!("{}{}", doc.content, requested),
-        _ => requested.to_string(),
-    }
+        .map(|(namespace, _)| namespace)
 }
 
 pub async fn handle_docs_save(
@@ -129,14 +86,15 @@ pub async fn handle_docs_save(
     // #3010/#3014 — a collaborator writes the shared body in the owner's
     // namespace only when their grant allows it; a commenter or viewer is
     // refused rather than rewriting the owner's document.
-    let Some(namespace) = save_namespace(&state, &user, &doc_id).await else {
+    let Some((namespace, preloaded)) = save_namespace_with_stored(&state, &user, &doc_id).await else {
         return Err(super::export::export_acl::write_denied(
             super::export::export_acl::shared_write_role(&state, &user, &doc_id)
                 .unwrap_or(crate::access_control::Role::Viewer),
         ));
     };
-    let title = effective_title(&state, &namespace, &doc_id, &req.title).await;
-    let content = save_content(&state, &namespace, &doc_id, &req).await?;
+    let stored = saved_stored_document(&state, &namespace, &doc_id, &req, preloaded).await;
+    let title = effective_title(stored.as_ref(), &req.title);
+    let content = save_content(&doc_id, &req, stored.as_ref())?;
 
     // #1138: archive the previous version before overwriting it.
     super::history::capture_snapshot(&state, &doc_id, &title, &content).await;
@@ -349,14 +307,15 @@ pub async fn handle_save_document(
     log::debug!("docs autosave admitted: {}", permit.class().as_str());
     let doc_id = req.id.clone().unwrap_or_else(|| Uuid::new_v4().to_string());
     // #3010/#3014 — the shared body, only for a grant that allows writing.
-    let Some(namespace) = save_namespace(&state, &user, &doc_id).await else {
+    let Some((namespace, preloaded)) = save_namespace_with_stored(&state, &user, &doc_id).await else {
         return Err(super::export::export_acl::write_denied(
             super::export::export_acl::shared_write_role(&state, &user, &doc_id)
                 .unwrap_or(crate::access_control::Role::Viewer),
         ));
     };
-    let title = effective_title(&state, &namespace, &doc_id, &req.title).await;
-    let content = save_content(&state, &namespace, &doc_id, &req).await?;
+    let stored = saved_stored_document(&state, &namespace, &doc_id, &req, preloaded).await;
+    let title = effective_title(stored.as_ref(), &req.title);
+    let content = save_content(&doc_id, &req, stored.as_ref())?;
 
     // Autosave is the path the in-editor translate/format flows use; without
     // this snapshot the previous version never reached the undo stack and

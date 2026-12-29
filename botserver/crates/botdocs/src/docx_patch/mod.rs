@@ -166,7 +166,6 @@ fn patch_document_xml_core(
     let spans = scan_paragraphs(xml);
     let field_depths = FieldDepthMap::scan(xml);
     let mut targets: Vec<usize> = Vec::new();
-    let mut source_texts: Vec<String> = Vec::new();
     let mut visible_texts: Vec<String> = Vec::new();
     for index in 0..spans.len() {
         // Alignment uses the same text the editor model holds, so a paragraph
@@ -182,8 +181,6 @@ fn patch_document_xml_core(
             continue;
         }
         targets.push(index);
-        let depth = field_depths.depth_before(span.start);
-        source_texts.push(paragraph_text_with_depth(xml, &spans, index, depth));
         visible_texts.push(visible);
     }
 
@@ -297,7 +294,11 @@ fn patch_document_xml_core(
         } else {
             model_paragraphs[slot].as_str()
         };
-        let source_text = &source_texts[slot];
+        // #4833 — the plain/fallback alignment is only needed when the rich
+        // editor comparison did not already accept this paragraph. Computing
+        // its raw run text lazily avoids one extra full-document scan on every
+        // virtualized autosave where almost every paragraph is preserved.
+        let source_text = paragraph_text_with_depth(xml, &spans, *index, depth);
         if source_text.is_empty() {
             // No `w:t` run to write: only a no-op is safe here.
             if normalise(&visible_texts[slot]) == normalise(new_text) {
@@ -309,7 +310,7 @@ fn patch_document_xml_core(
                 .push(DocxPatchWarning::UnpatchableParagraph { paragraph: slot });
             return (None, report);
         }
-        if normalise(source_text) == normalise(new_text) {
+        if normalise(&source_text) == normalise(new_text) {
             report.preserved += 1;
             continue;
         }
@@ -319,12 +320,13 @@ fn patch_document_xml_core(
         // keeps its bytes instead of being re-emitted (#3811).
         if normalise(&visible_texts[slot]) == normalise(new_text) {
             if let Err(detail) =
-                crate::docx_fidelity::validate_text_edit_allowed(
+                crate::docx_fidelity::validate_text_edit_allowed_with_depth(
                     xml,
                     span.start,
                     span.end,
-                    source_text,
+                    &source_text,
                     new_text,
+                    depth,
                 )
             {
                 report
@@ -339,12 +341,13 @@ fn patch_document_xml_core(
             report.preserved += 1;
             continue;
         }
-        if let Err(detail) = crate::docx_fidelity::validate_text_edit_allowed(
+        if let Err(detail) = crate::docx_fidelity::validate_text_edit_allowed_with_depth(
             xml,
             span.start,
             span.end,
-            source_text,
+            &source_text,
             new_text,
+            depth,
         ) {
             report
                 .warnings

@@ -160,29 +160,67 @@ pub fn fingerprint_document(xml: &str) -> StructuralFingerprint {
         .map(|fragment| mask_t_text(fragment))
         .collect();
     let spans = crate::docx_patch::scan_paragraphs(xml);
-    let depths = FieldDepthMap::scan(xml);
+    // #4833 — a plain body has no source markers and no paragraph properties;
+    // building the per-paragraph fingerprints without parsing every paragraph
+    // keeps both the before and after preservation passes linear in the part.
+    let has_source_markers = [
+        "bookmarkStart",
+        "bookmarkEnd",
+        "commentRangeStart",
+        "commentRangeEnd",
+        "commentReference",
+        "footnoteReference",
+        "endnoteReference",
+        "fldChar",
+        "RangeStart",
+        "RangeEnd",
+        "drawing",
+        "pict",
+        "<w:object",
+        "<w:ins",
+        "<w:del",
+        "<w:moveFrom",
+        "<w:moveTo",
+    ]
+    .iter()
+    .any(|name| xml.contains(name));
+    let has_paragraph_properties = xml.contains("pPr");
     let mut paragraph_anchors = Vec::with_capacity(spans.len());
     let mut paragraph_properties = Vec::with_capacity(spans.len());
-    for (index, span) in spans.iter().enumerate() {
-        let source = parse_source_paragraph_with_depth(
-            xml,
-            span.start,
-            span.end,
-            depths.depth_before(span.start),
-        );
-        paragraph_anchors.push(
-            source
-                .markers
-                .iter()
-                .map(|marker| AnchorMark {
-                    name: marker.name.clone(),
-                    tag: marker.tag.clone(),
-                    offset: marker.offset,
-                })
-                .collect(),
-        );
-        let own = crate::docx_patch::own_content(xml, &spans, index);
-        paragraph_properties.push(outer_elements(&own, &["pPr"]));
+    if !has_source_markers && !has_paragraph_properties {
+        paragraph_anchors.resize_with(spans.len(), Vec::new);
+        paragraph_properties.resize_with(spans.len(), Vec::new);
+    } else {
+        let depths = FieldDepthMap::scan(xml);
+        for (index, span) in spans.iter().enumerate() {
+            if has_source_markers {
+                let source = parse_source_paragraph_with_depth(
+                    xml,
+                    span.start,
+                    span.end,
+                    depths.depth_before(span.start),
+                );
+                paragraph_anchors.push(
+                    source
+                        .markers
+                        .iter()
+                        .map(|marker| AnchorMark {
+                            name: marker.name.clone(),
+                            tag: marker.tag.clone(),
+                            offset: marker.offset,
+                        })
+                        .collect(),
+                );
+            } else {
+                paragraph_anchors.push(Vec::new());
+            }
+            if has_paragraph_properties {
+                let own = crate::docx_patch::own_content(xml, &spans, index);
+                paragraph_properties.push(outer_elements(&own, &["pPr"]));
+            } else {
+                paragraph_properties.push(Vec::new());
+            }
+        }
     }
     let (field_structures, field_structure_error) =
         match field_structures_in_part(xml, crate::docx_patch::DOCUMENT_PART) {

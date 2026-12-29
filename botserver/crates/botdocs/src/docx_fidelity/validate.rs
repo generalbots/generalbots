@@ -147,6 +147,13 @@ pub fn validate_document_preservation(before_xml: &str, after_xml: &str) -> Resu
     let before_depths = FieldDepthMap::scan(before_xml);
     let after_depths = FieldDepthMap::scan(after_xml);
     for (index, (old_span, new_span)) in before_spans.iter().zip(after_spans.iter()).enumerate() {
+        // #4833 — an untouched paragraph is byte-identical; skip parsing it
+        // twice just to prove its markers and text did not move.
+        if before_xml[old_span.start..old_span.end]
+            == after_xml[new_span.start..new_span.end]
+        {
+            continue;
+        }
         let old = parse_source_paragraph_with_depth(
             before_xml,
             old_span.start,
@@ -219,6 +226,35 @@ pub fn validate_text_edit_allowed(
     new_text: &str,
 ) -> Result<(), String> {
     let source = parse_source_paragraph(xml, span_start, span_end);
+    validate_text_edit_against_source(xml, &source, old_text, new_text)
+}
+
+/// #4833 — same check with the paragraph's complex-field depth already
+/// precomputed for the shared document XML, so a large paragraph batch never
+/// rescans the whole part per paragraph.
+pub fn validate_text_edit_allowed_with_depth(
+    xml: &str,
+    span_start: usize,
+    span_end: usize,
+    old_text: &str,
+    new_text: &str,
+    complex_field_depth: usize,
+) -> Result<(), String> {
+    let source = parse_source_paragraph_with_depth(
+        xml,
+        span_start,
+        span_end,
+        complex_field_depth,
+    );
+    validate_text_edit_against_source(xml, &source, old_text, new_text)
+}
+
+fn validate_text_edit_against_source(
+    xml: &str,
+    source: &crate::docx_fidelity::SourceParagraph,
+    old_text: &str,
+    new_text: &str,
+) -> Result<(), String> {
     let _ = old_text;
     if new_text == source.display_text {
         validate_review_pairing(xml)?;

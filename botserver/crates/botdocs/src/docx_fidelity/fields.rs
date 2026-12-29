@@ -264,6 +264,15 @@ fn append_result_to_open_fields(stack: &mut [FieldBuilder], text: &str) {
 /// Parses every complex field (`fldChar` begin/separate/end) and simple field
 /// (`fldSimple`) of one story part. The instructions stay opaque text.
 pub fn snapshot_fields(xml: &str, part: &str) -> Result<Vec<FieldSnapshot>, String> {
+    // #4833 — ordinary documents carry no field markup at all; avoid a full
+    // tag scan for every preservation pass on a long virtualized document.
+    if !xml.contains("w:fldChar")
+        && !xml.contains("w:fldSimple")
+        && !xml.contains("w:instrText")
+        && !xml.contains("w:delInstrText")
+    {
+        return Ok(Vec::new());
+    }
     let spans = crate::docx_patch::scan_paragraphs(xml);
     let mut snapshots: Vec<FieldSnapshot> = Vec::new();
     let mut stack: Vec<FieldBuilder> = Vec::new();

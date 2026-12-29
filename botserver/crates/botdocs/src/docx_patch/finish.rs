@@ -41,20 +41,26 @@ pub(super) fn finish_patch(
     // structural snapshot moved, refuse the whole package untouched.
     // Replay the explicit operation against the original part. Exact equality
     // covers every byte outside the single approved span, including anchors.
+    //
+    // #4833 — the normal paragraph patch already ran
+    // `validate_document_preservation` inside `patch_document_xml_core`; this
+    // closure only adds the replay checks for explicit body edits (`edit`).
+    // Skipping a second identical whole-document pass keeps one autosave from
+    // rescanning every paragraph three times.
     let validate = |before: &str, after: &str| -> Result<(), String> {
-        if let Some((model, html)) = edit {
-            let expected = super::body::stage(before, model, html)
-                .map_err(|reason| format!("DOCX body edit refused ({reason:?})"))?;
-            if expected != after {
-                return Err("DOCX body edit differs from verified splice".into());
-            }
-            for part in [before, after] {
-                crate::docx_fidelity::validate_review_pairing(part)?;
-                crate::docx_fidelity::fields::validate_field_structure(part, DOCUMENT_PART)?;
-            }
+        let Some((model, html)) = edit else {
             return Ok(());
+        };
+        let expected = super::body::stage(before, model, html)
+            .map_err(|reason| format!("DOCX body edit refused ({reason:?})"))?;
+        if expected != after {
+            return Err("DOCX body edit differs from verified splice".into());
         }
-        crate::docx_fidelity::validate_document_preservation(before, after)
+        for part in [before, after] {
+            crate::docx_fidelity::validate_review_pairing(part)?;
+            crate::docx_fidelity::fields::validate_field_structure(part, DOCUMENT_PART)?;
+        }
+        Ok(())
     };
     if let Err(detail) = validate(&xml, &patched) {
         log::warn!("docs: refusing DOCX patch that would violate preservation: {detail}");

@@ -361,3 +361,22 @@ pub fn comment_threads(
 pub fn validate_comment_threads(parts: &BTreeMap<String, Vec<u8>>) -> Result<(), String> {
     comment_threads(parts).map(|_| ())
 }
+
+/// #4833 — fast negative guards for the preservation passes on plain bodies.
+pub(super) fn has_review_pairing_markup(xml: &str) -> bool {
+    [
+        "bookmarkStart",
+        "bookmarkEnd",
+        "commentRangeStart",
+        "commentRangeEnd",
+        "commentReference",
+        "RangeStart",
+        "RangeEnd",
+    ]
+    .iter()
+    .any(|name| xml.contains(name))
+}
+
+pub(super) fn has_comment_range_markup(xml: &str) -> bool {
+    xml.contains("commentRangeStart") || xml.contains("commentRangeEnd")
+}

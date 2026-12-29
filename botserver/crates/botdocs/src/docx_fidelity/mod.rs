@@ -66,6 +66,7 @@ pub use story_map::{
 };
 pub use validate::{
     validate_document_preservation, validate_review_pairing, validate_text_edit_allowed,
+    validate_text_edit_allowed_with_depth,
 };
 
 #[cfg(test)]
