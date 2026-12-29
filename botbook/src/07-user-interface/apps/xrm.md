@@ -20,3 +20,14 @@ In **Historical proposals & contracts** in XRM, Workspace or Research,
 enter the customer name or a few words from a proposal and choose **Search
 archive**. Results show the saved summary, Drive path and XRM deal ID.
 This local lookup does not send inventory data to web search or an AI model.
+
+## Customer activity across sellers
+
+Open the customer account in the selling branch to review its commercial
+activity. The timeline shows the offer revision and source when available.
+Changing sellers clears the previous activity. Check the seller and customer
+again before retrying an event.
+
+If the timeline is unavailable, ask the branch administrator to verify the
+account’s commercial link. Editing the account’s custom fields cannot change
+which customer’s activity appears.

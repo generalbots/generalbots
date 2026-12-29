@@ -217,6 +217,7 @@ xrm-provider-count-quote = Devis
 xrm-provider-count-invoice = Factures payées
 xrm-provider-count-renewal = Renouvellements
 xrm-provider-count-refund = Remboursements
+xrm-provider-offer-revision = Version de l’offre
 xrm-provider-owner-label = Responsable
 xrm-provider-unassigned = Non attribué
 xrm-provider-review-title = À vérifier

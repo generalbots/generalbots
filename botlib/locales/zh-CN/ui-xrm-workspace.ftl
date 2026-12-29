@@ -211,6 +211,7 @@ xrm-provider-count-quote = 报价
 xrm-provider-count-invoice = 已付款发票
 xrm-provider-count-renewal = 续订
 xrm-provider-count-refund = 退款
+xrm-provider-offer-revision = 报价版本
 xrm-provider-owner-label = 负责人
 xrm-provider-unassigned = 未分配
 xrm-provider-review-title = 需要审核

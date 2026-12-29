@@ -73,7 +73,7 @@ const requiredKeys = [
   "xrm-provider-access-denied", "xrm-provider-load-error", "xrm-provider-empty",
   "xrm-provider-counts-label", "xrm-provider-count-total", "xrm-provider-count-signup",
   "xrm-provider-count-quote", "xrm-provider-count-invoice", "xrm-provider-count-renewal",
-  "xrm-provider-count-refund", "xrm-provider-owner-label", "xrm-provider-unassigned",
+  "xrm-provider-count-refund", "xrm-provider-offer-revision", "xrm-provider-owner-label", "xrm-provider-unassigned",
   "xrm-provider-review-title", "xrm-provider-retry", "xrm-provider-retry-reason-label",
   "xrm-provider-retry-reason-required", "xrm-provider-retry-sent", "xrm-provider-retry-failed",
   "xrm-provider-audit-reason-placeholder", "xrm-provider-open-quote", "xrm-provider-open-invoice",
@@ -92,4 +92,38 @@ locales.forEach((locale) => {
   });
 });
 checks.push("all ten locale catalogs contain new timeline keys");
+
+
+// Exercise the real renderer with the server's Suite URL contract.
+function node(tag) {
+  return {
+    tag, childNodes: [],
+    appendChild(child) { this.childNodes.push(child); }
+  };
+}
+const browser = { GBProviderWorkspace: model, __xrmProviderPanelScript: true };
+require("vm").runInNewContext(timeline, {
+  window: browser, document: { addEventListener() {}, createElement: node }, URLSearchParams
+});
+function render(links) {
+  const list = node("ol");
+  browser.GBXrmTimelineUi.renderEntries(list, [{
+    kind: "payment_settled", offer_revision: "<r7>", source: "checkout", links
+  }], "", "", "seller-a");
+  return list.childNodes[0].childNodes;
+}
+const billing = "/suite/billing/billing.html?org=a&organization_id=seller-a";
+const service = "/suite/xrm/xrm.html?org=a&organization_id=seller-a&branch=3";
+const allowed = render({quote: billing + "&quote=1", invoice: billing + "&invoice=2", service});
+check("revision and source render as text", allowed.some(n => n.textContent === "Offer revision: <r7>") &&
+  allowed.some(n => n.textContent === "Source: checkout"));
+assert.deepStrictEqual(allowed.find(n => n.tag === "div").childNodes.map(n => n.href),
+  [billing + "&quote=1", billing + "&invoice=2", service]);
+checks.push("three seller-scoped Suite targets");
+for (const quote of [null, "/\\example.invalid", billing + "&invoice=2",
+  billing.replace("seller-a", "seller-b") + "&quote=1", billing + "&quote=1&organization_id=seller-b"]) {
+  check("omit invalid or mismatched link", !render({quote}).some(n => n.tag === "div"));
+}
+check("account scope comes from the server", timeline.includes('"/saas-activity"') &&
+  !timeline.includes("fields.provider_org_id") && !timeline.includes("fields.customer_org_id"));
 console.log("PASS " + checks.length + " checks");

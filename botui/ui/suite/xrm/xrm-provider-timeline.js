@@ -71,9 +71,15 @@
             versions.get(panel) === version;
     }
 
-    function safeLink(entry, key, labelKey, fallback) {
+    function safeLink(entry, key, labelKey, fallback, provider) {
         var href = entry[key];
         if (typeof href !== "string" || href.charAt(0) !== "/" || href.indexOf("//") === 0) return null;
+        var path = key === "serviceUrl" ? "/suite/xrm/xrm.html" : "/suite/billing/billing.html";
+        if (!provider || !href.startsWith(path + "?")) return null;
+        var params = new URLSearchParams(href.slice(path.length + 1));
+        var target = key === "serviceUrl" ? "branch" : key.slice(0, -3);
+        if (params.size !== 3 || !params.has("org") || params.get("organization_id") !== provider ||
+            !params.get(target)) return null;
         var link = element("a", "btn-secondary", t(labelKey, fallback));
         link.href = href;
         link.rel = "noopener";
@@ -90,7 +96,7 @@
         return time;
     }
 
-    function renderEvent(raw) {
+    function renderEvent(raw, provider) {
         var entry = window.GBProviderWorkspace.timelineModel(raw);
         var item = element("li", "saas-activity-item");
         item.appendChild(element("strong", "saas-activity-kind", eventLabel(entry.kind)));
@@ -99,6 +105,10 @@
         }
         if (entry.customerName) item.appendChild(element("span", "saas-activity-customer", entry.customerName));
         if (entry.occurredAt) item.appendChild(timeNode(entry.occurredAt));
+        if (entry.offerRevision) item.appendChild(element("span", "saas-activity-offer",
+            t("xrm-provider-offer-revision", "Offer revision") + ": " + entry.offerRevision));
+        if (entry.source) item.appendChild(element("span", "saas-activity-source",
+            t("xrm-source", "Source") + ": " + entry.source));
         if (entry.amount !== null) {
             item.appendChild(element("span", "saas-activity-amount", entry.amount + (entry.currency ? " " + entry.currency : "")));
         }
@@ -106,28 +116,28 @@
         item.appendChild(element("span", "saas-activity-owner", t("xrm-provider-owner-label", "Owner") + ": " + ownerText));
         var links = element("div", "saas-activity-links");
         [
-            safeLink(entry, "quoteUrl", "xrm-provider-open-quote", "Open quote"),
-            safeLink(entry, "invoiceUrl", "xrm-provider-open-invoice", "Open invoice"),
-            safeLink(entry, "serviceUrl", "xrm-provider-view-service", "View service")
+            safeLink(entry, "quoteUrl", "xrm-provider-open-quote", "Open quote", provider),
+            safeLink(entry, "invoiceUrl", "xrm-provider-open-invoice", "Open invoice", provider),
+            safeLink(entry, "serviceUrl", "xrm-provider-view-service", "View service", provider)
         ].filter(Boolean).forEach(function (link) { links.appendChild(link); });
         if (links.childNodes.length) item.appendChild(links);
         return item;
     }
 
-    function renderEntries(list, entries, emptyKey, emptyFallback) {
+    function renderEntries(list, entries, emptyKey, emptyFallback, provider) {
         clear(list);
         if (!entries.length) {
             list.appendChild(element("li", "saas-activity-empty", t(emptyKey, emptyFallback)));
             return;
         }
-        entries.forEach(function (raw) { list.appendChild(renderEvent(raw)); });
+        entries.forEach(function (raw) { list.appendChild(renderEvent(raw, provider)); });
     }
 
     function renderTimeline(section, data) {
         var frag = document.createDocumentFragment();
         frag.appendChild(element("h4", "lead-detail-subtitle", t("xrm-provider-timeline-title", "Customer timeline")));
         var list = element("ol", "saas-activity-list");
-        renderEntries(list, Array.isArray(data.timeline) ? data.timeline : [], "xrm-provider-empty", "No commercial events recorded yet.");
+        renderEntries(list, Array.isArray(data.timeline) ? data.timeline : [], "xrm-provider-empty", "No commercial events recorded yet.", data.selected_provider.provider_org_id);
         frag.appendChild(list);
         if (data.incomplete_sync) {
             frag.appendChild(element("p", "saas-activity-status is-error", t("xrm-provider-incomplete", "Synchronization is incomplete. Review the items below.")));
@@ -136,24 +146,21 @@
             var retry = element("button", "btn-secondary saas-activity-retry", t("xrm-provider-retry", "Retry sync"));
             retry.type = "button";
             retry.dataset.action = "provider-sync-retry";
+            retry.dataset.provider = data.selected_provider.provider_org_id;
+            retry.dataset.customer = data.selected_customer_org_id;
             frag.appendChild(retry);
+            var status = element("p", "saas-activity-status");
+            status.setAttribute("role", "status");
+            status.setAttribute("aria-live", "polite");
+            frag.appendChild(status);
         }
         section.replaceChildren(frag);
     }
 
-    function mount(panel, accountId, custom) {
-        var fields = custom && typeof custom === "object" ? custom : {};
-        if (fields.commercial_owner !== "provider" || !fields.provider_org_id || !fields.customer_org_id) return;
-        var providerId = String(fields.provider_org_id);
-        var customerId = String(fields.customer_org_id);
-        var uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-        if (!uuid.test(providerId) || !uuid.test(customerId)) return;
-        var version = (versions.get(panel) || 0) + 1;
-        versions.set(panel, version);
+    function mount(panel, accountId, fields, version) {
+        if (!fields || fields.commercial_owner !== "provider") return;
         var body = panel.querySelector(".record-detail-body");
         if (!body) return;
-        var old = body.querySelector(".saas-activity");
-        if (old) old.remove();
         var section = element("section", "saas-activity");
         section.setAttribute("aria-live", "polite");
         section.setAttribute("aria-busy", "true");
@@ -161,8 +168,7 @@
         section.appendChild(element("p", "saas-activity-status", t("xrm-provider-loading", "Loading customer timeline…")));
         var activity = body.querySelector(".record-timeline");
         body.insertBefore(section, activity || null);
-        var url = "/api/xrm/provider-timeline?provider=" + encodeURIComponent(providerId) +
-            "&customer=" + encodeURIComponent(customerId);
+        var url = "/api/xrm/accounts/" + encodeURIComponent(accountId) + "/saas-activity";
         request(url, { headers: headers(false) }).then(function (response) {
             if (response.status === 401 || response.status === 403) return { accessDenied: response.status };
             if (!response.ok) throw new Error("HTTP " + response.status);
@@ -178,6 +184,9 @@
                         ? t("xrm-provider-signin", "Sign in to view the selling-organization timeline.")
                         : t("xrm-provider-access-denied", "You do not have access to this selling-organization timeline.")));
                 return;
+            }
+            if (!data.selected_provider || !data.selected_provider.provider_org_id || !data.selected_customer_org_id) {
+                throw new Error("Missing account relationship");
             }
             renderTimeline(section, data);
         }).catch(function (error) {
@@ -202,11 +211,15 @@
             if (detail.entity !== "account" || !detail.panel) return;
             var panel = detail.panel;
             var accountId = String(detail.id || "");
+            var version = (versions.get(panel) || 0) + 1;
+            versions.set(panel, version);
+            var previous = panel.querySelector(".record-detail-body .saas-activity");
+            if (previous) previous.remove();
             request("/api/xrm/accounts/" + encodeURIComponent(accountId), { headers: headers(false) })
                 .then(function (response) { return response.ok ? response.json() : null; })
                 .then(function (account) {
-                    if (!account || !active(panel, versions.get(panel), accountId)) return;
-                    mount(panel, accountId, account.custom_fields);
+                    if (!account || !active(panel, version, accountId)) return;
+                    mount(panel, accountId, account.custom_fields, version);
                 })
                 .catch(function (error) { if (window.gbLogError) window.gbLogError(error, "xrm:provider-account"); });
         });
@@ -219,34 +232,46 @@
             if (!section || !panel || !custom) return;
             var accountId = panel.dataset.id;
             var version = versions.get(panel);
-            var fieldsRequest = request("/api/xrm/accounts/" + encodeURIComponent(accountId), { headers: headers(false) });
-            var reasonRequest = window.GBModal && typeof window.GBModal.prompt === "function"
-                ? window.GBModal.prompt(t("xrm-activity-placeholder", "What happened?"), "")
-                : Promise.resolve("");
-            Promise.all([fieldsRequest, reasonRequest]).then(function (values) {
-                var response = values[0];
-                var reason = String(values[1] || "").trim();
-                if (!response.ok || reason.length < 4 || !active(panel, version, accountId)) return null;
-                return response.json().then(function (account) {
-                    var fields = account && account.custom_fields || {};
-                    return request("/api/xrm/provider-timeline/retry", {
-                        method: "POST",
-                        headers: headers(true),
-                        body: JSON.stringify({
-                            provider_org_id: fields.provider_org_id || "",
-                            customer_org_id: fields.customer_org_id || "",
-                            reason: reason
-                        })
-                    });
+            var status = section.querySelector('[role="status"]');
+            if (button.disabled || !status || !button.dataset.provider || !button.dataset.customer) return;
+            button.disabled = true;
+            status.textContent = "";
+            Promise.resolve().then(function () {
+                return window.GBModal.prompt(t("xrm-provider-retry-reason-label", "Audit reason"), "");
+            }).then(function (value) {
+                if (value == null || !button.isConnected || !active(panel, version, accountId)) return null;
+                var reason = String(value).trim();
+                if (reason.length < 4 || Array.from(reason).length < 4) {
+                    status.textContent = t("xrm-provider-retry-reason-required", "Enter a reason of at least 4 characters.");
+                    return null;
+                }
+                return request("/api/xrm/provider-timeline/retry", {
+                    method: "POST",
+                    headers: headers(true),
+                    body: JSON.stringify({
+                        provider_org_id: button.dataset.provider,
+                        customer_org_id: button.dataset.customer,
+                        reason: reason
+                    })
                 });
             }).then(function (response) {
-                if (!response || !response.ok || !active(panel, version, accountId)) return;
+                if (!response || !button.isConnected || !active(panel, version, accountId)) return;
+                if (response.status === 401 || response.status === 403) {
+                    clear(section);
+                    section.appendChild(status);
+                    status.textContent = response.status === 401
+                        ? t("xrm-provider-signin", "Sign in to view the selling-organization timeline.")
+                        : t("xrm-provider-access-denied", "You do not have access to this selling-organization timeline.");
+                    return;
+                }
+                if (!response.ok) throw new Error("HTTP " + response.status);
                 document.dispatchEvent(new CustomEvent("xrm:record-opened", {
                     detail: { entity: "account", id: accountId, panel: panel }
                 }));
             }).catch(function (error) {
+                status.textContent = t("xrm-provider-retry-failed", "Retry could not be queued. Try again.");
                 if (window.gbLogError) window.gbLogError(error, "xrm:provider-retry");
-            });
+            }).finally(function () { button.disabled = false; });
         });
     }
 

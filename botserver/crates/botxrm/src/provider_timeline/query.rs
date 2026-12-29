@@ -3,8 +3,7 @@
 
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
-use diesel::OptionalExtension;
-use diesel::sql_types::{Double, Jsonb, Nullable, Text, Timestamptz, Uuid as DieselUuid};
+use diesel::sql_types::{Double, Nullable, Text, Timestamptz, Uuid as DieselUuid};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -91,8 +90,10 @@ struct CustomerRow {
 
 #[derive(QueryableByName)]
 struct AccountProviderRow {
-    #[diesel(sql_type = Nullable<Jsonb>)]
-    custom_fields: Option<Value>,
+    #[diesel(sql_type = DieselUuid)]
+    provider_org_id: Uuid,
+    #[diesel(sql_type = DieselUuid)]
+    customer_org_id: Uuid,
 }
 
 fn load_events(
@@ -361,37 +362,30 @@ pub fn build_response(
     }))
 }
 
-/// Resolves the seller/customer ids stored on a provider-owned XRM account.
+/// Resolve the projected relationship independently of editable account fields.
 pub fn account_provider_context(
     conn: &mut PgConnection,
     branch_id: Uuid,
     account_id: Uuid,
 ) -> Result<Option<(Uuid, Uuid)>, ProviderTimelineError> {
-    let row = diesel::sql_query(
-        "SELECT custom_fields FROM xrm_accounts \
-          WHERE id = $1 AND branch_id = $2 LIMIT 1",
+    let rows = diesel::sql_query(
+        "SELECT DISTINCT l.provider_org_id, l.customer_org_id \
+           FROM xrm_accounts a \
+           JOIN provider_commercial_links l ON l.entity_id = a.id \
+            AND l.provider_branch_id = a.branch_id AND l.link_kind = 'account' \
+            AND l.relationship_key = 'customer:' || l.customer_org_id::text \
+          WHERE a.id = $1 AND a.branch_id = $2 LIMIT 2",
     )
     .bind::<DieselUuid, _>(account_id)
     .bind::<DieselUuid, _>(branch_id)
-    .get_result::<AccountProviderRow>(conn)
-    .optional()
+    .load::<AccountProviderRow>(conn)
     .map_err(|error| {
         log::warn!("XRM provider account context lookup failed: {error}");
         ProviderTimelineError::database()
     })?;
-    let Some(fields) = row.and_then(|value| value.custom_fields) else {
-        return Ok(None);
-    };
-    if fields.get("commercial_owner").and_then(Value::as_str) != Some("provider") {
-        return Ok(None);
-    }
-    let provider = fields
-        .get("provider_org_id")
-        .and_then(Value::as_str)
-        .and_then(|value| Uuid::parse_str(value.trim()).ok());
-    let customer = fields
-        .get("customer_org_id")
-        .and_then(Value::as_str)
-        .and_then(|value| Uuid::parse_str(value.trim()).ok());
-    Ok(provider.zip(customer))
+    // Never pick an arbitrary seller when the relationship is ambiguous.
+    Ok(match rows.as_slice() {
+        [link] => Some((link.provider_org_id, link.customer_org_id)),
+        _ => None,
+    })
 }

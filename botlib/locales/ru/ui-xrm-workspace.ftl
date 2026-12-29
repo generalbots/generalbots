@@ -217,6 +217,7 @@ xrm-provider-count-quote = Коммерческие предложения
 xrm-provider-count-invoice = Оплаченные счета
 xrm-provider-count-renewal = Продления
 xrm-provider-count-refund = Возвраты
+xrm-provider-offer-revision = Версия предложения
 xrm-provider-owner-label = Ответственный
 xrm-provider-unassigned = Не назначен
 xrm-provider-review-title = Требует проверки

@@ -211,6 +211,7 @@ xrm-provider-count-quote = 견적
 xrm-provider-count-invoice = 결제된 청구서
 xrm-provider-count-renewal = 갱신
 xrm-provider-count-refund = 환불
+xrm-provider-offer-revision = 제안 버전
 xrm-provider-owner-label = 담당자
 xrm-provider-unassigned = 미지정
 xrm-provider-review-title = 검토 필요
