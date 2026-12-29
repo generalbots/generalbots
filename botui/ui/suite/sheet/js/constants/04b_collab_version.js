@@ -174,6 +174,23 @@
     return "/api/sheet/" + encodeURIComponent(docId) + "/ops?since=" + since;
   }
 
+  /**
+   * Re-reads the visible range after inverse writes or a remote undo ack.
+   * Clears cached range state and invalidates any in-flight read issued
+   * before this point so its stale reply cannot repaint dependent cells.
+   */
+  function forceRangeRefresh(grid) {
+    if (!grid) return;
+    if (typeof grid.requestSeq === "number") grid.requestSeq += 1;
+    grid.rangeInFlight = null;
+    grid.failedRange = null;
+    grid.pendingRange = null;
+    grid.lastSuccessRange = null;
+    grid.lastRenderedRange = null;
+    if (typeof grid.hideRangeFailure === "function") grid.hideRangeFailure();
+    if (typeof grid.requestRange === "function") grid.requestRange(null, { force: true });
+  }
+
   /** Reconciles from the op log after a reconnect: missing ops applied once. */
   function reconcile(docId, gridFn) {
     if (!docId || docId === "current") return Promise.resolve({ ok: false });
@@ -324,6 +341,7 @@
     markApplied: markApplied,
     seenSeq: seenSeq,
     applyRemote: applyRemote,
+    forceRangeRefresh: forceRangeRefresh,
     refresh: refresh,
     reconcile: reconcile,
     showConflict: showConflict,
