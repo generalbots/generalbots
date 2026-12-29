@@ -63,6 +63,7 @@ impl CloudOfferStore {
         let record = OfferDraftRecord {
             offer_id,
             seller_branch_id,
+            draft_version: Uuid::new_v4(),
             draft,
             source,
             current_revision: 0,
@@ -116,6 +117,7 @@ impl CloudOfferStore {
             self.by_seller_code.remove(&old_key);
             self.by_seller_code.insert(new_key, offer_id);
         }
+        record.draft_version = Uuid::new_v4();
         record.draft = draft;
         record.source = source;
         record.has_unpublished_changes = true;

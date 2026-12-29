@@ -167,6 +167,11 @@ fn concurrent_publish_one_revision_wins_and_other_conflicts() {
     source.unit_price = dec("4.99");
     store.update_draft(seller, id, 1, draft, source, now()).expect("window 1 edit");
 
+    let edited = store.record(id).expect("edited draft");
+    assert_ne!(edited.draft_version, record.draft_version);
+    assert_eq!(edited.current_revision, record.current_revision);
+    assert_eq!(store.resolve(&request(seller, "usd")).map(|r| r.unit_amount_minor), Ok(399));
+
     let first = store.publish(seller, id, 1, now());
     assert!(first.is_ok());
     let second = store.publish(seller, id, 1, now());

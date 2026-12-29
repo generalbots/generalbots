@@ -1,25 +1,14 @@
 /* #4226 — Products Sell in Cloud offer draft, preview, publish and retire. */
 (function () {
     "use strict";
-
     const helpers = window.GBProductsWindow || {};
-    function detectFallbackRoot() {
-        const script = document.currentScript;
-        if (script && script.closest) {
-            const host = script.closest(".window-element, .window-element-glass, .window");
-            if (host) return host;
-            const content = script.closest(".gb-window-content");
-            if (content) return content;
-        }
-        return document;
-    }
-    const root = (helpers.detectRoot && helpers.detectRoot()) || detectFallbackRoot();
+    const root = helpers.detectRoot?.() ||
+        document.currentScript?.closest?.(".window-element, .window-element-glass, .window") ||
+        document.currentScript?.closest?.(".gb-window-content") || document;
     if (root && typeof root.__gbProductsCloudDispose === "function") root.__gbProductsCloudDispose();
-
     let disposed = false;
     const rootListeners = [];
-    const state = { products: [], lists: [], items: [], offers: [], offerId: "", expected: 0, loaded: false, loading: false };
-
+    const state = { products: [], lists: [], items: [], offers: [], offerId: "", version: "", dirty: false, expected: 0, loaded: false, loading: false };
     function t(key, fallback, params) {
         let text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
         text = text || fallback;
@@ -36,8 +25,6 @@
         return true;
     }
     function byId(id) { return helpers.byId ? helpers.byId(root, id) : (root && root.querySelector ? root.querySelector('[id="' + id + '"]') : document.getElementById(id)); }
-    function query(selector) { return root && root.querySelector ? root.querySelector(selector) : document.querySelector(selector); }
-    function queryAll(selector) { return root && root.querySelectorAll ? Array.prototype.slice.call(root.querySelectorAll(selector)) : Array.prototype.slice.call(document.querySelectorAll(selector)); }
     function listen(target, type, handler) {
         if (!target || typeof target.addEventListener !== "function") return;
         target.addEventListener(type, handler);
@@ -84,8 +71,15 @@
         if (text) { try { data = JSON.parse(text); } catch (_) { data = { message: text }; } }
         return { ok: res.ok, status: res.status, data: data };
     }
+    function sourceConflict() {
+        return t("products-cloud-source-conflict", "The draft or price list changed. Reload the offer, save and preview it again.");
+    }
     function messageOf(result) {
         const data = result && result.data || {};
+        if (data.code === "offer_conflict") {
+            if (data.expected_revision === data.current_revision) return sourceConflict();
+            return t("products-cloud-conflict", "Offer changed elsewhere (expected revision {expected}, current {current}). Reload and review the current revision.", { expected: data.expected_revision, current: data.current_revision });
+        }
         return String(data.message || data.error || data.detail || ("HTTP " + (result && result.status)));
     }
     function splitValues(raw) {
@@ -207,6 +201,7 @@
             form.querySelectorAll('[aria-invalid]').forEach(field => field.removeAttribute("aria-invalid"));
         }
         state.offerId = "";
+        state.version = ""; state.dirty = false;
         state.expected = 0;
         const hiddenId = byId("cloud-offer-id"); if (hiddenId) hiddenId.value = "";
         const hiddenRev = byId("cloud-expected-revision"); if (hiddenRev) hiddenRev.value = "";
@@ -222,7 +217,7 @@
         return {
             offer_code: String((byId("cloud-offer-code") || {}).value || "").trim(),
             public_name: String((byId("cloud-public-name") || {}).value || "").trim(),
-            public_benefits: splitValues((byId("cloud-public-benefits") || {}).value),
+            public_benefits: byId("cloud-public-benefits").value.split("\n").map(line => line.trim()).filter(Boolean),
             sku: String((byId("cloud-sku") || {}).value || "").trim(),
             product_id: String((byId("cloud-product-id") || {}).value || ""),
             price_list_id: String((byId("cloud-price-list-id") || {}).value || ""),
@@ -253,22 +248,23 @@
             return;
         }
         if (!form.reportValidity()) return;
+        const saved = JSON.stringify(draft);
         if (state.offerId) {
             draft.offer_id = state.offerId;
             draft.expected_revision = state.expected;
+            draft.draft_version = state.version;
         }
         const result = await api("/api/products/cloud-offers", { method: "POST", body: draft });
         if (!result.ok) {
-            if (result.data && result.data.code === "offer_conflict") {
-                status(t("products-cloud-conflict", "Offer changed elsewhere (expected revision {expected}, current {current}). Reload and review the current revision.", { expected: result.data.expected_revision, current: result.data.current_revision }));
-            } else {
-                status(messageOf(result));
-            }
+            status(messageOf(result));
             await loadOffers();
             return;
         }
+        if (!isLive() || state.offerId !== (draft.offer_id || "")) return;
         state.offerId = result.data.offer_id || state.offerId;
         state.expected = Number(result.data.current_revision || 0);
+        state.version = result.data.draft_version; state.dirty = saved !== JSON.stringify(collectDraft());
+        byId("products-cloud-preview").textContent = "";
         const hiddenId = byId("cloud-offer-id"); if (hiddenId) hiddenId.value = state.offerId;
         const hiddenRev = byId("cloud-expected-revision"); if (hiddenRev) hiddenRev.value = String(state.expected);
         syncButtons();
@@ -282,6 +278,7 @@
         box.innerHTML = '<output>' +
             '<strong>' + esc(t("products-cloud-preview-title", "Offer preview")) + '</strong>' +
             '<div>' + esc(data.offer_code) + ' · ' + esc(data.public_name) + '</div>' +
+            '<ul>' + (data.public_benefits || []).map(value => '<li>' + esc(value) + '</li>').join("") + '</ul>' +
             '<div>' + esc(t("products-cloud-final-price", "Final price (minor units)")) + ': ' + esc(data.final_unit_amount_minor) + ' ' + esc(data.currency) + '</div>' +
             '<div>' + esc(t("products-cloud-tax-basis", "Tax basis")) + ': ' + esc(data.tax_basis) + ' · ' + esc(t("products-cloud-next-revision", "Next revision")) + ': ' + esc(data.next_revision) + '</div>' +
             '<div>' + esc(t("products-cloud-selling-branch", "Selling branch")) + ': ' + esc(data.selling_branch_id) + ' · ' + esc(t("products-cloud-customer-group", "Affected customer group")) + ': ' + esc(data.affected_customer_group || t("products-cloud-public", "Public")) + '</div>' +
@@ -289,32 +286,29 @@
             '<div>' + esc(t("products-cloud-overlaps", "Overlapping rules")) + ': ' + esc(overlaps.length ? overlaps.map(function (o) { return o.offer_code + " / " + o.other_offer_code + " (" + o.reason + ")"; }).join("; ") : t("products-cloud-no-overlaps", "None")) + '</div>' +
         '</output>';
     }
-    async function previewOffer(offerId) {
-        if (!offerId) { status(t("products-cloud-save-first", "Save the draft before previewing.")); return; }
-        const result = await api("/api/products/cloud-offers/preview", { method: "POST", body: { offer_id: offerId } });
+    async function previewOffer(offerId, expected = state.expected, version = state.version) {
+        if (!offerId || (offerId === state.offerId && state.dirty)) { status(t("products-cloud-save-first", "Save the draft before previewing.")); return; }
+        const result = await api("/api/products/cloud-offers/preview", { method: "POST", body: { offer_id: offerId, expected_revision: Number(expected), draft_version: version } });
         if (!result.ok) { status(messageOf(result)); return; }
+        if (!isLive() || (offerId === state.offerId && (state.dirty || version !== state.version))) return;
         renderPreview(result.data || {});
         reveal("products-cloud-preview");
         status(t("products-cloud-preview-ready", "Offer preview updated."));
     }
-    async function publishOffer(offerId, expected) {
-        if (!offerId) { status(t("products-cloud-save-first", "Save the draft before publishing.")); return; }
+    async function publishOffer(offerId, expected, version = state.version) {
+        if (!offerId || (offerId === state.offerId && state.dirty)) { status(t("products-cloud-save-first", "Save the draft before publishing.")); return; }
         const revision = Number.isFinite(Number(expected)) ? Number(expected) : state.expected;
-        const result = await api("/api/products/cloud-offers/publish", { method: "POST", body: { offer_id: offerId, expected_revision: revision } });
+        const result = await api("/api/products/cloud-offers/publish", { method: "POST", body: { offer_id: offerId, expected_revision: revision, draft_version: version } });
         if (!result.ok) {
-            if (result.data && result.data.code === "offer_conflict") {
-                status(t("products-cloud-conflict", "Offer changed elsewhere (expected revision {expected}, current {current}). Reload and review the current revision.", { expected: result.data.expected_revision, current: result.data.current_revision }));
-            } else {
-                status(messageOf(result));
-            }
+            status(messageOf(result));
             await loadOffers();
             return;
         }
-        if (offerId === state.offerId) {
-            state.expected = Number(result.data.revision || state.expected);
+        if (offerId === state.offerId && version === state.version) {
+            state.expected = result.data.revision.revision;
             const hidden = byId("cloud-expected-revision"); if (hidden) hidden.value = String(state.expected);
         }
-        status(t("products-cloud-published", "Published revision {revision}.", { revision: result.data.revision }));
+        status(t("products-cloud-published", "Published revision {revision}.", { revision: result.data.revision.revision }));
         await loadOffers();
     }
     async function retireOffer(offerId, expected) {
@@ -332,6 +326,8 @@
         await ensureLoaded();
         state.offerId = result.data.offer_id || offerId;
         state.expected = Number(result.data.current_revision || 0);
+        state.version = result.data.draft_version; state.dirty = false;
+        byId("products-cloud-preview").textContent = "";
         const set = function (id, value) { const node = byId(id); if (node) node.value = value == null ? "" : value; };
         const check = function (id, value) { const node = byId(id); if (node) node.checked = !!value; };
         set("cloud-offer-id", state.offerId);
@@ -364,15 +360,24 @@
     async function handleListAction(button) {
         const action = button.dataset.offerAction;
         const offerId = button.dataset.offerId;
+        const offer = state.offers.find(entry => entry.offer_id === offerId);
+        if (!offer) return;
+        if (action !== "edit" && offerId === state.offerId && offer.draft_version !== state.version) {
+            status(sourceConflict());
+            return;
+        }
         if (action === "edit") await editOffer(offerId);
-        else if (action === "preview") await previewOffer(offerId);
-        else if (action === "publish") await publishOffer(offerId, button.dataset.revision);
+        else if (action === "preview") await previewOffer(offerId, button.dataset.revision, offer.draft_version);
+        else if (action === "publish") await publishOffer(offerId, button.dataset.revision, offer.draft_version);
         else if (action === "retire") await retireOffer(offerId, button.dataset.revision);
     }
     function bind() {
         listen(root, "input", function (event) {
             const field = event.target;
-            if (field.closest?.("#products-cloud-offer-form") && field.value.trim()) field.removeAttribute("aria-invalid");
+            if (!field.closest?.("#products-cloud-offer-form")) return;
+            state.dirty = true;
+            byId("products-cloud-preview").textContent = "";
+            if (field.value.trim()) field.removeAttribute("aria-invalid");
         });
         listen(root, "click", function (event) {
             if (!isLive()) return;
