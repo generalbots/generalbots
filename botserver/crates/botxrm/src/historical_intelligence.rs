@@ -191,22 +191,13 @@ pub(super) fn normalize_kind(kind: &str) -> Option<String> {
 }
 
 pub(super) fn is_confidential(document: &HistoricalDocument) -> bool {
-    document
-        .confidentiality
-        .as_deref()
-        .map(|value| {
-            matches!(
-                value.trim().to_ascii_lowercase().as_str(),
-                "restricted"
-                    | "confidential"
-                    | "private"
-                    | "personal"
-                    | "secret"
-                    | "highly confidential"
-                    | "highly_confidential"
-            )
-        })
-        .unwrap_or(false)
+    let restricted = |value: &str| matches!(
+        value.trim().to_ascii_lowercase().as_str(),
+        "restricted" | "confidential" | "private" | "personal" | "secret"
+            | "highly confidential" | "highly_confidential"
+    );
+    document.confidentiality.as_deref().is_some_and(restricted)
+        || normalize_path(&document.path).split('/').any(restricted)
 }
 
 pub(super) fn clean_text(value: Option<&str>) -> Option<String> {

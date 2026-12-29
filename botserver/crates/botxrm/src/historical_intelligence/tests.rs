@@ -116,6 +116,17 @@ fn dry_run_reports_unmatched_duplicates_and_sensitive_files() {
 }
 
 #[test]
+fn restricted_folders_take_priority_over_layout_and_metadata() {
+    let paths = ["Clients/Acme/Confidential/payroll.pdf", "Clients/Acme/Proposals/PRIVATE/file.pdf"];
+    let inventory = request(ImportMode::DryRun, paths.iter()
+        .map(|path| doc(path, Some("internal"), None)).collect());
+    let report = plan(Uuid::nil(), &inventory);
+    assert_eq!(report.sensitive, paths);
+    assert!(report.unmatched.is_empty());
+    assert_eq!(report.planned, 0);
+}
+
+#[test]
 fn path_metadata_infers_contract_year_and_account() {
     assert_eq!(
         path_parts("Clients/Acme/Contracts/2022/master.pdf"),

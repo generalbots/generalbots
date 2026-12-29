@@ -55,6 +55,12 @@ pub(super) fn build_plans(
             report.duplicates.push(path);
             continue;
         }
+        // Classify restricted paths even when the folder layout is unrecognized.
+        // Shared XRM activities cannot reproduce a Drive document's ACL.
+        if restricted.contains(&path) {
+            report.sensitive.push(path);
+            continue;
+        }
         let Some((path_account, path_year, path_kind)) = path_parts(&path) else {
             report.unmatched.push(path);
             continue;
@@ -75,13 +81,6 @@ pub(super) fn build_plans(
             .year
             .filter(|value| valid_year(*value))
             .or(path_year);
-        let confidential = restricted.contains(&path);
-        if confidential {
-            report.sensitive.push(path.clone());
-            // Drive retains the original ACL. There is no equivalent
-            // document-level ACL on shared XRM activities.
-            continue;
-        }
         plans.push(Plan {
             document: document.clone(),
             key: path_key(branch_id, &path),
@@ -89,7 +88,7 @@ pub(super) fn build_plans(
             account,
             year,
             kind,
-            confidential,
+            confidential: false,
         });
         report.planned += 1;
     }

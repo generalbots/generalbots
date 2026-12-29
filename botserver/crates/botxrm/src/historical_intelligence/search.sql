@@ -12,7 +12,8 @@ JOIN xrm_attachments f ON f.opportunity_id = d.id AND f.branch_id = d.branch_id
 WHERE d.branch_id = $1 AND d.title IS NOT NULL
  AND d.custom_fields @> '{"historical_import":true,"confidential":false}'::jsonb
  AND (to_tsvector('english', concat_ws(' ', a.name, d.title, d.description,
-                      d.stage, d.custom_fields->>'services', f.object_key))
+                      d.custom_fields->>'document_kind', d.custom_fields->>'status',
+                      d.custom_fields->>'services', f.object_key))
         @@ plainto_tsquery('english', $2)
       OR strpos(lower(d.title), lower($2)) > 0)
 ORDER BY t.due_date DESC NULLS LAST, d.id

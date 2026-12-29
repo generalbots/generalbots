@@ -26,17 +26,24 @@ fn archive_link_and_activity_are_searchable_once_only_inside_the_branch() {
         let name = format!("Fixture{}", Uuid::new_v4().simple());
         let inventory = request(ImportMode::Apply, vec![
             doc(&format!("Clients/{name}/Proposals/2021/quote.pdf"), None, None),
+            doc(&format!("Clients/{name}/Contracts/2021/agreement.pdf"), None, None),
             doc(&format!("Clients/{name}/Contracts/2021/private.pdf"), Some("personal"), None),
         ]);
         let (report, plans) = build_plans(branch, &inventory);
         assert_eq!(report.sensitive.len(), 1);
-        assert_eq!(plans.len(), 1);
+        assert_eq!(plans.len(), 2);
+        assert!(matches!(apply_plan(conn, scope, &plans[1], "gbarchive", now())?, ApplyOutcome::Applied(_)));
         assert!(matches!(apply_plan(conn, scope, &plans[0], "gbarchive", now())?, ApplyOutcome::Applied(_)));
         assert!(matches!(apply_plan(conn, scope, &plans[0], "gbarchive", now())?, ApplyOutcome::AlreadyImported));
-        for (id, expected) in [(branch, 1), (Uuid::new_v4(), 0)] {
+        for (id, query, expected) in [
+            (branch, name.clone(), 2),
+            (branch, format!("{name} proposal"), 1),
+            (branch, format!("{name} contract"), 1),
+            (Uuid::new_v4(), name.clone(), 0),
+        ] {
             let results = diesel::sql_query(include_str!("search.sql"))
                 .bind::<SqlUuid, _>(id)
-                .bind::<Text, _>(&name)
+                .bind::<Text, _>(&query)
                 .load::<Citation>(conn)?;
             assert_eq!(results.len(), expected);
         }
