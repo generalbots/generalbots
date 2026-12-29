@@ -40,6 +40,7 @@
       const next = window.GBPhotosAlbums?.storageKey();
       if (next === scope) return;
       scope = next;
+      root.gbPhotosEditorBridge?.discard();
       root.gbPhotosLightbox?.close();
       root.gbPhotosAlbumPanel?.hideReview();
       window.GBPhotosSelection?.clear();
@@ -48,6 +49,7 @@
     window.addEventListener("gb:session:ready", update);
     window.addEventListener("gb:session:cleared", update);
     window.GBPhotosMedia?.bindDispose(root, function () {
+      root.gbPhotosEditorBridge?.discard();
       window.removeEventListener("gb:session:ready", update);
       window.removeEventListener("gb:session:cleared", update);
     });
