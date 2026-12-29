@@ -89,7 +89,17 @@
             } else if (typeof showToast === "function") {
                 showToast(message, kind || "info");
             } else {
-                console[kind === "error" ? "error" : "info"](message);
+                const review = document.getElementById("people-import-review");
+                if (!review) return;
+                let notice = document.getElementById("people-io-status");
+                if (!notice) {
+                    notice = document.createElement("div");
+                    notice.id = "people-io-status";
+                    notice.className = "people-status";
+                    notice.setAttribute("role", "status");
+                    review.before(notice);
+                }
+                notice.textContent = message;
             }
         }
 
@@ -103,9 +113,15 @@
             }
             const title = document.createElement("h3");
             title.textContent = peopleT("people-import-review-title", "Imports to review");
-            const explain = document.createElement("p");
-            explain.textContent = peopleT("people-import-review-desc",
+            host.append(title);
+            const missingIdentity = peopleT("people-import-review-desc",
                 "These rows have no email or phone, so they cannot be matched or de-duplicated. Add them manually.");
+            const hasFailures = rows.some(row => row.saveFailed);
+            if (!hasFailures) {
+                const explain = document.createElement("p");
+                explain.textContent = missingIdentity;
+                host.append(explain);
+            }
             const list = document.createElement("ul");
             // Every unclassified row stays visible for review; the list
             // scrolls inside the notice instead of silently dropping rows.
@@ -113,7 +129,7 @@
                 const item = document.createElement("li");
                 item.textContent = peopleT("people-import-review-row", "Line {line}: {values}", {
                     line: row.line,
-                    values: row.values || "",
+                    values: hasFailures && !row.saveFailed ? row.values + " — " + missingIdentity : row.values,
                 });
                 list.append(item);
             });
@@ -125,7 +141,7 @@
                 state.importReview = [];
                 renderImportReview([]);
             });
-            host.append(title, explain, list, dismiss);
+            host.append(list, dismiss);
             host.hidden = false;
         }
 
@@ -182,7 +198,13 @@
         window.importCsv = async function(event) {
             const file = event.target.files && event.target.files[0];
             if (!file) return;
+            event.target.value = "";
+            state.importReview = [];
+            renderImportReview([]);
             const reader = new FileReader();
+            reader.onerror = () => showPeopleIoNotice(peopleT("error-file-read", "Failed to read file: {message}", {
+                message: reader.error?.name || peopleT("error-unknown", "An unknown error occurred."),
+            }), "error");
             reader.onload = async (e) => {
                 const text = String(e.target.result || "");
                 const parsed = parseCsvRecords(text);
@@ -192,13 +214,15 @@
                     return;
                 }
                 const records = parsed.records.filter((record) => record.fields.some((field) => String(field).trim()));
-                if (records.length < 2) return;
+                if (!records.length) {
+                    showPeopleIoNotice(peopleT("error-file-empty", "The uploaded file is empty."), "error");
+                    return;
+                }
                 const headers = records[0].fields.map((h) => h.toLowerCase().trim());
                 const known = new Set();
                 let knownContacts = state.contacts || [];
                 try {
-                    // The grid may be filtered or paged; de-duplicate against
-                    // the full directory, not only the visible rows.
+                    // Preload one unfiltered page. The server also checks identity on create.
                     const data = await apiFetch("/api/people/directory?limit=500");
                     const list = Array.isArray(data) ? data : (data.items || data.contacts || []);
                     knownContacts = list.map(normalizeContact);
@@ -224,7 +248,7 @@
                         email: row["email"] || "",
                         phone: row["phone"] || "",
                         company: row["company"] || "",
-                        title: row["title"] || row["job title"] || "",
+                        title: row["job_title"] || row["title"] || row["job title"] || "",
                     };
                     const key = scope.contactIdentityKey(data);
                     if (!key && !String(data.email).trim() && !/[0-9]/.test(data.phone)) {
@@ -245,11 +269,13 @@
                         else duplicates++;
                         if (key) known.add(key);
                     } catch (err) {
-                        console.error("CSV import row failed", err);
+                        const reason = peopleT(...scope.loadMessage(err?.status, "error-unexpected",
+                            "An unexpected error occurred. Please try again."));
                         review.push({
+                            saveFailed: true,
                             line: records[i].line,
                             values: peopleT("people-import-review-error", "Could not be saved ({reason})", {
-                                reason: err.message,
+                                reason: reason,
                             }),
                         });
                     }
@@ -258,7 +284,7 @@
                 renderImportReview(review);
                 showPeopleIoNotice(peopleT("people-import-summary",
                     "Imported {imported}, skipped {duplicates} duplicates, {review} need review.",
-                    { imported: imported, duplicates: duplicates, review: review.length }), "success");
+                    { imported: imported, duplicates: duplicates, review: review.length }), review.some(row => row.saveFailed) ? "error" : "success");
                 await loadContacts();
             };
             reader.readAsText(file);

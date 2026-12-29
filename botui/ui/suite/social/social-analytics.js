@@ -152,7 +152,7 @@
     setStatus(view, "social-analytics-loading", "Loading analytics…");
     fetch("/api/social/analytics", { credentials: "same-origin" })
       .then(function (response) {
-        if (!response.ok) throw new Error("analytics " + response.status);
+        if (!response.ok) throw Object.assign(new Error("analytics " + response.status), { status: response.status });
         return response.json();
       })
       .then(function (data) {
@@ -172,6 +172,10 @@
       })
       .catch(function (error) {
         if (!owns()) return;
+        if (error && (error.status === 401 || error.status === 403)) {
+          clearAnalyticsView(view, "error-permission-denied", "You don't have permission to perform this action.");
+          return;
+        }
         console.debug("[gb-social] Analytics fetch failed:", error);
         clearAnalyticsView(view, "social-analytics-failed", "Could not load analytics. Try again.");
       });

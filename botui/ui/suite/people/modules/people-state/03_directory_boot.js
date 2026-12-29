@@ -78,7 +78,7 @@
             var resp = await fetch("/api/people" + path, {
                 headers: scope.authHeaders({ "Content-Type": "application/json" }),
             });
-            if (!resp.ok) throw new Error("HTTP " + resp.status);
+            if (!resp.ok) throw Object.assign(new Error("HTTP " + resp.status), { status: resp.status });
             var ct = resp.headers.get("content-type") || "";
             return ct.includes("application/json") ? await resp.json() : null;
         }
@@ -268,7 +268,7 @@
             el.innerHTML = '<div class="empty-state"><p>' + peopleT("people-loading-directory", "Loading directory…") + "</p></div>";
             try {
                 var people = await apiGetPeople("/directory?limit=500");
-                people = Array.isArray(people) ? people : (people && (people.items || people.contacts)) || [];
+                people = scope.directoryRows(people);
                 if (scope.normalizeContact) people = people.map(scope.normalizeContact);
                 // The Directory tab follows the same one-row-per-person rule
                 // as the Contacts list (#3388).
@@ -280,7 +280,10 @@
                 state.secondaryDuplicateIndex = deduped.index;
                 renderDirectory(deduped.items);
             } catch (e) {
-                el.innerHTML = '<div class="empty-state"><p>Unable to load directory</p></div>';
+                state.directory = null;
+                state.secondaryDirectoryAll = [];
+                state.secondaryDuplicateIndex = new Map();
+                scope.renderContactsError(el, e, loadDirectory);
             }
         }
 

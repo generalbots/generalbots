@@ -83,6 +83,12 @@
             return out;
         }
 
+        function loadMessage(status, key, fallback) {
+            if (status === 401) return ["error-http-401", "Authentication required. Please log in."];
+            if (status === 403) return ["error-permission-denied", "You don't have permission to perform this action."];
+            return [key, fallback];
+        }
+
         async function apiFetch(path, options = {}, withStatus = false) {
             const url = path.startsWith("http") || path.startsWith("/api/") ? path : `${API_BASE}${path}`;
             const headerSet = () => authHeaders(Object.assign(
@@ -100,7 +106,7 @@
             }
             if (!resp.ok) {
                 const text = await resp.text();
-                throw new Error(`HTTP ${resp.status}: ${text || resp.statusText}`);
+                throw Object.assign(new Error(`HTTP ${resp.status}: ${text || resp.statusText}`), { status: resp.status });
             }
             const ct = resp.headers.get("content-type") || "";
             const data = ct.includes("application/json") ? await resp.json() : null;
@@ -253,7 +259,7 @@
         }
 
         window.__peopleScope = {
-            state: state, API_BASE: API_BASE, apiFetch: apiFetch, authHeaders: authHeaders,
+            loadMessage, state: state, API_BASE: API_BASE, apiFetch: apiFetch, authHeaders: authHeaders,
             toSnakeBody: toSnakeBody, normalizeContact: normalizeContact,
             createDirectoryContact: createDirectoryContact,
             applyFilters: applyFilters, applyLetter: applyLetter,
