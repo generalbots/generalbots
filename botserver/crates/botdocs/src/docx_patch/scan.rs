@@ -30,12 +30,12 @@ pub(crate) fn scan_paragraphs(xml: &str) -> Vec<ParagraphSpan> {
         while pos < xml.len() {
             let next_open = xml[pos..].find("<w:p").map(|rel| pos + rel);
             let next_close = xml[pos..].find("</w:p").map(|rel| pos + rel);
-            let Some(start) = match (next_open, next_close) {
+            let Some(start) = (match (next_open, next_close) {
                 (Some(open), Some(close)) => Some(open.min(close)),
                 (Some(open), None) => Some(open),
                 (None, Some(close)) => Some(close),
                 (None, None) => None,
-            } else {
+            }) else {
                 break;
             };
             let rest = &xml[start..];
