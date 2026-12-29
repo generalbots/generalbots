@@ -193,7 +193,7 @@ fn replace_section_ext(
             .ok_or_else(|| "presentation.xml extLst has no close tag".to_string())?;
         let mut out = String::with_capacity(xml.len() + ext_xml.len());
         out.push_str(&xml[..close]);
-        out.push_str(ext_xml);
+        out.push_str(&ext_xml);
         out.push_str(&xml[close..]);
         return Ok(out);
     }

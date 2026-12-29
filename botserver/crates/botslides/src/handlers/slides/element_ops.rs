@@ -109,7 +109,7 @@ pub async fn handle_add_element<D: DriveOps>(
     {
         let slide = &presentation.slides[slide_index];
         if slide.elements.iter().any(|existing| existing.id == element_id) {
-            return Err(timing_refusal("duplicate-target"));
+            return Err(timing_refusal("duplicate-target".to_string()));
         }
         if !element.animations.is_empty() {
             let mut probe = slide.clone();
@@ -273,7 +273,7 @@ pub async fn handle_update_element<D: DriveOps>(
                     crate::timing_validate::parse_animations_payload(items, slide, element_id)
                         .map_err(timing_refusal)?
                 }
-                Some(_) => return Err(timing_refusal("malformed-encoding")),
+                Some(_) => return Err(timing_refusal("malformed-encoding".to_string())),
             }
         };
         let slide = &mut presentation.slides[slide_index];
@@ -478,7 +478,7 @@ pub async fn handle_update_element<D: DriveOps>(
             .iter()
             .position(|existing| existing.id == element.id);
         if position.is_none() && slide.elements.iter().any(|existing| existing.id == element.id) {
-            return Err(timing_refusal("duplicate-target"));
+            return Err(timing_refusal("duplicate-target".to_string()));
         }
         if !element.animations.is_empty() {
             let mut probe = slide.clone();

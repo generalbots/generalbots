@@ -230,6 +230,18 @@ pub(super) fn timing_xml(plan: &TimelinePlan) -> String {
     )
 }
 
+fn normalize_kind(value: &str) -> String {
+    value
+        .trim()
+        .to_ascii_lowercase()
+        .chars()
+        .map(|character| match character {
+            '_' | ' ' => '-',
+            other => other,
+        })
+        .collect()
+}
+
 fn ms_from_raw(value: f64) -> Option<u64> {
     if value.is_finite() && value > 0.0 {
         Some(clamp_ms(value.round()))
