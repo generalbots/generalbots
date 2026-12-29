@@ -183,3 +183,10 @@ photo-editor-crop = 裁剪
 photo-editor-crop-title = 裁剪为正方形
 photo-editor-action-crop = 正方形裁剪
 photo-editor-decode-failed = This browser could not decode the image pixels.
+
+photos-access-denied = 你无权查看这些照片。
+photo-editor-save-denied = 你无权保存这张照片。
+photo-editor-scan-failed = 照片未保存。安全检查失败或文件被拦截。
+photo-editor-save-unavailable = 无法将照片保存到云端硬盘。请稍后重试。
+photo-editor-saving = 正在保存…
+photo-editor-saved = 已保存到 { $path }

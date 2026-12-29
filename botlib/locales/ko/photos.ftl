@@ -183,3 +183,10 @@ photo-editor-crop = 자르기
 photo-editor-crop-title = 정사각형으로 자르기
 photo-editor-action-crop = 정사각형 자르기
 photo-editor-decode-failed = This browser could not decode the image pixels.
+
+photos-access-denied = 이 사진들을 볼 권한이 없습니다.
+photo-editor-save-denied = 이 사진을 저장할 권한이 없습니다.
+photo-editor-scan-failed = 사진을 저장하지 못했습니다. 보안 검사에 실패했거나 파일이 차단되었습니다.
+photo-editor-save-unavailable = 사진을 드라이브에 저장하지 못했습니다. 나중에 다시 시도하세요.
+photo-editor-saving = 저장 중…
+photo-editor-saved = 저장 위치: { $path }

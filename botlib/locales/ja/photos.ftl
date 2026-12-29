@@ -183,3 +183,10 @@ photo-editor-crop = トリミング
 photo-editor-crop-title = 正方形にトリミング
 photo-editor-action-crop = 正方形トリミング
 photo-editor-decode-failed = This browser could not decode the image pixels.
+
+photos-access-denied = これらの写真を表示する権限がありません。
+photo-editor-save-denied = この写真を保存する権限がありません。
+photo-editor-scan-failed = 写真は保存されませんでした。セキュリティチェックに失敗したか、ファイルがブロックされました。
+photo-editor-save-unavailable = 写真をドライブに保存できませんでした。しばらくしてからもう一度お試しください。
+photo-editor-saving = 保存中…
+photo-editor-saved = 保存先：{ $path }

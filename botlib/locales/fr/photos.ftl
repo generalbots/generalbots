@@ -183,3 +183,10 @@ photo-editor-crop = Recadrer
 photo-editor-crop-title = Recadrer en carré
 photo-editor-action-crop = recadrage carré
 photo-editor-decode-failed = This browser could not decode the image pixels.
+
+photos-access-denied = Vous n’avez pas l’autorisation de voir ces photos.
+photo-editor-save-denied = Vous n’avez pas l’autorisation d’enregistrer cette photo.
+photo-editor-scan-failed = Photo non enregistrée. Le contrôle de sécurité a échoué ou a bloqué le fichier.
+photo-editor-save-unavailable = Impossible d’enregistrer cette photo dans Drive. Réessayez plus tard.
+photo-editor-saving = Enregistrement…
+photo-editor-saved = Enregistré sous { $path }

@@ -140,12 +140,13 @@
       signal: controller ? controller.signal : undefined,
     })
       .then(function (r) {
-        if (!r.ok) throw new Error("Drive listing failed (HTTP " + r.status + ")");
+        if (!r.ok) throw r;
         return r.json();
       })
       .then(function (payload) {
         if (disposed || generation !== listingGeneration) return;
-        const items = Array.isArray(payload) ? payload : (payload && (payload.files || payload.items)) || [];
+        const items = Array.isArray(payload) ? payload : payload && (payload.files || payload.items);
+        if (!Array.isArray(items) || payload.error || payload.success === false) throw new Error();
         const images = items.filter(function (f) {
           return f && !f.is_dir && IMG_EXT.test(f.name || f.path || "");
         });
@@ -171,7 +172,10 @@
       })
       .catch(function (err) {
         if (!disposed && generation === listingGeneration && !(err && err.name === "AbortError")) {
-          renderError(err, generation);
+          const denied = err && (err.status === 401 || err.status === 403);
+          renderError(denied
+            ? t("photos-access-denied", "You do not have permission to view these photos.")
+            : t("photos-drive-error", "Could not reach your Drive."), !denied);
         }
       })
       .finally(function () { media.releaseController(controller); });
@@ -388,7 +392,7 @@
       lightbox.style.display = "flex";
     } catch (err) {
       if (!disposed && generation === listingGeneration && !(err && err.name === "AbortError")) {
-        renderError(new Error(t("photos-load-failed", "This image could not be loaded from Drive.")));
+        renderError(t("photos-load-failed", "This image could not be loaded from Drive."));
       }
     } finally {
       media.releaseController(controller);
@@ -402,16 +406,15 @@
       return persistent ? true : (!disposed && value === listingGeneration);
     }, scope);
   }
-  function renderError(err) {
+  function renderError(msg, showHint) {
     teardownObserver();
     const grid = element("photosGrid");
     if (!grid) return;
     if (root.gbPhotosGallery) root.gbPhotosGallery.resetChecks();
-    const msg = (err && err.message) ? err.message : t("photos-drive-error", "Could not reach your Drive.");
     grid.innerHTML =
       '<div class="photos-empty photos-error" role="alert">' +
       "<p>" + escapeHtml(msg) + "</p>" +
-      '<p class="photos-hint">' + escapeHtml(t("photos-error-hint", "Connect a Drive to see your images here. If your Drive is connected, try refreshing.")) + "</p>" +
+      (showHint ? '<p class="photos-hint">' + escapeHtml(t("photos-error-hint", "Connect a Drive to see your images here. If your Drive is connected, try refreshing.")) + "</p>" : "") +
       '<button class="photos-retry" id="photosRetry" type="button">' + escapeHtml(t("photos-retry", "Retry")) + "</button>" +
       "</div>";
     const retry = element("photosRetry");
