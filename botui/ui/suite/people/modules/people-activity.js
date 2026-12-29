@@ -9,10 +9,10 @@
     const apiFetch = scope.apiFetch;
 
     function t(key, fallback, params) {
-        if (typeof window.gbT === "function") return window.gbT(key, fallback, params);
+        if (typeof window.gbT === "function") fallback = window.gbT(key, fallback, params);
         let text = String(fallback == null ? "" : fallback);
         Object.keys(params || {}).forEach(function (name) {
-            text = text.split("{" + name + "}").split("{$" + name + "}").join(String(params[name]));
+            text = text.replace(new RegExp("\\{\\s*\\$?" + name + "\\s*\\}", "g"), () => String(params[name]));
         });
         return text;
     }
@@ -107,7 +107,7 @@
               '<span class="activity-item-status ' + statusClass + '">' + escapeHtml(statusText) + "</span>" +
             "</div>" +
             '<p class="activity-item-meta">' +
-              [contact, due, item.contact_email ? escapeHtml(item.contact_email) : ""]
+              [contact, escapeHtml(due), item.contact_email ? escapeHtml(item.contact_email) : ""]
                 .filter(Boolean).join(" · ") +
             "</p>" +
             (item.description ? '<p class="activity-item-desc">' + escapeHtml(item.description) + "</p>" : "") +
@@ -171,13 +171,18 @@
         }
         try {
             const items = await apiFetch("/api/people/activity?limit=100");
-            data.items = Array.isArray(items) ? items : [];
+            if (!Array.isArray(items)) throw new TypeError("Invalid activity response");
+            data.items = items;
+            if (!items.some(item => item.contact_id && String(item.contact_id) === data.filter)) {
+                data.filter = "all";
+            }
             data.loaded = true;
             render();
         } catch (error) {
-            console.error("Activity timeline load failed", error);
+            data.loaded = false;
+            data.items = [];
             host.innerHTML = '<div class="empty-state" role="alert"><p>' +
-                escapeHtml(t("people-activity-error", "Could not load activity")) + "</p>" +
+                escapeHtml(t(...scope.loadMessage(error?.status, "people-activity-error", "Could not load activity"))) + "</p>" +
                 '<button type="button" class="btn btn-secondary" data-activity-retry>' +
                 escapeHtml(t("people-activity-retry", "Retry")) + "</button></div>";
             const retry = host.querySelector("[data-activity-retry]");

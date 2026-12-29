@@ -103,6 +103,13 @@
         return item ? item.name : "";
     }
 
+    function loadErrorHtml(status) {
+        return '<div class="empty-state" role="alert"><p>' +
+            escapeHtml(t(...scope.loadMessage(status, "people-org-load-error", "Could not load organization data"))) +
+            '</p><button type="button" class="btn btn-secondary" data-org-action="retry">' +
+            escapeHtml(t("people-activity-retry", "Retry")) + "</button></div>";
+    }
+
     function renderTeams() {
         const host = document.getElementById("groups-list");
         if (!host) return;
@@ -112,7 +119,10 @@
             return;
         }
         host.innerHTML = data.teams.map(function (team) {
-            const detail = data.teamDetails[team.id] || { members: [] };
+            const detail = data.teamDetails[team.id];
+            if (!detail || !Array.isArray(detail.members)) {
+                return '<div class="org-card"><h3>' + escapeHtml(team.name || "") + "</h3>" + loadErrorHtml(detail?.failureStatus) + "</div>";
+            }
             const leader = detail.leader || findPerson(team.leader_id);
             const members = (detail.members || []).map(function (member) {
                 const isLead = team.leader_id && String(team.leader_id) === String(member.id);
@@ -223,7 +233,9 @@
         renderChart();
     }
 
+    let loadRevision = 0;
     async function loadOrganization() {
+        const revision = ++loadRevision;
         injectWorkspace();
         const host = document.getElementById("groups-list");
         if (host && !orgState().loaded) {
@@ -238,31 +250,27 @@
                 apiFetch("/api/people/org-chart"),
                 apiFetch("/api/people/skill-links"),
             ]);
-            const data = orgState();
-            data.teams = Array.isArray(results[0]) ? results[0] : [];
-            data.departments = Array.isArray(results[1]) ? results[1] : [];
-            data.skills = Array.isArray(results[2]) ? results[2] : [];
-            data.people = Array.isArray(results[3]) ? results[3] : [];
-            data.chart = Array.isArray(results[4]) ? results[4] : [];
-            data.links = Array.isArray(results[5]) ? results[5] : [];
-            data.teamDetails = {};
-            await Promise.all(data.teams.map(function (team) {
-                return apiFetch("/api/people/teams/" + encodeURIComponent(team.id))
-                    .then(function (detail) { data.teamDetails[team.id] = detail || { members: [] }; })
-                    .catch(function () { data.teamDetails[team.id] = { members: [] }; });
+            if (!results.every(Array.isArray)) throw new TypeError("Invalid organization response");
+            const [teams, departments, skills, people, chart, links] = results;
+            const teamDetails = Object.create(null);
+            await Promise.all(teams.map(async function (team) {
+                try {
+                    teamDetails[team.id] = await apiFetch("/api/people/teams/" + encodeURIComponent(team.id));
+                } catch (error) {
+                    teamDetails[team.id] = { failureStatus: error?.status };
+                }
             }));
-            data.loaded = true;
+            if (revision !== loadRevision) return;
+            Object.assign(orgState(), { teams, departments, skills, people, chart, links, teamDetails, loaded: true });
             renderAll();
         } catch (error) {
-            console.error("Organization load failed", error);
-            const cards = document.getElementById("departments-list");
-            if (cards) {
-                cards.innerHTML = '<div class="empty-state" role="alert"><p>' +
-                    escapeHtml(t("people-org-load-error", "Could not load organization data")) +
-                    '</p><button type="button" class="btn btn-secondary" data-org-action="retry">' +
-                    escapeHtml(t("people-activity-retry", "Retry")) + "</button></div>";
+            if (revision !== loadRevision) return;
+            state.org = null;
+            for (const id of ["departments-list", "skills-list", "org-chart-tree"]) {
+                const section = document.getElementById(id);
+                if (section) section.innerHTML = "";
             }
-            setOrgStatus(t("people-org-load-error", "Could not load organization data"));
+            if (host) host.innerHTML = loadErrorHtml(error?.status);
         }
     }
 

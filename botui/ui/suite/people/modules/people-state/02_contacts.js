@@ -15,6 +15,7 @@
             return window.gbT ? window.gbT(key, fallback, params) : fallback;
         }
 
+        let loadFailed = false;
         let loadRevision = 0;
         async function loadContacts() {
             const revision = ++loadRevision;
@@ -25,7 +26,7 @@
                 params.set("limit", "200");
                 const data = await apiFetch(`/api/people/directory?${params.toString()}`);
                 if (revision !== loadRevision) return;
-                const list = Array.isArray(data) ? data : data.items || data.contacts || [];
+                const list = directoryRows(data);
                 const normalized = list.map(normalizeContact).filter(Boolean);
                 // #4082 — a shared mailbox is not enough to group identities.
                 const deduped = typeof scope.dedupeContacts === "function"
@@ -33,40 +34,50 @@
                     : { items: normalized, index: new Map() };
                 state.directoryAll = normalized;
                 state.duplicateIndex = deduped.index || new Map();
+                loadFailed = false;
                 state.contacts = deduped.items;
                 renderContacts(applyLetter(applyFilters(state.contacts)));
             } catch (error) {
                 if (revision !== loadRevision) return;
-                console.error("Failed to load contacts:", error);
+                loadFailed = true;
                 state.contacts = [];
                 state.directoryAll = [];
                 state.duplicateIndex = new Map();
-                renderContactsError();
+                renderContactsError(document.getElementById("contacts-list"), error, loadContacts);
             }
         }
 
-        function renderContactsError() {
-            const container = document.getElementById("contacts-list");
+        function directoryRows(data) {
+            const rows = Array.isArray(data) ? data : data && (data.items || data.contacts);
+            if (!Array.isArray(rows)) throw new TypeError("Invalid directory response");
+            return rows;
+        }
+
+        function renderContactsError(container, error, retry) {
             if (!container) return;
-            if (window.gbStates) {
+            const [errorDescKey, errorDescFallback] = scope.loadMessage(
+                error?.status, "people-load-error-desc", "The contacts service did not answer. Check your connection and try again."
+            );
+            const errorTitleKey = "people-load-error-title";
+            const errorTitleFallback = "Contacts could not be loaded";
+            if (window.gbStates && typeof window.gbStates.error === "function") {
                 window.gbStates.error(container, {
-                    errorTitleKey: "people-load-error-title",
-                    errorTitleFallback: "Contacts could not be loaded",
-                    errorDescKey: "people-load-error-desc",
-                    errorDescFallback: "The contacts service did not answer. Check your connection and try again.",
-                    shape: "list",
-                    retry: loadContacts,
+                    errorTitleKey, errorTitleFallback, errorDescKey, errorDescFallback, shape: "list", retry,
                 });
                 return;
             }
-            container.innerHTML = "";
+            container.innerHTML = `<div class="empty-state" role="alert">
+                <h3>${escapeHtml(peopleT(errorTitleKey, errorTitleFallback))}</h3>
+                <p>${escapeHtml(peopleT(errorDescKey, errorDescFallback))}</p>
+                <button type="button" class="btn btn-secondary">${escapeHtml(peopleT("people-activity-retry", "Retry"))}</button>
+            </div>`;
+            container.querySelector("button").addEventListener("click", retry);
         }
-
 
         function renderContacts(contactsList) {
             const container = document.getElementById("contacts-list");
             if (!contactsList || contactsList.length === 0) {
-                renderEmptyState();
+                if (!loadFailed) renderEmptyState();
                 return;
             }
             // Returning from a profile must land on the same scroll position.
@@ -143,6 +154,12 @@
         function renderEmptyState() {
             const container = document.getElementById("contacts-list");
             if (!container) return;
+            const filtered = Object.values(state.filters || {}).some(value => String(value || "").trim());
+            if (filtered || (state.activeLetter && state.activeLetter !== "all")) {
+                container.innerHTML = '<div class="empty-state" role="status"><p>' +
+                    escapeHtml(peopleT("people-no-match", "No people match your search")) + "</p></div>";
+                return;
+            }
             container.innerHTML = `
         <div class="empty-state" role="status" aria-live="polite">
             <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -165,7 +182,7 @@
         }
 
         Object.assign(window.__peopleScope, {
-            loadContacts: loadContacts, renderContacts: renderContacts,
+            directoryRows, renderContactsError, loadContacts: loadContacts, renderContacts: renderContacts,
             renderContactCard: renderContactCard, renderEmptyState: renderEmptyState,
         });
     })();
