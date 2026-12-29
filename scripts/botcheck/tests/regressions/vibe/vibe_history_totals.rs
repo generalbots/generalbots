@@ -110,8 +110,9 @@ fn history_totals_are_computed_for_the_full_project_outside_the_detail_limit() {
 #[test]
 fn properties_shows_full_run_count_and_marks_the_bounded_list_in_all_locales() {
     let ui = read("botui/ui/suite/vibe/agents/03_project_info.js");
+    contains(&ui, "window.gbT(key, fallback, params)", "projectInfoT delegates to the locale catalog");
 
-    contains(&ui, "gbT(\"vibe-project-run-count\", \"Run count\")", "localized run count label");
+    contains(&ui, "projectInfoT(\"vibe-project-run-count\", \"Run count\")", "localized run count label");
     contains(&ui, "id=\"vibe-pi-run-count\"", "run count value element");
     contains(
         &ui,
@@ -122,7 +123,7 @@ fn properties_shows_full_run_count_and_marks_the_bounded_list_in_all_locales() {
     contains(&ui, "if (totalRuns > runs.length) {", "bounded list notice appears only when rows were omitted");
     contains(
         &ui,
-        "gbT(\n                        \"vibe-project-history-limited\",",
+        "projectInfoT(\n                        \"vibe-project-history-limited\",",
         "bounded list notice is localized",
     );
     contains(
