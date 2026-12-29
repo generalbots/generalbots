@@ -143,6 +143,35 @@ fn create_request(chart_type: &str, data_range: &str) -> ChartRequest {
 }
 
 #[tokio::test]
+async fn create_without_options_defaults_to_visible_legend_and_grid() {
+    let (state, drive) = seeded_state().await;
+    let created = handle_create_chart(
+        State(Arc::clone(&state)),
+        user(),
+        Json(create_request("column", "A1:C4")),
+    )
+    .await;
+    assert!(created.is_ok(), "default chart create succeeds");
+    let saved: Spreadsheet =
+        serde_json::from_slice(&saved_bytes(&drive).await).expect("saved workbook json");
+    let chart = saved.worksheets[0]
+        .charts
+        .as_ref()
+        .and_then(|charts| charts.first())
+        .expect("chart saved");
+    assert!(chart.options.show_legend);
+    assert!(chart.options.show_grid);
+    assert!(!chart.options.stacked);
+    assert_eq!(
+        chart
+            .definition
+            .as_ref()
+            .and_then(|definition| definition.legend_position.as_deref()),
+        Some("r")
+    );
+}
+
+#[tokio::test]
 async fn invalid_chart_requests_are_refused_with_typed_400_and_zero_mutation() {
     let (state, drive) = seeded_state().await;
     let before = saved_bytes(&drive).await;
@@ -218,7 +247,7 @@ async fn invalid_chart_requests_are_refused_with_typed_400_and_zero_mutation() {
         let mut body = json!({
             "sheet_id": "book",
             "worksheet_index": 0,
-            "chart_id": chart_id,
+            "chart_id": chart_id.clone(),
         });
         if let Some(chart_type) = chart_type {
             body["chart_type"] = json!(chart_type);

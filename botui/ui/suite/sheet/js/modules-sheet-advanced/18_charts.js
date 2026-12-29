@@ -1,52 +1,29 @@
 "use strict";
-
 (function () {
   const HEADER_W = 48;
-  function grid() {
-    if (window.SheetCore && window.SheetCore.getGrid) return window.SheetCore.getGrid();
-    return window.SheetVirtualGrid || null;
-  }
+  function grid() { return (window.SheetCore && window.SheetCore.getGrid) ? window.SheetCore.getGrid() : (window.SheetVirtualGrid || null); }
   const wsIndex = window.SheetCore.wsIndex;
-  function cw(idx) {
-    if (window.SheetCore && window.SheetCore.colWidth) return window.SheetCore.colWidth(idx);
-    return 96;
-  }
-  function cx(idx) {
-    if (window.SheetCore && window.SheetCore.colX) return window.SheetCore.colX(idx);
-    return HEADER_W + idx * 96;
-  }
-  function rh(idx) {
-    if (window.SheetCore && window.SheetCore.rowHeight) return window.SheetCore.rowHeight(idx);
-    return 24;
-  }
-  function chartRowTop(row) {
-    let y = 0;
-    for (let i = 0; i < row; i++) y += rh(i);
-    return y;
-  }
+  function cw(idx) { return window.SheetCore && window.SheetCore.colWidth ? window.SheetCore.colWidth(idx) : 96; }
+  function cx(idx) { return window.SheetCore && window.SheetCore.colX ? window.SheetCore.colX(idx) : HEADER_W + idx * 96; }
+  function rh(idx) { return window.SheetCore && window.SheetCore.rowHeight ? window.SheetCore.rowHeight(idx) : 24; }
+  function chartRowTop(row) { let y = 0; for (let i = 0; i < row; i++) y += rh(i); return y; }
   function charts() {
-    const sheet = window.__LOADED_SHEET;
-    if (!sheet || !sheet.worksheets || !sheet.worksheets[wsIndex()]) return [];
-    return sheet.worksheets[wsIndex()].charts || [];
+    const sheet = window.__LOADED_SHEET, ws = sheet && sheet.worksheets && sheet.worksheets[wsIndex()];
+    return ws && ws.charts ? ws.charts : [];
   }
-  function escapeXml(s) {
-    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
-  }
+  function escapeXml(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;"); }
   function chartDomain(c) {
     let min = 0, max = 0;
-    c.datasets.forEach(function (d) {
-      (d.data || []).forEach(function (v) {
-        const n = Number(v);
-        if (!Number.isFinite(n)) return;
-        if (n < min) min = n; if (n > max) max = n;
-      });
-    });
+    c.datasets.forEach(function (d) { (d.data || []).forEach(function (v) {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return;
+      if (n < min) min = n; if (n > max) max = n;
+    }); });
     const low = min < 0 ? min * 1.1 : 0, high = max > 0 ? max * 1.1 : 1;
     return { min: low, max: high > low ? high : low + 1 };
   }
   function fmtTick(v) {
-    const n = Number(v) || 0;
-    const opts = { maximumFractionDigits: Math.abs(n) >= 1000 ? 1 : 2 };
+    const n = Number(v) || 0, opts = { maximumFractionDigits: Math.abs(n) >= 1000 ? 1 : 2 };
     if (typeof window.gbFormatNumber === "function") return window.gbFormatNumber(n, opts);
     return new Intl.NumberFormat(undefined, opts).format(n);
   }
@@ -56,20 +33,12 @@
     if (typeof window.gbT === "function") text = window.gbT(key, fallback, params);
     else if (window.SheetI18n && typeof window.SheetI18n.t === "function") text = window.SheetI18n.t(key, fallback, params);
     if (params && typeof params === "object" && text === fallback) {
-      Object.keys(params).forEach(function (name) {
-        text = String(text).split("{" + name + "}").join(String(params[name]));
-      });
+      Object.keys(params).forEach(function (name) { text = String(text).split("{" + name + "}").join(String(params[name])); });
     }
     return text;
   }
-  function optionEnabled(c, key, fallback) {
-    const options = c.options || {};
-    return options[key] === undefined ? fallback : Boolean(options[key]);
-  }
-  function legendEnabled(c) {
-    const options = c.options || {};
-    return options.legend !== "none" && options.legend !== "hidden" && optionEnabled(c, "show_legend", true);
-  }
+  function optionEnabled(c, key, fallback) { const o = c.options || {}; return o[key] === undefined ? fallback : Boolean(o[key]); }
+  function legendEnabled(c) { const o = c.options || {}; return o.legend !== "none" && o.legend !== "hidden" && optionEnabled(c, "show_legend", true); }
   function gridEnabled(c) { return optionEnabled(c, "show_grid", true); }
   function svgOpen(c, w, h) {
     const label = escapeXml(c.title || chartText("sheet-charting-default-title", "Chart"));
@@ -88,8 +57,7 @@
     if (!sets.length) return;
     let x = 40;
     for (let i = 0; i < sets.length; i++) {
-      const d = sets[i];
-      const label = d.label || chartText("sheet-charting-series-number", "Series {n}", { n: i + 1 });
+      const d = sets[i], label = d.label || chartText("sheet-charting-series-number", "Series {n}", { n: i + 1 });
       svgParts.push('<rect x="' + x + '" y="' + (y - 8) + '" width="10" height="10" style="fill:' + escapeXml(d.color || "var(--id-accent)") + '"/>');
       svgParts.push('<text x="' + (x + 14) + '" y="' + y + '" style="fill:' + LABEL_FILL + '" font-size="10">' + escapeXml(label) + '</text>');
       x += 14 + label.length * 6.5 + 14;
@@ -155,7 +123,6 @@
     parts.push('</svg>');
     return parts.join("");
   }
-
   function pieChart(c, w, h) {
     const total = c.datasets.reduce(function (m, d) { return m + (d.data || []).reduce(function (x, v) { return x + (Number(v) || 0); }, 0); }, 0) || 1;
     const cx2 = w / 2, cy2 = h / 2 + 8, r = Math.max(20, Math.min(w, h) / 2 - 34);
@@ -193,19 +160,10 @@
     return parts.join("");
   }
 
-  function isRealId(value) {
-    var text = String(value == null ? "" : value).trim();
-    return text !== "" && text !== "current" && text !== "loading";
-  }
-
+  function isRealId(value) { var text = String(value == null ? "" : value).trim(); return text !== "" && text !== "current" && text !== "loading"; }
   function liveSheetId() {
     var inst = null;
-    try {
-      var D = window.SheetDefaults || {};
-      inst = D.getActiveSheetInstance ? D.getActiveSheetInstance() : null;
-    } catch (_) {
-      inst = null;
-    }
+    try { var D = window.SheetDefaults || {}; inst = D.getActiveSheetInstance ? D.getActiveSheetInstance() : null; } catch (_) { inst = null; }
     if (inst && inst.loadedSheet && isRealId(inst.loadedSheet.id)) return String(inst.loadedSheet.id);
     if (inst && isRealId(inst.sheetId)) return String(inst.sheetId);
     if (window.SheetCharts && typeof window.SheetCharts.currentSheetId === "function") {
@@ -213,18 +171,11 @@
       if (isRealId(current)) return String(current);
     }
     if (window.__LOADED_SHEET && isRealId(window.__LOADED_SHEET.id)) return String(window.__LOADED_SHEET.id);
-    try {
-      var stored = sessionStorage.getItem("sheet_active_id");
-      if (isRealId(stored)) return String(stored);
-    } catch (_) {}
+    try { var stored = sessionStorage.getItem("sheet_active_id"); if (isRealId(stored)) return String(stored); } catch (_) {}
     if (isRealId(window.__SHEET_INITIAL_ID)) return String(window.__SHEET_INITIAL_ID);
     return "current";
   }
-
-  function sheetId() {
-    return liveSheetId();
-  }
-
+  function sheetId() { return liveSheetId(); }
   function persistPosition(chart) {
     try {
       return fetch("/api/sheet/chart/position", {
@@ -398,7 +349,7 @@
     });
     table.appendChild(body); return table;
   }
-  function appendDataTable(layer, data) {
+  function attachChartTable(layer, data) {
     let table = dataTable(data);
     const toggle = document.createElement("button");
     toggle.type = "button"; toggle.className = "ss-charting-table-toggle";
@@ -434,11 +385,11 @@
     }
     layer.innerHTML = plot(w, h);
     layer.__sheetChart = c;
-    const replaceTable = appendDataTable(layer, chartData());
+    const replaceTable = attachChartTable(layer, chartData());
     layer.__redrawSheetChart = function () {
       const svg = layer.querySelector("svg");
       if (svg) svg.outerHTML = plot(layer.offsetWidth || w, layer.offsetHeight || h);
-      replaceTable(chartData());
+      if (replaceTable) replaceTable(chartData());
     };
     g.bodyInner.appendChild(layer);
     makeInteractable(layer, c);

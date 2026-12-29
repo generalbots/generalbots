@@ -123,10 +123,12 @@ function loadPivot(saved) {
 })();
 
 (function testNegativeBars() {
-  function makeEl() {
+  function makeEl(tag) {
     return {
+      tagName: String(tag || "div").toUpperCase(), attributes: {},
       style: {}, children: [], innerHTML: "", className: "", title: "",
-      setAttribute: function () {},
+      setAttribute: function (key, value) { this.attributes[key] = String(value); },
+      getAttribute: function (key) { return Object.prototype.hasOwnProperty.call(this.attributes, key) ? this.attributes[key] : null; },
       appendChild: function (child) { this.children.push(child); return child; },
       addEventListener: function () {},
       querySelector: function () { return null; },
@@ -137,7 +139,7 @@ function loadPivot(saved) {
   const bodyInner = makeEl();
   const doc = {
     body: makeEl(),
-    createElement: function () { return makeEl(); },
+    createElement: function (tag) { return makeEl(tag); },
     addEventListener: function () {},
   };
   const chart = {
@@ -188,6 +190,85 @@ function loadPivot(saved) {
   check(bars.length === 6 && bars.every(function (bar) { return bar.height > 0; }),
     "negative bar keeps a non-zero height");
   check(/(-44|−44)/.test(html), "y axis includes negative ticks");
+  check(/role="img"/.test(html) && /aria-label="/.test(html),
+    "basic chart SVG exposes role and aria-label");
+  const children = layer && layer.children || [];
+  const table = children.find(function (el) { return el.tagName === "TABLE"; });
+  const toggle = children.find(function (el) { return el.tagName === "BUTTON"; });
+  check(Boolean(table) && table.className.indexOf("ss-charting-table") !== -1 &&
+    table.children.length === 3, "basic chart includes a data-table alternative");
+  check(Boolean(toggle) && toggle.className === "ss-charting-table-toggle" &&
+    toggle.getAttribute("aria-expanded") === "false", "data table starts hidden with an accessible toggle");
+  const hidden = sandbox.SheetChartsRender.renderChart(Object.assign({}, chart, {
+    options: { show_grid: false, show_legend: false, stacked: false },
+  }));
+  const hiddenHtml = hidden && hidden.innerHTML || "";
+  check(!/<line /.test(hiddenHtml), "show_grid:false suppresses basic chart gridlines");
+  check(!/>Sales</.test(hiddenHtml) && !/>Cost</.test(hiddenHtml), "show_legend:false suppresses basic chart legend");
+})();
+
+(function testStrictRangeValidation() {
+  const chartSandbox = {
+    console,
+    sessionStorage: { getItem: function () { return "0"; } },
+    window: { __LOADED_SHEET: { worksheets: [{ name: "Sheet1", data: {} }] }, SheetCore: { wsIndex: function () { return 0; } } },
+  };
+  chartSandbox.window.window = chartSandbox.window;
+  vm.createContext(chartSandbox);
+  vm.runInContext(fs.readFileSync(path.join(MODULES, "31_charting_data.js"), "utf8"), chartSandbox, { filename: "31_charting_data.js" });
+  const SD = chartSandbox.window.SheetChartingData;
+  check(Boolean(SD.parseRange("A1:C4")), "chart range parser accepts ordered multi-cell range");
+  check(SD.parseRange("NOTARANGE") === null, "chart range parser rejects bad syntax");
+  check(SD.parseRange("C4:A1") === null, "chart range parser rejects reversed range");
+  check(SD.parseRange("A1:A1") === null, "chart range parser rejects single-cell range");
+  check(SD.parseRange("Sheet1!A1:C4") !== null, "chart range parser accepts sheet-qualified range");
+
+  const pivotSandbox = { console };
+  pivotSandbox.window = pivotSandbox;
+  vm.createContext(pivotSandbox);
+  vm.runInContext(fs.readFileSync(path.join(MODULES, "22a_pivot_fields.js"), "utf8"), pivotSandbox, { filename: "22a_pivot_fields.js" });
+  const F = pivotSandbox.SheetPivotFields;
+  check(Boolean(F.parseRange("A1:D4")), "pivot range parser accepts ordered range");
+  check(Boolean(F.parseRange("A1:A4")), "pivot range parser accepts one-column header+data range");
+  check(F.parseRange("C4:A1") === null, "pivot range parser rejects reversed range");
+  check(F.parseRange("A1:A1") === null, "pivot range parser rejects single-cell range");
+  check(F.parseRange("A1:D1") === null, "pivot range parser rejects header-only row");
+
+  const REPO = path.resolve(SUITE, "..", "..", "..");
+  const validation = fs.readFileSync(
+    path.join(REPO, "botserver/crates/botsheet/src/handlers/data_ops/charts_validation.rs"), "utf8");
+  const charts = fs.readFileSync(
+    path.join(REPO, "botserver/crates/botsheet/src/handlers/data_ops/charts.rs"), "utf8");
+  const resolve = fs.readFileSync(
+    path.join(REPO, "botserver/crates/botsheet/src/handlers/pivot/resolve.rs"), "utf8");
+  check(validation.includes("chart_invalid_type") && validation.includes("chart_invalid_range") &&
+    validation.includes("chart_empty_range"), "chart validation defines typed 4xx codes");
+  check(validation.includes("end.0 < start.0 || end.1 < start.1") &&
+    validation.includes("\"pie\""), "chart validation rejects reversed ranges and unsupported types");
+  check(charts.includes("validate_create_request(&req, &sheet.worksheets)?") &&
+    charts.includes("validate_update_request(&req, &sheet.worksheets)?") &&
+    charts.includes("validate_resolved_chart(&resolved)?"),
+    "chart handlers validate before persistence");
+  check(resolve.includes("pivot_invalid_range"), "pivot range refusal carries a typed error code");
+  const emit = fs.readFileSync(
+    path.join(REPO, "botserver/crates/botsheet/src/storage/xlsx_chart_emit.rs"), "utf8");
+  const model = fs.readFileSync(
+    path.join(REPO, "botserver/crates/botsheet/src/storage/chart_read/chart_model.rs"), "utf8");
+  check(emit.includes("if !chart.options.show_legend") &&
+    emit.includes("position == \"l\" && chart.options.show_grid"),
+    "chart export honors show_legend/show_grid flags");
+  check(model.includes("show_grid: parsed.show_grid") &&
+    model.includes("show_legend: parsed.legend_pos.is_some()"),
+    "chart reimport derives option flags without forced grid drift");
+
+  const picker = fs.readFileSync(path.join(MODULES, "37_charting_picker.js"), "utf8");
+  check(picker.includes("show_legend: legendSelect.value !== \"none\"") &&
+    picker.includes("show_grid: source.options") &&
+    picker.includes("stacked: selectedType === \"stacked-bar\""),
+    "advanced picker submits explicit show_legend/show_grid/stacked options");
+  const editor = fs.readFileSync(path.join(MODULES, "18a_chart_editor.js"), "utf8");
+  check(editor.includes("data-invalid-range") && editor.includes("sheet-charting-status-invalid-range"),
+    "basic chart editor refuses invalid ranges before applying");
 })();
 
 if (failures.length) {
