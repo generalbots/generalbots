@@ -311,11 +311,13 @@ impl SessionStore {
             // it is gone; a role change updates the caller's ACL in place.
             match resolve_shared_sheet_access_async(sheet_id, user_id).await {
                 Some(access) => {
-                    let mut sheet = session.sheet.write().await;
-                    sheet.owner_id = access.owner_id.clone();
-                    sheet.acl.remove(user_id);
-                    for (key, role) in access.acl {
-                        sheet.acl.insert(key, role);
+                    {
+                        let mut sheet = session.sheet.write().await;
+                        sheet.owner_id = access.owner_id.clone();
+                        sheet.acl.remove(user_id);
+                        for (key, role) in access.acl {
+                            sheet.acl.insert(key, role);
+                        }
                     }
                     return Ok(session);
                 }
