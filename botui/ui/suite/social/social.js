@@ -133,7 +133,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         window.togglePollCreator = togglePollCreator;
         window.addPollOption = addPollOption;
 
-        window.showFeed = function(shouldApply, trigger) {
+        window.showFeed = function(shouldApply, trigger, community) {
             var content = contentFor(trigger);
             if (!content) return;
             var request = beginContentLoad(content);
@@ -142,8 +142,19 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                 return ownsContentLoad(content, request) && !content.querySelector("[data-analytics-view]") &&
                     (!guarded || shouldApply());
             };
-            content.replaceChildren(socialStateMessage('social-feed-loading', 'Loading feed…'));
-            fetch('/api/social/feed', { credentials: 'same-origin' }).then(function(response){
+            var results = content;
+            var url = '/api/social/feed';
+            if (community) {
+                url += '?community_id=' + encodeURIComponent(community.id);
+                var heading = document.createElement('h3');
+                heading.textContent = community.name;
+                heading.tabIndex = -1;
+                results = document.createElement('div');
+                content.replaceChildren(heading, results);
+                heading.focus();
+            }
+            results.replaceChildren(socialStateMessage('social-feed-loading', 'Loading feed…'));
+            fetch(url, { credentials: 'same-origin' }).then(function(response){
                 if (!response.ok) {
                     var error = new Error('feed_unavailable');
                     error.status = response.status;
@@ -154,17 +165,20 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                 if (!isCurrent()) return;
                 if (!d || !Array.isArray(d.posts)) throw new Error('invalid_feed_response');
                 if (!d.posts.length) {
-                    content.replaceChildren(socialStateMessage('social-feed-empty', 'No posts yet. Be the first to share something!'));
+                    results.replaceChildren(socialStateMessage('social-feed-empty', 'No posts yet. Be the first to share something!'));
                     return;
                 }
-                content.innerHTML = d.posts.map(function(p) {
+                results.innerHTML = d.posts.map(function(p) {
+                    if (!p || typeof p.content !== 'string' || (community && p.community_id !== community.id)) {
+                        throw new Error('invalid_feed_post');
+                    }
                     var authorName = p.author ? (p.author.name || p.author.display_name || 'User') : (p.author_name || 'User');
                     return '<div class="social-post"><div class="post-header"><strong>' + escapeHtml(authorName) + '</strong></div><div class="post-body">' + escapeHtml(p.content || '') + '</div></div>';
                 }).join('');
             }).catch(function(error){
                 if (!isCurrent()) return;
                 var denied = error && (error.status === 401 || error.status === 403);
-                content.replaceChildren(socialStateMessage(
+                results.replaceChildren(socialStateMessage(
                     denied ? 'social-feed-denied' : 'social-feed-failed',
                     denied ? 'You do not have permission to view this feed.' : 'Could not load feed. Try again.'
                 ));
@@ -193,9 +207,26 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                     content.replaceChildren(socialStateMessage('social-communities-empty', 'No communities yet.'));
                     return;
                 }
-                content.innerHTML = d.map(function(c) {
-                    return '<div class="social-post"><div class="post-header"><strong>' + escapeHtml(c.name || 'Community') + '</strong></div><div class="post-body">' + escapeHtml(c.description || '') + '</div></div>';
-                }).join('');
+                var cards = document.createDocumentFragment();
+                d.forEach(function(c) {
+                    if (!c || typeof c.id !== 'string' || !c.id.trim() || typeof c.name !== 'string' || !c.name.trim()) {
+                        throw new Error('invalid_community');
+                    }
+                    var card = document.createElement('div');
+                    card.className = 'social-post';
+                    var open = document.createElement('button');
+                    open.type = 'button';
+                    open.textContent = c.name;
+                    open.addEventListener('click', function() {
+                        if (isCurrent()) window.showFeed(null, open, c);
+                    });
+                    var description = document.createElement('div');
+                    description.className = 'post-body';
+                    description.textContent = c.description || '';
+                    card.append(open, description);
+                    cards.appendChild(card);
+                });
+                content.replaceChildren(cards);
             }).catch(function(error){
                 if (!isCurrent()) return;
                 var denied = error && (error.status === 401 || error.status === 403);
@@ -225,7 +256,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
             }
             content.replaceChildren(stateMessage('social-announcements-loading', 'Loading announcements…'));
             fetch('/api/social/announcements').then(function(response){
-                if (!response.ok) throw new Error('announcements_unavailable');
+                if (!response.ok) throw Object.assign(new Error('announcements_unavailable'), { status: response.status });
                 return response.json();
             }).then(function(posts){
                 if (!isCurrent()) return;
@@ -235,11 +266,18 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                     return;
                 }
                 content.innerHTML = posts.map(function(p) {
-                    var authorName = p.author && (p.author.name || p.author.display_name) ? (p.author.name || p.author.display_name) : 'User';
-                    return '<div class="social-post announcement"><div class="post-header"><strong>' + escapeHtml(authorName) + '</strong> <span class="badge-announcement">Announcement</span></div><div class="post-body">' + escapeHtml(p.content || '') + '</div></div>';
+                    if (!p || typeof p.content !== 'string') throw new Error('invalid_announcement');
+                    var authorName = p.author && (p.author.name || p.author.display_name);
+                    var author = authorName ? '<strong>' + escapeHtml(authorName) + '</strong> ' : '';
+                    var label = window.gbT ? window.gbT('social-announcements', 'Announcements') : 'Announcements';
+                    return '<div class="social-post announcement"><div class="post-header">' + author + '<span class="badge-announcement">' + escapeHtml(label) + '</span></div><div class="post-body">' + escapeHtml(p.content) + '</div></div>';
                 }).join('');
-            }).catch(function(){
+            }).catch(function(error){
                 if (!isCurrent()) return;
+                if (error && (error.status === 401 || error.status === 403)) {
+                    content.replaceChildren(stateMessage('error-permission-denied', "You don't have permission to perform this action."));
+                    return;
+                }
                 content.replaceChildren(stateMessage('social-announcements-failed', 'Could not load announcements. Try again.'));
             });
         };
