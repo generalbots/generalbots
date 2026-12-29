@@ -44,11 +44,8 @@
     if (parts.length > 2) return null;
     var a = parseRef(parts[0]);
     var b = parseRef(parts[1] || parts[0]);
-    if (!a || !b) return null;
-    return {
-      r1: Math.min(a.row, b.row), c1: Math.min(a.col, b.col),
-      r2: Math.max(a.row, b.row), c2: Math.max(a.col, b.col),
-    };
+    if (!a || !b || a.row > b.row || a.col > b.col || a.row === b.row) return null;
+    return { r1: a.row, c1: a.col, r2: b.row, c2: b.col };
   }
 
   function rangeA1(range) {

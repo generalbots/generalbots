@@ -208,7 +208,7 @@ fn options_from_parsed(definition: &ChartDefinition, parsed: &ParsedChart) -> Ch
     }
     ChartOptions {
         show_legend: parsed.legend_pos.is_some(),
-        show_grid: parsed.show_grid || parsed.has_axes,
+        show_grid: parsed.show_grid,
         stacked: matches!(
             parsed.grouping.as_deref(),
             Some("stacked") | Some("percentStacked")

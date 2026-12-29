@@ -336,6 +336,8 @@ pub async fn handle_pivot(
 }
 
 #[cfg(test)]
+mod pivot_range_tests;
+#[cfg(test)]
 mod save_tests;
 #[cfg(test)]
 mod tests {

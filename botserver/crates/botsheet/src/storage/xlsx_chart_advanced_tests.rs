@@ -179,6 +179,7 @@ fn regenerated_export_preserves_advanced_chart_options_and_formula_cache() {
     assert!(xml.contains("<c:v>300</c:v>"), "{xml}");
     assert!(xml.contains("<c:v>150</c:v>"), "{xml}");
     assert!(xml.contains(r#"<c:legendPos val="r"/>"#), "{xml}");
+    assert!(xml.contains("<c:majorGridlines"), "{xml}");
     assert!(xml.contains(r#"<c:dispBlanksAs val="zero"/>"#), "{xml}");
     assert!(xml.contains(r#"<c:max val="400"/>"#), "{xml}");
     assert!(xml.contains(r#"<c:min val="-100"/>"#), "{xml}");
@@ -192,6 +193,8 @@ fn regenerated_export_preserves_advanced_chart_options_and_formula_cache() {
     assert_eq!(charts.len(), 1, "no duplicate chart layers/parts");
     let chart = &charts[0];
     assert_eq!(chart.chart_type, "clustered-column");
+    assert!(chart.options.show_legend, "legend option survives re-import");
+    assert!(chart.options.show_grid, "grid option survives re-import");
     assert!(!chart.options.stacked, "combo bar grouping stays clustered");
     let definition = chart.definition.as_ref().expect("chart definition re-imported");
     assert_eq!(definition.raw_type, "barChart");
@@ -249,4 +252,82 @@ fn regenerated_export_has_no_duplicate_chart_package_parts() {
     assert_eq!(drawings, 1);
     let xml = chart_entries(&bytes);
     assert_eq!(xml.matches("<c:ser>").count(), 2);
+}
+
+fn flag_chart(options: ChartOptions) -> ChartConfig {
+    let mut chart = advanced_chart();
+    chart.chart_type = "column".to_string();
+    chart.definition = None;
+    chart.options = options;
+    chart
+}
+
+#[test]
+fn regenerated_export_preserves_false_show_flags_and_clustered_grouping() {
+    let mut sheet = crate::storage::create_new_spreadsheet("owner");
+    sheet.id = "sheet-4204-flags-off".to_string();
+    let mut ws = advanced_sheet();
+    ws.charts = Some(vec![flag_chart(ChartOptions {
+        show_legend: false,
+        show_grid: false,
+        stacked: false,
+        ..ChartOptions::default()
+    })]);
+    sheet.worksheets = vec![ws];
+    let bytes = crate::storage::convert_to_xlsx(&sheet).expect("export");
+    let xml = chart_entries(&bytes);
+    assert!(!xml.contains("<c:legend"), "hidden legend must not be emitted: {xml}");
+    assert!(
+        !xml.contains("<c:majorGridlines"),
+        "hidden grid must not be emitted: {xml}"
+    );
+    assert!(xml.contains(r#"<c:grouping val="clustered"/>"#), "{xml}");
+    assert!(!xml.contains(r#"<c:grouping val="stacked"/>"#), "{xml}");
+
+    let imported = crate::storage::import_spreadsheet_bytes(&bytes, "off.xlsx", "owner")
+        .expect("re-import");
+    let chart = &imported.worksheets[0]
+        .charts
+        .as_ref()
+        .expect("charts re-imported")[0];
+    assert!(!chart.options.show_legend, "show_legend stays false");
+    assert!(!chart.options.show_grid, "show_grid stays false");
+    assert!(!chart.options.stacked, "stacked stays false");
+    assert!(
+        chart.options.extra.get("legend").is_none(),
+        "no synthetic legend position on re-import"
+    );
+    assert_eq!(chart.datasets[0].data, vec![-40.0, 150.0]);
+    assert_eq!(chart.datasets[1].data, vec![5.0, 300.0]);
+}
+
+#[test]
+fn regenerated_export_preserves_true_legend_grid_and_stacked_flags() {
+    let mut sheet = crate::storage::create_new_spreadsheet("owner");
+    sheet.id = "sheet-4204-flags-on".to_string();
+    let mut ws = advanced_sheet();
+    ws.charts = Some(vec![flag_chart(ChartOptions {
+        show_legend: true,
+        show_grid: true,
+        stacked: true,
+        ..ChartOptions::default()
+    })]);
+    sheet.worksheets = vec![ws];
+    let bytes = crate::storage::convert_to_xlsx(&sheet).expect("export");
+    let xml = chart_entries(&bytes);
+    assert!(xml.contains("<c:legend>"), "visible legend emitted: {xml}");
+    assert!(xml.contains("<c:majorGridlines"), "visible grid emitted: {xml}");
+    assert!(xml.contains(r#"<c:grouping val="stacked"/>"#), "{xml}");
+    assert!(xml.contains(r#"<c:overlap val="100"/>"#), "{xml}");
+
+    let imported = crate::storage::import_spreadsheet_bytes(&bytes, "on.xlsx", "owner")
+        .expect("re-import");
+    let chart = &imported.worksheets[0]
+        .charts
+        .as_ref()
+        .expect("charts re-imported")[0];
+    assert!(chart.options.show_legend, "show_legend stays true");
+    assert!(chart.options.show_grid, "show_grid stays true");
+    assert!(chart.options.stacked, "stacked stays true");
+    assert_eq!(chart.datasets[0].data, vec![-40.0, 150.0]);
 }
