@@ -14,6 +14,7 @@ const window = {
   }
 };
 const document = {
+  addEventListener() {},
   getElementById(id) { return id === "la-preview-modal" ? modal : null; }
 };
 

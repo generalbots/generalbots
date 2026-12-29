@@ -2255,6 +2255,15 @@ plan-server-unavailable = 서버에 연결할 수 없습니다. 계획은 이 �
 plan-server-retry = 연결 다시 시도
 
 learn-app-status-unavailable = 사용할 수 없음
+learn-app-paths = 학습 경로
+learn-app-quiz-attempts = 응시 횟수
+learn-app-quiz-certificate = 수료증 신청
+learn-app-quiz-conflict = 응시할 수 없습니다. 페이지를 새로 고쳐 최신 결과와 응시 횟수 제한을 확인하세요.
+learn-app-quiz-limit = 최대 응시 횟수에 도달했습니다
+learn-app-quiz-passed = 통과
+learn-app-quiz-passing = 통과 기준 점수
+learn-app-quiz-required = 수료증을 신청하려면 먼저 과정의 퀴즈를 모두 통과하세요.
+learn-app-quiz-until = 제출 기한
 
 retail-replenish-unlimited = 재고가 무제한이므로 구매가 제안되지 않습니다.
 retail-replenish-supply-unavailable = 재고 공급을 사용할 수 없으므로 구매가 제안되지 않습니다.

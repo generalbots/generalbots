@@ -2252,6 +2252,15 @@ plan-server-unavailable = Impossible de joindre le serveur. Votre plan reste enr
 plan-server-retry = Réessayer la connexion
 
 learn-app-status-unavailable = Indisponible
+learn-app-paths = Parcours d’apprentissage
+learn-app-quiz-attempts = Tentatives
+learn-app-quiz-certificate = Demander un certificat
+learn-app-quiz-conflict = Tentative indisponible. Actualisez la page pour consulter le dernier résultat et les limites de tentatives.
+learn-app-quiz-limit = Nombre maximal de tentatives atteint
+learn-app-quiz-passed = Réussi
+learn-app-quiz-passing = Seuil de réussite
+learn-app-quiz-required = Réussissez les quiz du cours avant de demander un certificat.
+learn-app-quiz-until = À rendre avant le
 
 retail-replenish-unlimited = Stock illimité : aucun achat n'est proposé.
 retail-replenish-supply-unavailable = L'approvisionnement en stock est indisponible, donc aucun achat n'est proposé.

@@ -2255,6 +2255,15 @@ plan-server-unavailable = Не удалось подключиться к сер
 plan-server-retry = Повторить подключение
 
 learn-app-status-unavailable = Недоступно
+learn-app-paths = Траектории обучения
+learn-app-quiz-attempts = Попытки
+learn-app-quiz-certificate = Запросить сертификат
+learn-app-quiz-conflict = Попытка недоступна. Обновите страницу, чтобы проверить последний результат и ограничения на число попыток.
+learn-app-quiz-limit = Лимит попыток исчерпан
+learn-app-quiz-passed = Зачтено
+learn-app-quiz-passing = Проходной балл
+learn-app-quiz-required = Чтобы запросить сертификат, сначала пройдите все квизы курса с проходным баллом.
+learn-app-quiz-until = Срок сдачи
 
 retail-replenish-unlimited = Запас без ограничений: закупка не предлагается.
 retail-replenish-supply-unavailable = Поставка запасов недоступна, поэтому закупка не предлагается.

@@ -2252,6 +2252,15 @@ plan-server-unavailable = 无法连接到服务器。您的计划保存在此设
 plan-server-retry = 重试连接
 
 learn-app-status-unavailable = 不可用
+learn-app-paths = 学习路径
+learn-app-quiz-attempts = 尝试次数
+learn-app-quiz-certificate = 申请证书
+learn-app-quiz-conflict = 本次尝试不可用。请刷新页面，查看最新结果和次数限制。
+learn-app-quiz-limit = 已达到尝试次数上限
+learn-app-quiz-passed = 已通过
+learn-app-quiz-passing = 及格分数
+learn-app-quiz-required = 请先通过课程中的所有测验，再申请证书。
+learn-app-quiz-until = 提交截止时间
 
 retail-replenish-unlimited = 库存无限，不建议采购。
 retail-replenish-supply-unavailable = 库存供应不可用，因此不建议采购。

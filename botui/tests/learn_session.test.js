@@ -1,5 +1,5 @@
 "use strict";
-const h = require("./shared_ui_harness");
+const h = require("../ui/suite/tests/shared_ui_harness");
 const sources = ["learn/learn-preview.js", "learn/learn-enroll.js", "learn/learn-app.js"]
   .map(file => h.src(file));
 
@@ -33,6 +33,7 @@ function fixture(useSession) {
     return { ok: true, status: 200, text: async () => JSON.stringify(body) };
   }
   const document = {
+    addEventListener() {},
     cookie: "other=a; csrf_token=csrf%2Bvalue",
     getElementById: element,
     querySelector: element,
