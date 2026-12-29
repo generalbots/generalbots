@@ -16,7 +16,9 @@ response codes and retry counts, without sending anything.
 **ETL & connectors** lists connectors and jobs for the selected bot and
 branch. Test checks the saved connector locally. Sync and Run now record
 local previews. A successful preview does not verify provider credentials or
-indicate delivery to an external system.
+indicate delivery to an external system. For manually created connectors,
+a preview records status and time without copying rows. Only the sample
+pair below supports a local row copy.
 
 ## Sample data
 

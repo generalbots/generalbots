@@ -83,8 +83,7 @@
             : t("integrations-apikeys-empty", "No API keys yet.");
         list.setAttribute("aria-busy", "false");
         if (!access.apiKeys.length) {
-            list.innerHTML = '<div class="integrations-access-empty">' +
-                namespace.escapeHtml(t("integrations-apikeys-empty", "No API keys yet.")) + '</div>';
+            list.innerHTML = "";
             return;
         }
         list.innerHTML = access.apiKeys.map(function (key) {
@@ -116,8 +115,7 @@
             : t("integrations-webhooks-empty", "No webhooks yet.");
         list.setAttribute("aria-busy", "false");
         if (!access.webhooks.length) {
-            list.innerHTML = '<div class="integrations-access-empty">' +
-                namespace.escapeHtml(t("integrations-webhooks-empty", "No webhooks yet.")) + '</div>';
+            list.innerHTML = "";
             return;
         }
         list.innerHTML = access.webhooks.map(function (hook) {

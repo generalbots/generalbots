@@ -75,6 +75,7 @@ function namespaceSandbox(extra) {
     ["data-tab=\"access\"", "data-tab=\"etl\"", "data-panel=\"access\"", "data-panel=\"etl\"",
         "data-apikey-form", "data-webhook-form", "data-connector-form", "data-etl-form",
         "data-integrations-fixture", "data-integrations-fixture-status",
+        "/suite/css/identity-tokens.css",
         "/suite/integrations/integrations-access.css",
         "/suite/integrations/modules/13_access.js",
         "/suite/integrations/modules/14_etl.js",
@@ -175,6 +176,7 @@ async function testPanelRequests() {
     ns.activateAccessPanel(root);
     ns.activateEtlPanel(root);
     await new Promise(function (resolve) { setTimeout(resolve, 0); });
+    assert.strictEqual(list.innerHTML, "", "empty lists leave the message to the live status region");
     var urls = requests.map(function (entry) { return entry.url; });
     assert.ok(urls.indexOf("/api/user/integrations/api-keys") !== -1, "API keys listed");
     assert.ok(urls.indexOf("/api/user/integrations/webhooks") !== -1, "webhooks listed");

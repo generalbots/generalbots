@@ -130,7 +130,7 @@
     flex-direction: column;
     border-left: 1px solid var(--integrations-border);
     color: var(--integrations-text);
-    background: var(--integrations-elevated);
+    background: var(--integrations-surface);
     box-shadow: -18px 0 50px color-mix(in srgb, var(--id-overlay) 16%, transparent);
     animation: integrations-panel-in 180ms ease-out;
 }

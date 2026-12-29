@@ -78,8 +78,7 @@
         list.setAttribute("aria-busy", "false");
         populateJobSelects(root, etl.connectors);
         if (!etl.connectors.length) {
-            list.innerHTML = '<div class="integrations-access-empty">' +
-                namespace.escapeHtml(t("integrations-connectors-empty", "No connectors yet.")) + '</div>';
+            list.innerHTML = "";
             return;
         }
         list.innerHTML = etl.connectors.map(function (connector) {
@@ -141,8 +140,7 @@
             : t("integrations-etl-jobs-empty", "No ETL jobs yet.");
         list.setAttribute("aria-busy", "false");
         if (!etl.jobs.length) {
-            list.innerHTML = '<div class="integrations-access-empty">' +
-                namespace.escapeHtml(t("integrations-etl-jobs-empty", "No ETL jobs yet.")) + '</div>';
+            list.innerHTML = "";
             return;
         }
         list.innerHTML = etl.jobs.map(function (job) {

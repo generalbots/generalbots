@@ -253,7 +253,7 @@ qa_decision = "decided"
 qa_fixture = "pending"
 qa_issue = 4163
 qa_fixture_issue = 4163
-routes = ["/api/integrations", "/api/apps/integrations/catalog", "/api/apps/integrations/context"]
+routes = ["/api/integrations", "/api/apps/integrations/catalog", "/api/apps/integrations/context", "/api/user/integrations/api-keys", "/api/user/integrations/webhooks", "/api/user/integrations/connectors", "/api/user/integrations/etl", "/api/user/integrations/fixture"]
 
 [app.jukebox]
 qa_owner = "desktop"
