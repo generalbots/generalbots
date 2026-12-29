@@ -17,7 +17,10 @@ fn preserves_request_identity_and_never_reports_saved() -> Result<(), Box<dyn st
         assert_eq!(reply[key], request[key]);
     }
     assert_eq!(reply["save"], "not-saved");
-    assert_eq!(reply["output"], json!(["captions", "theme", "picture"]));
+    assert_eq!(
+        reply["output"],
+        json!(["captions", "theme", "picture", "sections", "plan_section_membership"])
+    );
     Ok(())
 }
 

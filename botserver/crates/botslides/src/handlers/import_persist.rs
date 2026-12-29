@@ -146,6 +146,7 @@ pub(super) async fn reopen_source<D: DriveOps>(
         refreshed.theme = incoming.theme.clone();
         refreshed.slide_size = incoming.slide_size;
         refreshed.classification = incoming.classification.clone();
+        refreshed.sections = incoming.sections.clone();
         refreshed.source_bucket = Some(source.bucket.clone());
         refreshed.source_path = Some(source.path.clone());
         let new_revision = presentation_revision(&refreshed);

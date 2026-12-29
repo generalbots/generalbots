@@ -117,3 +117,7 @@ slides-analytics-verified-signin = 검증된 공유 링크 조회를 보려면 �
 slides-analytics-verified-title = 검증된 공유 링크 조회
 slides-analytics-verified-unavailable = 현재 검증된 공유 링크 조회를 사용할 수 없습니다.
 slides-analytics-verified-views = 검증된 공유 링크 조회
+slides-analytics-verified-disabled = 이 덱의 측정이 꺼져 있습니다. 확인된 조회는 기록되지 않습니다.
+slides-analytics-verified-per-slide = 슬라이드별 입력
+slides-analytics-verified-sessions = 확인된 세션
+slides-analytics-verified-slide-entries = 슬라이드 입력

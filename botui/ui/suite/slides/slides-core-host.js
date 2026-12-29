@@ -61,7 +61,7 @@
     async function preview(op, input, context) {
         const ctx = context || {};
         if (typeof ctx.sessionId !== "string" || !ctx.sessionId || ctx.sessionId.length > 128 ||
-            typeof op !== "string" || !["captions", "theme", "picture", "capabilities"].includes(op) ||
+            typeof op !== "string" || !["captions", "theme", "picture", "capabilities", "sections", "plan_section_membership"].includes(op) ||
             !Number.isSafeInteger(ctx.revision) || ctx.revision < 0 ||
             !Number.isSafeInteger(ctx.sequence) || ctx.sequence < 0) throw new Error("invalid-context");
         if (activeRequests >= 16) throw new Error("preview-budget-exceeded");

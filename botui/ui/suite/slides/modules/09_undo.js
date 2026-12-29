@@ -378,6 +378,19 @@
     if (live && window.SlidesUndoPayload && typeof window.SlidesUndoPayload.applyToElement === "function") {
       try { window.SlidesUndoPayload.applyToElement(live, element); } catch (error) { /* refresh is authoritative */ }
     }
+    // Undo/redo replays a stored snapshot. Its text_run selection was captured
+    // at the original edit revision; preflight it against the current revision
+    // so the server accepts the redo after the undo advanced the model.
+    var replay = JSON.parse(JSON.stringify(element));
+    if (replay && replay.content && replay.content.text_run &&
+        typeof replay.content.text_run === "object" &&
+        window.GBSlidesFormattedRangeUi &&
+        typeof window.GBSlidesFormattedRangeUi.currentRevision === "function") {
+      var replayRevision = window.GBSlidesFormattedRangeUi.currentRevision();
+      if (typeof replayRevision === "number" && isFinite(replayRevision) && replayRevision >= 0) {
+        replay.content.text_run.expected_revision = replayRevision;
+      }
+    }
     fetch("/api/slides/element/update", {
       method: "POST",
       headers: {
@@ -387,14 +400,80 @@
           : ((String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/) || [])[1] || ""))
       },
       credentials: "same-origin",
-      body: JSON.stringify({ presentation_id: deck, slide_index: slide, element: element })
+      body: JSON.stringify({ presentation_id: deck, slide_index: slide, element: replay })
     }).then(function (response) {
       if (!response.ok) throw new Error("slides element persist " + response.status);
+      return typeof response.json === "function" ? response.json().catch(function () { return null; }) : null;
+    }).then(function (body) {
+      if (body && window.GBSlidesFormattedRangeUi &&
+          typeof window.GBSlidesFormattedRangeUi.rememberRevision === "function") {
+        window.GBSlidesFormattedRangeUi.rememberRevision(body);
+      }
       if (typeof window.refreshSlideView === "function") window.refreshSlideView(slide);
     }).catch(function (err) {
       console.warn("[slides-undo] failed to persist element update", err);
       toast(t("collab-offline-queued", "Offline — the change will sync when you reconnect"));
     });
+    return true;
+  }
+
+  // #4847 — geometry-only undo for canvas drag/group drag. It restores the
+  // live DOM immediately and persists partial x/y updates (or one atomic
+  // group translation) so existing animations/style/content stay untouched.
+  function applyMoveAction(action, side) {
+    var changes = action.changes || [];
+    if (!changes.length) return false;
+    var slide = targetSlide(action);
+    var deck = action.deck || getDeckId();
+    changes.forEach(function (change) {
+      var pos = change[side];
+      var el = findElement(change.elementId);
+      if (!el || !el.style || !pos) return;
+      if (pos.x !== undefined && pos.x !== null) el.style.left = pos.x + "px";
+      if (pos.y !== undefined && pos.y !== null) el.style.top = pos.y + "px";
+      if (pos.width !== undefined && pos.width !== null && pos.width > 0) el.style.width = pos.width + "px";
+      if (pos.height !== undefined && pos.height !== null && pos.height > 0) el.style.height = pos.height + "px";
+      if (window.SlideCanvas && typeof window.SlideCanvas.syncHandles === "function") {
+        window.SlideCanvas.syncHandles(el);
+      }
+    });
+    if (window.GBSlidesOMServer && typeof window.GBSlidesOMServer.syncPositions === "function") {
+      window.GBSlidesOMServer.syncPositions(slide, changes, side);
+    }
+    var server = window.GBSlidesOMServer;
+    var persist = null;
+    if (action.groupId && action.delta && server && typeof server.persistGroupMove === "function") {
+      var dx = side === "before" ? -(action.delta.x || 0) : (action.delta.x || 0);
+      var dy = side === "before" ? -(action.delta.y || 0) : (action.delta.y || 0);
+      if (dx || dy) persist = server.persistGroupMove(action.groupId, dx, dy, slide);
+    } else if (server && typeof server.persistPositions === "function") {
+      persist = server.persistPositions(changes, side, slide);
+    } else {
+      changes.forEach(function (change) {
+        var pos = change[side];
+        if (!pos) return;
+        persist = fetch("/api/slides/element/update", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            presentation_id: deck,
+            slide_index: slide,
+            element_id: change.elementId,
+            x: pos.x, y: pos.y,
+            width: pos.width, height: pos.height
+          })
+        }).then(function (response) {
+          if (!response.ok) throw new Error("HTTP " + response.status);
+        });
+      });
+    }
+    if (persist && typeof persist.catch === "function") {
+      persist.catch(function (err) {
+        console.warn("[slides-undo] failed to persist geometry update", err);
+        toast(t("collab-offline-queued", "Offline — the change will sync when you reconnect"));
+      });
+    }
     return true;
   }
 
@@ -433,6 +512,7 @@
     try {
       if (action.type === "style") applied = applyStyleAction(action, action.before, action.after);
       else if (action.type === "element") applied = applyElementAction(action, action.before);
+      else if (action.type === "move") applied = applyMoveAction(action, "before");
       else if (action.type === "delete") applied = applyRestoreAction(action);
     } finally {
       applying = false;
@@ -453,6 +533,7 @@
     try {
       if (action.type === "style") applied = applyStyleAction(action, action.after, action.before);
       else if (action.type === "element") applied = applyElementAction(action, action.after);
+      else if (action.type === "move") applied = applyMoveAction(action, "after");
       else if (action.type === "delete") applied = applyDeleteAction(action);
     } finally {
       applying = false;
@@ -519,6 +600,27 @@
       stack.splice(index, 1);
       updateButtons();
       return true;
+    },
+    recordMove: function (action, slideIndex) {
+      if (!action || !Array.isArray(action.changes) || !action.changes.length) return null;
+      bindDeck();
+      var index = typeof slideIndex === "number" ? slideIndex : getSlideIndex();
+      var first = action.changes[0];
+      var anchor = bindAnchor(first.elementId, index);
+      var changes = action.changes.map(function (change) {
+        return {
+          elementId: change.elementId,
+          before: JSON.parse(JSON.stringify(change.before)),
+          after: JSON.parse(JSON.stringify(change.after))
+        };
+      });
+      return push({
+        type: "move", elementId: first.elementId,
+        deck: getDeckId(), slideIndex: index, anchor: anchor,
+        groupId: action.groupId == null ? null : String(action.groupId),
+        delta: action.delta ? { x: action.delta.x || 0, y: action.delta.y || 0 } : null,
+        changes: changes
+      });
     },
     recordElementChange: function (elementId, before, after, slideIndex) {
       if (!elementId || !before || !after) return null;

@@ -294,24 +294,35 @@ impl SessionStore {
         };
         if let Some(session) = cached {
             session.touch();
-            let readable = {
+            let owner_id = {
                 let sheet = session.sheet.read().await;
-                can_read_sheet(user_id, &sheet)
+                sheet.owner_id.clone()
             };
-            if !readable {
-                // #3052 — the resolver hits Diesel; run it off the worker and
-                // only take the write lock once the grant is resolved.
-                match resolve_shared_sheet_access_async(sheet_id, user_id).await {
-                    Some(access) => {
+            let is_owner_or_legacy = owner_id == user_id
+                || owner_id.trim().is_empty()
+                || owner_id == "default-user";
+            if is_owner_or_legacy {
+                return Ok(session);
+            }
+            // #4841 — cached collaborative sessions used to trust the ACL
+            // copied into the workbook on first load, so a revoked share kept
+            // loading/printing from the live session forever. Every non-owner
+            // cache hit re-resolves the live collab grant and fails closed when
+            // it is gone; a role change updates the caller's ACL in place.
+            match resolve_shared_sheet_access_async(sheet_id, user_id).await {
+                Some(access) => {
+                    {
                         let mut sheet = session.sheet.write().await;
+                        sheet.owner_id = access.owner_id.clone();
+                        sheet.acl.remove(user_id);
                         for (key, role) in access.acl {
                             sheet.acl.insert(key, role);
                         }
                     }
-                    None => return Err("Access denied".to_string()),
+                    return Ok(session);
                 }
+                None => return Err("Access denied".to_string()),
             }
-            return Ok(session);
         }
         let sheet = super::state::load_sheet_by_id(state, user_id, sheet_id).await?;
         if !super::state::can_read_sheet(user_id, &sheet) {

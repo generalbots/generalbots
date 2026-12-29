@@ -117,3 +117,7 @@ slides-analytics-verified-signin = 検証済みの共有リンク閲覧を表示
 slides-analytics-verified-title = 検証済みの共有リンク閲覧
 slides-analytics-verified-unavailable = 現在、検証済みの共有リンク閲覧は利用できません。
 slides-analytics-verified-views = 検証済みの共有リンク閲覧
+slides-analytics-verified-disabled = このデッキの計測はオフです。確認済みの閲覧は記録されません。
+slides-analytics-verified-per-slide = スライド別の入力
+slides-analytics-verified-sessions = 確認済みセッション
+slides-analytics-verified-slide-entries = スライド入力

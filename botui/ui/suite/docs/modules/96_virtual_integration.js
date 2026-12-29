@@ -118,11 +118,15 @@
     Object.keys(source).forEach(function (key) { opts[key] = source[key]; });
     return M.savePatch(ctrl.model, opts);
   };
-  C.markBlockSaved = function (article, saved, expectedVersion) {
+  C.markBlockSaved = function (article, saved, expectedVersion, summary) {
     var ctrl = sync(article);
     if (!ctrl || !M.markSaved) return false;
     var version = responseVersion(saved, expectedVersion);
-    M.markSaved(ctrl.model, version == null ? undefined : version);
+    if (summary && typeof M.markSavedPatch === "function") {
+      M.markSavedPatch(ctrl.model, summary, version == null ? undefined : version);
+    } else {
+      M.markSaved(ctrl.model, version == null ? undefined : version);
+    }
     if (version != null) ctrl.model.savedVersion = version;
     return true;
   };

@@ -171,6 +171,8 @@ fn presentation_fixture() -> Presentation {
         transition_config: None,
         media: None,
         diagrams: Vec::new(),
+        groups: Vec::new(),
+        connectors: Vec::new(),
     };
 
     let mut body = element("body-2", "text", 120.0, 180.0, 720.0, 240.0, Some("Second slide"));
@@ -192,6 +194,8 @@ fn presentation_fixture() -> Presentation {
         transition_config: None,
         media: None,
         diagrams: Vec::new(),
+        groups: Vec::new(),
+        connectors: Vec::new(),
     };
 
     Presentation {
@@ -206,6 +210,7 @@ fn presentation_fixture() -> Presentation {
         source_bucket: None,
         source_path: None,
         classification: None,
+        sections: Vec::new(),
     }
 }
 

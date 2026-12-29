@@ -34,7 +34,11 @@
     return autoInit.then(function () { return undefined; });
   }
   var cancelled = Object.create(null);
-  var wasmReady = false;
+  // A worker without a resolvable `.wasm` sibling runs purely from the
+  // shared JS rules, so it can answer immediately without a microtask hop.
+  // Real browsers resolve `/suite/slides/slides-group-move.wasm` and keep the
+  // asynchronous WASM initialization path below.
+  var wasmReady = !defaultWasmUrl;
 
   function post(message) {
     if (typeof scope.postMessage === "function") scope.postMessage(message);

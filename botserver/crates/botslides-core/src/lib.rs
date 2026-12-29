@@ -1,6 +1,7 @@
 //! Portable Slides calculations. Previews never authorize or persist a write.
 pub mod captions;
 pub mod picture;
+pub mod sections;
 pub mod theme;
 
 #[cfg(target_arch = "wasm32")]
@@ -40,10 +41,17 @@ pub fn process(bytes: &[u8]) -> Result<Vec<u8>, String> {
         return Err("invalid-identity".into());
     }
     let result = match request.op.as_str() {
-        "capabilities" => Ok(json!(["captions", "theme", "picture"])),
+        "capabilities" => Ok(json!([
+            "captions",
+            "theme",
+            "picture",
+            "sections",
+            "plan_section_membership"
+        ])),
         "captions" => captions::dispatch(request.input),
         "theme" => theme::dispatch(request.input),
         "picture" => picture::dispatch(request.input),
+        "sections" | "plan_section_membership" => sections::dispatch(request.input),
         _ => Err("unsupported-operation".into()),
     };
     let response = match result {

@@ -8,6 +8,10 @@
   var drag = null;
 
   function canvas() {
+    if (window.SlideCanvas && typeof window.SlideCanvas.activeCanvas === "function") {
+      var active = window.SlideCanvas.activeCanvas();
+      if (active) return active;
+    }
     return (window.SlideCanvas && window.SlideCanvas.canvas) ||
       (typeof document !== "undefined" && document.getElementById("slide-canvas")) || null;
   }
@@ -50,7 +54,9 @@
     Object.keys(state.slides || {}).forEach(function (key) {
       var slide = state.slides[key];
       (slide && Array.isArray(slide.objects) ? slide.objects : []).forEach(function (node) {
-        if (node) list.push(node);
+        // #4847 — server-backed imported elements/connectors are editable and
+        // saved; only genuinely local-only objects carry the warning badge.
+        if (node && node.source !== "server") list.push(node);
       });
     });
     return list;
@@ -117,6 +123,9 @@
   function render() {
     var layer = ensureLayer();
     if (!layer) return;
+    if (window.GBSlidesOMServer && typeof window.GBSlidesOMServer.hydrate === "function") {
+      window.GBSlidesOMServer.hydrate(false);
+    }
     var s = OM.slide();
     var objects = layer.querySelector(".sl-om-objects");
     var lines = layer.querySelector(".sl-om-connectors");
@@ -167,7 +176,9 @@
       var dx = point.x - start.x, dy = point.y - start.y;
       if (Math.abs(dx) + Math.abs(dy) < 1 && !moved) return;
       moved = true;
-      var snapped = Ops.smartGuides(selected, dx, dy);
+      var snapped = groupNode && groupNode.source === "server"
+        ? { dx: dx, dy: dy, guides: [] }
+        : Ops.smartGuides(selected, dx, dy);
       dx = snapped.dx; dy = snapped.dy;
       if (groupNode) {
         drag.dx = dx; drag.dy = dy;
@@ -220,10 +231,17 @@
           var baseSlide = OM.state.slides[OM.slideKey()];
           var outcome = Ops.groupMoveOutcome(groupNode.id, finalDx, finalDy, baseSlide, OM.revision || 0);
           if (outcome && outcome.ok) {
+            var beforeState = OM.clone(OM.state);
             var candidate = OM.clone(OM.state);
             var nextSlide = candidate.slides[OM.slideKey()];
             if (nextSlide && OM.applyGroupProjection(nextSlide, groupNode.id, outcome.output)) {
               OM.replaceState(candidate, OM.t("slides-om-move", "move objects"));
+              if (window.GBSlidesOMServer && typeof window.GBSlidesOMServer.commitGroupMove === "function") {
+                window.GBSlidesOMServer.commitGroupMove({
+                  groupId: groupNode.id, dx: finalDx, dy: finalDy,
+                  before: beforeState, after: candidate, slideIndex: OM.slideIndex()
+                });
+              }
               return;
             }
           }
@@ -340,19 +358,27 @@
       host.__omBound = true;
       host.addEventListener("pointerdown", onPointerDown);
     }
-    if (!window.__omKeysBound) {
+    if (!window.__omKeysBound && typeof document !== "undefined") {
       window.__omKeysBound = true;
       document.addEventListener("keydown", onKeyDown);
     }
-    OM.on("change", render);
-    OM.on("undo", render);
-    OM.on("redo", render);
-    OM.on("selection", render);
-    if (document.body) {
-      document.body.addEventListener("htmx:afterSwap", function () {
-        setTimeout(function () { render(); }, 0);
-      });
+    if (!OM.__canvasListenersBound) {
+      OM.__canvasListenersBound = true;
+      OM.on("change", render);
+      OM.on("undo", render);
+      OM.on("redo", render);
+      OM.on("selection", render);
+      if (typeof document !== "undefined" && document.body) {
+        document.body.addEventListener("htmx:afterSwap", function () {
+          setTimeout(function () {
+            var current = canvas();
+            if (current && !current.__omBound) bind();
+            render();
+          }, 0);
+        });
+      }
     }
+    render();
   }
 
   window.GBSlidesOMCanvas = {

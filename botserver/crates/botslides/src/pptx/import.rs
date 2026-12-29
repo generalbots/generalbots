@@ -76,6 +76,7 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
         ));
     }
 
+    let sections = crate::pptx::order::slide_sections(bytes)?;
     let slide_size = read_slide_size(&mut archive);
     Ok(Presentation {
         id: uuid::Uuid::new_v4().to_string(),
@@ -92,6 +93,7 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
         classification: botsecurity_core::artifact_classification::read_ooxml_classification(bytes)
             .ok()
             .and_then(|classification| serde_json::to_value(classification).ok()),
+        sections,
     })
 }
 
@@ -299,17 +301,24 @@ fn normalize_rotation(angle: f64) -> f64 {
 /// Compose the accumulated enclosing group transform into an element frame.
 /// The element's center moves through the affine map, its extents scale by
 /// the map's axis lengths, and its rotation adds the map's rotation angle.
-fn apply_group_transform(element: &mut SlideElement, transform: &Affine) {
+fn transform_bounds(
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    rotation: f64,
+    transform: &Affine,
+) -> Option<(f64, f64, f64, f64, f64)> {
     if transform.is_identity() {
-        return;
+        return Some((x, y, width, height, rotation));
     }
-    let center_x = element.x + element.width / 2.0;
-    let center_y = element.y + element.height / 2.0;
+    let center_x = x + width / 2.0;
+    let center_y = y + height / 2.0;
     let (new_center_x, new_center_y) = transform.map_point(center_x, center_y);
     let scale_x = transform.a.hypot(transform.c);
     let scale_y = transform.b.hypot(transform.d);
-    let new_width = element.width * scale_x;
-    let new_height = element.height * scale_y;
+    let new_width = width * scale_x;
+    let new_height = height * scale_y;
     if !(new_center_x.is_finite()
         && new_center_y.is_finite()
         && new_width.is_finite()
@@ -317,14 +326,33 @@ fn apply_group_transform(element: &mut SlideElement, transform: &Affine) {
         && new_width >= 0.0
         && new_height >= 0.0)
     {
-        return;
+        return None;
     }
     let angle = transform.c.atan2(transform.a).to_degrees();
-    element.x = new_center_x - new_width / 2.0;
-    element.y = new_center_y - new_height / 2.0;
-    element.width = new_width;
-    element.height = new_height;
-    element.rotation = normalize_rotation(element.rotation + angle);
+    Some((
+        new_center_x - new_width / 2.0,
+        new_center_y - new_height / 2.0,
+        new_width,
+        new_height,
+        normalize_rotation(rotation + angle),
+    ))
+}
+
+fn apply_group_transform(element: &mut SlideElement, transform: &Affine) {
+    if let Some((x, y, width, height, rotation)) = transform_bounds(
+        element.x,
+        element.y,
+        element.width,
+        element.height,
+        element.rotation,
+        transform,
+    ) {
+        element.x = x;
+        element.y = y;
+        element.width = width;
+        element.height = height;
+        element.rotation = rotation;
+    }
 }
 
 /// One drawing object of a slide, in authored paint order, together with the
@@ -333,6 +361,7 @@ enum SlideBlock<'a> {
     Shape(&'a str),
     Picture(&'a str),
     GraphicFrame(&'a str),
+    Connector(&'a str),
 }
 
 /// Find the end of a `p:grpSp` whose opening tag finishes at `from`, honouring
@@ -388,6 +417,7 @@ fn collect_slide_blocks<'a>(
             ("<p:pic", "pic"),
             ("<p:graphicFrame", "frame"),
             ("<p:grpSp", "group"),
+            ("<p:cxnSp", "connector"),
         ] {
             if let Some(position) = crate::ooxml::scan::find_open(xml, cursor, tag) {
                 match next {
@@ -421,6 +451,7 @@ fn collect_slide_blocks<'a>(
         let close = match kind {
             "shape" => "</p:sp>",
             "pic" => "</p:pic>",
+            "connector" => "</p:cxnSp>",
             _ => "</p:graphicFrame>",
         };
         let Some(offset) = xml[start..].find(close) else {
@@ -431,6 +462,7 @@ fn collect_slide_blocks<'a>(
         let block = match kind {
             "shape" => SlideBlock::Shape(fragment),
             "pic" => SlideBlock::Picture(fragment),
+            "connector" => SlideBlock::Connector(fragment),
             _ => SlideBlock::GraphicFrame(fragment),
         };
         found.push((block, transform));
@@ -515,7 +547,15 @@ fn parse_slide_xml(
     // #4189 — walk the drawing tree once in authored paint order so a picture
     // placed before a shape or page number keeps its stacking order.
     let mut elements: Vec<SlideElement> = Vec::new();
+    let mut shape_to_element: HashMap<u32, String> = HashMap::new();
+    let mut raw_connectors: Vec<RawConnector> = Vec::new();
     for (block, transform) in slide_blocks(xml) {
+        let block_id = match &block {
+            SlideBlock::Shape(fragment)
+            | SlideBlock::Picture(fragment)
+            | SlideBlock::GraphicFrame(fragment)
+            | SlideBlock::Connector(fragment) => shape_id_of_xml(fragment),
+        };
         let element = match block {
             SlideBlock::Shape(sp_xml) => parse_shape_element(sp_xml, theme).map(|mut element| {
                 if let Some(resolved) = resolved.as_ref() {
@@ -527,15 +567,25 @@ fn parse_slide_xml(
             SlideBlock::GraphicFrame(frame_xml) => parse_table_element(frame_xml)
                 .or_else(|| parse_chart_element(frame_xml, rels, archive, theme))
                 .or_else(|| parse_unsupported_graphic(frame_xml)),
+            SlideBlock::Connector(connector_xml) => {
+                if let Some(connector) = connector_from_xml(connector_xml, &transform) {
+                    raw_connectors.push(connector);
+                }
+                continue;
+            }
         };
         if let Some(mut element) = element {
             apply_group_transform(&mut element, &transform);
             // Paint order is the order of the elements the reader emitted, so a
             // picture with a missing media part leaves no gap in the stack.
             element.z_index = elements.len() as i32;
+            if let Some(id) = block_id {
+                shape_to_element.entry(id).or_insert_with(|| element.id.clone());
+            }
             elements.push(element);
         }
     }
+    let (groups, connectors) = slide_groups_and_connectors(xml, &shape_to_element, raw_connectors);
     // #3268 — the speaker notes are part of the deck the user sees, so the
     // model must carry them: a notes edit is patched back into the notes part.
     let notes = slide_notes(archive, rels);
@@ -557,7 +607,190 @@ fn parse_slide_xml(
         transition_config: None,
         media: None,
         diagrams: Vec::new(),
+        groups,
+        connectors,
+    }
+}
+
+/// A parsed `p:cxnSp` before its persisted endpoint ids are resolved to the
+/// editable element ids created for the same slide.
+struct RawConnector {
+    shape_id: u32,
+    name: String,
+    from_shape_id: Option<u32>,
+    to_shape_id: Option<u32>,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    rotation: f64,
+}
+
+fn shape_id_of_xml(xml: &str) -> Option<u32> {
+    let start = xml.find("<p:cNvPr")?;
+    let rest = &xml[start..];
+    let end = rest.find('>')?;
+    let tag = &rest[..=end];
+    attr_value(tag, "id")?.trim().parse::<u32>().ok()
+}
+
+fn shape_name_for_id(xml: &str, id: u32) -> String {
+    let mut cursor = 0usize;
+    while let Some(relative) = xml[cursor..].find("<p:cNvPr") {
+        let start = cursor + relative;
+        let rest = &xml[start..];
+        let Some(open_end) = rest.find('>') else {
+            break;
+        };
+        let tag = &rest[..=open_end];
+        if attr_value(tag, "id")
+            .and_then(|value| value.trim().parse::<u32>().ok())
+            == Some(id)
+        {
+            return attr_value(tag, "name").unwrap_or_default();
         }
+        cursor = start + open_end + 1;
+    }
+    String::new()
+}
+
+fn connector_from_xml(xml: &str, transform: &Affine) -> Option<RawConnector> {
+    let shape_id = shape_id_of_xml(xml)?;
+    let raw_frame = frame(xml);
+    let (x, y, width, height, rotation) = transform_bounds(
+        raw_frame.x,
+        raw_frame.y,
+        raw_frame.width,
+        raw_frame.height,
+        raw_frame.rotation,
+        transform,
+    )?;
+    let endpoint_id = |tag: &str| -> Option<u32> {
+        let start = find_tag(xml, tag)?;
+        let rest = &xml[start..];
+        let end = rest.find('>')?;
+        attr_value(&rest[..=end], "id")?.trim().parse::<u32>().ok()
+    };
+    let name = xml
+        .find("<p:cNvPr")
+        .and_then(|start| {
+            let rest = &xml[start..];
+            let end = rest.find('>')?;
+            attr_value(&rest[..=end], "name")
+        })
+        .unwrap_or_default();
+    Some(RawConnector {
+        shape_id,
+        name,
+        from_shape_id: endpoint_id("<a:stCxn"),
+        to_shape_id: endpoint_id("<a:endCxn"),
+        x,
+        y,
+        width,
+        height,
+        rotation,
+    })
+}
+
+fn slide_groups_and_connectors(
+    xml: &str,
+    shape_to_element: &HashMap<u32, String>,
+    raw_connectors: Vec<RawConnector>,
+) -> (Vec<crate::types::SlideGroup>, Vec<crate::types::SlideConnector>) {
+    let timing = crate::ooxml::timing::scan_timing(xml);
+    if timing.shape_identity_issue.is_some() {
+        // Duplicate/malformed shape ids make group/connector membership
+        // ambiguous; leave the model ungrouped so the preserve path still
+        // refuses the edit with its typed identity warning.
+        return (Vec::new(), Vec::new());
+    }
+    let mut groups: Vec<crate::types::SlideGroup> = Vec::new();
+    for (group_id, frame) in &timing.groups {
+        let parent_id = frame.parent_groups.last().map(|id| id.to_string());
+        let nested = !frame.parent_groups.is_empty()
+            || timing
+                .groups
+                .values()
+                .any(|candidate| candidate.parent_groups.contains(group_id));
+        let mut children = Vec::new();
+        for (shape_id, entry) in &timing.shape_index {
+            if entry.parent_groups.last().copied() != Some(*group_id) {
+                continue;
+            }
+            if entry.object_type == "sp" || entry.object_type == "pic" {
+                if let Some(element_id) = shape_to_element.get(shape_id) {
+                    children.push(element_id.clone());
+                }
+            }
+        }
+        groups.push(crate::types::SlideGroup {
+            id: group_id.to_string(),
+            shape_id: *group_id,
+            name: shape_name_for_id(xml, *group_id),
+            parent_id,
+            children,
+            x: frame.off_emu.0 as f64 / EMU_PER_PX,
+            y: frame.off_emu.1 as f64 / EMU_PER_PX,
+            width: frame.ext_emu.0 as f64 / EMU_PER_PX,
+            height: frame.ext_emu.1 as f64 / EMU_PER_PX,
+            rotation: frame.rotation_raw as f64 / 60_000.0,
+            flip_h: frame.flip_h,
+            flip_v: frame.flip_v,
+            nested,
+            top_level: frame.parent_groups.is_empty(),
+            off_emu: [frame.off_emu.0, frame.off_emu.1],
+            ext_emu: [frame.ext_emu.0, frame.ext_emu.1],
+            ch_off_emu: [frame.ch_off_emu.0, frame.ch_off_emu.1],
+            ch_ext_emu: [frame.ch_ext_emu.0, frame.ch_ext_emu.1],
+            z_index: timing
+                .shape_index
+                .get(group_id)
+                .map(|entry| entry.stacking_order as i32)
+                .unwrap_or(0),
+        });
+    }
+    let mut connectors = Vec::new();
+    for raw in raw_connectors {
+        let entry = timing.shape_index.get(&raw.shape_id);
+        let parent_group = entry.and_then(|entry| entry.parent_groups.last().copied());
+        let group_id = parent_group.map(|id| id.to_string());
+        let resolve_target = |shape_id: Option<u32>| -> Option<String> {
+            shape_id.map(|id| {
+                shape_to_element
+                    .get(&id)
+                    .cloned()
+                    .unwrap_or_else(|| id.to_string())
+            })
+        };
+        let connector_id = raw.shape_id.to_string();
+        if let Some(parent) = parent_group {
+            if let Some(group) = groups
+                .iter_mut()
+                .find(|group| group.shape_id == parent)
+            {
+                group.children.push(connector_id.clone());
+            }
+        }
+        connectors.push(crate::types::SlideConnector {
+            id: connector_id,
+            shape_id: raw.shape_id,
+            name: raw.name,
+            from_id: resolve_target(raw.from_shape_id),
+            to_id: resolve_target(raw.to_shape_id),
+            from_shape_id: raw.from_shape_id,
+            to_shape_id: raw.to_shape_id,
+            x: raw.x,
+            y: raw.y,
+            width: raw.width,
+            height: raw.height,
+            rotation: raw.rotation,
+            group_id,
+            z_index: entry
+                .map(|entry| entry.stacking_order as i32)
+                .unwrap_or(0),
+        });
+    }
+    (groups, connectors)
 }
 
 fn background_color_from_xml(xml: &str, theme: &ThemeColors) -> Option<String> {
@@ -1165,24 +1398,69 @@ const DEFAULT_SERIES_COLORS: [&str; 6] = [
     "#4F81BD", "#C0504D", "#9BBB59", "#8064A2", "#4BACC6", "#F79646",
 ];
 
+/// The direct `<c:spPr>` body of a chart series. Shape properties nested in
+/// data labels, points, trendlines or error bars describe those children, not
+/// the series fill, so they must never become the series color (#4188).
+fn series_properties_body(series: &str) -> Option<&str> {
+    const NESTED: &[&str] = &[
+        "<c:dPt",
+        "<c:dLbls",
+        "<c:trendline",
+        "<c:errBars",
+        "<c:cat",
+        "<c:val",
+        "<c:yVal",
+        "<c:bubbleSize",
+        "<c:pictureOptions",
+        "<c:invertIfNegative",
+        "<c:shape",
+        "<c:extLst",
+    ];
+    let boundary = NESTED
+        .iter()
+        .filter_map(|tag| find_tag(series, tag))
+        .min()
+        .unwrap_or(series.len());
+    let prefix = &series[..boundary];
+    let start = find_tag(prefix, "<c:spPr")?;
+    let rest = &prefix[start..];
+    let open_end = rest.find('>')?;
+    if rest[..=open_end].trim_end().ends_with("/>") {
+        return None;
+    }
+    let body = &rest[open_end + 1..];
+    let end = body.find("</c:spPr>")?;
+    Some(&body[..end])
+}
+
+/// The first `<a:solidFill>` colour of a series shape properties fragment.
+fn series_solid_fill_color(properties: &str, theme: &ThemeColors) -> Option<String> {
+    let start = find_tag(properties, "<a:solidFill")?;
+    let rest = &properties[start..];
+    let open_end = rest.find('>')?;
+    if rest[..=open_end].trim_end().ends_with("/>") {
+        return None;
+    }
+    let body = &rest[open_end + 1..];
+    let end = body.find("</a:solidFill>")?;
+    fragment_color(&body[..end], theme)
+}
+
 fn chart_series_color(series: &str, theme: &ThemeColors, index: usize) -> String {
-    let scope = find_tag(series, "<c:spPr")
-        .map(|start| {
-            let rest = &series[start..];
-            let end = rest.find("</c:spPr>").unwrap_or(rest.len());
-            &rest[..end]
-        })
-        .unwrap_or(series);
     // A series with no explicit fill inherits the source chart theme's accent
     // slot. Using one identity accent for every series made multi-series charts
     // monochrome and disagreed with PowerPoint/LibreOffice rendering (#4188).
-    fragment_color(scope, theme).unwrap_or_else(|| {
-        theme
-            .resolve(&format!("accent{}", index % 6 + 1))
-            .unwrap_or_else(|| {
-                DEFAULT_SERIES_COLORS[index % DEFAULT_SERIES_COLORS.len()].to_string()
-            })
-    })
+    // Only the series' own shape fill may override that fallback: label text
+    // colors such as `c:dLbls/c:txPr` are not series fills.
+    series_properties_body(series)
+        .and_then(|properties| series_solid_fill_color(properties, theme))
+        .unwrap_or_else(|| {
+            theme
+                .resolve(&format!("accent{}", index % 6 + 1))
+                .unwrap_or_else(|| {
+                    DEFAULT_SERIES_COLORS[index % DEFAULT_SERIES_COLORS.len()].to_string()
+                })
+        })
 }
 
 fn fragment_color(fragment: &str, theme: &ThemeColors) -> Option<String> {

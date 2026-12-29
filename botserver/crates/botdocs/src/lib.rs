@@ -1,6 +1,8 @@
 pub mod access_audit;
 pub mod access_control;
 pub mod approval;
+pub mod block_delta;
+pub mod block_delta_codec;
 #[cfg(test)]
 #[path = "approval_tests.rs"]
 mod approval_tests;
@@ -84,6 +86,7 @@ use state::DocState;
 use std::sync::Arc;
 
 pub use auth::{DocAuthError, DocUser};
+pub use block_delta::{acknowledge_block_delta, normalize_block_delta};
 pub use collaboration::{
     handle_docs_websocket, handle_get_collaborators, handle_get_mentions, handle_get_presence,
     handle_get_selections, handle_get_typing,

@@ -11,6 +11,7 @@
 //! `warning_codes()` string) and `botsheet` (`PassthroughReport`), so the three
 //! office apps answer the same question the same way.
 
+use botooxml::formatted_range::FormattedRangeError;
 use serde::{Deserialize, Serialize};
 
 /// One typed reason the PPTX patch could not write an edit into the original
@@ -56,6 +57,42 @@ pub enum PptxPatchWarning {
     /// A changed paragraph carries an `a:fld` field: rewriting its `a:t` would
     /// destroy the field semantics instead of editing plain text.
     ParagraphFieldUnsupported { part: String, paragraph: usize },
+    /// An explicit cross-run range selection could not be decoded (#4845).
+    #[serde(rename = "invalid-encoding")]
+    RunRangeInvalidEncoding { part: String, paragraph: usize },
+    /// An explicit cross-run range selection exceeds the shared planner limit (#4845).
+    #[serde(rename = "too-large")]
+    RunRangeTooLarge { part: String, paragraph: usize },
+    /// An explicit cross-run range selection targets a paragraph with no ordinary run (#4845).
+    #[serde(rename = "no-runs")]
+    RunRangeNoRuns { part: String, paragraph: usize },
+    /// An explicit cross-run range selection names a source run that does not exist (#4845).
+    #[serde(rename = "invalid-run-id")]
+    RunRangeInvalidRunId { part: String, paragraph: usize },
+    /// An explicit cross-run range selection spans more than two adjacent runs (#4845).
+    #[serde(rename = "non-adjacent-runs")]
+    RunRangeNonAdjacent { part: String, paragraph: usize },
+    /// An explicit cross-run range selection offset lies outside the paragraph text (#4845).
+    #[serde(rename = "selection-out-of-range")]
+    RunRangeSelectionOutOfRange { part: String, paragraph: usize },
+    /// An explicit cross-run range selection offset splits a UTF-16 surrogate pair (#4845).
+    #[serde(rename = "split-surrogate")]
+    RunRangeSplitSurrogate { part: String, paragraph: usize },
+    /// An explicit cross-run range selection disagrees with the selected run boundaries (#4845).
+    #[serde(rename = "run-mismatch")]
+    RunRangeRunMismatch { part: String, paragraph: usize },
+    /// An explicit cross-run range selection was made against a stale revision (#4845).
+    #[serde(rename = "stale-revision")]
+    RunRangeStaleRevision { part: String, paragraph: usize },
+    /// An explicit cross-run range selection crosses an `a:fld` field (#4845).
+    #[serde(rename = "protected-field")]
+    RunRangeProtectedField { part: String, paragraph: usize },
+    /// An explicit cross-run range selection crosses a hyperlink (#4845).
+    #[serde(rename = "protected-link")]
+    RunRangeProtectedLink { part: String, paragraph: usize },
+    /// An explicit cross-run range selection crosses a line break (#4845).
+    #[serde(rename = "protected-line-break")]
+    RunRangeProtectedLineBreak { part: String, paragraph: usize },
     /// The model moved/resized a shape whose source has no readable `a:xfrm`,
     /// so the intended authored rectangle cannot be verified.
     ShapeGeometryMissing { slide: usize, shape: usize },
@@ -161,6 +198,18 @@ impl PptxPatchWarning {
             Self::GroupedShapeGeometry { .. } => "grouped_shape_geometry",
             Self::GroupedShapeText { .. } => "grouped_shape_text",
             Self::ParagraphFieldUnsupported { .. } => "paragraph_field_unsupported",
+            Self::RunRangeInvalidEncoding { .. } => "invalid-encoding",
+            Self::RunRangeTooLarge { .. } => "too-large",
+            Self::RunRangeNoRuns { .. } => "no-runs",
+            Self::RunRangeInvalidRunId { .. } => "invalid-run-id",
+            Self::RunRangeNonAdjacent { .. } => "non-adjacent-runs",
+            Self::RunRangeSelectionOutOfRange { .. } => "selection-out-of-range",
+            Self::RunRangeSplitSurrogate { .. } => "split-surrogate",
+            Self::RunRangeRunMismatch { .. } => "run-mismatch",
+            Self::RunRangeStaleRevision { .. } => "stale-revision",
+            Self::RunRangeProtectedField { .. } => "protected-field",
+            Self::RunRangeProtectedLink { .. } => "protected-link",
+            Self::RunRangeProtectedLineBreak { .. } => "protected-line-break",
             Self::ShapeGeometryMissing { .. } => "shape_geometry_missing",
             Self::GeometryOutOfRange { .. } => "geometry_out_of_range",
             Self::NotesTargetInvalid { .. } => "notes_target_invalid",
@@ -188,6 +237,31 @@ impl PptxPatchWarning {
             Self::ChartWorkbookMissing { .. } => "chart_workbook_missing",
             Self::ChartCellMismatch { .. } => "chart_cell_mismatch",
             Self::ChartInsertUnsupported { .. } => "chart_insert_unsupported",
+        }
+    }
+
+    /// Maps a refusal from the shared `replace_formatted_range` rule to its
+    /// specific warning so native and WASM refusal codes agree (#4845).
+    pub fn run_range(part: String, paragraph: usize, error: FormattedRangeError) -> Self {
+        match error {
+            FormattedRangeError::InvalidEncoding => {
+                Self::RunRangeInvalidEncoding { part, paragraph }
+            }
+            FormattedRangeError::TooLarge => Self::RunRangeTooLarge { part, paragraph },
+            FormattedRangeError::NoRuns => Self::RunRangeNoRuns { part, paragraph },
+            FormattedRangeError::InvalidRunId => Self::RunRangeInvalidRunId { part, paragraph },
+            FormattedRangeError::NonAdjacentRuns => Self::RunRangeNonAdjacent { part, paragraph },
+            FormattedRangeError::SelectionOutOfRange => {
+                Self::RunRangeSelectionOutOfRange { part, paragraph }
+            }
+            FormattedRangeError::SplitSurrogate => Self::RunRangeSplitSurrogate { part, paragraph },
+            FormattedRangeError::RunMismatch => Self::RunRangeRunMismatch { part, paragraph },
+            FormattedRangeError::StaleRevision => Self::RunRangeStaleRevision { part, paragraph },
+            FormattedRangeError::ProtectedField => Self::RunRangeProtectedField { part, paragraph },
+            FormattedRangeError::ProtectedLink => Self::RunRangeProtectedLink { part, paragraph },
+            FormattedRangeError::ProtectedLineBreak => {
+                Self::RunRangeProtectedLineBreak { part, paragraph }
+            }
         }
     }
 }

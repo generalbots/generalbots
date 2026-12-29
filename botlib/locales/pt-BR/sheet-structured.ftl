@@ -101,3 +101,6 @@ sheet-structured-scenario-sync-failed = Não foi possível carregar os cenários
 sheet-structured-scenario-save-failed = Não foi possível salvar o cenário na planilha: {error}
 sheet-structured-scenario-deleted = Cenário {name} excluído.
 sheet-structured-scenario-delete-failed = Não foi possível excluir o cenário: {error}
+sheet-structured-scenario-preview-refused = Prévia recusada: {reason}
+sheet-structured-scenario-preview-unchanged = Prévia: nenhuma célula será alterada.
+sheet-structured-scenario-preview-ready = Prévia: {count} célula(s) serão alteradas — {changes}

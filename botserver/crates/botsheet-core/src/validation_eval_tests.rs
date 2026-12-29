@@ -75,6 +75,10 @@ fn bounded_number_checks_endpoints_formula_result_and_finiteness() {
         RuleOutcome::Rejected { reason: "out_of_range", .. }
     ));
     assert!(matches!(
+        evaluate_cell_rule(&rule, &RuleValue::Text("=5+6".into()), false),
+        RuleOutcome::Unresolved { reason: "formula_requires_native", .. }
+    ));
+    assert!(matches!(
         evaluate_cell_rule(&rule, &RuleValue::Text("NaN".into()), false),
         RuleOutcome::Rejected { reason: "not_a_number", .. }
     ));
@@ -150,6 +154,12 @@ fn codec_round_trip_matches_native_evaluator() {
             },
             value: RuleValue::Text("x".to_string()),
         },
+        ValidationRequest {
+            address: "C2".to_string(),
+            allow_blank: false,
+            rule: number_rule("between", Some("1"), Some("10")),
+            value: RuleValue::Text("=5+6".to_string()),
+        },
     ];
     for request in &requests {
         let line = encode_validation_request(request);
@@ -178,4 +188,13 @@ fn codec_round_trip_matches_native_evaluator() {
     assert!(ten.outcome.is_accepted());
     let unresolved = decode_validation_response(lines[3]).expect("fourth response");
     assert!(matches!(unresolved.outcome, RuleOutcome::Unresolved { .. }));
+    let formula = decode_validation_response(lines[4]).expect("fifth response");
+    assert!(matches!(
+        formula.outcome,
+        RuleOutcome::Unresolved {
+            reason: "formula_requires_native",
+            ..
+        }
+    ));
+    assert!(formula.outcome.is_blocking());
 }

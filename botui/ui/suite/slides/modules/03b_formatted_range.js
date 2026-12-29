@@ -330,19 +330,22 @@
     if (!paragraph) return "";
     return (paragraph.runs || []).map(function (run) { return run.text || ""; }).join("");
   }
-  function attachPayload(payload, el, text) {
-    if (!payload || !el || typeof text !== "string") return payload;
-    var record = el._gbRangeEdit;
-    if (!record) return payload;
-    var undo = window.SlidesUndoPayload;
-    if (!undo || typeof undo.contentFromElement !== "function") return payload;
-    var content = undo.contentFromElement(el);
+  function cloneSelection(selection) {
+    if (!selection || typeof selection !== "object") return null;
+    var out = { paragraph: selection.paragraph, run: selection.run };
+    if (selection.end_run !== undefined) out.end_run = selection.end_run;
+    if (selection.start_utf16 !== undefined) out.start_utf16 = selection.start_utf16;
+    if (selection.end_utf16 !== undefined) out.end_utf16 = selection.end_utf16;
+    if (typeof selection.replacement === "string") out.replacement = selection.replacement;
+    if (selection.expected_revision !== undefined) out.expected_revision = selection.expected_revision;
+    return out;
+  }
+  function selectionFromRecord(el, content) {
+    var record = el && el._gbRangeEdit;
+    if (!record) return null;
     var paragraphs = content && Array.isArray(content.paragraphs) ? content.paragraphs : [];
     var paragraph = paragraphs[record.paragraph];
-    if (!paragraph) {
-      el._gbRangeEdit = null;
-      return payload;
-    }
+    if (!paragraph) return null;
     var finalText = plainParagraph(paragraph);
     var before = typeof record.paragraph_before === "string" ? record.paragraph_before : null;
     var replacement;
@@ -352,20 +355,17 @@
       if (finalText.indexOf(expectedPrefix) !== 0 ||
           finalText.length < expectedPrefix.length + expectedSuffix.length ||
           finalText.slice(finalText.length - expectedSuffix.length) !== expectedSuffix) {
-        el._gbRangeEdit = null;
-        return payload;
+        return null;
       }
       replacement = finalText.slice(expectedPrefix.length, finalText.length - expectedSuffix.length);
     } else {
       if (finalText.indexOf(record.prefix) !== 0 || finalText.length < record.prefix.length + record.suffix.length ||
           finalText.slice(finalText.length - record.suffix.length) !== record.suffix) {
-        el._gbRangeEdit = null;
-        return payload;
+        return null;
       }
       replacement = finalText.slice(record.prefix.length, finalText.length - record.suffix.length);
     }
-    payload.paragraphs = paragraphs;
-    payload.text_run = {
+    return {
       paragraph: record.paragraph,
       run: record.run,
       end_run: record.end_run,
@@ -374,7 +374,30 @@
       replacement: replacement,
       expected_revision: record.expected_revision
     };
+  }
+  /** Cross-run selection metadata for a snapshot or save payload (#4845). */
+  function textRunFor(el, content) {
+    if (el && el._gbRangeEdit) return selectionFromRecord(el, content);
+    return cloneSelection(el && el._gbTextRun);
+  }
+  function attachPayload(payload, el, text) {
+    if (!payload || !el || typeof text !== "string") return payload;
+    var record = el._gbRangeEdit;
+    if (!record) return payload;
+    var undo = window.SlidesUndoPayload;
+    if (!undo || typeof undo.contentFromElement !== "function") return payload;
+    var content = undo.contentFromElement(el);
+    var paragraphs = content && Array.isArray(content.paragraphs) ? content.paragraphs : [];
+    var selection = selectionFromRecord(el, content);
+    if (!selection) {
+      el._gbRangeEdit = null;
+      el._gbTextRun = null;
+      return payload;
+    }
+    payload.paragraphs = paragraphs;
+    payload.text_run = selection;
     el._gbRangeEdit = null;
+    el._gbTextRun = cloneSelection(selection);
     return payload;
   }
 
@@ -383,6 +406,7 @@
     applyWorkerPreview: applyWorkerPreview,
     rememberRevision: rememberRevision,
     currentRevision: currentRevision,
-    handleRangeEdit: handleRangeEdit
+    handleRangeEdit: handleRangeEdit,
+    textRunFor: textRunFor
   };
 })(typeof window !== "undefined" ? window : globalThis);

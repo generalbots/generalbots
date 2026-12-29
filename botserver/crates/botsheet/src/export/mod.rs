@@ -30,7 +30,10 @@ pub use html::export_to_html;
 pub use json::export_to_json;
 pub use markdown::export_to_markdown;
 pub use ods::export_to_ods;
-pub use pdf_data::{export_to_pdf_data, export_to_pdf_data_with, export_to_pdf_data_with_pages};
+pub use pdf_data::{
+    export_scheduled_report_pdf_data, export_to_pdf_data, export_to_pdf_data_with,
+    export_to_pdf_data_with_pages, ScheduledReportRefusal, ScheduledReportRequest,
+};
 pub use xlsx::export_to_xlsx;
 
 #[cfg(test)]

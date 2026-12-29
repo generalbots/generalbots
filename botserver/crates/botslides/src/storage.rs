@@ -336,6 +336,7 @@ pub fn create_new_presentation(owner_id: &str) -> Presentation {
             "exportAuthorized": true,
             "shareable": false
         })),
+        sections: Vec::new(),
     }
 }
 

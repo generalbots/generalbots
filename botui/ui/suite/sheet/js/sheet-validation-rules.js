@@ -21,6 +21,12 @@
   var MAX_BATCH = 10000;
   var FIELD = "\t";
   var VALUE_SEP = "\u001e";
+  // The browser cannot evaluate arbitrary spreadsheet formulas. Encode them
+  // as an address-marked "any" request so any WASM build echoes the row and
+  // decodeBatch restores the canonical unresolved/formula_requires_native
+  // outcome; rebuilt WASM modules implement the same rule natively.
+  var FORMULA_MARKER = "\u001f";
+  var FORMULA_DETAIL = "formula values are evaluated by the native server";
 
   function escapeField(value) {
     return String(value == null ? "" : value).replace(/%/g, "%25").replace(/\t/g, "%09")
@@ -335,6 +341,9 @@
     return { status: "accepted", reason: null, message: null, advisory: false };
   }
 
+  function isFormulaText(rawValue) {
+    return String(rawValue == null ? "" : rawValue).trim().charAt(0) === "=";
+  }
   function evaluateRule(rule, rawValue, address, allowBlankOverride) {
     var normalized = normalizeRule(rule);
     var typed = typedValue(rawValue);
@@ -343,9 +352,8 @@
     var outcome;
     if (normalized.kind.kind === "unresolved") {
       outcome = unresolved(normalized.kind.code, normalized.kind.detail);
-    } else if (normalized.kind.kind !== "any" &&
-        String(rawValue == null ? "" : rawValue).trim().charAt(0) === "=") {
-      outcome = unresolved("formula_requires_native", "formula values are evaluated by the native server");
+    } else if (normalized.kind.kind !== "any" && isFormulaText(rawValue)) {
+      outcome = unresolved("formula_requires_native", FORMULA_DETAIL);
     } else {
       outcome = evaluateNormalized(normalized, typed, allowBlank);
     }
@@ -381,12 +389,16 @@
     var entry = item || {};
     var normalized = normalizeRule(entry.rule || {});
     var kind = normalized.kind;
-    var kindToken = kind.kind;
-    var code = kind.code || "", detail = kind.detail || "";
-    var allowed = kind.kind === "list"
+    var deferredFormula = kind.kind !== "unresolved" && kind.kind !== "any" &&
+      isFormulaText(entry.value);
+    var kindToken = deferredFormula ? "any" : kind.kind;
+    var code = deferredFormula ? "" : (kind.code || "");
+    var detail = deferredFormula ? "" : (kind.detail || "");
+    var allowed = kind.kind === "list" && !deferredFormula
       ? (kind.allowed || []).map(escapeField).join(VALUE_SEP) : "";
     var value = encodeValue(entry.value);
-    return ["E", escapeField(entry.address || ""),
+    var address = escapeField(entry.address || "") + (deferredFormula ? FORMULA_MARKER : "");
+    return ["E", address,
       entry.allow_blank === true || normalized.allow_blank ? "1" : "0",
       normalized.advisory ? "1" : "0", kindToken, escapeField(code), escapeField(detail),
       encodeOperator(normalized.operator), normalized.value1 == null ? "" : escapeField(normalized.value1),
@@ -407,15 +419,28 @@
       "not_an_integer": "not_an_integer", "not_a_date": "not_a_date", "out_of_range": "out_of_range",
       "blank_not_allowed": "blank_not_allowed", "list_unresolved": "list_unresolved",
       "unsupported_rule_kind": "unsupported_rule_kind", "invalid_operator": "invalid_operator",
-      "invalid_bound": "invalid_bound", "missing_bound": "missing_bound"
+      "invalid_bound": "invalid_bound", "missing_bound": "missing_bound",
+      "formula_requires_native": "formula_requires_native"
     };
     var status = fields[1];
     if (status !== "accepted" && status !== "rejected" && status !== "unresolved") {
       throw { code: "malformed-response" };
     }
+    var rawAddress = unescapeField(fields[0]);
+    var deferredFormula = rawAddress.charAt(rawAddress.length - 1) === FORMULA_MARKER;
+    var address = deferredFormula ? rawAddress.slice(0, -1) : rawAddress;
+    if (deferredFormula) {
+      return {
+        address: address,
+        status: "unresolved",
+        reason: "formula_requires_native",
+        message: "Validation rule cannot be evaluated: " + FORMULA_DETAIL,
+        advisory: false
+      };
+    }
     var message = unescapeField(fields[4]);
     return {
-      address: unescapeField(fields[0]),
+      address: address,
       status: status,
       reason: status === "accepted" ? null : (reasonMap[fields[2]] || "invalid_value"),
       message: message || null,

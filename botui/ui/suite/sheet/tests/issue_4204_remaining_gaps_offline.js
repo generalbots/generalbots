@@ -395,6 +395,8 @@ function testBackendReimportAndExportContracts() {
   const parse = read("botserver/crates/botsheet/src/storage/chart_read/chart_parse.rs");
   const importSrc = read("botserver/crates/botsheet/src/storage/import/xlsx.rs");
   const write = read("botserver/crates/botsheet/src/storage/xlsx_write_charts.rs");
+  const emit = read("botserver/crates/botsheet/src/storage/xlsx_chart_emit.rs");
+  const seriesEmit = read("botserver/crates/botsheet/src/storage/xlsx_chart_series_emit.rs");
   check(xml.includes("persisted seriesConfig label") || xml.includes("pub(crate) fn series_config_label"),
     "export patch resolves persisted seriesConfig label");
   check(xml.includes("else if let Some(name) = item") &&
@@ -402,11 +404,14 @@ function testBackendReimportAndExportContracts() {
     "chart patch model comparison detects literal series-name edits");
   check(xml.includes("series_config_label(chart, index, &values_ref") &&
     refsFile.includes("series_config_label("), "both chart export paths honor persisted series labels");
-  check(xml.includes("<c:tx><c:v>") && parse.includes("Target::Name"), "literal series names round-trip through export/import");
+  check(seriesEmit.includes("<c:tx><c:v>") && parse.includes("Target::Name"), "literal series names round-trip through export/import");
   check(importSrc.includes("chart_read::extract_charts(bytes, &worksheets)") &&
     importSrc.includes("xlsx_pivots::attach_pivots(bytes, &mut worksheets)"),
     "xlsx reimport extracts charts and native pivot definitions");
-  check(write.includes("apply_series_name(series, spec)"), "regenerated chart writes named series");
+  check(write.includes("inject_regenerated_charts") && write.includes("patch_chart_entries"),
+    "regenerated chart injects native chart parts");
+  check(emit.includes("group_series") && emit.includes("lineChart") &&
+    seriesEmit.includes("series_config_item"), "regenerated chart preserves family/options/series");
   check(!xml.includes("unwrap(") && !xml.includes("expect("), "chart XML helper adds no unwrap/expect");
 }
 (async function main() {

@@ -80,6 +80,7 @@
     var nameInputs = [];
     var removeButtons = [];
     var categoryInputs = [];
+    var removeCategoryButtons = [];
     var valueInputs = [];
 
     /* Text edits update the model and relabel in place: a full recompose would
@@ -93,6 +94,10 @@
       });
       categoryInputs.forEach(function (input, rowIndex) {
         ariaLabel(input, "slides-charts-category-n", "Category { $n }", { n: rowIndex + 1 });
+        if (removeCategoryButtons[rowIndex]) {
+          ariaLabel(removeCategoryButtons[rowIndex], "slides-charts-remove-category-n",
+            "Remove category { $n }", { n: rowIndex + 1 });
+        }
       });
       valueInputs.forEach(function (rowInputs, rowIndex) {
         rowInputs.forEach(function (input, seriesIndex) {
@@ -147,6 +152,20 @@
         redraw(false);
       });
       row.appendChild(label);
+      var categoryCell = document.createElement("span");
+      categoryCell.className = "gbch-grid-cell gbch-category-cell";
+      if (label.parentNode === row && typeof row.removeChild === "function") row.removeChild(label);
+      categoryCell.appendChild(label);
+      var removeCategory = U.button("slides-charts-remove-category", "Remove category", function () {
+        if (working.categories.length <= 1) return;
+        working.categories.splice(rowIndex, 1);
+        working.series.forEach(function (series) { series.values.splice(rowIndex, 1); });
+        redraw(true);
+      }, "danger");
+      if (working.categories.length <= 1) removeCategory.disabled = true;
+      removeCategoryButtons.push(removeCategory);
+      categoryCell.appendChild(removeCategory);
+      row.appendChild(categoryCell);
       var rowInputs = [];
       working.series.forEach(function (series, seriesIndex) {
         var cell = document.createElement("input");
@@ -267,7 +286,14 @@
       }
     };
     var isModelChart = !!(existing && existing.__modelElementId);
-    if (!isModelChart) {
+    /* #4843 — a new clustered column is persisted through element/add with a
+       native chart part + embedded workbook, so the retired local-only and
+       deferred-native notices must not appear for it. Unsupported/local chart
+       families still carry those notices. */
+    var isPersistedColumn = !existing &&
+      String(working.type || "column").toLowerCase() === "column" &&
+      !!(C.columnChart && typeof C.columnChart.saveNew === "function");
+    if (!isModelChart && !isPersistedColumn) {
       staging.appendChild(U.localNote());
       staging.appendChild(U.deferredNote());
     }

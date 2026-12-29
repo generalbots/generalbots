@@ -41,7 +41,10 @@ fn series_xml_for(data: &ChartData, indices: &[usize]) -> String {
         };
         let count = dataset.data.len().min(data.labels.len()).min(MAX_POINTS);
         let color = hex_color(Some(&dataset.color), "4F81BD");
-        let series_letter = char::from(b'A' + index as u8);
+        // Categories occupy column A; series values start at column B so the
+        // chart formulas line up with the embedded worksheet written by the
+        // shared column-chart builder (#4843).
+        let series_letter = char::from(b'A' + (index + 1) as u8);
         let mut categories = String::new();
         let mut values = String::new();
         for point in 0..count {

@@ -68,6 +68,20 @@ pub struct CreatePresentationRequest {
     pub title: Option<String>,
     #[serde(default)]
     pub slides: Option<Vec<DeckSlideInput>>,
+    /// #4853 — optional explicit measurement consent/enablement for the deck.
+    #[serde(default)]
+    pub measurement: Option<serde_json::Value>,
+    #[serde(default)]
+    pub analytics: Option<serde_json::Value>,
+    #[serde(default)]
+    pub measurement_enabled: Option<bool>,
+    #[serde(default)]
+    pub workspace_enabled: Option<bool>,
+    #[serde(default)]
+    pub retention_days: Option<i64>,
+    /// Forward-compatible measurement/consent/privacy keys from newer clients.
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -96,6 +110,10 @@ pub struct SavePresentationRequest {
     /// route and model as full slide saves.
     #[serde(default, alias = "diagrams")]
     pub diagram_updates: Option<Vec<SlideDiagramsUpdate>>,
+    /// #4851 — named sections on the shared model. When present the whole list
+    /// is validated against the final slide order before anything is written.
+    #[serde(default, alias = "section_list")]
+    pub sections: Option<Vec<PresentationSection>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

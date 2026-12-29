@@ -1,0 +1,15 @@
+{
+  "text_ids": {
+    "request": "gb-pivot-cache-v1\nOP\tplan\nCOLS\t2\nROW\ttext:001\tnumber:4024000000000000\nROW\ttext:1\tnumber:4034000000000000\nROW\ttext:001\tnumber:4014000000000000\n",
+    "response": "gb-pivot-cache-response-v1\nSTATUS\tok\nCOLS\t2\nFIELD\t0\t1\t0\t0\t0\t0\t0\t0\nFIELD\t1\t0\t1\t1\t0\t0\t0\t0\nITEM\t0\t0\ttext:001\nITEM\t0\t1\ttext:1\nITEM\t1\t0\tnumber:4024000000000000\nITEM\t1\t1\tnumber:4034000000000000\nITEM\t1\t2\tnumber:4014000000000000\nRECORD\t0\t0\nRECORD\t1\t1\nRECORD\t0\t2\n"
+  },
+  "mixed_types": {
+    "request": "gb-pivot-cache-v1\nOP\tplan\nCOLS\t4\nROW\ttext:001\tnumber:4024000000000000\tbool:1\terror:#DIV/0!\nROW\ttext:1\tnumber:0000000000000000\tbool:0\ttext:\nROW\tnumber:3ff0000000000000\tblank\ttext:TRUE\tblank\nROW\tnumber:0000000000000000\tnumber:4000000000000000\tblank\ttext: \n",
+    "response": "gb-pivot-cache-response-v1\nSTATUS\tok\nCOLS\t4\nFIELD\t0\t1\t1\t1\t0\t0\t0\t1\nFIELD\t1\t0\t1\t1\t0\t0\t1\t0\nFIELD\t2\t1\t0\t0\t1\t0\t1\t1\nFIELD\t3\t1\t0\t0\t0\t1\t1\t1\nITEM\t0\t0\ttext:001\nITEM\t0\t1\ttext:1\nITEM\t0\t2\tnumber:3ff0000000000000\nITEM\t0\t3\tnumber:0000000000000000\nITEM\t1\t0\tnumber:4024000000000000\nITEM\t1\t1\tnumber:0000000000000000\nITEM\t1\t2\tnumber:4000000000000000\nITEM\t2\t0\tbool:1\nITEM\t2\t1\tbool:0\nITEM\t2\t2\ttext:TRUE\nITEM\t3\t0\terror:#DIV/0!\nITEM\t3\t1\ttext:\nITEM\t3\t2\ttext: \nRECORD\t0\t0\t0\t0\nRECORD\t1\t1\t1\t1\nRECORD\t2\t-\t2\t-\nRECORD\t3\t2\t-\t2\n"
+  },
+  "bad_index": {
+    "request": "gb-pivot-cache-v1\nOP\tvalidate\nCOLS\t1\nFIELD\t0\t1\t0\t0\t0\t0\t0\t0\nITEM\t0\t0\ttext:001\nRECORD\t9\n",
+    "response": "gb-pivot-cache-response-v1\nSTATUS\trefused\tunresolved-item-index\tpivot cache record 0 column 0 references unresolved shared item 9 (count 1)\n"
+  },
+  "malformed": "not-a-pivot-request\n"
+}

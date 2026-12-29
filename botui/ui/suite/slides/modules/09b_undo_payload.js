@@ -218,6 +218,13 @@
       content.text = paragraphs.map(plainParagraphText).join("\n");
       var host = (el.querySelector && el.querySelector(".sl-text")) || el;
       if (host && host.innerHTML && !paragraphs.length) content.html = host.innerHTML;
+      var formatted = window.GBSlidesFormattedRangeUi;
+      if (formatted && typeof formatted.textRunFor === "function") {
+        var selection = formatted.textRunFor(el, content);
+        if (selection) content.text_run = selection;
+      } else if (el && el._gbTextRun) {
+        content.text_run = JSON.parse(JSON.stringify(el._gbTextRun));
+      }
     } else if (type === "shape") {
       content.shape_type = (el.dataset.shapeType || (el.getAttribute && el.getAttribute("data-shape-type")) || "rectangle");
     } else if (type === "image") {
@@ -382,7 +389,13 @@
         if (el.dataset) el.dataset.bullet = element.style.bullet || "";
       }
     }
-    if (element.content) renderTextInto(el, element.content);
+    if (el._gbRangeEdit) el._gbRangeEdit = null;
+    if (element.content) {
+      el._gbTextRun = element.content.text_run && typeof element.content.text_run === "object"
+        ? JSON.parse(JSON.stringify(element.content.text_run))
+        : null;
+      renderTextInto(el, element.content);
+    }
     return true;
   }
 

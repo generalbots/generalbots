@@ -117,3 +117,7 @@ slides-analytics-verified-signin = Sign in to see verified share-link views.
 slides-analytics-verified-title = Verified share-link views
 slides-analytics-verified-unavailable = Verified share-link views are unavailable right now.
 slides-analytics-verified-views = Verified share-link views
+slides-analytics-verified-disabled = Measurement is off for this deck. No verified views are being recorded.
+slides-analytics-verified-per-slide = Entries by slide
+slides-analytics-verified-sessions = Verified sessions
+slides-analytics-verified-slide-entries = Slide entries

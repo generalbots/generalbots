@@ -70,10 +70,26 @@
     host.hidden = false;
     host.appendChild(el("h3", "sl-anim-editor-title", A.effectName(fx)));
     function patch(key, value) { var p = {}; p[key] = value; A.updateEffect(fx.id, p); }
-    var duration = numberField("slides-anim-duration", "Duration", fx.duration, 0, 10000);
-    duration._input.addEventListener("change", function () { patch("duration", Number(duration._input.value) || 0); });
+    var duration = numberField("slides-anim-duration", "Duration", fx.duration, 1, 10000);
+    duration._input.addEventListener("change", function () {
+      var value = Number(duration._input.value);
+      if (!isFinite(value) || value <= 0) {
+        E.status(t("slides-anim-status-invalid-duration", "Duration must be greater than zero"));
+        duration._input.value = String(fx.duration);
+        return;
+      }
+      patch("duration", value);
+    });
     var delay = numberField("slides-anim-delay", "Delay", fx.delay, 0, 10000);
-    delay._input.addEventListener("change", function () { patch("delay", Number(delay._input.value) || 0); });
+    delay._input.addEventListener("change", function () {
+      var value = Number(delay._input.value);
+      if (!isFinite(value) || value < 0) {
+        E.status(t("slides-anim-status-invalid-delay", "Delay cannot be negative"));
+        delay._input.value = String(fx.delay);
+        return;
+      }
+      patch("delay", value);
+    });
     var easing = labelledSelect("slides-anim-easing", "Easing", EASINGS);
     easing._select.value = fx.easing;
     easing._select.addEventListener("change", function () { patch("easing", easing._select.value); });

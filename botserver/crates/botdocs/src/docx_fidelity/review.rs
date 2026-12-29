@@ -11,10 +11,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::docx_fidelity::source::parse_source_paragraph;
+use crate::docx_fidelity::FieldDepthMap;
+use crate::docx_fidelity::source::parse_source_paragraph_with_depth;
 use crate::docx_fidelity::fingerprint::attr_from_tag;
 use crate::math_omml_scan::next_tag;
-
 #[path = "review_threads.rs"]
 mod review_threads;
 
@@ -60,14 +60,16 @@ fn marker_id(tag: &str, label: &str) -> Result<String, String> {
 /// in `xml` pairs with its intended id and appears in document order. Zero-width
 /// anchors are valid when the start tag precedes its end tag.
 pub fn validate_review_pairing(xml: &str) -> Result<(), String> {
+    if !review_threads::has_review_pairing_markup(xml) { return Ok(()); }
     let spans = crate::docx_patch::scan_paragraphs(xml);
     let mut comments: BTreeMap<String, CommentSlots> = BTreeMap::new();
     let mut bookmarks: BTreeMap<String, (Option<Position>, Option<Position>)> = BTreeMap::new();
     let mut ranges: BTreeMap<(String, String), (Option<Position>, Option<Position>)> =
         BTreeMap::new();
-
+    let depths = FieldDepthMap::scan(xml);
+    let parse = |s, e| parse_source_paragraph_with_depth(xml, s, e, depths.depth_before(s));
     for (index, span) in spans.iter().enumerate() {
-        let parsed = parse_source_paragraph(xml, span.start, span.end);
+        let parsed = parse(span.start, span.end);
         for marker in parsed.markers {
             let local = marker_local(&marker.name);
             let position = marker_position(&marker, index);
@@ -173,11 +175,14 @@ pub fn validate_review_pairing(xml: &str) -> Result<(), String> {
 fn collect_comment_bounds(
     xml: &str,
 ) -> Result<BTreeMap<String, (Position, Position)>, String> {
+    if !review_threads::has_comment_range_markup(xml) { return Ok(BTreeMap::new()); }
     let spans = crate::docx_patch::scan_paragraphs(xml);
     let mut starts: BTreeMap<String, Position> = BTreeMap::new();
     let mut ends: BTreeMap<String, Position> = BTreeMap::new();
+    let depths = FieldDepthMap::scan(xml);
+    let parse = |s, e| parse_source_paragraph_with_depth(xml, s, e, depths.depth_before(s));
     for (index, span) in spans.iter().enumerate() {
-        let parsed = parse_source_paragraph(xml, span.start, span.end);
+        let parsed = parse(span.start, span.end);
         for marker in parsed.markers {
             let local = marker_local(&marker.name);
             let id = match local {
@@ -230,6 +235,7 @@ pub(crate) fn validate_comment_range_semantics(
 
 fn collect_comment_ids(xml: &str) -> Result<BTreeSet<String>, String> {
     let mut ids = BTreeSet::new();
+    if !review_threads::has_review_pairing_markup(xml) { return Ok(ids); }
     let mut pos = 0usize;
     while let Some(tag) = next_tag(xml, pos) {
         pos = tag.end;

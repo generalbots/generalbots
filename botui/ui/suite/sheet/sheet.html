@@ -1,10 +1,18 @@
 <meta name="gb-sheet-sort-wasm-url" content="/suite/sheet/js/sheet-sort.wasm" />
 <meta name="gb-sheet-validation-wasm-url" content="/suite/sheet/js/sheet-validation.wasm" />
 <meta name="gb-sheet-paste-wasm-url" content="/suite/sheet/js/sheet-paste.wasm" />
+<meta name="gb-pivot-cache-wasm-url" content="/suite/sheet/js/sheet-pivot.wasm" />
+<meta name="gb-sheet-scenario-wasm-url" content="/suite/sheet/js/sheet-scenario.wasm" />
+<meta name="gb-sheet-report-wasm-url" content="/suite/sheet/js/sheet-report.wasm" />
 <script>
   window.GB_SHEET_SORT_WASM_URL = "/suite/sheet/js/sheet-sort.wasm";
   window.GB_SHEET_VALIDATION_WASM_URL = "/suite/sheet/js/sheet-validation.wasm";
   window.GB_SHEET_PASTE_WASM_URL = "/suite/sheet/js/sheet-paste.wasm";
+  window.GB_SHEET_PIVOT_WASM_URL = "/suite/sheet/js/sheet-pivot.wasm";
+  window.GB_SHEET_SCENARIO_WASM_URL = "/suite/sheet/js/sheet-scenario.wasm";
+  window.GBSheetScenarioWorkerUrl = "/suite/sheet/js/sheet-scenario-worker.js";
+  window.GB_SHEET_REPORT_WASM_URL = "/suite/sheet/js/sheet-report.wasm";
+  window.GBSheetReportWorkerUrl = "/suite/sheet/js/sheet-report-worker.js";
 </script>
 <link rel="stylesheet" href="/suite/css/identity-tokens.css" />
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
@@ -338,6 +346,9 @@
 <script src="/suite/sheet/js/sheet-paste-plan.js"></script>
 <script src="/suite/sheet/js/sheet-paste-codec.js"></script>
 <script src="/suite/sheet/js/sheet-paste-client.js"></script>
+<script src="/suite/sheet/js/pivot-cache-values.js"></script>
+<script src="/suite/sheet/js/pivot-cache-plan.js"></script>
+<script src="/suite/sheet/js/pivot-cache-client.js"></script>
 <script src="/suite/sheet/js/sheet-paste-special.js"></script>
 <script src="/suite/sheet/js/sheet-paste-host.js"></script>
 <script src="/suite/sheet/js/sheet-paste-apply.js"></script>
@@ -372,7 +383,7 @@
 <script src="/suite/sheet/js/modules-sheet-advanced/20c_find_replace_panel.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/21_presence.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/21_xlsb_preview.js"></script>
-<script src="/suite/sheet/js/modules-sheet-advanced/22_panels.js?v=2"></script><script src="/suite/sheet/js/modules-sheet-advanced/22a_pivot_fields.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22a2_pivot_estimate.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22b_pivot_engine.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/22_panels.js?v=2"></script><script src="/suite/sheet/js/modules-sheet-advanced/22a_pivot_fields.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22a2_pivot_estimate.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22b_pivot_engine.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22b2_pivot_plan_preview.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/22c_pivot_shell.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22c2_pivot_preview.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22c_pivot_dialog.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/22d_pivot_saved.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22d2_pivot_commit.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22e_pivot_saved_ui.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22c3_pivot_a11y.js"></script>
 <!-- #3052 — the per-window binding helpers (01_constants) must exist before
@@ -429,6 +440,10 @@
 <script src="/suite/sheet/js/modules-sheet-advanced/41a_structured_goalseek_solver.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/41_structured_goalseek.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/42a_structured_scenarios_shared.js"></script>
+<script src="/suite/sheet/js/sheet-scenario-plan.js"></script>
+<script src="/suite/sheet/js/sheet-scenario-wasm.js"></script>
+<script src="/suite/sheet/js/sheet-scenario-client.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/42b_structured_scenarios_preview.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/42_structured_scenarios.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/43_structured_boot.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/44_controls_core.js"></script>
@@ -447,7 +462,11 @@
 <script src="/suite/sheet/js/modules-sheet-advanced/54b_reporting_export.js?v=2"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/55_reporting_preview.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/56_reporting_dashboard.js"></script>
-<script src="/suite/sheet/js/modules-sheet-advanced/57_reporting_schedule.js"></script>
+<script src="/suite/sheet/js/sheet-report-rules.js"></script>
+<script src="/suite/sheet/js/sheet-report-wasm.js"></script>
+<script src="/suite/sheet/js/sheet-report-client.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/57a_reporting_schedule_server.js?v=4841"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/57_reporting_schedule.js?v=4841"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/58_reporting_boot.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/59_ingest_core.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/59a_ingest_sim.js"></script>

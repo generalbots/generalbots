@@ -317,6 +317,7 @@ pub async fn handle_delete_sheet(
         ));
     }
 
+    crate::handlers::report_schedules::delete_for_sheet(&id);
     crate::handlers::save_report::saved(&id, "Sheet deleted")
 }
 

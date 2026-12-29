@@ -1,11 +1,13 @@
 pub mod admission;
 pub mod ai;
+pub mod analytics;
 pub mod collab;
 pub mod deckgen;
 pub mod export;
 pub mod import;
 pub mod media;
 pub mod presentations;
+pub mod shared_events;
 pub mod shared_link;
 pub mod presenter;
 pub mod presenter_summary;
@@ -35,6 +37,11 @@ pub use collab::{
 };
 pub use deckgen::{handle_deck_history, handle_generate_deck, handle_refine_deck};
 pub use export::handle_export_presentation;
+pub use analytics::{
+    handle_delete_analytics, handle_get_analytics, handle_get_measurement,
+    handle_set_measurement,
+};
+pub use shared_events::{handle_shared_event, handle_shared_slide_enter};
 pub use shared_link::handle_shared_presentation;
 pub use import::handle_import_presentation;
 pub use media::{handle_add_media, handle_delete_media, handle_list_media, handle_update_media};

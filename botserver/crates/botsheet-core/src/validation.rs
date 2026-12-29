@@ -89,10 +89,16 @@ impl RuleOutcome {
         matches!(self, Self::Rejected { .. })
     }
 
-    /// True only when the rule refuses the write (a rejected advisory rule is
-    /// reported for feedback but does not block).
+    /// True when the rule refuses the write: a rejected advisory rule is
+    /// feedback only, while an unresolved rule fails closed and never passes.
     pub fn is_blocking(&self) -> bool {
-        matches!(self, Self::Rejected { advisory: false, .. })
+        matches!(
+            self,
+            Self::Rejected {
+                advisory: false,
+                ..
+            } | Self::Unresolved { .. }
+        )
     }
 
     pub fn reason(&self) -> Option<&'static str> {
@@ -170,6 +176,19 @@ pub fn evaluate_cell_rule(
     }
     if matches!(rule.kind, RuleKind::Any) {
         return RuleOutcome::Accepted;
+    }
+    // A raw formula candidate reaches the portable evaluator only when the
+    // caller could not evaluate it. The native server resolves formulas
+    // before calling this function, so an unresolved formula string must fail
+    // closed instead of being coerced into `not_a_number` / `not_in_list`.
+    if let RuleValue::Text(text) = value {
+        if text.trim_start().starts_with('=') {
+            let detail = "formula values are evaluated by the native server";
+            return RuleOutcome::Unresolved {
+                reason: "formula_requires_native",
+                message: format!("Validation rule cannot be evaluated: {detail}"),
+            };
+        }
     }
     if value.is_blank() {
         return if allow_blank {

@@ -178,17 +178,6 @@
       applyGridWrites(grid, prepared, labelKey, labelFallback);
       return { ok: true, success: true, changed: prepared.length, written: prepared.length, total: prepared.length, local: true };
     }
-    if (typeof window.SheetAPI.applyCells === "function") {
-      const since = window.SheetVersion && window.SheetVersion.cursor
-        ? window.SheetVersion.cursor((window.__LOADED_SHEET && window.__LOADED_SHEET.id) || "current") : null;
-      return Promise.resolve(window.SheetAPI.applyCells({ cells: prepared.map(function (item) {
-        return { ref: item.entry.ref, value: item.value };
-      }), since: since })).then(function (result) {
-        if (!acceptedWrite(result)) return Object.assign({ ok: false, success: false }, result || {});
-        applyGridWrites(grid, prepared, labelKey, labelFallback);
-        return { ok: true, success: true, changed: prepared.length, written: prepared.length, total: prepared.length };
-      });
-    }
     const reconciled = [];
     let work = prepared;
     if (options && options.reconcile) {

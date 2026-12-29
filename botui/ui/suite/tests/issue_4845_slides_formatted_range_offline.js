@@ -297,6 +297,146 @@ sandbox.GBSlidesClose = { revision() { return 42; } };
 check(ui.currentRevision() === 42,
   "host reads the exported GBSlidesClose revision callback");
 
+// #4845 undo/redo: the element snapshot captured for a cross-run edit keeps
+// `content.text_run`, so redo restores the selection metadata the server needs
+// instead of flattening the paragraph into a refused save.
+function runSpanNode(text, bold, color) {
+  return {
+    nodeType: 1, tagName: "SPAN", className: "sl-run",
+    style: color ? { color: color } : {},
+    getAttribute(name) { return name === "data-bold" ? (bold ? "true" : "false") : null; },
+    childNodes: [{ nodeType: 3, nodeValue: text }]
+  };
+}
+function fakeFormattedElement(runs) {
+  const paragraph = {
+    nodeType: 1, tagName: "P", className: "sl-paragraph", style: {},
+    getAttribute() { return null; }, childNodes: runs
+  };
+  const host = {
+    nodeType: 1, tagName: "DIV", className: "sl-text", style: {}, innerHTML: "",
+    childNodes: [paragraph],
+    setText(values) {
+      paragraph.childNodes.forEach(function (span, i) {
+        span.childNodes = [{ nodeType: 3, nodeValue: values[i] || "" }];
+      });
+    },
+    querySelectorAll(selector) { return selector.indexOf("p") >= 0 ? [paragraph] : []; }
+  };
+  return {
+    host: host,
+    el: {
+      nodeType: 1, tagName: "DIV", id: "el1", className: "sl-element",
+      dataset: { id: "el1", type: "title" },
+      style: { left: "10px", top: "20px", width: "300px", height: "80px", zIndex: "0" },
+      offsetWidth: 300, offsetHeight: 80,
+      querySelector(selector) { return selector === ".sl-text" ? host : null; },
+      querySelectorAll(selector) { return host.querySelectorAll(selector); },
+      getAttribute() { return null; }, setAttribute() {}
+    }
+  };
+}
+function isCrossRunSelection(selection) {
+  return !!(selection && selection.paragraph === 0 && selection.run === 0 &&
+    selection.end_run === 1 && selection.start_utf16 === 2 &&
+    selection.end_utf16 === 6 && selection.replacement === "w " &&
+    selection.expected_revision === 7);
+}
+
+const historyPosts = [];
+const historySandbox = {
+  console, JSON, Object, Array, String, Number, Math, Promise, Date,
+  isFinite, isNaN, parseInt, parseFloat, RegExp, setTimeout,
+  document: {
+    readyState: "loading", cookie: "", activeElement: null,
+    body: { addEventListener() {} }, addEventListener() {},
+    getElementById() { return null; }, querySelector() { return null; },
+    createRange() { return { setStart() {}, setEnd() {}, toString() { return ""; }, collapse() {} }; }
+  },
+  fetch(url, options) {
+    historyPosts.push({
+      url: url,
+      body: options && typeof options.body === "string" ? JSON.parse(options.body) : null
+    });
+    return Promise.resolve({
+      ok: true, status: 200,
+      json() { return Promise.resolve({ success: true, model_revision: 8 }); }
+    });
+  }
+};
+historySandbox.window = historySandbox;
+vm.createContext(historySandbox);
+for (const moduleFile of ["03b_formatted_range.js", "09b_undo_payload.js"]) {
+  vm.runInContext(fs.readFileSync(path.join(slidesDir, "modules", moduleFile), "utf8"),
+    historySandbox, { filename: moduleFile });
+}
+const formatted = fakeFormattedElement([
+  runSpanNode("Net ", true, ""),
+  runSpanNode("sales", false, "rgb(0, 102, 204)"),
+  runSpanNode(" 2026", false, "")
+]);
+const beforeEdit = historySandbox.SlidesUndoPayload.elementSnapshot(formatted.el);
+check(beforeEdit.content.text === "Net sales 2026" &&
+  beforeEdit.content.text_run === undefined,
+  "element snapshot before a cross-run edit has no selection metadata yet");
+
+formatted.el._gbRangeEdit = {
+  token: 1, paragraph: 0, run: 0, end_run: 1, start_utf16: 2, end_utf16: 6,
+  replacement: "w ", prefix: "Ne", suffix: "les 2026", expected_revision: 7,
+  paragraph_before: "Net sales 2026", fragments: [], saved: false
+};
+formatted.host.setText(["New ", "les", " 2026"]);
+const afterEdit = historySandbox.SlidesUndoPayload.elementSnapshot(formatted.el);
+check(afterEdit.content.text === "New les 2026" &&
+  isCrossRunSelection(afterEdit.content.text_run),
+  "element snapshot after a cross-run edit preserves content.text_run");
+check(afterEdit.content.paragraphs[0].runs[0].bold === true &&
+  afterEdit.content.paragraphs[0].runs[0].text === "New " &&
+  afterEdit.content.paragraphs[0].runs[1].color === "#0066cc" &&
+  afterEdit.content.paragraphs[0].runs[1].text === "les",
+  "element snapshot keeps both cross-run styles");
+
+const editPayload = {
+  presentation_id: "deck", slide_index: 0, element_id: "el1", text: "New les 2026"
+};
+historySandbox.GBSlidesFormattedRangeUi.attachPayload(editPayload, formatted.el, "New les 2026");
+check(isCrossRunSelection(editPayload.text_run) && formatted.el._gbRangeEdit === null &&
+  isCrossRunSelection(formatted.el._gbTextRun),
+  "attachPayload records the consumed selection on the element");
+
+historySandbox.SlideCanvas = {
+  selectedId: null,
+  elementById(id) { return id === "el1" ? formatted.el : null; }
+};
+let anchorsBound = false;
+historySandbox.SlidesAnchors = {
+  ensure() { if (anchorsBound) return false; anchorsBound = true; return true; },
+  deckId() { return "deck"; }, slideIndex() { return 0; },
+  keyFor(id, slide) { return "deck:" + slide + ":" + id; },
+  targetSlide(action) { return typeof action.slideIndex === "number" ? action.slideIndex : 0; },
+  blockedReason() { return null; }
+};
+historySandbox.refreshSlideView = function () {};
+vm.runInContext(fs.readFileSync(path.join(slidesDir, "modules", "09_undo.js"), "utf8"),
+  historySandbox, { filename: "09_undo.js" });
+
+const recorded = historySandbox.SlidesUndo.recordElementChange(
+  "el1", beforeEdit, afterEdit, 0);
+check(recorded && isCrossRunSelection(recorded.after.content.text_run),
+  "recorded element action keeps text_run in its after snapshot");
+check(historySandbox.SlidesUndo.undo() === true && historyPosts.length === 1 &&
+  historyPosts[0].body.element.content.text === "Net sales 2026" &&
+  historyPosts[0].body.element.content.text_run === undefined &&
+  formatted.el._gbTextRun == null,
+  "undo posts the before snapshot without stale selection metadata");
+check(historySandbox.SlidesUndo.redo() === true && historyPosts.length === 2 &&
+  historyPosts[1].body.element.content.text === "New les 2026" &&
+  isCrossRunSelection(historyPosts[1].body.element.content.text_run),
+  "redo posts the after snapshot with content.text_run preserved");
+const afterRedo = historySandbox.SlidesUndoPayload.elementSnapshot(formatted.el);
+check(isCrossRunSelection(afterRedo.content.text_run),
+  "element snapshot after redo keeps content.text_run");
+
 console.log("issue_4845_slides_formatted_range_offline: " +
   (failures.length ? "FAIL" : "OK") + " (" + passed + " checks)");
 if (failures.length) process.exitCode = 1;

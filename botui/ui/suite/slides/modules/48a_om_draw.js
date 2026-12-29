@@ -21,6 +21,7 @@
   function drawNode(node, host) {
     var r = { x: OM.num(node.x, 0), y: OM.num(node.y, 0), w: OM.num(node.w, 0), h: OM.num(node.h, 0) };
     var box = el("div", "sl-om-node sl-om-" + (node.type || "shape"));
+    if (node.source === "server") box.classList.add("sl-om-imported");
     box.setAttribute("data-om-id", node.id);
     box.tabIndex = 0;
     box.setAttribute("role", "button");
@@ -30,6 +31,10 @@
     box.style.left = r.x + "px"; box.style.top = r.y + "px";
     box.style.width = r.w + "px"; box.style.height = r.h + "px";
     box.style.zIndex = String(node.z || 1);
+    if (node.source === "server") {
+      host.appendChild(box);
+      return box;
+    }
     if (node.fill) box.style.background = paint(node.fill, "accent");
     if (node.stroke) box.style.borderColor = paint(node.stroke, "line");
     if (node.opacity != null) box.style.opacity = String(node.opacity);

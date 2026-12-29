@@ -1,0 +1,19 @@
+[package]
+name = "botslides-timeline-wasm"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+repository = "https://github.com/generalbots/generalbots"
+
+[lib]
+crate-type = ["cdylib"]
+
+# Standalone leaf crate: compiles the same dependency-free shared timeline
+# planner used by the native server for wasm32-unknown-unknown.
+[workspace]
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true

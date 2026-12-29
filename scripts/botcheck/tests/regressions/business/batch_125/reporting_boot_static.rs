@@ -147,11 +147,11 @@ fn reporting_static_local_only_claims_and_private_helpers() {
     let dashboard = suite(MODULES[3]);
     let schedule = suite(MODULES[4]);
     let boot = suite(MODULES[5]);
-    let local_only = match Regex::new(r"localOnly:\s*true") {
+    let local_only = match Regex::new(r"localOnly:\s*false") {
         Ok(rx) => rx.is_match(&core),
         Err(_) => false,
     };
-    assert!(local_only, "core flags localOnly: true");
+    assert!(local_only, "core flags schedules server-backed (localOnly: false)");
     require_text(&print, "defined locally.", "print summary is local");
     require_text(
         &preview,
@@ -165,8 +165,8 @@ fn reporting_static_local_only_claims_and_private_helpers() {
     );
     require_text(
         &schedule,
-        "Local policy preview only - no real scheduling, PDF export, chat/email delivery or audit entry is created.",
-        "schedule local policy note",
+        "Scheduled report policies use server PDF rendering with permission checks and duplicate protection; e-mail delivery is not implemented.",
+        "schedule server policy note",
     );
     require_text(
         &boot,

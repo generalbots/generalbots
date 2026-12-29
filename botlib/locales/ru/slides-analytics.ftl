@@ -117,3 +117,7 @@ slides-analytics-verified-signin = Войдите, чтобы увидеть п�
 slides-analytics-verified-title = Проверенные просмотры по ссылке
 slides-analytics-verified-unavailable = Проверенные просмотры по ссылке сейчас недоступны.
 slides-analytics-verified-views = Проверенные просмотры по ссылке
+slides-analytics-verified-disabled = Измерение отключено для этой презентации. Подтверждённые просмотры не записываются.
+slides-analytics-verified-per-slide = Переходы по слайдам
+slides-analytics-verified-sessions = Подтверждённые сеансы
+slides-analytics-verified-slide-entries = Переходы на слайд

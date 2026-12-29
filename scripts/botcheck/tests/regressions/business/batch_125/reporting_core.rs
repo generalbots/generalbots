@@ -264,7 +264,7 @@ fn reporting_storage_scope_empty_state_and_round_trip() {
     assert_eq!(store.storage_key(), "gb-sheet-reporting:sheet-A");
     let empty = empty_state();
     assert_eq!(empty.get("version").and_then(Value::as_i64), Some(1));
-    assert_eq!(empty.get("localOnly").and_then(Value::as_bool), Some(true));
+    assert_eq!(empty.get("localOnly").and_then(Value::as_bool), Some(false));
     for key in ["printAreas", "dashboards", "schedules"] {
         match empty.get(key) {
             Some(Value::Array(items)) => assert!(items.is_empty(), "{key} starts empty"),
@@ -317,7 +317,7 @@ fn reporting_storage_scope_empty_state_and_round_trip() {
             "return \"gb-sheet-reporting:\" + sheetId();",
             "function emptyState() {",
             "version: 1,",
-            "localOnly: true,",
+            "localOnly: false,",
             "function state() {",
             "if (!raw) return emptyState();",
             "return normalize(JSON.parse(raw));",

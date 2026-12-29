@@ -4,10 +4,6 @@ use super::xlsx_formula::rename_formula_sheet_refs;
 use crate::storage::chart_read::{resolve_chart_data, split_sheet_prefix};
 use crate::types::{ChartConfig, Worksheet};
 
-const C_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
-const A_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
-const R_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-
 pub(super) fn chart_type_tag(chart_type: &str) -> &'static str {
     match chart_type.trim().to_ascii_lowercase().as_str() {
         "line" | "line_chart" => "lineChart",
@@ -20,7 +16,7 @@ pub(super) fn chart_type_tag(chart_type: &str) -> &'static str {
     }
 }
 
-fn escape_xml(value: &str) -> String {
+pub(super) fn escape_xml(value: &str) -> String {
     value
         .replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -29,11 +25,11 @@ fn escape_xml(value: &str) -> String {
         .replace('\'', "&apos;")
 }
 
-struct SeriesXml {
-    name: Option<String>,
-    name_ref: Option<String>,
-    categories_ref: Option<String>,
-    values_ref: String,
+pub(super) struct SeriesXml {
+    pub(super) name: Option<String>,
+    pub(super) name_ref: Option<String>,
+    pub(super) categories_ref: Option<String>,
+    pub(super) values_ref: String,
 }
 fn range_bounds(reference: &str) -> Option<((u32, u32), (u32, u32))> {
     let ((r0, c0), (r1, c1)) =
@@ -86,14 +82,14 @@ fn series_ref_matches(configured: &str, values_ref: &str, name_ref: Option<&str>
     }
 }
 
-/// Persisted picker label for a matching series range (including legacy
+/// Persisted picker series entry matching this binding (including legacy
 /// unqualified/header-inclusive ranges), used when exporting or patching charts.
-pub(crate) fn series_config_label(
-    chart: &ChartConfig,
+pub(crate) fn series_config_item<'a>(
+    chart: &'a ChartConfig,
     index: usize,
     values_ref: &str,
     name_ref: Option<&str>,
-) -> Option<String> {
+) -> Option<&'a serde_json::Value> {
     let items = chart.options.extra.get("seriesConfig")?.as_array()?;
     let item = items.get(index)?;
     if let Some(configured) = item.get("values").and_then(|value| value.as_str()) {
@@ -103,7 +99,19 @@ pub(crate) fn series_config_label(
             return None;
         }
     }
-    item.get("label")
+    Some(item)
+}
+
+/// Persisted picker label for a matching series range (including legacy
+/// unqualified/header-inclusive ranges), used when exporting or patching charts.
+pub(crate) fn series_config_label(
+    chart: &ChartConfig,
+    index: usize,
+    values_ref: &str,
+    name_ref: Option<&str>,
+) -> Option<String> {
+    series_config_item(chart, index, values_ref, name_ref)?
+        .get("label")
         .and_then(|value| value.as_str())
         .map(str::trim)
         .filter(|value| !value.is_empty())
@@ -201,48 +209,15 @@ fn series_for(
         })
         .collect()
 }
-fn series_xml(series: &[SeriesXml], scatter: bool) -> String {
-    let mut out = String::new();
-    for (index, item) in series.iter().enumerate() {
-        out.push_str("<c:ser>");
-        out.push_str(&format!(r#"<c:idx val="{index}"/><c:order val="{index}"/>"#));
-        if let Some(name_ref) = item.name_ref.as_deref().filter(|value| !value.trim().is_empty()) {
-            out.push_str(&format!(
-                r#"<c:tx><c:strRef><c:f>{}</c:f></c:strRef></c:tx>"#,
-                escape_xml(name_ref.trim())
-            ));
-        } else if let Some(name) = item.name.as_deref().filter(|value| !value.trim().is_empty()) {
-            out.push_str(&format!(
-                r#"<c:tx><c:v>{}</c:v></c:tx>"#,
-                escape_xml(name.trim())
-            ));
-        }
-        let categories = item
-            .categories_ref
-            .as_deref()
-            .filter(|value| !value.trim().is_empty());
-        if scatter {
-            let x_ref = categories.unwrap_or(item.values_ref.trim());
-            out.push_str(&format!(
-                r#"<c:xVal><c:numRef><c:f>{}</c:f></c:numRef></c:xVal><c:yVal><c:numRef><c:f>{}</c:f></c:numRef></c:yVal>"#,
-                escape_xml(x_ref.trim()),
-                escape_xml(item.values_ref.trim())
-            ));
-        } else {
-            if let Some(reference) = categories {
-                out.push_str(&format!(
-                    r#"<c:cat><c:strRef><c:f>{}</c:f></c:strRef></c:cat>"#,
-                    escape_xml(reference.trim())
-                ));
-            }
-            out.push_str(&format!(
-                r#"<c:val><c:numRef><c:f>{}</c:f></c:numRef></c:val>"#,
-                escape_xml(item.values_ref.trim())
-            ));
-        }
-        out.push_str("</c:ser>");
-    }
-    out
+pub(super) fn chart_xml(
+    chart: &ChartConfig,
+    worksheets: &[Worksheet],
+    sheet_index: usize,
+    original: Option<&str>,
+    renames: &[(String, String)],
+) -> String {
+    let series = series_for(chart, worksheets, sheet_index, renames);
+    super::xlsx_chart_emit::chart_xml(chart, worksheets, sheet_index, &series, original)
 }
 
 fn title_xml(title: &str) -> String {
@@ -253,65 +228,6 @@ fn title_xml(title: &str) -> String {
     format!(
         "<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang=\"en-US\"/><a:t>{}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val=\"0\"/></c:title><c:autoTitleDeleted val=\"0\"/>",
         escape_xml(trimmed)
-    )
-}
-
-fn axes_xml() -> &'static str {
-    r#"<c:catAx><c:axId val="1"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="2"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/></c:catAx><c:valAx><c:axId val="2"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="1"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>"#
-}
-
-fn extract_hole_size(original: Option<&str>) -> String {
-    original
-        .and_then(|xml| {
-            let start = xml.find("<c:holeSize")?;
-            let end = xml[start..].find("/>").map(|offset| start + offset + 2)?;
-            Some(xml[start..end].to_string())
-        })
-        .unwrap_or_else(|| r#"<c:holeSize val="50"/>"#.to_string())
-}
-
-pub(super) fn chart_xml(
-    chart: &ChartConfig,
-    worksheets: &[Worksheet],
-    sheet_index: usize,
-    original: Option<&str>,
-    renames: &[(String, String)],
-) -> String {
-    let series = series_for(chart, worksheets, sheet_index, renames);
-    let tag = chart_type_tag(&chart.chart_type);
-    let series_body = series_xml(&series, tag == "scatterChart");
-    let plot = match tag {
-        "doughnutChart" => format!(
-            r#"<c:doughnutChart><c:varyColors val="0"/>{series_body}{hole}</c:doughnutChart>"#,
-            hole = extract_hole_size(original)
-        ),
-        "pieChart" => format!(
-            r#"<c:pieChart><c:varyColors val="0"/>{series_body}</c:pieChart>"#
-        ),
-        "lineChart" => format!(
-            r#"<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>{series_body}<c:marker val="1"/><c:axId val="1"/><c:axId val="2"/></c:lineChart>"#
-        ),
-        "areaChart" => format!(
-            r#"<c:areaChart><c:grouping val="standard"/><c:varyColors val="0"/>{series_body}<c:axId val="1"/><c:axId val="2"/></c:areaChart>"#
-        ),
-        "scatterChart" => format!(
-            r#"<c:scatterChart><c:scatterStyle val="lineMarker"/><c:varyColors val="0"/>{series_body}<c:axId val="1"/><c:axId val="2"/></c:scatterChart>"#
-        ),
-        "radarChart" => format!(
-            r#"<c:radarChart><c:radarStyle val="marker"/><c:varyColors val="0"/>{series_body}<c:axId val="1"/><c:axId val="2"/></c:radarChart>"#
-        ),
-        _ => format!(
-            r#"<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>{series_body}<c:axId val="1"/><c:axId val="2"/></c:barChart>"#
-        ),
-    };
-    let axes = if matches!(tag, "pieChart" | "doughnutChart") {
-        ""
-    } else {
-        axes_xml()
-    };
-    format!(
-        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="{C_NS}" xmlns:a="{A_NS}" xmlns:r="{R_NS}"><c:roundedCorners val="0"/><c:chart>{title}<c:plotArea><c:layout/>{plot}{axes}</c:plotArea><c:legend><c:legendPos val="r"/><c:overlay val="0"/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>"#,
-        title = title_xml(&chart.title)
     )
 }
 

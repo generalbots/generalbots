@@ -172,7 +172,12 @@ function saT(key, fallback, params) {
   function effects(idx) { return slideData(idx, false).effects; }
   function setEffects(list, idx) {
     remember();
-    slideData(idx, true).effects = Array.isArray(list) ? list : [];
+    var next = Array.isArray(list) ? list : [];
+    if (window.GBSlidesTimelineRules &&
+        typeof window.GBSlidesTimelineRules.orderEffects === "function") {
+      next = window.GBSlidesTimelineRules.orderEffects(next);
+    }
+    slideData(idx, true).effects = next;
     save();
     emit("effects");
   }

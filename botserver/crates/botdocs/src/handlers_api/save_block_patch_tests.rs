@@ -1,9 +1,10 @@
 //! #4828 — server save-route integration for compact Docs block patches.
 
-use super::{request_payload_bytes, stored_patch_content};
+use super::{patch_content, request_payload_bytes, stored_patch_content};
 use crate::semantic::model::{BlockPatch, BlockPatchOp};
 use crate::storage_save_version::DocsSaveError;
 use crate::types_core::DocsSaveRequest;
+use crate::Document;
 use axum::http::StatusCode;
 use axum::Json;
 
@@ -27,6 +28,20 @@ fn insert_block(index: usize, html: &str) -> BlockPatch {
         }],
         client_revision: Some(1),
     }
+}
+
+fn stored_document(content: &str, version: u64) -> Document {
+    serde_json::from_value(serde_json::json!({
+        "id": "doc-1",
+        "title": "Big",
+        "content": content,
+        "owner_id": "alice",
+        "storage_path": "users/alice/docs/doc-1.html",
+        "created_at": chrono::Utc::now(),
+        "updated_at": chrono::Utc::now(),
+        "version": version
+    }))
+    .expect("valid stored document")
 }
 
 #[test]
@@ -130,6 +145,26 @@ fn an_out_of_range_patch_is_refused_without_touching_the_body() {
         stored_patch_content("d-1", Some(stored), Some(2), &patch),
         Err(DocsSaveError::Failed(_))
     ));
+}
+
+#[test]
+fn patch_content_uses_the_preloaded_stored_document_without_a_reload() {
+    let stored = stored_document("<p>First</p><p>Old</p><p>Tail</p>", 7);
+    let req: DocsSaveRequest = serde_json::from_str(
+        r#"{"id":"doc-1","expected_version":7,"block_patch":{"ops":[{"index":1,"delete":1,"blocks":["<p>New</p>"]}]}}"#,
+    )
+    .expect("request");
+    let content = patch_content("doc-1", &req, Some(&stored)).expect("patch applies to preloaded body");
+    assert_eq!(content, "<p>First</p><p>New</p><p>Tail</p>");
+
+    let stale: DocsSaveRequest = serde_json::from_str(
+        r#"{"id":"doc-1","expected_version":6,"block_patch":{"ops":[{"index":1,"delete":1,"blocks":["<p>New</p>"]}]}}"#,
+    )
+    .expect("request");
+    let (status, Json(body)) =
+        patch_content("doc-1", &stale, Some(&stored)).expect_err("stale base refuses");
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(body["current_version"], 7);
 }
 
 #[test]

@@ -229,7 +229,7 @@ fn cross_run_selection_refuses_split_surrogate_bad_anchor_field_link_and_break()
     target.content.text_run = Some(TextRunSelection::range(0, 0, 1, 2, 5, "X", None));
     match preserve_pptx(&original, &source, &model_slides(&imported)).expect("preserve") {
         PreservedPptx::Refused(report) => {
-            assert_eq!(report.warning_codes(), "run_formatting_unsupported");
+            assert_eq!(report.warning_codes(), "split-surrogate");
             assert_eq!(report.slides_patched, 0);
         }
         other => panic!("split surrogate must refuse: {other:?}"),
@@ -244,7 +244,7 @@ fn cross_run_selection_refuses_split_surrogate_bad_anchor_field_link_and_break()
     lost_target.content.text_run = Some(TextRunSelection::range(0, 0, 9, 1, 5, "X", None));
     match preserve_pptx(&original, &source, &model_slides(&lost)).expect("preserve") {
         PreservedPptx::Refused(report) => {
-            assert_eq!(report.warning_codes(), "run_formatting_unsupported");
+            assert_eq!(report.warning_codes(), "invalid-run-id");
             assert_eq!(report.slides_patched, 0);
         }
         other => panic!("lost run anchor must refuse: {other:?}"),
@@ -263,7 +263,7 @@ fn cross_run_selection_refuses_split_surrogate_bad_anchor_field_link_and_break()
         Some(TextRunSelection::range(0, 0, 1, 2, 6, "w ", None));
     match preserve_pptx(&link_deck, &source_of(&link_deck), &link_model).expect("preserve") {
         PreservedPptx::Refused(report) => {
-            assert_eq!(report.warning_codes(), "run_formatting_unsupported");
+            assert_eq!(report.warning_codes(), "protected-link");
         }
         other => panic!("link crossing selection must refuse: {other:?}"),
     }
@@ -280,7 +280,7 @@ fn cross_run_selection_refuses_split_surrogate_bad_anchor_field_link_and_break()
         Some(TextRunSelection::range(0, 0, 1, 2, 6, "w ", None));
     match preserve_pptx(&break_deck, &source_of(&break_deck), &break_model).expect("preserve") {
         PreservedPptx::Refused(report) => {
-            assert_eq!(report.warning_codes(), "run_formatting_unsupported");
+            assert_eq!(report.warning_codes(), "protected-line-break");
         }
         other => panic!("line break crossing selection must refuse: {other:?}"),
     }

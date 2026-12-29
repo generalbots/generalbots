@@ -557,6 +557,27 @@
       "expected_external_dependencies": []
     },
     {
+      "path": "botserver/crates/botsheet-core/pivot-wasm/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "runtime",
+      "product": "platform",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Standalone dependency-free wasm32 leaf crate compiled from shared typed pivot-cache planner sources; excluded from the native Cargo workspace and has no external dependencies or lockfile. Gaining any external dependency requires review.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        "botui/ui/suite/sheet/js/pivot-cache-values.js",
+        "botui/ui/suite/sheet/js/pivot-cache-plan.js",
+        "botui/ui/suite/sheet/js/pivot-cache-worker.js",
+        "botui/ui/suite/sheet/js/modules-sheet-advanced/22b2_pivot_plan_preview.js",
+        "botui/ui/suite/sheet/tests/issue_4838_pivot_cache_offline.js",
+        "botserver/crates/botsheet-core/pivot-wasm/scripts/wasm_runtime_smoke.js"
+      ],
+      "expected_external_dependencies": []
+    },
+    {
       "path": "botserver/crates/botsheet-core/sort-wasm/Cargo.toml",
       "ecosystem": "cargo",
       "kind": "manifest",
@@ -589,6 +610,23 @@
         "botui/ui/suite/sheet/js/sheet-validation-rules.js",
         "botui/ui/suite/sheet/js/modules-sheet-advanced/09a_validation_preflight.js",
         "botserver/crates/botsheet-core/validation-wasm/scripts/wasm_runtime_smoke.js"
+      ],
+      "expected_external_dependencies": []
+    },
+    {
+      "path": "botserver/crates/botslides/analytics-wasm/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "runtime",
+      "product": "platform",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Standalone dependency-free wasm32 leaf crate compiled from shared slides analytics count sources; excluded from the native Cargo workspace and has no external dependencies or lockfile. Gaining any external dependency requires review.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        "botui/ui/suite/slides/slides-analytics-rules.js",
+        "botui/ui/suite/slides/slides-analytics-worker.js"
       ],
       "expected_external_dependencies": []
     },
@@ -660,6 +698,41 @@
       "rationale": "Standalone dependency-free wasm32 leaf crate compiled from shared slides sources; excluded from the native Cargo workspace and has no external dependencies or lockfile. Gaining any external dependency requires review.",
       "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
       "consumers": ["botui/ui/suite/slides/slides-table-merged-rules.js"],
+      "expected_external_dependencies": []
+    },
+    {
+      "path": "botserver/crates/botslides/timeline-wasm/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "runtime",
+      "product": "platform",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Standalone dependency-free wasm32 leaf crate compiled from shared slides timeline sources; excluded from the native Cargo workspace and has no external dependencies or lockfile. Gaining any external dependency requires review.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        "botui/ui/suite/slides/slides-timeline-rules.js",
+        "botui/ui/suite/slides/slides-timeline-worker.js"
+      ],
+      "expected_external_dependencies": []
+    },
+    {
+      "path": "botserver/crates/botsheet-core/report-wasm/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "runtime",
+      "product": "platform",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Standalone dependency-free wasm32 leaf crate compiled from shared sheet report occurrence sources; excluded from the native Cargo workspace and has no external dependencies or lockfile. Gaining any external dependency requires review.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        "botui/ui/suite/sheet/js/sheet-report-rules.js",
+        "botui/ui/suite/sheet/js/sheet-report-wasm.js",
+        "botui/ui/suite/sheet/js/sheet-report-worker.js"
+      ],
       "expected_external_dependencies": []
     }
   ]

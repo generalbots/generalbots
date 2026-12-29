@@ -41,6 +41,8 @@ fn deck(elements: Vec<SlideElement>) -> Presentation {
             transition_config: None,
             media: None,
             diagrams: Vec::new(),
+            groups: Vec::new(),
+            connectors: Vec::new(),
         }],
         theme: crate::utils::create_default_theme(),
         created_at: Utc::now(),
@@ -49,6 +51,7 @@ fn deck(elements: Vec<SlideElement>) -> Presentation {
         source_path: None,
         slide_size: None,
         classification: None,
+        sections: Vec::new(),
     }
 }
 

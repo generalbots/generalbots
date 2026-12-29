@@ -126,9 +126,25 @@ pub fn export_pptx_with_original(
                 match preserve_pptx(original, &source, &model) {
                     Ok(PreservedPptx::Unchanged(bytes, report))
                     | Ok(PreservedPptx::Patched(bytes, report)) => {
-                        if !has_authored_timing(presentation) {
+                        let with_sections = match super::sections::apply_package_sections(
+                            &bytes,
+                            &presentation.sections,
+                        ) {
+                            Ok(updated) => updated.unwrap_or(bytes),
+                            Err(error) => {
+                                log::warn!(
+                                    "slides export: section list patch refused for {}: {error}",
+                                    presentation.id
+                                );
+                                reason = Some("section_patch_failed");
+                                refused = true;
+                                patch = report.clone();
+                                Vec::new()
+                            }
+                        };
+                        if !with_sections.is_empty() && !has_authored_timing(presentation) {
                             return Ok(ExportedPptx {
-                                bytes,
+                                bytes: with_sections,
                                 fidelity: "preserved",
                                 reason: None,
                                 patch: report,
@@ -138,11 +154,16 @@ pub fn export_pptx_with_original(
                                 source_failure: None,
                             });
                         }
-                        log::info!(
-                            "slides export: {} carries authored animation/transition timing; rebuilding the package instead of preserving stale timing",
-                            presentation.id
-                        );
-                        reason = Some("timing_change");
+                        if with_sections.is_empty() {
+                            // The section extension could not be written; keep
+                            // the refusal and rebuild the recovery package below.
+                        } else {
+                            log::info!(
+                                "slides export: {} carries authored animation/transition timing; rebuilding the package instead of preserving stale timing",
+                                presentation.id
+                            );
+                            reason = Some("timing_change");
+                        }
                     }
                     Ok(PreservedPptx::Refused(report)) => {
                         log::warn!(

@@ -21,7 +21,7 @@
     var client = {
       worker: config.worker || null,
       workerUrl: config.workerUrl || "",
-      disabled: !!config.disabled || !config.worker,
+      disabled: !!config.disabled || (!config.worker && !(config.workerUrl && root && typeof root.Worker === "function")),
       revision: config.revision || 0,
       sequence: 0,
       pending: Object.create(null)

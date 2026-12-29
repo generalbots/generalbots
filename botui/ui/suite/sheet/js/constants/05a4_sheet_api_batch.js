@@ -126,5 +126,52 @@
         return { ok: false, success: false, queued: true };
       }));
     };
+
+    // #4840 — public entry points used by the scenario recall path. Both go
+    // through the same tracked batch writer so one scenario is one workbook
+    // change, a refusal leaves every cell untouched and a timeout keeps the
+    // caller's pending preview instead of claiming success.
+    D.SheetAPI.applyCells = function (payload) {
+      const req = payload && typeof payload === "object" ? payload : {};
+      const cells = Array.isArray(req.cells) ? req.cells : [];
+      if (!cells.length) {
+        return Promise.resolve({ ok: false, success: false, error: "No cells to apply." });
+      }
+      if (typeof D.SheetAPI.updateCells !== "function") {
+        return Promise.resolve({ ok: false, success: false, error: "The workbook batch writer is unavailable." });
+      }
+      const ctx = req.ctx && typeof req.ctx === "object" ? Object.assign({}, req.ctx) : {};
+      if (!ctx.sheetId && (req.sheet_id || req.sheetId)) ctx.sheetId = req.sheet_id || req.sheetId;
+      if (typeof ctx.worksheetIndex !== "number") {
+        if (typeof req.worksheet_index === "number") ctx.worksheetIndex = req.worksheet_index;
+        else if (typeof req.worksheetIndex === "number") ctx.worksheetIndex = req.worksheetIndex;
+      }
+      return D.SheetAPI.updateCells(cells, Object.keys(ctx).length ? ctx : req.ctx);
+    };
+
+    D.SheetAPI.applyScenario = function (payload) {
+      const req = payload && typeof payload === "object" ? payload : {};
+      const values = Array.isArray(req.values) ? req.values
+        : (Array.isArray(req.cells) ? req.cells : []);
+      if (!values.length) {
+        return Promise.resolve({ ok: false, success: false, error: "No cells to apply." });
+      }
+      const structured = window.SheetStructured;
+      if (structured && typeof structured.writeValues === "function") {
+        return Promise.resolve(structured.writeValues(values,
+          "sheet-structured-scenarios", "Scenarios", { reconcile: req.reconcile !== false }));
+      }
+      const cells = values.map(function (item) {
+        return {
+          ref: item && (item.ref || item.address) ? String(item.ref || item.address) : "",
+          value: item && item.value != null ? String(item.value) : ""
+        };
+      });
+      return D.SheetAPI.applyCells({
+        cells: cells,
+        sheet_id: req.sheetId || req.sheet_id,
+        worksheet_index: typeof req.worksheetIndex === "number" ? req.worksheetIndex : req.worksheet_index
+      });
+    };
   }
 })();

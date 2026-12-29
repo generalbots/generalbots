@@ -8,7 +8,8 @@
 //! bounded; unsupported effect/transition kinds are omitted instead of
 //! emitting malformed XML.
 
-use crate::types::{Animation, Slide, SlideTransition, TransitionConfig};
+use crate::timeline::TimelinePlan;
+use crate::types::{Slide, SlideTransition, TransitionConfig};
 
 const MAX_MS: u64 = 86_400_000;
 const P14_NAMESPACE: &str = "http://schemas.microsoft.com/office/powerpoint/2010/main";
@@ -116,42 +117,62 @@ fn fade_direction(direction: Option<&str>) -> String {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Trigger {
-    Click,
-    With,
-    After,
-}
-
-struct EffectSpec {
-    shape_id: u32,
+struct EffectSpec<'a> {
+    effect: &'a crate::timeline::PlannedEffect,
     filter: &'static str,
     transition: &'static str,
     preset_id: u32,
     preset_class: &'static str,
-    trigger: Trigger,
-    duration_ms: u64,
-    delay_ms: u64,
 }
 
-pub(super) fn timing_xml(entries: &[(u32, &Animation)]) -> String {
-    let specs: Vec<EffectSpec> = entries
-        .iter()
-        .filter_map(|(shape_id, animation)| effect_spec(*shape_id, animation))
-        .collect();
-    if specs.is_empty() {
-        return String::new();
-    }
+fn preset_for(kind: &str) -> Option<(&'static str, &'static str, u32, &'static str)> {
+    let (base, exit) = if let Some(stripped) = kind.strip_suffix("-out") {
+        (stripped, true)
+    } else if let Some(stripped) = kind.strip_suffix("-exit") {
+        (stripped, true)
+    } else if let Some(stripped) = kind.strip_suffix("-in") {
+        (stripped, false)
+    } else {
+        (kind, false)
+    };
+    let (filter, preset_id) = match base {
+        "fade" => ("fade", 10),
+        "wipe" => ("wipe", 22),
+        "zoom" => ("zoom", 53),
+        "fly" => ("slide", 2),
+        "appear" => ("fade", 1),
+        _ => return None,
+    };
+    let preset_class = if exit { "exit" } else { "entr" };
+    let transition = if exit { "out" } else { "in" };
+    Some((filter, transition, preset_id, preset_class))
+}
 
-    let mut groups: Vec<Vec<usize>> = Vec::new();
-    for (index, spec) in specs.iter().enumerate() {
-        match spec.trigger {
-            Trigger::Click => groups.push(vec![index]),
-            Trigger::With | Trigger::After => match groups.last_mut() {
-                Some(group) => group.push(index),
-                None => groups.push(vec![index]),
-            },
+/// Writes the ordered timing tree from the shared Rust timeline plan. The plan
+/// already resolved target shape ids, trigger grouping and node types.
+pub(super) fn timing_xml(plan: &TimelinePlan) -> String {
+    let mut groups: Vec<Vec<EffectSpec<'_>>> = Vec::new();
+    let mut last_group: Option<usize> = None;
+    for effect in &plan.effects {
+        let Some((filter, transition, preset_id, preset_class)) = preset_for(&effect.effect) else {
+            continue;
+        };
+        if last_group != Some(effect.group_index) {
+            groups.push(Vec::new());
+            last_group = Some(effect.group_index);
         }
+        if let Some(group) = groups.last_mut() {
+            group.push(EffectSpec {
+                effect,
+                filter,
+                transition,
+                preset_id,
+                preset_class,
+            });
+        }
+    }
+    if groups.is_empty() {
+        return String::new();
     }
 
     let mut next_id = 3u32;
@@ -160,13 +181,12 @@ pub(super) fn timing_xml(entries: &[(u32, &Animation)]) -> String {
         let outer_id = allocate_id(&mut next_id);
         let inner_id = allocate_id(&mut next_id);
         let mut effects_xml = String::new();
-        for (position, effect_index) in group.iter().enumerate() {
-            let spec = &specs[*effect_index];
+        for (position, spec) in group.iter().enumerate() {
             let node_id = allocate_id(&mut next_id);
             let anim_id = allocate_id(&mut next_id);
             let node_type = if position == 0 {
                 "clickEffect"
-            } else if spec.trigger == Trigger::After {
+            } else if spec.effect.node_type == "afterEffect" {
                 "afterEffect"
             } else {
                 "withEffect"
@@ -175,11 +195,11 @@ pub(super) fn timing_xml(entries: &[(u32, &Animation)]) -> String {
                 "<p:par><p:cTn id=\"{node_id}\" presetID=\"{preset_id}\" presetClass=\"{preset_class}\" presetSubtype=\"0\" fill=\"hold\" nodeType=\"{node_type}\"><p:stCondLst><p:cond delay=\"{delay}\"/></p:stCondLst><p:childTnLst><p:animEffect transition=\"{transition}\" filter=\"{filter}\"><p:cBhvr><p:cTn id=\"{anim_id}\" dur=\"{duration}\"/><p:tgtEl><p:spTgt spid=\"{shape_id}\"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par>",
                 preset_id = spec.preset_id,
                 preset_class = spec.preset_class,
-                delay = spec.delay_ms,
+                delay = spec.effect.delay_ms,
                 transition = spec.transition,
                 filter = spec.filter,
-                duration = spec.duration_ms,
-                shape_id = spec.shape_id,
+                duration = spec.effect.duration_ms,
+                shape_id = spec.effect.shape_id,
             ));
         }
         groups_xml.push_str(&format!(
@@ -188,9 +208,9 @@ pub(super) fn timing_xml(entries: &[(u32, &Animation)]) -> String {
     }
 
     let mut build_shapes = Vec::new();
-    for spec in &specs {
-        if !build_shapes.contains(&spec.shape_id) {
-            build_shapes.push(spec.shape_id);
+    for effect in &plan.effects {
+        if preset_for(&effect.effect).is_some() && !build_shapes.contains(&effect.shape_id) {
+            build_shapes.push(effect.shape_id);
         }
     }
     let build_xml = if build_shapes.is_empty() {
@@ -208,51 +228,6 @@ pub(super) fn timing_xml(entries: &[(u32, &Animation)]) -> String {
     format!(
         "<p:timing><p:tnLst><p:par><p:cTn id=\"1\" dur=\"indefinite\" restart=\"never\" nodeType=\"tmRoot\"><p:childTnLst><p:seq concurrent=\"1\" nextAc=\"seek\"><p:cTn id=\"2\" dur=\"indefinite\" nodeType=\"mainSeq\"><p:childTnLst>{groups_xml}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt=\"onPrev\" delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt=\"onNext\" delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst>{build_xml}</p:timing>"
     )
-}
-
-fn effect_spec(shape_id: u32, animation: &Animation) -> Option<EffectSpec> {
-    let kind = normalize_kind(&animation.animation_type);
-    if kind.is_empty() {
-        return None;
-    }
-    let (base, exit) = if let Some(stripped) = kind.strip_suffix("-out") {
-        (stripped, true)
-    } else if let Some(stripped) = kind.strip_suffix("-exit") {
-        (stripped, true)
-    } else if let Some(stripped) = kind.strip_suffix("-in") {
-        (stripped, false)
-    } else {
-        (kind.as_str(), false)
-    };
-    let (filter, preset_id) = match base {
-        "fade" => ("fade", 10),
-        "wipe" => ("wipe", 22),
-        "zoom" => ("zoom", 53),
-        "fly" => ("slide", 2),
-        "appear" => ("fade", 1),
-        _ => return None,
-    };
-    let preset_class = if exit { "exit" } else { "entr" };
-    let transition = if exit { "out" } else { "in" };
-    Some(EffectSpec {
-        shape_id,
-        filter,
-        transition,
-        preset_id,
-        preset_class,
-        trigger: trigger_of(&animation.trigger),
-        duration_ms: seconds_to_ms(animation.duration).max(1),
-        delay_ms: seconds_to_ms(animation.delay),
-    })
-}
-
-fn trigger_of(value: &str) -> Trigger {
-    let normalized = value.trim().to_ascii_lowercase().replace('-', "_");
-    match normalized.as_str() {
-        "with" | "with_previous" => Trigger::With,
-        "after" | "after_previous" => Trigger::After,
-        _ => Trigger::Click,
-    }
 }
 
 fn normalize_kind(value: &str) -> String {
@@ -273,13 +248,6 @@ fn ms_from_raw(value: f64) -> Option<u64> {
     } else {
         None
     }
-}
-
-fn seconds_to_ms(value: f64) -> u64 {
-    if !value.is_finite() || value <= 0.0 {
-        return 0;
-    }
-    clamp_ms((value * 1000.0).round())
 }
 
 fn clamp_ms(value: f64) -> u64 {

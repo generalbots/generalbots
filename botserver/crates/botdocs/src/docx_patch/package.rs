@@ -4,9 +4,10 @@
 //! untouched at container level too — same compressed bytes, compression
 //! method, timestamps, unix modes and archive comment.
 
-use std::io::{Cursor, Read};
+use std::io::{Cursor, Read, Write};
 
-use zip::ZipArchive;
+use zip::write::SimpleFileOptions;
+use zip::{ZipArchive, ZipWriter};
 
 use super::{DOCUMENT_PART, DocxPatchError};
 
@@ -72,17 +73,73 @@ pub(super) fn rewrite_story_part(
     .map_err(DocxPatchError::UnreadableArchive)
 }
 
-/// Rewrites `word/document.xml` and copies every other part verbatim.
-pub(super) fn rewrite_package(
+/// #4833 — rewrite `word/document.xml` when the caller already produced the
+/// changed XML. The shared helper must first inflate the old document part to
+/// prove it changed; finish_patch already knows it differs, so this avoids one
+/// full XML inflate on every autosave while preserving every other entry raw.
+pub(super) fn rewrite_package_known(
     original: &[u8],
     patched_xml: &str,
 ) -> Result<Vec<u8>, DocxPatchError> {
-    crate::package_zip::rewrite_package(original, &[DOCUMENT_PART], |name, _content| {
-        if name == DOCUMENT_PART {
-            Ok(Some(patched_xml.as_bytes().to_vec()))
-        } else {
-            Ok(None)
+    fn open(error: String) -> DocxPatchError {
+        DocxPatchError::UnreadableArchive(error)
+    }
+    let mut archive =
+        ZipArchive::new(Cursor::new(original)).map_err(|e| open(format!("open archive: {e}")))?;
+    let comment = archive.comment().to_vec();
+    let mut output = Cursor::new(Vec::new());
+    let mut found = false;
+    {
+        let mut writer = ZipWriter::new(&mut output);
+        for index in 0..archive.len() {
+            let (document_target, is_document) = {
+                let entry = archive
+                    .by_index(index)
+                    .map_err(|e| open(format!("read entry {index}: {e}")))?;
+                let name = entry
+                    .name()
+                    .map_err(|e| open(format!("zip entry {index} name: {e}")))?
+                    .to_string();
+                if name == DOCUMENT_PART {
+                    let mut options =
+                        SimpleFileOptions::default().compression_method(entry.compression());
+                    if let Some(modified) = entry.last_modified() {
+                        options = options.last_modified_time(modified);
+                    }
+                    if let Some(mode) = entry.unix_mode() {
+                        options = options.unix_permissions(mode);
+                    }
+                    (Some((name, options)), true)
+                } else {
+                    (None, false)
+                }
+            };
+            if let (true, Some((name, options))) = (is_document, document_target) {
+                found = true;
+                writer
+                    .start_file(&name, options)
+                    .map_err(|e| open(format!("start {name}: {e}")))?;
+                writer
+                    .write_all(patched_xml.as_bytes())
+                    .map_err(|e| open(format!("write {name}: {e}")))?;
+            } else {
+                let entry = archive
+                    .by_index(index)
+                    .map_err(|e| open(format!("read entry {index}: {e}")))?;
+                writer
+                    .raw_copy_file(entry)
+                    .map_err(|e| open(format!("copy entry {index}: {e}")))?;
+            }
         }
-    })
-    .map_err(DocxPatchError::UnreadableArchive)
+        writer
+            .set_raw_comment(comment.into_boxed_slice())
+            .map_err(|e| open(format!("comment: {e}")))?;
+        writer
+            .finish()
+            .map_err(|e| open(format!("finish package: {e}")))?;
+    }
+    if !found {
+        return Ok(original.to_vec());
+    }
+    Ok(output.into_inner())
 }

@@ -40,6 +40,7 @@ fn presentation(name: &str, slides: Vec<Slide>) -> Presentation {
         source_path: None,
         slide_size: None,
         classification: None,
+        sections: Vec::new(),
     }
 }
 
@@ -54,6 +55,8 @@ fn slide(elements: Vec<SlideElement>) -> Slide {
         transition_config: None,
         media: None,
         diagrams: Vec::new(),
+        groups: Vec::new(),
+        connectors: Vec::new(),
     }
 }
 

@@ -91,7 +91,7 @@ impl FieldBuilder {
         }
     }
 }
-fn qualified(body: &str) -> &str {
+pub(crate) fn qualified(body: &str) -> &str {
     let content = body.strip_prefix('/').unwrap_or(body);
     content
         .split(|ch: char| ch.is_whitespace() || ch == '/')
@@ -103,6 +103,9 @@ fn qualified(body: &str) -> &str {
 /// Complex field nesting depth at the start of `xml[..until]`, including fields
 /// whose `begin` lives in an earlier paragraph (TOC fields).
 pub(crate) fn complex_field_depth_before(xml: &str, until: usize) -> usize {
+    if !xml.contains("w:fldChar") {
+        return 0;
+    }
     let mut depth = 0usize;
     let mut pos = 0usize;
     while let Some(tag) = next_tag(xml, pos) {
@@ -261,6 +264,15 @@ fn append_result_to_open_fields(stack: &mut [FieldBuilder], text: &str) {
 /// Parses every complex field (`fldChar` begin/separate/end) and simple field
 /// (`fldSimple`) of one story part. The instructions stay opaque text.
 pub fn snapshot_fields(xml: &str, part: &str) -> Result<Vec<FieldSnapshot>, String> {
+    // #4833 — ordinary documents carry no field markup at all; avoid a full
+    // tag scan for every preservation pass on a long virtualized document.
+    if !xml.contains("w:fldChar")
+        && !xml.contains("w:fldSimple")
+        && !xml.contains("w:instrText")
+        && !xml.contains("w:delInstrText")
+    {
+        return Ok(Vec::new());
+    }
     let spans = crate::docx_patch::scan_paragraphs(xml);
     let mut snapshots: Vec<FieldSnapshot> = Vec::new();
     let mut stack: Vec<FieldBuilder> = Vec::new();

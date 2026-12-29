@@ -253,6 +253,18 @@ SlideCanvas.bindElement = function (el) {
       var changed = {};
       if (nextLeft !== start.left) changed.x = true;
       if (nextTop !== start.top) changed.y = true;
+      if (window.SlidesUndo && typeof window.SlidesUndo.recordMove === "function") {
+        var slideIndex = parseInt((canvas && canvas.dataset && canvas.dataset.slideId) || "0", 10) || 0;
+        var width = parseFloat(el.style.width) || el.offsetWidth || 0;
+        var height = parseFloat(el.style.height) || el.offsetHeight || 0;
+        window.SlidesUndo.recordMove({
+          changes: [{
+            elementId: el.dataset.id,
+            before: { x: start.left, y: start.top, width: width, height: height },
+            after: { x: nextLeft, y: nextTop, width: width, height: height }
+          }]
+        }, slideIndex);
+      }
       self.persistElement(el, null, changed, {
         left: start.left + "px",
         top: start.top + "px"
@@ -530,6 +542,7 @@ SlideCanvas.persistElement = function (el, text, changed, previous) {
       typeof window.GBSlidesFormattedRangeUi.attachPayload === "function") {
     window.GBSlidesFormattedRangeUi.attachPayload(payload, el, text);
   }
+  if (typeof text === "string" && !payload.text_run) el._gbTextRun = null;
   if (!hasChange) return Promise.resolve();
   var self = this;
   var restore = function () {

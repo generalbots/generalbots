@@ -29,7 +29,7 @@ async function wasm() {
             const reply = run(exports, {protocol:1,request_id:"init",session_id:"init",
                 revision:0,sequence:0,op:"capabilities",input:null});
             if (reply.protocol !== 1 || reply.save !== "not-saved" || !Array.isArray(reply.output) ||
-                !["captions", "theme", "picture"].every(op => reply.output.includes(op))) {
+                !["captions", "theme", "picture", "sections", "plan_section_membership"].every(op => reply.output.includes(op))) {
                 throw new Error("unsupported-protocol");
             }
             return exports;

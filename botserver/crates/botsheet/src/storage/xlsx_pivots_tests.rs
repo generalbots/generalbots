@@ -152,7 +152,10 @@ fn cache_definition(source_sheet: &str) -> String {
 
 /// A package with a pivot table whose cache points at `source_sheet`.
 fn pivot_package(source_sheet: &str) -> Vec<u8> {
-    let cache = cache_definition(source_sheet);
+    pivot_package_with_cache(cache_definition(source_sheet))
+}
+
+fn pivot_package_with_cache(cache: String) -> Vec<u8> {
     zip_with(&[
         ("[Content_Types].xml", CONTENT_TYPES.as_bytes()),
         ("_rels/.rels", PACKAGE_RELS.as_bytes()),
@@ -295,6 +298,49 @@ fn a_dangling_source_is_reported_and_the_sheet_still_opens() {
     assert_eq!(pivots_report.warnings.len(), 1);
     assert!(pivots_report.warnings[0].contains("PivotTable1"));
     assert!(pivots_report.warnings[0].contains("Gone"));
+}
+
+/// #4838 — an imported cache whose source range changed cannot be refreshed
+/// by the offline preserve path, so export refuses instead of writing stale
+/// records; an external/OLAP imported cache is refused for the same reason.
+#[test]
+fn imported_unrefreshable_pivot_cache_edits_are_refused_on_preserve_export() {
+    let package = pivot_package("Data");
+    let mut sheet =
+        import_spreadsheet_bytes(&package, "pivot.xlsx", "owner").expect("import");
+    sheet.worksheets[0].data.insert(
+        "1,0".to_string(),
+        crate::types::CellData {
+            value: Some("99".to_string()),
+            typed: Some(botsheet_core::engine::value::CellValue::Number(99.0)),
+            ..crate::types::CellData::default()
+        },
+    );
+    let error = produce_xlsx(&sheet).expect_err("imported cache source edit must refuse");
+    assert!(error.contains("pivot cache"), "{error}");
+    assert!(error.contains("offline"), "{error}");
+    assert!(error.contains("stale"), "{error}");
+
+    let external = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><pivotCacheDefinition xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" recordCount="9"><cacheSource type="external"><worksheetSource ref="A1:D10" sheet="Data"/></cacheSource><cacheFields count="1"><cacheField name="Region"/></cacheFields></pivotCacheDefinition>"#.to_string();
+    let package = pivot_package_with_cache(external);
+    let mut sheet =
+        import_spreadsheet_bytes(&package, "external.xlsx", "owner").expect("import");
+    assert_eq!(
+        sheet.worksheets[1].pivots.as_ref().expect("pivots")[0]
+            .source
+            .status,
+        PivotSourceStatus::External
+    );
+    sheet.worksheets[0].data.insert(
+        "1,0".to_string(),
+        crate::types::CellData {
+            value: Some("99".to_string()),
+            typed: Some(botsheet_core::engine::value::CellValue::Number(99.0)),
+            ..crate::types::CellData::default()
+        },
+    );
+    let error = produce_xlsx(&sheet).expect_err("external imported cache must refuse");
+    assert!(error.contains("cannot be verified offline"), "{error}");
 }
 
 /// A workbook without pivots returns no pivot report at all.

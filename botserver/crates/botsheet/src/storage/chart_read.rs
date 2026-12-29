@@ -13,16 +13,18 @@ use std::io::Cursor;
 
 mod chart_model;
 mod chart_parse;
+mod chart_parse_state;
 mod chart_ranges;
 mod chart_table;
 
 use self::chart_model::{build_definition, config_from_definition, ChartLocation};
 use self::chart_parse::parse_chart;
+pub(crate) use self::chart_parse_state::{ParsedChart, ParsedGroup, ParsedSeries};
 
 // The chart API resolves a freshly created chart's range with the same
 // reader the imported charts use, so the panel never shows an empty series.
 pub(crate) use self::chart_ranges::{
-    ResolvedChartData, ResolvedChartSeries,
+    resolve_range_labels, resolve_values_checked, ResolvedChartData, ResolvedChartSeries,
 };
 pub(crate) use self::chart_table::{resolve_chart_data, resolve_chart_labels};
 pub(super) use self::chart_ranges::split_sheet_prefix;
@@ -86,7 +88,7 @@ pub fn extract_charts(
             };
             let parsed = parse_chart(chart_xml);
             let definition = build_definition(&parsed, ws_index, worksheets, &location);
-            charts.push(config_from_definition(&definition));
+            charts.push(config_from_definition(&definition, &parsed));
         }
         if !charts.is_empty() {
             result[ws_index] = charts;

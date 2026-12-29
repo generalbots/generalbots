@@ -95,3 +95,5 @@ slides-anim-save-failed = Could not save to the deck
 slides-export-images-warn = Impossibile caricare alcune immagini per la stampa: { $assets }. Scegli Riprova stampa per riprovare.
 slides-export-asset-slide = Diapositiva { $slide }, immagine { $index }
 slides-export-retry-print = Riprova stampa
+slides-anim-status-invalid-duration = La durata deve essere maggiore di zero
+slides-anim-status-invalid-delay = Il ritardo non può essere negativo

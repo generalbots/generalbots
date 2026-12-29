@@ -17,6 +17,14 @@
   A.VERIFIED_VIEW_ACTION = "view";
   A.VERIFIED_VIEW_VIA = "shared-link";
   A.VERIFIED_VIEW_ACTOR = "anonymous-guest";
+  // #4853 — shared Rust/WASM summarizer (`summarize_slide_counts`) with a
+  // browser Web Worker and dependency-free rules fallback. The worker payload
+  // carries only pre-aggregated counts and stable slide IDs; previews never
+  // record a view.
+  A.VERIFIED_SUMMARIZER = "summarize_slide_counts";
+  A.VERIFIED_ANALYTICS_WORKER = "/suite/slides/slides-analytics-worker.js";
+  A.VERIFIED_ANALYTICS_WASM = "/suite/slides/slides-analytics.wasm";
+  A.VERIFIED_NATIVE_CUTOFF_BYTES = 512;
 
   A.tr = function (key, fallback, params) {
     var out = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -58,7 +66,10 @@
       error: "",
       reason: "",
       deckId: "",
-      fetchedAt: 0
+      fetchedAt: 0,
+      aggregate: null,
+      summary: null,
+      sourceMode: ""
     };
   }
   A.freshVerified = freshVerified;

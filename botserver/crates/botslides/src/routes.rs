@@ -6,15 +6,18 @@ use crate::collaboration::{
 use crate::handlers::{
     handle_add_element, handle_add_media, handle_add_slide, handle_apply_theme,
     handle_apply_transition_to_all, handle_create_presentation, handle_deck_history,
-    handle_delete_element, handle_delete_media, handle_delete_presentation, handle_delete_slide,
-    handle_duplicate_slide, handle_end_presenter, handle_export_presentation, handle_generate_deck,
-    handle_get_presentation_by_id, handle_get_presenter_notes, handle_get_presenter_summary,
+    handle_delete_analytics, handle_delete_element, handle_delete_media,
+    handle_delete_presentation, handle_delete_slide, handle_duplicate_slide,
+    handle_end_presenter, handle_export_presentation, handle_generate_deck,
+    handle_get_analytics, handle_get_measurement, handle_get_presentation_by_id,
+    handle_get_presenter_notes, handle_get_presenter_summary,
     handle_import_presentation,
     handle_list_cursors, handle_list_media, handle_list_presentations, handle_list_selections,
     handle_load_presentation, handle_new_presentation, handle_refine_deck,
     handle_remove_transition, handle_rename_presentation, handle_reorder_slides,
-    handle_save_presentation, handle_search_presentations, handle_set_transition,
-    handle_shared_presentation, handle_slides_ai,
+    handle_save_presentation, handle_search_presentations, handle_set_measurement,
+    handle_set_transition, handle_shared_event, handle_shared_presentation,
+    handle_shared_slide_enter, handle_slides_ai,
     handle_start_presenter, handle_update_cursor, handle_update_element, handle_update_media,
     handle_update_presenter, handle_update_selection, handle_update_slide_notes,
 };
@@ -45,6 +48,25 @@ pub fn configure_slides_routes<D: DriveOps + Send + Sync + 'static>() -> Router<
         .route(
             "/api/slides/shared/:token",
             get(handle_shared_presentation::<D>),
+        )
+        .route(
+            "/api/slides/shared/:token/events",
+            post(handle_shared_event::<D>)
+                .layer(axum::extract::DefaultBodyLimit::max(4096)),
+        )
+        .route(
+            "/api/slides/shared/:token/slide-enter",
+            post(handle_shared_slide_enter::<D>)
+                .layer(axum::extract::DefaultBodyLimit::max(4096)),
+        )
+        .route(
+            "/api/slides/:id/measurement",
+            get(handle_get_measurement::<D>)
+                .post(handle_set_measurement::<D>),
+        )
+        .route(
+            "/api/slides/:id/analytics",
+            get(handle_get_analytics::<D>).delete(handle_delete_analytics::<D>),
         )
         .route("/api/slides/list", get(handle_list_presentations::<D>))
         .route("/api/slides/search", get(handle_search_presentations::<D>))

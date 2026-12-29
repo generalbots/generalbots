@@ -187,6 +187,25 @@ fn stale_version_empty_and_invalid_ops_are_typed_refusals() {
 }
 
 #[test]
+fn oversized_block_patch_is_refused_before_mutation() {
+    let base = "<p>One</p>";
+    let patch = BlockPatch {
+        ops: vec![BlockPatchOp {
+            index: 0,
+            delete: 1,
+            blocks: vec!["x".repeat(2 * 1024 * 1024 + 1)],
+        }],
+        client_revision: Some(1),
+    };
+    assert_eq!(
+        apply_block_patch(base, 1, 1, &patch),
+        Err(BlockPatchError::InvalidDelta {
+            code: "too-large".to_string()
+        })
+    );
+}
+
+#[test]
 fn patch_refusal_message_names_the_reason_without_panicking() {
     let error = BlockPatchError::Conflict {
         expected: 3,

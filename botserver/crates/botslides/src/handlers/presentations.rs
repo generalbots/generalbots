@@ -63,7 +63,7 @@ pub async fn handle_create_presentation<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
     Json(req): Json<CreatePresentationRequest>,
-) -> Result<Json<Presentation>, (StatusCode, Json<serde_json::Value>)> {
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let deck =
         create_presentation_with(user.owner_id(), req.title.as_deref(), req.slides.as_deref());
 
@@ -77,8 +77,75 @@ pub async fn handle_create_presentation<D: DriveOps>(
             ));
         }
     }
-
-    Ok(Json(deck))
+    crate::access::ensure_deck_owner(&state, &deck.id, &user);
+    let mut requested = req.measurement.as_ref().or(req.analytics.as_ref());
+    for (key, value) in &req.extra {
+        let lower = key.to_ascii_lowercase();
+        if lower.contains("measure") || lower.contains("consent")
+            || lower.contains("privacy") || lower.contains("analytics")
+        {
+            requested = Some(value);
+            break;
+        }
+    }
+    let measurement = if requested.is_some()
+        || req.measurement_enabled.is_some()
+        || req.workspace_enabled.is_some()
+        || req.retention_days.is_some()
+    {
+        let (mut enabled, mut workspace_enabled, mut retention_days) = requested
+            .map(crate::analytics::config::parse_measurement_value)
+            .unwrap_or((None, None, None));
+        if req.measurement_enabled.is_some() {
+            enabled = req.measurement_enabled;
+        }
+        if req.workspace_enabled.is_some() {
+            workspace_enabled = req.workspace_enabled;
+        }
+        if req.retention_days.is_some() {
+            retention_days = req.retention_days;
+        }
+        match state.conn.get() {
+            Ok(mut conn) => crate::analytics::config::set_measurement(
+                &mut conn,
+                &deck.id,
+                user.owner_id(),
+                enabled.unwrap_or(true),
+                workspace_enabled,
+                retention_days,
+            )
+            .unwrap_or_else(|error| {
+                log::warn!("slides measurement create save failed: {error}");
+                crate::analytics::config::MeasurementConfig::disabled(
+                    crate::analytics::config::DEFAULT_RETENTION_DAYS,
+                )
+            }),
+            Err(error) => {
+                log::debug!("slides measurement create pool unavailable: {error}");
+                crate::analytics::config::MeasurementConfig::disabled(
+                    crate::analytics::config::DEFAULT_RETENTION_DAYS,
+                )
+            }
+        }
+    } else {
+        crate::analytics::config::MeasurementConfig::disabled(
+            crate::analytics::config::DEFAULT_RETENTION_DAYS,
+        )
+    };
+    let mut body = serde_json::to_value(&deck).map_err(|error| {
+        log::warn!("slides create serialization failed: {error}");
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": "Presentation unavailable" })),
+        )
+    })?;
+    if let Some(object) = body.as_object_mut() {
+        object.insert(
+            "measurement".to_string(),
+            serde_json::to_value(measurement).unwrap_or(serde_json::Value::Null),
+        );
+    }
+    Ok(Json(body))
 }
 
 /// Decks visible to `user`: their own namespace plus every deck explicitly
@@ -249,6 +316,7 @@ pub async fn handle_delete_presentation<D: DriveOps>(
         }
     }
 
+    crate::analytics::store::delete_deck_analytics_for_state(&state, id);
     Ok(Json(SaveResponse {
         id: id.to_string(),
         success: true,
@@ -282,15 +350,21 @@ pub async fn handle_get_presentation_by_id<D: DriveOps>(
             } else {
                 crate::handlers::shared_link::audience_deck(presentation)
             };
-            Ok(Json(
-                scene_read::presentation_read_response(
-                    drive,
+            let mut response = scene_read::presentation_read_response(
+                drive,
+                &scope.storage_owner,
+                presentation,
+                include_scene_geometry,
+            )
+            .await;
+            response.measurement = Some(
+                crate::analytics::config::measurement_config_for_state(
+                    &state,
+                    &presentation_id,
                     &scope.storage_owner,
-                    presentation,
-                    include_scene_geometry,
-                )
-                .await,
-            ))
+                ),
+            );
+            Ok(Json(response))
         }
         Err(e) => Err(deck_read_failure(e)),
     }

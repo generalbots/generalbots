@@ -43,6 +43,12 @@
       c.ws && c.ws.readyState === 1);
   }
 
+  function refreshGrid(g) {
+    if (!g) return;
+    const sv = window.SheetVersion;
+    if (sv && typeof sv.forceRangeRefresh === "function") return sv.forceRangeRefresh(g);
+    g.lastRenderedRange = null; if (g.requestRange) g.requestRange(null, { force: true });
+  }
   /** Repaint the cells the server committed, at most once per seq. */
   function applyRemoteCells(cells, version) {
     const api = undoApi();
@@ -50,6 +56,7 @@
     if (version && window.SheetVersion && window.SheetVersion.observe) {
       window.SheetVersion.observe(docId(), version);
     }
+    let touched = false;
     (cells || []).forEach(function (cell) {
       if (!cell) return;
       const msg = {
@@ -62,18 +69,21 @@
       };
       if (window.SheetVersion && window.SheetVersion.applyRemote) {
         window.SheetVersion.applyRemote(docId(), g, msg);
+        touched = true;
         return;
       }
       if (!g || !g.cells) return;
       const key = cell.row + "," + cell.col;
       const data = g.cells.get(key) || {};
       data.value = cell.value == null ? "" : String(cell.value);
-      g.cells.set(key, data);
-      g.lastRenderedRange = null;
-      if (g.requestRange) g.requestRange();
+      if (typeof g.cells.applyServer === "function") g.cells.applyServer(key, data);
+      else g.cells.set(key, data);
+      touched = true;
     });
+    // The ack only carries changed operands: dependents (formulas) and any
+    // range fetch issued before the ack need one authoritative server read.
+    if (touched) refreshGrid(g);
   }
-
   function settle(direction, applied) {
     pending = null;
     if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null; }

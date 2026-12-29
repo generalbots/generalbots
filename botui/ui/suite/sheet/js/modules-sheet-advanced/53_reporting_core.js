@@ -56,7 +56,7 @@
   function emptyState() {
     return {
       version: 1,
-      localOnly: true,
+      localOnly: false,
       printAreas: [],
       pageSetup: defaultSetup(),
       dashboards: [],

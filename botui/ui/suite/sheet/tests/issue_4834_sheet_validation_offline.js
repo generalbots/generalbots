@@ -198,8 +198,32 @@ vm.runInContext(read("botui/ui/suite/sheet/js/modules-sheet-advanced/09a_validat
     [{ row: 1, col: 2, address: "C2" }],
     [{ status: "unresolved", reason: "formula_requires_native", message: "native" }]
   );
-  assert.strictEqual(deferred, null, "formulas defer to native evaluation");
+  assert.notStrictEqual(deferred, null, "unresolved formulas fail closed in local preflight");
+  assert.strictEqual(deferred.result.reason, "formula_requires_native");
+  const unresolvedBatch = await preflightContext.SheetValidationPreflight.evaluateBatch([
+    { row: 1, col: 2, address: "C2", value: "=5+6" }
+  ]);
+  assert.strictEqual(unresolvedBatch.ok, false);
+  assert.strictEqual(unresolvedBatch.saved, false);
+  assert.strictEqual(unresolvedBatch.blocked.address, "C2");
+  assert.strictEqual(unresolvedBatch.blocked.result.status, "unresolved");
+  assert.strictEqual(unresolvedBatch.blocked.result.reason, "formula_requires_native");
   assert.strictEqual(preflightContext.SheetVirtualGrid.cells.size, 0, "preflight never mutates cells");
+
+  // WASM-facing encoding keeps formulas unresolved even if the WASM build
+  // coerces raw formula text; decode restores the canonical outcome.
+  const formulaOnly = rules.evaluateBatch([{ address: "C2", value: "=5+6", rule: numberRule() }]);
+  assert.strictEqual(formulaOnly[0].status, "unresolved");
+  assert.strictEqual(formulaOnly[0].reason, "formula_requires_native");
+  const wasmFormula = rules.decodeBatch([
+    rules.HEADER,
+    "C2\trejected\tnot_a_number\t0\tInvalid value"
+  ].join("\n"));
+  assert.strictEqual(wasmFormula[0].reason, "not_a_number", "distinct WASM reason still decodes");
+  assert.strictEqual(rules.decodeBatch([
+    rules.HEADER,
+    "C2\tunresolved\tformula_requires_native\t0\tValidation rule cannot be evaluated"
+  ].join("\n"))[0].reason, "formula_requires_native");
 
   // --- source contracts: worker ABI, paste rollback, refusal fields, locales ---
   const workerSource = read("botui/ui/suite/sheet/js/sheet-validation-worker.js");

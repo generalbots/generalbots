@@ -2,7 +2,7 @@
 //! document part is validated, rewritten and the whole package is checked for
 //! section, relationship, numbering and settings preservation (#4258).
 
-use super::package::rewrite_package;
+use super::package::rewrite_package_known;
 use super::{
     DocxPatchError, DocxPatchOutcome, DocxPatchReport, DocxPatchWarning, DOCUMENT_PART,
 };
@@ -41,20 +41,26 @@ pub(super) fn finish_patch(
     // structural snapshot moved, refuse the whole package untouched.
     // Replay the explicit operation against the original part. Exact equality
     // covers every byte outside the single approved span, including anchors.
+    //
+    // #4833 — the normal paragraph patch already ran
+    // `validate_document_preservation` inside `patch_document_xml_core`; this
+    // closure only adds the replay checks for explicit body edits (`edit`).
+    // Skipping a second identical whole-document pass keeps one autosave from
+    // rescanning every paragraph three times.
     let validate = |before: &str, after: &str| -> Result<(), String> {
-        if let Some((model, html)) = edit {
-            let expected = super::body::stage(before, model, html)
-                .map_err(|reason| format!("DOCX body edit refused ({reason:?})"))?;
-            if expected != after {
-                return Err("DOCX body edit differs from verified splice".into());
-            }
-            for part in [before, after] {
-                crate::docx_fidelity::validate_review_pairing(part)?;
-                crate::docx_fidelity::fields::validate_field_structure(part, DOCUMENT_PART)?;
-            }
+        let Some((model, html)) = edit else {
             return Ok(());
+        };
+        let expected = super::body::stage(before, model, html)
+            .map_err(|reason| format!("DOCX body edit refused ({reason:?})"))?;
+        if expected != after {
+            return Err("DOCX body edit differs from verified splice".into());
         }
-        crate::docx_fidelity::validate_document_preservation(before, after)
+        for part in [before, after] {
+            crate::docx_fidelity::validate_review_pairing(part)?;
+            crate::docx_fidelity::fields::validate_field_structure(part, DOCUMENT_PART)?;
+        }
+        Ok(())
     };
     if let Err(detail) = validate(&xml, &patched) {
         log::warn!("docs: refusing DOCX patch that would violate preservation: {detail}");
@@ -72,11 +78,17 @@ pub(super) fn finish_patch(
             bytes: None,
         });
     }
-    let bytes = rewrite_package(original, &patched)?;
+    let bytes = rewrite_package_known(original, &patched)?;
     // #4258 — verify the written OPC package itself: only word/document.xml may
     // differ, every section/relationship/settings/numbering part is intact and
     // every header/footer reference resolves to the right kind of part.
-    if let Err(errors) = crate::docx_fidelity::package::validate_package_with(original, &bytes, validate) {
+    if let Err(errors) = crate::docx_fidelity::package::validate_package_with_document(
+        original,
+        &bytes,
+        &xml,
+        &patched,
+        validate,
+    ) {
         let detail = errors.join("; ");
         log::warn!("docs: refusing DOCX patch that would violate package preservation: {detail}");
         return Ok(DocxPatchOutcome {

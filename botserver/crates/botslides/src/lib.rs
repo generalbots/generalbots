@@ -1,4 +1,5 @@
 pub mod access;
+pub mod analytics;
 pub mod auth;
 pub mod collaboration;
 mod core_preview;
@@ -14,9 +15,12 @@ pub mod layouts;
 pub mod ooxml;
 pub mod pptx;
 pub mod routes;
+pub mod sections;
 pub mod slide_scene_adapter;
 pub mod slide_scene_compare;
 pub mod storage;
+pub mod timeline;
+pub mod timing_validate;
 pub mod types;
 pub mod ui;
 pub mod ui_fragments;

@@ -11,7 +11,7 @@ use crate::types::{
     ChartPosition, ChartSeries, Worksheet,
 };
 
-use super::chart_parse::ParsedChart;
+use super::ParsedChart;
 use super::chart_ranges::{
     resolve_range_labels, resolve_single_cell, resolve_values_checked, RangeStatus,
 };
@@ -94,7 +94,10 @@ pub(crate) fn build_definition(
 }
 
 /// Derives the UI projection from the definition; no package access.
-pub(crate) fn config_from_definition(definition: &ChartDefinition) -> ChartConfig {
+pub(crate) fn config_from_definition(
+    definition: &ChartDefinition,
+    parsed: &ParsedChart,
+) -> ChartConfig {
     let datasets = definition
         .series
         .iter()
@@ -124,18 +127,96 @@ pub(crate) fn config_from_definition(definition: &ChartDefinition) -> ChartConfi
             width: 300,
             height: 180,
         }),
-        options: ChartOptions {
-            show_legend: definition.legend_position.is_some(),
-            show_grid: true,
-            stacked: false,
-            legend_position: definition.legend_position.clone(),
-            x_axis_title: None,
-            y_axis_title: None,
-            extra: Default::default(),
-        },
+        options: options_from_parsed(definition, parsed),
         datasets,
         labels,
         definition: Some(definition.clone()),
+    }
+}
+
+fn options_from_parsed(definition: &ChartDefinition, parsed: &ParsedChart) -> ChartOptions {
+    let mut extra = std::collections::BTreeMap::new();
+    if let Some(position) = parsed.legend_pos.as_deref() {
+        let name = match position.to_ascii_lowercase().as_str() {
+            "r" | "right" => "right",
+            "l" | "left" => "left",
+            "t" | "top" => "top",
+            "b" | "bottom" => "bottom",
+            _ => "right",
+        };
+        extra.insert("legend".to_string(), serde_json::json!(name));
+    }
+    if parsed.data_labels_show {
+        extra.insert("dataLabels".to_string(), serde_json::json!(true));
+    }
+    if let Some(title) = parsed.x_title.as_deref().filter(|value| !value.trim().is_empty()) {
+        extra.insert("xTitle".to_string(), serde_json::json!(title.trim()));
+    }
+    if let Some(title) = parsed.y_title.as_deref().filter(|value| !value.trim().is_empty()) {
+        extra.insert("yTitle".to_string(), serde_json::json!(title.trim()));
+    }
+    if let Some(unit) = parsed.axis_unit.as_deref().filter(|value| !value.trim().is_empty()) {
+        extra.insert("axisUnit".to_string(), serde_json::json!(unit.trim()));
+    }
+    if let Some(format) = parsed.axis_format.as_deref()
+        .filter(|value| !value.trim().is_empty() && !value.eq_ignore_ascii_case("General"))
+    {
+        extra.insert("numberFormat".to_string(), serde_json::json!(format.trim()));
+    }
+    if let Some(blanks) = parsed.disp_blanks.as_deref() {
+        let missing = match blanks {
+            "zero" => "zero",
+            "span" => "connect",
+            _ => "gap",
+        };
+        extra.insert("missing".to_string(), serde_json::json!(missing));
+    }
+    if let Some(min) = parsed.axis_min.filter(|value| value.is_finite()) {
+        extra.insert("min".to_string(), serde_json::json!(min.to_string()));
+    }
+    if let Some(max) = parsed.axis_max.filter(|value| value.is_finite()) {
+        extra.insert("max".to_string(), serde_json::json!(max.to_string()));
+    }
+    if !parsed.series.is_empty() {
+        let base_type = parsed.series.first()
+            .map(|series| series.series_type.as_str())
+            .unwrap_or("auto");
+        let configs: Vec<serde_json::Value> = parsed.series.iter().enumerate().map(|(index, item)| {
+            let bound = definition.series.get(index);
+            let label = bound.and_then(|series| series.name.clone())
+                .or_else(|| (!item.name.is_empty()).then_some(item.name.clone()))
+                .unwrap_or_default();
+            let values = bound.and_then(|series| series.values_ref.clone())
+                .or_else(|| (!item.val_ref.is_empty()).then_some(item.val_ref.clone()))
+                .unwrap_or_default();
+            let axis = if item.secondary_axis { "secondary" } else { "primary" };
+            let kind = if axis == "primary" && item.series_type.as_str() == base_type {
+                "auto"
+            } else {
+                item.series_type.as_str()
+            };
+            serde_json::json!({
+                "label": label,
+                "values": values,
+                "color": item.color.clone().unwrap_or_default(),
+                "type": kind,
+                "axis": axis,
+                "format": item.format.clone().unwrap_or_default(),
+            })
+        }).collect();
+        extra.insert("seriesConfig".to_string(), serde_json::Value::Array(configs));
+    }
+    ChartOptions {
+        show_legend: parsed.legend_pos.is_some(),
+        show_grid: parsed.show_grid || parsed.has_axes,
+        stacked: matches!(
+            parsed.grouping.as_deref(),
+            Some("stacked") | Some("percentStacked")
+        ),
+        legend_position: parsed.legend_pos.clone(),
+        x_axis_title: parsed.x_title.clone(),
+        y_axis_title: parsed.y_title.clone(),
+        extra,
     }
 }
 

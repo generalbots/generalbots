@@ -8,6 +8,7 @@ use super::control_dispatch::{handle as handle_control, Requester};
 use super::office_roundtrip_support::{alice, state, MemDrive};
 use super::socket_edit::{apply_socket_edit, SocketEdit};
 use super::{SheetCollabFrame, SheetCollabReply, WireEdit};
+use crate::types::CollabMessage;
 
 use crate::handlers::create_sheet::{handle_create_sheet, CreateSheetRequest};
 use crate::handlers::validation::handle_data_validation;
@@ -135,6 +136,56 @@ async fn socket_edit_refuses_invalid_value_before_sequence_or_cell_write() {
     assert!(seq_after > before.0);
     assert!(ops_after > before.1);
     assert_eq!(value.as_deref(), Some("Open"));
+}
+
+#[tokio::test]
+async fn socket_edit_refusal_is_targeted_to_writer_and_not_broadcast() {
+    use tokio::sync::broadcast::error::TryRecvError;
+
+    let (state, _drive, sheet_id) = fixture().await;
+    let before = counters(&state, &sheet_id).await;
+    let generation = super::websocket::next_presence_generation();
+    let mut owners = std::collections::HashMap::new();
+    owners
+        .entry(sheet_id.clone())
+        .or_default()
+        .insert("u-alice".to_string(), generation);
+    let (tx, mut rx) = tokio::sync::broadcast::channel(8);
+    let targeted = super::socket_frames::handle_message(
+        &state,
+        CollabMessage {
+            msg_type: "edit".to_string(),
+            sheet_id: sheet_id.clone(),
+            user_id: "u-alice".to_string(),
+            user_name: "Alice".to_string(),
+            user_color: "#000000".to_string(),
+            row: Some(1),
+            col: Some(1),
+            value: Some("Pending".to_string()),
+            content: None,
+            worksheet_index: Some(0),
+            seq: None,
+            target_user_id: None,
+            timestamp: chrono::Utc::now(),
+        },
+        &tx,
+        &owners,
+        generation,
+    )
+    .await
+    .expect("targeted refusal frame");
+    assert_eq!(targeted.msg_type, "cell_refusal");
+    assert_eq!(targeted.target_user_id.as_deref(), Some("u-alice"));
+    let body: serde_json::Value =
+        serde_json::from_str(targeted.content.as_deref().unwrap_or("{}")).expect("refusal json");
+    assert_eq!(body["code"], "sheet_validation_failed");
+    assert_eq!(body["reason"], "not_in_list");
+    assert_eq!(body["address"], "B2");
+    assert!(
+        matches!(rx.try_recv(), Err(TryRecvError::Empty)),
+        "refusal reaches only the writer's reply queue"
+    );
+    assert_eq!(before, counters(&state, &sheet_id).await);
 }
 
 #[tokio::test]

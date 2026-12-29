@@ -25,6 +25,11 @@
     return Boolean(source && source.id && !isLocalSource(source));
   }
 
+  function hasWorkbookId() {
+    const id = currentSheetId();
+    return Boolean(id && id !== "current" && id !== "loading");
+  }
+
   function currentSheetId() {
     try {
       if (window.SheetCharts && typeof window.SheetCharts.currentSheetId === "function") {
@@ -1115,6 +1120,18 @@
         const index = list.findIndex(function (item) { return item.id === source.id; });
         if (index >= 0) list[index] = def;
         window.SheetCharting.renderAll();
+        const message = label("sheet-charting-status-applied", "Local chart added: {type}.", {
+          type: label("sheet-charting-type-" + selectedType, selectedType),
+        });
+        status.textContent = message;
+        if (window.sheetNotify) window.sheetNotify(message, false);
+        closeDialog(dialog, restore, onKey, onDown);
+        return;
+      }
+      if (!hasWorkbookId() && window.SheetCharting && typeof window.SheetCharting.addLocal === "function") {
+        const stored = window.SheetCharting.addLocal(def);
+        if (stored && typeof stored.id === "string") def.id = stored.id;
+        if (typeof window.SheetCharting.renderAll === "function") window.SheetCharting.renderAll();
         const message = label("sheet-charting-status-applied", "Local chart added: {type}.", {
           type: label("sheet-charting-type-" + selectedType, selectedType),
         });

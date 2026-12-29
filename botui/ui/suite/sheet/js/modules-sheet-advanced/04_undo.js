@@ -1,23 +1,14 @@
 "use strict";
 (function () {
   const MAX_UNDO = 100;
-  let undoStack = [];
-  let redoStack = [];
-  let pendingBulk = null;
-  let boundDocument = null;
-  function grid() {
-    return window.SheetVirtualGrid || null;
-  }
-  function api() {
-    return window.SheetAPI || null;
-  }
+  let undoStack = [], redoStack = [], pendingBulk = null, boundDocument = null;
+  function grid() { return window.SheetVirtualGrid || null; }
+  function api() { return window.SheetAPI || null; }
   // The collaboration identity this tab already trusts; undo is per author.
   function me() {
     try {
-      if (window.GBCollab && window.GBCollab.getUser) {
-        const user = window.GBCollab.getUser();
-        if (user && user.id) return String(user.id);
-      }
+      const user = window.GBCollab && window.GBCollab.getUser ? window.GBCollab.getUser() : null;
+      if (user && user.id) return String(user.id);
     } catch (error) {
       if (window.gbLogError) window.gbLogError(error, "sheet-undo:me");
     }
@@ -53,6 +44,20 @@
   }
   function readKey(key) { return cellText(key); }
   let renderPending = false;
+  let pendingKeyWrites = 0, keyWriteAccepted = false;
+  function settleKeyWrite(result) {
+    if (result && (result.success === true || result.ok === true)) keyWriteAccepted = true;
+    pendingKeyWrites = Math.max(0, pendingKeyWrites - 1);
+    if (pendingKeyWrites > 0) return;
+    const force = keyWriteAccepted;
+    keyWriteAccepted = false;
+    const g = force ? grid() : null;
+    if (!g) return;
+    const sv = window.SheetVersion;
+    if (sv && typeof sv.forceRangeRefresh === "function") return sv.forceRangeRefresh(g);
+    g.lastRenderedRange = null;
+    if (typeof g.requestRange === "function") g.requestRange(null, { force: true });
+  }
   function applyKey(key, value) {
     const g = grid();
     if (!g || !g.cells) return;
@@ -85,11 +90,17 @@
     if (!a || isNaN(row) || isNaN(col)) return null;
     const previous = window.__gbSuspendUndo;
     window.__gbSuspendUndo = true;
+    let result = null;
     try {
-      return a.updateCell(colName(col) + (row + 1), value == null ? "" : String(value));
+      result = a.updateCell(colName(col) + (row + 1), value == null ? "" : String(value));
     } finally {
       window.__gbSuspendUndo = previous;
     }
+    if (result && typeof result.then === "function") {
+      pendingKeyWrites += 1;
+      result.then(settleKeyWrite, function () { settleKeyWrite(null); });
+    }
+    return result;
   }
   // Pop the newest entry that belongs to this author; leave peer entries untouched.
   function popMine(stack) {
@@ -189,12 +200,16 @@
       const val = snap[k] === null ? "" : (snap[k].formula || snap[k].value);
       updates.push(a.updateCell(colName(col) + (row + 1), val, owner && owner.ctx));
     }
-    Promise.all(updates).then(function () {
+    Promise.all(updates).then(function (results) {
       const g = owner ? owner.grid : grid();
-      if (g) {
-        g.lastRenderedRange = null;
-        g.requestRange();
-      }
+      if (!g) return;
+      const accepted = results.some(function (result) { return result && (result.success === true || result.ok === true); });
+      g.lastRenderedRange = null;
+      // Force one authoritative range read so recalculated dependents match the server after inverse writes.
+      if (accepted && window.SheetVersion && typeof window.SheetVersion.forceRangeRefresh === "function") {
+        window.SheetVersion.forceRangeRefresh(g);
+      } else if (accepted && typeof g.requestRange === "function") g.requestRange(null, { force: true });
+      else if (typeof g.requestRange === "function") g.requestRange();
     });
   }
   // #3900 — an owner captured at edit time keeps the inverse on its own workbook/worksheet.
@@ -259,18 +274,14 @@
   window.SheetUndo = {
     bindDocument: function () { return bindDocument(); },
     updateButtons: function () { updateButtons(); },
-    beforeBulk: function (label, keys) {
-      pendingBulk = { label: label, keys: keys, old: snapshot(keys) };
-    },
+    beforeBulk: function (label, keys) { pendingBulk = { label: label, keys: keys, old: snapshot(keys) }; },
     recordBulk: function () {
       if (!pendingBulk) return;
       const snap = snapshot(pendingBulk.keys);
       pushEntry(pendingBulk.label, pendingBulk.old, snap);
       pendingBulk = null;
     },
-    cancelBulk: function () {
-      pendingBulk = null;
-    },
+    cancelBulk: function () { pendingBulk = null; },
     formatSnapshot: formatSnapshot,
     recordFormat: function (label, before, after, owner) {
       bindDocument();
@@ -288,12 +299,8 @@
       if (undoStack.length > MAX_UNDO) undoStack.shift();
       redoStack = [];
     },
-    suspend: function () {
-      window.__gbSuspendUndo = true;
-    },
-    resume: function () {
-      window.__gbSuspendUndo = false;
-    },
+    suspend: function () { window.__gbSuspendUndo = true; },
+    resume: function () { window.__gbSuspendUndo = false; },
     undo: function () {
       bindDocument();
       const top = peekMine(undoStack);
@@ -381,12 +388,9 @@
       return true;
     },
     canUndo: function () {
-      const mine = undoStack.some(function (entry) { return !entry.author || entry.author === me(); });
-      return mine || serverHas("undo");
+      return undoStack.some(function (entry) { return !entry.author || entry.author === me(); }) || serverHas("undo");
     },
-    canRedo: function () {
-      return redoStack.some(function (entry) { return !entry.author || entry.author === me(); });
-    },
+    canRedo: function () { return redoStack.some(function (entry) { return !entry.author || entry.author === me(); }); },
     // The server answered this author's latest step: move or drop the entry; the ack applies via SheetVersion.
     settledRemote: function (direction, applied) {
       if (applied === null) return;   // nothing spent on either side
@@ -415,15 +419,11 @@
     me: me,
     engine: engine,
     // #3607 — preview peeks without popping; a refused step keeps the local entry.
-    peekEntry: function (direction) {
-      return peekMine(direction === "redo" ? redoStack : undoStack);
-    },
+    peekEntry: function (direction) { return peekMine(direction === "redo" ? redoStack : undoStack); },
     restoreEntry: function (direction, entry) { if (entry) (direction === "redo" ? redoStack : undoStack).push(entry); },
   };
   // #3607 — return the top of a stack without popping it.
-  function peekMine(stack) {
-    return Array.isArray(stack) && stack.length ? stack[stack.length - 1] : null;
-  }
+  function peekMine(stack) { return Array.isArray(stack) && stack.length ? stack[stack.length - 1] : null; }
   function updateButtons() {
     const u = document.getElementById("undoBtn");
     const r = document.getElementById("redoBtn");
@@ -446,5 +446,4 @@
     clearTimeout(toast.__timer);
     toast.__timer = setTimeout(function () { toast.style.display = "none"; }, 2600);
   }
-  // Button and edit wiring are entry points: 04a_undo_keys.js owns them.
 })();

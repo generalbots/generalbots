@@ -4,7 +4,7 @@ use super::wire::{presentation_id_of, slide_index_of, wire_element};
 use crate::auth::SlidesUser;
 use crate::collaboration::broadcast_slide_change;
 use crate::storage::DriveOps;
-use crate::types::{presentation_revision, Animation, DeleteElementRequest, SaveResponse};
+use crate::types::{presentation_revision, DeleteElementRequest, SaveResponse};
 use crate::SlidesState;
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -106,6 +106,18 @@ pub async fn handle_add_element<D: DriveOps>(
         )
     })?;
     let element_id = element.id.clone();
+    {
+        let slide = &presentation.slides[slide_index];
+        if slide.elements.iter().any(|existing| existing.id == element_id) {
+            return Err(timing_refusal("duplicate-target".to_string()));
+        }
+        if !element.animations.is_empty() {
+            let mut probe = slide.clone();
+            probe.elements.push(element.clone());
+            crate::timing_validate::validate_slide_timeline(&probe)
+                .map_err(timing_refusal)?;
+        }
+    }
     presentation.slides[slide_index].elements.push(element);
     presentation.updated_at = Utc::now();
     save_pres!(state, &user_id, &presentation);
@@ -202,6 +214,17 @@ pub async fn handle_update_element<D: DriveOps>(
                 .and_then(|value| value.as_str())
                 .map(str::to_string),
         };
+        {
+            let slide = &presentation.slides[slide_index];
+            if !slide.elements.iter().any(|item| item.id == element_id) {
+                return Err((
+                    StatusCode::NOT_FOUND,
+                    Json(serde_json::json!({ "error": "Element not found" })),
+                ));
+            }
+            crate::timing_validate::validate_animation(slide, element_id, &animation)
+                .map_err(timing_refusal)?;
+        }
         let slide = &mut presentation.slides[slide_index];
         match slide.elements.iter_mut().find(|item| item.id == element_id) {
             Some(existing) => existing.animations.push(animation),
@@ -236,20 +259,31 @@ pub async fn handle_update_element<D: DriveOps>(
                 Json(serde_json::json!({ "error": "element_id is required for animations" })),
             ));
         }
-        let animations = payload
-            .get("animations")
-            .and_then(|value| value.as_array())
-            .map(|items| animations_from_payload(items))
-            .unwrap_or_default();
-        let slide = &mut presentation.slides[slide_index];
-        match slide.elements.iter_mut().find(|item| item.id == element_id) {
-            Some(existing) => existing.animations = animations,
-            None => {
+        let animations = {
+            let slide = &presentation.slides[slide_index];
+            if !slide.elements.iter().any(|item| item.id == element_id) {
                 return Err((
                     StatusCode::NOT_FOUND,
                     Json(serde_json::json!({ "error": "Element not found" })),
-                ))
+                ));
             }
+            match payload.get("animations") {
+                None | Some(serde_json::Value::Null) => Vec::new(),
+                Some(serde_json::Value::Array(items)) => {
+                    crate::timing_validate::parse_animations_payload(items, slide, element_id)
+                        .map_err(timing_refusal)?
+                }
+                Some(_) => return Err(timing_refusal("malformed-encoding".to_string())),
+            }
+        };
+        let slide = &mut presentation.slides[slide_index];
+        if let Some(existing) = slide.elements.iter_mut().find(|item| item.id == element_id) {
+            existing.animations = animations;
+        } else {
+            return Err((
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "Element not found" })),
+            ));
         }
         presentation.updated_at = Utc::now();
         let revision = presentation_revision(&presentation);
@@ -259,6 +293,23 @@ pub async fn handle_update_element<D: DriveOps>(
             "Animations saved",
             revision,
         )));
+    }
+
+    // #4847 — drag/resize of an imported group is an atomic translation of
+    // every member child. The parent offset in the model is updated together
+    // with the children and attached connectors so a save patches only the
+    // persisted `p:grpSpPr/a:xfrm/a:off` value.
+    if payload.get("action").and_then(|value| value.as_str()) == Some("move_group") {
+        let moved = apply_group_move(&mut presentation, slide_index, &payload)?;
+        let revision = presentation_revision(&presentation);
+        save_pres!(state, &user_id, &presentation);
+        return Ok(Json(serde_json::json!({
+            "id": presentation_id,
+            "success": true,
+            "message": "Group moved",
+            "model_revision": revision,
+            "moved_children": moved
+        })));
     }
 
     // Canvas drag/resize and inline text edits target an existing element
@@ -420,6 +471,26 @@ pub async fn handle_update_element<D: DriveOps>(
         )
     })?;
     let element_id = element.id.clone();
+    {
+        let slide = &presentation.slides[slide_index];
+        let position = slide
+            .elements
+            .iter()
+            .position(|existing| existing.id == element.id);
+        if position.is_none() && slide.elements.iter().any(|existing| existing.id == element.id) {
+            return Err(timing_refusal("duplicate-target".to_string()));
+        }
+        if !element.animations.is_empty() {
+            let mut probe = slide.clone();
+            if let Some(position) = position {
+                probe.elements[position] = element.clone();
+            } else {
+                probe.elements.push(element.clone());
+            }
+            crate::timing_validate::validate_slide_timeline(&probe)
+                .map_err(timing_refusal)?;
+        }
+    }
     let slide = &mut presentation.slides[slide_index];
     if let Some(position) = slide
         .elements
@@ -494,78 +565,234 @@ pub async fn handle_delete_element<D: DriveOps>(
     }))
 }
 
-/// Maps the timeline's animation objects onto the deck model. Durations arrive
-/// in milliseconds (the editor works in ms), the stored `Animation` uses
-/// seconds like the existing `add_animation` payload.
-fn animations_from_payload(items: &[serde_json::Value]) -> Vec<Animation> {
-    items
+fn apply_group_move(
+    presentation: &mut crate::types::Presentation,
+    slide_index: usize,
+    payload: &serde_json::Value,
+) -> Result<usize, (StatusCode, Json<serde_json::Value>)> {
+    let number = |key: &str| payload.get(key).and_then(|value| value.as_f64());
+    let (Some(dx), Some(dy)) = (number("dx"), number("dy")) else {
+        return Err(group_refusal(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "non-finite-delta",
+            "Group move requires finite dx and dy",
+        ));
+    };
+    if !dx.is_finite() || !dy.is_finite() {
+        return Err(group_refusal(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "non-finite-delta",
+            "Group move requires finite dx and dy",
+        ));
+    }
+    let group_key = match payload.get("group_id") {
+        Some(serde_json::Value::String(value)) => value.trim().to_string(),
+        Some(serde_json::Value::Number(value)) => value.to_string(),
+        _ => String::new(),
+    };
+    if group_key.is_empty() {
+        return Err(group_refusal(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "malformed-encoding",
+            "group_id is required",
+        ));
+    }
+    let slide = &mut presentation.slides[slide_index];
+    let matches: Vec<usize> = slide
+        .groups
         .iter()
-        .filter_map(|item| {
-            let object = item.as_object()?;
-            let text = |key: &str, fallback: &str| {
-                object
-                    .get(key)
-                    .and_then(|value| value.as_str())
-                    .unwrap_or(fallback)
-                    .to_string()
-            };
-            let number = |key: &str| {
-                object
-                    .get(key)
-                    .and_then(|value| value.as_f64())
-                    .filter(|value| value.is_finite() && *value >= 0.0)
-                    .unwrap_or(0.0)
-            };
-            Some(Animation {
-                animation_type: text("animation_type", "fade"),
-                trigger: text("trigger", "on_click"),
-                duration: number("duration"),
-                delay: number("delay"),
-                direction: object
-                    .get("direction")
-                    .and_then(|value| value.as_str())
-                    .map(str::to_string),
-            })
-        })
-        .collect()
+        .enumerate()
+        .filter(|(_, group)| group.id == group_key || group.shape_id.to_string() == group_key)
+        .map(|(index, _)| index)
+        .collect();
+    if matches.len() > 1 {
+        return Err(group_refusal(
+            StatusCode::CONFLICT,
+            "duplicate-id",
+            "More than one group shares this id",
+        ));
+    }
+    let Some(group_index) = matches.first().copied() else {
+        return Err(group_refusal(
+            StatusCode::NOT_FOUND,
+            "unknown-group",
+            "Group not found",
+        ));
+    };
+    let group = slide.groups[group_index].clone();
+    if group.nested
+        || group.parent_id.is_some()
+        || slide
+            .groups
+            .iter()
+            .any(|candidate| candidate.parent_id.as_deref() == Some(group.id.as_str()))
+    {
+        return Err(group_refusal(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "nested-transform-unsupported",
+            "Nested group translation is not supported",
+        ));
+    }
+    if group.rotation != 0.0 || group.flip_h || group.flip_v {
+        return Err(group_refusal(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "rotated-transform-unsupported",
+            "Rotated or flipped group translation is not supported",
+        ));
+    }
+    if group.children.is_empty() {
+        return Err(group_refusal(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "empty-group",
+            "Group has no editable children",
+        ));
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for child in &group.children {
+        if !seen.insert(child.clone()) {
+            return Err(group_refusal(
+                StatusCode::CONFLICT,
+                "duplicate-id",
+                "Duplicate group child id",
+            ));
+        }
+    }
+    let member = |id: &str| id == group.id || group.children.iter().any(|child| child == id);
+    let mut seen_connectors = std::collections::BTreeSet::new();
+    let mut external_connector = false;
+    for connector in &slide.connectors {
+        if !seen_connectors.insert(connector.id.clone()) {
+            return Err(group_refusal(
+                StatusCode::CONFLICT,
+                "duplicate-id",
+                "Duplicate connector id",
+            ));
+        }
+        let connector_in = connector.group_id.as_deref() == Some(group.id.as_str());
+        for target in [connector.from_id.as_deref(), connector.to_id.as_deref()]
+            .into_iter()
+            .flatten()
+        {
+            let target_in = member(target);
+            if (connector_in || target_in) && connector_in != target_in {
+                external_connector = true;
+            }
+        }
+    }
+    if external_connector {
+        return Err(group_refusal(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "external-connector",
+            "A connector crosses the group boundary",
+        ));
+    }
+    const MAX_UNITS: f64 = 1_000_000.0;
+    const MAX_EMU: f64 = 1_000_000_000_000.0;
+    const EMU_PER_POINT: f64 = 12_700.0;
+    let dx_emu = dx * EMU_PER_POINT;
+    let dy_emu = dy * EMU_PER_POINT;
+    let new_off_x = group.off_emu[0] as f64 + dx_emu;
+    let new_off_y = group.off_emu[1] as f64 + dy_emu;
+    if !dx_emu.is_finite()
+        || !dy_emu.is_finite()
+        || !new_off_x.is_finite()
+        || !new_off_y.is_finite()
+        || new_off_x.abs() > MAX_EMU
+        || new_off_y.abs() > MAX_EMU
+        || (group.x + dx).abs() > MAX_UNITS
+        || (group.y + dy).abs() > MAX_UNITS
+        || !group.width.is_finite()
+        || !group.height.is_finite()
+    {
+        return Err(group_refusal(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "overflow",
+            "Group translation is out of range",
+        ));
+    }
+    let child_ids: Vec<String> = group
+        .children
+        .iter()
+        .filter(|id| slide.elements.iter().any(|element| element.id == **id))
+        .cloned()
+        .collect();
+    if child_ids.is_empty() {
+        return Err(group_refusal(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "empty-group",
+            "Group has no editable children",
+        ));
+    }
+    for id in &child_ids {
+        let Some(element) = slide.elements.iter().find(|element| element.id == *id) else {
+            continue;
+        };
+        if !element.x.is_finite()
+            || !element.y.is_finite()
+            || !element.width.is_finite()
+            || !element.height.is_finite()
+            || (element.x + dx).abs() > MAX_UNITS
+            || (element.y + dy).abs() > MAX_UNITS
+        {
+            return Err(group_refusal(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "overflow",
+                "Group translation is out of range",
+            ));
+        }
+    }
+    for element in &mut slide.elements {
+        if child_ids.iter().any(|id| id == &element.id) {
+            element.x += dx;
+            element.y += dy;
+        }
+    }
+    for connector in &mut slide.connectors {
+        let connected = connector.group_id.as_deref() == Some(group.id.as_str())
+            || [connector.from_id.as_deref(), connector.to_id.as_deref()]
+                .into_iter()
+                .flatten()
+                .any(member);
+        if connected {
+            connector.x += dx;
+            connector.y += dy;
+        }
+    }
+    let moved = child_ids.len();
+    let target = &mut slide.groups[group_index];
+    target.x += dx;
+    target.y += dy;
+    target.off_emu = [
+        new_off_x.round() as i64,
+        new_off_y.round() as i64,
+    ];
+    presentation.updated_at = Utc::now();
+    Ok(moved)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::animations_from_payload;
+fn group_refusal(
+    status: StatusCode,
+    code: &str,
+    message: &str,
+) -> (StatusCode, Json<serde_json::Value>) {
+    (
+        status,
+        Json(serde_json::json!({
+            "success": false,
+            "error": message,
+            "code": code
+        })),
+    )
+}
 
-    #[test]
-    fn ordered_effects_keep_their_playback_order() {
-        let payload = serde_json::json!([
-            { "animation_type": "wipe", "trigger": "on_click", "duration": 0.7, "delay": 0.0 },
-            { "animation_type": "pulse", "trigger": "after_previous", "duration": 1.2, "delay": 0.25, "direction": "up" }
-        ]);
-        let items = payload
-            .as_array()
-            .map(|items| items.as_slice())
-            .unwrap_or(&[]);
-        let animations = animations_from_payload(items);
-        assert_eq!(animations.len(), 2);
-        assert_eq!(animations[0].animation_type, "wipe");
-        assert_eq!(animations[1].animation_type, "pulse");
-        assert_eq!(animations[1].trigger, "after_previous");
-        assert_eq!(animations[1].direction.as_deref(), Some("up"));
-    }
-
-    #[test]
-    fn malformed_entries_and_negative_numbers_fall_back_safely() {
-        let payload = serde_json::json!([
-            { "animation_type": "fade", "duration": -3, "delay": "slow" },
-            "not-an-object"
-        ]);
-        let items = payload
-            .as_array()
-            .map(|items| items.as_slice())
-            .unwrap_or(&[]);
-        let animations = animations_from_payload(items);
-        assert_eq!(animations.len(), 1);
-        assert_eq!(animations[0].duration, 0.0);
-        assert_eq!(animations[0].delay, 0.0);
-        assert_eq!(animations[0].trigger, "on_click");
-    }
+fn timing_refusal(code: String) -> (StatusCode, Json<serde_json::Value>) {
+    (
+        StatusCode::UNPROCESSABLE_ENTITY,
+        Json(serde_json::json!({
+            "success": false,
+            "error": code,
+            "code": code,
+            "retryable": false
+        })),
+    )
 }

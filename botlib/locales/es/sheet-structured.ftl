@@ -101,3 +101,6 @@ sheet-structured-scenario-sync-failed = No se pudieron cargar los escenarios com
 sheet-structured-scenario-save-failed = No se pudo guardar el escenario en el libro: {error}
 sheet-structured-scenario-deleted = Escenario {name} eliminado.
 sheet-structured-scenario-delete-failed = No se pudo eliminar el escenario: {error}
+sheet-structured-scenario-preview-refused = Vista previa rechazada: {reason}
+sheet-structured-scenario-preview-unchanged = Vista previa: no cambiará ninguna celda.
+sheet-structured-scenario-preview-ready = Vista previa: {count} celda(s) cambiarán — {changes}

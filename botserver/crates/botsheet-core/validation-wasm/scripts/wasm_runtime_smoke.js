@@ -16,26 +16,26 @@ if (!wasmPath) {
 const rules = require(path.resolve(__dirname,
   "../../../../../botui/ui/suite/sheet/js/sheet-validation-rules.js"));
 const bytes = fs.readFileSync(wasmPath);
-const module = new WebAssembly.Module(bytes);
-const imports = WebAssembly.Module.imports(module);
+const wasmModule = new WebAssembly.Module(bytes);
+const imports = WebAssembly.Module.imports(wasmModule);
 assert.strictEqual(imports.length, 0, "validation wasm must declare no imports");
-const instance = new WebAssembly.Instance(module, {});
-const exports = instance.exports;
-assert.strictEqual(exports.gb_sheet_validation_protocol_version(), 1);
+const instance = new WebAssembly.Instance(wasmModule, {});
+const wasmExports = instance.exports;
+assert.strictEqual(wasmExports.gb_sheet_validation_protocol_version(), 1);
 
 function evaluate(text) {
   const input = new TextEncoder().encode(text);
-  const inputPtr = exports.gb_sheet_validation_alloc(input.length);
-  const outputPtr = exports.gb_sheet_validation_alloc(1048576);
+  const inputPtr = wasmExports.gb_sheet_validation_alloc(input.length);
+  const outputPtr = wasmExports.gb_sheet_validation_alloc(1048576);
   assert(inputPtr && outputPtr, "bounded allocations succeed");
   try {
-    new Uint8Array(exports.memory.buffer).set(input, inputPtr);
-    const written = exports.gb_sheet_validation_eval(inputPtr, input.length, outputPtr, 1048576);
+    new Uint8Array(wasmExports.memory.buffer).set(input, inputPtr);
+    const written = wasmExports.gb_sheet_validation_eval(inputPtr, input.length, outputPtr, 1048576);
     assert(written > 0, "batch evaluates");
-    return new TextDecoder().decode(new Uint8Array(exports.memory.buffer, outputPtr, written));
+    return new TextDecoder().decode(new Uint8Array(wasmExports.memory.buffer, outputPtr, written));
   } finally {
-    exports.gb_sheet_validation_free(inputPtr, input.length);
-    exports.gb_sheet_validation_free(outputPtr, 1048576);
+    wasmExports.gb_sheet_validation_free(inputPtr, input.length);
+    wasmExports.gb_sheet_validation_free(outputPtr, 1048576);
   }
 }
 
@@ -66,24 +66,25 @@ assert.strictEqual(actual[2].reason, "blank_not_allowed");
 assert.strictEqual(actual[4].status, "accepted");
 assert.strictEqual(actual[5].status, "accepted");
 assert.strictEqual(actual[6].reason, "out_of_range");
-assert.strictEqual(actual[7].reason, "out_of_range");
+assert.strictEqual(actual[7].status, "unresolved");
+assert.strictEqual(actual[7].reason, "formula_requires_native");
 assert.strictEqual(actual[8].reason, "unsupported_rule_kind");
 
 // Bounds: short output buffer reports required capacity; bad input returns -1.
 const input = new TextEncoder().encode(encoded);
-const inputPtr = exports.gb_sheet_validation_alloc(input.length);
-const smallPtr = exports.gb_sheet_validation_alloc(8);
-new Uint8Array(exports.memory.buffer).set(input, inputPtr);
-assert(exports.gb_sheet_validation_eval(inputPtr, input.length, smallPtr, 8) < 0);
+const inputPtr = wasmExports.gb_sheet_validation_alloc(input.length);
+const smallPtr = wasmExports.gb_sheet_validation_alloc(8);
+new Uint8Array(wasmExports.memory.buffer).set(input, inputPtr);
+assert(wasmExports.gb_sheet_validation_eval(inputPtr, input.length, smallPtr, 8) < 0);
 const garbage = new TextEncoder().encode("not-a-valid-batch");
-const garbagePtr = exports.gb_sheet_validation_alloc(garbage.length);
-const outPtr = exports.gb_sheet_validation_alloc(64);
-new Uint8Array(exports.memory.buffer).set(garbage, garbagePtr);
-assert.strictEqual(exports.gb_sheet_validation_eval(garbagePtr, garbage.length, outPtr, 64), -1);
-exports.gb_sheet_validation_free(inputPtr, input.length);
-exports.gb_sheet_validation_free(smallPtr, 8);
-exports.gb_sheet_validation_free(garbagePtr, garbage.length);
-exports.gb_sheet_validation_free(outPtr, 64);
-assert.strictEqual(exports.gb_sheet_validation_alloc(0), 0);
-assert.strictEqual(exports.gb_sheet_validation_alloc(2 * 1024 * 1024), 0);
+const garbagePtr = wasmExports.gb_sheet_validation_alloc(garbage.length);
+const outPtr = wasmExports.gb_sheet_validation_alloc(64);
+new Uint8Array(wasmExports.memory.buffer).set(garbage, garbagePtr);
+assert.strictEqual(wasmExports.gb_sheet_validation_eval(garbagePtr, garbage.length, outPtr, 64), -1);
+wasmExports.gb_sheet_validation_free(inputPtr, input.length);
+wasmExports.gb_sheet_validation_free(smallPtr, 8);
+wasmExports.gb_sheet_validation_free(garbagePtr, garbage.length);
+wasmExports.gb_sheet_validation_free(outPtr, 64);
+assert.strictEqual(wasmExports.gb_sheet_validation_alloc(0), 0);
+assert.strictEqual(wasmExports.gb_sheet_validation_alloc(2 * 1024 * 1024), 0);
 console.log("#4834 WASM runtime parity smoke passed");

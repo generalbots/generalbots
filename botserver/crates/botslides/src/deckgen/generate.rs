@@ -126,6 +126,7 @@ fn presentation(
         source_path: None,
         slide_size: None,
         classification: None,
+        sections: Vec::new(),
     }
 }
 

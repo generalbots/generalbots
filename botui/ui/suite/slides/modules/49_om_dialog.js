@@ -49,10 +49,18 @@
     box.setAttribute("aria-label", label(titleKey, titleFallback));
     var head = el("div", "sl-om-dialog-head");
     head.appendChild(el("h2", "sl-om-dialog-title", label(titleKey, titleFallback), titleKey));
-    var badge = el("span", "sl-om-local-badge", label("slides-om-local-only", "Local only — not saved to the server"), "slides-om-local-only");
-    badge.setAttribute("role", "status");
-    badge.setAttribute("aria-live", "polite");
-    head.appendChild(badge);
+    var canvasHost = document.getElementById ? document.getElementById("slide-canvas") : null;
+    var hasServerObjects = !!(canvasHost && canvasHost.dataset &&
+      (canvasHost.dataset.slideGroups || canvasHost.dataset.slideConnectors));
+    var serverOnly = hasServerObjects && window.GBSlidesOMServer &&
+      typeof window.GBSlidesOMServer.hasLocalOnly === "function" &&
+      !window.GBSlidesOMServer.hasLocalOnly();
+    if (!serverOnly) {
+      var badge = el("span", "sl-om-local-badge", label("slides-om-local-only", "Local only — not saved to the server"), "slides-om-local-only");
+      badge.setAttribute("role", "status");
+      badge.setAttribute("aria-live", "polite");
+      head.appendChild(badge);
+    }
     head.appendChild(button("slides-om-close", "Close", function () { dismiss(false); }, "sl-om-close"));
     box.appendChild(head);
     var live = el("div", "sl-om-status");

@@ -340,7 +340,6 @@
       titleKey: "slides-delivery-sections-title",
       titleFallback: "Sections",
       onBuild: function (api) {
-        api.body.appendChild(D.localNote());
         var nav = D.el("div", "sd-section-nav");
         nav.appendChild(D.button("slides-delivery-sections-prev", "Previous section", jumpPrev));
         nav.appendChild(D.button("slides-delivery-sections-next", "Next section", jumpNext, "primary"));
@@ -366,8 +365,12 @@
               "Enter a name and a slide number from 1 to { $n }.", { n: D.slideCount() });
             return;
           }
-          create(name, start - 1);
-          api.setStatus("slides-delivery-saved", "Saved locally");
+          if (!create(name, start - 1)) {
+            api.setStatus("slides-persistence-save-failed",
+              "Save failed. Retry before closing.");
+            return;
+          }
+          api.setStatus("slides-persistence-saved", "Saved");
           renderRows();
         }, "primary");
 

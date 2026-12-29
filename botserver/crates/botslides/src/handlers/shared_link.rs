@@ -1,27 +1,33 @@
-//! #3059 — read a deck through a share link, without a session.
+//! #3059 / #4853 — read a deck through a share link, without a session.
 //!
-//! A `resource_links` row minted by `/api/collab/links` names the deck and the
-//! owner whose Drive prefix holds it. This handler resolves the token alone —
-//! the URL never carries a deck id a reader could swap — and answers the same
-//! `Presentation` JSON the authenticated loader returns, so the read-only viewer
-//! renders the owner's copy.
-//!
-//! Fail-closed: an unknown token, a revoked link, an expired link, a link for
-//! another resource type or an unresolvable owner is a plain `404`; no deck
-//! bytes are read before every check passes.
+//! Only a live link that actually resolves to a loaded deck can record an
+//! aggregate open event. Recording is conditional on workspace policy and
+//! explicit deck measurement enablement; disabled, expired and revoked links
+//! record nothing. No IP address is read, stored or returned.
 
-use std::net::SocketAddr;
 use std::sync::Arc;
 
-use axum::extract::{ConnectInfo, Path, State};
-use axum::http::StatusCode;
+use axum::extract::{Path, State};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
+use axum::response::{IntoResponse, Response};
 use axum::Json;
 use diesel::prelude::*;
 use diesel::sql_types::{Nullable, Text, Timestamptz};
+use serde::Serialize;
 
+use crate::analytics::config::{
+    generate_session_id, measurement_config_for_state, valid_opaque_id, MeasurementConfig,
+};
+use crate::analytics::store::{
+    fallback_event_id, record_event, EventRecord, RecordOutcome, SharedEventKind,
+};
 use crate::storage::{load_presentation_from_drive, DriveOps};
 use crate::types::Presentation;
 use crate::SlidesState;
+
+pub const SESSION_HEADER: &str = "x-slides-session";
+pub const SESSION_COOKIE: &str = "gb-slides-session";
+pub const SESSION_COOKIE_MAX_AGE: i64 = 1800;
 
 pub(crate) fn audience_deck(mut deck: Presentation) -> Presentation {
     for slide in &mut deck.slides {
@@ -43,33 +49,28 @@ struct LinkRow {
     expires_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
+pub(crate) struct ResolvedShare {
+    pub deck: Presentation,
+    pub owner_id: String,
+}
+
 /// The historical "share link not found" answer — never leaks whether the token
 /// existed, expired or names a different resource type.
-fn not_found() -> (StatusCode, Json<serde_json::Value>) {
+pub(crate) fn not_found() -> (StatusCode, Json<serde_json::Value>) {
     (
         StatusCode::NOT_FOUND,
         Json(serde_json::json!({ "error": "Link not found" })),
     )
 }
 
-/// `GET /api/slides/shared/:token` — the deck behind a share link.
-///
-/// #4853 — only a link that actually resolved to a loaded deck records a
-/// verified view in `collab_activity`; the token and deck body never enter the
-/// audit payload, and the address comes from the socket, never the request.
-pub async fn handle_shared_presentation<D: DriveOps>(
-    State(state): State<Arc<SlidesState<D>>>,
-    Path(token): Path<String>,
-    ConnectInfo(addr): ConnectInfo<SocketAddr>,
-) -> Result<Json<Presentation>, (StatusCode, Json<serde_json::Value>)> {
-    // Capability tokens are minted as lowercase hex; canonicalize the URL copy
-    // so redemption does not fail on a link that was upper-cased in transit
-    // (#3371).
-    let token = token.trim().to_ascii_lowercase();
+pub(crate) async fn resolve_share_link<D: DriveOps>(
+    state: &Arc<SlidesState<D>>,
+    raw_token: &str,
+) -> Result<ResolvedShare, (StatusCode, Json<serde_json::Value>)> {
+    let token = raw_token.trim().to_ascii_lowercase();
     if token.is_empty() || token.len() > 64 || !token.chars().all(|c| c.is_ascii_alphanumeric()) {
         return Err(not_found());
     }
-
     let (resource_id, owner_grantee, candidates) = {
         let mut conn = state.conn.get().map_err(|e| {
             log::warn!("slides shared link: connection unavailable: {e}");
@@ -78,7 +79,6 @@ pub async fn handle_shared_presentation<D: DriveOps>(
                 Json(serde_json::json!({ "error": "Storage unavailable" })),
             )
         })?;
-
         let link = diesel::sql_query(
             "SELECT resource_type, resource_id, owner_id, expires_at \
              FROM resource_links WHERE token = $1",
@@ -94,19 +94,12 @@ pub async fn handle_shared_presentation<D: DriveOps>(
             )
         })?
         .ok_or_else(not_found)?;
-
         if !link.resource_type.eq_ignore_ascii_case("slides") {
             return Err(not_found());
         }
         if link.expires_at.is_some_and(|d| d <= chrono::Utc::now()) {
             return Err(not_found());
         }
-
-        // A link minted before `owner_id` existed still has to name a deck
-        // owner; read it from the owner grant instead of guessing a namespace.
-        // Both the legacy `users` row and the canonical `user_email_accounts`
-        // mapping are candidate namespaces, selected by probing the deck path
-        // (#3055/#3371).
         let (owner_grantee, candidates) = match link.owner_id {
             Some(owner) if !owner.trim().is_empty() => {
                 let mut candidates =
@@ -149,34 +142,96 @@ pub async fn handle_shared_presentation<D: DriveOps>(
         };
         (link.resource_id, owner_grantee, candidates)
     };
-
     let drive = state.drive.as_ref().ok_or_else(|| {
         (
             StatusCode::SERVICE_UNAVAILABLE,
             Json(serde_json::json!({ "error": "Drive not configured" })),
         )
     })?;
-    let owner_id = crate::access::resolve_owner_namespace(
-        Some(drive),
-        &resource_id,
-        &candidates,
-    )
-    .await
-    .unwrap_or_else(|| owner_grantee.trim().to_ascii_lowercase());
-
-    let presentation =
-        load_presentation_from_drive(drive, &owner_id, &Some(resource_id)).await;
-    match presentation {
-        Ok(deck) => {
-            let ip = addr.ip().to_string();
-            crate::access::record_shared_link_view(&state, &deck.id, Some(ip.as_str()));
-            Ok(Json(audience_deck(deck)))
-        }
+    let owner_id = crate::access::resolve_owner_namespace(Some(drive), &resource_id, &candidates)
+        .await
+        .unwrap_or_else(|| owner_grantee.trim().to_ascii_lowercase());
+    match load_presentation_from_drive(drive, &owner_id, &Some(resource_id)).await {
+        Ok(deck) => Ok(ResolvedShare { deck, owner_id }),
         Err(e) => {
             log::warn!("slides shared link: deck load failed: {e}");
             Err(not_found())
         }
     }
+}
+
+pub(crate) fn session_from_headers(headers: &HeaderMap) -> Option<String> {
+    if let Some(value) = headers
+        .get(SESSION_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| valid_opaque_id(value))
+    {
+        return Some(value.to_string());
+    }
+    let cookies = headers
+        .get(header::COOKIE)
+        .and_then(|value| value.to_str().ok())?;
+    for part in cookies.split(';') {
+        let Some((name, value)) = part.trim().split_once('=') else {
+            continue;
+        };
+        if name.trim() == SESSION_COOKIE && valid_opaque_id(value) {
+            return Some(value.trim().to_string());
+        }
+    }
+    None
+}
+
+pub(crate) fn session_cookie(session_id: &str) -> Option<HeaderValue> {
+    let value = format!(
+        "{SESSION_COOKIE}={session_id}; Path=/api/slides/shared; Max-Age={SESSION_COOKIE_MAX_AGE}; SameSite=Lax"
+    );
+    HeaderValue::from_str(&value).ok()
+}
+
+#[derive(Debug, Serialize)]
+struct SharedDeckResponse {
+    #[serde(flatten)]
+    deck: Presentation,
+    measurement: MeasurementConfig,
+}
+
+/// `GET /api/slides/shared/:token` — the deck behind a share link.
+pub async fn handle_shared_presentation<D: DriveOps>(
+    State(state): State<Arc<SlidesState<D>>>,
+    Path(token): Path<String>,
+    headers: HeaderMap,
+) -> Result<Response, (StatusCode, Json<serde_json::Value>)> {
+    let resolved = resolve_share_link(&state, &token).await?;
+    let config = measurement_config_for_state(&state, &resolved.deck.id, &resolved.owner_id);
+    let mut response_headers = HeaderMap::new();
+    if config.enabled {
+        let session_id = session_from_headers(&headers).unwrap_or_else(generate_session_id);
+        if let Some(cookie) = session_cookie(&session_id) {
+            response_headers.append(header::SET_COOKIE, cookie);
+        }
+        let event_id = fallback_event_id(SharedEventKind::Open, &session_id, None);
+        if let Ok(mut conn) = state.conn.get() {
+            let record = EventRecord {
+                kind: SharedEventKind::Open,
+                session_id: &session_id,
+                event_id: &event_id,
+                slide_id: None,
+                slide_index: None,
+            };
+            match record_event(&mut conn, &resolved.deck.id, &resolved.owner_id, &[], &record) {
+                Ok(RecordOutcome::Recorded | RecordOutcome::Duplicate) => {}
+                Ok(other) => log::debug!("slides shared open not recorded: {other:?}"),
+                Err(error) => log::warn!("slides shared open recording failed: {error}"),
+            }
+        }
+    }
+    let body = SharedDeckResponse {
+        deck: audience_deck(resolved.deck),
+        measurement: config,
+    };
+    Ok((response_headers, Json(body)).into_response())
 }
 
 #[cfg(test)]
@@ -193,5 +248,13 @@ mod audience_tests {
         assert!(!serde_json::to_string(&audience)
             .unwrap()
             .contains("PRIVATE SYNTHETIC NOTES"));
+    }
+
+    #[test]
+    fn session_cookie_is_short_lived_and_opaque() {
+        let value = super::session_cookie("s-abc123").expect("cookie value");
+        let text = value.to_str().expect("cookie text");
+        assert!(text.contains("Max-Age=1800"));
+        assert!(text.contains("SameSite=Lax"));
     }
 }

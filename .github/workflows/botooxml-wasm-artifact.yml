@@ -67,15 +67,36 @@ jobs:
             test -s "$bin"
             cp "$bin" "dist/office-wasm/$out"
           }
+          build botserver/crates/botdocs/block-delta-wasm/Cargo.toml botdocs-block-delta-wasm docs-block-delta.wasm
           build botserver/crates/botslides/table-merged-wasm/Cargo.toml botslides-table-merged-wasm slides-table-merged.wasm
           build botserver/crates/botslides/column-chart-wasm/Cargo.toml botslides-column-chart-wasm slides-column-chart.wasm
           build botserver/crates/botslides/chart-binding-wasm/Cargo.toml botslides-chart-binding-wasm slides-chart-binding.wasm
           build botserver/crates/botslides/group-move-wasm/Cargo.toml botslides-group-move-wasm slides-group-move.wasm
           build botserver/crates/botslides/diagram-wasm/Cargo.toml botslides-diagram-wasm slides-diagram.wasm
+          build botserver/crates/botslides/timeline-wasm/Cargo.toml botslides-timeline-wasm slides-timeline.wasm
+          build botserver/crates/botslides/analytics-wasm/Cargo.toml botslides-analytics-wasm slides-analytics.wasm
           build botserver/crates/botsheet-core/sort-wasm/Cargo.toml botsheet-sort-wasm sheet-sort.wasm
           build botserver/crates/botsheet-core/validation-wasm/Cargo.toml botsheet-validation-wasm sheet-validation.wasm
           build botserver/crates/botsheet-core/paste-wasm/Cargo.toml botsheet-paste-wasm sheet-paste.wasm
+          build botserver/crates/botsheet-core/pivot-wasm/Cargo.toml botsheet-pivot-wasm sheet-pivot.wasm
+          build botserver/crates/botsheet-core/scenario-wasm/Cargo.toml botsheet-scenario-wasm sheet-scenario.wasm
+          build botserver/crates/botsheet-core/report-wasm/Cargo.toml botsheet-report-wasm sheet-report.wasm
           ls -l dist/office-wasm
+      - name: Build Slides core WASM
+        run: |
+          set -euo pipefail
+          cargo build --locked -p botslides-core --lib --target wasm32-unknown-unknown --release
+          cp target/wasm32-unknown-unknown/release/botslides_core.wasm dist/office-wasm/slides-core.wasm
+          test -s dist/office-wasm/slides-core.wasm
+          ls -l dist/office-wasm/slides-core.wasm
+      - name: Smoke-test Docs block-delta WASM runtime parity
+        run: node botserver/crates/botdocs/block-delta-wasm/scripts/wasm_runtime_smoke.js dist/office-wasm/docs-block-delta.wasm
+      - name: Smoke-test pivot WASM runtime parity
+        run: node botserver/crates/botsheet-core/pivot-wasm/scripts/wasm_runtime_smoke.js dist/office-wasm/sheet-pivot.wasm
+      - name: Smoke-test scenario WASM runtime parity
+        run: node botserver/crates/botsheet-core/scenario-wasm/scripts/wasm_runtime_smoke.js dist/office-wasm/sheet-scenario.wasm
+      - name: Smoke-test report schedule time WASM runtime parity
+        run: node botserver/crates/botsheet-core/report-wasm/scripts/wasm_runtime_smoke.js dist/office-wasm/sheet-report.wasm
       - name: Upload office worker WASM artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

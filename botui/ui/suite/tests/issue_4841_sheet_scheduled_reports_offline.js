@@ -55,7 +55,9 @@ const sandbox = {
     },
   },
 };
-sandbox.window.GBSecurity = {
+// #4841 UAT found the live page only defines GBSession.fetchCookie; the
+// scheduled Export PDF button must use that transport (not GBSecurity alone).
+sandbox.window.GBSession = {
   fetchCookie(endpoint, init) {
     calls.push({ endpoint, init });
     return Promise.resolve({

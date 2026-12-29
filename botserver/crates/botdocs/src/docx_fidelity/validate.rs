@@ -8,7 +8,10 @@
 
 use crate::docx_fidelity::anchors::snapshot_bookmarks;
 use crate::docx_fidelity::fields::validate_field_structure;
-use crate::docx_fidelity::source::parse_source_paragraph;
+use crate::docx_fidelity::FieldDepthMap;
+use crate::docx_fidelity::source::{
+    parse_source_paragraph, parse_source_paragraph_with_depth,
+};
 
 pub use crate::docx_fidelity::fingerprint::{
     count_logical_floating_objects, fingerprint_document, AnchorMark, StructuralFingerprint,
@@ -127,12 +130,31 @@ fn compare_fingerprints(
 }
 
 pub fn validate_document_preservation(before_xml: &str, after_xml: &str) -> Result<(), String> {
+    let before = fingerprint_document(before_xml);
+    let after = fingerprint_document(after_xml);
+    // #4833 — when neither side carries any paragraph anchor, revision,
+    // field/note marker or floating object, every pairing/field/comment/offset
+    // pass below can only re-prove an empty marker list. The fingerprint
+    // comparison still verifies paragraph counts, properties and every
+    // structural collection.
+    let has_paragraph_markers = |fp: &StructuralFingerprint| {
+        fp.paragraph_anchors.iter().any(|anchors| !anchors.is_empty())
+            || fp.logical_floating_objects > 0
+            || !fp.revisions.is_empty()
+            || !fp.field_markers.is_empty()
+            || !fp.simple_fields.is_empty()
+            || !fp.field_instructions.is_empty()
+            || !fp.comment_markers.is_empty()
+            || !fp.bookmark_markers.is_empty()
+            || !fp.note_references.is_empty()
+    };
+    if !has_paragraph_markers(&before) && !has_paragraph_markers(&after) {
+        return compare_fingerprints(&before, &after);
+    }
     validate_review_pairing(before_xml)?;
     validate_review_pairing(after_xml)?;
     validate_field_structure(before_xml, BODY_PART)?;
     validate_field_structure(after_xml, BODY_PART)?;
-    let before = fingerprint_document(before_xml);
-    let after = fingerprint_document(after_xml);
     compare_fingerprints(&before, &after)?;
     crate::docx_fidelity::review::validate_comment_range_semantics(before_xml, after_xml)?;
 
@@ -141,9 +163,28 @@ pub fn validate_document_preservation(before_xml: &str, after_xml: &str) -> Resu
     if before_spans.len() != after_spans.len() {
         return Err("paragraph count drift in structural validation".to_string());
     }
+    let before_depths = FieldDepthMap::scan(before_xml);
+    let after_depths = FieldDepthMap::scan(after_xml);
     for (index, (old_span, new_span)) in before_spans.iter().zip(after_spans.iter()).enumerate() {
-        let old = parse_source_paragraph(before_xml, old_span.start, old_span.end);
-        let new = parse_source_paragraph(after_xml, new_span.start, new_span.end);
+        // #4833 — an untouched paragraph is byte-identical; skip parsing it
+        // twice just to prove its markers and text did not move.
+        if before_xml[old_span.start..old_span.end]
+            == after_xml[new_span.start..new_span.end]
+        {
+            continue;
+        }
+        let old = parse_source_paragraph_with_depth(
+            before_xml,
+            old_span.start,
+            old_span.end,
+            before_depths.depth_before(old_span.start),
+        );
+        let new = parse_source_paragraph_with_depth(
+            after_xml,
+            new_span.start,
+            new_span.end,
+            after_depths.depth_before(new_span.start),
+        );
         let prefix = common_prefix_len(&old.display_text, &new.display_text);
         let suffix = common_suffix_len(&old.display_text, &new.display_text, prefix);
         let changed_start = prefix;
@@ -204,6 +245,35 @@ pub fn validate_text_edit_allowed(
     new_text: &str,
 ) -> Result<(), String> {
     let source = parse_source_paragraph(xml, span_start, span_end);
+    validate_text_edit_against_source(xml, &source, old_text, new_text)
+}
+
+/// #4833 — same check with the paragraph's complex-field depth already
+/// precomputed for the shared document XML, so a large paragraph batch never
+/// rescans the whole part per paragraph.
+pub fn validate_text_edit_allowed_with_depth(
+    xml: &str,
+    span_start: usize,
+    span_end: usize,
+    old_text: &str,
+    new_text: &str,
+    complex_field_depth: usize,
+) -> Result<(), String> {
+    let source = parse_source_paragraph_with_depth(
+        xml,
+        span_start,
+        span_end,
+        complex_field_depth,
+    );
+    validate_text_edit_against_source(xml, &source, old_text, new_text)
+}
+
+fn validate_text_edit_against_source(
+    xml: &str,
+    source: &crate::docx_fidelity::SourceParagraph,
+    old_text: &str,
+    new_text: &str,
+) -> Result<(), String> {
     let _ = old_text;
     if new_text == source.display_text {
         validate_review_pairing(xml)?;

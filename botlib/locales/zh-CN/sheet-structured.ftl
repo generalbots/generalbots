@@ -101,3 +101,6 @@ sheet-structured-scenario-sync-failed = 无法加载共享方案：{error}
 sheet-structured-scenario-save-failed = 无法将方案保存到工作簿：{error}
 sheet-structured-scenario-deleted = 方案 {name} 已删除。
 sheet-structured-scenario-delete-failed = 无法删除方案：{error}
+sheet-structured-scenario-preview-refused = 预览被拒绝：{reason}
+sheet-structured-scenario-preview-unchanged = 预览：没有单元格会更改。
+sheet-structured-scenario-preview-ready = 预览：将更改 {count} 个单元格 — {changes}
