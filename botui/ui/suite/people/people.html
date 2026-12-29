@@ -280,8 +280,9 @@
                 <div class="form-actions">
                     <button type="button" id="adv-search-run" class="btn btn-primary" data-i18n="action-search">Search</button>
                     <button type="reset" class="btn btn-secondary" data-i18n="action-clear">Clear</button>
-                    <button type="button" class="btn btn-secondary" id="adv-search-export-csv" data-i18n="people-export-csv">Export CSV</button>
-                    <button type="button" class="btn btn-secondary" id="adv-search-export-pack" data-i18n="people-export-pack">Export pack (ZIP)</button>
+                    <button type="button" class="btn btn-secondary" id="adv-search-export-csv" disabled aria-describedby="people-export-access" data-i18n="people-export-csv">Export CSV</button>
+                    <button type="button" class="btn btn-secondary" id="adv-search-export-pack" disabled aria-describedby="people-export-access" data-i18n="people-export-pack">Export pack (ZIP)</button>
+                    <span id="people-export-access" role="status" aria-live="polite" hidden></span>
                     <button type="button" class="btn btn-secondary" id="adv-search-import-csv" data-i18n="people-import-csv">Import CSV</button>
                     <input type="file" id="adv-search-import-input" accept=".csv" hidden />
                 </div>

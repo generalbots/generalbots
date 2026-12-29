@@ -93,6 +93,7 @@
         submit.disabled = false;
         const submitHandler = async function (event) {
             event.preventDefault();
+            if (!scope.state.canManagePeople) return;
             const values = {};
             (config.fields || []).forEach(function (field) {
                 const input = form.querySelector('[name="' + field.name + '"]');
@@ -306,6 +307,7 @@
         const target = event.target.closest && event.target.closest("[data-org-action]");
         if (!target) return;
         const action = target.getAttribute("data-org-action");
+        if (action !== "retry" && !scope.state.canManagePeople) return;
         const id = target.getAttribute("data-id") || "";
         const data = orgState();
         if (action === "team") openTeamForm(null);

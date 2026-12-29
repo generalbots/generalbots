@@ -62,6 +62,7 @@
                 '<button type="button" class="btn btn-secondary" data-org-action="chart">' + escapeHtml(t("people-org-add-entry", "Add org chart entry")) + "</button>" +
                 '<button type="button" class="btn btn-secondary" data-org-action="link">' + escapeHtml(t("people-org-link-skill", "Assign skill")) + "</button>" +
               "</div>" +
+              '<p class="people-status" id="people-org-access" role="status" aria-live="polite" hidden></p>' +
               '<p class="people-status" id="org-status" role="status" aria-live="polite"></p>' +
             "</div>" +
             '<section class="org-section" aria-labelledby="org-teams-title">' +
@@ -80,6 +81,7 @@
               '<h2 id="org-chart-title">' + escapeHtml(t("people-org-chart-title", "Org chart")) + "</h2>" +
               '<div id="org-chart-tree" role="region" aria-label="' + escapeHtml(t("people-org-chart-title", "Org chart")) + '"></div>' +
             "</section>";
+        scope.syncPeopleAccess();
     }
 
     function injectImportSample() {
@@ -231,6 +233,7 @@
         renderDepartments();
         renderSkills();
         renderChart();
+        scope.syncPeopleAccess();
     }
 
     let loadRevision = 0;

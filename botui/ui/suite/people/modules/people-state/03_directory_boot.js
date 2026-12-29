@@ -75,12 +75,7 @@
         }
 
         async function apiGetPeople(path) {
-            var resp = await fetch("/api/people" + path, {
-                headers: scope.authHeaders({ "Content-Type": "application/json" }),
-            });
-            if (!resp.ok) throw Object.assign(new Error("HTTP " + resp.status), { status: resp.status });
-            var ct = resp.headers.get("content-type") || "";
-            return ct.includes("application/json") ? await resp.json() : null;
+            return scope.apiFetch("/api/people" + path);
         }
 
         function showTab(tab, btn) {

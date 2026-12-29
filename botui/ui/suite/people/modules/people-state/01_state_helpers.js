@@ -3,6 +3,7 @@
         const API_BASE = "/api/xrm/contacts";
 
         const state = {
+            canManagePeople: null,
             currentContact: null,
             contacts: [],
             recentContacts: [],
@@ -89,8 +90,45 @@
             return [key, fallback];
         }
 
+        function syncPeopleAccess() {
+            const disabled = state.canManagePeople !== true;
+            for (const id of ["adv-search-export-csv", "adv-search-export-pack"]) {
+                const button = document.getElementById(id);
+                if (button) button.disabled = disabled || button.dataset.exporting === "true";
+            }
+            const groups = document.getElementById("groups-tab");
+            groups?.querySelectorAll('[data-org-action]:not([data-org-action="retry"])').forEach(button => {
+                button.disabled = disabled;
+            });
+            const dialog = document.getElementById("org-item-modal");
+            if (disabled && dialog?.open) dialog.close();
+            const readOnly = peopleTLocal("docs-shared-readonly", "Read-only");
+            for (const [id, label] of [
+                ["people-export-access", peopleTLocal("action-export", "Export")],
+                ["people-org-access", peopleTLocal("people-tab-groups", "Groups")],
+            ]) {
+                const notice = document.getElementById(id);
+                if (!notice) continue;
+                notice.hidden = state.canManagePeople !== false;
+                notice.textContent = notice.hidden ? "" : label + " — " + readOnly;
+            }
+        }
+
+        function updatePeopleAccess(response) {
+            if (window.__peopleScope?.state !== state) return;
+            const allowed = response.ok && response.headers.get("x-people-manage") === "true";
+            if (allowed === state.canManagePeople) return;
+            state.canManagePeople = allowed;
+            syncPeopleAccess();
+        }
+
         async function apiFetch(path, options = {}, withStatus = false) {
             const url = path.startsWith("http") || path.startsWith("/api/") ? path : `${API_BASE}${path}`;
+            const peopleRoute = /^\/api\/people(?:[/?]|$)/.test(url);
+            if (peopleRoute && options.method && options.method !== "GET" && !state.canManagePeople) {
+                const [key, fallback] = loadMessage(403);
+                throw Object.assign(new Error(peopleTLocal(key, fallback)), { status: 403 });
+            }
             const headerSet = () => authHeaders(Object.assign(
                 { "Content-Type": "application/json" },
                 options.headers || {},
@@ -104,7 +142,15 @@
                 await new Promise((resolve) => setTimeout(resolve, 400));
                 resp = await fetch(url, { ...opts, headers: headerSet() });
             }
+            if (peopleRoute && (resp.ok || resp.status === 401 || resp.status === 403)) {
+                updatePeopleAccess(resp);
+            }
             if (!resp.ok) {
+                if (resp.status === 401 || resp.status === 403) {
+                    const [key, fallback] = loadMessage(resp.status);
+                    const message = typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+                    throw Object.assign(new Error(message), { status: resp.status });
+                }
                 const text = await resp.text();
                 throw Object.assign(new Error(`HTTP ${resp.status}: ${text || resp.statusText}`), { status: resp.status });
             }
@@ -259,6 +305,7 @@
         }
 
         window.__peopleScope = {
+            syncPeopleAccess, updatePeopleAccess,
             loadMessage, state: state, API_BASE: API_BASE, apiFetch: apiFetch, authHeaders: authHeaders,
             toSnakeBody: toSnakeBody, normalizeContact: normalizeContact,
             createDirectoryContact: createDirectoryContact,
