@@ -132,7 +132,7 @@
     }).join("");
   }
 
-  function open(taskId) {
+  function open(taskId, focusReview) {
     var modal = document.getElementById("project-modal");
     if (!modal || !projectId() || !tasks().length) {
       setStatus(t("project-actuals-select-task", "Select a project with a task first."), "error");
@@ -164,16 +164,26 @@
       '<div class="form-actions"><button type="button" class="btn-secondary" data-close-modal>' + esc(t("action-cancel", "Cancel")) + "</button>" +
       '<button type="button" class="btn-primary" id="project-actuals-confirm">' + esc(t("project-actuals-confirm", "Save actuals")) + "</button></div></div></div>";
     modal.querySelectorAll("[data-close-modal]").forEach(function (node) {
-      node.addEventListener("click", function () { modal.innerHTML = ""; });
+      node.addEventListener("click", function () {
+        modal.innerHTML = "";
+        var trigger = document.getElementById(focusReview ? "project-timeclock-btn" : "project-record-actuals-btn");
+        if (trigger) trigger.focus();
+      });
     });
     var taskSelect = document.getElementById("project-actuals-task");
     if (taskSelect) {
-      taskSelect.addEventListener("change", function () { open(taskSelect.value); });
+      taskSelect.addEventListener("change", function () { open(taskSelect.value, focusReview); });
     }
     var confirm = document.getElementById("project-actuals-confirm");
     if (confirm) confirm.addEventListener("click", submit);
     if (window.ProjectTrackingTimeclock && typeof window.ProjectTrackingTimeclock.mount === "function") {
       window.ProjectTrackingTimeclock.mount(selected.id);
+      if (focusReview) {
+        var panel = document.getElementById("project-timeclock-review");
+        panel.tabIndex = -1;
+        panel.focus();
+        panel.scrollIntoView({ block: "nearest" });
+      }
     }
   }
 
@@ -301,13 +311,7 @@
   }
 
   function openTimeclock() {
-    open(null);
-    var panel = document.getElementById("project-timeclock-review");
-    if (panel) {
-      panel.tabIndex = -1;
-      panel.focus();
-      panel.scrollIntoView({ block: "nearest" });
-    }
+    open(null, true);
   }
 
   function init() {

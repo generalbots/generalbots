@@ -62,6 +62,7 @@ async fn link_confirmation_requires_authorized_project_scope_and_write_role() {
     let denied = confirm_timeclock_link(
         State(service.clone()),
         Extension(outsider),
+        axum::http::HeaderMap::new(),
         Path(project.id),
         Json(link_request(activity, project.revision)),
     )
@@ -73,6 +74,7 @@ async fn link_confirmation_requires_authorized_project_scope_and_write_role() {
     let read_only = confirm_timeclock_link(
         State(service.clone()),
         Extension(viewer),
+        axum::http::HeaderMap::new(),
         Path(project.id),
         Json(link_request(activity, project.revision)),
     )
@@ -84,24 +86,26 @@ async fn link_confirmation_requires_authorized_project_scope_and_write_role() {
     assert_eq!(untouched.id, project.id);
 
     let owner_user = caller(org, owner);
-    let missing_activity = confirm_timeclock_link(
+    let unscoped = confirm_timeclock_link(
         State(service.clone()),
         Extension(owner_user.clone()),
-        Path(project.id),
-        Json(link_request(Uuid::new_v4(), project.revision)),
-    )
-    .await
-    .expect_err("missing activity refused");
-    assert_eq!(missing_activity.0, StatusCode::UNPROCESSABLE_ENTITY);
-
-    let confirmed = confirm_timeclock_link(
-        State(service.clone()),
-        Extension(owner_user),
+        axum::http::HeaderMap::new(),
         Path(project.id),
         Json(link_request(activity, project.revision)),
     )
     .await
-    .expect("owner confirms explicit link");
+    .expect_err("missing branch cannot authorize links");
+    assert_eq!(unscoped.0, StatusCode::FORBIDDEN);
+
+    let save = |id, present| super::timeclock::save_verified_link(
+        &service, &owner_user, project.id, link_request(id, project.revision), present,
+    );
+    let unavailable = save(activity, false).await.expect_err("unknown or foreign task");
+    assert_eq!(unavailable.0, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(unavailable.1.0["code"], "timeclock_source_unavailable");
+    let missing_activity = save(Uuid::new_v4(), true).await.expect_err("missing activity");
+    assert_eq!(missing_activity.0, StatusCode::UNPROCESSABLE_ENTITY);
+    let confirmed = save(activity, true).await.expect("owner confirms explicit link");
     assert_eq!(confirmed.0["link"]["active"], serde_json::json!(true));
     assert_eq!(confirmed.0["durable"], serde_json::json!(true));
     assert_eq!(confirmed.0["idempotent"], serde_json::json!(false));

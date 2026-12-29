@@ -65,6 +65,9 @@
     });
   }
   function issueText(data, fallback) {
+    if (data && data.code === "timeclock_source_unavailable") {
+      return t("project-timeclock-source-unavailable", "Choose a Tasks record available to this project in the current branch.");
+    }
     if (data && Array.isArray(data.issues) && data.issues.length) {
       return data.issues.map(function (issue) { return issue.message || issue.field; }).join("; ");
     }
@@ -236,7 +239,7 @@
       Promise.resolve(window.loadProjectData(projectKey)).then(function () {
         if (!box || box !== container() || projectId() !== projectKey) return;
         if (window.ProjectTrackingActuals && typeof window.ProjectTrackingActuals.open === "function") {
-          window.ProjectTrackingActuals.open(taskId || activeTaskId);
+          window.ProjectTrackingActuals.open(taskId || activeTaskId, true);
         } else {
           loadPreview();
         }

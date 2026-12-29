@@ -33,3 +33,4 @@ project-timeclock-linking = Verknüpfung wird bestätigt…
 project-timeclock-link-failed = Verknüpfung konnte nicht bestätigt werden.
 project-timeclock-link-reused = Die geprüfte Verknüpfung war bereits aktiv.
 project-timeclock-link-saved = Verknüpfung bestätigt. Die Vorschau enthält diesen Tasks-Datensatz.
+project-timeclock-source-unavailable = Wählen Sie einen Aufgabeneintrag, der für dieses Projekt in der aktuellen Niederlassung verfügbar ist.

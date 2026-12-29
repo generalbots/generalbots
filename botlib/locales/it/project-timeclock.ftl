@@ -33,3 +33,4 @@ project-timeclock-linking = Conferma del collegamento…
 project-timeclock-link-failed = Impossibile confermare il collegamento.
 project-timeclock-link-reused = Il collegamento verificato era già attivo.
 project-timeclock-link-saved = Collegamento confermato. L’anteprima includerà questo record Tasks.
+project-timeclock-source-unavailable = Scegli una voce di Attività disponibile per questo progetto nella filiale corrente.

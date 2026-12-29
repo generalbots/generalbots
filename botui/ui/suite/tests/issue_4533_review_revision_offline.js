@@ -7,7 +7,7 @@ const vm = require("node:vm");
 const script = fs.readFileSync(require.resolve("../project/project-tracking-timeclock.js"), "utf8");
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-async function mount(preview) {
+async function mount(preview, status = 409, failure = { code: "revision_conflict" }) {
   const writes = [];
   const nodes = {};
   const document = {
@@ -26,8 +26,8 @@ async function mount(preview) {
       const write = options.method === "POST";
       if (write) writes.push(JSON.parse(options.body));
       return {
-        ok: !write, status: write ? 409 : 200,
-        text: async () => JSON.stringify(write ? { code: "revision_conflict" } : preview)
+        ok: !write, status: write ? status : 200,
+        text: async () => JSON.stringify(write ? failure : preview)
       };
     }
   });
@@ -55,4 +55,15 @@ test("a foreign or unversioned preview only offers a refresh", async () => {
     assert.ok(nodes["project-timeclock-retry"].click);
     assert.equal(nodes["project-timeclock-apply"], undefined);
   }
+});
+
+test("an unavailable Tasks record can be corrected without claiming success", async () => {
+  const { nodes, writes } = await mount(review, 422, {
+    code: "timeclock_source_unavailable", durable: false
+  });
+  nodes["project-timeclock-link-confirm"].click();
+  await flush();
+  assert.equal(writes.length, 1);
+  assert.match(nodes["project-timeclock-feedback"].textContent, /current branch/);
+  assert.ok(!nodes["project-timeclock-link-confirm"].disabled);
 });

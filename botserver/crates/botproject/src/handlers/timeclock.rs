@@ -45,16 +45,21 @@ fn allocations_unavailable(message: String) -> ApiError {
 // Use the same verified branch as the allocation producer. Opaque suite
 // sessions have no JWT branch claim. Never substitute a global branch or
 // combine one organization's allocations with another organization's plan.
+fn project_branch(headers: &HeaderMap, project: &Project) -> Result<Uuid, ApiError> {
+    if org_from_request(headers) != Some(project.organization_id) {
+        return Err(forbidden());
+    }
+    bottimeclock::handlers::resolve_branch(headers).map_err(allocation_error)
+}
+
 fn project_allocations(
     headers: &HeaderMap,
     project: &Project,
     workday: Option<chrono::NaiveDate>,
 ) -> Result<Vec<bottimeclock::TimeclockAllocation>, ApiError> {
-    if org_from_request(headers) != Some(project.organization_id) {
-        return Err(forbidden());
-    }
-    let branch = bottimeclock::handlers::resolve_branch(headers).map_err(allocation_error)?;
-    bottimeclock::allocation_store::list_allocations(branch, workday).map_err(allocation_error)
+    let branch = project_branch(headers, project)?;
+    bottimeclock::allocation_store::project_allocations(branch, project.id, workday)
+        .map_err(allocation_error)
 }
 
 fn allocation_error((status, message): (StatusCode, String)) -> ApiError {
@@ -101,6 +106,7 @@ pub async fn get_timeclock_actuals(
 pub async fn confirm_timeclock_link(
     State(service): State<Arc<ProjectService>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(project_id): Path<Uuid>,
     Json(req): Json<ConfirmTimeclockLinkRequest>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
@@ -108,9 +114,29 @@ pub async fn confirm_timeclock_link(
     if !can_write_project(&user, &project) {
         return Err(forbidden());
     }
+    let branch = project_branch(&headers, &project)?;
+    let present = bottimeclock::allocation_store::project_source_exists(
+        branch, project.id, req.source_task_id,
+    ).map_err(allocation_error)?;
+    save_verified_link(&service, &user, project.id, req, present).await
+}
+
+pub(super) async fn save_verified_link(
+    service: &ProjectService,
+    user: &AuthenticatedUser,
+    project_id: Uuid,
+    req: ConfirmTimeclockLinkRequest,
+    present: bool,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    if !present {
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({ "code": "timeclock_source_unavailable", "durable": false })),
+        ));
+    }
     let (updated, link, idempotent) = service
         .confirm_timeclock_link_durable(
-            project.id,
+            project_id,
             req.source_task_id,
             req.activity_id,
             user.user_id,

@@ -79,38 +79,55 @@ pub(crate) fn employee_allocations(
     rows.into_iter().map(AllocationRow::into_allocation).collect()
 }
 
-pub fn list_allocations(
+// A Tasks record may be unassigned, but never borrow work from another
+// project. Use the same predicate for confirmation, preview and apply.
+const PROJECT_SOURCE: &str =
+    "SELECT id FROM tasks WHERE branch_id = $1 AND (project_id IS NULL OR project_id = $2)";
+
+pub fn project_source_exists(
     branch: Uuid,
+    project: Uuid,
+    source: Uuid,
+) -> Result<bool, (StatusCode, String)> {
+    #[derive(diesel::QueryableByName)]
+    struct Source {
+        #[diesel(sql_type = diesel::sql_types::Bool)]
+        present: bool,
+    }
+
+    let mut conn = db::pool()?.get()
+        .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "Workspace unavailable".to_string()))?;
+    diesel::sql_query(format!("SELECT EXISTS({PROJECT_SOURCE} AND id = $3) AS present"))
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .bind::<diesel::sql_types::Uuid, _>(project)
+        .bind::<diesel::sql_types::Uuid, _>(source)
+        .get_result::<Source>(&mut conn)
+        .map(|row| row.present)
+        .map_err(db::map_diesel_err)
+}
+
+pub fn project_allocations(
+    branch: Uuid,
+    project: Uuid,
     workday: Option<NaiveDate>,
 ) -> Result<Vec<TimeclockAllocation>, (StatusCode, String)> {
-    if branch.is_nil() {
-        return Err((
-            StatusCode::FORBIDDEN,
-            "A validated workspace branch is required.".to_string(),
-        ));
+    if branch.is_nil() || project.is_nil() {
+        return Err((StatusCode::FORBIDDEN, "Project scope required".to_string()));
     }
     ensure_schema_sync()?;
-    let pool = db::pool()?;
-    let mut conn = pool
-        .get()
-        .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {error}")))?;
-    let rows: Vec<AllocationRow> = match workday {
-        Some(day) => diesel::sql_query(format!(
-            "SELECT {SELECT_COLUMNS} FROM timeclock_allocations
-             WHERE branch_id = $1 AND workday = $2 ORDER BY workday ASC, id ASC"
-        ))
-        .bind::<diesel::sql_types::Uuid, _>(branch)
-        .bind::<diesel::sql_types::Date, _>(day)
-        .load(&mut conn)
-        .map_err(db::map_diesel_err)?,
-        None => diesel::sql_query(format!(
-            "SELECT {SELECT_COLUMNS} FROM timeclock_allocations
-             WHERE branch_id = $1 ORDER BY workday ASC, id ASC"
-        ))
-        .bind::<diesel::sql_types::Uuid, _>(branch)
-        .load(&mut conn)
-        .map_err(db::map_diesel_err)?,
-    };
+    let mut conn = db::pool()?.get()
+        .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "Workspace unavailable".to_string()))?;
+    let rows = diesel::sql_query(format!(
+        "SELECT {SELECT_COLUMNS} FROM timeclock_allocations
+         WHERE branch_id = $1 AND source_task_id IN ({PROJECT_SOURCE})
+           AND ($3::date IS NULL OR workday = $3)
+         ORDER BY workday ASC, id ASC"
+    ))
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .bind::<diesel::sql_types::Uuid, _>(project)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Date>, _>(workday)
+    .load::<AllocationRow>(&mut conn)
+    .map_err(db::map_diesel_err)?;
     rows.into_iter().map(AllocationRow::into_allocation).collect()
 }
 

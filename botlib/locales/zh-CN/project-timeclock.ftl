@@ -33,3 +33,4 @@ project-timeclock-linking = 正在确认链接…
 project-timeclock-link-failed = 无法确认链接。
 project-timeclock-link-reused = 已验证的链接已处于活动状态。
 project-timeclock-link-saved = 链接已确认。预览将包含此 Tasks 记录。
+project-timeclock-source-unavailable = 请选择当前分支中可用于此项目的任务记录。
