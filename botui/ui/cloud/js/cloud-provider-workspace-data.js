@@ -93,8 +93,9 @@
         var csrf = csrfToken();
         if (csrf) headers["X-CSRF-Token"] = csrf;
       }
-      var init = { method: method, credentials: "same-origin", headers: headers };
-      if (opts.signal) init.signal = opts.signal;
+      var init = { method: method, credentials: "same-origin", cache: "no-store", headers: headers };
+      var signal = opts.signal || (getSignal && getSignal());
+      if (signal) init.signal = signal;
       if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
       return fetch(API + path, init).then(function (response) {
         return response.text().then(function (text) {
