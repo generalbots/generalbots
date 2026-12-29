@@ -17,3 +17,9 @@ After a development run opens in Browser, follow a link inside the preview. The 
 ## Stopping an agent
 
 Choose **Stop agent** on the selected run. The request includes the project selected in Vibe, even while a reopened run is loading. Wait for the final state in Run Logger. If the run finished before the request arrived, its original result remains in history. Stopping an agent leaves existing files in place.
+
+## Checking an MCP server
+
+Open **MCP** in Vibe and confirm the bot shown for your project. Choose **Add server**, enter the connection settings and save. A saved server starts with an unknown tool count. Select **Check** to discover tools or **Check all** to check enabled servers. A disabled server receives no probe.
+
+If a check fails after an earlier success, the panel labels the previous discovery **Stale**. Those tools remain unavailable until a new check succeeds. Check the connection settings and credentials, then retry.
