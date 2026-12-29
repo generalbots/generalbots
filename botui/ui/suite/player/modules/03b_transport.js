@@ -168,7 +168,7 @@ function plNoteDocumentPlayback(entry) {
 }
 
 function plIsPlayable(item) {
-    if (!item) return false;
+    if (!item || item.missing) return false;
     const path = item.media_path || item.path || "";
     if (!path) return false;
     const name = item.media_path ? plBaseName(path) : plItemName(item);
@@ -213,10 +213,15 @@ function plUpdateSeekAvailability(media) {
 
 function plHandleMissingItem(entry) {
     const path = entry && entry.path;
+    for (const item of PL.playlist?.items || []) {
+        if (item.media_path === path) item.missing = true;
+    }
     PL.queue = (PL.queue || []).filter((item) => (item.path || item.media_path) !== path);
     PL.skippedMissing = (PL.skippedMissing || 0) + 1;
     if (PL.current && PL.current.path === path) PL.current = null;
     plMarkCurrent();
+    plRenderQueue();
+    plRenderNext();
     if (PL.skippedMissing > 5 || !PL.queue.length) {
         PL.skippedMissing = 0;
         plShowError(plTr("player-item-missing", "This item is no longer available. Choose another file from the library."));

@@ -41,7 +41,7 @@ Object.assign(app, {
         state.player = { currentTime: 2.8, pause: noop, removeAttribute: noop, load: noop };
         app.plBindMedia(state.player);
     },
-    plShowDocument: (_, title) => { preview = title; },
+    plShowPdf: (_, title) => { preview = title; },
 });
 
 (async () => {

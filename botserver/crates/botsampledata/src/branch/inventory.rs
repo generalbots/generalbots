@@ -141,8 +141,8 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "learn",
         apps: &["learn"],
-        tables: &["learn_courses", "learn_lessons", "learn_user_progress"],
-        planned_rows: 3,
+        tables: super::learn::TABLES,
+        planned_rows: super::learn::PLANNED_ROWS,
     },
     ModuleSpec {
         name: "lists",
@@ -309,7 +309,7 @@ pub const APP_INVENTORY: &[AppPack] = &[
     pack!("integrations", "integrations", Supported, "disabled sample connector without credentials"),
     pack!("jukebox", "media", Supported, "sample completed audio playlist item"),
     pack!("kyc", "kyc", Supported, "synthetic profiles, workflows, evidence, decision, signatures and certificate"),
-    pack!("learn", "learn", Supported, "sample course, lesson and progress"),
+    pack!("learn", "learn", Supported, "courses, lessons, progress, quiz attempt, certificate, assignment and path"),
     pack!("lists", "lists", Supported, "static audience, dynamic segment, five contacts and one opt-out"),
     pack!("mail", "", Blocked, "sample data never sends or queues mail"),
     pack!("meet", "meet", Supported, "sample meeting room and minutes"),

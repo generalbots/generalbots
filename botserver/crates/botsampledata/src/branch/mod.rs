@@ -15,6 +15,7 @@
 
 pub mod cli;
 mod common;
+pub(crate) mod learn;
 mod layers;
 mod overlays;
 mod pos_pack;
