@@ -203,9 +203,27 @@ function docsLegacySave(docId, entry, localBody, url) {
     body: payload
   }).then(function (response) {
     if (response.status === 401 || response.status === 403) {
-      var denial = new Error("denied");
-      denial.denied = true;
-      throw denial;
+      return Promise.resolve()
+        .then(function () { return typeof response.json === "function" ? response.json() : null; })
+        .catch(function () { return null; })
+        .then(function (refusal) {
+          var code = refusal && refusal.code ? String(refusal.code) : "";
+          var message = String((refusal && (refusal.error || refusal.message)) || "");
+          var permissionCode = code === "docs_acl_denied" || code === "doc_save_read_only" ||
+            /permission|access denied|read.?only/i.test(code + " " + message);
+          if (response.status === 401 || permissionCode) {
+            var denial = new Error("denied");
+            denial.denied = true;
+            denial.status = response.status;
+            denial.body = localBody;
+            throw denial;
+          }
+          var failure = new Error("http " + response.status);
+          failure.status = response.status;
+          failure.code = code;
+          failure.body = localBody;
+          throw failure;
+        });
     }
     if (!response.ok) throw new Error("http " + response.status);
     return response.json();
@@ -470,6 +488,9 @@ function scheduleSave(id, content) {
         if (entry.next) return;
         entry.failed = true;
         var failedBody = err && err.body !== undefined ? err.body : body;
+        // #4282 — pin the exact failed body for Retry instead of re-reading a
+        // mutable provider or a later editor/DOM state.
+        entry.failedBody = failedBody;
         if (err && err.denied) {
           // #3732 — a denial is still a lost write. Say so and hand the editor
           // a copy it can keep, instead of only naming the permission error.
@@ -511,7 +532,9 @@ function scheduleSave(id, content) {
             // retry against a changed revision).
             var draftRecovery = { copy: draftCopy };
             if (!(err && err.conflict)) {
-              draftRecovery.retry = function () { scheduleSave(docId, failedBody, entry.title); };
+              draftRecovery.retry = function () {
+                scheduleSave(docId, entry.failedBody !== undefined ? entry.failedBody : failedBody, entry.title);
+              };
             }
             docsSaveFailureStatus(
               docsT("docs-save-draft-kept", "Save failed — draft kept locally"),
@@ -535,7 +558,9 @@ function scheduleSave(id, content) {
             ? docsT("docs-save-draft-lost", "Save failed — changes were not saved and no local copy could be kept")
             : docsT("docs-save-failed", "Save failed — your changes were not saved"),
           {
-            retry: function () { scheduleSave(docId, entry.content, entry.title); },
+            retry: function () {
+              scheduleSave(docId, entry.failedBody !== undefined ? entry.failedBody : failedBody, entry.title);
+            },
             copy: function () { docsSaveRecoverableCopy(failedBody, entry.title); }
           }
         );

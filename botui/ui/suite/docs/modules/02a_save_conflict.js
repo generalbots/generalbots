@@ -259,9 +259,32 @@ function docsSendSave(docId, entry, localBody, url) {
         body: payload
       }).then(function (response) {
         if (response.status === 401 || response.status === 403) {
-          var denial = new Error("denied");
-          denial.denied = true;
-          throw denial;
+          return Promise.resolve()
+            .then(function () {
+              return typeof response.json === "function" ? response.json() : null;
+            })
+            .catch(function () { return null; })
+            .then(function (refusal) {
+              var code = refusal && refusal.code ? String(refusal.code) : "";
+              var message = String((refusal && (refusal.error || refusal.message)) || "");
+              var permissionCode = code === "docs_acl_denied" || code === "doc_save_read_only" ||
+                /permission|access denied|read.?only/i.test(code + " " + message);
+              if (response.status === 401 || permissionCode) {
+                var denial = new Error("denied");
+                denial.denied = true;
+                denial.status = response.status;
+                denial.body = body;
+                throw denial;
+              }
+              // #4282 — a generic 403 (CSRF/session/storage outage) is not an
+              // edit-permission denial: keep the failed body recoverable.
+              docsShowRefusalOutcome(refusal, response.status);
+              var failure = new Error("http " + response.status);
+              failure.status = response.status;
+              failure.code = code;
+              failure.body = body;
+              throw failure;
+            });
         }
         if (response.status === 409) {
           return response.json().catch(function () { return null; }).then(function (refusal) {

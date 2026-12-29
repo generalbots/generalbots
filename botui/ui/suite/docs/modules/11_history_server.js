@@ -8,34 +8,56 @@
   }
 
   function applyRestored(doc) {
-    var article = document.querySelector("article[contenteditable]");
+    var article = document.querySelector("#window-docs article[contenteditable], #docs-app article[contenteditable], article[contenteditable]");
     if (!article || !doc || typeof doc.content !== "string") return false;
     article.innerHTML = typeof docsSanitizeHtml === "function" ? docsSanitizeHtml(doc.content) : "";
     article.dispatchEvent(new Event("input", { bubbles: true }));
     return true;
   }
 
-  function walk(action) {
-    var id = docId();
-    if (!id || busy) return;
-    busy = true;
-    fetch("/api/docs/history", {
+  function requestHistory(id, action) {
+    var options = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
       body: JSON.stringify({ id: id, action: action }),
-    })
+    };
+    // #4282 — use the session-aware request helper so the CSRF header is sent;
+    // raw fetch here made Ctrl+Z answer 403 under cookie-only sessions.
+    if (typeof docsWriteRequest === "function") return docsWriteRequest("/api/docs/history", options);
+    if (window.GBSession && typeof window.GBSession.fetch === "function") return window.GBSession.fetch("/api/docs/history", options);
+    return window.fetch("/api/docs/history", options);
+  }
+
+  function localHistory(action) {
+    if (typeof gbFormat === "function") {
+      try { gbFormat(action === "undo" ? "undo" : "redo"); } catch (error) { console.debug("[gb-docs] Local undo failed:", error); }
+    }
+  }
+
+  function walk(action) {
+    var id = docId();
+    if (!id || busy) return;
+    busy = true;
+    requestHistory(id, action)
       .then(function (r) {
         if (r.status === 204) return null;
-        if (!r.ok) throw new Error("history HTTP " + r.status);
+        if (!r.ok) {
+          var failure = new Error("history HTTP " + r.status);
+          failure.status = r.status;
+          throw failure;
+        }
         return r.json();
       })
       .then(function (doc) {
         if (doc && applyRestored(doc)) return;
-        gbFormat(action === "undo" ? "undo" : "redo");
+        localHistory(action);
       })
       .catch(function (err) {
         console.debug("[gb-docs] Server history request failed:", err);
+        // Never leave Ctrl+Z dead because history storage is unavailable or
+        // the request was refused; fall back to the editor's own undo stack.
+        localHistory(action);
       })
       .finally(function () { busy = false; });
   }

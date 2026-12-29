@@ -329,32 +329,46 @@
     var gridFn = function () { return activeGrid(inst || scopeBody); };
     var byId = function (id) { return scopeEl(id, inst || scopeBody); };
     var all = function (sel) { return scopeAll(sel, inst || scopeBody); };
+    var fmtSync = function () {
+      if (window.SheetFormatUndo && typeof window.SheetFormatUndo.syncButtons === "function") {
+        window.SheetFormatUndo.syncButtons();
+      }
+    };
+    function toggleFormat(btn, onStyle, offStyle) {
+      var g = gridFn();
+      if (!g || !g.formatSelectedCell) return;
+      fmtSync();
+      var active = !!(btn && btn.getAttribute("aria-pressed") === "true");
+      var pending = g.formatSelectedCell(active ? offStyle : onStyle);
+      if (pending && typeof pending.then === "function") pending.then(fmtSync, fmtSync);
+      else fmtSync();
+    }
     var boldBtn = byId("boldBtn");
     if (boldBtn) {
       boldBtn.addEventListener("click", function (e) {
         e.preventDefault();
-        var g = gridFn(); if (g && g.formatSelectedCell) g.formatSelectedCell({ font_weight: "bold" });
+        toggleFormat(boldBtn, { font_weight: "bold" }, { font_weight: "normal" });
       });
     }
     var italicBtn = byId("italicBtn");
     if (italicBtn) {
       italicBtn.addEventListener("click", function (e) {
         e.preventDefault();
-        var g = gridFn(); if (g && g.formatSelectedCell) g.formatSelectedCell({ font_style: "italic" });
+        toggleFormat(italicBtn, { font_style: "italic" }, { font_style: "normal" });
       });
     }
     var underlineBtn = byId("underlineBtn");
     if (underlineBtn) {
       underlineBtn.addEventListener("click", function (e) {
         e.preventDefault();
-        var g = gridFn(); if (g && g.formatSelectedCell) g.formatSelectedCell({ text_decoration: "underline" });
+        toggleFormat(underlineBtn, { text_decoration: "underline" }, { text_decoration: "none" });
       });
     }
     var strikeBtn = byId("strikeBtn");
     if (strikeBtn) {
       strikeBtn.addEventListener("click", function (e) {
         e.preventDefault();
-        var g = gridFn(); if (g && g.formatSelectedCell) g.formatSelectedCell({ text_decoration: "line-through" });
+        toggleFormat(strikeBtn, { text_decoration: "line-through" }, { text_decoration: "none" });
       });
     }
     // #3675 — the shared catalogue advertises Control+B / I / U on the Sheet
@@ -485,8 +499,15 @@
         if (dirty && formulaInput.value !== original) commitFormula();
       });
     }
+    fmtSync();
   }
   window.initToolbar = initToolbar;
+  window.syncSheetFormatButtons = function () {
+    if (window.SheetFormatUndo && typeof window.SheetFormatUndo.syncButtons === "function") {
+      return window.SheetFormatUndo.syncButtons();
+    }
+    return null;
+  };
   window.__gbSheetInitCollab = initCollab;
 
   window.addEventListener("resize", function () {

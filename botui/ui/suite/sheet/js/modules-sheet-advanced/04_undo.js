@@ -4,7 +4,6 @@
   let undoStack = [], redoStack = [], pendingBulk = null, boundDocument = null;
   function grid() { return window.SheetVirtualGrid || null; }
   function api() { return window.SheetAPI || null; }
-  // The collaboration identity this tab already trusts; undo is per author.
   function me() {
     try {
       const user = window.GBCollab && window.GBCollab.getUser ? window.GBCollab.getUser() : null;
@@ -14,7 +13,6 @@
     }
     return "local";
   }
-  // The shared engine owns the LWW register, stacks, anchors and offline queue.
   function engine() {
     const shared = window.GBUndoEngine;
     if (!shared || typeof shared.configure !== "function") return null;
@@ -39,12 +37,11 @@
     return shared;
   }
   function cellText(key) {
-    const g = grid(); const data = g && g.cells ? g.cells.get(key) : null;
-    if (!data) return ""; return data.formula || (data.value != null ? String(data.value) : "");
+    const g = grid(), data = g && g.cells ? g.cells.get(key) : null;
+    return data ? (data.formula || (data.value != null ? String(data.value) : "")) : "";
   }
   function readKey(key) { return cellText(key); }
-  let renderPending = false;
-  let pendingKeyWrites = 0, keyWriteAccepted = false;
+  let renderPending = false, pendingKeyWrites = 0, keyWriteAccepted = false;
   function settleKeyWrite(result) {
     if (result && (result.success === true || result.ok === true)) keyWriteAccepted = true;
     pendingKeyWrites = Math.max(0, pendingKeyWrites - 1);
@@ -271,6 +268,12 @@
       window.__gbSuspendUndo = previous;
     }
   }
+  function undoButton(direction) {
+    const scoped = direction === "redo" ? "sheetRedoBtn" : "sheetUndoBtn", legacy = direction === "redo" ? "redoBtn" : "undoBtn";
+    const app = document.getElementById("sheet-app") || (document.querySelector && document.querySelector('[data-gb-app="sheets"]')), host = app && app.closest ? (app.closest(".gb-window-content") || app) : app;
+    const local = host && host.querySelector ? (host.querySelector("#" + scoped) || host.querySelector("#" + legacy)) : null;
+    return local || document.getElementById(scoped) || document.getElementById(legacy);
+  }
   window.SheetUndo = {
     bindDocument: function () { return bindDocument(); },
     updateButtons: function () { updateButtons(); },
@@ -408,8 +411,7 @@
       updateButtons();
     },
     // Consumers outside this module: 04a_undo_keys.js and 19_notes.js.
-    grid: grid,
-    api: api,
+    grid: grid, api: api, buttonFor: undoButton,
     colName: colName,
     parseRef: parseRef,
     snapshot: snapshot,
@@ -422,13 +424,12 @@
     peekEntry: function (direction) { return peekMine(direction === "redo" ? redoStack : undoStack); },
     restoreEntry: function (direction, entry) { if (entry) (direction === "redo" ? redoStack : undoStack).push(entry); },
   };
-  // #3607 — return the top of a stack without popping it.
   function peekMine(stack) { return Array.isArray(stack) && stack.length ? stack[stack.length - 1] : null; }
   function updateButtons() {
-    const u = document.getElementById("undoBtn");
-    const r = document.getElementById("redoBtn");
+    const u = undoButton("undo"), r = undoButton("redo");
     if (u) u.style.opacity = window.SheetUndo.canUndo() ? "1" : "0.35";
     if (r) r.style.opacity = window.SheetUndo.canRedo() ? "1" : "0.35";
+    if (window.SheetFormatUndo && window.SheetFormatUndo.syncButtons) window.SheetFormatUndo.syncButtons();
   }
   function showToast(msg) {
     const id = "ss-validation-toast";

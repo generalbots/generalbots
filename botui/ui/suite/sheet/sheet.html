@@ -45,7 +45,7 @@
 <link rel="stylesheet" href="/suite/sheet/css/99_theme.css" />
 
 <div class="gb-app sheet-app" id="sheet-app" data-touch-target="self" hx-ext="json-enc" data-gb-app="sheets">
-    <div class="sheet-toolbar" role="toolbar" aria-label="Spreadsheet toolbar">
+    <div class="sheet-toolbar" role="toolbar" aria-label="Spreadsheet toolbar" data-gb-ai="off">
         <div class="sheet-toolbar-row sheet-toolbar-row-main">
             <div class="toolbar-left">
                 <button type="button" class="btn-icon gb-mobile-sidebar-toggle" id="sheetSidebarToggle"
@@ -65,10 +65,10 @@
             </div>
             <div class="toolbar-center">
                 <div class="toolbar-group">
-                    <button class="btn-icon" id="undoBtn" data-gb-command="sheet.undo" aria-keyshortcuts="Control+Z" data-i18n-title="command-undo" data-i18n-aria-label="command-undo">
+                    <button class="btn-icon" id="sheetUndoBtn" type="button" data-gb-command="sheet.undo" aria-keyshortcuts="Control+Z" data-i18n-title="command-undo" data-i18n-aria-label="command-undo">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"></path><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path></svg>
                     </button>
-                    <button class="btn-icon" id="redoBtn" data-gb-command="sheet.redo" aria-keyshortcuts="Control+Y Control+Shift+Z" data-i18n-title="command-redo" data-i18n-aria-label="command-redo">
+                    <button class="btn-icon" id="sheetRedoBtn" type="button" data-gb-command="sheet.redo" aria-keyshortcuts="Control+Y Control+Shift+Z" data-i18n-title="command-redo" data-i18n-aria-label="command-redo">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 7v6h-6"></path><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"></path></svg>
                     </button>
                 </div>
@@ -184,10 +184,10 @@
         <div class="sheet-toolbar-row sheet-toolbar-row-format">
             <div class="toolbar-format">
                 <div class="toolbar-group format-group">
-                    <button class="btn-icon" id="boldBtn" data-gb-command="sheet.bold" aria-keyshortcuts="Control+B" data-i18n-title="command-bold" data-i18n-aria-label="command-bold" type="button"><strong>B</strong></button>
-                    <button class="btn-icon" id="italicBtn" data-gb-command="sheet.italic" aria-keyshortcuts="Control+I" data-i18n-title="command-italic" data-i18n-aria-label="command-italic" type="button"><em>I</em></button>
-                    <button class="btn-icon" id="underlineBtn" data-gb-command="sheet.underline" aria-keyshortcuts="Control+U" data-i18n-title="command-underline" data-i18n-aria-label="command-underline" type="button"><u>U</u></button>
-                    <button class="btn-icon" id="strikeBtn" data-gb-command="sheet.strikethrough" data-i18n-title="command-strikethrough" data-i18n-aria-label="command-strikethrough" type="button"><s>S</s></button>
+                    <button class="btn-icon" id="boldBtn" aria-pressed="false" data-gb-command="sheet.bold" aria-keyshortcuts="Control+B" data-i18n-title="command-bold" data-i18n-aria-label="command-bold" type="button"><strong>B</strong></button>
+                    <button class="btn-icon" id="italicBtn" aria-pressed="false" data-gb-command="sheet.italic" aria-keyshortcuts="Control+I" data-i18n-title="command-italic" data-i18n-aria-label="command-italic" type="button"><em>I</em></button>
+                    <button class="btn-icon" id="underlineBtn" aria-pressed="false" data-gb-command="sheet.underline" aria-keyshortcuts="Control+U" data-i18n-title="command-underline" data-i18n-aria-label="command-underline" type="button"><u>U</u></button>
+                    <button class="btn-icon" id="strikeBtn" aria-pressed="false" data-gb-command="sheet.strikethrough" data-i18n-title="command-strikethrough" data-i18n-aria-label="command-strikethrough" type="button"><s>S</s></button>
                 </div>
                 <span class="toolbar-divider"></span>
                 <div class="toolbar-group sheet-font-controls">
@@ -225,13 +225,13 @@
                 </div>
                 <span class="toolbar-divider"></span>
                 <div class="toolbar-group">
-                    <button class="btn-icon" id="alignLeftBtn" data-gb-command="sheet.align-left" data-align="left" data-i18n-title="command-align-left" data-i18n-aria-label="command-align-left" type="button">
+                    <button class="btn-icon" id="alignLeftBtn" aria-pressed="false" data-gb-command="sheet.align-left" data-align="left" data-i18n-title="command-align-left" data-i18n-aria-label="command-align-left" type="button">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="14" y2="12"/><line x1="3" y1="18" x2="18" y2="18"/></svg>
                     </button>
-                    <button class="btn-icon" id="alignCenterBtn" data-gb-command="sheet.align-center" data-align="center" data-i18n-title="command-align-center" data-i18n-aria-label="command-align-center" type="button">
+                    <button class="btn-icon" id="alignCenterBtn" aria-pressed="false" data-gb-command="sheet.align-center" data-align="center" data-i18n-title="command-align-center" data-i18n-aria-label="command-align-center" type="button">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
                     </button>
-                    <button class="btn-icon" id="alignRightBtn" data-gb-command="sheet.align-right" data-align="right" data-i18n-title="command-align-right" data-i18n-aria-label="command-align-right" type="button">
+                    <button class="btn-icon" id="alignRightBtn" aria-pressed="false" data-gb-command="sheet.align-right" data-align="right" data-i18n-title="command-align-right" data-i18n-aria-label="command-align-right" type="button">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="6" y1="18" x2="21" y2="18"/></svg>
                     </button>
                 </div>

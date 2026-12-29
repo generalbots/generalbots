@@ -17,6 +17,8 @@
   --docs-ribbon-block: 78px;
 }
 
+#docs-app.docs-app .docs-toolbar .gb-field-wizard-anchor { display: none !important; }
+
 #docs-app.docs-app .docs-toolbar {
   display: flex;
   flex-direction: column;
