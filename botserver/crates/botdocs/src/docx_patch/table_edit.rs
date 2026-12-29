@@ -1,4 +1,4 @@
-//! HTML-style diffing for patched Word tables (#4207/#4210).
+//! HTML-style diffing for patched Word tables (#4207/#4210/#4203/#4206).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -6,9 +6,54 @@ use super::table_scan::HtmlTable;
 
 #[derive(Default)]
 pub(super) struct TablePropChanges {
-    pub(super) borders: Option<String>,
     pub(super) width: Option<(u32, &'static str)>,
     pub(super) layout: Option<String>,
+}
+
+/// Table design attributes that carry preset paint, borders, banding,
+/// header/repeat or region semantics (#4203/#4206). Writing only a partial
+/// border approximation would drop the header shading and replace direct cell
+/// formatting with nil borders, so a design edit is refused and routed to the
+/// explicit rebuilt-copy path instead of reporting `preserved` falsely.
+const TABLE_DESIGN_ATTRS: &[&str] = &[
+    "data-docs-tbl-style",
+    "data-docs-tbl-borders",
+    "data-docs-tbl-banded",
+    "data-docs-tbl-total-row",
+    "data-docs-tbl-first-col",
+    "data-docs-tbl-last-col",
+    "data-docs-tbl-col-banded",
+    "data-docs-tbl-line-color",
+    "data-docs-tbl-line-width",
+    "data-docs-tbl-line-style",
+    "data-docs-tbl-edges",
+    "data-docs-tbl-border-width",
+    "data-docs-tbl-repeat",
+    "data-docs-tbl-fit",
+    "data-docs-tbl-header",
+    "data-docs-tbl-pad",
+    "data-docx-tbl-style",
+    "data-docx-table-style",
+    "data-table-style",
+];
+
+fn table_design_changed(actual: &HtmlTable, expected: &HtmlTable) -> bool {
+    if classes(&actual.attrs) != classes(&expected.attrs) {
+        return true;
+    }
+    TABLE_DESIGN_ATTRS.iter().any(|name| {
+        let actual_value = actual
+            .attrs
+            .iter()
+            .find(|(key, _)| key.as_str() == *name)
+            .map(|(_, value)| value.as_str());
+        let expected_value = expected
+            .attrs
+            .iter()
+            .find(|(key, _)| key.as_str() == *name)
+            .map(|(_, value)| value.as_str());
+        actual_value != expected_value
+    })
 }
 
 pub(super) fn collect_table_changes(
@@ -16,29 +61,8 @@ pub(super) fn collect_table_changes(
     expected: &HtmlTable,
     changes: &mut TablePropChanges,
 ) -> Result<(), ()> {
-    let actual_classes = classes(&actual.attrs);
-    let expected_classes = classes(&expected.attrs);
-    if actual_classes != expected_classes {
-        let added: Vec<&String> = actual_classes.difference(&expected_classes).collect();
-        let removed: Vec<&String> = expected_classes.difference(&actual_classes).collect();
-        for class in added.iter().chain(removed.iter()) {
-            match class.as_str() {
-                "docs-tbl-style-plain" => changes.borders = Some(table_borders_xml("plain")),
-                "docs-tbl-style-grid" | "docs-tbl-style-banded" => {
-                    changes.borders = Some(table_borders_xml("grid"))
-                }
-                "docs-tbl-style-accent" => changes.borders = Some(table_borders_xml("accent")),
-                "docs-tbl-style-minimal" => changes.borders = Some(table_borders_xml("minimal")),
-                "docs-tbl-noborders" => {
-                    changes.borders = Some(if actual_classes.contains(class.as_str()) {
-                        table_borders_xml("plain")
-                    } else {
-                        table_borders_xml("grid")
-                    })
-                }
-                _ => return Err(()),
-            }
-        }
+    if table_design_changed(actual, expected) {
+        return Err(());
     }
     let actual_css = css_map(&actual.attrs);
     let expected_css = css_map(&expected.attrs);
@@ -64,45 +88,6 @@ pub(super) fn collect_table_changes(
         }
     }
     Ok(())
-}
-
-pub(super) fn table_borders_xml(preset: &str) -> String {
-    let (sides, style, color) = match preset {
-        "plain" => return format!(
-            "<w:tblBorders>{}</w:tblBorders>",
-            ["top", "left", "bottom", "right", "insideH", "insideV"]
-                .iter()
-                .map(|side| format!("<w:{side} w:val=\"nil\"/>"))
-                .collect::<String>()
-        ),
-        "minimal" => (
-            vec![("top", "single"), ("bottom", "single"), ("left", "nil"), ("right", "nil"), ("insideH", "nil"), ("insideV", "nil")],
-            "single",
-            "auto",
-        ),
-        "accent" => (
-            vec![("top", "single"), ("left", "single"), ("bottom", "single"), ("right", "single"), ("insideH", "single"), ("insideV", "single")],
-            "single",
-            "4472C4",
-        ),
-        _ => (
-            vec![("top", "single"), ("left", "single"), ("bottom", "single"), ("right", "single"), ("insideH", "single"), ("insideV", "single")],
-            "single",
-            "auto",
-        ),
-    };
-    let mut xml = String::from("<w:tblBorders>");
-    for (side, val) in sides {
-        if val == "nil" || style == "nil" {
-            xml.push_str(&format!("<w:{side} w:val=\"nil\"/>"));
-        } else {
-            xml.push_str(&format!(
-                "<w:{side} w:val=\"{val}\" w:sz=\"4\" w:space=\"0\" w:color=\"{color}\"/>"
-            ));
-        }
-    }
-    xml.push_str("</w:tblBorders>");
-    xml
 }
 
 #[derive(Default)]

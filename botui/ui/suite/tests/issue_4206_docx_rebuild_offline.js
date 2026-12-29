@@ -72,6 +72,43 @@ check(
   "DOCX import carries run colour into editor HTML for later rebuilds"
 );
 
+// --- 1b. Design-only preset patch refuses honestly, rebuilt copy paints it --
+const tableEditSource = read("botserver/crates/botdocs/src/docx_patch/table_edit.rs");
+const patchTableTests = read(
+  "botserver/crates/botdocs/src/docx_patch_table_design_tests.rs"
+);
+const atomicityTests = read(
+  "botserver/crates/botdocs/src/storage_docx_source_table_atomicity_tests.rs"
+);
+check(
+  tableEditSource.indexOf("TABLE_DESIGN_ATTRS") !== -1 &&
+    tableEditSource.indexOf("table_design_changed") !== -1 &&
+    tableEditSource.indexOf("return Err(())") !== -1 &&
+    tableEditSource.indexOf("4472C4") === -1 &&
+    tableEditSource.indexOf("table_borders_xml") === -1,
+  "design-only preset/class/banding/header changes are refused, not approximated with default blue borders"
+);
+check(
+  patchTableTests.indexOf("imported_word_table_design_presets_are_refused_instead_of_dropping_paint") !== -1 &&
+    patchTableTests.indexOf("rebuilt_accent_preset_keeps_header_shading_and_borders_without_blue_or_nil") !== -1 &&
+    patchTableTests.indexOf("F28C28") !== -1 &&
+    patchTableTests.indexOf("4472C4") !== -1,
+  "Rust table patch tests cover refusal and rebuilt accent header shading/borders without blue/nil"
+);
+check(
+  atomicityTests.indexOf("table_style_change") !== -1 &&
+    atomicityTests.indexOf("DocxRegenerate::Allow") !== -1 &&
+    atomicityTests.indexOf("F28C28") !== -1 &&
+    atomicityTests.indexOf("4472C4") !== -1,
+  "storage atomicity tests prove refused design preset leaves package untouched and explicit rebuild paints accent"
+);
+const outcomeSource = read("botui/ui/suite/js/office-save-outcome.js");
+check(
+  outcomeSource.indexOf("table_style_change") !== -1 &&
+    outcomeSource.indexOf("office-save-patch-table-style-change") !== -1,
+  "table design refusal maps to the localized style-change reason and rebuilt-copy offer"
+);
+
 // --- 2. Narrow toolbar placement never covers the active cell -------------
 function rect(left, top, width, height) {
   return {

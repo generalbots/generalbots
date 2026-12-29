@@ -357,31 +357,28 @@ fn imported_word_table_cell_edit_patches_and_keeps_table_properties() -> Result<
 }
 
 #[test]
-fn imported_word_table_style_edit_patches_tblpr_and_keeps_cells() -> Result<(), String> {
+fn imported_word_table_design_preset_is_refused_and_routes_to_rebuild() -> Result<(), String> {
     let (original, html) = imported_table_package()?;
-    let edited_html = html.replace(
-        r#"class="docs-table"#,
-        r#"class="docs-table docs-tbl-style-accent"#,
-    );
+    let edited_html = html
+        .replace(
+            r#"class="docs-table"#,
+            r#"class="docs-table docs-tbl-style-accent"#,
+        )
+        .replacen(
+            "<table ",
+            r#"<table data-docs-tbl-style="accent" data-docs-tbl-borders="0" "#,
+            1,
+        );
     assert_ne!(edited_html, html);
     let model = crate::storage_core::html_to_paragraphs(&edited_html);
     let outcome = patch_docx_with_content(&original, &model, &edited_html)
         .map_err(|error| error.code().to_string())?;
-    assert!(
-        outcome.report.warnings.is_empty(),
-        "style edit must patch: {}",
-        outcome.report.warning_codes()
+    assert!(!outcome.patched() && outcome.bytes.is_none());
+    assert_eq!(
+        outcome.report.warnings,
+        vec![DocxPatchWarning::TableStyleChange { table: 0 }]
     );
-    let bytes = outcome.bytes.ok_or("style edit must produce bytes")?;
-    let saved_xml = crate::ooxml::main_document_xml(&bytes)
-        .map_err(|error| format!("read saved xml: {error}"))?;
-    assert!(saved_xml.contains("<w:tblBorders>"), "table borders written: {saved_xml}");
-    assert!(saved_xml.contains("4472C4"), "accent border colour written");
-    assert!(saved_xml.contains("TableGrid"), "existing table style kept");
-    assert!(saved_xml.contains("D9E2F3"), "untouched cell shading kept");
-    assert!(saved_xml.contains("gridSpan"), "merged cell kept");
-    assert!(saved_xml.contains("tblHeader"), "repeating header kept");
-    assert!(saved_xml.contains("<w:t>Header</w:t>"), "cell text untouched");
+    assert_eq!(outcome.report.warning_codes(), "table_style_change");
     Ok(())
 }
 

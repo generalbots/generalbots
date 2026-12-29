@@ -24,11 +24,12 @@ fn styled_table_docx() -> Vec<u8> {
     buffer.into_inner()
 }
 
-/// #4210/#4207 — table style and cell format edits patch in place without
-/// touching the source fingerprint; a whole-table deletion is still refused
-/// atomically and only an explicit opt-in labels its rebuild as degraded.
+/// #4210/#4207/#4203/#4206 — a design-only preset edit refuses atomically
+/// without touching the package/fingerprint, direct cell format edits patch in
+/// place, and a whole-table deletion refuses as well. Only an explicit opt-in
+/// labels either rebuild as degraded.
 #[tokio::test]
-async fn table_style_cell_format_patch_and_table_deletion_refuses_atomically() -> Result<(), String> {
+async fn table_design_refusal_cell_format_patch_and_table_deletion_refuse_atomically() -> Result<(), String> {
     let original = styled_table_docx();
     let html = crate::storage_docx::convert_docx_to_html(&original)
         .map_err(|error| format!("import: {error}"))?;
@@ -48,7 +49,7 @@ async fn table_style_cell_format_patch_and_table_deletion_refuses_atomically() -
         r#"<table class="docs-table docs-tbl-style-accent" "#,
     );
     assert_ne!(table_style, html);
-    let styled = bytes_with_fidelity_from(
+    match bytes_with_fidelity_from(
         &store,
         "carol",
         &doc_id,
@@ -57,12 +58,39 @@ async fn table_style_cell_format_patch_and_table_deletion_refuses_atomically() -
         DocxRegenerate::Refuse,
     )
     .await
-    .map_err(|error| format!("table style edit: {error}"))?;
-    assert_eq!(styled.fidelity, DocxFidelity::Preserved);
-    assert!(styled.patch.warnings.is_empty());
+    {
+        Err(DocxSourceError::Refused(report)) => {
+            assert_eq!(report.warning_codes(), "table_style_change");
+            assert!(report.is_refused());
+        }
+        Err(other) => return Err(format!("unexpected refusal: {other}")),
+        Ok(_) => return Err("a table design preset must be refused, not preserved".to_string()),
+    }
+    assert_eq!(
+        store.bytes(&docx_path("carol", &doc_id)),
+        Some(original.clone()),
+        "the package must stay untouched after a refused design preset"
+    );
+    assert_eq!(
+        store.bytes(&fingerprint_path),
+        Some(fingerprint.clone()),
+        "the fingerprint must not advance after a refused design preset"
+    );
+    let styled = bytes_with_fidelity_from(
+        &store,
+        "carol",
+        &doc_id,
+        "Table",
+        &table_style,
+        DocxRegenerate::Allow,
+    )
+    .await
+    .map_err(|error| format!("explicit table design rebuild: {error}"))?;
+    assert_eq!(styled.fidelity, DocxFidelity::Degraded);
+    assert_eq!(styled.patch.warning_codes(), "table_style_change");
     let styled_xml = document_xml(&styled.bytes);
-    assert!(styled_xml.contains("<w:tblBorders>"), "{styled_xml}");
-    assert!(styled_xml.contains("4472C4"), "{styled_xml}");
+    assert!(styled_xml.contains("F28C28"), "accent border colour rebuilt: {styled_xml}");
+    assert!(!styled_xml.contains("4472C4"), "default blue must not be emitted: {styled_xml}");
     assert!(styled_xml.contains("TableGrid"), "{styled_xml}");
 
     let first_cell = html

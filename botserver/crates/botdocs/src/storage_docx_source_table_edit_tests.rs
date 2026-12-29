@@ -91,9 +91,10 @@ async fn table_style_and_empty_row_survive_an_edited_save() -> Result<(), String
     Ok(())
 }
 
-/// #4210/#4207 — table style patches in place; row structure edits refuse.
+/// #4210/#4207 — design-only table preset changes refuse honestly and route
+/// to the rebuilt copy; row structure edits refuse as well.
 #[tokio::test]
-async fn edited_table_style_patches_and_empty_rows_refuse() -> Result<(), String> {
+async fn edited_table_design_refuses_and_empty_rows_refuse() -> Result<(), String> {
     let original = styled_table_docx();
     let html = crate::storage_docx::convert_docx_to_html(&original)
         .map_err(|error| format!("import: {error}"))?;
@@ -117,7 +118,7 @@ async fn edited_table_style_patches_and_empty_rows_refuse() -> Result<(), String
         r#"<table class="docs-table docs-tbl-style-grid" "#,
     );
     assert_ne!(style_edit, html);
-    let saved = bytes_with_fidelity_from(
+    match bytes_with_fidelity_from(
         &store,
         "carol",
         &doc_id,
@@ -126,16 +127,34 @@ async fn edited_table_style_patches_and_empty_rows_refuse() -> Result<(), String
         DocxRegenerate::Refuse,
     )
     .await
-    .map_err(|error| format!("style edit: {error}"))?;
-    assert_eq!(saved.fidelity, DocxFidelity::Preserved);
-    assert!(
-        saved.patch.warnings.is_empty(),
-        "style edit must patch: {}",
-        saved.patch.warning_codes()
+    {
+        Err(DocxSourceError::Refused(report)) => {
+            assert_eq!(report.warning_codes(), "table_style_change");
+            assert!(report.is_refused());
+        }
+        Err(other) => return Err(format!("unexpected refusal: {other}")),
+        Ok(_) => return Err("a design preset change must be refused".to_string()),
+    }
+    assert_eq!(
+        store.bytes(&docx_path("carol", &doc_id)),
+        Some(original.clone()),
+        "the package must stay untouched after a refused design preset"
     );
-    let saved_xml = document_xml(&saved.bytes);
-    assert!(saved_xml.contains("<w:tblBorders>"), "borders written: {saved_xml}");
-    assert!(saved_xml.contains("TableGrid"), "existing style kept");
+    let rebuilt = bytes_with_fidelity_from(
+        &store,
+        "carol",
+        &doc_id,
+        "Table",
+        &style_edit,
+        DocxRegenerate::Allow,
+    )
+    .await
+    .map_err(|error| format!("explicit rebuilt copy: {error}"))?;
+    assert_eq!(rebuilt.fidelity, DocxFidelity::Degraded);
+    assert_eq!(rebuilt.patch.warning_codes(), "table_style_change");
+    let rebuilt_xml = document_xml(&rebuilt.bytes);
+    assert!(rebuilt_xml.contains("F28C28") || rebuilt_xml.contains("TableGrid"), "{rebuilt_xml}");
+    assert!(!rebuilt_xml.contains("4472C4"), "{rebuilt_xml}");
 
     let removed_row = html
         .replace(&empty_row, "")

@@ -173,14 +173,11 @@ pub(super) fn plan_table_props(
     table: &XmlTable,
     changes: &TablePropChanges,
 ) -> Result<Option<Splice>, ()> {
-    if changes.borders.is_none() && changes.width.is_none() && changes.layout.is_none() {
+    if changes.width.is_none() && changes.layout.is_none() {
         return Ok(None);
     }
     let Some((start, end)) = table_props_range(xml, table) else {
         let mut pr = String::from("<w:tblPr></w:tblPr>");
-        if let Some(borders) = &changes.borders {
-            pr = replace_child(&pr, "tblBorders", Some(borders.clone()));
-        }
         if let Some((width, kind)) = changes.width {
             pr = replace_child(
                 &pr,
@@ -203,9 +200,6 @@ pub(super) fn plan_table_props(
     };
     let original = &xml[start..end];
     let mut updated = original.to_string();
-    if let Some(borders) = &changes.borders {
-        updated = replace_child(&updated, "tblBorders", Some(borders.clone()));
-    }
     if let Some((width, kind)) = changes.width {
         updated = replace_child(
             &updated,
