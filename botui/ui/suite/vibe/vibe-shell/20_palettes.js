@@ -114,8 +114,13 @@
             return;
         }
         body.classList.add("vibe-shell-palette-body");
+        /* WindowManager reserves a full-height .gb-window-content inside the
+         * body. Keep the moved panel inside that surface; appending it beside
+         * the content creates a second full-height sibling below the clipped
+         * window (the MCP panel then exists in the DOM but is not visible). */
+        var content = body.querySelector(".gb-window-content");
         root.classList.add("vibe-palette-mounted");
-        body.appendChild(root);
+        (content || body).appendChild(root);
         applyPosition(def);
         def.activate();
     }
