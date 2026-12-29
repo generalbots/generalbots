@@ -170,17 +170,65 @@
     return null;
   }
 
-  function init(rootObj) {
+  function init(rootObj, storage) {
     var doc = rootObj && rootObj.document ? rootObj.document : rootObj;
     if (!doc || typeof doc.addEventListener !== "function") {
       return { destroy: function () {} };
     }
     var previousFocus = null;
-    var store = createDraftStore(rootObj && rootObj.storage);
+    var store = createDraftStore(storage || rootObj.storage);
+    var events = rootObj.addEventListener ? rootObj : doc;
+
+    function openSheet(event) {
+      var el = sheet();
+      var hx = rootObj.htmx;
+      if (event.defaultPrevented || !el || !hx || !hx.ajax || !el.showModal) return;
+      event.preventDefault();
+      if (el.open || el.getAttribute("aria-busy") === "true") return;
+      previousFocus = doc.activeElement || previousFocus;
+      el.setAttribute("aria-busy", "true");
+      hx.ajax("GET", "/cloud/partials/bots/new", {
+        target: el, swap: "innerHTML"
+      }).finally(function () { el.removeAttribute("aria-busy"); });
+    }
+
+    function configureRequest(event) {
+      var detail = event.detail;
+      var el = sheet();
+      if (!detail || !el || !detail.target || !el.contains(detail.target) || !detail.headers) return;
+      var url = new URL(detail.path, rootObj.location.href);
+      if (url.origin !== rootObj.location.origin || !url.pathname.startsWith("/cloud/partials/bots/")) return;
+      var token = typeof rootObj.getToken === "function" && rootObj.getToken();
+      if (token) detail.headers.Authorization = "Bearer " + token;
+      var csrf = String(doc.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      if (csrf && !detail.headers["X-CSRF-Token"]) detail.headers["X-CSRF-Token"] = csrf[1];
+    }
+
+    var submittedWorkspace;
+    function onBeforeRequest(event) {
+      var detail = event.detail;
+      var el = sheet();
+      if (!el || !detail || detail.target !== el) return;
+      var form = el.querySelector("#bot-create-form");
+      if (!form) return;
+      submittedWorkspace = readField(form, "workspace_id");
+      store.save(submittedWorkspace, collectDraft(form));
+    }
+
+    function beforeSwap(event) {
+      var detail = event.detail;
+      if (!detail || detail.target !== sheet() || !detail.xhr) return;
+      if ([400, 403, 404, 409, 422, 429].indexOf(detail.xhr.status) !== -1 &&
+          /bot-create-error|cloud-bot-not-found/.test(detail.xhr.responseText)) {
+        detail.shouldSwap = true;
+        detail.isError = false;
+      }
+    }
 
     function sheet() { return doc.getElementById ? doc.getElementById("bot-sheet") : null; }
     function closeSheet() {
       var el = sheet();
+      if (el && el.open && el.close) el.close();
       if (el) el.innerHTML = "";
       if (previousFocus && typeof previousFocus.focus === "function") previousFocus.focus();
     }
@@ -220,20 +268,33 @@
     }
     function onAfterSwap(event) {
       var target = event && event.detail && event.detail.target ? event.detail.target : null;
-      var scope = target || doc;
-      focusFirstAutofocus(scope);
-    }
-    function onBeforeRequest(event) {
-      var elt = event && event.detail && event.detail.elt ? event.detail.elt : null;
-      if (elt && elt.closest && elt.closest("#bot-sheet")) {
-        previousFocus = doc.activeElement || previousFocus;
+      var el = sheet();
+      if (!el || !target || !el.contains(target)) return;
+      if (submittedWorkspace && el.querySelector(".bot-tile-pending, .bot-tile-ready")) {
+        store.clear(submittedWorkspace);
+        submittedWorkspace = null;
+      }
+      var form = el.querySelector("#bot-create-form");
+      if (form) {
+        var draft = store.load(readField(form, "workspace_id"));
+        if (draft.creation_id) applyDraft(form, draft);
+      }
+      if (!el.open && el.showModal) el.showModal();
+      var scope = el;
+      var focused = focusFirstAutofocus(scope);
+      if (!focused) {
+        var input = el.querySelector("[data-bot-create-name]");
+        if (input) input.focus();
       }
     }
 
+    events.addEventListener("gb:cloud-new-bot", openSheet);
+    doc.addEventListener("htmx:beforeRequest", onBeforeRequest);
+    doc.addEventListener("htmx:configRequest", configureRequest);
+    doc.addEventListener("htmx:beforeSwap", beforeSwap);
     doc.addEventListener("keydown", onKeydown);
     doc.addEventListener("click", onClick);
     doc.addEventListener("input", onInput);
-    doc.addEventListener("htmx:beforeRequest", onBeforeRequest);
     doc.addEventListener("htmx:afterSwap", onAfterSwap);
 
     return {
@@ -245,7 +306,10 @@
         doc.removeEventListener("keydown", onKeydown);
         doc.removeEventListener("click", onClick);
         doc.removeEventListener("input", onInput);
+        events.removeEventListener("gb:cloud-new-bot", openSheet);
         doc.removeEventListener("htmx:beforeRequest", onBeforeRequest);
+        doc.removeEventListener("htmx:configRequest", configureRequest);
+        doc.removeEventListener("htmx:beforeSwap", beforeSwap);
         doc.removeEventListener("htmx:afterSwap", onAfterSwap);
       }
     };

@@ -93,3 +93,14 @@
     transition: none;
   }
 }
+
+#bot-sheet {
+  max-inline-size: calc(100vw - 2rem);
+  max-block-size: calc(100dvh - 2rem);
+  padding: 0;
+  border: 0;
+  border-radius: var(--id-radius-panel);
+  color: var(--id-text);
+  background: var(--id-surface-solid);
+}
+#bot-sheet .bot-create { box-sizing: border-box; }
