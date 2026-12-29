@@ -251,7 +251,7 @@ pub fn normalize_setup(raw: Option<&Value>) -> PageSetup {
 pub fn empty_state() -> Value {
     json!({
         "version": 1,
-        "localOnly": true,
+        "localOnly": false,
         "printAreas": [],
         "pageSetup": setup_to_json(&default_setup()),
         "dashboards": [],

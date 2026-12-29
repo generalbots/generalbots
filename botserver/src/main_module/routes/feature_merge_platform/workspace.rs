@@ -143,6 +143,7 @@ pub(super) async fn merge_workspace(app_state: &Arc<AppState>, sub_router: &mut 
         // Give the session store a state handle so idle-evicted dirty
         // sessions can persist before dropping.
         sheet_state.sessions.set_state_handle(sheet_state.clone());
+        botsheet::handlers::report_schedules::spawn_report_scheduler(sheet_state.clone());
         *sub_router = sub_router.clone().merge(
             crate::sheet::routes::configure_sheet_routes()
                 .layer(axum::middleware::from_fn(

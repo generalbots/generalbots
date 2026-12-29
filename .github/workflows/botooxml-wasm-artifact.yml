@@ -80,6 +80,7 @@ jobs:
           build botserver/crates/botsheet-core/paste-wasm/Cargo.toml botsheet-paste-wasm sheet-paste.wasm
           build botserver/crates/botsheet-core/pivot-wasm/Cargo.toml botsheet-pivot-wasm sheet-pivot.wasm
           build botserver/crates/botsheet-core/scenario-wasm/Cargo.toml botsheet-scenario-wasm sheet-scenario.wasm
+          build botserver/crates/botsheet-core/report-wasm/Cargo.toml botsheet-report-wasm sheet-report.wasm
           ls -l dist/office-wasm
       - name: Smoke-test Docs block-delta WASM runtime parity
         run: node botserver/crates/botdocs/block-delta-wasm/scripts/wasm_runtime_smoke.js dist/office-wasm/docs-block-delta.wasm
@@ -87,6 +88,8 @@ jobs:
         run: node botserver/crates/botsheet-core/pivot-wasm/scripts/wasm_runtime_smoke.js dist/office-wasm/sheet-pivot.wasm
       - name: Smoke-test scenario WASM runtime parity
         run: node botserver/crates/botsheet-core/scenario-wasm/scripts/wasm_runtime_smoke.js dist/office-wasm/sheet-scenario.wasm
+      - name: Smoke-test report schedule time WASM runtime parity
+        run: node botserver/crates/botsheet-core/report-wasm/scripts/wasm_runtime_smoke.js dist/office-wasm/sheet-report.wasm
       - name: Upload office worker WASM artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

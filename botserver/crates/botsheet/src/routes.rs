@@ -27,7 +27,7 @@ use crate::handlers::create::handle_set_cells;
 use crate::handlers::create_sheet::handle_create_sheet;
 use crate::handlers::crud::{
     handle_delete_sheet, handle_get_sheet_by_id, handle_list_sheets, handle_load_from_drive,
-    handle_load_sheet, handle_new_sheet, handle_save_sheet, handle_search_sheets,
+    handle_new_sheet, handle_save_sheet, handle_search_sheets,
     handle_share_sheet, handle_sheet_ops, handle_sheet_version,
 };
 use crate::handlers::data_ops::{
@@ -48,6 +48,11 @@ use crate::handlers::pivot::handle_pivot;
 use crate::handlers::policy::{handle_append_audit, handle_get_policy, handle_update_policy};
 use crate::handlers::policy_snapshot::{handle_create_snapshot, handle_verify_snapshot};
 use crate::handlers::print_report::handle_print_report;
+use crate::handlers::report_schedules::{
+    handle_delete_report_schedule, handle_download_report_run, handle_list_report_runs,
+    handle_list_report_schedules, handle_load_sheet_with_schedules, handle_run_report_schedule,
+    handle_save_report_schedule, handle_tick_report_schedules,
+};
 use crate::handlers::resize::handle_resize;
 use crate::handlers::save_copy::handle_save_copy;
 use crate::handlers::save_status::handle_save_status;
@@ -60,7 +65,7 @@ use crate::handlers::worksheets::{
     add_worksheet, delete_worksheet, rename_worksheet, switch_worksheet,
 };
 use axum::{
-    routing::{get, post},
+    routing::{delete, get, post},
     Router,
 };
 use botsecurity_core::upload_policy;
@@ -72,7 +77,7 @@ pub fn configure_sheet_routes() -> Router<Arc<SheetState>> {
         .merge(crate::ui_fragments::configure())
         .route("/api/sheet/list", get(handle_list_sheets))
         .route("/api/sheet/search", get(handle_search_sheets))
-        .route("/api/sheet/load", get(handle_load_sheet))
+        .route("/api/sheet/load", get(handle_load_sheet_with_schedules))
         // #4774 — deterministic Q3 Sales fixture in the caller's Drive sheets.
         .route(
             "/api/sheet/fixture",
@@ -83,6 +88,40 @@ pub fn configure_sheet_routes() -> Router<Arc<SheetState>> {
         // #3200 — the print-and-report workspace downloads a real PDF: one
         // print area, page setup and repeated titles, rendered by the server.
         .route("/api/sheet/print-report", post(handle_print_report))
+        // #4841 — server-persisted scheduled workbook PDF reports.
+        .route(
+            "/api/sheet/report-schedules",
+            get(handle_list_report_schedules)
+                .post(handle_save_report_schedule)
+                .delete(handle_delete_report_schedule),
+        )
+        .route(
+            "/api/sheet/report-schedules/tick",
+            post(handle_tick_report_schedules),
+        )
+        .route(
+            "/api/sheet/report-schedules/run",
+            post(handle_run_report_schedule),
+        )
+        .route(
+            "/api/sheet/report-schedules/deliveries",
+            get(handle_list_report_runs),
+        )
+        .route(
+            "/api/sheet/report-schedules/runs/:run_id/pdf",
+            get(handle_download_report_run),
+        )
+        .route(
+            "/api/sheet/schedules",
+            get(handle_list_report_schedules)
+                .post(handle_save_report_schedule)
+                .delete(handle_delete_report_schedule),
+        )
+        .route(
+            "/api/sheet/schedules/tick",
+            post(handle_tick_report_schedules),
+        )
+        .route("/api/sheet/schedules/run", post(handle_run_report_schedule))
         .route("/api/sheet/load-from-drive", post(handle_load_from_drive))
         // #3272 — after a save whose file write failed or is retrying, the
         // editor asks this endpoint for the typed write-back state.

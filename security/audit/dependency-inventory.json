@@ -716,6 +716,24 @@
         "botui/ui/suite/slides/slides-timeline-worker.js"
       ],
       "expected_external_dependencies": []
+    },
+    {
+      "path": "botserver/crates/botsheet-core/report-wasm/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "runtime",
+      "product": "platform",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Standalone dependency-free wasm32 leaf crate compiled from shared sheet report occurrence sources; excluded from the native Cargo workspace and has no external dependencies or lockfile. Gaining any external dependency requires review.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        "botui/ui/suite/sheet/js/sheet-report-rules.js",
+        "botui/ui/suite/sheet/js/sheet-report-wasm.js",
+        "botui/ui/suite/sheet/js/sheet-report-worker.js"
+      ],
+      "expected_external_dependencies": []
     }
   ]
 }

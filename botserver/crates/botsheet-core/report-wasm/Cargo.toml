@@ -1,0 +1,24 @@
+[package]
+name = "botsheet-report-wasm"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+repository = "https://github.com/generalbots/generalbots"
+
+[lib]
+crate-type = ["cdylib"]
+
+# Standalone leaf crate: compiles the shared report-schedule time rules for
+# wasm32-unknown-unknown so the browser worker and native server agree on
+# named time zones, DST gaps and repeated wall-clock times.
+[workspace]
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+chrono-tz = { version = "0.10", default-features = false, features = ["std"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true

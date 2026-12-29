@@ -13,6 +13,7 @@ botcore = { workspace = true }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json = { workspace = true }
 chrono = { workspace = true, features = ["serde", "clock"] }
+chrono-tz = { workspace = true }
 tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }
 uuid = { workspace = true, features = ["serde", "v4"] }
 anyhow = { workspace = true }

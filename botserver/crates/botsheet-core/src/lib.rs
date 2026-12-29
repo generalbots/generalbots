@@ -18,6 +18,11 @@ pub mod paste_text;
 pub mod pivot_cache_codec;
 pub mod pivot_cache_response;
 pub mod recalc;
+pub mod report_schedule;
+pub mod report_schedule_codec;
+pub use report_schedule::{
+    preview_report_occurrence, ReportOccurrencePreview, ReportScheduleTimePolicy,
+};
 pub mod scenario;
 pub mod scenario_codec;
 pub mod sessions;

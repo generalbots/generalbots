@@ -3,6 +3,7 @@
 <meta name="gb-sheet-paste-wasm-url" content="/suite/sheet/js/sheet-paste.wasm" />
 <meta name="gb-pivot-cache-wasm-url" content="/suite/sheet/js/sheet-pivot.wasm" />
 <meta name="gb-sheet-scenario-wasm-url" content="/suite/sheet/js/sheet-scenario.wasm" />
+<meta name="gb-sheet-report-wasm-url" content="/suite/sheet/js/sheet-report.wasm" />
 <script>
   window.GB_SHEET_SORT_WASM_URL = "/suite/sheet/js/sheet-sort.wasm";
   window.GB_SHEET_VALIDATION_WASM_URL = "/suite/sheet/js/sheet-validation.wasm";
@@ -10,6 +11,8 @@
   window.GB_SHEET_PIVOT_WASM_URL = "/suite/sheet/js/sheet-pivot.wasm";
   window.GB_SHEET_SCENARIO_WASM_URL = "/suite/sheet/js/sheet-scenario.wasm";
   window.GBSheetScenarioWorkerUrl = "/suite/sheet/js/sheet-scenario-worker.js";
+  window.GB_SHEET_REPORT_WASM_URL = "/suite/sheet/js/sheet-report.wasm";
+  window.GBSheetReportWorkerUrl = "/suite/sheet/js/sheet-report-worker.js";
 </script>
 <link rel="stylesheet" href="/suite/css/identity-tokens.css" />
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
@@ -459,7 +462,11 @@
 <script src="/suite/sheet/js/modules-sheet-advanced/54b_reporting_export.js?v=2"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/55_reporting_preview.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/56_reporting_dashboard.js"></script>
-<script src="/suite/sheet/js/modules-sheet-advanced/57_reporting_schedule.js"></script>
+<script src="/suite/sheet/js/sheet-report-rules.js"></script>
+<script src="/suite/sheet/js/sheet-report-wasm.js"></script>
+<script src="/suite/sheet/js/sheet-report-client.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/57a_reporting_schedule_server.js?v=4841"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/57_reporting_schedule.js?v=4841"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/58_reporting_boot.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/59_ingest_core.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/59a_ingest_sim.js"></script>
