@@ -530,6 +530,7 @@ SlideCanvas.persistElement = function (el, text, changed, previous) {
       typeof window.GBSlidesFormattedRangeUi.attachPayload === "function") {
     window.GBSlidesFormattedRangeUi.attachPayload(payload, el, text);
   }
+  if (typeof text === "string" && !payload.text_run) el._gbTextRun = null;
   if (!hasChange) return Promise.resolve();
   var self = this;
   var restore = function () {

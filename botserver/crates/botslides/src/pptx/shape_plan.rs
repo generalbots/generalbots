@@ -117,10 +117,14 @@ pub fn plan_shapes(
             return None;
         }
         if let Some(paragraph) = plan.run_formatting_unsupported {
-            report.warn(PptxPatchWarning::RunFormattingUnsupported {
-                part: source.part.clone(),
-                paragraph,
-            });
+            let warning = match plan.run_range_error {
+                Some(error) => PptxPatchWarning::run_range(source.part.clone(), paragraph, error),
+                None => PptxPatchWarning::RunFormattingUnsupported {
+                    part: source.part.clone(),
+                    paragraph,
+                },
+            };
+            report.warn(warning);
             return None;
         }
         if plan.insert_unanchored {

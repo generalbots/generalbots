@@ -7,6 +7,8 @@
 //! the ones the model deleted and inserts the ones it added next to a source
 //! paragraph (so the new `<a:p>` borrows its bullet and run properties).
 
+use botooxml::formatted_range::FormattedRangeError;
+
 use super::plan::ParagraphOp;
 use super::scan::{escape_xml, find_open, Shape};
 use crate::types::TextRunSelection;
@@ -28,6 +30,9 @@ pub struct ParagraphPlan {
     /// A changed paragraph cannot be written into one verified run: the edit
     /// crosses runs, is ambiguous at a boundary, or the selected run is invalid.
     pub run_formatting_unsupported: Option<usize>,
+    /// Specific refusal from the shared formatted-range rule (#4845); `None`
+    /// keeps the generic run-formatting warning.
+    pub run_range_error: Option<FormattedRangeError>,
     /// A changed paragraph contains an `a:fld` field whose semantics would be
     /// destroyed by rewriting its cached `a:t` text.
     pub field_unsupported: Option<usize>,
@@ -41,6 +46,7 @@ impl ParagraphPlan {
             && self.unanchored.is_none()
             && self.field_unsupported.is_none()
             && self.run_formatting_unsupported.is_none()
+            && self.run_range_error.is_none()
             && !self.insert_unanchored
     }
 }
@@ -110,6 +116,10 @@ fn plan_changed(
                     combined: range.combined,
                 });
                 plan.re_emitted += 1;
+            }
+            Err(super::run_selection::RunEditError::Range(error)) => {
+                plan.run_formatting_unsupported = Some(source_index);
+                plan.run_range_error = Some(error);
             }
             Err(_) => plan.run_formatting_unsupported = Some(source_index),
         }
