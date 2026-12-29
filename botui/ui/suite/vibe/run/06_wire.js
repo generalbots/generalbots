@@ -326,7 +326,7 @@
         var request = localRunApi("/api/vibe/run/" + encodeURIComponent(runId) + "/cancel", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ reason: "Stopped by user" })
+            body: JSON.stringify({ reason: "Stopped by user", project_id: projectId || null })
         });
         var timedOut = false;
         var timeoutPromise = new Promise(function (resolve) {

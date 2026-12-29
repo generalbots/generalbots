@@ -13,3 +13,7 @@ Vibe retains the project when it cannot confirm VM removal. The message identifi
 ## Navigating a VM preview
 
 After a development run opens in Browser, follow a link inside the preview. The address bar and tab history follow pages on the same project and port. **Back** returns to the previous page. **Refresh** reloads the current page with its query intact.
+
+## Stopping an agent
+
+Choose **Stop agent** on the selected run. The request includes the project selected in Vibe, even while a reopened run is loading. Wait for the final state in Run Logger. If the run finished before the request arrived, its original result remains in history. Stopping an agent leaves existing files in place.

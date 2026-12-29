@@ -123,6 +123,12 @@ pub(crate) async fn load_owned_run(
     }
 }
 
+/// Older clients supply only a run id. An explicit selection must match
+/// the run's recorded project even before the first UI poll completes.
+pub(crate) fn matches_selection(selected: Option<&str>, recorded: Option<&str>) -> bool {
+    selected.is_none() || selected == recorded
+}
+
 /// Uniform 404 for foreign or unknown run ids (#2855).
 pub(crate) fn run_not_found() -> Response {
     (
@@ -135,6 +141,14 @@ pub(crate) fn run_not_found() -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cancellation_selection_cannot_redirect_to_a_different_project() {
+        assert!(matches_selection(Some("selected"), Some("selected")));
+        assert!(!matches_selection(Some("selected"), Some("previous")));
+        assert!(!matches_selection(Some("selected"), None));
+        assert!(matches_selection(None, Some("selected")));
+    }
 
     fn scope(user: u128, org: u128, branch: u128) -> RunOwnershipScope {
         RunOwnershipScope {

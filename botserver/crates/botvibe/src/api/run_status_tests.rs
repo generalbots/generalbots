@@ -204,3 +204,34 @@ fn session_bot_binding_wins_over_effective_fallback() {
     assert_eq!(preferred_run_bot_id(None, Some(Uuid::nil())), None);
     assert_eq!(preferred_run_bot_id(None, None), None);
 }
+
+#[tokio::test]
+async fn cancel_checks_owner_and_selected_project_before_mutating_live_state() {
+    let harness = test_harness();
+    let owner = test_user();
+    let mut run = register_created_run(&harness, &owner, "Stop fixture").await;
+    run.config.project_id = Some("selected".into());
+    harness.state.runs.write().await.insert(run.run_id, run.clone());
+    harness.api.runs.write().await.insert(run.run_id, run.clone());
+    let cancel = |user, project: &str| {
+        super::run_metrics::cancel_run(
+            Extension(harness.api.clone()),
+            Extension(user),
+            HeaderMap::new(),
+            Path(run.run_id),
+            axum::Json(super::CancelRunRequest {
+                project_id: Some(project.to_owned()),
+                reason: None,
+            }),
+        )
+    };
+    assert_eq!(cancel(test_user(), "selected").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(cancel(owner.clone(), "previous").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(harness.state.runs.read().await[&run.run_id].state, VibeRunState::Running);
+    let (_, accepted) = read_json(cancel(owner.clone(), "selected").await).await;
+    assert_eq!(accepted["success"], true);
+    let (_, duplicate) = read_json(cancel(owner.clone(), "selected").await).await;
+    assert_eq!(duplicate["success"], false);
+    let (_, snapshot) = read_run(&harness, &owner, run.run_id).await;
+    assert_eq!(snapshot["state"], "cancelled");
+}
