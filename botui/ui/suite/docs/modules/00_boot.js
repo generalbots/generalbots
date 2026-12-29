@@ -61,6 +61,13 @@
     return { sanitize: escapeHtml, decodeFragment: function () { return ""; } };
   }
 
+  function bindVirtualLoadedVersion(article, version) {
+    var revision = window.DocsLarge && window.DocsLarge.Virtual && window.DocsLarge.Virtual.Revision;
+    if (article && revision && typeof revision.bindLoadedVersion === "function") {
+      revision.bindLoadedVersion(article, version);
+    }
+  }
+
   function renderView(doc) {
     var host = document.getElementById("docs-content");
     if (!host) return Promise.resolve();
@@ -105,6 +112,7 @@
             typeof window.DocsConflictGuard.adopt === "function") {
           window.DocsConflictGuard.adopt(loaded, doc);
         }
+        if (loaded) bindVirtualLoadedVersion(loaded, doc.version);
         if (typeof refreshDocsShareState === "function") refreshDocsShareState();
         var stats = document.getElementById("doc-stats");
         if (stats) {
@@ -591,12 +599,16 @@
       if (view && view.dataset && view.dataset.title) setTitle(view.dataset.title);
       // #3710 — an HTMX load also establishes the merge base.
       var article = activeArticle();
+      // #4833 — a large view swapped in by HTMX must attach the virtual editor
+      // before the revision is adopted, or its first edit has no block base.
+      if (article && typeof docsAfterContentLoad === "function") docsAfterContentLoad(article);
       var id = view && view.dataset ? view.dataset.id : "";
       var version = view && view.dataset ? view.dataset.version : "";
       if (article && id && window.DocsConflictGuard &&
           typeof window.DocsConflictGuard.adopt === "function") {
         window.DocsConflictGuard.adopt(article, { id: id, version: version });
       }
+      if (article) bindVirtualLoadedVersion(article, version);
     }
   });
 

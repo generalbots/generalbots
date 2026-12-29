@@ -119,19 +119,22 @@
     while (suffix < max - prefix &&
       old[old.length - 1 - suffix].html === next[next.length - 1 - suffix]) suffix += 1;
     var head = old.slice(0, prefix);
-    var tail = suffix ? old.slice(old.length - suffix) : [];
+    var tailStart = old.length - suffix;
+    var tail = suffix ? old.slice(tailStart) : [];
     var middle = [];
     var changed = [];
     var from = prefix;
     var to = next.length - suffix;
     for (var i = from; i < to; i += 1) {
       var segment = next[i];
-      var previous = old[i];
+      var previous = i < tailStart ? old[i] : null;
       var block = blockFromHtml(segment, i);
       if (!block) continue;
       if (previous && previous.id) block.id = previous.id;
       /* The paragraph changed but it is still the same paragraph: keep its
-       * comment anchor and save identity so a delta save replaces it in place. */
+       * comment anchor and save identity so a delta save replaces it in place.
+       * Never steal the identity of an unchanged tail block shifted by an
+       * insertion (for example the stored page-setup block). */
       if (previous && previous.anchorId) block.anchorId = previous.anchorId;
       if (previous && previous.saveId) block.saveId = previous.saveId;
       middle.push(block);
@@ -268,6 +271,24 @@
   }
 
   function stamp(ctrl) { ctrl.revision = ctrl.model ? ctrl.model.revision : 0; }
+
+  /* #4833 — a loaded document establishes its revision after the virtual
+   * controller was attached (the conflict guard adopts the load reply). Stamp
+   * that revision on the model so the first block patch is sent with the same
+   * base the conflict guard tracks. */
+  function bindLoadedVersion(article, version) {
+    var ctrl = article && article.__docsVirtualCtrl;
+    if (!ctrl || !ctrl.model) return null;
+    if (version === null || version === undefined) return null;
+    if (typeof version === "string" && !version.trim()) return null;
+    var numeric = Number(version);
+    if (!isFinite(numeric) || numeric < 0) return null;
+    ctrl.model.savedVersion = numeric;
+    if (ctrl.model.__saveBase) ctrl.model.__saveBase.revision = ctrl.model.revision;
+    stamp(ctrl);
+    return numeric;
+  }
+  M.bindLoadedVersion = bindLoadedVersion;
 
   /* #4833 — block-aligned save baseline. The virtual editor already keeps every
    * top-level block in the model; a save only needs the blocks changed since
@@ -476,8 +497,11 @@
       ensureSaveIds(ctrl.model);
       if (!ctrl.model.__saveBase) captureSaveBase(ctrl.model);
       if (ctrl.article && ctrl.article.dataset) {
-        var serverVersion = Number(ctrl.article.dataset.serverVersion);
-        if (isFinite(serverVersion)) ctrl.model.savedVersion = serverVersion;
+        var rawVersion = ctrl.article.dataset.serverVersion;
+        if (rawVersion !== undefined && rawVersion !== null && String(rawVersion).trim() !== "") {
+          var serverVersion = Number(rawVersion);
+          if (isFinite(serverVersion) && serverVersion >= 0) ctrl.model.savedVersion = serverVersion;
+        }
       }
     }
     stamp(ctrl);
@@ -530,6 +554,7 @@
     remapSelection: remapSelection,
     markSaved: markSaved,
     markSavedPatch: markSavedPatch,
+    bindLoadedVersion: bindLoadedVersion,
     diffBlockSnapshots: diffBlockSnapshots,
     applyBlockOps: applyBlockOps,
     savePatch: savePatch

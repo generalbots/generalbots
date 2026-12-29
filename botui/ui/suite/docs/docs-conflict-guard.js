@@ -31,6 +31,11 @@
   NS.tr = tr;
 
   function num(value) {
+    // #4833 — a missing or empty revision is unknown, not revision 0. An
+    // empty `data-version` on an HTMX document view must fall through to the
+    // preflight load instead of sending `expected_version: 0`.
+    if (value === null || value === undefined) return null;
+    if (typeof value === "string" && !value.trim()) return null;
     var parsed = Number(value);
     return isFinite(parsed) && parsed >= 0 ? parsed : null;
   }
@@ -118,8 +123,15 @@
     target.baseVersion = num(doc.version);
     target.baseContent = String(article.innerHTML == null ? "" : article.innerHTML);
     if (article.dataset) {
-      if (target.baseVersion !== null) article.dataset.serverVersion = String(target.baseVersion);
-      article.dataset.serverBase = "1";
+      if (target.baseVersion !== null) {
+        article.dataset.serverVersion = String(target.baseVersion);
+        article.dataset.serverBase = "1";
+      } else {
+        // #4833 — never inherit a previous document's revision into a view
+        // whose load did not carry one.
+        delete article.dataset.serverVersion;
+        delete article.dataset.serverBase;
+      }
     }
     return true;
   };
