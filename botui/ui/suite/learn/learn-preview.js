@@ -18,7 +18,7 @@
     if (title) title.textContent = course.title || t("learn-app-course-preview", "Course Preview");
     if (body) {
       body.innerHTML = '<div class="learn-app-preview-meta"><span class="learn-app-badge ' + (course.difficulty || "beginner") + '">' + context.escapeHtml(course.difficulty || "beginner") + "</span>"
-        + '<span class="learn-app-preview-duration">' + context.escapeHtml(course.duration || "") + " | " + context.lessonCount(course) + " " + t("learn-app-lessons", "lessons") + "</span></div>"
+        + '<span class="learn-app-preview-duration">' + context.escapeHtml(course.duration || "") + " | " + context.lessonCount(course) + " " + (Number(context.lessonCount(course)) === 1 ? t("learn-app-lesson", "Lesson") : t("learn-app-lessons", "lessons")) + "</span></div>"
         + '<p class="learn-app-preview-desc">' + context.escapeHtml(course.description || "") + "</p>"
         + '<p class="learn-app-preview-state">' + state + (pct > 0 ? " · " + Math.round(pct) + "%" : "") + "</p>"
         + '<div class="learn-app-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct * 10) / 10 + '"><div class="learn-app-progress-fill" style="width:' + pct + '%"></div></div>'
