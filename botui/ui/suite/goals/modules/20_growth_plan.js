@@ -217,7 +217,23 @@
     return (value.currency ? String(value.currency) + " " : "") + String(value.amount);
   };
 
-  // #4299 source contract fallback; the rich renderer lives in 20j.
+  // Retained initiatives can carry an older WBS link after a departmental rerun.
+  G.initiativeProjectLink = function (item, draft) {
+    if (item.kind === "simple_task" || !item.project_deep_link) return "";
+    if (item.existing_project_id) {
+      const expected = "app://project?project_id=" + encodeURIComponent(item.existing_project_id);
+      return item.project_deep_link === expected ? expected : "";
+    }
+    if (item.kind !== "new_project" || !G.initiativeLinks) return "";
+    const preview = G.initiativeLinks(draft).project_preview_link;
+    if (!preview) return "";
+    const prefix = "app://project?growth_plan_id=" + encodeURIComponent(draft.draft_id) + "&revision=";
+    const link = String(item.project_deep_link);
+    if (!link.startsWith(prefix)) return "";
+    const match = /^(\d+)&preview=wbs$/.exec(link.slice(prefix.length));
+    return match && Number(match[1]) <= draft.revision ? preview : "";
+  };
+
   G.initiativeCharterHtml = function (item, objectives, draft) {
     if (typeof G.initiativeCharterDetailsHtml === "function") {
       return G.initiativeCharterDetailsHtml(item, objectives, draft);
@@ -245,8 +261,8 @@
     const infeasible = item.infeasible_reason ? '<p class="form-help">' +
       escapeHtml(t("goals-plan-infeasible", "Cannot be delivered as proposed")) + ": " +
       escapeHtml(String(item.infeasible_reason)) + "</p>" : "";
-    const link = String(item.project_deep_link || "");
-    const project = /^(app:\/\/|\/)/.test(link)
+    const link = G.initiativeProjectLink(item, draft);
+    const project = link
       ? '<p><a href="' + escapeHtml(link) + '">' +
         escapeHtml(t("goals-plan-open-project", "Open in Project")) + "</a></p>" : "";
     return "<div>" + title + keyLine + cost + when + infeasible + project + "</div>";
@@ -265,6 +281,8 @@
     if (!Array.isArray(source.initiatives)) {
       const nested = source.draft || source.preview;
       if (!nested || !Array.isArray(nested.initiatives)) return null;
+      if (source.draft_id && nested.draft_id && source.draft_id !== nested.draft_id) return null;
+      if (source.revision != null && nested.revision != null && source.revision !== nested.revision) return null;
       source = Object.assign({}, nested, {
         draft_id: source.draft_id || nested.draft_id || "",
         revision: source.revision != null ? source.revision : nested.revision,
@@ -307,30 +325,47 @@
     if (!G.currentDraft || !G.currentDraft.draft_id) return null;
     if (G.initiativePreviewBusy) return null;
     G.initiativePreviewBusy = true;
-    const draftId = G.currentDraft.draft_id;
+    const draft = G.currentDraft;
+    const draftId = draft.draft_id;
+    const revision = draft.revision;
+    const stillCurrent = () => G.currentDraft === draft && draft.draft_id === draftId && draft.revision === revision;
     const button = document.querySelector ? document.querySelector("[data-growth-plan-propose-initiatives]") : null;
     if (button) button.disabled = true;
     G.status(t("goals-plan-loading", "Loading the plan…"));
     try {
+      const included = new Map();
+      const root = G.rootBody();
+      if (root) root.querySelectorAll("[data-initiative-key]").forEach(function (box) {
+        included.set(box.getAttribute("data-initiative-key"), box.checked);
+      });
+      const policy = { pinned_item_keys: [], excluded_item_keys: [], existing_projects: [] };
+      (draft.initiatives || []).forEach(function (item) {
+        const key = item.item_key;
+        if (item.pinned) policy.pinned_item_keys.push(key);
+        if ((included.get(key) ?? item.included) === false) policy.excluded_item_keys.push(key);
+      });
       const response = await fetch(
         "/api/goals/growth-plan/" + encodeURIComponent(draftId) + "/initiatives/preview",
         {
           method: "POST",
           headers: G.headers(),
           credentials: "same-origin",
-          body: JSON.stringify({ pinned_item_keys: [], excluded_item_keys: [], existing_projects: [] }),
+          body: JSON.stringify(policy),
         }
       );
       if (!response.ok) {
-        G.status(G.errorMessage(await G.readError(response)));
+        const error = await G.readError(response);
+        if (stillCurrent()) G.status(G.errorMessage(error));
         return null;
       }
       const preview = G.readInitiativePreview(await response.json());
-      if (!preview) {
+      if (!stillCurrent()) return null;
+      if (!preview || preview.draft_id !== draftId || !Number.isSafeInteger(preview.revision) ||
+          preview.revision <= revision) {
         G.status(G.errorMessage({ status: response.status, code: "growth_plan_invalid" }));
         return null;
       }
-      G.applyInitiativePreview(G.currentDraft, preview);
+      G.applyInitiativePreview(draft, preview);
       G.activeTab = "plan";
       G.renderDraft(G.currentDraft);
       G.status(preview.initiatives.length
@@ -340,7 +375,7 @@
           "No initiatives were proposed for the authorized departments yet. Nothing has been created."));
       return preview;
     } catch (error) {
-      G.status(G.errorMessage(null));
+      if (stillCurrent()) G.status(G.errorMessage(null));
       return null;
     } finally {
       G.initiativePreviewBusy = false;
