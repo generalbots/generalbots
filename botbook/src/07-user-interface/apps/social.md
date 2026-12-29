@@ -25,6 +25,16 @@ Choose the destination and audience in the inline composer before publishing. Dr
 
 Both tabs distinguish permission denial from a failed request. Selecting another tab prevents a late response from replacing the new view.
 
-## Current limits
+## Participate in a community
 
-The feed cards show author and text. They do not expose like or comment controls. The community list does not offer join or leave controls. The app does not supply a guaranteed set of sample posts, members, reactions or announcements. End-to-end persistence and two-account access checks for #4775 still require browser verification.
+Choose **Communities** and select **Join** on an open community. You can
+leave and rejoin later. Owners retain their membership. Opening a public
+community to read the feed does not make you a member.
+
+On a post, use **Like** to react or remove your reaction. Expand the
+comments to read replies and add your own. A failed send keeps the draft
+for retry. Reload to check the saved reaction or reply.
+
+In the sample workspace, **Launch team** and **Design exchange** include
+posts and discussions. The sample owner belongs to both. The example
+draft and scheduled entry use an inert sample destination.

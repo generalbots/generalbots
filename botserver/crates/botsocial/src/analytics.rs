@@ -62,22 +62,15 @@ pub async fn handle_social_analytics(
     Extension(user): Extension<AuthenticatedUser>,
 ) -> Result<Json<SocialAnalytics>, SocialError> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot.clone();
-    let organization_id = user.organization_id;
-    let current_bot_id = user.current_bot_id;
-
     let stats = tokio::task::spawn_blocking(move || -> Result<SocialAnalytics, SocialError> {
-        let mut conn = pool.get().map_err(|e| SocialError::Database(e.to_string()))?;
-        let (default_bot_id, _) = get_default_bot(&mut conn);
-        let bot_id = current_bot_id.unwrap_or(default_bot_id);
-        let org_id = organization_id.unwrap_or_else(Uuid::nil);
+        let mut conn = pool
+            .get()
+            .map_err(|e| SocialError::Database(e.to_string()))?;
+        let access = Access::resolve(&mut conn, &user)?;
 
-        // Resolve the eligible posts once; reactions and comments are joined
-        // through these IDs so another workspace or bot cannot contribute.
-        let visible_posts: Vec<(Uuid, i32)> = social_posts::table
-            .filter(social_posts::org_id.eq(org_id))
-            .filter(social_posts::bot_id.eq(bot_id))
-            .filter(social_posts::deleted_at.is_null())
+        // Every aggregate starts from the same visible post set as the feed.
+        let visible_posts: Vec<(Uuid, i32)> = access
+            .posts(&mut conn)?
             .select((social_posts::id, social_posts::view_count))
             .load(&mut conn)
             .map_err(|e| SocialError::Database(e.to_string()))?;
@@ -108,17 +101,18 @@ pub async fn handle_social_analytics(
                 .load::<TimestampRow>(&mut conn)
                 .map_err(|e| SocialError::Database(e.to_string()))?
         };
-        let reaction_times: Vec<DateTime<Utc>> =
-            reaction_rows.into_iter().map(|row| row.created_at).collect();
+        let reaction_times: Vec<DateTime<Utc>> = reaction_rows
+            .into_iter()
+            .map(|row| row.created_at)
+            .collect();
         let total_reactions = reaction_times.len() as u64;
 
         let engagement_rate = if total_posts == 0 {
             None
         } else {
-            let engagement = ((total_reactions as f64 + total_comments as f64)
-                / total_posts as f64
-                * 100.0)
-                .min(100.0);
+            let engagement =
+                ((total_reactions as f64 + total_comments as f64) / total_posts as f64 * 100.0)
+                    .min(100.0);
             Some(format!("{engagement:.1}%"))
         };
 

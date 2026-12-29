@@ -158,6 +158,8 @@ fn status_of(error: SocialError) -> u16 {
 #[test]
 fn social_errors_map_to_the_published_http_status() {
     let cases: Vec<(SocialError, u16)> = vec![
+        (SocialError::Invalid, 400),
+        (SocialError::Forbidden, 403),
         (SocialError::NotFound("post".to_string()), 404),
         (SocialError::Unauthorized("user".to_string()), 401),
         (SocialError::Database("boom".to_string()), 500),
@@ -167,4 +169,29 @@ fn social_errors_map_to_the_published_http_status() {
     for (error, expected) in cases {
         assert_eq!(status_of(error), expected);
     }
+}
+
+#[test]
+fn feed_serializes_post_fields_alongside_viewer_reaction() -> Result<(), serde_json::Error> {
+    let post = db_post_to_post(db_post());
+    let author = UserSummary {
+        id: post.author_id,
+        name: "Alice".into(),
+        avatar_url: None,
+        title: None,
+        is_leader: false,
+    };
+    let row = PostWithAuthor {
+        author,
+        post,
+        community: None,
+        user_reaction: Some("like".into()),
+        is_bookmarked: false,
+    };
+    let value = serde_json::to_value(&row)?;
+    assert_eq!(value["content"], row.post.content);
+    assert_eq!(value["id"], row.post.id.to_string());
+    assert_eq!(value["author"]["name"], "Alice");
+    assert_eq!(value["user_reaction"], "like");
+    Ok(())
 }

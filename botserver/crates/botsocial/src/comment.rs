@@ -6,6 +6,7 @@ pub struct Comment {
     pub post_id: Uuid,
     pub parent_comment_id: Option<Uuid>,
     pub author_id: Uuid,
+    pub author_name: Option<String>,
     pub content: String,
     pub mentions: Vec<Uuid>,
     pub reaction_counts: HashMap<String, i32>,
@@ -161,8 +162,8 @@ pub(super) fn db_post_to_post(db: DbPost) -> Post {
         eprintln!("social: invalid post mentions: {e}");
         Vec::new()
     });
-    let reaction_counts: HashMap<String, i32> =
-        serde_json::from_value(db.reaction_counts).unwrap_or_else(|e| {
+    let reaction_counts: HashMap<String, i32> = serde_json::from_value(db.reaction_counts)
+        .unwrap_or_else(|e| {
             eprintln!("social: invalid post reaction counts: {e}");
             HashMap::new()
         });
@@ -219,8 +220,8 @@ pub(super) fn db_comment_to_comment(db: DbComment) -> Comment {
         eprintln!("social: invalid comment mentions: {e}");
         Vec::new()
     });
-    let reaction_counts: HashMap<String, i32> =
-        serde_json::from_value(db.reaction_counts).unwrap_or_else(|e| {
+    let reaction_counts: HashMap<String, i32> = serde_json::from_value(db.reaction_counts)
+        .unwrap_or_else(|e| {
             eprintln!("social: invalid comment reaction counts: {e}");
             HashMap::new()
         });
@@ -229,6 +230,7 @@ pub(super) fn db_comment_to_comment(db: DbComment) -> Comment {
         id: db.id,
         post_id: db.post_id,
         parent_comment_id: db.parent_comment_id,
+        author_name: None,
         author_id: db.author_id,
         content: db.content,
         mentions,
@@ -252,6 +254,10 @@ pub(super) fn db_member_to_member(db: DbCommunityMember) -> CommunityMember {
 }
 #[derive(Debug, thiserror::Error)]
 pub enum SocialError {
+    #[error("Forbidden")]
+    Forbidden,
+    #[error("Invalid social request")]
+    Invalid,
     #[error("Not found: {0}")]
     NotFound(String),
     #[error("Unauthorized: {0}")]
@@ -265,6 +271,8 @@ impl IntoResponse for SocialError {
     fn into_response(self) -> axum::response::Response {
         use axum::http::StatusCode;
         let (status, message) = match &self {
+            Self::Forbidden => (StatusCode::FORBIDDEN, self.to_string()),
+            Self::Invalid => (StatusCode::BAD_REQUEST, self.to_string()),
             Self::NotFound(msg) => (StatusCode::NOT_FOUND, msg.clone()),
             Self::Unauthorized(msg) => (StatusCode::UNAUTHORIZED, msg.clone()),
             Self::Database(msg) | Self::Internal(msg) => {

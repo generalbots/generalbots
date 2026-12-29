@@ -7,12 +7,14 @@ use super::*;
 #[ignore = "requires GB_SOCIAL_TEST_DATABASE_URL on a disposable PostgreSQL instance"]
 fn explicit_praise_uses_its_own_private_record_4429() -> Result<(), Box<dyn std::error::Error>> {
     use diesel::connection::SimpleConnection;
-    let manager = diesel::r2d2::ConnectionManager::<PgConnection>::new(
-        std::env::var("GB_SOCIAL_TEST_DATABASE_URL")?,
-    );
+    let manager = diesel::r2d2::ConnectionManager::<PgConnection>::new(std::env::var(
+        "GB_SOCIAL_TEST_DATABASE_URL",
+    )?);
     let pool = Arc::new(diesel::r2d2::Pool::builder().max_size(1).build(manager)?);
+    pool.get()?.batch_execute(crate::access::TEST_WORKSPACE)?;
     pool.get()?.batch_execute(
-        "CREATE TEMP TABLE bots (id uuid, branch_id uuid);
+        "CREATE TEMP TABLE user_organizations (user_id uuid, org_id uuid);
+         INSERT INTO user_organizations VALUES ('00000000-0000-0000-0000-00000000002a', '00000000-0000-0000-0000-000000000001');
          CREATE TEMP TABLE social_praises (
              id uuid PRIMARY KEY, org_id uuid, bot_id uuid, from_user_id uuid, to_user_id uuid,
              badge_type text, message text, is_public boolean, post_id uuid,
@@ -31,13 +33,29 @@ fn explicit_praise_uses_its_own_private_record_4429() -> Result<(), Box<dyn std:
         is_public: Some(false),
     };
     let runtime = tokio::runtime::Builder::new_current_thread().build()?;
-    let Json(result) = runtime.block_on(handle_send_praise(State(state), Json(input)))
+    let mut sender = AuthenticatedUser::new(Uuid::from_u128(8), "sender".into());
+    sender.organization_id = Some(Uuid::from_u128(1));
+    let Json(result) = runtime
+        .block_on(handle_send_praise(
+            State(state),
+            Extension(sender),
+            Json(input),
+        ))
         .map_err(|error| format!("praise fixture failed: {error:?}"))?;
+    assert_eq!(result.from_user_id, Uuid::from_u128(8));
+    assert_eq!(result.organization_id, Uuid::from_u128(1));
     let records = social_praises::table
-        .select((social_praises::id, social_praises::to_user_id,
-                 social_praises::badge_type, social_praises::is_public))
+        .select((
+            social_praises::id,
+            social_praises::to_user_id,
+            social_praises::badge_type,
+            social_praises::is_public,
+        ))
         .load::<(Uuid, Uuid, String, bool)>(&mut pool.get()?)?;
-    assert_eq!(records, vec![(result.id, recipient, "thanks".to_owned(), false)]);
+    assert_eq!(
+        records,
+        vec![(result.id, recipient, "thanks".to_owned(), false)]
+    );
     Ok(())
 }
 
@@ -89,7 +107,9 @@ fn card_carries_the_post_identity_and_actions() {
     let html = render_post_card_html(&post_with("hello world", "Alice", None));
 
     assert!(html.contains(r#"data-post-id="00000000-0000-0000-0000-000000000001""#));
-    assert!(html.contains(r#"hx-post="/api/social/posts/00000000-0000-0000-0000-000000000001/react""#));
+    assert!(
+        html.contains(r#"hx-post="/api/social/posts/00000000-0000-0000-0000-000000000001/react""#)
+    );
     assert!(html.contains(r##"hx-target="#comments-00000000-0000-0000-0000-000000000001""##));
     assert!(html.contains("Comment 4"));
     assert!(html.contains("Nov 14, 2023"), "formatted date: {html}");
@@ -111,9 +131,7 @@ fn card_falls_back_to_the_default_avatar_when_the_author_has_none() {
 #[test]
 fn card_renders_one_span_per_reaction() {
     let mut post = post_with("hi", "Alice", None);
-    post.post
-        .reaction_counts
-        .insert("like".to_string(), 3);
+    post.post.reaction_counts.insert("like".to_string(), 3);
 
     let html = render_post_card_html(&post);
 
@@ -122,13 +140,12 @@ fn card_renders_one_span_per_reaction() {
 
 #[test]
 fn card_escapes_markup_in_the_post_content() {
-    let html = render_post_card_html(&post_with(
-        "<script>alert(1)</script>",
-        "Alice",
-        None,
-    ));
+    let html = render_post_card_html(&post_with("<script>alert(1)</script>", "Alice", None));
 
-    assert!(!html.contains("<script>"), "script tag must not survive: {html}");
+    assert!(
+        !html.contains("<script>"),
+        "script tag must not survive: {html}"
+    );
     assert!(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
 }
 
