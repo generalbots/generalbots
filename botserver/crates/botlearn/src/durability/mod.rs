@@ -14,6 +14,9 @@ use uuid::Uuid;
 use crate::content_store::{CourseProgress, LessonProgressView};
 use crate::types::LessonOutline;
 
+pub(crate) mod assessments;
+mod grading;
+pub(crate) mod journey;
 pub mod catalog;
 pub mod completion;
 pub mod progress;
@@ -53,24 +56,26 @@ pub fn configured() -> Result<bool, LearnError> {
     }
     match botcore::shared::utils::pool() {
         Ok(_) => Ok(true),
-        Err((_, message)) => Err(LearnError::Unavailable(message)),
+        Err(_) => Err(LearnError::Unavailable("Learn storage unavailable".into())),
     }
 }
 
 pub fn connection() -> Result<DbConnection, LearnError> {
     let pool = botcore::shared::utils::pool()
-        .map_err(|(_, message)| LearnError::Unavailable(message))?;
-    pool.get().map_err(|error| {
-        LearnError::Unavailable(format!("Database connection error: {error}"))
-    })
+        .map_err(|_| LearnError::Unavailable("Learn storage unavailable".into()))?;
+    pool.get().map_err(|_| LearnError::Unavailable("Learn storage unavailable".into()))
 }
 
-pub fn workspace_from_headers(headers: &HeaderMap) -> Option<Uuid> {
-    botsecurity_core::tenant::branch_from_claims(headers)
+// Learn's organization_id columns store branch IDs. Missing scope only
+// permits global catalog rows, never a raw organization ID or another branch.
+pub fn workspace_from_headers(
+    headers: &HeaderMap,
+    conn: &mut diesel::PgConnection,
+) -> Option<Uuid> {
+    use botsecurity_core::tenant;
+    tenant::branch_from_claims(headers)
+        .or_else(|| tenant::branch_from_request(headers, conn))
         .filter(|branch| !branch.is_nil())
-        .or_else(|| {
-            botsecurity_core::tenant::org_from_claims(headers).filter(|org| !org.is_nil())
-        })
 }
 
 pub fn progress_percent(completed: usize, total: usize) -> f32 {
@@ -162,17 +167,17 @@ pub fn progress_summary_value(
 }
 
 pub fn catalog_json(
+    conn: &mut diesel::PgConnection,
     user_id: Uuid,
     workspace: Option<Uuid>,
 ) -> Result<Vec<Value>, LearnError> {
-    let mut conn = connection()?;
-    let courses = catalog::list_courses(&mut conn, user_id, workspace)?;
+    let courses = catalog::list_courses(conn, user_id, workspace)?;
     let mut result = Vec::with_capacity(courses.len());
     for course in courses {
-        let lessons = catalog::lessons_for_course(&mut conn, course.id)?;
-        let enrollment = progress::enrollment_for(&mut conn, user_id, course.id, &lessons)?;
-        let detail = progress::compute_progress(&mut conn, user_id, course.id, &lessons)?;
-        let enrolled_count = catalog::enrolled_count(&mut conn, course.id)?;
+        let lessons = catalog::lessons_for_course(conn, course.id)?;
+        let enrollment = progress::enrollment_for(conn, user_id, course.id, &lessons)?;
+        let detail = progress::compute_progress(conn, user_id, course.id, &lessons)?;
+        let enrolled_count = catalog::enrolled_count(conn, course.id)?;
         let mut value = serde_json::to_value(&course).map_err(|error| {
             LearnError::Unavailable(format!("Encode course catalog: {error}"))
         })?;
@@ -188,7 +193,9 @@ pub fn catalog_json(
                 json!(format!("{} min", course.duration_minutes)),
             );
             map.insert("progress".into(), json!(detail.percent));
-            map.insert("completed".into(), json!(detail.percent >= 100.0));
+            let completed = detail.percent >= 100.0 && enrollment.is_some()
+                && assessments::passing_score(conn, user_id, course.id)?.is_some();
+            map.insert("completed".into(), json!(completed));
             map.insert("lesson_count".into(), json!(detail.lesson_count));
             map.insert("lessons_completed".into(), json!(detail.lessons_completed));
             map.insert(

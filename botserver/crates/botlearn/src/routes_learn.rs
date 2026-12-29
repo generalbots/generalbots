@@ -15,17 +15,22 @@ use crate::content_store;
 use crate::durability;
 use crate::gamification::GamificationService;
 use crate::models::*;
-use crate::routes_learn_auth::{enroll_target_user, require_user, resolved_user_id};
+use crate::routes_learn_auth::{enroll_target_user, require_user};
 use crate::routes_learn_durable as durable_routes;
 use crate::routes_learn_extra::{
     ai_assist_handler, award_badge_handler, get_achievements_handler,
     get_badge_definitions_handler, get_leaderboard_handler, get_user_xp_handler,
     issue_certificate_handler, verify_certificate_handler,
 };
+use crate::routes_learner;
 use crate::types::*;
 
 pub fn configure_learn_api_routes() -> Router<Arc<GamificationService>> {
     Router::new()
+        .route("/api/learn/courses/:id/quizzes", get(routes_learner::quizzes))
+        .route("/api/learn/quizzes/:id/start", post(routes_learner::start))
+        .route("/api/learn/quizzes/:id/attempts", post(routes_learner::submit))
+        .route("/api/learn/paths", get(routes_learner::paths))
         .route(
             "/api/learn/courses",
             get(list_courses_handler).post(create_course_handler),
@@ -83,7 +88,7 @@ async fn list_courses_handler(
     // #3536 — the catalog carries the caller's enrollment state, the authored
     // outline and the last lesson the learner opened, so Continue resumes that
     // exact lesson and the percentage comes from completed lessons only.
-    let user_id = resolved_user_id(&headers, &user);
+    let user_id = require_user(&headers, &user)?;
     if let Some(courses) = durable_routes::list_courses(&headers, user_id).await? {
         return Ok(Json(courses));
     }
@@ -191,7 +196,7 @@ async fn unenroll_course_handler(
     Path(course_id): Path<Uuid>,
 ) -> Result<StatusCode, (StatusCode, String)> {
     let user_id = require_user(&headers, &user)?;
-    if durable_routes::unenroll(user_id, course_id).await? {
+    if durable_routes::unenroll(&headers, user_id, course_id).await? {
         return Ok(StatusCode::NO_CONTENT);
     }
     content_store::unenroll_user(user_id, course_id);
@@ -206,7 +211,7 @@ async fn list_progress_handler(
     Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let user_id = resolved_user_id(&headers, &user);
+    let user_id = require_user(&headers, &user)?;
     if let Some(summary) = durable_routes::progress_summary(&headers, user_id).await? {
         return Ok(Json(summary));
     }
@@ -227,7 +232,7 @@ async fn list_certifications_handler(
     Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
 ) -> Result<Json<Vec<serde_json::Value>>, (StatusCode, String)> {
-    let user_id = resolved_user_id(&headers, &user);
+    let user_id = require_user(&headers, &user)?;
     if let Some(items) = durable_routes::certifications(&headers, user_id).await? {
         return Ok(Json(items));
     }
@@ -250,7 +255,7 @@ async fn list_content_handler(
     headers: HeaderMap,
 ) -> Result<Json<Vec<serde_json::Value>>, (StatusCode, String)> {
     let user_id = require_user(&headers, &user)?;
-    let workspace = durability::workspace_from_headers(&headers);
+    let workspace = durable_routes::content_workspace(&headers)?;
     Ok(Json(content_items::list_content(workspace, user_id)))
 }
 
@@ -262,7 +267,7 @@ async fn save_content_handler(
     Json(payload): Json<SaveContentRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let user_id = require_user(&headers, &user)?;
-    let workspace = durability::workspace_from_headers(&headers);
+    let workspace = durable_routes::content_workspace(&headers)?;
     Ok(Json(content_items::save_content(
         workspace,
         user_id,
@@ -285,7 +290,10 @@ async fn update_progress_handler(
     let user_id = require_user(&headers, &user)?;
     if let Some(result) = durable_routes::update_progress(
         user_id,
-        enrollment_id,
+        durable_routes::ScopedEnrollment {
+            id: enrollment_id,
+            headers: &headers,
+        },
         payload.lesson_id,
         payload.completed,
     )
@@ -324,40 +332,16 @@ async fn update_progress_handler(
 async fn complete_course_handler(
     Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
-    Path(enrollment_id): Path<Uuid>,
+    Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let user_id = require_user(&headers, &user)?;
-    if let Some(result) =
-        durable_routes::complete_course(user_id, enrollment_id).await?
-    {
-        return Ok(Json(result));
-    }
-    match content_store::enrollment_progress(enrollment_id) {
-        Some((enrollment, _)) if enrollment.user_id == user_id => {}
-        Some(_) => {
-            return Err((
-                StatusCode::FORBIDDEN,
-                "This enrollment belongs to another learner".to_string(),
-            ))
-        }
-        None => {
-            return Err((
-                StatusCode::NOT_FOUND,
-                format!("Enrollment {enrollment_id} not found"),
-            ))
-        }
-    }
-    match content_store::complete(enrollment_id) {
-        Some(Ok((enrollment, certificate))) => Ok(Json(serde_json::json!({
-            "enrollment": enrollment,
-            "certificate": certificate,
-        }))),
-        Some(Err(error)) => Err((StatusCode::BAD_REQUEST, error)),
-        None => Err((
-            StatusCode::NOT_FOUND,
-            format!("Enrollment {enrollment_id} not found"),
-        )),
-    }
+    let enrollment_id = durable_routes::ScopedEnrollment {
+        id,
+        headers: &headers,
+    };
+    durable_routes::complete_course(user_id, enrollment_id).await?
+        .map(Json)
+        .ok_or_else(|| (StatusCode::SERVICE_UNAVAILABLE, "Certificate storage unavailable".into()))
 }
 
 #[cfg(test)]
