@@ -20,10 +20,11 @@ assert.equal((rust.match(/mime: \"image\/png\"/g) || []).length, 3, "all fixture
 assert.match(rust, /object_key\(user_id: Uuid, path: &str\)/, "fixture documents user-scoped keys");
 assert.match(rust, /row_id\(branch_id: Uuid, key: &str\)/, "fixture documents deterministic row ids");
 assert.match(seedSocial, /photos::PHOTO_FIXTURES/);
-assert.match(seedSocial, /drive_files \(id, bot_id, file_path, file_type/,
-  "Photos metadata insert includes required bot_id");
-assert.match(seedSocial, /bind::<SqlUuid, _>\(s\.bot_id\)/,
-  "Photos metadata insert binds the sample bot");
+const photoInsert = seedSocial.split("for photo in crate::photos::PHOTO_FIXTURES")[1].split(".execute(tx)")[0];
+assert.doesNotMatch(photoInsert, /bot_id/, "migration 6.5.25 removed drive_files.bot_id");
+assert.match(photoInsert, /indexed, user_id, scope, branch_id, path/);
+assert.match(photoInsert, /\$4, 'user', \$5, \$2, \$6, \$7/);
+assert.match(photoInsert, /bind::<SqlUuid, _>\(user\)\s*\.bind::<SqlUuid, _>\(branch\)/);
 assert.match(driveSeed, /let bucket = user_bucket\(SAMPLE_USER_ID\)/,
   "fixture uses the canonical user bucket helper");
 assert.match(userScope, /const USER_BUCKET_PREFIX: &str = "user-"/);

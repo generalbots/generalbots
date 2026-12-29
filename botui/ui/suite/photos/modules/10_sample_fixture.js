@@ -21,11 +21,15 @@
     var session = window.__GB_SESSION__;
     if (!session || !session.is_authenticated || String(session.user_id) !== SAMPLE_USER_ID ||
         !window.GBPhotosAlbums || typeof window.GBPhotosAlbums.seedFixture !== "function") return;
-    if (typeof window.GBPhotosAlbums.init === "function") window.GBPhotosAlbums.init();
     var name = window.gbT ? window.gbT("photos-fixture-album", "Sample Highlights") : "Sample Highlights";
     window.GBPhotosAlbums.seedFixture(Object.assign({}, fixture, { name: name }));
   }
 
+  // Register the album store's session listener first so it loads the new
+  // user's albums before the fixture checks membership or writes to storage.
+  if (window.GBPhotosAlbums && typeof window.GBPhotosAlbums.init === "function") {
+    window.GBPhotosAlbums.init();
+  }
   window.GBPhotosSampleFixtureSeed = seed;
   window.addEventListener("gb:session:ready", seed);
   if (window.GBPhotosSession && window.GBPhotosSession.ready) window.GBPhotosSession.ready.then(seed);
