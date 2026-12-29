@@ -291,6 +291,26 @@ async fn send_campaign_email_scoped(
     let body = body_html
         .unwrap_or_else(|| payload.body_text.clone().unwrap_or_default());
     let attempted_at = Utc::now();
+    let recipient_link = match payload.campaign_id {
+        Some(campaign_id) => {
+            let mut link_conn = state
+                .conn
+                .get()
+                .map_err(|e| format!("DB connection failed: {}", e))?;
+            crate::campaign_eml::recipient_link::resolve_campaign_recipient(
+                &mut link_conn,
+                campaign_id,
+                branch_id,
+                payload.recipient_id,
+                &payload.to,
+            )?
+        }
+        None => None,
+    };
+    let (tracking_recipient_id, tracking_contact_id) = match recipient_link {
+        Some(link) => (Some(link.recipient_id), link.contact_id),
+        None => (None, None),
+    };
     let prepared = match payload.campaign_id {
         Some(campaign_id) => {
             let (template_id, template_revision, org_id, campaign_bot_id, retention) = {
@@ -337,8 +357,8 @@ async fn send_campaign_email_scoped(
                 bot_id: Some(campaign_bot_id),
                 campaign_id: Some(campaign_id),
                 run_id: tracking_id.to_string(),
-                recipient_id: payload.recipient_id,
-                contact_id: None,
+                recipient_id: tracking_recipient_id,
+                contact_id: tracking_contact_id,
                 recipient_email: payload.to.clone(),
                 template_id,
                 template_revision,
@@ -367,7 +387,7 @@ async fn send_campaign_email_scoped(
     diesel::insert_into(email_tracking::table)
         .values((
             email_tracking::id.eq(tracking_id),
-            email_tracking::recipient_id.eq(payload.recipient_id),
+            email_tracking::recipient_id.eq(tracking_recipient_id),
             email_tracking::campaign_id.eq(payload.campaign_id),
             email_tracking::open_token.eq(Some(open_token)),
             email_tracking::open_tracking_enabled.eq(true),
@@ -387,7 +407,7 @@ async fn send_campaign_email_scoped(
     ) {
         Ok(msg_id) if !crate::state::is_configured_receipt(&msg_id) => {
             let error = "email transport did not acknowledge delivery".to_string();
-            if let Some(recipient_id) = payload.recipient_id {
+            if let Some(recipient_id) = tracking_recipient_id {
                 if let Err(db_error) = diesel::update(
                     marketing_recipients::table
                         .filter(marketing_recipients::id.eq(recipient_id)),
@@ -402,7 +422,14 @@ async fn send_campaign_email_scoped(
                     log::error!("recipient {recipient_id} failed status not persisted: {db_error}");
                 }
             }
-            persist_attempt_snapshot(&mut conn, prepared.as_ref(), &payload, None, "failed");
+            persist_attempt_snapshot(
+                &mut conn,
+                prepared.as_ref(),
+                &payload,
+                tracking_recipient_id,
+                None,
+                "failed",
+            );
             Ok(EmailSendResult {
                 success: false,
                 message_id: None,
@@ -419,7 +446,7 @@ async fn send_campaign_email_scoped(
                 log::error!("tracking message id not persisted for {tracking_id}: {error}");
             }
 
-            if let Some(recipient_id) = payload.recipient_id {
+            if let Some(recipient_id) = tracking_recipient_id {
                 if let Err(error) = diesel::update(
                     marketing_recipients::table
                         .filter(marketing_recipients::id.eq(recipient_id)),
@@ -437,6 +464,7 @@ async fn send_campaign_email_scoped(
                 &mut conn,
                 prepared.as_ref(),
                 &payload,
+                tracking_recipient_id,
                 Some(msg_id.clone()),
                 "sent",
             );
@@ -449,7 +477,7 @@ async fn send_campaign_email_scoped(
             })
         }
         Err(e) => {
-            if let Some(recipient_id) = payload.recipient_id {
+            if let Some(recipient_id) = tracking_recipient_id {
                 if let Err(error) = diesel::update(
                     marketing_recipients::table
                         .filter(marketing_recipients::id.eq(recipient_id)),
@@ -464,7 +492,14 @@ async fn send_campaign_email_scoped(
                     log::error!("recipient {recipient_id} failed status not persisted: {error}");
                 }
             }
-            persist_attempt_snapshot(&mut conn, prepared.as_ref(), &payload, None, "failed");
+            persist_attempt_snapshot(
+                &mut conn,
+                prepared.as_ref(),
+                &payload,
+                tracking_recipient_id,
+                None,
+                "failed",
+            );
 
             Ok(EmailSendResult {
                 success: false,
@@ -486,6 +521,7 @@ fn persist_attempt_snapshot(
     conn: &mut diesel::PgConnection,
     prepared: Option<&crate::campaign_eml::PreparedOutbound>,
     payload: &EmailCampaignPayload,
+    recipient_id: Option<Uuid>,
     provider_message_id: Option<String>,
     delivery_status: &str,
 ) {
@@ -495,7 +531,7 @@ fn persist_attempt_snapshot(
     if let Err(error) = crate::campaign_eml::store::record_attempt_snapshot(
         conn,
         prepared,
-        payload.recipient_id,
+        recipient_id,
         payload.campaign_id,
         &payload.to,
         provider_message_id,

@@ -25,6 +25,9 @@ const storeRs = read("botserver/crates/botmarketing/src/campaign_eml/store.rs");
 const apiRs = read("botserver/crates/botmarketing/src/campaign_eml/api.rs");
 const mimeRs = read("botserver/crates/botmarketing/src/campaign_eml/mime.rs");
 const assetsRs = read("botserver/crates/botmarketing/src/campaign_eml/assets.rs");
+const assetUrlsRs = read("botserver/crates/botmarketing/src/campaign_eml/asset_urls.rs");
+const recipientLinkRs = read("botserver/crates/botmarketing/src/campaign_eml/recipient_link.rs");
+const contactDeleteRs = read("botserver/crates/botmarketing/src/contact_delete.rs");
 const snapshotRs = read("botserver/crates/botmarketing/src/campaign_eml/snapshot.rs");
 const testsRs = read("botserver/crates/botmarketing/src/campaign_eml/tests.rs");
 
@@ -40,13 +43,32 @@ check(mimeRs.includes("multipart/alternative") && mimeRs.includes("multipart/rel
     && mimeRs.includes("Content-ID") && mimeRs.includes("sanitize_custom_headers"),
     "MIME builder emits open RFC 5322 multipart with inline Content-ID parts");
 check(assetsRs.includes("AssetManifestEntry") && assetsRs.includes("fetch_status")
-    && assetsRs.includes("tracking_endpoint") && assetsRs.includes("skipped_size"),
+    && assetsRs.includes("tracking_endpoint") && assetsRs.includes("skipped_size")
+    && assetUrlsRs.includes("text/css") && assetUrlsRs.includes("font/"),
     "asset manifest records status, hashes, limits and tracking endpoints");
+check(recipientLinkRs.includes("choose_recipient_row")
+    && recipientLinkRs.includes("contact_reference_resolves_to_the_recipient_row_id")
+    && emailRs.includes("resolve_campaign_recipient")
+    && emailRs.includes("email_tracking::recipient_id.eq(tracking_recipient_id)"),
+    "send path resolves contact ids to recipient row ids before tracking/snapshots");
+check(apiRs.includes("select_campaign_level_eml")
+    && apiRs.includes("campaign_level_fallback_prefers_exact_latest_snapshot_bytes")
+    && !apiRs.includes("stored_level == Some(snapshot.eml.as_str())")
+    && apiRs.includes("x-campaign-eml-sha256"),
+    "unfiltered download prefers exact latest snapshot bytes and always sets sha header");
 check(apiRs.includes("/eml/snapshots") && apiRs.includes("message_id") && apiRs.includes("run_id")
     && routesRs.includes("crate::campaign_eml::api::get_campaign_eml")
     && routesRs.includes("list_campaign_eml_snapshots")
-    && routesRs.includes("render_campaign_eml"),
+    && routesRs.includes("render_campaign_eml")
+    && routesRs.includes('/api/xrm/lists/contacts/:contact_id'),
     "lookup routes exist for download, list and render by campaign/recipient/message/run");
+check(contactDeleteRs.includes("contact_archive_legal_hold")
+    && contactDeleteRs.includes("purge_contact_archive")
+    && contactDeleteRs.includes("StatusCode::CONFLICT")
+    && contactDeleteRs.includes("marketing_contacts::table"),
+    "contact delete product API purges archive, respects legal hold and removes contact rows");
+check(testsRs.includes("stylesheet_and_font_assets_archive_and_unsupported_types_are_skipped"),
+    "asset regression covers stylesheet, font, unsupported and size policies");
 check(campaignsRs.includes("archive_blocks_deletion") && campaignsRs.includes("purge_campaign_archive"),
     "campaign deletion respects legal hold and purges archives");
 check(fixtureRs.includes("sample_snapshot") && fixtureRs.includes("response_with_snapshot"),
@@ -155,7 +177,8 @@ for (const locale of locales) {
 // Documentation covers snapshots in Campaigns and Mail.
 check(campaignsDoc.includes("## EML Archive") && campaignsDoc.includes("eml_snapshots")
     && campaignsDoc.includes("/eml/snapshots") && campaignsDoc.includes("legal hold")
-    && campaignsDoc.includes("purge_contact_archive"),
+    && campaignsDoc.includes("purge_contact_archive")
+    && campaignsDoc.includes("/api/xrm/lists/contacts/:contact_id"),
     "Campaigns docs describe snapshots, manifest, lookup and retention");
 check(mailDoc.includes("Campaign email snapshots") && mailDoc.includes("campaigns.md#eml-archive"),
     "Mail docs link to campaign EML snapshots");

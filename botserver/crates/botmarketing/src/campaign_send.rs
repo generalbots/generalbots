@@ -150,9 +150,9 @@ pub async fn send_campaign(
     } else {
         crate::segment::suppressed_xrm_emails(&mut conn, campaign.branch_id).map_err(db_error)?
     };
-    // #3074 — `email_tracking.recipient_id` is an FK to marketing_contacts,
-    // not to xrm_contacts. Keep the recipient row id separate from the XRM
-    // contact id so tracking inserts cannot violate that constraint.
+    // #4659 — send paths may pass a contact id while `email_tracking`
+    // expects the campaign `marketing_recipients` row id. `send_campaign_email`
+    // resolves the reference before inserting tracking or snapshot rows.
     let contacts: Vec<(Uuid, String, String)> = if category_campaign {
         let audience = resolve(&mut conn, &campaign)?;
         if req.list_id.is_some() || req.contact_ids.is_some() || req.template_id.is_some()

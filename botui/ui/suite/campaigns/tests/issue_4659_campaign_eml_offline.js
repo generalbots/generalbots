@@ -43,9 +43,34 @@ check(routes.includes('/api/xrm/campaigns/:id/eml/render'), "render route regist
 check(routes.includes("crate::campaign_eml::api::get_campaign_eml"), "download handler wired");
 
 const email = read("botserver/crates/botmarketing/src/email.rs");
+const recipientLink = read("botserver/crates/botmarketing/src/campaign_eml/recipient_link.rs");
+check(email.includes("resolve_campaign_recipient") && email.includes("tracking_recipient_id")
+  && email.includes("email_tracking::recipient_id.eq(tracking_recipient_id)")
+  && recipientLink.includes("choose_recipient_row")
+  && recipientLink.includes("contact_reference_resolves_to_the_recipient_row_id"),
+  "send path resolves contact ids to campaign recipient rows before tracking/snapshots");
 check(email.includes("prepare_campaign_email") && email.includes("persist_attempt_snapshot"),
   "send path archives each campaign attempt");
 check(email.includes("has_header_break"), "header injection guard remains on send path");
+
+const emlApi = read("botserver/crates/botmarketing/src/campaign_eml/api.rs");
+check(emlApi.includes("select_campaign_level_eml")
+  && emlApi.includes("x-campaign-eml-sha256")
+  && emlApi.includes("campaign_level_fallback_prefers_exact_latest_snapshot_bytes")
+  && !emlApi.includes("stored_level == Some(snapshot.eml.as_str())"),
+  "campaign-level EML fallback returns exact latest snapshot bytes with sha header");
+const contactDelete = read("botserver/crates/botmarketing/src/contact_delete.rs");
+check(routes.includes('/api/xrm/lists/contacts/:contact_id')
+  && contactDelete.includes("contact_archive_legal_hold")
+  && contactDelete.includes("purge_contact_archive")
+  && contactDelete.includes("StatusCode::CONFLICT")
+  && contactDelete.includes("marketing_contacts::table"),
+  "contact deletion product API purges non-held archive and deletes contact rows");
+const assetUrls = read("botserver/crates/botmarketing/src/campaign_eml/asset_urls.rs");
+check(assetUrls.includes("text/css") && assetUrls.includes("font/")
+  && read("botserver/crates/botmarketing/src/campaign_eml/tests.rs")
+    .includes("stylesheet_and_font_assets_archive_and_unsupported_types_are_skipped"),
+  "tracking, stylesheet, font and oversize asset policies are implemented and tested");
 
 const campaigns = read("botserver/crates/botmarketing/src/campaigns.rs");
 check(campaigns.includes("purge_campaign_archive") && campaigns.includes("archive_blocks_deletion"),

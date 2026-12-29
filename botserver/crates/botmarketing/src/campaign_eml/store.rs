@@ -163,7 +163,7 @@ pub fn find_snapshot(
         .next_back())
 }
 
-fn recipient_rows(
+pub(crate) fn recipient_rows(
     conn: &mut PgConnection,
     campaign_id: Uuid,
 ) -> Result<Vec<(Uuid, Option<Uuid>, Option<Value>, Option<String>)>, String> {
@@ -265,146 +265,10 @@ pub fn record_attempt_snapshot(
     save_snapshot(conn, &snapshot, recipient_ref, Some(campaign_id), email).map(|_| ())
 }
 
-fn strip_snapshots(conn: &mut PgConnection, recipient_id: Uuid, existing: Option<Value>) -> Result<bool, String> {
-    let Some(mut object) = existing.and_then(|value| match value {
-        Value::Object(map) => Some(map),
-        _ => None,
-    }) else {
-        return Ok(false);
-    };
-    if object.remove("eml_snapshots").is_none() {
-        return Ok(false);
-    }
-    let next = if object.is_empty() {
-        None
-    } else {
-        Some(Value::Object(object))
-    };
-    diesel::update(
-        marketing_recipients::table.filter(marketing_recipients::id.eq(recipient_id)),
-    )
-    .set(marketing_recipients::response.eq(next))
-    .execute(conn)
-    .map_err(|error| format!("snapshot purge failed: {error}"))?;
-    Ok(true)
-}
-
-/// Deletes archived EML and manifests for a campaign. Campaign deletion calls
-/// this before removing the row; legal-hold checks happen before the call.
-pub fn purge_campaign_archive(
-    conn: &mut PgConnection,
-    campaign_id: Uuid,
-) -> Result<usize, String> {
-    let rows = recipient_rows(conn, campaign_id)?;
-    let mut removed = 0usize;
-    for (recipient_id, _, response, _) in rows {
-        if strip_snapshots(conn, recipient_id, response)? {
-            removed += 1;
-        }
-    }
-    diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(campaign_id)))
-        .set(marketing_campaigns::email_eml.eq(None::<String>))
-        .execute(conn)
-        .map_err(|error| format!("campaign archive clear failed: {error}"))?;
-    Ok(removed)
-}
-
-/// Deletes archived EML for one contact/recipient (contact deletion hook).
-pub fn purge_contact_archive(
-    conn: &mut PgConnection,
-    contact_id: Uuid,
-    email: Option<&str>,
-) -> Result<usize, String> {
-    let rows: Vec<(Uuid, Option<Value>)> = marketing_recipients::table
-        .filter(marketing_recipients::contact_id.eq(contact_id))
-        .select((marketing_recipients::id, marketing_recipients::response))
-        .load(conn)
-        .map_err(|error| format!("contact archive query failed: {error}"))?;
-    let mut removed = 0usize;
-    for (recipient_id, response) in rows {
-        if strip_snapshots(conn, recipient_id, response)? {
-            removed += 1;
-        }
-    }
-    if let Some(email) = email.map(str::trim).filter(|value| !value.is_empty()) {
-        let email_rows: Vec<(Uuid, Option<Value>)> = marketing_recipients::table
-            .filter(marketing_recipients::email.eq(email))
-            .select((marketing_recipients::id, marketing_recipients::response))
-            .load(conn)
-            .map_err(|error| format!("contact email archive query failed: {error}"))?;
-        for (recipient_id, response) in email_rows {
-            if strip_snapshots(conn, recipient_id, response)? {
-                removed += 1;
-            }
-        }
-    }
-    Ok(removed)
-}
-
-/// Removes snapshots whose configured retention expired, keeping legal holds.
-pub fn purge_expired_snapshots(
-    conn: &mut PgConnection,
-    campaign_id: Uuid,
-    now: DateTime<Utc>,
-) -> Result<usize, String> {
-    let rows = recipient_rows(conn, campaign_id)?;
-    let mut removed = 0usize;
-    for (recipient_id, _, response, _) in rows {
-        let Some(mut object) = response.and_then(|value| match value {
-            Value::Object(map) => Some(map),
-            _ => None,
-        }) else {
-            continue;
-        };
-        let Some(list) = object
-            .get("eml_snapshots")
-            .and_then(Value::as_array)
-            .cloned()
-        else {
-            continue;
-        };
-        let original_len = list.len();
-        let retained: Vec<Value> = list
-            .into_iter()
-            .filter(|entry| {
-                serde_json::from_value::<CampaignEmailSnapshot>(entry.clone())
-                    .map(|snapshot| !snapshot.retention.is_expired(now))
-                    .unwrap_or(true)
-            })
-            .collect();
-        if retained.len() == original_len {
-            continue;
-        }
-        removed += original_len.saturating_sub(retained.len());
-        if retained.is_empty() {
-            object.remove("eml_snapshots");
-        } else {
-            object.insert("eml_snapshots".to_string(), Value::Array(retained));
-        }
-        let next = if object.is_empty() {
-            None
-        } else {
-            Some(Value::Object(object))
-        };
-        diesel::update(
-            marketing_recipients::table.filter(marketing_recipients::id.eq(recipient_id)),
-        )
-        .set(marketing_recipients::response.eq(next))
-        .execute(conn)
-        .map_err(|error| format!("expired snapshot purge failed: {error}"))?;
-    }
-    if removed > 0 {
-        let remaining = load_campaign_snapshots(conn, campaign_id)?;
-        let latest = remaining
-            .last()
-            .map(|snapshot| snapshot.eml.clone());
-        diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(campaign_id)))
-            .set(marketing_campaigns::email_eml.eq(latest))
-            .execute(conn)
-            .map_err(|error| format!("expired campaign archive sync failed: {error}"))?;
-    }
-    Ok(removed)
-}
+pub use crate::campaign_eml::purge::{
+    contact_archive_legal_hold, purge_campaign_archive, purge_contact_archive,
+    purge_expired_snapshots,
+};
 
 /// Used by fixture/tests to build a response object from a snapshot without a
 /// database connection.

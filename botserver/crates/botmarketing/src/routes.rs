@@ -321,6 +321,7 @@ pub fn configure_marketing_routes() -> Router<Arc<AppState>> {
         // #3479 — audience membership editing. Membership rows are separate
         // from contacts: removing somebody from a list never deletes them.
         .route("/api/xrm/lists/contacts/search", get(crate::list_members::search_contacts))
+        .route("/api/xrm/lists/contacts/:contact_id", delete(crate::contact_delete::delete_contact))
         .route("/api/xrm/lists/:id/members", get(crate::list_members::list_members).post(crate::list_members::add_member))
         .route("/api/xrm/lists/:id/members/:contact_id", delete(crate::list_members::remove_member))
 
