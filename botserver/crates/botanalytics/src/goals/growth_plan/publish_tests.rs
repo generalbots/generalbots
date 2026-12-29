@@ -208,6 +208,18 @@ fn publish_source_contract_orders_scope_before_approval_and_uses_new_consent() {
 }
 
 #[test]
+fn project_replay_reports_reuse_for_the_same_stable_id() {
+    use super::publish::project_merge_result;
+    let id = Uuid::new_v4();
+    let mut outcome = botproject::PublishedMergeOutcome::default();
+    outcome.inserted_projects.push(id);
+    outcome.changed = true;
+    assert_eq!(project_merge_result(id, &outcome), (id, false));
+    let replay = botproject::PublishedMergeOutcome::default();
+    assert_eq!(project_merge_result(id, &replay), (id, true));
+}
+
+#[test]
 fn missing_project_source_stays_failed_for_a_safe_retry() {
     let publish = include_str!("publish.rs");
     let start = publish.find("fn apply_project_item(").unwrap_or(0);
@@ -219,4 +231,42 @@ fn missing_project_source_stays_failed_for_a_safe_retry() {
         !project_apply.contains("return Ok((item.stable_id, false));"),
         "a project without its source initiative must not be reported as created"
     );
+}
+
+#[test]
+fn failures_distinguish_unavailable_parents_from_snapshot_errors() {
+    use super::publish::publication_failure;
+    assert_eq!(
+        publication_failure("tasks", &GoalsError::NotFound("project_not_created:private".into())),
+        "project_not_created"
+    );
+    assert_eq!(
+        publication_failure("project", &GoalsError::Database(
+            "project storage failed: project snapshot parse failed: private".into()
+        )),
+        "project_snapshot_invalid"
+    );
+    assert_eq!(
+        publication_failure("tasks", &GoalsError::Database("private".into())),
+        "task_or_link_failed"
+    );
+}
+
+#[test]
+fn skipped_work_is_never_full_coverage() {
+    let skipped = PublishedItem {
+        item_key: "project:excluded".into(),
+        app: "project".into(),
+        stable_id: Uuid::new_v4(),
+        title: "Excluded".into(),
+        status: "skipped".into(),
+        created_id: None,
+        error: None,
+        attempts: 0,
+        owner_id: None,
+        linked_keys: Vec::new(),
+        pre_existing: false,
+        skipped: true,
+    };
+    assert_eq!(publication_status(&[skipped], &reconciliation(false, false)), "partial");
 }

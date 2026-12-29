@@ -121,6 +121,7 @@ assert.strictEqual(G.errorMessage({ status: 409, code: "growth_plan_conflict", r
       ({ publication: { status: "incomplete", items: baseDraft.publication.items, notifications_sent: 0, resumable_action: "POST /publish resume=true" }, duplicate_notifications: 0 }) });
   };
   G.renderDraft = function () {};
+  const reloadDraft = G.reloadDraft;
   G.reloadDraft = async function () {};
   G.status = function () {};
   G.currentDraft = JSON.parse(JSON.stringify(baseDraft));
@@ -172,7 +173,12 @@ assert.strictEqual(G.errorMessage({ status: 409, code: "growth_plan_conflict", r
   assert.strictEqual(calls.length, 2);
   assert.strictEqual(calls[1].body.resume, true, "retry resumes the same idempotent publication");
   assert.strictEqual(calls[1].body.expected_revision, 4);
-  assert.strictEqual(calls[1].body.consent, true);
+  assert.strictEqual(calls[1].body.consent, false);
+  for (const key of ["notification_send_consent", "notification_preview", "notification_recipients",
+    "autotask_consent", "outreach_consent"]) {
+    assert.ok(!(key in calls[1].body), key + " must not be replayed");
+    assert.ok(!(key in G.lastPublishPayload), key + " must not be cached");
+  }
   assert.deepStrictEqual(calls[1].body.subset_keys, ["init:1"]);
 
   calls.length = 0;
@@ -191,6 +197,23 @@ assert.strictEqual(G.errorMessage({ status: 409, code: "growth_plan_conflict", r
   assert.strictEqual(calls.length, 1, "double click sends only one publish request");
   release();
   await Promise.all([first, second]);
+
+  const pending = G.reviewPublish({ retry: true });
+  const other = { draft_id: "other", revision: 4 };
+  G.currentDraft = other;
+  G.activeTab = "overview";
+  release();
+  await pending;
+  assert.strictEqual(other.publication, undefined, "late reply must stay on the original draft");
+  assert.strictEqual(G.activeTab, "overview");
+  assert.strictEqual(G.reviewBusy, false);
+
+  const refresh = reloadDraft();
+  const newer = { draft_id: "other", revision: 5 };
+  G.currentDraft = newer;
+  release();
+  await refresh;
+  assert.strictEqual(G.currentDraft, newer, "late refresh must not replace a newer revision");
 
   calls.length = 0;
   mode = "ok";

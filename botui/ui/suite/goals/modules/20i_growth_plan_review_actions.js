@@ -272,13 +272,17 @@
 
   G.reloadDraft = async function () {
     if (!G.currentDraft || !G.currentDraft.draft_id) return;
+    const original = G.currentDraft;
+    const revision = original.revision;
     try {
       const response = await fetch(
         "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id),
         { headers: G.headers(), credentials: "same-origin" }
       );
       if (response.ok) {
-        G.currentDraft = await response.json();
+        const fresh = await response.json();
+        if (G.currentDraft !== original || original.revision !== revision) return;
+        G.currentDraft = fresh;
         G.renderDraft(G.currentDraft);
       }
     } catch (error) { /* keep current view */ }
@@ -313,16 +317,18 @@
     if (G.reviewBusy || !G.currentDraft || !G.currentDraft.draft_id) return;
     const draftId = G.currentDraft.draft_id;
     const currentRevision = G.currentDraft.revision;
+    const stillCurrent = () => G.currentDraft && G.currentDraft.draft_id === draftId &&
+      G.currentDraft.revision === currentRevision;
     const cached = G.lastPublishPayload && G.lastPublishDraftId === draftId &&
       G.lastPublishPayload.expected_revision === currentRevision ? G.lastPublishPayload : null;
     let payload;
-    if (opts.retry && cached) {
-      payload = Object.assign({}, cached, { resume: true });
-    } else if (opts.resume) {
+    if (opts.retry || opts.resume) {
+      // Recover an existing publication only. Never replay a send, automation
+      // or the original permission to start a publication after a lost reply.
       payload = {
         expected_revision: currentRevision,
         consent: false,
-        approver_id: G.currentDraft.approval && G.currentDraft.approval.approver_id,
+        subset_keys: cached ? cached.subset_keys : undefined,
         resume: true,
       };
     } else {
@@ -332,7 +338,7 @@
         return;
       }
       const approval = G.currentDraft.approval;
-      if (!approval || approval.valid === false ||
+      if (!approval || approval.valid !== true ||
         approval.bound_revision !== currentRevision) {
         setReviewStatus(t("goals-plan-approval-required",
           "Approve the current revision before publishing."));
@@ -359,7 +365,6 @@
         outreach_consent: checked("review-outreach-consent"),
         revalidate: G.collectReviewRevalidation(),
       };
-      if (opts.retry) payload.resume = true;
     }
     G.reviewBusy = true;
     const buttons = Array.from(document.querySelectorAll(
@@ -369,7 +374,9 @@
       if (button.getAttribute("data-review-publish") != null) button.setAttribute("aria-busy", "true");
     });
     setReviewStatus(t("goals-plan-publishing", "Publishing… do not click again."));
-    G.lastPublishPayload = Object.assign({}, payload);
+    G.lastPublishPayload = {
+      expected_revision: currentRevision, subset_keys: payload.subset_keys,
+    };
     G.lastPublishDraftId = draftId;
     try {
       const response = await fetch(
@@ -383,15 +390,18 @@
       );
       if (!response.ok) {
         const refusal = await G.readError(response);
+        if (!stillCurrent()) return;
         setReviewStatus(G.errorMessage(refusal) + (refusal.code ? " (" + refusal.code + ")" : ""));
         if (refusal.code === "growth_plan_conflict") await G.reloadDraft();
         return;
       }
       const result = await response.json();
+      if (!stillCurrent()) return;
       const publication = result && result.publication ? result.publication : null;
       if (publication) G.currentDraft.publication = publication;
       if (!publication || publication.status !== "incomplete") clearRetry();
       await G.reloadDraft();
+      if (!stillCurrent()) return;
       G.activeTab = "review";
       G.renderDraft(G.currentDraft);
       const failed = (publication && Array.isArray(publication.items) ? publication.items : [])
@@ -417,6 +427,7 @@
       const status = byId("growth-plan-status");
       if (status) status.textContent = message;
     } catch (error) {
+      if (!stillCurrent()) return;
       setReviewStatus(t("goals-plan-publish-unknown",
         "Publish response was lost. Do not assume success; retry uses the same idempotent request."));
     } finally {

@@ -19,3 +19,11 @@ Enter the amount and currency, then expand **Manual baseline**. Choose net invoi
 Check both date ranges, the branch filter and the treatment of returns, cancellations and taxes. A missing filter does not establish a branch-specific total. A BRL 10 million base with 30% growth gives a BRL 13 million target. The department split covers the BRL 3 million increase. An actual BRL 11.5 million over the same full period means 15% growth and 50% of that increase achieved.
 
 Company editors can confirm a manual source on the draft and choose **Save changes**. Refresh the verification time and review the resulting allocation and approval before publication. A partial-period comparison keeps the annual forecast separate.
+
+## Review and recover a growth plan
+
+Open **Review** to check the calculation, department owners, missing capacity, costs and proposed changes in each app. Recompute the split after selecting a subset. Review its uncovered amount and dependent work before approving the new revision. Approval applies to that revision and its displayed changes.
+
+Previewing a notification sends nothing. Publication, notification delivery, outreach and executable automations have separate controls. If the publication response is lost, use **Retry publish** to check for the existing publication. Retry cannot start a new publication. If no publication was recorded, reload and review the current revision before explicitly authorizing it.
+
+If you switch drafts while publishing, reopen the original draft to check its result. An incomplete publication lists failed items. Check a failed parent project before its dependent tasks. **Resume missing work** keeps successful records and their IDs. If a retry finds the project already saved under the same ID, it reports the project as reused and preserves later edits. Partial publication indicates limited coverage even when the selected items succeeded.
