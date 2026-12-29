@@ -66,7 +66,7 @@
             ctx.onVisited(page.url || "", page.title || "");
         }
 
-        function navigateSameOrigin(url, page) {
+        function navigateSameOrigin(url, page, preview) {
             var index = state.pages.indexOf(page);
             var host = pageEl(index);
             var iframe = core.ensureIframe(host);
@@ -88,7 +88,23 @@
             }
             iframe.onload = function () {
                 if (page.loadToken !== token) return;
-                iframe.onload = null;
+                // The preview document navigates inside the same iframe. Keep
+                // observing this project until a new navigation cancels it.
+                if (!preview) iframe.onload = null;
+                if (preview && !page.loading) {
+                    var frameUrl = currentFrameUrl(page);
+                    if (!frameUrl || frameUrl === page.url) return;
+                    var next = new URL(frameUrl);
+                    var initial = new URL(url);
+                    if (next.pathname !== initial.pathname || next.searchParams.has("token") ||
+                        next.searchParams.get("port") !== initial.searchParams.get("port")) return;
+                    recordVisit(page, frameUrl);
+                    page.url = frameUrl;
+                    if (page === activePage()) {
+                        if (urlInput) urlInput.value = frameUrl;
+                        syncHistory();
+                    }
+                }
                 iframe.onerror = null;
                 if (page.timer) { clearTimeout(page.timer); page.timer = null; }
                 try {
@@ -152,7 +168,7 @@
                 var isWorkspace = sameOrigin && /^\/api\/vibe\/projects\/[^\/]+\/serve\//.test(target.pathname);
                 var isPreview = sameOrigin && /^\/api\/vibe\/projects\/[^\/]+\/vm-preview/.test(target.pathname);
                 if (isSuite || isWorkspace || isPreview) {
-                    navigateSameOrigin(target.href, page);
+                    navigateSameOrigin(target.href, page, isPreview);
                     return;
                 }
                 await fetchViaProxy(url, page);

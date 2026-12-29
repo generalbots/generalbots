@@ -9,3 +9,7 @@ The default clone deadline is 1,800 seconds. To reduce the initial transfer when
 ## When deletion is pending
 
 Vibe retains the project when it cannot confirm VM removal. The message identifies the failed step. Retry after the provider recovers. If the ownership check fails, ask the operator to verify the provider’s VM identifier against the cleanup record. A matching display name alone is insufficient, including for older VMs without an ownership marker.
+
+## Navigating a VM preview
+
+After a development run opens in Browser, follow a link inside the preview. The address bar and tab history follow pages on the same project and port. **Back** returns to the previous page. **Refresh** reloads the current page with its query intact.
