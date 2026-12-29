@@ -36,6 +36,7 @@ pub(crate) struct ParsedChart {
     pub(crate) has_style: bool,
     pub(crate) bar_dir: Option<String>,
     pub(crate) grouping: Option<String>,
+    pub(crate) bar_grouping: Option<String>,
     pub(crate) data_labels_show: bool,
     pub(crate) x_title: Option<String>,
     pub(crate) y_title: Option<String>,
@@ -62,6 +63,7 @@ impl ParsedChart {
             has_style: false,
             bar_dir: None,
             grouping: None,
+            bar_grouping: None,
             data_labels_show: false,
             x_title: None,
             y_title: None,
@@ -94,6 +96,14 @@ fn remember_series_style(chart: &mut ParsedChart, stack: &[Vec<u8>], event: &Byt
     }
 }
 
+fn is_bar_plot_name(name: &[u8]) -> bool {
+    matches!(name, b"barChart" | b"bar3DChart" | b"colChart" | b"col3DChart")
+}
+
+fn is_bar_group_kind(kind: &str) -> bool {
+    matches!(kind, "barChart" | "bar3DChart" | "colChart" | "col3DChart")
+}
+
 pub(super) fn apply_attributes(
     chart: &mut ParsedChart,
     stack: &[Vec<u8>],
@@ -104,10 +114,24 @@ pub(super) fn apply_attributes(
     current_ax_id: &mut Option<u32>,
     plot_ax_ids: &mut Vec<u32>,
 ) {
+    let in_bar_plot = stack.iter().any(|item| is_bar_plot_name(item));
     match name {
         b"legendPos" => chart.legend_pos = tag_attr(event, b"val"),
-        b"barDir" => chart.bar_dir = tag_attr(event, b"val"),
-        b"grouping" => chart.grouping = tag_attr(event, b"val"),
+        b"barDir" if in_bar_plot => {
+            if chart.bar_dir.is_none() {
+                chart.bar_dir = tag_attr(event, b"val");
+            }
+        }
+        b"grouping" if in_bar_plot => {
+            if chart.bar_grouping.is_none() {
+                chart.bar_grouping = tag_attr(event, b"val");
+            }
+        }
+        b"grouping" => {
+            if chart.grouping.is_none() {
+                chart.grouping = tag_attr(event, b"val");
+            }
+        }
         b"showVal" => {
             if tag_attr(event, b"val").as_deref() == Some("1") {
                 chart.data_labels_show = true;
@@ -202,13 +226,15 @@ pub(super) fn finalize(chart: &mut ParsedChart, title_text: String, unit_text: S
             }
         }
     }
-    let bar_family = matches!(
-        chart.raw_type.as_str(),
-        "barChart" | "bar3DChart" | "colChart" | "col3DChart"
-    );
-    if chart.groups.len() > 1 && !bar_family {
-        chart.chart_type = "combo".to_string();
-    } else if bar_family {
+    if let Some(group) = chart.groups.iter().find(|group| is_bar_group_kind(&group.kind)) {
+        if !is_bar_group_kind(&chart.raw_type) {
+            chart.raw_type = group.kind.clone();
+        }
+        chart.grouping = chart.bar_grouping.clone();
+    }
+    let bar_family = is_bar_group_kind(&chart.raw_type);
+    if bar_family {
+        chart.chart_type = "bar".to_string();
         let dir = chart.bar_dir.as_deref().unwrap_or("col");
         let stacked = matches!(
             chart.grouping.as_deref(),
@@ -221,5 +247,7 @@ pub(super) fn finalize(chart: &mut ParsedChart, title_text: String, unit_text: S
         {
             chart.chart_type = if dir == "bar" { "clustered-bar" } else { "clustered-column" }.to_string();
         }
+    } else if chart.groups.len() > 1 {
+        chart.chart_type = "combo".to_string();
     }
 }

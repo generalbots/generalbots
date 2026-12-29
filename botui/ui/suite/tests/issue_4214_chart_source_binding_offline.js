@@ -17,6 +17,7 @@ const SUITE = path.resolve(__dirname, "..");
 const MODULES = path.join(SUITE, "sheet", "js", "modules-sheet-advanced");
 const DATA = path.join(MODULES, "31_charting_data.js");
 const PICKER = path.join(MODULES, "37_charting_picker.js");
+const RENDER = path.join(MODULES, "36_charting_render.js");
 
 let passed = 0;
 const failures = [];
@@ -376,6 +377,57 @@ function flush() {
     createCall.body.series_config[0].values.replace(/\$/g, "") === "'Other Sheet'!B2:B3",
     "new chart series config carries the source sheet and excludes headers");
   check(!!createDialog && createDialog.isConnected === false, "successful create closes the picker");
+
+  // Re-imported combo chart projects its advanced family and keeps both series.
+  const comboChart = {
+    id: "chart-combo-4214",
+    chart_type: "clustered-column",
+    title: "WB Combo 4214",
+    data_range: "Sheet1!$B$2:$C$3",
+    label_range: "Sheet1!$A$2:$A$3",
+    datasets: [{ label: "Sales", data: [-40, 80], color: "#2563eb" },
+      { label: "Cost", data: [5, 12], color: "#112233" }],
+    labels: ["Jan", "Feb"],
+    options: {
+      stacked: false,
+      seriesConfig: [
+        { label: "Sales", values: "Sheet1!$B$2:$B$3", color: "#2563eb",
+          type: "auto", axis: "primary", format: "" },
+        { label: "Cost", values: "Sheet1!$C$2:$C$3", color: "#112233",
+          type: "line", axis: "secondary", format: "0.0" },
+      ],
+    },
+    definition: {
+      raw_type: "barChart",
+      chart_type: "clustered-column",
+      series: [
+        { name: "Sales", name_ref: "Sheet1!$B$1", categories_ref: "Sheet1!$A$2:$A$3",
+          values_ref: "Sheet1!$B$2:$B$3", values: [-40, 80] },
+        { name: "Cost", name_ref: "Sheet1!$C$1", categories_ref: "Sheet1!$A$2:$A$3",
+          values_ref: "Sheet1!$C$2:$C$3", values: [5, 12] },
+      ],
+    },
+  };
+  Picker.open(comboChart, doc.body);
+  const comboDialog = doc.querySelector(".ss-charting-dialog");
+  check(!!comboDialog, "advanced picker opens for re-imported combo chart");
+  const checkedType = doc.querySelectorAll(".ss-charting-type-btn").find(function (el) {
+    return el.getAttribute("aria-checked") === "true";
+  });
+  check(!!checkedType && checkedType.dataset.type === "clustered-column",
+    "re-imported combo keeps clustered-column selection");
+  const comboRows = doc.querySelectorAll(".ss-charting-series-row");
+  check(comboRows.length === 2 &&
+    comboRows[0].querySelector(".ss-charting-series-type").value === "auto" &&
+    comboRows[1].querySelector(".ss-charting-series-type").value === "line" &&
+    comboRows[1].querySelector(".ss-charting-series-axis").value === "secondary" &&
+    comboRows[1].querySelector(".ss-charting-series-format").value === "0.0",
+    "re-imported combo keeps bar+line series types, secondary axis and format");
+  if (comboDialog && comboDialog.isConnected) comboDialog.remove();
+  const render = fs.readFileSync(RENDER, "utf8");
+  check(render.indexOf("function isAdvanced(type)") !== -1 &&
+    render.indexOf("if (isAdvanced(chart.chart_type)) makeLayer(chart") !== -1,
+    "re-imported advanced chart types render through the advanced layer");
 
   if (failures.length) {
     console.error("#4214 chart source binding checks failed: " + failures.length + " (passed " + passed + ")");

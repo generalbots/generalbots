@@ -192,6 +192,11 @@ fn regenerated_export_preserves_advanced_chart_options_and_formula_cache() {
     assert_eq!(charts.len(), 1, "no duplicate chart layers/parts");
     let chart = &charts[0];
     assert_eq!(chart.chart_type, "clustered-column");
+    assert!(!chart.options.stacked, "combo bar grouping stays clustered");
+    let definition = chart.definition.as_ref().expect("chart definition re-imported");
+    assert_eq!(definition.raw_type, "barChart");
+    assert_eq!(definition.chart_type, "clustered-column");
+    assert_eq!(definition.series.len(), 2);
     assert_eq!(
         chart.options.extra.get("dataLabels").and_then(|v| v.as_bool()),
         Some(true)
