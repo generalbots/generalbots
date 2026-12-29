@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
-use crate::request::key_is_secretish;
+use crate::request::secret_configuration_entry;
 
 pub const VAULT_REF_PREFIX: &str = "vault_item:";
 pub const VAULT_ITEM_ID_KEY: &str = "vault_item_id";
@@ -74,7 +74,7 @@ fn scrub_secret_ish(value: &Value) -> Value {
         Value::Object(map) => {
             let mut clean = Map::new();
             for (key, item) in map {
-                if key_is_secretish(key) {
+                if secret_configuration_entry(key, item) {
                     continue;
                 }
                 clean.insert(key.clone(), scrub_secret_ish(item));
@@ -124,7 +124,7 @@ pub fn contains_secret_material(configuration: &Value) -> bool {
     match configuration {
         Value::Object(map) => map
             .iter()
-            .any(|(key, value)| key_is_secretish(key) || contains_secret_material(value)),
+            .any(|(key, value)| secret_configuration_entry(key, value) || contains_secret_material(value)),
         Value::Array(items) => items.iter().any(contains_secret_material),
         _ => false,
     }

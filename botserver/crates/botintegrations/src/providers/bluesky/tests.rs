@@ -165,10 +165,10 @@ fn parse_body(request: &AtpRequest) -> Value {
 #[test]
 fn session_failures_and_invalid_handles_do_not_leak_secrets() {
     let bad = BlueskyCredentials::from_parts("bad handle", "super-secret-password")
-        .expect_err("spaces in handle rejected");
+        .err().expect("spaces in handle rejected");
     assert!(!bad.contains("super-secret-password"));
     let no_domain = BlueskyCredentials::from_parts("notahandle", "secret")
-        .expect_err("bare word handle rejected");
+        .err().expect("bare word handle rejected");
     assert!(no_domain.contains("handle"));
     let rejected = FakeTransport::new(vec![status_response(401, json!({"error": "AuthFactorTokenRequired"}))]);
     let client = BlueskyClient::new(rejected);

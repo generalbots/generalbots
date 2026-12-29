@@ -78,12 +78,18 @@ fn required_text(
     Ok(trimmed.to_string())
 }
 
+/// Only these fixed Discord mode labels are safe in connection metadata.
+pub(crate) fn secret_configuration_entry(key: &str, value: &Value) -> bool {
+    key_is_secretish(key)
+        && !(key == "auth_mode" && matches!(value.as_str(), Some("webhook" | "bot")))
+}
+
 fn redact_secret_values(value: &Value) -> Value {
     match value {
         Value::Object(map) => {
             let mut cleaned = serde_json::Map::new();
             for (key, item) in map {
-                if key_is_secretish(key) {
+                if secret_configuration_entry(key, item) {
                     continue;
                 }
                 cleaned.insert(key.clone(), redact_secret_values(item));

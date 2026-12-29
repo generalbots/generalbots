@@ -29,7 +29,7 @@ fn subreddit_discovery_is_deterministic_and_validation_checks_access() -> Result
         json_response(fixture("me.json")),
         json_response(fixture("subreddit_about.json")),
         json_response(fixture("me.json")),
-        json_response(json!({
+        json_response(Ok(json!({
             "kind": "t5",
             "data": {
                 "name": "t5_rust",
@@ -37,7 +37,7 @@ fn subreddit_discovery_is_deterministic_and_validation_checks_access() -> Result
                 "title": "The Rust Programming Language",
                 "user_is_banned": true
             }
-        })),
+        }))),
     ]);
     let client = RedditClient::new(transport.clone());
     let runtime = tokio::runtime::Builder::new_current_thread().build()?;

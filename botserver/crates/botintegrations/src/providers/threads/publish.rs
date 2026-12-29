@@ -284,7 +284,7 @@ pub async fn publish_threads_request(
         MediaKind::Video => {
             let url = required_asset_url(request, "video")?;
             validate_video_asset(provider, request).await?;
-            ("VIDEO", Some(url), None)
+            ("VIDEO", None, Some(url))
         }
         MediaKind::Text | MediaKind::Link => ("TEXT", None, None),
     };

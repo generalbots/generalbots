@@ -37,16 +37,16 @@
   "responses": [
     {
       "status": 202,
-      "body": { "id": "media-fixture-1" }
+      "body": { "id": "mediafixture1" }
     },
     {
       "status": 206,
-      "body": { "id": "media-fixture-1", "url": null }
+      "body": { "id": "mediafixture1", "url": null }
     },
     {
       "status": 200,
       "body": {
-        "id": "media-fixture-1",
+        "id": "mediafixture1",
         "url": "https://mastodon.example/media/fixture-1.png"
       }
     },
@@ -62,6 +62,6 @@
   "expected": {
     "remote_id": "status-fixture-1",
     "permalink": "https://mastodon.example/@alice/status-fixture-1",
-    "media_id": "media-fixture-1"
+    "media_id": "mediafixture1"
   }
 }

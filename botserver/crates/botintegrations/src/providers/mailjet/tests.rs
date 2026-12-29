@@ -8,7 +8,7 @@ use super::{build_request, shape_outcome, MailjetAdapter, MAILJET_IMPLEMENTED_AC
 use crate::providers::generic::MAX_LIST_ITEMS;
 use crate::providers::redact_credentials;
 use crate::providers::rest_client::RestRequest;
-use crate::providers::ERR_ACTION_NOT_AVAILABLE;
+use crate::providers::{ProviderAdapter, ERR_ACTION_NOT_AVAILABLE};
 use base64::Engine as _;
 use serde_json::{json, Value};
 

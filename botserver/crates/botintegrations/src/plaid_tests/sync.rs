@@ -12,6 +12,18 @@ use crate::providers::plaid::plaid_sync_contexts;
 
 use super::{fixture, normalized_accounts, page_for_cursor};
 
+fn assert_same_import(actual: &FeedLedger, clean: &FeedLedger, run: &str) {
+    // A successful retry has its own provenance, even when every row matches.
+    let mut expected = clean.transactions.clone();
+    for row in &mut expected {
+        assert_eq!(row.first_import_run, "run-clean");
+        assert_eq!(row.last_import_run, "run-clean");
+        row.first_import_run = run.to_string();
+        row.last_import_run = run.to_string();
+    }
+    assert_eq!(actual.transactions, expected);
+}
+
 #[test]
 fn interruption_and_mutation_between_pages_recover_to_clean_run_and_replay_is_idempotent() {
     let accounts = normalized_accounts();
@@ -72,7 +84,7 @@ fn interruption_and_mutation_between_pages_recover_to_clean_run_and_replay_is_id
     .expect("recovered sync");
     assert!(mutated_once);
     assert!(recovered_summary.is_verified());
-    assert_eq!(recovered.transactions, clean.transactions);
+    assert_same_import(&recovered, &clean, "run-recovered");
     assert_eq!(recovered.checkpoint.cursor, clean.checkpoint.cursor);
     assert_eq!(recovered.checkpoint.window_end, clean.checkpoint.window_end);
 
@@ -111,7 +123,7 @@ fn interruption_and_mutation_between_pages_recover_to_clean_run_and_replay_is_id
     )
     .expect("retry after interruption");
     assert!(retried.is_verified());
-    assert_eq!(interrupted.transactions, clean.transactions);
+    assert_same_import(&interrupted, &clean, "run-interrupted-retry");
     assert_eq!(interrupted.checkpoint.cursor, clean.checkpoint.cursor);
 
     let before_replay = clean.clone();

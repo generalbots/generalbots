@@ -24,7 +24,7 @@ fn mastodon_client_pins_origin_and_fetch_asset_rejects_unsafe_urls() {
         status: 200,
         body: b"png-bytes".to_vec(),
     })]);
-    let client = client(asset_transport.clone());
+    let client = super::client(asset_transport.clone());
     let bytes = tokio::runtime::Builder::new_current_thread()
         .build()
         .expect("tokio runtime")

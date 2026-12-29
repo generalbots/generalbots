@@ -10,7 +10,7 @@ use botintegrations::publishing::{
     build_local_post_payload, built_in_publishing_matrix, validate_request,
     GbpHttpRequest, GbpHttpResponse, GbpTransport, GoogleBusinessProfileClient,
     GoogleBusinessProfileCredentials, GoogleBusinessProfilePublishAdapter, MediaKind,
-    ProviderId, PublishError, PublishRequest,
+    ProviderId, PublishAdapter, PublishError, PublishRequest,
 };
 use serde_json::{json, Value};
 use uuid::Uuid;

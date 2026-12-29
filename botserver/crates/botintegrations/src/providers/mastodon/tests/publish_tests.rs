@@ -134,13 +134,13 @@ fn mastodon_image_publish_uploads_polls_and_attaches_media_id() {
         .build()
         .expect("tokio runtime");
     let transport = FakeTransport::new(vec![
-        media_pending("media-1", 202),
-        media_pending("media-1", 206),
-        media_ready("media-1"),
+        media_pending("media1", 202),
+        media_pending("media1", 206),
+        media_ready("media1"),
         json_response(200, created_status_json("5002")),
     ]);
-    let adapter = MastodonPublishAdapter::new(transport.clone(), credentials())
-        .expect("mastodon adapter");
+    let polling = client(transport.clone()).with_poll_policy(3, 0);
+    let adapter = MastodonPublishAdapter::with_client(polling, credentials());
     let mut image = request(MediaKind::Image, "image-ok");
     image.asset_bytes = Some(png_bytes(800, 600));
     image.metadata.insert("alt".to_string(), "alt text".to_string());
@@ -164,10 +164,10 @@ fn mastodon_image_publish_uploads_polls_and_attaches_media_id() {
     assert!(upload_body.contains("alt text"));
     assert!(upload_body.contains("name=\"file\"; filename=\"photo.png\""));
     assert!(upload_body.contains("Content-Type: image/png"));
-    assert_eq!(requests[1].url, format!("{BASE_URL}/api/v1/media/media-1"));
-    assert_eq!(requests[2].url, format!("{BASE_URL}/api/v1/media/media-1"));
+    assert_eq!(requests[1].url, format!("{BASE_URL}/api/v1/media/media1"));
+    assert_eq!(requests[2].url, format!("{BASE_URL}/api/v1/media/media1"));
     let body = parse_body(&requests[3]);
-    assert_eq!(body["media_ids"], json!(["media-1"]));
+    assert_eq!(body["media_ids"], json!(["media1"]));
     assert_eq!(body["visibility"], json!("public"));
 }
 
@@ -177,12 +177,12 @@ fn mastodon_video_publish_accepts_webm_and_polls_processing() {
         .build()
         .expect("tokio runtime");
     let transport = FakeTransport::new(vec![
-        media_pending("media-9", 202),
-        media_ready("media-9"),
+        media_pending("media9", 202),
+        media_ready("media9"),
         json_response(200, created_status_json("5009")),
     ]);
-    let adapter = MastodonPublishAdapter::new(transport.clone(), credentials())
-        .expect("mastodon adapter");
+    let polling = client(transport.clone()).with_poll_policy(3, 0);
+    let adapter = MastodonPublishAdapter::with_client(polling, credentials());
     let mut video = request(MediaKind::Video, "video-ok");
     video.caption = Some(String::new());
     video.asset_bytes = Some(webm_bytes());
@@ -204,7 +204,7 @@ fn mastodon_video_publish_accepts_webm_and_polls_processing() {
     assert!(upload_body.contains("Content-Type: video/webm"));
     assert!(upload_body.contains("filename=\"clip.webm\""));
     let payload = parse_body(&requests[2]);
-    assert_eq!(payload["media_ids"], json!(["media-9"]));
+    assert_eq!(payload["media_ids"], json!(["media9"]));
     assert!(payload.get("status").is_none(), "empty media-only caption omitted");
 }
 
@@ -277,8 +277,8 @@ fn mastodon_media_validation_and_pending_errors_are_explicit() {
     assert!(no_network.requests().is_empty(), "local validation never calls the network");
 
     let pending_transport = FakeTransport::new(vec![
-        media_pending("media-p", 202),
-        media_pending("media-p", 206),
+        media_pending("mediap", 202),
+        media_pending("mediap", 206),
     ]);
     let pending_client = MastodonClient::new(pending_transport.clone(), BASE_URL)
         .expect("client")
@@ -321,7 +321,7 @@ fn mastodon_provider_errors_are_static_and_never_leak_tokens() {
         assert!(!rendered.contains("raw body"));
     }
     let failed_media = FakeTransport::new(vec![
-        media_pending("media-x", 202),
+        media_pending("mediax", 202),
         json_response(422, json!({ "error": "unsupported media" })),
     ]);
     let client = MastodonClient::new(failed_media, BASE_URL)
