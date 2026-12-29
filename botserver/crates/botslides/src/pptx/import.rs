@@ -1398,24 +1398,69 @@ const DEFAULT_SERIES_COLORS: [&str; 6] = [
     "#4F81BD", "#C0504D", "#9BBB59", "#8064A2", "#4BACC6", "#F79646",
 ];
 
+/// The direct `<c:spPr>` body of a chart series. Shape properties nested in
+/// data labels, points, trendlines or error bars describe those children, not
+/// the series fill, so they must never become the series color (#4188).
+fn series_properties_body(series: &str) -> Option<&str> {
+    const NESTED: &[&str] = &[
+        "<c:dPt",
+        "<c:dLbls",
+        "<c:trendline",
+        "<c:errBars",
+        "<c:cat",
+        "<c:val",
+        "<c:yVal",
+        "<c:bubbleSize",
+        "<c:pictureOptions",
+        "<c:invertIfNegative",
+        "<c:shape",
+        "<c:extLst",
+    ];
+    let boundary = NESTED
+        .iter()
+        .filter_map(|tag| find_tag(series, tag))
+        .min()
+        .unwrap_or(series.len());
+    let prefix = &series[..boundary];
+    let start = find_tag(prefix, "<c:spPr")?;
+    let rest = &prefix[start..];
+    let open_end = rest.find('>')?;
+    if rest[..=open_end].trim_end().ends_with("/>") {
+        return None;
+    }
+    let body = &rest[open_end + 1..];
+    let end = body.find("</c:spPr>")?;
+    Some(&body[..end])
+}
+
+/// The first `<a:solidFill>` colour of a series shape properties fragment.
+fn series_solid_fill_color(properties: &str, theme: &ThemeColors) -> Option<String> {
+    let start = find_tag(properties, "<a:solidFill")?;
+    let rest = &properties[start..];
+    let open_end = rest.find('>')?;
+    if rest[..=open_end].trim_end().ends_with("/>") {
+        return None;
+    }
+    let body = &rest[open_end + 1..];
+    let end = body.find("</a:solidFill>")?;
+    fragment_color(&body[..end], theme)
+}
+
 fn chart_series_color(series: &str, theme: &ThemeColors, index: usize) -> String {
-    let scope = find_tag(series, "<c:spPr")
-        .map(|start| {
-            let rest = &series[start..];
-            let end = rest.find("</c:spPr>").unwrap_or(rest.len());
-            &rest[..end]
-        })
-        .unwrap_or(series);
     // A series with no explicit fill inherits the source chart theme's accent
     // slot. Using one identity accent for every series made multi-series charts
     // monochrome and disagreed with PowerPoint/LibreOffice rendering (#4188).
-    fragment_color(scope, theme).unwrap_or_else(|| {
-        theme
-            .resolve(&format!("accent{}", index % 6 + 1))
-            .unwrap_or_else(|| {
-                DEFAULT_SERIES_COLORS[index % DEFAULT_SERIES_COLORS.len()].to_string()
-            })
-    })
+    // Only the series' own shape fill may override that fallback: label text
+    // colors such as `c:dLbls/c:txPr` are not series fills.
+    series_properties_body(series)
+        .and_then(|properties| series_solid_fill_color(properties, theme))
+        .unwrap_or_else(|| {
+            theme
+                .resolve(&format!("accent{}", index % 6 + 1))
+                .unwrap_or_else(|| {
+                    DEFAULT_SERIES_COLORS[index % DEFAULT_SERIES_COLORS.len()].to_string()
+                })
+        })
 }
 
 fn fragment_color(fragment: &str, theme: &ThemeColors) -> Option<String> {

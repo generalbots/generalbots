@@ -123,24 +123,26 @@ fn parse_sheet_cells(xml: &str, sheet_part: &str) -> Result<ParsedSheet, String>
             continue;
         };
         let descendants = document.descendants(index);
-        if descendants.iter().any(|(_, child)| child.local == "f") {
-            // Formulas are preserved verbatim and are not edit destinations.
-            if cells.insert(cell.clone(), None).is_some() {
-                return Err(format!("worksheet {sheet_part} repeats cell {cell}"));
-            }
-            continue;
-        }
-        let value = descendants
-            .iter()
-            .find(|(_, child)| child.local == "v")
-            .and_then(|(_, child)| {
-                if child.self_closing {
-                    return None;
-                }
-                let close = child.close_start?;
-                let raw = xml.get(child.open_end..close)?;
-                raw.trim().parse::<f64>().ok().filter(|value| value.is_finite())
-            });
+        // Formula cells keep their `<f>` verbatim; their cached numeric `<v>`
+        // is still the cell's current value for chart binding verification
+        // (#4188). Formulas without a cached finite number remain unverifiable.
+        let has_formula = descendants.iter().any(|(_, child)| child.local == "f");
+        let is_numeric_type = matches!(attr_any_local(element, "t"), None | Some("n"));
+        let value = if has_formula && !is_numeric_type {
+            None
+        } else {
+            descendants
+                .iter()
+                .find(|(_, child)| child.local == "v")
+                .and_then(|(_, child)| {
+                    if child.self_closing {
+                        return None;
+                    }
+                    let close = child.close_start?;
+                    let raw = xml.get(child.open_end..close)?;
+                    raw.trim().parse::<f64>().ok().filter(|value| value.is_finite())
+                })
+        };
         if cells.insert(cell.clone(), value).is_some() {
             return Err(format!("worksheet {sheet_part} repeats cell {cell}"));
         }
@@ -262,11 +264,8 @@ fn patch_sheet_cells(
             ));
         };
         let descendants = document.descendants(*cell_index);
-        if descendants.iter().any(|(_, child)| child.local == "f") {
-            return Err(format!(
-                "workbook cell {sheet_part}!{cell_ref} holds a formula and cannot be overwritten"
-            ));
-        }
+        // A formula cell is verified through its cached numeric `<v>`; the
+        // edit replaces that cache text while the `<f>` formula stays verbatim.
         let existing_value = descendants
             .into_iter()
             .find(|(_, element)| element.local == "v")
