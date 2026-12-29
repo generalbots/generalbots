@@ -107,7 +107,11 @@
       options.body = JSON.stringify(body);
     }
     return api(path, options).then(function (res) {
-      if (!res.ok) throw new Error("notification request failed: " + res.status);
+      if (!res.ok) {
+        var error = new Error("notification request failed: " + res.status);
+        error.status = res.status;
+        throw error;
+      }
       return res.json();
     });
   }
@@ -249,7 +253,10 @@
         return data;
       })
       .catch(function (e) {
-        logError(e, "gb-notifications-sync:poll");
+        // A gateway redeploy answers 502/503/504 briefly; polling is best
+        // effort and must not become a page error or client-error report.
+        var transient = e && (e.status === 502 || e.status === 503 || e.status === 504);
+        if (!transient) logError(e, "gb-notifications-sync:poll");
         return null;
       })
       .then(function (data) {
