@@ -82,6 +82,13 @@ jobs:
           build botserver/crates/botsheet-core/scenario-wasm/Cargo.toml botsheet-scenario-wasm sheet-scenario.wasm
           build botserver/crates/botsheet-core/report-wasm/Cargo.toml botsheet-report-wasm sheet-report.wasm
           ls -l dist/office-wasm
+      - name: Build Slides core WASM
+        run: |
+          set -euo pipefail
+          cargo build --locked -p botslides-core --lib --target wasm32-unknown-unknown --release
+          cp target/wasm32-unknown-unknown/release/botslides_core.wasm dist/office-wasm/slides-core.wasm
+          test -s dist/office-wasm/slides-core.wasm
+          ls -l dist/office-wasm/slides-core.wasm
       - name: Smoke-test Docs block-delta WASM runtime parity
         run: node botserver/crates/botdocs/block-delta-wasm/scripts/wasm_runtime_smoke.js dist/office-wasm/docs-block-delta.wasm
       - name: Smoke-test pivot WASM runtime parity
