@@ -54,6 +54,23 @@
         if (!container) return;
         if (root && root.__gbEditorInstance) return;
         var textarea = q(root, "#text-editor");
+        // A window can mount before the shared loader finishes, or after
+        // a failed download. Keep the editable source visible in both cases.
+        if (!window.GBEditorEngine) {
+            container.style.display = "none";
+            if (textarea) {
+                textarea.style.display = "block";
+                textarea.removeAttribute("tabindex");
+            }
+            if (root && !root.__gbWaitingForEngine && typeof window.gbLoadEditorEngine === "function") {
+                root.__gbWaitingForEngine = true;
+                window.gbLoadEditorEngine(function (ok) {
+                    delete root.__gbWaitingForEngine;
+                    if (ok && window.GBEditorEngine && root.isConnected !== false) initEditor(root);
+                });
+            }
+            return;
+        }
         if (textarea) {
             textarea.style.display = "none";
             textarea.setAttribute("tabindex", "-1");

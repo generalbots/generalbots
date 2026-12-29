@@ -656,3 +656,7 @@ This is disclosure, not legal advice. The full component record is in section 4.
 pt-BR: "A OtterIO é Apache-2.0. O Zitadel é AGPL-3.0-only e sua editora oferece opções de licenciamento comercial. Binários de terceiros podem ser incorporados ao aplicativo assinado sem serem assinados por nós — é o nosso caso. Esta é uma declaração pública, não um parecer jurídico."
 
 en: "OtterIO is Apache-2.0. Zitadel is AGPL-3.0-only and its publisher offers commercial licensing options. Third-party binaries may be embedded in the signed application without being signed by us — that is our case. This is a public disclosure, not legal advice."
+
+## Editor and Vibe code surface
+
+The code editor is first-party General Bots software under the [MIT license](LICENSE). Its [local asset inventory](botui/ui/suite/editor/vendor/editor-assets.toml) includes JavaScript and CSS checksums. The desktop package no longer includes the Monaco runtime or its workers.

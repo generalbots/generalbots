@@ -25,7 +25,10 @@
             script.id = "gb-editor-engine-script";
             script.src = "/suite/editor/vendor/editor-engine-loader.js";
             script.onload = attach;
-            script.onerror = function () { cb(false); };
+            script.onerror = function () {
+                script.remove();
+                cb(false);
+            };
             document.head.appendChild(script);
             return;
         }
