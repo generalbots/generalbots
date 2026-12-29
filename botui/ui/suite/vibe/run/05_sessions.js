@@ -1,3 +1,28 @@
+    function historyUsageLabel(run) {
+        // Session records can contain the raw run rather than the API summary.
+        if (run.run_id && state.run && run.run_id === state.run.run_id) run = state.run;
+        if (isPollStale(run) && !isTerminalRunState(run.state)) {
+            return vibeT("vibe-run-tool-calls-stale", "tool calls stale");
+        }
+        return Number.isSafeInteger(run.tool_call_count) && run.tool_call_count >= 0
+            ? run.tool_call_count + " " + vibeT("vibe-run-calls", "calls") + tokenUsageLabel(run)
+            : vibeT("vibe-run-calls-unknown", "calls —");
+    }
+
+    function syncHistoryUsage(run) {
+        if (!run.run_id) return;
+        var label = historyUsageLabel(run);
+        ["vibeRunsList", "vibeSessionsList"].forEach(function (id) {
+            var list = q(id);
+            if (!list) return;
+            list.querySelectorAll("[data-run], [data-session-run]").forEach(function (row) {
+                var runId = row.getAttribute("data-run") || row.getAttribute("data-session-run");
+                if (runId !== run.run_id) return;
+                var count = row.querySelector("[data-run-usage]");
+                if (count && count.textContent !== label) count.textContent = label;
+            });
+        });
+    }
 
 
     function loadSessions() {
@@ -15,16 +40,11 @@
             list.innerHTML = sessions.slice(0, 6).map(function (s) {
                 var runState = s.run ? s.run.state : "idle";
                 var st = "Session " + String(s.session_id).substring(0, 4);
-                var countLabel = "";
-                if (s.run) {
-                    countLabel = typeof s.run.tool_call_count === "number" && !isNaN(s.run.tool_call_count)
-                        ? s.run.tool_call_count + " " + vibeT("vibe-run-calls", "calls")
-                        : vibeT("vibe-run-calls-unknown", "calls —");
-                }
+                var countLabel = s.run ? historyUsageLabel(s.run) : "";
                 return '<div class="vibe-session-item" data-session-run="' + vibeRunEsc((s.run && s.run.run_id) || "") + '">' +
                     '<span class="vibe-chip ' + chipState(runState) + '">' + vibeRunEsc(runState) + "</span>" +
                     '<span class="meta" title="' + vibeRunEsc(s.intent) + '">' + vibeRunEsc(s.intent || st) + "</span>" +
-                    (countLabel ? '<span class="meta" style="flex:0">' + vibeRunEsc(countLabel) + "</span>" : "") +
+                    (countLabel ? '<span class="meta" data-run-usage style="flex:0">' + vibeRunEsc(countLabel) + "</span>" : "") +
                     '<button type="button" data-resume="' + vibeRunEsc(s.session_id) + '">Resume</button>' +
                     '<button type="button" data-fork="' + vibeRunEsc(s.session_id) + '">Fork</button>' +
                     "</div>";
@@ -129,9 +149,7 @@
             }
             list.innerHTML = runs.map(function (r) {
                 var chip = vibeStaleChip(vibeStaleReason(r)) || r.state;
-                var countLabel = typeof r.tool_call_count === "number"
-                    ? r.tool_call_count + " " + vibeT("vibe-run-calls", "calls")
-                    : vibeT("vibe-run-calls-unknown", "calls —");
+                var countLabel = historyUsageLabel(r);
                 var activeClass = state.runId && String(state.runId) === String(r.run_id) ? " active" : "";
                 var errorText = r.error ? String(r.error) : "";
                 var titleText = (r.intent || "run") + (errorText ? " — " + errorText : "");
@@ -139,7 +157,7 @@
                     '<span class="vibe-chip ' + chipState(r.state) + '">' + vibeRunEsc(chip) + "</span>" +
                     '<span class="meta" title="' + vibeRunEsc(titleText) + '">' + vibeRunEsc(r.intent || "run") + "</span>" +
                     (errorText ? '<span class="meta vibe-run-error" title="' + vibeRunEsc(errorText) + '">' + vibeRunEsc(errorText) + "</span>" : "") +
-                    '<span class="meta" style="flex:0">' + vibeRunEsc(countLabel) + "</span>" +
+                    '<span class="meta" data-run-usage style="flex:0">' + vibeRunEsc(countLabel) + "</span>" +
                     "</div>";
             }).join("");
             list.querySelectorAll("[data-run]").forEach(function (el) {
@@ -356,4 +374,39 @@
         if (String(step).indexOf("team:member:") === 0) {
             startTeamPolling();
         }
+    }
+
+    function renderSources(runId, viewRevision) {
+        var requestedRunId = runId || state.runId;
+        api("/api/vibe/run/" + requestedRunId + "/grounding").then(function (data) {
+            if (runId && (state.runId !== runId || state.viewRevision !== viewRevision)) return;
+            var items = [];
+            if (data && data.success && Array.isArray(data.sources) && data.sources.length) {
+                items = data.sources;
+            } else {
+                items = fallbackSources();
+            }
+            if (!items.length) return;
+            q("vibeSourcesSection").style.display = "block";
+            var list = q("vibeSourcesList");
+            if (!list) return;
+            list.innerHTML = items.map(function (s) {
+                var label = typeof s === "string" ? s : (s.label || s.name || s.source || s.type || "source");
+                var detail = typeof s === "object" && s !== null ? (s.detail || s.url || s.path || "") : "";
+                return '<div class="vibe-src-item"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></span><span>' + vibeRunEsc(label) + (detail ? " · " + vibeRunEsc(detail) : "") + "</span></div>";
+            }).join("");
+        });
+    }
+
+    function fallbackSources() {
+        var items = [];
+        var named = state.events.filter(function (e) { return e && e.tool_name; })
+            .map(function (e) { return e.tool_name; });
+        Array.from(new Set(named)).slice(0, 6).forEach(function (t) {
+            items.push({ label: "tool: " + t });
+        });
+        if (state.run && state.run.intent) {
+            items.push({ label: "intent", detail: state.run.intent.substring(0, 80) });
+        }
+        return items;
     }

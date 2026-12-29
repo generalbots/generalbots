@@ -17,6 +17,8 @@ mod model_fixture;
 mod read_progress;
 #[cfg(test)]
 mod read_progress_tests;
+#[cfg(test)]
+mod live_progress_tests;
 mod run_loop;
 #[cfg(test)]
 mod budget_tests;

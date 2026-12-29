@@ -25,3 +25,7 @@ Open **MCP** in Vibe and confirm the bot shown for your project. Choose **Add se
 If a check fails after an earlier success, the panel labels the previous discovery **Stale**. Those tools remain unavailable until a new check succeeds. Check the connection settings and credentials, then retry.
 
 Hover over **MCP** in the project toolbar to see the verified tool count. Chat shows the same count in its status bar when its active bot matches the project’s bot. Switching Chat to another bot hides the project’s tool count.
+
+## Reading an active run
+
+Run Logger counts executed commands separately from skipped requests and model tokens. When the server reports token usage, the card, toolbar and selected history row show it beside the command count. A stale label means a status check failed. The next successful poll refreshes the count. If a run fails after writing a file, review the failure reason and last check before retrying.
