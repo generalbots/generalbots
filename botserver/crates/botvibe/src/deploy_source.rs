@@ -228,7 +228,15 @@ fn archive_entry_rel<R: std::io::Read>(
     // guard stays — the payload shape is shared with user-facing staging.
     // Reject hostile traversal/absolute/backslash paths instead of silently
     // dropping them so a malformed archive cannot partially deploy.
-    let rel = match strip_publish_root(&path, publish_root) {
+    // Git emits directory headers such as ".github/" and "site/apps/".
+    // Remove exactly the directory marker, keeping all path checks intact
+    // for empty components, traversal, links and ordinary file entries.
+    let candidate = if entry_type.is_dir() {
+        path.strip_suffix('/').unwrap_or(&path)
+    } else {
+        &path
+    };
+    let rel = match strip_publish_root(candidate, publish_root) {
         Ok(Some(rel)) => rel,
         Ok(None) => return Ok(None),
         Err(e) => {
@@ -555,6 +563,26 @@ mod tests {
         }
     }
 
+    /// #4518 — exercise the imported repository without a proxy deployment.
+    #[test]
+    #[ignore = "set FEATURES_WEBSITE_CHECKOUT to a clean generalbots/features-website checkout"]
+    fn imported_features_website_publish_root_passes_proxy_checks() {
+        let checkout = std::path::PathBuf::from(
+            std::env::var_os("FEATURES_WEBSITE_CHECKOUT").expect("features website checkout"),
+        );
+        let mut project = test_project("Features Website", "import");
+        project.payload = serde_json::json!({"publish_root": "site"});
+        let root = project_publish_root(&project).expect("valid publish root");
+        let files = materialize_git_archive(&checkout, "HEAD", &project, root.as_deref())
+            .expect("materialize committed site");
+        crate::proxy_sites::check_payload_limits(&files).expect("bounded static payload");
+        crate::proxy_sites::check_serveability(&files, false).expect("index at site root");
+        let index = files.iter().find(|file| file.path == "index.html").expect("root index");
+        assert_eq!(index.content, std::fs::read(checkout.join("site/index.html")).unwrap());
+        assert!(files.iter().any(|file| file.path.starts_with("apps/")));
+        assert!(!files.iter().any(|file| file.path.starts_with("site/")));
+    }
+
     #[test]
     fn materialize_git_archive_strips_publish_root_to_repository_root() {
         let base =
@@ -583,6 +611,7 @@ mod tests {
         let project = test_project("Features Website", "import");
         let files = materialize_git_archive(&base, "HEAD", &project, Some("site"))
             .expect("materialize publish root");
+        crate::proxy_sites::check_serveability(&files, false).expect("static site can serve /");
         let mut paths: Vec<String> = files.iter().map(|file| file.path.clone()).collect();
         paths.sort();
         assert_eq!(
