@@ -52,6 +52,7 @@ pub fn seed(conn: &mut diesel::PgConnection) -> Result<(), String> {
         ("lists", crate::branch::seed_sample_lists),
         ("o365", seed_m365),
         ("drive", seed_drive),
+        ("photos", seed_photos),
         ("fiscal", seed_fiscal),
         ("preview", seed_preview),
     ];

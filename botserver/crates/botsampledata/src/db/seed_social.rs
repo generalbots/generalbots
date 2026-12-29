@@ -240,33 +240,28 @@ pub(super) fn seed_drive(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<
         }
     }
 
-    // #4763 — Photos reads real user-scoped Drive objects. Keep deterministic
-    // index rows alongside the object fixture seeded after the Drive client is
-    // available, so the sample tenant has both metadata and bytes.
+    Ok(())
+}
+
+// Keep Photos independent of the reports and exports fixtures. A failure in
+// either domain must not leave the sample user's gallery without metadata.
+pub(super) fn seed_photos(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
     for photo in crate::photos::PHOTO_FIXTURES {
-        let n = count(
-            conn,
-            "SELECT count(*) AS n FROM drive_files WHERE branch_id::text = $1 AND user_id::text = $2 AND file_path = $3",
-            &[&s.branch_str, &s.user_str, photo.path],
-        )?;
-        if n == 0 {
-            with_seeded_drive_file_entitlement(conn, s, "png", |tx| {
-                sql_query(
-                    "INSERT INTO drive_files (id, file_path, file_type, last_modified, file_size, indexed, user_id, scope, branch_id, path, name, mime_type, created_at, updated_at)
-                     VALUES ($1, $2, 'png', NOW(), $3, true, $4, 'user', $5, $2, $6, $7, NOW(), NOW())",
-                )
-                .bind::<SqlUuid, _>(crate::photos::row_id(s.branch_id, photo.key))
-                .bind::<Text, _>(photo.path)
-                .bind::<diesel::sql_types::BigInt, _>(photo.bytes.len() as i64)
-                .bind::<SqlUuid, _>(user)
-                .bind::<SqlUuid, _>(branch)
-                .bind::<Text, _>(photo.name)
-                .bind::<Text, _>(photo.mime)
-                .execute(tx)
-                .map_err(|e| e.to_string())?;
-                Ok(())
-            })?;
-        }
+        sql_query(
+            "INSERT INTO drive_files (id, file_path, file_type, last_modified, file_size, indexed,
+                                     user_id, scope, branch_id, path, name, mime_type, created_at, updated_at)
+             VALUES ($1, $2, 'png', NOW(), $3, true, $4, 'user', $5, $2, $6, $7, NOW(), NOW())
+             ON CONFLICT DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(crate::photos::row_id(s.branch_id, photo.key))
+        .bind::<Text, _>(photo.path)
+        .bind::<diesel::sql_types::BigInt, _>(photo.bytes.len() as i64)
+        .bind::<SqlUuid, _>(s.user_id)
+        .bind::<SqlUuid, _>(s.branch_id)
+        .bind::<Text, _>(photo.name)
+        .bind::<Text, _>(photo.mime)
+        .execute(conn)
+        .map_err(|e| e.to_string())?;
     }
     Ok(())
 }
