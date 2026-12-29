@@ -23,3 +23,5 @@ Choose **Stop agent** on the selected run. The request includes the project sele
 Open **MCP** in Vibe and confirm the bot shown for your project. Choose **Add server**, enter the connection settings and save. A saved server starts with an unknown tool count. Select **Check** to discover tools or **Check all** to check enabled servers. A disabled server receives no probe.
 
 If a check fails after an earlier success, the panel labels the previous discovery **Stale**. Those tools remain unavailable until a new check succeeds. Check the connection settings and credentials, then retry.
+
+Hover over **MCP** in the project toolbar to see the verified tool count. Chat shows the same count in its status bar when its active bot matches the project’s bot. Switching Chat to another bot hides the project’s tool count.

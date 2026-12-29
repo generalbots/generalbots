@@ -98,7 +98,8 @@
         '<span id="chatStatusModelLogo" class="gb-chat-es-logo" aria-hidden="true"></span>' +
         '<span id="chatStatusModel" class="gb-chat-es-value"></span></span>' +
       '<span class="gb-chat-es-sep" aria-hidden="true">·</span>' +
-      '<span class="gb-chat-es-item"><span class="gb-chat-es-label" data-i18n="chat-status-state">State</span> <span id="chatStatusTurn" class="gb-chat-es-value"></span></span>';
+      '<span class="gb-chat-es-item"><span class="gb-chat-es-label" data-i18n="chat-status-state">State</span> <span id="chatStatusTurn" class="gb-chat-es-value"></span></span>' +
+      '<span id="chatStatusMcp" class="gb-chat-es-item" hidden></span>';
 
     var header = document.getElementById("chatConversationHeader") || document.getElementById("chatHeaderActions");
     wrapper.insertBefore(strip, header && header.parentNode === wrapper ? header.nextSibling : wrapper.firstChild);
@@ -134,6 +135,18 @@
     }
     text(document.getElementById("chatStatusModel"), model);
     text(document.getElementById("chatStatusTurn"), turn);
+    var mcp = document.getElementById("chatStatusMcp");
+    if (mcp) {
+      var multi = window.GBMultiChat;
+      var tabId = (multi && multi.activeId) || (window.GBTabs && window.GBTabs.state && window.GBTabs.state.activeTabId);
+      var tab = multi && multi.tabs && multi.tabs[tabId];
+      var botId = tabId && tabId !== "tab-default" && !(tab && tab.usesStockDom)
+        ? tab && tab.botId : window.ChatState && window.ChatState.currentBotId;
+      var palette = window.vibeMcpPalette;
+      var summary = palette && typeof palette.status === "function" && palette.status(botId);
+      mcp.hidden = !summary;
+      text(mcp, summary ? "MCP · " + summary : "");
+    }
   }
 
   var scheduled = false;
@@ -153,6 +166,8 @@
     }
     var picker = document.getElementById("modelPicker");
     if (picker) picker.addEventListener("change", scheduleUpdate);
+    window.addEventListener("gb-chat-session-changed", scheduleUpdate);
+    document.addEventListener("gb:vibe-mcp-status", scheduleUpdate);
     document.addEventListener("gb-chat-session-changed", scheduleUpdate);
     document.addEventListener("gb-chat-turn-state", scheduleUpdate);
     window.addEventListener("focus", scheduleUpdate);

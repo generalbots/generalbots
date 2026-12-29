@@ -104,7 +104,43 @@
         return true;
     }
 
-    window.vibeMcpPalette = { install: install, open: openMcp };
+    // A Chat tab can be discussing a different bot from the selected Vibe project.
+    function status(chatBotId) {
+        var current = window.vibeMcpAvailability;
+        var project = window.document.getElementById("vibeShellProjectSelect");
+        if (!project || !project.value || !current || current.projectId !== project.value ||
+            !current.botId || !window.vibeMcp) return "";
+        var mcp = window.vibeMcp;
+        if (arguments.length && chatBotId !== current.botId) {
+            return mcp.t("vibe-mcp-tools-unavailable", "Tools unavailable");
+        }
+        var active = current.servers.filter(function (server) {
+            return server.enabled && server.health === "connected" && !server.stale && server.tools_active;
+        });
+        if (active.length && active.every(function (server) { return Number.isInteger(server.tools_count); })) {
+            var count = active.reduce(function (sum, server) { return sum + server.tools_count; }, 0);
+            if (count || current.servers.every(function (server) {
+                return !server.enabled || active.indexOf(server) !== -1;
+            })) return mcp.t("vibe-mcp-tools-count", "{count} tools", { count: count });
+        }
+        if (current.servers.some(function (server) { return server.enabled && server.health === "unchecked"; })) {
+            return mcp.t("vibe-mcp-status-unchecked", "Not checked");
+        }
+        return mcp.t("vibe-mcp-tools-unavailable", "Tools unavailable");
+    }
+
+    function updateProjectStatus() {
+        var button = window.document.querySelector(".vibe-shell-tb-mcp");
+        if (!button) return;
+        var summary = status();
+        button.title = summary ? label() + " · " + summary : label();
+        button.setAttribute("aria-label", button.title);
+    }
+
+    window.vibeMcpPalette = { install: install, open: openMcp, status: status };
+    if (window.document && typeof window.document.addEventListener === "function") {
+        window.document.addEventListener("gb:vibe-mcp-status", updateProjectStatus);
+    }
     if (!install()) {
         if (window.document && typeof window.document.addEventListener === "function") {
             window.document.addEventListener("DOMContentLoaded", install);
