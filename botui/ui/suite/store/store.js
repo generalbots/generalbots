@@ -304,7 +304,8 @@
 
   function reportActionFailure(id, mode, error) {
     const installFailed = mode === "install";
-    const message = storeMessage(
+    const message = /^HTTP (401|403)$/.test(error && error.message)
+      ? t("store-permission-denied", "Permission denied.") : storeMessage(
       installFailed ? "store-enable-failed" : "store-remove-failed",
       installFailed
         ? "The store could not enable this app. Try again."
@@ -427,8 +428,9 @@
       focusAction(id);
       return true;
     }).catch(function (error) {
-      const message = nextPinned
-        ? t("store-pin-failed", "The store could not pin this app. Try again.")
+      const message = /^HTTP (401|403)$/.test(error && error.message)
+        ? t("store-permission-denied", "Permission denied.")
+        : nextPinned ? t("store-pin-failed", "The store could not pin this app. Try again.")
         : t("store-unpin-failed", "The store could not unpin this app. Try again.");
       if (window.gbLogError) window.gbLogError(error, "storePin");
       else console.error("[gb-store] Pin request failed:", error);
@@ -669,7 +671,8 @@
             ? '<button class="store-remove-btn" type="button" data-remove-for="' + escapeHtml(a.id) + '">' + escapeHtml(t("store-action-remove", "Remove")) + '</button>' +
               '<button class="store-pin-btn" type="button" data-pin-for="' + escapeHtml(a.id) + '" aria-pressed="' + (pinned ? "true" : "false") + '">' + escapeHtml(pinLabel(pinned)) + '</button>'
             : "") +
-          '<span class="store-installs">' + (count ? escapeHtml(t("store-installs", "{count} installs", { count: count })) : "") + "</span>" +
+          '<span class="store-installs">' + (count === 1 ? escapeHtml(t("store-one-install", "1 install")) :
+            count ? escapeHtml(t("store-installs", "{count} installs", { count: count })) : "") + "</span>" +
           "</div>" +
           "</div>"
         );
