@@ -205,7 +205,8 @@
         try {
             var data = await window._kyc.apiCall('/api/kyc/verifications/' +
                 encodeURIComponent(id) + '/decisions');
-            var list = Array.isArray(data) ? data : [];
+            if (!Array.isArray(data)) throw new TypeError("Invalid KYC decision history");
+            var list = data;
             host.innerHTML = list.length ? list.map(function (entry) {
                 return '<div class="kyc-history-row"><span>' + esc(formatDate(entry.decided_at)) +
                     '</span><span>' + esc(entry.actor_name || entry.actor || '—') + '</span><span>' +

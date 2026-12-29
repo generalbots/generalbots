@@ -49,6 +49,22 @@
         });
     }
 
+    function formError(form, message) {
+        var alert = form && form.querySelector('[data-kyc-form-error]');
+        if (alert) alert.textContent = message;
+        else if (message) feedback(message, 'error');
+    }
+
+    function writeFailed(form, result, fallback) {
+        if (result.status === 403) {
+            formError(form, t('error-permission-denied', "You don't have permission to perform this action."));
+        } else if (result.status === 401) {
+            formError(form, t('error-auth-session-expired', 'Your session has expired. Please log in again.'));
+        } else {
+            formError(form, fallback);
+        }
+    }
+
     function openModal(id) {
         if (window._kyc && typeof window._kyc.showModal === 'function') {
             window._kyc.showModal(id);
@@ -56,6 +72,7 @@
             window.GBAppKit.showModal(id, { className: 'visible' });
         }
         var modal = byId(id);
+        formError(modal, '');
         var first = modal ? modal.querySelector('input:not([type="hidden"]), select, textarea, button') : null;
         if (first && typeof first.focus === 'function') first.focus();
     }
@@ -82,17 +99,19 @@
     }
 
     function handleCreateVerification(event) {
-        if (event && event.preventDefault) event.preventDefault();
+        event.preventDefault();
+        var form = event.currentTarget;
+        formError(form, '');
         var legalName = value('kyc-new-legal-name');
         var docType = value('kyc-new-doc-type');
         var docNumber = value('kyc-new-doc-number');
         if (!legalName) {
-            feedback(t('kyc-mvp-legal-name-required', 'Legal name is required.'), 'error');
+            formError(form, t('kyc-mvp-legal-name-required', 'Legal name is required.'));
             return;
         }
         if (docType && !docNumber) {
-            feedback(t('kyc-mvp-required-fields',
-                'Legal name and document number are required when a document is attached.'), 'error');
+            formError(form, t('kyc-mvp-required-fields',
+                'Legal name and document number are required when a document is attached.'));
             return;
         }
         var payload = {
@@ -109,7 +128,7 @@
         }
         postJson('/api/kyc/verifications', payload).then(function (result) {
             if (!result.ok || !result.data) {
-                feedback(t('kyc-mvp-create-failed', 'Could not create the verification request.'), 'error');
+                writeFailed(form, result, t('kyc-mvp-create-failed', 'Could not create the verification request.'));
                 return;
             }
             hideModal('new-verification-modal');
@@ -129,11 +148,13 @@
     }
 
     function handleAddDocument(event) {
-        if (event && event.preventDefault) event.preventDefault();
+        event.preventDefault();
+        var form = event.currentTarget;
+        formError(form, '');
         var caseId = value('kyc-add-doc-case');
         var number = value('kyc-add-doc-number');
         if (!caseId || !number) {
-            feedback(t('kyc-mvp-document-number-required', 'Document number is required.'), 'error');
+            formError(form, t('kyc-mvp-document-number-required', 'Document number is required.'));
             return;
         }
         var payload = {
@@ -147,7 +168,7 @@
         postJson('/api/kyc/verifications/' + encodeURIComponent(caseId) + '/documents', payload)
             .then(function (result) {
                 if (!result.ok || !result.data) {
-                    feedback(t('kyc-mvp-document-failed', 'Could not add the document.'), 'error');
+                    writeFailed(form, result, t('kyc-mvp-document-failed', 'Could not add the document.'));
                     return;
                 }
                 hideModal('add-document-modal');
@@ -194,10 +215,12 @@
     }
 
     function handleNewSignature(event) {
-        if (event && event.preventDefault) event.preventDefault();
+        event.preventDefault();
+        var form = event.currentTarget;
+        formError(form, '');
         var signer = value('kyc-sig-signer-name');
         if (!signer) {
-            feedback(t('kyc-mvp-signer-required', 'Signer name is required.'), 'error');
+            formError(form, t('kyc-mvp-signer-required', 'Signer name is required.'));
             return;
         }
         var payload = {
@@ -208,7 +231,7 @@
         };
         postJson('/api/kyc/signatures', payload).then(function (result) {
             if (!result.ok || !result.data) {
-                feedback(t('kyc-mvp-signature-create-failed', 'Could not create the signature request.'), 'error');
+                writeFailed(form, result, t('kyc-mvp-signature-create-failed', 'Could not create the signature request.'));
                 return;
             }
             hideModal('new-signature-modal');
@@ -219,10 +242,12 @@
     }
 
     function handleNewCertificate(event) {
-        if (event && event.preventDefault) event.preventDefault();
+        event.preventDefault();
+        var form = event.currentTarget;
+        formError(form, '');
         var subject = value('kyc-cert-subject');
         if (!subject) {
-            feedback(t('kyc-mvp-subject-required', 'Subject is required.'), 'error');
+            formError(form, t('kyc-mvp-subject-required', 'Subject is required.'));
             return;
         }
         var payload = {
@@ -232,7 +257,7 @@
         };
         postJson('/api/kyc/certificates', payload).then(function (result) {
             if (!result.ok || !result.data) {
-                feedback(t('kyc-mvp-certificate-failed', 'Could not issue the certificate.'), 'error');
+                writeFailed(form, result, t('kyc-mvp-certificate-failed', 'Could not issue the certificate.'));
                 return;
             }
             hideModal('new-certificate-modal');

@@ -10,9 +10,9 @@
 <script src="/suite/kyc/kyc-signature.js?v=1"></script>
 <script src="/suite/kyc/kyc-review-model.js?v=1"></script>
 <script src="/suite/kyc/kyc-review-nav.js?v=2"></script>
-<script src="/suite/kyc/kyc-review.js?v=5"></script>
+<script src="/suite/kyc/kyc-review.js?v=6"></script>
 <script src="/suite/kyc/kyc.js?v=4"></script>
-<script src="/suite/kyc/kyc-mvp.js?v=1"></script>
+<script src="/suite/kyc/kyc-mvp.js?v=2"></script>
 
 <div class="kyc-container" data-gb-app="kyc">
     <header class="kyc-header">
@@ -198,6 +198,7 @@
                 <label for="kyc-new-doc-expiry" data-i18n="kyc-mvp-document-expiry">Expiry date</label>
                 <input type="date" id="kyc-new-doc-expiry" name="document_expiry">
             </div>
+            <div role="alert" data-kyc-form-error></div>
             <div class="kyc-form-actions">
                 <button type="button" class="kyc-btn" data-kyc-action="hide-modal" data-kyc-modal="new-verification-modal" data-i18n="action-cancel">Cancel</button>
                 <button type="submit" class="kyc-btn kyc-btn-primary" data-i18n="kyc-mvp-create">Create</button>
@@ -245,6 +246,7 @@
                 <label for="kyc-add-doc-image" data-i18n="kyc-mvp-document-image">Evidence path</label>
                 <input type="text" id="kyc-add-doc-image" name="image_url" maxlength="300" autocomplete="off">
             </div>
+            <div role="alert" data-kyc-form-error></div>
             <div class="kyc-form-actions">
                 <button type="button" class="kyc-btn" data-kyc-action="hide-modal" data-kyc-modal="add-document-modal" data-i18n="action-cancel">Cancel</button>
                 <button type="submit" class="kyc-btn kyc-btn-primary" data-i18n="kyc-mvp-add-document">Add document</button>
@@ -279,6 +281,7 @@
                 <label for="kyc-sig-signer-email" data-i18n="kyc-mvp-signer-email">Signer email</label>
                 <input type="email" id="kyc-sig-signer-email" name="signer_email" maxlength="255" autocomplete="off">
             </div>
+            <div role="alert" data-kyc-form-error></div>
             <div class="kyc-form-actions">
                 <button type="button" class="kyc-btn" data-kyc-action="hide-modal" data-kyc-modal="new-signature-modal" data-i18n="action-cancel">Cancel</button>
                 <button type="submit" class="kyc-btn kyc-btn-primary" data-i18n="kyc-mvp-create">Create</button>
@@ -311,6 +314,7 @@
                     <option value="365" selected data-i18n="kyc-mvp-days-365">365 days</option>
                 </select>
             </div>
+            <div role="alert" data-kyc-form-error></div>
             <div class="kyc-form-actions">
                 <button type="button" class="kyc-btn" data-kyc-action="hide-modal" data-kyc-modal="new-certificate-modal" data-i18n="action-cancel">Cancel</button>
                 <button type="submit" class="kyc-btn kyc-btn-primary" data-i18n="kyc-mvp-issue-certificate">Issue certificate</button>

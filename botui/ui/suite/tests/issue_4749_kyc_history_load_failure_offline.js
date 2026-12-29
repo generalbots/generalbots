@@ -29,6 +29,17 @@ vm.runInNewContext(source.slice(start, end) + "\nthis.loadHistory = loadHistory;
   assert.match(host.innerHTML, /No decisions recorded/);
   assert.doesNotMatch(host.innerHTML, /Could not load/);
 
+  for (const failed of [null, { error: "unavailable" }]) {
+    response = Promise.resolve(failed);
+    await context.loadHistory("case-1");
+    assert.match(host.innerHTML, /Could not load decision history/);
+    assert.doesNotMatch(host.innerHTML, /No decisions recorded/);
+  }
+
+  response = Promise.resolve([{ from_status: "pending", to_status: "approved" }]);
+  await context.loadHistory("case-1");
+  assert.match(host.innerHTML, /pending → approved/);
+
   response = Promise.reject(new Error("offline"));
   await context.loadHistory("case-1");
   assert.match(host.innerHTML, /Could not load decision history/);
