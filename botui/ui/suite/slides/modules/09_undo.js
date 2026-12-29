@@ -378,6 +378,19 @@
     if (live && window.SlidesUndoPayload && typeof window.SlidesUndoPayload.applyToElement === "function") {
       try { window.SlidesUndoPayload.applyToElement(live, element); } catch (error) { /* refresh is authoritative */ }
     }
+    // Undo/redo replays a stored snapshot. Its text_run selection was captured
+    // at the original edit revision; preflight it against the current revision
+    // so the server accepts the redo after the undo advanced the model.
+    var replay = JSON.parse(JSON.stringify(element));
+    if (replay && replay.content && replay.content.text_run &&
+        typeof replay.content.text_run === "object" &&
+        window.GBSlidesFormattedRangeUi &&
+        typeof window.GBSlidesFormattedRangeUi.currentRevision === "function") {
+      var replayRevision = window.GBSlidesFormattedRangeUi.currentRevision();
+      if (typeof replayRevision === "number" && isFinite(replayRevision) && replayRevision >= 0) {
+        replay.content.text_run.expected_revision = replayRevision;
+      }
+    }
     fetch("/api/slides/element/update", {
       method: "POST",
       headers: {
@@ -387,9 +400,15 @@
           : ((String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/) || [])[1] || ""))
       },
       credentials: "same-origin",
-      body: JSON.stringify({ presentation_id: deck, slide_index: slide, element: element })
+      body: JSON.stringify({ presentation_id: deck, slide_index: slide, element: replay })
     }).then(function (response) {
       if (!response.ok) throw new Error("slides element persist " + response.status);
+      return typeof response.json === "function" ? response.json().catch(function () { return null; }) : null;
+    }).then(function (body) {
+      if (body && window.GBSlidesFormattedRangeUi &&
+          typeof window.GBSlidesFormattedRangeUi.rememberRevision === "function") {
+        window.GBSlidesFormattedRangeUi.rememberRevision(body);
+      }
       if (typeof window.refreshSlideView === "function") window.refreshSlideView(slide);
     }).catch(function (err) {
       console.warn("[slides-undo] failed to persist element update", err);
