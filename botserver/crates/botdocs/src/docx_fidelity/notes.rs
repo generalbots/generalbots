@@ -6,7 +6,8 @@
 
 use std::collections::BTreeMap;
 
-use crate::docx_fidelity::source::parse_source_paragraph;
+use crate::docx_fidelity::FieldDepthMap;
+use crate::docx_fidelity::source::parse_source_paragraph_with_depth;
 use crate::math_omml_scan::{next_tag, tag_attr};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -153,9 +154,15 @@ pub fn note_references_in_part(
     part: &str,
 ) -> Result<Vec<NoteReference>, String> {
     let spans = crate::docx_patch::scan_paragraphs(xml);
+    let depths = FieldDepthMap::scan(xml);
     let mut references = Vec::new();
     for (index, span) in spans.iter().enumerate() {
-        let parsed = parse_source_paragraph(xml, span.start, span.end);
+        let parsed = parse_source_paragraph_with_depth(
+            xml,
+            span.start,
+            span.end,
+            depths.depth_before(span.start),
+        );
         for marker in parsed.markers {
             let local = marker
                 .name

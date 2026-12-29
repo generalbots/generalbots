@@ -5,12 +5,8 @@
   let redoStack = [];
   let pendingBulk = null;
   let boundDocument = null;
-  function grid() {
-    return window.SheetVirtualGrid || null;
-  }
-  function api() {
-    return window.SheetAPI || null;
-  }
+  function grid() { return window.SheetVirtualGrid || null; }
+  function api() { return window.SheetAPI || null; }
   // The collaboration identity this tab already trusts; undo is per author.
   function me() {
     try {
@@ -189,12 +185,14 @@
       const val = snap[k] === null ? "" : (snap[k].formula || snap[k].value);
       updates.push(a.updateCell(colName(col) + (row + 1), val, owner && owner.ctx));
     }
-    Promise.all(updates).then(function () {
+    Promise.all(updates).then(function (results) {
       const g = owner ? owner.grid : grid();
-      if (g) {
-        g.lastRenderedRange = null;
-        g.requestRange();
-      }
+      if (!g) return;
+      const accepted = results.some(function (result) { return result && (result.success === true || result.ok === true); });
+      g.lastRenderedRange = null;
+      // Force one authoritative range read so recalculated dependents match the server after inverse writes.
+      if (accepted && typeof g.requestRange === "function") g.requestRange(null, { force: true });
+      else if (typeof g.requestRange === "function") g.requestRange();
     });
   }
   // #3900 — an owner captured at edit time keeps the inverse on its own workbook/worksheet.
@@ -421,9 +419,7 @@
     restoreEntry: function (direction, entry) { if (entry) (direction === "redo" ? redoStack : undoStack).push(entry); },
   };
   // #3607 — return the top of a stack without popping it.
-  function peekMine(stack) {
-    return Array.isArray(stack) && stack.length ? stack[stack.length - 1] : null;
-  }
+  function peekMine(stack) { return Array.isArray(stack) && stack.length ? stack[stack.length - 1] : null; }
   function updateButtons() {
     const u = document.getElementById("undoBtn");
     const r = document.getElementById("redoBtn");

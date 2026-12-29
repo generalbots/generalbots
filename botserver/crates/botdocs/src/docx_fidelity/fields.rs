@@ -91,7 +91,7 @@ impl FieldBuilder {
         }
     }
 }
-fn qualified(body: &str) -> &str {
+pub(crate) fn qualified(body: &str) -> &str {
     let content = body.strip_prefix('/').unwrap_or(body);
     content
         .split(|ch: char| ch.is_whitespace() || ch == '/')
@@ -103,6 +103,9 @@ fn qualified(body: &str) -> &str {
 /// Complex field nesting depth at the start of `xml[..until]`, including fields
 /// whose `begin` lives in an earlier paragraph (TOC fields).
 pub(crate) fn complex_field_depth_before(xml: &str, until: usize) -> usize {
+    if !xml.contains("w:fldChar") {
+        return 0;
+    }
     let mut depth = 0usize;
     let mut pos = 0usize;
     while let Some(tag) = next_tag(xml, pos) {

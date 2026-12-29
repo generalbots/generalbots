@@ -101,3 +101,6 @@ sheet-structured-scenario-sync-failed = Не удалось загрузить �
 sheet-structured-scenario-save-failed = Не удалось сохранить сценарий в книге: {error}
 sheet-structured-scenario-deleted = Сценарий {name} удалён.
 sheet-structured-scenario-delete-failed = Не удалось удалить сценарий: {error}
+sheet-structured-scenario-preview-refused = Предпросмотр отклонён: {reason}
+sheet-structured-scenario-preview-unchanged = Предпросмотр: ни одна ячейка не изменится.
+sheet-structured-scenario-preview-ready = Предпросмотр: изменится ячеек: {count} — {changes}

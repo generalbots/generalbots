@@ -101,3 +101,6 @@ sheet-structured-scenario-sync-failed = Could not load shared scenarios: {error}
 sheet-structured-scenario-save-failed = Could not save the scenario in the workbook: {error}
 sheet-structured-scenario-deleted = Scenario {name} deleted.
 sheet-structured-scenario-delete-failed = Could not delete the scenario: {error}
+sheet-structured-scenario-preview-refused = Preview refused: {reason}
+sheet-structured-scenario-preview-unchanged = Preview: no cells will change.
+sheet-structured-scenario-preview-ready = Preview: {count} cell(s) will change — {changes}

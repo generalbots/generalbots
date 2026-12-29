@@ -60,10 +60,92 @@ function docsVirtualPatchPlan(docId, entry, localBody, expectedVersion) {
   if (guard && typeof guard.pending === "function" && guard.pending(docId).length) return null;
   var opts = { id: docId, expectedVersion: expectedVersion };
   if (entry && typeof entry.title === "string") opts.title = entry.title;
+  if (entry && typeof entry.actor === "string") opts.actor = entry.actor;
   if (entry && entry.allowRegenerate === true) opts.allowRegenerate = true;
   var summary = editor.blockSave(active, opts);
   if (!summary || !summary.changed || !summary.payload) return null;
-  return { article: active, editor: editor, payload: summary.payload };
+  return { article: active, editor: editor, payload: summary.payload, summary: summary };
+}
+
+function docsBlockDeltaClient() {
+  var api = window.GBDocsBlockDeltaClient;
+  if (!api || typeof api.createWorker !== "function") return null;
+  if (!window.__docsBlockDeltaClient) {
+    var options = {};
+    var wasm = window.GB_DOCS_BLOCK_DELTA_WASM_URL;
+    if (!wasm && typeof document !== "undefined" && document.querySelector) {
+      var meta = document.querySelector('meta[name="gb-docs-block-delta-wasm-url"]');
+      if (meta && meta.content) wasm = meta.content;
+    }
+    if (wasm) options.wasmUrl = wasm;
+    window.__docsBlockDeltaClient = api.createWorker(options);
+  }
+  return window.__docsBlockDeltaClient;
+}
+
+function docsBlockDeltaOutcomeMatches(outcome, local) {
+  if (!outcome || outcome.ok !== true || !local || local.ok !== true) return false;
+  if (!Array.isArray(outcome.delta) || !Array.isArray(local.delta) ||
+      outcome.actor !== local.actor || outcome.base_version !== local.base_version) {
+    return false;
+  }
+  if (!Array.isArray(outcome.covered) || !Array.isArray(outcome.rejected) ||
+      outcome.covered.length !== local.covered.length ||
+      outcome.rejected.length !== local.rejected.length ||
+      outcome.delta.length !== local.delta.length) {
+    return false;
+  }
+  for (var i = 0; i < outcome.covered.length; i += 1) {
+    if (Number(outcome.covered[i]) !== Number(local.covered[i])) return false;
+  }
+  for (var d = 0; d < outcome.delta.length; d += 1) {
+    var got = outcome.delta[d];
+    var want = local.delta[d];
+    if (!got || !want || got.block_id !== want.block_id || got.actor !== want.actor ||
+        Number(got.base_version) !== Number(want.base_version) ||
+        Number(got.seq) !== Number(want.seq) || got.html !== want.html) {
+      return false;
+    }
+    var gotCovered = got.covered_sequences || [];
+    var wantCovered = want.covered_sequences || [];
+    if (gotCovered.length !== wantCovered.length) return false;
+    for (var c = 0; c < gotCovered.length; c += 1) {
+      if (Number(gotCovered[c]) !== Number(wantCovered[c])) return false;
+    }
+  }
+  return true;
+}
+
+function docsNormalizePatchPlan(plan, entry, expectedVersion) {
+  var summary = plan && plan.summary;
+  var entries = summary && summary.pendingEntries;
+  var planner = window.GBDocsBlockDeltaPlan;
+  if (!entries || !entries.length || !planner || typeof planner.normalizeBlockDelta !== "function") {
+    return Promise.resolve(plan);
+  }
+  var request = {
+    actor: entry && entry.actor ? String(entry.actor) : (summary.actor || "local"),
+    base_version: expectedVersion,
+    entries: entries
+  };
+  var local = planner.normalizeBlockDelta(request);
+  if (!local || !local.ok || (local.rejected && local.rejected.length)) {
+    return Promise.resolve(null);
+  }
+  var client = docsBlockDeltaClient();
+  if (!client || typeof client.normalize !== "function") return Promise.resolve(plan);
+  return new Promise(function (resolve) {
+    var settled = false;
+    function finish(record) {
+      if (settled) return;
+      settled = true;
+      resolve(docsBlockDeltaOutcomeMatches(record && record.outcome, local) ? plan : null);
+    }
+    var record = client.normalize(request, Number(expectedVersion) || 0, finish);
+    if (record && record.done) finish(record);
+    else if (typeof setTimeout !== "function") finish({ outcome: local });
+    else setTimeout(function () { finish(null); }, 2000);
+  });
 }
 
 // Returns `{saved, body, prepared}`. A 409 is a real conditional-write refusal:
@@ -74,73 +156,85 @@ function docsSendSave(docId, entry, localBody, url) {
   var lastExpectedVersion = entry ? entry.baseVersion : undefined;
   function send(attempt, expectedVersion, allowPatch) {
     lastExpectedVersion = expectedVersion;
-    var patchPlan = allowPatch
-      ? docsVirtualPatchPlan(docId, entry, body, expectedVersion)
-      : null;
-    var payloadBody;
-    if (patchPlan) {
-      payloadBody = patchPlan.payload;
-      if (entry && entry.allowRegenerate === true) payloadBody.allow_regenerate = true;
-    } else {
-      payloadBody = {
-        id: docId,
-        content: body,
-        title: entry.title,
-        expected_version: expectedVersion
-      };
-      if (entry && entry.allowRegenerate === true) payloadBody.allow_regenerate = true;
+    var initialPlan = null;
+    if (allowPatch) {
+      try {
+        initialPlan = docsVirtualPatchPlan(docId, entry, body, expectedVersion);
+      } catch (error) {
+        initialPlan = null;
+      }
     }
-    var payload = JSON.stringify(payloadBody);
-    return docsWriteRequest(url, {
-      method: "POST",
-      keepalive: document.hidden && new Blob([payload]).size < 60000,
-      headers: { "Content-Type": "application/json" },
-      body: payload
-    }).then(function (response) {
-      if (response.status === 401 || response.status === 403) {
-        var denial = new Error("denied");
-        denial.denied = true;
-        throw denial;
+    var ready = initialPlan
+      ? docsNormalizePatchPlan(initialPlan, entry, expectedVersion)
+      : Promise.resolve(null);
+    return ready.then(function (patchPlan) {
+      var payloadBody;
+      if (patchPlan) {
+        payloadBody = patchPlan.payload;
+        if (entry && entry.allowRegenerate === true) payloadBody.allow_regenerate = true;
+      } else {
+        payloadBody = {
+          id: docId,
+          content: body,
+          title: entry.title,
+          expected_version: expectedVersion
+        };
+        if (entry && entry.allowRegenerate === true) payloadBody.allow_regenerate = true;
       }
-      if (response.status === 409) {
-        return response.json().catch(function () { return null; }).then(function (refusal) {
-          if (!guard || attempt >= guard.MAX_RETRIES) {
-            docsShowRefusalOutcome(refusal, 409);
-            var conflict = new Error("conflict");
-            conflict.conflict = refusal;
-            conflict.body = body;
-            throw conflict;
-          }
-          return guard.recover(docId, entry, localBody, refusal, docsLoadRemoteDoc)
-            .then(function (recovered) {
-              body = recovered.body;
-              return send(attempt + 1, recovered.expectedVersion, false);
-            });
-        });
-      }
-      if (!response.ok) {
-        return Promise.resolve()
-          .then(function () {
-            return typeof response.json === "function" ? response.json() : null;
-          })
-          .catch(function () { return null; })
-          .then(function (refusal) {
-            docsShowRefusalOutcome(refusal, response.status);
-            var failure = new Error("http " + response.status);
-            failure.status = response.status;
-            throw failure;
-          });
-      }
-      return response.json().then(function (saved) {
-        if (patchPlan && saved && saved.id === docId && saved.success !== false &&
-            typeof patchPlan.editor.markBlockSaved === "function") {
-          var previous = saved.previous_version == null ? null : Number(saved.previous_version);
-          var expected = Number(expectedVersion);
-          if (previous === null || !isFinite(previous) || previous === expected) {
-            patchPlan.editor.markBlockSaved(patchPlan.article, saved, expectedVersion);
-          }
+      var payload = JSON.stringify(payloadBody);
+      return docsWriteRequest(url, {
+        method: "POST",
+        keepalive: document.hidden && new Blob([payload]).size < 60000,
+        headers: { "Content-Type": "application/json" },
+        body: payload
+      }).then(function (response) {
+        if (response.status === 401 || response.status === 403) {
+          var denial = new Error("denied");
+          denial.denied = true;
+          throw denial;
         }
-        return saved;
+        if (response.status === 409) {
+          return response.json().catch(function () { return null; }).then(function (refusal) {
+            if (!guard || attempt >= guard.MAX_RETRIES) {
+              docsShowRefusalOutcome(refusal, 409);
+              var conflict = new Error("conflict");
+              conflict.conflict = refusal;
+              conflict.body = body;
+              throw conflict;
+            }
+            return guard.recover(docId, entry, localBody, refusal, docsLoadRemoteDoc)
+              .then(function (recovered) {
+                body = recovered.body;
+                return send(attempt + 1, recovered.expectedVersion, false);
+              });
+          });
+        }
+        if (!response.ok) {
+          return Promise.resolve()
+            .then(function () {
+              return typeof response.json === "function" ? response.json() : null;
+            })
+            .catch(function () { return null; })
+            .then(function (refusal) {
+              docsShowRefusalOutcome(refusal, response.status);
+              var failure = new Error("http " + response.status);
+              failure.status = response.status;
+              throw failure;
+            });
+        }
+        return response.json().then(function (saved) {
+          if (patchPlan && saved && saved.id === docId && saved.success !== false &&
+              typeof patchPlan.editor.markBlockSaved === "function") {
+            var previous = saved.previous_version == null ? null : Number(saved.previous_version);
+            var expected = Number(expectedVersion);
+            if (previous === null || !isFinite(previous) || previous === expected) {
+              patchPlan.editor.markBlockSaved(
+                patchPlan.article, saved, expectedVersion, patchPlan.summary
+              );
+            }
+          }
+          return saved;
+        });
       });
     });
   }

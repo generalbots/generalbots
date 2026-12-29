@@ -12,6 +12,24 @@
       activeDialog.close();
       activeDialog = null;
     }
+    if (window.SheetStructuredScenariosPreview) {
+      window.SheetStructuredScenariosPreview.invalidate();
+    }
+  }
+
+  function previewScenario(dialog, entry) {
+    const Preview = window.SheetStructuredScenariosPreview;
+    if (!Preview || !dialog || !dialog.previewNode) return;
+    if (!entry) {
+      dialog.previewNode.textContent = "";
+      return;
+    }
+    function show(record) {
+      if (!activeDialog || activeDialog !== dialog || !dialog.dialog.isConnected) return;
+      dialog.previewNode.textContent = Preview.describe(record);
+    }
+    const record = Preview.preview(entry, { onDone: show });
+    if (record && record.done) show(record);
   }
 
   function element(tag, className) {
@@ -123,6 +141,8 @@
           recall.addEventListener("click", function () {
             if (recall.disabled) return;
             recall.disabled = true;
+            dialog.scenarioId = entry.id;
+            previewScenario(dialog, entry);
             const pending = recall.__gbPending;
             S.updateScope(dialog.scopeNode, pending && pending.length ? pending.length : entry.values.length);
             applyScenario(entry, dialog, recall);
@@ -139,6 +159,8 @@
       }
     }
     if (comparison) Shared.renderComparison(comparison, scenarios);
+    const selected = scenarios.filter(function (entry) { return entry.id === dialog.scenarioId; })[0] || scenarios[0];
+    previewScenario(dialog, selected);
   }
 
   function open() {
@@ -204,6 +226,10 @@
     dialog.body.appendChild(list);
     const comparison = element("div", "ss-structured-scenario-compare-host");
     dialog.body.appendChild(comparison);
+    const previewNode = element("p", "ss-structured-scenario-preview");
+    previewNode.setAttribute("role", "note");
+    dialog.body.appendChild(previewNode);
+    dialog.previewNode = previewNode;
 
     let refs = [];
     const initial = Shared.selectionRefs();
@@ -358,6 +384,15 @@
     render();
     Shared.loadFromWorkbook(dialog, render);
     nameInput.focus();
+  }
+
+  if (document && typeof document.addEventListener === "function") {
+    document.addEventListener("gb-sheet-scenario-version-changed", function () {
+      if (!activeDialog || !activeDialog.dialog.isConnected) return;
+      const scenarios = S.state().scenarios;
+      const selected = scenarios.filter(function (entry) { return entry.id === activeDialog.scenarioId; })[0] || scenarios[0];
+      previewScenario(activeDialog, selected);
+    });
   }
 
   window.SheetStructuredScenarios = { open: open, apply: applyScenario, capture: Shared.capture };

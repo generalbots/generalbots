@@ -101,3 +101,6 @@ sheet-structured-scenario-sync-failed = Impossibile caricare gli scenari condivi
 sheet-structured-scenario-save-failed = Impossibile salvare lo scenario nella cartella di lavoro: {error}
 sheet-structured-scenario-deleted = Scenario {name} eliminato.
 sheet-structured-scenario-delete-failed = Impossibile eliminare lo scenario: {error}
+sheet-structured-scenario-preview-refused = Anteprima rifiutata: {reason}
+sheet-structured-scenario-preview-unchanged = Anteprima: nessuna cella cambierà.
+sheet-structured-scenario-preview-ready = Anteprima: {count} cella/e cambieranno — {changes}

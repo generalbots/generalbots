@@ -303,7 +303,7 @@ function scheduleSave(id, content) {
         body = result.body;
         if (!saved || saved.success !== true || saved.id !== docId) throw new Error("Save refused");
         if (entry.allowRegenerate) entry.allowRegenerate = false;
-        if (entry.next) return;
+        entry.failed = false;
         // #3710 — a conditional write refuses a stale base with a 409, which
         // docsSendSave merges and retries. A server that predates the
         // precondition still answers 200: the reply's previous_version is then
@@ -313,11 +313,16 @@ function scheduleSave(id, content) {
           ? guard.observe(docId, result.prepared.expectedVersion, saved)
           : { mismatch: false };
         if (guard) guard.accept(docId, entry, saved, body);
+        else if (saved.new_version != null && isFinite(Number(saved.new_version))) {
+          entry.baseVersion = Number(saved.new_version);
+        }
         var savedArticle = typeof getActiveArticle === "function" ? getActiveArticle() : null;
         if (savedArticle && savedArticle.dataset &&
             String(savedArticle.dataset.docId) === String(docId)) {
           if (guard && guard.state(docId).baseVersion !== null) {
             savedArticle.dataset.serverVersion = String(guard.state(docId).baseVersion);
+          } else if (entry.baseVersion != null) {
+            savedArticle.dataset.serverVersion = String(entry.baseVersion);
           }
           savedArticle.dataset.serverBase = "1";
         }
@@ -371,11 +376,14 @@ function scheduleSave(id, content) {
           }
           return;
         }
-        if (window.GBOfflineDraft) window.GBOfflineDraft.clear(docDraftKey(docId));
-        // #3769 — the draft is gone, so the sticky recovery prompt must go too;
-        // a later document load for the same id should start from a clean state.
-        docsHideDraftBanner();
-        docsDraftPrompts.delete(docId);
+        var hasQueued = !!entry.next;
+        if (!hasQueued) {
+          if (window.GBOfflineDraft) window.GBOfflineDraft.clear(docDraftKey(docId));
+          // #3769 — the draft is gone, so the sticky recovery prompt must go too;
+          // a later document load for the same id should start from a clean state.
+          docsHideDraftBanner();
+          docsDraftPrompts.delete(docId);
+        }
         // #3270 — the response names the file that was written and its
         // fidelity; a degraded save must never look like a green check.
         var degraded = saved.fidelity === "model_only" || saved.fidelity === "not_written";

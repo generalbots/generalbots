@@ -1,0 +1,19 @@
+[package]
+name = "botdocs-block-delta-wasm"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+repository = "https://github.com/generalbots/generalbots"
+
+[lib]
+crate-type = ["cdylib"]
+
+# Standalone leaf crate: compiles the dependency-free block-delta normalizer
+# and text codec for wasm32-unknown-unknown and stays out of the native graph.
+[workspace]
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true

@@ -41,12 +41,13 @@ pub(crate) use package::read_styles_xml;
 pub use model::{DocxPatchError, DocxPatchOutcome, DocxPatchReport, DocxPatchWarning};
 pub use story_patch::{patch_story_paragraph, StoryPatchError};
 
+use crate::docx_fidelity::FieldDepthMap;
 use crate::docx_fidelity::{
-    parse_source_paragraph, parse_source_paragraph_with_styles, StyleTable,
+    parse_source_paragraph_with_depth, parse_source_paragraph_with_styles_depth, StyleTable,
 };
 use finish::finish_patch;
 use package::read_document_part;
-use runs::{paragraph_splices, paragraph_text};
+use runs::{paragraph_splices_with_depth, paragraph_text_with_depth};
 use scan::{normalise, paragraph_model_text};
 
 /// The part a text patch rewrites; every other part is copied verbatim.
@@ -114,7 +115,6 @@ pub fn patch_docx_with_content(
         baseline_html.as_deref(),
         style_table.as_ref(),
     );
-    let report = crate::docx_fidelity::attach_unsupported_display(report, &xml, DOCUMENT_PART);
     let edit = content_html.contains(" data-gb-edit=").then_some((model_paragraphs, content_html));
     finish_patch(original, xml, patched, report, edit)
 }
@@ -164,6 +164,7 @@ fn patch_document_xml_core(
         cleared_paragraphs,
     } = table_plan;
     let spans = scan_paragraphs(xml);
+    let field_depths = FieldDepthMap::scan(xml);
     let mut targets: Vec<usize> = Vec::new();
     let mut source_texts: Vec<String> = Vec::new();
     let mut visible_texts: Vec<String> = Vec::new();
@@ -181,7 +182,8 @@ fn patch_document_xml_core(
             continue;
         }
         targets.push(index);
-        source_texts.push(paragraph_text(xml, &spans, index));
+        let depth = field_depths.depth_before(span.start);
+        source_texts.push(paragraph_text_with_depth(xml, &spans, index, depth));
         visible_texts.push(visible);
     }
 
@@ -212,15 +214,18 @@ fn patch_document_xml_core(
     let mut splices: Vec<runs::Splice> = table_splices;
     for (slot, index) in targets.iter().enumerate() {
         let span = &spans[*index];
+        let depth = field_depths.depth_before(span.start);
         let new_text: &str = if let Some(rich) = rich_paragraphs
             .and_then(|items| items.get(slot))
             .filter(|rich| normalise(&rich.text) == normalise(model_paragraphs[slot].as_str()))
         {
             let source = match styles {
-                Some(table) => parse_source_paragraph_with_styles(
-                    xml, span.start, span.end, table,
+                Some(table) => parse_source_paragraph_with_styles_depth(
+                    xml, span.start, span.end, table, depth,
                 ),
-                None => parse_source_paragraph(xml, span.start, span.end),
+                None => parse_source_paragraph_with_depth(
+                    xml, span.start, span.end, depth,
+                ),
             };
             // Exact semantic comparison: text (including runs of spaces and
             // non-breaking spaces) plus the effective inline style. Normalised
@@ -346,7 +351,7 @@ fn patch_document_xml_core(
                 .push(DocxPatchWarning::PreservationConflict { detail });
             return (None, report);
         }
-        match paragraph_splices(xml, &spans, *index, new_text) {
+        match paragraph_splices_with_depth(xml, &spans, *index, new_text, depth) {
             Some(found) => {
                 splices.extend(found);
                 report.re_emitted += 1;

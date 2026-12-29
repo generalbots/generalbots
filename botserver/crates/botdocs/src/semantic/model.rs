@@ -221,6 +221,8 @@ pub enum BlockPatchError {
     },
     /// Two operations touch the same base block range or insertion point.
     OverlappingOps { index: usize, previous_end: usize },
+    /// The shared block-delta normalizer refused a batch before any mutation.
+    InvalidDelta { code: String },
 }
 
 impl std::fmt::Display for BlockPatchError {
@@ -242,6 +244,9 @@ impl std::fmt::Display for BlockPatchError {
                 index,
                 previous_end,
             } => write!(f, "block patch op at {index} overlaps previous end {previous_end}"),
+            Self::InvalidDelta { code } => {
+                write!(f, "block patch delta refused: {code}")
+            }
         }
     }
 }

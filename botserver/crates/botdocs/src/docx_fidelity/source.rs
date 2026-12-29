@@ -77,7 +77,18 @@ pub struct SourceParagraph {
 
 /// Parses the paragraph occupying `xml[start..end]` (the full `<w:p>` span).
 pub fn parse_source_paragraph(xml: &str, start: usize, end: usize) -> SourceParagraph {
-    parse_source_paragraph_inner(xml, start, end, None)
+    let depth = crate::docx_fidelity::fields::complex_field_depth_before(xml, start);
+    parse_source_paragraph_inner(xml, start, end, None, depth)
+}
+
+/// Parses one paragraph with a precomputed complex-field depth (#4833).
+pub fn parse_source_paragraph_with_depth(
+    xml: &str,
+    start: usize,
+    end: usize,
+    complex_field_depth: usize,
+) -> SourceParagraph {
+    parse_source_paragraph_inner(xml, start, end, None, complex_field_depth)
 }
 
 /// Parses one paragraph with `word/styles.xml` bold/italic/underline
@@ -88,7 +99,19 @@ pub fn parse_source_paragraph_with_styles(
     end: usize,
     styles: &StyleTable,
 ) -> SourceParagraph {
-    parse_source_paragraph_inner(xml, start, end, Some(styles))
+    let depth = crate::docx_fidelity::fields::complex_field_depth_before(xml, start);
+    parse_source_paragraph_inner(xml, start, end, Some(styles), depth)
+}
+
+/// Parses one paragraph with styles and a precomputed complex-field depth.
+pub fn parse_source_paragraph_with_styles_depth(
+    xml: &str,
+    start: usize,
+    end: usize,
+    styles: &StyleTable,
+    complex_field_depth: usize,
+) -> SourceParagraph {
+    parse_source_paragraph_inner(xml, start, end, Some(styles), complex_field_depth)
 }
 
 /// Whether a run is a protected review/field/note region.

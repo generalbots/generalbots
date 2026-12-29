@@ -101,3 +101,6 @@ sheet-structured-scenario-sync-failed = 共有シナリオを読み込めませ�
 sheet-structured-scenario-save-failed = シナリオをブックに保存できませんでした: {error}
 sheet-structured-scenario-deleted = シナリオ {name} を削除しました。
 sheet-structured-scenario-delete-failed = シナリオを削除できませんでした: {error}
+sheet-structured-scenario-preview-refused = プレビューが拒否されました: {reason}
+sheet-structured-scenario-preview-unchanged = プレビュー: 変更されるセルはありません。
+sheet-structured-scenario-preview-ready = プレビュー: {count} 個のセルが変更されます — {changes}

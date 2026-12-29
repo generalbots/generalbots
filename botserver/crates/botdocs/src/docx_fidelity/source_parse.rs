@@ -2,7 +2,6 @@
 
 use super::source_run::RunBuilder;
 use super::{Marker, RunToken, SourceParagraph, SourceRun, TextSpan};
-use crate::docx_fidelity::fields::complex_field_depth_before;
 use crate::docx_fidelity::rich::CharStyle;
 use crate::docx_fidelity::styles::StyleTable;
 use crate::math_omml_scan::{next_tag, tag_attr};
@@ -42,6 +41,7 @@ pub(super) fn parse_source_paragraph_inner(
     start: usize,
     end: usize,
     styles: Option<&StyleTable>,
+    mut complex_field_depth: usize,
 ) -> SourceParagraph {
     let mut runs: Vec<SourceRun> = Vec::new();
     let mut markers: Vec<Marker> = Vec::new();
@@ -49,7 +49,6 @@ pub(super) fn parse_source_paragraph_inner(
     let mut revision_depth = 0usize;
     let mut deleted_depth = 0usize;
     let mut fld_simple_depth = 0usize;
-    let mut complex_field_depth = complex_field_depth_before(xml, start);
     let mut textbox_depth = 0usize;
     let mut display_len = 0usize;
     let mut has_special_tokens = false;

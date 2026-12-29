@@ -1,17 +1,13 @@
 "use strict";
-/*
- * #4215/#4216 — pivot dialog controller: field moves, filters, live preview
- * scheduling/cancellation, paging and explicit Insert/Edit dispatch.
- */
+/* #4215/#4216 — pivot dialog controller: fields/filters/live preview/paging/Insert/Edit. */
 (function () {
-  var F = window.SheetPivotFields, M = window.SheetPivotModel;
-  var UI = window.SheetPivotDialogUI, label = UI.label;
+  var F = window.SheetPivotFields, M = window.SheetPivotModel, UI = window.SheetPivotDialogUI, label = UI.label;
   function cancelPreview(modal) {
     var state = modal.__pivotState, progress = modal.querySelector("#pivot-progress");
     if (state.previewToken) state.previewToken.cancelled = true; state.previewToken = null;
     state.previewSeq += 1; state.previewRunning = false;
-    if (progress) progress.hidden = true;
-    UI.renderPreview(modal);
+    if (window.SheetPivotPlanPreview) window.SheetPivotPlanPreview.cancel(state);
+    if (progress) progress.hidden = true; UI.renderPreview(modal);
   }
   function syncRange(modal, value) {
     var state = modal.__pivotState;
@@ -36,7 +32,7 @@
     var state = modal.__pivotState;
     if (!state) return Promise.resolve(null);
     if (state.previewToken) state.previewToken.cancelled = true;
-    state.previewToken = null; state.previewSeq += 1;
+    state.previewToken = null; state.previewSeq += 1; if (window.SheetPivotPlanPreview) window.SheetPivotPlanPreview.cancel(state);
     var seq = state.previewSeq, progress = modal.querySelector("#pivot-progress");
     state.previewRunning = false;
     if (progress) progress.hidden = true;
@@ -74,18 +70,23 @@
     if (progress) { progress.hidden = false; progress.setAttribute("aria-valuenow", "0"); }
     UI.renderPreview(modal);
     var cancelText = label("pivot-cancelled", "Preview cancelled.");
-    var promise = M.computeAsync(state.source.worksheet, bounds, state.definition, {
-      fields: state.fields, definition: state.definition, token: token, cancelMessage: cancelText,
-      onProgress: function (info) {
-        if (seq !== state.previewSeq) return;
-        if (progress) {
-          var pct = info.total ? Math.round((info.scanned / info.total) * 100) : 0;
-          pct = Math.max(0, Math.min(100, pct));
-          progress.setAttribute("aria-valuenow", String(pct));
-          var lab = progress.querySelector(".ss-pivot-progress-label");
-          if (lab) lab.textContent = label("pivot-calculating", "Calculating preview\u2026") + " " + pct + "%";
-        }
-      },
+    var planPromise = window.SheetPivotPlanPreview ? window.SheetPivotPlanPreview.run(state.source.worksheet, bounds, seq, token, state) : Promise.resolve(null);
+    var promise = planPromise.then(function () {
+      if (seq !== state.previewSeq || token.cancelled) return { ok: false, cancelled: true, error: cancelText, estimate: state.lastEstimate || null, invalidated: state.invalidated || [] };
+      return M.computeAsync(state.source.worksheet, bounds, state.definition, {
+        fields: state.fields, definition: state.definition, token: token, cancelMessage: cancelText,
+        cachePlan: state.cachePlan || null, planSource: state.planSource || "none",
+        onProgress: function (info) {
+          if (seq !== state.previewSeq) return;
+          if (progress) {
+            var pct = info.total ? Math.round((info.scanned / info.total) * 100) : 0;
+            pct = Math.max(0, Math.min(100, pct));
+            progress.setAttribute("aria-valuenow", String(pct));
+            var lab = progress.querySelector(".ss-pivot-progress-label");
+            if (lab) lab.textContent = label("pivot-calculating", "Calculating preview\u2026") + " " + pct + "%";
+          }
+        },
+      });
     });
     return promise.then(function (result) {
       if (seq !== state.previewSeq || token.cancelled) return result;
@@ -98,7 +99,7 @@
       if (progress) progress.hidden = true;
       UI.renderInvalidated(modal);
       UI.renderEstimate(modal, result);
-      UI.renderPreview(modal);
+      UI.renderPreview(modal); if (window.SheetPivotPlanPreview) window.SheetPivotPlanPreview.mark(modal, state);
       UI.renderDestination(modal);
       return result;
     }, function (error) {

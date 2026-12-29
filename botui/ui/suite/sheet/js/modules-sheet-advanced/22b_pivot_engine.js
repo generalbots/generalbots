@@ -35,7 +35,7 @@
     return acc.sum;
   }
 
-  function createRun(ws, range, definition, fields, estimateInfo) {
+  function createRun(ws, range, definition, fields, estimateInfo, cachePlan) {
     var def = definition;
     var rowFields = def.rows.map(function (ref) {
       var found = F.findField(fields, ref.fieldId || ref.field) || { id: ref.fieldId, col: -1, name: ref.field || "" };
@@ -45,6 +45,70 @@
       var found = F.findField(fields, ref.fieldId || ref.field) || { id: ref.fieldId, col: -1, name: ref.field || "" };
       return { id: found.id, col: found.col, name: found.name || ref.field || "", dateGroup: ref.dateGroup || def.dateGroup || "none" };
     });
+    var mappedRow = -1, mappedRecord = null, recordCursor = 0;
+    function cacheBlank(cell) {
+      var api = window.GBSheetPivotPlan;
+      if (api && typeof api.valueFromCell === "function") {
+        return api.valueFromCell(cell).kind === "blank";
+      }
+      if (cell === null || cell === undefined) return true;
+      if (typeof cell !== "object") return false;
+      var t = F.typedInfo ? F.typedInfo(cell) : null;
+      if (t) return t.kind === "blank";
+      if (cell.value !== undefined && cell.value !== null) return false;
+      return cell.v === undefined || cell.v === null;
+    }
+    function recordForRow(r) {
+      if (!cachePlan || r <= range.r1) return null;
+      if (r === mappedRow) return mappedRecord;
+      mappedRow = r;
+      var rowOffset = r - (range.r1 + 1);
+      var positions = cachePlan.recordByRow;
+      if (Array.isArray(positions)) {
+        var mapped = positions[rowOffset];
+        mappedRecord = mapped === null || mapped === undefined ? null :
+          (cachePlan.records && cachePlan.records[mapped]) || null;
+        return mappedRecord;
+      }
+      var allBlank = true;
+      for (var c = range.c1; c <= range.c2; c += 1) {
+        if (!cacheBlank(F.cell(ws, r, c))) { allBlank = false; break; }
+      }
+      mappedRecord = allBlank ? null :
+        (cachePlan.records && cachePlan.records[recordCursor]) || null;
+      if (!allBlank) recordCursor += 1;
+      return mappedRecord;
+    }
+    function sourceCell(r, c) {
+      if (cachePlan && r > range.r1) {
+        var colOffset = c - range.c1;
+        if (colOffset < 0) return null;
+        var record = recordForRow(r);
+        if (!record) return null;
+        var field = cachePlan.fields && cachePlan.fields[colOffset];
+        var index = record && record.cells ? record.cells[colOffset] : null;
+        if (index === null || index === undefined) return null;
+        var item = field && field.sharedItems ? field.sharedItems[index] : null;
+        if (!item || item.kind === "blank") return null;
+        if (item.kind === "text") {
+          var text = item.value === null || item.value === undefined ? "" : String(item.value);
+          return { value: text, typed: { t: "text", v: text } };
+        }
+        if (item.kind === "number") {
+          var number = Number(item.value);
+          return { value: String(number), typed: { t: "number", v: number } };
+        }
+        if (item.kind === "boolean") {
+          return { value: item.value ? "TRUE" : "FALSE", typed: { t: "bool", v: !!item.value } };
+        }
+        if (item.kind === "error") {
+          var errorText = item.value === null || item.value === undefined ? "" : String(item.value);
+          return { value: errorText, typed: { t: "error", v: errorText } };
+        }
+        return null;
+      }
+      return F.cell(ws, r, c);
+    }
     var measures = def.values.map(function (ref) {
       var found = F.findField(fields, ref.fieldId || ref.field) || { id: ref.fieldId, col: -1 };
       return {
@@ -65,15 +129,15 @@
       scanned += 1;
       var ok = true;
       for (var f = 0; f < filters.length; f += 1) {
-        if (!F.filterTest(F.cell(ws, r, filters[f]._col), filters[f])) { ok = false; break; }
+        if (!F.filterTest(sourceCell(r, filters[f]._col), filters[f])) { ok = false; break; }
       }
       if (!ok) { filteredOut += 1; return; }
       accepted += 1;
       var rowParts = rowFields.map(function (field) {
-        return F.itemKey(F.cell(ws, r, field.col), field.dateGroup);
+        return F.itemKey(sourceCell(r, field.col), field.dateGroup);
       });
       var colParts = colFields.map(function (field) {
-        return F.itemKey(F.cell(ws, r, field.col), field.dateGroup);
+        return F.itemKey(sourceCell(r, field.col), field.dateGroup);
       });
       var rk = rowParts.join("\u0000"), ck = colParts.join("\u0000");
       if (!rowAllSet[rk]) { rowAllSet[rk] = true; rowAllKeys.push(rk); }
@@ -81,7 +145,7 @@
       if (rowFields.length && !rowSet[rk]) { rowSet[rk] = true; rowKeys.push(rk); }
       if (colFields.length && !colSet[ck]) { colSet[ck] = true; colKeys.push(ck); }
       for (var m = 0; m < measures.length; m += 1) {
-        var c = F.cell(ws, r, measures[m].col);
+        var c = sourceCell(r, measures[m].col);
         var val = { populated: F.populated(c), num: F.numeric(c) };
         addAcc(cells, idKey(["c", rk, ck, m]), val);
         addAcc(rowAcc, idKey(["r", rk, m]), val);
@@ -221,7 +285,7 @@
     if (!est.ok) {
       return { ok: false, blocked: true, error: est.message, estimate: est, invalidated: rec.invalidated };
     }
-    var run = createRun(ws, range, def, fields, est);
+    var run = createRun(ws, range, def, fields, est, opts.cachePlan || null);
     if (opts.onProgress) opts.onProgress({ scanned: 0, total: est.scanned, phase: "aggregate" });
     if (range && range.r2 > range.r1) {
       for (var r = range.r1 + 1; r <= range.r2; r += 1) {
@@ -243,6 +307,8 @@
     result.fields = fields;
     result.range = range;
     result.estimate = est;
+    result.planSource = opts.planSource || "";
+    result.cachePlanApplied = !!opts.cachePlan;
     return result;
   }
 
@@ -261,10 +327,11 @@
     if (est.scanned <= 500) {
       return Promise.resolve(computeSync(ws, range, def, {
         fields: fields, definition: def, onProgress: opts.onProgress, token: opts.token,
+        cachePlan: opts.cachePlan || null, planSource: opts.planSource || "",
       }));
     }
     return new Promise(function (resolve) {
-      var run = createRun(ws, range, def, fields, est);
+      var run = createRun(ws, range, def, fields, est, opts.cachePlan || null);
       var row = range.r1 + 1, chunk = 250;
       function step() {
         if (opts.token && opts.token.cancelled) {
@@ -289,6 +356,8 @@
         result.fields = fields;
         result.range = range;
         result.estimate = est;
+        result.planSource = opts.planSource || "";
+        result.cachePlanApplied = !!opts.cachePlan;
         resolve(result);
       }
       setTimeout(step, 0);

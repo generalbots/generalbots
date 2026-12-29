@@ -4,7 +4,8 @@ use crate::docx_fidelity::anchors::{
     bookmark_ownership_in_part, hyperlink_anchors, protected_runs, BookmarkOwnership,
 };
 use crate::docx_fidelity::fields::{field_structures_in_part, FieldStructure};
-use crate::docx_fidelity::source::parse_source_paragraph;
+use crate::docx_fidelity::FieldDepthMap;
+use crate::docx_fidelity::source::parse_source_paragraph_with_depth;
 use crate::math_omml_scan::next_tag;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -159,10 +160,16 @@ pub fn fingerprint_document(xml: &str) -> StructuralFingerprint {
         .map(|fragment| mask_t_text(fragment))
         .collect();
     let spans = crate::docx_patch::scan_paragraphs(xml);
+    let depths = FieldDepthMap::scan(xml);
     let mut paragraph_anchors = Vec::with_capacity(spans.len());
     let mut paragraph_properties = Vec::with_capacity(spans.len());
     for (index, span) in spans.iter().enumerate() {
-        let source = parse_source_paragraph(xml, span.start, span.end);
+        let source = parse_source_paragraph_with_depth(
+            xml,
+            span.start,
+            span.end,
+            depths.depth_before(span.start),
+        );
         paragraph_anchors.push(
             source
                 .markers

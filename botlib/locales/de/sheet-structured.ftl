@@ -101,3 +101,6 @@ sheet-structured-scenario-sync-failed = Geteilte Szenarien konnten nicht geladen
 sheet-structured-scenario-save-failed = Das Szenario konnte nicht in der Arbeitsmappe gespeichert werden: {error}
 sheet-structured-scenario-deleted = Szenario {name} gelöscht.
 sheet-structured-scenario-delete-failed = Das Szenario konnte nicht gelöscht werden: {error}
+sheet-structured-scenario-preview-refused = Vorschau abgelehnt: {reason}
+sheet-structured-scenario-preview-unchanged = Vorschau: keine Zelle wird geändert.
+sheet-structured-scenario-preview-ready = Vorschau: {count} Zelle(n) werden geändert — {changes}

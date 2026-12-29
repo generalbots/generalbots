@@ -1,5 +1,8 @@
 //! Atomic, deterministic patch application by stable id (#2451).
 
+use crate::block_delta::{
+    normalize_block_delta, BlockDeltaRequest, BlockReplacement,
+};
 use super::ids::next_id;
 use super::model::{
     AppliedOp, Block, BlockPatch, BlockPatchError, BlockPatchOp, BlockPatchResult, Document,
@@ -366,6 +369,40 @@ pub fn apply_block_patch(
     }
     let mut blocks = split_top_level_blocks(html);
     validate_block_ops(&patch.ops, blocks.len())?;
+    // #4833 — the server normalizes every batch with the same shared planner
+    // (native and WASM) before touching the stored body: bound the HTML,
+    // coalesce repeated block ids and refuse incomplete/conflicting batches.
+    let delta = normalize_block_delta(&BlockDeltaRequest {
+        actor: "server".to_string(),
+        base_version: current_version,
+        entries: patch
+            .ops
+            .iter()
+            .enumerate()
+            .map(|(position, op)| BlockReplacement {
+                block_id: format!("op-{}", op.index),
+                actor: "server".to_string(),
+                base_version: current_version,
+                seq: patch
+                    .client_revision
+                    .unwrap_or(1)
+                    .saturating_add(position as u64),
+                html: op.blocks.join(""),
+            })
+            .collect(),
+    });
+    if !delta.ok {
+        return Err(BlockPatchError::InvalidDelta { code: delta.code });
+    }
+    if !delta.rejected.is_empty() || delta.delta.len() != patch.ops.len() {
+        return Err(BlockPatchError::InvalidDelta {
+            code: delta
+                .rejected
+                .first()
+                .map(|entry| entry.code.clone())
+                .unwrap_or_else(|| "incomplete-batch".to_string()),
+        });
+    }
     let mut order: Vec<usize> = (0..patch.ops.len()).collect();
     order.sort_by_key(|&index| patch.ops[index].index);
     for &index in order.iter().rev() {

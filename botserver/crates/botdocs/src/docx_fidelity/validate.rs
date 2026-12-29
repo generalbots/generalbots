@@ -8,7 +8,10 @@
 
 use crate::docx_fidelity::anchors::snapshot_bookmarks;
 use crate::docx_fidelity::fields::validate_field_structure;
-use crate::docx_fidelity::source::parse_source_paragraph;
+use crate::docx_fidelity::FieldDepthMap;
+use crate::docx_fidelity::source::{
+    parse_source_paragraph, parse_source_paragraph_with_depth,
+};
 
 pub use crate::docx_fidelity::fingerprint::{
     count_logical_floating_objects, fingerprint_document, AnchorMark, StructuralFingerprint,
@@ -141,9 +144,21 @@ pub fn validate_document_preservation(before_xml: &str, after_xml: &str) -> Resu
     if before_spans.len() != after_spans.len() {
         return Err("paragraph count drift in structural validation".to_string());
     }
+    let before_depths = FieldDepthMap::scan(before_xml);
+    let after_depths = FieldDepthMap::scan(after_xml);
     for (index, (old_span, new_span)) in before_spans.iter().zip(after_spans.iter()).enumerate() {
-        let old = parse_source_paragraph(before_xml, old_span.start, old_span.end);
-        let new = parse_source_paragraph(after_xml, new_span.start, new_span.end);
+        let old = parse_source_paragraph_with_depth(
+            before_xml,
+            old_span.start,
+            old_span.end,
+            before_depths.depth_before(old_span.start),
+        );
+        let new = parse_source_paragraph_with_depth(
+            after_xml,
+            new_span.start,
+            new_span.end,
+            after_depths.depth_before(new_span.start),
+        );
         let prefix = common_prefix_len(&old.display_text, &new.display_text);
         let suffix = common_suffix_len(&old.display_text, &new.display_text, prefix);
         let changed_start = prefix;

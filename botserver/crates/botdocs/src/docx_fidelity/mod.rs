@@ -31,6 +31,8 @@ pub use fields::{
     field_structures_in_part, snapshot_fields, validate_field_structure, FieldKind, FieldSnapshot,
     FieldStructure, ToggleState,
 };
+pub(crate) use field_depth::FieldDepthMap;
+mod field_depth;
 pub use fingerprint::{
     count_logical_floating_objects, fingerprint_document, AnchorMark, StructuralFingerprint,
 };
@@ -48,7 +50,9 @@ pub use sections::{
     even_and_odd_headers_enabled, section_summaries_from_document, HeaderFooterRef, SectionSummary,
 };
 pub use source::{
-    parse_source_paragraph, parse_source_paragraph_with_styles, Marker, SourceParagraph, SourceRun,
+    parse_source_paragraph, parse_source_paragraph_with_depth,
+    parse_source_paragraph_with_styles, parse_source_paragraph_with_styles_depth,
+    Marker, SourceParagraph, SourceRun,
 };
 pub use revisions::{
     decide_revision, document_view, list_pending_revisions, track_replacement,

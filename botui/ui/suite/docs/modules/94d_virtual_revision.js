@@ -288,7 +288,7 @@
   function ensureSaveBase(model) { if (!model.__saveBase) captureSaveBase(model); return model.__saveBase; }
   function markSaved(model, version) { return captureSaveBase(model, version); }
 
-  function diffBlockSnapshots(oldBlocks, newBlocks) {
+  function diffBlockSnapshotsMeta(oldBlocks, newBlocks) {
     oldBlocks = oldBlocks || [];
     newBlocks = newBlocks || [];
     var oldById = {};
@@ -306,22 +306,34 @@
     });
     anchors.push({ oldIndex: oldBlocks.length, newIndex: newBlocks.length });
     var ops = [];
+    var meta = [];
     var previousOld = -1;
     var previousNew = -1;
     anchors.forEach(function (anchor) {
       var oldStart = previousOld + 1;
       var newStart = previousNew + 1;
       if (anchor.oldIndex > oldStart || anchor.newIndex > newStart) {
+        var inserted = newBlocks.slice(newStart, anchor.newIndex);
+        var removed = Math.max(0, anchor.oldIndex - oldStart);
         ops.push({
           index: oldStart,
-          delete: Math.max(0, anchor.oldIndex - oldStart),
-          blocks: newBlocks.slice(newStart, anchor.newIndex).map(function (block) { return block.html; })
+          delete: removed,
+          blocks: inserted.map(function (block) { return block.html; })
+        });
+        meta.push({
+          index: oldStart,
+          delete: removed,
+          ids: inserted.map(function (block) { return block.id; })
         });
       }
       previousOld = anchor.oldIndex;
       previousNew = anchor.newIndex;
     });
-    return ops;
+    return { ops: ops, meta: meta };
+  }
+
+  function diffBlockSnapshots(oldBlocks, newBlocks) {
+    return diffBlockSnapshotsMeta(oldBlocks, newBlocks).ops;
   }
 
   function applyBlockOps(htmls, ops) {
@@ -366,7 +378,8 @@
         Math.floor(expectedVersion) !== expectedVersion) return null;
     var base = ensureSaveBase(model);
     var current = blockSnapshot(model);
-    var ops = diffBlockSnapshots(base.blocks, current);
+    var diff = diffBlockSnapshotsMeta(base.blocks, current);
+    var ops = diff.ops;
     var fullBytes = 0;
     ((model && model.blocks) || []).forEach(function (block) {
       fullBytes += utf8ByteLength(block.html);
@@ -383,6 +396,22 @@
       if (rebuilt[i] !== current[i].html) valid = false;
     }
     if (!valid) return null;
+    var actor = opts.actor != null ? String(opts.actor)
+      : (model.actor != null ? String(model.actor) : "local");
+    var seq = Math.max(1, Number(model.revision) || 1);
+    var pendingEntries = [];
+    ops.forEach(function (op, opIndex) {
+      var info = diff.meta[opIndex] || {};
+      (op.blocks || []).forEach(function (html, blockIndex) {
+        pendingEntries.push({
+          block_id: (info.ids && info.ids[blockIndex]) || ("block-" + op.index + "-" + blockIndex),
+          actor: actor,
+          base_version: expectedVersion,
+          seq: seq,
+          html: String(html)
+        });
+      });
+    });
     var payload = {
       expected_version: expectedVersion,
       block_patch: { ops: ops, client_revision: model.revision }
@@ -394,7 +423,50 @@
     summary.bytes = utf8ByteLength(JSON.stringify(payload));
     summary.savedBytes = Math.max(0, fullBytes - summary.bytes);
     summary.ratio = fullBytes > 0 ? summary.bytes / fullBytes : 0;
+    summary.opMeta = diff.meta;
+    summary.pendingEntries = pendingEntries;
+    summary.actor = actor;
     return summary;
+  }
+
+  /* #4833 — an acknowledgement clears only the blocks the server persisted.
+   * Newer edits made while the request was in flight stay ahead of the new
+   * baseline, so the next diff still carries them. */
+  function markSavedPatch(model, summary, version) {
+    if (!model || !summary || !Array.isArray(summary.ops) || !model.__saveBase) {
+      return markSaved(model, version);
+    }
+    var base = model.__saveBase.blocks || [];
+    var htmls = base.map(function (block) { return String(block.html); });
+    var ids = base.map(function (block) { return block.id; });
+    var meta = summary.opMeta || [];
+    var copy = summary.ops.slice();
+    copy.sort(function (a, b) { return (Number(b.index) || 0) - (Number(a.index) || 0); });
+    copy.forEach(function (op) {
+      var originalIndex = summary.ops.indexOf(op);
+      var info = meta[originalIndex] || {};
+      var index = Number(op.index) || 0;
+      var remove = Math.max(0, Number(op.delete) || 0);
+      if (index < 0 || index > htmls.length) return;
+      var count = Math.min(remove, htmls.length - index);
+      var inserted = (op.blocks || []).map(function (html, blockIndex) {
+        return {
+          id: (info.ids && info.ids[blockIndex]) || nextSaveId(),
+          html: String(html)
+        };
+      });
+      htmls.splice.apply(htmls, [index, count].concat(inserted.map(function (block) { return block.html; })));
+      ids.splice.apply(ids, [index, count].concat(inserted.map(function (block) { return block.id; })));
+    });
+    model.__saveBase = {
+      revision: model.revision,
+      blocks: htmls.map(function (html, index) { return { id: ids[index], html: html }; })
+    };
+    if (version != null) {
+      var numeric = Number(version);
+      if (isFinite(numeric)) model.savedVersion = numeric;
+    }
+    return model.__saveBase;
   }
 
   function decorate(ctrl) {
@@ -445,6 +517,7 @@
   M.blockSnapshot = blockSnapshot;
   M.captureSaveBase = captureSaveBase;
   M.markSaved = markSaved;
+  M.markSavedPatch = markSavedPatch;
   M.diffBlockSnapshots = diffBlockSnapshots;
   M.applyBlockOps = applyBlockOps;
   M.savePatch = savePatch;
@@ -456,6 +529,7 @@
     indexOfId: indexOfId,
     remapSelection: remapSelection,
     markSaved: markSaved,
+    markSavedPatch: markSavedPatch,
     diffBlockSnapshots: diffBlockSnapshots,
     applyBlockOps: applyBlockOps,
     savePatch: savePatch

@@ -14,6 +14,8 @@ const vm = require("vm");
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
+// Keep the shipped planner/worker/client regression in the same UAT entry run.
+require("./issue_4840_sheet_scenario_planner_offline.js");
 const coreSource = read("botui/ui/suite/sheet/js/modules-sheet-advanced/38_structured_core.js");
 const commitSource = read("botui/ui/suite/sheet/js/modules-sheet-advanced/38a_structured_commit.js");
 const sharedSource = read("botui/ui/suite/sheet/js/modules-sheet-advanced/42a_structured_scenarios_shared.js");

@@ -30,7 +30,12 @@ struct TextRun {
 
 /// Every `w:t` run of one paragraph, skipping the runs of its textbox children,
 /// plus the text offsets of structural boundaries (hyperlinks, tabs, breaks).
-fn text_runs(xml: &str, spans: &[ParagraphSpan], index: usize) -> (Vec<TextRun>, Vec<usize>) {
+fn text_runs(
+    xml: &str,
+    spans: &[ParagraphSpan],
+    index: usize,
+    initial_complex_depth: usize,
+) -> (Vec<TextRun>, Vec<usize>) {
     let span = &spans[index];
     let children: Vec<(usize, usize)> = descendants(spans, index)
         .iter()
@@ -44,7 +49,7 @@ fn text_runs(xml: &str, spans: &[ParagraphSpan], index: usize) -> (Vec<TextRun>,
     let mut deleted_depth = 0usize;
     let mut revision_depth = 0usize;
     let mut simple_depth = 0usize;
-    let mut complex_depth = complex_field_depth_before(xml, span.start);
+    let mut complex_depth = initial_complex_depth;
     let mut run_context_protected = false;
     let mut run_hidden = false;
     let mut run_special = false;
@@ -167,8 +172,18 @@ fn text_runs(xml: &str, spans: &[ParagraphSpan], index: usize) -> (Vec<TextRun>,
 /// `html_to_paragraphs` removes their mark; a math-only paragraph therefore
 /// reads as empty and is not part of the alignable list.
 pub(crate) fn paragraph_text(xml: &str, spans: &[ParagraphSpan], index: usize) -> String {
+    let depth = complex_field_depth_before(xml, spans[index].start);
+    paragraph_text_with_depth(xml, spans, index, depth)
+}
+
+pub(crate) fn paragraph_text_with_depth(
+    xml: &str,
+    spans: &[ParagraphSpan],
+    index: usize,
+    complex_field_depth: usize,
+) -> String {
     let mut text = String::new();
-    for run in text_runs(xml, spans, index).0 {
+    for run in text_runs(xml, spans, index, complex_field_depth).0 {
         text.push_str(&run.text);
     }
     text
@@ -182,10 +197,21 @@ pub(crate) fn paragraph_splices(
     index: usize,
     new_text: &str,
 ) -> Option<Vec<Splice>> {
+    let depth = complex_field_depth_before(xml, spans[index].start);
+    paragraph_splices_with_depth(xml, spans, index, new_text, depth)
+}
+
+pub(crate) fn paragraph_splices_with_depth(
+    xml: &str,
+    spans: &[ParagraphSpan],
+    index: usize,
+    new_text: &str,
+    complex_field_depth: usize,
+) -> Option<Vec<Splice>> {
     if new_text.contains(['\n', '\r', '\t']) {
         return None;
     }
-    let (runs, boundaries) = text_runs(xml, spans, index);
+    let (runs, boundaries) = text_runs(xml, spans, index, complex_field_depth);
     if runs.is_empty() {
         return None;
     }

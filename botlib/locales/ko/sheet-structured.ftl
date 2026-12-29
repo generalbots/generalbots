@@ -101,3 +101,6 @@ sheet-structured-scenario-sync-failed = 공유 시나리오를 불러오지 못�
 sheet-structured-scenario-save-failed = 통합 문서에 시나리오를 저장하지 못했습니다: {error}
 sheet-structured-scenario-deleted = 시나리오 {name}을(를) 삭제했습니다.
 sheet-structured-scenario-delete-failed = 시나리오를 삭제하지 못했습니다: {error}
+sheet-structured-scenario-preview-refused = 미리 보기가 거부됨: {reason}
+sheet-structured-scenario-preview-unchanged = 미리 보기: 변경될 셀이 없습니다.
+sheet-structured-scenario-preview-ready = 미리 보기: {count}개 셀이 변경됩니다 — {changes}
