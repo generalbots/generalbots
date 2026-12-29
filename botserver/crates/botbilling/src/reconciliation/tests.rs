@@ -251,7 +251,8 @@ fn seller_currency_summary_is_balanced_and_never_bleeds_across_sellers_or_curren
     let opening = opening_balance_minor(id(101), id(1), "USD", ts(10), &entries);
     assert_eq!(opening, 0);
     let after = opening_balance_minor(id(101), id(1), "USD", ts(11), &entries);
-    assert_eq!(after, 1000 + 2000 - 100 - 1500 + 200);
+    // Only the supplied entries contribute here, without the separate USD opening.
+    assert_eq!(after, 2000 - 100 - 1500 + 200);
     let later = summarize_seller_currency(
         id(101),
         id(1),
@@ -329,6 +330,11 @@ fn issued_and_credit_events_need_review_only_when_scope_or_currency_is_wrong() {
         RetryOutcome::NeedsReview("currency_mismatch")
     );
     let open = invoice("open", 11, 0, "USD");
+    assert_eq!(
+        decide_retry(&credit, Some(&open)),
+        RetryOutcome::NeedsReview("external_invoice_mismatch")
+    );
+    credit.external_invoice_id = open.external_invoice_id.clone();
     assert!(matches!(
         decide_retry(&credit, Some(&open)),
         RetryOutcome::Applied {
