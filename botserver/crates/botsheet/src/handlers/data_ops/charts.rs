@@ -5,15 +5,19 @@
 
 use super::charts_model::{
     apply_definition_edit, apply_definition_position, apply_label_update, datasets_from_resolved,
-    definition_from_resolved, resolve_label_update, resolved_from_series_config,
+    definition_from_resolved, legend_position_for_options, resolve_label_update,
+    resolved_from_series_config,
 };
 use super::charts_persist::{load_chart_session, persist_chart_mutation, HandlerError};
+use super::charts_validation::{
+    default_create_options, validate_create_request, validate_resolved_chart,
+    validate_update_request,
+};
 use crate::auth::{resolve_user_id, SheetUser};
 use crate::state::SheetState;
 use crate::storage::chart_read::resolve_chart_data;
 use crate::types::{
-    ChartConfig, ChartPosition, ChartRequest, DeleteChartRequest, MoveChartRequest,
-    SaveResponse, UpdateChartRequest,
+    ChartConfig, ChartPosition, ChartRequest, MoveChartRequest, SaveResponse, UpdateChartRequest,
 };
 use axum::{
     extract::{Extension, State},
@@ -46,9 +50,10 @@ pub async fn handle_create_chart(
             Json(serde_json::json!({ "error": "Invalid worksheet index" })),
         ));
     }
+    validate_create_request(&req, &sheet.worksheets)?;
 
     let original = sheet.clone();
-    let mut options = req.options.take().unwrap_or_default();
+    let mut options = req.options.take().unwrap_or_else(default_create_options);
     let series_config = req.series_config.take();
     if let Some(value) = &series_config {
         options
@@ -76,6 +81,7 @@ pub async fn handle_create_chart(
         )
     });
     let resolved = custom_resolved.unwrap_or(base_resolved);
+    validate_resolved_chart(&resolved)?;
     let datasets = datasets_from_resolved(&resolved, &[]);
     let title = req.title.unwrap_or_else(|| "Chart".to_string());
     let position = req.position.unwrap_or_else(|| {
@@ -102,6 +108,7 @@ pub async fn handle_create_chart(
         &title,
         &position,
         &resolved,
+        &options,
         part_index,
     );
     let chart = ChartConfig {
@@ -237,6 +244,7 @@ pub async fn handle_update_chart(
             Json(serde_json::json!({ "error": "Invalid worksheet index" })),
         ));
     }
+    validate_update_request(&req, &sheet.worksheets)?;
 
     let incoming_options = req.options.take();
     let incoming_series_config = req.series_config.take();
@@ -301,6 +309,9 @@ pub async fn handle_update_chart(
     } else {
         None
     };
+    if let Some(resolved) = resolved.as_ref() {
+        validate_resolved_chart(resolved)?;
+    }
 
     let worksheet = &mut sheet.worksheets[req.worksheet_index];
     let chart = worksheet
@@ -348,8 +359,17 @@ pub async fn handle_update_chart(
         }
     }
     if let Some(incoming) = incoming_options {
+        chart.options.show_legend = incoming.show_legend;
+        chart.options.show_grid = incoming.show_grid;
+        chart.options.stacked = incoming.stacked;
+        chart.options.legend_position = incoming.legend_position;
+        chart.options.x_axis_title = incoming.x_axis_title;
+        chart.options.y_axis_title = incoming.y_axis_title;
         for (key, value) in incoming.extra {
             chart.options.extra.insert(key, value);
+        }
+        if let Some(definition) = chart.definition.as_mut() {
+            definition.legend_position = legend_position_for_options(&chart.options);
         }
     }
     if let Some(value) = incoming_series_config {
@@ -386,62 +406,5 @@ pub async fn handle_update_chart(
         id: resolved_sheet_id,
         success: true,
         message: Some("Chart updated".to_string()),
-    }))
-}
-
-pub async fn handle_delete_chart(
-    State(state): State<Arc<SheetState>>,
-    user: Option<Extension<SheetUser>>,
-    Json(req): Json<DeleteChartRequest>,
-) -> Result<Json<SaveResponse>, HandlerError> {
-    let user_id = resolve_user_id(user.as_deref())?;
-    let (session, resolved_sheet_id) =
-        load_chart_session(&state, &user_id, &req.sheet_id).await?;
-
-    let mut sheet = session.sheet.write().await;
-    if let Err(e) = botsheet_core::state::ensure_write_allowed(&user_id, &sheet) {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(serde_json::json!({ "error": e })),
-        ));
-    }
-    if req.worksheet_index >= sheet.worksheets.len() {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": "Invalid worksheet index" })),
-        ));
-    }
-
-    let original = sheet.clone();
-    let worksheet = &mut sheet.worksheets[req.worksheet_index];
-    let mut found = false;
-    if let Some(ref mut charts) = worksheet.charts {
-        let before = charts.len();
-        charts.retain(|chart| chart.id != req.chart_id);
-        found = charts.len() != before;
-    }
-    if !found {
-        return Err((
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "Chart not found" })),
-        ));
-    }
-
-    sheet.updated_at = Utc::now();
-    let snapshot = sheet.clone();
-    drop(sheet);
-    persist_chart_mutation(&state, &user_id, &session, original, snapshot).await?;
-    state.sessions.record(
-        &session,
-        &state,
-        &user_id,
-        "sheet_mutation",
-        serde_json::json!({ "sheet_id": resolved_sheet_id }),
-    );
-
-    Ok(Json(SaveResponse {
-        id: resolved_sheet_id,
-        success: true,
-        message: Some("Chart deleted".to_string()),
     }))
 }

@@ -43,17 +43,18 @@ pub(super) fn summarise_content(content: &str, limit: usize) -> String {
 
 pub async fn handle_trending_topics(
     State(state): State<Arc<SocialState>>,
+    axum::Extension(user): axum::Extension<botsecurity_auth::auth_api::types::AuthenticatedUser>,
 ) -> Result<Json<Vec<TrendingTopic>>, SocialError> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot.clone();
 
     let topics = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| SocialError::Database(e.to_string()))?;
-        let (bot_id, _) = get_default_bot(&mut conn);
+        let mut conn = pool
+            .get()
+            .map_err(|e| SocialError::Database(e.to_string()))?;
+        let access = Access::resolve(&mut conn, &user)?;
 
-        let db_posts: Vec<DbPost> = social_posts::table
-            .filter(social_posts::bot_id.eq(bot_id))
-            .filter(social_posts::deleted_at.is_null())
+        let db_posts: Vec<DbPost> = access
+            .posts(&mut conn)?
             .order(social_posts::created_at.desc())
             .limit(300)
             .load(&mut conn)
@@ -74,17 +75,18 @@ pub async fn handle_trending_topics(
 }
 pub async fn handle_recent_activity(
     State(state): State<Arc<SocialState>>,
+    axum::Extension(user): axum::Extension<botsecurity_auth::auth_api::types::AuthenticatedUser>,
 ) -> Result<Json<Vec<ActivityItem>>, SocialError> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot.clone();
 
     let items = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| SocialError::Database(e.to_string()))?;
-        let (bot_id, _) = get_default_bot(&mut conn);
+        let mut conn = pool
+            .get()
+            .map_err(|e| SocialError::Database(e.to_string()))?;
+        let access = Access::resolve(&mut conn, &user)?;
 
-        let db_posts: Vec<DbPost> = social_posts::table
-            .filter(social_posts::bot_id.eq(bot_id))
-            .filter(social_posts::deleted_at.is_null())
+        let db_posts: Vec<DbPost> = access
+            .posts(&mut conn)?
             .order(social_posts::created_at.desc())
             .limit(15)
             .load(&mut conn)
@@ -117,17 +119,18 @@ pub async fn handle_recent_activity(
 }
 pub async fn handle_people_suggestions(
     State(state): State<Arc<SocialState>>,
+    axum::Extension(user): axum::Extension<botsecurity_auth::auth_api::types::AuthenticatedUser>,
 ) -> Result<Json<Vec<PersonSuggestion>>, SocialError> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot.clone();
 
     let people = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| SocialError::Database(e.to_string()))?;
-        let (bot_id, _) = get_default_bot(&mut conn);
+        let mut conn = pool
+            .get()
+            .map_err(|e| SocialError::Database(e.to_string()))?;
+        let access = Access::resolve(&mut conn, &user)?;
 
-        let authors: Vec<Uuid> = social_posts::table
-            .filter(social_posts::bot_id.eq(bot_id))
-            .filter(social_posts::deleted_at.is_null())
+        let authors: Vec<Uuid> = access
+            .posts(&mut conn)?
             .select(social_posts::author_id)
             .distinct()
             .limit(10)
@@ -152,26 +155,18 @@ pub async fn handle_people_suggestions(
 }
 pub async fn handle_my_communities(
     State(state): State<Arc<SocialState>>,
+    axum::Extension(user): axum::Extension<botsecurity_auth::auth_api::types::AuthenticatedUser>,
 ) -> Result<Json<Vec<MyCommunity>>, SocialError> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot.clone();
-
     let communities = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| SocialError::Database(e.to_string()))?;
-        let (bot_id, _) = get_default_bot(&mut conn);
-
-        let member_community_ids: Vec<Uuid> = social_community_members::table
-            .filter(social_community_members::user_id.eq(Uuid::nil()))
-            .select(social_community_members::community_id)
-            .load(&mut conn)
+        let mut conn = pool
+            .get()
             .map_err(|e| SocialError::Database(e.to_string()))?;
-
-        let db_communities: Vec<DbCommunity> = social_communities::table
-            .filter(social_communities::bot_id.eq(bot_id))
-            .filter(social_communities::id.eq_any(member_community_ids))
-            .filter(social_communities::archived_at.is_null())
+        let access = Access::resolve(&mut conn, &user)?;
+        let db_communities: Vec<DbCommunity> = access
+            .communities()
+            .filter(social_communities::id.eq_any(&access.memberships))
             .order(social_communities::member_count.desc())
-            .limit(20)
             .load(&mut conn)
             .map_err(|e| SocialError::Database(e.to_string()))?;
 
@@ -201,16 +196,39 @@ pub fn configure_social_routes() -> Router<Arc<SocialState>> {
         .route("/api/social/activity", get(handle_recent_activity))
         .route("/api/social/people", get(handle_people_suggestions))
         .route("/api/social/my-communities", get(handle_my_communities))
-        .route("/api/ui/social/suggested", get(handle_get_suggested_communities_html))
+        .route(
+            "/api/ui/social/suggested",
+            get(handle_get_suggested_communities_html),
+        )
         .route("/api/social/posts", post(handle_create_post))
-        .route("/api/social/posts/:id", get(handle_get_post).put(handle_update_post).delete(handle_delete_post))
+        .route(
+            "/api/social/posts/:id",
+            get(handle_get_post)
+                .put(handle_update_post)
+                .delete(handle_delete_post),
+        )
         .route("/api/social/posts/:id/react", post(handle_add_reaction))
-        .route("/api/social/posts/:id/react/:type", delete(handle_remove_reaction))
-        .route("/api/social/posts/:id/comments", get(handle_get_comments).post(handle_add_comment))
-        .route("/api/social/communities", get(handle_list_communities).post(handle_create_community))
+        .route(
+            "/api/social/posts/:id/react/:type",
+            delete(handle_remove_reaction),
+        )
+        .route(
+            "/api/social/posts/:id/comments",
+            get(handle_get_comments).post(handle_add_comment),
+        )
+        .route(
+            "/api/social/communities",
+            get(handle_list_communities).post(handle_create_community),
+        )
         .route("/api/social/communities/:id", get(handle_get_community))
-        .route("/api/social/communities/:id/join", post(handle_join_community))
-        .route("/api/social/communities/:id/leave", post(handle_leave_community))
+        .route(
+            "/api/social/communities/:id/join",
+            post(handle_join_community),
+        )
+        .route(
+            "/api/social/communities/:id/leave",
+            post(handle_leave_community),
+        )
         .route("/api/social/praise", post(handle_send_praise))
         .route("/api/social/analytics", get(handle_social_analytics))
 }

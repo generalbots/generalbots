@@ -42,7 +42,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         function handlePostCreated(event) {
             if (event.detail.successful) {
                 closeNewPostModal();
-                htmx.trigger("#social-content", "refresh");
+                (socialHost || document).querySelector('.social-tab[data-tab="feed"]').click();
                 if (window.GBAlerts) {
                     window.GBAlerts.info(
                         "Social",
@@ -168,13 +168,18 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                     results.replaceChildren(socialStateMessage('social-feed-empty', 'No posts yet. Be the first to share something!'));
                     return;
                 }
-                results.innerHTML = d.posts.map(function(p) {
+                d.posts.forEach(function(p) {
                     if (!p || typeof p.content !== 'string' || (community && p.community_id !== community.id)) {
                         throw new Error('invalid_feed_post');
                     }
-                    var authorName = p.author ? (p.author.name || p.author.display_name || 'User') : (p.author_name || 'User');
-                    return '<div class="social-post"><div class="post-header"><strong>' + escapeHtml(authorName) + '</strong></div><div class="post-body">' + escapeHtml(p.content || '') + '</div></div>';
-                }).join('');
+                });
+                if (!window.GBSocialInteractions) {
+                    results.innerHTML = d.posts.map(function (post) {
+                        return '<article class="post-card"><div class="post-content">' + escapeHtml(post.content) + '</div></article>';
+                    }).join("");
+                    return;
+                }
+                results.replaceChildren(...d.posts.map(window.GBSocialInteractions.postCard));
             }).catch(function(error){
                 if (!isCurrent()) return;
                 var denied = error && (error.status === 401 || error.status === 403);
@@ -213,7 +218,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                         throw new Error('invalid_community');
                     }
                     var card = document.createElement('div');
-                    card.className = 'social-post';
+                    card.className = 'social-post post-card';
                     var open = document.createElement('button');
                     open.type = 'button';
                     open.textContent = c.name;
@@ -224,6 +229,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                     description.className = 'post-body';
                     description.textContent = c.description || '';
                     card.append(open, description);
+                    if (window.GBSocialInteractions) window.GBSocialInteractions.membership(card, c, function () {
+                        refreshMemberships();
+                        if (isCurrent()) window.showCommunities(content);
+                    });
                     cards.appendChild(card);
                 });
                 content.replaceChildren(cards);
@@ -311,27 +320,42 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
             loadPeopleSuggestions();
         }
 
+        function refreshMemberships() {
+            loadMyCommunities();
+            loadSuggestedCommunities();
+            if (window.__socialInline) window.__socialInline.refresh();
+        }
+
+        var suggestedRevision = 0;
         function loadMyCommunities() {
-            var el = document.getElementById('my-communities');
+            var el = document.getElementById("my-communities");
             if (!el) return;
+            var revision = el.socialRevision = (el.socialRevision || 0) + 1;
             fetch('/api/social/my-communities').then(function(r){
                 if (!r.ok) throw new Error('communities ' + r.status);
                 return r.json();
             }).then(function(list){
+                if (revision !== el.socialRevision) return;
                 if (!Array.isArray(list)) throw new Error('invalid communities response');
                 if (!list.length) {
                     var empty = window.gbT ? window.gbT('social-no-community', 'No Community') : 'No Community';
                     el.innerHTML = '<p class="empty-state" role="status" data-i18n="social-no-community">' + escapeHtml(empty) + '</p>';
                     return;
                 }
-                el.innerHTML = list.map(function(c){
-                    return '<div class="community-item" data-community-id="' + c.id + '">'
-                        + '<span class="community-icon">' + (c.icon && window.GBIcons && window.GBIcons.names.indexOf(c.icon) >= 0 ? window.GBIcons.html(c.icon, 16) : (window.GBIcons ? window.GBIcons.html("globe", 16) : "")) + '</span>'
-                        + '<span class="community-name">' + escapeHtml(c.name) + '</span>'
-                        + '<span class="community-meta">' + c.member_count + ' members</span>'
-                        + '</div>';
-                }).join('');
+                el.replaceChildren();
+                list.forEach(function (c) {
+                    var open = document.createElement("button");
+                    open.type = "button";
+                    open.className = "community-item";
+                    open.dataset.communityId = c.id;
+                    open.textContent = c.name + " (" + c.member_count + ")";
+                    open.addEventListener("click", function () {
+                        window.showFeed(null, open, c);
+                    });
+                    el.append(open);
+                });
             }).catch(function(){
+                if (revision !== el.socialRevision) return;
                 var message = window.gbT ? window.gbT('gb-state-error-title', 'Could not load this content') : 'Could not load this content';
                 el.innerHTML = '<p class="empty-state" role="status" data-i18n="gb-state-error-title">' + escapeHtml(message) + '</p>';
             });
@@ -367,11 +391,27 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         }
 
         function loadSuggestedCommunities() {
-            var el = document.getElementById('suggested-communities');
+            var revision = ++suggestedRevision;
+            var el = (socialHost || document).querySelector('#suggested-communities');
             if (!el) return;
-            fetch('/api/ui/social/suggested').then(function(r){return r.text()}).then(function(html){
-                el.innerHTML = (html && html.trim()) ? html : '<p class="empty-state">No suggestions</p>';
-            }).catch(function(){ el.innerHTML = '<p class="empty-state">Could not load</p>'; });
+            fetch('/api/ui/social/suggested').then(function(r){
+                return requireSocialSuccess(r, "suggestions").text();
+            }).then(function(html){
+                if (revision !== suggestedRevision) return;
+                el.innerHTML = html;
+                el.querySelectorAll("[data-join-community]").forEach(function (button) {
+                    window.GBSocialInteractions.membership(button.parentElement, {
+                        id: button.dataset.joinCommunity, join_policy: "open"
+                    }, function () {
+                        refreshMemberships();
+                        var tab = (socialHost || document).querySelector(".social-tab.active");
+                        if (tab && tab.dataset.tab === "communities") window.showCommunities(tab);
+                        if (tab && tab.dataset.tab === "feed") window.showFeed(null, tab);
+                    }, button);
+                });
+            }).catch(function(){
+                if (revision === suggestedRevision) el.replaceChildren(socialStateMessage("gb-state-error-title", "Could not load this content"));
+            });
         }
 
         function loadRecentActivity() {

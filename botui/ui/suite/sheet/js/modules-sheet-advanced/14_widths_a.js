@@ -113,15 +113,25 @@
   }
 
   function rowTop(idx) {
-    let t = 0;
-    const n = Math.max(0, idx);
-    for (let r = 0; r < n; r++) t += rowHeight(r);
+    const n = Math.max(0, Math.floor(Number(idx) || 0));
+    const base = defaultRow();
+    let t = n * base;
+    if (rowHeights) {
+      for (const k in rowHeights) {
+        const r = parseInt(k, 10);
+        if (!isNaN(r) && r < n) t += rowHeights[r] - base;
+      }
+    }
     return t;
   }
 
   function rowAt(y) {
     const g = grid();
     const n = g ? g.totalRows : 1000;
+    if (!rowHeights || Object.keys(rowHeights).length === 0) {
+      const base = defaultRow();
+      return Math.max(0, Math.min(Math.max(0, n - 1), Math.floor((Number(y) || 0) / base)));
+    }
     let lo = 0, hi = n - 1, row = 0;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
@@ -132,16 +142,27 @@
   }
 
   function colX(idx) {
-    let x = HEADER_W;
-    for (let c = 0; c < idx; c++) x += colWidth(c);
+    const n = Math.max(0, Math.floor(Number(idx) || 0));
+    let x = HEADER_W + n * DEFAULT_COL;
+    if (colWidths) {
+      for (const k in colWidths) {
+        const c = parseInt(k, 10);
+        if (!isNaN(c) && c < n) x += colWidths[c] - DEFAULT_COL;
+      }
+    }
     return x;
   }
 
   function totalColWidth() {
     const g = grid();
     const n = g ? g.totalCols : 26;
-    let w = HEADER_W;
-    for (let c = 0; c < n; c++) w += colWidth(c);
+    let w = HEADER_W + n * DEFAULT_COL;
+    if (colWidths) {
+      for (const k in colWidths) {
+        const c = parseInt(k, 10);
+        if (!isNaN(c) && c < n) w += colWidths[c] - DEFAULT_COL;
+      }
+    }
     return w;
   }
 

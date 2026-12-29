@@ -11,11 +11,24 @@ use crate::evidence::{self, ImageEvidence};
 use crate::layout::{self, LayoutOcrEngine};
 use crate::storage::ensure_schema_sync;
 
-/// Resolves the caller's tenant branch from the server-minted JWT claims
-/// (issue #734). Falls back to the global nil branch for anonymous/system
-/// callers; every query is still constrained by the resolved branch.
-pub(super) fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
+/// Verified JWTs and opaque desktop sessions must use the same workspace
+/// for upload, history and layout polling. Never share an anonymous queue.
+pub(super) fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
+    use botsecurity_core::tenant;
+    let denied = || (StatusCode::FORBIDDEN, "Workspace required".to_owned());
+    if let Some(branch) = tenant::branch_from_claims(headers) {
+        return if branch.is_nil() { Err(denied()) } else { Ok(branch) };
+    }
+    if tenant::org_from_request(headers).is_none() {
+        return Err(denied());
+    }
+    let pool = db::pool()?;
+    let mut conn = pool.get().map_err(|_| {
+        (StatusCode::SERVICE_UNAVAILABLE, "Workspace unavailable".to_owned())
+    })?;
+    tenant::branch_from_request(headers, &mut conn)
+        .filter(|id| !id.is_nil())
+        .ok_or_else(denied)
 }
 
 #[derive(serde::Deserialize)]
@@ -93,6 +106,7 @@ pub async fn analyze_image(
     headers: HeaderMap,
     Json(req): Json<AnalysisRequest>,
 ) -> Result<Json<AnalysisResult>, (StatusCode, String)> {
+    let branch = resolve_branch(&headers)?;
     ensure_schema_sync()?;
     let kind = normalize_kind(&req.kind).ok_or_else(|| {
         (StatusCode::BAD_REQUEST, "Unsupported analysis kind".to_string())
@@ -181,7 +195,6 @@ pub async fn analyze_image(
         }
     }
 
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|error| {
         botsecurity_core::error_sanitizer::log_and_sanitize_tuple(
@@ -243,7 +256,7 @@ pub async fn list_history(
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
+    let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|error| {
         botsecurity_core::error_sanitizer::log_and_sanitize_tuple(
@@ -308,7 +321,7 @@ pub async fn get_history_item(
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
+    let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|error| {
         botsecurity_core::error_sanitizer::log_and_sanitize_tuple(
@@ -359,8 +372,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn anonymous_callers_resolve_to_the_nil_branch() {
-        assert_eq!(resolve_branch(&HeaderMap::new()), Uuid::nil());
+    fn anonymous_callers_cannot_share_a_nil_branch() {
+        assert!(matches!(resolve_branch(&HeaderMap::new()), Err((StatusCode::FORBIDDEN, _))));
     }
 
     #[test]

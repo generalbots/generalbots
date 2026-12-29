@@ -346,6 +346,17 @@ window.SheetChartEditor = (function () {
       const nextType = typeSelect.value;
       const nextRange = rangeInput.value.trim();
       const nextLabel = labelInput.value.trim();
+      if (nextRange && nextRange !== original.data_range.trim()) {
+        const Data = window.SheetChartingData;
+        if (!Data || typeof Data.parseRange !== "function" || !Data.parseRange(nextRange)) {
+          const invalid = t("sheet-charting-status-invalid-range", "Enter a range such as A1:D10.");
+          status.textContent = invalid;
+          status.setAttribute("data-state", "error");
+          box.setAttribute("data-invalid-range", "true");
+          if (window.sheetNotify) window.sheetNotify(invalid, true);
+          return;
+        }
+      }
       if (nextTitle !== original.title) changes.title = nextTitle;
       if (nextType !== original.chart_type) changes.chart_type = nextType;
       if (nextRange && nextRange !== original.data_range.trim()) changes.data_range = nextRange;

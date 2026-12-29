@@ -12,38 +12,63 @@ pub async fn handle_add_comment(
     let user_id = user.user_id;
 
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| SocialError::Database(e.to_string()))?;
-        let now = Utc::now();
-
-        let db_comment = DbComment {
-            id: Uuid::new_v4(),
-            post_id,
-            parent_comment_id: req.parent_comment_id,
-            author_id: user_id,
-            content: req.content,
-            mentions: serde_json::to_value(req.mentions.unwrap_or_else(Vec::new)).unwrap_or_else(|e| {
-                eprintln!("social: failed to serialize comment mentions: {e}");
-                serde_json::Value::Null
-            }),
-            reaction_counts: serde_json::json!({}),
-            reply_count: 0,
-            created_at: now,
-            updated_at: now,
-            edited_at: None,
-            deleted_at: None,
-        };
-
-        diesel::insert_into(social_comments::table)
-            .values(&db_comment)
-            .execute(&mut conn)
+        let mut conn = pool
+            .get()
             .map_err(|e| SocialError::Database(e.to_string()))?;
+        let access = Access::resolve(&mut conn, &user)?;
+        if req.content.trim().is_empty() || req.content.chars().count() > 4000 {
+            return Err(SocialError::Invalid);
+        }
+        conn.transaction(|conn| {
+            access.lock_post(conn, post_id)?;
+            if let Some(parent) = req.parent_comment_id {
+                social_comments::table
+                    .find(parent)
+                    .filter(social_comments::post_id.eq(post_id))
+                    .filter(social_comments::deleted_at.is_null())
+                    .select(social_comments::id)
+                    .first::<Uuid>(conn)?;
+            }
+            let now = Utc::now();
 
-        diesel::update(social_posts::table.filter(social_posts::id.eq(post_id)))
-            .set(social_posts::comment_count.eq(social_posts::comment_count + 1))
-            .execute(&mut conn)
-            .map_err(|e| SocialError::Database(e.to_string()))?;
+            let db_comment = DbComment {
+                id: Uuid::new_v4(),
+                post_id,
+                parent_comment_id: req.parent_comment_id,
+                author_id: user_id,
+                content: req.content.trim().to_owned(),
+                mentions: serde_json::to_value(req.mentions.unwrap_or_else(Vec::new))
+                    .unwrap_or_else(|e| {
+                        eprintln!("social: failed to serialize comment mentions: {e}");
+                        serde_json::Value::Null
+                    }),
+                reaction_counts: serde_json::json!({}),
+                reply_count: 0,
+                created_at: now,
+                updated_at: now,
+                edited_at: None,
+                deleted_at: None,
+            };
 
-        Ok::<_, SocialError>(db_comment_to_comment(db_comment))
+            diesel::insert_into(social_comments::table)
+                .values(&db_comment)
+                .execute(conn)
+                .map_err(|e| SocialError::Database(e.to_string()))?;
+
+            diesel::update(social_posts::table.filter(social_posts::id.eq(post_id)))
+                .set(social_posts::comment_count.eq(social_posts::comment_count + 1))
+                .execute(conn)
+                .map_err(|e| SocialError::Database(e.to_string()))?;
+
+            if let Some(parent) = db_comment.parent_comment_id {
+                diesel::update(social_comments::table.find(parent))
+                    .set(social_comments::reply_count.eq(social_comments::reply_count + 1))
+                    .execute(conn)?;
+            }
+            let mut comment = db_comment_to_comment(db_comment);
+            comment.author_name = Some(user.username);
+            Ok::<_, SocialError>(comment)
+        })
     })
     .await
     .map_err(|e| SocialError::Internal(e.to_string()))??;
@@ -52,17 +77,32 @@ pub async fn handle_add_comment(
 }
 pub async fn handle_send_praise(
     State(state): State<Arc<SocialState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Json(req): Json<CreatePraiseRequest>,
 ) -> Result<Json<Praise>, SocialError> {
     let pool = state.pool.clone();
-    let from_user_id = Uuid::nil();
-    let get_default_bot = state.get_default_bot.clone();
 
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| SocialError::Database(e.to_string()))?;
-        let (bot_id, _) = get_default_bot(&mut conn);
-        let org_id = Uuid::nil();
-        let branch_id = crate::branch_for_bot(&mut conn, bot_id);
+        let mut conn = pool
+            .get()
+            .map_err(|e| SocialError::Database(e.to_string()))?;
+        let access = Access::resolve(&mut conn, &user)?;
+        let (org_id, branch_id, bot_id, from_user_id) =
+            (access.org, access.branch, access.bot, access.user);
+        #[derive(QueryableByName)]
+        struct Recipient {
+            #[diesel(sql_type = diesel::sql_types::Bool)]
+            eligible: bool,
+        }
+        let recipient = diesel::sql_query(
+            "SELECT EXISTS (SELECT 1 FROM user_organizations WHERE org_id = $1 AND user_id = $2) AS eligible",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(org_id)
+        .bind::<diesel::sql_types::Uuid, _>(req.to_user_id)
+        .get_result::<Recipient>(&mut conn)?;
+        if !recipient.eligible {
+            return Err(SocialError::Forbidden);
+        }
         let now = Utc::now();
 
         let db_praise = DbPraise {
@@ -131,7 +171,11 @@ pub(super) fn render_post_card_html(post: &PostWithAuthor) -> String {
         })
         .collect();
 
-    let avatar_url = post.author.avatar_url.as_deref().unwrap_or("/assets/default-avatar.svg");
+    let avatar_url = post
+        .author
+        .avatar_url
+        .as_deref()
+        .unwrap_or("/assets/default-avatar.svg");
     let avatar_safe = escape_html(avatar_url);
     let author_safe = escape_html(&post.author.name);
     let content_safe = escape_html(&post.post.content);
@@ -167,39 +211,26 @@ pub(super) fn render_post_card_html(post: &PostWithAuthor) -> String {
 }
 pub(super) async fn handle_get_suggested_communities_html(
     State(state): State<Arc<SocialState>>,
-) -> Html<String> {
-    let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot.clone();
-
+    Extension(user): Extension<AuthenticatedUser>,
+) -> Result<Html<String>, SocialError> {
     let communities = tokio::task::spawn_blocking(move || {
-        let mut conn = match pool.get() {
-            Ok(c) => c,
-            Err(_) => return vec![],
-        };
-        let (bot_id, _) = get_default_bot(&mut conn);
-
-        social_communities::table
-            .filter(social_communities::bot_id.eq(bot_id))
-            .filter(social_communities::archived_at.is_null())
+        let mut conn = state
+            .pool
+            .get()
+            .map_err(|e| SocialError::Database(e.to_string()))?;
+        let access = Access::resolve(&mut conn, &user)?;
+        let rows = access
+            .communities()
+            .filter(social_communities::id.ne_all(&access.memberships))
+            .filter(social_communities::join_policy.eq("open"))
             .filter(social_communities::visibility.eq("public"))
             .order(social_communities::member_count.desc())
             .limit(5)
-            .load::<DbCommunity>(&mut conn)
-            .unwrap_or_else(|e| {
-                eprintln!("social: failed to load suggested communities: {e}");
-                Vec::new()
-            })
+            .load::<DbCommunity>(&mut conn)?;
+        Ok::<_, SocialError>(rows)
     })
     .await
-    .unwrap_or_else(|e| {
-        eprintln!("social: community suggestions task failed: {e}");
-        Vec::new()
-    });
-
-    if communities.is_empty() {
-        return Html(r#"<div class="empty-suggestions"><p>No communities available</p></div>"#.to_string());
-    }
-
+    .map_err(|e| SocialError::Internal(e.to_string()))??;
     let html: String = communities
         .into_iter()
         .map(|c| {
@@ -210,17 +241,17 @@ pub(super) async fn handle_get_suggested_communities_html(
 <span class="community-name">{}</span>
 <span class="community-members">{} members</span>
 </div>
-<button class="btn-join" hx-post="/api/social/communities/{}/join" hx-swap="outerHTML">Join</button>
+<button class="btn-join" type="button" data-join-community="{}" data-i18n="notification-action-join">Join</button>
 </div>"#,
-                c.icon.as_deref().unwrap_or("🌐"),
-                c.name,
+                escape_html(c.icon.as_deref().unwrap_or("🌐")),
+                escape_html(&c.name),
                 c.member_count,
                 c.id
             )
         })
         .collect();
 
-    Html(html)
+    Ok(Html(html))
 }
 pub async fn handle_social_list_page(State(_state): State<Arc<SocialState>>) -> Html<String> {
     let html = r#"<!DOCTYPE html>
@@ -282,16 +313,16 @@ pub struct MyCommunity {
 }
 pub async fn handle_list_announcements(
     State(state): State<Arc<SocialState>>,
+    Extension(user): Extension<AuthenticatedUser>,
 ) -> Result<Json<Vec<Post>>, SocialError> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot.clone();
-
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| SocialError::Database(e.to_string()))?;
-        let (bot_id, _) = get_default_bot(&mut conn);
-
-        let db_posts: Vec<DbPost> = social_posts::table
-            .filter(social_posts::bot_id.eq(bot_id))
+        let mut conn = pool
+            .get()
+            .map_err(|e| SocialError::Database(e.to_string()))?;
+        let access = Access::resolve(&mut conn, &user)?;
+        let db_posts: Vec<DbPost> = access
+            .posts(&mut conn)?
             .filter(social_posts::is_announcement)
             .filter(social_posts::deleted_at.is_null())
             .order(social_posts::created_at.desc())

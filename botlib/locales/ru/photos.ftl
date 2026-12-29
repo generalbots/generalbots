@@ -183,3 +183,10 @@ photo-editor-crop = Обрезать
 photo-editor-crop-title = Обрезать до квадрата
 photo-editor-action-crop = квадратная обрезка
 photo-editor-decode-failed = This browser could not decode the image pixels.
+
+photos-access-denied = У вас нет прав на просмотр этих фотографий.
+photo-editor-save-denied = У вас нет прав на сохранение этой фотографии.
+photo-editor-scan-failed = Фотография не сохранена. Проверка безопасности завершилась с ошибкой или заблокировала файл.
+photo-editor-save-unavailable = Не удалось сохранить фотографию на Диске. Повторите попытку позже.
+photo-editor-saving = Сохранение…
+photo-editor-saved = Сохранено: { $path }

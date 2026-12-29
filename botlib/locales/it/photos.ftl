@@ -183,3 +183,10 @@ photo-editor-crop = Ritaglia
 photo-editor-crop-title = Ritaglia in quadrato
 photo-editor-action-crop = ritaglio quadrato
 photo-editor-decode-failed = This browser could not decode the image pixels.
+
+photos-access-denied = Non hai il permesso di visualizzare queste foto.
+photo-editor-save-denied = Non hai il permesso di salvare questa foto.
+photo-editor-scan-failed = Foto non salvata. Il controllo di sicurezza non è riuscito o ha bloccato il file.
+photo-editor-save-unavailable = Impossibile salvare questa foto in Drive. Riprova più tardi.
+photo-editor-saving = Salvataggio…
+photo-editor-saved = Salvata in { $path }

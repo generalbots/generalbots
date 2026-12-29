@@ -8,24 +8,14 @@ pub async fn handle_get_feed(
     Query(query): Query<FeedQuery>,
 ) -> Result<Json<FeedResponse>, SocialError> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot.clone();
-    let organization_id = user.organization_id;
-
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| SocialError::Database(e.to_string()))?;
-        let (bot_id, _) = get_default_bot(&mut conn);
-
-        let limit = query.limit.unwrap_or(20);
-        let offset = query.offset.unwrap_or(0);
-
-        let mut db_query = social_posts::table
-            .filter(social_posts::bot_id.eq(bot_id))
-            .filter(social_posts::deleted_at.is_null())
-            .into_boxed();
-
-        if let Some(org_id) = organization_id {
-            db_query = db_query.filter(social_posts::org_id.eq(org_id));
-        }
+        let mut conn = pool
+            .get()
+            .map_err(|e| SocialError::Database(e.to_string()))?;
+        let access = Access::resolve(&mut conn, &user)?;
+        let limit = query.limit.unwrap_or(20).clamp(1, 100);
+        let offset = query.offset.unwrap_or(0).max(0);
+        let mut db_query = access.posts(&mut conn)?;
 
         if let Some(community_id) = query.community_id {
             db_query = db_query.filter(social_posts::community_id.eq(community_id));
@@ -41,7 +31,7 @@ pub async fn handle_get_feed(
         }
 
         let db_posts: Vec<DbPost> = db_query
-            .order(social_posts::created_at.desc())
+            .order((social_posts::created_at.desc(), social_posts::id.desc()))
             .offset(offset)
             .limit(limit + 1)
             .load(&mut conn)
@@ -50,30 +40,15 @@ pub async fn handle_get_feed(
         let has_more = db_posts.len() > limit as usize;
         let posts: Vec<DbPost> = db_posts.into_iter().take(limit as usize).collect();
 
-        // Real author attribution: the stored author ids are resolved to the
-        // account name in one query instead of the old placeholder "User".
-        #[derive(diesel::QueryableByName)]
-        struct AuthorRow {
-            #[diesel(sql_type = diesel::sql_types::Uuid)]
-            id: Uuid,
-            #[diesel(sql_type = diesel::sql_types::Text)]
-            name: String,
-        }
-        let author_ids: Vec<Uuid> = posts.iter().map(|post| post.author_id).collect();
-        let authors: HashMap<Uuid, String> = if author_ids.is_empty() {
-            HashMap::new()
-        } else {
-            diesel::sql_query("SELECT id, username AS name FROM users WHERE id = ANY($1)")
-                .bind::<diesel::sql_types::Array<diesel::sql_types::Uuid>, _>(&author_ids[..])
-                .load::<AuthorRow>(&mut conn)
-                .unwrap_or_else(|error| {
-                    eprintln!("botsocial: failed to resolve post authors: {error}");
-                    Vec::new()
-                })
-                .into_iter()
-                .map(|row| (row.id, row.name))
-                .collect()
-        };
+        let authors = author_names(&mut conn, posts.iter().map(|post| post.author_id).collect());
+        let ids: Vec<_> = posts.iter().map(|post| post.id).collect();
+        let liked = social_reactions::table
+            .filter(social_reactions::post_id.eq_any(ids))
+            .filter(social_reactions::comment_id.is_null())
+            .filter(social_reactions::user_id.eq(user.user_id))
+            .filter(social_reactions::reaction_type.eq("like"))
+            .select(social_reactions::post_id)
+            .load::<Option<Uuid>>(&mut conn)?;
 
         let posts_with_author: Vec<PostWithAuthor> = posts
             .into_iter()
@@ -85,6 +60,7 @@ pub async fn handle_get_feed(
                     .unwrap_or_else(|| "User".to_string());
                 let post = db_post_to_post(db_post);
                 PostWithAuthor {
+                    user_reaction: liked.contains(&Some(post.id)).then(|| "like".to_string()),
                     post,
                     author: UserSummary {
                         id: author_id,
@@ -94,7 +70,7 @@ pub async fn handle_get_feed(
                         is_leader: false,
                     },
                     community: None,
-                    user_reaction: None,
+
                     is_bookmarked: false,
                 }
             })
@@ -111,6 +87,38 @@ pub async fn handle_get_feed(
 
     Ok(Json(result))
 }
+pub(super) fn author_names(
+    conn: &mut PgConnection,
+    author_ids: Vec<Uuid>,
+) -> HashMap<Uuid, String> {
+    #[derive(diesel::QueryableByName)]
+    struct AuthorRow {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Text)]
+        name: String,
+    }
+
+    if author_ids.is_empty() {
+        HashMap::new()
+    } else {
+        diesel::sql_query("SELECT id, username AS name FROM users WHERE id = ANY($1)")
+            .bind::<diesel::sql_types::Array<diesel::sql_types::Uuid>, _>(&author_ids[..])
+            .load::<AuthorRow>(conn)
+            .unwrap_or_else(|error| {
+                eprintln!("botsocial: failed to resolve authors: {error}");
+                Vec::new()
+            })
+            .into_iter()
+            .map(|row| (row.id, row.name))
+            .collect()
+    }
+}
+
+fn valid_visibility(value: &str, community: Option<Uuid>) -> bool {
+    matches!(value, "public" | "organization") || (value == "community" && community.is_some())
+}
+
 pub async fn handle_create_post(
     State(state): State<Arc<SocialState>>,
     Extension(user): Extension<AuthenticatedUser>,
@@ -119,72 +127,78 @@ pub async fn handle_create_post(
     let pool = state.pool.clone();
     let author_id = user.user_id;
     let author_name = user.username.clone();
-    let organization_id = user.organization_id;
-    let current_bot_id = user.current_bot_id;
-    let get_default_bot = state.get_default_bot.clone();
-
-    let visibility = form.visibility.unwrap_or_else(|| "organization".to_string());
+    let visibility = form
+        .visibility
+        .unwrap_or_else(|| "organization".to_string());
     let community_id = form
         .community_id
         .as_deref()
         .filter(|s| !s.is_empty())
-        .and_then(|s| Uuid::parse_str(s).ok());
+        .map(Uuid::parse_str)
+        .transpose()
+        .map_err(|_| SocialError::Invalid)?;
 
-    let content = form.content;
+    let content = form.content.trim().to_owned();
+    if content.is_empty() || !valid_visibility(&visibility, community_id) {
+        return Err(SocialError::Invalid);
+    }
 
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| SocialError::Database(e.to_string()))?;
-        let (default_bot_id, _) = get_default_bot(&mut conn);
-        // Attribute the post to the authenticated author and to the bot/org
-        // the caller is actually working in (issue #3358); the previous code
-        // stored nil ids and the feed could not name the author.
-        let bot_id = current_bot_id.unwrap_or(default_bot_id);
-        let org_id = organization_id.unwrap_or_else(Uuid::nil);
-        let branch_id = crate::branch_for_bot(&mut conn, bot_id);
-        let now = Utc::now();
-
-        let db_post = DbPost {
-            id: Uuid::new_v4(),
-            org_id,
-            bot_id,
-            author_id,
-            community_id,
-            parent_id: None,
-            content,
-            content_type: "text".to_string(),
-            attachments: serde_json::json!([]),
-            mentions: serde_json::json!([]),
-            hashtags: vec![],
-            visibility,
-            is_announcement: false,
-            is_pinned: false,
-            poll_id: None,
-            reaction_counts: serde_json::json!({}),
-            comment_count: 0,
-            share_count: 0,
-            view_count: 0,
-            created_at: now,
-            updated_at: now,
-            edited_at: None,
-            deleted_at: None,
-            branch_id: Some(branch_id),
-        };
-
-        diesel::insert_into(social_posts::table)
-            .values(&db_post)
-            .execute(&mut conn)
+        let mut conn = pool
+            .get()
             .map_err(|e| SocialError::Database(e.to_string()))?;
-
-        if let Some(cid) = community_id {
-            if let Err(e) = diesel::update(social_communities::table.filter(social_communities::id.eq(cid)))
-                .set(social_communities::post_count.eq(social_communities::post_count + 1))
-                .execute(&mut conn)
-            {
-                eprintln!("botsocial: failed to increment post_count for community {cid}: {e}");
+        conn.transaction(|conn| {
+            let access = Access::resolve(conn, &user)?;
+            let (bot_id, org_id, branch_id) = (access.bot, access.org, access.branch);
+            if let Some(id) = community_id {
+                access.lock_community(conn, id)?;
+                social_community_members::table
+                    .filter(social_community_members::community_id.eq(id))
+                    .filter(social_community_members::user_id.eq(author_id))
+                    .select(social_community_members::id)
+                    .first::<Uuid>(conn)
+                    .optional()?
+                    .ok_or(SocialError::Forbidden)?;
             }
-        }
+            let now = Utc::now();
 
-        Ok::<_, SocialError>(db_post_to_post(db_post))
+            let db_post = DbPost {
+                id: Uuid::new_v4(),
+                org_id,
+                bot_id,
+                author_id,
+                community_id,
+                parent_id: None,
+                content,
+                content_type: "text".to_string(),
+                attachments: serde_json::json!([]),
+                mentions: serde_json::json!([]),
+                hashtags: vec![],
+                visibility,
+                is_announcement: false,
+                is_pinned: false,
+                poll_id: None,
+                reaction_counts: serde_json::json!({}),
+                comment_count: 0,
+                share_count: 0,
+                view_count: 0,
+                created_at: now,
+                updated_at: now,
+                edited_at: None,
+                deleted_at: None,
+                branch_id: Some(branch_id),
+            };
+
+            diesel::insert_into(social_posts::table)
+                .values(&db_post)
+                .execute(conn)?;
+            if let Some(cid) = community_id {
+                diesel::update(social_communities::table.find(cid))
+                    .set(social_communities::post_count.eq(social_communities::post_count + 1))
+                    .execute(conn)?;
+            }
+            Ok::<_, SocialError>(db_post_to_post(db_post))
+        })
     })
     .await
     .map_err(|e| SocialError::Internal(e.to_string()))??;
@@ -207,14 +221,19 @@ pub async fn handle_create_post(
 }
 pub async fn handle_get_post(
     State(state): State<Arc<SocialState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(post_id): Path<Uuid>,
 ) -> Result<Json<Post>, SocialError> {
     let pool = state.pool.clone();
 
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| SocialError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| SocialError::Database(e.to_string()))?;
 
-        let db_post: DbPost = social_posts::table
+        let access = Access::resolve(&mut conn, &user)?;
+        let db_post: DbPost = access
+            .posts(&mut conn)?
             .filter(social_posts::id.eq(post_id))
             .filter(social_posts::deleted_at.is_null())
             .first(&mut conn)
@@ -229,26 +248,38 @@ pub async fn handle_get_post(
 }
 pub async fn handle_update_post(
     State(state): State<Arc<SocialState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(post_id): Path<Uuid>,
     Json(req): Json<UpdatePostRequest>,
 ) -> Result<Json<Post>, SocialError> {
     let pool = state.pool.clone();
 
     let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| SocialError::Database(e.to_string()))?;
+        let mut conn = pool
+            .get()
+            .map_err(|e| SocialError::Database(e.to_string()))?;
         let now = Utc::now();
 
-        let mut db_post: DbPost = social_posts::table
+        let access = Access::resolve(&mut conn, &user)?;
+        let mut db_post: DbPost = access
+            .posts(&mut conn)?
+            .filter(social_posts::author_id.eq(access.user))
             .filter(social_posts::id.eq(post_id))
             .filter(social_posts::deleted_at.is_null())
             .first(&mut conn)
             .map_err(|_| SocialError::NotFound("Post not found".to_string()))?;
 
         if let Some(content) = req.content {
+            if content.trim().is_empty() {
+                return Err(SocialError::Invalid);
+            }
             db_post.content = content;
             db_post.edited_at = Some(now);
         }
         if let Some(visibility) = req.visibility {
+            if !valid_visibility(&visibility, db_post.community_id) {
+                return Err(SocialError::Invalid);
+            }
             db_post.visibility = visibility;
         }
         if let Some(is_pinned) = req.is_pinned {

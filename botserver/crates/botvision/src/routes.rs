@@ -30,7 +30,7 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
             get(layout_handlers::list_layout_jobs),
         )
         .route(
-            "/api/vision/layout/jobs/{job_id}",
+            "/api/vision/layout/jobs/:job_id",
             get(layout_handlers::get_layout_job),
         )
 }

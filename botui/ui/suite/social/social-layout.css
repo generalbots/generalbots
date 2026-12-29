@@ -223,3 +223,24 @@
     scroll-behavior: auto !important;
   }
 }
+
+[data-gb-app="social"] .post-actions button[aria-pressed="true"] {
+    background: var(--id-fill);
+    color: var(--id-accent-text);
+}
+
+[data-gb-app="social"] .comments-section textarea {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    color: inherit;
+    background: var(--id-fill);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    padding: var(--id-space-2);
+}
+
+[data-gb-app="social"] .social-post .post-content {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

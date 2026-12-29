@@ -1,54 +1,46 @@
 //! Learner identity resolution for the Learn API (#2773, #3536).
 //!
 //! Kept out of `routes_learn.rs` so the route table stays under the 450-line
-//! limit. A JWT-shaped token must pass SaaS verification; an opaque suite token
-//! is a server-issued secret and keeps a stable derived id.
+//! limit. JWTs require SaaS verification. Opaque sessions identify the account
+//! stored by the server so token rotation does not reset progress.
 
 use axum::http::{HeaderMap, StatusCode};
 use botsecurity_auth::auth_api::types::AuthenticatedUser;
-use botsecurity_core::verified_jwt::{bearer_token, verify_saas_jwt, VerifiedJwt};
+use botsecurity_core::canonical_identity::canonical_user_id;
+use botsecurity_core::tenant;
+use botsecurity_core::verified_jwt::VerifiedJwt;
 use uuid::Uuid;
 
 /// User id named by a **verified** JWT subject: a UUID is used as-is, any
 /// other subject becomes `UUIDv5("zitadel:{sub}")` (#2773).
 pub fn user_id_from_verified(claims: &VerifiedJwt) -> Option<Uuid> {
-    let raw = claims.sub.trim();
-    if raw.is_empty() {
-        return None;
-    }
-    Some(Uuid::parse_str(raw).unwrap_or_else(|_| {
-        Uuid::new_v5(&Uuid::NAMESPACE_DNS, format!("zitadel:{raw}").as_bytes())
-    }))
+    canonical_user_id(&claims.sub)
 }
 
-/// Resolve the current user id for an enrollment. JWT-shaped tokens must pass
-/// [`verify_saas_jwt`]; opaque suite tokens are server-issued secrets.
+/// Both the suite cookie and native bearer resolve to the same users.id used
+/// by the enrollment, quiz attempt, and certificate foreign keys.
 pub fn user_id_from_headers(headers: &HeaderMap) -> Uuid {
-    let Some(token) = bearer_token(headers) else {
-        return Uuid::nil();
-    };
-
-    if token.split('.').count() == 3 {
-        return match verify_saas_jwt(token) {
-            Ok(claims) => user_id_from_verified(&claims).unwrap_or(Uuid::nil()),
-            Err(_) => Uuid::nil(),
-        };
-    }
-
-    Uuid::new_v5(&Uuid::NAMESPACE_OID, token.as_bytes())
+    tenant::user_id_from_request(headers)
+        .as_deref()
+        .and_then(canonical_user_id)
+        .unwrap_or_else(Uuid::nil)
 }
 
-/// Prefer the cookie session the auth middleware already verified; keep the
-/// bearer/opaque-token path for native clients.
+/// Never pair one authenticated account with a different session's branch.
 pub fn resolved_user_id(headers: &HeaderMap, user: &AuthenticatedUser) -> Uuid {
-    let from_headers = user_id_from_headers(headers);
-    if from_headers != Uuid::nil() {
-        return from_headers;
+    let request_id = user_id_from_headers(headers);
+    if !user.is_authenticated() {
+        return request_id;
     }
-    if user.is_authenticated() && user.user_id != Uuid::nil() {
-        return user.user_id;
+    if !request_id.is_nil() && request_id != user.user_id {
+        return Uuid::nil();
     }
-    Uuid::nil()
+    if let Some(org) = user.organization_id.filter(|id| !id.is_nil()) {
+        if tenant::org_from_request(headers).is_some_and(|request_org| request_org != org) {
+            return Uuid::nil();
+        }
+    }
+    user.user_id
 }
 
 pub fn require_user(

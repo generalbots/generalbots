@@ -54,31 +54,46 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
   }
 
   function apiErrorMessage(status) {
-    if (status === 401) return tr("learn-app-error-signin", "Sign in to create or save learning content.");
+    if (status === 401) return tr("error-http-401", "Authentication required. Please log in.");
     if (status === 403) return tr("learn-app-error-restricted", "You do not have permission to author learning content. Ask an administrator for access.");
     return tr("learn-app-error-request", "The request could not be completed. Please try again.");
   }
 
-  async function apiCall(url, options) {
-    lastApiStatus = 0;
+  async function readBody(response) {
+    var text = await response.text();
+    // Successful unenrollment returns no content.
+    if (!text) return response.status === 204 ? {} : null;
+    return JSON.parse(text);
+  }
+
+  async function requestData(url, options) {
+    var status = 0;
     try {
       var request = (window.GBSession && typeof window.GBSession.fetch === "function")
         ? window.GBSession.fetch(url, options)
         : fetch(url, options);
       var response = await request;
       if (!response.ok) {
-        lastApiStatus = response.status;
+        status = response.status;
         throw new Error("HTTP " + response.status);
       }
-      var text = await response.text();
-      // A DELETE that removes the caller's enrollment answers 204 with no body;
-      // that is success, not the null a failed request returns.
-      if (!text) return response.status === 204 ? {} : null;
-      return JSON.parse(text);
+      var data = await readBody(response);
+      return { data: data, status: response.status };
     } catch (error) {
-      showFeedback(apiErrorMessage(lastApiStatus), "error");
-      return null;
+      return { data: null, status: status };
     }
+  }
+
+  async function apiCall(url, options) {
+    var result = await requestData(url, options);
+    lastApiStatus = result.data == null ? result.status : 0;
+    if (result.data == null) {
+      var message = result.status === 403
+        ? tr("error-permission-denied", "You do not have permission to perform this action.")
+        : apiErrorMessage(result.status);
+      showFeedback(message, "error");
+    }
+    return result.data;
   }
 
   function progressOf(course) {
@@ -91,7 +106,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
   }
 
   function isCompleted(course) {
-    return Boolean(course && (course.completed === true || progressOf(course) >= 100));
+    return Boolean(course && (course.completed === true || (course.completed == null && progressOf(course) >= 100)));
   }
 
   function upsertCourse(course) {
@@ -111,6 +126,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     if (btn) btn.classList.add("active");
     var panel = document.getElementById("la-panel-" + tab);
     if (panel) panel.classList.add("active");
+    if (tab === "paths" && activities) activities.loadPaths();
   }
 
   function updateStats() {
@@ -123,7 +139,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     if (completed) completed.textContent = progressAvailable ? progress.courses_completed : unavailable;
     if (streak) streak.textContent = progress.streak == null ? unavailable : (progress.streak + " " + t("learn-app-days", "days"));
     if (badges) {
-      if (progress.badges == null) badges.textContent = unavailable;
+      if (badges.removeAttribute) badges.removeAttribute("data-i18n");
+      if (!Array.isArray(progress.badges)) badges.textContent = unavailable;
       else badges.textContent = (progress.badges || []).length;
     }
   }
@@ -144,6 +161,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
   }
 
   function renderCourses() {
+    if (enroll) enroll.renderContinue();
     var grid = document.getElementById("la-courses-grid");
     if (!grid) return;
     if (courses.length === 0) {
@@ -172,6 +190,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
           : "";
       var action = completed
         ? t("learn-app-review", "Review")
+        : enrolled && pct === 100 ? t("learn-app-quiz", "Quiz")
         : enrolled
           ? t("learn-app-continue", "Continue")
           : t("learn-app-start-course", "Start Course");
@@ -189,7 +208,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
         + '<div class="learn-app-card-actions"><button class="learn-app-btn learn-app-btn-primary" onclick="event.stopPropagation();window._learnApp.previewCourse(' + idArg + ')">' + action + "</button>" + leave + "</div>"
         + "</div>";
     }).join("");
-    if (enroll) enroll.renderContinue();
   }
 
   function renderCertifications() {
@@ -238,16 +256,16 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
         { label: t("learn-app-avg-session", "Avg Session"), value: progress.avg_session == null ? unavailable : (progress.avg_session + " " + t("learn-app-minutes", "min")) },
       ];
       statsList.innerHTML = stats.map(function (stat) {
-        return '<div class="learn-app-stat-row"><span class="learn-app-stat-row-label">' + stat.label + '</span><span class="learn-app-stat-row-value">' + stat.value + "</span></div>";
+        return '<div class="learn-app-stat-row"><span class="learn-app-stat-row-label">' + stat.label + '</span><span class="learn-app-stat-row-value">' + escapeHtml(stat.value) + "</span></div>";
       }).join("");
     }
     var badgesGrid = document.getElementById("la-badges-grid");
     if (badgesGrid) {
-      if (!progressAvailable) {
+      if (!progressAvailable || !Array.isArray(progress.badges)) {
         badgesGrid.innerHTML = '<div class="learn-app-empty" role="status" aria-live="polite"><p>' + t("learn-app-status-unavailable", "Unavailable") + "</p></div>";
         return;
       }
-      var badges = progress.badges || [];
+      var badges = progress.badges;
       if (badges.length === 0) {
         if (states) {
           states.empty(badgesGrid, {
@@ -262,9 +280,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
         return;
       }
       badgesGrid.innerHTML = badges.map(function (badge) {
-        return '<div class="learn-app-badge-item"><div class="learn-app-badge-icon" aria-hidden="true">' + learnIcon(badge.icon, "trophy", 20) + '</div><div class="learn-app-badge-name">' + (badge.name || "") + '</div><div class="learn-app-badge-date">' + (badge.date || "") + "</div></div>";
+        return '<div class="learn-app-badge-item"><div class="learn-app-badge-icon" aria-hidden="true">' + learnIcon(badge.icon, "trophy", 20) + '</div><div class="learn-app-badge-name">' + escapeHtml(badge.name) + '</div>'
+          + (badge.description ? '<div class="learn-app-badge-date">' + escapeHtml(badge.description) + '</div>' : '')
+          + '<div class="learn-app-badge-date">' + escapeHtml(badge.date ? tr("learn-app-earned-date", "Earned: {date}", { date: badge.date }) : t('learn-app-earned', 'Earned')) + "</div></div>";
       }).join("");
     }
+  }
+
+  function showLoadError(grid, retry, status) {
+    if (!states) return;
+    if (status === 401 || status === 403) states.denied(grid, retry, "cards", status);
+    else states.error(grid, retry, "cards");
   }
 
   async function loadCourses() {
@@ -273,41 +299,43 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     var token = ++coursesToken;
     var grid = document.getElementById("la-courses-grid");
     if (states) states.loading(grid, "cards");
-    var data = await apiCall("/api/learn/courses");
+    var result = await requestData("/api/learn/courses");
+    var data = result.data;
     if (token !== coursesToken) return;
-    if (!data) {
+    if (!Array.isArray(data) || data.some(function (course) {
+      return !course || typeof course.id !== "string" || !course.id.trim();
+    })) {
       courses = [];
-      if (states) {
-        if (lastApiStatus === 401 || lastApiStatus === 403) states.denied(grid, loadCourses, "cards");
-        else states.error(grid, loadCourses, "cards");
-      }
+      if (activities) activities.refreshPaths();
+      if (enroll) enroll.renderContinue();
+      showLoadError(grid, loadCourses, result.status);
       return;
     }
-    courses = Array.isArray(data) ? data : [];
+    courses = data;
     renderCourses();
+    if (activities) activities.refreshPaths();
   }
 
   async function loadCertifications() {
     var token = ++certificationsToken;
     var grid = document.getElementById("la-certs-grid");
     if (states) states.loading(grid, "cards");
-    var data = await apiCall("/api/learn/certifications");
+    var result = await requestData("/api/learn/certifications");
+    var data = result.data;
     if (token !== certificationsToken) return;
-    if (!data) {
+    if (!Array.isArray(data)) {
       certifications = [];
-      if (states) {
-        if (lastApiStatus === 401 || lastApiStatus === 403) states.denied(grid, loadCertifications, "cards");
-        else states.error(grid, loadCertifications, "cards");
-      }
+      showLoadError(grid, loadCertifications, result.status);
       return;
     }
-    certifications = Array.isArray(data) ? data : [];
+    certifications = data;
     renderCertifications();
   }
 
   async function loadProgress() {
     var token = ++progressToken;
-    var data = await apiCall("/api/learn/progress");
+    var result = await requestData("/api/learn/progress");
+    var data = result.data;
     if (token !== progressToken) return;
     var hasSummary = data && typeof data === "object" && !Array.isArray(data)
       && typeof data.hours_learned === "number" && isFinite(data.hours_learned)
@@ -315,8 +343,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
       && typeof data.courses_in_progress === "number" && isFinite(data.courses_in_progress);
     progressAvailable = Boolean(hasSummary);
     progress = hasSummary ? data : {};
+    if (Array.isArray(progress.badges) && progress.badges.some(function (badge) {
+      return !badge || typeof badge.name !== "string" || !badge.name.trim()
+        || (badge.date != null && typeof badge.date !== "string");
+    })) progress.badges = null;
     updateStats();
     renderProgress();
+    if (!hasSummary) showLoadError(document.getElementById("la-badges-grid"), loadProgress, result.status);
   }
 
   function showModal(id) {
@@ -331,6 +364,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
       enroll.invalidatePreview();
     }
   }
+
+  var activities = window.GBLearnActivities && window.GBLearnActivities({
+    t: t, request: requestData, states: states, error: showLoadError,
+    getCourses: function () { return courses; },
+    preview: enrollDelegate("previewCourse"), loadProgress: loadProgress,
+    post: apiCall, loadCertifications: loadCertifications, loadCourses: loadCourses,
+    certified: function (id) { return certifications.some(function (cert) { return cert && cert.course_id === id; }); },
+  });
 
   function loadAll() {
     loadCourses();
@@ -362,6 +403,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     t: t,
     getCourses: function () { return courses; },
     upsertCourse: upsertCourse,
+    showOutline: enrollDelegate("showOutline"),
+    refreshPaths: activities && activities.refreshPaths,
     post: apiCall,
     lastStatus: function () { return lastApiStatus; },
     icon: learnIcon,
@@ -374,6 +417,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
 
   window._learnApp = {
     switchTab: switchTab,
+    showQuizzes: activities && activities.showQuizzes,
     previewCourse: enrollDelegate("previewCourse"),
     resumeCourse: enrollDelegate("resumeCourse"),
     openLesson: enrollDelegate("openLesson"),

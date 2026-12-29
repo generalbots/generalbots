@@ -8,6 +8,15 @@ pub(super) fn seed(pool: &DbPool) {
     if botlib::dev_env_present!("GB_ALLOW_SAMPLEDATA") {
         botsampledata::seed_all(pool);
 
+        #[cfg(feature = "social")]
+        if let Ok(mut conn) = pool.get() {
+            match botsocial::seed_sample_social(&mut conn) {
+                Ok(Some(rows)) => info!("botsampledata: Social fixture added {rows} rows"),
+                Ok(None) => warn!("botsampledata: Social sample scope unavailable"),
+                Err(_) => warn!("botsampledata: Social sample seed failed"),
+            }
+        }
+
         #[cfg(feature = "people")]
         match seed_people(pool) {
             Ok(Some(rows)) => info!("botsampledata: People MVP fixture inserted {rows} rows"),

@@ -4,7 +4,7 @@ use diesel::OptionalExtension;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use super::{catalog, progress, LearnError};
+use super::{assessments, catalog, progress, LearnError};
 use crate::course::CourseService;
 use crate::models::{Certification, Enrollment};
 use crate::schema::{learn_certificates, learn_user_progress};
@@ -39,6 +39,7 @@ pub fn complete(
     conn: &mut diesel::PgConnection,
     enrollment_id: Uuid,
     user_id: Uuid,
+    scope: Option<Uuid>,
 ) -> Result<(Enrollment, Certification), LearnError> {
     conn.transaction::<(Enrollment, Certification), LearnError, _>(|tx| {
         let enrollment_row: UserProgress = learn_user_progress::table
@@ -55,25 +56,23 @@ pub fn complete(
                 "Enrollment {enrollment_id} not found"
             )));
         }
+        assessments::accessible(tx, user_id, scope, enrollment_row.course_id)?;
         let lessons = catalog::lessons_for_course(tx, enrollment_row.course_id)?;
         if lessons.is_empty() {
             return Err(LearnError::BadRequest(
                 "This course has no lessons yet".to_string(),
             ));
         }
-        let completed_rows: Vec<UserProgress> = learn_user_progress::table
-            .filter(learn_user_progress::user_id.eq(user_id))
-            .filter(learn_user_progress::course_id.eq(enrollment_row.course_id))
-            .filter(learn_user_progress::lesson_id.is_not_null())
-            .filter(learn_user_progress::status.eq("completed"))
-            .load(tx)?;
-        let completed_count = completed_rows.len();
+        let detail = progress::compute_progress(tx, user_id, enrollment_row.course_id, &lessons)?;
+        let completed_count = detail.lessons_completed;
         if completed_count < lessons.len() {
             return Err(LearnError::BadRequest(
                 "Complete every lesson before finishing this course".to_string(),
             ));
         }
 
+        let score = assessments::passing_score(tx, user_id, enrollment_row.course_id)?
+            .ok_or_else(|| LearnError::Conflict("Pass all course quizzes before certification".into()))?;
         let now = Utc::now();
         let existing: Option<CertificateRow> = learn_certificates::table
             .filter(learn_certificates::user_id.eq(user_id))
@@ -100,7 +99,7 @@ pub fn complete(
                     user_id,
                     course_id: enrollment_row.course_id,
                     issued_at: generated.issued_at,
-                    score: 100,
+                    score,
                     certificate_url: generated.credential_url,
                     verification_code: generated.verification_code,
                     expires_at: generated.valid_until,
@@ -117,7 +116,7 @@ pub fn complete(
                     .optional()?;
                 match inserted {
                     Some(found) => found,
-                    None => row,
+                    None => return Err(LearnError::Unavailable("Certificate was not saved".into())),
                 }
             }
         };
@@ -169,7 +168,7 @@ pub fn list_certifications(
                 cert.verification_code, cert.expires_at \
          FROM learn_certificates cert \
          JOIN learn_courses course ON course.id = cert.course_id \
-         WHERE cert.user_id = $1 \
+         WHERE cert.user_id = $1 AND (course.is_published OR course.created_by = $1) \
            AND (course.organization_id IS NULL OR course.organization_id = $2) \
          ORDER BY cert.issued_at DESC",
     )
@@ -200,4 +199,46 @@ pub fn list_certifications(
             })
         })
         .collect())
+}
+
+pub(crate) fn verify(
+    conn: &mut PgConnection,
+    user: Uuid,
+    scope: Option<Uuid>,
+    code: &str,
+    username: &str,
+) -> Result<crate::types::CertificateVerification, LearnError> {
+    use crate::types::{CertificateResponse, CertificateVerification};
+    let row = learn_certificates::table
+        .filter(learn_certificates::verification_code.eq(code))
+        .filter(learn_certificates::user_id.eq(user))
+        .first::<CertificateRow>(conn)
+        .optional()?;
+    if let Some(cert) = row {
+        if let Some(course) = catalog::load_accessible_course(conn, cert.course_id, user, scope)? {
+            let is_valid = cert.expires_at.is_none_or(|end| end > Utc::now());
+            return Ok(CertificateVerification {
+                is_valid,
+                certificate: Some(CertificateResponse {
+                    id: cert.id,
+                    user_id: user,
+                    user_name: username.to_owned(),
+                    course_id: course.id,
+                    course_title: course.title,
+                    issued_at: cert.issued_at,
+                    score: cert.score,
+                    verification_code: cert.verification_code,
+                    certificate_url: cert.certificate_url,
+                    is_valid,
+                    expires_at: cert.expires_at,
+                }),
+                message: if is_valid { "Certificate verified" } else { "Certificate expired" }.into(),
+            });
+        }
+    }
+    Ok(CertificateVerification {
+        is_valid: false,
+        certificate: None,
+        message: "Certificate not found".into(),
+    })
 }

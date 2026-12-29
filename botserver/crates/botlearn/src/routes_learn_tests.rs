@@ -55,12 +55,9 @@ fn forged_sub_claim_is_denied() {
 }
 
 #[test]
-fn opaque_session_token_keeps_its_stable_id() {
-    let token = "gb_0123456789abcdef_1234567890";
-    assert_eq!(
-        user_id_from_headers(&headers(&format!("Bearer {token}"))),
-        Uuid::new_v5(&Uuid::NAMESPACE_OID, token.as_bytes())
-    );
+fn unknown_opaque_token_cannot_create_a_learner() {
+    let request = headers(&format!("Bearer {}", Uuid::new_v4()));
+    assert_eq!(user_id_from_headers(&request), Uuid::nil());
 }
 
 #[test]
@@ -91,4 +88,23 @@ fn legacy_enroll_ignores_a_nil_body_user() {
     // `#[serde(default)]` turns an omitted `user_id` into the nil UUID.
     let caller = Uuid::new_v4();
     assert_eq!(enroll_target_user(caller, Some(Uuid::nil())), Ok(caller));
+}
+
+#[test]
+fn learner_routes_reject_unknown_opaque_sessions_before_storage() {
+    let anonymous = AuthenticatedUser::default();
+    let request = headers(&format!("Bearer {}", Uuid::new_v4()));
+    let result = crate::routes_learner::learner(&anonymous, &request, |_, _, _| Ok(()));
+    assert!(matches!(result, Err((StatusCode::UNAUTHORIZED, _))));
+}
+
+#[test]
+fn verified_learner_keeps_progress_across_opaque_token_rotation() {
+    let mut user = AuthenticatedUser::default();
+    user.roles.clear();
+    user.user_id = Uuid::new_v4();
+    for _ in 0..2 {
+        let request = headers(&format!("Bearer {}", Uuid::new_v4()));
+        assert_eq!(require_user(&request, &user), Ok(user.user_id));
+    }
 }

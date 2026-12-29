@@ -67,6 +67,11 @@ fn bad_request(message: impl Into<String>) -> PivotFailure {
     )
 }
 
+fn bad_range(message: impl Into<String>) -> PivotFailure {
+    let payload = Json(json!({ "error": message.into(), "code": "pivot_invalid_range" }));
+    (StatusCode::BAD_REQUEST, payload)
+}
+
 fn column_name(column: u32) -> String {
     botsheet_core::formulas::refs::col_index_to_name(column).unwrap_or_else(|| "A".to_string())
 }
@@ -269,14 +274,12 @@ pub(super) fn resolve_plan(
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .ok_or_else(|| {
-            bad_request("Invalid or missing source_range (e.g. A1:D100)")
-        })?;
+        .ok_or_else(|| bad_range("Invalid or missing source_range (e.g. A1:D100)"))?;
     let bounds = parse_range(source_range)
-        .ok_or_else(|| bad_request("Invalid or missing source_range (e.g. A1:D100)"))?;
+        .ok_or_else(|| bad_range("Invalid or missing source_range (e.g. A1:D100)"))?;
     let (r1, c1, r2, c2) = bounds;
     if r2.saturating_sub(r1) < 1 {
-        return Err(bad_request(
+        return Err(bad_range(
             "source_range must include at least a header row and one data row",
         ));
     }

@@ -35,11 +35,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     lastData: null,
     failureMessage: "",
     clientDigest: "",
-    imageDataUrl: "",
-    sourceDigest: "",
+    uploadCache: {},
     resultRegion: "",
     selectionFile: null,
     reviewId: null,
+    uploadStatus: "idle",
+    uploadRunTab: null,
     reviewItems: [],
     historyQuery: "",
     historyStatus: "loading",
@@ -508,6 +509,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
   /* Crops only on an explicit read. Without a region the original bytes are
    * used once, so a second read does not re-encode a full upload. */
   async function currentPayload(file) {
+    // Keep late FileReader and digest completions with the upload that started them.
+    var cache = state.uploadCache;
     var module = selectionModule();
     var selection = module ? ensureSelection() : null;
     var region = selection ? selection.region() : null;
@@ -525,20 +528,19 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
         dataUrl: crop.dataUrl,
         blob: crop.blob || file,
         digest: await digestOf(crop.blob || file),
-        sourceDigest: await sourceDigestOf(file),
+        sourceDigest: await sourceDigestOf(file, cache),
         region: crop.signature || module.signature(region)
       };
     }
-    var dataUrl = state.imageDataUrl || await readAsDataUrl(file);
-    state.imageDataUrl = dataUrl;
-    var digest = state.sourceDigest || await digestOf(file);
-    state.sourceDigest = digest;
+    var dataUrl = cache.imageDataUrl || await readAsDataUrl(file);
+    cache.imageDataUrl = dataUrl;
+    var digest = await sourceDigestOf(file, cache);
     return { dataUrl: dataUrl, blob: file, digest: digest, sourceDigest: digest, region: "" };
   }
 
-  function sourceDigestOf(file) {
-    return state.sourceDigest ? Promise.resolve(state.sourceDigest) : digestOf(file).then(function (digest) {
-      state.sourceDigest = digest;
+  function sourceDigestOf(file, cache) {
+    return cache.sourceDigest ? Promise.resolve(cache.sourceDigest) : digestOf(file).then(function (digest) {
+      cache.sourceDigest = digest;
       return digest;
     });
   }
@@ -591,8 +593,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     state.lastData = null;
     state.failureMessage = "";
     state.clientDigest = "";
-    state.imageDataUrl = "";
-    state.sourceDigest = "";
+    state.uploadCache = {};
     state.resultRegion = "";
     if (state.reviewId !== null) {
       state.reviewId = null;
@@ -649,7 +650,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       request.region = payload.region;
       updatePreviewMeta();
     } catch (error) {
-      if (token === state.token && isCurrentRequest(request)) renderFailure(error.message || t("vision-analysis-failed", "Analysis failed"));
+      if (!isCurrentRequest(request)) return { cancelled: true };
+      renderFailure(error.message || t("vision-analysis-failed", "Analysis failed"));
       if (progressBar) progressBar.classList.remove("active");
       return { ok: false, error: error.message || t("vision-analysis-failed", "Analysis failed") };
     }
@@ -776,6 +778,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     renderHistory();
     try {
       var response = await fetch(API_BASE + "/history");
+      if (request !== state.historyRequest) return;
       if (!response.ok) {
         if (response.status === 401) state.historyError = "auth";
         else if (response.status === 403) state.historyError = "forbidden";
@@ -784,12 +787,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       }
       var data = await response.json();
       if (request !== state.historyRequest) return;
-      var items = Array.isArray(data) ? data : (data.items || data.data || []);
+      var items = Array.isArray(data) ? data : data && (data.items || data.data);
+      if (!Array.isArray(items)) throw new Error("Invalid history response");
       state.reviewItems = evidenceModule() ? evidenceModule().historyRows(items) : [];
       state.historyStatus = "ready";
       state.historyError = "";
     } catch (error) {
       if (request !== state.historyRequest) return;
+      state.reviewItems = [];
       state.historyStatus = "failed";
       if (!state.historyError) state.historyError = "failed";
     }
@@ -854,8 +859,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     state.queueRunning = false;
     var progressBar = document.getElementById("progressBar");
     if (progressBar) progressBar.classList.remove("active");
+    if (state.reviewId === null) {
+      state.uploadRunTab = state.runTab;
+      state.uploadStatus = state.status;
+    }
     state.reviewId = item.id;
-    state.uploadRunTab = state.runTab;
     state.runTab = item.kind || state.runTab || state.tab;
     renderHistory();
     var resultsArea = document.getElementById("resultsArea");
@@ -892,7 +900,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       }
       var detail = await detailResponse.json();
       if (token !== state.token || state.reviewId === null) return;
-      if (!detail || typeof detail !== "object") {
+      if (!evidenceModule().historyRows([detail]).length ||
+          String(detail.id) !== String(item.id) || detail.kind !== item.kind) {
         renderReviewFailure("failed", item);
         return;
       }
@@ -926,6 +935,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
   function restoreCurrent() {
     state.reviewId = null;
     state.runTab = state.uploadRunTab || state.tab;
+    setStatus(state.uploadStatus === "checking" ? "idle" : state.uploadStatus);
     state.uploadRunTab = null;
     renderHistory();
     var back = document.getElementById("btnBackToUpload");
@@ -938,12 +948,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       restorePreview();
       return;
     }
-    if (state.status === "failed" && state.file) {
+    if (state.file && (state.status === "failed" || state.uploadStatus === "checking")) {
       var failedTitle = document.getElementById("resultsTitle");
       var failedArea = document.getElementById("resultsArea");
       if (failedTitle) failedTitle.textContent = tabLabel(state.runTab || state.tab) + " · " + t("vision-results", "Results");
       if (failedArea) failedArea.style.display = "grid";
-      renderFailure(state.failureMessage || t("vision-analysis-failed", "Analysis failed"));
+      renderFailure(state.uploadStatus === "checking" ? t("status-cancelled", "Cancelled") :
+        state.failureMessage || t("vision-analysis-failed", "Analysis failed"));
       restorePreview();
       return;
     }
@@ -1074,7 +1085,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       if (selection) {
         // Writing alternative text describes the whole picture, so the area
         // controls stay out of that tab; other tabs restore the frame.
-        if (state.tab === "describe") selection.disable();
+        if (state.reviewId !== null || state.tab === "describe") selection.disable();
         else if (state.file) selection.enable();
       }
       // Switching mode is browsing, not a request: show the editable panel
@@ -1162,8 +1173,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     state.lastData = null;
     state.failureMessage = "";
     state.clientDigest = "";
-    state.imageDataUrl = "";
-    state.sourceDigest = "";
+    state.uploadCache = {};
     state.resultRegion = "";
     state.selectionFile = null;
     state.reviewId = null;

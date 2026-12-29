@@ -2255,6 +2255,15 @@ plan-server-unavailable = Impossibile raggiungere il server. Il piano resta salv
 plan-server-retry = Riprova connessione
 
 learn-app-status-unavailable = Non disponibile
+learn-app-paths = Percorsi di apprendimento
+learn-app-quiz-attempts = Tentativi
+learn-app-quiz-certificate = Richiedi certificato
+learn-app-quiz-conflict = Tentativo non disponibile. Aggiorna la pagina per verificare l’ultimo risultato e i limiti dei tentativi.
+learn-app-quiz-limit = Limite di tentativi raggiunto
+learn-app-quiz-passed = Superato
+learn-app-quiz-passing = Punteggio minimo per superare il quiz
+learn-app-quiz-required = Supera i quiz del corso prima di richiedere un certificato.
+learn-app-quiz-until = Consegna entro il
 
 retail-replenish-unlimited = Scorta illimitata: non viene proposto alcun acquisto.
 retail-replenish-supply-unavailable = La disponibilità di stock non è disponibile, quindi non viene proposto alcun acquisto.

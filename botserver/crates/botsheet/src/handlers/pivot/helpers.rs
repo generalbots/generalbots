@@ -39,9 +39,10 @@ pub(super) fn parse_range(range: &str) -> Option<(u32, u32, u32, u32)> {
     };
     let (r1, c1) = split_ref(start_ref)?;
     let (r2, c2) = split_ref(end_ref)?;
-    let (rr1, rr2) = if r1 <= r2 { (r1, r2) } else { (r2, r1) };
-    let (cc1, cc2) = if c1 <= c2 { (c1, c2) } else { (c2, c1) };
-    Some((rr1, cc1, rr2, cc2))
+    if r2 < r1 || c2 < c1 {
+        return None;
+    }
+    Some((r1, c1, r2, c2))
 }
 
 pub(super) fn cell_to_string(v: Option<&crate::types::CellData>) -> String {
@@ -168,7 +169,7 @@ mod tests {
     fn a1_ranges_are_zero_based_and_inclusive() {
         assert_eq!(parse_range("A1:C3"), Some((0, 0, 2, 2)));
         assert_eq!(parse_range("$B$2:$D$5"), Some((1, 1, 4, 3)));
-        assert_eq!(parse_range("C3:A1"), Some((0, 0, 2, 2)));
+        assert_eq!(parse_range("C3:A1"), None);
     }
 
     #[test]

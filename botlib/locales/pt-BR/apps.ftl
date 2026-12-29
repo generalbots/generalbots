@@ -2253,6 +2253,15 @@ plan-server-unavailable = Não foi possível conectar ao servidor. Seu plano fic
 plan-server-retry = Tentar conexão novamente
 
 learn-app-status-unavailable = Indisponível
+learn-app-paths = Trilhas de aprendizagem
+learn-app-quiz-attempts = Tentativas
+learn-app-quiz-certificate = Solicitar certificado
+learn-app-quiz-conflict = Tentativa indisponível. Atualize a página para conferir o resultado mais recente e os limites de tentativas.
+learn-app-quiz-limit = Limite de tentativas atingido
+learn-app-quiz-passed = Aprovado
+learn-app-quiz-passing = Nota mínima para aprovação
+learn-app-quiz-required = Passe nos quizzes do curso antes de solicitar um certificado.
+learn-app-quiz-until = Enviar até
 
 retail-replenish-unlimited = Estoque ilimitado: nenhuma compra é proposta.
 retail-replenish-supply-unavailable = O suprimento de estoque está indisponível, por isso nenhuma compra é proposta.

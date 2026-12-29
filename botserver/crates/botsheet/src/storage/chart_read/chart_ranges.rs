@@ -197,7 +197,7 @@ fn split_top_level_areas(range: &str) -> Vec<&str> {
 
 /// Splits `'Other Sheet'!A1:B2` or `Other!A1:B2` or `A1:B2` into the optional
 /// unescaped sheet name and the cell-range part.
-pub(in crate::storage) fn split_sheet_prefix(area: &str) -> Option<(Option<String>, &str)> {
+pub(crate) fn split_sheet_prefix(area: &str) -> Option<(Option<String>, &str)> {
     let trimmed = area.trim();
     if let Some(mut body) = trimmed.strip_prefix('\'') {
         let mut name = String::new();

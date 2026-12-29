@@ -2252,6 +2252,15 @@ plan-server-unavailable = サーバーに接続できません。プランはこ
 plan-server-retry = 接続を再試行
 
 learn-app-status-unavailable = 利用できません
+learn-app-paths = 学習パス
+learn-app-quiz-attempts = 受験回数
+learn-app-quiz-certificate = 修了証を申請
+learn-app-quiz-conflict = 受験できません。ページを更新して最新の結果と受験回数の上限を確認してください。
+learn-app-quiz-limit = 受験回数が上限に達しました
+learn-app-quiz-passed = 合格
+learn-app-quiz-passing = 合格ライン
+learn-app-quiz-required = 修了証を申請するには、コースのクイズにすべて合格してください。
+learn-app-quiz-until = 提出期限
 
 retail-replenish-unlimited = 在庫は無制限です。購入は提案されません。
 retail-replenish-supply-unavailable = 在庫供給が利用できないため、購入は提案されません。

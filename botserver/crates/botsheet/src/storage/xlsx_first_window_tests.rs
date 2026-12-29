@@ -137,6 +137,90 @@ fn preview_is_triggered_only_above_a_full_import_limit() {
     assert!(needs_first_window(b"not a zip", u64::MAX, 250_000).is_err());
 }
 
+/// Minimal valid-enough OOXML package: the preview scanner only needs the
+/// workbook metadata, relationship target and one worksheet part.
+fn synthetic_rows_workbook(rows: u32, cols: u32) -> Vec<u8> {
+    use std::io::{Cursor, Write};
+    use zip::write::SimpleFileOptions;
+    let mut xml = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>",
+    );
+    for row in 0..rows {
+        xml.push_str(&format!("<row r=\"{}\">", row + 1));
+        for col in 0..cols {
+            let mut name = String::new();
+            let mut value = col + 1;
+            while value > 0 {
+                let rem = (value - 1) % 26;
+                name.insert(0, (b'A' + rem as u8) as char);
+                value = (value - 1) / 26;
+            }
+            xml.push_str(&format!(
+                "<c r=\"{name}{}\"><v>{}</v></c>",
+                row + 1,
+                row * 100 + col
+            ));
+        }
+        xml.push_str("</row>");
+    }
+    xml.push_str("</sheetData></worksheet>");
+    let workbook = r#"<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>"#;
+    let rels = r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#;
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, body) in [
+        ("xl/workbook.xml", workbook),
+        ("xl/_rels/workbook.xml.rels", rels),
+        ("xl/worksheets/sheet1.xml", xml.as_str()),
+    ] {
+        let options = SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        zip.start_file(name, options).expect("zip entry");
+        zip.write_all(body.as_bytes()).expect("zip body");
+    }
+    zip.finish().expect("zip finish").into_inner()
+}
+
+#[test]
+fn narrow_50k_workbook_takes_bounded_preview_and_keeps_formula_workbook_full() {
+    let narrow = synthetic_rows_workbook(50_000, 3);
+    assert_eq!(
+        needs_first_window(&narrow, u64::MAX, 250_000),
+        Ok(true),
+        "50,000 narrow rows must not take the 150k-cell full import path"
+    );
+    let small = synthetic_rows_workbook(2, 2);
+    assert_eq!(
+        needs_first_window(&small, u64::MAX, 250_000),
+        Ok(false),
+        "small formula-capable workbooks keep the full import"
+    );
+}
+
+#[test]
+fn deep_row_window_skips_rows_without_materialising_them() {
+    let bytes = synthetic_rows_workbook(50_000, 3);
+    let range = XlsxWindowRange::bounded(49_989, 0, 50_000, 2).expect("valid deep range");
+    let window = read_first_window(&bytes, 0, range).expect("deep window");
+
+    assert_eq!(
+        window.cells.get("49989,0").and_then(|cell| cell.value.clone()),
+        Some("4998900".to_string())
+    );
+    assert_eq!(
+        window.cells.get("49999,2").and_then(|cell| cell.value.clone()),
+        Some("4999902".to_string())
+    );
+    assert_eq!(window.cells.len(), 11 * 3, "only the requested window cells");
+    assert_eq!(window.cells_examined, 11 * 3);
+    assert!(!window.pending);
+    assert!(!window.truncated, "the last row completes the sheet");
+    assert!(window.rows_examined >= 50_000);
+    assert!(
+        window.shared_strings_examined == 0,
+        "numeric deep window never loads shared strings"
+    );
+}
+
 #[test]
 fn window_ranges_are_capped_before_any_scan() {
     assert!(XlsxWindowRange::bounded(0, 0, MAX_WINDOW_ROWS, 0).is_none());

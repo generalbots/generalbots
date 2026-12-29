@@ -22,7 +22,7 @@ assert.match(loader, /progressAvailable = Boolean\(hasSummary\)/,
   "failed or malformed responses stay unavailable");
 assert.match(app, /progressAvailable \? Number\(progress\.hours_learned\)\.toFixed\(1\) : unavailable/,
   "hours are zero only after a valid response");
-assert.match(app, /if \(!progressAvailable\)[\s\S]*?learn-app-status-unavailable/,
+assert.match(app, /if \(!progressAvailable \|\| !Array\.isArray\(progress\.badges\)\)[\s\S]*?learn-app-status-unavailable/,
   "unavailable badges are distinct from an empty earned-badge list");
 
 const html = read("botui/ui/suite/learn/learn-app.html");

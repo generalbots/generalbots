@@ -4,7 +4,7 @@
 //! row/cell preflight. Kept separate so the streaming scanner stays bounded.
 
 use super::xml::{attr_value, local_name};
-use super::{WorkbookSheet, MAX_IMPORT_CELLS_PER_SHEET};
+use super::WorkbookSheet;
 use quick_xml::events::Event;
 use quick_xml::Reader;
 use std::collections::HashMap;
@@ -141,9 +141,13 @@ fn normalize_target(target: &str) -> String {
     format!("xl/{target}")
 }
 
-pub(super) fn exceeds_row_or_cell_cap(bytes: &[u8], max_rows: u64) -> Result<bool, String> {
+pub(super) fn exceeds_row_or_cell_cap(
+    bytes: &[u8],
+    max_rows: u64,
+    max_cells: u64,
+) -> Result<bool, String> {
     let mut archive = open_archive(bytes)?;
-    exceeds_archive_caps(&mut archive, max_rows, MAX_IMPORT_CELLS_PER_SHEET as u64)
+    exceeds_archive_caps(&mut archive, max_rows, max_cells)
 }
 
 /// Streaming preflight shared by `needs_first_window` and the focused tests.

@@ -2255,6 +2255,15 @@ plan-server-unavailable = Can't reach the server. Your plan is kept on this devi
 plan-server-retry = Retry connection
 
 learn-app-status-unavailable = Unavailable
+learn-app-paths = Learning paths
+learn-app-quiz-attempts = Attempts
+learn-app-quiz-certificate = Request certificate
+learn-app-quiz-conflict = Attempt unavailable. Refresh to check the latest result and limits.
+learn-app-quiz-limit = Attempt limit reached
+learn-app-quiz-passed = Passed
+learn-app-quiz-passing = Passing score
+learn-app-quiz-required = Pass the course quizzes before requesting a certificate.
+learn-app-quiz-until = Submit by
 
 retail-replenish-unlimited = Unlimited stock: no purchase is proposed.
 retail-replenish-supply-unavailable = Stock supply is unavailable, so no purchase is proposed.

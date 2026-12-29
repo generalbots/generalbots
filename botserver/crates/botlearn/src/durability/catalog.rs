@@ -69,11 +69,11 @@ pub fn create_course(
     conn: &mut diesel::PgConnection,
     request: CreateCourseRequest,
     user_id: Uuid,
-    workspace: Option<Uuid>,
+    workspace: Uuid,
 ) -> Result<Course, LearnError> {
     let mut course = CourseService::create_course(request)
         .map_err(LearnError::BadRequest)?;
-    course.organization_id = workspace;
+    course.organization_id = Some(workspace);
     course.created_by = Some(user_id);
     diesel::insert_into(learn_courses::table)
         .values(&course)
@@ -85,36 +85,26 @@ pub fn publish_course(
     conn: &mut diesel::PgConnection,
     course_id: Uuid,
     user_id: Uuid,
-    workspace: Option<Uuid>,
+    workspace: Uuid,
 ) -> Result<Course, LearnError> {
-    let mut query = learn_courses::table
+    // Global catalog visibility does not grant publishing rights.
+    let owned_draft = || learn_courses::table
         .filter(learn_courses::id.eq(course_id))
-        .filter(
-            learn_courses::created_by
-                .eq(Some(user_id))
-                .or(learn_courses::created_by.is_null()),
-        )
-        .into_boxed();
-    query = match workspace {
-        Some(ws) => query.filter(
-            learn_courses::organization_id
-                .is_null()
-                .or(learn_courses::organization_id.eq(Some(ws))),
-        ),
-        None => query.filter(learn_courses::organization_id.is_null()),
-    };
-    let mut course = query
+        .filter(learn_courses::organization_id.eq(Some(workspace)))
+        .filter(learn_courses::created_by.eq(Some(user_id)));
+    let mut course = owned_draft()
         .first::<Course>(conn)
         .optional()?
         .ok_or_else(|| LearnError::NotFound(format!("Course {course_id} not found")))?;
     CourseService::publish_course(&mut course).map_err(LearnError::BadRequest)?;
-    diesel::update(learn_courses::table.filter(learn_courses::id.eq(course_id)))
+    diesel::update(owned_draft())
         .set((
             learn_courses::is_published.eq(true),
             learn_courses::updated_at.eq(course.updated_at),
         ))
-        .execute(conn)?;
-    Ok(course)
+        .get_result::<Course>(conn)
+        .optional()?
+        .ok_or_else(|| LearnError::NotFound(format!("Course {course_id} not found")))
 }
 
 pub fn lessons_for_course(

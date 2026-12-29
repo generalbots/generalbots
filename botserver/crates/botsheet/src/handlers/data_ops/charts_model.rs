@@ -8,7 +8,8 @@ use crate::storage::chart_read::{
     resolve_chart_data, resolve_chart_labels, ResolvedChartData, ResolvedChartSeries,
 };
 use crate::types::{
-    ChartAnchor, ChartDataset, ChartDefinition, ChartPosition, ChartSeries, Worksheet,
+    ChartAnchor, ChartDataset, ChartDefinition, ChartOptions, ChartPosition, ChartSeries,
+    Worksheet,
 };
 
 const PALETTE: [&str; 8] = [
@@ -155,6 +156,38 @@ pub(super) fn raw_type_for(chart_type: &str) -> &'static str {
     }
 }
 
+/// Maps persisted chart option flags to the OOXML legend position; hidden
+/// legends stay absent so export/reimport preserve `show_legend: false`.
+pub(super) fn legend_position_for_options(options: &ChartOptions) -> Option<String> {
+    if !options.show_legend {
+        return None;
+    }
+    let raw = options
+        .extra
+        .get("legend")
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_ascii_lowercase)
+        .or_else(|| {
+            options
+                .legend_position
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_ascii_lowercase)
+        });
+    match raw.as_deref() {
+        Some("none") | Some("hidden") => None,
+        Some("top") | Some("t") => Some("t".to_string()),
+        Some("bottom") | Some("b") => Some("b".to_string()),
+        Some("left") | Some("l") => Some("l".to_string()),
+        Some("right") | Some("r") | Some("auto") => Some("r".to_string()),
+        Some(_) => Some("r".to_string()),
+        None => Some("r".to_string()),
+    }
+}
+
 /// Builds the workbook-backed chart definition for a newly created chart so
 /// named series, source-sheet references and Excel bindings survive later
 /// edits, refreshes and export (#4214).
@@ -163,6 +196,7 @@ pub(super) fn definition_from_resolved(
     title: &str,
     position: &ChartPosition,
     resolved: &ResolvedChartData,
+    options: &ChartOptions,
     part_index: usize,
 ) -> ChartDefinition {
     let to_col = position.col + (position.width / 64).max(4);
@@ -180,7 +214,7 @@ pub(super) fn definition_from_resolved(
         raw_type: raw_type_for(chart_type).to_string(),
         chart_type: chart_type.to_string(),
         title: title.to_string(),
-        legend_position: Some("r".to_string()),
+        legend_position: legend_position_for_options(options),
         series: resolved
             .series
             .iter()

@@ -20,11 +20,13 @@ assert.equal((rust.match(/mime: \"image\/png\"/g) || []).length, 3, "all fixture
 assert.match(rust, /object_key\(user_id: Uuid, path: &str\)/, "fixture documents user-scoped keys");
 assert.match(rust, /row_id\(branch_id: Uuid, key: &str\)/, "fixture documents deterministic row ids");
 assert.match(seedSocial, /photos::PHOTO_FIXTURES/);
-const photoInsert = seedSocial.split("for photo in crate::photos::PHOTO_FIXTURES")[1].split(".execute(tx)")[0];
+assert.ok(read("botserver/crates/botsampledata/src/db/seed.rs").includes('("photos", seed_photos)'));
+const photoInsert = seedSocial.split("for photo in crate::photos::PHOTO_FIXTURES")[1].split(".execute(conn)")[0];
+assert.match(photoInsert, /ON CONFLICT DO NOTHING/);
 assert.doesNotMatch(photoInsert, /bot_id/, "migration 6.5.25 removed drive_files.bot_id");
-assert.match(photoInsert, /indexed, user_id, scope, branch_id, path/);
+assert.match(photoInsert, /indexed,\s+user_id, scope, branch_id, path/);
 assert.match(photoInsert, /\$4, 'user', \$5, \$2, \$6, \$7/);
-assert.match(photoInsert, /bind::<SqlUuid, _>\(user\)\s*\.bind::<SqlUuid, _>\(branch\)/);
+assert.match(photoInsert, /bind::<SqlUuid, _>\(s\.user_id\)\s*\.bind::<SqlUuid, _>\(s\.branch_id\)/);
 assert.match(driveSeed, /let bucket = user_bucket\(SAMPLE_USER_ID\)/,
   "fixture uses the canonical user bucket helper");
 assert.match(userScope, /const USER_BUCKET_PREFIX: &str = "user-"/);

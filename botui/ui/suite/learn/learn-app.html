@@ -1,13 +1,16 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/learn/learn-app.css">
-<div class="gb-state gb-state-loading" role="status" aria-live="polite" aria-atomic="true"><span class="gb-state-msg" data-i18n="learn-app-loading">Loading Learn…</span></div>
-<div class="gb-state gb-state-error" role="alert" aria-live="assertive" aria-atomic="true"><span class="gb-state-msg" data-i18n="learn-app-unavailable">Learn content unavailable</span></div>
+<link rel="stylesheet" href="/suite/learn/learn-activities.css?v=1">
 <script src="/suite/js/gb-states.js?v=1"></script>
-<script src="/suite/learn/learn-states.js?v=1"></script>
+<script src="/suite/learn/learn-states.js?v=2"></script>
 <script src="/suite/learn/learn-creator.js?v=2"></script>
-<script src="/suite/learn/learn-preview.js?v=1"></script>
-<script src="/suite/learn/learn-enroll.js?v=4"></script>
-<script src="/suite/learn/learn-app.js?v=8"></script>
+<script src="/suite/learn/learn-preview.js?v=2"></script>
+<script src="/suite/learn/modules/01_lesson.js?v=2"></script>
+<script src="/suite/learn/modules/02_quizForm.js?v=1"></script>
+<script src="/suite/learn/modules/03_quizzes.js?v=1"></script>
+<script src="/suite/learn/modules/04_pathCard.js?v=1"></script>
+<script src="/suite/learn/modules/05_activities.js?v=1"></script>
+<script src="/suite/learn/learn-enroll.js?v=6"></script>
 
 <div class="learn-app-container gb-app" data-gb-app="learn">
     <header class="learn-app-header">
@@ -39,6 +42,7 @@
 
     <nav class="learn-app-tabs" data-tour="learn.tabs">
         <button class="learn-app-tab active" data-tab="courses" onclick="window._learnApp.switchTab('courses',this)" data-i18n="learn-app-tab-courses">Courses</button>
+        <button type="button" class="learn-app-tab" data-tab="paths" onclick="window._learnApp.switchTab('paths',this)" data-i18n="learn-app-paths">Learning paths</button>
         <button class="learn-app-tab" data-tab="certifications" onclick="window._learnApp.switchTab('certifications',this)" data-i18n="learn-app-tab-certifications">Certifications</button>
         <button class="learn-app-tab" data-tab="creator" onclick="window._learnApp.switchTab('creator',this)" data-i18n="learn-app-tab-creator">Creator</button>
         <button class="learn-app-tab" data-tab="progress" onclick="window._learnApp.switchTab('progress',this)" data-i18n="learn-app-tab-progress">Progress</button>
@@ -49,6 +53,10 @@
             <div class="learn-app-grid" id="la-courses-grid" data-tour="learn.preview" aria-live="polite">
                 <div class="learn-app-empty" role="status"><div class="learn-app-empty-icon" aria-hidden="true" data-icon="book" data-icon-size="34"></div><h3 data-i18n="label-loading">Loading...</h3><p data-i18n="learn-app-fetching-courses">Fetching courses</p></div>
             </div>
+        </div>
+
+        <div class="learn-app-panel" id="la-panel-paths">
+            <div class="learn-activities" id="la-paths" aria-live="polite"></div>
         </div>
 
         <div class="learn-app-panel" id="la-panel-certifications">
@@ -141,8 +149,8 @@
                 </div>
                 <div class="learn-app-creator">
                     <h3 data-i18n="learn-app-achievement-badges">Achievement Badges</h3>
-                    <div class="learn-app-badge-grid" id="la-badges-grid">
-                        <div class="learn-app-empty"><p data-i18n="learn-app-no-badges-yet">No badges earned yet</p></div>
+                    <div class="learn-app-badge-grid" id="la-badges-grid" aria-live="polite">
+                        <div class="learn-app-empty"><p data-i18n="gb-state-loading">Loading…</p></div>
                     </div>
                 </div>
             </div>
@@ -165,4 +173,5 @@
         </div>
     </div>
 </div>
+<script src="/suite/learn/learn-app.js?v=10"></script>
 <script src="/suite/learn/tour.js?v=1"></script>

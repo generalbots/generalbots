@@ -5,7 +5,7 @@ use diesel::prelude::*;
 use diesel::OptionalExtension;
 use uuid::Uuid;
 
-use super::{build_progress, catalog, next_lesson, progress_percent, LearnError};
+use super::{assessments, build_progress, catalog, next_lesson, progress_percent, LearnError};
 use crate::content_store::CourseProgress;
 use crate::models::Enrollment;
 use crate::schema::{learn_certificates, learn_user_progress};
@@ -288,6 +288,7 @@ pub fn record_lesson(
     lesson_id: Uuid,
     completed: bool,
     user_id: Uuid,
+    scope: Option<Uuid>,
 ) -> Result<(Enrollment, CourseProgress), LearnError> {
     conn.transaction::<(Enrollment, CourseProgress), LearnError, _>(|tx| {
         let enrollment_row: UserProgress = learn_user_progress::table
@@ -304,6 +305,7 @@ pub fn record_lesson(
                 "Enrollment {enrollment_id} not found"
             )));
         }
+        assessments::accessible(tx, user_id, scope, enrollment_row.course_id)?;
         let lessons = catalog::lessons_for_course(tx, enrollment_row.course_id)?;
         let Some(lesson) = lessons.iter().find(|lesson| lesson.id == lesson_id) else {
             return Err(LearnError::BadRequest(
@@ -370,17 +372,19 @@ pub fn record_lesson(
             .filter(|item| completed_set.contains(&item.id))
             .count();
         let percent = progress_percent(completed_count, lessons.len());
-        let course_completed_at = if percent >= 100.0 {
+        let ready = percent >= 100.0
+            && assessments::passing_score(tx, user_id, enrollment_row.course_id)?.is_some();
+        let course_completed_at = if ready {
             enrollment_row.completed_at.or(Some(now))
         } else {
-            enrollment_row.completed_at
+            None
         };
         diesel::update(
             learn_user_progress::table.filter(learn_user_progress::id.eq(enrollment_id)),
         )
         .set((
             learn_user_progress::status
-                .eq(if percent >= 100.0 { "completed" } else { "in_progress" }),
+                .eq(if ready { "completed" } else { "in_progress" }),
             learn_user_progress::completed_at.eq(course_completed_at),
             learn_user_progress::last_accessed_at.eq(now),
         ))
@@ -407,7 +411,8 @@ pub fn progress_counts(
     for course in &courses {
         let lessons = catalog::lessons_for_course(conn, course.id)?;
         if let Some(enrollment) = enrollment_for(conn, user_id, course.id, &lessons)? {
-            if enrollment.progress_percent >= 100.0 {
+            if enrollment.progress_percent >= 100.0
+                && assessments::passing_score(conn, user_id, course.id)?.is_some() {
                 completed += 1;
             } else {
                 in_progress += 1;

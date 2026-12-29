@@ -1,11 +1,14 @@
-use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
+use axum::extract::{Extension, Path, Query, State};
+use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use serde::Deserialize;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::certification::*;
+use crate::certification::VerifyQuery;
+use crate::durability::{catalog, completion, journey, progress, LearnError};
+use crate::routes_learner::learner;
 use crate::gamification::*;
 use crate::models::*;
 use crate::types::*;
@@ -41,37 +44,46 @@ pub(crate) async fn ai_assist_handler(
 pub(super) struct IssueCertPayload {
     user_id: Uuid,
     course_id: Uuid,
-    user_name: String,
-    course_title: String,
-    score: Option<i32>,
 }
 
 pub(crate) async fn issue_certificate_handler(
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Json(payload): Json<IssueCertPayload>,
 ) -> Result<Json<CertificationResponse>, (StatusCode, String)> {
-    let score = match payload.score {
-        Some(value) => value,
-        None => 85,
-    };
-    match CertificationService::issue_certificate(
-        payload.user_id,
-        payload.course_id,
-        &payload.user_name,
-        &payload.course_title,
-        score,
-    ) {
-        Ok(cert) => Ok(Json(cert)),
-        Err(e) => Err((StatusCode::INTERNAL_SERVER_ERROR, e.to_string())),
-    }
+    learner(&user, &headers, |db, id, scope| {
+        if payload.user_id != id {
+            return Err(LearnError::NotFound("Enrollment not found".into()));
+        }
+        let course = catalog::load_accessible_course(db, payload.course_id, id, scope)?
+            .ok_or_else(|| LearnError::NotFound("Course not found".into()))?;
+        let lessons = catalog::lessons_for_course(db, course.id)?;
+        let enrollment = progress::enrollment_for(db, id, course.id, &lessons)?
+            .ok_or_else(|| LearnError::Conflict("Enrollment required".into()))?;
+        let (_, cert) = completion::complete(db, enrollment.id, id, scope)?;
+        Ok(CertificationResponse {
+            id: cert.id,
+            user_id: id,
+            user_name: user.username.clone(),
+            course_id: course.id,
+            course_title: course.title,
+            issued_at: cert.issued_at,
+            valid_until: cert.valid_until,
+            credential_url: cert.credential_url,
+            verification_code: cert.verification_code,
+            is_valid: cert.valid_until.is_none_or(|end| end > chrono::Utc::now()),
+        })
+    })
 }
 
 pub async fn verify_certificate_handler(
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Query(query): Query<VerifyQuery>,
 ) -> Result<Json<CertificateVerification>, (StatusCode, String)> {
-    match CertificationService::verify_certificate(&query.code) {
-        Ok(result) => Ok(Json(result)),
-        Err(e) => Err((StatusCode::INTERNAL_SERVER_ERROR, e.to_string())),
-    }
+    learner(&user, &headers, |db, id, scope| {
+        completion::verify(db, id, scope, &query.code, &user.username)
+    })
 }
 
 #[derive(Deserialize)]
@@ -81,23 +93,31 @@ pub(super) struct AwardBadgePayload {
 }
 
 pub(crate) async fn award_badge_handler(
-    mut state: State<Arc<GamificationService>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Json(payload): Json<AwardBadgePayload>,
 ) -> Result<Json<AchievementResponse>, (StatusCode, String)> {
-    let service = Arc::make_mut(&mut state);
-    let result = GamificationService::award_badge(service, payload.user_id, &payload.badge_type);
-    match result {
-        Some(ach) => Ok(Json(ach)),
-        None => Err((StatusCode::NOT_FOUND, "Badge type not found".to_string())),
-    }
+    learner(&user, &headers, |db, id, scope| {
+        if payload.user_id != id {
+            return Err(LearnError::NotFound("Learner not found".into()));
+        }
+        journey::achievements(db, id, scope)?.into_iter()
+            .find(|award| award.badge_type == payload.badge_type)
+            .ok_or_else(|| LearnError::Conflict("Badge has not been earned".into()))
+    })
 }
 
 pub async fn get_achievements_handler(
-    state: State<Arc<GamificationService>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(user_id): Path<Uuid>,
 ) -> Result<Json<Vec<AchievementResponse>>, (StatusCode, String)> {
-    let achievements = state.get_user_achievements(user_id);
-    Ok(Json(achievements))
+    learner(&user, &headers, |db, id, scope| {
+        if user_id != id {
+            return Err(LearnError::NotFound("Learner not found".into()));
+        }
+        journey::achievements(db, id, scope)
+    })
 }
 
 #[derive(Deserialize)]

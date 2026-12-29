@@ -49,7 +49,7 @@
     return Boolean(course && (course.enrolled === true || course.enrollment_id || progressOf(course) > 0));
   }
   function isCompleted(course) {
-    return Boolean(course && (course.completed === true || progressOf(course) >= 100));
+    return Boolean(course && (course.completed === true || (course.completed == null && progressOf(course) >= 100)));
   }
   function lessonsOf(course) {
     return course && Array.isArray(course.lessons) ? course.lessons : [];
@@ -63,6 +63,7 @@
   }
   function currentLesson(course) {
     if (!course) return null;
+    if (course.completed === false && progressOf(course) === 100) return null;
     var id = course.current_lesson_id;
     if (id) {
       var found = findLesson(course, id);
@@ -124,7 +125,7 @@
     if (title) title.textContent = course.title || "";
     if (meta) {
       var lessons = lessonCount(course);
-      meta.textContent = next
+      meta.textContent = pct === 100 ? t("learn-app-quiz", "Quiz") : next
         ? t("learn-app-continue-meta-lesson", "{pct}% complete · lesson {lesson} of {lessons}", {
           pct: Math.round(pct),
           lesson: next.lesson_order,
@@ -188,30 +189,8 @@
     api.showModal("la-preview-modal");
   }
 
-  function renderLesson(lesson, detail) {
-    var body = document.getElementById("la-preview-body");
-    if (!body || !lesson) return;
-    var total = detail && detail.lesson_count != null ? detail.lesson_count : lessonCount(selected);
-    var pct = detail ? Number(detail.percent) || 0 : progressOf(selected);
-    body.innerHTML = '<div class="learn-app-preview-meta"><span class="learn-app-badge">' + t("learn-app-lesson-of", "Lesson {current} of {total}", {
-      current: lesson.lesson_order,
-      total: total,
-    }) + '</span><span class="learn-app-preview-duration">' + escapeHtml(lesson.duration_minutes) + " " + t("learn-app-minutes", "min") + "</span></div>"
-      + '<h4 class="learn-app-lesson-title">' + escapeHtml(lesson.title) + "</h4>"
-      + '<p class="learn-app-lesson-body">' + escapeHtml(lesson.content || "") + "</p>"
-      + '<div class="learn-app-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct * 10) / 10 + '"><div class="learn-app-progress-fill" style="width:' + pct + '%"></div></div>'
-      + '<div class="learn-app-lesson-actions">'
-      + (lesson.completed
-        ? '<span class="learn-app-lesson-done">' + icon(null, "check", 15) + " " + t("learn-app-lesson-done", "Lesson completed") + "</span>"
-        : '<button type="button" class="learn-app-btn learn-app-btn-primary" onclick="window._learnApp.markLessonComplete()">' + t("learn-app-mark-complete", "Mark lesson complete") + "</button>")
-      + '<button type="button" class="learn-app-btn" onclick="window._learnApp.showOutline()">' + t("learn-app-back-outline", "Back to outline") + "</button>"
-      + "</div>";
-    var title = document.getElementById("la-preview-title");
-    if (title) title.textContent = selected.title || t("learn-app-course-preview", "Course Preview");
-    var enrollBtn = document.getElementById("la-enroll-btn");
-    if (enrollBtn) enrollBtn.hidden = true;
-    var explain = document.getElementById("la-explain-btn");
-    if (explain) explain.hidden = false;
+  function renderLesson(lesson, course) {
+    window.GBLearnLesson.render(lesson, course, { t, icon, escapeHtml, progressOf, lessonCount });
   }
 
   async function completeEnrollment(target, targetId, generation, sequence) {
@@ -370,10 +349,11 @@
       return;
     }
     applyProgress(course, data.progress);
+    if (data.enrollment && data.enrollment.completed_at === null) course.completed = false;
     if (!isCurrentPreview(targetId, generation)) return;
     selected = course;
     var updated = findLesson(course, lessonId) || lesson;
-    renderLesson(updated, data.progress);
+    renderLesson(updated, course);
     setPreviewStatus(t("learn-app-progress-saved", "Progress saved."));
     if (api && typeof api.loadCourses === "function") api.loadCourses();
   }
@@ -391,38 +371,11 @@
     }
     var enrollmentId = target.enrollment_id;
     if (!enrollmentId) return;
-    setPreviewStatus(t("learn-app-saving-progress", "Saving progress…"));
-    var data = null;
-    try {
-      data = await api.post("/api/learn/progress/" + encodeURIComponent(enrollmentId), {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lesson_id: lessonId, completed: true }),
-      });
-    } catch (error) {
-      data = null;
-    }
-    var course = courseById(targetId) || target;
-    if (!data || !data.progress) {
-      if (isCurrentPreview(targetId, generation)) {
-        setPreviewStatus(t("learn-app-progress-error", "Progress was not saved. Check your session and try again."), true);
-      }
-      return;
-    }
-    applyProgress(course, data.progress);
-    if (!isCurrentPreview(targetId, generation)) return;
-    selected = course;
-    var updated = findLesson(course, lessonId) || lesson;
-    renderLesson(updated, data.progress);
-    var pct = Number(data.progress.percent) || 0;
-    if (pct >= 100) {
-      setPreviewStatus(t("learn-app-course-completed", "Course completed."));
-      if (typeof api.loadCertifications === "function") api.loadCertifications();
-    } else {
-      setPreviewStatus(t("learn-app-lesson-completed", "Lesson completed. Progress: {pct}%.", { pct: Math.round(pct) }));
-    }
-    if (api && typeof api.loadCourses === "function") api.loadCourses();
-    if (api && typeof api.loadProgress === "function") api.loadProgress();
+    return window.GBLearnLesson.complete(target, lessonId, {
+      api, t, setPreviewStatus, applyProgress, renderLesson, courseById,
+      current: function () { return isCurrentPreview(targetId, generation) && openLessonId === lessonId; },
+      select: function (course) { selected = course; },
+    });
   }
 
   async function resumeCourse(courseId) {
@@ -450,25 +403,7 @@
   }
 
   function explainLesson() {
-    if (!selected) return;
-    if (!window.GBEntityChat || typeof window.GBEntityChat.open !== "function") {
-      setPreviewStatus(t("learn-app-chat-unavailable", "Chat is not available here. Open Chat from the desktop to explain a lesson section."), true);
-      return;
-    }
-    var lesson = openLessonId ? findLesson(selected, openLessonId) : null;
-    window.GBEntityChat.open({
-      app: "learn",
-      title: t("learn-app-explain-section", "Explain this section"),
-      question: t("learn-app-explain-question", "Can you explain the main idea of this section?"),
-      context: {
-        label: lesson
-          ? t("learn-app-explain-lesson-context", "Lesson: {course} · {lesson}", { course: selected.title || "", lesson: lesson.title || "" })
-          : t("learn-app-explain-context", "Lesson: {course} · overview", { course: selected.title || "" }),
-      },
-      resolve: function () {
-        return { allowed: Boolean(selected && document.getElementById("la-preview-modal")) };
-      },
-    });
+    window.GBLearnLesson.explain(selected, openLessonId, findLesson, t, setPreviewStatus);
   }
 
   function bindOutlineActions() {

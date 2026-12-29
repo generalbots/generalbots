@@ -163,7 +163,7 @@
       return;
     }
     st.saving = true;
-    setStatus(st, "Saving…");
+    setStatus(st, t("photo-editor-saving", "Saving…"));
     toBlobState(st, targetType, function (blob) {
       if (revision !== st.revision) return;
       if (!blob) {
@@ -187,24 +187,30 @@
           credentials: "same-origin",
           body: JSON.stringify({ bucket: st.bucket, path: savePath, content: base64, scope: st.scope || "user" }),
         })
-          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-          .then(function (res) {
+          .then(async function (r) {
+            if (r.status === 401 || r.status === 403) throw r;
+            var data = await r.json();
+            if (!r.ok || !data || data.error || data.success === false) {
+              throw Object.assign(new Error(), { code: data && data.code });
+            }
             if (revision !== st.revision) return;
             st.saving = false;
-            if (res.ok) {
-              setStatus(st, "Saved: " + savePath);
-              st.path = savePath;
-              if (typeof st.onSaved === "function") {
-                try { st.onSaved(savePath, st); } catch (e) { /* UI callback must not break save */ }
-              }
-            } else {
-              setStatus(st, "Save failed: " + ((res.d && res.d.error) || "unknown"));
+            setStatus(st, t("photo-editor-saved", "Saved: { $path }", { path: savePath }));
+            st.path = savePath;
+            if (typeof st.onSaved === "function") {
+              try { st.onSaved(savePath, st); } catch (e) { /* UI callback must not break save */ }
             }
           })
           .catch(function (e) {
             if (revision !== st.revision) return;
             st.saving = false;
-            setStatus(st, "Save failed: " + e.message);
+            if (e && (e.status === 401 || e.status === 403)) {
+              setStatus(st, t("photo-editor-save-denied", "You do not have permission to save this photo."));
+            } else if (e && e.code === "error-file-upload-failed") {
+              setStatus(st, t("photo-editor-scan-failed", "Photo not saved. The security check failed or blocked the file."));
+            } else {
+              setStatus(st, t("photo-editor-save-unavailable", "Could not save this photo to Drive. Try again later."));
+            }
           });
       };
       fr.readAsDataURL(blob);
@@ -311,7 +317,7 @@
       credentials: "same-origin",
       body: JSON.stringify({ bucket: st.bucket, path: st.path, scope: st.scope || "user" }),
     })
-      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); })
+      .then(function (r) { if (!r.ok) throw r; return r.blob(); })
       .then(function (blob) {
         if (revision !== st.revision) return;
         var ext = extensionOf(st.path);
@@ -352,8 +358,11 @@
       .catch(function (e) {
         if (revision !== st.revision) return;
         var l = q(root, "peLoading");
-        if (l) l.textContent = "Load failed: " + e.message;
-        setStatus(st, "Load failed");
+        var message = e && (e.status === 401 || e.status === 403)
+          ? t("photos-access-denied", "You do not have permission to view these photos.")
+          : t("photos-load-failed", "This image could not be loaded from Drive.");
+        if (l) l.textContent = message;
+        setStatus(st, message);
       });
   }
 

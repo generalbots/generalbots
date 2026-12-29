@@ -176,6 +176,7 @@
 
     function destinationAllowed(id) {
       var community = communities.find(function (item) { return String(item.id) === String(id); });
+      if (id && !community) return false;
       if (community && community.can_post === false) return false;
       if (community && community.permissions && community.permissions.can_post === false) return false;
       return true;
@@ -275,7 +276,8 @@
       viewRevision += 1;
       status.textContent = "";
       content.value = saved.text;
-      setAudience(saved.audience);
+      audienceSelect.options[0].disabled = !id;
+      setAudience(!id && saved.audience === "community" ? "organization" : saved.audience);
       updatePreview();
       draftState.textContent = saved.text
         ? t("social-draft-restored", "Draft restored")
@@ -386,15 +388,25 @@
       updatePreview();
     }
 
+    var membershipRevision = 0;
     function loadCommunities(preserve) {
+      var revision = ++membershipRevision;
       return fetch("/api/social/my-communities")
-        .then(function (response) { return response.ok ? response.json() : []; })
+        .then(function (response) {
+          if (!response.ok) throw new Error("communities_unavailable");
+          return response.json();
+        })
         .then(function (list) {
-          fillCommunities(list, preserve);
+          if (!Array.isArray(list)) throw new Error("invalid_communities");
+          if (revision === membershipRevision) fillCommunities(list, preserve);
           return list;
         })
         .catch(function () {
-          fillCommunities([], preserve);
+          if (revision === membershipRevision) {
+            loaded = false;
+            updateDestination();
+            status.textContent = t("social-communities-failed", "Could not load communities. Try again.");
+          }
           return [];
         });
     }
@@ -439,7 +451,7 @@
     });
 
     async function publishDestination(destination) {
-      if (busy) return;
+      if (busy || !loaded) return;
       var isCurrent = destination === current;
       var sent;
       var text;

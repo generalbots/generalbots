@@ -113,6 +113,9 @@ fn missing_value(chart: &ChartConfig) -> &'static str {
 }
 
 fn legend_position(chart: &ChartConfig) -> Option<&'static str> {
+    if !chart.options.show_legend {
+        return None;
+    }
     let raw = extra_str(&chart.options, "legend")
         .or(chart.options.legend_position.as_deref().map(str::trim).filter(|v| !v.is_empty()))
         .or_else(|| chart.definition.as_ref().and_then(|d| d.legend_position.as_deref()));
@@ -123,8 +126,7 @@ fn legend_position(chart: &ChartConfig) -> Option<&'static str> {
         Some("left") | Some("l") => Some("l"),
         Some("right") | Some("r") | Some("auto") => Some("r"),
         Some(_) => Some("r"),
-        None if chart.options.show_legend => Some("r"),
-        None => None,
+        None => Some("r"),
     }
 }
 
@@ -164,7 +166,11 @@ fn y_axis_xml(
     };
     let format = secondary_format.or_else(|| number_format(chart)).unwrap_or("General");
     let linked = if format == "General" { 1 } else { 0 };
-    let grid = if position == "l" { "<c:majorGridlines/>" } else { "" };
+    let grid = if position == "l" && chart.options.show_grid {
+        "<c:majorGridlines/>"
+    } else {
+        ""
+    };
     format!(
         r#"<c:valAx><c:axId val="{id}"/>{scaling}<c:delete val="0"/><c:axPos val="{position}"/>{grid}{title}<c:numFmt formatCode="{}" sourceLinked="{linked}"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="{cross}"/><c:crosses val="{crosses}"/><c:crossBetween val="between"/>{unit}</c:valAx>"#,
         escape_xml(format),
@@ -228,10 +234,12 @@ pub(super) fn chart_xml(
                 )
             }
             Kind::Line => format!(
-                r#"<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>{body}{chart_labels}<c:marker val="1"/><c:axId val="{x_id}"/><c:axId val="{y_id}"/></c:lineChart>"#
+                r#"<c:lineChart><c:grouping val="{}"/><c:varyColors val="0"/>{body}{chart_labels}<c:marker val="1"/><c:axId val="{x_id}"/><c:axId val="{y_id}"/></c:lineChart>"#,
+                if stacked { "stacked" } else { "standard" }
             ),
             Kind::Area => format!(
-                r#"<c:areaChart><c:grouping val="standard"/><c:varyColors val="0"/>{body}{chart_labels}<c:axId val="{x_id}"/><c:axId val="{y_id}"/></c:areaChart>"#
+                r#"<c:areaChart><c:grouping val="{}"/><c:varyColors val="0"/>{body}{chart_labels}<c:axId val="{x_id}"/><c:axId val="{y_id}"/></c:areaChart>"#,
+                if stacked { "stacked" } else { "standard" }
             ),
             Kind::Scatter => format!(
                 r#"<c:scatterChart><c:scatterStyle val="lineMarker"/><c:varyColors val="0"/>{body}{chart_labels}<c:axId val="{x_id}"/><c:axId val="{y_id}"/></c:scatterChart>"#

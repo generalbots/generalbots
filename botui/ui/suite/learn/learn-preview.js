@@ -28,9 +28,12 @@
           return '<div class="learn-app-preview-feature">' + context.icon(null, "check", 13) + " " + context.escapeHtml(feature) + "</div>";
         }).join("") + "</div>" : "");
     }
+    if (body && enrolled && window._learnApp && window._learnApp.showQuizzes) {
+      window._learnApp.showQuizzes(body, course);
+    }
     var enrollBtn = document.getElementById("la-enroll-btn");
     if (enrollBtn) {
-      enrollBtn.hidden = completed;
+      enrollBtn.hidden = completed || (enrolled && pct === 100);
       if (context.isPending(course.id)) {
         enrollBtn.disabled = true;
         enrollBtn.textContent = t("learn-app-enrolling", "Enrolling…");

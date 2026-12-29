@@ -111,8 +111,9 @@
     const refs = split.ref.split(":");
     if (refs.length !== 2) return null;
     const start = parseRef(refs[0]), end = parseRef(refs[1]);
-    if (!start || !end) return null;
-    return { sheet: split.sheet, start: { row: Math.min(start.row, end.row), col: Math.min(start.col, end.col) }, end: { row: Math.max(start.row, end.row), col: Math.max(start.col, end.col) } };
+    if (!start || !end || start.row > end.row || start.col > end.col ||
+        (start.row === end.row && start.col === end.col)) return null;
+    return { sheet: split.sheet, start: start, end: end };
   }
   function rangeCells(range) {
     if (!range) return 0;

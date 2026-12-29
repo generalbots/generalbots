@@ -66,12 +66,13 @@
         return null;
     }
 
-    function denied(host, retry, shape) {
+    function denied(host, retry, shape, status) {
         return error(host, retry, shape, {
             errorTitleKey: "learn-app-unavailable",
             errorTitleFallback: "Learn content unavailable",
-            errorDescKey: "gb-state-error-desc",
-            errorDescFallback: "The request failed. Check your connection and try again.",
+            errorDescKey: status === 401 ? "error-http-401" : "error-permission-denied",
+            errorDescFallback: status === 401 ? "Authentication required. Please log in."
+                : "You do not have permission to perform this action.",
         });
     }
 

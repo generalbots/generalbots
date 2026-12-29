@@ -243,13 +243,21 @@
       }).join("") + "</ul>";
   }
 
+  function isSample(record) {
+    return record.parameters && record.parameters.source === "sample-fixture";
+  }
+
+  function samplePrefix(record) {
+    return isSample(record) ? esc(t("sample-workday-sample", "Sample")) + " · " : "";
+  }
+
   function renderTextReview(record) {
     var text = record && record.text;
     if (!text && record && record.evidence) text = record.evidence.ocr_text;
     if (typeof text !== "string" || !text.trim()) return "";
     return '<section class="vision-text-review" aria-labelledby="vision-text-review-heading">' +
       '<div class="vision-text-review-head"><h4 id="vision-text-review-heading" class="evidence-heading">' +
-      esc(t("vision-recognized-text", "Recognized text")) + "</h4>" +
+      samplePrefix(record) + esc(t("vision-recognized-text", "Recognized text")) + "</h4>" +
       '<div class="vision-text-review-actions">' +
       '<button type="button" class="btn btn-sm" id="visionCopySelection">' +
       esc(t("vision-copy-selection", "Copy selection")) + "</button>" +
@@ -264,13 +272,17 @@
   function renderAnalysis(data, options) {
     var record = data || {};
     var status = statusKey(record.status);
-    var engine = record.engine || "none";
+    // History infers an engine from stored text, including prewritten sample text.
+    // Keep the original response intact in the expandable server record.
+    var sample = isSample(record);
+    var engine = sample ? "none" : record.engine || "none";
     var html = '<div class="vision-outcome" data-status="' + status + '">' +
       '<div class="vision-outcome-head"><span class="status-pill ' + tone(status) + '">' +
-      esc(statusLabel(status)) + "</span>" +
+      samplePrefix(record) + esc(statusLabel(status)) + "</span>" +
       (record.kind ? '<span class="vision-outcome-kind">' + esc(kindLabel(record.kind)) + "</span>" : "") +
       "</div>";
-    var explanation = explanationFor(status, record.capability, record.evidence);
+    var explanation = sample && status === "completed" ? "" :
+      explanationFor(status, record.capability, record.evidence);
     if (explanation) {
       html += '<p class="vision-explanation" role="status" aria-live="polite">' +
         esc(explanation) + "</p>";
@@ -304,7 +316,7 @@
     return '<div class="history-item' + (selected ? " selected" : "") + '" data-review-id="' +
       esc(record.id) + '" tabindex="0" role="button" aria-pressed="' + (selected ? "true" : "false") + '">' +
       '<div class="history-thumb" aria-hidden="true">' + esc(kindIcon(record.kind)) + "</div>" +
-      '<div class="history-info"><div class="history-type">' + esc(kindLabel(record.kind)) + "</div>" +
+      '<div class="history-info"><div class="history-type">' + samplePrefix(record) + esc(kindLabel(record.kind)) + "</div>" +
       (record.parameters && record.parameters.filename
         ? '<div class="history-file">' + esc(record.parameters.filename) + "</div>" : "") +
       '<div class="history-time">' + esc(formatTime(record.created_at)) + "</div>" +

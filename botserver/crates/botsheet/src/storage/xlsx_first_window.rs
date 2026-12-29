@@ -15,12 +15,14 @@
 use crate::types::{CellData, Spreadsheet, Worksheet};
 use chrono::Utc;
 use std::collections::HashMap;
-use std::io::BufReader;
+use std::io::{BufReader, Read};
 
 #[path = "xlsx_first_window_book.rs"]
 mod book;
 #[path = "xlsx_first_window_scan.rs"]
 mod scan;
+#[path = "xlsx_first_window_skip.rs"]
+mod skip;
 #[path = "xlsx_first_window_strings.rs"]
 mod strings;
 #[path = "xlsx_first_window_xml.rs"]
@@ -28,6 +30,7 @@ mod xml;
 
 use book::{open_archive, read_workbook_meta};
 use scan::scan_worksheet;
+use skip::SkipOutcome;
 use strings::fill_shared_strings;
 
 /// Visible rows in the initial preview (matches the client's first viewport).
@@ -46,6 +49,13 @@ const MAX_SCAN_CELLS: u32 = 250_000;
 const MAX_CELL_TEXT: usize = 64 * 1024;
 /// Maximum cells materialised per worksheet by the full parser (#2530).
 pub(crate) const MAX_IMPORT_CELLS_PER_SHEET: usize = 250_000;
+/// #4180 — Drive open switches to the bounded first-viewport preview as soon
+/// as a sheet is larger than a responsive first paint allows. These are
+/// deliberately far below the full-import refusal caps: a 50,000-row narrow
+/// workbook stays under the 250k-cell import limit yet still takes tens of
+/// seconds to materialise, persist and ship as one JSON document.
+pub(crate) const PREVIEW_MAX_ROWS: u64 = 10_000;
+pub(crate) const PREVIEW_MAX_CELLS: u64 = 200_000;
 /// Marker stored only on the in-memory preview session, never in a response.
 pub const PREVIEW_ACL_KEY: &str = "__gb_first_viewport_preview";
 
@@ -152,17 +162,21 @@ impl XlsxFirstWindow {
 /// True when a workbook must take the preview path instead of the full parser.
 ///
 /// The decision is content-free: compressed bytes, a bounded row/cell scan and
-/// the import caps. Valid packages below every cap keep the old full import.
+/// the import caps. Oversized workbooks (including narrow 50,000-row sheets
+/// below the hard import caps) take the bounded preview, while small workbooks
+/// keep the full import so formulas and export retain their existing path.
 pub fn needs_first_window(bytes: &[u8], max_bytes: u64, max_rows: u64) -> Result<bool, String> {
     if bytes.len() as u64 > max_bytes {
         return Ok(true);
     }
-    book::exceeds_row_or_cell_cap(bytes, max_rows)
+    let preview_rows = max_rows.min(PREVIEW_MAX_ROWS);
+    let preview_cells = (MAX_IMPORT_CELLS_PER_SHEET as u64).min(PREVIEW_MAX_CELLS);
+    book::exceeds_row_or_cell_cap(bytes, preview_rows, preview_cells)
 }
 
 /// The full import uses the same streaming row and per-sheet cell guard as Drive open.
 pub(crate) fn check_full_grid(bytes: &[u8], max_rows: u64) -> Result<(), String> {
-    if book::exceeds_row_or_cell_cap(bytes, max_rows)? {
+    if book::exceeds_row_or_cell_cap(bytes, max_rows, MAX_IMPORT_CELLS_PER_SHEET as u64)? {
         return Err(format!(
             "workbook exceeds the {max_rows} row or {MAX_IMPORT_CELLS_PER_SHEET} cell-per-worksheet import limit. Split the workbook or export a smaller range"
         ));
@@ -199,7 +213,45 @@ pub fn read_first_window(
     let mut shared_refs: Vec<(String, usize)> = Vec::new();
     let mut stats = ScanStats::default();
 
-    {
+    let skipped_scan = {
+        let mut archive = open_archive(bytes)?;
+        let entry = archive
+            .by_name(&part)
+            .map_err(|e| format!("worksheet part {part} is missing: {e}"))?;
+        let mut reader = BufReader::new(entry);
+        if range.start_row == 0 {
+            scan_worksheet(
+                reader,
+                range,
+                &mut cells,
+                &mut shared_refs,
+                &mut stats,
+            )?;
+            true
+        } else {
+            match skip::skip_rows_before(&mut reader, range.start_row)? {
+                SkipOutcome::Found { prefix, skipped } => {
+                    let combined =
+                        BufReader::new(std::io::Cursor::new(prefix).chain(reader));
+                    scan_worksheet(
+                        combined,
+                        range,
+                        &mut cells,
+                        &mut shared_refs,
+                        &mut stats,
+                    )?;
+                    stats.rows_examined = stats.rows_examined.saturating_add(skipped);
+                    true
+                }
+                SkipOutcome::PastEnd { skipped } => {
+                    stats.rows_examined = stats.rows_examined.saturating_add(skipped);
+                    true
+                }
+                SkipOutcome::NeedsFullScan => false,
+            }
+        }
+    };
+    if !skipped_scan {
         let mut archive = open_archive(bytes)?;
         let entry = archive
             .by_name(&part)
