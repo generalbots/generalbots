@@ -2,6 +2,9 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde_json::Value;
 use uuid::Uuid;
 
+#[path = "database_test.rs"]
+mod database_test;
+
 use super::builders::{
     build_account, build_activity, build_attachment, build_deal, build_link,
     build_metadata, build_plans, clean_currency, deal_state, finite_amount,
@@ -60,6 +63,23 @@ fn sample_plan(branch_id: Uuid) -> (ScopeContext, Plan) {
 }
 
 #[test]
+fn missing_amount_and_date_are_flagged_and_not_replaced_with_import_values() {
+    let (ctx, _) = sample_plan(Uuid::from_u128(44));
+    let mut file = doc("Clients/Acme/Proposals/2020/sample.pdf", None, Some("won"));
+    file.amount = None;
+    file.date = None;
+    let req = request(ImportMode::DryRun, vec![file]);
+    let (report, plans) = build_plans(ctx.branch_id, &req);
+    assert_eq!(report.proposals.len(), 1);
+    assert!(report.proposals[0].needs_review);
+    assert_eq!(report.proposals[0].account, "Acme");
+    let deal = build_deal(ctx, &plans[0], Uuid::from_u128(45), "gbarchive", now());
+    assert_eq!(deal.title.as_ref(), Some(&report.proposals[0].deal));
+    assert!(deal.closed_at.is_none());
+    assert!(deal.value.is_none());
+}
+
+#[test]
 fn normalizes_paths_for_idempotency() {
     assert_eq!(
         normalize_path("/Clients//Acme/./Proposals/2019/a.pdf"),
@@ -83,7 +103,7 @@ fn dry_run_reports_unmatched_duplicates_and_sensitive_files() {
         ],
     );
     let report = plan(Uuid::nil(), &request);
-    assert_eq!(report.planned, 1);
+    assert_eq!(report.planned, 0);
     assert_eq!(
         report.duplicates,
         vec!["Clients/Acme/Proposals/2019/a.pdf"]
@@ -119,15 +139,22 @@ fn metadata_overrides_path_inference_and_sensitive_flags_are_explicit() {
     document.client = Some("  Explicit Client  ".to_string());
     document.kind = Some("Contracts".to_string());
     document.year = Some(2021);
+    let mut inventory = request(ImportMode::Apply, vec![document.clone()]);
+    let (restricted, rows) = build_plans(Uuid::from_u128(1), &inventory);
+    assert!(rows.is_empty());
+    assert_eq!(restricted.sensitive, vec!["Clients/PathClient/Proposals/2019/a.pdf"]);
+    document.confidentiality = Some("internal".to_string());
+    inventory.files.insert(0, document.clone());
+    assert!(build_plans(Uuid::from_u128(1), &inventory).1.is_empty());
     let request = request(ImportMode::DryRun, vec![document]);
     let (report, plans) = build_plans(Uuid::from_u128(1), &request);
     assert_eq!(report.planned, 1);
-    assert_eq!(report.sensitive, vec!["Clients/PathClient/Proposals/2019/a.pdf"]);
+    assert!(report.sensitive.is_empty());
     let plan = plans.first().expect("plan built");
     assert_eq!(plan.account, "Explicit Client");
     assert_eq!(plan.kind, "contract");
     assert_eq!(plan.year, Some(2021));
-    assert!(plan.confidential);
+    assert!(!plan.confidential);
     let secret = HistoricalDocument {
         confidentiality: Some(" secret ".to_string()),
         ..doc("Clients/Acme/Proposals/2019/a.pdf", None, None)
@@ -184,7 +211,7 @@ fn sample_fixture_is_deterministic_and_covers_proposals_and_contracts() {
     let first = plan(branch, &sample);
     let second = plan(branch, &sample);
     assert_eq!(first.scanned, sample.files.len());
-    assert_eq!(first.planned, sample.files.len());
+    assert_eq!(first.planned, sample.files.len() - 1);
     assert_eq!(first.planned, second.planned);
     assert_eq!(first.unmatched, second.unmatched);
     assert!(first.duplicates.is_empty());
@@ -237,7 +264,9 @@ fn metadata_and_timeline_include_document_path_and_archive_bucket() {
     assert_eq!(activity.activity_type, "historical_import");
     assert_eq!(activity.org_id, ctx.tenant_org_id);
     assert_eq!(activity.branch_id, ctx.branch_id);
-    assert_eq!(activity.opportunity_id, Some(deal.id));
+    assert_eq!(activity.opportunity_id, None);
+    assert_eq!(activity.account_id, Some(account.id));
+    assert!(activity.description.as_deref().unwrap_or_default().contains(&deal.id.to_string()));
     assert_eq!(activity.due_date, historical_timestamp(plan.document.date));
     let subject = timeline_subject(&plan);
     assert!(subject.starts_with("Imported proposal"));

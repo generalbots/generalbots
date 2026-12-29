@@ -140,6 +140,7 @@ pub fn configure_xrm_api_routes() -> Router<Arc<CrateState>> {
         .route("/api/xrm/intel/links", get(crate::intel_signals::list_intel_links).post(crate::intel_signals::create_intel_link))
         // #4541 — dry-run/apply historical proposal and contract inventory.
         .route("/api/xrm/historical/import", post(crate::historical_intelligence::import_historical))
+        .route("/api/xrm/historical/search", post(crate::historical_intelligence::search_historical))
         // #3330 / #3331 — form scan/map, human handoff, tricks, task queue
         // and the deterministic hunt dry-run/apply pair.
         .merge(crate::forms::routes())

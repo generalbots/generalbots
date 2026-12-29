@@ -23,6 +23,8 @@ use crate::CrateState;
 
 mod apply;
 mod builders;
+mod search;
+pub use search::search_historical;
 #[cfg(test)]
 mod tests;
 
@@ -87,6 +89,15 @@ pub struct HistoricalImportReport {
     pub sensitive: Vec<String>,
     pub errors: Vec<String>,
     pub records: Vec<ImportedRecord>,
+    pub proposals: Vec<ProposedRecord>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ProposedRecord {
+    pub path: String,
+    pub account: String,
+    pub deal: String,
+    pub needs_review: bool,
 }
 
 #[derive(Debug, Serialize)]
