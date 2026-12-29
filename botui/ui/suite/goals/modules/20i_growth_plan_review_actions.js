@@ -158,19 +158,31 @@
 
   function clearRetry() { G.lastPublishPayload = null; G.lastPublishDraftId = null; }
 
+  function reviewGuard(draft) {
+    const revision = draft.revision;
+    return () => G.currentDraft === draft && draft.revision === revision;
+  }
+
   G.refreshReview = async function () {
     if (!G.currentDraft || !G.currentDraft.draft_id) return;
+    const stillCurrent = reviewGuard(G.currentDraft);
     setReviewStatus(t("goals-plan-loading", "Loading the plan…"));
     const response = await fetch(
       "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id) + "/review",
       { method: "POST", headers: headers(), credentials: "same-origin", body: "{}" }
     );
     if (!response.ok) {
-      setReviewStatus(G.errorMessage(await G.readError(response)));
+      const refusal = await G.readError(response);
+      if (stillCurrent()) setReviewStatus(G.errorMessage(refusal));
       return;
     }
     const body = await response.json();
-    if (body && body.review) G.currentDraft.review = body.review;
+    if (!stillCurrent() || !body || !body.review || body.draft_id !== G.currentDraft.draft_id) return;
+    if (body.revision !== G.currentDraft.revision) {
+      await G.reloadDraft();
+      return;
+    }
+    G.currentDraft.review = body.review;
     clearRetry();
     G.activeTab = "review";
     G.renderDraft(G.currentDraft);
@@ -179,6 +191,7 @@
 
   G.approveReview = async function () {
     if (!G.currentDraft || !G.currentDraft.draft_id) return;
+    const stillCurrent = reviewGuard(G.currentDraft);
     const response = await fetch(
       "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id) + "/approve",
       {
@@ -193,11 +206,14 @@
     );
     if (!response.ok) {
       const refusal = await G.readError(response);
+      if (!stillCurrent()) return;
       setReviewStatus(G.errorMessage(refusal));
       if (refusal.code === "growth_plan_conflict") await G.reloadDraft();
       return;
     }
-    G.currentDraft = await response.json();
+    const updated = await response.json();
+    if (!stillCurrent()) return;
+    G.currentDraft = updated;
     clearRetry();
     G.activeTab = "review";
     G.renderDraft(G.currentDraft);
@@ -206,6 +222,7 @@
 
   G.rejectReviewBranch = async function () {
     if (!G.currentDraft || !G.currentDraft.draft_id) return;
+    const stillCurrent = reviewGuard(G.currentDraft);
     const branch = inputValue("review-reject-branch");
     if (!branch) {
       setReviewStatus(t("goals-plan-reject-required", "Select a branch to reject."));
@@ -226,11 +243,14 @@
     );
     if (!response.ok) {
       const refusal = await G.readError(response);
+      if (!stillCurrent()) return;
       setReviewStatus(G.errorMessage(refusal));
       if (refusal.code === "growth_plan_conflict") await G.reloadDraft();
       return;
     }
-    G.currentDraft = await response.json();
+    const updated = await response.json();
+    if (!stillCurrent()) return;
+    G.currentDraft = updated;
     clearRetry();
     G.activeTab = "review";
     G.renderDraft(G.currentDraft);
@@ -239,6 +259,7 @@
 
   G.recomputeReviewSubset = async function () {
     if (!G.currentDraft || !G.currentDraft.draft_id) return;
+    const stillCurrent = reviewGuard(G.currentDraft);
     const subset = G.collectReviewSubsetKeys();
     const payload = {
       expected_revision: G.currentDraft.revision,
@@ -258,11 +279,14 @@
     );
     if (!response.ok) {
       const refusal = await G.readError(response);
+      if (!stillCurrent()) return;
       setReviewStatus(G.errorMessage(refusal));
       if (refusal.code === "growth_plan_conflict") await G.reloadDraft();
       return;
     }
-    G.currentDraft = await response.json();
+    const updated = await response.json();
+    if (!stillCurrent()) return;
+    G.currentDraft = updated;
     clearRetry();
     G.activeTab = "review";
     G.renderDraft(G.currentDraft);

@@ -198,6 +198,8 @@
   G.cancelDraft = async function () {
     if (!G.currentDraft || !G.currentDraft.draft_id) return;
     const previous = G.currentDraft;
+    const revision = previous.revision;
+    const stillCurrent = () => G.currentDraft === previous && previous.revision === revision;
     G.status(t("goals-plan-loading", "Loading the plan…"));
     try {
       const response = await fetch(
@@ -214,6 +216,7 @@
       );
       if (!response.ok) {
         const refusal = await G.readError(response);
+        if (!stillCurrent()) return;
         if (refusal.code === "growth_plan_conflict") {
           G.loadGrowthPlanDraft(previous.draft_id, G.readSelection().detail_unit || "");
         }
@@ -221,6 +224,7 @@
         return;
       }
       const cancelled = await response.json();
+      if (!stillCurrent()) return;
       G.lastPublishPayload = null;
       G.lastPublishDraftId = null;
       G.renderDraft(cancelled);
@@ -232,7 +236,7 @@
         : t("goals-plan-cancelled",
           "This plan draft was cancelled. Nothing was published."));
     } catch (error) {
-      G.status(G.errorMessage(null));
+      if (stillCurrent()) G.status(G.errorMessage(null));
     }
   };
 

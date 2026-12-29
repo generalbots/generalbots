@@ -208,6 +208,39 @@ assert.strictEqual(G.errorMessage({ status: 409, code: "growth_plan_conflict", r
   assert.strictEqual(G.activeTab, "overview");
   assert.strictEqual(G.reviewBusy, false);
 
+  doc._ids["review-reject-branch"] = { value: "init:1" };
+  for (const action of [G.refreshReview, G.approveReview, G.rejectReviewBranch,
+    G.recomputeReviewSubset, G.cancelDraft]) {
+    G.currentDraft = JSON.parse(JSON.stringify(baseDraft));
+    let finish;
+    const originalFetch = win.fetch;
+    win.fetch = () => new Promise(resolve => { finish = resolve; });
+    const request = action();
+    G.currentDraft = other;
+    G.activeTab = "overview";
+    G.lastPublishDraftId = other.draft_id;
+    finish({ ok: true, json: async () => baseDraft });
+    await request;
+    win.fetch = originalFetch;
+    assert.strictEqual(G.currentDraft, other);
+    assert.strictEqual(other.review, undefined, "a delayed review cannot cross drafts");
+    assert.strictEqual(G.activeTab, "overview");
+    assert.strictEqual(G.lastPublishDraftId, other.draft_id);
+  }
+
+  const heldFetch = win.fetch;
+  const originalReview = other.review;
+  let reloads = 0;
+  G.reloadDraft = async () => { reloads += 1; };
+  win.fetch = async () => ({ ok: true, json: async () => ({
+    draft_id: other.draft_id, revision: 5, review: { revision: 5 },
+  }) });
+  await G.refreshReview();
+  assert.strictEqual(other.review, originalReview, "never mix review and draft revisions");
+  assert.strictEqual(reloads, 1);
+  win.fetch = heldFetch;
+  G.reloadDraft = reloadDraft;
+
   const refresh = reloadDraft();
   const newer = { draft_id: "other", revision: 5 };
   G.currentDraft = newer;
