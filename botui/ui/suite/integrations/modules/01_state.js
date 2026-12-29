@@ -126,6 +126,9 @@
 
     namespace.requestFailure = function (error, fallback) {
         var translate = typeof window.gbT === "function" ? window.gbT : function (_, text) { return text; };
+        if (error && error.status === 503 && error.code === "vault_unavailable") {
+            return translate("vault-error-vault-unavailable", "Vault is unavailable. Metadata is still readable; secret actions are disabled.");
+        }
         if (error && error.code === "sample_scope_required") {
             return translate("integrations-fixture-scope", "Select the sample workspace and bot to load sample data.");
         }
@@ -169,7 +172,7 @@
             }
             var failure = new Error("Request failed with status " + response.status);
             failure.status = response.status;
-            if (response.status === 403) {
+            if (response.status === 403 || response.status === 503) {
                 var reason = await response.json().catch(function () { return null; });
                 if (reason && reason.code) failure.code = reason.code;
             }

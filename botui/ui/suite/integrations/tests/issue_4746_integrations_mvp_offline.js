@@ -148,6 +148,11 @@ async function testPanelRequests() {
     ns.announce = function () {};
     ns.context = { botId: "00000000-0000-0000-0000-000000000474" };
     ns.fetchContext = function () { return Promise.resolve(ns.context); };
+    sandbox.fetch = async function () {
+        return { ok: false, status: 503, json: async function () { return { code: "vault_unavailable" }; } };
+    };
+    await assert.rejects(ns.fetchJson("/api/user/integrations/webhooks", { method: "POST", body: {} }),
+        function (error) { return error.status === 503 && error.code === "vault_unavailable"; });
     ns.fetchJson = function (url, options) {
         requests.push({ url: url, method: options && options.method || "GET" });
         if (url.indexOf("/fixture") !== -1) return Promise.resolve({ total_inserted: 9 });
@@ -159,6 +164,8 @@ async function testPanelRequests() {
     assert.match(ns.requestFailure({ status: 429 }, "failed"), /quota/);
     assert.match(ns.requestFailure({ status: 403 }, "failed"), /permission/);
     assert.match(ns.requestFailure({ code: "sample_scope_required", status: 403 }, "failed"), /sample workspace/);
+    assert.match(ns.requestFailure({ code: "vault_unavailable", status: 503 }, "failed"), /Vault is unavailable/);
+    assert.strictEqual(ns.requestFailure({ code: "storage_error", status: 503 }, "failed"), "failed");
     var state = {};
     ns.getState = function () { return state; };
 

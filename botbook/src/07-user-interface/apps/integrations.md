@@ -9,7 +9,9 @@ the account.
 **API keys & webhooks** lists the signed-in user's keys and endpoints. Copy
 each new secret when it appears. Only the key prefix and metadata remain
 visible after reload. Registering a webhook requires an HTTPS endpoint and
-available Vault storage. **Send test** queues an external delivery for an
+available Vault storage. If Vault is unavailable, the form reports the storage
+failure and leaves the webhook unsaved. Revoking an API key disables it
+and retains its metadata in the list. **Send test** queues an external delivery for an
 active endpoint. **Webhook deliveries** reads the existing log, including
 response codes and retry counts, without sending anything.
 
