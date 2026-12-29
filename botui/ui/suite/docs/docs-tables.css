@@ -41,13 +41,15 @@
   background: var(--gb-accent-soft, var(--id-accent-soft));
 }
 /* Imported Word cell shading keeps its original hex in the saved HTML for
- * DOCX round-trips, but its paint resolves through the theme shade so both
- * light and dark editor themes keep readable ink. Presets exclude this rule
- * and applyStyle strips docs-cell-shade, so deliberate styles still win. */
+ * DOCX round-trips. The inline background-color is the authored shading and
+ * must win over this theme fallback without priority flags (#4203/#4206).
+ * Only cells without an inline fill fall back to the theme shade. Presets
+ * exclude this rule and applyStyle strips docs-cell-shade, so deliberate
+ * editor styles still win. */
 .docs-doc-view table.docs-table:not([data-docs-tbl-style]):not([class*="docs-tbl-style-"]) td.docs-cell-shade,
 .docs-doc-view table.docs-table:not([data-docs-tbl-style]):not([class*="docs-tbl-style-"]) th.docs-cell-shade {
-  background-color: var(--gb-accent-soft, var(--id-accent-soft)) !important;
-  color: var(--gb-text, var(--id-ink)) !important;
+  background-color: var(--gb-accent-soft, var(--id-accent-soft));
+  color: var(--gb-text, var(--id-ink));
 }
 .docs-doc-view table.docs-table td.docs-cell-valign-top,
 .docs-doc-view table.docs-table th.docs-cell-valign-top { vertical-align: top; }
@@ -86,16 +88,20 @@
 .docs-doc-view table.docs-tbl-banded:not([data-docs-tbl-banded="0"]) tbody tr:nth-child(even) > td {
   background: var(--gb-accent-soft, var(--id-accent-soft));
 }
-.docs-doc-view table.docs-tbl-style-accent {
+.docs-doc-view table.docs-tbl-style-accent,
+.docs-doc-view table.docs-table[data-docs-tbl-style="accent"] {
   border-color: var(--gb-accent-soft, var(--id-accent-soft));
 }
-.docs-doc-view table.docs-tbl-style-accent th {
+.docs-doc-view table.docs-tbl-style-accent th,
+.docs-doc-view table.docs-table[data-docs-tbl-style="accent"] th {
   color: var(--id-on-accent);
-  background: var(--gb-accent, var(--id-accent));
+  background-color: var(--gb-accent, var(--id-accent));
+  background-image: none;
   border-color: var(--gb-accent, var(--id-accent));
   font-weight: 700;
 }
-.docs-doc-view table.docs-tbl-style-accent td {
+.docs-doc-view table.docs-tbl-style-accent td,
+.docs-doc-view table.docs-table[data-docs-tbl-style="accent"] td {
   border-color: var(--gb-accent-soft, var(--id-accent-soft));
 }
 .docs-doc-view table.docs-tbl-style-minimal th,
@@ -412,6 +418,19 @@ html[data-color-scheme="dark"] .docs-doc-view table.docs-tbl-style-dark td {
 }
 #gb-docs-tbl-toolbar svg { display: block; flex: 0 0 auto; }
 
+@media (max-width: 900px), (max-height: 560px) {
+  #gb-docs-tbl-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-width: calc(100vw - 12px);
+    max-height: none;
+    padding: 4px 6px;
+  }
+  #gb-docs-tbl-toolbar .gb-dtbl-group { flex: 0 0 auto; flex-wrap: nowrap; }
+  #gb-docs-tbl-toolbar .gb-dtbl-btn-label { display: none; }
+  #gb-docs-tbl-toolbar .gb-dtbl-status { display: none; }
+}
 @media (max-width: 760px) {
   #gb-docs-tbl-toolbar { max-width: calc(100vw - 12px); }
   #gb-docs-tbl-toolbar .gb-dtbl-btn-label { display: none; }

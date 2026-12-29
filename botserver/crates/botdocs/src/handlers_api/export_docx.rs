@@ -17,8 +17,9 @@ use crate::math_omml::MathBlock;
 use crate::math_omml_scan::next_tag;
 use crate::storage_core::{ParagraphData, ParsedHtml};
 use docx_rs::{
-    AlignmentType, Docx, Paragraph, Run, RunFonts, Shading, Table, TableCell, TableLayoutType,
-    TableRow, VAlignType, VMergeType, WidthType,
+    AlignmentType, BorderType, Docx, Paragraph, Run, RunFonts, Shading, Table, TableBorder,
+    TableBorderPosition, TableBorders, TableCell, TableCellBorder, TableCellBorderPosition,
+    TableCellBorders, TableLayoutType, TableRow, VAlignType, VMergeType, WidthType,
 };
 
 enum HtmlBlock {
@@ -35,6 +36,12 @@ struct HtmlTable {
     borderless: bool,
     banded: bool,
     minimal: bool,
+    style_id: Option<String>,
+    preset: Option<String>,
+    direct_borders: bool,
+    custom_header_bg: Option<String>,
+    custom_header_ink: Option<String>,
+    custom_border: Option<String>,
 }
 
 struct HtmlTableRow {
@@ -49,6 +56,22 @@ struct HtmlTableCell {
     blocks: Vec<HtmlBlock>,
     shading: Option<String>,
     valign: Option<VAlignType>,
+    borders: Option<CellBordersSpec>,
+}
+
+#[derive(Clone)]
+struct BorderSpec {
+    border_type: BorderType,
+    size: usize,
+    color: String,
+}
+
+#[derive(Clone, Default)]
+struct CellBordersSpec {
+    top: Option<BorderSpec>,
+    right: Option<BorderSpec>,
+    bottom: Option<BorderSpec>,
+    left: Option<BorderSpec>,
 }
 
 impl HtmlTable {
@@ -61,6 +84,12 @@ impl HtmlTable {
             borderless: false,
             banded: false,
             minimal: false,
+            style_id: None,
+            preset: None,
+            direct_borders: false,
+            custom_header_bg: None,
+            custom_header_ink: None,
+            custom_border: None,
         }
     }
 }
@@ -79,9 +108,11 @@ pub(crate) fn html_to_docx_full(title: &str, html: &str) -> Result<Vec<u8>, Stri
         docx = docx.add_paragraph(Paragraph::new());
     }
 
+    let blocks = split_html_blocks(&body, &mut math);
+    let header_specs = collect_table_header_rows(&blocks);
     let mut math_index = 0usize;
-    for block in split_html_blocks(&body, &mut math) {
-        docx = add_html_block(docx, &block, &mut math_index);
+    for block in &blocks {
+        docx = add_html_block(docx, block, &mut math_index);
     }
 
     docx = crate::storage_docx_hf::apply_docx_header_footer(docx, header, footer, page_start);
@@ -90,7 +121,11 @@ pub(crate) fn html_to_docx_full(title: &str, html: &str) -> Result<Vec<u8>, Stri
     docx.build()
         .pack(&mut buf)
         .map_err(|e| format!("Failed to build DOCX: {e}"))?;
-    let bytes = crate::math_docx::inject_math_into_docx(&buf.into_inner(), &math)?;
+    let built = buf.into_inner();
+    // docx-rs has no repeated-header row builder, so stamp `<w:tblHeader/>`
+    // on the same rows the editor marks as headers (#4203/#4206).
+    let built = inject_table_headers(&built, &header_specs)?;
+    let bytes = crate::math_docx::inject_math_into_docx(&built, &math)?;
     // #4210/#4206 — docx-rs emits empty comments parts plus the commentsExtended
     // relationship/content type even when no comments exist. A generated package
     // has no comment anchors, so remove those orphan parts cleanly.
@@ -121,8 +156,47 @@ fn add_html_block(mut docx: Docx, block: &HtmlBlock, math_index: &mut usize) -> 
     docx
 }
 
+fn paragraph_runs(p: &ParagraphData, math_index: &mut usize) -> Vec<Run> {
+    if p.runs.is_empty() {
+        return runs_with_math(&p.text, math_index)
+            .into_iter()
+            .map(|mut run| {
+                if p.bold {
+                    run = run.bold();
+                }
+                if p.italic {
+                    run = run.italic();
+                }
+                if p.underline {
+                    run = run.underline("single");
+                }
+                run
+            })
+            .collect();
+    }
+    let mut out = Vec::new();
+    for part in &p.runs {
+        for mut run in runs_with_math(&part.text, math_index) {
+            if part.bold {
+                run = run.bold();
+            }
+            if part.italic {
+                run = run.italic();
+            }
+            if part.underline {
+                run = run.underline("single");
+            }
+            if let Some(color) = &part.color {
+                run = run.color(color.clone());
+            }
+            out.push(run);
+        }
+    }
+    out
+}
+
 fn paragraph_from_data(p: &ParagraphData, math_index: &mut usize) -> Paragraph {
-    let runs = runs_with_math(&p.text, math_index);
+    let runs = paragraph_runs(p, math_index);
     match p.style.as_str() {
         "h1" => {
             let mut paragraph = Paragraph::new().style("Heading1");
@@ -168,23 +242,13 @@ fn paragraph_from_data(p: &ParagraphData, math_index: &mut usize) -> Paragraph {
         }
         _ => {
             let mut paragraph = Paragraph::new();
-            for mut run in runs {
-                if p.bold {
-                    run = run.bold();
-                }
-                if p.italic {
-                    run = run.italic();
-                }
-                if p.underline {
-                    run = run.underline("single");
-                }
+            for run in runs {
                 paragraph = paragraph.add_run(run);
             }
             paragraph
         }
     }
 }
-
 fn split_html_blocks(html: &str, math: &mut Vec<MathBlock>) -> Vec<HtmlBlock> {
     let mut blocks = Vec::new();
     let mut pos = 0usize;
@@ -273,19 +337,41 @@ fn parse_table_html(table: &str, math: &mut Vec<MathBlock>) -> HtmlTable {
     let classes = attr_value(&table_attrs, "class").unwrap_or_default();
     let style = attr_value(&table_attrs, "style").unwrap_or_default();
     let has_class = |name: &str| classes.split_whitespace().any(|token| token == name);
-    let plain = has_class("docs-tbl-style-plain");
+    let class_preset = classes
+        .split_whitespace()
+        .find_map(|token| token.strip_prefix("docs-tbl-style-").map(str::to_string));
+    let preset = attr_value(&table_attrs, "data-docs-tbl-style")
+        .filter(|value| !value.trim().is_empty())
+        .or(class_preset);
+    parsed.preset = preset.clone();
+    let plain = preset.as_deref() == Some("plain") || has_class("docs-tbl-style-plain");
     let borders_off = attr_value(&table_attrs, "data-docs-tbl-borders").as_deref() == Some("0")
         || has_class("docs-tbl-noborders")
         || (plain && attr_value(&table_attrs, "data-docs-tbl-borders").as_deref() != Some("1"));
     parsed.borderless = borders_off || style.to_ascii_lowercase().contains("border:none");
-    parsed.banded = (has_class("docs-tbl-style-banded") || has_class("docs-tbl-banded"))
+    let banded_class = has_class("docs-tbl-style-banded") || has_class("docs-tbl-banded")
+        || preset.as_deref() == Some("banded");
+    parsed.banded = banded_class
         && attr_value(&table_attrs, "data-docs-tbl-banded").as_deref() != Some("0");
-    parsed.minimal = has_class("docs-tbl-style-minimal");
+    parsed.minimal = has_class("docs-tbl-style-minimal") || preset.as_deref() == Some("minimal");
     parsed.fixed_layout = style_decl(&style, "table-layout")
         .map(|value| value.eq_ignore_ascii_case("fixed"))
         .unwrap_or(false)
         || attr_value(&table_attrs, "data-layout").as_deref() == Some("fixed");
     parsed.width = table_width_from(&table_attrs, &style);
+    parsed.style_id = attr_value(&table_attrs, "data-docx-tbl-style")
+        .or_else(|| attr_value(&table_attrs, "data-docx-table-style"))
+        .or_else(|| attr_value(&table_attrs, "data-table-style"))
+        .filter(|value| !value.trim().is_empty());
+    parsed.direct_borders = attr_value(&table_attrs, "data-docx-direct")
+        .map(|value| value.split_whitespace().any(|property| property == "borders"))
+        .unwrap_or(false);
+    parsed.custom_header_bg = css_var(&style, "--gb-dtbl-custom-head-bg")
+        .and_then(|value| normalize_hex_color(&value));
+    parsed.custom_header_ink = css_var(&style, "--gb-dtbl-custom-head-color")
+        .and_then(|value| normalize_hex_color(&value));
+    parsed.custom_border = css_var(&style, "--gb-dtbl-custom-border")
+        .and_then(|value| normalize_hex_color(&value));
 
     let (close_start, _) = matching_close_tag(table, open.end, "table")
         .unwrap_or((table.len(), table.len()));
@@ -322,13 +408,24 @@ fn parse_table_html(table: &str, math: &mut Vec<MathBlock>) -> HtmlTable {
                 }
             }
             "tr" => {
-                if tag.opening {
+                if tag.opening || tag.self_closing {
+                    let row_attrs = parse_attrs(tag.body);
+                    let attr_header =
+                        attr_value(&row_attrs, "data-tbl-header").as_deref() == Some("1");
+                    if tag.self_closing {
+                        parsed.rows.push(HtmlTableRow {
+                            header: section == "thead" || attr_header,
+                            cells: Vec::new(),
+                        });
+                        continue;
+                    }
                     if let Some((row_close_start, row_close_end)) =
                         matching_close_tag(table, tag.end, "tr")
                     {
                         let inner = &table[tag.end..row_close_start];
                         let cells = parse_row_cells(inner, math);
                         let header = section == "thead"
+                            || attr_header
                             || (!cells.is_empty() && cells.iter().all(|cell| cell.header));
                         parsed.rows.push(HtmlTableRow { header, cells });
                         pos = row_close_end;
@@ -369,6 +466,7 @@ fn parse_row_cells(inner: &str, math: &mut Vec<MathBlock>) -> Vec<HtmlTableCell>
         let classes = attr_value(&attrs, "class").unwrap_or_default();
         let shading = shading_from(&attrs, &style, &classes);
         let valign = valign_from(&attrs, &style, &classes);
+        let borders = parse_cell_borders(&style);
         cells.push(HtmlTableCell {
             header: name == "th",
             colspan: attr_usize(&attrs, "colspan").unwrap_or(1).clamp(1, 64),
@@ -376,12 +474,102 @@ fn parse_row_cells(inner: &str, math: &mut Vec<MathBlock>) -> Vec<HtmlTableCell>
             blocks,
             shading,
             valign,
+            borders,
         });
         pos = cell_close_end;
     }
     cells
 }
 
+fn parse_cell_borders(style: &str) -> Option<CellBordersSpec> {
+    let mut shorthand: Option<String> = None;
+    let mut top: Option<String> = None;
+    let mut right: Option<String> = None;
+    let mut bottom: Option<String> = None;
+    let mut left: Option<String> = None;
+    for declaration in style.split(';') {
+        let Some((name, value)) = declaration.split_once(':') else {
+            continue;
+        };
+        let value = value.trim().to_string();
+        match name.trim().to_ascii_lowercase().as_str() {
+            "border" => shorthand = Some(value),
+            "border-top" => top = Some(value),
+            "border-right" => right = Some(value),
+            "border-bottom" => bottom = Some(value),
+            "border-left" => left = Some(value),
+            _ => {}
+        }
+    }
+    if shorthand.is_none() && top.is_none() && right.is_none() && bottom.is_none() && left.is_none() {
+        return None;
+    }
+    let base = shorthand.as_deref().and_then(parse_css_border_spec);
+    let side = |value: Option<String>| {
+        value
+            .as_deref()
+            .and_then(parse_css_border_spec)
+            .or_else(|| base.clone())
+    };
+    let spec = CellBordersSpec {
+        top: side(top),
+        right: side(right),
+        bottom: side(bottom),
+        left: side(left),
+    };
+    if spec.top.is_none() && spec.right.is_none() && spec.bottom.is_none() && spec.left.is_none() {
+        return None;
+    }
+    Some(spec)
+}
+
+fn parse_css_border_spec(value: &str) -> Option<BorderSpec> {
+    let value = value.trim();
+    if value.is_empty() {
+        return None;
+    }
+    if value.eq_ignore_ascii_case("none") || value.starts_with("0") {
+        return Some(BorderSpec {
+            border_type: BorderType::Nil,
+            size: 2,
+            color: "auto".to_string(),
+        });
+    }
+    let mut width = 1.0f32;
+    let mut border_type = BorderType::Single;
+    let mut color = "auto".to_string();
+    for token in value.split_whitespace() {
+        let lower = token.to_ascii_lowercase();
+        if let Some(px) = lower.strip_suffix("px") {
+            if let Ok(parsed) = px.parse::<f32>() {
+                width = parsed;
+            }
+        } else if let Some(hex) = normalize_hex_color(token) {
+            color = hex;
+        } else {
+            border_type = match lower.as_str() {
+                "solid" => BorderType::Single,
+                "dashed" => BorderType::Dashed,
+                "dotted" => BorderType::Dotted,
+                "double" => BorderType::Double,
+                "none" => BorderType::Nil,
+                _ => BorderType::Single,
+            };
+        }
+    }
+    if width <= 0.0 || border_type == BorderType::Nil {
+        return Some(BorderSpec {
+            border_type: BorderType::Nil,
+            size: 2,
+            color: "auto".to_string(),
+        });
+    }
+    Some(BorderSpec {
+        border_type,
+        size: (width * 6.0).round().max(2.0) as usize,
+        color,
+    })
+}
 struct Cover {
     colspan: usize,
 }
@@ -444,13 +632,50 @@ fn layout_table(table: &HtmlTable) -> (usize, Vec<Vec<Placement<'_>>>, Vec<Vec<O
     (columns, placements, covers)
 }
 
+fn preset_header_fill(table: &HtmlTable) -> Option<String> {
+    match table.preset.as_deref() {
+        Some("accent") => Some("F28C28".to_string()),
+        Some("dark") => Some("2C2C2C".to_string()),
+        Some("light") => Some("F1F5F9".to_string()),
+        Some("grid") | Some("banded") | Some("medium") => Some("FEF3E9".to_string()),
+        Some("custom") => table
+            .custom_header_bg
+            .clone()
+            .or_else(|| Some("FEF3E9".to_string())),
+        _ => None,
+    }
+}
+
+fn preset_header_ink(table: &HtmlTable) -> Option<String> {
+    match table.preset.as_deref() {
+        Some("dark") => Some("FFFFFF".to_string()),
+        Some("accent") => Some("2C2C2C".to_string()),
+        Some("custom") => table.custom_header_ink.clone(),
+        _ => None,
+    }
+}
+
+fn preset_banded_fill(table: &HtmlTable) -> Option<String> {
+    match table.preset.as_deref() {
+        Some("banded") => Some("FEF3E9".to_string()),
+        Some("medium") | Some("dark") => Some("F1F5F9".to_string()),
+        _ => None,
+    }
+}
+
 fn build_docx_table(table: &HtmlTable, math_index: &mut usize) -> Table {
     let (columns, placements, covers) = layout_table(table);
     let grid = resolve_grid(table, columns);
+    let header_fill = preset_header_fill(table);
+    let header_ink = preset_header_ink(table);
+    let banded_fill = preset_banded_fill(table);
+    let implicit_even_band = matches!(table.preset.as_deref(), Some("medium") | Some("dark"));
     let mut rows = Vec::with_capacity(table.rows.len());
     let mut body_row_index = 0usize;
     for (row_index, row) in table.rows.iter().enumerate() {
-        let banded_row = table.banded && !row.header && body_row_index % 2 == 1;
+        let banded_row = !row.header
+            && body_row_index % 2 == 1
+            && (table.banded || implicit_even_band);
         if !row.header {
             body_row_index += 1;
         }
@@ -466,7 +691,10 @@ fn build_docx_table(table: &HtmlTable, math_index: &mut usize) -> Table {
                 let mut cell = build_cell(
                     placement.cell,
                     row.header,
-                    banded_row && placement.cell.shading.is_none(),
+                    banded_row,
+                    header_fill.as_deref(),
+                    header_ink.as_deref(),
+                    banded_fill.as_deref(),
                     math_index,
                 );
                 if placement.colspan > 1 {
@@ -499,13 +727,75 @@ fn build_docx_table(table: &HtmlTable, math_index: &mut usize) -> Table {
         }
         rows.push(TableRow::new(row_cells));
     }
-    let mut docx_table = if table.borderless {
+    let preserve_style_only = table.style_id.is_some()
+        && !table.direct_borders
+        && table.preset.is_none()
+        && !table.minimal;
+    let mut docx_table = if table.borderless || preserve_style_only {
         Table::without_borders(rows)
     } else {
         Table::new(rows)
     };
+    if let Some(style_id) = &table.style_id {
+        docx_table = docx_table.style(style_id.clone());
+    }
     if table.minimal && !table.borderless {
-        docx_table = docx_table.clear_all_border();
+        let color = table
+            .custom_border
+            .clone()
+            .unwrap_or_else(|| "000000".to_string());
+        let mut borders = TableBorders::with_empty();
+        borders = borders.set(
+            TableBorder::new(TableBorderPosition::Top)
+                .border_type(BorderType::Single)
+                .size(8)
+                .color(color.clone()),
+        );
+        borders = borders.set(
+            TableBorder::new(TableBorderPosition::Bottom)
+                .border_type(BorderType::Single)
+                .size(8)
+                .color(color),
+        );
+        docx_table = docx_table.set_borders(borders);
+    } else if table.preset.as_deref() == Some("accent") && !table.borderless {
+        let mut borders = TableBorders::with_empty();
+        for position in [
+            TableBorderPosition::Top,
+            TableBorderPosition::Left,
+            TableBorderPosition::Bottom,
+            TableBorderPosition::Right,
+            TableBorderPosition::InsideH,
+            TableBorderPosition::InsideV,
+        ] {
+            borders = borders.set(
+                TableBorder::new(position)
+                    .border_type(BorderType::Single)
+                    .size(6)
+                    .color("F28C28"),
+            );
+        }
+        docx_table = docx_table.set_borders(borders);
+    } else if let Some(color) = &table.custom_border {
+        if !table.borderless {
+            let mut borders = TableBorders::with_empty();
+            for position in [
+                TableBorderPosition::Top,
+                TableBorderPosition::Left,
+                TableBorderPosition::Bottom,
+                TableBorderPosition::Right,
+                TableBorderPosition::InsideH,
+                TableBorderPosition::InsideV,
+            ] {
+                borders = borders.set(
+                    TableBorder::new(position)
+                        .border_type(BorderType::Single)
+                        .size(6)
+                        .color(color.clone()),
+                );
+            }
+            docx_table = docx_table.set_borders(borders);
+        }
     }
     if !grid.is_empty() {
         docx_table = docx_table.set_grid(grid);
@@ -522,7 +812,10 @@ fn build_docx_table(table: &HtmlTable, math_index: &mut usize) -> Table {
 fn build_cell(
     cell: &HtmlTableCell,
     row_header: bool,
-    banded_fill: bool,
+    banded_row: bool,
+    header_fill: Option<&str>,
+    header_ink: Option<&str>,
+    banded_fill: Option<&str>,
     math_index: &mut usize,
 ) -> TableCell {
     let header = row_header || cell.header;
@@ -534,6 +827,16 @@ fn build_cell(
                     let mut paragraph = paragraph.clone();
                     if header {
                         paragraph.bold = true;
+                        for run in &mut paragraph.runs {
+                            run.bold = true;
+                        }
+                    }
+                    if let Some(ink) = header_ink {
+                        for run in &mut paragraph.runs {
+                            if run.color.is_none() {
+                                run.color = Some(ink.to_string());
+                            }
+                        }
                     }
                     docx_cell = docx_cell.add_paragraph(paragraph_from_data(&paragraph, math_index));
                 }
@@ -559,7 +862,8 @@ fn build_cell(
     let fill = cell
         .shading
         .clone()
-        .or_else(|| banded_fill.then(|| "F2F6FC".to_string()));
+        .or_else(|| if header { header_fill.map(str::to_string) } else { None })
+        .or_else(|| if banded_row { banded_fill.map(str::to_string) } else { None });
     if let Some(fill) = fill {
         if let Some(fill) = normalize_hex_color(&fill) {
             docx_cell = docx_cell.shading(Shading::new().fill(fill));
@@ -568,9 +872,44 @@ fn build_cell(
     if let Some(valign) = cell.valign.clone() {
         docx_cell = docx_cell.vertical_align(valign);
     }
+    if let Some(borders) = &cell.borders {
+        let mut out = TableCellBorders::with_empty();
+        if let Some(spec) = &borders.top {
+            out = out.set(
+                TableCellBorder::new(TableCellBorderPosition::Top)
+                    .border_type(spec.border_type)
+                    .size(spec.size)
+                    .color(spec.color.clone()),
+            );
+        }
+        if let Some(spec) = &borders.right {
+            out = out.set(
+                TableCellBorder::new(TableCellBorderPosition::Right)
+                    .border_type(spec.border_type)
+                    .size(spec.size)
+                    .color(spec.color.clone()),
+            );
+        }
+        if let Some(spec) = &borders.bottom {
+            out = out.set(
+                TableCellBorder::new(TableCellBorderPosition::Bottom)
+                    .border_type(spec.border_type)
+                    .size(spec.size)
+                    .color(spec.color.clone()),
+            );
+        }
+        if let Some(spec) = &borders.left {
+            out = out.set(
+                TableCellBorder::new(TableCellBorderPosition::Left)
+                    .border_type(spec.border_type)
+                    .size(spec.size)
+                    .color(spec.color.clone()),
+            );
+        }
+        docx_cell = docx_cell.set_borders(out);
+    }
     docx_cell
 }
-
 fn resolve_grid(table: &HtmlTable, columns: usize) -> Vec<usize> {
     if columns == 0 {
         return Vec::new();
@@ -782,6 +1121,148 @@ fn parse_attrs(body: &str) -> Vec<(String, String)> {
         attrs.push((name, value));
     }
     attrs
+}
+
+fn css_var(style: &str, name: &str) -> Option<String> {
+    for declaration in style.split(';') {
+        if let Some((property, value)) = declaration.split_once(':') {
+            if property.trim().eq_ignore_ascii_case(name) {
+                let value = value.trim();
+                if !value.is_empty() {
+                    return Some(value.to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+fn collect_table_header_rows(blocks: &[HtmlBlock]) -> Vec<Vec<usize>> {
+    let mut specs = Vec::new();
+    for block in blocks {
+        let HtmlBlock::Table(table) = block else {
+            continue;
+        };
+        let mut header_rows = Vec::new();
+        for (row_index, row) in table.rows.iter().enumerate() {
+            if row.header {
+                header_rows.push(row_index);
+            }
+        }
+        specs.push(header_rows);
+        for row in &table.rows {
+            for cell in &row.cells {
+                specs.extend(collect_table_header_rows(&cell.blocks));
+            }
+        }
+    }
+    specs
+}
+
+fn inject_table_headers(bytes: &[u8], specs: &[Vec<usize>]) -> Result<Vec<u8>, String> {
+    if specs.iter().all(|rows| rows.is_empty()) {
+        return Ok(bytes.to_vec());
+    }
+    crate::package_zip::rewrite_package(bytes, &["word/document.xml"], |_name, content| {
+        let xml = String::from_utf8(content.to_vec())
+            .map_err(|error| format!("word/document.xml is not UTF-8: {error}"))?;
+        Ok(Some(inject_table_headers_xml(&xml, specs).into_bytes()))
+    })
+}
+
+fn inject_table_headers_xml(xml: &str, specs: &[Vec<usize>]) -> String {
+    struct TableFrame {
+        table: usize,
+        next_row: usize,
+        target_row: bool,
+        inserted: bool,
+        row_open_end: Option<usize>,
+    }
+    let mut frames: Vec<TableFrame> = Vec::new();
+    let mut table_counter = 0usize;
+    let mut edits: Vec<(usize, usize, String)> = Vec::new();
+    let mut pos = 0usize;
+    while let Some(tag) = next_tag(xml, pos) {
+        pos = tag.end;
+        if tag.local.eq_ignore_ascii_case("tbl") {
+            if tag.opening {
+                frames.push(TableFrame {
+                    table: table_counter,
+                    next_row: 0,
+                    target_row: false,
+                    inserted: false,
+                    row_open_end: None,
+                });
+                table_counter += 1;
+            } else if tag.closing {
+                frames.pop();
+            }
+            continue;
+        }
+        if tag.local.eq_ignore_ascii_case("tr") {
+            if tag.opening {
+                if let Some(frame) = frames.last_mut() {
+                    let row_index = frame.next_row;
+                    frame.next_row += 1;
+                    frame.target_row = specs
+                        .get(frame.table)
+                        .map(|rows| rows.iter().any(|index| *index == row_index))
+                        .unwrap_or(false);
+                    frame.inserted = false;
+                    frame.row_open_end = Some(tag.end);
+                }
+            } else if tag.closing {
+                if let Some(frame) = frames.last_mut() {
+                    if frame.target_row && !frame.inserted {
+                        if let Some(open_end) = frame.row_open_end {
+                            edits.push((
+                                open_end,
+                                open_end,
+                                "<w:trPr><w:tblHeader /></w:trPr>".to_string(),
+                            ));
+                        }
+                    }
+                    frame.target_row = false;
+                    frame.inserted = false;
+                    frame.row_open_end = None;
+                }
+            }
+            continue;
+        }
+        if tag.local.eq_ignore_ascii_case("trPr") {
+            if let Some(frame) = frames.last_mut() {
+                if frame.target_row && !frame.inserted {
+                    if tag.self_closing {
+                        edits.push((
+                            tag.start,
+                            tag.end,
+                            "<w:trPr><w:tblHeader /></w:trPr>".to_string(),
+                        ));
+                        frame.inserted = true;
+                    } else if tag.opening {
+                        edits.push((tag.end, tag.end, "<w:tblHeader />".to_string()));
+                        frame.inserted = true;
+                    }
+                }
+            }
+        }
+    }
+    if edits.is_empty() {
+        return xml.to_string();
+    }
+    edits.sort_by(|left, right| {
+        right
+            .0
+            .cmp(&left.0)
+            .then_with(|| right.1.cmp(&left.1))
+    });
+    let mut out = xml.to_string();
+    for (start, end, replacement) in edits {
+        if start <= end && end <= out.len() {
+            out.replace_range(start..end, &replacement);
+        }
+    }
+    out
 }
 
 fn extract_img_alt(tag: &str) -> String {

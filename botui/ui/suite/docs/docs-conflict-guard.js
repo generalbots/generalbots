@@ -201,6 +201,7 @@
       });
     }
     target.remoteDirty = false;
+    target.lastMerged = false;
     return loadDoc(docId, load).then(function (doc) {
       if (!doc) {
         return { body: localBody, expectedVersion: entry.baseVersion, merged: false, conflicts: [] };
@@ -226,7 +227,12 @@
       target.baseVersion = remoteVersion;
       target.baseContent = remoteContent;
       target.merges += 1;
-      target.lastMerged = !!result.merged;
+      // A preflight that simply launders a stale baseline or adopts remote
+      // content is not "another editor merged changes" (#4203/#4206). Only a
+      // real clean merge of independent edits earns that status.
+      target.lastMerged = !!result.merged &&
+        (!result.conflicts || result.conflicts.length === 0) &&
+        remoteContent !== sanitize(localBody);
       return {
         body: result.html,
         expectedVersion: remoteVersion,
@@ -256,6 +262,9 @@
       target.baseContent = remoteContent;
       target.retries += 1;
       target.merges += 1;
+      target.lastMerged = !!result.merged &&
+        (!result.conflicts || result.conflicts.length === 0) &&
+        remoteContent !== sanitize(localBody);
       return {
         body: result.html,
         expectedVersion: remoteVersion,
@@ -283,6 +292,9 @@
     target.baseVersion = version;
     target.baseContent = body;
     target.saves += 1;
+    // The accepted write is the current server revision, so any earlier
+    // "merged" hint no longer describes the save status (#4203/#4206).
+    target.lastMerged = false;
     return version;
   };
 

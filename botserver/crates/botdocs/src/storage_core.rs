@@ -180,6 +180,15 @@ pub fn html_to_paragraphs(html: &str) -> Vec<String> {
         .collect()
 }
 
+#[derive(Default, Clone, PartialEq, Eq)]
+pub struct ParagraphRun {
+    pub text: String,
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub color: Option<String>,
+}
+
 #[derive(Default, Clone)]
 pub struct ParagraphData {
     pub text: String,
@@ -187,6 +196,9 @@ pub struct ParagraphData {
     pub bold: bool,
     pub italic: bool,
     pub underline: bool,
+    /// Inline runs keep per-run emphasis and colour for rebuilt DOCX exports
+    /// (#4203/#4206) while `text`/`bold`/... stay the flattened model.
+    pub runs: Vec<ParagraphRun>,
 }
 
 /// Paragraphs plus the equations that were carved out of the HTML.
@@ -207,6 +219,115 @@ pub fn parse_html_with_math(html: &str) -> ParsedHtml {
     }
 }
 
+fn paragraph_tag_attribute(tag: &str, attr: &str) -> Option<String> {
+    let bytes = tag.as_bytes();
+    let needle = attr.as_bytes();
+    let mut index = 0usize;
+    while index + needle.len() <= bytes.len() {
+        if &bytes[index..index + needle.len()] == needle {
+            let boundary = index == 0
+                || bytes
+                    .get(index - 1)
+                    .map(|byte| byte.is_ascii_whitespace())
+                    .unwrap_or(false);
+            let mut cursor = index + needle.len();
+            while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+                cursor += 1;
+            }
+            if boundary && bytes.get(cursor) == Some(&b'=') {
+                cursor += 1;
+                while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+                    cursor += 1;
+                }
+                let quote = *bytes.get(cursor)?;
+                if quote == b'"' || quote == b'\'' {
+                    let start = cursor + 1;
+                    let end = bytes[start..]
+                        .iter()
+                        .position(|byte| *byte == quote)
+                        .map(|offset| start + offset)?;
+                    return Some(tag.get(start..end)?.to_string());
+                }
+            }
+        }
+        index += 1;
+    }
+    None
+}
+
+fn normalize_paragraph_color(raw: &str) -> Option<String> {
+    let value = raw.trim().trim_matches('"').trim_matches('\'');
+    let hex = value.strip_prefix('#').unwrap_or(value);
+    if hex.len() == 6 && hex.chars().all(|ch| ch.is_ascii_hexdigit()) {
+        return Some(hex.to_ascii_uppercase());
+    }
+    if hex.len() == 3 && hex.chars().all(|ch| ch.is_ascii_hexdigit()) {
+        let expanded: String = hex.chars().flat_map(|ch| [ch, ch]).collect();
+        return Some(expanded.to_ascii_uppercase());
+    }
+    match value.to_ascii_lowercase().as_str() {
+        "red" => Some("FF0000".to_string()),
+        "black" => Some("000000".to_string()),
+        "white" => Some("FFFFFF".to_string()),
+        _ => None,
+    }
+}
+
+fn paragraph_tag_color(tag: &str) -> Option<String> {
+    if let Some(color) = paragraph_tag_attribute(tag, "color") {
+        if let Some(normalized) = normalize_paragraph_color(&color) {
+            return Some(normalized);
+        }
+    }
+    let style = paragraph_tag_attribute(tag, "style")?;
+    for declaration in style.split(';') {
+        let Some((name, value)) = declaration.split_once(':') else {
+            continue;
+        };
+        if name.trim().eq_ignore_ascii_case("color") {
+            if let Some(normalized) = normalize_paragraph_color(value) {
+                return Some(normalized);
+            }
+        }
+    }
+    None
+}
+
+fn flush_paragraph_run(
+    current: &mut ParagraphData,
+    buffer: &mut String,
+    bold: bool,
+    italic: bool,
+    underline: bool,
+    color: Option<String>,
+) {
+    if buffer.is_empty() {
+        return;
+    }
+    let text = decode_html_entities(buffer);
+    buffer.clear();
+    if text.is_empty() {
+        return;
+    }
+    current.text.push_str(&text);
+    current.bold |= bold;
+    current.italic |= italic;
+    current.underline |= underline;
+    if let Some(last) = current.runs.last_mut() {
+        if last.bold == bold && last.italic == italic && last.underline == underline && last.color.as_deref() == color.as_deref() {
+            last.text.push_str(&text);
+            return;
+        }
+    }
+    current.runs.push(ParagraphRun {
+        text,
+        bold,
+        italic,
+        underline,
+        color,
+    });
+}
+
 pub fn parse_html_to_paragraphs(html: &str) -> Vec<ParagraphData> {
     let mut paragraphs = Vec::new();
     let mut current = ParagraphData::default();
@@ -220,11 +341,12 @@ pub fn parse_html_to_paragraphs(html: &str) -> Vec<ParagraphData> {
     let mut bold_stack: i32 = 0;
     let mut italic_stack: i32 = 0;
     let mut underline_stack: i32 = 0;
-    // Any formatted run inside the paragraph marks the whole paragraph, so a
-    // closed `<b>` run is not lost when `</p>` arrives.
-    let mut run_bold = false;
-    let mut run_italic = false;
-    let mut run_underline = false;
+    let mut current_color: Option<String> = None;
+    let mut color_stack: Vec<(String, Option<String>)> = Vec::new();
+
+    fn inline_style_key(tag: &str) -> bool {
+        matches!(tag, "b" | "strong" | "i" | "em" | "u" | "span" | "font")
+    }
 
     for ch in html.chars() {
         match ch {
@@ -236,7 +358,11 @@ pub fn parse_html_to_paragraphs(html: &str) -> Vec<ParagraphData> {
             '>' => {
                 in_tag = false;
                 let tag = tag_name.to_lowercase();
-                let tag_trimmed = tag.split_whitespace().next().unwrap_or("");
+                let tag_trimmed = tag
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or("")
+                    .trim_end_matches('/');
 
                 if let Some(active) = skip_tag.clone() {
                     if is_closing {
@@ -266,28 +392,93 @@ pub fn parse_html_to_paragraphs(html: &str) -> Vec<ParagraphData> {
                     match tag_trimmed {
                         "p" | "div" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "li"
                         | "blockquote" | "pre" => {
-                            if !text_buffer.is_empty() || !current.text.is_empty() {
-                                current.text = format!(
-                                    "{}{}",
-                                    current.text,
-                                    decode_html_entities(&text_buffer)
-                                );
-                                current.bold = current.bold || run_bold;
-                                current.italic = current.italic || run_italic;
-                                current.underline = current.underline || run_underline;
-                                run_bold = false;
-                                run_italic = false;
-                                run_underline = false;
-                                if !current.text.trim().is_empty() {
-                                    paragraphs.push(current);
-                                }
-                                current = ParagraphData::default();
-                                text_buffer.clear();
+                            flush_paragraph_run(
+                                &mut current,
+                                &mut text_buffer,
+                                bold_stack > 0,
+                                italic_stack > 0,
+                                underline_stack > 0,
+                                current_color.clone(),
+                            );
+                            if !current.text.trim().is_empty() {
+                                paragraphs.push(current);
+                            }
+                            current = ParagraphData::default();
+                            text_buffer.clear();
+                            color_stack.clear();
+                            current_color = None;
+                        }
+                        "b" | "strong" => {
+                            flush_paragraph_run(
+                                &mut current,
+                                &mut text_buffer,
+                                bold_stack > 0,
+                                italic_stack > 0,
+                                underline_stack > 0,
+                                current_color.clone(),
+                            );
+                            bold_stack = bold_stack.saturating_sub(1);
+                            if let Some(position) = color_stack
+                                .iter()
+                                .rposition(|(name, _)| name.as_str() == tag_trimmed)
+                            {
+                                current_color = color_stack[position].1.clone();
+                                color_stack.truncate(position);
                             }
                         }
-                        "b" | "strong" => bold_stack = bold_stack.saturating_sub(1),
-                        "i" | "em" => italic_stack = italic_stack.saturating_sub(1),
-                        "u" => underline_stack = underline_stack.saturating_sub(1),
+                        "i" | "em" => {
+                            flush_paragraph_run(
+                                &mut current,
+                                &mut text_buffer,
+                                bold_stack > 0,
+                                italic_stack > 0,
+                                underline_stack > 0,
+                                current_color.clone(),
+                            );
+                            italic_stack = italic_stack.saturating_sub(1);
+                            if let Some(position) = color_stack
+                                .iter()
+                                .rposition(|(name, _)| name.as_str() == tag_trimmed)
+                            {
+                                current_color = color_stack[position].1.clone();
+                                color_stack.truncate(position);
+                            }
+                        }
+                        "u" => {
+                            flush_paragraph_run(
+                                &mut current,
+                                &mut text_buffer,
+                                bold_stack > 0,
+                                italic_stack > 0,
+                                underline_stack > 0,
+                                current_color.clone(),
+                            );
+                            underline_stack = underline_stack.saturating_sub(1);
+                            if let Some(position) = color_stack
+                                .iter()
+                                .rposition(|(name, _)| name.as_str() == tag_trimmed)
+                            {
+                                current_color = color_stack[position].1.clone();
+                                color_stack.truncate(position);
+                            }
+                        }
+                        "span" | "font" => {
+                            flush_paragraph_run(
+                                &mut current,
+                                &mut text_buffer,
+                                bold_stack > 0,
+                                italic_stack > 0,
+                                underline_stack > 0,
+                                current_color.clone(),
+                            );
+                            if let Some(position) = color_stack
+                                .iter()
+                                .rposition(|(name, _)| name.as_str() == tag_trimmed)
+                            {
+                                current_color = color_stack[position].1.clone();
+                                color_stack.truncate(position);
+                            }
+                        }
                         _ => {}
                     }
                 } else {
@@ -296,14 +487,14 @@ pub fn parse_html_to_paragraphs(html: &str) -> Vec<ParagraphData> {
                             text_buffer.push('\n');
                         }
                         "p" | "div" => {
-                            if !text_buffer.is_empty() {
-                                current.text = format!(
-                                    "{}{}",
-                                    current.text,
-                                    decode_html_entities(&text_buffer)
-                                );
-                                text_buffer.clear();
-                            }
+                            flush_paragraph_run(
+                                &mut current,
+                                &mut text_buffer,
+                                bold_stack > 0,
+                                italic_stack > 0,
+                                underline_stack > 0,
+                                current_color.clone(),
+                            );
                             current.style = "p".to_string();
                             current.bold = bold_stack > 0;
                             current.italic = italic_stack > 0;
@@ -315,19 +506,29 @@ pub fn parse_html_to_paragraphs(html: &str) -> Vec<ParagraphData> {
                         "li" => current.style = "li".to_string(),
                         "blockquote" => current.style = "blockquote".to_string(),
                         "pre" | "code" => current.style = "code".to_string(),
-                        "b" | "strong" => {
-                            bold_stack += 1;
-                            run_bold = true;
-                        }
-                        "i" | "em" => {
-                            italic_stack += 1;
-                            run_italic = true;
-                        }
-                        "u" => {
-                            underline_stack += 1;
-                            run_underline = true;
-                        }
                         _ => {}
+                    }
+                    if inline_style_key(tag_trimmed) {
+                        let next_color = match paragraph_tag_color(&tag) {
+                            Some(color) => Some(color),
+                            None => current_color.clone(),
+                        };
+                        flush_paragraph_run(
+                            &mut current,
+                            &mut text_buffer,
+                            bold_stack > 0,
+                            italic_stack > 0,
+                            underline_stack > 0,
+                            current_color.clone(),
+                        );
+                        color_stack.push((tag_trimmed.to_string(), current_color.clone()));
+                        current_color = next_color;
+                        match tag_trimmed {
+                            "b" | "strong" => bold_stack += 1,
+                            "i" | "em" => italic_stack += 1,
+                            "u" => underline_stack += 1,
+                            _ => {}
+                        }
                     }
                 }
                 tag_name.clear();
@@ -345,12 +546,14 @@ pub fn parse_html_to_paragraphs(html: &str) -> Vec<ParagraphData> {
         }
     }
 
-    if !text_buffer.is_empty() {
-        current.text = format!("{}{}", current.text, decode_html_entities(&text_buffer));
-    }
-    current.bold = current.bold || run_bold;
-    current.italic = current.italic || run_italic;
-    current.underline = current.underline || run_underline;
+    flush_paragraph_run(
+        &mut current,
+        &mut text_buffer,
+        bold_stack > 0,
+        italic_stack > 0,
+        underline_stack > 0,
+        current_color,
+    );
     if !current.text.trim().is_empty() {
         paragraphs.push(current);
     }
