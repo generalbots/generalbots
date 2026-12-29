@@ -40,61 +40,7 @@ pub(super) fn seed_learn(
     scope: &PackScope,
     run: Uuid,
 ) -> Result<usize, String> {
-    let branch = scope.branch_id;
-    let course_id = row_id(branch, "learn", "course");
-    sql_query(
-        "INSERT INTO learn_courses \
-         (id, organization_id, title, description, category, difficulty, duration_minutes, \
-          is_mandatory, due_days, is_published, created_by, created_at, updated_at) \
-         VALUES ($1, $2, 'Sample Onboarding', 'Sample course', 'Onboarding', 'beginner', 30, \
-                 true, 14, true, $3, NOW(), NOW()) \
-         ON CONFLICT (id) DO NOTHING",
-    )
-    .bind::<SqlUuid, _>(course_id)
-    .bind::<SqlUuid, _>(scope.org_id)
-    .bind::<SqlUuid, _>(scope.user_id)
-    .execute(conn)
-    .map_err(|error| format!("learn course: {error}"))?;
-    record(conn, run, branch, "learn", "learn_courses", course_id)?;
-
-    let lesson_id = row_id(branch, "learn", "lesson");
-    sql_query(
-        "INSERT INTO learn_lessons \
-         (id, course_id, title, content, content_type, lesson_order, duration_minutes, \
-          attachments, created_at, updated_at) \
-         VALUES ($1, $2, 'Sample lesson', 'Sample lesson content', 'text', 1, 10, \
-                 '[]'::jsonb, NOW(), NOW()) \
-         ON CONFLICT (id) DO NOTHING",
-    )
-    .bind::<SqlUuid, _>(lesson_id)
-    .bind::<SqlUuid, _>(course_id)
-    .execute(conn)
-    .map_err(|error| format!("learn lesson: {error}"))?;
-    record(conn, run, branch, "learn", "learn_lessons", lesson_id)?;
-
-    let progress_id = row_id(branch, "learn", "progress");
-    sql_query(
-        "INSERT INTO learn_user_progress \
-         (id, user_id, course_id, lesson_id, status, quiz_attempts, time_spent_minutes, \
-          started_at, last_accessed_at) \
-         VALUES ($1, $2, $3, $4, 'in_progress', 0, 5, NOW(), NOW()) \
-         ON CONFLICT (id) DO NOTHING",
-    )
-    .bind::<SqlUuid, _>(progress_id)
-    .bind::<SqlUuid, _>(scope.user_id)
-    .bind::<SqlUuid, _>(course_id)
-    .bind::<SqlUuid, _>(lesson_id)
-    .execute(conn)
-    .map_err(|error| format!("learn progress: {error}"))?;
-    record(
-        conn,
-        run,
-        branch,
-        "learn",
-        "learn_user_progress",
-        progress_id,
-    )?;
-    Ok(3)
+    super::super::learn::seed(conn, scope.branch_id, scope.user_id, Some(run))
 }
 
 pub(super) fn seed_lists(

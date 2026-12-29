@@ -225,23 +225,7 @@ pub(super) fn seed_meet(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(
     Ok(())
 }
 pub(super) fn seed_learn(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
-    let n = count(
-        conn,
-        "SELECT count(*) AS n FROM learn_courses WHERE title = 'Onboarding Fundamentals'",
-        &[],
-    )?;
-    if n == 0 {
-        sql_query(
-            "INSERT INTO learn_courses (id, organization_id, title, description, category, difficulty, duration_minutes, is_mandatory, due_days, is_published, created_by, created_at, updated_at)
-             VALUES ($1, $2, 'Onboarding Fundamentals', 'Company onboarding course', 'Onboarding', 'beginner', 45, true, 14, true, $3, NOW(), NOW())",
-        )
-        .bind::<SqlUuid, _>(Uuid::new_v4())
-        .bind::<Nullable<SqlUuid>, _>(Some(s.org_id))
-        .bind::<Nullable<SqlUuid>, _>(Some(s.user_id))
-        .execute(conn)
-        .map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    crate::branch::learn::seed(conn, s.branch_id, s.user_id, None).map(|_| ())
 }
 pub(super) fn seed_project(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
     let n = count(

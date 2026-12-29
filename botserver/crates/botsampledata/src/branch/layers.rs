@@ -125,7 +125,7 @@ pub const APP_LAYERS: &[AppClassification] = &[
     layer!("integrations", Common, "integrations", &["integration_connections"], "disabled sample connector without credentials"),
     layer!("jukebox", Common, "media", MEDIA_TABLES, "sample completed audio playlist item"),
     layer!("kyc", Common, "kyc", &["identity_profiles", "identity_kyc_workflows", "identity_kyc_decisions"], "synthetic KYC profile, workflow and decision; no real evidence"),
-    layer!("learn", Common, "learn", &["learn_courses", "learn_lessons", "learn_user_progress"], "sample course, lesson and progress"),
+    layer!("learn", Common, "learn", super::learn::TABLES, "courses, lessons, progress, quiz attempt, certificate, assignment and path"),
     layer!("lists", Common, "lists", &["marketing_lists", "marketing_contacts"], "sample marketing list and contact"),
     layer!("mail", Blocked, "", &[], "sample data never sends or queues mail"),
     layer!("meet", Common, "meet", &["meeting_rooms", "meet_minutes", "minutes_actions"], "sample meeting room and minutes"),
