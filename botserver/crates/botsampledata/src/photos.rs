@@ -77,7 +77,7 @@ pub fn user_bucket(user_id: Uuid) -> String {
 /// The object key used by `/api/files/*` for the sample user's `scope=user`
 /// requests.
 pub fn object_key(user_id: Uuid, path: &str) -> String {
-    format!("users/{user_id}{}", path.trim_start_matches('/'))
+    format!("users/{user_id}/{}", path.trim_start_matches('/'))
 }
 
 /// Stable metadata-row id for one branch/photo pair.
@@ -95,13 +95,13 @@ mod tests {
     #[test]
     fn fixture_has_three_distinct_valid_pngs() {
         assert_eq!(PHOTO_FIXTURES.len(), 3);
-        let mut paths = Vec::new();
+        let mut paths = std::collections::BTreeSet::new();
         for photo in PHOTO_FIXTURES {
             assert!(photo.path.starts_with("/photos/"));
             assert_eq!(photo.mime, "image/png");
             assert!(photo.bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
             assert_eq!(&photo.bytes[16..24], &[0, 0, 0, 64, 0, 0, 0, 64]);
-            paths.push(photo.path);
+            assert!(paths.insert(photo.path), "duplicate photo path: {}", photo.path);
         }
         assert_eq!(paths.len(), 3);
         assert_ne!(PHOTO_FIXTURES[0].bytes, PHOTO_FIXTURES[1].bytes);
@@ -114,14 +114,13 @@ mod tests {
         let other_branch = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0099);
         let user = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0010);
 
-        assert_eq!(
-            user_bucket(user),
-            format!("user-{user}")
-        );
-        assert_eq!(
-            object_key(user, PHOTO_FIXTURES[0].path),
-            format!("users/{user}/photos/sample-blue.png")
-        );
+        assert_eq!(user_bucket(user), format!("user-{user}"));
+        for photo in PHOTO_FIXTURES {
+            let relative = format!("photos/{}", photo.name);
+            let expected = format!("users/{user}/{relative}");
+            assert_eq!(object_key(user, photo.path), expected);
+            assert_eq!(object_key(user, &relative), expected);
+        }
         assert_eq!(row_id(branch, "sample-blue"), row_id(branch, "sample-blue"));
         assert_ne!(
             row_id(branch, "sample-blue"),
@@ -130,3 +129,7 @@ mod tests {
         assert_ne!(row_id(branch, "sample-blue"), row_id(branch, "sample-orange"));
     }
 }
+
+#[cfg(test)]
+#[path = "photos/seed_tests.rs"]
+mod seed_tests;

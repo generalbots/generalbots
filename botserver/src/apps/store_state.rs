@@ -5,12 +5,12 @@
 //! [`StoreScope`] (tenant + branch) and a verified user id, so one branch never
 //! observes or mutates another branch's popularity ranking or launcher layout.
 //!
-//! Fresh scopes receive a deterministic, idempotent fixture seed: the same
-//! tenant/branch always starts with the same popularity counts, and repeated
-//! seeding never inflates them. Install/remove/pin operations are idempotent as
-//! well, so a retried request cannot double-count popularity.
+//! Only the dedicated sample organization and branch receive demo counts.
+//! The primary sample user's initial layout is included in those totals.
 
 use crate::security::auth_api::types::AuthenticatedUser;
+#[cfg(feature = "sampledata")]
+use botsampledata::sample::{SAMPLE_BRANCH_ID, SAMPLE_ORG_ID, SAMPLE_USER_ID};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 use uuid::Uuid;
@@ -43,10 +43,18 @@ impl StoreScope {
             .get("branch_id")
             .and_then(|value| Uuid::parse_str(value).ok())
             .unwrap_or_else(Uuid::nil);
-        Self {
-            tenant_id,
-            branch_id,
+        let scope = Self::new(tenant_id, branch_id);
+        #[cfg(feature = "sampledata")]
+        if scope.is_sample() && (!user.is_authenticated() || user.is_bot() || user.is_service()) {
+            return Self::default();
         }
+        scope
+    }
+
+    #[cfg(feature = "sampledata")]
+    fn is_sample(self) -> bool {
+        // StoreScope uses the principal's organization as its tenant key.
+        self.tenant_id == SAMPLE_ORG_ID && self.branch_id == SAMPLE_BRANCH_ID
     }
 }
 
@@ -66,8 +74,8 @@ pub struct StoreSnapshot {
     pub pinned: Vec<String>,
 }
 
-/// Deterministic fixture popularity per app. The scope salt varies the counts
-/// between tenants/branches while keeping each scope stable across boots.
+/// Keep the original popularity values for the dedicated sample branch.
+#[cfg(feature = "sampledata")]
 const STORE_FIXTURE_INSTALLS: &[(&str, u64)] = &[
     ("chat", 18),
     ("drive", 12),
@@ -75,6 +83,7 @@ const STORE_FIXTURE_INSTALLS: &[(&str, u64)] = &[
     ("docs", 7),
 ];
 
+#[cfg(feature = "sampledata")]
 fn fixture_salt(scope: StoreScope, app_id: &str) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     for byte in scope
@@ -90,9 +99,12 @@ fn fixture_salt(scope: StoreScope, app_id: &str) -> u64 {
     hash
 }
 
-/// Deterministic fixture counts for a scope. Calling it repeatedly returns the
-/// exact same values; different tenants or branches get distinct counts.
+/// Return popularity fixtures exclusively for the dedicated sample scope.
+#[cfg(feature = "sampledata")]
 pub fn fixture_installs(scope: StoreScope) -> Vec<(String, u64)> {
+    if !scope.is_sample() {
+        return Vec::new();
+    }
     STORE_FIXTURE_INSTALLS
         .iter()
         .map(|(app_id, base)| {
@@ -100,6 +112,11 @@ pub fn fixture_installs(scope: StoreScope) -> Vec<(String, u64)> {
             ((*app_id).to_string(), base.saturating_add(variation))
         })
         .collect()
+}
+
+#[cfg(not(feature = "sampledata"))]
+pub fn fixture_installs(_scope: StoreScope) -> Vec<(String, u64)> {
+    Vec::new()
 }
 
 #[derive(Default)]
@@ -110,11 +127,21 @@ struct ScopeState {
 }
 
 impl ScopeState {
-    /// Idempotent fixture seed: existing counters (including user-installed
-    /// ones) are never overwritten or incremented again.
-    fn seed(&mut self, scope: StoreScope) {
-        for (app_id, count) in fixture_installs(scope) {
-            self.installs.entry(app_id).or_insert(count);
+    fn initial(scope: StoreScope) -> Self {
+        let installs = fixture_installs(scope).into_iter().collect();
+        #[cfg(feature = "sampledata")]
+        if scope.is_sample() {
+            let installed = BTreeSet::from(["chat".to_string(), "drive".to_string()]);
+            let pinned = BTreeSet::from(["chat".to_string()]);
+            return Self {
+                installs,
+                installed_by_user: HashMap::from([(SAMPLE_USER_ID, installed)]),
+                pinned_by_user: HashMap::from([(SAMPLE_USER_ID, pinned)]),
+            };
+        }
+        Self {
+            installs,
+            ..Self::default()
         }
     }
 }
@@ -139,8 +166,10 @@ impl StoreState {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
         };
-        let state = guard.entry(scope).or_default();
-        state.seed(scope);
+        // Reapplying the layout on reads would undo an explicit unpin or removal.
+        let state = guard
+            .entry(scope)
+            .or_insert_with(|| ScopeState::initial(scope));
         action(state)
     }
 
@@ -264,42 +293,11 @@ pub fn store_state() -> Arc<StoreState> {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        fixture_installs, store_state, StoreScope, StoreState,
-    };
+    use super::{store_state, StoreScope, StoreState};
     use uuid::Uuid;
 
     fn scope(tenant: u128, branch: u128) -> StoreScope {
         StoreScope::new(Uuid::from_u128(tenant), Uuid::from_u128(branch))
-    }
-
-    #[test]
-    fn fixture_seed_is_deterministic_and_idempotent() {
-        let state = StoreState::new();
-        let tenant = scope(11, 22);
-        state.seed_scope(tenant);
-        let first = state.stats(tenant);
-        state.seed_scope(tenant);
-        state.seed_scope(tenant);
-        let second = state.stats(tenant);
-        assert_eq!(first, second, "seed must be idempotent");
-        let expected: std::collections::BTreeMap<String, u64> =
-            fixture_installs(tenant).into_iter().collect();
-        assert_eq!(first, expected);
-        assert!(!first.is_empty(), "fixture must expose popular apps");
-    }
-
-    #[test]
-    fn fixture_seed_is_tenant_and_branch_scoped() {
-        let state = StoreState::new();
-        let a = scope(1, 10);
-        let other_branch = scope(1, 11);
-        let other_tenant = scope(2, 10);
-        let a_stats = state.stats(a);
-        let branch_stats = state.stats(other_branch);
-        let tenant_stats = state.stats(other_tenant);
-        assert_ne!(a_stats, branch_stats, "branch must isolate seed counts");
-        assert_ne!(a_stats, tenant_stats, "tenant must isolate seed counts");
     }
 
     #[test]
@@ -344,3 +342,7 @@ mod tests {
         assert!(std::sync::Arc::ptr_eq(&first, &second));
     }
 }
+
+#[cfg(test)]
+#[path = "store_seed_tests.rs"]
+mod seed_tests;
