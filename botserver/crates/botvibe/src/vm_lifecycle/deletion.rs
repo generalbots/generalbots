@@ -78,22 +78,15 @@ impl VmLifecycle {
             Ok(value) => value,
             Err(error) => return Err(self.fail_cleanup(target, VmCleanupPhase::Check, error)),
         };
+        // A retained row proves our intent, but a provider may have reused
+        // the name. Only the provider's matching VM identifier can authorize
+        // stopping or deleting a present instance.
+        let verify_owner = |marker: Option<&str>| {
+            super::lifecycle_model::verify_cleanup_owner(marker, &target.vm_id.to_string())
+                .map_err(|reason| self.fail_cleanup(target, VmCleanupPhase::Ownership, reason.into()))
+        };
         if !matches!(state, ProviderState::Missing) {
-            if let Some(marker) = marker {
-                if marker != target.vm_id.to_string() {
-                    return Err(self.fail_cleanup(
-                        target,
-                        VmCleanupPhase::Ownership,
-                        "provider instance belongs to another owner".to_string(),
-                    ));
-                }
-            } else if inst.is_none() {
-                return Err(self.fail_cleanup(
-                    target,
-                    VmCleanupPhase::Ownership,
-                    "provider instance has no ownership proof".to_string(),
-                ));
-            }
+            verify_owner(marker.as_deref())?;
         }
         match state {
             ProviderState::Missing => {
@@ -139,6 +132,21 @@ impl VmLifecycle {
                             }
                         }
                     }
+                }
+                // Stopping may take time. Refuse a replacement that appeared
+                // while the stop was in progress.
+                match self.target_observation(&target.container_name) {
+                    Ok((ProviderState::Stopped, marker)) => verify_owner(marker.as_deref())?,
+                    Ok((ProviderState::Missing, _)) => {
+                        self.finish_cleanup(target.vm_id)
+                            .map_err(|e| self.fail_cleanup(target, VmCleanupPhase::Record, e))?;
+                        return Ok(CleanupOutcome::VerifiedAbsent);
+                    }
+                    Ok((ProviderState::Running, _)) => {
+                        return Err(self.fail_cleanup(target, VmCleanupPhase::Stop,
+                            "VM restarted during cleanup".into()));
+                    }
+                    Err(e) => return Err(self.fail_cleanup(target, VmCleanupPhase::Check, e)),
                 }
             }
             ProviderState::Stopped => {}

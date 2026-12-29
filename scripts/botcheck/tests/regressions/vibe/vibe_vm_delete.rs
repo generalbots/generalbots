@@ -209,14 +209,11 @@ fn provider_failure_and_unavailability_keep_durable_ownership_for_retry() {
     );
     contains(
         &perform,
-        "provider instance belongs to another owner",
-        "provider ownership marker prevents deleting an unrelated reused container",
+        "verify_cleanup_owner(marker, &target.vm_id.to_string())",
+        "every present provider instance requires positive ownership proof",
     );
-    contains(
-        &perform,
-        "provider instance has no ownership proof",
-        "retry without a registry row requires provider ownership proof",
-    );
+    assert_eq!(perform.matches("verify_owner(marker.as_deref())?").count(), 2,
+        "ownership is rechecked after a slow stop");
     contains(
         &perform,
         "container name belongs to another VM record",
