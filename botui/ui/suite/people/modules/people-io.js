@@ -48,10 +48,20 @@
     }
 
     async function downloadPeopleExport(format, button) {
-        if (button) button.disabled = true;
+        if (!state.canManagePeople || button?.disabled) return;
+        if (button) {
+            button.dataset.exporting = "true";
+            button.disabled = true;
+        }
         try {
             const url = `/api/people/export.${format}?${exportParameters()}`;
             const response = await fetch(url, { headers: scope.authHeaders({}) });
+            if (response.status === 401 || response.status === 403) {
+                scope.updatePeopleAccess(response);
+                const [key, fallback] = scope.loadMessage(response.status);
+                showPeopleIoNotice(peopleT(key, fallback), "error");
+                return;
+            }
             if (!response.ok) {
                 showPeopleIoNotice(peopleT("people-export-failed", "Export failed (HTTP {status})", { status: response.status }), "error");
                 return;
@@ -71,7 +81,10 @@
             console.error("People export failed", error);
             showPeopleIoNotice(peopleT("people-export-failed", "Export failed (HTTP {status})", { status: "?" }), "error");
         } finally {
-            if (button) button.disabled = false;
+            if (button) {
+                delete button.dataset.exporting;
+                button.disabled = !state.canManagePeople;
+            }
         }
     }
 

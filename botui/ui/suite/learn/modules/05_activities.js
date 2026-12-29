@@ -39,6 +39,10 @@ window.GBLearnActivities = function activities(api) {
   }
 
   function offerCertificate(host, course, current) {
+    const hint = document.getElementById("la-preview-status");
+    if (hint && hint.textContent === t("learn-app-quiz-required", "Pass the course quizzes before requesting a certificate.")) {
+      hint.textContent = "";
+    }
     if (api.certified(course.id)) return;
     const button = document.createElement("button");
     button.type = "button";

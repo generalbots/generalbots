@@ -119,6 +119,7 @@ h.test("quiz start, submission, earned badge refresh and certificate follow the 
   assert.match(all(form, "P")[0].textContent, /permission/);
   assert.ok(all(form, "INPUT")[0].checked);
   replies[submit] = grade;
+  doc.getElementById("la-preview-status").textContent = "Pass the course quizzes before requesting a certificate.";
   replies[progress].badges.push({ name: "Perfect", date: "2026-06-01" });
   await answer(form);
   await flush();
@@ -129,6 +130,7 @@ h.test("quiz start, submission, earned badge refresh and certificate follow the 
   assert.equal(doc.getElementById("la-stat-badges").textContent, "1");
   assert.ok(all(host, "P").some(el => /Passed.*2\/2/.test(el.textContent)));
   assert.equal(all(host, "FORM").length, 0);
+  assert.equal(doc.getElementById("la-preview-status").textContent, "");
   await button(host, "Request certificate").onclick();
   assert.ok(calls.some(call => call.url === "/api/learn/complete/e%2F1" && call.method === "POST"));
   replies[list] = [{ ...quiz, attempts: 1, passed: true, last_attempt: grade }];

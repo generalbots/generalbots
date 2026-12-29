@@ -203,7 +203,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
       return '<div class="learn-app-card" onclick="window._learnApp.previewCourse(' + idArg + ')">'
         + '<div class="learn-app-card-header"><span class="learn-app-card-icon" aria-hidden="true">' + learnIcon(course.icon, "book", 18) + '</span><span class="learn-app-card-title">' + escapeHtml(course.title || "") + '</span><span class="learn-app-badge ' + difficulty + '">' + escapeHtml(course.difficulty || "") + "</span>" + stateBadge + "</div>"
         + '<div class="learn-app-card-desc">' + escapeHtml(course.description || "") + "</div>"
-        + '<div class="learn-app-card-meta"><span>' + escapeHtml(duration) + "</span><span>" + escapeHtml(lessonCount) + " " + t("learn-app-lessons", "lessons") + "</span><span>" + escapeHtml(course.enrolled_count || 0) + " " + t("learn-app-enrolled-count", "enrolled") + "</span></div>"
+        + '<div class="learn-app-card-meta"><span>' + escapeHtml(duration) + "</span><span>" + escapeHtml(lessonCount) + " " + (Number(lessonCount) === 1 ? t("learn-app-lesson", "Lesson") : t("learn-app-lessons", "lessons")) + "</span><span>" + escapeHtml(course.enrolled_count || 0) + " " + t("learn-app-enrolled-count", "enrolled") + "</span></div>"
         + (pct > 0 ? '<div class="learn-app-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct * 10) / 10 + '"><div class="learn-app-progress-fill" style="width:' + pct + '%"></div></div>' : "")
         + '<div class="learn-app-card-actions"><button class="learn-app-btn learn-app-btn-primary" onclick="event.stopPropagation();window._learnApp.previewCourse(' + idArg + ')">' + action + "</button>" + leave + "</div>"
         + "</div>";

@@ -25,7 +25,7 @@ select **Retry** where available.
 
 ## Manage the organization
 
-Open **Groups**. The person pickers use the organization's people list.
+Open **Groups**. Members can review the organization. An administrator must save changes to teams, departments, skills or the org chart. The person pickers use the organization's people list.
 A new contact may be absent from those pickers.
 
 | Task | Steps |
