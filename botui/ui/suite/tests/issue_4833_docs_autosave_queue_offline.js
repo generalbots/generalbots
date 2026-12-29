@@ -15,9 +15,16 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const SAVE = path.join(ROOT, "botui/ui/suite/docs/modules/02_save.js");
 const CONFLICT = path.join(ROOT, "botui/ui/suite/docs/modules/02a_save_conflict.js");
 
+const timers = new Map();
+let nextTimer = 0;
 const context = {
   console, Promise, JSON, Number, String, Object, Array, Math, isFinite,
-  encodeURIComponent, setTimeout, clearTimeout,
+  encodeURIComponent,
+  setTimeout(callback) {
+    timers.set(++nextTimer, callback);
+    return nextTimer;
+  },
+  clearTimeout(id) { timers.delete(id); },
   document: {
     hidden: false,
     getElementById: () => null,
@@ -94,11 +101,19 @@ vm.runInContext(fs.readFileSync(SAVE, "utf8"), context, { filename: SAVE });
   assert.equal(requests[0].body.expected_version, undefined);
   // A second edit arrives while the first request is still in flight.
   context.scheduleSave("doc-queue", "<p>one edited</p><p>two edited</p>", "Doc");
+  // Expire the debounce while the first write is still in flight. setImmediate
+  // alone cannot guarantee that a real one-millisecond timer has fired.
+  assert.equal(timers.size, 1);
+  const [timer, fire] = timers.entries().next().value;
+  timers.delete(timer);
+  fire();
+  await Promise.resolve();
   assert.equal(requests.length, 1, "only one save is in flight at a time");
   resolvers.shift().resolve();
   await firstFlush;
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(requests.length, 2, "the queued edit is sent after the first ack");
+  assert.equal(requests[1].body.expected_version, 2, "the queued edit uses the acknowledged version");
   assert.equal(requests[1].body.content, "<p>one edited</p><p>two edited</p>");
   resolvers.shift().resolve();
   await context.flushDocSave("doc-queue");
