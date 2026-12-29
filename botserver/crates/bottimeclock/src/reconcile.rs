@@ -99,29 +99,8 @@ fn events_between(
 /// Keeps only the runs that clock in on `date`, so an overnight interval is
 /// reconciled as one shift on its starting day (#3534).
 fn select_workday(events: Vec<StoredEvent>, date: NaiveDate) -> Vec<StoredEvent> {
-    let mut runs: Vec<Vec<StoredEvent>> = Vec::new();
-    let mut current: Option<Vec<StoredEvent>> = None;
-    for event in events {
-        if event.kind == PunchKind::In {
-            if let Some(run) = current.take() {
-                runs.push(run);
-            }
-            current = Some(vec![event]);
-            continue;
-        }
-        let kind = event.kind;
-        let mut run = current.take().unwrap_or_default();
-        run.push(event);
-        if kind == PunchKind::Out {
-            runs.push(run);
-        } else {
-            current = Some(run);
-        }
-    }
-    if let Some(run) = current.take() {
-        runs.push(run);
-    }
-    runs.into_iter()
+    botclock::workday::group_ordered_runs(events, |event| event.kind)
+        .into_iter()
         .filter(|run| {
             run.first()
                 .map(|event| event.at.date_naive() == date)

@@ -126,13 +126,17 @@ impl WorkdayReconciliation {
     }
 }
 
-fn dedup_events(punches: &[SourcePunch]) -> Vec<SourcePunch> {
+fn scoped_events(punches: &[SourcePunch], branch: Uuid, employee: Uuid) -> Vec<SourcePunch> {
     let mut seen: HashSet<Uuid> = HashSet::new();
     let mut events: Vec<SourcePunch> = Vec::with_capacity(punches.len());
     for punch in punches {
         // A retried submission carries the original source event id; keep the
         // first accepted occurrence and ignore the replay.
-        if seen.insert(punch.source_event_id) {
+        if punch.branch_id == branch
+            && punch.employee_id == employee
+            && !punch.source_event_id.is_nil()
+            && seen.insert(punch.source_event_id)
+        {
             events.push(punch.clone());
         }
     }
@@ -147,28 +151,7 @@ fn run_contains_in(run: &[SourcePunch]) -> bool {
 /// closes it; breaks stay inside the run so an overnight run is never split.
 fn split_runs(mut events: Vec<SourcePunch>) -> Vec<Vec<SourcePunch>> {
     events.sort_by_key(|event| event.at);
-    let mut runs: Vec<Vec<SourcePunch>> = Vec::new();
-    let mut current: Option<Vec<SourcePunch>> = None;
-    for event in events {
-        if event.kind == PunchKind::In {
-            if let Some(run) = current.take() {
-                runs.push(run);
-            }
-            current = Some(vec![event]);
-            continue;
-        }
-        let mut run = current.take().unwrap_or_default();
-        run.push(event.clone());
-        if event.kind == PunchKind::Out {
-            runs.push(run);
-        } else {
-            current = Some(run);
-        }
-    }
-    if let Some(run) = current.take() {
-        runs.push(run);
-    }
-    runs
+    botclock::workday::group_ordered_runs(events, |event| event.kind)
 }
 
 fn push_closed(
@@ -220,10 +203,7 @@ pub fn workday_date_for_punches(
     employee_id: Uuid,
     now: DateTime<Utc>,
 ) -> NaiveDate {
-    let filtered: Vec<SourcePunch> = dedup_events(punches)
-        .into_iter()
-        .filter(|punch| punch.branch_id == branch_id && punch.employee_id == employee_id)
-        .collect();
+    let filtered: Vec<SourcePunch> = scoped_events(punches, branch_id, employee_id);
     let day_punches: Vec<botclock::workday::WorkdayPunch> = filtered
         .iter()
         .map(|punch| botclock::workday::WorkdayPunch::new(punch.kind, punch.at))
@@ -239,10 +219,7 @@ pub fn reconcile_workday(
     punches: &[SourcePunch],
     now: DateTime<Utc>,
 ) -> WorkdayReconciliation {
-    let scoped: Vec<SourcePunch> = dedup_events(punches)
-        .into_iter()
-        .filter(|punch| punch.branch_id == branch_id && punch.employee_id == employee_id)
-        .collect();
+    let scoped: Vec<SourcePunch> = scoped_events(punches, branch_id, employee_id);
     let mut accepted_events: Vec<SourceEventRef> = Vec::new();
     let mut working: Vec<AcceptedInterval> = Vec::new();
     let mut breaks: Vec<AcceptedInterval> = Vec::new();
@@ -352,8 +329,8 @@ pub fn reconcile_workday(
         }
     }
 
-    let total_work_seconds: i64 = working.iter().map(|item| item.exact_seconds(now)).sum();
-    let total_break_seconds: i64 = breaks.iter().map(|item| item.exact_seconds(now)).sum();
+    let total_work_seconds = elapsed(&working, now).num_seconds();
+    let total_break_seconds = elapsed(&breaks, now).num_seconds();
     let open = working.iter().any(|item| item.open) || breaks.iter().any(|item| item.open);
 
     WorkdayReconciliation {
@@ -371,4 +348,11 @@ pub fn reconcile_workday(
         break_minutes: total_break_seconds / 60,
         open,
     }
+}
+
+pub(crate) fn elapsed(intervals: &[AcceptedInterval], now: DateTime<Utc>) -> chrono::Duration {
+    intervals
+        .iter()
+        .map(|item| item.effective_end(now) - item.start)
+        .sum()
 }

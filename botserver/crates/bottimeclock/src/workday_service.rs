@@ -18,8 +18,7 @@ use crate::employee_identity::AllocationUnavailable;
 use crate::reconcile;
 use crate::workday_access::{
     access_error, authorize_start, connect, db_error, error_from_unavailable, gate_error,
-    has_any_active_link, load_task_info, parse_user, resolve_explicit_access,
-    resolve_self_employee,
+    load_task_info, parse_user, resolve_explicit_access, resolve_self_employee,
 };
 use crate::workday_queries::{
     assemble_view, load_punches, stale_error, task_unavailable_error, unsynced_flag,
@@ -60,16 +59,13 @@ pub fn set_task_allocation(
         Some(task_id) if task_id.is_nil() => return Err(task_unavailable_error()),
         other => other,
     };
+    // A stop changes another worker's allocation just as a switch would.
+    if !access.can_allocate {
+        return Err(access_error(&access));
+    }
     if let Some(task_id) = requested_task {
-        if !access.can_allocate {
-            return Err(access_error(&access));
-        }
         let info = load_task_info(&mut conn, branch_id, task_id)?;
         authorize_start(&access, info.as_ref())?;
-    } else if !access.can_allocate
-        && !has_any_active_link(branch_id, &mut conn, user, employee_id)?
-    {
-        return Err(access_error(&access));
     }
     drop(conn);
     let _worker = crate::worker_lock::acquire(branch_id, employee_id);

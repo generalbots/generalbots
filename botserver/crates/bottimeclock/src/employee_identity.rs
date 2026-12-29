@@ -162,8 +162,8 @@ pub struct TaskScope {
     pub branch_id: Uuid,
 }
 
-/// Pure identity resolution. `links` are all explicit links known for the
-/// requested employee in the branch; matching by name or email is impossible.
+/// Resolve against the user's branch links, including competing self records.
+/// Choosing an employee must never disambiguate two self identities.
 pub fn resolve_employee_access(
     branch_id: Uuid,
     user_id: Option<Uuid>,
@@ -171,32 +171,21 @@ pub fn resolve_employee_access(
     employee_in_branch: bool,
     links: &[EmployeeIdentityLink],
 ) -> EmployeeAccess {
+    let unavailable = |reason| EmployeeAccess {
+        branch_id,
+        user_id,
+        employee_id,
+        attendance_allowed: false,
+        allocation: Err(reason),
+    };
     if branch_id.is_nil() {
-        return EmployeeAccess {
-            branch_id,
-            user_id,
-            employee_id,
-            attendance_allowed: false,
-            allocation: Err(AllocationUnavailable::MissingBranch),
-        };
+        return unavailable(AllocationUnavailable::MissingBranch);
     }
     let Some(user) = user_id.filter(|id| !id.is_nil()) else {
-        return EmployeeAccess {
-            branch_id,
-            user_id,
-            employee_id,
-            attendance_allowed: false,
-            allocation: Err(AllocationUnavailable::MissingAuthentication),
-        };
+        return unavailable(AllocationUnavailable::MissingAuthentication);
     };
     if employee_id.is_nil() || !employee_in_branch {
-        return EmployeeAccess {
-            branch_id,
-            user_id: Some(user),
-            employee_id,
-            attendance_allowed: false,
-            allocation: Err(AllocationUnavailable::CrossBranch),
-        };
+        return unavailable(AllocationUnavailable::CrossBranch);
     }
 
     let matches: Vec<&EmployeeIdentityLink> = links
@@ -219,7 +208,16 @@ pub fn resolve_employee_access(
             allocation: Err(AllocationUnavailable::Unlinked),
         },
         [link] => {
-            let allocation = if link.relation.grants_task_credit() {
+            let competing_self = links.iter().any(|other| {
+                other.active
+                    && other.branch_id == branch_id
+                    && other.user_id == user
+                    && other.employee_id != employee_id
+                    && other.relation.grants_task_credit()
+            });
+            let allocation = if link.relation.grants_task_credit() && competing_self {
+                Err(AllocationUnavailable::Ambiguous)
+            } else if link.relation.grants_task_credit() {
                 Ok(VerifiedEmployeeIdentity {
                     branch_id,
                     employee_id,
@@ -325,15 +323,35 @@ pub fn load_employee_links(
     branch_id: Uuid,
     employee_id: Uuid,
 ) -> Result<Vec<EmployeeIdentityLink>, (StatusCode, String)> {
+    load_links(conn, branch_id, employee_id, false)
+}
+
+/// Include all of this user's links so explicit and implicit selection agree.
+pub(crate) fn load_user_links(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+    user_id: Uuid,
+) -> Result<Vec<EmployeeIdentityLink>, (StatusCode, String)> {
+    load_links(conn, branch_id, user_id, true)
+}
+
+fn load_links(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+    id: Uuid,
+    by_user: bool,
+) -> Result<Vec<EmployeeIdentityLink>, (StatusCode, String)> {
     ensure_identity_schema(conn).map_err(db::map_diesel_err)?;
     let rows: Vec<LinkRow> = diesel::sql_query(
         "SELECT id, branch_id, employee_id, user_id, relation, active
          FROM timeclock_employee_links
-         WHERE branch_id = $1 AND employee_id = $2
+         WHERE branch_id = $1 AND CASE WHEN $3 THEN user_id = $2 AND active
+                                       ELSE employee_id = $2 END
          ORDER BY id ASC",
     )
     .bind::<SqlUuid, _>(branch_id)
-    .bind::<SqlUuid, _>(employee_id)
+    .bind::<SqlUuid, _>(id)
+    .bind::<Bool, _>(by_user)
     .load(conn)
     .map_err(db::map_diesel_err)?;
     Ok(rows
@@ -400,24 +418,14 @@ pub fn authorize_allocation_write(
             AllocationUnavailable::MissingBranch.message().to_string(),
         ));
     }
-    let parsed_user = user_id
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .and_then(|value| Uuid::parse_str(value).ok())
-        .filter(|id| !id.is_nil());
-    let Some(parsed_user) = parsed_user else {
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            AllocationUnavailable::MissingAuthentication.message().to_string(),
-        ));
-    };
+    let parsed_user = crate::workday_access::parse_user(user_id)
+        .map_err(|error| (error.status, error.message))?;
     let pool = db::pool()?;
     let mut conn = pool
         .get()
         .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {error}")))?;
-    ensure_identity_schema(&mut conn).map_err(db::map_diesel_err)?;
     let employee_in_branch = employee_exists(&mut conn, branch_id, employee_id)?;
-    let links = load_employee_links(&mut conn, branch_id, employee_id)?;
+    let links = load_user_links(&mut conn, branch_id, parsed_user)?;
     let access =
         resolve_employee_access(branch_id, Some(parsed_user), employee_id, employee_in_branch, &links);
     let task_present = task_in_branch(&mut conn, branch_id, task_id)?;

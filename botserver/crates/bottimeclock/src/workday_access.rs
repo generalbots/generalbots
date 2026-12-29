@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use crate::db;
 use crate::employee_identity::{
-    self, load_employee_links, resolve_employee_access, AllocationUnavailable, EmployeeAccess,
+    self, load_user_links, resolve_employee_access, AllocationUnavailable, EmployeeAccess,
 };
 use crate::workday_reconcile::WorkdayReconciliation;
 use crate::workday_view::{AllocationAccess, AllocationError};
@@ -111,34 +111,16 @@ pub(crate) fn resolve_self_employee(
     conn: &mut diesel::PgConnection,
     user_id: Uuid,
 ) -> Result<Option<(Uuid, AllocationAccess)>, AllocationError> {
-    #[derive(diesel::QueryableByName)]
-    struct LinkRow {
-        #[diesel(sql_type = SqlUuid)]
-        employee_id: Uuid,
-    }
-    employee_identity::ensure_identity_schema(conn)
-        .map_err(|error| db_error("identity schema", (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())))?;
-    let rows: Vec<LinkRow> = diesel::sql_query(
-        "SELECT DISTINCT employee_id FROM timeclock_employee_links
-         WHERE branch_id = $1 AND user_id = $2 AND active = true
-         ORDER BY employee_id ASC",
-    )
-    .bind::<SqlUuid, _>(branch_id)
-    .bind::<SqlUuid, _>(user_id)
-    .load(conn)
-    .map_err(|error| db_error("self link lookup", (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())))?;
-    if rows.is_empty() {
+    let links = load_user_links(conn, branch_id, user_id)
+        .map_err(|error| db_error("employee links", error))?;
+    // A delegation for another worker does not make one's own identity ambiguous.
+    let Some(link) = links.iter().find(|link| link.relation.grants_task_credit()) else {
         return Ok(None);
-    }
-    if rows.len() > 1 {
-        return Err(error_from_unavailable(AllocationUnavailable::Ambiguous));
-    }
-    let employee_id = rows[0].employee_id;
+    };
+    let employee_id = link.employee_id;
     if !employee_in_branch(conn, branch_id, employee_id)? {
         return Ok(None);
     }
-    let links = load_employee_links(conn, branch_id, employee_id)
-        .map_err(|error| db_error("employee links", error))?;
     let resolved = resolve_employee_access(branch_id, Some(user_id), employee_id, true, &links);
     Ok(Some((employee_id, access_from_employee_access(&resolved))))
 }
@@ -154,23 +136,10 @@ pub(crate) fn resolve_explicit_access(
     if employee_id.is_nil() || !employee_in_branch(conn, branch_id, employee_id)? {
         return Err(error_from_unavailable(AllocationUnavailable::CrossBranch));
     }
-    let links = load_employee_links(conn, branch_id, employee_id)
+    let links = load_user_links(conn, branch_id, user_id)
         .map_err(|error| db_error("employee links", error))?;
     let resolved = resolve_employee_access(branch_id, Some(user_id), employee_id, true, &links);
     Ok(access_from_employee_access(&resolved))
-}
-
-pub(crate) fn has_any_active_link(
-    branch_id: Uuid,
-    conn: &mut diesel::PgConnection,
-    user_id: Uuid,
-    employee_id: Uuid,
-) -> Result<bool, AllocationError> {
-    let links = load_employee_links(conn, branch_id, employee_id)
-        .map_err(|error| db_error("employee links", error))?;
-    Ok(links
-        .iter()
-        .any(|link| link.active && link.branch_id == branch_id && link.user_id == user_id))
 }
 
 pub(crate) fn authorize_start(

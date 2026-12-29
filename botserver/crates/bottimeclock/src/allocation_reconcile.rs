@@ -79,6 +79,16 @@ fn build_actions(
 ) -> Vec<Action> {
     let mut actions: Vec<Action> = Vec::new();
     for (order, event) in attributions.iter().enumerate() {
+        // A correction can move a previously accepted pick into a break.
+        // It must not implicitly restart the task in the next interval.
+        if event.task_id.is_some()
+            && !work.working.iter().any(|interval| {
+                interval.contains(event.at, work.reconciled_at)
+                    || (interval.open && event.at == work.reconciled_at && event.at >= interval.start)
+            })
+        {
+            continue;
+        }
         let kind = match event.task_id {
             Some(task_id) => ActionKind::Assign(task_id),
             None => ActionKind::Clear,
@@ -197,9 +207,6 @@ fn intersect_span(
     segments: &mut Vec<AllocationSegment>,
 ) {
     let interval_end = interval.effective_end(now);
-    if interval_end <= interval.start {
-        return;
-    }
     let start = if span.start > interval.start {
         span.start
     } else {
@@ -229,7 +236,8 @@ fn intersect_span(
             (Some(interval_end), interval.end_event_id, false)
         }
         (None, true) => {
-            if start >= interval_end {
+            // A just-accepted switch is already active at now, with zero elapsed time.
+            if start > now {
                 return;
             }
             (None, None, true)
@@ -240,9 +248,6 @@ fn intersect_span(
         None => now,
     };
     let exact_seconds = (exact_end - start).num_seconds().max(0);
-    if exact_seconds == 0 && !open {
-        return;
-    }
     segments.push(AllocationSegment {
         task_id: span.task_id,
         workday: interval.workday,
@@ -289,8 +294,14 @@ pub fn reconcile_task_allocations(input: &AllocationReconcileInput<'_>) -> Alloc
         grouped.entry(segment.task_id).or_default().push(segment);
     }
     let mut allocations: Vec<ReconciledAllocation> = Vec::with_capacity(grouped.len());
+    let mut allocated = chrono::Duration::zero();
     for (task_id, task_segments) in grouped {
-        let exact_seconds: i64 = task_segments.iter().map(|item| item.exact_seconds).sum();
+        let duration: chrono::Duration = task_segments
+            .iter()
+            .map(|item| item.effective_end(input.now) - item.start)
+            .sum();
+        allocated += duration;
+        let exact_seconds = duration.num_seconds();
         let mut sources: BTreeSet<Uuid> = BTreeSet::new();
         for segment in &task_segments {
             sources.insert(segment.start_event_id);
@@ -319,8 +330,8 @@ pub fn reconcile_task_allocations(input: &AllocationReconcileInput<'_>) -> Alloc
         });
     }
 
-    let allocated_seconds: i64 = segments.iter().map(|item| item.exact_seconds).sum();
-    let unallocated_seconds = (work.total_work_seconds - allocated_seconds).max(0);
+    let worked = crate::workday_reconcile::elapsed(&work.working, input.now);
+    let unallocated_seconds = (worked - allocated).num_seconds().max(0);
 
     AllocationReconciliation {
         branch_id: input.branch_id,
