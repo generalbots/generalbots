@@ -321,8 +321,15 @@ pub async fn reconcile_growth_plan_draft(
             return Err(GrowthPlanError::forbidden("read_only_observer"));
         }
         let now = Utc::now();
-        enrich_request_from_draft(&mut request, &draft, Some(&role), now);
-        let report = build_reconcile_report(&request, Some(draft_id), now)?;
+        let report = if let Some(decision) = &request.proposal_decision {
+            if draft.revenue.finance_detail_restricted {
+                return Err(GrowthPlanError::forbidden("financial_detail_restricted"));
+            }
+            super::reconcile::decide_proposal(draft.reconcile.as_ref(), decision)?
+        } else {
+            enrich_request_from_draft(&mut request, &draft, Some(&role), now);
+            build_reconcile_report(&request, Some(draft_id), now)?
+        };
         apply_report_to_draft(&mut draft, &report);
         store::save_draft(
             &mut conn,

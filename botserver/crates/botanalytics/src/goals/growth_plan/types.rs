@@ -1165,7 +1165,16 @@ pub struct ReconcileReport {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProposalDecision {
+    pub id: String,
+    pub status: String,
+    pub report_generated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ReconcileRequest {
+    #[serde(default)]
+    pub proposal_decision: Option<ProposalDecision>,
     #[serde(default)]
     pub draft_id: Option<Uuid>,
     #[serde(default)]

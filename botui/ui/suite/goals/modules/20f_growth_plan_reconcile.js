@@ -23,7 +23,7 @@
       const work = (draft.work_items || []).find(function (item) {
         return String(item.item_key) === key;
       });
-      const taskId = work && (work.linked_task_id || work.stable_task_id);
+      const taskId = (work && (work.linked_task_id || work.stable_task_id)) || row.linked_id;
       href = taskId ? "app://tasks?task_id=" + taskId : "app://tasks";
     } else if (href.indexOf("project:") === 0) {
       const key = href.slice(8);
@@ -69,6 +69,7 @@
 
   function formHtml(draft, report) {
     const req = G.reconcileRequest || {};
+    const phase = (req.phased_plan || [])[0] || {};
     const value = function (key, fallback) {
       return req[key] != null ? req[key] : fallback;
     };
@@ -81,7 +82,7 @@
         value("actual", report && report.actual_revenue != null ? report.actual_revenue : rev.actual)) +
       input(t("goals-plan-comparable-prior", "Comparable prior period"), "reconcile-prior",
         value("previous_actual", report && report.comparable_prior_period != null
-          ? report.comparable_prior_period : rev.baseline && rev.baseline.amount)) +
+          ? report.comparable_prior_period : "")) +
       input(t("goals-plan-annual-target", "Annual target"), "reconcile-target",
         value("target", report && report.annual_target != null
           ? report.annual_target : rev.absolute_target && rev.absolute_target.amount)) +
@@ -96,7 +97,7 @@
       input(t("goals-plan-elapsed-fraction", "Elapsed fraction (partial period)"), "reconcile-elapsed",
         value("elapsed_fraction", "")) +
       '<label class="growth-plan-check"><input id="reconcile-partial" type="checkbox"' +
-      (value("partial_period", false) ? " checked" : "") + " /> " +
+      (value("partial_period", report ? report.partial_period : rev.partial_period) ? " checked" : "") + " /> " +
       escapeHtml(t("goals-plan-partial-period", "Partial period — compare same elapsed window")) +
       "</label></div>" +
       '<div class="form-row">' +
@@ -116,11 +117,11 @@
       "</div>" +
       '<div class="form-row">' +
       input(t("goals-plan-phase-label", "Phase label"), "reconcile-phase-label",
-        value("phase_label", "")) +
+        phase.label) +
       input(t("goals-plan-phase-target", "Phase expected target"), "reconcile-phase-target",
-        value("phase_target", "")) +
+        phase.expected_target) +
       input(t("goals-plan-phase-fraction", "Phase elapsed fraction"), "reconcile-phase-fraction",
-        value("phase_fraction", "")) +
+        phase.elapsed_fraction) +
       "</div>" + eventsHtml() +
       '<div class="form-actions">' +
       '<button type="button" class="btn-primary" data-reconcile-run>' +
@@ -259,7 +260,8 @@
 
   function proposalsHtml(report, draft) {
     const rows = report.corrective_proposals || [];
-    const canEdit = !draft.review || draft.review.can_edit !== false;
+    const canEdit = !(report && report.restricted_finance_hidden) &&
+      (!draft.review || (draft.review.can_edit !== false && !draft.review.restricted_finance));
     const accepted = report.accepted_changes || [];
     let html = '<section class="growth-plan-section" data-corrective-proposals><h3>' +
       escapeHtml(t("goals-plan-corrective-proposals", "Corrective proposals")) + "</h3>" +
@@ -372,8 +374,14 @@
   }
 
   G.reconcileHtml = function (draft) {
+    if (G.reconcileDraftId !== draft.draft_id) {
+      G.reconcileDraftId = draft.draft_id;
+      G.reconcileRequest = null;
+      G.reconcileEvents = [];
+    }
     const report = draft.reconcile || null;
-    const canEdit = !draft.review || draft.review.can_edit !== false;
+    const canEdit = !(report && report.restricted_finance_hidden) &&
+      (!draft.review || (draft.review.can_edit !== false && !draft.review.restricted_finance));
     let html = '<div class="growth-plan-reconcile" data-reconcile-panel>';
     if (canEdit) html += formHtml(draft, report);
     else html += '<p class="growth-plan-notice">' +

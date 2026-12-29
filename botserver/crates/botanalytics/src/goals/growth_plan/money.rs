@@ -394,48 +394,8 @@ pub fn growth_rate_percent(base_minor: i64, actual_minor: i64) -> BigDecimal {
 }
 
 pub fn round_decimal_places(value: &BigDecimal, places: i64) -> BigDecimal {
-    let text = value.to_string();
-    let Ok((digits, scale, negative)) = parse_scaled(&text) else {
-        return value.clone();
-    };
-    let target_scale = places.max(0) as u32;
-    if scale <= target_scale {
-        return value.clone();
-    }
-    let Ok(divisor) = pow10(scale - target_scale) else {
-        return value.clone();
-    };
-    let quotient = digits / divisor;
-    let remainder = digits % divisor;
-    let rounded = if remainder.saturating_mul(2) >= divisor {
-        quotient + 1
-    } else {
-        quotient
-    };
-    let magnitude = rounded.abs().to_string();
-    let with_sign = if negative && rounded != 0 {
-        format!("-{magnitude}")
-    } else {
-        magnitude
-    };
-    let formatted = if target_scale == 0 {
-        with_sign
-    } else if with_sign.len() <= target_scale as usize {
-        format!(
-            "{}{}.{}",
-            if negative && rounded != 0 { "-" } else { "" },
-            "0",
-            format!(
-                "{}{}",
-                "0".repeat(target_scale as usize - with_sign.len()),
-                with_sign.trim_start_matches('-')
-            )
-        )
-    } else {
-        let split = with_sign.len() - target_scale as usize;
-        format!("{}.{}", &with_sign[..split], &with_sign[split..])
-    };
-    BigDecimal::from_str(&formatted).unwrap_or_else(|_| value.clone())
+    // Division can yield more than the money parser's 18 fractional digits.
+    value.with_scale_round(places.max(0), bigdecimal::RoundingMode::HalfUp)
 }
 
 pub fn percent_reached(incremental_ambition_minor: i64, incremental_reached_minor: i64) -> BigDecimal {
@@ -511,6 +471,9 @@ pub fn reconcile_revenue_events(
             });
         }
         let event_id = event.id.trim().to_string();
+        if event_id.is_empty() {
+            return Err(MoneyRuleError::InvalidAmount("missing event id".to_string()));
+        }
         if !seen.insert(event_id) {
             duplicates.push(event.id.clone());
             continue;
