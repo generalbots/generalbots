@@ -25,20 +25,25 @@ Object.keys(MEM_STATE_DEFAULTS).forEach(function (key) {
 
 async function memApi(endpoint, options = {}) {
     const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
-    const security = window.GBSecurity;
-    const authHeaders = security && typeof security.buildAuthHeaders === "function"
-        ? security.buildAuthHeaders(headers) : headers;
-    const request = (window.GBSession && typeof window.GBSession.fetch === "function")
-        ? window.GBSession.fetch(endpoint, Object.assign({}, options, { headers: authHeaders }))
-        : fetch(endpoint, Object.assign({ credentials: "same-origin" }, options, { headers: authHeaders }));
-    const response = await request;
+    const hasAuth = typeof window.GBSecurity?.buildAuthHeaders === "function";
+    if (!hasAuth && endpoint.startsWith("/api/memory/") &&
+        /^(POST|PUT|PATCH|DELETE)$/i.test(options.method) &&
+        !Object.keys(headers).some(key => key.toLowerCase() === "x-csrf-token")) {
+        // Direct page loads lack the shell. Match its newest-cookie rule.
+        let cookies;
+        try { cookies = document.cookie || ""; } catch { cookies = ""; }
+        const tokens = cookies.split(/;\s*/).filter(c => c.startsWith("csrf_token=") && c.length > 11);
+        const issued = token => parseInt(token.split(".")[1], 10) || 0;
+        const latest = tokens.reduce((a, b) => issued(b) >= issued(a) ? b : a, "");
+        if (latest) headers["X-CSRF-Token"] = latest.slice(11);
+    }
+    const authHeaders = hasAuth ? window.GBSecurity.buildAuthHeaders(headers) : headers;
+    const init = { credentials: "same-origin", ...options, headers: authHeaders };
+    const response = await (typeof window.GBSession?.fetch === "function" ? window.GBSession.fetch(endpoint, init) : fetch(endpoint, init));
     if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        const fallback = "Request failed (" + response.status + ")";
-        const localized = window.gbT
-            ? window.gbT("memory-request-failed", "Request failed ({status})", { status: response.status })
-            : fallback;
-        const error = new Error(body.error || localized);
+        const localized = memT("memory-request-failed", "Request failed ({status})", { status: response.status });
+        const error = new Error(body?.error || localized);
         error.status = response.status;
         throw error;
     }
@@ -52,7 +57,9 @@ function memEsc(value) {
 }
 
 function memT(key, fallback, params) {
-    return window.gbT ? window.gbT(key, fallback, params) : fallback;
+    const text = window.gbT ? window.gbT(key, fallback, params) : fallback;
+    return !params ? text : text.replace(/\{\s*\$?(\w+)\s*\}/g, (match, name) =>
+        Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match);
 }
 
 function memKindLabel(kind) {

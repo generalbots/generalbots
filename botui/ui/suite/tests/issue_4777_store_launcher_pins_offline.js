@@ -48,6 +48,7 @@ async function loadStore(launcher) {
       ] });
       if (url === "/api/apps/install/stats") return Response.json({ installs: {} });
       assert.equal(url, "/api/apps/pin");
+      if (!options) return Response.json({ok:true, installed:["chat","unknown"], pinned:["chat","unknown"]});
       requests.push(JSON.parse(options.body));
       return Response.json({ ok: true, app_id: "chat" });
     }
@@ -104,6 +105,13 @@ async function main() {
   await invalid.toggle();
   assert.equal(storage.get("gb-pinned-launcher"), "{}");
   assert.match(invalid.status.textContent, /could not pin/);
+  storage.clear();
+  await loadStore();
+  assert.deepEqual(JSON.parse(storage.get("gb-installed-apps")), ["chat"]);
+  assert.equal(launcherHasChat(), true);
+  storage.set("gb-installed-apps", "[]");
+  await loadStore();
+  assert.equal(storage.get("gb-installed-apps"), "[]");
   console.log("issue 4777 Store launcher pins: PASS");
 }
 

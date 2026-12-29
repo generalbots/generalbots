@@ -3,7 +3,10 @@
 Search by app name and open **Details** to check commands and whether
 the current build and account can open the app. **Install** adds the app to
 this browser. The server tracks popularity for your organization and branch.
-Fresh scopes start with sample counts for Chat, Drive, Calendar and Docs.
+Only the demo organization’s sample branch starts with sample counts. Its
+primary account starts with Chat and Drive installed and Chat pinned. A fresh
+browser restores the account’s available apps and pins. An existing local
+layout, including an explicitly empty one, takes precedence.
 The counters and server-side membership are held in memory and reset when
 the server process restarts.
 

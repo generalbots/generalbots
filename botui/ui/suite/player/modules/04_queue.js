@@ -252,10 +252,12 @@ async function plQueuePlayAt(index) {
     PL.queueIndex = index;
     const path = item.media_path || item.path || "";
     const name = item.title || item.name || plBaseName(path);
+    const fileName = item.media_path ? plBaseName(path) : name;
     const entry = {
         path: path,
+        fileName: fileName,
         name: name,
-        kind: item.kind || plKindFor(name) || "audio",
+        kind: item.kind || plKindFor(fileName) || "audio",
         size: item.size || 0,
     };
     if (item.id && item.media_path) {

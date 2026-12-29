@@ -95,10 +95,9 @@ function plItemName(item) {
 function plFindPlaylistItem(entry) {
     if (!entry || !PL.playlist || !Array.isArray(PL.playlist.items)) return null;
     const path = entry.path || entry.media_path || "";
-    const name = entry.name || plBaseName(path);
     return PL.playlist.items.find(function (item) {
         const itemPath = item.media_path || item.path || "";
-        return itemPath === path || (itemPath && plBaseName(itemPath) === name);
+        return itemPath === path;
     }) || null;
 }
 
@@ -172,7 +171,7 @@ function plIsPlayable(item) {
     if (!item) return false;
     const path = item.media_path || item.path || "";
     if (!path) return false;
-    const name = plItemName(item);
+    const name = item.media_path ? plBaseName(path) : plItemName(item);
     const kind = item.kind || plKindFor(name);
     if (!kind) return false;
     if (kind === "document") return PL_INLINE_DOCS.indexOf(plExtension(name)) !== -1;
