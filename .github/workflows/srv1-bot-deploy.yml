@@ -158,7 +158,7 @@ jobs:
       (needs.platform.result == 'success' ||
        (needs.platform.result == 'skipped' && needs.changes.outputs.ui == 'true' &&
         needs.changes.outputs.botserver == 'false' && needs.changes.outputs.botui == 'false'))
-    timeout-minutes: 20
+    timeout-minutes: 40
     # Optional protection (required reviewers / branch rules) can be configured
     # on this environment in the repository settings.
     environment: srv1-bot
