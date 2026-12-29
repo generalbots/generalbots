@@ -75,9 +75,22 @@ fn cancelled_response() -> ActionResponse {
 
 pub(crate) async fn cancel_run(
     Extension(api): Extension<Arc<VibeApiInner>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: axum::http::HeaderMap,
     Path(run_id): Path<Uuid>,
-    Json(_req): Json<CancelRunRequest>,
-) -> impl IntoResponse {
+    Json(req): Json<CancelRunRequest>,
+) -> Response {
+    let caller = caller_run_scope(&user, branch_from_jwt_pool(&headers, api.state.db_pool()));
+    let Some(run) = load_owned_run(&api, run_id, &caller).await else {
+        return run_not_found();
+    };
+    if !super::run_ownership::matches_selection(req.project_id.as_deref(), run.config.project_id.as_deref()) {
+        return run_not_found();
+    }
+    cancel_owned_run(&api, run_id).await.into_response()
+}
+
+async fn cancel_owned_run(api: &VibeApiInner, run_id: Uuid) -> Json<ActionResponse> {
     let active_snapshot = {
         let state_runs = api.state.active_runs().read().await;
         state_runs.get(&run_id).cloned()
@@ -116,7 +129,7 @@ pub(crate) async fn cancel_run(
             }
         }
         if !marked_live {
-            return cancel_run_persisted(&api, run_id).await;
+            return cancel_run_persisted(api, run_id).await;
         }
         {
             let mut runs = api.runs.write().await;
@@ -147,7 +160,7 @@ pub(crate) async fn cancel_run(
         info!("Vibe run cancelled: {run_id}");
         return Json(cancelled_response());
     }
-    cancel_run_persisted(&api, run_id).await
+    cancel_run_persisted(api, run_id).await
 }
 
 async fn cancel_run_persisted(api: &VibeApiInner, run_id: Uuid) -> Json<ActionResponse> {

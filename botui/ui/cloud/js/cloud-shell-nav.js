@@ -112,8 +112,15 @@
   api.openDrawer = function () {
     var shell = state.shell;
     if (!shell || shell.classList.contains('is-drawer-open')) return;
-    state.lastFocus = document.activeElement;
+    state.lastFocus = state.menuButton && document.contains(state.menuButton)
+      ? state.menuButton : document.activeElement;
     shell.classList.add('is-drawer-open');
+    // Expose the temporary mobile navigation surface as a modal dialog while
+    // it owns focus. Restore the navigation landmark when it closes.
+    if (state.rail) {
+      state.rail.setAttribute('role', 'dialog');
+      state.rail.setAttribute('aria-modal', 'true');
+    }
     if (state.backdrop) state.backdrop.hidden = false;
     if (state.menuButton) state.menuButton.setAttribute('aria-expanded', 'true');
     if (state.main) state.main.setAttribute('inert', '');
@@ -128,6 +135,10 @@
     var shell = state.shell;
     if (!shell || !shell.classList.contains('is-drawer-open')) return;
     shell.classList.remove('is-drawer-open');
+    if (state.rail) {
+      state.rail.setAttribute('role', 'navigation');
+      state.rail.removeAttribute('aria-modal');
+    }
     if (state.backdrop) state.backdrop.hidden = true;
     if (state.menuButton) state.menuButton.setAttribute('aria-expanded', 'false');
     if (state.main) state.main.removeAttribute('inert');
@@ -274,6 +285,7 @@
       if (!rail.querySelector('[data-cloud-rail-content]')) rail.innerHTML = api.railMarkup();
     }
     state.rail = rail;
+    rail.setAttribute('role', 'navigation');
     state.region = rail.querySelector('[data-cloud-rail-content]');
     state.collapseButton = rail.querySelector('.cloud-rail-collapse');
     if (state.collapseButton) {

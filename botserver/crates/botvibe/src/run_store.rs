@@ -186,7 +186,7 @@ impl VibeRunStore {
             "INSERT INTO vibe_runs \
              (run_id, bot_id, session_id, user_id, state, use_case, config, intent, \
               tool_calls, skipped_tool_calls, created_at, updated_at, completed_at, error) \
-             VALUES ($1, $2, $3, $4, $5::varchar, $6::varchar, $7, $8, $9, $10, $11, $12, $13, $14, $15) \
+             VALUES ($1, $2, $3, $4, $5::varchar, $6::varchar, $7, $8, $9, $10, $11, $12, $13, $14) \
              ON CONFLICT (run_id) DO UPDATE SET \
                state = EXCLUDED.state, config = EXCLUDED.config, tool_calls = EXCLUDED.tool_calls, \
                skipped_tool_calls = EXCLUDED.skipped_tool_calls, \

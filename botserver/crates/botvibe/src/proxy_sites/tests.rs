@@ -203,6 +203,24 @@ fn drop_foreign_domain_blocks_removes_stale_domains() {
 }
 
 #[test]
+fn managed_site_filters_keep_nested_error_handlers_with_their_host() {
+    let d = crate::publish::published_domain();
+    let site = |host: &str| {
+        format!(
+            "{host} {{\n\thandle_errors 404 {{\n\t\trewrite * /404.html\n\t\tfile_server\n\t}}\n\tfile_server\n}}\n"
+        )
+    };
+    let prod = site(&format!("docs.{d}"));
+    let test = site(&format!("docs-test.{d}"));
+    let both = format!("{prod}{test}");
+    assert_eq!(drop_site_block(&both, &format!("docs.{d}")), test);
+    assert_eq!(drop_site_block(&both, &format!("docs-test.{d}")), prod);
+    assert_eq!(drop_foreign_domain_blocks(&both), both);
+    let stale = site("old.invalid");
+    assert_eq!(drop_foreign_domain_blocks(&format!("{stale}{both}")), both);
+}
+
+#[test]
 fn extract_section_handles_missing_markers() {
     assert_eq!(extract_section("no markers here"), "");
     let doc = format!(

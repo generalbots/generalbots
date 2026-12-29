@@ -22,4 +22,20 @@ test("drawer overlay controls remain above the navigation layer", function () {
     "drawer close controls retain their close behavior");
 });
 
+test("mobile drawer announces modal state and restores the navigation landmark", function () {
+  assert(/state\.rail\.setAttribute\('role', 'dialog'\)/.test(nav),
+    "opening the drawer exposes dialog semantics");
+  assert(/state\.rail\.setAttribute\('aria-modal', 'true'\)/.test(nav),
+    "the open drawer is announced as modal");
+  assert(/state\.rail\.setAttribute\('role', 'navigation'\)/.test(nav) &&
+    /state\.rail\.removeAttribute\('aria-modal'\)/.test(nav),
+    "closing the drawer restores the navigation landmark");
+  assert(/event\.key === 'Escape'.*?api\.closeDrawer\(true\)/s.test(nav),
+    "Escape closes the drawer and returns focus to its invoker");
+  assert(/target\.focus\(\)/.test(nav) && /state\.lastFocus = null/.test(nav),
+    "drawer close restores the recorded focus target and clears it");
+  assert(/state\.lastFocus = state\.menuButton && document\.contains\(state\.menuButton\)/.test(nav),
+    "focus returns to the menu button even after pointer activation");
+});
+
 h.finish();

@@ -384,3 +384,41 @@ async fn verified_edit_with_enough_budget_completes_and_retains_file() {
     assert_eq!(terminal.skipped_tool_call_count, 0);
     assert_eq!(terminal.last_tool_success, Some(true));
 }
+
+#[tokio::test]
+async fn acknowledged_cancellation_prevents_next_turn_and_preserves_artifact() {
+    let _guard = crate::harness::WORKSPACE_ENV_LOCK.lock().await;
+    let workspace = TestWorkspace::new();
+    let project = "cancel-before-next-turn";
+    workspace.seed_file(project, "Existing artifact\n");
+    let state = Arc::new(TestState::new());
+    let completion = json!({
+        "tool_calls": [{"tool_name":"file/write","arguments":{
+            "path":"README.md","content":"Unexpected overwrite"
+        }}]
+    }).to_string();
+    let agent = scripted_agent(
+        state.clone(),
+        Arc::new(VibeTelemetry::new()),
+        vec![completion.clone()],
+    );
+    let mut config = VibeRunConfig::default();
+    config.project_name = Some(project.into());
+    let mut worker = VibeRun::new(
+        Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4(),
+        "Edit README.md".into(), config,
+    );
+    worker.transition(VibeRunState::Running);
+    let mut acknowledged = worker.clone();
+    acknowledged.transition(VibeRunState::Cancelled);
+    state.runs.write().await.insert(worker.run_id, acknowledged);
+    agent.execute_run(&mut worker).await;
+    assert_eq!(worker.state, VibeRunState::Cancelled);
+    assert_eq!(latest_persisted(&state, worker.run_id).state, VibeRunState::Cancelled);
+    assert_eq!(agent.next_scripted_completion(), Some(completion));
+    assert!(worker.tool_calls.is_empty());
+    assert_eq!(
+        crate::harness::read_rel_file(project, "README.md", 1024).unwrap(),
+        b"Existing artifact\n"
+    );
+}

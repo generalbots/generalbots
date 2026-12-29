@@ -295,6 +295,68 @@ fn fixture_snapshot_is_deterministic_and_self_contained() {
 }
 
 #[test]
+fn stylesheet_and_font_assets_archive_and_unsupported_types_are_skipped() {
+    let timestamp = fixed_time();
+    let html = "<script src=\"https://cdn.example.test/app.js\"></script>\
+        <link rel=\"stylesheet\" href=\"https://cdn.example.test/app.css\">\
+        <div style=\"background:url(https://cdn.example.test/font.woff2)\"></div>";
+    let mut results = HashMap::new();
+    results.insert(
+        "https://cdn.example.test/app.css".to_string(),
+        Ok(FetchedAsset {
+            bytes: b"body{color:inherit}".to_vec(),
+            content_type: "text/css; charset=utf-8".to_string(),
+        }),
+    );
+    results.insert(
+        "https://cdn.example.test/font.woff2".to_string(),
+        Ok(FetchedAsset {
+            bytes: b"wOF2-font".to_vec(),
+            content_type: "font/woff2".to_string(),
+        }),
+    );
+    results.insert(
+        "https://cdn.example.test/app.js".to_string(),
+        Ok(FetchedAsset {
+            bytes: b"alert(1)".to_vec(),
+            content_type: "application/javascript".to_string(),
+        }),
+    );
+    let archive = archive_html_with_results(html, &ArchivePolicy::default(), &timestamp, &results);
+    assert_eq!(archive.manifest.len(), 3);
+    let css = match archive.manifest.iter().find(|entry| entry.url.ends_with("app.css")) {
+        Some(entry) => entry,
+        None => {
+            assert!(false, "stylesheet entry missing from manifest");
+            return;
+        }
+    };
+    assert_eq!(css.fetch_status, "archived");
+    assert_eq!(css.content_type.as_deref(), Some("text/css"));
+    assert!(css.cid.is_some());
+    let font = match archive.manifest.iter().find(|entry| entry.url.ends_with("font.woff2")) {
+        Some(entry) => entry,
+        None => {
+            assert!(false, "font entry missing from manifest");
+            return;
+        }
+    };
+    assert_eq!(font.fetch_status, "archived");
+    assert_eq!(font.content_type.as_deref(), Some("font/woff2"));
+    assert!(font.cid.is_some());
+    let script = match archive.manifest.iter().find(|entry| entry.url.ends_with("app.js")) {
+        Some(entry) => entry,
+        None => {
+            assert!(false, "script entry missing from manifest");
+            return;
+        }
+    };
+    assert_eq!(script.fetch_status, "skipped_policy");
+    assert_eq!(script.reason.as_deref(), Some("unsupported_content_type"));
+    assert_eq!(archive.inline.len(), 2);
+}
+
+#[test]
 fn base64_roundtrip_and_mime_line_lengths_stay_valid() {
     let bytes = b"campaign eml snapshot \x00\xff fixture";
     let encoded = base64_encode(bytes);

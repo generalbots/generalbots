@@ -143,6 +143,24 @@
       delete client.pending[key];
     });
   }
+  function warm(client) {
+    if (!client || client.disabled || !client.worker) return false;
+    if (client.warmed) return true;
+    if (typeof client.worker.postMessage !== "function") return false;
+    client.warmed = true;
+    try {
+      client.worker.postMessage({
+        type: "gb-docs-block-delta-init",
+        requestId: "bd-warm-1",
+        wasmUrl: client.wasmUrl || undefined,
+        saved: false
+      });
+    } catch (error) {
+      client.warmed = false;
+      return false;
+    }
+    return true;
+  }
   function reset(client, revision) {
     client.revision = typeof revision === "number" ? revision : client.revision;
     Object.keys(client.pending).forEach(function (key) {
@@ -202,6 +220,8 @@
     client.enqueueEdit = function (edit) { return enqueueEdit(client, edit); };
     client.beginBatch = function () { return beginBatch(client); };
     client.acknowledge = function (blockId, seq) { return acknowledge(client, blockId, seq); };
+    client.warm = function () { return warm(client); };
+    client.warmed = false;
     return client;
   }
   return {
@@ -213,11 +233,14 @@
         workerUrl: "/suite/docs/docs-block-delta-worker.js",
         wasmUrl: "/suite/docs/docs-block-delta.wasm"
       }, options || {});
-      return enhance(createClient(config));
+      var client = enhance(createClient(config));
+      warm(client);
+      return client;
     },
     normalize: normalize,
     receive: receive,
     disable: disable,
-    fallback: fallback
+    fallback: fallback,
+    warm: warm
   };
 });

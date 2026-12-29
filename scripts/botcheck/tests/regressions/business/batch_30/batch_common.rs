@@ -29,14 +29,14 @@ pub mod issue_3528;
 #[path = "issue_3529.rs"]
 pub mod issue_3529;
 #[cfg(test)]
-#[path = "issue_4772.rs"]
-pub mod issue_4772;
+#[path = "retail_sample_boot.rs"]
+pub mod retail_sample_boot;
 #[cfg(test)]
-#[path = "issue_4782.rs"]
-pub mod issue_4782;
+#[path = "timeclock_sample_boot.rs"]
+pub mod timeclock_sample_boot;
 #[cfg(test)]
-#[path = "issue_4769.rs"]
-pub mod issue_4769;
+#[path = "products_sample_boot.rs"]
+pub mod products_sample_boot;
 #[cfg(test)]
 #[path = "issue_3530.rs"]
 pub mod issue_3530;

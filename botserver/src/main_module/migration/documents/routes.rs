@@ -40,6 +40,10 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/api/migration/documents/:import_id/apply", post(apply_documents))
         .route("/api/migration/documents/:import_id/resume", post(resume_documents))
         .route("/api/migration/documents/:import_id/report", get(report))
+        .route(
+            "/api/migration/documents/kb/cleanup",
+            post(super::kb_cleanup::cleanup_kb),
+        )
 }
 
 async fn inventory(

@@ -63,3 +63,6 @@ mod vibe_pipeline;
 
 #[path = "regressions/vibe/vibe_chat_consent/vibe_chat_consent.rs"]
 mod vibe_chat_consent;
+
+#[path = "regressions/vibe/run_history_postgres.rs"]
+mod run_history_postgres;

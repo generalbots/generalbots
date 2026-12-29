@@ -12,6 +12,7 @@ pub mod campaigns;
 pub mod campaign_eml;
 pub mod click_sign;
 pub mod compliance;
+pub mod contact_delete;
 pub mod email;
 pub mod email_bulk;
 pub mod ip_router;

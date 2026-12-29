@@ -55,18 +55,22 @@ origin; do not switch to `/api/auth/login` or hardcode another tenant.
 ### Local Alice and Bob sessions
 
 Use this on a private Linux development machine with the rootless stack
-running Obscura, Python 3 with `websockets>=15`, and the
+running Chromium, Python 3 with `websockets>=15`, and the
 Rust toolchain from `./DEV-DEPENDENCIES.sh --user`. The launcher uses the
 suite on localhost port 3000 and the local directory on port 8300. Set
 `BOTSERVER_STACK_PATH` for a non-default stack.
 
 | Explicit command | Result |
 | --- | --- |
-| `./scripts/local-uat.sh --check` | Start two isolated Obscura browser sessions, sign in, verify both desktop identities after reload and exit. A failure returns a nonzero status. |
+| `./scripts/local-uat.sh --check` | Start two isolated Chromium browser sessions, sign in, verify both desktop identities after reload and exit. A failure returns a nonzero status. |
 | `./scripts/local-uat.sh --cdp` | Run the same checks and keep both browsers open. The last two endpoint lines identify Alice and Bob. Stop the launcher with Ctrl+C after testing. |
 | `./scripts/local-uat.sh --status` | Show the active browser endpoints for this checkout without signing in. |
 | `./scripts/local-uat.sh --stop` | Close the local CDP sessions created by this launcher. The stack, accounts and saved files remain available. |
 | `./scripts/local-uat.sh --restart` | Stop those sessions and run `--cdp` again with fresh profiles and the same test accounts. |
+
+The launcher defaults to Chromium. Each step reconnects to the same page for
+that identity, so reload checks use the browser's own session cookies. Set
+`GB_UAT_BROWSER=obscura` for the alternative Obscura launcher.
 
 Save any browser-only drafts before stopping. The lifecycle commands use Linux
 process handles and require Python 3.9 or later. If the stack is stopped, start
@@ -112,11 +116,11 @@ evidence when the deployed commit is ready.
   backend/API changes wait for the normal deploy. Never bypass a red guard or
   hand-sync a stale UI tree while CI is red.
 
-### 2. Reuse Obscura processes and the Python CDP driver on this machine
+### 2. Reuse Chromium processes and the Python CDP driver on this machine
 
-- Keep **one dedicated Obscura process per simultaneous user** and reuse
+- Keep **one dedicated Chromium process per simultaneous user** and reuse
   each process with its Python CDP driver across scenarios. For an Alice/Bob
-  test, run exactly two isolated Obscura processes and one authenticated
+  test, run exactly two isolated Chromium processes and one authenticated
   page per process; never share a browser profile, cookie jar, or debugging
   endpoint between identities.
 - Use a **tab pool** (maximum 4 tabs, one per active issue). Recycle a finished
@@ -133,7 +137,7 @@ evidence when the deployed commit is ready.
 #### Browser persistence and tool recovery
 
 - Treat each existing browser session as a shared UAT resource. Keep the
-  currently running Obscura processes and the Alice/Bob sessions open
+  currently running Chromium processes and the Alice/Bob sessions open
   between actions and issue checks; do not stop, replace, or relaunch them
   just because a tool call or UI bridge failed.
 - Reuse the existing CDP endpoint and pages first. Check the endpoint and
@@ -141,12 +145,12 @@ evidence when the deployed commit is ready.
   allowed only when an active issue has no reusable page and the tab pool limit
   is still respected.
 - If the desktop/UI automation bridge is unavailable, record the exact bridge
-  error, preserve the running browser and Obscura processes, and continue
+  error, preserve the running browser and Chromium processes, and continue
   with the supported Python-over-CDP helper or other non-destructive checks.
   Do not claim browser PASS from an offline-only check, and do not close the
   UAT session merely to recover a tool.
 - Only `./scripts/local-uat.sh --stop` or an explicit operator request may
-  close the UAT browser sessions. Never close either Obscura process as
+  close the UAT browser sessions. Never close either Chromium process as
   part of routine cleanup or tool recovery.
 
 ### 3. Parallelism without collisions
@@ -168,7 +172,7 @@ evidence when the deployed commit is ready.
 ### 4. Progressive evidence and closure
 
 - Every browser run records: `/api/product` commit prefix, the reused
-  Obscura process, a compact `criterion | observed | PASS/FAIL` table, JSON evidence
+  Chromium process, a compact `criterion | observed | PASS/FAIL` table, JSON evidence
   under the run directory, screenshot paths, and real artifact validation
   (ZIP/OOXML package inspection and LibreOffice substitution when native
   Microsoft Office is unavailable).

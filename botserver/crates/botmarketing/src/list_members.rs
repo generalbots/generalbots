@@ -70,13 +70,13 @@ pub struct ContactSearchQuery {
     pub q: Option<String>,
 }
 
-fn internal_error(error: &dyn std::fmt::Display, context: &str) -> ApiError {
+pub(crate) fn internal_error(error: &dyn std::fmt::Display, context: &str) -> ApiError {
     let sanitized =
         botsecurity_core::error_sanitizer::log_and_sanitize_str(&error.to_string(), context, None);
     (StatusCode::INTERNAL_SERVER_ERROR, sanitized.error)
 }
 
-fn caller_branch(state: &AppState, headers: &HeaderMap, conn: &mut PgConnection) -> Uuid {
+pub(crate) fn caller_branch(state: &AppState, headers: &HeaderMap, conn: &mut PgConnection) -> Uuid {
     let (_, default_branch_id, _) = state.get_scope();
     crate::scope::branch_from_jwt(headers, conn).unwrap_or(default_branch_id)
 }
@@ -117,7 +117,7 @@ pub(crate) fn deliverable_email(value: &str) -> Option<String> {
 
 /// Recomputes the stored counters from membership rows inside the caller's
 /// transaction, so the counter can never disagree with the rows.
-fn refresh_counts(conn: &mut PgConnection, list_id: Uuid, branch_id: Uuid) -> Result<i64, diesel::result::Error> {
+pub(crate) fn refresh_counts(conn: &mut PgConnection, list_id: Uuid, branch_id: Uuid) -> Result<i64, diesel::result::Error> {
     let count: i64 = marketing_list_contacts::table
         .filter(marketing_list_contacts::list_id.eq(list_id))
         .count()

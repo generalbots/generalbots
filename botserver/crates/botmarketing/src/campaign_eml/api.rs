@@ -16,6 +16,7 @@ use axum::{
 use diesel::prelude::*;
 use diesel::PgConnection;
 use serde::Deserialize;
+use sha2::Digest;
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -76,6 +77,27 @@ fn purge_expired_best_effort(
     }
 }
 
+fn select_campaign_level_eml(
+    stored_level: Option<&str>,
+    snapshot: Option<CampaignEmailSnapshot>,
+) -> Option<ResolvedEml> {
+    // Always prefer the exact latest stored snapshot bytes: the legacy
+    // `email_eml` mirror may have lost trailing CRLF or other exact bytes.
+    if let Some(snapshot) = snapshot {
+        let eml = snapshot.eml.clone();
+        return Some(ResolvedEml {
+            eml,
+            snapshot: Some(snapshot),
+        });
+    }
+    stored_level
+        .filter(|value| !value.trim().is_empty())
+        .map(|eml| ResolvedEml {
+            eml: eml.to_string(),
+            snapshot: None,
+        })
+}
+
 fn resolve_eml(
     conn: &mut PgConnection,
     campaign: &XrmCampaign,
@@ -83,30 +105,11 @@ fn resolve_eml(
 ) -> Result<Option<ResolvedEml>, (StatusCode, String)> {
     purge_expired_best_effort(conn, campaign.id);
     let filter = query.filter();
-    let stored_level = campaign
-        .email_eml
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty());
+    let stored_level = campaign.email_eml.as_deref();
     if filter.is_empty() {
         let snapshot = find_snapshot(conn, campaign.id, &filter)
             .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))?;
-        if let Some(snapshot) = snapshot {
-            if stored_level.is_none() || stored_level == Some(snapshot.eml.as_str()) {
-                let eml = snapshot.eml.clone();
-                return Ok(Some(ResolvedEml {
-                    eml,
-                    snapshot: Some(snapshot),
-                }));
-            }
-        }
-        if let Some(eml) = stored_level {
-            return Ok(Some(ResolvedEml {
-                eml: eml.to_string(),
-                snapshot: None,
-            }));
-        }
-        return Ok(None);
+        return Ok(select_campaign_level_eml(stored_level, snapshot));
     }
     let snapshot = find_snapshot(conn, campaign.id, &filter)
         .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))?;
@@ -154,10 +157,13 @@ pub async fn get_campaign_eml(
         HeaderName::from_static("x-content-type-options"),
         HeaderValue::from_static("nosniff"),
     );
-    if let Some(snapshot) = resolved.snapshot.as_ref() {
-        if let Ok(value) = HeaderValue::from_str(&snapshot.eml_sha256) {
-            headers_mut.insert(HeaderName::from_static("x-campaign-eml-sha256"), value);
-        }
+    let eml_sha256 = resolved
+        .snapshot
+        .as_ref()
+        .map(|snapshot| snapshot.eml_sha256.clone())
+        .unwrap_or_else(|| hex::encode(sha2::Sha256::digest(resolved.eml.as_bytes())));
+    if let Ok(value) = HeaderValue::from_str(&eml_sha256) {
+        headers_mut.insert(HeaderName::from_static("x-campaign-eml-sha256"), value);
     }
     Ok(response)
 }
@@ -223,4 +229,50 @@ pub async fn render_campaign_eml(
         "text": rendered.text,
         "download_url": format!("/api/xrm/campaigns/{id}/eml"),
     })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::select_campaign_level_eml;
+    use crate::campaign_eml::fixture::sample_snapshot;
+    use uuid::Uuid;
+
+    #[test]
+    fn campaign_level_fallback_prefers_exact_latest_snapshot_bytes() {
+        let snapshot = sample_snapshot(
+            Uuid::from_u128(0x4659_1001),
+            None,
+            None,
+            None,
+            None,
+            Uuid::from_u128(0x4659_1002),
+            Some(Uuid::from_u128(0x4659_1003)),
+            "ada@example.test",
+            "Ada",
+            0,
+        );
+        let trimmed = snapshot.eml.trim().to_string();
+        let resolved = match select_campaign_level_eml(Some(&trimmed), Some(snapshot.clone())) {
+            Some(value) => value,
+            None => {
+                assert!(false, "snapshot selection returned nothing");
+                return;
+            }
+        };
+        assert_eq!(resolved.eml, snapshot.eml);
+        assert_eq!(resolved.eml.len(), snapshot.eml_size_bytes);
+        assert_eq!(
+            resolved.snapshot.map(|item| item.eml_sha256),
+            Some(snapshot.eml_sha256.clone())
+        );
+        let fallback = match select_campaign_level_eml(Some(&snapshot.eml), None) {
+            Some(value) => value,
+            None => {
+                assert!(false, "stored fallback returned nothing");
+                return;
+            }
+        };
+        assert_eq!(fallback.eml, snapshot.eml);
+        assert!(fallback.snapshot.is_none());
+    }
 }

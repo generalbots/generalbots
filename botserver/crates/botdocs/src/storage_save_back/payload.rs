@@ -259,7 +259,17 @@ pub async fn save_with_write_back(
     let policy = TenantSaveBackPolicy::new(state.pool.as_ref(), &state.bucket_name, user_id);
 
     let mut unwritten: Option<SaveBackError> = None;
-    let plan = match save_back.plan(&policy, &request).await {
+    if request.requested.is_some() {
+        state.forget_save_binding_absent(user_id, doc_id).await;
+    }
+    let known_unbound = request.requested.is_none()
+        && state.save_binding_absent(user_id, doc_id).await;
+    let plan_result = if known_unbound {
+        Ok(None)
+    } else {
+        save_back.plan(&policy, &request).await
+    };
+    let plan = match plan_result {
         Ok(plan) => plan,
         // #3264 — a format Docs cannot write back, a package it cannot patch
         // without losing formatting, or a failed explicit rebuild is reported,
@@ -274,6 +284,9 @@ pub async fn save_with_write_back(
             return Err(error.into_response());
         }
     };
+    if plan.is_none() && request.requested.is_none() && unwritten.is_none() {
+        state.mark_save_binding_absent(user_id, doc_id).await;
+    }
 
     // A bound Drive regeneration is written to its own sibling copy by the
     // save-back plan (#4255); the Docs sibling package stays untouched. Only

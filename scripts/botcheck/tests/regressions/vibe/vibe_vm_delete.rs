@@ -209,14 +209,11 @@ fn provider_failure_and_unavailability_keep_durable_ownership_for_retry() {
     );
     contains(
         &perform,
-        "provider instance belongs to another owner",
-        "provider ownership marker prevents deleting an unrelated reused container",
+        "verify_cleanup_owner(marker, &target.vm_id.to_string())",
+        "every present provider instance requires positive ownership proof",
     );
-    contains(
-        &perform,
-        "provider instance has no ownership proof",
-        "retry without a registry row requires provider ownership proof",
-    );
+    assert_eq!(perform.matches("verify_owner(marker.as_deref())?").count(), 2,
+        "ownership is rechecked after a slow stop");
     contains(
         &perform,
         "container name belongs to another VM record",
@@ -379,8 +376,11 @@ fn confirmed_cleanup_projects_deleted_placement_for_single_bulk_and_retry() {
     );
     contains(
         &deletion,
-        "self.finish_cleanup(vm_id)?",
+        "match self.finish_cleanup(vm_id)",
         "single-VM cleanup finalizes through the shared confirmed path",
     );
+    contains(&deletion, "match self.finish_cleanup(vm.id)", "bulk cleanup confirms each VM");
+    contains(&deletion, "if let Err(error) = self.finish_cleanup(target.vm_id)", "retry handles finalization failure");
+    contains(&deletion, "VmCleanupPhase::Record, &error", "persist failures remain pending");
 }
 

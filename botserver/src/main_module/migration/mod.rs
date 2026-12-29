@@ -91,6 +91,8 @@ pub use bundle::{
     BUNDLE_VERSION,
 };
 pub use contract::inventory;
+#[cfg(feature = "docs")]
+pub use documents::reindex_persisted_kb_documents;
 pub use handlers::{router, ImportUploadRequest};
 pub use engine::{
     Checkpoint, Conflict, IdentityMapping, Job, JobCounters, JobState, MigrationItem,

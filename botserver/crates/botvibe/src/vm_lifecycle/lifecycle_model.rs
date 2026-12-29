@@ -206,3 +206,24 @@ pub fn cleanup_container_owner_conflict(
 ) -> bool {
     owner_vm_id != target_vm_id || owner_project_id != target_project_id
 }
+
+/// A display name can be recycled even while an old registry row survives.
+pub fn verify_cleanup_owner(marker: Option<&str>, expected: &str) -> Result<(), &'static str> {
+    match marker {
+        Some(value) if value == expected => Ok(()),
+        Some(_) => Err("provider instance belongs to another owner"),
+        None => Err("provider instance has no ownership proof"),
+    }
+}
+
+#[cfg(test)]
+mod cleanup_owner_tests {
+    use super::verify_cleanup_owner;
+
+    #[test]
+    fn only_matching_provider_identity_authorizes_cleanup() {
+        assert!(verify_cleanup_owner(Some("original"), "original").is_ok());
+        assert!(verify_cleanup_owner(Some("replacement"), "original").is_err());
+        assert!(verify_cleanup_owner(None, "original").is_err());
+    }
+}

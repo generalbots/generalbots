@@ -133,8 +133,9 @@ fn document_ingestion() -> Value {
             "POST /api/migration/documents/{import_id}/apply    idempotent version-aware apply",
             "POST /api/migration/documents/{import_id}/resume   resume pending items after interruption",
             "GET  /api/migration/documents/{import_id}/report   verification JSON with citations and redaction audit",
+            "POST /api/migration/documents/kb/cleanup            admin cleanup: delete imported kb_documents rows matching prefix/document_ids/import_id, evict the KB index and drop manifest entries",
         ],
-        "kb_search": "GET /api/docs/kb/search?q=... returns cited hits or not_found",
+        "kb_search": "GET /api/docs/kb/search?q=... returns cited hits or not_found (rebuilt from persisted kb_documents on boot)",
         "research": "GET /api/research?q=... returns cited answer or not_found",
     })
 }

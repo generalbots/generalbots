@@ -173,20 +173,21 @@ fn normalized_rows(item: &DocumentPlanItem) -> Vec<Value> {
 pub(super) async fn index_kb(
     state: &Arc<AppState>,
     scope: &TenantScope,
+    import_id: &str,
     item: &DocumentPlanItem,
     version: &str,
 ) {
     if !matches!(item.destination, Destination::Docs | Destination::Kb) {
         return;
     }
-    record_kb_document(state, scope, item, version);
+    let chunks = kb_chunks(item);
+    record_kb_document(state, scope, import_id, item, version, &chunks);
     if let Some(stored) = state
         .extensions
         .get::<Arc<botdocs::state::DocState>>()
         .await
     {
         let docs_state: Arc<botdocs::state::DocState> = (*stored).clone();
-        let chunks = kb_chunks(item);
         if !chunks.is_empty() {
             docs_state.project_cited_chunks(
                 &item.document_id,
@@ -265,8 +266,10 @@ fn split_text(text: &str, limit: usize) -> Vec<String> {
 fn record_kb_document(
     state: &Arc<AppState>,
     scope: &TenantScope,
+    import_id: &str,
     item: &DocumentPlanItem,
     version: &str,
+    chunks: &[(botcore::kb::structured::SourceRef, Vec<String>, String)],
 ) {
     let Ok(mut conn) = state.conn.get() else {
         log::warn!("document KB record skipped: database pool unavailable");
@@ -283,7 +286,19 @@ fn record_kb_document(
         Some(entry) => format!("{} · v{version}", entry.citation),
         None => format!("{} · v{version}", item.metadata.source_path),
     };
+    let stored_chunks: Vec<Value> = chunks
+        .iter()
+        .map(|(source, heading_path, content)| {
+            json!({
+                "source": source,
+                "heading_path": heading_path,
+                "content": content,
+            })
+        })
+        .collect();
     let metadata = json!({
+        "document_id": &item.document_id,
+        "import_id": import_id,
         "title": &item.metadata.title,
         "author": &item.metadata.author,
         "source_path": &item.metadata.source_path,
@@ -297,6 +312,7 @@ fn record_kb_document(
         "excerpt": excerpt,
         "answer": answer,
         "qa": &item.qa,
+        "chunks": stored_chunks,
     });
     let result = diesel::sql_query(
         "INSERT INTO kb_documents \

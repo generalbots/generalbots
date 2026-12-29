@@ -14,6 +14,8 @@ pub mod fixture;
 pub mod mime;
 mod mime_parse;
 pub mod outbound;
+mod purge;
+pub mod recipient_link;
 pub mod snapshot;
 pub mod store;
 
@@ -31,6 +33,7 @@ pub use snapshot::{
     SnapshotInput, SnapshotSummary,
 };
 pub use store::{
-    find_snapshot, load_campaign_snapshots, purge_campaign_archive, purge_contact_archive,
-    record_attempt_snapshot, save_snapshot, snapshot_from_responses,
+    contact_archive_legal_hold, find_snapshot, load_campaign_snapshots, purge_campaign_archive,
+    purge_contact_archive, purge_expired_snapshots, record_attempt_snapshot, save_snapshot,
+    snapshot_from_responses,
 };

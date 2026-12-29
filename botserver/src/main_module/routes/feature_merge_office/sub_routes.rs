@@ -194,6 +194,7 @@ pub(super) async fn merge_office_sub_routes(
         let legacy_adopter: Option<String> = None;
 
         let legacy_state = docs_state.clone();
+        let boot_state = app_state.clone();
         tokio::spawn(async move {
             match legacy_adopter {
                 Some(owner) => {
@@ -209,6 +210,20 @@ pub(super) async fn merge_office_sub_routes(
             let reindexed = legacy_state.reindex_persisted_documents().await;
             if reindexed > 0 {
                 log::info!("botdocs: reindexed {reindexed} persisted documents into KB");
+            }
+            // #4543 — legacy document ingestion persists `kb_documents` rows
+            // and projects cited chunks into the same process-local index.
+            // Replay those rows too so imported docs stay searchable after a
+            // restart/redeploy without re-importing them.
+            let kb_reindexed = crate::main_module::migration::reindex_persisted_kb_documents(
+                &boot_state,
+                &legacy_state,
+            )
+            .await;
+            if kb_reindexed > 0 {
+                log::info!(
+                    "botdocs: reindexed {kb_reindexed} persisted legacy-import KB documents"
+                );
             }
         });
 

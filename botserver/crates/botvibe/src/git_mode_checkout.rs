@@ -149,6 +149,26 @@ pub(super) fn resume_partial_clone(
     options: CheckoutOptions,
 ) -> Result<(), String> {
     let started = Instant::now();
+    // An early interruption can leave remote.origin.url but no fetch
+    // refspec. Restore tracking before fetching, otherwise only FETCH_HEAD
+    // is written and origin/<default> cannot be checked out on retry.
+    if options.clone_depth.is_none() {
+        let mut args = vec![
+            "remote".into(),
+            "set-branches".into(),
+            "origin".into(),
+            "*".into(),
+        ];
+        // Git exits 1 when there was no previous mapping to replace.
+        let mut tracking = run("git", &args, tmp, 15).map_err(|e| e.to_string())?;
+        if tracking.exit_code == Some(1) {
+            args.insert(2, "--add".into());
+            tracking = run("git", &args, tmp, 15).map_err(|e| e.to_string())?;
+        }
+        if tracking.exit_code != Some(0) {
+            return Err(format!("resume tracking: {}", redact_url_userinfo(tracking.stderr.trim())));
+        }
+    }
     let mut fetch = vec![
         "-C".to_string(),
         tmp.to_string_lossy().to_string(),
@@ -336,3 +356,7 @@ pub(super) fn import_push_exit_error(
         checkout.files
     )
 }
+
+#[cfg(all(test, unix))]
+#[path = "git_mode_checkout_tests.rs"]
+mod tests;

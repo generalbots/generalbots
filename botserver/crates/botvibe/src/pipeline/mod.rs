@@ -12,6 +12,8 @@ mod nodes;
 #[cfg(test)]
 mod no_tests_fixture;
 #[cfg(test)]
+mod no_tests_persistence_tests;
+#[cfg(test)]
 mod no_tests_tests;
 mod runner;
 #[cfg(test)]

@@ -239,4 +239,59 @@ function indexOfOrFail(source, needle, label) {
   );
 }
 
+// 5. A cold/slow worker on the first edit must keep the compact payload, and
+//    the worker/WASM is warmed when the virtualized document attaches.
+{
+  const conflict = read("botui/ui/suite/docs/modules/02a_save_conflict.js");
+  assert.equal(
+    conflict.includes("finish(null)"),
+    false,
+    "a slow worker must not downgrade the first compact edit to whole content",
+  );
+  assert.match(conflict, /finish\(\{\s*outcome:\s*local\s*\}\)/,
+    "timeout uses the locally validated block-delta plan");
+  const client = read("botui/ui/suite/docs/docs-block-delta-client.js");
+  assert.match(client, /function warm\(client\)/);
+  assert.match(client, /gb-docs-block-delta-init/);
+  assert.match(client, /var client = enhance\(createClient\(config\)\);\s*warm\(client\);/);
+  const integration = read("botui/ui/suite/docs/modules/96_virtual_integration.js");
+  assert.match(integration, /docsBlockDeltaClient\(\)/,
+    "virtualized afterLoad prewarms the block-delta worker");
+}
+
+// 6. Server block-patch saves skip repeat Drive sidecar reads: the DOCX
+//    fingerprint is cached in-process and unbound docs skip the binding read.
+{
+  const scope = read(`${BOTDOCS}/storage_cache_scope.rs`);
+  for (const needle of [
+    "fn content_hashes()",
+    "cache_content_hash",
+    "cached_content_hash",
+    "fn forget_document(doc_id: &str)",
+  ]) {
+    assert.ok(scope.includes(needle), `source fingerprint cache missing: ${needle}`);
+  }
+  const source = read(`${BOTDOCS}/storage_docx_source.rs`);
+  const cachedCheck = indexOfOrFail(
+    source,
+    "if let Some(cached) = cached_content_hash(user_identifier, doc_id)",
+    "cached DOCX fingerprint check",
+  );
+  const driveRead = indexOfOrFail(
+    source,
+    "let Ok(bytes) = store.read(&path).await else",
+    "cold DOCX fingerprint read",
+  );
+  assert.ok(cachedCheck < driveRead,
+    "the in-process fingerprint must answer before the Drive fingerprint GET");
+  const binding = read(`${BOTDOCS}/state_save_binding.rs`);
+  assert.match(binding, /fn save_binding_absent/);
+  assert.match(binding, /fn mark_save_binding_absent/);
+  const payload = read(`${BOTDOCS}/storage_save_back/payload.rs`);
+  assert.match(payload, /state\.save_binding_absent\(user_id, doc_id\)\.await/);
+  assert.match(payload, /mark_save_binding_absent\(user_id, doc_id\)\.await/);
+  const state = read(`${BOTDOCS}/state.rs`);
+  assert.match(state, /save_binding_absent:\s*tokio::sync::Mutex/);
+}
+
 console.log("issue_4833_docs_save_latency_offline: OK");

@@ -1,0 +1,72 @@
+"use strict";
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const create = require("../js/cloud-bot-create.js");
+
+function fixture() {
+  const handlers = new Map();
+  const attributes = new Map();
+  const requests = [];
+  let focus = "";
+  const sheet = {
+    innerHTML: "", open: false,
+    setAttribute(k,v) { attributes.set(k,v); },
+    getAttribute(k) { return attributes.get(k); },
+    removeAttribute(k) { attributes.delete(k); },
+    contains(el) { return el === this; },
+    showModal() { this.open = true; },
+    close() { this.open = false; },
+    querySelector(selector) {
+      if (selector === "[data-bot-create-name]") return { focus() { focus = "name"; } };
+      return null;
+    }
+  };
+  const doc = {
+    activeElement: { focus() { focus = "tile"; } },
+    getElementById: id => id === "bot-sheet" ? sheet : null,
+    addEventListener: (name,fn) => handlers.set(name,fn),
+    removeEventListener: name => handlers.delete(name)
+  };
+  const root = {
+    document: doc, location: new URL("https://example.invalid/dashboard"),
+    getToken: () => "test-session",
+    htmx: { ajax(...args) { requests.push(args); return Promise.resolve(); } }
+  };
+  const app = create.init(root);
+  return { handlers, requests, root, sheet, app, focus: () => focus };
+}
+
+test("Home opens one sheet, focuses the name and restores the tile on Escape", () => {
+  const f = fixture();
+  let prevented = 0;
+  for (let i=0; i<2; i++) f.handlers.get("gb:cloud-new-bot")({preventDefault() { prevented++; }});
+  assert.equal(prevented,2);
+  assert.equal(f.requests.length,1);
+  assert.deepEqual(f.requests[0],["GET","/cloud/partials/bots/new",{target:f.sheet,swap:"innerHTML"}]);
+  f.sheet.innerHTML = "form";
+  f.handlers.get("htmx:afterSwap")({detail:{target:f.sheet}});
+  assert.equal(f.sheet.open,true);
+  assert.equal(f.focus(),"name");
+  f.handlers.get("keydown")({key:"Escape"});
+  assert.equal(f.sheet.open,false);
+  assert.equal(f.focus(),"tile");
+  f.app.destroy();
+  assert.equal(f.handlers.size,0);
+});
+
+test("missing HTMX leaves normal navigation available", () => {
+  const f = fixture();
+  f.root.htmx = null;
+  f.handlers.get("gb:cloud-new-bot")({preventDefault:assert.fail});
+});
+
+test("session and CSRF headers are scoped to local bot fragments", () => {
+  const f = fixture();
+  f.root.document.cookie = "csrf_token=fixture";
+  for (const path of ["/cloud/partials/bots/new", "/elsewhere", "https://other.invalid/cloud/partials/bots/new"]) {
+    const headers = {};
+    f.handlers.get("htmx:configRequest")({detail:{target:f.sheet,path,headers}});
+    assert.deepEqual(headers,path.startsWith("/cloud/") ?
+      {Authorization:"Bearer test-session","X-CSRF-Token":"fixture"} : {});
+  }
+});

@@ -28,8 +28,13 @@ export CARGO_HOME="${CARGO_HOME:-$prefix/cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$pr
 export PATH="$CARGO_HOME/bin:$prefix/bin:$PATH"
 export LIBRARY_PATH="$prefix/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
 export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-browser="$(command -v obscura || true)"
-[[ -n "$browser" ]] || { echo "Obscura is required" >&2; exit 2; }
+driver="${GB_UAT_BROWSER:-chromium}"
+case "$driver" in
+  chromium|obscura) ;;
+  *) echo "GB_UAT_BROWSER must be chromium or obscura" >&2; exit 2 ;;
+esac
+browser="$(command -v "$driver" || true)"
+[[ -n "$browser" ]] || { echo "$driver is required" >&2; exit 2; }
 python3 -c 'from websockets.sync.client import connect' || {
   echo 'Install the Python websockets package (>=15) for local CDP.' >&2
   exit 2
@@ -52,15 +57,26 @@ trap 'exit 130' INT TERM
 for name in alice bob; do
   profile="$run/$name"
   mkdir "$profile"
-  "$browser" serve --host 127.0.0.1 --port 0 --allow-private-network \
-    --storage-dir="$profile" --ready-file="$profile/ready.json" \
-    9<&- >"$run/$name.log" 2>&1 &
-  pids+=("$!")
-  for attempt in $(seq 1 30); do
-    [[ -s "$profile/ready.json" ]] && break
-    sleep 0.2
-  done
-  python3 - "$profile/ready.json" "$profile/DevToolsActivePort" <<'PY'
+  if [[ $driver == chromium ]]; then
+    "$browser" --headless=new --no-sandbox --single-process --no-zygote --in-process-gpu \
+      --disable-gpu-compositing --renderer-process-limit=1 --disable-site-isolation-trials \
+      --disable-extensions --disable-sync --disable-background-networking \
+      --disable-component-update --disable-default-apps --disable-translate \
+      --disk-cache-size=52428800 --media-cache-size=52428800 \
+      --js-flags=--max-old-space-size=256 --disable-dev-shm-usage --mute-audio \
+      --user-data-dir="$profile" --remote-debugging-address=127.0.0.1 --remote-debugging-port=0 \
+      about:blank 9<&- >"$run/$name.log" 2>&1 &
+    pids+=("$!")
+  else
+    "$browser" serve --host 127.0.0.1 --port 0 --allow-private-network \
+      --storage-dir="$profile" --ready-file="$profile/ready.json" \
+      9<&- >"$run/$name.log" 2>&1 &
+    pids+=("$!")
+    for attempt in $(seq 1 30); do
+      [[ -s "$profile/ready.json" ]] && break
+      sleep 0.2
+    done
+    python3 - "$profile/ready.json" "$profile/DevToolsActivePort" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -68,6 +84,7 @@ from pathlib import Path
 ready = json.loads(Path(sys.argv[1]).read_text())
 Path(sys.argv[2]).write_text(f"{ready['port']}\n")
 PY
+  fi
   python3 scripts/uat_browser_step.py "$profile" open
   python3 scripts/uat_browser_step.py "$profile" login
 done

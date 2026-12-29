@@ -41,6 +41,9 @@ check(
   "#4471 derives cancellation scope safely before hydration",
 );
 
+check(WIRE.includes("project_id: projectId || null"),
+  "#4471 sends the selected project with cancellation before hydration");
+
 // A transport response is accepted only when the API explicitly confirms it;
 // success=false, HTTP errors and malformed responses use the error path.
 check(

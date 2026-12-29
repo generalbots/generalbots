@@ -26,6 +26,8 @@ pub struct CapabilitiesResponse {
 
 #[derive(Debug, Deserialize)]
 pub struct CancelRunRequest {
+    /// Optional selection guard in addition to authenticated run ownership.
+    pub project_id: Option<String>,
     pub reason: Option<String>,
 }
 

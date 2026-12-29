@@ -221,6 +221,16 @@ function runClientChecks() {
   assert.equal(workerless.source, "fallback");
   assert.equal(workerless.saved, false);
 
+  // Warm-up starts the worker/WASM before the first edit without sending a save.
+  const warmFake = fakeWorker();
+  const warmClient = clientApi.createClient({ worker: warmFake, revision: 2 });
+  assert.equal(warmClient.warm(), true);
+  assert.equal(warmFake.messages.length, 1);
+  assert.equal(warmFake.messages[0].type, "gb-docs-block-delta-init");
+  assert.equal(warmFake.messages[0].saved, false);
+  assert.equal(warmClient.warm(), true);
+  assert.equal(warmFake.messages.length, 1, "warm-up is sent once");
+
   const queued = clientApi.createClient({ disabled: true });
   queued.enqueueEdit(edit("block-5000", 1, "m1"));
   queued.enqueueEdit(edit("block-5000", 2, "m2"));

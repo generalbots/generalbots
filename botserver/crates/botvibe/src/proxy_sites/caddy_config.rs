@@ -200,83 +200,43 @@ pub(crate) fn backup_proxy_config() -> Result<(), String> {
 /// slug-vs-host comparison never matched and left duplicate blocks (Caddy
 /// "ambiguous site definition").
 pub(crate) fn drop_site_block(existing_section: &str, site_host: &str) -> String {
-    let mut kept = String::new();
-    let mut current: Option<(String, String)> = None; // (host, accumulated block)
-    for line in existing_section.lines() {
-        let trimmed = line.trim();
-        let is_header = trimmed.ends_with('{') && !trimmed.starts_with('#');
-        if is_header {
-            if let Some((_prev_host, acc)) = current.take() {
-                kept.push_str(&acc);
-                kept.push('\n');
-            }
-            current = Some((
-                trimmed.trim_end_matches('{').trim().to_string(),
-                line.to_string(),
-            ));
-        } else if let Some((_open_host, acc)) = current.as_mut() {
-            acc.push('\n');
-            acc.push_str(line);
-            if trimmed == "}" {
-                if let Some((kept_host, acc)) = current.take() {
-                    if kept_host != site_host {
-                        kept.push_str(&acc);
-                        kept.push('\n');
-                    }
-                }
-            }
-        } else if !trimmed.is_empty() {
-            kept.push_str(line);
-            kept.push('\n');
-        }
-    }
-    if let Some((kept_host, acc)) = current {
-        if kept_host != site_host {
-            kept.push_str(&acc);
-            kept.push('\n');
-        }
-    }
-    kept
+    filter_site_blocks(existing_section, |host| host != site_host)
 }
 
-/// Drop blocks whose host does not belong to the CURRENT platform domain.
-/// A domain change (or an earlier run under a different `GB_PLATFORM_DOMAIN`)
-/// leaves stale blocks behind; they would accumulate forever and serve dead
-/// hostnames. The managed section only ever contains
-/// `{slug}.{published_domain()}` blocks, so anything else is garbage.
+/// Remove stale site blocks after a platform domain change.
 pub(crate) fn drop_foreign_domain_blocks(section: &str) -> String {
     let suffix = format!(".{}", crate::publish::published_domain());
+    filter_site_blocks(section, |host| host.ends_with(&suffix))
+}
+
+/// The managed renderer emits block delimiters on line boundaries. A nested
+/// handle_errors block belongs to the current site. Placeholders such as
+/// {path} and {re.gb_redir_0.1} are not block delimiters.
+fn filter_site_blocks(section: &str, keep_host: impl Fn(&str) -> bool) -> String {
     let mut kept = String::new();
-    let mut current: Option<(String, String)> = None; // (host, accumulated block)
-    let flush = |current: &mut Option<(String, String)>, kept: &mut String| {
-        if let Some((host, acc)) = current.take() {
-            if host.ends_with(&suffix) {
-                kept.push_str(&acc);
-                kept.push('\n');
-            }
-        }
-    };
+    let mut depth = 0usize;
+    let mut keep = true;
     for line in section.lines() {
         let trimmed = line.trim();
-        let is_header = trimmed.ends_with('{') && !trimmed.starts_with('#');
-        if is_header {
-            flush(&mut current, &mut kept);
-            current = Some((
-                trimmed.trim_end_matches('{').trim().to_string(),
-                line.to_string(),
-            ));
-        } else if let Some((_open_host, acc)) = current.as_mut() {
-            acc.push('\n');
-            acc.push_str(line);
-            if trimmed == "}" {
-                flush(&mut current, &mut kept);
+        if !trimmed.starts_with('#') {
+            if let Some(header) = trimmed.strip_suffix('{') {
+                if depth == 0 {
+                    keep = keep_host(header.trim());
+                }
+                depth += 1;
             }
-        } else if !trimmed.is_empty() {
+        }
+        if keep {
             kept.push_str(line);
             kept.push('\n');
         }
+        if trimmed == "}" && depth > 0 {
+            depth -= 1;
+            if depth == 0 {
+                keep = true;
+            }
+        }
     }
-    flush(&mut current, &mut kept);
     kept
 }
 
