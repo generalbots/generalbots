@@ -139,6 +139,7 @@
   function runSectionLoader(section) {
     var byName = {
       network: "loadNetworkSettings",
+      "ai-accounts": "loadAiAccounts",
       "shared-links": "loadSharedLinks"
     };
     var loader = byName[section];

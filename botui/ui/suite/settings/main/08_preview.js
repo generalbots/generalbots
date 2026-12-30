@@ -14,6 +14,8 @@ window.showSection = function (sectionId, navElement) {
   if (section) section.classList.add("active");
   if (navElement) navElement.classList.add("active");
   history.replaceState(null, "", "#" + sectionId);
+  // replaceState does not emit hashchange, and compact navigation may bypass anchor clicks.
+  if (sectionId === "ai-accounts" && section) window.loadAiAccounts?.();
 };
 if (typeof showToast === "function") window.showToast = showToast;
 window.previewAvatar = function (input) {

@@ -3,7 +3,8 @@
 (function (window) {
   "use strict";
   const S = window.__GBSettingsMain;
-  const byId = id => document.getElementById(id);
+  const byId = id => document.getElementById("window-settings")?.querySelector("#" + id)
+    || document.getElementById(id);
   const t = (key, fallback) => window.gbT?.(key, fallback) || fallback;
   const encode = encodeURIComponent;
   const editLabel = () => t("admin-action-edit", "Edit");
@@ -58,7 +59,7 @@
 
   function directory(kind, list, params, render, empty) {
     let page = 1, version = 0;
-    const pager = list.nextElementSibling;
+    const pager = list.nextElementSibling || add(list.parentElement, "div", null, "ad-pager");
     const count = add(pager, "span", "", "ad-count");
     count.setAttribute("role", "status");
     count.setAttribute("aria-live", "polite");
@@ -197,15 +198,16 @@
     const role = byId("ad-role");
     const status = byId("ad-status");
     users = directory("users", list,
-      () => ({ q: search.value.trim(), role: role.value, status: status.value }),
+      () => ({ q: search.value.trim(), role: role?.value || "", status: status?.value || "" }),
       renderUsers, t("admin-no-users", "No users found"));
     search.oninput = S.debounce(() => users.load(1), 220);
-    role.onchange = status.onchange = () => users.load(1);
+    for (const select of [role, status]) if (select) select.onchange = () => users.load(1);
     bindCreate("users", () => {
-      role.value = status.value = search.value = "";
+      for (const field of [role, status, search]) if (field) field.value = "";
       users.load(1);
     });
     const chat = byId("ad-chat");
+    if (!chat) return;
     chat.hidden = !window.GBEntityChat?.open;
     chat.onclick = () => window.GBEntityChat.open({ type: "app", id: "admin", name: t("nav-admin", "Admin") });
   }

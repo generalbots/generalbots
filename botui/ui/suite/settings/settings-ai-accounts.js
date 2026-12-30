@@ -402,22 +402,13 @@
     if (window.location.hash === "#ai-accounts") load();
   }
 
-  function init() {
-    openFromHash();
-    document.querySelectorAll('a[href="#ai-accounts"]').forEach(function (link) {
-      link.addEventListener("click", function () { setTimeout(load, 0); });
-    });
-  }
-
+  // The shared section controller handles both links and the compact picker.
+  // A direct link can arrive before this deferred script is loaded.
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
+    document.addEventListener("DOMContentLoaded", openFromHash);
   } else {
-    init();
+    openFromHash();
   }
-  document.addEventListener("click", function (event) {
-    var link = event.target && event.target.closest ? event.target.closest('a[href="#ai-accounts"]') : null;
-    if (link) setTimeout(load, 0);
-  });
   window.addEventListener("hashchange", openFromHash);
   window.loadAiAccounts = load;
 })();
