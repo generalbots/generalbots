@@ -12,6 +12,10 @@
     gap: 0.5rem;
 }
 
+.project-timeclock-panel > .project-tracking-status {
+    flex: none;
+}
+
 .project-timeclock-head h4,
 .project-timeclock-conflicts h4,
 .project-timeclock-unassigned h4,
