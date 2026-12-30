@@ -94,3 +94,4 @@ minutes-transcript-word-count = { $count } mots
 minutes-transcripts-empty = Aucune transcription disponible.
 minutes-transcripts-search-placeholder = Rechercher dans les transcriptions…
 minutes-upcoming-empty-desc = Utilisez le bouton ci-dessus pour en créer une.
+minutes-status-signed = Signé

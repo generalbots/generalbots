@@ -94,3 +94,4 @@ minutes-transcript-word-count = { $count } words
 minutes-transcripts-empty = No transcripts available.
 minutes-transcripts-search-placeholder = Search transcripts…
 minutes-upcoming-empty-desc = Use the button above to create one.
+minutes-status-signed = Signed

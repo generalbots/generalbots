@@ -94,3 +94,4 @@ minutes-transcript-word-count = { $count } 个词
 minutes-transcripts-empty = 暂无转写内容。
 minutes-transcripts-search-placeholder = 搜索转写内容…
 minutes-upcoming-empty-desc = 请使用上方按钮创建会议。
+minutes-status-signed = 已签署

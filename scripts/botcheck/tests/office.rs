@@ -47,6 +47,8 @@ mod docx_fields_bookmarks_notes;
 mod docx_formatting_spaces;
 #[path = "regressions/office/docx_review_markup.rs"]
 mod docx_review_markup;
+#[path = "regressions/office/fragment_i18n_lint.rs"]
+mod fragment_i18n_lint;
 #[path = "regressions/office/docx_sections.rs"]
 mod docx_sections;
 #[path = "regressions/office/office_combined_corpus_controls.rs"]

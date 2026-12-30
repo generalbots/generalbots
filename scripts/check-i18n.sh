@@ -2,7 +2,8 @@
 # Single entry point for the locale-catalogue gate (#2088, #2542).
 #
 # Runs both checks that protect the UI from rendering a raw key:
-#   1. content-tools -- i18n_lint --check   catalog hygiene + keys the UI asks for
+#   1. content-tools -- i18n_lint --check   catalog hygiene + keys the UI asks
+#      for in botui/ui HTML/JS and server-rendered Rust ui_fragments
 #   2. content-tools -- i18n_pseudo --check the pseudo-locale generator stays valid
 #
 # Usage:

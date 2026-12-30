@@ -94,3 +94,4 @@ minutes-transcript-word-count = { $count } 語
 minutes-transcripts-empty = 利用できる文字起こしはありません。
 minutes-transcripts-search-placeholder = 文字起こしを検索…
 minutes-upcoming-empty-desc = 上のボタンから作成できます。
+minutes-status-signed = 署名済み

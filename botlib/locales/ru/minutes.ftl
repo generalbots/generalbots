@@ -94,3 +94,4 @@ minutes-transcript-word-count = { $count } слов
 minutes-transcripts-empty = Расшифровки недоступны.
 minutes-transcripts-search-placeholder = Поиск расшифровок…
 minutes-upcoming-empty-desc = Нажмите кнопку выше, чтобы создать встречу.
+minutes-status-signed = Подписано

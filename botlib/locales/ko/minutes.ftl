@@ -94,3 +94,4 @@ minutes-transcript-word-count = { $count }단어
 minutes-transcripts-empty = 사용 가능한 녹취록이 없습니다.
 minutes-transcripts-search-placeholder = 녹취록 검색…
 minutes-upcoming-empty-desc = 위 버튼으로 새 회의를 만드세요.
+minutes-status-signed = 서명됨
