@@ -70,3 +70,16 @@ test("session and CSRF headers are scoped to local bot fragments", () => {
       {Authorization:"Bearer test-session","X-CSRF-Token":"fixture"} : {});
   }
 });
+
+test("402 bot quota fragment is swapped into the create sheet", () => {
+  const f = fixture();
+  const detail = {
+    target: f.sheet,
+    xhr: { status: 402, responseText: '<div class="bot-create-error">Bot limit reached</div>' },
+    shouldSwap: false,
+    isError: true
+  };
+  f.handlers.get("htmx:beforeSwap")({ detail });
+  assert.equal(detail.shouldSwap, true);
+  assert.equal(detail.isError, false);
+});
