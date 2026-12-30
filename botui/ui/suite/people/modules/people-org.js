@@ -67,7 +67,7 @@
             "</div>" +
             '<section class="org-section" aria-labelledby="org-teams-title">' +
               '<h2 id="org-teams-title">' + escapeHtml(t("people-org-teams-title", "Teams")) + "</h2>" +
-              '<div class="groups-grid" id="groups-list" role="region" aria-label="' + escapeHtml(t("people-org-teams-title", "Teams")) + '"></div>' +
+              '<div class="groups-grid" id="people-teams-list" role="region" aria-label="' + escapeHtml(t("people-org-teams-title", "Teams")) + '"></div>' +
             "</section>" +
             '<section class="org-section" aria-labelledby="org-departments-title">' +
               '<h2 id="org-departments-title">' + escapeHtml(t("people-org-departments-title", "Departments")) + "</h2>" +
@@ -113,7 +113,7 @@
     }
 
     function renderTeams() {
-        const host = document.getElementById("groups-list");
+        const host = document.getElementById("people-teams-list");
         if (!host) return;
         const data = orgState();
         if (!data.teams.length) {
@@ -240,7 +240,7 @@
     async function loadOrganization() {
         const revision = ++loadRevision;
         injectWorkspace();
-        const host = document.getElementById("groups-list");
+        const host = document.getElementById("people-teams-list");
         if (host && !orgState().loaded) {
             host.innerHTML = '<div class="empty-state" role="status" aria-live="polite"><p>' + escapeHtml(t("people-org-loading", "Loading organization…")) + "</p></div>";
         }

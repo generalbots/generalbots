@@ -16,7 +16,7 @@ function element() {
 }
 
 const nodes = Object.fromEntries([
-    "contacts-list", "directory-tree", "people-search", "groups-list",
+    "contacts-list", "directory-tree", "people-search", "people-teams-list",
     "departments-list", "skills-list", "org-chart-tree", "activity-tab", "activity-timeline",
 ].map(id => [id, element()]));
 const document = {
@@ -101,7 +101,7 @@ async function run() {
     assert.equal(spec.retry, scope.loadContacts);
     delete context.window.gbStates;
 
-    const teams = nodes["groups-list"];
+    const teams = nodes["people-teams-list"];
     let detail = { status: 403 };
     respond = url => {
         if (url.endsWith("/teams")) return { body: [{ id: "t", name: "Team A" }] };

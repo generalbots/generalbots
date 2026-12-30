@@ -120,4 +120,13 @@ h.test("form requests include CSRF and minimal-response headers", async () => {
   h.assert(options.body.toString() === "username=example", "URL-encoded form data is preserved");
 });
 
+h.test("Settings directory adds paging when the list ends the card", () => {
+  const runtime = createRuntime();
+  const list = new Element();
+  list.parentElement = new Element();
+  runtime.api.directory("groups", list, () => ({}), () => {}, "empty");
+  const pager = list.parentElement.children[0];
+  h.assert(pager.children.length === 4, "count, previous, next and refresh are available");
+});
+
 h.finish();
