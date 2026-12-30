@@ -37,13 +37,44 @@ const SUBJECT_KINDS: &[&str] = &[
     "document", "sheet", "project", "product", "branch", "supplier",
 ];
 
+fn visible_objective_title(
+    conn: &mut diesel::PgConnection,
+    org_id: Uuid,
+    branch_id: Uuid,
+    objective_id: Uuid,
+    caller_ids: &[Uuid],
+    is_admin: bool,
+) -> Result<String, GoalsError> {
+    // Offer only an objective the caller may read: a private goal of a
+    // colleague answers "not found", never "forbidden", so the picker
+    // cannot be used to probe which ids exist.
+    let objective = okr_objectives::table
+        .filter(okr_objectives::id.eq(objective_id))
+        .filter(okr_objectives::org_id.eq(org_id))
+        .filter(okr_objectives::branch_id.eq(branch_id))
+        .select((
+            okr_objectives::owner_id,
+            okr_objectives::visibility,
+            okr_objectives::title,
+        ))
+        .first::<(Uuid, String, String)>(conn)
+        .optional()?;
+    let Some((owner_id, visibility, objective_title)) = objective else {
+        return Err(GoalsError::NotFound("objective_not_found".to_string()));
+    };
+    if !goal_visible_to(owner_id, &visibility, caller_ids, is_admin) {
+        return Err(GoalsError::NotFound("objective_not_found".to_string()));
+    }
+    Ok(objective_title)
+}
+
 /// Read: goals on either side of an activity's explicit links.
 const LINKS_FOR_SUBJECT_SQL: &str = "SELECT target_id AS goal_id, \
-     target_title AS stored_title, created_at \
+     created_at \
      FROM entity_links \
      WHERE org_id = $1 AND source_kind = $2 AND source_id = $3 AND target_kind = 'goal' \
      UNION ALL \
-     SELECT source_id AS goal_id, source_title AS stored_title, created_at \
+     SELECT source_id AS goal_id, created_at \
      FROM entity_links \
      WHERE org_id = $1 AND target_kind = $2 AND target_id = $3 AND source_kind = 'goal'";
 
@@ -111,8 +142,6 @@ pub struct GoalLinkBody {
 struct ExplicitGoalRow {
     #[diesel(sql_type = Text)]
     goal_id: String,
-    #[diesel(sql_type = Text)]
-    stored_title: String,
     #[diesel(sql_type = Timestamptz)]
     created_at: chrono::DateTime<Utc>,
 }
@@ -222,10 +251,8 @@ fn load_goals(
         .into_iter()
         .filter_map(|row| {
             let id = row.goal_id.parse::<Uuid>().ok()?;
-            let title = titles
-                .get(&id)
-                .cloned()
-                .unwrap_or_else(|| row.stored_title.clone());
+            // A link can outlive the objective or a change to its visibility.
+            let title = titles.get(&id)?.clone();
             if title.trim().is_empty() {
                 return None;
             }
@@ -312,26 +339,14 @@ pub async fn create_goal_link(
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
-        // Offer only an objective the caller may read: a private goal of a
-        // colleague answers "not found", never "forbidden", so the picker
-        // cannot be used to probe which ids exist.
-        let objective = okr_objectives::table
-            .filter(okr_objectives::id.eq(objective_id))
-            .filter(okr_objectives::org_id.eq(org_id))
-            .filter(okr_objectives::branch_id.eq(branch_id))
-            .select((
-                okr_objectives::owner_id,
-                okr_objectives::visibility,
-                okr_objectives::title,
-            ))
-            .first::<(Uuid, String, String)>(&mut conn)
-            .optional()?;
-        let Some((owner_id, visibility, objective_title)) = objective else {
-            return Err(GoalsError::NotFound("objective_not_found".to_string()));
-        };
-        if !goal_visible_to(owner_id, &visibility, &caller_ids, is_admin) {
-            return Err(GoalsError::NotFound("objective_not_found".to_string()));
-        }
+        let objective_title = visible_objective_title(
+            &mut conn,
+            org_id,
+            branch_id,
+            objective_id,
+            &caller_ids,
+            is_admin,
+        )?;
         diesel::sql_query(LINK_UPSERT_SQL)
             .bind::<SqlUuid, _>(org_id)
             .bind::<Text, _>(subject.kind)
@@ -376,6 +391,14 @@ pub async fn delete_goal_link(
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
+        visible_objective_title(
+            &mut conn,
+            org_id,
+            branch_id,
+            objective_id,
+            &caller_ids,
+            is_admin,
+        )?;
         diesel::sql_query(LINK_DELETE_SQL)
             .bind::<SqlUuid, _>(org_id)
             .bind::<Text, _>(subject.kind)

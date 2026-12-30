@@ -7,6 +7,11 @@
 
 ---
 
+
+A linked private objective stays private. The link picker checks your access
+each time it loads and displays the current title. If you lose access or the
+objective is deleted, the picker hides the link and its saved title.
+
 ## Overview
 
 Goals is the OKR module in General Bots Suite. It stores objectives, key
