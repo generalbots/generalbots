@@ -11,3 +11,4 @@ monitoring-marker-status-ok = 정상
 monitoring-marker-status-at-risk = 위험
 monitoring-marker-status-breached = 위반
 monitoring-marker-status-info = 정보
+monitoring-tile-marker-fixture-note = 샘플 마커는 예시이며 실시간 측정값이 아닙니다.

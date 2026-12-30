@@ -46,6 +46,13 @@
             if (list.parentNode) list.parentNode.appendChild(note);
             return;
         }
+        if (markers.some(function (marker) { return marker.source === "monitoring fixture"; })) {
+            var fixtureNote = document.createElement("li");
+            fixtureNote.className = "telemetry-drilldown-fixture-note";
+            fixtureNote.textContent = t("monitoring-tile-marker-fixture-note",
+                "Sample markers are illustrative and are not live measurements.");
+            list.appendChild(fixtureNote);
+        }
         markers.forEach(function (marker) {
             var row = document.createElement("li");
             var timeNode = document.createElement("span");

@@ -57,6 +57,11 @@
     function textLabel(text) { if (text === "running") return t("monitoring-telemetry-running", "Running"); if (text === "stopped") return t("monitoring-telemetry-stopped", "Stopped"); return text; }
     function stageLabel(stage) { return t("monitoring-tile-stage-" + stage, stage); }
     function readingValue(reading) { if (reading.value !== null && reading.value !== undefined) return String(reading.value); return reading.text ? textLabel(reading.text) : "—"; }
+    function formatAverage(value) {
+        if (value === null || value === undefined || value === "") return "—";
+        var number = Number(value);
+        return Number.isFinite(number) ? number.toFixed(1) : "—";
+    }
     function tileIdOf(node) {
         var tile = node.getAttribute("data-telemetry-tile");
         if (tile) return tile;

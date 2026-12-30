@@ -11,3 +11,4 @@ monitoring-marker-status-ok = In linea
 monitoring-marker-status-at-risk = A rischio
 monitoring-marker-status-breached = Violato
 monitoring-marker-status-info = Info
+monitoring-tile-marker-fixture-note = I marcatori di esempio sono illustrativi e non rappresentano misurazioni in tempo reale.
