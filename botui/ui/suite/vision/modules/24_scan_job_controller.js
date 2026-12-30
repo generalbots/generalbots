@@ -107,7 +107,11 @@
       state.status = job.status;
       state.error = "";
       if (!model.isTerminal(job.status)) schedulePoll();
-      else stopPolling();
+      else {
+        stopPolling();
+        // A job can finish after the initial history request returned empty.
+        listJobs();
+      }
       emit();
       return job;
     }

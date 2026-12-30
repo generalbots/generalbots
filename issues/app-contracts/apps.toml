@@ -660,7 +660,12 @@ qa_decision = "mixed"
 qa_fixture = "pending"
 qa_issue = 4163
 qa_fixture_issue = 4163
-routes = ["/api/vision", "/api/vision/analyze", "/api/vision/barcode"]
+routes = [
+  "/api/vision", "/api/vision/analyze", "/api/vision/barcode",
+  "/api/vision/history", "/api/vision/history/:id",
+  "/api/vision/layout", "/api/vision/layout/parse",
+  "/api/vision/layout/jobs", "/api/vision/layout/jobs/:job_id",
+]
 
 [app.weather]
 qa_owner = "desktop"
