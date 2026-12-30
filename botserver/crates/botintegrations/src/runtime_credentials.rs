@@ -489,18 +489,20 @@ async fn upsert_connection(
                 },
             );
             if let Err(error) = status {
-                if let Err(cleanup) = crate::credential_store::delete_vault_item_record(
+                let removed = crate::credential_store::delete_vault_item_record(
                     &mut conn,
                     scope.org_id,
                     item_id,
-                ) {
-                    log::error!(
-                        "integration credentials: orphan metadata cleanup failed: {cleanup:?}"
-                    );
-                }
+                );
                 drop(conn);
-                if let Err(cleanup) = vault.delete_vault_item_secret(item_id).await {
-                    log::error!("integration credentials: orphan item cleanup failed: {cleanup:?}");
+                match removed {
+                    Ok(true) => {
+                        if let Err(cleanup) = vault.delete_vault_item_secret(item_id).await {
+                            log::error!("integration credentials: orphan item cleanup failed: {cleanup:?}");
+                        }
+                    }
+                    Ok(false) => {}
+                    Err(cleanup) => log::error!("Vault metadata cleanup failed: {cleanup:?}"),
                 }
                 return Err(error);
             }

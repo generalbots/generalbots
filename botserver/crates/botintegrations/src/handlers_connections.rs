@@ -196,19 +196,17 @@ pub async fn create(
         // Only the brand-new item created by this failed request is rolled
         // back; an existing Vault credential is never touched.
         if let Some(item_id) = created_item {
-            if let Ok(mut conn) = state.pool.get() {
-                if let Err(cleanup) = credential_store::delete_vault_item_record(
-                    &mut conn,
-                    scope.org_id,
-                    item_id,
-                ) {
-                    log::error!(
-                        "orphan Vault item metadata cleanup failed for {item_id}: {cleanup:?}"
-                    );
+            let removed = state.pool.get().map_err(IntegrationError::from).and_then(|mut conn| {
+                credential_store::delete_vault_item_record(&mut conn, scope.org_id, item_id)
+            });
+            match removed {
+                Ok(true) => {
+                    if let Err(cleanup) = state.vault.delete_vault_item_secret(item_id).await {
+                        log::error!("orphan Vault item secret cleanup failed for {item_id}: {cleanup:?}");
+                    }
                 }
-            }
-            if let Err(cleanup) = state.vault.delete_vault_item_secret(item_id).await {
-                log::error!("orphan Vault item secret cleanup failed for {item_id}: {cleanup:?}");
+                Ok(false) => {}
+                Err(cleanup) => log::error!("Vault metadata cleanup failed: {cleanup:?}"),
             }
         }
         return Err(error);

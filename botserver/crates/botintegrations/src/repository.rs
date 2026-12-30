@@ -265,10 +265,15 @@ pub fn insert(
     scope: &ConnectionScope,
     new_connection: &NewConnectionInsert<'_>,
 ) -> Result<(), IntegrationError> {
-    diesel::sql_query(
+    // Hold the item until this INSERT commits. A concurrent delete either
+    // observes the new link or wins first and leaves no row to insert.
+    let item_id = checked_vault_item_id(new_connection.configuration)?;
+    let inserted = diesel::sql_query(
         "INSERT INTO integration_connections \
          (id, org_id, branch_id, bot_id, owner_user_id, provider_slug, display_name, auth_kind, status, vault_path, granted_scopes, visibility, configuration, expires_at) \
-         VALUES ($5, $1, $2, $3, $4, $6, $7, $8, 'active', $9, $10, $11, $12, $13)",
+         SELECT $5, $1, $2, $3, $4, $6, $7, $8, 'active', $9, $10, $11, $12, $13 \
+         WHERE $14::uuid IS NULL OR EXISTS (SELECT 1 FROM vault_items \
+         WHERE id = $14 AND org_id = $1 FOR KEY SHARE)",
     )
     .bind::<diesel::sql_types::Uuid, _>(scope.org_id)
     .bind::<diesel::sql_types::Uuid, _>(scope.branch_id)
@@ -285,7 +290,11 @@ pub fn insert(
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(
         new_connection.expires_at,
     )
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(item_id)
     .execute(conn)?;
+    if inserted == 0 {
+        return Err(IntegrationError::NotFound);
+    }
     Ok(())
 }
 

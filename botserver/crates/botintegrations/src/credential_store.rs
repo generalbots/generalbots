@@ -191,18 +191,53 @@ pub fn insert_integration_vault_item(
     )
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub enum ItemDeletion {
+    Deleted,
+    Missing,
+    InUse(i64),
+}
+
+/// Serialize deletion with the key-share lock taken by connection insertion.
+/// Count in a separate statement after waiting so READ COMMITTED sees new links.
+pub fn delete_unreferenced_item(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    item_id: Uuid,
+) -> Result<ItemDeletion, IntegrationError> {
+    conn.transaction(|conn| {
+        let item = diesel::sql_query(
+            "SELECT id FROM vault_items WHERE id = $1 AND org_id = $2 FOR UPDATE",
+        )
+        .bind::<SqlUuid, _>(item_id)
+        .bind::<SqlUuid, _>(org_id)
+        .get_result::<IdRow>(conn)
+        .optional()?;
+        if item.is_none() {
+            return Ok(ItemDeletion::Missing);
+        }
+        let references = count_references(conn, org_id, item_id)?;
+        if references > 0 {
+            return Ok(ItemDeletion::InUse(references));
+        }
+        diesel::sql_query("DELETE FROM vault_items WHERE id = $1 AND org_id = $2")
+            .bind::<SqlUuid, _>(item_id)
+            .bind::<SqlUuid, _>(org_id)
+            .execute(conn)?;
+        Ok(ItemDeletion::Deleted)
+    })
+}
+
 pub fn delete_vault_item_record(
     conn: &mut PgConnection,
     org_id: Uuid,
     item_id: Uuid,
 ) -> Result<bool, IntegrationError> {
-    let affected = diesel::sql_query(
-        "DELETE FROM vault_items WHERE id = $1 AND org_id = $2",
-    )
-    .bind::<SqlUuid, _>(item_id)
-    .bind::<SqlUuid, _>(org_id)
-    .execute(conn)?;
-    Ok(affected > 0)
+    match delete_unreferenced_item(conn, org_id, item_id)? {
+        ItemDeletion::Deleted => Ok(true),
+        ItemDeletion::Missing => Ok(false),
+        ItemDeletion::InUse(_) => Err(IntegrationError::Conflict),
+    }
 }
 
 /// Writes the next credential version for a referenced item and records the
@@ -367,3 +402,7 @@ pub fn audit_vault_event(conn: &mut PgConnection, event: VaultAuditEvent<'_>) {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "credential_deletion_tests.rs"]
+mod deletion_tests;
