@@ -340,4 +340,4 @@ MIT License — see [LICENSE](./LICENSE). Each subproject carries its own copy (
 
 General Bots has been developed as open source since 2017.
 
-<p align="center"><sub>Built in Rust · 536,000+ lines · <a href="https://generalbots.org">generalbots.org</a></sub></p>
+<p align="center"><sub>Built in Rust · 2.5M+ lines of Rust code · <a href="https://generalbots.org">generalbots.org</a></sub></p>

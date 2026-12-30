@@ -1,126 +1,170 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1080" viewBox="0 0 1500 1080" role="img" aria-label="General Bots platform architecture: clients reach botgateway and botrealtime, ten role binaries run inside a cell with cell-local data services, and a directory tier maps tenants to one cell">
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#8b949e"/></marker></defs>
-<text x="750" y="50" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#8b949e" text-anchor="middle">General Bots — Platform Architecture</text>
-<text x="750" y="78" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#6e7781" text-anchor="middle">Self-hosted multi-agent platform · one Rust workspace · ten role binaries · cells as independent write/failure domains</text>
-<rect x="26" y="104" width="1448" height="138" rx="12" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<rect x="26" y="104" width="4" height="138" rx="2" fill="#7c3aed" fill-opacity="0.55"/>
-<text x="48" y="134" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#7c3aed" text-anchor="start">Clients &amp; Channels</text>
-<text x="1452" y="134" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6e7781" text-anchor="end">every surface is a first-class entry point · Caddy TLS/reverse proxy · CoreDNS zone per domain</text>
-<rect x="46" y="152" width="230" height="72" rx="10" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<text x="161.0" y="180" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#8b949e" text-anchor="middle">Web Chat</text>
-<text x="161.0" y="202" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6e7781" text-anchor="middle">botui suite · 80 apps</text>
-<rect x="284" y="152" width="230" height="72" rx="10" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<text x="399.0" y="180" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#8b949e" text-anchor="middle">botapp</text>
-<text x="399.0" y="202" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6e7781" text-anchor="middle">Tauri · desktop &amp; mobile</text>
-<rect x="522" y="152" width="230" height="72" rx="10" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<text x="637.0" y="180" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#8b949e" text-anchor="middle">Channels</text>
-<text x="637.0" y="202" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6e7781" text-anchor="middle">WhatsApp · Teams · Telegram · Instagram</text>
-<rect x="760" y="152" width="230" height="72" rx="10" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<text x="875.0" y="180" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#8b949e" text-anchor="middle">Email</text>
-<text x="875.0" y="202" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6e7781" text-anchor="middle">IMAP / SMTP · Stalwart</text>
-<rect x="998" y="152" width="230" height="72" rx="10" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<text x="1113.0" y="180" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#8b949e" text-anchor="middle">Voice &amp; Video</text>
-<text x="1113.0" y="202" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6e7781" text-anchor="middle">LiveKit · meeting bots</text>
-<rect x="1236" y="152" width="230" height="72" rx="10" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<text x="1351.0" y="180" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#8b949e" text-anchor="middle">REST API &amp; Webhooks</text>
-<text x="1351.0" y="202" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6e7781" text-anchor="middle">OAuth 2.0 · inbound &amp; outbound</text>
-<line x1="420" y1="242" x2="420" y2="290" stroke="#8b949e" stroke-opacity="0.55" stroke-width="1.5" marker-end="url(#a)"/>
-<line x1="1080" y1="242" x2="1080" y2="290" stroke="#8b949e" stroke-opacity="0.55" stroke-width="1.5" marker-end="url(#a)"/>
-<rect x="26" y="242" width="1448" height="112" rx="12" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<rect x="26" y="242" width="4" height="112" rx="2" fill="#0969da" fill-opacity="0.55"/>
-<text x="48" y="272" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#0969da" text-anchor="start">Entry Layer · role binaries</text>
-<text x="1452" y="272" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6e7781" text-anchor="end">only gateway and realtime expose public HTTP listeners</text>
-<rect x="46" y="286" width="696" height="56" rx="12" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<rect x="46" y="286" width="4" height="56" rx="2" fill="#0969da" fill-opacity="0.55"/>
-<text x="62" y="312" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#8b949e" text-anchor="start">botgateway</text>
-<text x="730" y="312" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6e7781" text-anchor="end">HTTP · Auth · Dispatch</text>
-<text x="62" y="334" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">HTTP API, auth, HTMX &amp; WebSocket routing; supervises the eight workers after migrations; API :8080</text>
-<text x="62" y="351" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">(rootless :3080, installed :5858)</text>
-<rect x="758" y="286" width="696" height="56" rx="12" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<rect x="758" y="286" width="4" height="56" rx="2" fill="#0969da" fill-opacity="0.55"/>
-<text x="774" y="312" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#8b949e" text-anchor="start">botrealtime</text>
-<text x="1442" y="312" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6e7781" text-anchor="end">Realtime · Dispatch</text>
-<text x="774" y="334" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">Realtime WebSocket fan-out and the suite :3000 · cloud :4000 · login :5000 UI surfaces (installed</text>
-<text x="774" y="351" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">BOTUI_PORT :5859)</text>
-<line x1="420" y1="354" x2="420" y2="402" stroke="#8b949e" stroke-opacity="0.55" stroke-width="1.5" marker-end="url(#a)"/>
-<line x1="1080" y1="354" x2="1080" y2="402" stroke="#8b949e" stroke-opacity="0.55" stroke-width="1.5" marker-end="url(#a)"/>
-<rect x="26" y="410" width="1448" height="548" rx="12" fill="none" stroke="#7c3aed" stroke-opacity="0.55" stroke-width="1.8"/>
-<rect x="26" y="410" width="4" height="548" rx="2" fill="#7c3aed" fill-opacity="0.7"/>
-<text x="48" y="442" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="21" font-weight="700" fill="#7c3aed" text-anchor="start">Cell — independent write/failure domain</text>
-<text x="1452" y="442" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6e7781" text-anchor="end">tenant / workspace / project → one cell · directory tier is the only global metadata lookup</text>
-<text x="48" y="464" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">Each cell owns its PostgreSQL authority, Valkey namespace, object-storage prefix, event partitions, scheduler leases and Vibe placement shards. Live frames, job claims, sessions and VM placement never cross a global authority.</text>
-<rect x="48" y="484" width="338" height="104" rx="12" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<rect x="48" y="484" width="4" height="104" rx="2" fill="#7c3aed" fill-opacity="0.55"/>
-<text x="64" y="510" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#8b949e" text-anchor="start">botoffice</text>
-<text x="374" y="510" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6e7781" text-anchor="end">Office</text>
-<text x="64" y="532" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">Office document workers: DOCX / XLSX / PPTX</text>
-<text x="64" y="549" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">conversions and rendering jobs</text>
-<rect x="400" y="484" width="338" height="104" rx="12" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<rect x="400" y="484" width="4" height="104" rx="2" fill="#7c3aed" fill-opacity="0.55"/>
-<text x="416" y="510" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#8b949e" text-anchor="start">botagents</text>
-<text x="726" y="510" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6e7781" text-anchor="end">Basic · Automation</text>
-<text x="416" y="532" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">BASIC dialogs, agents and automation background</text>
-<text x="416" y="549" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">loops</text>
-<rect x="752" y="484" width="338" height="104" rx="12" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<rect x="752" y="484" width="4" height="104" rx="2" fill="#7c3aed" fill-opacity="0.55"/>
-<text x="768" y="510" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#8b949e" text-anchor="start">botinference</text>
-<text x="1078" y="510" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6e7781" text-anchor="end">Inference · Embeddings</text>
-<text x="768" y="532" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">LLM routing, embeddings and local llama.cpp</text>
-<text x="768" y="549" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">inference</text>
-<rect x="1104" y="484" width="338" height="104" rx="12" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<rect x="1104" y="484" width="4" height="104" rx="2" fill="#7c3aed" fill-opacity="0.55"/>
-<text x="1120" y="510" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#8b949e" text-anchor="start">botvibe-control</text>
-<text x="1430" y="510" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6e7781" text-anchor="end">VibeControl</text>
-<text x="1120" y="532" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">Vibe AI dev environment: projects, metering,</text>
-<text x="1120" y="549" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">deploy control</text>
-<rect x="48" y="602" width="338" height="104" rx="12" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<rect x="48" y="602" width="4" height="104" rx="2" fill="#7c3aed" fill-opacity="0.55"/>
-<text x="64" y="628" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#8b949e" text-anchor="start">botvibe-host</text>
-<text x="374" y="628" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6e7781" text-anchor="end">VibeHost</text>
-<text x="64" y="650" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">VM / Incus host for project and agent</text>
-<text x="64" y="667" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">environments; no public HTTP</text>
-<rect x="400" y="602" width="338" height="104" rx="12" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<rect x="400" y="602" width="4" height="104" rx="2" fill="#7c3aed" fill-opacity="0.55"/>
-<text x="416" y="628" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#8b949e" text-anchor="start">botmail</text>
-<text x="726" y="628" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6e7781" text-anchor="end">Mail</text>
-<text x="416" y="650" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">Mail worker: delivery, ingest and mailbox sync</text>
-<rect x="752" y="602" width="338" height="104" rx="12" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<rect x="752" y="602" width="4" height="104" rx="2" fill="#bf8700" fill-opacity="0.55"/>
-<text x="768" y="628" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#8b949e" text-anchor="start">botscheduler</text>
-<text x="1078" y="628" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6e7781" text-anchor="end">Scheduler</text>
-<text x="768" y="650" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">Scheduler and lease owner; owns database</text>
-<text x="768" y="667" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">migrations</text>
-<rect x="1104" y="602" width="338" height="104" rx="12" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<rect x="1104" y="602" width="4" height="104" rx="2" fill="#7c3aed" fill-opacity="0.55"/>
-<text x="1120" y="628" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#8b949e" text-anchor="start">botintegrationworker</text>
-<text x="1430" y="628" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6e7781" text-anchor="end">Integrations</text>
-<text x="1120" y="650" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">OAuth providers, sync/retry, webhooks and</text>
-<text x="1120" y="667" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6e7781" text-anchor="start">external integrations</text>
-<rect x="48" y="726" width="1404" height="106" rx="12" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<text x="66" y="752" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#8b949e" text-anchor="start">Cell-local data services</text>
-<rect x="66" y="766" width="190" height="50" rx="9" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<text x="161.0" y="788" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#8b949e" text-anchor="middle">PostgreSQL</text>
-<text x="161.0" y="806" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6e7781" text-anchor="middle">cell authority</text>
-<rect x="263" y="766" width="190" height="50" rx="9" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<text x="358.0" y="788" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#8b949e" text-anchor="middle">Valkey</text>
-<text x="358.0" y="806" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6e7781" text-anchor="middle">namespace</text>
-<rect x="460" y="766" width="190" height="50" rx="9" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<text x="555.0" y="788" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#8b949e" text-anchor="middle">OtterIO / S3</text>
-<text x="555.0" y="806" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6e7781" text-anchor="middle">storage prefix</text>
-<rect x="657" y="766" width="190" height="50" rx="9" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<text x="752.0" y="788" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#8b949e" text-anchor="middle">Qdrant</text>
-<text x="752.0" y="806" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6e7781" text-anchor="middle">vectors</text>
-<rect x="854" y="766" width="190" height="50" rx="9" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<text x="949.0" y="788" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#8b949e" text-anchor="middle">Event bus</text>
-<text x="949.0" y="806" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6e7781" text-anchor="middle">partitions ≤ 4096</text>
-<rect x="1051" y="766" width="190" height="50" rx="9" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<text x="1146.0" y="788" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#8b949e" text-anchor="middle">Scheduler</text>
-<text x="1146.0" y="806" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6e7781" text-anchor="middle">leases</text>
-<rect x="1248" y="766" width="190" height="50" rx="9" fill="none" stroke="#8b949e" stroke-opacity="0.32" stroke-width="1.5"/>
-<text x="1343.0" y="788" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#8b949e" text-anchor="middle">Vibe placement</text>
-<text x="1343.0" y="806" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6e7781" text-anchor="middle">shards ≤ 1024</text>
-<text x="48" y="992" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#6e7781" text-anchor="start">Single-machine `--role all` is the implicit local cell. Execution roles, capabilities and worker limits are defined in botcontracts::roles::ExecutionRole.</text>
-<text x="48" y="1016" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#6e7781" text-anchor="start">Cell, cluster, placement and dispatch contracts live in botcontracts::cell · botcontracts::cluster · botcontracts::placement · botcontracts::dispatch.</text>
-<text x="48" y="1040" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#6e7781" text-anchor="start">botgateway supervises botoffice · botagents · botinference · botvibe-control · botvibe-host · botmail · botscheduler · botintegrationworker.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1080" viewBox="0 0 1500 1080" role="img" aria-label="General Bots platform architecture: clients and channels reach botgateway and botrealtime, ten role binaries run inside a cell with cell-local data services, and the directory tier maps each tenant, workspace or project to one cell">
+<defs>
+<linearGradient id="brand" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7c3aed"/><stop offset="0.5" stop-color="#2563eb"/><stop offset="1" stop-color="#059669"/></linearGradient>
+<marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7c3aed" fill-opacity="0.8"/></marker>
+</defs>
+<rect x="26" y="22" width="1448" height="6" rx="3" fill="url(#brand)" fill-opacity="0.85"/>
+<text x="48" y="74" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#7c3aed" text-anchor="start" letter-spacing="2.2">GENERAL BOTS  ·  PLATFORM ARCHITECTURE</text>
+<text x="48" y="120" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="34" font-weight="800" fill="url(#brand)">Ten role binaries. One workspace. Cells that scale.</text>
+<text x="48" y="150" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#6b7280" text-anchor="start">Self-hosted multi-agent platform · Rust workspace · 80 apps · 137 crates · MIT · no cloud dependency</text>
+<rect x="1128" y="62" width="108" height="54" rx="12" fill="#7c3aed" fill-opacity="0.09" stroke="#7c3aed" stroke-opacity="0.45" stroke-width="1.3"/>
+<text x="1182" y="86" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="800" fill="#7c3aed" text-anchor="middle">10</text>
+<text x="1182" y="104" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#6b7280" text-anchor="middle">role binaries</text>
+<rect x="1246" y="62" width="108" height="54" rx="12" fill="#2563eb" fill-opacity="0.09" stroke="#2563eb" stroke-opacity="0.45" stroke-width="1.3"/>
+<text x="1300" y="86" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="800" fill="#2563eb" text-anchor="middle">137</text>
+<text x="1300" y="104" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#6b7280" text-anchor="middle">crates</text>
+<rect x="1364" y="62" width="108" height="54" rx="12" fill="#059669" fill-opacity="0.09" stroke="#059669" stroke-opacity="0.45" stroke-width="1.3"/>
+<text x="1418" y="86" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="800" fill="#059669" text-anchor="middle">80</text>
+<text x="1418" y="104" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#6b7280" text-anchor="middle">apps</text>
+<rect x="26" y="180" width="1448" height="152" rx="14" fill="#7c3aed" fill-opacity="0.05" stroke="#7c3aed" stroke-opacity="0.5" stroke-width="1.5"/>
+<rect x="26" y="180" width="4" height="152" rx="2" fill="#7c3aed" fill-opacity="0.85"/>
+<text x="48" y="210" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#7c3aed" text-anchor="start">Clients &amp; Channels</text>
+<text x="1452" y="210" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6b7280" text-anchor="end">every surface is a first-class entry point · Caddy TLS/reverse proxy · CoreDNS zone per domain</text>
+<rect x="46" y="232" width="230" height="82" rx="11" fill="#7c3aed" fill-opacity="0.08" stroke="#7c3aed" stroke-opacity="0.45" stroke-width="1.5"/>
+<circle cx="64" cy="252" r="4" fill="#7c3aed" fill-opacity="0.9"/>
+<text x="76" y="257" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#5b6472" text-anchor="start">Web Chat</text>
+<text x="62" y="281" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">botui suite · 80 apps</text>
+<text x="62" y="299" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#7c3aed" text-anchor="start">client surface</text>
+<rect x="284" y="232" width="230" height="82" rx="11" fill="#4f46e5" fill-opacity="0.08" stroke="#4f46e5" stroke-opacity="0.45" stroke-width="1.5"/>
+<circle cx="302" cy="252" r="4" fill="#4f46e5" fill-opacity="0.9"/>
+<text x="314" y="257" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#5b6472" text-anchor="start">botapp</text>
+<text x="300" y="281" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">Tauri · desktop &amp; mobile</text>
+<text x="300" y="299" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#4f46e5" text-anchor="start">client surface</text>
+<rect x="522" y="232" width="230" height="82" rx="11" fill="#059669" fill-opacity="0.08" stroke="#059669" stroke-opacity="0.45" stroke-width="1.5"/>
+<circle cx="540" cy="252" r="4" fill="#059669" fill-opacity="0.9"/>
+<text x="552" y="257" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#5b6472" text-anchor="start">Channels</text>
+<text x="538" y="281" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">WhatsApp · Teams · Telegram</text>
+<text x="538" y="299" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#059669" text-anchor="start">client surface</text>
+<rect x="760" y="232" width="230" height="82" rx="11" fill="#b45309" fill-opacity="0.08" stroke="#b45309" stroke-opacity="0.45" stroke-width="1.5"/>
+<circle cx="778" cy="252" r="4" fill="#b45309" fill-opacity="0.9"/>
+<text x="790" y="257" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#5b6472" text-anchor="start">Email</text>
+<text x="776" y="281" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">IMAP / SMTP · Stalwart</text>
+<text x="776" y="299" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#b45309" text-anchor="start">client surface</text>
+<rect x="998" y="232" width="230" height="82" rx="11" fill="#db2777" fill-opacity="0.08" stroke="#db2777" stroke-opacity="0.45" stroke-width="1.5"/>
+<circle cx="1016" cy="252" r="4" fill="#db2777" fill-opacity="0.9"/>
+<text x="1028" y="257" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#5b6472" text-anchor="start">Voice &amp; Video</text>
+<text x="1014" y="281" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">LiveKit · meeting bots</text>
+<text x="1014" y="299" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#db2777" text-anchor="start">client surface</text>
+<rect x="1236" y="232" width="230" height="82" rx="11" fill="#0d9488" fill-opacity="0.08" stroke="#0d9488" stroke-opacity="0.45" stroke-width="1.5"/>
+<circle cx="1254" cy="252" r="4" fill="#0d9488" fill-opacity="0.9"/>
+<text x="1266" y="257" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#5b6472" text-anchor="start">REST API &amp; Webhooks</text>
+<text x="1252" y="281" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">OAuth 2.0 · in &amp; out</text>
+<text x="1252" y="299" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10" font-weight="400" fill="#0d9488" text-anchor="start">client surface</text>
+<line x1="420" y1="332" x2="420" y2="376" stroke="#7c3aed" stroke-opacity="0.7" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="1080" y1="332" x2="1080" y2="376" stroke="#7c3aed" stroke-opacity="0.7" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="26" y="378" width="1448" height="128" rx="14" fill="#2563eb" fill-opacity="0.05" stroke="#2563eb" stroke-opacity="0.5" stroke-width="1.5"/>
+<rect x="26" y="378" width="4" height="128" rx="2" fill="#2563eb" fill-opacity="0.85"/>
+<text x="48" y="408" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#2563eb" text-anchor="start">Entry Layer · role binaries</text>
+<text x="1452" y="408" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6b7280" text-anchor="end">only gateway and realtime expose public HTTP listeners</text>
+<rect x="46" y="422" width="696" height="72" rx="12" fill="#2563eb" fill-opacity="0.08" stroke="#2563eb" stroke-opacity="0.5" stroke-width="1.5"/>
+<rect x="46" y="422" width="4" height="72" rx="2" fill="#2563eb" fill-opacity="0.9"/>
+<text x="64" y="449" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#5b6472" text-anchor="start">botgateway</text>
+<text x="167.0" y="449" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#2563eb" text-anchor="start">ROLE 1/10</text>
+<rect x="656.4" y="435" width="65.6" height="20" rx="10" fill="#2563eb" fill-opacity="0.16"/>
+<text x="689.1999999999999" y="449" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#2563eb" text-anchor="middle">Dispatch</text>
+<rect x="609.6" y="435" width="40.8" height="20" rx="10" fill="#2563eb" fill-opacity="0.16"/>
+<text x="630.0" y="449" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#2563eb" text-anchor="middle">Auth</text>
+<rect x="562.8000000000001" y="435" width="40.8" height="20" rx="10" fill="#2563eb" fill-opacity="0.16"/>
+<text x="583.2" y="449" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#2563eb" text-anchor="middle">HTTP</text>
+<text x="64" y="473" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">Public HTTP API, OAuth/OIDC auth, HTMX &amp; WebSocket routing; runs migrations and supervises the 8 workers · :8080</text>
+<rect x="758" y="422" width="696" height="72" rx="12" fill="#4f46e5" fill-opacity="0.08" stroke="#4f46e5" stroke-opacity="0.5" stroke-width="1.5"/>
+<rect x="758" y="422" width="4" height="72" rx="2" fill="#4f46e5" fill-opacity="0.9"/>
+<text x="776" y="449" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#5b6472" text-anchor="start">botrealtime</text>
+<text x="888.3" y="449" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#4f46e5" text-anchor="start">ROLE 2/10</text>
+<rect x="1368.4" y="435" width="65.6" height="20" rx="10" fill="#4f46e5" fill-opacity="0.16"/>
+<text x="1401.2" y="449" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#4f46e5" text-anchor="middle">Dispatch</text>
+<rect x="1296.8000000000002" y="435" width="65.6" height="20" rx="10" fill="#4f46e5" fill-opacity="0.16"/>
+<text x="1329.6000000000001" y="449" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#4f46e5" text-anchor="middle">Realtime</text>
+<text x="776" y="473" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">Realtime WebSocket fan-out + suite :3000 · cloud :4000 · login :5000 surfaces (installed :5859)</text>
+<line x1="420" y1="506" x2="420" y2="546" stroke="#7c3aed" stroke-opacity="0.7" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="1080" y1="506" x2="1080" y2="546" stroke="#7c3aed" stroke-opacity="0.7" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="26" y="546" width="1448" height="416" rx="16" fill="#7c3aed" fill-opacity="0.04" stroke="#7c3aed" stroke-opacity="0.65" stroke-width="1.8"/>
+<rect x="26" y="546" width="5" height="416" rx="2.5" fill="url(#brand)" fill-opacity="0.9"/>
+<text x="48" y="578" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#7c3aed" text-anchor="start">Cell — independent write / failure domain</text>
+<rect x="1064" y="560" width="388" height="24" rx="12" fill="#7c3aed" fill-opacity="0.14"/>
+<text x="1258.0" y="576" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#7c3aed" text-anchor="middle">tenant / workspace / project → one cell · directory tier is the only global lookup</text>
+<text x="48" y="602" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6b7280" text-anchor="start">Each cell owns its PostgreSQL authority, Valkey namespace, object-storage prefix, event partitions, scheduler leases and Vibe placement shards.</text>
+<text x="48" y="618" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#6b7280" text-anchor="start">Live frames, job claims, sessions and VM placement never cross a global authority.</text>
+<rect x="48" y="632" width="338" height="82" rx="12" fill="#7c3aed" fill-opacity="0.08" stroke="#7c3aed" stroke-opacity="0.45" stroke-width="1.5"/>
+<rect x="48" y="632" width="4" height="82" rx="2" fill="#7c3aed" fill-opacity="0.85"/>
+<text x="64" y="657" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#5b6472" text-anchor="start">botoffice</text>
+<rect x="322.2" y="642" width="53.8" height="20" rx="10" fill="#7c3aed" fill-opacity="0.16"/>
+<text x="349.1" y="656" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#7c3aed" text-anchor="middle">Office</text>
+<text x="64" y="677" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">DOCX / XLSX / PPTX conversions, rendering &amp;</text>
+<text x="64" y="692" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">compare jobs</text>
+<rect x="400" y="632" width="338" height="82" rx="12" fill="#4f46e5" fill-opacity="0.08" stroke="#4f46e5" stroke-opacity="0.45" stroke-width="1.5"/>
+<rect x="400" y="632" width="4" height="82" rx="2" fill="#4f46e5" fill-opacity="0.85"/>
+<text x="416" y="657" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#5b6472" text-anchor="start">botagents</text>
+<rect x="598.6" y="642" width="129.39999999999998" height="20" rx="10" fill="#4f46e5" fill-opacity="0.16"/>
+<text x="663.3" y="656" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#4f46e5" text-anchor="middle">Basic · Automation</text>
+<text x="416" y="677" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">BASIC dialogs, agents and automation background</text>
+<text x="416" y="692" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">loops</text>
+<rect x="752" y="632" width="338" height="82" rx="12" fill="#2563eb" fill-opacity="0.08" stroke="#2563eb" stroke-opacity="0.45" stroke-width="1.5"/>
+<rect x="752" y="632" width="4" height="82" rx="2" fill="#2563eb" fill-opacity="0.85"/>
+<text x="768" y="657" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#5b6472" text-anchor="start">botinference</text>
+<rect x="925.4" y="642" width="154.6" height="20" rx="10" fill="#2563eb" fill-opacity="0.16"/>
+<text x="1002.7" y="656" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#2563eb" text-anchor="middle">Inference · Embeddings</text>
+<text x="768" y="677" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">LLM routing, embeddings and local llama.cpp</text>
+<text x="768" y="692" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">inference</text>
+<rect x="1104" y="632" width="338" height="82" rx="12" fill="#0d9488" fill-opacity="0.08" stroke="#0d9488" stroke-opacity="0.45" stroke-width="1.5"/>
+<rect x="1104" y="632" width="4" height="82" rx="2" fill="#0d9488" fill-opacity="0.85"/>
+<text x="1120" y="657" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#5b6472" text-anchor="start">botvibe-control</text>
+<rect x="1346.7" y="642" width="85.3" height="20" rx="10" fill="#0d9488" fill-opacity="0.16"/>
+<text x="1389.35" y="656" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#0d9488" text-anchor="middle">VibeControl</text>
+<text x="1120" y="677" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">Vibe AI dev environment: projects, metering,</text>
+<text x="1120" y="692" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">deploy control</text>
+<rect x="48" y="726" width="338" height="82" rx="12" fill="#059669" fill-opacity="0.08" stroke="#059669" stroke-opacity="0.45" stroke-width="1.5"/>
+<rect x="48" y="726" width="4" height="82" rx="2" fill="#059669" fill-opacity="0.85"/>
+<text x="64" y="751" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#5b6472" text-anchor="start">botvibe-host</text>
+<rect x="309.6" y="736" width="66.4" height="20" rx="10" fill="#059669" fill-opacity="0.16"/>
+<text x="342.8" y="750" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#059669" text-anchor="middle">VibeHost</text>
+<text x="64" y="771" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">VM / Incus host for project and agent</text>
+<text x="64" y="786" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">environments; no public HTTP</text>
+<rect x="400" y="726" width="338" height="82" rx="12" fill="#b45309" fill-opacity="0.08" stroke="#b45309" stroke-opacity="0.45" stroke-width="1.5"/>
+<rect x="400" y="726" width="4" height="82" rx="2" fill="#b45309" fill-opacity="0.85"/>
+<text x="416" y="751" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#5b6472" text-anchor="start">botmail</text>
+<rect x="686.8" y="736" width="41.2" height="20" rx="10" fill="#b45309" fill-opacity="0.16"/>
+<text x="707.4" y="750" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#b45309" text-anchor="middle">Mail</text>
+<text x="416" y="771" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">Mail delivery, ingest and mailbox sync</text>
+<rect x="752" y="726" width="338" height="82" rx="12" fill="#db2777" fill-opacity="0.08" stroke="#db2777" stroke-opacity="0.45" stroke-width="1.5"/>
+<rect x="752" y="726" width="4" height="82" rx="2" fill="#db2777" fill-opacity="0.85"/>
+<text x="768" y="751" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#5b6472" text-anchor="start">botscheduler</text>
+<rect x="1007.3" y="736" width="72.69999999999999" height="20" rx="10" fill="#db2777" fill-opacity="0.16"/>
+<text x="1043.65" y="750" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#db2777" text-anchor="middle">Scheduler</text>
+<text x="768" y="771" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">Owns database migrations, cron and scheduler</text>
+<text x="768" y="786" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">leases</text>
+<rect x="1104" y="726" width="338" height="82" rx="12" fill="#2563eb" fill-opacity="0.08" stroke="#2563eb" stroke-opacity="0.45" stroke-width="1.5"/>
+<rect x="1104" y="726" width="4" height="82" rx="2" fill="#2563eb" fill-opacity="0.85"/>
+<text x="1120" y="751" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#5b6472" text-anchor="start">botintegrationworker</text>
+<rect x="1340.4" y="736" width="91.6" height="20" rx="10" fill="#2563eb" fill-opacity="0.16"/>
+<text x="1386.2" y="750" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#2563eb" text-anchor="middle">Integrations</text>
+<text x="1120" y="771" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">OAuth providers, sync/retry, webhooks and</text>
+<text x="1120" y="786" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b7280" text-anchor="start">external integrations</text>
+<rect x="48" y="830" width="1404" height="108" rx="12" fill="#8b949e" fill-opacity="0.05" stroke="#8b949e" stroke-opacity="0.4" stroke-width="1.5"/>
+<text x="66" y="855" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#5b6472" text-anchor="start">Cell-local data services</text>
+<rect x="66" y="868" width="184" height="54" rx="10" fill="#2563eb" fill-opacity="0.09" stroke="#2563eb" stroke-opacity="0.45" stroke-width="1.5"/>
+<text x="158.0" y="891" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#2563eb" text-anchor="middle">PostgreSQL</text>
+<text x="158.0" y="909" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle">cell authority</text>
+<rect x="259" y="868" width="184" height="54" rx="10" fill="#059669" fill-opacity="0.09" stroke="#059669" stroke-opacity="0.45" stroke-width="1.5"/>
+<text x="351.0" y="891" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#059669" text-anchor="middle">Valkey</text>
+<text x="351.0" y="909" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle">namespace</text>
+<rect x="452" y="868" width="184" height="54" rx="10" fill="#b45309" fill-opacity="0.09" stroke="#b45309" stroke-opacity="0.45" stroke-width="1.5"/>
+<text x="544.0" y="891" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#b45309" text-anchor="middle">OtterIO / S3</text>
+<text x="544.0" y="909" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle">storage prefix</text>
+<rect x="645" y="868" width="184" height="54" rx="10" fill="#7c3aed" fill-opacity="0.09" stroke="#7c3aed" stroke-opacity="0.45" stroke-width="1.5"/>
+<text x="737.0" y="891" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#7c3aed" text-anchor="middle">Qdrant</text>
+<text x="737.0" y="909" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle">vectors</text>
+<rect x="838" y="868" width="184" height="54" rx="10" fill="#db2777" fill-opacity="0.09" stroke="#db2777" stroke-opacity="0.45" stroke-width="1.5"/>
+<text x="930.0" y="891" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#db2777" text-anchor="middle">Event bus</text>
+<text x="930.0" y="909" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle">partitions ≤ 4096</text>
+<rect x="1031" y="868" width="184" height="54" rx="10" fill="#0d9488" fill-opacity="0.09" stroke="#0d9488" stroke-opacity="0.45" stroke-width="1.5"/>
+<text x="1123.0" y="891" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0d9488" text-anchor="middle">Scheduler</text>
+<text x="1123.0" y="909" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle">leases</text>
+<rect x="1224" y="868" width="184" height="54" rx="10" fill="#4f46e5" fill-opacity="0.09" stroke="#4f46e5" stroke-opacity="0.45" stroke-width="1.5"/>
+<text x="1316.0" y="891" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#4f46e5" text-anchor="middle">Vibe placement</text>
+<text x="1316.0" y="909" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#6b7280" text-anchor="middle">shards ≤ 1024</text>
+<text x="48" y="996" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6b7280" text-anchor="start">Single-machine --role all is the implicit local cell. Execution roles, capabilities and worker limits live in botcontracts::roles::ExecutionRole.</text>
+<text x="48" y="1018" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6b7280" text-anchor="start">Cell, cluster, placement and dispatch contracts: botcontracts::cell · botcontracts::cluster · botcontracts::placement · botcontracts::dispatch.</text>
+<text x="48" y="1040" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6b7280" text-anchor="start">botgateway supervises botoffice · botagents · botinference · botvibe-control · botvibe-host · botmail · botscheduler · botintegrationworker.</text>
 </svg>
