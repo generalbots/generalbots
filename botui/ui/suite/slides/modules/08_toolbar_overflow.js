@@ -156,14 +156,27 @@
     updateCollab();
   }
 
+  function isDrawerWidth(root, main) {
+    try {
+      if (typeof window.matchMedia === "function" &&
+          window.matchMedia("(max-width: 760px)").matches) return true;
+    } catch (error) { /* fall through to container width */ }
+    // #4186 — a desktop window can be narrow while the browser viewport is
+    // wide; the drawer breakpoint follows the app container, not the viewport.
+    var node = main || root;
+    if (node && typeof node.getBoundingClientRect === "function") {
+      var rect = node.getBoundingClientRect();
+      if (rect && rect.width > 0 && rect.width <= 760) return true;
+    }
+    if (node && node.clientWidth > 0 && node.clientWidth <= 760) return true;
+    if (root && root.clientWidth > 0 && root.clientWidth <= 760) return true;
+    return false;
+  }
+
   function openFiles() {
     var root = appRoot() || document;
     var main = root.querySelector ? root.querySelector(".slides-main") : null;
-    var narrow = false;
-    try {
-      narrow = typeof window.matchMedia === "function" &&
-        window.matchMedia("(max-width: 760px)").matches;
-    } catch (error) { narrow = false; }
+    var narrow = isDrawerWidth(root, main);
     if (main && narrow) {
       main.classList.add("sidebar-open");
       var toggle = byId("slidesSidebarToggle");

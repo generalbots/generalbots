@@ -69,6 +69,17 @@
   var userZoom = 1;
 
   function fit() {
+    // #4186 — one Fit implementation owns the scale so touch and windowed
+    // resizes never fight over the canvas zoom. GBSlidesZoom already clips
+    // the stage to the visible content box; pinch keeps its user factor.
+    if (window.GBSlidesZoom && typeof window.GBSlidesZoom.fit === "function") {
+      var base = window.GBSlidesZoom.fit();
+      if (isFinite(base) && base > 0 && userZoom !== 1 &&
+          typeof window.GBSlidesZoom.setZoom === "function") {
+        window.GBSlidesZoom.setZoom(base * userZoom);
+      }
+      return;
+    }
     scroll = main.querySelector(".sl-canvas-scroll") || main.querySelector(".sl-canvas-container");
     if (!scroll) { setTimeout(fit, 200); return; }
     var canvas = scroll.querySelector(".sl-canvas");

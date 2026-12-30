@@ -7,7 +7,7 @@
   var doc = window.document;
   if (!doc) return;
 
-  var state = { mode: "fit", zoom: 1, bound: false, observer: null, observedHost: null, deckKey: null, refitTimer: null };
+  var state = { mode: "fit", zoom: 1, bound: false, observer: null, observedHost: null, observedTargets: [], deckKey: null, refitTimer: null };
 
   function t(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
@@ -40,27 +40,107 @@
     return host || canvas.parentElement || null;
   }
 
+  function rectOf(node) {
+    if (!node || typeof node.getBoundingClientRect !== "function") return null;
+    var rect = node.getBoundingClientRect();
+    if (!rect) return null;
+    var width = rect.width !== undefined ? rect.width : (rect.right - rect.left);
+    var height = rect.height !== undefined ? rect.height : (rect.bottom - rect.top);
+    if (!(width > 0) && !(height > 0)) return null;
+    return rect;
+  }
+
+  function computedStyle(node) {
+    if (!node || typeof window.getComputedStyle !== "function") return null;
+    try { return window.getComputedStyle(node); } catch (_) { return null; }
+  }
+
+  function paddingOf(host) {
+    var style = computedStyle(host);
+    var fallback = 24;
+    function px(value) {
+      var parsed = parseFloat(value);
+      return isFinite(parsed) ? parsed : fallback;
+    }
+    if (!style) return { top: fallback, right: fallback, bottom: fallback, left: fallback };
+    return {
+      top: px(style.paddingTop),
+      right: px(style.paddingRight),
+      bottom: px(style.paddingBottom),
+      left: px(style.paddingLeft)
+    };
+  }
+
+  // #4186 — a windowed/short Slides body can sit inside a scrollable shell
+  // while its fragment carries a tall min-height. Intersect the stage rect
+  // with every clipping ancestor and the visible viewport so Fit uses the
+  // pixels the user can actually see instead of an off-screen box.
+  function visibleBounds(host) {
+    var rect = rectOf(host);
+    if (!rect) return null;
+    var bounds = {
+      left: rect.left,
+      top: rect.top,
+      right: rect.right,
+      bottom: rect.bottom
+    };
+    var vw = window.innerWidth || 0;
+    var vh = window.innerHeight || 0;
+    if (vw > 0) bounds.right = Math.min(bounds.right, vw);
+    if (vh > 0) bounds.bottom = Math.min(bounds.bottom, vh);
+    var node = host.parentElement || null;
+    while (node && node !== doc.body && node !== doc.documentElement) {
+      var style = computedStyle(node);
+      var overflow = style
+        ? [style.overflow, style.overflowX, style.overflowY].join(" ")
+        : "";
+      if (/(auto|scroll|hidden|clip)/.test(overflow)) {
+        var clip = rectOf(node);
+        if (clip) {
+          bounds.left = Math.max(bounds.left, clip.left);
+          bounds.top = Math.max(bounds.top, clip.top);
+          bounds.right = Math.min(bounds.right, clip.right);
+          bounds.bottom = Math.min(bounds.bottom, clip.bottom);
+        }
+      }
+      node = node.parentElement || null;
+    }
+    if (bounds.right <= bounds.left || bounds.bottom <= bounds.top) return null;
+    return bounds;
+  }
+
   function availableSpace(canvas) {
     var host = scrollHost(canvas);
     var width = 0;
     var height = 0;
     if (host) {
-      width = host.clientWidth || host.offsetWidth || 0;
-      height = host.clientHeight || host.offsetHeight || 0;
-      if ((!width || !height) && typeof host.getBoundingClientRect === "function") {
-        var rect = host.getBoundingClientRect();
-        width = width || rect.width || 0;
-        height = height || rect.height || 0;
+      var pad = paddingOf(host);
+      var bounds = visibleBounds(host);
+      if (bounds) {
+        width = bounds.right - bounds.left - pad.left - pad.right;
+        height = bounds.bottom - bounds.top - pad.top - pad.bottom;
+      }
+      if (!(width > 0) || !(height > 0)) {
+        var fallbackWidth = host.clientWidth || host.offsetWidth || 0;
+        var fallbackHeight = host.clientHeight || host.offsetHeight || 0;
+        if (!fallbackWidth || !fallbackHeight) {
+          var rect = rectOf(host);
+          if (rect) {
+            fallbackWidth = fallbackWidth || rect.width || 0;
+            fallbackHeight = fallbackHeight || rect.height || 0;
+          }
+        }
+        if (fallbackWidth > 0) width = fallbackWidth - pad.left - pad.right;
+        if (fallbackHeight > 0) height = fallbackHeight - pad.top - pad.bottom;
       }
     }
-    if (!width) width = (window.innerWidth || 1024) - 260;
-    if (!height) height = Math.max(240, (window.innerHeight || 768) - 180);
-    // Chrome, padding and scrollbars: keep a margin so the last corner never
-    // clips at Fit.
-    var pad = 48;
+    if (!(width > 0)) width = (window.innerWidth || 1024) - 260 - 48;
+    if (!(height > 0)) height = Math.max(160, (window.innerHeight || 768) - 180 - 48);
+    // A tiny safety inset keeps the last pixel of the fitted corner inside the
+    // stage even when borders or fractional zoom rounding are involved.
     return {
-      width: Math.max(120, width - pad),
-      height: Math.max(90, height - pad)
+      width: Math.max(80, width - 4),
+      height: Math.max(60, height - 4)
     };
   }
 
@@ -158,21 +238,32 @@
     var canvas = activeCanvas();
     var host = scrollHost(canvas);
     if (!host) return;
-    if (state.observer && state.observedHost === host) return;
+    var targets = [host];
+    var content = host.closest ? host.closest(".slides-content") : null;
+    if (content) targets.push(content);
+    var app = host.closest ? host.closest(".slides-app, [data-gb-app='slides']") : null;
+    if (app) targets.push(app);
+    var same = state.observer && state.observedHost === host &&
+      state.observedTargets.length === targets.length &&
+      state.observedTargets.every(function (node, index) { return node === targets[index]; });
+    if (same) return;
     if (state.observer) {
       try { state.observer.disconnect(); } catch (_) { /* already gone */ }
       state.observer = null;
       state.observedHost = null;
+      state.observedTargets = [];
     }
     try {
       state.observer = new window.ResizeObserver(function () {
         scheduleApply();
       });
-      state.observer.observe(host);
+      for (var i = 0; i < targets.length; i += 1) state.observer.observe(targets[i]);
       state.observedHost = host;
+      state.observedTargets = targets;
     } catch (_) {
       state.observer = null;
       state.observedHost = null;
+      state.observedTargets = [];
     }
   }
 
@@ -249,6 +340,8 @@
     setZoom: setZoom,
     zoomBy: zoomBy,
     pageDims: pageDims,
+    availableSpace: availableSpace,
+    visibleBounds: visibleBounds,
     fitScale: fitScale,
     scale: function () { return state.mode === "fit" ? fitScale(activeCanvas()) : state.zoom; }
   };
