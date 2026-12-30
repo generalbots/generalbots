@@ -216,6 +216,7 @@ integrations-field-aria-secret = segreto
 integrations-field-aria-configuration = configurazione
 integrations-field-required-error = { $label } è obbligatorio.
 integrations-connect-manual-title = Oppure inserisci le credenziali
+integrations-connect-secure-title = Connetti in modo sicuro
 integrations-connect-manual-desc = Un workspace senza app OAuth gestita può inserire lo stesso set di credenziali a mano; i segreti vanno nel caveau della connessione.
 integrations-visibility-label = Visibilità
 
@@ -1094,3 +1095,6 @@ integrations-fixture-scope = Seleziona lo spazio di lavoro e il bot di esempio p
 integrations-request-denied = Non hai i permessi per questa azione.
 integrations-request-limit = Limite di richieste raggiunto. Controlla la quota o riprova più tardi.
 integrations-access-disabled = Disabilitato
+
+integrations-connected-refresh-failed = Il servizio di connessione non ha risposto a questa richiesta, quindi l’elenco non è disponibile. Si tratta di un errore di verifica dello stato, non di un account disconnesso.
+integrations-connected-refresh-cause = Causa segnalata: { $cause }.

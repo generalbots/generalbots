@@ -178,7 +178,11 @@ pub(crate) fn integrations_status_fixtures_and_source_contracts() {
         "error branch never claims a connection state",
     );
 
-    let render_src = read_repo("botui/ui/suite/integrations/modules/02_render.js");
+    let render_src = format!(
+        "{}\n{}",
+        read_repo("botui/ui/suite/integrations/modules/02_render.js"),
+        read_repo("botui/ui/suite/integrations/modules/02_render_connected.js"),
+    );
     let test_cell_src = read_repo("botui/ui/suite/integrations/modules/02a_render_test_cell.js");
     for marker in [
         "namespace.renderConnected = function",

@@ -216,6 +216,7 @@ integrations-field-aria-secret = 机密
 integrations-field-aria-configuration = 配置
 integrations-field-required-error = { $label } 为必填项。
 integrations-connect-manual-title = 或手动输入凭据
+integrations-connect-secure-title = 安全连接
 integrations-connect-manual-desc = 没有托管 OAuth 应用的工作区也可以手动保存同一组凭据；机密会写入连接的保管库。
 integrations-visibility-label = 可见范围
 
@@ -1094,3 +1095,6 @@ integrations-fixture-scope = 请选择示例工作区和机器人以加载示例
 integrations-request-denied = 你没有执行此操作的权限。
 integrations-request-limit = 已达到请求上限。请检查配额或稍后重试。
 integrations-access-disabled = 已禁用
+
+integrations-connected-refresh-failed = 连接服务未响应此请求，因此无法显示列表。这是状态检查失败，并不表示账户已断开连接。
+integrations-connected-refresh-cause = 报告的原因：{ $cause }。

@@ -216,6 +216,7 @@ integrations-field-aria-secret = Geheimnis
 integrations-field-aria-configuration = Konfiguration
 integrations-field-required-error = { $label } ist erforderlich.
 integrations-connect-manual-title = Oder Anmeldedaten einfügen
+integrations-connect-secure-title = Sicher verbinden
 integrations-connect-manual-desc = Ein Workspace ohne verwaltete OAuth-App kann denselben Satz Anmeldedaten manuell speichern; Geheimnisse landen im Vault der Verbindung.
 integrations-visibility-label = Sichtbarkeit
 
@@ -1094,3 +1095,6 @@ integrations-fixture-scope = Wählen Sie den Beispielarbeitsbereich und den Beis
 integrations-request-denied = Sie haben keine Berechtigung für diese Aktion.
 integrations-request-limit = Anfragelimit erreicht. Prüfen Sie das Kontingent oder versuchen Sie es später erneut.
 integrations-access-disabled = Deaktiviert
+
+integrations-connected-refresh-failed = Der Verbindungsdienst hat auf diese Anfrage nicht geantwortet. Die Liste kann daher nicht angezeigt werden. Dies ist ein Fehler bei der Statusprüfung und bedeutet nicht, dass ein Konto getrennt wurde.
+integrations-connected-refresh-cause = Gemeldete Ursache: { $cause }.

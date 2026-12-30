@@ -216,6 +216,7 @@ integrations-field-aria-secret = секрет
 integrations-field-aria-configuration = настройка
 integrations-field-required-error = Поле { $label } обязательно.
 integrations-connect-manual-title = Или введите учётные данные
+integrations-connect-secure-title = Безопасное подключение
 integrations-connect-manual-desc = Рабочее пространство без управляемого приложения OAuth может сохранить тот же набор учётных данных вручную; секреты попадут в хранилище подключения.
 integrations-visibility-label = Видимость
 
@@ -1094,3 +1095,6 @@ integrations-fixture-scope = Выберите демонстрационное �
 integrations-request-denied = У вас нет прав на это действие.
 integrations-request-limit = Достигнут лимит запросов. Проверьте квоту или повторите попытку позже.
 integrations-access-disabled = Отключено
+
+integrations-connected-refresh-failed = Сервис подключений не ответил на этот запрос, поэтому список нельзя показать. Это сбой проверки состояния, а не отключённая учётная запись.
+integrations-connected-refresh-cause = Указанная причина: { $cause }.

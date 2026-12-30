@@ -216,6 +216,7 @@ integrations-field-aria-secret = secret
 integrations-field-aria-configuration = configuration
 integrations-field-required-error = { $label } is required.
 integrations-connect-manual-title = Or paste the credentials
+integrations-connect-secure-title = Connect securely
 integrations-connect-manual-desc = A workspace without a managed OAuth app can store the same credential set by hand; secrets are written to the connection vault.
 integrations-visibility-label = Visibility
 
@@ -1094,3 +1095,6 @@ integrations-fixture-scope = Select the sample workspace and bot to load sample 
 integrations-request-denied = You do not have permission for this action.
 integrations-request-limit = Request limit reached. Check your workspace quota or try again later.
 integrations-access-disabled = Disabled
+
+integrations-connected-refresh-failed = The connection service did not answer this request, so the list cannot be shown. This is a status check failure, not a disconnected account.
+integrations-connected-refresh-cause = Reported cause: { $cause }.

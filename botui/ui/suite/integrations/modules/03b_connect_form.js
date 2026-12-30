@@ -346,7 +346,7 @@
                     : (providerId === "mastodon"
                         ? t("integrations-mastodon-connect-note", "Connect a public HTTPS Mastodon instance with an access token that has read:accounts, read:statuses, write:media and write:statuses. The token stays in the Vault and is bound to that instance host.")
                         : defaultNote)));
-        return completion(credentialForm(provider, uid, "Connect securely", note));
+        return completion(credentialForm(provider, uid, t("integrations-connect-secure-title", "Connect securely"), note));
     }
 
 

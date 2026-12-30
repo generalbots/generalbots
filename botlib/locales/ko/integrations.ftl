@@ -216,6 +216,7 @@ integrations-field-aria-secret = 비밀
 integrations-field-aria-configuration = 설정
 integrations-field-required-error = { $label } 항목은 필수입니다.
 integrations-connect-manual-title = 또는 자격 증명 입력
+integrations-connect-secure-title = 안전하게 연결
 integrations-connect-manual-desc = 관리형 OAuth 앱이 없는 워크스페이스에서도 동일한 자격 증명을 직접 입력할 수 있습니다. 비밀은 연결 보관소에 저장됩니다.
 integrations-visibility-label = 공개 범위
 
@@ -1094,3 +1095,6 @@ integrations-fixture-scope = 샘플 데이터를 불러오려면 샘플 작업 �
 integrations-request-denied = 이 작업을 수행할 권한이 없습니다.
 integrations-request-limit = 요청 한도에 도달했습니다. 할당량을 확인하거나 나중에 다시 시도하세요.
 integrations-access-disabled = 비활성화
+
+integrations-connected-refresh-failed = 연결 서비스가 이 요청에 응답하지 않아 목록을 표시할 수 없습니다. 이는 상태 확인 실패이며 계정 연결이 해제된 것은 아닙니다.
+integrations-connected-refresh-cause = 보고된 원인: { $cause }.

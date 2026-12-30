@@ -216,6 +216,7 @@ integrations-field-aria-secret = シークレット
 integrations-field-aria-configuration = 設定
 integrations-field-required-error = { $label } は必須です。
 integrations-connect-manual-title = または認証情報を入力
+integrations-connect-secure-title = 安全に接続
 integrations-connect-manual-desc = 管理された OAuth アプリがないワークスペースでも同じ認証情報を手入力できます。シークレットは接続の保管庫に保存されます。
 integrations-visibility-label = 公開範囲
 
@@ -1094,3 +1095,6 @@ integrations-fixture-scope = サンプルデータを読み込むにはサンプ
 integrations-request-denied = この操作を実行する権限がありません。
 integrations-request-limit = リクエスト上限に達しました。割り当てを確認するか、後でもう一度お試しください。
 integrations-access-disabled = 無効
+
+integrations-connected-refresh-failed = 接続サービスから応答がなかったため、一覧を表示できません。これは状態確認の失敗であり、アカウントが切断されたことを示すものではありません。
+integrations-connected-refresh-cause = 報告された原因: { $cause }。

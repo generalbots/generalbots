@@ -153,7 +153,11 @@ pub(crate) fn integrations_catalog_fixtures_and_source_contracts() {
     );
 
     let state_src = read_repo("botui/ui/suite/integrations/modules/01_state.js");
-    let render_src = read_repo("botui/ui/suite/integrations/modules/02_render.js");
+    let render_src = format!(
+        "{}\n{}",
+        read_repo("botui/ui/suite/integrations/modules/02_render.js"),
+        read_repo("botui/ui/suite/integrations/modules/02_render_connected.js"),
+    );
     for marker in [
         "namespace.preferredStatusFilter = function",
         "namespace.hasMustProviders = function",
