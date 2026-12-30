@@ -269,9 +269,9 @@ fn a_notes_edit_patches_only_the_notes_body() {
 }
 
 #[test]
-fn notes_without_a_notes_page_are_refused_when_the_deck_has_no_master() {
+fn adding_notes_to_a_slide_without_a_page_synthesizes_the_master() {
     let original = full_deck(&[&text_box(10, 20, 400, 100, &["Body"], true)], &[None]);
-    match preserve_pptx(
+    let patched = match preserve_pptx(
         &original,
         &source_of(&original),
         &[model_with(
@@ -281,12 +281,20 @@ fn notes_without_a_notes_page_are_refused_when_the_deck_has_no_master() {
     )
     .expect("preserve")
     {
-        PreservedPptx::Refused(report) => {
-            assert_eq!(report.warning_codes(), "notes_master_missing");
-            assert_eq!(report.re_emitted, 0);
+        PreservedPptx::Patched(bytes, report) => {
+            assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+            assert_eq!(report.re_emitted, 1);
+            bytes
         }
-        other => panic!("a deck without a notes master must be refused: {other:?}"),
-    }
+        other => panic!("a deck without a notes master must synthesize one: {other:?}"),
+    };
+    assert!(
+        crate::ooxml::package::part_names(&patched)
+            .expect("parts")
+            .iter()
+            .any(|name| name == "ppt/notesMasters/notesMaster1.xml"),
+        "the notes master was created"
+    );
 }
 
 #[test]

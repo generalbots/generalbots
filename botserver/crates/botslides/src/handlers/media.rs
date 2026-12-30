@@ -1,4 +1,5 @@
 use crate::auth::SlidesUser;
+use crate::handlers::slides::guard_source_version;
 use crate::storage::{load_presentation_by_id, DriveOps};
 use crate::types::{
     AddMediaRequest, DeleteMediaRequest, ListMediaResponse, MediaElement, UpdateMediaRequest,
@@ -156,6 +157,7 @@ pub async fn handle_add_media<D: DriveOps>(
                 )),
             )
         })?;
+    guard_source_version(&state, &user_id, &presentation).await?;
 
     if req.slide_index >= presentation.slides.len() {
         return Err((
@@ -307,6 +309,8 @@ pub async fn handle_update_media<D: DriveOps>(
                 )),
             )
         })?;
+
+    guard_source_version(&state, &user_id, &presentation).await?;
 
     if req.slide_index >= presentation.slides.len() {
         return Err((
@@ -461,6 +465,8 @@ pub async fn handle_delete_media<D: DriveOps>(
                 )),
             )
         })?;
+
+    guard_source_version(&state, &user_id, &presentation).await?;
 
     if req.slide_index >= presentation.slides.len() {
         return Err((

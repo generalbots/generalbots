@@ -146,7 +146,11 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
             for element in &slide.elements {
                 match element.element_type.as_str() {
                     "text" | "shape" => shapes.push(model_shape(element)),
-                    "image" => {
+                    "image" | "media" => {
+                        // #4186 — an unsupported video/audio picture still
+                        // occupies its source p:pic slot; counting it here
+                        // keeps the preserve alignment exact while the element
+                        // stays an honest read-only media placeholder.
                         pictures = pictures.saturating_add(1);
                         picture_frames.push(GeometryPx {
                             x: element.x,
@@ -276,6 +280,7 @@ fn picture_signature(element: &SlideElement) -> String {
     hash = hash_optional_text(hash, element.content.html.as_deref());
     hash = hash_optional_text(hash, element.content.src.as_deref());
     hash = hash_optional_text(hash, element.content.shape_type.as_deref());
+    hash = hash_optional_text(hash, element.content.alt.as_deref());
     hash = hash_text(hash, &format!("{:?}", element.style));
     hash = match element.content.crop {
         Some(crop) => {

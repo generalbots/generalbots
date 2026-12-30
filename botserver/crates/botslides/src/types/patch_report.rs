@@ -179,6 +179,9 @@ pub enum PptxPatchWarning {
     /// chart builder refuses (unsupported family, mismatched lengths or
     /// over-limit input) (#4843).
     ChartInsertUnsupported { slide: usize, detail: String },
+    /// #4186 — an unsupported video/audio/embedded object stays untouched in
+    /// the preserved source package (or blocks a lossy rebuild).
+    UnsupportedMediaPreserved { slide: usize, kind: String },
 }
 
 impl PptxPatchWarning {
@@ -237,6 +240,7 @@ impl PptxPatchWarning {
             Self::ChartWorkbookMissing { .. } => "chart_workbook_missing",
             Self::ChartCellMismatch { .. } => "chart_cell_mismatch",
             Self::ChartInsertUnsupported { .. } => "chart_insert_unsupported",
+            Self::UnsupportedMediaPreserved { .. } => "unsupported_media_preserved",
         }
     }
 

@@ -81,10 +81,19 @@
     return count;
   }
 
+  function conflictPending() {
+    var close = window.GBSlidesClose;
+    if (close && typeof close.conflict === "function") {
+      try { return !!close.conflict(); } catch (error) { /* optional */ }
+    }
+    return false;
+  }
+
   function deriveSaveState() {
     if (isOffline()) return "offline";
     if (pendingWrites() > 0) return "saving";
     if (lastSaveResult === "failed") return "failed";
+    if (conflictPending()) return "failed";
     if (isLocalDeck()) return "local";
     var meta = deckMeta();
     if (meta.id && meta.persisted !== false) return "saved";
@@ -106,7 +115,11 @@
     var key;
     var label;
     var state;
-    if (!saved) {
+    if (conflictPending()) {
+      key = "slides-outline-local-only";
+      label = t(key, "Local only");
+      state = "local";
+    } else if (!saved) {
       key = "slides-outline-local-only";
       label = t(key, "Local only");
       state = "local";
@@ -311,6 +324,7 @@
     docOn("visibilitychange", refresh);
     winOn("online", refresh);
     winOn("offline", refresh);
+    winOn("gb:slides-save-state", refresh);
   }
 
   function bindShell() {
@@ -518,6 +532,7 @@
     winOn("resize", scheduleCollapse);
   }
 
+  window.gbSlidesRefreshShellState = refresh;
   window.slidesInitToolbarOverflow = init;
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

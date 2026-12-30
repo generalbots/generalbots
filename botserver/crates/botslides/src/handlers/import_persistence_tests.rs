@@ -91,6 +91,51 @@ async fn a_macro_free_import_is_unchanged_and_has_no_security_notice() {
     assert!(!id.is_empty());
 }
 
+#[tokio::test]
+async fn an_import_with_unsupported_media_returns_a_compatibility_warning() {
+    let drive = MemoryDrive::default();
+    let mut deck = crate::storage::create_new_presentation("user-a");
+    deck.slides[0].elements.push(crate::types::SlideElement {
+        id: "media-1".to_string(),
+        element_type: "media".to_string(),
+        x: 0.0,
+        y: 0.0,
+        width: 320.0,
+        height: 180.0,
+        rotation: 0.0,
+        content: crate::types::ElementContent {
+            text: Some("Video (preserved, read-only)".to_string()),
+            alt: Some("clip.mp4".to_string()),
+            shape_type: Some("video".to_string()),
+            ..Default::default()
+        },
+        style: Default::default(),
+        animations: Vec::new(),
+        z_index: 1,
+        locked: true,
+    });
+    let Json(body) = persist_import(
+        Some(&drive),
+        "user-a",
+        &deck,
+        None,
+        Vec::new(),
+        true,
+    )
+    .await
+    .expect("import response");
+    assert_eq!(
+        body["compatibility_warnings"][0]["code"],
+        "unsupported_media_preserved"
+    );
+    assert_eq!(body["compatibility_warnings"][0]["kind"], "video");
+    assert_eq!(
+        body["compatibility_warnings"][0]["media_type"],
+        "video"
+    );
+    assert_eq!(body["compatibility_warnings"][0]["name"], "clip.mp4");
+}
+
 /// #3734 — reopening the same Drive PPTX must not rebuild and overwrite the
 /// edited deck when its metadata read fails. The old path fell through to a
 /// fresh presentation with the same stable id and persisted the original

@@ -1,5 +1,6 @@
 //! Element operations: add, update (including animations) and delete.
 
+use super::guard_source_version;
 use super::wire::{presentation_id_of, slide_index_of, wire_element};
 use crate::auth::SlidesUser;
 use crate::collaboration::broadcast_slide_change;
@@ -69,6 +70,7 @@ pub async fn handle_add_element<D: DriveOps>(
     }
     let mut presentation = load_pres!(state, &user_id, &presentation_id);
     check_expected_revision(&payload, &presentation)?;
+    guard_source_version(&state, &user_id, &presentation).await?;
 
     if slide_index >= presentation.slides.len() {
         return Err((
@@ -150,6 +152,7 @@ pub async fn handle_update_element<D: DriveOps>(
     let user_id = write_scope!(&state, &presentation_id, &user);
     let mut presentation = load_pres!(state, &user_id, &presentation_id);
     check_expected_revision(&payload, &presentation)?;
+    guard_source_version(&state, &user_id, &presentation).await?;
 
     if slide_index >= presentation.slides.len() {
         return Err((
@@ -544,6 +547,7 @@ pub async fn handle_delete_element<D: DriveOps>(
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
+    guard_source_version(&state, &user_id, &presentation).await?;
 
     if req.slide_index >= presentation.slides.len() {
         return Err((
@@ -796,3 +800,7 @@ fn timing_refusal(code: String) -> (StatusCode, Json<serde_json::Value>) {
         })),
     )
 }
+
+#[cfg(test)]
+#[path = "element_ops_tests.rs"]
+mod element_ops_tests;

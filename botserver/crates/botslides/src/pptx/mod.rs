@@ -36,6 +36,7 @@ mod model;
 mod notes_create;
 mod notes_creation_guard;
 mod notes_export;
+mod notes_master_synthesis;
 mod order_semantics;
 pub(crate) mod order;
 mod paint;
@@ -121,6 +122,10 @@ mod reference_fingerprint_tests;
 mod notes_create_tests;
 
 #[cfg(test)]
+#[path = "issue_4186_notes_export_tests.rs"]
+mod issue_4186_notes_export_tests;
+
+#[cfg(test)]
 #[path = "import_tests.rs"]
 mod import_tests;
 
@@ -131,6 +136,10 @@ mod issue_4188_tests;
 #[cfg(test)]
 #[path = "issue_4188_export_tests.rs"]
 mod issue_4188_export_tests;
+
+#[cfg(test)]
+#[path = "issue_4186_tests.rs"]
+mod issue_4186_tests;
 
 #[cfg(test)]
 #[path = "issue_4846_tests.rs"]

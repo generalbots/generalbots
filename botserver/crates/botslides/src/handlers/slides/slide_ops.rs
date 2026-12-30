@@ -1,5 +1,6 @@
 //! Slide-level operations: add, delete, duplicate, reorder and notes.
 
+use super::guard_source_version;
 use crate::auth::SlidesUser;
 use crate::storage::{apply_slide_input, create_slide_with_layout, DriveOps};
 use crate::types::{
@@ -101,6 +102,7 @@ pub async fn handle_add_slide<D: DriveOps>(
             ));
         }
     }
+    guard_source_version(&state, &user_id, &presentation).await?;
     let mut new_slide = create_slide_with_layout(&req.layout, &presentation.theme);
     if let Some(id) = generated_id {
         new_slide.id = id;
@@ -162,6 +164,7 @@ pub async fn handle_delete_slide<D: DriveOps>(
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
+    guard_source_version(&state, &user_id, &presentation).await?;
 
     if req.slide_index >= presentation.slides.len() {
         return Err((
@@ -206,6 +209,7 @@ pub async fn handle_duplicate_slide<D: DriveOps>(
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
+    guard_source_version(&state, &user_id, &presentation).await?;
 
     if req.slide_index >= presentation.slides.len() {
         return Err((
@@ -252,6 +256,7 @@ pub async fn handle_reorder_slides<D: DriveOps>(
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
+    guard_source_version(&state, &user_id, &presentation).await?;
 
     if req.slide_order.len() != presentation.slides.len() {
         return Err((
@@ -309,6 +314,7 @@ pub async fn handle_update_slide_notes<D: DriveOps>(
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
+    guard_source_version(&state, &user_id, &presentation).await?;
 
     // #4202 — the console sends the stable slide key with the index. Resolve
     // the id first; if the slide moved since the notes were loaded, refuse the

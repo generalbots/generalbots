@@ -394,8 +394,9 @@ fn adding_a_slide_writes_one_fresh_part_and_keeps_every_original() {
     }
 }
 
-/// A deck with a notes master accepts new speaker notes: the notes page, its
-/// relationships and its content type are created, and no other part changes.
+/// A deck without a notes master accepts new speaker notes: the notes page,
+/// its master and their relationships/content types are created, and no
+/// original unmodelled part changes.
 #[test]
 fn adding_speaker_notes_to_a_page_that_has_none_is_patched() {
     let Some(original) = fixture() else {
@@ -404,9 +405,6 @@ fn adding_speaker_notes_to_a_page_that_has_none_is_patched() {
     let source = SourceTexts::of(&load_pptx_preserving(&original).expect("parse"));
     let imported = load_pptx(&original).expect("import");
     let mut model = model_slides(&imported);
-    let with_master = names(&original)
-        .iter()
-        .any(|name| name.starts_with("ppt/notesMasters/"));
     let Some(slide) = model.first_mut() else {
         return;
     };
@@ -415,7 +413,6 @@ fn adding_speaker_notes_to_a_page_that_has_none_is_patched() {
     let outcome = preserve_pptx(&original, &source, &model).expect("preserve");
     match outcome {
         PreservedPptx::Patched(bytes, report) => {
-            assert!(with_master, "only a deck with a notes master can patch");
             assert!(report.warnings.is_empty(), "{:?}", report.warnings);
             assert_unmodelled_untouched(&original, &bytes);
             let notes = names(&bytes)
@@ -434,12 +431,20 @@ fn adding_speaker_notes_to_a_page_that_has_none_is_patched() {
                 part(&bytes, "[Content_Types].xml").contains(&notes),
                 "the notes page has a content-type override"
             );
+            assert!(
+                part(&bytes, "ppt/notesMasters/notesMaster1.xml").contains("<p:notesMaster"),
+                "a missing notes master is synthesized"
+            );
+            assert!(
+                part(&bytes, "ppt/notesMasters/_rels/notesMaster1.xml.rels")
+                    .contains("theme/theme1.xml"),
+                "the synthesized master links the existing theme"
+            );
+            assert!(
+                part(&bytes, "ppt/presentation.xml").contains("notesMasterIdLst"),
+                "the presentation lists the synthesized master"
+            );
         }
-        // The fixture ships no notes master, so the page cannot be created and
-        // the save says why instead of rebuilding the deck.
-        PreservedPptx::Refused(report) => {
-            assert_eq!(report.warning_codes(), "notes_master_missing")
-        }
-        other => panic!("adding notes must patch or refuse: {other:?}"),
+        other => panic!("adding notes must patch the real deck: {other:?}"),
     }
 }

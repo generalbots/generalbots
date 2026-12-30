@@ -1767,16 +1767,19 @@ fn parse_unsupported_graphic(block: &str) -> Option<SlideElement> {
         return None;
     }
     let frame = graphic_frame_bounds(block);
-    let label = if block.contains("<dgm:") || block.contains("diagram") {
-        "SmartArt diagram (preserved, read-only)"
+    let (label, media_type) = if block.contains("<dgm:") || block.contains("diagram") {
+        ("SmartArt diagram (preserved, read-only)", None)
     } else if block.contains("oleObj")
         || block.contains("oleObject")
         || block.contains("/ole")
         || block.contains(":ole")
     {
-        "Embedded object (preserved, read-only)"
+        (
+            "Embedded object (preserved, read-only)",
+            Some("embedded_object"),
+        )
     } else {
-        "Unsupported object (preserved, read-only)"
+        ("Unsupported object (preserved, read-only)", None)
     };
     Some(SlideElement {
         id: uuid::Uuid::new_v4().to_string(),
@@ -1788,6 +1791,7 @@ fn parse_unsupported_graphic(block: &str) -> Option<SlideElement> {
         rotation: frame.rotation,
         content: ElementContent {
             text: Some(label.to_string()),
+            shape_type: media_type.map(str::to_string),
             ..Default::default()
         },
         style: ElementStyle {
@@ -2235,6 +2239,173 @@ fn picture_crop(pic_xml: &str) -> Option<crate::types::ImageCrop> {
     (crop.is_visible() && !crop.is_identity()).then_some(crop)
 }
 
+fn read_part_bytes(archive: &mut ZipArchive<Cursor<&[u8]>>, path: &str) -> Option<Vec<u8>> {
+    let mut file = archive.by_name(path).ok()?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes).ok()?;
+    Some(bytes)
+}
+
+fn open_tag_at(xml: &str, tag: &str) -> Option<&str> {
+    let start = find_tag(xml, tag)?;
+    let rest = &xml[start..];
+    let end = rest.find('>')?;
+    Some(&rest[..=end])
+}
+
+fn attr_from_any(tag: &str, names: &[&str]) -> Option<String> {
+    names.iter().find_map(|name| attr_value(tag, name))
+}
+
+/// The image relationship of a picture (`a:blipFill/a:blip`), never a
+/// `p14:media` or video/audio link that precedes it in the same `p:pic`.
+fn picture_blip_embed(pic_xml: &str) -> Option<String> {
+    let blip = open_tag_at(pic_xml, "<a:blip")?;
+    attr_from_any(blip, &["r:embed", "embed"])
+}
+
+/// The video/audio relationship of a media picture (#4186).
+fn picture_media_reference(pic_xml: &str) -> Option<(String, Option<&'static str>)> {
+    for (tag, hint) in [
+        ("<a:videoFile", Some("video")),
+        ("<a:audioFile", Some("audio")),
+        ("<a:wavAudioFile", Some("audio")),
+        ("<p14:media", None),
+    ] {
+        let Some(open) = open_tag_at(pic_xml, tag) else {
+            continue;
+        };
+        let Some(id) = attr_from_any(open, &["r:link", "r:embed", "link", "embed"]) else {
+            continue;
+        };
+        if !id.trim().is_empty() {
+            return Some((id, hint));
+        }
+    }
+    None
+}
+
+/// Video/audio signature in the bytes themselves, independent of extension.
+fn media_kind_from_bytes(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.len() >= 12 && &bytes[4..8] == b"ftyp" {
+        return Some("video");
+    }
+    if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"AVI " {
+        return Some("video");
+    }
+    if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WAVE" {
+        return Some("audio");
+    }
+    if bytes.len() >= 4 && (&bytes[0..4] == b"OggS" || bytes.starts_with(b"fLaC")) {
+        return Some("audio");
+    }
+    if bytes.len() >= 3 && bytes.starts_with(b"ID3") {
+        return Some("audio");
+    }
+    None
+}
+
+fn media_kind_for(path: &str, bytes: &[u8]) -> Option<&'static str> {
+    let ext = path
+        .rsplit('.')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let from_ext = match ext.as_str() {
+        "mp4" | "m4v" | "mov" | "webm" | "avi" | "mkv" | "wmv" | "mpg" | "mpeg" | "3gp" => {
+            Some("video")
+        }
+        "mp3" | "wav" | "m4a" | "aac" | "ogg" | "flac" | "wma" => Some("audio"),
+        _ => None,
+    };
+    from_ext.or_else(|| media_kind_from_bytes(bytes))
+}
+
+fn image_mime_for(path: &str, bytes: &[u8]) -> Option<&'static str> {
+    // An mp4/audio payload is never a picture, even if the part extension
+    // claims `.png`; keep it out of data:image data URIs (#4186).
+    if media_kind_from_bytes(bytes).is_some() {
+        return None;
+    }
+    let ext = path
+        .rsplit('.')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let from_ext = match ext.as_str() {
+        "png" => Some("image/png"),
+        "jpg" | "jpeg" => Some("image/jpeg"),
+        "gif" => Some("image/gif"),
+        "svg" => Some("image/svg+xml"),
+        "webp" => Some("image/webp"),
+        _ => None,
+    };
+    if from_ext.is_some() {
+        return from_ext;
+    }
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if bytes.len() >= 3 && bytes[0] == 0xff && bytes[1] == 0xd8 && bytes[2] == 0xff {
+        Some("image/jpeg")
+    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        Some("image/gif")
+    } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else if bytes.starts_with(b"<svg") || bytes.starts_with(b"<?xml") {
+        Some("image/svg+xml")
+    } else {
+        None
+    }
+}
+
+fn media_placeholder_label(kind: &str) -> &'static str {
+    match kind {
+        "video" => "Video (preserved, read-only)",
+        "audio" => "Audio (preserved, read-only)",
+        _ => "Unsupported media (preserved, read-only)",
+    }
+}
+
+fn media_placeholder(
+    id: String,
+    frame: Frame,
+    alt: Option<String>,
+    name: Option<String>,
+    kind: &str,
+    media_name: Option<String>,
+    poster: Option<String>,
+) -> SlideElement {
+    SlideElement {
+        id,
+        element_type: "media".to_string(),
+        x: frame.x,
+        y: frame.y,
+        width: frame.width,
+        height: frame.height,
+        rotation: frame.rotation,
+        content: ElementContent {
+            text: Some(media_placeholder_label(kind).to_string()),
+            // #4186 — `shape_type` carries the media kind (`video`/`audio`/
+            // `media`/`embedded_object`), `alt` the source media name and
+            // `src` only a validated poster image (never raw media bytes).
+            alt: media_name.or(alt).or(name),
+            src: poster,
+            shape_type: Some(kind.to_string()),
+            ..Default::default()
+        },
+        style: ElementStyle {
+            fill: Some("#f1f5f9".to_string()),
+            color: Some("#475569".to_string()),
+            font_size: Some(14.0),
+            text_align: Some("center".to_string()),
+            ..Default::default()
+        },
+        animations: Vec::new(),
+        z_index: 0,
+        locked: true,
+    }
+}
+
 fn parse_pic_element(
     pic_xml: &str,
     rels: &HashMap<String, String>,
@@ -2245,8 +2416,11 @@ fn parse_pic_element(
     let properties = document.elements.iter().find(|element| {
         crate::ooxml::xml::element_matches(element, "cNvPr", crate::ooxml::xml::PRESENTATION_NS)
     });
-    let name = properties.and_then(|element| crate::ooxml::xml::attr_unprefixed(element, "name"));
+    let name = properties
+        .and_then(|element| crate::ooxml::xml::attr_unprefixed(element, "name"))
+        .map(str::to_string);
     let id = name
+        .as_deref()
         .and_then(|name| name.strip_prefix("gb-picture:"))
         .filter(|id| !id.is_empty() && id.len() <= 256)
         .map(str::to_string)
@@ -2261,26 +2435,85 @@ fn parse_pic_element(
         .and_then(|element| crate::ooxml::xml::attr_unprefixed(element, "descr"))
         .map(str::to_string);
 
-    // r:embed="rId1" → the relationship id carrying the media part.
-    let r_id = attr_value(pic_xml, "r:embed").or_else(|| attr_value(pic_xml, "embed"))?;
-    let media_path = rels.get(&r_id)?;
-    let mut file = archive.by_name(media_path).ok()?;
-    let mut bytes = Vec::new();
-    file.read_to_end(&mut bytes).ok()?;
+    let blip_path = picture_blip_embed(pic_xml)
+        .and_then(|id| rels.get(&id).cloned());
+    // A video/audio picture keeps its media part untouched and only carries the
+    // real poster image, when one exists (#4186).
+    if let Some((media_id, hint)) = picture_media_reference(pic_xml) {
+        let resolved = rels.get(&media_id).cloned();
+        let bytes = resolved
+            .as_deref()
+            .and_then(|path| read_part_bytes(archive, path))
+            .unwrap_or_default();
+        let kind = hint
+            .or_else(|| resolved.as_deref().and_then(|path| media_kind_for(path, &bytes)))
+            .unwrap_or("media");
+        let mut poster = None;
+        if let Some(path) = blip_path.as_deref() {
+            if resolved.as_deref() != Some(path) {
+                if let Some(image_bytes) = read_part_bytes(archive, path) {
+                    if let Some(mime) = image_mime_for(path, &image_bytes) {
+                        poster = Some(format!(
+                            "data:{mime};base64,{}",
+                            base64::engine::general_purpose::STANDARD.encode(&image_bytes)
+                        ));
+                    }
+                }
+            }
+        }
+        let media_name = resolved
+            .as_deref()
+            .and_then(|path| path.rsplit('/').next())
+            .filter(|value| !value.trim().is_empty())
+            .map(str::to_string)
+            .or_else(|| name.clone())
+            .unwrap_or_else(|| "media".to_string());
+        return Some(media_placeholder(
+            id,
+            frame,
+            alt,
+            name,
+            kind,
+            Some(media_name),
+            poster,
+        ));
+    }
 
-    let mime = match media_path
-        .rsplit('.')
-        .next()
-        .unwrap_or("")
-        .to_ascii_lowercase()
-        .as_str()
-    {
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "svg" => "image/svg+xml",
-        "webp" => "image/webp",
-        _ => "image/png",
+    let media_path = blip_path?;
+    let bytes = read_part_bytes(archive, &media_path)?;
+    if let Some(kind) = media_kind_for(&media_path, &bytes) {
+        let media_name = media_path
+            .rsplit('/')
+            .next()
+            .filter(|value| !value.trim().is_empty())
+            .map(str::to_string)
+            .or_else(|| name.clone());
+        return Some(media_placeholder(
+            id,
+            frame,
+            alt,
+            name,
+            kind,
+            media_name,
+            None,
+        ));
+    }
+    let Some(mime) = image_mime_for(&media_path, &bytes) else {
+        let media_name = media_path
+            .rsplit('/')
+            .next()
+            .filter(|value| !value.trim().is_empty())
+            .map(str::to_string)
+            .or_else(|| name.clone());
+        return Some(media_placeholder(
+            id,
+            frame,
+            alt,
+            name,
+            "media",
+            media_name,
+            None,
+        ));
     };
     let src = format!(
         "data:{mime};base64,{}",

@@ -357,6 +357,13 @@ pub(super) async fn persist_import_with_source<D: DriveOps>(
     }
     let Json(mut value) = crate::import_notice::with_notices(presentation, notices)?;
     if let Some(map) = value.as_object_mut() {
+        let warnings = crate::import_notice::compatibility_warnings(presentation);
+        if !warnings.is_empty() {
+            map.insert(
+                "compatibility_warnings".to_string(),
+                serde_json::json!(warnings),
+            );
+        }
         if !source_state.is_empty() {
             map.insert(
                 "source_state".to_string(),

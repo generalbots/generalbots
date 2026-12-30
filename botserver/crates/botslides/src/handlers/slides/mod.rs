@@ -65,8 +65,11 @@ macro_rules! save_pres {
 
 mod element_ops;
 mod slide_ops;
+mod source_guard;
 mod theme_ops;
 mod wire;
+
+pub(crate) use source_guard::guard_source_version;
 
 pub use element_ops::{handle_add_element, handle_delete_element, handle_update_element};
 pub use element_ops::preview_drive_png;

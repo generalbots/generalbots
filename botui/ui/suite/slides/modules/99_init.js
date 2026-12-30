@@ -70,7 +70,7 @@ function slidesDeckMeta() {
   if (!slidesOpenState.deckMeta) {
     slidesOpenState.deckMeta = {
       id: '', persisted: true, source: null, saveTarget: null, notice: '', localOnlyObjects: [],
-      revision: null
+      compatibilityWarnings: [], revision: null
     };
   }
   return slidesOpenState.deckMeta;
@@ -182,7 +182,12 @@ function updateSlidesDeckHeader(scope) {
       warning.setAttribute('aria-live', 'polite');
       header.appendChild(warning);
     }
-    if (warning) warning.textContent = warningText;
+    if (warning) {
+      warning.textContent = warningText;
+      var warningCodes = Array.isArray(meta.compatibilityWarnings) ? meta.compatibilityWarnings : [];
+      if (warningCodes.length) warning.setAttribute('data-slides-deck-warning-codes', warningCodes.join(','));
+      else if (typeof warning.removeAttribute === 'function') warning.removeAttribute('data-slides-deck-warning-codes');
+    }
   } else if (warning && warning.parentNode) {
     warning.parentNode.removeChild(warning);
   }
@@ -309,6 +314,16 @@ function applyOpenedDeck(presentation, id, options) {
       in_place: true
     };
   }
+  var compatibilityNotice = importFidelityNotice(presentation);
+  var noticeParts = [];
+  if (compatibilityNotice) noticeParts.push(compatibilityNotice);
+  if (options.notice && options.notice !== compatibilityNotice) noticeParts.push(options.notice);
+  if (!options.notice && presentation && (presentation.read_only === true ||
+      presentation.permission === 'view' || presentation.permission === 'read-only' ||
+      presentation.role === 'viewer' || presentation.role === 'commenter')) {
+    noticeParts.push(slidesT('slides-deck-readonly',
+      'This presentation is read-only. You can preview it and export a copy, but edits cannot be saved.'));
+  }
   slidesSetDeckMeta({
     id: id,
     persisted: options.persisted !== false,
@@ -316,14 +331,8 @@ function applyOpenedDeck(presentation, id, options) {
     saveTarget: target,
     revision: slidesDeckRevision(presentation),
     localOnlyObjects: [],
-    notice: options.notice || (
-      presentation && (presentation.read_only === true || presentation.permission === 'view' ||
-        presentation.permission === 'read-only' || presentation.role === 'viewer' ||
-        presentation.role === 'commenter')
-        ? slidesT('slides-deck-readonly',
-          'This presentation is read-only. You can preview it and export a copy, but edits cannot be saved.')
-        : ''
-    )
+    compatibilityWarnings: compatibilityWarningCodes(presentation),
+    notice: noticeParts.join(' · ')
   });
   pointDeckAt(id);
   bindDeckTitle(id, deckDisplayName(presentation, options.fallbackFile), scope);
@@ -621,6 +630,7 @@ function loadNewBlankDeck() {
     saveTarget: null,
     revision: null,
     localOnlyObjects: [],
+    compatibilityWarnings: [],
     notice: ''
   });
   pointDeckAt(id);
@@ -909,31 +919,84 @@ function showOpenFailure(file, error, sourceKind, retryFn, scope, generation) {
   }
 }
 
-function importFidelityNotice(presentation) {
+// #4186 — unsupported media is represented honestly as a read-only media
+// placeholder. Derive the compatibility warning from the stored elements too,
+// so reopening an existing deck still warns before edits/export.
+function compatibilityFeatureNames(presentation) {
   var slides = presentation && Array.isArray(presentation.slides) ? presentation.slides : [];
   var known = { text: true, title: true, shape: true, image: true, table: true, chart: true };
   var caveats = [];
+  function push(value) {
+    var text = String(value || '').trim();
+    if (text && caveats.indexOf(text) < 0) caveats.push(text);
+  }
   slides.forEach(function (slide) {
     if (!slide) return;
     (slide.elements || []).forEach(function (element) {
-      var kind = String((element && (element.element_type || element.type)) || 'text');
-      if (!known[kind]) caveats.push(kind);
+      var kind = String((element && (element.element_type || element.type)) || 'text').toLowerCase();
+      var content = element && element.content ? element.content : {};
+      if (kind === 'media') {
+        push(content.shape_type || 'media');
+      } else if (kind === 'unsupported') {
+        push(content.shape_type || kind);
+      } else if (!known[kind]) {
+        push(kind);
+      }
     });
     (slide.media || []).forEach(function (item) {
       var kind = item && item.media_type;
-      if (kind && kind !== 'image') caveats.push(kind);
+      if (kind && kind !== 'image') push(kind);
     });
   });
-  if (!caveats.length) return '';
-  var unique = caveats.filter(function (value, index, list) {
-    return list.indexOf(value) === index;
+  var warnings = presentation && Array.isArray(presentation.compatibility_warnings)
+    ? presentation.compatibility_warnings : [];
+  warnings.forEach(function (warning) {
+    if (!warning) return;
+    push(warning.media_type || warning.kind || warning.code);
   });
+  return caveats;
+}
+
+function compatibilityWarningCodes(presentation) {
+  var codes = [];
+  var warnings = presentation && Array.isArray(presentation.compatibility_warnings)
+    ? presentation.compatibility_warnings : [];
+  warnings.forEach(function (warning) {
+    var code = warning && warning.code ? String(warning.code) : '';
+    if (code && codes.indexOf(code) < 0) codes.push(code);
+  });
+  var slides = presentation && Array.isArray(presentation.slides) ? presentation.slides : [];
+  var hasMedia = false;
+  slides.forEach(function (slide) {
+    if (!slide) return;
+    (slide.elements || []).forEach(function (element) {
+      if (!element) return;
+      var kind = String(element.element_type || element.type || '').toLowerCase();
+      var content = element.content || {};
+      var text = String(content.text || '').toLowerCase();
+      if (kind === 'media' || (kind === 'unsupported' &&
+          (content.shape_type === 'embedded_object' || text.indexOf('embedded object') >= 0 ||
+           text.indexOf('ole object') >= 0))) {
+        hasMedia = true;
+      }
+    });
+  });
+  if (hasMedia && codes.indexOf('unsupported_media_preserved') < 0) {
+    codes.push('unsupported_media_preserved');
+  }
+  return codes;
+}
+
+function importFidelityNotice(presentation) {
+  var caveats = compatibilityFeatureNames(presentation);
+  if (!caveats.length) return '';
   return slidesT(
     'slides-import-export-notice',
     'Some features in this file may be read-only, approximated or left out on export ({features}). Review them before editing.',
-    { features: unique.join(', ') }
+    { features: caveats.join(', ') }
   );
 }
+window.gbSlidesImportFidelityNotice = importFidelityNotice;
 
 function loadDrivePresentationIntoApp(linkParams) {
   var params = new URLSearchParams(window.location.search);
