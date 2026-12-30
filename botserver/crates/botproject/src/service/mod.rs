@@ -150,7 +150,7 @@ mod with_pool;
 mod snapshot_json;
 pub(crate) mod publish_merge;
 #[cfg(test)]
-mod test_store;
+pub(crate) mod test_store;
 #[cfg(test)]
 mod durability_test_support;
 #[cfg(test)]

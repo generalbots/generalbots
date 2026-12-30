@@ -9,9 +9,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use botooxml::gantt::{
-    render_gantt, Dependency as BotoDependency, DependencyKind, GanttError,
-    GanttRenderRequest, GanttTask as BotoGanttTask, GanttZoom, ScheduleResult as BotoScheduleResult,
-    TaskConstraint, WorkCalendar, MAX_GANTT_DAYS, MAX_GANTT_ROWS,
+    preview_drag, render_gantt, Dependency as BotoDependency, DependencyKind, DragPreview,
+    GanttError, GanttRenderRequest, GanttTask as BotoGanttTask, GanttZoom, PreviewRefusal,
+    ScheduleResult as BotoScheduleResult, TaskConstraint, WorkCalendar, MAX_GANTT_DAYS,
+    MAX_GANTT_ROWS,
 };
 use chrono::{Datelike, NaiveDate};
 use uuid::Uuid;
@@ -71,6 +72,15 @@ pub fn date_to_gantt_day(date: NaiveDate) -> Result<i64, GanttAdapterError> {
     let epoch = NaiveDate::from_ymd_opt(1970, 1, 5)
         .ok_or(GanttAdapterError::InvalidDate("calendar epoch"))?;
     Ok(date.signed_duration_since(epoch).num_days())
+}
+
+/// Inverse of [`date_to_gantt_day`], rejecting overflow instead of wrapping.
+pub(crate) fn gantt_day_to_date(day: i64) -> Result<NaiveDate, GanttAdapterError> {
+    let epoch = NaiveDate::from_ymd_opt(1970, 1, 5)
+        .ok_or(GanttAdapterError::InvalidDate("calendar epoch"))?;
+    epoch
+        .checked_add_signed(chrono::Duration::days(day))
+        .ok_or(GanttAdapterError::InvalidDate("calendar day"))
 }
 
 /// Assigns deterministic unique `u32` UIDs to project tasks.
@@ -208,6 +218,38 @@ fn task_constraint(task: &ProjectTask) -> Result<Option<TaskConstraint>, GanttAd
         other => TaskConstraint::Unsupported(format!("{other:?}")),
     };
     Ok(Some(mapped))
+}
+
+/// Validates a drag/date change with the same `botooxml::gantt::preview_drag`
+/// refusal rules used by the portable Gantt preview. Unsupported task
+/// constraints, reversed ranges and non-working starts are refused; the helper
+/// is pure and never mutates the task or its calendar.
+pub(crate) fn preview_task_drag(
+    task: &ProjectTask,
+    uid: u32,
+    proposed_start_day: i64,
+    proposed_end_day: i64,
+    calendar: &WorkCalendar,
+) -> Result<DragPreview, PreviewRefusal> {
+    let constraint = match task_constraint(task) {
+        Ok(value) => value,
+        Err(error) => Some(TaskConstraint::Unsupported(error.to_string())),
+    };
+    let gantt_task = BotoGanttTask {
+        uid,
+        name: task.name.clone(),
+        start_day: 0,
+        end_day: 0,
+        is_milestone: task.is_milestone || matches!(task.task_type, TaskType::Milestone),
+        is_critical: task.is_critical,
+        baseline: None,
+        actual_start_day: None,
+        actual_end_day: None,
+        parent_uid: None,
+        depth: task.outline_level.saturating_sub(1),
+        constraint,
+    };
+    preview_drag(&gantt_task, proposed_start_day, proposed_end_day, calendar)
 }
 
 /// Converts Project tasks, dependencies and calendar into the portable Gantt

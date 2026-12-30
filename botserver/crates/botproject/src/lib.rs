@@ -92,6 +92,10 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
             put(rename_project_task_preserving_xml),
         )
         .route(
+            "/projects/:project_id/tasks/:task_id/schedule-change",
+            post(schedule_task_change),
+        )
+        .route(
             "/projects/:project_id/baselines",
             get(list_baselines).post(create_baseline),
         )
@@ -181,6 +185,10 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         .route(
             "/api/projects/:project_id/tasks/:task_id/rename-xml",
             put(rename_project_task_preserving_xml),
+        )
+        .route(
+            "/api/projects/:project_id/tasks/:task_id/schedule-change",
+            post(schedule_task_change),
         )
         .route(
             "/api/projects/:project_id/baselines",
