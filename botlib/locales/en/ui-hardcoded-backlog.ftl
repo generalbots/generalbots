@@ -98,3 +98,8 @@ tax-issue-nfse = Issue NFSe
 tax-issue-cte = Issue CT-e
 docs-share-save-first = Save the document before sharing it.
 sheet-cell-comment-needs-save = Save the spreadsheet first, then comment on a cell.
+
+# #4858 — sheet data-validation labels and missing-id fallback.
+sheet-dv-min = Min
+sheet-dv-max = Max
+sheet-error-missing-id = Missing id

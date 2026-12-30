@@ -98,3 +98,8 @@ tax-issue-nfse = Numero NFSe
 tax-issue-cte = Fascicolo TC-e
 docs-share-save-first = Salva il documento prima di condividerlo.
 sheet-cell-comment-needs-save = Salva prima il foglio di calcolo, poi commenta una cella.
+
+# #4858 — sheet data-validation labels and missing-id fallback.
+sheet-dv-min = Min
+sheet-dv-max = Max
+sheet-error-missing-id = ID mancante

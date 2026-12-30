@@ -204,7 +204,7 @@
                 line.lastElementChild.className = "num";
             }
             status.textContent = results.length ? (start + 1) + "–" + (start + visible.length) + " / " + results.length
-                : tr("label-no-results", "Nenhum resultado");
+                : tr("label-no-results", "No results found");
             pager.hidden = pages < 2;
             prev.disabled = page === 0;
             next.disabled = page + 1 >= pages;
@@ -236,7 +236,7 @@
             request = new AbortController();
             const signal = request.signal;
             refresh.disabled = download.disabled = true;
-            if (!rows) status.textContent = tr("status-loading", "Carregando…");
+            if (!rows) status.textContent = tr("status-loading", "Loading…");
             try {
                 const batches = await Promise.all(["NFe", "NFSe", "CTe"].map(type => documents(type, signal)));
                 if (signal.aborted) return;
@@ -254,7 +254,7 @@
             } catch (error) {
                 if (signal.aborted) return;
                 clear();
-                status.textContent = tr("brazil-service-unavailable", "Serviço fiscal indisponível. Nenhum dado enviado.");
+                status.textContent = tr("brazil-service-unavailable", "The tax service did not answer. Nothing was submitted.");
             }
         }
 
