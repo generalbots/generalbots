@@ -354,8 +354,158 @@ test("sheet presence renders cursors/selection, localizes typing and supports fo
     "range selection travels on the throttled selection channel");
   sent.length = 0;
   listeners["gb-sheet-selection"][0]({ detail: { startRow: 3, startCol: 3, endRow: 3, endCol: 3 } });
-  assert(sent.length === 1 && sent[0].type === "cursor" && sent[0].payload.row === 3, "single cell selection stays a cursor frame");
+  assert(sent.length === 1 && sent[0].type === "cursor" && sent[0].payload.row === 3 &&
+    sent[0].payload.worksheet_index === 0, "single cell selection stays a cursor frame");
   p.clearAll();
+});
+
+test("sheet cursor presence is gated by worksheet and restored on tab switch", function () {
+  var doc = h.makeDocument();
+  var win = newWin(doc);
+  win.GBCollab = { isConnected: function () { return true; }, send: function () {} };
+  win.GBCollabAudience = { current: function () { return {}; }, visibleUsers: function (p, u) { return u || []; },
+    cursorAllowed: function () { return true; }, selectionAllowed: function () { return true; },
+    typingAllowed: function () { return true; }, followAllowed: function () { return true; } };
+  var layerHost = doc.createElement("div");
+  layerHost.querySelector = function () { return { style: { height: "24px" } }; };
+  var active = { worksheetIndex: 0 };
+  win.SheetVirtualGrid = {
+    bodyInner: layerHost, totalCols: 30, totalRows: 100,
+    colXOf: function (c) { return 48 + c * 96; }, colWidthOf: function () { return 96; },
+    rowTop: function (r) { return r * 24; }, rowHeight: function () { return 24; },
+    ensureVisible: function () {}
+  };
+  win.SheetDefaults = { getActiveSheetInstance: function () { return active; } };
+  load(win, doc, "sheet/js/modules-sheet-advanced/21_presence.js");
+  var p = win.SheetPresence;
+  function overlays() { return layerHost.children[0] ? layerHost.children[0].children : []; }
+  function count(className) {
+    return overlays().filter(function (n) { return n.className.indexOf(className) >= 0; }).length;
+  }
+  p.cursor({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", row: 1, col: 1, worksheet_index: 1 });
+  assert(count("ss-remote-cursor") === 0, "an off-tab cursor does not paint on the active worksheet");
+  p.cursor({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", row: 2, col: 2, worksheet_index: 0 });
+  assert(count("ss-remote-cursor") === 1, "an on-tab cursor paints on the active worksheet");
+  p.cursor({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", row: 3, col: 3, worksheet_index: 1 });
+  assert(count("ss-remote-cursor") === 0, "a cursor moving to another worksheet is removed from the active tab");
+  active.worksheetIndex = 1;
+  var tabListeners = doc._listeners["gb-sheet-tab"] || [];
+  tabListeners.forEach(function (fn) { fn({ detail: { index: 1 } }); });
+  assert(count("ss-remote-cursor") === 1, "switching to the peer worksheet restores its cursor");
+  var cursor = overlays().filter(function (n) { return /ss-remote-cursor/.test(n.className); })[0];
+  assert(cursor && cursor.dataset.worksheetIndex === "1" && cursor.style.left === "336px" && cursor.style.top === "72px",
+    "the restored cursor carries its worksheet and grid position");
+  active.worksheetIndex = 0;
+  tabListeners.forEach(function (fn) { fn({ detail: { index: 0 } }); });
+  assert(count("ss-remote-cursor") === 0, "switching back does not paint a peer from the other worksheet");
+  p.selection({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", worksheet_index: 1,
+    value: JSON.stringify({ start_row: 1, start_col: 1, end_row: 2, end_col: 2, worksheet_index: 1 }) });
+  assert(count("ss-remote-selection") === 0, "an off-tab selection does not paint on the active worksheet");
+  active.worksheetIndex = 1;
+  tabListeners.forEach(function (fn) { fn({ detail: { index: 1 } }); });
+  assert(count("ss-remote-selection") === 1, "tab switch reconciles a remembered peer selection");
+});
+
+test("sheet presence geometry uses grid row/col helpers across header and scroll offsets", function () {
+  var doc = h.makeDocument();
+  var win = newWin(doc);
+  win.GBCollabAudience = { current: function () { return {}; }, visibleUsers: function (p, u) { return u || []; },
+    cursorAllowed: function () { return true; }, selectionAllowed: function () { return true; },
+    typingAllowed: function () { return true; }, followAllowed: function () { return true; } };
+  var layerHost = doc.createElement("div");
+  layerHost.querySelector = function () { return null; };
+  var colWidths = [80, 120, 60];
+  var rowHeights = [24, 32, 40, 28];
+  function colX(c) { var x = 48; for (var i = 0; i < c; i += 1) x += colWidths[i] || 96; return x; }
+  function rowTop(r) { var y = 0; for (var i = 0; i < r; i += 1) y += rowHeights[i] || 24; return y; }
+  var active = { worksheetIndex: 0 };
+  var grid = {
+    bodyInner: layerHost, totalCols: 10, totalRows: 20,
+    scrollLeft: 128, scrollTop: 36, viewportWidth: 640, viewportHeight: 400,
+    scrollArea: { scrollLeft: 128, scrollTop: 36 },
+    colWidthOf: function (c) { return colWidths[c] || 96; },
+    rowHeightOf: function (r) { return rowHeights[r] || 24; },
+    colXOf: colX,
+    rowTop: rowTop,
+    ensureVisible: function () {}
+  };
+  win.SheetVirtualGrid = grid;
+  win.SheetDefaults = { HEADER_WIDTH: 48, getActiveSheetInstance: function () { return active; } };
+  load(win, doc, "sheet/js/modules-sheet-advanced/21_presence.js");
+  var p = win.SheetPresence;
+  function overlays() { return layerHost.children[0] ? layerHost.children[0].children : []; }
+  p.cursor({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", row: 2, col: 2, worksheet_index: 0 });
+  var cursor = overlays().filter(function (n) { return /ss-remote-cursor/.test(n.className); })[0];
+  assert(cursor && cursor.style.left === "248px" && cursor.style.top === "56px",
+    "cursor left/top include the row-header width and custom row heights");
+  assert(cursor.style.width === "60px" && cursor.style.height === "40px",
+    "cursor width/height use custom column and row helpers");
+  assert(parseFloat(cursor.style.left) - grid.scrollLeft === colX(2) - grid.scrollLeft &&
+    parseFloat(cursor.style.top) - grid.scrollTop === rowTop(2) - grid.scrollTop,
+    "content coordinates stay aligned with visible cells across scroll");
+  assert(colX(2) - grid.scrollLeft === 120 && rowTop(2) - grid.scrollTop === 20,
+    "scrolled viewport position matches the same cell offset");
+  p.selection({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", worksheet_index: 0,
+    value: JSON.stringify({ start_row: 1, start_col: 1, end_row: 2, end_col: 2, worksheet_index: 0 }) });
+  var box = overlays().filter(function (n) { return /ss-remote-selection/.test(n.className); })[0];
+  assert(box && box.style.left === "128px" && box.style.top === "24px" &&
+    box.style.width === "180px" && box.style.height === "72px",
+    "selection spans helper-derived row and column bounds");
+  p.cursor({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", row: 999, col: 999, worksheet_index: 0 });
+  cursor = overlays().filter(function (n) { return /ss-remote-cursor/.test(n.className); })[0];
+  assert(cursor && cursor.style.left === "884px" && cursor.style.top === "484px",
+    "out-of-bounds remote coordinates clamp to the last grid cell");
+  p.cursor({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", row: -4, col: -2, worksheet_index: 0 });
+  cursor = overlays().filter(function (n) { return /ss-remote-cursor/.test(n.className); })[0];
+  assert(cursor && cursor.style.left === "48px" && cursor.style.top === "0px",
+    "negative remote coordinates clamp to the first grid cell");
+});
+
+test("sheet follow switches worksheets, reveals the peer, and stops without stale jumps", function () {
+  var doc = h.makeDocument();
+  var win = newWin(doc);
+  win.GBCollab = { isConnected: function () { return true; }, send: function () {} };
+  win.GBCollabAudience = { current: function () { return {}; }, visibleUsers: function (p, u) { return u || []; },
+    cursorAllowed: function () { return true; }, selectionAllowed: function () { return true; },
+    typingAllowed: function () { return true; }, followAllowed: function () { return true; } };
+  var layerHost = doc.createElement("div");
+  layerHost.querySelector = function () { return { style: { height: "24px" } }; };
+  var active = { worksheetIndex: 0 };
+  var switches = [], reveals = [];
+  win.SheetVirtualGrid = {
+    bodyInner: layerHost, totalCols: 30, totalRows: 100,
+    colXOf: function (c) { return 48 + c * 96; }, colWidthOf: function () { return 96; },
+    rowTop: function (r) { return r * 24; }, rowHeight: function () { return 24; },
+    ensureVisible: function (r, c) { reveals.push([r, c]); }
+  };
+  win.SheetDefaults = { getActiveSheetInstance: function () { return active; } };
+  win.SheetTabs = { switchWorksheet: function (i) { switches.push(i); active.worksheetIndex = i; } };
+  load(win, doc, "sheet/js/modules-sheet-advanced/21_presence.js");
+  var p = win.SheetPresence;
+  p.cursor({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", row: 5, col: 3, worksheet_index: 1 });
+  assert((layerHost.children[0] ? layerHost.children[0].children.length : 0) === 0,
+    "the off-tab peer cursor is remembered without painting");
+  p.follow("u2");
+  assert(switches.length === 1 && switches[0] === 1, "follow switches to the peer worksheet");
+  assert(reveals.length === 1 && reveals[0][0] === 5 && reveals[0][1] === 3,
+    "follow reveals the peer cell after switching tabs");
+  var painted = layerHost.children[0].children.filter(function (n) { return /ss-remote-cursor/.test(n.className); });
+  assert(painted.length === 1 && painted[0].dataset.worksheetIndex === "1" &&
+    p.following() === "u2", "follow repaints the peer cursor on the switched tab");
+  p.stopFollow();
+  p.cursor({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", row: 7, col: 4, worksheet_index: 0 });
+  assert(switches.length === 1 && reveals.length === 1,
+    "stopping follow prevents stale jumps on later peer updates");
+  p.selection({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", worksheet_index: 0,
+    value: JSON.stringify({ start_row: 2, start_col: 2, end_row: 3, end_col: 4, worksheet_index: 0 }) });
+  p.follow("u2");
+  assert(switches.length === 2 && switches[1] === 0, "follow switches back for a peer selection");
+  assert(reveals.length === 2 && reveals[1][0] === 2 && reveals[1][1] === 2,
+    "follow reveals the start of the peer selection");
+  p.sync([]);
+  assert(p.following() === null, "peer departure stops follow");
+  p.cursor({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", row: 9, col: 9, worksheet_index: 1 });
+  assert(switches.length === 2 && reveals.length === 2, "no stale jump occurs after the followed peer leaves");
 });
 
 test("sheet remote range selection survives drag-end cursor and clears on move, blur and leave", function () {
