@@ -43,4 +43,9 @@ test("slow branch response for prior project cannot overwrite history-restored s
     "project transitions resynchronize quick selector");
 });
 
+test("selection clears environment left by the previous project", function () {
+  assert(projects.indexOf("window.vibeEnvironment = env;\n    window.currentEnvironment = env;") !== -1,
+    "both environment aliases are replaced even when the selected project has no environment");
+});
+
 h.finish();
