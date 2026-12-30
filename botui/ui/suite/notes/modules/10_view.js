@@ -4,7 +4,7 @@
  * Sticky Notes board views (#3543, #4660).
  * The board can be shown as free sticky notes or as a plain list, and hidden
  * without losing the notes. When the API is reachable the preference lives in
- * PostgreSQL; localStorage stays a cache for the offline fallback.
+ * PostgreSQL; the session caches the current view.
  */
 (function () {
   if (!window.GBNotes) return;
@@ -25,11 +25,11 @@
   }
 
   function stored(key) {
-    try { return (window.GBNotesPreferences || localStorage).getItem(key) === "1"; } catch (err) { return false; }
+    try { return (window.GBNotesCore?.cache || window.GBNotesPreferences || localStorage).getItem(key) === "1"; } catch (err) { return false; }
   }
 
   function store(key, value) {
-    try { (window.GBNotesPreferences || localStorage).setItem(key, value ? "1" : "0"); } catch (err) {
+    try { (window.GBNotesCore?.cache || window.GBNotesPreferences || localStorage).setItem(key, value ? "1" : "0"); } catch (err) {
       window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: view preference not saved: " + err) : null;
     }
   }
@@ -143,7 +143,7 @@
     var width = root() && root().clientWidth;
     var list = width > 0 && width <= 550;
     try {
-      var preference = (window.GBNotesPreferences || localStorage).getItem(LIST_KEY);
+      var preference = (window.GBNotesCore?.cache || window.GBNotesPreferences || localStorage).getItem(LIST_KEY);
       if (preference !== null) list = preference === "1";
     } catch (err) {
       // Keep the width-based default if storage is unavailable.

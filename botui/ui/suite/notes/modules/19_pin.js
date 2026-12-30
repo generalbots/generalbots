@@ -4,7 +4,7 @@
  * Sticky Notes pinning (#3684, #4660).
  * A pin is a personal view preference, like the reminder and group mapping:
  * it is keyed by the note's stable key. When signed in it is persisted in
- * PostgreSQL through /api/notes/:id/pin; localStorage remains the offline
+ * PostgreSQL through /api/notes/:id/pin; the session provides the offline
  * cache. Pinned cards sort first in both the board and the compact list.
  */
 (function () {
@@ -13,7 +13,7 @@
 
   function read() {
     try {
-      var list = JSON.parse((window.GBNotesPreferences || localStorage).getItem(KEY) || "[]");
+      var list = JSON.parse((window.GBNotesCore?.cache || window.GBNotesPreferences || localStorage).getItem(KEY) || "[]");
       return Array.isArray(list) ? list.map(String) : [];
     } catch (error) {
       return [];
@@ -21,7 +21,7 @@
   }
 
   function write(list) {
-    try { (window.GBNotesPreferences || localStorage).setItem(KEY, JSON.stringify(list)); } catch (error) { /* private mode */ }
+    try { (window.GBNotesCore?.cache || window.GBNotesPreferences || localStorage).setItem(KEY, JSON.stringify(list)); } catch (error) { /* private mode */ }
   }
 
   function has(key) {

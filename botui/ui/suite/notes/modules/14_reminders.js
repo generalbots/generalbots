@@ -4,7 +4,7 @@
  * A reminder is personal account state attached to a note's stable key, kept
  * apart from the shared note so a small follow-up never becomes a task or a
  * Chat request. When signed in the due instant, time zone and state live in
- * PostgreSQL through /api/notes/:id/reminder; localStorage is only the offline
+ * PostgreSQL through /api/notes/:id/reminder; the session provides the offline
  * cache. Reconciliation runs on load, visibility change and focus; an overdue
  * note is listed exactly once until it is recovered, snoozed or cleared.
  */
@@ -43,7 +43,7 @@
   }
   function read() {
     try {
-      var parsed = JSON.parse((window.GBNotesPreferences || localStorage).getItem(KEY) || "{}");
+      var parsed = JSON.parse((window.GBNotesCore?.cache || window.GBNotesPreferences || localStorage).getItem(KEY) || "{}");
       return parsed && typeof parsed === "object" ? parsed : {};
     } catch (err) {
       return {};
@@ -51,7 +51,7 @@
   }
   function write(map) {
     try {
-      (window.GBNotesPreferences || localStorage).setItem(KEY, JSON.stringify(map));
+      (window.GBNotesCore?.cache || window.GBNotesPreferences || localStorage).setItem(KEY, JSON.stringify(map));
       return true;
     } catch (err) {
       warn("reminder not saved", err);

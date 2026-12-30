@@ -2,7 +2,7 @@
 /*
  * Sticky Notes project groups (#4030, #4660).
  * A named project is personal account state persisted through
- * /api/notes/groups and /api/notes/:id/group; localStorage is only the offline
+ * /api/notes/groups and /api/notes/:id/group; the session provides the offline
  * cache. Filtering only hides cards: placement is computed for every note, so
  * switching groups never moves a card. Older notes without a membership are
  * Ungrouped.
@@ -75,14 +75,14 @@
   }
   function read() {
     try {
-      return normalize(JSON.parse((window.GBNotesPreferences || localStorage).getItem(KEY) || "null"));
+      return normalize(JSON.parse((window.GBNotesCore?.cache || window.GBNotesPreferences || localStorage).getItem(KEY) || "null"));
     } catch (err) {
       return normalize(null);
     }
   }
   function write(state) {
     try {
-      (window.GBNotesPreferences || localStorage).setItem(KEY, JSON.stringify(state));
+      (window.GBNotesCore?.cache || window.GBNotesPreferences || localStorage).setItem(KEY, JSON.stringify(state));
       lastFailed = null;
       showRetry(false);
       return true;

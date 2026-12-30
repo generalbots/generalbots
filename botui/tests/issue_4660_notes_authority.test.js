@@ -50,3 +50,26 @@ async function openWithResponse(status) {
   console.error(error);
   process.exitCode = 1;
 });
+
+{
+  const cache = new Map();
+  const window = {
+    GBNotes: { keyOf: note => note.id },
+    GBNotesCore: { cache: {
+      getItem: key => cache.get(key),
+      setItem: (key, value) => cache.set(key, value),
+    } },
+  };
+  const modulePath = path.join(__dirname, "../ui/suite/notes/modules/19_pin.js");
+  const storage = new Map([["gb-notes-pinned", '["prior-account"]']]);
+  vm.runInNewContext(fs.readFileSync(modulePath, "utf8"), {
+    window,
+    localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+  });
+  assert.equal(window.GBNotesPin.has("prior-account"), false);
+  window.GBNotesPin.applyServer([{ id: "my-note", pinned: true }]);
+  assert.equal(window.GBNotesPin.has("my-note"), true);
+  assert.equal(storage.get("gb-notes-pinned"), '["prior-account"]');
+  cache.clear();
+  assert.equal(window.GBNotesPin.has("my-note"), false);
+}
