@@ -65,68 +65,71 @@
 <script src="/cloud/js/gb-shared.js"></script>
 <script src="/cloud/js/cloud.js"></script>
 <script src="/cloud/js/storefront-context.js"></script>
-<script src="/cloud/js/cloud-quote.js"></script>
+<script src="/cloud/js/cloud-quote.js?v=4226"></script>
 <script>
 (async function() {
-  const token = getToken();
-
-  let offers = [];
+  const grid = document.getElementById('offers-grid');
+  const t = (key, fallback) => typeof gbT === 'function' ? gbT(key, fallback) : fallback;
+  const Q = window.GBCloudQuote;
+  const setMessage = (key, fallback) => {
+    grid.innerHTML = '<p role="status" aria-live="polite">' +
+      (Q && typeof Q.escapeHtml === 'function' ? Q.escapeHtml(t(key, fallback)) : t(key, fallback)) + '</p>';
+  };
+  let response;
   try {
     const res = await fetch('/api/cloud/offers');
-    const ct = res.headers.get('content-type') || '';
-    if (res.ok && ct.includes('json')) {
-      const data = await res.json();
-      offers = Array.isArray(data.offers) ? data.offers : [];
-      window.cloudoffersProjection = data.projection === 'products_published_revisions';
-    }
-  } catch (_) {}
-
-  window.allOffers = offers;
-
-  window.buyOffer = function(offerId) {
-    const o = window.allOffers.find(item =>
-      String(window.cloudoffersProjection ? item.offer_code : item.id) === String(offerId));
-    if (!o) return;
-    if (window.cloudoffersProjection && window.GBCloudQuote) {
-      window.location.href = window.GBCloudQuote.quoteCheckoutUrl(o);
-      return;
-    }
-    const plan = o.base || o.sku || o.id || 'shared';
-    window.location.href = '/cloud/checkout?plan=' + encodeURIComponent(plan) + '&period=' + encodeURIComponent(o.period || 'monthly');
-  };
-
-  function renderCard(o) {
-    if (window.cloudoffersProjection) {
-      const Q = window.GBCloudQuote;
-      const name = Q ? Q.escapeHtml(o.public_name || o.offer_code) : (o.public_name || o.offer_code);
-      const benefits = (o.public_benefits || []).map(b => '<span class="offer-addon-tag">' + (Q ? Q.escapeHtml(b) : b) + '</span>').join('');
-      const price = Q ? Q.formatMoney(o.unit_amount_minor, o.currency) : (Number(o.unit_amount_minor || 0) / 100).toFixed(2);
-      return '<div class="offer-card">' +
-        '<div class="offer-name">' + name + '</div>' +
-        '<div class="offer-desc">' + (Q ? Q.escapeHtml(o.sku || o.offer_code) : o.sku) + '</div>' +
-        '<div class="offer-price-row"><span class="offer-price">' + price + ' <small>/' + (Q ? Q.escapeHtml(o.interval || 'monthly') : o.interval) + '</small></span></div>' +
-        (benefits ? '<div class="offer-addons">' + benefits + '</div>' : '') +
-        '<button class="offer-btn primary" onclick="buyOffer(\'' + (Q ? Q.escapeHtml(o.offer_code) : o.offer_code) + '\')">Subscribe</button>' +
-        '</div>';
-    }
-    const isHighlight = o.highlight;
-    const addonsHtml = (o.addons || []).map(a => `<span class="offer-addon-tag">${a.replace(/_/g, ' ')}</span>`).join('');
-    const priceHtml = o.savings_percent > 0
-      ? '<div class="offer-price-row"><span class="offer-price">$' + o.monthly_price.toFixed(2) + ' <small>/mo</small></span><span class="offer-original">$' + o.original_price.toFixed(2) + '</span><span class="offer-savings">' + o.savings_percent + '% OFF</span></div>'
-      : '<div class="offer-price-row"><span class="offer-price">$' + o.monthly_price.toFixed(2) + ' <small>/mo</small></span></div>';
-    const addonHtml = addonsHtml ? '<div class="offer-addons">' + addonsHtml + '</div>' : '';
-    return '<div class="offer-card' + (isHighlight ? ' highlight' : '') + '">' +
-      '<div class="offer-name">' + o.name + '</div>' +
-      '<div class="offer-desc">' + o.description + '</div>' +
-      priceHtml +
-      addonHtml +
-      '<button class="offer-btn ' + (isHighlight ? 'primary' : 'outline') + '" onclick="buyOffer(\'' + o.id + '\')">Subscribe</button>' +
-      '</div>';
+    if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) throw new Error('offers request failed');
+    response = await res.json();
+  } catch (_) {
+    setMessage('cloud-offers-load-error', 'Offers could not be loaded. Please try again.');
+    return;
   }
-
-  document.getElementById('offers-grid').innerHTML = offers.length
-    ? offers.map(renderCard).join('')
-    : '<p style="color:var(--muted)">No offers available. Browse <a href="/store">individual services</a> instead.</p>';
+  if (!response || response.projection !== 'products_published_revisions' || !Array.isArray(response.offers)) {
+    setMessage('cloud-offers-load-error', 'Offers could not be loaded. Please try again.');
+    return;
+  }
+  const offers = Q && typeof Q.publishedOffers === 'function'
+    ? Q.publishedOffers(response)
+    : response.offers.filter(offer => offer && typeof offer.offer_code === 'string' &&
+        typeof offer.seller_branch_id === 'string' && offer.seller_branch_id.length > 0);
+  window.allOffers = offers;
+  window.cloudoffersProjection = true;
+  if (offers.length !== response.offers.length || offers.some(offer =>
+      !Number.isSafeInteger(offer.revision) || !Number.isSafeInteger(offer.unit_amount_minor) ||
+      !offer.currency || !Q || !Q.formatMoney || Q.formatMoney(offer.unit_amount_minor, offer.currency) === "—")) {
+    setMessage('cloud-offers-load-error', 'Offers could not be loaded. Please try again.');
+    return;
+  }
+  if (!offers.length) {
+    setMessage('cloud-offers-empty', 'No published offers are available right now.');
+    return;
+  }
+  if (!Q || typeof Q.quoteCheckoutUrl !== 'function' || typeof Q.formatMoney !== 'function' ||
+      typeof Q.escapeHtml !== 'function') {
+    setMessage('cloud-offers-load-error', 'Offers could not be loaded. Please try again.');
+    return;
+  }
+  grid.innerHTML = offers.map((offer, index) => {
+    const name = Q.escapeHtml(offer.public_name || offer.offer_code);
+    const sku = Q.escapeHtml(offer.sku || offer.offer_code);
+    const interval = Q.escapeHtml(offer.interval || 'monthly');
+    const amount = Q.escapeHtml(Q.formatMoney(offer.unit_amount_minor, offer.currency));
+    const benefits = (offer.public_benefits || []).map(benefit =>
+      '<span class="offer-addon-tag">' + Q.escapeHtml(benefit) + '</span>').join('');
+    return '<article class="offer-card"><div class="offer-name">' + name + '</div>' +
+      '<div class="offer-desc">' + sku + '</div>' +
+      '<div class="offer-price-row"><span class="offer-price">' + amount + ' <small>/' + interval + '</small></span></div>' +
+      (benefits ? '<div class="offer-addons">' + benefits + '</div>' : '') +
+      '<button type="button" class="offer-btn primary" data-offer-index="' + index + '">' +
+      Q.escapeHtml(t('cloud-offers-subscribe', 'Subscribe')) + '</button></article>';
+  }).join('');
+  grid.addEventListener('click', event => {
+    const button = event.target && event.target.closest ? event.target.closest('button[data-offer-index]') : null;
+    if (!button || !grid.contains(button)) return;
+    const index = Number(button.getAttribute('data-offer-index'));
+    if (!Number.isInteger(index) || index < 0 || index >= offers.length) return;
+    window.location.href = Q.quoteCheckoutUrl(offers[index]);
+  });
 })();
 </script>
 </body>
