@@ -52,3 +52,18 @@ for (const status of [200, 401]) {
     assert.equal(controller.getIdentity(), null);
   });
 }
+
+test("local Cloud opens its paired Suite while hosted Cloud keeps the configured domain", () => {
+  const vm = require("node:vm");
+  const source = require("node:fs").readFileSync(require.resolve("../js/cloud-home-first-bot.js"), "utf8");
+  const window = { location: { hostname: "localhost" } };
+  vm.runInNewContext(source, { window });
+  const options = { chatBase: "http://localhost:3000", platformDomain: "bots.example" };
+  const url = () => window.CloudHomeFirstBot.buildChatUrl({ slug: "zephyr" }, options);
+  assert.equal(url(), "http://localhost:3000/zephyr");
+  window.location.hostname = "cloud.example";
+  assert.equal(url(), "https://zephyr.bots.example");
+  window.location.hostname = "localhost";
+  options.chatBase = "https://localhost.example";
+  assert.equal(url(), "https://zephyr.bots.example");
+});

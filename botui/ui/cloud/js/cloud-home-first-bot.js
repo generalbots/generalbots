@@ -254,8 +254,13 @@
     var platform = opts.platformDomain
       ? String(opts.platformDomain).replace(/^https?:\/\//i, "").replace(/\/+$/, "").trim()
       : "";
-    if (platform) return "https://" + slug + "." + platform;
     var base = opts.chatBase ? String(opts.chatBase).replace(/\/+$/, "") : "http://localhost:3000";
+    // The local Cloud server also injects a default public platform domain.
+    // Keep local workspace links on the paired local Suite instead.
+    var localCloud = rootScope && rootScope.location &&
+      /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(rootScope.location.hostname);
+    var localSuite = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$/i.test(base);
+    if (platform && !(localCloud && localSuite)) return "https://" + slug + "." + platform;
     return base + "/" + slug;
   }
 
