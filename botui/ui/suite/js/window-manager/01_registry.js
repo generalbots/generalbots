@@ -197,15 +197,18 @@ function isAdminAppId(id) {
   return false;
 }
 /** The server resolves the role for the current bot's organization. */
+function hasAdminRole(role) {
+  return typeof role === "string" && role.trim().toLowerCase() === "admin";
+}
 function canSeeAdminApps() {
   var session = window.__GB_SESSION__;
   if (window.GBSession) {
     if (session && session.is_authenticated === true) {
-      if (session.role === "admin") return true;
-      if (Array.isArray(session.roles) && session.roles.indexOf("admin") !== -1) return true;
+      if (hasAdminRole(session.role)) return true;
+      if (Array.isArray(session.roles) && session.roles.some(hasAdminRole)) return true;
     }
     if (window.GBUserProfile && Array.isArray(window.GBUserProfile.roles) &&
-        window.GBUserProfile.roles.indexOf("admin") !== -1) return true;
+        window.GBUserProfile.roles.some(hasAdminRole)) return true;
     return false;
   }
   return !!(window.GBAuth && typeof window.GBAuth.isAdmin === "function" && window.GBAuth.isAdmin());
