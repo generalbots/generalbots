@@ -146,6 +146,12 @@ pub struct StripeCheckoutSession {
     pub status: String,
     pub mode: String,
     #[serde(default)]
+    pub payment_status: Option<String>,
+    #[serde(default)]
+    pub amount_total: Option<i64>,
+    #[serde(default)]
+    pub currency: Option<String>,
+    #[serde(default)]
     pub setup_intent: Option<String>,
     #[serde(default)]
     pub metadata: Option<HashMap<String, String>>,
@@ -326,6 +332,23 @@ mod tests {
             }
             other => panic!("expected PaymentMethodDetached, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn parses_delayed_checkout_payment() {
+        let client = StripeClient::new("sk_test".to_string(), None);
+        let evt = event(
+            r#"{"id":"cs_1","status":"complete","mode":"subscription","payment_status":"paid","amount_total":12500,"currency":"usd","subscription":"sub_1"}"#,
+            "checkout.session.async_payment_succeeded",
+        );
+        let WebhookEventType::CheckoutCompleted(session) =
+            client.parse_webhook_event(&evt).expect("parses")
+        else {
+            panic!("expected completed checkout");
+        };
+        assert_eq!(session.payment_status.as_deref(), Some("paid"));
+        assert_eq!(session.amount_total, Some(12500));
+        assert_eq!(session.currency.as_deref(), Some("usd"));
     }
 
     #[test]

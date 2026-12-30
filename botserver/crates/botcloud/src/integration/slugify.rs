@@ -135,12 +135,12 @@ pub(super) fn get_or_create_gl_account(
 /// Creates a recurring subscription record (`billing_recurring`) for the bot.
 /// The recurring subscription to record for a paid invoice.
 pub struct NewSubscription<'a> {
-    pub pool: &'a DbPool,
+    pub conn: &'a mut diesel::PgConnection,
     pub branch_id: Uuid,
     pub customer_name: &'a str,
     pub customer_email: &'a str,
     pub plan: &'a str,
-    pub total: f64,
+    pub total: &'a bigdecimal::BigDecimal,
     pub currency: &'a str,
     pub invoice_id: Uuid,
     pub period: &'a str,
@@ -148,7 +148,7 @@ pub struct NewSubscription<'a> {
 
 pub fn create_billing_subscription(subscription: NewSubscription<'_>) -> Result<Uuid, String> {
     let NewSubscription {
-        pool,
+        conn,
         branch_id,
         customer_name,
         customer_email,
@@ -158,7 +158,6 @@ pub fn create_billing_subscription(subscription: NewSubscription<'_>) -> Result<
         invoice_id,
         period,
     } = subscription;
-    let mut conn = pool.get().map_err(|e| format!("DB pool: {e}"))?;
     let id = Uuid::new_v4();
     let now = Utc::now();
     let frequency = if period == "yearly" { "yearly" } else { "monthly" };
@@ -176,12 +175,14 @@ pub fn create_billing_subscription(subscription: NewSubscription<'_>) -> Result<
         0,
     )
     .map_err(|e| e.to_string())?;
-    diesel::sql_query(
+    let inserted = diesel::sql_query(
         r#"INSERT INTO billing_recurring
            (id, branch_id, customer_name, customer_email, status, frequency, interval_count,
             amount, currency, description, next_invoice_date, start_date, last_invoice_id,
-            invoices_generated, created_at, updated_at, plan_key)
-           VALUES ($1, $2, $3, $4, 'active', $5, $6, $7, $8, $9, $10, $11, $12, 1, $13, $13, $14)"#,
+            invoices_generated, created_at, updated_at, plan_key, org_id, bot_id)
+           SELECT $1, $2, $3, $4, 'active', $5, $6, $7, $8, $9, $10, $11, $12, 1, $13, $13, $14,
+                  i.org_id, i.bot_id
+           FROM billing_invoices i WHERE i.id = $12 AND i.branch_id = $2 AND i.status = 'paid'"#,
     )
     .bind::<DieselUuid, _>(id)
     .bind::<DieselUuid, _>(branch_id)
@@ -189,7 +190,7 @@ pub fn create_billing_subscription(subscription: NewSubscription<'_>) -> Result<
     .bind::<Nullable<Text>, _>(Some(customer_email.to_string()))
     .bind::<Text, _>(frequency)
     .bind::<diesel::sql_types::Int4, _>(interval_count)
-    .bind::<Numeric, _>(botbilling::api_models::bd(total))
+    .bind::<Numeric, _>(total)
     .bind::<Text, _>(currency)
     .bind::<Nullable<Text>, _>(Some(format!("Assinatura {plan} - {frequency}")))
     .bind::<Date, _>(next_invoice)
@@ -197,8 +198,11 @@ pub fn create_billing_subscription(subscription: NewSubscription<'_>) -> Result<
     .bind::<DieselUuid, _>(invoice_id)
     .bind::<Timestamptz, _>(now)
     .bind::<Text, _>(&plan_key)
-    .execute(&mut conn)
+    .execute(conn)
     .map_err(|e| format!("Insert billing_recurring: {e}"))?;
+    if inserted != 1 {
+        return Err("no paid invoice for the subscription branch".to_string());
+    }
 
     Ok(id)
 }

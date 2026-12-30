@@ -1,8 +1,5 @@
 use super::*;
-use super::processor_mapping::{
-    append_marker, current_processor_identity, encode_invoice_marker, encode_subscription_marker,
-    InvoiceMarker, SubscriptionMarker,
-};
+use super::processor_mapping::current_processor_identity;
 
 pub fn configure_webhook_routes() -> Router<Arc<SaasService>> {
     Router::new()
@@ -39,6 +36,7 @@ pub(super) async fn handle_stripe_webhook(
     let unavailable = || (StatusCode::SERVICE_UNAVAILABLE, "processor receipt unavailable".to_string());
     let tracked = matches!(&event_type, Kind::InvoicePaid(_) | Kind::InvoicePaymentFailed(_)
         | Kind::SubscriptionCreated(_) | Kind::SubscriptionUpdated(_) | Kind::SubscriptionCanceled(_))
+        || matches!(&event_type, Kind::CheckoutCompleted(session) if session.mode == "subscription")
         || matches!(&event_type, Kind::Unknown(kind) if matches!(kind.as_str(), "charge.refunded" | "refund.created"));
     let attempt = if tracked {
         let mut db = service.pool().get().map_err(|_| unavailable())?;
@@ -75,7 +73,7 @@ async fn dispatch_event(
                 crate::payment_cards::sync_checkout_setup(service, &session)
                     .await?;
             } else {
-                process_checkout_completed(service, &session).await?;
+                return process_checkout_completed(service, &session).await;
             }
         }
         WebhookEventType::PaymentMethodAttached(pm) => {
@@ -160,62 +158,44 @@ async fn dispatch_event(
 pub(super) async fn process_checkout_completed(
     service: &SaasService,
     session: &botbilling::stripe_integration::StripeCheckoutSession,
-) -> Result<(), String> {
-    // Extract invoice_id and plan from session metadata
-    let metadata = session
-        .metadata
-        .as_ref()
-        .ok_or_else(|| "missing metadata on checkout session".to_string())?;
-
-    let invoice_id_str = metadata
-        .get("invoice_id")
-        .ok_or_else(|| "missing invoice_id in metadata".to_string())?;
-    let invoice_id = Uuid::parse_str(invoice_id_str)
-        .map_err(|e| format!("invalid invoice_id: {e}"))?;
-
-    let now = chrono::Utc::now();
-
-    // 1. Claim the unpaid -> paid transition. The browser return
-    // (`checkout_success`) and this webhook race on the same invoice; only the
-    // winner runs the financial integrations and notifications exactly once.
-    let transitioned = {
-        let mut conn = service
-            .pool()
-            .get()
-            .map_err(|e| format!("DB pool: {e}"))?;
-
-        diesel::update(
-            botbilling::schema::billing_invoices::table
-                .filter(botbilling::schema::billing_invoices::id.eq(invoice_id))
-                .filter(botbilling::schema::billing_invoices::status.ne("paid")),
-        )
-        .set((
-            botbilling::schema::billing_invoices::status.eq("paid"),
-            botbilling::schema::billing_invoices::amount_paid.eq(botbilling::schema::billing_invoices::total),
-            botbilling::schema::billing_invoices::amount_due.eq(botbilling::api_models::bd(0.0)),
-            botbilling::schema::billing_invoices::paid_at.eq(Some(now)),
-            botbilling::schema::billing_invoices::updated_at.eq(now),
-        ))
-        .execute(&mut conn)
-        .map_err(|e| format!("update invoice: {e}"))?
+) -> Result<super::reconciliation::InboxState, String> {
+    use super::reconciliation::InboxState;
+    use crate::api::checkout_settlement;
+    use botbilling::schema::billing_invoices as inv;
+    use diesel::OptionalExtension;
+    let Some(metadata) = session.metadata.as_ref() else {
+        return Ok(InboxState::NeedsReview);
     };
-    if transitioned == 0 {
-        tracing::info!("checkout.session.completed already settled invoice {invoice_id}; skipping");
-        return Ok(());
-    }
-
-    // Find invoice to get customer data
+    let Some(invoice_id) = metadata.get("invoice_id").and_then(|value| Uuid::parse_str(value).ok()) else {
+        return Ok(InboxState::NeedsReview);
+    };
+    let Some(customer) = session.customer.as_deref().filter(|value| !value.trim().is_empty()) else {
+        return Ok(InboxState::NeedsReview);
+    };
     let invoice = {
-        let mut conn = service
-            .pool()
-            .get()
-            .map_err(|e| format!("DB pool: {e}"))?;
-        botbilling::schema::billing_invoices::table
-            .filter(botbilling::schema::billing_invoices::id.eq(invoice_id))
+        let mut conn = service.pool().get().map_err(|e| format!("DB pool: {e}"))?;
+        let Some(branch) = super::invoice_repository::load_branch_for_customer(&mut conn, customer)? else {
+            return Ok(InboxState::NeedsReview);
+        };
+        let Some(invoice) = inv::table.filter(inv::id.eq(invoice_id))
+            .filter(inv::branch_id.eq(branch))
             .first::<botbilling::api_models::BillingInvoice>(&mut conn)
-            .map_err(|e| format!("invoice not found: {e}"))?
+            .optional().map_err(|e| format!("checkout invoice: {e}"))? else {
+            return Ok(InboxState::NeedsReview);
+        };
+        if !checkout_settlement::confirmed(session, &invoice.total, &invoice.currency) {
+            return Ok(InboxState::NeedsReview);
+        }
+        if invoice.status == "paid" {
+            return Ok(InboxState::Applied);
+        }
+        let updated = checkout_settlement::activate(&mut conn, &invoice, session, chrono::Utc::now())
+            .map_err(|e| format!("update invoice: {e}"))?;
+        if updated == 0 {
+            return Ok(InboxState::NeedsReview);
+        }
+        invoice
     };
-
     let total = botbilling::api_models::bd_to_f64(&invoice.total);
     let plan_label = metadata.get("plan").cloned().unwrap_or_else(|| "unknown".to_string());
 
@@ -229,64 +209,6 @@ pub(super) async fn process_checkout_completed(
         invoice.customer_name.as_str(),
     ) {
         tracing::warn!("GL entry failed: {e}");
-    }
-
-    // 4. Subscription: create or update billing_recurring and record the
-    // verified processor markers on the invoice. Renewal/lifecycle events use
-    // this exact mapping instead of looking rows up by buyer email.
-    let email_ref = invoice.customer_email.clone().unwrap_or_else(String::new);
-    match integration::create_billing_subscription(integration::NewSubscription {
-        pool: service.pool(),
-        branch_id: invoice.branch_id,
-        customer_name: invoice.customer_name.as_str(),
-        customer_email: &email_ref,
-        plan: &plan_label,
-        total,
-        currency: invoice.currency.as_str(),
-        invoice_id,
-        period: "monthly",
-    }) {
-        Ok(subscription_id) => {
-            let identity = current_processor_identity();
-            let mut marker_notes = invoice.notes.clone().unwrap_or_default();
-            if let Some(external_subscription_id) = session
-                .subscription
-                .as_deref()
-                .filter(|value| !value.trim().is_empty())
-            {
-                let marker = SubscriptionMarker {
-                    processor: identity.clone(),
-                    local_subscription_id: subscription_id,
-                    external_subscription_id: external_subscription_id.to_string(),
-                };
-                match encode_subscription_marker(&marker) {
-                    Ok(encoded) => {
-                        marker_notes = append_marker(Some(&marker_notes), &encoded);
-                    }
-                    Err(e) => tracing::warn!("subscription marker skipped: {e}"),
-                }
-            }
-            let invoice_marker = InvoiceMarker {
-                processor: identity,
-                local_subscription_id: subscription_id,
-                external_invoice_id: session.id.clone(),
-                external_payment_id: None,
-            };
-            match encode_invoice_marker(&invoice_marker) {
-                Ok(encoded) => marker_notes = append_marker(Some(&marker_notes), &encoded),
-                Err(e) => tracing::warn!("invoice marker skipped: {e}"),
-            }
-            if let Ok(mut conn) = service.pool().get() {
-                let _ = diesel::update(
-                    botbilling::schema::billing_invoices::table
-                        .filter(botbilling::schema::billing_invoices::id.eq(invoice_id))
-                        .filter(botbilling::schema::billing_invoices::branch_id.eq(invoice.branch_id)),
-                )
-                .set(botbilling::schema::billing_invoices::notes.eq(Some(marker_notes)))
-                .execute(&mut conn);
-            }
-        }
-        Err(e) => tracing::warn!("Subscription creation failed: {e}"),
     }
 
     // --- Notifications ---
@@ -305,5 +227,5 @@ pub(super) async fn process_checkout_completed(
         "checkout.session.completed: invoice={invoice_id}, plan={plan_label}, total={total}"
     );
 
-    Ok(())
+    Ok(InboxState::Applied)
 }

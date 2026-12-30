@@ -185,6 +185,7 @@ mod catalog;
 mod checkout;
 mod checkout_order_binding;
 pub(crate) mod checkout_binding;
+pub(crate) mod checkout_settlement;
 mod checkout_success;
 mod commercial_records;
 mod helpers;

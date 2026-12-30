@@ -227,8 +227,8 @@ pub(crate) async fn checkout_success(
             payment_account_environment: mapped_customer_environment,
             expected_environment: mapped_customer_environment,
             settlement_account_reference: order.settlement_account_reference.as_deref().unwrap_or(""),
-            processor_amount_minor: quote.due_now_minor,
-            processor_currency: &quote.currency,
+            processor_amount_minor: session.amount_total.ok_or_else(forbidden)?,
+            processor_currency: session.currency.as_deref().ok_or_else(forbidden)?,
             processor_price_id: Some(&mapped_price.processor_price_id),
             mapped_processor_price_id: Some(&mapped_price.processor_price_id),
             mapped_processor_price_provider_branch_id: Some(mapped_price.provider_branch_id),
@@ -282,7 +282,7 @@ pub(crate) async fn checkout_success(
 
     // A non-complete session is not a payment: audit and leave the invoice
     // untouched (the old code wrote paid_at on a "pending" invoice).
-    if session.status != "complete" {
+    if !super::checkout_settlement::confirmed(&session, &invoice.total, &invoice.currency) {
         tracing::info!(invoice_id = %invoice_id, session_id = %session_id, "checkout not complete; no transition");
         return Ok(Json(serde_json::json!({
             "status": "pending",
@@ -295,23 +295,12 @@ pub(crate) async fn checkout_success(
     let transitioned = {
         let mut conn = service.pool().get()
             .map_err(|e| db_error("update pool", e))?;
-        if invoice.status == "paid" {
-            0
-        } else {
-            diesel::update(
-                botbilling::schema::billing_invoices::table
-                    .filter(botbilling::schema::billing_invoices::id.eq(invoice_id))
-                    .filter(botbilling::schema::billing_invoices::status.ne("paid")),
-            )
-            .set((
-                botbilling::schema::billing_invoices::status.eq("paid"),
-                botbilling::schema::billing_invoices::paid_at.eq(Some(now)),
-                botbilling::schema::billing_invoices::updated_at.eq(now),
-            ))
-            .execute(&mut conn)
+        super::checkout_settlement::activate(&mut conn, &invoice, &session, now)
             .map_err(|e| db_error("invoice update", e))?
-        }
     };
+    if transitioned == 0 && invoice.status != "paid" {
+        return Err(error(StatusCode::CONFLICT, "invoice_changed", "Reload the invoice before continuing."));
+    }
 
     // Audit every transition (and every no-op) with the verified identities.
     tracing::info!(
@@ -347,62 +336,6 @@ pub(crate) async fn checkout_success(
         service.pool(), invoice_id, total, invoice.customer_name.as_str(),
     ) {
         tracing::warn!("GL entry creation failed: {e}");
-    }
-
-    match integration::create_billing_subscription(integration::NewSubscription {
-        pool: service.pool(),
-        branch_id: invoice.branch_id,
-        customer_name: invoice.customer_name.as_str(),
-        customer_email: invoice.customer_email.as_deref().unwrap_or(""),
-        plan: plan_label,
-        total,
-        currency: invoice.currency.as_str(),
-        invoice_id,
-        period: "monthly",
-    }) {
-        Err(e) => tracing::warn!("Subscription creation failed: {e}"),
-        Ok(subscription_id) => {
-            // Persist the verified processor markers so renewals, failures and
-            // lifecycle events resolve this subscription by its external id.
-            use crate::webhook::processor_mapping::{
-                append_marker, current_processor_identity, encode_invoice_marker,
-                encode_subscription_marker, InvoiceMarker, SubscriptionMarker,
-            };
-            let mut marker_notes = invoice.notes.clone().unwrap_or_default();
-            let identity = current_processor_identity();
-            if let Some(external_subscription_id) = session
-                .subscription
-                .as_deref()
-                .filter(|value| !value.trim().is_empty())
-            {
-                let marker = SubscriptionMarker {
-                    processor: identity.clone(),
-                    local_subscription_id: subscription_id,
-                    external_subscription_id: external_subscription_id.to_string(),
-                };
-                if let Ok(encoded) = encode_subscription_marker(&marker) {
-                    marker_notes = append_marker(Some(&marker_notes), &encoded);
-                }
-            }
-            let invoice_marker = InvoiceMarker {
-                processor: identity,
-                local_subscription_id: subscription_id,
-                external_invoice_id: session.id.clone(),
-                external_payment_id: None,
-            };
-            if let Ok(encoded) = encode_invoice_marker(&invoice_marker) {
-                marker_notes = append_marker(Some(&marker_notes), &encoded);
-            }
-            if let Ok(mut conn) = service.pool().get() {
-                let _ = diesel::update(
-                    botbilling::schema::billing_invoices::table
-                        .filter(botbilling::schema::billing_invoices::id.eq(invoice_id))
-                        .filter(botbilling::schema::billing_invoices::branch_id.eq(invoice.branch_id)),
-                )
-                .set(botbilling::schema::billing_invoices::notes.eq(Some(marker_notes)))
-                .execute(&mut conn);
-            }
-        }
     }
 
     let mut vars = notifier::EmailVars::new(

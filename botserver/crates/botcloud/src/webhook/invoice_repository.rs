@@ -195,11 +195,10 @@ pub(super) fn insert_provider_payment(
     if count > 0 {
         return Ok(false);
     }
-    let (_org, bot_id) = botbilling::scope_for_branch(conn, invoice.branch_id);
     let payment = BillingPayment {
         id: Uuid::new_v4(),
         org_id: invoice.org_id,
-        bot_id,
+        bot_id: invoice.bot_id,
         invoice_id: Some(invoice.id),
         payment_number: generate_payment_number(conn, invoice.branch_id),
         amount: amount.clone(),
@@ -254,7 +253,6 @@ pub(super) fn insert_renewal_invoice(
 
     let new_invoice_id = Uuid::new_v4();
     let invoice_number = generate_invoice_number(tx, recurring.branch_id);
-    let (org_id, bot_id) = botbilling::scope_for_branch(tx, recurring.branch_id);
     let tax_rate = prev
         .as_ref()
         .map(|invoice| invoice.tax_rate.clone())
@@ -352,8 +350,8 @@ pub(super) fn insert_renewal_invoice(
     let due_days = if recurring.frequency == "yearly" { 365 } else { 30 };
     let invoice = BillingInvoice {
         id: new_invoice_id,
-        org_id,
-        bot_id,
+        org_id: recurring.org_id,
+        bot_id: recurring.bot_id,
         invoice_number,
         customer_id: recurring.customer_id,
         customer_name,
