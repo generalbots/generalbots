@@ -589,7 +589,7 @@ qa_decision = "pending"
 qa_fixture = "pending"
 qa_issue = 4163
 qa_fixture_issue = 4163
-routes = ["/api/settings", "/api/settings/search", "/api/settings/accounts/smtp"]
+routes = ["/api/settings", "/api/settings/search", "/api/settings/accounts/smtp", "/api/user/profile", "/api/user/preferences", "/api/user/memory", "/api/user/memory-settings", "/api/ai-accounts", "/api/ai-accounts/:provider/disconnect", "/api/directory/workspace/users", "/api/directory/workspace/groups"]
 
 [app.sheet]
 qa_owner = "office"

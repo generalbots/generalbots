@@ -17,6 +17,7 @@ the preference status region; a failed save must not be treated as complete.
 Memory preferences and notes are shown for the current account and workspace
 context. AI account entries report connection state without exposing provider
 credentials. An expired or unavailable account is not a connected account.
+An expired account can be disconnected without reconnecting it. After a successful disconnect, the provider shows Not connected.
 Use the account's connection flow to change its state, then reload to verify.
 
 ## Users, groups and system settings

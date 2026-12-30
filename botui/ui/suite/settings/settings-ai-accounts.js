@@ -208,7 +208,7 @@
           : "") +
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px">' +
           '<button type="button" class="btn-primary btn-sm" data-ai-connect="' + escapeHtml(provider) + '"' + (linked ? " hidden" : "") + ">" + escapeHtml(t("action-connect", "Connect")) + "</button>" +
-          '<button type="button" class="btn-secondary btn-sm" data-ai-disconnect="' + escapeHtml(provider) + '"' + (linked ? "" : " hidden") + ">" + escapeHtml(t("action-disconnect", "Disconnect")) + "</button>" +
+          '<button type="button" class="btn-secondary btn-sm" data-ai-disconnect="' + escapeHtml(provider) + '"' + (linked || account.status === "expired" ? "" : " hidden") + ">" + escapeHtml(t("action-disconnect", "Disconnect")) + "</button>" +
           (linked
             ? '<button type="button" class="btn-secondary btn-sm" data-ai-use-chat="' + escapeHtml(provider) + '" aria-pressed="false">' + escapeHtml(t("settings-ai-use-chat", "Use in chat")) + "</button>" +
               '<select data-ai-agent="' + escapeHtml(provider) + '" style="padding:8px 10px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-surface-solid);color:var(--id-text)">' + agentOptions + "</select>" +
@@ -269,7 +269,7 @@
     var connect = document.querySelector('[data-ai-connect="' + provider + '"]');
     var disconnect = document.querySelector('[data-ai-disconnect="' + provider + '"]');
     if (connect) connect.hidden = nextStatus === "linked";
-    if (disconnect) disconnect.hidden = nextStatus !== "linked";
+    if (disconnect) disconnect.hidden = nextStatus !== "linked" && nextStatus !== "expired";
     var row = document.querySelector('[data-ai-code-row="' + provider + '"]');
     if (row) row.hidden = !(nextStatus === "connecting" || nextStatus === "waiting");
     var pairing = data ? (data.pairing || pairingOf(data)) : null;
@@ -399,7 +399,7 @@
   }
 
   function openFromHash() {
-    if (window.location.hash === "#ai-accounts") load();
+    if (window.location.hash === "#ai-accounts" || document.querySelector("#ai-accounts-section.active")) load();
   }
 
   // The shared section controller handles both links and the compact picker.
