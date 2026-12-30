@@ -215,3 +215,6 @@ fn first_uuid(conn: &mut PgConnection, sql: &str, branch_id: Uuid) -> Result<Opt
         .map_err(|e| e.to_string())?;
     Ok(row.and_then(|row| row.id))
 }
+
+#[cfg(test)]
+mod kyc_pg;

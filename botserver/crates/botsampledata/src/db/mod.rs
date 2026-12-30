@@ -48,3 +48,6 @@ use seed_people::*;
 pub(crate) use seed_people::seed_xrm_fixture;
 use seed_preview::*;
 use seed_social::*;
+
+#[cfg(test)]
+mod billing_pg;
