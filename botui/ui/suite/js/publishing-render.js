@@ -281,7 +281,8 @@
         var fallback = typeof translate === "function"
           ? translate("failed-http", "Request failed ({status})", { status: response.status })
           : ("Request failed (" + response.status + ")");
-        var error = new Error(detail || fallback);
+        var denied = response.status === 403 && options && options.permissionDeniedMessage;
+        var error = new Error(denied || detail || fallback);
         error.status = response.status;
         error.payload = payload;
         throw error;

@@ -244,3 +244,44 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+
+/* The feed composer must not push the selected report or directory below the fold. */
+[data-gb-app="social"]:has(.social-tab.active:not([data-tab="feed"])) .social-main > :is(#socialInlineComposer, .post-composer) {
+    display: none;
+}
+
+[data-gb-app="social"] .analytics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+    gap: var(--id-space-3);
+    margin-block-end: var(--id-space-4);
+}
+
+[data-gb-app="social"] :is(.analytics-card, .announcement) {
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    padding: var(--id-space-4);
+}
+
+[data-gb-app="social"] :is(.analytics-value, .badge-announcement) {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+[data-gb-app="social"] .analytics-value {
+    font-size: 1.25rem;
+}
+
+[data-gb-app="social"] .activity-item {
+    display: grid;
+    gap: var(--id-space-1);
+    padding-block: var(--id-space-2);
+    overflow-wrap: anywhere;
+    border-block-end: 1px solid var(--id-line);
+}
+
+[data-gb-app="social"] :is(.activity-kind, .activity-time, .analytics-label) {
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+}

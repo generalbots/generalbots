@@ -552,7 +552,12 @@ qa_decision = "pending"
 qa_fixture = "pending"
 qa_issue = 4163
 qa_fixture_issue = 4163
-routes = ["/api/social", "/api/social/activity", "/api/social/analytics"]
+routes = [
+  "/api/social", "/api/social/activity", "/api/social/analytics", "/api/social/feed",
+  "/api/social/announcements", "/api/social/communities", "/api/social/my-communities",
+  "/api/social/communities/:id/join", "/api/social/communities/:id/leave",
+  "/api/social/posts/:id/comments", "/api/social/posts/:id/react", "/api/social/posts/:id/react/:type",
+]
 
 [app.store]
 qa_owner = "desktop"
