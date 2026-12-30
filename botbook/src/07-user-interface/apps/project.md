@@ -47,5 +47,15 @@ mutations return HTTP 409 with `code: "revision_conflict"` and
 refusal code and zero mutation. Successful confirms return `applied: true`,
 `durable: true`, `resulting_revision` and the saved `task`.
 
+The Project UI wires Gantt bar drag and `Alt+Left/Right` keyboard nudge to
+this flow. Preview prefers the bounded WASM worker client
+(`/suite/project/project-gantt-wasm-worker.js`, `gb_gantt_preview_drag`) with a
+bounded timeout and fail-closed local parity fallback. Preview performs no
+network request and never mutates task dates, actuals or baselines; the review
+panel shows old/new dates, warnings and typed refusal codes. Explicit Confirm
+posts `confirm: true` with the preview's `base_revision`; refusals and HTTP 409
+`revision_conflict` keep the draft and original task untouched. The legacy
+direct Gantt nudge `PUT` is replaced by this preview/confirm flow.
+
 The legacy `/api/projects/:project_id/timeline`, Gantt and task update routes
 remain unchanged and compatible.
