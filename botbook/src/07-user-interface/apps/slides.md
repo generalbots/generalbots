@@ -173,3 +173,18 @@ if a future payload explicitly provides one.
 Browser UAT evidence for these MVP paths remains pending until the live
 environment is retested; the offline tests and the Rust fixture/order tests are
 source-checked but do not claim a browser pass.
+
+## Collaboration deployment modes
+
+The office collaboration transports in `botsheet`, `botdocs` and `botslides`
+keep presence, per-user undo and live socket broadcast state in process
+memory. The server-authoritative `/api/collab/ops` log is durable and shared
+between server processes (advisory-locked revisions, Lamport clocks,
+idempotent `client_op_id` and `/api/collab/ops/sync` replay verdicts). That
+log alone does not replicate live rooms, presence or undo stacks. A
+multi-replica deployment must therefore not claim multi-writer collaboration
+over these live transports unless all writers for a document are routed to one
+owning process (single-writer/sticky routing) or the room/presence/undo
+backend is moved to shared state. In the default single-process topology the
+in-memory transport state and the shared operation log live in the same
+process. See also [Sheet](sheet.md).
