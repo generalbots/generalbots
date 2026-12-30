@@ -55,6 +55,16 @@ fn events_between(
     let mut conn = pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    events_between_on(&mut conn, branch, employee_id, start, end)
+}
+
+fn events_between_on(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    employee_id: Uuid,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+) -> Result<Vec<StoredEvent>, (StatusCode, String)> {
 
     #[derive(diesel::QueryableByName)]
     struct Row {
@@ -79,7 +89,7 @@ fn events_between(
     .bind::<diesel::sql_types::Uuid, _>(employee_id)
     .bind::<diesel::sql_types::Timestamptz, _>(start)
     .bind::<diesel::sql_types::Timestamptz, _>(end)
-    .load(&mut conn)
+    .load(conn)
     .map_err(db::map_diesel_err)?;
 
     Ok(rows
@@ -121,6 +131,18 @@ pub fn events_for_day(
     Ok(select_workday(events, date))
 }
 
+/// Loads the punches of one employee on one calendar day using an existing connection.
+pub fn events_for_day_on(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    employee_id: Uuid,
+    date: NaiveDate,
+) -> Result<Vec<StoredEvent>, (StatusCode, String)> {
+    let (start, end) = day_bounds(date)?;
+    let events = events_between_on(conn, branch, employee_id, start, end)?;
+    Ok(select_workday(events, date))
+}
+
 /// Resolves the workday `now` belongs to, so an overnight shift keeps its
 /// starting day after midnight instead of being split (#3534).
 pub fn workday_date_for(
@@ -128,7 +150,22 @@ pub fn workday_date_for(
     employee_id: Uuid,
     now: DateTime<Utc>,
 ) -> Result<NaiveDate, (StatusCode, String)> {
-    let events = events_between(
+    let pool = db::pool()?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    workday_date_for_on(&mut conn, branch, employee_id, now)
+}
+
+/// Resolves the workday `now` belongs to using an existing connection.
+pub fn workday_date_for_on(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    employee_id: Uuid,
+    now: DateTime<Utc>,
+) -> Result<NaiveDate, (StatusCode, String)> {
+    let events = events_between_on(
+        conn,
         branch,
         employee_id,
         now - Duration::days(2),

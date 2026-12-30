@@ -49,3 +49,36 @@ fn failed_projection_rolls_back_and_retry_preserves_manual_hours() -> Result<(),
          END $$;"
     ).map_err(|e| e.to_string())
 }
+
+#[test]
+#[ignore = "requires TIMECLOCK_TEST_DATABASE_URL and PostgreSQL advisory locks"]
+fn worker_lock_is_transaction_scoped_and_keyed_per_worker() -> Result<(), String> {
+    use diesel::sql_types::{Bool, Uuid as SqlUuid};
+    #[derive(diesel::QueryableByName)]
+    struct Attempt {
+        #[diesel(sql_type = Bool)]
+        acquired: bool,
+    }
+    let url = std::env::var("TIMECLOCK_TEST_DATABASE_URL").map_err(|e| e.to_string())?;
+    let mut owner = diesel::PgConnection::establish(&url).map_err(|e| e.to_string())?;
+    let mut contender = diesel::PgConnection::establish(&url).map_err(|e| e.to_string())?;
+    let branch = Uuid::new_v4();
+    let worker = Uuid::new_v4();
+    let mut try_lock = |employee: Uuid| {
+        diesel::sql_query(
+            "SELECT pg_try_advisory_xact_lock(hashtextextended($1::text || ':' || $2::text, 4531)) AS acquired",
+        )
+        .bind::<SqlUuid, _>(branch)
+        .bind::<SqlUuid, _>(employee)
+        .get_result::<Attempt>(&mut contender)
+        .map(|attempt| attempt.acquired)
+        .map_err(|e| e.to_string())
+    };
+    owner.batch_execute("BEGIN").map_err(|e| e.to_string())?;
+    crate::allocation_sync::lock_worker_on(&mut owner, branch, worker).map_err(|(_, e)| e)?;
+    assert!(!try_lock(worker)?);
+    assert!(try_lock(Uuid::new_v4())?);
+    owner.batch_execute("COMMIT").map_err(|e| e.to_string())?;
+    assert!(try_lock(worker)?);
+    Ok(())
+}

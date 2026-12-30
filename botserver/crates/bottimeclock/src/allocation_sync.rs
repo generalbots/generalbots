@@ -86,7 +86,17 @@ pub fn workday_allocations_synced(
 ) -> Result<bool, (StatusCode, String)> {
     ensure_schema_sync()?;
     let mut conn = connect()?;
-    let rows = load_rows(&mut conn, branch_id, employee_id, workday)?;
+    workday_allocations_synced_on(&mut conn, branch_id, employee_id, workday, reconciliation)
+}
+
+pub(crate) fn workday_allocations_synced_on(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+    employee_id: Uuid,
+    workday: NaiveDate,
+    reconciliation: &AllocationReconciliation,
+) -> Result<bool, (StatusCode, String)> {
+    let rows = load_rows(conn, branch_id, employee_id, workday)?;
     let desired = desired_map(reconciliation);
     let mut seen: HashSet<Uuid> = HashSet::new();
     for row in &rows {
@@ -110,7 +120,7 @@ pub fn workday_allocations_synced(
     if !desired.keys().all(|task_id| seen.contains(task_id)) {
         return Ok(false);
     }
-    source_totals_match(&mut conn, branch_id, &desired, &rows)
+    source_totals_match(conn, branch_id, &desired, &rows)
 }
 
 fn desired_id(branch_id: Uuid, employee_id: Uuid, workday: NaiveDate, task_id: Uuid) -> Uuid {
@@ -309,15 +319,25 @@ pub(crate) fn sync_on_connection(
     // write fails, roll back the entire projection so a retry cannot count
     // a partial contribution twice or overwrite manual hours.
     conn.transaction::<_, SyncError, _>(|conn| {
-        diesel::sql_query(
-            "SELECT pg_advisory_xact_lock(hashtextextended($1::text || ':' || $2::text, 4531))",
-        )
-        .bind::<SqlUuid, _>(branch_id)
-        .bind::<SqlUuid, _>(employee_id)
-        .execute(conn)?;
+        lock_worker_on(conn, branch_id, employee_id).map_err(SyncError)?;
         project_workday(conn, branch_id, employee_id, workday, reconciliation).map_err(SyncError)
     })
     .map_err(|error| error.0)
+}
+
+pub(crate) fn lock_worker_on(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+    employee_id: Uuid,
+) -> Result<(), (StatusCode, String)> {
+    diesel::sql_query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1::text || ':' || $2::text, 4531))",
+    )
+    .bind::<SqlUuid, _>(branch_id)
+    .bind::<SqlUuid, _>(employee_id)
+    .execute(conn)
+    .map_err(db::map_diesel_err)?;
+    Ok(())
 }
 
 fn project_workday(
@@ -465,7 +485,16 @@ pub fn workday_revision(
 ) -> Result<u64, (StatusCode, String)> {
     ensure_schema_sync()?;
     let mut conn = connect()?;
-    let rows = load_rows(&mut conn, branch_id, employee_id, workday)?;
+    workday_revision_on(&mut conn, branch_id, employee_id, workday)
+}
+
+pub(crate) fn workday_revision_on(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+    employee_id: Uuid,
+    workday: NaiveDate,
+) -> Result<u64, (StatusCode, String)> {
+    let rows = load_rows(conn, branch_id, employee_id, workday)?;
     let max = rows
         .iter()
         .map(|row| row.revision.max(0) as u64)
