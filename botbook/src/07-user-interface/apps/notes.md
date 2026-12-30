@@ -25,3 +25,19 @@ The Notes API includes:
 - `POST /api/notes/import` (also available as `/api/notes/migrate`)
 
 All API operations require an authenticated session and use the suite's normal request protections. Browser-local state is not shared until it has been imported successfully.
+
+## Workspace boundaries
+
+A board belongs to your account in the active organization and branch.
+Sharing a note does not move it to a different branch. Your pins, group
+names and reminders stay private. Deleting a note also removes its grants.
+
+After an upgrade, older notes appear automatically when the server can
+identify a single owner, organization and active branch. If more than one
+workspace could own a record, the server keeps it hidden until an
+administrator can establish the correct scope.
+
+If another editor saves first, choose **Use server version** to discard
+your draft or **Retry my change** to submit it against the current revision.
+After a connection failure, keep the board open and select **Retry** once
+the connection returns. A pending edit can be lost if you close the tab.

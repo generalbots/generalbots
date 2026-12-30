@@ -12,7 +12,7 @@
 
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::Json,
     routing::{get, patch, post},
     Extension, Router,
@@ -43,9 +43,10 @@ use model::*;
 pub async fn list_notes(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
 ) -> Result<Json<Value>, NoteError> {
-    let who = caller(&user).ok_or_else(unauthorized)?;
     let mut conn = state.conn.get().map_err(db_error)?;
+    let who = caller(&user, &headers, &mut conn)?;
     Ok(Json(notes_payload(&mut conn, &who)?))
 }
 
@@ -64,9 +65,9 @@ pub struct CreateNoteBody {
 pub async fn create_note(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Json(body): Json<CreateNoteBody>,
 ) -> Result<Json<Value>, NoteError> {
-    let who = caller(&user).ok_or_else(unauthorized)?;
     let client_key = clean_client_key(body.client_key.as_deref())?;
     let color = if body.color.trim().is_empty() {
         "#fef3c7".to_string()
@@ -74,11 +75,13 @@ pub async fn create_note(
         body.color.trim().to_string()
     };
     let mut conn = state.conn.get().map_err(db_error)?;
+    let who = caller(&user, &headers, &mut conn)?;
     let inserted = diesel::sql_query(
         "INSERT INTO app_notes \
-            (owner_id, owner_name, body, color, pos_x, pos_y, client_key) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7) \
-         ON CONFLICT (owner_id, client_key) WHERE client_key IS NOT NULL \
+            (owner_id, owner_name, body, color, pos_x, pos_y, client_key, owner_user_id, org_id, branch_id) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) \
+         ON CONFLICT (owner_user_id, org_id, branch_id, client_key) \
+             WHERE owner_user_id IS NOT NULL AND org_id IS NOT NULL AND branch_id IS NOT NULL AND client_key IS NOT NULL \
          DO NOTHING RETURNING id::text AS id",
     )
     .bind::<Text, _>(&who.key)
@@ -88,6 +91,9 @@ pub async fn create_note(
     .bind::<Nullable<Integer>, _>(body.x)
     .bind::<Nullable<Integer>, _>(body.y)
     .bind::<Nullable<Text>, _>(client_key.clone())
+    .bind::<diesel::sql_types::Uuid, _>(who.user_id)
+    .bind::<diesel::sql_types::Uuid, _>(who.org_id)
+    .bind::<diesel::sql_types::Uuid, _>(who.branch_id)
     .load::<IdRow>(&mut conn)
     .map_err(db_error)?;
 
@@ -97,9 +103,11 @@ pub async fn create_note(
             let existing_key = client_key.clone().ok_or_else(|| db_error("insert returned no row"))?;
             let existing = diesel::sql_query(
                 "SELECT id::text AS id FROM app_notes \
-                 WHERE owner_id = $1 AND client_key = $2 LIMIT 1",
+                 WHERE owner_user_id = $1 AND org_id = $2 AND branch_id = $3 AND client_key = $4 LIMIT 1",
             )
-            .bind::<Text, _>(&who.key)
+            .bind::<diesel::sql_types::Uuid, _>(who.user_id)
+            .bind::<diesel::sql_types::Uuid, _>(who.org_id)
+            .bind::<diesel::sql_types::Uuid, _>(who.branch_id)
             .bind::<Text, _>(&existing_key)
             .load::<IdRow>(&mut conn)
             .map_err(db_error)?;
@@ -149,10 +157,10 @@ fn conflict_current(
 pub async fn update_note(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(note_id): Path<String>,
     Json(body): Json<UpdateNoteBody>,
 ) -> Result<Json<Value>, NoteError> {
-    let who = caller(&user).ok_or_else(unauthorized)?;
     let note_pk = note_uuid(&note_id)?;
     if !body.has_concurrency_token() {
         return Err(bad_request(
@@ -161,7 +169,8 @@ pub async fn update_note(
         ));
     }
     let mut conn = state.conn.get().map_err(db_error)?;
-    let meta = require_meta(&mut conn, note_pk)?;
+    let who = caller(&user, &headers, &mut conn)?;
+    let meta = require_meta(&mut conn, note_pk, &who)?;
     require_write(&mut conn, &meta, &who)?;
 
     let expected_at = match body.expected_updated_at.as_deref() {
@@ -243,19 +252,38 @@ pub async fn update_note(
 pub async fn delete_note(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(note_id): Path<String>,
 ) -> Result<Json<Value>, NoteError> {
-    let who = caller(&user).ok_or_else(unauthorized)?;
     let note_pk = note_uuid(&note_id)?;
     let mut conn = state.conn.get().map_err(db_error)?;
-    let meta = require_meta(&mut conn, note_pk)?;
-    if !is_owner(&meta.owner_id, &who) {
+    let who = caller(&user, &headers, &mut conn)?;
+    let meta = require_meta(&mut conn, note_pk, &who)?;
+    if !is_owner(meta.owner_user_id, &who) {
         return Err(forbidden());
     }
-    diesel::sql_query("DELETE FROM app_notes WHERE id = $1")
+    let deleted = conn.transaction::<bool, diesel::result::Error, _>(|conn| {
+        let count = diesel::sql_query(
+            "DELETE FROM app_notes WHERE id = $1 AND owner_user_id = $2 AND org_id = $3 AND branch_id = $4",
+        )
         .bind::<diesel::sql_types::Uuid, _>(note_pk)
-        .execute(&mut conn)
-        .map_err(db_error)?;
+        .bind::<diesel::sql_types::Uuid, _>(who.user_id)
+        .bind::<diesel::sql_types::Uuid, _>(who.org_id)
+        .bind::<diesel::sql_types::Uuid, _>(who.branch_id)
+        .execute(conn)?;
+        if count > 0 {
+            diesel::sql_query(
+                "DELETE FROM resource_permissions WHERE resource_type = 'note' AND resource_id = $1",
+            )
+            .bind::<Text, _>(&note_pk.to_string())
+            .execute(conn)?;
+        }
+        Ok(count > 0)
+    })
+    .map_err(db_error)?;
+    if !deleted {
+        return Err(not_found());
+    }
     Ok(Json(json!({ "ok": true })))
 }
 
