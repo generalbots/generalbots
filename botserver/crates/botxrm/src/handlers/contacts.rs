@@ -85,7 +85,8 @@ pub async fn create_contact(
 
     let contact = XrmContact {
         id,
-        org_id: workspace.org_id,
+        // Migration 6.5.16 makes xrm_contacts.org_id a foreign key to branches.id.
+        org_id: branch_id,
         bot_id: state.bot_for_branch(branch_id),
         branch_id,
         first_name: req.first_name,
