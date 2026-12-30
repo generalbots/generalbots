@@ -128,6 +128,13 @@ fn request_bodies_accept_expected_version_alias_and_legacy_payload() {
     assert_eq!(patch.expected_version, Some(3));
     assert_eq!(patch.text.as_deref(), Some("new"));
     assert!(patch.expected_updated_at.is_some());
+    assert!(patch.has_concurrency_token());
+
+    let unversioned: super::UpdateNoteBody = serde_json::from_value(json!({
+        "text": "legacy unconditional overwrite"
+    }))
+    .expect("legacy PATCH body should deserialize so the route can return a clear error");
+    assert!(!unversioned.has_concurrency_token());
 
     let reminder: LegacyReminder = serde_json::from_value(json!({
         "dueAtMs": 1700000000000i64,

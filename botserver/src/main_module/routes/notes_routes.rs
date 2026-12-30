@@ -126,6 +126,12 @@ pub struct UpdateNoteBody {
     pub expected_updated_at: Option<String>,
 }
 
+impl UpdateNoteBody {
+    fn has_concurrency_token(&self) -> bool {
+        self.expected_version.is_some() || self.expected_updated_at.is_some()
+    }
+}
+
 fn conflict_current(
     conn: &mut PgConnection,
     note_pk: Uuid,
@@ -148,6 +154,12 @@ pub async fn update_note(
 ) -> Result<Json<Value>, NoteError> {
     let who = caller(&user).ok_or_else(unauthorized)?;
     let note_pk = note_uuid(&note_id)?;
+    if !body.has_concurrency_token() {
+        return Err(bad_request(
+            "notes_version_required",
+            "A note version or expected_updated_at token is required",
+        ));
+    }
     let mut conn = state.conn.get().map_err(db_error)?;
     let meta = require_meta(&mut conn, note_pk)?;
     require_write(&mut conn, &meta, &who)?;
@@ -211,20 +223,7 @@ pub async fn update_note(
         .next()
         .is_some()
     } else {
-        let changed = diesel::sql_query(
-            "UPDATE app_notes SET body = COALESCE($2, body), \
-                color = COALESCE($3, color), pos_x = COALESCE($4, pos_x), \
-                pos_y = COALESCE($5, pos_y), version = version + 1, \
-                updated_at = NOW() WHERE id = $1",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(note_pk)
-        .bind::<Nullable<Text>, _>(body.text.clone())
-        .bind::<Nullable<Text>, _>(body.color.clone())
-        .bind::<Nullable<Integer>, _>(body.x)
-        .bind::<Nullable<Integer>, _>(body.y)
-        .execute(&mut conn)
-        .map_err(db_error)?;
-        changed > 0
+        false
     };
     if !updated {
         return Err(conflict_current(&mut conn, note_pk, &who)?);
