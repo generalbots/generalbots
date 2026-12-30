@@ -69,13 +69,14 @@ function plSetDrawerVisibility(node, open) {
     node.style.visibility = open ? "visible" : "";
 }
 
-function plCloseDrawers() {
-    const app = document.getElementById("player-app");
+function plCloseDrawers(app) {
+    app = app || document.getElementById("player-app");
     if (!app) return;
     const active = document.activeElement;
-    const sidebar = document.getElementById("playerSidebar");
-    const panel = document.getElementById("playlist-panel");
-    const backdrop = document.getElementById("playerDrawerBackdrop");
+    const find = function (id) { return app.querySelector("#" + id); };
+    const sidebar = find("playerSidebar");
+    const panel = find("playlist-panel");
+    const backdrop = find("playerDrawerBackdrop");
     plSetDrawerVisibility(sidebar, false);
     plSetDrawerVisibility(panel, false);
     const focusWasInDrawer = !!(active && (
@@ -85,22 +86,21 @@ function plCloseDrawers() {
     const focusWasLost = !active || !app.contains(active);
     app.classList.remove("library-open", "queue-open");
     if (backdrop) backdrop.hidden = true;
-    const library = document.getElementById("playerDrawerToggle");
+    const library = find("playerDrawerToggle");
     if (library) library.setAttribute("aria-expanded", "false");
-    const queue = document.getElementById("btn-queue");
+    const queue = find("btn-queue");
     if (queue) queue.setAttribute("aria-expanded", "false");
-    const restore = plDrawerTrigger;
-    plDrawerTrigger = null;
+    const restore = plDrawerTrigger && app.contains(plDrawerTrigger) ? plDrawerTrigger : null;
+    if (restore) plDrawerTrigger = null;
     if (restore && document.contains(restore) && typeof restore.focus === "function" &&
         (focusWasInDrawer || focusWasLost)) {
-        const queueButton = document.getElementById("btn-queue");
+        const queueButton = find("btn-queue");
         const target = restore.getClientRects().length > 0
             ? restore
             : (queueButton && queueButton.getClientRects().length > 0 ? queueButton : null);
         if (target) target.focus();
     }
 }
-
 function plToggleLibrary(force) {
     const app = document.getElementById("player-app");
     if (!app) return;
