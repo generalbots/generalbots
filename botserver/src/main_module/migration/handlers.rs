@@ -13,6 +13,7 @@
 //! | `GET /api/migration/import/{id}/report` | the verification report, downloadable |
 //! | `GET /api/migration/import/{id}/audit` | every audit event of one import |
 //! | `GET /api/migration/imports` | this tenant's import history |
+//! | `GET /api/migrations/{id}/events` | authenticated job-state snapshots for the console |
 
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
@@ -78,6 +79,7 @@ pub fn router() -> Router<Arc<AppState>> {
             get(super::engine_routes::list).post(super::engine_routes::create_draft),
         )
         .route("/api/migrations/:job_id", get(super::engine_routes::detail))
+        .route("/api/migrations/:job_id/events", get(super::events::events))
         .route("/api/migrations/:job_id/pause", post(super::engine_routes::pause))
         .route("/api/migrations/:job_id/retry", post(super::engine_routes::retry))
         .route("/api/migrations/:job_id/resume", post(super::engine_routes::resume))
