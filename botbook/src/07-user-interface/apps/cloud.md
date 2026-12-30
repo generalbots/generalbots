@@ -38,3 +38,9 @@ for details about the services involved.
 Use Tab to move between choices and Enter to select a profile or package.
 The selected button reports its pressed state to assistive technology.
 Changing the profile keeps your package selection.
+
+## Managing sign-in providers
+
+Platform superadmins can open **Authentication → Identity providers** and choose Google or Microsoft. Save the configuration before saving a new client secret. The form never displays a stored secret.
+
+**Test connection** applies to the selected provider. If you switch providers while a test is running, run a new test for the selected provider. **Reload** reads the saved configuration again. If access is denied, Cloud hides the editor and clears the unsaved secret.

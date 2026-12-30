@@ -51,6 +51,10 @@
 
   function setBusy(busy) {
     state.busy = busy === true;
+    if (state.busy) {
+      state.testResult = null;
+      Form.clearTestResult();
+    }
     ["auth-save-btn", "auth-secret-btn", "auth-test-btn", "auth-toggle-btn", "auth-reload-btn", "auth-reset-btn"].forEach(function (id) {
       var button = el(id);
       if (button && state.busy) button.disabled = true;
@@ -70,6 +74,8 @@
     var secretBtn = el("auth-secret-btn");
     var testBtn = el("auth-test-btn");
     var toggleBtn = el("auth-toggle-btn");
+    var reloadBtn = el("auth-reload-btn");
+    if (reloadBtn) reloadBtn.disabled = state.busy || state.loading || state.testBusy;
     if (saveBtn) saveBtn.disabled = state.busy;
     if (secretBtn) secretBtn.disabled = state.busy || !exists;
     if (testBtn) testBtn.disabled = state.busy || state.testBusy || !exists;
@@ -106,6 +112,15 @@
   function showDenied() {
     var denied = el("auth-denied");
     var area = el("auth-admin-area");
+    state.providers = [];
+    state.testResult = null;
+    Form.clearTestResult();
+    var form = el("provider-form");
+    if (form) form.reset();
+    var list = el("provider-list");
+    if (list) list.replaceChildren();
+    var secret = el("auth-client-secret");
+    if (secret) secret.value = "";
     if (denied) denied.hidden = false;
     if (area) area.hidden = true;
     announce(t("cloud-auth-providers-superadmin-required", "Platform superadmin access is required to manage sign-in providers."), "error");
@@ -156,7 +171,9 @@
 
   function selectProvider(providerId, focusDetail) {
     if (!Data.isKnownProvider(providerId)) return;
+    if (state.busy || state.loading) return;
     state.selected = providerId;
+    state.testResult = null;
     Form.clearTestResult();
     renderList();
     fillForm(currentProvider());
@@ -167,10 +184,12 @@
   }
 
   function load() {
-    if (state.loading) return Promise.resolve();
+    if (state.loading || state.busy || state.testBusy) return Promise.resolve();
     state.loading = true;
+    setBusy(true);
     return client.request("", { method: "GET" }).then(function (result) {
       state.loading = false;
+      setBusy(false);
       if (!result.ok) {
         if (result.status === 401 && !state.retriedAuth &&
             (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")) {
@@ -190,6 +209,7 @@
       announce(t("cloud-auth-providers-loaded", "Identity providers loaded."), "info");
     }).catch(function () {
       state.loading = false;
+      setBusy(false);
       announce(t("cloud-auth-providers-error-load", "Could not load identity providers."), "error");
     });
   }
@@ -258,17 +278,18 @@
       return;
     }
     state.testBusy = true;
+    state.testResult = null;
+    Form.clearTestResult();
     refreshActionAvailability();
     var button = el("auth-test-btn");
     if (button) button.textContent = t("cloud-auth-providers-testing", "Testing provider discovery…");
     client.request("/" + encodeURIComponent(provider.provider) + "/test", { method: "POST" }).then(function (result) {
       state.testBusy = false;
       if (button) button.textContent = t("cloud-auth-providers-test", "Test connection");
-      if (!result.ok) {
-        refreshActionAvailability();
-        handleFailure(result);
-        return;
-      }
+      refreshActionAvailability();
+      if (result.status === 401 || result.status === 403) return showDenied();
+      if (currentProvider() !== provider) return;
+      if (!result.ok) return handleFailure(result);
       state.testResult = result.data || {};
       var outcome = Render.renderTestResult(provider.name, state.testResult, renderHelpers());
       renderTestOutcome(outcome);
@@ -278,7 +299,7 @@
       state.testBusy = false;
       if (button) button.textContent = t("cloud-auth-providers-test", "Test connection");
       refreshActionAvailability();
-      announce(t("cloud-auth-providers-error-test", "Could not test the provider."), "error");
+      if (currentProvider() === provider) announce(t("cloud-auth-providers-error-test", "Could not test the provider."), "error");
     });
   }
 
