@@ -297,13 +297,16 @@ fn patch_document_xml_core(
                     .push(DocxPatchWarning::UnpatchableParagraph { paragraph: slot });
                 return (None, report);
             }
-            if source.runs.is_empty() || source.has_special_tokens {
+            if source.runs.is_empty()
+                || source.has_special_tokens
+                || (source.display_text != rich.text
+                    && paragraph_splices_with_depth(xml, &spans, *index, &rich.text, depth)
+                        .is_none())
+            {
                 // A formatting-only or spacing-only delta cannot be expressed
                 // through plain `w:t` splices without guessing; refuse instead
                 // of reporting the edit as preserved.
-                report
-                    .warnings
-                    .push(DocxPatchWarning::UnpatchableParagraph { paragraph: slot });
+                report.warnings.push(DocxPatchWarning::UnpatchableParagraph { paragraph: slot });
                 return (None, report);
             }
             match crate::docx_fidelity::patch_rich_paragraph(xml, &source, rich) {
@@ -396,9 +399,7 @@ fn patch_document_xml_core(
                 report.re_emitted += 1;
             }
             None => {
-                report
-                    .warnings
-                    .push(DocxPatchWarning::UnpatchableParagraph { paragraph: slot });
+                report.warnings.push(DocxPatchWarning::UnpatchableParagraph { paragraph: slot });
                 return (None, report);
             }
         }

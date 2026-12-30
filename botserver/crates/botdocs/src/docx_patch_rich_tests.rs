@@ -262,3 +262,48 @@ fn significant_spaces_are_patched_exactly_and_get_xml_space() -> Result<(), Stri
     }
     Ok(())
 }
+
+#[test]
+fn rich_editor_refuses_hyperlink_and_formatting_run_crossings() -> Result<(), String> {
+    let cases = [
+        (
+            "hyperlink",
+            r#"<w:p><w:r><w:t>AB</w:t></w:r><w:hyperlink r:id="rId4"><w:r><w:t>CD</w:t></w:r></w:hyperlink></w:p>"#,
+            "<p>AZh1D</p>",
+        ),
+        (
+            "runs",
+            r#"<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>AB</w:t></w:r><w:r><w:rPr><w:i/></w:rPr><w:t>CD</w:t></w:r></w:p>"#,
+            "<p><strong>AZruns1</strong><em>D</em></p>",
+        ),
+    ];
+    for (label, body, html) in cases {
+        let xml = document(body);
+        let model = crate::storage_core::html_to_paragraphs(html);
+        let (patched, report) = patch_document_xml_with_content(&xml, &model, Some(html));
+        assert!(patched.is_none(), "{label} crossing must refuse");
+        assert!(report.is_refused(), "{label} report must be refused");
+        assert_eq!(report.warning_codes(), "unpatchable_paragraph", "{label}");
+    }
+    Ok(())
+}
+
+#[test]
+fn rich_editor_plain_bold_replacement_keeps_hyperlink_bytes() -> Result<(), String> {
+    let link = r#"<w:hyperlink r:id="rId4"><w:r><w:rPr><w:u w:val="single"/></w:rPr><w:t>Link</w:t></w:r></w:hyperlink>"#;
+    let xml = document(&format!(
+        r#"<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>Tax</w:t></w:r>{link}</w:p>"#
+    ));
+    let html = "<h1><strong>Fee &amp; VAT</strong><u>Link</u></h1>";
+    let model = crate::storage_core::html_to_paragraphs(html);
+    let (patched, report) = patch_document_xml_with_content(&xml, &model, Some(html));
+    let patched = patched.ok_or_else(|| report.warning_codes())?;
+    assert_eq!(report.warnings, Vec::new());
+    assert!(
+        patched.contains(r#"<w:r><w:rPr><w:b/></w:rPr><w:t>Fee &amp; VAT</w:t></w:r>"#),
+        "bold target run must keep rPr and escape once: {patched}"
+    );
+    assert!(!patched.contains("&amp;amp;"), "ampersand escaped twice: {patched}");
+    assert!(patched.contains(link), "adjacent hyperlink must stay byte-identical: {patched}");
+    Ok(())
+}
