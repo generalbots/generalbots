@@ -20,3 +20,10 @@ slides-versions-dialog-title = Histórico de versões — {title}
 slides-share-fallback-title = Apresentação
 slides-comment-action = Comentar…
 slides-comments-element-title = Comentários no elemento (slide {n})
+
+slides-share-email = Email
+slides-share-permission = Permissão
+slides-share-view = Visualizar
+slides-share-comment = Comentar
+slides-share-edit = Editar
+slides-share-present = Apresentar

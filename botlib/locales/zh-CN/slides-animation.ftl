@@ -97,3 +97,15 @@ slides-export-asset-slide = 幻灯片 { $slide }，图像 { $index }
 slides-export-retry-print = 重试打印
 slides-anim-status-invalid-duration = 持续时间必须大于零
 slides-anim-status-invalid-delay = 延迟不能为负数
+
+slides-transition-duration = 时长（毫秒）
+slides-transition-dir-in = 进入
+slides-transition-dir-out = 退出
+slides-transition-apply = 应用切换
+slides-animation-duration = 时长（秒）
+slides-animation-delay = 延迟（秒）
+slides-animation-trigger = 触发方式
+slides-animation-trigger-on-load = 出现时
+slides-animation-apply = 应用动画
+slides-transition-title = 切换：{ $type }
+slides-animation-title = 动画：{ $type }

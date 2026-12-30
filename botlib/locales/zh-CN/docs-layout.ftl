@@ -71,3 +71,8 @@ docs-layout-invalid-size = 请选择 A4 或信纸。
 docs-layout-invalid-orientation = 请选择纵向或横向。
 docs-layout-invalid-margin = 页边距必须是 0 到 500 之间的整数像素。
 docs-layout-margin-too-wide = 页边距必须为文本留出空间：此页面上最多 { $max } px。
+
+docs-print-preview-title = 文档打印预览
+docs-print-a4-note = PDF 将以 A4 格式生成，页边距为 2 厘米。
+docs-print-output-format = 输出格式
+docs-export-format-text = 文本

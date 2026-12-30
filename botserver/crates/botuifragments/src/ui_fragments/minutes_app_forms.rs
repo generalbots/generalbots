@@ -16,7 +16,7 @@ pub(super) async fn complete_action(Path(id): Path<String>) -> Result<Html<Strin
         .bind::<diesel::sql_types::Uuid, _>(parsed)
         .execute(&mut conn)
         .map_err(db::map_diesel_err)?;
-    Ok(Html(r#"<span class="gb-ok">✓ Concluída</span>"#.to_string()))
+    Ok(Html(r#"<span class="gb-ok">✓ <span data-i18n="minutes-status-done">Done</span></span>"#.to_string()))
 }
 
 pub(super) async fn update_document(Path(id): Path<String>) -> Result<Html<String>, (StatusCode, String)> {
@@ -29,7 +29,7 @@ pub(super) async fn update_document(Path(id): Path<String>) -> Result<Html<Strin
         .bind::<diesel::sql_types::Uuid, _>(parsed)
         .execute(&mut conn)
         .map_err(db::map_diesel_err)?;
-    Ok(Html(r#"<span class="gb-ok">✓ Atualizado</span>"#.to_string()))
+    Ok(Html(r#"<span class="gb-ok">✓ <span data-i18n="label-updated">Updated</span></span>"#.to_string()))
 }
 
 pub(super) fn ensure_actions_table(conn: &mut diesel::PgConnection) -> Result<(), String> {
@@ -74,14 +74,14 @@ pub(super) fn ensure_documents_table(conn: &mut diesel::PgConnection) -> Result<
 pub(super) async fn meeting_modal() -> Html<String> {
     Html(
         r##"<form class="min-modal-form" onsubmit="return submitMinuteForm(event, '/api/minutes/forms/meeting')">
-  <h3>Agendar reunião</h3>
-  <label>Título <input type="text" name="title" required></label>
-  <label>Data <input type="date" name="date" required></label>
-  <label>Hora <input type="time" name="time" required></label>
-  <label>Duração (min) <input type="number" name="duration" value="30" min="5" required></label>
-  <label>Local <input type="text" name="location" placeholder="Online"></label>
+  <h3 data-i18n="minutes-action-schedule">Schedule meeting</h3>
+  <label><span data-i18n="minutes-label-title">Title</span> <input type="text" name="title" required></label>
+  <label><span data-i18n="minutes-label-date">Date</span> <input type="date" name="date" required></label>
+  <label><span data-i18n="minutes-label-time">Time</span> <input type="time" name="time" required></label>
+  <label><span data-i18n="minutes-label-duration">Duration (min)</span> <input type="number" name="duration" value="30" min="5" required></label>
+  <label><span data-i18n="minutes-label-location">Location</span> <input type="text" name="location" data-i18n-placeholder="minutes-placeholder-online" placeholder="Online"></label>
   <footer class="gb-form-actions">
-    <button type="submit" class="gb-btn gb-btn-primary">Agendar</button>
+    <button type="submit" class="gb-btn gb-btn-primary" data-i18n="minutes-action-schedule-submit">Schedule</button>
   </footer>
 </form>"##
             .to_string(),
@@ -109,15 +109,15 @@ pub(super) async fn edit_document(
     let row = diesel::sql_query("SELECT title, content, status FROM minutes_documents WHERE id = $1")
         .bind::<diesel::sql_types::Uuid, _>(parsed)
         .get_result::<Row>(&mut conn)
-        .map_err(|_| (StatusCode::NOT_FOUND, "Ata não encontrada".to_string()))?;
+        .map_err(|_| (StatusCode::NOT_FOUND, "Minutes not found".to_string()))?;
     Ok(Html(format!(
         r##"<form class="min-modal-form" onsubmit="return submitMinuteForm(event, '/api/minutes/forms/document/{id}/save')">
   <h3>{title}</h3>
-  <p class="min-muted">Status: {status}</p>
-  <label>Título <input type="text" name="title" value="{title}" required></label>
-  <label>Conteúdo <textarea name="content" rows="8">{content}</textarea></label>
+  <p class="min-muted"><span data-i18n="minutes-label-status">Status</span>: {status}</p>
+  <label><span data-i18n="minutes-label-title">Title</span> <input type="text" name="title" value="{title}" required></label>
+  <label><span data-i18n="minutes-label-content">Content</span> <textarea name="content" rows="8">{content}</textarea></label>
   <footer class="gb-form-actions">
-    <button type="submit" class="gb-btn gb-btn-primary">Salvar</button>
+    <button type="submit" class="gb-btn gb-btn-primary" data-i18n="action-save">Save</button>
   </footer>
 </form>"##,
         id = htmx_escape(&id),
@@ -172,7 +172,7 @@ pub(super) async fn approve_document(
     .bind::<diesel::sql_types::Uuid, _>(parsed)
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
-    Ok(Html(r#"<span class="gb-ok">✓ Aprovada</span>"#.to_string()))
+    Ok(Html(r#"<span class="gb-ok">✓ <span data-i18n="minutes-status-approved">Approved</span></span>"#.to_string()))
 }
 
 /// `POST /api/minutes/forms/template/:name` — create a minutes document from
@@ -183,21 +183,21 @@ pub(super) async fn apply_template(
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let (title, content) = match name.as_str() {
         "standup" => (
-            "Stand-up diário",
-            "O que fiz ontem\nO que farei hoje\nImpedimentos\n",
+            "Daily stand-up",
+            "What I did yesterday\nWhat I will do today\nBlockers\n",
         ),
         "1on1" => (
-            "1:1 trimestral",
-            "Conquistas e desafios\nMetas de carreira\nFeedback mútuo\n",
+            "Quarterly 1:1",
+            "Wins and challenges\nCareer goals\nMutual feedback\n",
         ),
         "retro" | "retrospective" => (
-            "Retrospectiva",
-            "O que foi bem\nO que melhorar\nAções\n",
+            "Retrospective",
+            "What went well\nWhat to improve\nActions\n",
         ),
         other => {
             return Err((
                 StatusCode::NOT_FOUND,
-                format!("Template '{other}' não encontrado"),
+                format!("Template '{other}' not found"),
             ))
         }
     };

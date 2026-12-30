@@ -20,3 +20,10 @@ slides-versions-dialog-title = バージョン履歴 — {title}
 slides-share-fallback-title = プレゼンテーション
 slides-comment-action = コメント…
 slides-comments-element-title = 要素へのコメント（スライド {n}）
+
+slides-share-email = メール
+slides-share-permission = 権限
+slides-share-view = 表示
+slides-share-comment = コメント
+slides-share-edit = 編集
+slides-share-present = 発表

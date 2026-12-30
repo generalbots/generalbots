@@ -57,3 +57,9 @@ slides-export-failed = Impossibile completare l’esportazione. La presentazione
 slides-save-continue-title = Salva presentazione per continuare
 slides-save-continue-body = Questa presentazione è solo su questo dispositivo. Destinazione: la tua cartella Presentazioni su Drive. Salvarla e continuare?
 slides-save-and-continue = Salva e continua
+
+slides-export-title = Esporta presentazione
+slides-export-filename = Nome file
+slides-export-filename-placeholder = Nome presentazione
+slides-export-format = Formato
+slides-export-download = Scarica

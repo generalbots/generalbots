@@ -57,3 +57,9 @@ slides-export-failed = 无法完成导出。演示文稿未更改 — 请重试�
 slides-save-continue-title = 保存演示文稿以继续
 slides-save-continue-body = 此演示文稿仅保存在此设备上。目标位置：您的 Drive 演示文稿文件夹。是否保存并继续？
 slides-save-and-continue = 保存并继续
+
+slides-export-title = 导出演示文稿
+slides-export-filename = 文件名
+slides-export-filename-placeholder = 演示文稿名称
+slides-export-format = 格式
+slides-export-download = 下载

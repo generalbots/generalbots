@@ -232,7 +232,7 @@ pub(super) async fn meeting_minutes(
     <section>
       <h5 data-i18n="minutes-meeting-actions">Actions (owner, due date)</h5>
       <div class="gb-table-wrapper"><table class="gb-table">
-        <thead><tr><th>Título</th><th>Responsável</th><th>Prazo</th><th>Prioridade</th><th>Status</th></tr></thead>
+        <thead><tr><th data-i18n="minutes-label-title">Title</th><th data-i18n="minutes-col-owner">Owner</th><th data-i18n="minutes-col-due">Due date</th><th data-i18n="minutes-col-priority">Priority</th><th data-i18n="minutes-label-status">Status</th></tr></thead>
         <tbody>{actions}</tbody>
       </table></div>
       <!-- #3537 — a follow-up assigned here is bound to this meeting. -->

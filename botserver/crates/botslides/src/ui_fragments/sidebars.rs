@@ -21,11 +21,11 @@ pub async fn handle_presentation_list_sidebar(
     for m in &items {
         body.push_str(&render_metadata_card(m));
     }
-    let action = r##"<button hx-get="/suite/slides/fragments/new" hx-target="#slides-content" hx-swap="innerHTML" style="background:#10b981;color:white;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px;">+ Nova</button>"##;
+    let action = r##"<button hx-get="/suite/slides/fragments/new" hx-target="#slides-content" hx-swap="innerHTML" style="background:#10b981;color:white;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px;">+ <span data-i18n="label-new">New</span></button>"##;
     Html(sidebar_shell(
         "sl",
         "presentation-list-sidebar",
-        "Apresentações",
+        r#"<span data-i18n="slides-sidebar-title">Presentations</span>"#,
         action,
         &body,
     ))
@@ -39,14 +39,17 @@ pub async fn handle_search_sidebar(Json(items): Json<Vec<PresentationMetadata>>)
     for m in &items {
         body.push_str(&render_metadata_card(m));
     }
+    let count = items.len();
+    let count_params = html_escape(&serde_json::json!({ "count": count }).to_string());
     body.push_str(&format!(
-        r##"<div style="padding:8px;color:#94a3b8;font-size:12px;text-align:center;">{} apresentação(ões) encontrada(s)</div>"##,
-        items.len()
+        r##"<div style="padding:8px;color:#94a3b8;font-size:12px;text-align:center;"><span data-i18n="slides-search-count" data-i18n-params='{params}'>{count} presentation(s) found</span></div>"##,
+        count = count,
+        params = count_params
     ));
     Html(sidebar_shell_plain(
         "sl",
         "search-sidebar",
-        "Resultados da Busca",
+        r#"<span data-i18n="slides-search-title">Search Results</span>"#,
         &body,
     ))
 }
@@ -63,7 +66,7 @@ pub async fn handle_recent_sidebar(Json(items): Json<Vec<PresentationMetadata>>)
     Html(sidebar_shell_plain(
         "sl",
         "recent-sidebar",
-        "Recentes",
+        r#"<span data-i18n="slides-recent-title">Recent</span>"#,
         &body,
     ))
 }
@@ -77,11 +80,17 @@ pub async fn handle_presentation_view_by_id<D: crate::storage::DriveOps>(
 ) -> Result<Html<String>, SlidesUnauthorized> {
     let pid = params.get("id").map_or_else(String::new, Clone::clone);
     if pid.is_empty() {
-        return Ok(Html(super::err_fragment("id ausente")));
+        return Ok(Html(super::err_fragment_keyed(
+            "slides-error-missing-id",
+            "Missing id",
+        )));
     }
     let user_id = user.owner_id();
     let Some(drive) = state.drive.as_ref() else {
-        return Ok(Html(super::err_fragment("Drive indisponível")));
+        return Ok(Html(super::err_fragment_keyed(
+            "slides-error-drive-unavailable",
+            "Drive unavailable",
+        )));
     };
     let requested = params
         .get("slide_index")
@@ -166,25 +175,29 @@ pub fn render_presentation_view(pres: &Presentation, requested: usize) -> String
             }
         })
         .unwrap_or_default();
+    let slide_count_params = html_escape(&serde_json::json!({ "count": total }).to_string());
+    let slide_pos_params = html_escape(
+        &serde_json::json!({ "current": current + 1, "total": total }).to_string(),
+    );
     format!(
         r##"<div class="sl-view" id="slides-view" data-presentation-id="{id}" data-current-slide="{cur0}" data-page-width="{pw}" data-page-height="{ph}">
 <div class="sl-view-header" style="padding:12px;border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center;background:#0f172a;">
 <div>
 <h2 style="margin:0;color:#f8fafc;">{name}</h2>
-<div style="font-size:12px;color:#94a3b8;margin-top:2px;">{total} slides • Tema: {theme}</div>
+<div style="font-size:12px;color:#94a3b8;margin-top:2px;"><span data-i18n="slides-slide-count" data-i18n-params='{slide_count_params}'>{total} slide(s)</span> • <span data-i18n="slides-masters-theme-select">Theme</span>: {theme}</div>
 </div>
 <div style="display:flex;gap:6px;">
-<button hx-post="/suite/slides/modals/insert-element" hx-vals='{{"presentation_id":"{id}","slide_index":"{cur0}"}}' hx-target="#slides-modal-container" hx-swap="innerHTML" style="background:#3b82f6;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">+ Elemento</button>
-<button hx-post="/suite/slides/modals/ai" hx-vals='{{"presentation_id":"{id}"}}' hx-target="#slides-modal-container" hx-swap="innerHTML" style="background:#6366f1;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">✨ IA</button>
-<button hx-post="/api/slides/presenter/start" hx-vals='{{"presentation_id":"{id}"}}' hx-swap="none" hx-on::after-request="if(event.detail.successful && window.GBSlidesStartPresent) GBSlidesStartPresent()" style="background:#f59e0b;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">▶ Apresentar</button>
+<button hx-post="/suite/slides/modals/insert-element" hx-vals='{{"presentation_id":"{id}","slide_index":"{cur0}"}}' hx-target="#slides-modal-container" hx-swap="innerHTML" style="background:#3b82f6;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">+ <span data-i18n="slides-insert-element-title">Insert element</span></button>
+<button hx-post="/suite/slides/modals/ai" hx-vals='{{"presentation_id":"{id}"}}' hx-target="#slides-modal-container" hx-swap="innerHTML" style="background:#6366f1;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">✨ <span data-i18n="slides-ai-button">AI</span></button>
+<button hx-post="/api/slides/presenter/start" hx-vals='{{"presentation_id":"{id}"}}' hx-swap="none" hx-on::after-request="if(event.detail.successful && window.GBSlidesStartPresent) GBSlidesStartPresent()" style="background:#f59e0b;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">▶ <span data-i18n="slides-view-present">Present</span></button>
 </div>
 </div>
 <div class="sl-canvas-container sl-canvas-scroll" id="slides-canvas-container" style="background:#1e293b;padding:24px;display:flex;align-items:center;justify-content:center;min-height:60vh;overflow:auto;">
 <div class="sl-canvas" id="slide-canvas" data-bg="{bg}" data-slide-id="{cur0}" data-slide-key="{slide_key}" data-page-width="{pw}" data-page-height="{ph}"{slide_objects} style="aspect-ratio:{pw}/{ph};width:{pw}px;height:{ph}px;flex:0 0 auto;background:{bg_css};border:1px solid #334155;border-radius:8px;position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.4);transform-origin:top left;">{slide_html}</div>
 </div>
 <div class="sl-status-bar" style="padding:8px 12px;border-top:1px solid #334155;display:flex;justify-content:space-between;align-items:center;background:#0f172a;font-size:12px;color:#94a3b8;">
-<span>Slide {cur} de {total}</span>
-<span>Cor primária: <span style="color:{primary};">●</span> {primary}</span>
+<span data-i18n="slides-slide-of-total" data-i18n-params='{slide_pos_params}'>Slide {cur} of {total}</span>
+<span><span data-i18n="slides-primary-color-label">Primary colour</span>: <span style="color:{primary};">●</span> {primary}</span>
 </div>
 </div>"##,
         id = html_escape(&pres.id),
@@ -200,7 +213,9 @@ pub fn render_presentation_view(pres: &Presentation, requested: usize) -> String
         bg = html_escape(&bg),
         bg_css = html_escape(&bg_css),
         primary = html_escape(&primary),
-        slide_html = slide_html
+        slide_html = slide_html,
+        slide_count_params = slide_count_params,
+        slide_pos_params = slide_pos_params
     )
 }
 

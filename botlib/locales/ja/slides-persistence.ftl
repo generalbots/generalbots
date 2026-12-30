@@ -57,3 +57,9 @@ slides-export-failed = エクスポートを完了できませんでした。プ
 slides-save-continue-title = プレゼンテーションを保存して続行
 slides-save-continue-body = このプレゼンテーションはこのデバイスにのみ保存されています。保存先: Drive のプレゼンテーション フォルダー。保存して続行しますか?
 slides-save-and-continue = 保存して続行
+
+slides-export-title = プレゼンテーションをエクスポート
+slides-export-filename = ファイル名
+slides-export-filename-placeholder = プレゼンテーション名
+slides-export-format = 形式
+slides-export-download = ダウンロード

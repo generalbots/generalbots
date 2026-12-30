@@ -97,3 +97,15 @@ slides-export-asset-slide = Folie { $slide }, Bild { $index }
 slides-export-retry-print = Druck erneut versuchen
 slides-anim-status-invalid-duration = Die Dauer muss größer als null sein
 slides-anim-status-invalid-delay = Die Verzögerung darf nicht negativ sein
+
+slides-transition-duration = Dauer (ms)
+slides-transition-dir-in = Hinein
+slides-transition-dir-out = Hinaus
+slides-transition-apply = Übergang anwenden
+slides-animation-duration = Dauer (s)
+slides-animation-delay = Verzögerung (s)
+slides-animation-trigger = Auslöser
+slides-animation-trigger-on-load = Beim Erscheinen
+slides-animation-apply = Animation anwenden
+slides-transition-title = Übergang: { $type }
+slides-animation-title = Animation: { $type }

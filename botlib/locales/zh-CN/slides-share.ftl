@@ -20,3 +20,10 @@ slides-versions-dialog-title = 版本历史 — {title}
 slides-share-fallback-title = 演示文稿
 slides-comment-action = 评论…
 slides-comments-element-title = 元素评论（幻灯片 {n}）
+
+slides-share-email = 电子邮件
+slides-share-permission = 权限
+slides-share-view = 查看
+slides-share-comment = 评论
+slides-share-edit = 编辑
+slides-share-present = 演示

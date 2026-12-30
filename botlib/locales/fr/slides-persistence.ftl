@@ -57,3 +57,9 @@ slides-export-failed = L’exportation n’a pas pu être terminée. Votre prés
 slides-save-continue-title = Enregistrer la présentation pour continuer
 slides-save-continue-body = Cette présentation se trouve uniquement sur cet appareil. Destination : votre dossier de présentations Drive. L’enregistrer et continuer ?
 slides-save-and-continue = Enregistrer et continuer
+
+slides-export-title = Exporter la présentation
+slides-export-filename = Nom du fichier
+slides-export-filename-placeholder = Nom de la présentation
+slides-export-format = Format
+slides-export-download = Télécharger

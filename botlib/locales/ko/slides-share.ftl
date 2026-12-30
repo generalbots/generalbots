@@ -20,3 +20,10 @@ slides-versions-dialog-title = 버전 기록 — {title}
 slides-share-fallback-title = 프레젠테이션
 slides-comment-action = 댓글…
 slides-comments-element-title = 요소 댓글(슬라이드 {n})
+
+slides-share-email = 이메일
+slides-share-permission = 권한
+slides-share-view = 보기
+slides-share-comment = 댓글
+slides-share-edit = 편집
+slides-share-present = 발표

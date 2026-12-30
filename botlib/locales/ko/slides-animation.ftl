@@ -97,3 +97,15 @@ slides-export-asset-slide = 슬라이드 { $slide }, 이미지 { $index }
 slides-export-retry-print = 인쇄 다시 시도
 slides-anim-status-invalid-duration = 지속 시간은 0보다 커야 합니다
 slides-anim-status-invalid-delay = 지연은 음수일 수 없습니다
+
+slides-transition-duration = 지속 시간(ms)
+slides-transition-dir-in = 안쪽
+slides-transition-dir-out = 바깥쪽
+slides-transition-apply = 전환 적용
+slides-animation-duration = 지속 시간(초)
+slides-animation-delay = 지연(초)
+slides-animation-trigger = 트리거
+slides-animation-trigger-on-load = 나타날 때
+slides-animation-apply = 애니메이션 적용
+slides-transition-title = 전환: { $type }
+slides-animation-title = 애니메이션: { $type }

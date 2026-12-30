@@ -2,7 +2,7 @@ use super::html_escape;
 use crate::auth::DocUser;
 use crate::state::DocState;
 use axum::{extract::State, response::Html, Json};
-use botuifragments::ui_fragments::{form_field, modal_body, modal_shell, modal_shell_width};
+use botuifragments::ui_fragments::{form_field_keyed, modal_body, modal_shell, modal_shell_width};
 use std::sync::Arc;
 
 // #4122 — the article Share button posts only the document id, so the
@@ -19,7 +19,7 @@ async fn share_title(
         return title.to_string();
     }
     if doc_id.is_empty() {
-        return "Documento".to_string();
+        return "Document".to_string();
     }
     let own = match crate::storage_drive::load_document_from_drive(state, user.id(), doc_id).await {
         Ok(Some(doc)) => Some(doc.title),
@@ -53,7 +53,7 @@ async fn share_title(
     };
     match shared {
         Some(title) if !title.trim().is_empty() => title,
-        _ => "Documento".to_string(),
+        _ => "Document".to_string(),
     }
 }
 
@@ -66,20 +66,23 @@ pub async fn handle_share_modal(
     let requested = payload.get("title").and_then(|v| v.as_str());
     let title = share_title(&state, &user, doc_id, requested).await;
     let escaped = html_escape(&title);
+    let params = html_escape(&serde_json::json!({ "title": title }).to_string());
     let body = modal_body(
         "dc",
         r#" style="padding:16px;display:flex;flex-direction:column;gap:10px;""#,
         &format!(
             r#"
 <p style="margin:0;color:#cbd5e1;font-size:13px;">Share "{escaped}" with your team and choose who can view, comment or edit.</p>
-<button type="button" onclick="this.closest('.dc-modal').remove(); if(window.openDocShare) openDocShare();" style="background:#3b82f6;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;">Abrir compartilhamento</button>
+<button type="button" onclick="this.closest('.dc-modal').remove(); if(window.openDocShare) openDocShare();" style="background:#3b82f6;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;" data-i18n="docs-share-open">Open sharing</button>
 "#
         ),
     );
     Html(modal_shell(
         "dc",
         "share-modal",
-        &format!("Compartilhar \"{escaped}\""),
+        &format!(
+            r#"<span data-i18n="docs-share-dialog-title" data-i18n-params='{params}'>Share &quot;{escaped}&quot;</span>"#
+        ),
         &body,
     ))
 }
@@ -106,7 +109,7 @@ pub async fn handle_ai_modal(Json(payload): Json<serde_json::Value>) -> Html<Str
     Html(modal_shell_width(
         "dc",
         "ai-modal",
-        "✨ Assistente IA",
+        r#"✨ <span data-i18n="docs-ai-assistant">AI assistant</span>"#,
         560,
         &body,
     ))
@@ -124,7 +127,7 @@ pub async fn handle_find_replace_modal(Json(payload): Json<serde_json::Value>) -
     Html(modal_shell(
         "dc",
         "find-replace-modal",
-        "Localizar e Substituir",
+        r#"<span data-i18n="docs-find-title">Find and replace</span>"#,
         &body,
     ))
 }
@@ -145,7 +148,7 @@ pub async fn handle_footnote_modal(Json(payload): Json<serde_json::Value>) -> Ht
     Html(modal_shell(
         "dc",
         "footnote-modal",
-        "Inserir Nota de Rodapé",
+        r#"<span data-i18n="docs-command-insert-footnote">Insert footnote</span>"#,
         &body,
     ))
 }
@@ -162,7 +165,7 @@ pub async fn handle_endnote_modal(Json(payload): Json<serde_json::Value>) -> Htm
     Html(modal_shell(
         "dc",
         "endnote-modal",
-        "Inserir Nota Final",
+        r#"<span data-i18n="docs-command-insert-endnote">Insert endnote</span>"#,
         &body,
     ))
 }
@@ -183,7 +186,7 @@ pub async fn handle_track_changes_modal(Json(payload): Json<serde_json::Value>) 
     Html(modal_shell(
         "dc",
         "track-changes-modal",
-        "Controle de Alterações",
+        r#"<span data-i18n="docs-command-track-changes">Track Changes</span>"#,
         &body,
     ))
 }
@@ -200,7 +203,7 @@ pub async fn handle_compare_modal(Json(payload): Json<serde_json::Value>) -> Htm
     Html(modal_shell(
         "dc",
         "compare-modal",
-        "Comparar Documentos",
+        r#"<span data-i18n="docs-review-compare">Compare documents</span>"#,
         &body,
     ))
 }
@@ -249,8 +252,8 @@ pub async fn handle_comment_reply_modal(Json(payload): Json<serde_json::Value>) 
         &format!(
             r#"
 <form hx-post="/api/docs/comment/reply" hx-vals='{{"doc_id":"{id}","comment_id":"{comment_id}"}}' hx-swap="none" hx-on::after-request="if(event.detail.successful) GBDocsCloseModal(this)" style="display:flex;flex-direction:column;gap:12px;">
-<textarea name="content" required rows="4" placeholder="Sua resposta" style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;border-radius:4px;color:#f8fafc;font-family:inherit;resize:vertical;"></textarea>
-<button type="submit" style="background:#3b82f6;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;">Responder</button>
+<textarea name="content" required rows="4" data-i18n-placeholder="docs-comment-reply-placeholder" placeholder="Your reply" style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;border-radius:4px;color:#f8fafc;font-family:inherit;resize:vertical;"></textarea>
+<button type="submit" style="background:#3b82f6;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;" data-i18n="action-reply">Reply</button>
 </form>
 "#
         ),
@@ -258,32 +261,36 @@ pub async fn handle_comment_reply_modal(Json(payload): Json<serde_json::Value>) 
     Html(modal_shell(
         "dc",
         "comment-reply-modal",
-        "Responder Comentário",
+        r#"<span data-i18n="docs-comment-reply-title">Reply to comment</span>"#,
         &body,
     ))
 }
 
 pub async fn handle_style_modal(Json(payload): Json<serde_json::Value>) -> Html<String> {
     let id = html_escape(payload.get("id").and_then(|v| v.as_str()).unwrap_or(""));
-    let name = form_field(
-        "Nome do estilo",
+    let name = form_field_keyed(
+        "docs-style-name",
+        "Style name",
         r#"<input type="text" name="name" required style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;border-radius:4px;color:#f8fafc;margin-top:4px;" />"#,
     );
-    let kind = form_field(
-        "Tipo",
+    let kind = form_field_keyed(
+        "label-type",
+        "Type",
         r#"<select name="style_type" style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;border-radius:4px;color:#f8fafc;margin-top:4px;">
-<option value="paragraph">Parágrafo</option>
-<option value="character">Caractere</option>
-<option value="heading">Cabeçalho</option>
-<option value="list">Lista</option>
+<option value="paragraph" data-i18n="docs-style-type-paragraph">Paragraph</option>
+<option value="character" data-i18n="docs-style-type-character">Character</option>
+<option value="heading" data-i18n="docs-style-type-heading">Heading</option>
+<option value="list" data-i18n="docs-style-type-list">List</option>
 </select>"#,
     );
-    let based_on = form_field(
-        "Baseado em",
+    let based_on = form_field_keyed(
+        "docs-style-based-on",
+        "Based on",
         r#"<input type="text" name="based_on" value="Normal" style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;border-radius:4px;color:#f8fafc;margin-top:4px;" />"#,
     );
-    let size = form_field(
-        "Tamanho da fonte (pt)",
+    let size = form_field_keyed(
+        "docs-style-font-size-pt",
+        "Font size (pt)",
         r#"<input type="number" name="font_size" value="12" min="6" max="72" style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;border-radius:4px;color:#f8fafc;margin-top:4px;" />"#,
     );
     let body = modal_body(
@@ -296,10 +303,15 @@ pub async fn handle_style_modal(Json(payload): Json<serde_json::Value>) -> Html<
 {kind}
 {based_on}
 {size}
-<button type="submit" style="background:#3b82f6;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;">Criar Estilo</button>
+<button type="submit" style="background:#3b82f6;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;" data-i18n="docs-style-create">Create style</button>
 </form>
 "#
         ),
     );
-    Html(modal_shell("dc", "style-modal", "Criar Estilo", &body))
+    Html(modal_shell(
+        "dc",
+        "style-modal",
+        r#"<span data-i18n="docs-style-create">Create style</span>"#,
+        &body,
+    ))
 }

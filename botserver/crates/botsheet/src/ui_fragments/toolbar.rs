@@ -47,10 +47,10 @@ pub async fn handle_share_form(
     Html(format!(
         r##"<form class="ss-form" id="share-form" hx-post="/api/sheet/share" hx-vals='{{"id":"{id}","emails":""}}' hx-swap="none" hx-on::after-request="if(event.detail.successful) this.closest('.ss-modal').remove()" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
 <div id="share-status" role="status" aria-live="polite" aria-atomic="true"></div>
-<label style="color:var(--sheet-fg, #f8fafc);font-size:13px;">{}
-<input type="email" name="email" placeholder="usuario@empresa.com" required style="width:100%;padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;color:var(--sheet-fg, #f8fafc);margin-top:4px;" />
+<label style="color:var(--sheet-fg, #f8fafc);font-size:13px;">{email_label}
+<input type="email" name="email" placeholder="{email_ph}" required style="width:100%;padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;color:var(--sheet-fg, #f8fafc);margin-top:4px;" />
 </label>
-<label style="color:var(--sheet-fg, #f8fafc);font-size:13px;">{}
+<label style="color:var(--sheet-fg, #f8fafc);font-size:13px;">{permission_label}
 <select name="permission" style="width:100%;padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;color:var(--sheet-fg, #f8fafc);margin-top:4px;">
 <option value="view">{view}</option>
 <option value="comment">{comment}</option>
@@ -59,8 +59,9 @@ pub async fn handle_share_form(
 </label>
 <button type="submit" style="background:#3b82f6;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;">{submit}</button>
 </form>"##,
-        t(lang, "form.share.email"),
-        t(lang, "form.share.permission"),
+        email_label = t(lang, "form.share.email"),
+        email_ph = t(lang, "form.share.email_placeholder"),
+        permission_label = t(lang, "form.share.permission"),
         view = t(lang, "form.share.view"),
         comment = t(lang, "form.share.comment"),
         edit = t(lang, "form.share.edit"),
@@ -169,7 +170,7 @@ pub async fn handle_data_validation_form(
 </select>
 </label>
 <label style="color:var(--sheet-fg, #f8fafc);font-size:13px;">{values}
-<input type="text" name="values" placeholder="Sim,Não,Talvez" style="width:100%;padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;color:var(--sheet-fg, #f8fafc);margin-top:4px;" />
+<input type="text" name="values" placeholder="{values_ph}" style="width:100%;padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;color:var(--sheet-fg, #f8fafc);margin-top:4px;" />
 </label>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
 <label style="color:var(--sheet-fg, #f8fafc);font-size:13px;">Min
@@ -192,6 +193,7 @@ pub async fn handle_data_validation_form(
         text_length = t(lang, "form.dv.text_length"),
         custom = t(lang, "form.dv.custom"),
         values = t(lang, "form.dv.values"),
+        values_ph = t(lang, "form.dv.values_placeholder"),
         error_msg = t(lang, "form.dv.error_msg"),
         invalid = t(lang, "toast.invalid_value"),
         submit = t(lang, "form.dv.submit"),

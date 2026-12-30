@@ -71,3 +71,8 @@ docs-layout-invalid-size = Choose A4 or Letter paper.
 docs-layout-invalid-orientation = Choose portrait or landscape orientation.
 docs-layout-invalid-margin = Margins must be a whole number of pixels between 0 and 500.
 docs-layout-margin-too-wide = Margins must leave room for the text: at most { $max } px on this page.
+
+docs-print-preview-title = Document print preview
+docs-print-a4-note = The PDF is generated in A4 format with 2 cm margins.
+docs-print-output-format = Output format
+docs-export-format-text = Text

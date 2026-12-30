@@ -26,6 +26,16 @@ pub fn empty_state(class: &str, message: &str) -> String {
     )
 }
 
+/// Inline translatable span: escapes the catalog key and the English fallback
+/// text, leaving the browser i18n pass to replace the text after HTMX swaps.
+pub fn i18n_span(key: &str, fallback: &str) -> String {
+    format!(
+        r##"<span data-i18n="{key}">{fallback}</span>"##,
+        key = htmx_escape(key),
+        fallback = htmx_escape(fallback),
+    )
+}
+
 /// Error box shared by the editor fragments. `label` is usually the translated
 /// "Error:" word; both label and message are escaped.
 pub fn error_box(class: &str, label: &str, message: &str) -> String {
@@ -35,6 +45,37 @@ pub fn error_box(class: &str, label: &str, message: &str) -> String {
         class = htmx_escape(class),
         label = htmx_escape(label),
         message = htmx_escape(message),
+    )
+}
+
+/// Error box with a localized label and an escaped dynamic message. The
+/// label key and English fallback are escaped into a `data-i18n` span; the
+/// message stays plain text and is escaped.
+pub fn error_box_keyed(class: &str, label_key: &str, label_fallback: &str, message: &str) -> String {
+    format!(
+        r##"<div class="{class}" role="alert" style="padding:12px;border:1px solid #f87171;background:#7f1d1d;color:#fecaca;border-radius:6px;margin:8px 0;">
+<strong>{label}</strong> {message}</div>"##,
+        class = htmx_escape(class),
+        label = i18n_span(label_key, label_fallback),
+        message = htmx_escape(message),
+    )
+}
+
+/// Error box with both the label and the static message localized. Dynamic
+/// text should use [`error_box_keyed`] so the message stays escaped.
+pub fn error_box_message_keyed(
+    class: &str,
+    label_key: &str,
+    label_fallback: &str,
+    message_key: &str,
+    message_fallback: &str,
+) -> String {
+    format!(
+        r##"<div class="{class}" role="alert" style="padding:12px;border:1px solid #f87171;background:#7f1d1d;color:#fecaca;border-radius:6px;margin:8px 0;">
+<strong>{label}</strong> {message}</div>"##,
+        class = htmx_escape(class),
+        label = i18n_span(label_key, label_fallback),
+        message = i18n_span(message_key, message_fallback),
     )
 }
 
@@ -156,6 +197,18 @@ pub fn form_field(label: &str, control: &str) -> String {
 {control}
 </label>"##,
         label = htmx_escape(label),
+        control = control,
+    )
+}
+
+/// Labelled form field whose label is localized through a `data-i18n` span.
+/// The key and English fallback are escaped; `control` stays verbatim.
+pub fn form_field_keyed(label_key: &str, label_fallback: &str, control: &str) -> String {
+    format!(
+        r##"<label style="color:#f8fafc;font-size:13px;">{label}
+{control}
+</label>"##,
+        label = i18n_span(label_key, label_fallback),
         control = control,
     )
 }

@@ -1,4 +1,5 @@
 use super::*;
+use botuifragments::ui_fragments::i18n_span;
 
 pub async fn handle_comments_panel(Json(payload): Json<serde_json::Value>) -> Html<String> {
     let comments: Vec<DocumentComment> = serde_json::from_value(
@@ -20,9 +21,9 @@ pub async fn handle_comments_panel(Json(payload): Json<serde_json::Value>) -> Ht
     let mut body = String::new();
     for c in &comments {
         let resolved = if c.resolved {
-            r##"<span style="color:#10b981;font-size:11px;background:#064e3b;padding:2px 6px;border-radius:3px;">Resolvido</span>"##
+            r##"<span style="color:#10b981;font-size:11px;background:#064e3b;padding:2px 6px;border-radius:3px;" data-i18n="docs-comment-resolved">Resolved</span>"##
         } else {
-            r##"<span style="color:#f59e0b;font-size:11px;background:#78350f;padding:2px 6px;border-radius:3px;">Aberto</span>"##
+            r##"<span style="color:#f59e0b;font-size:11px;background:#78350f;padding:2px 6px;border-radius:3px;" data-i18n="docs-comment-open">Open</span>"##
         };
         body.push_str(&format!(
             r##"<div class="dc-comment-item" style="padding:10px;border-bottom:1px solid #334155;border-left:3px solid #f59e0b;background:#1e293b50;margin-bottom:4px;border-radius:4px;">
@@ -31,7 +32,7 @@ pub async fn handle_comments_panel(Json(payload): Json<serde_json::Value>) -> Ht
 {resolved}
 </div>
 <div style="font-size:12px;color:#cbd5e1;margin-top:4px;">{content}</div>
-<div style="font-size:10px;color:#64748b;margin-top:4px;">Posição {pos} • {created}</div>
+<div style="font-size:10px;color:#64748b;margin-top:4px;"><span data-i18n="docs-comment-position">Position</span> {pos} • {created}</div>
 </div>"##,
             author = html_escape(&c.author_name),
             content = html_escape(&c.content),
@@ -43,7 +44,7 @@ pub async fn handle_comments_panel(Json(payload): Json<serde_json::Value>) -> Ht
     Html(panel_shell_with_body_style(
         "dc",
         "comments-panel",
-        "Comentários",
+        r#"<span data-i18n="docs-review-comments">Comments</span>"#,
         "padding:8px;max-height:400px;overflow-y:auto;",
         &body,
     ))
@@ -82,10 +83,10 @@ pub async fn handle_track_changes_panel(
     let mut html = String::from(
         r##"<div class="dc-panel" id="tc-panel">
 <div class="dc-panel-header" style="padding:12px;border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center;">
-<h3 style="margin:0;color:#f8fafc;font-size:16px;">Controle de Alterações</h3>
+<h3 style="margin:0;color:#f8fafc;font-size:16px;"><span data-i18n="docs-command-track-changes">Track Changes</span></h3>
 <div>
-<button hx-post="/api/docs/track-changes/accept-reject-all" hx-vals='{"doc_id":"{id}","accept":true}' hx-swap="none" hx-on::after-request="if(event.detail.successful) GBDocsRefreshTrackChanges()" style="background:#10b981;color:white;border:none;padding:4px 8px;border-radius:4px;cursor:pointer;font-size:11px;margin-right:4px;">✓ Aceitar Tudo</button>
-<button hx-post="/api/docs/track-changes/accept-reject-all" hx-vals='{"doc_id":"{id}","accept":false}' hx-swap="none" hx-on::after-request="if(event.detail.successful) GBDocsRefreshTrackChanges()" style="background:#dc2626;color:white;border:none;padding:4px 8px;border-radius:4px;cursor:pointer;font-size:11px;">✗ Rejeitar Tudo</button>
+<button hx-post="/api/docs/track-changes/accept-reject-all" hx-vals='{"doc_id":"{id}","accept":true}' hx-swap="none" hx-on::after-request="if(event.detail.successful) GBDocsRefreshTrackChanges()" style="background:#10b981;color:white;border:none;padding:4px 8px;border-radius:4px;cursor:pointer;font-size:11px;margin-right:4px;">✓ <span data-i18n="docs-review-accept-all">Accept all</span></button>
+<button hx-post="/api/docs/track-changes/accept-reject-all" hx-vals='{"doc_id":"{id}","accept":false}' hx-swap="none" hx-on::after-request="if(event.detail.successful) GBDocsRefreshTrackChanges()" style="background:#dc2626;color:white;border:none;padding:4px 8px;border-radius:4px;cursor:pointer;font-size:11px;">✗ <span data-i18n="docs-review-reject-all">Reject all</span></button>
 </div>
 </div>
 <div class="dc-panel-body" style="padding:8px;">"##
@@ -119,8 +120,8 @@ pub async fn handle_track_changes_panel(
             pos = c.position,
             cid = c.id,
             doc_id = html_escape(doc_id),
-            original_label = if original.is_empty() { "" } else { "Original:" },
-            new_label = if new.is_empty() { "" } else { "Novo:" },
+            original_label = if original.is_empty() { String::new() } else { i18n_span("docs-review-original-label", "Original:") },
+            new_label = if new.is_empty() { String::new() } else { i18n_span("docs-review-new-label", "New:") },
             original = html_escape(original),
             new = html_escape(new)
         ));

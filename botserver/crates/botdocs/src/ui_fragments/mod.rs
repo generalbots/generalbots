@@ -30,7 +30,22 @@ use toolbar::{
 pub use botuifragments::ui_fragments::htmx_escape as html_escape;
 
 pub fn err_fragment(msg: &str) -> String {
-    botuifragments::ui_fragments::error_box("dc-error", "Erro:", msg)
+    botuifragments::ui_fragments::error_box_keyed(
+        "dc-error",
+        "common-error-prefix",
+        "Error:",
+        msg,
+    )
+}
+
+pub fn err_fragment_keyed(key: &str, fallback: &str) -> String {
+    botuifragments::ui_fragments::error_box_message_keyed(
+        "dc-error",
+        "common-error-prefix",
+        "Error:",
+        key,
+        fallback,
+    )
 }
 
 pub fn empty_fragment(text: &str) -> String {
@@ -125,6 +140,7 @@ pub fn render_metadata_card(m: &crate::types_core::DocumentMetadata) -> String {
         }
     };
     let share_line = render_share_line(m);
+    let word_params = html_escape(&serde_json::json!({ "count": m.word_count }).to_string());
     format!(
         r##"<div class="dc-metadata-card" role="button" tabindex="0" hx-get="/suite/docs/fragments/view-by-id?id={id}" hx-target="#docs-content" hx-swap="innerHTML" hx-trigger="click, keyup[key=='Enter']" style="padding:12px;border:1px solid #334155;border-radius:6px;background:#1e293b;cursor:pointer;">
 <div style="display:flex;justify-content:space-between;align-items:start;gap:8px;">
@@ -132,14 +148,15 @@ pub fn render_metadata_card(m: &crate::types_core::DocumentMetadata) -> String {
 {storage_badge}
 </div>
 {share_line}
-<div style="font-size:12px;color:#94a3b8;margin-top:4px;">{words} palavras • Atualizado {updated}</div>
+<div style="font-size:12px;color:#94a3b8;margin-top:4px;"><span data-i18n="docs-word-count" data-i18n-params='{word_params}'>{words} word(s)</span> • <span data-i18n="label-updated">Updated</span> {updated}</div>
 </div>"##,
         id = html_escape(&m.id),
         title = html_escape(&m.title),
         words = m.word_count,
         updated = m.updated_at.format("%d/%m/%Y %H:%M"),
         storage_badge = storage_badge,
-        share_line = share_line
+        share_line = share_line,
+        word_params = word_params
     )
 }
 
