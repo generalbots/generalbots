@@ -94,6 +94,7 @@ function defaultDestination(path, originOverride) {
 function resolveRedirect(fallbackPath, workspaceBase) {
   var params = new URLSearchParams(window.location.search);
   var raw = params.get('redirect') || params.get('return_to');
+  if (/^\/dashboard\/?(?:[?#]|$)/.test(raw || "")) return defaultDestination(raw);
   /* A workspace-relative `?redirect=/suite/desktop.html` means "this page on
    * the caller's workspace", not on the login host: resolve it against the
    * verified workspace URL before the allowlist check. */

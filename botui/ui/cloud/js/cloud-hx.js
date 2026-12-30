@@ -78,6 +78,7 @@
     catch (_) { return href; }
     if (url.origin !== window.location.origin) return href;
     var path = url.pathname;
+    if (path === "/dashboard" && url.searchParams.get("new") === "bot") return href;
     var authPath = path === "/signup" || path === "/signup/" || path === "/login" ||
       path === "/login/" || path === "/dashboard" || path === "/";
     if (!authPath) return href;

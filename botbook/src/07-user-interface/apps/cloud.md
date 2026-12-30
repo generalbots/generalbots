@@ -47,3 +47,5 @@ The selected button reports its pressed state to assistive technology.
 Changing the profile keeps your package selection.
 
 If bot creation fails, read the recovery message in the same dialog before retrying.
+
+After signing in with a dashboard return link, Cloud opens Home. Press Enter on **New bot** to open the dialog without leaving Home.
