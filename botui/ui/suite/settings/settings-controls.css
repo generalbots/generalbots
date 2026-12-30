@@ -394,3 +394,6 @@
     scroll-behavior: auto;
   }
 }
+
+/* The shared button display rules must respect account state. */
+#ai-accounts-list [hidden] { display: none !important; }
