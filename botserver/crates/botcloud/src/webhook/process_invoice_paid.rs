@@ -6,6 +6,17 @@ use super::invoice_repository::{
 use super::processor_mapping::current_processor_identity;
 use botbilling::api_models::{bd, bd_to_f64};
 use botbilling::schema::{billing_invoices, billing_recurring};
+use botbilling::commerce::money::{from_minor_units, normalize_currency};
+use bigdecimal::BigDecimal;
+
+fn matches_settlement(
+    paid: &BigDecimal,
+    currency: &str,
+    total: &BigDecimal,
+    invoice_currency: &str,
+) -> bool {
+    paid == total && normalize_currency(currency) == normalize_currency(invoice_currency)
+}
 
 /// Processes `invoice.paid` — recurring charge paid successfully. The
 /// subscription is resolved only through the verified customer mapping and
@@ -14,6 +25,14 @@ pub(super) async fn process_invoice_paid(
     service: &SaasService,
     stripe_invoice: &botbilling::stripe_integration::StripeInvoice,
 ) -> Result<(), String> {
+    if !matches!(stripe_invoice.status, botbilling::stripe_integration::StripeInvoiceStatus::Paid)
+        || stripe_invoice.id.trim().is_empty()
+        || stripe_invoice.amount_paid < 0
+    {
+        return Err("invoice.paid has invalid settlement details".to_string());
+    }
+    let paid = from_minor_units(stripe_invoice.amount_paid, &stripe_invoice.currency)
+        .map_err(|_| "invoice.paid has unsupported amount or currency".to_string())?;
     let now = chrono::Utc::now();
     let identity = current_processor_identity();
     let mut conn = service
@@ -41,28 +60,27 @@ pub(super) async fn process_invoice_paid(
         .build_transaction()
         .read_write()
         .run::<_, diesel::result::Error, _>(|tx| {
+            // A concurrent retry must observe the invoice created by the first event.
+            let recurring = billing_recurring::table
+                .filter(billing_recurring::id.eq(recurring.id))
+                .filter(billing_recurring::branch_id.eq(recurring.branch_id))
+                .filter(billing_recurring::org_id.eq(recurring.org_id))
+                .for_update()
+                .first::<botbilling::api_models::BillingRecurring>(tx)?;
             let existing = find_invoice_by_external_id(
                 tx,
                 &identity,
                 recurring.branch_id,
                 &stripe_invoice.id,
             )?;
-            if let Some(existing_invoice) = existing.as_ref() {
-                if !recurring.org_id.is_nil() && !existing_invoice.org_id.is_nil() {
-                    if let Some(reason) =
-                        crate::api::checkout_binding::invoice_subscription_scope_failure(
-                            existing_invoice.org_id,
-                            existing_invoice.branch_id,
-                            recurring.org_id,
-                            recurring.branch_id,
-                        )
-                    {
-                        tracing::warn!(
-                            "invoice.paid scope mismatch for {}: {reason}",
-                            stripe_invoice.id
-                        );
-                        return Ok((existing_invoice.clone(), false));
-                    }
+            if let Some(invoice) = existing.as_ref() {
+                if crate::api::checkout_binding::invoice_subscription_scope_failure(
+                    invoice.org_id, invoice.branch_id, recurring.org_id, recurring.branch_id,
+                ).is_some()
+                    || !matches_settlement(&paid, &stripe_invoice.currency, &invoice.total, &invoice.currency)
+                {
+                    tracing::warn!("invoice.paid requires scope or amount review: {}", stripe_invoice.id);
+                    return Err(diesel::result::Error::RollbackTransaction);
                 }
             }
             let already_paid = existing
@@ -73,7 +91,7 @@ pub(super) async fn process_invoice_paid(
             let invoice = match existing {
                 Some(mut invoice) => {
                     if !already_paid {
-                        let amount_paid = invoice.total.clone();
+                        let amount_paid = paid.clone();
                         let transitioned = diesel::update(
                             billing_invoices::table
                                 .filter(billing_invoices::id.eq(invoice.id))
@@ -108,11 +126,17 @@ pub(super) async fn process_invoice_paid(
                     &stripe_invoice.id,
                     None,
                     "paid",
-                    &recurring.amount,
+                    &paid,
                     now,
                 )?,
             };
 
+            // Renewal lines, discounts and taxes determine the final amount.
+            // Roll back the new invoice as well if the signed settlement differs.
+            if !matches_settlement(&paid, &stripe_invoice.currency, &invoice.total, &invoice.currency) {
+                tracing::warn!("invoice.paid requires amount review: {}", stripe_invoice.id);
+                return Err(diesel::result::Error::RollbackTransaction);
+            }
             let payment_reference = stripe_invoice.id.clone();
             let inserted_payment = insert_provider_payment(
                 tx,
@@ -412,4 +436,23 @@ pub(super) async fn process_subscription_lifecycle(
         recurring.id
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod settlement_tests {
+    use super::*;
+
+    #[test]
+    fn paid_amount_and_currency_must_match_the_local_invoice() {
+        let total = BigDecimal::from(100);
+        for (currency, minor) in [("USD", 10000), ("JPY", 100), ("KWD", 100000)] {
+            let paid = from_minor_units(minor, currency).expect("supported currency");
+            assert!(matches_settlement(&paid, &currency.to_lowercase(), &total, currency));
+            assert!(!matches_settlement(&paid, currency, &total, "EUR"));
+            for mismatch in [0, minor - 1, minor + 1] {
+                let partial = from_minor_units(mismatch, currency).expect("supported currency");
+                assert!(!matches_settlement(&partial, currency, &total, currency));
+            }
+        }
+    }
 }

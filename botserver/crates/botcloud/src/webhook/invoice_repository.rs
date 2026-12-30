@@ -197,7 +197,7 @@ pub(super) fn insert_provider_payment(
     let (_org, bot_id) = botbilling::scope_for_branch(conn, invoice.branch_id);
     let payment = BillingPayment {
         id: Uuid::new_v4(),
-        org_id: invoice.branch_id,
+        org_id: invoice.org_id,
         bot_id,
         invoice_id: Some(invoice.id),
         payment_number: generate_payment_number(conn, invoice.branch_id),
