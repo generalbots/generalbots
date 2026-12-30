@@ -1,3 +1,4 @@
+use super::reconciliation::InboxState;
 use super::*;
 use super::invoice_repository::{
     find_invoice_by_external_id, insert_provider_payment, insert_renewal_invoice,
@@ -27,12 +28,12 @@ fn matches_settlement(
 pub(super) async fn process_invoice_paid(
     service: &SaasService,
     stripe_invoice: &botbilling::stripe_integration::StripeInvoice,
-) -> Result<(), String> {
+) -> Result<InboxState, String> {
     if !matches!(stripe_invoice.status, botbilling::stripe_integration::StripeInvoiceStatus::Paid)
         || stripe_invoice.id.trim().is_empty()
         || stripe_invoice.amount_paid < 0
     {
-        return Err("invoice.paid has invalid settlement details".to_string());
+        return Ok(InboxState::NeedsReview);
     }
     let paid = from_minor_units(stripe_invoice.amount_paid, &stripe_invoice.currency)
         .map_err(|_| "invoice.paid has unsupported amount or currency".to_string())?;
@@ -55,11 +56,11 @@ pub(super) async fn process_invoice_paid(
                 "invoice.paid {} has no verified subscription mapping (needs review)",
                 stripe_invoice.id
             );
-            return Ok(());
+            return Ok(InboxState::NeedsReview);
         }
     };
 
-    let outcome = conn
+    let outcome = match conn
         .build_transaction()
         .read_write()
         .run::<_, diesel::result::Error, _>(|tx| {
@@ -147,8 +148,11 @@ pub(super) async fn process_invoice_paid(
             let count_invoice = recurring.last_invoice_id != Some(invoice.id);
             update_recurring_after_invoice(tx, &recurring, invoice.id, now, count_invoice)?;
             Ok((invoice, inserted_payment || !already_paid))
-        })
-        .map_err(|e| format!("invoice.paid transaction {}: {e}", stripe_invoice.id))?;
+        }) {
+            Ok(outcome) => outcome,
+            Err(diesel::result::Error::RollbackTransaction) => return Ok(InboxState::NeedsReview),
+            Err(error) => return Err(format!("provider transaction: {error}")),
+        };
 
     let (invoice, newly_applied) = outcome;
     if !newly_applied {
@@ -157,7 +161,7 @@ pub(super) async fn process_invoice_paid(
             stripe_invoice.id,
             invoice.id
         );
-        return Ok(());
+        return Ok(InboxState::Applied);
     }
 
     let total = bd_to_f64(&invoice.total);
@@ -196,7 +200,7 @@ pub(super) async fn process_invoice_paid(
         invoice.id,
         recurring.id
     );
-    Ok(())
+    Ok(InboxState::Applied)
 }
 
 /// Processes `invoice.payment_failed`. Only the mapped subscription and its
@@ -205,7 +209,7 @@ pub(super) async fn process_invoice_paid(
 pub(super) async fn process_invoice_payment_failed(
     service: &SaasService,
     stripe_invoice: &botbilling::stripe_integration::StripeInvoice,
-) -> Result<(), String> {
+) -> Result<InboxState, String> {
     let now = chrono::Utc::now();
     let identity = current_processor_identity();
     let mut conn = service
@@ -225,11 +229,11 @@ pub(super) async fn process_invoice_payment_failed(
                 "invoice.payment_failed {} has no verified subscription mapping (needs review)",
                 stripe_invoice.id
             );
-            return Ok(());
+            return Ok(InboxState::NeedsReview);
         }
     };
 
-    let outcome = conn
+    let outcome = match conn
         .build_transaction()
         .read_write()
         .run::<_, diesel::result::Error, _>(|tx| {
@@ -313,8 +317,11 @@ pub(super) async fn process_invoice_payment_failed(
                 .execute(tx)?;
             }
             Ok(Some(invoice))
-        })
-        .map_err(|e| format!("invoice.payment_failed transaction {}: {e}", stripe_invoice.id))?;
+        }) {
+            Ok(outcome) => outcome,
+            Err(diesel::result::Error::RollbackTransaction) => return Ok(InboxState::NeedsReview),
+            Err(error) => return Err(format!("provider transaction: {error}")),
+        };
 
     let Some(invoice) = outcome else {
         tracing::info!(
@@ -322,7 +329,7 @@ pub(super) async fn process_invoice_payment_failed(
             stripe_invoice.id,
             recurring.id
         );
-        return Ok(());
+        return Ok(InboxState::Applied);
     };
 
     let amount = bd_to_f64(&invoice.total);
@@ -352,7 +359,7 @@ pub(super) async fn process_invoice_payment_failed(
         invoice.id,
         recurring.id
     );
-    Ok(())
+    Ok(InboxState::Applied)
 }
 
 /// Processes subscription lifecycle events. Updates exactly the mapped
@@ -364,7 +371,7 @@ pub(super) async fn process_subscription_lifecycle(
     stripe_customer_id: &str,
     metadata: &std::collections::HashMap<String, String>,
     status: &str,
-) -> Result<(), String> {
+) -> Result<InboxState, String> {
     let now = chrono::Utc::now();
     let metadata_keys = metadata.len();
     let identity = current_processor_identity();
@@ -384,7 +391,7 @@ pub(super) async fn process_subscription_lifecycle(
             tracing::warn!(
                 "subscription lifecycle {stripe_subscription_id} has no verified mapping (needs review)"
             );
-            return Ok(());
+            return Ok(InboxState::NeedsReview);
         }
     };
 
@@ -434,7 +441,7 @@ pub(super) async fn process_subscription_lifecycle(
         "subscription.lifecycle: stripe_sub={stripe_subscription_id}, customer={stripe_customer_id}, local_sub={}, status={mapped_status}, metadata_keys={metadata_keys}",
         recurring.id
     );
-    Ok(())
+    Ok(InboxState::Applied)
 }
 
 #[cfg(test)]

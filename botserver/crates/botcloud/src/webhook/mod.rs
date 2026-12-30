@@ -17,6 +17,7 @@ mod configure_webhook_routes;
 mod invoice_repository;
 mod process_invoice_paid;
 mod process_refund;
+mod processor_inbox;
 pub(crate) mod processor_mapping;
 pub mod reconciliation;
 mod reconciliation_invoice;

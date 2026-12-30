@@ -33,6 +33,38 @@ pub(super) async fn handle_stripe_webhook(
         .parse_webhook_event(&event)
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("invalid event: {e}")))?;
 
+    use super::processor_inbox::{claim, Claim};
+    use super::reconciliation::InboxState;
+    use botbilling::stripe_integration::WebhookEventType as Kind;
+    let unavailable = || (StatusCode::SERVICE_UNAVAILABLE, "processor receipt unavailable".to_string());
+    let tracked = matches!(&event_type, Kind::InvoicePaid(_) | Kind::InvoicePaymentFailed(_)
+        | Kind::SubscriptionCreated(_) | Kind::SubscriptionUpdated(_) | Kind::SubscriptionCanceled(_))
+        || matches!(&event_type, Kind::Unknown(kind) if matches!(kind.as_str(), "charge.refunded" | "refund.created"));
+    let attempt = if tracked {
+        let mut db = service.pool().get().map_err(|_| unavailable())?;
+        match claim(&mut db, current_processor_identity(), &event).map_err(|_| unavailable())? {
+            Claim::Applied => return Ok(Json(serde_json::json!({"received":true}))),
+            Claim::Busy => return Err(unavailable()),
+            Claim::Conflict => return Err((StatusCode::BAD_REQUEST, "invalid processor receipt".to_string())),
+            Claim::Process(attempt) => Some(attempt),
+        }
+    } else { None };
+    // Release the receipt connection before dispatch, including with a one-slot pool.
+    let result = dispatch_event(&service, &event, event_type).await;
+    if let Some(attempt) = attempt {
+        let state = result.as_ref().copied().unwrap_or(InboxState::Retryable);
+        let mut db = service.pool().get().map_err(|_| unavailable())?;
+        attempt.finish(&mut db, state).map_err(|_| unavailable())?;
+    }
+    result.map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "event processing failed".to_string()))?;
+    Ok(Json(serde_json::json!({"received":true})))
+}
+
+async fn dispatch_event(
+    service: &SaasService,
+    event: &botbilling::stripe_integration::StripeWebhookEvent,
+    event_type: botbilling::stripe_integration::WebhookEventType,
+) -> Result<super::reconciliation::InboxState, String> {
     use botbilling::stripe_integration::WebhookEventType;
 
     match event_type {
@@ -40,47 +72,39 @@ pub(super) async fn handle_stripe_webhook(
             // Setup-mode checkouts collect a saved card; subscription checkouts
             // pay an invoice. Dispatch accordingly.
             if session.mode == "setup" {
-                crate::payment_cards::sync_checkout_setup(&service, &session)
-                    .await
-                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+                crate::payment_cards::sync_checkout_setup(service, &session)
+                    .await?;
             } else {
-                process_checkout_completed(&service, &session).await
-                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+                process_checkout_completed(service, &session).await?;
             }
         }
         WebhookEventType::PaymentMethodAttached(pm) => {
-            crate::payment_cards::sync_payment_method(&service, &pm, false)
-                .await
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            crate::payment_cards::sync_payment_method(service, &pm, false)
+                .await?;
         }
         WebhookEventType::PaymentMethodUpdated(pm) => {
-            crate::payment_cards::sync_payment_method(&service, &pm, false)
-                .await
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            crate::payment_cards::sync_payment_method(service, &pm, false)
+                .await?;
         }
         WebhookEventType::PaymentMethodDetached(pm) => {
-            crate::payment_cards::sync_payment_method(&service, &pm, true)
-                .await
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            crate::payment_cards::sync_payment_method(service, &pm, true)
+                .await?;
         }
         WebhookEventType::InvoicePaid(invoice) => {
-            process_invoice_paid(&service, &invoice).await
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            return process_invoice_paid(service, &invoice).await;
         }
         WebhookEventType::InvoicePaymentFailed(invoice) => {
-            process_invoice_payment_failed(&service, &invoice).await
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            return process_invoice_payment_failed(service, &invoice).await;
         }
         WebhookEventType::SubscriptionCreated(sub) => {
-            process_subscription_lifecycle(
-                &service,
+            return process_subscription_lifecycle(
+                service,
                 &sub.id,
                 &sub.customer,
                 &sub.metadata,
                 "active",
             )
-            .await
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            .await;
         }
         WebhookEventType::SubscriptionUpdated(sub) => {
             let status = match sub.status {
@@ -95,40 +119,38 @@ pub(super) async fn handle_stripe_webhook(
                     "incomplete"
                 }
             };
-            process_subscription_lifecycle(
-                &service,
+            return process_subscription_lifecycle(
+                service,
                 &sub.id,
                 &sub.customer,
                 &sub.metadata,
                 status,
             )
-            .await
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            .await;
         }
         WebhookEventType::SubscriptionCanceled(sub) => {
-            process_subscription_lifecycle(
-                &service,
+            return process_subscription_lifecycle(
+                service,
                 &sub.id,
                 &sub.customer,
                 &sub.metadata,
                 "cancelled",
             )
-            .await
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            .await;
         }
         WebhookEventType::Unknown(event_type) => {
             if event_type == "charge.refunded" || event_type == "refund.created" {
-                process_refund_event(&service, &event.data.object)
-                    .await
-                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+                return process_refund_event(service, &event.data.object)
+                    .await;
             } else {
                 tracing::info!("Ignoring unhandled Stripe event: {event_type}");
             }
         }
     }
 
-    Ok(Json(serde_json::json!({ "received": true })))
+    Ok(super::reconciliation::InboxState::Applied)
 }
+
 /// Processes `checkout.session.completed`.
 ///
 /// 1. Updates invoice to "paid"

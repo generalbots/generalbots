@@ -5,6 +5,7 @@
 //! original invoice lines, tax snapshot, currency and issuer number are never
 //! rewritten, and a replayed refund id is ignored.
 
+use super::reconciliation::InboxState;
 use super::*;
 use super::invoice_repository::{
     find_invoice_by_external_id, insert_provider_payment, load_branch_for_customer,
@@ -135,12 +136,12 @@ fn refund_major(amount_minor: i64, currency: &str) -> Result<BigDecimal, String>
 pub(super) async fn process_refund_event(
     service: &SaasService,
     object: &serde_json::Value,
-) -> Result<(), String> {
+) -> Result<InboxState, String> {
     let details = match parse_refund_details(object) {
         Ok(details) => details,
         Err(reason) => {
             tracing::warn!("refund event left in review: {reason}");
-            return Ok(());
+            return Ok(InboxState::NeedsReview);
         }
     };
     let amount = refund_major(details.amount_minor, &details.currency)?;
@@ -158,11 +159,12 @@ pub(super) async fn process_refund_event(
                 "refund {} has no verified customer mapping (needs review)",
                 details.refund_id
             );
-            return Ok(());
+            return Ok(InboxState::NeedsReview);
         }
     };
 
-    let outcome = conn
+    let mut replayed = false;
+    let outcome = match conn
         .build_transaction()
         .read_write()
         .run::<_, diesel::result::Error, _>(|tx| {
@@ -175,6 +177,22 @@ pub(super) async fn process_refund_event(
             else {
                 return Ok(None);
             };
+            let reference = format!("refund:{}", details.refund_id);
+            use crate::schema_ext::billing_payments as payments;
+            replayed = payments::table
+                .filter(payments::branch_id.eq(branch_id))
+                .filter(payments::org_id.eq(invoice.org_id))
+                .filter(payments::invoice_id.eq(Some(invoice.id)))
+                .filter(payments::payment_reference.eq(Some(reference.clone())))
+                .filter(payments::amount.eq(&amount))
+                .filter(payments::currency.eq(&invoice.currency))
+                .filter(payments::status.eq("refunded"))
+                .count()
+                .get_result::<i64>(tx)? == 1
+                && invoice.currency.trim().eq_ignore_ascii_case(&details.currency);
+            if replayed {
+                return Ok(None);
+            }
             if !invoice.currency.trim().eq_ignore_ascii_case(&details.currency)
                 || invoice.amount_paid <= bd(0.0)
                 || matches!(invoice.status.as_str(), "void" | "voided")
@@ -185,7 +203,6 @@ pub(super) async fn process_refund_event(
                 return Ok(None);
             }
 
-            let reference = format!("refund:{}", details.refund_id);
             let inserted = insert_provider_payment(
                 tx,
                 &invoice,
@@ -228,8 +245,11 @@ pub(super) async fn process_refund_event(
                 .unwrap_or(invoice);
             updated.status = new_status.to_string();
             Ok(Some((updated, amount)))
-        })
-        .map_err(|e| format!("refund transaction {}: {e}", details.refund_id))?;
+        }) {
+            Ok(outcome) => outcome,
+            Err(diesel::result::Error::RollbackTransaction) => return Ok(InboxState::NeedsReview),
+            Err(error) => return Err(format!("provider transaction: {error}")),
+        };
 
     drop(conn);
     match outcome {
@@ -247,14 +267,16 @@ pub(super) async fn process_refund_event(
                 invoice.status
             );
         }
+        None if replayed => return Ok(InboxState::Applied),
         None => {
             tracing::warn!(
-                "refund {} skipped (missing/stale mapping or replay)",
+                "refund {} skipped (missing/stale mapping)",
                 details.refund_id
             );
+            return Ok(InboxState::NeedsReview);
         }
     }
-    Ok(())
+    Ok(InboxState::Applied)
 }
 
 #[cfg(test)]
