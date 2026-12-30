@@ -8,6 +8,19 @@
 /* #3748 — a formatting sheet is just its summary on desktop. The body keeps
    the original toolbar flow there, so desktop markup and metrics do not move. */
 .docs-app { width: 100%; container: gb-office / size; }
+
+/* #4282 — at phone width the compact shell floats its window controls over the
+   top-right of the app (03_bbsia_mobile.css). Reserve that strip inside Docs so
+   the title/undo/redo row and the format/command row start below the controls
+   and stay hit-testable instead of sitting behind them. Scoped to the compact
+   shell and phone width so 1440x900 desktop and the 716px narrow desktop pane
+   keep their existing two-row ribbon geometry. */
+@media (max-width: 768px) {
+    html[data-shell-mode="compact"] #docs-app.docs-app {
+        box-sizing: border-box;
+        padding-top: calc(62px + env(safe-area-inset-top, 0px));
+    }
+}
 #docs-app .gb-command-sheet,
 #docs-app .gb-command-sheet > .gb-command-sheet-body { display: contents; }
 #docs-app .gb-command-sheet-toggle {

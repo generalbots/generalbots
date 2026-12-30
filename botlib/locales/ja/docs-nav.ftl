@@ -223,3 +223,6 @@ docs-image-alt-hint = 画像が見えない人のために説明を入力して�
 docs-image-insert = 画像を挿入
 docs-image-invalid-url = https:// または http:// で始まるアドレスを入力してください。
 docs-image-alt-required = 画像を短い言葉で説明してください。
+docs-export-title = エクスポート
+docs-export-document = ドキュメントをエクスポート
+docs-export-nothing = エクスポートする内容がまだありません。

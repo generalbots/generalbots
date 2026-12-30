@@ -223,3 +223,6 @@ docs-image-alt-hint = 为看不到图片的人描述图片内容。
 docs-image-insert = 插入图片
 docs-image-invalid-url = 请输入以 https:// 或 http:// 开头的地址。
 docs-image-alt-required = 用几个词描述图片。
+docs-export-title = 导出
+docs-export-document = 导出文档
+docs-export-nothing = 还没有可导出的内容。

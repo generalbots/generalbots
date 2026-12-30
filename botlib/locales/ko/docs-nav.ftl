@@ -223,3 +223,6 @@ docs-image-alt-hint = 이미지를 볼 수 없는 사람을 위해 설명을 입
 docs-image-insert = 이미지 삽입
 docs-image-invalid-url = https:// 또는 http:// 로 시작하는 주소를 입력하세요.
 docs-image-alt-required = 이미지를 몇 마디로 설명하세요.
+docs-export-title = 내보내기
+docs-export-document = 문서 내보내기
+docs-export-nothing = 아직 내보낼 항목이 없습니다.

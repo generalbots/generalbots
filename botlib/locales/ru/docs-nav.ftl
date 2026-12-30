@@ -223,3 +223,6 @@ docs-image-alt-hint = Опишите изображение для тех, кт�
 docs-image-insert = Вставить изображение
 docs-image-invalid-url = Введите адрес, начинающийся с https:// или http://.
 docs-image-alt-required = Опишите изображение в нескольких словах.
+docs-export-title = Экспорт
+docs-export-document = Экспортировать документ
+docs-export-nothing = Пока нечего экспортировать.

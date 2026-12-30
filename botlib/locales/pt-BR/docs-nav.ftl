@@ -223,3 +223,6 @@ docs-image-alt-hint = Descreva a imagem para quem não pode vê-la.
 docs-image-insert = Inserir imagem
 docs-image-invalid-url = Informe um endereço que comece com https:// ou http://.
 docs-image-alt-required = Descreva a imagem em poucas palavras.
+docs-export-title = Exportar
+docs-export-document = Exportar documento
+docs-export-nothing = Nada para exportar ainda.
