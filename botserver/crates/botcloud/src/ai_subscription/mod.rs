@@ -114,19 +114,26 @@ pub async fn usage_visibility_with_vault(
     pool: &DbPool,
     subscription_id: Uuid,
     authorized_org_id: Uuid,
+    authorized_branch_id: Uuid,
     provider: &str,
 ) -> Result<AiUsageVisibility, AiSubscriptionError> {
     let mut conn = open_conn(pool)?;
     let subscription = load_subscription(&mut conn, subscription_id)?;
-    if authorized_org_id.is_nil()
-        || (subscription.customer_org_id != authorized_org_id
-            && subscription.seller_org_id != authorized_org_id)
-    {
-        return Err(AuthError::Forbidden.into());
-    }
+    store_summary::authorize_customer_usage_visibility(
+        subscription.customer_org_id,
+        subscription.customer_branch_id,
+        authorized_org_id,
+        authorized_branch_id,
+    )?;
     let org_id = subscription.customer_org_id;
     let branch_id = subscription.customer_branch_id;
     drop(conn);
     let key_ownership = detect_key_ownership_from_vault(provider, org_id, branch_id, true).await?;
-    usage_visibility(pool, subscription_id, authorized_org_id, key_ownership)
+    usage_visibility(
+        pool,
+        subscription_id,
+        authorized_org_id,
+        authorized_branch_id,
+        key_ownership,
+    )
 }

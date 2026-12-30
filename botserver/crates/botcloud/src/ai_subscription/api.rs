@@ -218,6 +218,7 @@ pub async fn handle_usage_visibility(
         service.pool(),
         subscription_id,
         caller.org_id,
+        caller.branch_id,
         &provider,
     )
     .await?;

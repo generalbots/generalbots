@@ -22,7 +22,7 @@ catalog means there are no published offers. A loading error appears separately.
 Open the Model Browser to review AI subscription usage for the current
 workspace. Each available subscription shows its allowance, prepaid balance,
 reset time and next charge type. Usage and hard caps are separate. A failed
-lookup leaves the affected subscription unavailable.
+lookup leaves the affected subscription unavailable. Only the subscribed customer's branch can view its balance and key ownership. Sellers see their own usage summary.
 
 ## Follow an offer to your first bot
 

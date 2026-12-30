@@ -37,10 +37,31 @@ pub fn customer_subscription_ids(
     Ok(rows.into_iter().map(|row| row.id).collect())
 }
 
+/// Detailed balances and key-ownership state are customer-private. Providers
+/// use `provider_usage_summary` for their seller-scoped aggregate view.
+pub(crate) fn authorize_customer_usage_visibility(
+    customer_org_id: Uuid,
+    customer_branch_id: Uuid,
+    authorized_org_id: Uuid,
+    authorized_branch_id: Uuid,
+) -> Result<(), AiSubscriptionError> {
+    if customer_org_id.is_nil()
+        || customer_branch_id.is_nil()
+        || authorized_org_id.is_nil()
+        || authorized_branch_id.is_nil()
+        || customer_org_id != authorized_org_id
+        || customer_branch_id != authorized_branch_id
+    {
+        return Err(AiAuthorizationError::Forbidden.into());
+    }
+    Ok(())
+}
+
 pub fn usage_visibility(
     pool: &botlib::db_pool::DbPool,
     subscription_id: Uuid,
     authorized_org_id: Uuid,
+    authorized_branch_id: Uuid,
     key_ownership: KeyOwnership,
 ) -> Result<AiUsageVisibility, AiSubscriptionError> {
     let mut conn = open_conn(pool)?;
@@ -54,12 +75,12 @@ pub fn usage_visibility(
         .optional()?
         .ok_or(AiSubscriptionError::NotFound)?;
         let mut subscription = load_subscription(conn, subscription_id)?;
-        if authorized_org_id.is_nil()
-            || (subscription.customer_org_id != authorized_org_id
-                && subscription.seller_org_id != authorized_org_id)
-        {
-            return Err(AiAuthorizationError::Forbidden.into());
-        }
+        authorize_customer_usage_visibility(
+            subscription.customer_org_id,
+            subscription.customer_branch_id,
+            authorized_org_id,
+            authorized_branch_id,
+        )?;
         let now = Utc::now();
         rollover_if_needed(conn, &mut subscription, now)?;
         let bucket_row: JsonRow = diesel::sql_query(
@@ -286,4 +307,56 @@ pub fn provider_usage_summary(
         totals_by_currency,
         includes_prompt_content: false,
     })
+}
+
+#[cfg(test)]
+mod customer_usage_visibility_tests {
+    use super::*;
+
+    #[test]
+    fn detailed_usage_is_limited_to_the_exact_customer_branch() {
+        let customer_org = Uuid::from_u128(1);
+        let customer_branch = Uuid::from_u128(2);
+        let seller_org = Uuid::from_u128(3);
+        let sibling_branch = Uuid::from_u128(4);
+        let unrelated_org = Uuid::from_u128(5);
+
+        assert!(authorize_customer_usage_visibility(
+            customer_org,
+            customer_branch,
+            customer_org,
+            customer_branch,
+        )
+        .is_ok());
+        // The seller receives aggregate totals through provider_usage_summary,
+        // never this subscription's balance, consent, bot, or key ownership.
+        assert!(authorize_customer_usage_visibility(
+            customer_org,
+            customer_branch,
+            seller_org,
+            Uuid::from_u128(6),
+        )
+        .is_err());
+        assert!(authorize_customer_usage_visibility(
+            customer_org,
+            customer_branch,
+            customer_org,
+            sibling_branch,
+        )
+        .is_err());
+        assert!(authorize_customer_usage_visibility(
+            customer_org,
+            customer_branch,
+            unrelated_org,
+            Uuid::from_u128(7),
+        )
+        .is_err());
+        assert!(authorize_customer_usage_visibility(
+            customer_org,
+            customer_branch,
+            Uuid::nil(),
+            customer_branch,
+        )
+        .is_err());
+    }
 }
