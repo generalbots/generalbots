@@ -140,6 +140,7 @@ function element() {
   assert(receiptHtml.includes('data-publishing-retry="r2"'), "failed receipt has retry");
   assert(!receiptHtml.includes('data-publishing-retry="r1"'), "sent receipt has no retry");
   assert(!receiptHtml.includes('data-publishing-retry="r3"'), "queued receipt has no retry");
+  assert(receiptHtml.includes('data-label="Destination"') && receiptHtml.includes('data-label="Status"'), "compact receipts retain column labels");
   assert(receiptHtml.includes(">Sent<") && receiptHtml.includes(">Failed<") && receiptHtml.includes(">Queued<"), "status labels visible");
 
   // Controller end-to-end with a mocked fetch: prepare, enqueue, process,
@@ -274,6 +275,10 @@ function element() {
   var campaignsHtml = fs.readFileSync(path.join(suite, "campaigns", "campaigns.html"), "utf8");
   var socialHtml = fs.readFileSync(path.join(suite, "social", "social.html"), "utf8");
   var videoHtml = fs.readFileSync(path.join(suite, "video", "video.html"), "utf8");
+  [campaignsHtml, socialHtml, videoHtml].forEach(function (markup) {
+    assert(markup.includes("/suite/css/identity-tokens.css"), "standalone publishing loads shared tokens");
+    assert(markup.includes("/suite/css/publishing-receipts.css"), "receipt layout follows the pane width");
+  });
   assert(campaignsHtml.indexOf("publishing-render.js") < campaignsHtml.indexOf("publishing-client.js"), "campaigns load order render before client");
   assert(campaignsHtml.indexOf("publishing-client.js") < campaignsHtml.indexOf("campaigns-publishing.js"), "campaigns client before integration");
   assert(socialHtml.indexOf("publishing-client.js") < socialHtml.indexOf("social-publishing.js"), "social shared client loaded before mount");
