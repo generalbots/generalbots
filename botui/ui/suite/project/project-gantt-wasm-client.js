@@ -134,7 +134,9 @@
         throw fail("malformed_encoding");
       }
       var isRender = entry.kind === "render";
-      if (isRender && !renderCodec) throw fail("worker_unavailable");
+      if (isRender && !renderCodec) {
+        throw fail("worker_unavailable", "render codec unavailable");
+      }
       var limit = isRender ? renderCodec.MAX_RENDER_RESPONSE_BYTES : codec.MAX_MESSAGE_BYTES;
       var output = bytesOf(data.output, limit, "too_large");
       removePending(data.requestId);
@@ -277,7 +279,9 @@
     }
     function renderRequest(input) {
       if (disposed || faulted) return Promise.reject(faulted || fail("worker_unavailable"));
-      if (!renderCodec) return Promise.reject(fail("worker_unavailable"));
+      if (!renderCodec) {
+        return Promise.reject(fail("worker_unavailable", "render codec unavailable"));
+      }
       var view;
       try {
         view = boundedBytes(input);
@@ -291,7 +295,9 @@
     }
     function render(schedule, viewRequest) {
       if (disposed || faulted) return Promise.reject(faulted || fail("worker_unavailable"));
-      if (!renderCodec) return Promise.reject(fail("worker_unavailable"));
+      if (!renderCodec) {
+        return Promise.reject(fail("worker_unavailable", "render codec unavailable"));
+      }
       var bytes;
       try {
         bytes = renderCodec.encodeRenderRequest(schedule, viewRequest || {});

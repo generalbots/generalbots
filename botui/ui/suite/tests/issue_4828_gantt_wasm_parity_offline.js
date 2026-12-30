@@ -9,6 +9,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
+const vm = require("vm");
 const {
   PROJECT, CODEC, RENDER_CODEC, CLIENT, WORKER_SCRIPT, WASM_BYTES,
   STANDARD_CALENDAR, readFixture, trackedTask, fixtureMap, createFakeWasm,
@@ -317,6 +318,24 @@ async function testRenderFailClosedStaleAndLimits() {
   } }));
   const staleResult = await pendingRender;
   assert.strictEqual(staleResult.rendered_rows, 4, "stale reply is ignored");
+  const previewCase = readFixture()[0];
+  const pendingPreview = manual.previewRequest(CODEC.utf8Encode(previewCase.request + "\n"));
+  const previewMessage = sent[sent.length - 1];
+  listeners.forEach((fn) => fn({ data: {
+    type: "project-gantt-preview-response", requestId: "stale-gp-preview",
+    output: new Uint8Array([255])
+  } }));
+  listeners.forEach((fn) => fn({ data: {
+    type: "project-gantt-error", requestId: "stale-gp-preview",
+    code: "malformed_encoding", message: "stale"
+  } }));
+  listeners.forEach((fn) => fn({ data: {
+    type: "project-gantt-preview-response", requestId: previewMessage.requestId,
+    output: CODEC.utf8Encode(previewCase.response + "\n")
+  } }));
+  const stalePreview = await pendingPreview;
+  assert.strictEqual(stalePreview.ok, true, "stale preview reply is ignored");
+  assert.strictEqual(stalePreview.applied, false);
   const oversized = new Uint8Array(CODEC.MAX_MESSAGE_BYTES + 1);
   const spawned = createFakeWasm({}, {}, renderResponses);
   const limitClient = CLIENT.createClient(
@@ -378,11 +397,134 @@ async function testFailClosedAndBounds() {
   } });
   assert.strictEqual(direct.outgoing[direct.outgoing.length - 1].code, "worker_unavailable");
 }
+function browserContext(includeRenderCodec) {
+  const context = {
+    console, Promise, Date, Math, JSON, String, Object, Array, RegExp, Number,
+    Error, isFinite, isNaN, parseInt, parseFloat, setTimeout, clearTimeout
+  };
+  context.window = context;
+  context.globalThis = context;
+  context.self = context;
+  vm.createContext(context);
+  const scripts = ["project-gantt-wasm-codec.js"];
+  if (includeRenderCodec !== false) scripts.push("project-gantt-wasm-render-codec.js");
+  scripts.push("project-gantt-wasm-client.js");
+  scripts.forEach((name) => {
+    vm.runInContext(fs.readFileSync(path.join(PROJECT, name), "utf8"), context, {
+      filename: name
+    });
+  });
+  return context;
+}
+async function testBrowserMainThreadRenderCodecWiring() {
+  const context = browserContext(true);
+  assert.ok(context.ProjectGanttWasmCodec);
+  assert.ok(context.ProjectGanttWasmRenderCodec);
+  assert.ok(context.ProjectGanttWasmClient);
+  assert.strictEqual(context.ProjectGanttWasmCodec.MAX_RENDER_TASKS,
+    RENDER_CODEC.MAX_RENDER_TASKS);
+  const schedule = renderSchedule();
+  const view = renderView();
+  const encoded = context.ProjectGanttWasmCodec.encodeRenderRequest(schedule, view);
+  assert.strictEqual(CODEC.utf8Decode(encoded).replace(/\n$/, ""),
+    encodeRender(schedule, view, holidayCalendar));
+  const decoded = context.ProjectGanttWasmCodec.decodeRenderResponse(
+    renderFixture[0].response + "\n"
+  );
+  assert.strictEqual(decoded.ok, true);
+  assert.strictEqual(decoded.rendered_rows, 4);
+
+  const cases = readFixture();
+  const responses = fixtureMap(cases);
+  const fake = createFakeWasm(responses, {}, renderResponses);
+  let workerUrl = null;
+  context.Worker = function (url) {
+    workerUrl = String(url);
+    return createScriptWorker({ WebAssembly: fake.WebAssembly });
+  };
+  const client = context.ProjectGanttWasmClient.createWorkerClient(
+    "/suite/project/project-gantt-wasm-worker.js", { timeoutMs: 1000 }
+  );
+  assert.strictEqual(workerUrl, "/suite/project/project-gantt-wasm-worker.js");
+  const state = await client.init({ wasmBytes: WASM_BYTES });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(state)), { protocolVersion: 1 });
+  const previewBytes = CODEC.utf8Encode(cases[0].request + "\n");
+  const preview = await client.previewRequest(previewBytes);
+  assert.strictEqual(preview.ok, true);
+  assert.strictEqual(preview.applied, false);
+  const drag = await client.previewDrag(trackedTask(7), 0, 2, {
+    calendar: STANDARD_CALENDAR
+  });
+  assert.strictEqual(drag.ok, true);
+  assert.strictEqual(drag.applied, false);
+  const snapshot = JSON.stringify({ schedule, view });
+  const geometry = await client.render(schedule, view);
+  assert.strictEqual(geometry.ok, true);
+  assert.strictEqual(geometry.rendered_rows, 4);
+  assert.strictEqual((await client.renderRequest(encoded)).rendered_rows, 4);
+  assert.strictEqual(JSON.stringify({ schedule, view }), snapshot,
+    "browser render never mutates the schedule or view");
+  assert.strictEqual(fake.stats.badFrees, 0);
+  assert.strictEqual(fake.stats.liveAllocations, 0);
+
+  // Legacy WASM without gb_gantt_render: preview still works, render fails
+  // closed with the explicit missing-export detail and no mutation/fallback.
+  const legacyFake = createFakeWasm(responses, { missingExport: "gb_gantt_render" });
+  const legacyWorker = createScriptWorker({ WebAssembly: legacyFake.WebAssembly });
+  const legacy = context.ProjectGanttWasmClient.createClient(legacyWorker, {
+    timeoutMs: 1000
+  });
+  await legacy.init({ wasmBytes: WASM_BYTES });
+  const legacySnapshot = JSON.stringify({ schedule, view });
+  const missingRender = await rejectsCode(legacy.render(schedule, view), "worker_unavailable");
+  assert.match(String(missingRender.detail || ""),
+    /missing Gantt WASM export gb_gantt_render/);
+  const missingRequest = await rejectsCode(
+    legacy.renderRequest(encoded), "worker_unavailable"
+  );
+  assert.match(String(missingRequest.detail || ""), /gb_gantt_render/);
+  assert.strictEqual(JSON.stringify({ schedule, view }), legacySnapshot,
+    "missing render export must not fall back to mutating the schedule");
+  assert.strictEqual(legacyFake.stats.renderCalls, 0);
+  assert.strictEqual((await legacy.previewRequest(previewBytes)).ok, true);
+  assert.strictEqual(legacyFake.stats.badFrees, 0);
+  assert.strictEqual(legacyFake.stats.liveAllocations, 0);
+
+  // Without the render codec script, main-thread render fails closed too.
+  const missingContext = browserContext(false);
+  assert.strictEqual(missingContext.ProjectGanttWasmRenderCodec, undefined);
+  assert.throws(
+    () => missingContext.ProjectGanttWasmCodec.encodeRenderRequest(schedule, view),
+    (error) => error && error.code === "worker_unavailable" &&
+      /render-codec/.test(String(error.detail || ""))
+  );
+  const noRender = missingContext.ProjectGanttWasmClient.createClient(
+    createScriptWorker({ WebAssembly: fake.WebAssembly }), { timeoutMs: 1000 }
+  );
+  await noRender.init({ wasmBytes: WASM_BYTES });
+  const noRenderSnapshot = JSON.stringify({ schedule, view });
+  const noRenderError = await rejectsCode(
+    noRender.render(schedule, view), "worker_unavailable"
+  );
+  assert.match(String(noRenderError.detail || ""), /render codec unavailable/);
+  await rejectsCode(noRender.renderRequest(encoded), "worker_unavailable");
+  assert.strictEqual(JSON.stringify({ schedule, view }), noRenderSnapshot);
+}
 function testStaticWiring() {
   const html = fs.readFileSync(path.join(PROJECT, "project.html"), "utf8");
-  assert.ok(html.includes("project-gantt-wasm-codec.js"));
+  const wasmScripts = Array.from(
+    html.matchAll(/<script[^>]+src="([^"]*project-gantt-wasm[^"]*)"/g)
+  ).map((match) => path.basename(match[1].split("?")[0]));
+  assert.deepStrictEqual(wasmScripts, [
+    "project-gantt-wasm-codec.js",
+    "project-gantt-wasm-render-codec.js",
+    "project-gantt-wasm-client.js"
+  ]);
+  assert.ok(html.includes("project-gantt-wasm-render-codec.js"));
   assert.ok(html.includes("project-gantt-wasm-client.js"));
   assert.ok(html.indexOf("project-gantt-wasm-codec.js") <
+    html.indexOf("project-gantt-wasm-render-codec.js"));
+  assert.ok(html.indexOf("project-gantt-wasm-render-codec.js") <
     html.indexOf("project-gantt-wasm-client.js"));
   const client = fs.readFileSync(path.join(PROJECT, "project-gantt-wasm-client.js"), "utf8");
   assert.ok(client.includes("previewDrag"));
@@ -407,6 +549,7 @@ async function main() {
   await testRenderWorkerAndClientParity();
   await testRenderFailClosedStaleAndLimits();
   await testFailClosedAndBounds();
+  await testBrowserMainThreadRenderCodecWiring();
   testStaticWiring();
   console.log("#4828 Gantt WASM native/worker/client parity offline checks: PASS");
 }

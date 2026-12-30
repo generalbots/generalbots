@@ -19,16 +19,32 @@
     api.encodeRenderRequest = renderApi.encodeRenderRequest;
     api.decodeRenderResponse = renderApi.decodeRenderResponse;
   } else {
+    function missingRenderCodec() {
+      var error = new api.CodecError("worker_unavailable");
+      error.detail = "project-gantt-wasm-render-codec.js is not loaded";
+      return error;
+    }
     api.encodeRenderRequest = function (schedule, view) {
       var render = root.ProjectGanttWasmRenderCodec;
-      if (!render) throw new api.CodecError("worker_unavailable");
+      if (!render) throw missingRenderCodec();
       return render.encodeRenderRequest(schedule, view);
     };
     api.decodeRenderResponse = function (input) {
       var render = root.ProjectGanttWasmRenderCodec;
-      if (!render) throw new api.CodecError("worker_unavailable");
+      if (!render) throw missingRenderCodec();
       return render.decodeRenderResponse(input);
     };
+    ["MAX_RENDER_RESPONSE_BYTES", "MAX_RENDER_TASKS", "MAX_RENDER_DEPENDENCIES"]
+      .forEach(function (name) {
+        Object.defineProperty(api, name, {
+          configurable: true,
+          enumerable: true,
+          get: function () {
+            var render = root.ProjectGanttWasmRenderCodec;
+            return render ? render[name] : undefined;
+          }
+        });
+      });
     root.ProjectGanttWasmCodec = api;
   }
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {

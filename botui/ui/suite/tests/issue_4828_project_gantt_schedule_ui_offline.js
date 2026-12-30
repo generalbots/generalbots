@@ -159,7 +159,7 @@ function makeSandbox(options) {
     "project-schedule-calendar.js", "project-schedule.js",
     "project-gantt-geometry-normalize.js", "project-gantt-geometry.js",
     "project-gantt-geometry-preview.js", "project-gantt-wasm-codec.js",
-    "project-gantt-wasm-client.js"
+    "project-gantt-wasm-render-codec.js", "project-gantt-wasm-client.js"
   ];
   if (options.includeReview !== false) {
     scripts.push("project-gantt-schedule-core.js", "project-gantt-schedule-ui.js",

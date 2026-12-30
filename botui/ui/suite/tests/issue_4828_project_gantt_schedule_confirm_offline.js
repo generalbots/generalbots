@@ -213,6 +213,7 @@ function testStaticWiring() {
   const order = [
     "project-gantt-geometry-preview.js",
     "project-gantt-wasm-codec.js",
+    "project-gantt-wasm-render-codec.js",
     "project-gantt-wasm-client.js",
     "project-gantt-schedule-core.js",
     "project-gantt-schedule-ui.js",
