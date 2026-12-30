@@ -11,23 +11,23 @@
 #[path = "common.rs"]
 pub mod common;
 #[cfg(test)]
-#[path = "issue_3519.rs"]
-pub mod issue_3519;
+#[path = "camera_and_timeline_contract.rs"]
+pub mod camera_and_timeline_contract;
 #[cfg(test)]
-#[path = "issue_3520.rs"]
-pub mod issue_3520;
+#[path = "jukebox_contract.rs"]
+pub mod jukebox_contract;
 #[cfg(test)]
-#[path = "issue_3521.rs"]
-pub mod issue_3521;
+#[path = "vision_evidence.rs"]
+pub mod vision_evidence;
 #[cfg(test)]
-#[path = "issue_3525.rs"]
-pub mod issue_3525;
+#[path = "plugin_workflow_contract.rs"]
+pub mod plugin_workflow_contract;
 #[cfg(test)]
-#[path = "issue_3528.rs"]
-pub mod issue_3528;
+#[path = "pos_sources.rs"]
+pub mod pos_sources;
 #[cfg(test)]
-#[path = "issue_3529.rs"]
-pub mod issue_3529;
+#[path = "retail_ticket_contract.rs"]
+pub mod retail_ticket_contract;
 #[cfg(test)]
 #[path = "retail_sample_boot.rs"]
 pub mod retail_sample_boot;
@@ -38,14 +38,14 @@ pub mod timeclock_sample_boot;
 #[path = "products_sample_boot.rs"]
 pub mod products_sample_boot;
 #[cfg(test)]
-#[path = "issue_3530.rs"]
-pub mod issue_3530;
+#[path = "handoff_contract.rs"]
+pub mod handoff_contract;
 #[cfg(test)]
-#[path = "issue_3531.rs"]
-pub mod issue_3531;
+#[path = "kyc_model_contract.rs"]
+pub mod kyc_model_contract;
 #[cfg(test)]
-#[path = "issue_4440.rs"]
-pub mod issue_4440;
+#[path = "pos_handoff_sources_and_locales.rs"]
+pub mod pos_handoff_sources_and_locales;
 #[cfg(test)]
 #[path = "pos_handoff_model.rs"]
 pub mod pos_handoff_model;

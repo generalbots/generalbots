@@ -205,7 +205,7 @@ fn provider_finance_role_cannot_read_customer_documents() {
 
 #[test]
 fn redacted_report_fixture_keeps_only_aggregate_counts() {
-    let fixture = read("scripts/botcheck/tests/fixtures/issue_4225_redacted_report.json");
+    let fixture = read("scripts/botcheck/tests/fixtures/redacted_report_fixture.json");
     for token in [
         "\"read_only\": true",
         "\"redacted\": true",

@@ -23,38 +23,38 @@ pub mod support;
 pub mod sheet_model;
 
 #[cfg(test)]
-#[path = "issue_3754_sheet_blank.rs"]
-pub mod issue_3754_sheet_blank;
+#[path = "sheet_blank.rs"]
+pub mod sheet_blank;
 
 #[cfg(test)]
-#[path = "issue_3754_sheet_list.rs"]
-pub mod issue_3754_sheet_list;
+#[path = "sheet_list.rs"]
+pub mod sheet_list;
 
 #[cfg(test)]
-#[path = "issue_3755_chat.rs"]
-pub mod issue_3755_chat;
+#[path = "chat_reconnect_banner_is_scoped_and_not_a_desktop.rs"]
+pub mod chat_reconnect_banner_is_scoped_and_not_a_desktop;
 
 #[cfg(test)]
-#[path = "issue_3756_slides.rs"]
-pub mod issue_3756_slides;
+#[path = "slides_surface.rs"]
+pub mod slides_surface;
 
 #[cfg(test)]
-#[path = "issue_3757_mail.rs"]
-pub mod issue_3757_mail;
+#[path = "mail_surface.rs"]
+pub mod mail_surface;
 
 #[cfg(test)]
-#[path = "issue_3758_xrm.rs"]
-pub mod issue_3758_xrm;
+#[path = "xrm_new_menu_css_html_and_focus_contract.rs"]
+pub mod xrm_new_menu_css_html_and_focus_contract;
 
 #[cfg(test)]
-#[path = "issue_4308_xrm.rs"]
-pub mod issue_4308_xrm;
+#[path = "xrm_4308_rejected_record_save_shows_error_and_keeps.rs"]
+pub mod xrm_4308_rejected_record_save_shows_error_and_keeps;
 
 #[cfg(test)]
-#[path = "issue_3759_drive_sidebar.rs"]
-pub mod issue_3759_drive_sidebar;
+#[path = "drive_sidebar.rs"]
+pub mod drive_sidebar;
 
 #[cfg(test)]
-#[path = "issue_3760_drive_remount.rs"]
-pub mod issue_3760_drive_remount;
+#[path = "drive_remount.rs"]
+pub mod drive_remount;
 

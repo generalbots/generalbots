@@ -10,7 +10,7 @@ use crate::feed_model::{FeedStatus, FeedTransaction};
 use crate::receipt_core::{Credit, CreditStatus, ReviewState, AllocationKind};
 
 pub const FIXTURE_REL: &str =
-    "scripts/botcheck/tests/fixtures/issue_4388/pluggy_partial_payment_journey.json";
+    "scripts/botcheck/tests/fixtures/pluggy_partial_payment_fixtures/pluggy_partial_payment_journey.json";
 
 pub fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))

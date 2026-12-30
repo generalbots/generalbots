@@ -20,54 +20,54 @@
 pub mod support;
 
 #[cfg(test)]
-#[path = "issue_3763.rs"]
-pub mod issue_3763;
+#[path = "source_keeps_truthful_local_draft_status_and_durable.rs"]
+pub mod source_keeps_truthful_local_draft_status_and_durable;
 
 #[cfg(test)]
-#[path = "issue_3764.rs"]
-pub mod issue_3764;
+#[path = "source_tokens_guard_success_failure_and_retry.rs"]
+pub mod source_tokens_guard_success_failure_and_retry;
 
 #[cfg(test)]
-#[path = "issue_3765_model.rs"]
-pub mod issue_3765_model;
+#[path = "has_criteria.rs"]
+pub mod has_criteria;
 
 #[cfg(test)]
-#[path = "issue_3765.rs"]
-pub mod issue_3765;
+#[path = "source_keeps_rows_footer_and_retry_contract.rs"]
+pub mod source_keeps_rows_footer_and_retry_contract;
 
 #[cfg(test)]
-#[path = "issue_3766_model.rs"]
-pub mod issue_3766_model;
+#[path = "drive_listing_key.rs"]
+pub mod drive_listing_key;
 
 #[cfg(test)]
-#[path = "issue_3766.rs"]
-pub mod issue_3766;
+#[path = "source_guard_orders_and_invalidation_checks.rs"]
+pub mod source_guard_orders_and_invalidation_checks;
 
 #[cfg(test)]
-#[path = "issue_3767.rs"]
-pub mod issue_3767;
+#[path = "source_rust_and_js_share_documented_total_order.rs"]
+pub mod source_rust_and_js_share_documented_total_order;
 
 #[cfg(test)]
-#[path = "issue_3768_model.rs"]
-pub mod issue_3768_model;
+#[path = "projects_roles_model.rs"]
+pub mod projects_roles_model;
 
 #[cfg(test)]
-#[path = "issue_3768.rs"]
-pub mod issue_3768;
+#[path = "shipped_markup_has_exactly_one_live_region_for_the.rs"]
+pub mod shipped_markup_has_exactly_one_live_region_for_the;
 
 #[cfg(test)]
-#[path = "issue_3769_model.rs"]
-pub mod issue_3769_model;
+#[path = "shared_draft_model.rs"]
+pub mod shared_draft_model;
 
 #[cfg(test)]
-#[path = "issue_3769_edit.rs"]
-pub mod issue_3769_edit;
+#[path = "check_doc_draft_on_load.rs"]
+pub mod check_doc_draft_on_load;
 
 #[cfg(test)]
-#[path = "issue_3769.rs"]
-pub mod issue_3769;
+#[path = "source_keeps_title_with_scoped_draft_and_truthful.rs"]
+pub mod source_keeps_title_with_scoped_draft_and_truthful;
 
 #[cfg(test)]
-#[path = "issue_3770.rs"]
-pub mod issue_3770;
+#[path = "source_binds_each_wave_to_its_starting_folder.rs"]
+pub mod source_binds_each_wave_to_its_starting_folder;
 

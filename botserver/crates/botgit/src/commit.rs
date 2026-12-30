@@ -205,5 +205,5 @@ pub fn run_git_command(
 }
 
 #[cfg(test)]
-#[path = "issue_4503_tests.rs"]
-mod issue_4503_tests;
+#[path = "selected_commit_tests.rs"]
+mod selected_commit_tests;

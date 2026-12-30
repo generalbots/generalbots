@@ -253,7 +253,7 @@ async fn captured_http_transcript_matches_committed_redacted_fixture() {
         ]
     });
     let fixture: Value = serde_json::from_str(include_str!(
-        "../../tests/fixtures/issue_4337/redacted_transcript.json"
+        "../../tests/fixtures/redacted_transcript_fixture/redacted_transcript.json"
     ))
     .expect("redacted transcript fixture parses");
     assert_eq!(

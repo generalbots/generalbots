@@ -5,6 +5,6 @@
 //! two simultaneous windows. No JavaScript test file or Node runtime is used.
 
 #[cfg(test)]
-#[path = "products_services_4485/issue_4485.rs"]
-mod issue_4485;
+#[path = "products_services_4485/mounted_plan_desktop_windows_and_states.rs"]
+mod mounted_plan_desktop_windows_and_states;
 

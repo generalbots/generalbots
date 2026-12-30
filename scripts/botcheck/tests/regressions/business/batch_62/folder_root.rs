@@ -39,34 +39,34 @@ pub mod review_model;
 pub mod bulk_model;
 
 #[cfg(test)]
-#[path = "issue_3875.rs"]
-pub mod issue_3875;
+#[path = "project_fit_to_screen.rs"]
+pub mod project_fit_to_screen;
 
 #[cfg(test)]
-#[path = "issue_3877.rs"]
-pub mod issue_3877;
+#[path = "inline_style.rs"]
+pub mod inline_style;
 
 #[cfg(test)]
-#[path = "issue_3878.rs"]
-pub mod issue_3878;
+#[path = "slides_style_toggle_model.rs"]
+pub mod slides_style_toggle_model;
 
 #[cfg(test)]
-#[path = "issue_3879.rs"]
-pub mod issue_3879;
+#[path = "sheet_goalseek_bracket.rs"]
+pub mod sheet_goalseek_bracket;
 
 #[cfg(test)]
-#[path = "issue_3880.rs"]
-pub mod issue_3880;
+#[path = "slides_review_menu.rs"]
+pub mod slides_review_menu;
 
 #[cfg(test)]
-#[path = "issue_3881.rs"]
-pub mod issue_3881;
+#[path = "slides_insert_category_disarm.rs"]
+pub mod slides_insert_category_disarm;
 
 #[cfg(test)]
-#[path = "issue_3882.rs"]
-pub mod issue_3882;
+#[path = "slides_reuse_stale.rs"]
+pub mod slides_reuse_stale;
 
 #[cfg(test)]
-#[path = "issue_3883.rs"]
-pub mod issue_3883;
+#[path = "slides_bulk_labels.rs"]
+pub mod slides_bulk_labels;
 

@@ -6,17 +6,16 @@
 //! - No file under `tests/regressions/` may have an issue-number-only or
 //!   batch-only stem (`1234.rs`, `issue_4247.rs`, `batch_07.rs`).
 //!
+//! Names must describe the behavior under test, never an issue/ticket number or
+//! batch label. There are no legacy exemptions; rename the file and update its
+//! `mod` / `#[path]` references instead of adding an allowlist entry.
+//!
 //! `--check` validates the checkout; `--self-test` proves the namer fails on
 //! synthetic bad names and passes on good ones.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-
-/// Nested helpers awaiting migration in #4598-#4608, relative to regressions/.
-/// Remove each line when the corresponding file is migrated. Never exempt
-/// an entire directory or a stem shared by multiple feature suites.
-const LEGACY_PATHS: &str = include_str!("../../legacy-test-paths.txt");
 
 fn is_bad_top_level(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
@@ -48,7 +47,6 @@ fn is_bad_regression_path(path: &Path) -> bool {
         && suffix
             .chars()
             .all(|c| c.is_ascii_digit() || c == '_' || c == '-')
-        && !LEGACY_PATHS.lines().any(|entry| Path::new(entry) == path)
 }
 
 fn check_repo(root: &Path) -> Result<Vec<String>, String> {

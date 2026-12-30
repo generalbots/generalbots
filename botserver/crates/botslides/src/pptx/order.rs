@@ -492,12 +492,12 @@ fn by_file_name<R: Read + Seek>(archive: &mut ZipArchive<R>) -> Vec<String> {
 }
 
 #[cfg(test)]
-#[path = "issue_4851_tests.rs"]
-mod issue_4851_tests;
+#[path = "sections_order_tests.rs"]
+mod sections_order_tests;
 
 #[cfg(test)]
-#[path = "issue_4851_package_tests.rs"]
-mod issue_4851_package_tests;
+#[path = "package_tests.rs"]
+mod package_tests;
 
 #[cfg(test)]
 mod tests {

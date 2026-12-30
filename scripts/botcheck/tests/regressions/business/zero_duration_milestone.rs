@@ -77,10 +77,10 @@ fn zero_duration_milestones_do_not_add_a_working_day() {
 #[test]
 fn mid_shift_reference_plan_mpp_round_trip_and_executive_milestone_report_are_committed() {
     let reference_xml = read(
-        "scripts/botcheck/tests/fixtures/issue_4268/ms_project_reference_plan.xml",
+        "scripts/botcheck/tests/fixtures/ms_project_reference_fixtures/ms_project_reference_plan.xml",
     );
     let reference_expected = read(
-        "scripts/botcheck/tests/fixtures/issue_4268/ms_project_reference_expected.json",
+        "scripts/botcheck/tests/fixtures/ms_project_reference_fixtures/ms_project_reference_expected.json",
     );
     let reference_tests = read(
         "botserver/crates/botproject/src/import/milestone_reference_tests.rs",

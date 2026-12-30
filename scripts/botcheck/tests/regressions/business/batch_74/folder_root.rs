@@ -23,16 +23,16 @@ pub mod common;
 pub mod date_time;
 
 #[cfg(test)]
-#[path = "issue_4075.rs"]
-pub mod issue_4075;
+#[path = "player_speed_retained_and_applied_to_late_media.rs"]
+pub mod player_speed_retained_and_applied_to_late_media;
 
 #[cfg(test)]
 #[path = "calendar_race.rs"]
 pub mod calendar_race;
 
 #[cfg(test)]
-#[path = "issue_4076.rs"]
-pub mod issue_4076;
+#[path = "calendar_slot_race_and_draft_recheck.rs"]
+pub mod calendar_slot_race_and_draft_recheck;
 
 #[cfg(test)]
 #[path = "room_types.rs"]
@@ -47,8 +47,8 @@ pub mod room_check;
 pub mod room_confirm;
 
 #[cfg(test)]
-#[path = "issue_4081.rs"]
-pub mod issue_4081;
+#[path = "calendar_room_participants.rs"]
+pub mod calendar_room_participants;
 
 #[cfg(test)]
 #[path = "people_contacts.rs"]
@@ -59,38 +59,38 @@ pub mod people_contacts;
 pub mod people_store;
 
 #[cfg(test)]
-#[path = "issue_4082.rs"]
-pub mod issue_4082;
+#[path = "people_shared_team_email.rs"]
+pub mod people_shared_team_email;
 
 #[cfg(test)]
 #[path = "people_merge.rs"]
 pub mod people_merge;
 
 #[cfg(test)]
-#[path = "issue_4083.rs"]
-pub mod issue_4083;
+#[path = "people_merge_preview_reviewed_comparison.rs"]
+pub mod people_merge_preview_reviewed_comparison;
 
 #[cfg(test)]
-#[path = "issue_4309.rs"]
-pub mod issue_4309;
+#[path = "people_contact_email_entry.rs"]
+pub mod people_contact_email_entry;
 
 #[cfg(test)]
 #[path = "handoff.rs"]
 pub mod handoff;
 
 #[cfg(test)]
-#[path = "issue_4084.rs"]
-pub mod issue_4084;
+#[path = "handoff_transfer_drafts_stay_per_conversation.rs"]
+pub mod handoff_transfer_drafts_stay_per_conversation;
 
 #[cfg(test)]
-#[path = "issue_4085.rs"]
-pub mod issue_4085;
+#[path = "handoff_late_transfer_result_belongs_to_submitter.rs"]
+pub mod handoff_late_transfer_result_belongs_to_submitter;
 
 #[cfg(test)]
 #[path = "tasks_recurrence.rs"]
 pub mod tasks_recurrence;
 
 #[cfg(test)]
-#[path = "issue_4087.rs"]
-pub mod issue_4087;
+#[path = "tasks_recurrence_contract.rs"]
+pub mod tasks_recurrence_contract;
 

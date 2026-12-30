@@ -20,11 +20,11 @@ fn fixture(kind: &str) -> Value {
     let raw = match kind {
         "gbp" => include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../scripts/botcheck/tests/fixtures/issue_4392/truelayer_gbp.json"
+            "/../../../scripts/botcheck/tests/fixtures/truelayer_fixtures/truelayer_gbp.json"
         )),
         "eur" => include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../scripts/botcheck/tests/fixtures/issue_4392/truelayer_eur.json"
+            "/../../../scripts/botcheck/tests/fixtures/truelayer_fixtures/truelayer_eur.json"
         )),
         other => panic!("unknown fixture: {other}"),
     };

@@ -31,34 +31,34 @@ pub mod goals_model;
 pub mod minutes_model;
 
 #[cfg(test)]
-#[path = "issue_4039_timeclock.rs"]
-pub mod issue_4039_timeclock;
+#[path = "timeclock.rs"]
+pub mod timeclock;
 
 #[cfg(test)]
-#[path = "issue_4044_meet_send.rs"]
-pub mod issue_4044_meet_send;
+#[path = "meet_send.rs"]
+pub mod meet_send;
 
 #[cfg(test)]
-#[path = "issue_4045_meet_room_drafts.rs"]
-pub mod issue_4045_meet_room_drafts;
+#[path = "meet_room_drafts.rs"]
+pub mod meet_room_drafts;
 
 #[cfg(test)]
-#[path = "issue_4047_research_share.rs"]
-pub mod issue_4047_research_share;
+#[path = "research_share.rs"]
+pub mod research_share;
 
 #[cfg(test)]
-#[path = "issue_4049_goals_filters.rs"]
-pub mod issue_4049_goals_filters;
+#[path = "goals_filters.rs"]
+pub mod goals_filters;
 
 #[cfg(test)]
-#[path = "issue_4049_goals_period.rs"]
-pub mod issue_4049_goals_period;
+#[path = "goals_period.rs"]
+pub mod goals_period;
 
 #[cfg(test)]
-#[path = "issue_4050_minutes_followup.rs"]
-pub mod issue_4050_minutes_followup;
+#[path = "minutes_followup.rs"]
+pub mod minutes_followup;
 
 #[cfg(test)]
-#[path = "issue_4053_clock.rs"]
-pub mod issue_4053_clock;
+#[path = "clock.rs"]
+pub mod clock;
 

@@ -24,20 +24,20 @@ pub mod support;
 pub mod sheet_print_model;
 
 #[cfg(test)]
-#[path = "issue_3807.rs"]
-pub mod issue_3807;
+#[path = "prints_form_catalog_actions_and_defaults.rs"]
+pub mod prints_form_catalog_actions_and_defaults;
 
 #[cfg(test)]
 #[path = "sheet_scenarios_model.rs"]
 pub mod sheet_scenarios_model;
 
 #[cfg(test)]
-#[path = "issue_3808_scenarios.rs"]
-pub mod issue_3808_scenarios;
+#[path = "scenarios_save_validation_round_trip_and_storage.rs"]
+pub mod scenarios_save_validation_round_trip_and_storage;
 
 #[cfg(test)]
-#[path = "issue_3808_geometry.rs"]
-pub mod issue_3808_geometry;
+#[path = "structured_dialog_geometry_fills_sheet_body_above.rs"]
+pub mod structured_dialog_geometry_fills_sheet_body_above;
 
 #[cfg(test)]
 #[path = "sheet_structured_model.rs"]
@@ -48,8 +48,8 @@ pub mod sheet_structured_model;
 pub mod sheet_structured_dialogs;
 
 #[cfg(test)]
-#[path = "issue_3809.rs"]
-pub mod issue_3809;
+#[path = "structured_preview_is_local_until_acknowledged_apply.rs"]
+pub mod structured_preview_is_local_until_acknowledged_apply;
 
 #[cfg(test)]
 #[path = "slides_catalog.rs"]
@@ -68,12 +68,12 @@ pub mod slides_resolve;
 pub mod slides_place;
 
 #[cfg(test)]
-#[path = "issue_3810_insert_media.rs"]
-pub mod issue_3810_insert_media;
+#[path = "insert_media.rs"]
+pub mod insert_media;
 
 #[cfg(test)]
-#[path = "issue_3810_media_source_switch.rs"]
-pub mod issue_3810_media_source_switch;
+#[path = "media_source_switch.rs"]
+pub mod media_source_switch;
 
 #[cfg(test)]
 #[path = "docs_html.rs"]
@@ -84,10 +84,10 @@ pub mod docs_html;
 pub mod docs_model;
 
 #[cfg(test)]
-#[path = "issue_3811.rs"]
-pub mod issue_3811;
+#[path = "docs_table_cell_paragraphs_survive_render_virtualize.rs"]
+pub mod docs_table_cell_paragraphs_survive_render_virtualize;
 
 #[cfg(test)]
-#[path = "issue_3813.rs"]
-pub mod issue_3813;
+#[path = "mail_mobile_toolbar_keeps_attach_formatting_and_send.rs"]
+pub mod mail_mobile_toolbar_keeps_attach_formatting_and_send;
 

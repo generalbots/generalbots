@@ -28,16 +28,16 @@ pub mod conflict_merge;
 pub mod conflict_guard;
 
 #[cfg(test)]
-#[path = "issue_3710.rs"]
-pub mod issue_3710;
+#[path = "docs_five_editors_conflict.rs"]
+pub mod docs_five_editors_conflict;
 
 #[cfg(test)]
-#[path = "issue_3711.rs"]
-pub mod issue_3711;
+#[path = "docs_js_number_model.rs"]
+pub mod docs_js_number_model;
 
 #[cfg(test)]
-#[path = "issue_3712.rs"]
-pub mod issue_3712;
+#[path = "docs_real_deck.rs"]
+pub mod docs_real_deck;
 
 #[cfg(test)]
 #[path = "masters_model.rs"]
@@ -48,30 +48,30 @@ pub mod masters_model;
 pub mod masters_review;
 
 #[cfg(test)]
-#[path = "issue_3713.rs"]
-pub mod issue_3713;
+#[path = "docs_comment_overlays.rs"]
+pub mod docs_comment_overlays;
 
 #[cfg(test)]
 #[path = "classification.rs"]
 pub mod classification;
 
 #[cfg(test)]
-#[path = "issue_3718.rs"]
-pub mod issue_3718;
+#[path = "classification_policy_copies_and_labels.rs"]
+pub mod classification_policy_copies_and_labels;
 
 #[cfg(test)]
-#[path = "issue_3719.rs"]
-pub mod issue_3719;
+#[path = "level_policy.rs"]
+pub mod level_policy;
 
 #[cfg(test)]
 #[path = "destination.rs"]
 pub mod destination;
 
 #[cfg(test)]
-#[path = "issue_3720.rs"]
-pub mod issue_3720;
+#[path = "docs_ai_allowed_destination_requires_consent_and.rs"]
+pub mod docs_ai_allowed_destination_requires_consent_and;
 
 #[cfg(test)]
-#[path = "issue_3720_static.rs"]
-pub mod issue_3720_static;
+#[path = "static.rs"]
+pub mod static;
 

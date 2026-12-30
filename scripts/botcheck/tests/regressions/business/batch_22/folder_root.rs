@@ -23,38 +23,38 @@ pub mod helpers;
 pub mod models;
 
 #[cfg(test)]
-#[path = "issue_3343.rs"]
-pub mod issue_3343;
+#[path = "offline_contract.rs"]
+pub mod offline_contract;
 
 #[cfg(test)]
-#[path = "issue_3344.rs"]
-pub mod issue_3344;
+#[path = "prompt_publish_and_readonly_contract.rs"]
+pub mod prompt_publish_and_readonly_contract;
 
 #[cfg(test)]
-#[path = "issue_3357.rs"]
-pub mod issue_3357;
+#[path = "phone_layouts_and_touch_targets.rs"]
+pub mod phone_layouts_and_touch_targets;
 
 #[cfg(test)]
-#[path = "issue_3361.rs"]
-pub mod issue_3361;
+#[path = "vault_mask_contract.rs"]
+pub mod vault_mask_contract;
 
 #[cfg(test)]
-#[path = "issue_3361_banking.rs"]
-pub mod issue_3361_banking;
+#[path = "row5_rejected_match_03_keeps_selection_and_repaints.rs"]
+pub mod row5_rejected_match_03_keeps_selection_and_repaints;
 
 #[cfg(test)]
-#[path = "issue_3361_retail.rs"]
-pub mod issue_3361_retail;
+#[path = "row7_retail_pricing_after_branch_switch.rs"]
+pub mod row7_retail_pricing_after_branch_switch;
 
 #[cfg(test)]
-#[path = "issue_3361_clock_o365.rs"]
-pub mod issue_3361_clock_o365;
+#[path = "clock_o365.rs"]
+pub mod clock_o365;
 
 #[cfg(test)]
-#[path = "issue_3361_confirmed_rows.rs"]
-pub mod issue_3361_confirmed_rows;
+#[path = "confirmed_rows.rs"]
+pub mod confirmed_rows;
 
 #[cfg(test)]
-#[path = "issue_3361_handoff_kyc.rs"]
-pub mod issue_3361_handoff_kyc;
+#[path = "handoff_kyc.rs"]
+pub mod handoff_kyc;
 

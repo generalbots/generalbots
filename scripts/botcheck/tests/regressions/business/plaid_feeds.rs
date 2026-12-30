@@ -374,7 +374,7 @@ fn plaid_sync_disconnect_fixtures_and_behavioral_tests_are_wired() {
     ] {
         contains(&sync_tests, needle, "Plaid sync behavioral test present");
     }
-    let base = "scripts/botcheck/tests/fixtures/issue_4391/";
+    let base = "scripts/botcheck/tests/fixtures/plaid_fixtures/";
     for file in [
         "us_institution.json",
         "ca_institution.json",

@@ -348,6 +348,6 @@ mod tests {
 }
 
 #[cfg(test)]
-#[path = "issue_3703_range_bounds_tests.rs"]
-mod issue_3703_tests;
+#[path = "range_bounds_tests.rs"]
+mod range_bounds_tests;
 

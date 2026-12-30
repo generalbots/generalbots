@@ -23,38 +23,38 @@ pub mod support;
 pub mod autoresponder;
 
 #[cfg(test)]
-#[path = "issue_3884.rs"]
-pub mod issue_3884;
+#[path = "slides_fullscreen_static_contract.rs"]
+pub mod slides_fullscreen_static_contract;
 
 #[cfg(test)]
-#[path = "issue_3886.rs"]
-pub mod issue_3886;
+#[path = "clock_timer_static_contract.rs"]
+pub mod clock_timer_static_contract;
 
 #[cfg(test)]
 #[path = "mail_smart_reply.rs"]
 pub mod mail_smart_reply;
 
 #[cfg(test)]
-#[path = "issue_3887.rs"]
-pub mod issue_3887;
+#[path = "smart_reply_static_contract.rs"]
+pub mod smart_reply_static_contract;
 
 #[cfg(test)]
-#[path = "issue_3888.rs"]
-pub mod issue_3888;
+#[path = "autoresponder_save_static_contract.rs"]
+pub mod autoresponder_save_static_contract;
 
 #[cfg(test)]
-#[path = "issue_3889.rs"]
-pub mod issue_3889;
+#[path = "autoresponder_validation_static_contract.rs"]
+pub mod autoresponder_validation_static_contract;
 
 #[cfg(test)]
-#[path = "issue_3891.rs"]
-pub mod issue_3891;
+#[path = "rule_form_static_contract.rs"]
+pub mod rule_form_static_contract;
 
 #[cfg(test)]
-#[path = "issue_3892.rs"]
-pub mod issue_3892;
+#[path = "mail_rules_empty_and_error_runtime_states.rs"]
+pub mod mail_rules_empty_and_error_runtime_states;
 
 #[cfg(test)]
-#[path = "issue_3893.rs"]
-pub mod issue_3893;
+#[path = "replace_all_owner_static_contract.rs"]
+pub mod replace_all_owner_static_contract;
 

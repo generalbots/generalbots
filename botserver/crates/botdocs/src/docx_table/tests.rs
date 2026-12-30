@@ -7,7 +7,7 @@ use docx_rs::{Docx, Paragraph, Run};
 use super::{build_layout, parse_docx_table_import, DocxTableImport, VerticalMerge};
 
 mod audit;
-mod issue_4207;
+mod computed_grid_tests;
 
 const THEME_XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Test">

@@ -9,11 +9,11 @@
 //! though the cached chart text and slide XML still render.
 
 #[path = "../office/pptx_native_graphs_support/mod.rs"]
-mod issue_4261_support;
+mod pptx_native_graphs_support;
 #[path = "../../../src/bin/office_support/mod.rs"]
 mod support;
 
-use issue_4261_support::{
+use pptx_native_graphs_support::{
     expected_evidence, has, lacks, native_graph_pptx, part_sha256, read_json, run, source,
     write_file,
 };

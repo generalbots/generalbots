@@ -7,6 +7,6 @@
 //! same-currency lists inside inclusive validity boundaries.
 
 #[cfg(test)]
-#[path = "products_services_error_contracts/issue_4399.rs"]
-mod issue_4399;
+#[path = "products_services_error_contracts/form_uses_hyphenated_route_supported_discount_and.rs"]
+mod form_uses_hyphenated_route_supported_discount_and;
 

@@ -90,8 +90,8 @@ fn the_five_reader_release_checks_are_enforced() {
     assert!(frontend.contains("projectImportMppVersion"));
 
     // 5. Both the refusal guard and the reader contract are ported to Rust.
-    assert!(port.contains("issue_3698_project_guard"));
-    assert!(port.contains("issue_3699_project_reader"));
+    assert!(port.contains("project_guard"));
+    assert!(port.contains("project_reader"));
 }
 
 #[test]
@@ -155,10 +155,10 @@ fn both_mpp_suites_are_normal_ci_release_blockers() {
     assert!(!pending.contains(guard));
     assert!(!pending.contains(reader));
     assert!(root()
-        .join("scripts/botcheck/tests/regressions/business/batch_37/issue_3698_project_guard.rs")
+        .join("scripts/botcheck/tests/regressions/business/batch_37/project_guard.rs")
         .is_file());
     assert!(root()
-        .join("scripts/botcheck/tests/regressions/business/batch_37/issue_3699_project_reader.rs")
+        .join("scripts/botcheck/tests/regressions/business/batch_37/project_reader.rs")
         .is_file());
 }
 

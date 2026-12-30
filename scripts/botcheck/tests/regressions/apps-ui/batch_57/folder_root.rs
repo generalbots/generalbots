@@ -23,16 +23,16 @@ pub mod support;
 pub mod mail_model;
 
 #[cfg(test)]
-#[path = "issue_3838.rs"]
-pub mod issue_3838;
+#[path = "smart_reply_selection_sources_preserve_single.rs"]
+pub mod smart_reply_selection_sources_preserve_single;
 
 #[cfg(test)]
-#[path = "issue_3839.rs"]
-pub mod issue_3839;
+#[path = "smart_reply_sources_keep_grounding_contracts.rs"]
+pub mod smart_reply_sources_keep_grounding_contracts;
 
 #[cfg(test)]
-#[path = "issue_3840.rs"]
-pub mod issue_3840;
+#[path = "slides_ai_form_and_event_source_keep_live_prompt.rs"]
+pub mod slides_ai_form_and_event_source_keep_live_prompt;
 
 #[cfg(test)]
 #[path = "sheet_model.rs"]
@@ -43,30 +43,30 @@ pub mod sheet_model;
 pub mod sheet_context_fixture;
 
 #[cfg(test)]
-#[path = "issue_3841_context.rs"]
-pub mod issue_3841_context;
+#[path = "sheet_context_contract.rs"]
+pub mod sheet_context_contract;
 
 #[cfg(test)]
-#[path = "issue_3841_stale.rs"]
-pub mod issue_3841_stale;
+#[path = "sheet_stale_contract.rs"]
+pub mod sheet_stale_contract;
 
 #[cfg(test)]
 #[path = "slides_model.rs"]
 pub mod slides_model;
 
 #[cfg(test)]
-#[path = "issue_3842.rs"]
-pub mod issue_3842;
+#[path = "slides_request_sources_use_slide_index_and_locale.rs"]
+pub mod slides_request_sources_use_slide_index_and_locale;
 
 #[cfg(test)]
 #[path = "stream_model.rs"]
 pub mod stream_model;
 
 #[cfg(test)]
-#[path = "issue_3843_dom.rs"]
-pub mod issue_3843_dom;
+#[path = "stream_selection_dom_fixture.rs"]
+pub mod stream_selection_dom_fixture;
 
 #[cfg(test)]
-#[path = "issue_3843_offline.rs"]
-pub mod issue_3843_offline;
+#[path = "streaming_reconciler_sources_keep_block_identity.rs"]
+pub mod streaming_reconciler_sources_keep_block_identity;
 

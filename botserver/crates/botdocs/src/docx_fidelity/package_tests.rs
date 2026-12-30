@@ -380,7 +380,7 @@ fn d05_body_edit_reopens_with_all_section_bindings() -> Result<(), String> {
 
 #[test]
 fn d05_rejects_reference_changes_even_at_constant_counts() -> Result<(), String> {
-    use crate::docx_fidelity::issue_4257_support::{companion_parts, package, COMPANION_DOC};
+    use crate::docx_fidelity::docx_fidelity_4257_support::{companion_parts, package, COMPANION_DOC};
 
     let rels = "word/_rels/document.xml.rels";
     let old = zip_part(GOOD, rels)?;

@@ -20,34 +20,34 @@
 pub mod support;
 
 #[cfg(test)]
-#[path = "issue_3815.rs"]
-pub mod issue_3815;
+#[path = "source_guards_one_send_per_compose_instance.rs"]
+pub mod source_guards_one_send_per_compose_instance;
 
 #[cfg(test)]
-#[path = "issue_3816.rs"]
-pub mod issue_3816;
+#[path = "source_resets_model_before_close_and_clears.rs"]
+pub mod source_resets_model_before_close_and_clears;
 
 #[cfg(test)]
-#[path = "issue_3817.rs"]
-pub mod issue_3817;
+#[path = "source_reveals_the_cc_bcc_row_whenever_a_field_holds.rs"]
+pub mod source_reveals_the_cc_bcc_row_whenever_a_field_holds;
 
 #[cfg(test)]
-#[path = "issue_3818_world.rs"]
-pub mod issue_3818_world;
+#[path = "mail_suggest_world.rs"]
+pub mod mail_suggest_world;
 
 #[cfg(test)]
-#[path = "issue_3818.rs"]
-pub mod issue_3818;
+#[path = "shipped_css_and_module_keep_suggestions_in_the.rs"]
+pub mod shipped_css_and_module_keep_suggestions_in_the;
 
 #[cfg(test)]
-#[path = "issue_3819_fixture.rs"]
-pub mod issue_3819_fixture;
+#[path = "dialog_stacking_fixture.rs"]
+pub mod dialog_stacking_fixture;
 
 #[cfg(test)]
-#[path = "issue_3819.rs"]
-pub mod issue_3819;
+#[path = "source_contract_has_dialog_owner_stacking_44px_and.rs"]
+pub mod source_contract_has_dialog_owner_stacking_44px_and;
 
 #[cfg(test)]
-#[path = "issue_3820.rs"]
-pub mod issue_3820;
+#[path = "short_viewport_css_keeps_one_scroll_owner_from_the.rs"]
+pub mod short_viewport_css_keeps_one_scroll_owner_from_the;
 

@@ -31,34 +31,34 @@ pub mod docs_structure_dom;
 pub mod docs_structure_model;
 
 #[cfg(test)]
-#[path = "issue_3857.rs"]
-pub mod issue_3857;
+#[path = "chat_page_loads_the_editor_and_locale_strings_exist.rs"]
+pub mod chat_page_loads_the_editor_and_locale_strings_exist;
 
 #[cfg(test)]
-#[path = "issue_3859.rs"]
-pub mod issue_3859;
+#[path = "reconcile_and_action_sources_preserve_streaming.rs"]
+pub mod reconcile_and_action_sources_preserve_streaming;
 
 #[cfg(test)]
-#[path = "issue_3860.rs"]
-pub mod issue_3860;
+#[path = "entity_chat_alt_c_source_order.rs"]
+pub mod entity_chat_alt_c_source_order;
 
 #[cfg(test)]
-#[path = "issue_3861.rs"]
-pub mod issue_3861;
+#[path = "docs_ai_static_contract_keeps_actions_mounted_and.rs"]
+pub mod docs_ai_static_contract_keeps_actions_mounted_and;
 
 #[cfg(test)]
-#[path = "issue_3862.rs"]
-pub mod issue_3862;
+#[path = "slides_ai_fragment_keyboard_and_loader_contracts.rs"]
+pub mod slides_ai_fragment_keyboard_and_loader_contracts;
 
 #[cfg(test)]
-#[path = "issue_3863.rs"]
-pub mod issue_3863;
+#[path = "sheet_ai_static_contract_has_margins_loader_and.rs"]
+pub mod sheet_ai_static_contract_has_margins_loader_and;
 
 #[cfg(test)]
-#[path = "issue_3864.rs"]
-pub mod issue_3864;
+#[path = "mail_thread_selection_static_contract_and_locales.rs"]
+pub mod mail_thread_selection_static_contract_and_locales;
 
 #[cfg(test)]
-#[path = "issue_3865.rs"]
-pub mod issue_3865;
+#[path = "docs_enter_structure_source_contracts.rs"]
+pub mod docs_enter_structure_source_contracts;
 

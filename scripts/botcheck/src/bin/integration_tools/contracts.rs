@@ -17,7 +17,7 @@ fn c(label: &'static str, rel: &'static str, needles: &'static [&'static str]) -
 }
 
 const PPTX_IMPORT: &str = "botserver/crates/botslides/src/pptx/import.rs";
-const PPTX_TESTS: &str = "botserver/crates/botslides/src/pptx/issue_3812_tests.rs";
+const PPTX_TESTS: &str = "botserver/crates/botslides/src/pptx/themed_divider_tests.rs";
 const PROJECT_STATE: &str = "botui/ui/suite/project/project-state_b.js";
 const EDITOR_SAVE: &str = "botui/ui/suite/editor/modules/05_editor_save.js";
 const GIT_COMMIT: &str = "botui/ui/suite/vibe/dialog-git/03_commit.js";

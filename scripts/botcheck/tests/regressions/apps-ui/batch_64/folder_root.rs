@@ -39,34 +39,34 @@ pub mod slides_delivery_model;
 pub mod slides_analytics_model;
 
 #[cfg(test)]
-#[path = "issue_3894.rs"]
-pub mod issue_3894;
+#[path = "core_keeps_literal_search_contracts.rs"]
+pub mod core_keeps_literal_search_contracts;
 
 #[cfg(test)]
-#[path = "issue_3895.rs"]
-pub mod issue_3895;
+#[path = "delivery_modules_never_assign_readonly_label_control.rs"]
+pub mod delivery_modules_never_assign_readonly_label_control;
 
 #[cfg(test)]
-#[path = "issue_3896.rs"]
-pub mod issue_3896;
+#[path = "analytics_modules_never_assign_readonly_label.rs"]
+pub mod analytics_modules_never_assign_readonly_label;
 
 #[cfg(test)]
-#[path = "issue_3897.rs"]
-pub mod issue_3897;
+#[path = "docs_modules_keep_page_setup_and_validation.rs"]
+pub mod docs_modules_keep_page_setup_and_validation;
 
 #[cfg(test)]
-#[path = "issue_3898.rs"]
-pub mod issue_3898;
+#[path = "docs_layout_modules_use_page_aware_margin_limit.rs"]
+pub mod docs_layout_modules_use_page_aware_margin_limit;
 
 #[cfg(test)]
-#[path = "issue_3900.rs"]
-pub mod issue_3900;
+#[path = "sheet_undo_modules_keep_explicit_owner_contracts.rs"]
+pub mod sheet_undo_modules_keep_explicit_owner_contracts;
 
 #[cfg(test)]
-#[path = "issue_3901.rs"]
-pub mod issue_3901;
+#[path = "core_reports_all_three_write_refusals.rs"]
+pub mod core_reports_all_three_write_refusals;
 
 #[cfg(test)]
-#[path = "issue_3902.rs"]
-pub mod issue_3902;
+#[path = "mail_module_binds_one_rule_toggle_contract.rs"]
+pub mod mail_module_binds_one_rule_toggle_contract;
 

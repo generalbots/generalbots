@@ -7,7 +7,7 @@
 //! browser, server, Node or Python process.
 
 #[cfg(test)]
-mod issue_4461 {
+mod terminal_structured_state {
 use serde_json::Value;
 use std::fs;
 use std::path::PathBuf;

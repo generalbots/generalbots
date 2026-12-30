@@ -20,7 +20,7 @@ use crate::providers::plaid::{
 fn fixture(name: &str) -> Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../..")
-        .join("scripts/botcheck/tests/fixtures/issue_4391")
+        .join("scripts/botcheck/tests/fixtures/plaid_fixtures")
         .join(name);
     let raw = fs::read_to_string(&path).expect("read fixture");
     serde_json::from_str(&raw).expect("parse fixture")
