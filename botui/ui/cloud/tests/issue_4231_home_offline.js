@@ -31,6 +31,17 @@ test("default bot leads regardless of response order", function () {
   assert(identity.lead.id === "a", "server default marker selects the first bot");
 });
 
+test("paused bots have an explicit state and no launch or copy actions", function () {
+  var rendered = home.renderHome({
+    bots: [{ id: "paused-id", name: "Paused Bot", slug: "paused", is_active: false }],
+    plan: "standard"
+  });
+  assert(/cloud-home-badge-paused|Paused/.test(rendered), "paused state is visible");
+  assert(/cannot be opened right now/.test(rendered), "paused state explains why launch is unavailable");
+  assert(!/data-chfb-action="open-first"/.test(rendered), "paused lead has no launch action");
+  assert(!/data-chfb-action="copy"/.test(rendered), "paused lead has no copy action");
+});
+
 test("narrow layouts stack lead cards and preserve readable actions", function () {
   assert(/@media \(max-width: 820px\)[\s\S]*?\.chfb-lead-grid\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\)/.test(css),
     "lead cards stack on narrow screens");

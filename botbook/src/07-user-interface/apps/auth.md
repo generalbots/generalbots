@@ -19,3 +19,11 @@ Pairing is scoped to the Free AI relay and is retained by the server for the
 short device-request lifetime. The settings page displays the QR and short
 code, status announcements, and the current device result without exposing a
 session token.
+
+## Cloud sign-in with a verified email
+
+Use your verified email address and Directory password to sign in to Cloud,
+even when your Directory username differs from your email address. When
+Directory returns one exact verified match, Cloud checks the password against
+that account. A rejected password ends the attempt. If the address does not
+identify a unique verified account, Cloud keeps the existing login-name check.

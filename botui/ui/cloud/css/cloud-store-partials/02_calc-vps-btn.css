@@ -252,6 +252,7 @@
 .calc-pkg-btn {
   display: block;
   width: 100%;
+  min-height: 44px;
   padding: .35rem .3rem;
   font-size: .68rem;
   font-weight: 600;
@@ -269,6 +270,11 @@
   border-color: var(--accent);
   color: var(--text);
   background: var(--card);
+}
+
+.calc-pkg-btn:focus-visible {
+  outline: 2px solid var(--id-accent);
+  outline-offset: 2px;
 }
 
 .calc-pkg-btn.active {

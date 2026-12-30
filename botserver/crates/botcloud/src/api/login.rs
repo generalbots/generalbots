@@ -13,6 +13,8 @@ pub(crate) const OIDC_LOGIN_TOKEN_TTL_SECS: u64 = LOGIN_TOKEN_TTL_SECS;
 
 #[path = "login_directory.rs"]
 mod login_directory;
+#[path = "login_email_subject.rs"]
+mod login_email_subject;
 use login_directory::{
     allows_username_fallback, resolve_login_verification, LoginVerification, SessionCheck,
 };
@@ -40,10 +42,6 @@ pub(crate) async fn handle_login(
     // build omits session factors, so a created session proves the password but
     // may not expose the user id — in that case callers resolve the stable id
     // from the users table keyed by the verified email.
-    // #1262 — resolve the directory token with a Vault fallback so a missing
-    // `service_token` in directory_config.json can never silently disable
-    // password verification. The error below makes the unavailable case
-    // diagnosable instead of surfacing as a bare "Invalid credentials".
     let effective_directory_token = match (&service.config.directory_api_url, &service.config.directory_service_token) {
         (Some(_), Some(token)) if !token.is_empty() => Some(token.clone()),
         (Some(_), _) => match directory_token_from_vault() {
@@ -84,10 +82,10 @@ pub(crate) async fn handle_login(
                 .build().ok();
             match client {
                 Some(c) => {
-                    // Zitadel matches `loginName` against a user's login names
-                    // (username + org-domain forms). For accounts created with a
-                    // bare username, sending the full email fails; try the email
-                    // first, then fall back to the username prefix.
+                    let subject = login_email_subject::lookup(
+                        &c, dir_url, dir_token, service.config.directory_external_domain.as_deref(),
+                        &login_email,
+                    ).await;
                     let username = login_email.split('@').next().unwrap_or(&login_email).to_string();
                     let login_names = [login_email.clone(), username];
 
@@ -105,17 +103,15 @@ pub(crate) async fn handle_login(
                     let mut username_outcome: Option<SessionCheck> = None;
 
                     for (name_index, login_name) in login_names.iter().enumerate() {
-                        // Use the v2 `checks` wrapper so the password is actually
-                        // verified. A bare `{loginName, password}` flat shape makes
-                        // Zitadel start a session WITHOUT checking credentials, so
-                        // ANY password would mint a valid JWT. The checks wrapper
-                        // runs the user + password checks and only returns a
-                        // session when they pass (wrong password -> COMMAND-3M0fs).
+                        let account = match subject.as_deref() {
+                            Some(directory_subject) => serde_json::json!({ "userId": directory_subject }),
+                            None => serde_json::json!({ "loginName": login_name }),
+                        };
                         let mut rb = c.post(format!("{dir_url}/v2/sessions"))
                             .header("Authorization", format!("Bearer {dir_token}"))
                             .json(&serde_json::json!({
                                 "checks": {
-                                    "user": { "loginName": login_name },
+                                    "user": account,
                                     "password": { "password": body.password }
                                 }
                             }));
@@ -128,8 +124,7 @@ pub(crate) async fn handle_login(
                                 let outcome = SessionCheck::from_status(status.as_u16());
                                 if outcome != SessionCheck::Verified {
                                     tracing::warn!(
-                                        "Zitadel session check rejected credentials for loginName '{}' (HTTP {})",
-                                        login_name,
+                                        "Zitadel session check rejected credentials (HTTP {})",
                                         status.as_u16()
                                     );
                                     outcome
@@ -149,24 +144,23 @@ pub(crate) async fn handle_login(
                                     session_token = session.as_ref()
                                         .and_then(|v| v.get("sessionToken").and_then(|s| s.as_str()))
                                         .map(|s| s.to_string());
-                                    // #1263 — never fall back to `sessionId` here: it
-                                    // changes on every login, so the JWT sub (and
-                                    // everything derived from it — RBAC UUIDv5, org
-                                    // membership, project ownership) would rotate per
-                                    // session. When this build omits session factors,
-                                    // leave user_id None; the verified-password path
-                                    // below resolves the STABLE subject from the users
-                                    // table keyed by the verified email.
+                                    // A session id is never a stable user id.
                                     user_id = session.as_ref()
                                         .and_then(|v| v.get("factors").cloned())
                                         .and_then(|f| f.get("user").cloned())
                                         .and_then(|u| u.get("userId").or_else(|| u.get("id")).cloned())
                                         .and_then(|uid| uid.as_str().map(|s| s.to_string()));
+                                    if let Some(expected) = subject.as_ref() {
+                                        if user_id.as_ref().is_some_and(|actual| actual != expected) {
+                                            return Err((StatusCode::UNAUTHORIZED, "Invalid credentials".into()));
+                                        }
+                                        user_id = Some(expected.clone());
+                                    }
                                     outcome
                                 }
                             }
                             Err(e) => {
-                                tracing::warn!("Zitadel session check failed for loginName '{}': {}", login_name, e);
+                                tracing::warn!("Zitadel session check failed: {}", e.without_url());
                                 SessionCheck::DirectoryUnreachable
                             }
                         };
@@ -181,7 +175,7 @@ pub(crate) async fn handle_login(
                         // 404 fallback may try the bare username.
                         match outcome {
                             SessionCheck::Verified => break,
-                            _ if name_index == 0 && allows_username_fallback(outcome) => {}
+                            _ if subject.is_none() && name_index == 0 && allows_username_fallback(outcome) => {}
                             _ => break,
                         }
                     }
@@ -211,10 +205,7 @@ pub(crate) async fn handle_login(
     // The password was never checked because the directory did not answer.
     // Say so instead of claiming the credentials are wrong.
     if directory_unreachable && !zitadel_password_verified {
-        tracing::error!(
-            "login for {} could not be verified: directory service unreachable (Zitadel)",
-            login_email
-        );
+        tracing::error!("Login could not be verified: directory service unreachable (Zitadel)");
         return Err((
             StatusCode::SERVICE_UNAVAILABLE,
             serde_json::json!({
@@ -406,7 +397,7 @@ pub(crate) async fn handle_login(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     // #3622/#3623 — never log any part of the signing secret, not even a
     // "fingerprint": eight bytes of an HMAC key are still secret material.
-    tracing::info!("cloud login minted JWT for {claim_email}");
+    tracing::info!("Cloud login succeeded");
     let (user_name, found) = if let Some((_, fn_, ln_, _, _)) = &contact_opt {
         let n = [fn_.as_deref().unwrap_or(""), ln_.as_deref().unwrap_or("")]
             .iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" ");

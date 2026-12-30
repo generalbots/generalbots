@@ -60,7 +60,7 @@
       padding:7px 11px;font-size:.75rem;color:var(--id-danger-text);margin-bottom:8px}
 
     .alt{width:100%;text-align:center;font-size:.75rem;color:var(--id-muted);margin-top:12px}
-    .alt a{color:var(--id-ink);font-weight:600;text-decoration:none}
+    .alt a{display:inline-flex;align-items:center;justify-content:center;min-inline-size:44px;min-block-size:44px;color:var(--id-ink);font-weight:600;text-decoration:none}
     .alt a:hover{text-decoration:underline}
 
     .plan-chooser{width:100%;display:flex;gap:8px;margin-bottom:8px}

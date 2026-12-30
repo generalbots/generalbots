@@ -3,6 +3,29 @@ use super::{
     OpaqueId, SaveStatus, BRIDGE_PROTOCOL_VERSION, MAX_DOCUMENT_BYTES,
 };
 
+impl BridgeResponse {
+    pub fn rejected(
+        opaque_id: OpaqueId,
+        sequence: u64,
+        document_revision: u64,
+        error: BridgeError,
+        host_focus: HostFocus,
+        text: &str,
+    ) -> Self {
+        Self {
+            protocol_version: BRIDGE_PROTOCOL_VERSION,
+            opaque_id,
+            sequence,
+            document_revision,
+            outcome: BridgeOutcome::Rejected(error),
+            save_status: SaveStatus::NotSaved,
+            host_focus,
+            text: text.to_string(),
+            shaping: None,
+        }
+    }
+}
+
 pub fn apply_text_edit_to_text(
     text: &str,
     start_byte: usize,
@@ -74,18 +97,37 @@ pub fn server_revalidate_response(
                     ..
                 } => apply_text_edit_to_text(before_text, *start_byte, *end_byte, replacement)?,
                 BridgeOperation::Undo => return Ok(()),
-                BridgeOperation::Rerender => return Err(BridgeError::RevalidationFailed),
+                BridgeOperation::Rerender | BridgeOperation::Shape { .. } => {
+                    return Err(BridgeError::RevalidationFailed)
+                }
             };
             if expected != response.text {
                 return Err(BridgeError::RevalidationFailed);
             }
             Ok(())
         }
-        BridgeOutcome::Rendered { .. } => {
+        BridgeOutcome::Rendered { glyph_count } => {
             if response.document_revision != envelope.document_revision || response.text != before_text {
                 return Err(BridgeError::RevalidationFailed);
             }
+            if let Some(report) = &response.shaping {
+                if report.glyph_count != *glyph_count {
+                    return Err(BridgeError::RevalidationFailed);
+                }
+            }
             Ok(())
+        }
+        BridgeOutcome::Shaped { glyph_count, warning_count } => {
+            if response.document_revision != envelope.document_revision || response.text != before_text {
+                return Err(BridgeError::RevalidationFailed);
+            }
+            if !matches!(&envelope.operation, BridgeOperation::Shape { .. }) {
+                return Err(BridgeError::RevalidationFailed);
+            }
+            match &response.shaping {
+                Some(report) if report.glyph_count == *glyph_count && report.warnings.len() == *warning_count => Ok(()),
+                _ => Err(BridgeError::RevalidationFailed),
+            }
         }
     }
 }

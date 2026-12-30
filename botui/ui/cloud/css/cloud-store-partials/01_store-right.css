@@ -354,6 +354,7 @@
 .calc-prof-btn {
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
   gap: .35rem;
   padding: .5rem .9rem;
   font-size: .82rem;
@@ -374,6 +375,11 @@
 .calc-prof-btn:hover {
   border-color: var(--accent);
   color: var(--text);
+}
+
+.calc-prof-btn:focus-visible {
+  outline: 2px solid var(--id-accent);
+  outline-offset: 2px;
 }
 
 .calc-prof-btn.active {

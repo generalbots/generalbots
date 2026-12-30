@@ -220,6 +220,12 @@
   color: var(--accent2, var(--accent));
 }
 
+.chfb-badge-paused {
+  border-color: var(--id-warning-line, var(--border));
+  background: var(--id-warning-soft, var(--bg2, var(--bg3)));
+  color: var(--id-warning-text, var(--text));
+}
+
 .chfb-first-bot h3,
 .chfb-tile h3 {
   margin: 0;
@@ -245,6 +251,13 @@
   font-size: var(--id-text-sm, 0.88rem);
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.chfb-paused-note {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: var(--id-text-sm, 0.88rem);
+  line-height: 1.5;
 }
 
 .chfb-actions {

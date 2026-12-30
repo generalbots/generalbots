@@ -271,3 +271,164 @@ fn utf8_ranges_are_revalidated_and_untrusted_ranges_refused() {
     assert_eq!(engine.text(), "x");
     assert_eq!(server_revalidate_response("é", &valid, &response), Ok(()));
 }
+
+fn shape_op(
+    font_family: &str,
+    font_size_milli_css_px: u32,
+    selection: Option<(usize, usize)>,
+) -> BridgeOperation {
+    BridgeOperation::Shape {
+        font_family: font_family.to_string(),
+        font_size_milli_css_px,
+        bold: false,
+        italic: false,
+        selection,
+    }
+}
+
+#[test]
+fn shape_query_round_trips_and_reports_warnings_maps_selection_and_breaks() {
+    let text = "abc مرحبا x-y";
+    let envelope = BridgeEnvelope::new(
+        id(21),
+        0,
+        1,
+        shape_op("Helvetica", 12_000, Some((4, 14))),
+    );
+    let encoded = encode_envelope(&envelope);
+    assert_eq!(decode_envelope(&encoded), Ok(envelope.clone()));
+    let mut engine = BridgeEngine::new(text, 0);
+    let response = engine.process(&envelope, focus());
+    assert_eq!(response.host_focus, focus());
+    assert_eq!(response.save_status, SaveStatus::NotSaved);
+    assert!(matches!(
+        response.outcome,
+        BridgeOutcome::Shaped { glyph_count, warning_count }
+            if glyph_count > 0 && warning_count >= 2
+    ));
+    let report = response.shaping.clone().expect("shape query returns a report");
+    assert_eq!(report.metrics_version, "gb-pinned-metrics-1");
+    assert_eq!(report.font_family, "Helvetica");
+    assert_eq!(report.direction, "ltr");
+    assert_eq!(report.glyph_map.len(), report.glyph_count);
+    assert_eq!(report.cursor_stops.len(), report.cluster_count + 1);
+    assert!(report
+        .break_opportunities
+        .iter()
+        .any(|offset| *offset == 4));
+    assert!(report
+        .warnings
+        .iter()
+        .any(|warning| warning.starts_with("unsupported-shaping:arabic:")));
+    assert!(report
+        .warnings
+        .iter()
+        .any(|warning| warning.starts_with("directional-approximation:")));
+    let selection = report.selection.expect("selection is echoed");
+    assert_eq!((selection.start_byte, selection.end_byte), (4, 14));
+    assert!(selection.width_milli_css_px > 0);
+    assert!(selection.is_rtl);
+    let normalized = normalize_response(&response);
+    assert!(normalized.contains(
+        "|outcome=shaped:metrics_version=gb-pinned-metrics-1;font=48656c766574696361"
+    ));
+    assert_eq!(normalized.split('|').count(), 8);
+    assert_eq!(server_revalidate_response(text, &envelope, &response), Ok(()));
+    let mut replay = BridgeEngine::new(text, 0);
+    let repeated = replay.process(&envelope, focus());
+    assert_eq!(normalize_response(&repeated), normalized);
+}
+
+#[test]
+fn shape_query_surfaces_missing_font_and_refuses_bad_ranges_and_sizes() {
+    let missing = BridgeEnvelope::new(
+        id(22),
+        0,
+        1,
+        shape_op("Definitely Missing Font", 12_000, None),
+    );
+    let mut engine = BridgeEngine::new("abc", 0);
+    let response = engine.process(&missing, focus());
+    assert!(matches!(
+        response.outcome,
+        BridgeOutcome::Shaped { warning_count: 1, .. }
+    ));
+    let report = response.shaping.expect("missing font report");
+    assert!(report
+        .warnings
+        .iter()
+        .any(|warning| warning.starts_with("missing-font:")));
+
+    let combining = "e\u{0301}";
+    let mut combining_engine = BridgeEngine::new(combining, 0);
+    let split_range = BridgeEnvelope::new(
+        id(23),
+        0,
+        1,
+        shape_op("Helvetica", 12_000, Some((0, 1))),
+    );
+    assert_eq!(
+        combining_engine.process(&split_range, focus()).outcome,
+        BridgeOutcome::Rejected(BridgeError::InvalidShaping)
+    );
+    let zero_size = BridgeEnvelope::new(
+        id(24),
+        0,
+        1,
+        shape_op("Helvetica", 0, None),
+    );
+    assert_eq!(
+        combining_engine.process(&zero_size, focus()).outcome,
+        BridgeOutcome::Rejected(BridgeError::InvalidShaping)
+    );
+    let long_font = "f".repeat(super::shape::MAX_SHAPE_FONT_FAMILY_BYTES + 1);
+    let oversized_font = BridgeEnvelope::new(
+        id(25),
+        0,
+        1,
+        shape_op(&long_font, 12_000, None),
+    );
+    assert_eq!(
+        decode_envelope(&encode_envelope(&oversized_font)),
+        Err(BridgeError::TooLarge)
+    );
+    let huge = "a".repeat(super::shape::MAX_SHAPE_ENTRIES + 1);
+    let mut huge_engine = BridgeEngine::new(&huge, 0);
+    let huge_query = BridgeEnvelope::new(
+        id(26),
+        0,
+        1,
+        shape_op("Helvetica", 12_000, None),
+    );
+    assert_eq!(
+        huge_engine.process(&huge_query, focus()).outcome,
+        BridgeOutcome::Rejected(BridgeError::TooLarge)
+    );
+}
+
+#[test]
+fn rerender_keeps_legacy_wire_outcome_and_carries_rust_shaping_report() {
+    let envelope = BridgeEnvelope::new(id(27), 0, 1, BridgeOperation::Rerender);
+    let mut engine = BridgeEngine::new("مرحبا", 0);
+    let response = engine.process(&envelope, focus());
+    let glyph_count = match &response.outcome {
+        BridgeOutcome::Rendered { glyph_count } => *glyph_count,
+        other => panic!("unexpected outcome {other:?}"),
+    };
+    let report = response.shaping.clone().expect("rerender carries shaping report");
+    assert_eq!(report.glyph_count, glyph_count);
+    assert!(!report.warnings.is_empty());
+    let normalized = normalize_response(&response);
+    assert_eq!(normalized.split('|').count(), 8);
+    assert!(normalized.contains(&format!("|outcome=rendered:{glyph_count}|")));
+    assert_eq!(server_revalidate_response("مرحبا", &envelope, &response), Ok(()));
+    assert_eq!(response.host_focus, focus());
+    let mut forged = response.clone();
+    if let Some(report) = forged.shaping.as_mut() {
+        report.glyph_count += 1;
+    }
+    assert_eq!(
+        server_revalidate_response("مرحبا", &envelope, &forged),
+        Err(BridgeError::RevalidationFailed)
+    );
+}

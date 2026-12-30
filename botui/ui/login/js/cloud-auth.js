@@ -545,9 +545,15 @@ async function doSignup(e) { return handleSignup(e); }
 
 if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', function() {
   var params = new URLSearchParams(window.location.search);
+  var createAccount = document.querySelector('.alt a[href="/signup"]');
+  if (createAccount) {
+    var context = publicAuthQuery(window.location.search);
+    if (context) createAccount.setAttribute('href', '/signup?' + context);
+  }
   var presetPlan = params.get('plan');
   if (presetPlan) {
-    var presetInput = document.querySelector('input[name="plan"][value="' + presetPlan + '"]');
+    var presetInput = Array.from(document.querySelectorAll('input[name="plan"]'))
+      .find(function (input) { return input.value === presetPlan; });
     if (presetInput) {
       document.querySelectorAll('.plan-option').forEach(function(o) { o.classList.remove('selected'); });
       var presetLabel = presetInput.closest('.plan-option');

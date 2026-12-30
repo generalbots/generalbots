@@ -308,6 +308,10 @@
 
   function botBadges(bot) {
     var html = "";
+    if (bot.is_active === false) {
+      html += '<span class="chfb-badge chfb-badge-paused">' +
+        escapeHtml(t("cloud-home-badge-paused", "Paused")) + "</span>";
+    }
     if (bot.is_first_bot) {
       html += '<span class="chfb-badge chfb-badge-current">' +
         escapeHtml(t("cloud-home-badge-current", "Current bot")) + "</span>";
@@ -324,25 +328,27 @@
     var name = text(bot.name, bot.slug || bot.id || "Bot");
     var slug = text(bot.slug);
     var description = text(bot.description);
+    var active = bot.is_active !== false;
     return '<article class="chfb-first-bot" data-chfb-bot-id="' + escapeHtml(bot.id) +
       '" data-chfb-role="first" aria-current="true">' +
       botBadges(bot) +
       "<div><h3>" + escapeHtml(name) + "</h3>" +
       (slug ? '<p class="chfb-slug">' + escapeHtml(slug) + "</p>" : "") +
       (description ? '<p class="chfb-description">' + escapeHtml(description) + "</p>" : "") +
+      (!active ? '<p class="chfb-paused-note">' + escapeHtml(t("cloud-home-paused-explanation", "This bot is paused and cannot be opened right now.")) + "</p>" : "") +
       "</div>" +
       '<div class="chfb-actions">' +
-      (chatUrl
+      (active && chatUrl
         ? '<a class="chfb-btn chfb-btn-primary chfb-open-chat" href="' + escapeHtml(chatUrl) +
           '" target="_blank" rel="noopener noreferrer" data-chfb-action="open-first" aria-label="' +
           escapeHtml(t("cloud-home-open-chat-with", "Open chat with {name}", { name: name })) +
           '">' + escapeHtml(t("cloud-home-open-chat", "Open chat")) + "</a>"
         : "") +
-      '<button type="button" class="chfb-btn chfb-btn-ghost" data-chfb-action="copy" data-chfb-bot-id="' +
+      (active ? '<button type="button" class="chfb-btn chfb-btn-ghost" data-chfb-action="copy" data-chfb-bot-id="' +
       escapeHtml(bot.id) + '" aria-label="' +
       escapeHtml(t("cloud-home-copy-link", "Copy link") + ": " + name) + '">' +
       escapeHtml(t("cloud-home-copy-link", "Copy link")) + "</button>" +
-      '<span class="chfb-copy-status" role="status" aria-live="polite" data-chfb-copy-status></span>' +
+      '<span class="chfb-copy-status" role="status" aria-live="polite" data-chfb-copy-status></span>' : "") +
       "</div></article>";
   }
 
@@ -351,25 +357,27 @@
     var slug = text(bot.slug);
     var description = text(bot.description);
     var role = bot.is_newest_bot ? "new" : "bot";
+    var active = bot.is_active !== false;
     return '<li><article class="chfb-tile" data-chfb-bot-id="' + escapeHtml(bot.id) +
       '" data-chfb-role="' + escapeHtml(role) + '">' +
       botBadges(bot) +
       "<div><h3>" + escapeHtml(name) + "</h3>" +
       (slug ? '<p class="chfb-slug">' + escapeHtml(slug) + "</p>" : "") +
       (description ? '<p class="chfb-description">' + escapeHtml(description) + "</p>" : "") +
+      (!active ? '<p class="chfb-paused-note">' + escapeHtml(t("cloud-home-paused-explanation", "This bot is paused and cannot be opened right now.")) + "</p>" : "") +
       "</div>" +
       '<div class="chfb-actions">' +
-      (chatUrl
+      (active && chatUrl
         ? '<a class="chfb-btn chfb-open-chat" href="' + escapeHtml(chatUrl) +
           '" target="_blank" rel="noopener noreferrer" data-chfb-action="open-bot" aria-label="' +
           escapeHtml(t("cloud-home-open-chat-with", "Open chat with {name}", { name: name })) +
           '">' + escapeHtml(t("cloud-home-open", "Open")) + "</a>"
         : "") +
-      '<button type="button" class="chfb-btn chfb-btn-ghost" data-chfb-action="copy" data-chfb-bot-id="' +
+      (active ? '<button type="button" class="chfb-btn chfb-btn-ghost" data-chfb-action="copy" data-chfb-bot-id="' +
       escapeHtml(bot.id) + '" aria-label="' +
       escapeHtml(t("cloud-home-copy-link", "Copy link") + ": " + name) + '">' +
       escapeHtml(t("cloud-home-copy-link", "Copy link")) + "</button>" +
-      '<span class="chfb-copy-status" role="status" aria-live="polite" data-chfb-copy-status></span>' +
+      '<span class="chfb-copy-status" role="status" aria-live="polite" data-chfb-copy-status></span>' : "") +
       "</div></article></li>";
   }
 

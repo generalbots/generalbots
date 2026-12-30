@@ -28,13 +28,37 @@ results that were not measured.
     Arabic/Hebrew shaping and mixed-direction runs;
   - zero-width combining marks, variation selectors, skin tones and ZWJ stay
     zero-width under bold/italic metrics.
-- Unit tests in `src/text_tests.rs` and `src/text_shape_closure_tests.rs`
-  define cases for English ligatures, Arabic approximation, mixed RTL digits,
-  combining accents, CJK and emoji clusters, missing-font/unknown-glyph and
-  unsupported-script warnings, grapheme-safe line breaks and CRLF, pinned
-  metrics, deterministic widths/selection/cursor snapshots (including RTL and
-  mixed-script geometry), visual glyph-to-text map lookup, oversized-input and
-  selection-range refusals, and bold/italic zero-width marks.
+- Unit tests in `src/text_tests.rs`, `src/text_shape_closure_tests.rs` and
+  `src/text_fixture_tests.rs` define cases for English ligatures, Arabic
+  approximation, mixed RTL digits, combining accents, CJK and emoji clusters,
+  missing-font/unknown-glyph and unsupported-script warnings, grapheme-safe
+  line breaks and CRLF, pinned metrics, deterministic widths/selection/cursor
+  snapshots (including RTL and mixed-script geometry), visual glyph-to-text
+  map lookup, oversized-input and selection-range refusals, bold/italic
+  zero-width marks and the pinned font source-hash manifest.
+- `src/pagination_layout.rs` now wraps paragraphs through `shape_text` and
+  `line_break_opportunities` cluster-safe boundaries instead of
+  `split_whitespace`/raw char sums. Explicit newlines (LF/CRLF), blank lines
+  and multiple spaces are preserved, no grapheme cluster is split, line boxes
+  stay deterministic, and shaping warnings become explicit
+  `shaping-approximation`, `unknown-glyph` or `directional-approximation`
+  pagination diagnostics (`src/pagination_tests.rs`).
+- `src/bridge.rs` / `src/bridge_codec.rs` / `src/bridge_shape.rs` expose a
+  bounded `op=shape` query (`font`, `size_milli`, `bold`, `italic`, optional
+  `selection`) returning glyph-to-text map, cursor stops, selection geometry,
+  break opportunities, warnings and metrics version. Legacy `op=edit/undo/
+  rerender` envelopes and the normalized `outcome=rendered:<glyph_count>` wire
+  string stay unchanged for JS compatibility; Rust `BridgeResponse.shaping`
+  now carries the report for rerenders and shape queries instead of dropping
+  warnings.
+- `scripts/botcheck/src/bin/office-tools.rs` adds the bounded
+  `office_shape_text` (alias `office_text_shape`) CLI with deterministic JSON
+  output and exit codes 0/2/3. It includes the pure `botooxml` text module by
+  path so the standalone `botcheck` workspace needs no new dependency or
+  lockfile change.
+- `tests/fixtures/4710/pinned_fonts.txt` records SHA-256/byte counts for the
+  existing repository Liberation Sans TTF files as metadata only
+  (`loaded_by_botooxml=false`); no font was copied or loaded.
 
 ## Blocked decision: pinned-font and shaping-crate evaluation
 
@@ -69,6 +93,9 @@ standard `LiberationSans-{Regular,Bold,Italic,BoldItalic}.ttf` files under
 assets (Inter/Fira/KaTeX/codicon). Those Liberation Sans TTFs are not owned by
 or loaded by `botooxml`, and decoding OpenType metrics without `ttf-parser` or
 `rustybuzz` would require a new dependency or an unapproved custom parser.
+`tests/fixtures/4710/pinned_fonts.txt` pins their source hashes and byte
+counts for a future authorized evaluation, and `text_fixture_tests.rs` checks
+that metadata without reading font tables or copying binaries into the crate.
 Therefore no font-table evaluation was run, and no real-font advance/parity
 claim is made here.
 
@@ -84,9 +111,13 @@ not proven here.
   runs `cargo test -p botooxml --lib`, which compiles the crate and runs every
   `text::tests::*` and `text::closure_tests::*` case above.
 - `botooxml-wasm` runs wasm32 check/build/smoke plus
-  `cargo test --locked -p botooxml --lib bridge`; that filter matches only
-  bridge tests, so the text shaping tests are expected from `workspace-tests`
-  or an authorized `cargo test --locked -p botooxml --lib` run.
+  `cargo test --locked -p botooxml --lib bridge`; that filter matches bridge
+  tests (including the new shape-query/rerender report cases), so the text
+  shaping and pagination tests are expected from `workspace-tests` or an
+  authorized `cargo test --locked -p botooxml --lib` run.
+- The portable CLI tests are compiled by
+  `cargo test --locked --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin office-tools -- tests_shape`
+  on CI or an authorized runner.
 - `workspace-test-matrix` validates that `botooxml` stays a full-library
   selection; `check_wasm_readiness.js` enforces the single-dependency pure-Rust
   manifest and the 450-line source limit.
@@ -99,8 +130,12 @@ unit-test fixtures, and static checks (`check_wasm_readiness.js`,
 run, so the new and existing Rust tests are statically written but unexecuted
 here; CI or an authorized runner must execute
 `cargo test --locked -p botooxml --lib` before claiming passing test evidence.
-The requested pinned-font/shaping-crate evaluation is blocked pending an
-approved dependency-contract decision and a pinned-font fixture owned by
-`botooxml`. The full R02 positive check (stable real-font advances, selection
-ranges and cursor stops in the pinned environment across all named scripts)
-therefore remains **blocked/unverified**, not complete.
+The requested pinned-font/shaping-crate evaluation is still blocked pending an
+approved dependency-contract decision and loading a pinned font binary in
+`botooxml`; the source-hash manifest in `tests/fixtures/4710/` only records the
+existing repository fonts without loading them. The full R02 positive check
+(stable real-font advances, selection ranges and cursor stops in the pinned
+environment across all named scripts) therefore remains **blocked/unverified**,
+not complete. The deterministic approximation, pagination integration, bridge
+shape query and bounded CLI are documented in
+`botbook/src/07-user-interface/apps/office-text-shaping.md`.
