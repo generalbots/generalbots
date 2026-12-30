@@ -1,24 +1,15 @@
-//! Wire contract for per-user undo, stable anchors and offline merge on the
-//! sheet collaboration socket (#3210).
-//!
-//! The browser talks to `/ws/sheet/{id}`. Besides presence/typing/edit frames
-//! (parsed as `botsheet_core::types::CollabMessage`), this module defines the
-//! typed control frames that drive the primitives in [`super::undo`],
-//! [`super::anchors`] and [`super::offline`]:
+//! Wire contract for per-user undo, stable anchors, structural row ops and
+//! offline merge on the sheet collaboration socket (#3210, #3705).
 //!
 //! | client frame | effect | server reply |
 //! |---|---|---|
 //! | `undo` / `redo` | revert / re-apply the caller's latest operation | `undo_ack`, `undo_refused` |
-//! | `anchor_create` | bind a comment to a stable anchor id | `anchor_created` |
-//! | `anchor_list` | current coordinates of every anchor | `anchors` |
-//! | `anchor_shift` | structural row/column insert or delete | `anchors` |
+//! | `anchor_create` / `anchor_list` / `anchor_shift` | comment anchors | `anchor_created`, `anchors` |
+//! | `row_op` | insert/delete rows, shifting cells/formulas/anchors | `row_applied`, `refused`, `row_op` |
 //! | `offline_replay` | buffered offline edits, with their Lamport claim | `offline_merged` |
 //!
-//! Every frame is validated here before it touches state, and the actor is
-//! always the verified socket identity: a frame that names a different author
-//! is refused with `foreign_actor` instead of being executed.
-//!
-//! Replies are ordinary JSON objects on the same socket, always addressed to
+//! Every frame is validated here before it touches state; the actor is always
+//! the verified socket identity. Replies are ordinary JSON objects addressed to
 //! the requesting connection.
 
 use serde::{Deserialize, Serialize};
@@ -101,6 +92,17 @@ pub enum SheetCollabFrame {
         #[serde(default)]
         worksheet_index: usize,
     },
+    /// Structural row insert/delete on a worksheet (#3705).
+    RowOp {
+        op: StructuralOp,
+        at: u32,
+        #[serde(default)]
+        count: Option<u32>,
+        #[serde(default)]
+        worksheet_index: usize,
+        #[serde(default, alias = "id")]
+        control_id: Option<String>,
+    },
     /// Buffered offline edits replayed after a reconnect.
     OfflineReplay {
         #[serde(default)]
@@ -119,6 +121,7 @@ impl SheetCollabFrame {
             Self::AnchorCreate { .. } => "anchor_create",
             Self::AnchorList => "anchor_list",
             Self::AnchorShift { .. } => "anchor_shift",
+            Self::RowOp { .. } => "row_op",
             Self::OfflineReplay { .. } => "offline_replay",
         }
     }
@@ -156,6 +159,10 @@ pub enum ControlError {
     UnknownSheet,
     /// The caller's grant is view-only (or comment-only) for a writing frame.
     NotPermitted,
+    /// The frame named a worksheet the workbook does not have.
+    UnknownWorksheet { index: usize },
+    /// Worksheet protection forbids this structural edit.
+    Protected,
 }
 
 impl ControlError {
@@ -171,6 +178,8 @@ impl ControlError {
             Self::ForeignActor { .. } => "foreign_actor",
             Self::UnknownSheet => "unknown_sheet",
             Self::NotPermitted => "not_permitted",
+            Self::UnknownWorksheet { .. } => "unknown_worksheet",
+            Self::Protected => "worksheet_protected",
         }
     }
 
@@ -196,6 +205,8 @@ impl ControlError {
             Self::NotPermitted => {
                 "the caller's grant does not allow editing this workbook".to_string()
             }
+            Self::UnknownWorksheet { index } => format!("worksheet {index} does not exist"),
+            Self::Protected => "worksheet protection forbids this edit".to_string(),
         }
     }
 }
@@ -226,6 +237,17 @@ pub enum SheetCollabReply {
         /// The cell that blocked the step, when there is one.
         #[serde(skip_serializing_if = "Option::is_none")]
         cell: Option<WireCell>,
+    },
+    /// A row insert/delete committed; `version` is the shared seq of the group.
+    RowApplied {
+        ok: bool,
+        control_id: Option<String>,
+        op: StructuralOp,
+        worksheet_index: usize,
+        at: u32,
+        count: u32,
+        changed: usize,
+        version: u64,
     },
     AnchorCreated {
         anchor_id: u64,
@@ -316,12 +338,13 @@ impl WireAnchor {
 }
 
 /// `msg_type` values this module owns.
-pub const CONTROL_TYPES: [&str; 6] = [
+pub const CONTROL_TYPES: [&str; 7] = [
     "undo",
     "redo",
     "anchor_create",
     "anchor_list",
     "anchor_shift",
+    "row_op",
     "offline_replay",
 ];
 
@@ -367,19 +390,12 @@ pub fn validate(frame: &SheetCollabFrame) -> Result<(), ControlError> {
         }
         SheetCollabFrame::AnchorShift {
             axis, at, count, ..
-        } => {
-            let count = count.unwrap_or(1);
-            if count == 0 || count > MAX_SHIFT_COUNT {
-                return Err(ControlError::InvalidCount { count });
-            }
-            let limit = match axis {
-                Axis::Row => max_rows,
-                Axis::Column => max_cols,
-            };
-            if *at > limit {
-                return Err(ControlError::OutOfBounds { row: *at, col: 0 });
-            }
-            Ok(())
+        } => validate_shift(*at, *count, match axis {
+            Axis::Row => max_rows,
+            Axis::Column => max_cols,
+        }),
+        SheetCollabFrame::RowOp { at, count, .. } => {
+            validate_shift(*at, *count, max_rows)
         }
         SheetCollabFrame::OfflineReplay { ops, .. } => {
             if ops.is_empty() {
@@ -405,6 +421,17 @@ pub fn validate(frame: &SheetCollabFrame) -> Result<(), ControlError> {
             Ok(())
         }
     }
+}
+
+fn validate_shift(at: u32, count: Option<u32>, limit: u32) -> Result<(), ControlError> {
+    let count = count.unwrap_or(1);
+    if count == 0 || count > MAX_SHIFT_COUNT {
+        return Err(ControlError::InvalidCount { count });
+    }
+    if at > limit {
+        return Err(ControlError::OutOfBounds { row: at, col: 0 });
+    }
+    Ok(())
 }
 
 fn in_bounds(row: u32, col: u32, max_rows: u32, max_cols: u32) -> Result<(), ControlError> {

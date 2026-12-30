@@ -325,6 +325,269 @@ async function testUndoUiWiring() {
   assert(off.doc.body.querySelector(".gb-undo-preview-overlay"), "offline review dialog is shown");
 }
 
+
+function rowOpsFixture(opts) {
+  opts = opts || {};
+  const doc = makeDoc();
+  const clock = timers();
+  const store = {};
+  const localStorage = {
+    getItem(k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+    setItem(k, v) { store[k] = String(v); },
+    removeItem(k) { delete store[k]; },
+  };
+  for (const id of ["insertRowsBtn", "deleteRowsBtn", "sheetUndoBtn", "sheetRedoBtn"]) {
+    const button = doc.createElement("button");
+    button.id = id;
+    doc.body.appendChild(button);
+    doc._ids[id] = button;
+  }
+  const cells = new Map([
+    ["0,0", { value: "10", formula: "" }],
+    ["0,1", { value: "20", formula: "=A1*2" }],
+    ["1,0", { value: "30", formula: "" }],
+    ["1,1", { value: "60", formula: "=A2*2" }],
+    ["2,0", { value: "50", formula: "" }],
+    ["2,1", { value: "100", formula: "=A3*2" }],
+  ]);
+  const grid = {
+    instance: { worksheetIndex: 0 },
+    cells: Object.assign(cells, {
+      applyServer(k, v) { cells.set(k, v); },
+    }),
+    bodyInner: { querySelector: () => null },
+    requestRange() {}, lastRenderedRange: null,
+    selectedRow: 1, selectedCol: 0, totalRows: 1048576, totalCols: 16384,
+    announce() {},
+  };
+  const worksheet = {
+    name: "Sheet1",
+    data: {
+      "0,0": { value: "10", formula: null },
+      "0,1": { value: "20", formula: "=A1*2" },
+      "1,0": { value: "30", formula: null },
+      "1,1": { value: "60", formula: "=A2*2" },
+      "2,0": { value: "50", formula: null },
+      "2,1": { value: "100", formula: "=A3*2" },
+    },
+    merged_cells: [{ start_row: 1, start_col: 0, end_row: 2, end_col: 0 }],
+    validations: { "1,0": { validation_type: "number", operator: "between", value1: "1", value2: "99" } },
+    charts: [{
+      id: "chart-1", chart_type: "bar", title: "T",
+      data_range: "A2:B3", label_range: "A2:A3",
+      position: { row: 1, col: 3, width: 300, height: 200 },
+      options: {}, datasets: [], labels: [],
+    }],
+  };
+  const loadedSheet = { id: "sheet-1", worksheets: [worksheet] };
+  const inst = { grid, worksheetIndex: 0, sheetId: "sheet-1", loadedSheet };
+  const sent = [];
+  const received = [];
+  const collab = {
+    ws: { readyState: opts.connected === false ? 3 : 1 },
+    connected: opts.connected !== false,
+    user: { id: "user-a", name: "Ana" },
+    isConnected() { return !!(this.connected && this.ws && this.ws.readyState === 1); },
+    getUser() { return this.user; },
+    send(type, payload) {
+      sent.push({ type, payload: payload || {} });
+      return this.connected;
+    },
+    _dispatch(msg) { received.push(msg); },
+  };
+  const D = {
+    WORKSHEET_INDEX: 0,
+    currentSheetId() { return "sheet-1"; },
+    getActiveSheetInstance() { return inst; },
+    getSheetInstance() { return inst; },
+    markSheetRecalc() {},
+    notifyChartDataChanged() {},
+    parseCellRef(ref) {
+      const m = /^([A-Z]+)(\d+)$/.exec(String(ref || ""));
+      if (!m) return null;
+      return { col: m[1].charCodeAt(0) - 65, row: parseInt(m[2], 10) - 1 };
+    },
+  };
+  const win = {
+    document: doc, localStorage, sessionStorage: localStorage,
+    setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
+    setInterval: clock.setInterval, clearInterval: clock.clearInterval,
+    Promise, console, Date, Map, Set, encodeURIComponent, decodeURIComponent,
+    GBCollab: collab, SheetDefaults: D,
+    SheetVirtualGrid: grid,
+    SheetCore: {
+      colName: (c) => String.fromCharCode(65 + c),
+      currentSheetId: () => "sheet-1",
+      getGrid: () => grid,
+      getSelection: () => null,
+    },
+    SheetAPI: { updateCell: () => Promise.resolve({ success: true }) },
+    addEventListener() {},
+    gbT: (key, fallback, params) => {
+      let text = fallback || key;
+      Object.keys(params || {}).forEach((name) => {
+        text = text.replace(new RegExp("\\{\\s*\\$?\\s*" + name + "\\s*\\}", "g"), String(params[name]));
+      });
+      return text;
+    },
+  };
+  win.window = win;
+  win.globalThis = win;
+  const env = {
+    window: win, document: doc, localStorage, sessionStorage: localStorage,
+    setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
+    setInterval: clock.setInterval, clearInterval: clock.clearInterval,
+    Promise, console, Date, Map, Set, encodeURIComponent, decodeURIComponent,
+  };
+  const add = (rel) => load(win, rel, env);
+  add("js/collab-undo.js");
+  add("js/collab-anchors.js");
+  add("js/collab-undo-recovery.js");
+  add("js/collab-undo-preview.js");
+  add("sheet/js/constants/04b_collab_version.js");
+  add("sheet/js/modules-sheet-advanced/04_undo_anchors.js");
+  add("sheet/js/modules-sheet-advanced/04_undo.js");
+  add("sheet/js/modules-sheet-advanced/04b_undo_preview.js");
+  add("sheet/js/modules-sheet-advanced/04a_undo_keys.js");
+  add("sheet/js/modules-sheet-advanced/05d_row_shift.js");
+  add("sheet/js/modules-sheet-advanced/05d2_row_state.js");
+  add("sheet/js/modules-sheet-advanced/05e_row_ops.js");
+  clock.run();
+  return { win, collab, grid, cells, sent, received, clock, doc, inst, worksheet, loadedSheet };
+}
+
+async function testRowOpsAndActorUndo() {
+  const f = rowOpsFixture();
+  const id = f.win.SheetAnchors.keyFor("1,0");
+  assert.strictEqual(f.win.SheetAnchors.pointOf(id).row, 1, "anchor starts on row 1");
+  assert.strictEqual(f.doc._ids.insertRowsBtn.disabled, false, "insert row button is enabled while connected");
+  f.doc._ids.insertRowsBtn.click();
+  const insertFrame = f.sent.filter((m) => m.type === "row_op")[0];
+  assert(insertFrame, "insert row button sends a row_op control frame");
+  assert.strictEqual(insertFrame.payload.op, "insert");
+  assert.strictEqual(insertFrame.payload.at, 1);
+  assert.strictEqual(insertFrame.payload.count, 1);
+  assert(insertFrame.payload.control_id, "row_op carries a stable control id");
+  assert.strictEqual(f.win.SheetRowOps.pendingCount(), 1, "row op awaits its server acknowledgement");
+
+  // Local optimistic shift: cells, formula references, merges, validations,
+  // charts and stable anchors all move together.
+  assert.strictEqual(f.cells.get("2,0").value, "30", "row below moves down");
+  assert.strictEqual(f.cells.get("2,1").formula, "=A3*2", "formula references shift with the row");
+  assert.strictEqual(f.cells.get("3,0").value, "50", "the last row shifts too");
+  assert.strictEqual(f.worksheet.merged_cells[0].start_row, 2, "merged range shifts");
+  assert(f.worksheet.validations["2,0"], "validation rule moves with its row");
+  assert(!f.worksheet.validations["1,0"], "old validation key is cleared");
+  assert.strictEqual(f.worksheet.charts[0].data_range, "A3:B4", "chart range shifts");
+  assert.strictEqual(f.worksheet.charts[0].label_range, "A3:A4", "chart label range shifts");
+  assert.strictEqual(f.win.SheetAnchors.pointOf(id).row, 2, "anchor follows the shifted cell");
+
+  f.collab._dispatch({
+    msg_type: "row_applied", ok: true, control_id: insertFrame.payload.control_id,
+    op: "insert", worksheet_index: 0, at: 1, count: 1, changed: 8, version: 5,
+  });
+  assert.strictEqual(f.win.SheetRowOps.pendingCount(), 0, "row_applied settles the pending op");
+  assert.strictEqual(f.cells.get("2,0").value, "30", "ack does not apply the shift twice");
+
+  // Undo by the same author: server plans one inverse group; ack restores cells.
+  const undoAccepted = f.win.SheetUndo.undo();
+  assert.strictEqual(undoAccepted, true, "undo sends the server undo frame");
+  assert.strictEqual(f.sent.filter((m) => m.type === "undo").length, 1, "one undo frame sent");
+  f.collab._dispatch({
+    msg_type: "undo_ack", ok: true, actor: "user-a",
+    applied: [
+      { worksheet_index: 0, row: 1, col: 0, value: "30", seq: 6 },
+      { worksheet_index: 0, row: 1, col: 1, value: "=A2*2", seq: 6 },
+      { worksheet_index: 0, row: 2, col: 0, value: "50", seq: 6 },
+      { worksheet_index: 0, row: 2, col: 1, value: "=A3*2", seq: 6 },
+      { worksheet_index: 0, row: 3, col: 0, value: "", seq: 6 },
+      { worksheet_index: 0, row: 3, col: 1, value: "", seq: 6 },
+    ],
+    skipped: 0, remaining: 0, version: 6,
+  });
+  assert.strictEqual(f.cells.get("1,0").value, "30", "same-author undo restores the removed row");
+  assert.strictEqual(f.cells.get("2,0").value, "50", "same-author undo restores shifted cells");
+
+  // Another author's undo is refused by the server and leaves the grid intact.
+  f.win.SheetUndo.undo();
+  const beforeForeign = f.cells.get("1,0").value;
+  f.collab._dispatch({
+    msg_type: "undo_refused", ok: false, actor: "user-b", reason: "foreign_actor",
+  });
+  assert.strictEqual(f.cells.get("1,0").value, beforeForeign, "foreign undo refusal changes nothing");
+  assert.strictEqual(f.sent.filter((m) => m.type === "undo").length, 2, "refusal sends no replacement frame");
+}
+
+async function testRowDeletePreviewRefusalAndRemoteRebase() {
+  // Delete row command.
+  const f = rowOpsFixture();
+  f.doc._ids.deleteRowsBtn.click();
+  const del = f.sent.filter((m) => m.type === "row_op")[0];
+  assert(del && del.payload.op === "delete" && del.payload.at === 1 && del.payload.count === 1,
+    "delete row button sends a row_op delete frame");
+  assert.strictEqual(f.cells.get("1,0").value, "50", "following row shifts up on delete");
+  assert.strictEqual(f.cells.get("1,1").formula, "=A2*2", "formula references shift up on delete");
+  assert(!f.cells.has("2,0"), "deleted row cell is removed from the grid");
+  assert(!f.worksheet.validations["1,0"], "validation on deleted row is removed");
+  assert.strictEqual(f.worksheet.merged_cells[0].start_row, 1, "merged range shrinks/moves on delete");
+
+  // Preview/offline refusal: no socket means the structural op is refused
+  // instead of mutating a preview the server will not persist.
+  const off = rowOpsFixture({ connected: false });
+  assert.strictEqual(off.doc._ids.insertRowsBtn.disabled, true, "row buttons disable while offline preview is incomplete");
+  const before = off.cells.get("1,0").value;
+  off.doc._ids.insertRowsBtn.click();
+  assert.strictEqual(off.sent.filter((m) => m.type === "row_op").length, 0, "offline row op sends no frame");
+  assert.strictEqual(off.cells.get("1,0").value, before, "offline row op does not mutate the grid");
+  const refused = off.win.SheetRowOps.insertRows({ at: 1 });
+  assert.strictEqual(refused.ok, false);
+  assert.strictEqual(refused.reason, "offline");
+
+  // Protection refusal mirrors the toolbar guard.
+  const prot = rowOpsFixture();
+  prot.win.SheetControls = { state: () => ({ protection: { locked: true } }), canEdit: () => true };
+  prot.win.SheetControlsProtection = { isAllowed: () => false };
+  assert.strictEqual(prot.win.SheetRowOps.deleteRows({ at: 1 }).reason, "protected", "protected sheet refuses row delete");
+  assert.strictEqual(prot.sent.filter((m) => m.type === "row_op").length, 0, "protected refusal sends no frame");
+
+  // A server refusal rolls the optimistic local shift back.
+  const rollback = rowOpsFixture();
+  rollback.doc._ids.insertRowsBtn.click();
+  assert.strictEqual(rollback.cells.has("1,0"), false, "optimistic insert clears the inserted row");
+  rollback.collab._dispatch({ msg_type: "refused", ok: false, code: "worksheet_protected", message: "protected" });
+  assert.strictEqual(rollback.win.SheetRowOps.pendingCount(), 0, "refusal settles the pending row op");
+  assert.strictEqual(rollback.cells.get("1,0").value, "30", "refused row op restores the original grid");
+  assert.strictEqual(rollback.cells.get("1,1").formula, "=A2*2", "refused row op restores formula references");
+  assert.strictEqual(rollback.inst.loadedSheet.worksheets[0].validations["1,0"].validation_type, "number", "refused row op restores metadata");
+
+  // Remote selection/cursor rebase rules.
+  const rebase = prot.win.SheetRowOps.rebaseSelection(
+    { start_row: 1, start_col: 0, end_row: 2, end_col: 1, worksheet_index: 0 }, "insert", 1, 1);
+  assert.deepStrictEqual([rebase.start_row, rebase.end_row], [2, 3], "remote selection shifts on insert");
+  assert.strictEqual(prot.win.SheetRowOps.rebaseSelection(
+    { start_row: 2, start_col: 0, end_row: 2, end_col: 1, worksheet_index: 0 }, "delete", 2, 1),
+    null, "selection wholly inside a deleted row is invalidated");
+  assert.strictEqual(prot.win.SheetRowOps.rebasePoint({ row: 3, col: 1 }, "delete", 2, 1).row, 2,
+    "remote cursor below a deleted row shifts up");
+  assert.strictEqual(prot.win.SheetRowOps.rebasePoint({ row: 2, col: 1 }, "delete", 2, 1), null,
+    "remote cursor on a deleted row is invalidated");
+
+  // Remote row_op broadcast shifts another client's grid and anchors.
+  const remote = rowOpsFixture();
+  const remoteAnchor = remote.win.SheetAnchors.keyFor("1,0");
+  remote.collab._dispatch({
+    msg_type: "row_op", row: 0, worksheet_index: 0, seq: 9,
+    content: JSON.stringify({ op: "insert", worksheet_index: 0, at: 0, count: 1, control_id: "remote-1", version: 9 }),
+  });
+  assert.strictEqual(remote.cells.get("2,0").value, "30", "remote row_op shifts the local grid");
+  assert.strictEqual(remote.win.SheetAnchors.pointOf(remoteAnchor).row, 2, "remote row_op rebases anchors");
+  assert.strictEqual(remote.win.SheetRowOps.handleFrame({
+    msg_type: "row_op",
+    content: JSON.stringify({ op: "insert", worksheet_index: 0, at: 0, count: 1, control_id: "remote-1" }),
+  }), true, "duplicate control id is consumed");
+  assert.strictEqual(remote.cells.get("2,0").value, "30", "duplicate broadcast does not shift twice");
+}
+
 function makeBootFixture() {
   const doc = makeDoc();
   const cellNode = doc.createElement("div");
@@ -522,6 +785,8 @@ async function testUpdateCellCoalescingAndFlush() {
   await testOptimisticFormulaCommit();
   await testBlurOptimisticAndRollback();
   await testUpdateCellCoalescingAndFlush();
+  await testRowOpsAndActorUndo();
+  await testRowDeletePreviewRefusalAndRemoteRebase();
   console.log("#3705 sheet collaboration UI offline checks: PASS");
 })().catch((error) => {
   console.error(error);
