@@ -40,6 +40,13 @@ macro_rules! suite {
 }
 pub static CASES: &[Case] = &[
     Case {
+        id: "plugins.install",
+        path: "scripts/botcheck/src/ui/plugins-install.js",
+        issues: &[4362],
+        engine: "shared-ui",
+        inputs: &["botui/ui/suite/plugins/"],
+    },
+    Case {
         id: "chat.composer",
         path: "scripts/botcheck/src/ui/chat-composer-contract.js",
         issues: &[3706],
@@ -184,6 +191,10 @@ macro_rules! manifest {
 }
 
 pub static MANIFEST: &[ManifestEntry] = &[
+    manifest!("plugins.install", "shared-ui-contract",
+        &["scripts/botcheck/src/ui/plugins-install.js", "botui/ui/suite/plugins/"],
+        "id plugins.install or feature prefix plugins", "One upload, signing refusal, version checks and activation pass",
+        "Rust QuickJS shared-ui worker", "suite-plugins"),
     manifest!("chat.composer", "shared-ui-contract",
         &["scripts/botcheck/src/ui/chat-composer-contract.js", "botui/ui/suite/chat/"],
         "id chat.composer or feature prefix chat", "chat composer source contract passes",
