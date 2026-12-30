@@ -10,12 +10,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::text::{shape_text, FontRegistry, TextStyle};
 
 #[path = "bridge_ops.rs"]
 mod ops;
 #[path = "bridge_codec.rs"]
 mod codec;
+#[path = "bridge_shape.rs"]
+mod shape;
+
+use self::shape::ShapeReport;
 
 pub const BRIDGE_PROTOCOL_VERSION: u32 = 1;
 pub const MAX_BRIDGE_MESSAGE_BYTES: usize = 1 << 20;
@@ -63,6 +66,7 @@ pub enum BridgeError {
     NothingToUndo,
     RevalidationFailed,
     WorkerUnavailable,
+    InvalidShaping,
 }
 
 impl BridgeError {
@@ -83,6 +87,7 @@ impl BridgeError {
             BridgeError::NothingToUndo => "nothing-to-undo",
             BridgeError::RevalidationFailed => "revalidation-failed",
             BridgeError::WorkerUnavailable => "worker-unavailable",
+            BridgeError::InvalidShaping => "invalid-shaping",
         }
     }
 }
@@ -103,6 +108,13 @@ pub enum BridgeOperation {
     },
     Undo,
     Rerender,
+    Shape {
+        font_family: String,
+        font_size_milli_css_px: u32,
+        bold: bool,
+        italic: bool,
+        selection: Option<(usize, usize)>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -162,6 +174,7 @@ pub enum SaveStatus {
 pub enum BridgeOutcome {
     Applied { changed: bool },
     Rendered { glyph_count: usize },
+    Shaped { glyph_count: usize, warning_count: usize },
     Duplicate { already_applied: bool },
     DuplicateComposition { composition_id: u64 },
     Cancelled,
@@ -178,28 +191,7 @@ pub struct BridgeResponse {
     pub save_status: SaveStatus,
     pub host_focus: HostFocus,
     pub text: String,
-}
-
-impl BridgeResponse {
-    pub fn rejected(
-        opaque_id: OpaqueId,
-        sequence: u64,
-        document_revision: u64,
-        error: BridgeError,
-        host_focus: HostFocus,
-        text: &str,
-    ) -> Self {
-        Self {
-            protocol_version: BRIDGE_PROTOCOL_VERSION,
-            opaque_id,
-            sequence,
-            document_revision,
-            outcome: BridgeOutcome::Rejected(error),
-            save_status: SaveStatus::NotSaved,
-            host_focus,
-            text: text.to_string(),
-        }
-    }
+    pub shaping: Option<ShapeReport>,
 }
 
 pub struct BridgeEngine {
@@ -301,22 +293,33 @@ impl BridgeEngine {
             );
         }
         let budget = envelope.max_memory_bytes.min(MAX_BRIDGE_MEMORY_BYTES);
-        let outcome = match &envelope.operation {
+        let (outcome, shaping) = match &envelope.operation {
             BridgeOperation::ApplyTextEdit {
                 start_byte,
                 end_byte,
                 replacement,
                 composition_id,
-            } => self.apply_edit(envelope, *start_byte, *end_byte, replacement, *composition_id, budget),
-            BridgeOperation::Undo => self.apply_undo(envelope, budget),
-            BridgeOperation::Rerender => self.render(envelope, budget),
+            } => (self.apply_edit(envelope, *start_byte, *end_byte, replacement, *composition_id, budget), None),
+            BridgeOperation::Undo => (self.apply_undo(envelope, budget), None),
+            BridgeOperation::Rerender => match shape::render_for_budget(&self.text, budget) {
+                Ok(report) => (BridgeOutcome::Rendered { glyph_count: report.glyph_count }, Some(report)),
+                Err(error) => (BridgeOutcome::Rejected(error), None),
+            },
+            BridgeOperation::Shape { font_family, font_size_milli_css_px, bold, italic, selection } => {
+                match shape::query_for_budget(&self.text, budget, font_family, *font_size_milli_css_px, *bold, *italic, *selection) {
+                    Ok(report) => (shape::shape_outcome(&report), Some(report)),
+                    Err(error) => (BridgeOutcome::Rejected(error), None),
+                }
+            }
         };
         let mut last = self.last_sequence.get(&envelope.opaque_id).copied().unwrap_or(0);
         last = last.max(envelope.sequence);
         self.last_sequence.insert(envelope.opaque_id, last);
         self.processed
             .insert((envelope.opaque_id, envelope.sequence), outcome.clone());
-        self.response(envelope, outcome, host_focus)
+        let mut response = self.response(envelope, outcome, host_focus);
+        response.shaping = shaping;
+        response
     }
 
     fn apply_edit(
@@ -397,27 +400,6 @@ impl BridgeEngine {
         }
     }
 
-    fn render(&self, envelope: &BridgeEnvelope, budget: usize) -> BridgeOutcome {
-        let estimate = self.text.len().saturating_add(4096);
-        if estimate > budget {
-            return BridgeOutcome::Rejected(BridgeError::MemoryLimit {
-                requested: estimate,
-                budget,
-            });
-        }
-        let registry = FontRegistry::pinned_defaults();
-        let style = TextStyle::new("Helvetica", 12.0);
-        match shape_text(&self.text, &style, &registry) {
-            Ok(shaped) => {
-                let _ = envelope.document_revision;
-                BridgeOutcome::Rendered {
-                    glyph_count: shaped.glyphs.len(),
-                }
-            }
-            Err(_) => BridgeOutcome::Rejected(BridgeError::UnsupportedOperation),
-        }
-    }
-
     fn response(
         &self,
         envelope: &BridgeEnvelope,
@@ -433,6 +415,7 @@ impl BridgeEngine {
             save_status: SaveStatus::NotSaved,
             host_focus,
             text: self.text.clone(),
+            shaping: None,
         }
     }
 }

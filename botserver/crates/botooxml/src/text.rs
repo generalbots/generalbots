@@ -441,3 +441,7 @@ mod tests;
 #[cfg(test)]
 #[path = "text_shape_closure_tests.rs"]
 mod closure_tests;
+
+#[cfg(test)]
+#[path = "text_fixture_tests.rs"]
+mod fixture_tests;

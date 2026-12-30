@@ -30,6 +30,8 @@ mod readiness_manifest;
 mod readiness_yaml;
 #[path = "office_tools/report.rs"]
 mod report;
+#[path = "office_tools/shape.rs"]
+mod shape;
 #[path = "office_tools/validate.rs"]
 mod validate;
 #[path = "office_tools/vault.rs"]
@@ -53,6 +55,9 @@ mod tests_classification;
 #[cfg(test)]
 #[path = "office_tools/tests_largefile.rs"]
 mod tests_largefile;
+#[cfg(test)]
+#[path = "office_tools/tests_shape.rs"]
+mod tests_shape;
 
 use std::env;
 use std::process::ExitCode;
@@ -72,6 +77,7 @@ fn main() -> ExitCode {
         Some("office_largefile_corpus") => largefile::cli(&args[1..]),
         Some("office_readiness_3727") => readiness::cli(&args[1..]),
         Some("office_readiness_ci_receipt") => readiness_ci::ci_receipt_cli(&args[1..]),
+        Some("office_shape_text" | "office_text_shape") => shape::cli(&args[1..]),
         Some("test_office_key_lifecycle_3721") => {
             println!("test_office_key_lifecycle_3721 is compiled as #[cfg(test)] tests; run cargo test --bin office-tools");
             0
@@ -90,7 +96,7 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "usage: office-tools <office_key_lifecycle_3721|office_largefile_corpus|office_readiness_3727|office_readiness_ci_receipt> [args...]"
+                "usage: office-tools <office_key_lifecycle_3721|office_largefile_corpus|office_readiness_3727|office_readiness_ci_receipt|office_shape_text> [args...]"
             );
             2
         }

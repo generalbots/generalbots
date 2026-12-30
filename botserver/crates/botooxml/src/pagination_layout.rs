@@ -2,7 +2,7 @@ use std::fmt;
 
 use super::*;
 use crate::display_list::Rect;
-use crate::text::{grapheme_clusters, FontRegistry};
+use crate::text::{grapheme_clusters, shape_text, FontRegistry, ShapedText, ShapingWarning, TextStyle};
 
 pub(super) struct ActiveSection {
     pub(super) section_index: usize,
@@ -124,13 +124,17 @@ pub(super) fn layout_paragraph(
         });
     }
     let width = active.right - active.left;
-    let lines = wrap_text(
+    let (lines, shaping_warnings) = wrap_text(
         &paragraph.text,
-        &resolved.face,
-        paragraph.font_size_css_px,
-        paragraph.bold,
+        registry,
+        paragraph,
         width,
-    );
+    )?;
+    for warning in shaping_warnings {
+        if let Some(diagnostic) = shaping_diagnostic(&warning, active) {
+            diagnostics.push(diagnostic);
+        }
+    }
     if lines.is_empty() {
         return Ok(());
     }
@@ -160,69 +164,151 @@ pub(super) fn layout_paragraph(
     Ok(())
 }
 
+fn shaping_diagnostic(
+    warning: &ShapingWarning,
+    active: &ActiveSection,
+) -> Option<ApproximationDiagnostic> {
+    let (code, label, message) = match warning {
+        ShapingWarning::MissingFont { .. } => return None,
+        ShapingWarning::UnsupportedShaping { script, approximation } => (
+            "shaping-approximation",
+            script.to_string(),
+            (*approximation).to_string(),
+        ),
+        ShapingWarning::UnknownGlyph { cluster_byte_offset, .. } => (
+            "unknown-glyph",
+            cluster_byte_offset.to_string(),
+            "unknown glyph replaced with deterministic fallback advance".to_string(),
+        ),
+        ShapingWarning::DirectionalApproximation { mixed_rtl_numbers } => (
+            "directional-approximation",
+            mixed_rtl_numbers.to_string(),
+            "mixed-direction run ordering is approximated".to_string(),
+        ),
+    };
+    Some(ApproximationDiagnostic {
+        code: code.to_string(),
+        section_index: active.section_index,
+        page_index: Some(active.current_page),
+        label,
+        message,
+        approximate: true,
+    })
+}
+
+fn split_hard_lines(text: &str) -> Vec<&str> {
+    let mut lines = Vec::new();
+    let mut start = 0usize;
+    for cluster in grapheme_clusters(text) {
+        let slice = text.get(cluster.start_byte..cluster.end_byte).unwrap_or("");
+        if slice == "\n" || slice == "\r" || slice == "\r\n" {
+            lines.push(text.get(start..cluster.start_byte).unwrap_or(""));
+            start = cluster.end_byte;
+        }
+    }
+    lines.push(text.get(start..).unwrap_or(""));
+    lines
+}
+
 fn wrap_text(
     text: &str,
-    face: &crate::text::FontFace,
-    font_size_css_px: f64,
-    bold: bool,
+    registry: &FontRegistry,
+    paragraph: &Paragraph,
     max_width_css_px: f64,
-) -> Vec<String> {
+) -> Result<(Vec<String>, Vec<ShapingWarning>), PaginationError> {
+    if text.trim().is_empty() {
+        return Ok((Vec::new(), Vec::new()));
+    }
+    let style = TextStyle {
+        font_family: paragraph.font_family.clone(),
+        font_size_css_px: paragraph.font_size_css_px,
+        bold: paragraph.bold,
+        italic: false,
+    };
+    let mut lines = Vec::new();
+    let mut warnings: Vec<ShapingWarning> = Vec::new();
+    for hard_line in split_hard_lines(text) {
+        if hard_line.is_empty() {
+            lines.push(String::new());
+            continue;
+        }
+        let shaped = shape_text(hard_line, &style, registry)?;
+        for warning in &shaped.warnings {
+            if matches!(warning, ShapingWarning::MissingFont { .. }) {
+                continue;
+            }
+            if !warnings.contains(warning) {
+                warnings.push(warning.clone());
+            }
+        }
+        lines.extend(wrap_shaped_line(&shaped, hard_line, max_width_css_px));
+    }
+    Ok((lines, warnings))
+}
+
+fn wrap_shaped_line(shaped: &ShapedText, line: &str, max_width_css_px: f64) -> Vec<String> {
+    const EPSILON: f64 = 1e-9;
+    let mut cuts = vec![0usize];
+    for &offset in &shaped.break_opportunities {
+        if offset > 0 && offset < line.len() && cuts.last().copied().unwrap_or(0) < offset {
+            cuts.push(offset);
+        }
+    }
+    if cuts.last().copied().unwrap_or(0) != line.len() {
+        cuts.push(line.len());
+    }
     let mut lines = Vec::new();
     let mut current = String::new();
     let mut current_width = 0.0f64;
-    let space_advance = face.advance_em(' ', bold, false) * font_size_css_px;
-    for word in text.split_whitespace() {
-        let word_width: f64 = word
-            .chars()
-            .map(|ch| face.advance_em(ch, bold, false) * font_size_css_px)
-            .sum();
-        let needed = if current.is_empty() {
-            word_width
-        } else {
-            current_width + space_advance + word_width
-        };
-        if needed <= max_width_css_px {
+    for pair in cuts.windows(2) {
+        let (start, end) = (pair[0], pair[1]);
+        if start >= end {
+            continue;
+        }
+        let segment = line.get(start..end).unwrap_or("");
+        let clusters: Vec<_> = shaped
+            .clusters
+            .iter()
+            .filter(|cluster| cluster.start_byte >= start && cluster.end_byte <= end)
+            .collect();
+        let segment_width: f64 = clusters.iter().map(|cluster| cluster.advance_css_px).sum();
+        if current_width + segment_width <= max_width_css_px + EPSILON {
+            current.push_str(segment);
+            current_width += segment_width;
+            continue;
+        }
+        if segment_width <= max_width_css_px + EPSILON {
             if !current.is_empty() {
-                current.push(' ');
-                current_width += space_advance;
+                lines.push(std::mem::take(&mut current));
             }
-            current.push_str(word);
-            current_width += word_width;
+            current.push_str(segment);
+            current_width = segment_width;
             continue;
         }
         if !current.is_empty() {
-            lines.push(current);
-            current = String::new();
+            lines.push(std::mem::take(&mut current));
             current_width = 0.0;
         }
-        if word_width <= max_width_css_px {
-            current.push_str(word);
-            current_width = word_width;
-        } else {
-            let mut chunk = String::new();
-            let mut chunk_width = 0.0f64;
-            for grapheme in grapheme_clusters(word) {
-                let part = word.get(grapheme.start_byte..grapheme.end_byte).unwrap_or("");
-                let part_width: f64 = part
-                    .chars()
-                    .map(|ch| face.advance_em(ch, bold, false) * font_size_css_px)
-                    .sum();
-                if chunk_width + part_width > max_width_css_px && !chunk.is_empty() {
-                    lines.push(chunk);
-                    chunk = String::new();
-                    chunk_width = 0.0;
-                }
-                chunk.push_str(part);
-                chunk_width += part_width;
+        let mut chunk = String::new();
+        let mut chunk_width = 0.0f64;
+        for cluster in clusters {
+            let part = line
+                .get(cluster.start_byte..cluster.end_byte)
+                .unwrap_or("");
+            if !chunk.is_empty() && chunk_width + cluster.advance_css_px > max_width_css_px + EPSILON {
+                lines.push(std::mem::take(&mut chunk));
+                chunk_width = 0.0;
             }
-            if !chunk.is_empty() {
-                current = chunk;
-                current_width = chunk_width;
-            }
+            chunk.push_str(part);
+            chunk_width += cluster.advance_css_px;
         }
+        current = chunk;
+        current_width = chunk_width;
     }
     if !current.is_empty() {
         lines.push(current);
+    } else if lines.is_empty() {
+        lines.push(String::new());
     }
     lines
 }

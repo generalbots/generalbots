@@ -295,3 +295,95 @@ fn invalid_geometry_font_size_and_table_are_refused() {
     };
     assert_eq!(paginate_document(&bad_table), Err(PaginationError::InvalidTable));
 }
+
+fn paginate_lines(text: &str, width_css_px: f64) -> PaginatedPreview {
+    let geometry = PageGeometry::new(width_css_px + 40.0, 600.0, 20.0);
+    let document = ConstrainedDocument {
+        sections: vec![SectionSpec {
+            geometry,
+            header_footer: HeaderFooterBinding::new(None, None),
+            blocks: vec![DocBlock::Paragraph(Paragraph::new(text, 12.0))],
+        }],
+    };
+    match paginate_document(&document) {
+        Ok(preview) => preview,
+        Err(error) => panic!("pagination failed: {error}"),
+    }
+}
+
+fn line_texts(preview: &PaginatedPreview) -> Vec<&str> {
+    preview
+        .pages
+        .iter()
+        .flat_map(|page| page.lines.iter())
+        .map(|line| line.text.as_str())
+        .collect()
+}
+
+#[test]
+fn explicit_newlines_blank_lines_and_multiple_spaces_are_preserved() {
+    let text = "Alpha  beta\n\nGamma\r\nDelta";
+    let preview = paginate_lines(text, 300.0);
+    assert_eq!(line_texts(&preview), vec!["Alpha  beta", "", "Gamma", "Delta"]);
+    let first = preview.pages.get(0).and_then(|page| page.lines.first());
+    let second = preview.pages.get(0).and_then(|page| page.lines.get(1));
+    let third = preview.pages.get(0).and_then(|page| page.lines.get(2));
+    assert!(first.is_some() && second.is_some() && third.is_some());
+    if let (Some(first), Some(second), Some(third)) = (first, second, third) {
+        let line_height = 12.0 * 1.2 * 1.2;
+        assert!((first.bounds_css_px.y_css_px - 20.0).abs() < 1e-9);
+        assert!((second.bounds_css_px.y_css_px - (20.0 + line_height)).abs() < 1e-9);
+        assert!((third.bounds_css_px.y_css_px - (20.0 + 2.0 * line_height)).abs() < 1e-9);
+        assert_eq!(first.bounds_css_px.width_css_px, 300.0);
+    }
+    let first_run = paginate_lines(text, 300.0);
+    let second_run = paginate_lines(text, 300.0);
+    assert_eq!(first_run, second_run);
+}
+
+#[test]
+fn wrapping_never_splits_graphemes_and_is_deterministic() {
+    let combining = "e\u{0301}e\u{0301}";
+    let preview = paginate_lines(combining, 10.0);
+    assert_eq!(line_texts(&preview), vec!["e\u{0301}", "e\u{0301}"]);
+
+    let family = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}x";
+    let preview = paginate_lines(family, 15.0);
+    assert_eq!(line_texts(&preview), vec!["\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}", "x"]);
+
+    let cjk = "你好";
+    let preview = paginate_lines(cjk, 15.0);
+    assert_eq!(line_texts(&preview), vec!["你", "好"]);
+
+    let crlf = "A\r\nB";
+    let preview = paginate_lines(crlf, 100.0);
+    assert_eq!(line_texts(&preview), vec!["A", "B"]);
+}
+
+#[test]
+fn wrapped_lines_preserve_all_characters_at_break_opportunities() {
+    let text = "word  word  word";
+    let preview = paginate_lines(text, 60.0);
+    let lines = line_texts(&preview);
+    assert!(lines.len() >= 2);
+    assert_eq!(lines.join(""), text);
+    let wide = paginate_lines(text, 300.0);
+    assert_eq!(line_texts(&wide), vec![text]);
+}
+
+#[test]
+fn shaping_warnings_remain_explicit_pagination_diagnostics() {
+    let preview = paginate_lines("مرحبا", 300.0);
+    assert_eq!(preview.quality, PreviewQuality::Approximate);
+    assert!(preview
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "shaping-approximation"
+            && diagnostic.label == "arabic"
+            && diagnostic.approximate));
+    let unknown = paginate_lines("\u{E000}", 300.0);
+    assert!(unknown
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "unknown-glyph" && diagnostic.approximate));
+}

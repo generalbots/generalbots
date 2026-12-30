@@ -1,3 +1,4 @@
+use super::shape::MAX_SHAPE_FONT_FAMILY_BYTES;
 use super::{
     server_revalidate_response, BridgeEngine, BridgeEnvelope, BridgeError, BridgeOperation,
     BridgeOutcome, BridgeResponse, HostFocus, OpaqueId, SaveStatus, MAX_BRIDGE_MESSAGE_BYTES,
@@ -63,6 +64,22 @@ pub fn encode_envelope(envelope: &BridgeEnvelope) -> Vec<u8> {
         }
         BridgeOperation::Undo => lines.push("op=undo".to_string()),
         BridgeOperation::Rerender => lines.push("op=rerender".to_string()),
+        BridgeOperation::Shape {
+            font_family,
+            font_size_milli_css_px,
+            bold,
+            italic,
+            selection,
+        } => {
+            lines.push("op=shape".to_string());
+            lines.push(format!("font={}", hex_encode(font_family.as_bytes())));
+            lines.push(format!("size_milli={font_size_milli_css_px}"));
+            lines.push(format!("bold={}", u8::from(*bold)));
+            lines.push(format!("italic={}", u8::from(*italic)));
+            if let Some((start, end)) = selection {
+                lines.push(format!("selection={start}:{end}"));
+            }
+        }
     }
     lines.join("\n").into_bytes()
 }
@@ -112,6 +129,39 @@ pub fn decode_envelope(input: &[u8]) -> Result<BridgeEnvelope, BridgeError> {
                 composition_id,
             }
         }
+        "op=shape" => {
+            let font_hex = lines
+                .next()
+                .and_then(|line| line.strip_prefix("font="))
+                .ok_or(BridgeError::MalformedEncoding)?;
+            let font_bytes = hex_decode(font_hex)?;
+            if font_bytes.len() > MAX_SHAPE_FONT_FAMILY_BYTES {
+                return Err(BridgeError::TooLarge);
+            }
+            let font_family =
+                String::from_utf8(font_bytes).map_err(|_| BridgeError::MalformedEncoding)?;
+            let size_line = parse_prefixed_u64(lines.next(), "size_milli=")?;
+            let font_size_milli_css_px =
+                u32::try_from(size_line).map_err(|_| BridgeError::MalformedEncoding)?;
+            let bold = parse_bool_line(lines.next(), "bold=")?;
+            let italic = parse_bool_line(lines.next(), "italic=")?;
+            let selection = match lines.next() {
+                Some(line) => {
+                    let raw = line
+                        .strip_prefix("selection=")
+                        .ok_or(BridgeError::MalformedEncoding)?;
+                    Some(parse_range(raw)?)
+                }
+                None => None,
+            };
+            BridgeOperation::Shape {
+                font_family,
+                font_size_milli_css_px,
+                bold,
+                italic,
+                selection,
+            }
+        }
         _ => return Err(BridgeError::UnsupportedOperation),
     };
     if lines.next().is_some() {
@@ -141,6 +191,17 @@ fn parse_prefixed_usize<'a>(line: Option<&'a str>, prefix: &str) -> Result<usize
     value.parse::<usize>().map_err(|_| BridgeError::MalformedEncoding)
 }
 
+fn parse_bool_line(line: Option<&str>, prefix: &str) -> Result<bool, BridgeError> {
+    let value = line
+        .and_then(|line| line.strip_prefix(prefix))
+        .ok_or(BridgeError::MalformedEncoding)?;
+    match value {
+        "0" => Ok(false),
+        "1" => Ok(true),
+        _ => Err(BridgeError::MalformedEncoding),
+    }
+}
+
 fn parse_range(value: &str) -> Result<(usize, usize), BridgeError> {
     let (left, right) = value.split_once(':').ok_or(BridgeError::MalformedEncoding)?;
     let start = left.parse::<usize>().map_err(|_| BridgeError::MalformedEncoding)?;
@@ -152,6 +213,10 @@ pub fn normalize_response(response: &BridgeResponse) -> String {
     let outcome = match &response.outcome {
         BridgeOutcome::Applied { changed } => format!("applied:{changed}"),
         BridgeOutcome::Rendered { glyph_count } => format!("rendered:{glyph_count}"),
+        BridgeOutcome::Shaped { .. } => match &response.shaping {
+            Some(report) => format!("shaped:{}", report.encode()),
+            None => "shaped:missing".to_string(),
+        },
         BridgeOutcome::Duplicate { already_applied } => format!("duplicate:{already_applied}"),
         BridgeOutcome::DuplicateComposition { composition_id } => format!("duplicate-composition:{composition_id}"),
         BridgeOutcome::Cancelled => "cancelled".to_string(),

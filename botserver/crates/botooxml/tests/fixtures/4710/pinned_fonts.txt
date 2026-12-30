@@ -1,0 +1,12 @@
+# R02 (#4710) pinned font source-hash manifest — metadata only.
+# botooxml does NOT load, decode or parse these font binaries. They are the
+# repository's existing redistributable PDF.js standard fonts, recorded by
+# path/sha256/bytes so a future approved real-font evaluation can pin inputs.
+# Loading OpenType tables in botooxml is blocked by the single-dependency
+# pure-Rust WASM contract (botooxml production dependencies must stay [flate2]).
+metrics_version=gb-pinned-metrics-1
+real_font_shaping=blocked-single-dependency-wasm-contract
+font_role=response-document-standard family=Liberation Sans path=botui/ui/suite/vendor/pdfjs/standard_fonts/LiberationSans-Regular.ttf sha256=f8ace1f892b2bd9dc1792ba7f097fa7588f84fed48321480e04de5390828221f bytes=139512 style=regular loaded_by_botooxml=false
+font_role=response-document-standard family=Liberation Sans path=botui/ui/suite/vendor/pdfjs/standard_fonts/LiberationSans-Bold.ttf sha256=361c61b82d575c5c35fd9157fda8b0194bcfcd0d88ea8521a4fb5dd53d33dddc bytes=137052 style=bold loaded_by_botooxml=false
+font_role=response-document-standard family=Liberation Sans path=botui/ui/suite/vendor/pdfjs/standard_fonts/LiberationSans-Italic.ttf sha256=832b4406dbef23628800d3aaad21048534ac84d7e3ad955be83b8172ed8ef512 bytes=162036 style=italic loaded_by_botooxml=false
+font_role=response-document-standard family=Liberation Sans path=botui/ui/suite/vendor/pdfjs/standard_fonts/LiberationSans-BoldItalic.ttf sha256=a224075ac17495ad0a3af3bc0a419ac0704a8b3fd1095456201fb9b095fc281d bytes=135124 style=bold-italic loaded_by_botooxml=false
