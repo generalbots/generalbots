@@ -192,6 +192,9 @@ function buildChatDom(dom) {
   win.window = win; win.globalThis = win;
   vm.createContext(win);
   vm.runInContext(entitySource, win, { filename: "entity-chat.js" });
+  // The partial creates #messageInput before the deferred chip script arrives.
+  var about = win.GBChatAskAbout;
+  delete win.GBChatAskAbout;
   var result = win.GBEntityChat.handoff(
     "vibe:change",
     "Project: Alpha (alpha) · Branch: main · File: index.html",
@@ -203,6 +206,8 @@ function buildChatDom(dom) {
   );
   check(result && result.ok === true, "handoff returns pending delivery handle");
   check(delivered.length === 0, "no delivery before reopened Chat session is ready");
+  win.GBChatAskAbout = about;
+  timers.splice(0).forEach(function (fn) { fn(); });
   check(win.GBChatAskAbout.payload === null, "acceptHandoff not called while Chat not ready");
   check(dispatched.length === 0, "no stale gb:entity-chat-handoff event before ready");
   win.GBChatAskAbout.ready = true;
