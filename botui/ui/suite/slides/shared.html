@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-i18n-document-title="slides-shared-title">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -15,11 +15,11 @@
          page, no shell, no editor, no toolbar. -->
     <header class="slides-shared-bar">
         <span class="slides-shared-title" id="sharedTitle" data-i18n="slides-shared-title">Shared presentation</span>
-        <span class="slides-shared-badge" id="sharedBadge" hidden data-i18n="docs-shared-readonly">Read-only</span>
+        <span class="slides-shared-badge" id="sharedBadge" hidden data-i18n="slides-readonly-title">Read-only</span>
     </header>
 
     <main class="slides-shared-main">
-        <p class="slides-shared-state" id="sharedState" role="status" aria-live="polite" data-i18n="docs-shared-loading">Loading shared document…</p>
+        <p class="slides-shared-state" id="sharedState" role="status" aria-live="polite" data-i18n="slides-shared-loading">Loading shared presentation…</p>
         <div class="slides-shared-deck" id="sharedDeck" hidden></div>
     </main>
 
@@ -27,8 +27,11 @@
         <span id="sharedNotice" data-i18n="slides-shared-notice">This presentation was shared as a read-only link.</span>
     </footer>
 
+    <script src="/suite/js/i18n.js?v=9"></script>
+    <script src="/suite/js/i18n-elements.js?v=1"></script>
     <script src="/suite/js/shared-link-guard.js"></script>
     <script src="/suite/js/artifact-classification.js"></script>
+    <script src="/suite/slides/slides-shared-render.js"></script>
     <script src="/suite/slides/slides-shared.js"></script>
 </body>
 </html>

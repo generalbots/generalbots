@@ -140,3 +140,5 @@ slides-insert-apply-current-title = Apply layout to current slide?
 slides-insert-reflow-empty = The layout placeholders will be added to the current slide.
 slides-bullets = Bullets
 slides-rtl = Right-to-left
+slides-insert-url-invalid = Enter a valid image URL (http:// or https://).
+slides-insert-video-url-invalid = Enter a valid video URL (http:// or https://).

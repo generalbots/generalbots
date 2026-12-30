@@ -4,6 +4,7 @@ pub mod analytics;
 pub mod collab;
 pub mod deckgen;
 pub mod export;
+pub mod fixture;
 pub mod import;
 pub mod media;
 pub mod presentations;
@@ -37,6 +38,7 @@ pub use collab::{
 };
 pub use deckgen::{handle_deck_history, handle_generate_deck, handle_refine_deck};
 pub use export::handle_export_presentation;
+pub use fixture::handle_slides_fixture;
 pub use analytics::{
     handle_delete_analytics, handle_get_analytics, handle_get_measurement,
     handle_set_measurement,

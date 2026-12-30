@@ -539,7 +539,7 @@ qa_decision = "decided"
 qa_fixture = "authored"
 qa_issue = 4163
 qa_fixture_issue = 4776
-routes = ["/api/slides", "/api/slides/ai", "/api/slides/cursor"]
+routes = ["/api/slides", "/api/slides/ai", "/api/slides/cursor", "/api/slides/fixture"]
 
 [app.social]
 qa_owner = "business"

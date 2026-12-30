@@ -17,6 +17,10 @@
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
   }
 
+  function defaultTitle() {
+    return t("slides-default-title", "Untitled Presentation");
+  }
+
   function queue(task) {
     pending++;
     status.textContent = t("slides-persistence-saving", "Saving…");
@@ -75,7 +79,7 @@
   function save() {
     var id = window.getSlidesPresentationId();
     renamed = false;
-    var name = title.value.trim() || "Untitled Presentation";
+    var name = title.value.trim() || defaultTitle();
     return queue(async function () {
       if (failed.has(id)) throw new Error("An edit failed. Reopen the deck and reapply it.");
       await store(id, name);

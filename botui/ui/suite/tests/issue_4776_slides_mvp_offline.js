@@ -63,6 +63,54 @@ function jsonResponse(status, body) {
   });
 }
 
+const H = require("./shared_ui_harness.js");
+
+function makeRichDocument() {
+  const doc = H.makeDocument();
+  doc.createElementNS = function (_ns, tag) { return doc.createElement(tag); };
+  return doc;
+}
+
+function findNodes(node, predicate, out) {
+  const list = out || [];
+  if (!node) return list;
+  if (predicate(node)) list.push(node);
+  (node.children || []).forEach(function (child) { findNodes(child, predicate, list); });
+  return list;
+}
+
+function localeCatalogs() {
+  const repo = path.join(__dirname, "..", "..", "..", "..");
+  const locales = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
+  const files = {
+    "ui-apps-runtime.ftl": [
+      "slides-default-title", "slides-opened", "slides-deck-not-found",
+      "slides-open-file", "slides-open-permission", "slides-open-too-large",
+      "slides-open-drive-missing", "slides-open-offline", "slides-open-invalid",
+      "slides-open-temporary", "slides-open-failed", "slides-open-unsupported",
+      "slides-open-cancelled", "slides-open-importing", "slides-opened-from-drive"
+    ],
+    "slides-outline.ftl": [
+      "slides-notes-modal-title", "slides-notes-label", "slides-notes-placeholder",
+      "slides-notes-save"
+    ],
+    "slides-insert.ftl": ["slides-insert-url-invalid", "slides-insert-video-url-invalid"],
+    "slides-share.ftl": [
+      "slides-shared-loading", "slides-shared-missing-token", "slides-shared-unavailable",
+      "slides-shared-open-failed", "slides-shared-notes", "slides-shared-image",
+      "slides-shared-table", "slides-shared-chart"
+    ]
+  };
+  const result = {};
+  locales.forEach(function (locale) {
+    result[locale] = {};
+    Object.keys(files).forEach(function (file) {
+      result[locale][file] = read(path.join(repo, "botlib", "locales", locale, file));
+    });
+  });
+  return { locales: locales, files: files, catalog: result };
+}
+
 async function main() {
   const bootSource = read(path.join(SUITE, "slides", "modules", "00b_boot_deck.js"));
   const initSource = read(path.join(SUITE, "slides", "modules", "99_init.js"));
@@ -146,6 +194,271 @@ async function main() {
   check(minimalResult && minimalResult.ok === false && minimalResult.reason === "unavailable" &&
     minimal.calls.blank === 1,
     "missing fetch falls back to a blank local deck");
+
+  // 7. Boot race: an explicit New/Open invalidates the in-flight list, so a
+  // late response cannot overwrite the deck the user just created.
+  {
+    let releaseList;
+    const race = makeSandbox(function () {
+      return new Promise(function (resolve) { releaseList = resolve; });
+    });
+    const pending = race.sandbox.gbSlidesBootDefaultDeck();
+    race.sandbox.gbSlidesInvalidateBoot();
+    releaseList({
+      ok: true, status: 200,
+      json: function () { return Promise.resolve([{ id: "late-deck-4776" }]); }
+    });
+    const raced = await pending;
+    check(raced && raced.reason === "superseded",
+      "superseded boot response reports superseded");
+    check(race.calls.opened.length === 0 && race.calls.blank === 0 && race.calls.status.length === 0,
+      "superseded boot response does not open or replace the new deck");
+    check(initSource.indexOf("invalidateSlidesBoot()") >= 0 &&
+      initSource.indexOf("gbSlidesInvalidateBoot") >= 0,
+      "explicit open/new paths invalidate the boot request");
+    check(initSource.indexOf("titleEl.value = slidesDefaultTitle()") >= 0 &&
+      initSource.indexOf("slidesT('slides-default-title'") >= 0,
+      "new blank deck and default title use the localized catalog key");
+    check(read(path.join(SUITE, "slides", "modules", "01_persistence.js"))
+      .indexOf('t("slides-default-title"') >= 0 &&
+      read(path.join(SUITE, "slides", "modules", "01b_save_close.js"))
+      .indexOf('t("slides-default-title"') >= 0,
+      "save/close paths use the localized default title");
+    check(html.indexOf('data-i18n-value="slides-default-title"') >= 0,
+      "shell title input carries the localized default value key");
+  }
+
+  // 8. Media URL validation rejects broken links in both UI and backend.
+  {
+    const mediaDoc = H.makeDocument();
+    const mediaSandbox = H.makeSandbox(mediaDoc);
+    const context = mediaSandbox.context;
+    context.siT = function (key, fallback) { return fallback || key; };
+    context.siLabel = function (item) { return (item && item.kind) || "item"; };
+    ["11_insert_dialog.js", "12_insert_actions.js", "11b_insert_fields.js"].forEach(function (name) {
+      H.load(path.join("slides", "modules", name), mediaSandbox);
+    });
+    const hub = context.SlidesInsertHub;
+    check(hub.validMediaUrl("https://example.com/a.png", "image") === true,
+      "valid HTTPS image URL is accepted");
+    check(hub.validMediaUrl("/api/files/123", "image") === true,
+      "root-relative media path is accepted");
+    check(hub.validMediaUrl("not-a-url", "image") === false &&
+      hub.validMediaUrl("javascript:alert(1)", "video") === false &&
+      hub.validMediaUrl("//evil.example/a.png", "image") === false,
+      "invalid and script media URLs are refused");
+    let urlValue = "not-a-url";
+    hub.options = {
+      querySelector: function (selector) {
+        if (selector.indexOf('"url"') >= 0) return { value: urlValue };
+        return null;
+      }
+    };
+    hub.mediaSourceChoice = "url";
+    hub.insertBtn = { disabled: false };
+    hub.applyBtn = null;
+    hub._invalidStatus = false;
+    let shownStatus = "";
+    hub.setStatus = function (message) { shownStatus = message; };
+    const imageItem = { id: "media-image", kind: "image", mediaSource: "url" };
+    const invalid = hub.validation(imageItem);
+    check(invalid && invalid[0] === "slides-insert-url-invalid",
+      "invalid image URL reports the localized invalid-URL key");
+    const ready = hub.syncInsertState(imageItem);
+    check(ready === false && hub.insertBtn.disabled === true &&
+      shownStatus.indexOf("valid image URL") >= 0,
+      "Insert stays disabled and explains the invalid URL");
+    const videoInvalid = hub.validation({ id: "media-video", kind: "video", mediaSource: "url" });
+    check(videoInvalid && videoInvalid[0] === "slides-insert-video-url-invalid",
+      "invalid video URL reports the localized invalid-URL key");
+    urlValue = "https://example.com/a.png";
+    check(hub.isSelectionReady(imageItem) === true,
+      "valid image URL makes Insert ready");
+    const previewSource = read(path.join(SUITE, "slides", "modules", "11_insert_dialog.js"));
+    check(previewSource.indexOf("this.validMediaUrl(src, \"image\")") >= 0 &&
+      previewSource.indexOf("this.validMediaUrl(videoSrc, \"video\")") >= 0,
+      "insert preview refuses invalid image and video URLs");
+    const mediaRust = read(path.join(__dirname, "..", "..", "..", "..", "botserver",
+      "crates", "botslides", "src", "handlers", "media.rs"));
+    check(mediaRust.indexOf("\"invalid_media_url\"") >= 0 &&
+      mediaRust.indexOf("StatusCode::UNPROCESSABLE_ENTITY") >= 0 &&
+      mediaRust.indexOf("valid_media_url(candidate, \"image\")") >= 0,
+      "backend rejects invalid media URLs with 422 invalid_media_url");
+  }
+
+  // 9. Shared reader renders rich read-only content safely and revokes to a
+  // localized unavailable state.
+  {
+    const sharedDoc = makeRichDocument();
+    const host = sharedDoc.createElement("div");
+    host.id = "sharedDeck";
+    const state = sharedDoc.createElement("p");
+    state.id = "sharedState";
+    const badge = sharedDoc.createElement("span");
+    badge.id = "sharedBadge";
+    const title = sharedDoc.createElement("span");
+    title.id = "sharedTitle";
+    [host, state, badge, title].forEach(function (node) { sharedDoc.body.appendChild(node); });
+    sharedDoc.readyState = "loading";
+    const shared = H.makeSandbox(sharedDoc);
+    shared.context.GBSharedLink = null;
+    shared.context.fetch = function () { return Promise.resolve({ ok: true }); };
+    H.load(path.join("slides", "slides-shared-render.js"), shared);
+    H.load(path.join("slides", "slides-shared.js"), shared);
+    const reader = shared.context.GBSlidesSharedReader;
+    const renderer = shared.context.GBSlidesSharedRender;
+    check(reader && renderer && typeof reader.render === "function" &&
+      typeof renderer.renderDeck === "function",
+      "shared reader exposes rich renderer and reader APIs");
+    check(renderer.safeSrc("javascript:alert(1)", "image") === "" &&
+      renderer.safeSrc("//evil.example/x.png", "image") === "" &&
+      renderer.safeSrc("https://example.com/x.png", "image") === "https://example.com/x.png",
+      "shared media sources are restricted to safe schemes");
+    reader.render({
+      name: "Board deck",
+      slide_size: { width: 960, height: 540 },
+      slides: [{
+        id: "slide-1",
+        elements: [
+          { id: "t1", element_type: "text", x: 20, y: 20, width: 300, height: 60,
+            content: { text: "<b>literal text</b>", html: "<b>literal text</b>" }, style: { font_size: 20 } },
+          { id: "tb1", element_type: "table", x: 20, y: 100, width: 400, height: 180,
+            content: { table_data: { rows: 2, cols: 2, cells: [
+              [{ content: "Header A" }, { content: "Header B" }],
+              [{ content: "Value 1" }, { content: "Value 2" }]
+            ] } }, style: {} },
+          { id: "ch1", element_type: "chart", x: 450, y: 100, width: 300, height: 180,
+            content: { chart_data: { chart_type: "column", labels: ["Q1", "Q2"],
+              datasets: [{ label: "Sales", data: [4, 7], color: "#336699" }] } }, style: {} },
+          { id: "im1", element_type: "image", x: 20, y: 300, width: 200, height: 120,
+            content: { src: "https://example.com/img.png", alt: "Chart image" }, style: {} },
+          { id: "bad1", element_type: "image", x: 240, y: 300, width: 200, height: 120,
+            content: { src: "javascript:alert(1)", alt: "Blocked image" }, style: {} }
+        ],
+        media: [{
+          id: "v1", media_type: "video", src: "https://example.com/clip.mp4",
+          poster: "https://example.com/poster.png", x: 460, y: 300, width: 240, height: 135
+        }]
+      }]
+    });
+    const tables = findNodes(host, function (node) { return node.tagName === "TABLE"; });
+    const charts = findNodes(host, function (node) { return node.tagName === "SVG"; });
+    const images = findNodes(host, function (node) { return node.tagName === "IMG"; });
+    const videos = findNodes(host, function (node) { return node.tagName === "VIDEO"; });
+    const textNodes = findNodes(host, function (node) {
+      return node._text === "<b>literal text</b>";
+    });
+    check(tables.length === 1 &&
+      findNodes(tables[0], function (n) { return n._text === "Value 2"; }).length === 1,
+      "shared reader renders table cells as DOM text");
+    check(charts.length === 1 &&
+      findNodes(charts[0], function (n) { return n.tagName === "RECT"; }).length >= 2,
+      "shared reader renders a chart from cached chart data");
+    check(images.length === 1 && images[0].src === "https://example.com/img.png" &&
+      images[0].alt === "Chart image",
+      "shared reader renders safe images and omits blocked ones");
+    check(videos.length === 1 && videos[0].src === "https://example.com/clip.mp4" &&
+      videos[0].poster === "https://example.com/poster.png",
+      "shared reader renders safe video media with poster");
+    check(textNodes.length === 1,
+      "shared reader writes text nodes instead of injecting deck HTML");
+    check(host.hidden === false && state.hidden === true,
+      "shared reader shows the rendered deck and hides the loading state");
+    reader.showGone();
+    check(host.hidden === true &&
+      state.getAttribute("data-i18n") === "slides-shared-unavailable" &&
+      state.textContent.indexOf("no longer available") >= 0,
+      "revoked shared link clears the deck and shows the localized unavailable state");
+    const sharedHtml = read(path.join(SUITE, "slides", "shared.html"));
+    check(sharedHtml.indexOf("/suite/js/i18n.js") >= 0 &&
+      sharedHtml.indexOf("/suite/js/i18n-elements.js") >= 0 &&
+      sharedHtml.indexOf('data-i18n-document-title="slides-shared-title"') >= 0 &&
+      sharedHtml.indexOf("/suite/slides/slides-shared-render.js") >= 0 &&
+      sharedHtml.indexOf("/suite/slides/slides-shared-render.js") <
+        sharedHtml.indexOf("/suite/slides/slides-shared.js"),
+      "shared page loads localization and rich renderer before the reader");
+    const sharedCss = read(path.join(SUITE, "slides", "slides-shared.css"));
+    check(sharedCss.indexOf(".slides-shared-table") >= 0 &&
+      sharedCss.indexOf(".slides-shared-image") >= 0 &&
+      sharedCss.indexOf(".slides-shared-chart") >= 0,
+      "shared stylesheet styles rich table, chart and media content");
+  }
+
+  // 10. Release-safe fixture route and localized notes form source contracts.
+  {
+    const repo = path.join(__dirname, "..", "..", "..", "..");
+    const fixtureHandler = read(path.join(repo, "botserver", "crates", "botslides",
+      "src", "handlers", "fixture.rs"));
+    const fixtureRoutes = read(path.join(repo, "botserver", "crates", "botslides",
+      "src", "routes.rs"));
+    const fixtureCore = read(path.join(repo, "botserver", "crates", "botslides",
+      "src", "mvp_fixture.rs"));
+    check(fixtureRoutes.indexOf('.route("/api/slides/fixture", post(handle_slides_fixture::<D>))') >= 0,
+      "slides router registers POST /api/slides/fixture");
+    check(fixtureHandler.indexOf("ensure_slides_fixture") >= 0 &&
+      fixtureHandler.indexOf("SlidesUser") >= 0 &&
+      fixtureHandler.indexOf("#[cfg(") < 0 && fixtureHandler.indexOf("std::env") < 0,
+      "fixture handler is release-safe, authenticated and not feature-gated");
+    check(fixtureCore.indexOf("FIXTURE_VERSION") >= 0 &&
+      fixtureCore.indexOf("pub async fn ensure_slides_fixture") >= 0,
+      "fixture core exposes versioned idempotent seed");
+    const forms = read(path.join(repo, "botserver", "crates", "botslides", "src",
+      "ui_fragments", "toolbar", "slide_forms.rs"));
+    const modals = read(path.join(repo, "botserver", "crates", "botslides", "src",
+      "ui_fragments", "modals.rs"));
+    check(forms.indexOf("Notas do apresentador") < 0 &&
+      forms.indexOf("Save Notes") >= 0 &&
+      forms.indexOf('data-i18n="slides-notes-label"') >= 0 &&
+      forms.indexOf('data-i18n-placeholder="slides-notes-placeholder"') >= 0 &&
+      forms.indexOf('data-i18n="slides-notes-save"') >= 0,
+      "speaker-notes form uses localized keys with English text");
+    check(modals.indexOf("slides-notes-modal-title") >= 0 &&
+      modals.indexOf("Notas do Apresentador") < 0,
+      "speaker-notes modal title is localized");
+    const sectionsDoc = H.makeDocument();
+    const sectionsSandbox = H.makeSandbox(sectionsDoc);
+    H.load(path.join("slides", "modules", "22a_sections_fallback.js"), sectionsSandbox);
+    const planned = sectionsSandbox.context.GBSlidesSectionsFallback.plan({
+      order: ["A", "B", "C", "D"],
+      sections: [
+        { id: "board", name: "Board", slide_ids: ["A", "C", "D"] },
+        { id: "appendix", name: "Appendix", slide_ids: ["B"] }
+      ],
+      edit: { op: "validate" }
+    });
+    check(planned.order.join("|") === "A|B|C|D" &&
+      planned.membership.C.section_id === "board" &&
+      planned.membership.B.section_id === "appendix",
+      "browser section fallback accepts non-contiguous membership without reordering slides");
+    const orderRust = read(path.join(repo, "botserver", "crates", "botslides",
+      "src", "pptx", "order.rs"));
+    const sectionsCore = read(path.join(repo, "botserver", "crates", "botslides-core",
+      "src", "sections.rs"));
+    check(orderRust.indexOf("slides are not contiguous") < 0 &&
+      orderRust.indexOf("seen_slides.len() != order.len()") >= 0,
+      "PPTX section parser accepts non-contiguous sections and still requires full coverage");
+    check(sectionsCore.indexOf("section-order-mismatch") >= 0 &&
+      sectionsCore.indexOf("previous_position") >= 0,
+      "shared section planner accepts non-contiguous membership in presentation order");
+  }
+
+  // 11. All new UI copy exists exactly once in every locale catalog.
+  {
+    const catalogs = localeCatalogs();
+    check(catalogs.locales.length === 10, "ten locale catalogs covered");
+    catalogs.locales.forEach(function (locale) {
+      Object.keys(catalogs.files).forEach(function (file) {
+        const lines = catalogs.catalog[locale][file].split(/\r?\n/);
+        catalogs.files[file].forEach(function (key) {
+          const matches = lines.filter(function (line) {
+            return line.indexOf(key + " = ") === 0;
+          });
+          check(matches.length === 1,
+            locale + "/" + file + " defines " + key + " exactly once");
+        });
+      });
+    });
+  }
 
   if (failures.length) {
     console.error("\n" + failures.length + " failed, " + passed + " passed");

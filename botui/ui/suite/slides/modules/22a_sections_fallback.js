@@ -3,33 +3,44 @@
 (function (window) {
   function validatePlanner(order, sections) {
     var orderSeen = {};
-    order.forEach(function (slide) {
+    var positions = {};
+    order.forEach(function (slide, index) {
       if (!String(slide || "").trim()) throw new Error("invalid-slide-id");
       if (orderSeen[slide]) throw new Error("duplicate-slide-id");
       orderSeen[slide] = true;
+      positions[slide] = index;
     });
     var sectionIds = {};
     var seenSlides = {};
-    var derived = [];
+    var previousStart = null;
     sections.forEach(function (section) {
       if (!String(section.id || "").trim()) throw new Error("invalid-section-id");
       if (sectionIds[section.id]) throw new Error("duplicate-section-id");
       sectionIds[section.id] = true;
       if (!String(section.name || "").trim()) throw new Error("empty-section-name");
       if (!Array.isArray(section.slide_ids) || !section.slide_ids.length) throw new Error("empty-section");
+      var previousPosition = null;
       section.slide_ids.forEach(function (slide) {
         if (!String(slide || "").trim()) throw new Error("invalid-slide-id");
         if (!orderSeen[slide]) throw new Error("unknown-slide-id");
         if (seenSlides[slide]) throw new Error("duplicate-slide-id");
         seenSlides[slide] = true;
-        derived.push(slide);
+        var position = positions[slide];
+        if (previousPosition !== null && position <= previousPosition) {
+          throw new Error("section-order-mismatch");
+        }
+        previousPosition = position;
       });
+      var start = positions[section.slide_ids[0]];
+      if (previousStart !== null && start <= previousStart) {
+        throw new Error("section-order-mismatch");
+      }
+      previousStart = start;
     });
-    if (derived.join("\u001f") !== order.join("\u001f")) {
-      if (order.some(function (slide) { return !seenSlides[slide]; })) throw new Error("incomplete-sections");
-      throw new Error("section-order-mismatch");
+    if (order.some(function (slide) { return !seenSlides[slide]; })) {
+      throw new Error("incomplete-sections");
     }
-    return derived;
+    return order.slice();
   }
 
   function findSlide(sections, slideId) {
@@ -184,9 +195,16 @@
     } else {
       throw new Error("unsupported-operation");
     }
-    var nextOrder = [];
-    sections.forEach(function (section) { nextOrder = nextOrder.concat(section.slide_ids); });
-    validatePlanner(nextOrder, sections);
+    var nextOrder;
+    if (op === "validate" || op === "validate_sections" ||
+        op === "rename_section" || op === "rename") {
+      nextOrder = order.slice();
+      validatePlanner(nextOrder, sections);
+    } else {
+      nextOrder = [];
+      sections.forEach(function (section) { nextOrder = nextOrder.concat(section.slide_ids); });
+      validatePlanner(nextOrder, sections);
+    }
     var membership = {};
     sections.forEach(function (section) {
       section.slide_ids.forEach(function (slide, index) {

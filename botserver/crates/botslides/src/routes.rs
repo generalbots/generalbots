@@ -12,6 +12,7 @@ use crate::handlers::{
     handle_get_analytics, handle_get_measurement, handle_get_presentation_by_id,
     handle_get_presenter_notes, handle_get_presenter_summary,
     handle_import_presentation,
+    handle_slides_fixture,
     handle_list_cursors, handle_list_media, handle_list_presentations, handle_list_selections,
     handle_load_presentation, handle_new_presentation, handle_refine_deck,
     handle_remove_transition, handle_rename_presentation, handle_reorder_slides,
@@ -70,6 +71,9 @@ pub fn configure_slides_routes<D: DriveOps + Send + Sync + 'static>() -> Router<
         )
         .route("/api/slides/list", get(handle_list_presentations::<D>))
         .route("/api/slides/search", get(handle_search_presentations::<D>))
+        // #4776 — release-safe deterministic sample deck (idempotent per
+        // caller branch/owner; no sampledata feature or dev env flag).
+        .route("/api/slides/fixture", post(handle_slides_fixture::<D>))
         .route("/api/slides/load", get(handle_load_presentation::<D>))
         .route(
             "/api/slides/save",

@@ -10,6 +10,8 @@
  * the same honest local deck.
  */
 (function (window) {
+  var bootSeq = 0;
+
   function bootText(key, fallback) {
     if (typeof window.gbT === "function") {
       var translated = window.gbT(key, fallback);
@@ -49,7 +51,12 @@
     return "";
   }
 
+  window.gbSlidesInvalidateBoot = function () {
+    bootSeq += 1;
+  };
+
   window.gbSlidesBootDefaultDeck = function () {
+    var seq = ++bootSeq;
     if (typeof window.fetch !== "function" || typeof window.loadDeckById !== "function") {
       openBlank();
       return Promise.resolve({ ok: false, reason: "unavailable" });
@@ -67,12 +74,16 @@
         return response.json();
       })
       .then(function (items) {
+        // #4776 — an explicit New/Open while the boot list was in flight wins:
+        // never let the late list overwrite the deck the user just created.
+        if (seq !== bootSeq) return { ok: false, reason: "superseded" };
         var id = latestDeckId(items);
         if (id) return window.loadDeckById(id);
         openBlank();
         return { ok: true, id: "", blank: true };
       })
       .catch(function (error) {
+        if (seq !== bootSeq) return { ok: false, reason: "superseded" };
         var status = error && error.status ? error.status : 0;
         var message = (status === 401 || status === 403)
           ? bootText("slides-files-permission", "Sign in to see your presentations.")

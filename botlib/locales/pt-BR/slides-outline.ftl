@@ -198,3 +198,7 @@ slides-present-notes-none = Não há notas para este slide.
 slides-present-notes-empty-panel = Não há notas para este slide. Continue sem elas.
 slides-present-staged-notes = O slide {n} está pronto para discussão no Chat com as notas. Revise o rascunho antes de enviar.
 
+slides-notes-modal-title = Notas do apresentador
+slides-notes-label = Notas do apresentador (não visíveis ao público)
+slides-notes-placeholder = Escreva notas do apresentador…
+slides-notes-save = Salvar notas

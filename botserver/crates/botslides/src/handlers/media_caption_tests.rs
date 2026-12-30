@@ -105,6 +105,7 @@ fn setup() -> (Drive, Presentation, Arc<SlidesState<Drive>>) {
         conn: Arc::new(conn),
         bucket_name: "gbo".into(),
         get_default_bot: Arc::new(|_| (uuid::Uuid::nil(), "fixture".into())),
+        revoke_links: None,
     });
     (drive, deck, state)
 }
@@ -229,6 +230,34 @@ async fn caption_handler_other_principal_cannot_replace_the_owners_track() {
     .await;
     assert!(result.is_err());
     assert_eq!(drive.objects.lock().unwrap()[&key(&deck)], original);
+    assert_eq!(drive.plain_writes.load(Ordering::SeqCst), 0);
+    assert_eq!(drive.conditional_writes.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn add_media_refuses_invalid_image_url_without_writing() {
+    let (drive, deck, state) = setup();
+    let before = drive.objects.lock().unwrap()[&key(&deck)].clone();
+    let payload = serde_json::json!({
+        "presentation_id": deck.id,
+        "slide_index": 0,
+        "media": {
+            "id": "broken-image",
+            "media_type": "image",
+            "src": "not-a-url",
+            "x": 0, "y": 0, "width": 320, "height": 180
+        }
+    });
+    let error = handle_add_media(
+        State(state),
+        SlidesUser::new("caption-owner", "Fixture"),
+        Json(payload),
+    )
+    .await
+    .expect_err("invalid image URL must be rejected");
+    assert_eq!(error.0, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(error.1.0["code"], "invalid_media_url");
+    assert_eq!(drive.objects.lock().unwrap()[&key(&deck)], before);
     assert_eq!(drive.plain_writes.load(Ordering::SeqCst), 0);
     assert_eq!(drive.conditional_writes.load(Ordering::SeqCst), 0);
 }

@@ -140,3 +140,5 @@ slides-insert-apply-current-title = Aplicar layout ao slide atual?
 slides-insert-reflow-empty = Os espaços reservados do layout serão adicionados ao slide atual.
 slides-bullets = Marcadores
 slides-rtl = Da direita para a esquerda
+slides-insert-url-invalid = Informe uma URL de imagem válida (http:// ou https://).
+slides-insert-video-url-invalid = Informe uma URL de vídeo válida (http:// ou https://).

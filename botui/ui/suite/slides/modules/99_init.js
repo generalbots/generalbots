@@ -33,12 +33,23 @@ function deckDisplayName(presentation, fallbackFile) {
   var name = presentation && typeof presentation.name === 'string'
     ? presentation.name.trim()
     : '';
+  var defaultTitle = slidesT('slides-default-title', 'Untitled Presentation');
   var placeholder = !name || name === 'Untitled Presentation' ||
-    name === 'Imported Presentation';
+    name === 'Imported Presentation' || name === defaultTitle;
   if (!placeholder) return name;
   var fromFile = deckFileStem(fallbackFile);
   if (fromFile) return fromFile;
-  return name;
+  return defaultTitle;
+}
+
+function slidesDefaultTitle() {
+  return slidesT('slides-default-title', 'Untitled Presentation');
+}
+
+function invalidateSlidesBoot() {
+  if (typeof window.gbSlidesInvalidateBoot === 'function') {
+    try { window.gbSlidesInvalidateBoot(); } catch (_) { /* boot module optional */ }
+  }
 }
 
 function slidesT(key, fallback, params) {
@@ -375,7 +386,8 @@ function syncOpenedDeckView(view, requestGeneration) {
   var headingName = heading && heading.textContent ? heading.textContent.trim() : '';
   var currentTitle = titleEl && typeof titleEl.value === 'string' ? titleEl.value.trim() : '';
   var firstView = slidesOpenState.viewDeckId !== adopted;
-  if (headingName && (firstView || !currentTitle || currentTitle === 'Untitled Presentation')) {
+  if (headingName && (firstView || !currentTitle ||
+      currentTitle === 'Untitled Presentation' || currentTitle === slidesDefaultTitle())) {
     bindDeckTitle(adopted, headingName, scope);
   }
   slidesOpenState.viewDeckId = adopted;
@@ -475,7 +487,9 @@ function deckReadFailure(response) {
     return {};
   }).then(function (body) {
     var message = (body && (body.message || body.error)) ||
-      (response.status === 404 ? 'Deck not found' : 'HTTP ' + response.status);
+      (response.status === 404
+        ? slidesT('slides-deck-not-found', 'Presentation not found')
+        : 'HTTP ' + response.status);
     var error = new Error(message);
     error.status = response.status;
     error.code = body && body.code;
@@ -503,6 +517,7 @@ function abortPendingOpenRequest() {
 
 function loadDeckById(id) {
   if (!id || id === 'current' || id === 'new') return Promise.resolve({ ok: false, reason: 'invalid_id' });
+  invalidateSlidesBoot();
   abortPendingOpenRequest();
   var generation = beginDeckOpen();
   var opened = typeof waitForDeckOpen === 'function'
@@ -540,10 +555,14 @@ function loadDeckById(id) {
     .catch(function (err) {
       if (!deckOpenIsCurrent(generation)) return;
       var retryable = !!(err && err.retryable);
+      var status = err && err.status ? err.status : 0;
+      var message = err && err.message ? String(err.message) : '';
+      var missing = status === 404 || /presentation not found|deck not found/i.test(message);
       var msg = retryable
-        ? (window.gbT ? window.gbT('slides-deck-read-retry', 'Could not read the presentation. Your current deck was not changed — try again.')
-          : 'Could not read the presentation. Your current deck was not changed — try again.')
-        : (err && err.message ? err.message : 'Deck not found');
+        ? slidesT('slides-deck-read-retry', 'Could not read the presentation. Your current deck was not changed — try again.')
+        : missing
+          ? slidesT('slides-deck-not-found', 'Presentation not found')
+          : (message || slidesT('slides-deck-not-found', 'Deck not found'));
       if (typeof resolveDeckOpenWaiters === 'function') {
         resolveDeckOpenWaiters(generation, id, {
           ok: false,
@@ -556,7 +575,7 @@ function loadDeckById(id) {
       // with nothing rendered may show the error fragment.
       if (renderedDeckView(scope)) return;
       var titleEl = scope.querySelector('#presTitle');
-      if (titleEl) titleEl.value = 'Deck not found';
+      if (titleEl) titleEl.value = slidesT('slides-deck-not-found', 'Presentation not found');
       if (window.htmx) {
         requestDeckView(id, generation);
         requestDeckThumbnails(id, generation);
@@ -566,6 +585,7 @@ function loadDeckById(id) {
 }
 
 function loadNewBlankDeck() {
+  invalidateSlidesBoot();
   var id = (window.crypto && typeof window.crypto.randomUUID === "function")
     ? window.crypto.randomUUID()
     : "deck-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
@@ -598,6 +618,8 @@ function loadNewBlankDeck() {
     notice: ''
   });
   pointDeckAt(id);
+  var titleEl = slidesScope().querySelector('#presTitle');
+  if (titleEl) titleEl.value = slidesDefaultTitle();
   window.__SLIDES_PRESENTATION__ = null;
   window.__SLIDES_CURRENT_DECK__ = null;
   if (window.SlidesAnimationPersistence) window.SlidesAnimationPersistence.resetDeck();
@@ -919,6 +941,7 @@ function loadDrivePresentationIntoApp(linkParams) {
     return Promise.resolve(false);
   }
   if (!file) return Promise.resolve(false);
+  invalidateSlidesBoot();
   var fileName = String(file).split('/').pop() || 'import.pptx';
   var openKey = 'drive:' + String(bucket || '') + ':' + String(file);
   if (slidesOpenState.inFlightKey === openKey && slidesOpenState.inFlight) {
@@ -1059,6 +1082,7 @@ function openDevicePresentation(file) {
     openedDeckStatus(message, scope);
     return Promise.resolve(false);
   }
+  invalidateSlidesBoot();
   var openKey = 'device:' + fileName + ':' + String(file.size || '') + ':' + String(file.lastModified || '');
   if (slidesOpenState.inFlightKey === openKey && slidesOpenState.inFlight) {
     return slidesOpenState.inFlight;
@@ -1154,8 +1178,10 @@ window.gbSlidesCaptureDeckPayload = function (id, titleText) {
       window.SlideCanvas.activeCanvas()) ||
     (scope && scope.querySelector ? scope.querySelector('#slide-canvas') : null);
   var titleEl = scope && scope.querySelector ? scope.querySelector('#presTitle') : null;
-  var name = String(titleText || (titleEl && titleEl.value) || '').trim() || 'Untitled Presentation';
-  if (name === 'Untitled Presentation' && deckDisplayName(null, metaFileName())) name = deckDisplayName(null, metaFileName());
+  var name = String(titleText || (titleEl && titleEl.value) || '').trim() || slidesDefaultTitle();
+  if ((name === 'Untitled Presentation' || name === slidesDefaultTitle()) && deckDisplayName(null, metaFileName())) {
+    name = deckDisplayName(null, metaFileName());
+  }
   function elementsIn(root) {
     var out = [];
     if (!root || typeof root.querySelectorAll !== 'function') return out;

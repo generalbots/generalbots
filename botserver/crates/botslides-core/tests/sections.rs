@@ -91,6 +91,29 @@ fn rename_delete_insert_and_validate_return_inverse_edits() -> Result<(), String
 }
 
 #[test]
+fn non_contiguous_sections_keep_slide_order_and_membership() -> Result<(), String> {
+    let planned = plan_section_membership(json!({
+        "order": ["A", "B", "C", "D"],
+        "sections": [
+            {"id": "board", "name": "Board", "slide_ids": ["A", "C", "D"]},
+            {"id": "appendix", "name": "Appendix", "slide_ids": ["B"]}
+        ],
+        "edit": {"op": "validate"}
+    }))?;
+    assert_eq!(planned["order"], json!(["A", "B", "C", "D"]));
+    assert_eq!(planned["membership"]["C"]["section_id"], json!("board"));
+    assert_eq!(planned["membership"]["B"]["section_id"], json!("appendix"));
+    assert_eq!(
+        planned["sections"],
+        json!([
+            {"id": "board", "name": "Board", "slide_ids": ["A", "C", "D"]},
+            {"id": "appendix", "name": "Appendix", "slide_ids": ["B"]}
+        ])
+    );
+    Ok(())
+}
+
+#[test]
 fn refuses_unknown_and_duplicate_ids_without_partial_change() {
     let unknown_edit = plan_section_membership(json!({
         "sections": [

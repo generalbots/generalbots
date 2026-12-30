@@ -140,3 +140,5 @@ slides-insert-apply-current-title = Applicare il layout alla diapositiva corrent
 slides-insert-reflow-empty = I segnaposto del layout verranno aggiunti alla diapositiva corrente.
 slides-bullets = Punti elenco
 slides-rtl = Da destra a sinistra
+slides-insert-url-invalid = Inserisci un URL immagine valido (http:// o https://).
+slides-insert-video-url-invalid = Inserisci un URL video valido (http:// o https://).

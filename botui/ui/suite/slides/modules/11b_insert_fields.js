@@ -56,6 +56,20 @@ SlidesInsertHub.validation = function (item) {
   if (item.kind === "table" && !this.tableDimensions()) {
     return ["slides-insert-table-invalid", "Enter 1–20 rows and 1–10 columns."];
   }
+  if (item.kind === "image" || item.kind === "video") {
+    var source = this.activeSource ? this.activeSource(item) : "";
+    if (source === "url") {
+      var url = this.optionValue("url").trim();
+      if (url && !this.validMediaUrl(url, item.kind)) {
+        return item.kind === "video"
+          ? ["slides-insert-video-url-invalid", "Enter a valid video URL (http:// or https://)."]
+          : ["slides-insert-url-invalid", "Enter a valid image URL (http:// or https://)."];
+      }
+      if (url && item.kind === "video" && !this.supportedVideo(url)) {
+        return ["slides-insert-video-unsupported", "This link is not a supported video. Use MP4, WebM or MOV."];
+      }
+    }
+  }
   return null;
 };
 

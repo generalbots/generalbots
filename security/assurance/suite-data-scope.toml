@@ -355,5 +355,5 @@ browser_evidence = "pending"
 tracking_issue = 4776
 evidence_type = "test_source"
 evidence_ref = "botserver/crates/botslides/src/mvp_fixture_tests.rs"
-assertions = "The deterministic four-slide localized sample deck seeds once per branch and owner, reruns leave stored bytes unchanged, a foreign owner cannot read it, and its title/bullets/image/table plus speaker notes round-trip through native PPTX export and import."
+assertions = "The release-safe authenticated POST /api/slides/fixture seeds the deterministic four-slide localized sample deck once per branch and owner, reruns leave stored bytes unchanged, a foreign owner cannot read it, its title/bullets/image/table plus speaker notes round-trip through native PPTX export and import, and the real PPTX-BOARD-01 fixture preserves presentation order with non-contiguous sections; offline UI tests cover boot-race cancellation, localized title/notes/media copy, media URL refusal and the rich safe shared reader."
 browser_evidence = "pending"

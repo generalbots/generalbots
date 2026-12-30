@@ -140,3 +140,5 @@ slides-insert-apply-current-title = Применить макет к текущ�
 slides-insert-reflow-empty = Заполнители макета будут добавлены на текущий слайд.
 slides-bullets = Маркированный список
 slides-rtl = Справа налево
+slides-insert-url-invalid = Введите допустимый URL изображения (http:// или https://).
+slides-insert-video-url-invalid = Введите допустимый URL видео (http:// или https://).
