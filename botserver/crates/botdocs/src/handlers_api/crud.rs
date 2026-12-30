@@ -96,9 +96,6 @@ pub async fn handle_docs_save(
     let title = effective_title(stored.as_ref(), &req.title);
     let content = save_content(&doc_id, &req, stored.as_ref())?;
 
-    // #1138: archive the previous version before overwriting it.
-    super::history::capture_snapshot(&state, &doc_id, &title, &content).await;
-
     // #3718 — validate the classification before the body is written so a bad
     // classifier cannot leave a saved body with a rejected metadata update.
     if let Some(value) = req.classification.as_ref() {
@@ -132,6 +129,10 @@ pub async fn handle_docs_save(
         },
     )
     .await?;
+    // #1138/#4684 — record only what actually persisted, with its revision.
+    // A refused save must not corrupt the undo/redo stack; a no-op save keeps
+    // the same content and version, so capture() leaves the stacks untouched.
+    super::history::record_saved_document(&state, &namespace, &doc_id, &title, &content, &response).await;
     if let Some(value) = req.classification.as_ref() {
         crate::storage::set_document_classification(&state, &namespace, &doc_id, value)
             .await
@@ -173,7 +174,7 @@ pub async fn handle_docs_get_by_id(
         Ok(Some(doc)) => {
             // Seed undo history with the loaded version so a later in-editor
             // transformation (e.g. translate) is undoable in one step.
-            super::history::capture_snapshot(&state, &doc.id, &doc.title, &doc.content).await;
+            super::history::record_loaded_document(&state, &user_id, &doc).await;
             Ok(Json(doc))
         }
         Ok(None) => {
@@ -183,8 +184,7 @@ pub async fn handle_docs_get_by_id(
                 super::export::export_acl::shared_owner_namespace(&state, &user, &doc_id).await
             {
                 if let Ok(Some(doc)) = load_document_from_drive(&state, &owner_id, &doc_id).await {
-                    super::history::capture_snapshot(&state, &doc.id, &doc.title, &doc.content)
-                        .await;
+                    super::history::record_loaded_document(&state, &owner_id, &doc).await;
                     return Ok(Json(doc));
                 }
             }
@@ -243,6 +243,7 @@ pub async fn handle_create_document(
         doc.content.len() as u64,
         None,
     );
+    super::history::record_loaded_document(&state, &user_id, &doc).await;
 
     Ok(Json(doc))
 }
@@ -263,7 +264,7 @@ pub async fn handle_get_document(
 
     match load_document_from_drive(&state, &user_id, &doc_id).await {
         Ok(Some(doc)) => {
-            super::history::capture_snapshot(&state, &doc.id, &doc.title, &doc.content).await;
+            super::history::record_loaded_document(&state, &user_id, &doc).await;
             Ok(Json(doc))
         }
         Ok(None) => {
@@ -275,8 +276,7 @@ pub async fn handle_get_document(
                 super::export::export_acl::shared_owner_namespace(&state, &user, &doc_id).await
             {
                 if let Ok(Some(doc)) = load_document_from_drive(&state, &owner_id, &doc_id).await {
-                    super::history::capture_snapshot(&state, &doc.id, &doc.title, &doc.content)
-                        .await;
+                    super::history::record_loaded_document(&state, &owner_id, &doc).await;
                     return Ok(Json(doc));
                 }
             }
@@ -317,11 +317,6 @@ pub async fn handle_save_document(
     let title = effective_title(stored.as_ref(), &req.title);
     let content = save_content(&doc_id, &req, stored.as_ref())?;
 
-    // Autosave is the path the in-editor translate/format flows use; without
-    // this snapshot the previous version never reached the undo stack and
-    // `POST /api/docs/history` answered 204 (#2256).
-    super::history::capture_snapshot(&state, &doc_id, &title, &content).await;
-
     // #3267 — same contract as the explicit save: Docs copy plus, when the
     // document was opened from Drive, the opened object written in place.
     let response = save_with_write_back(
@@ -339,6 +334,10 @@ pub async fn handle_save_document(
         },
     )
     .await?;
+    // Autosave is the path the in-editor translate/format flows use; the
+    // snapshot carries the saved revision so undo/redo stays anchored to the
+    // durable sidecar (#2256/#4684).
+    super::history::record_saved_document(&state, &namespace, &doc_id, &title, &content, &response).await;
     state.project_to_kb(&namespace, &doc_id, &title, &content);
     crate::scale_outbox::publish_document_saved(
         state.pool.as_ref(),
