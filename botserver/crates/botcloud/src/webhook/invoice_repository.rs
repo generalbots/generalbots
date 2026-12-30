@@ -164,6 +164,9 @@ pub(super) fn find_invoice_by_external_id(
             let invoice = billing_invoices::table
                 .filter(billing_invoices::id.eq(row.id))
                 .filter(billing_invoices::branch_id.eq(branch_id))
+                // Serialize settlement and refund arithmetic on the current balance.
+                .filter(billing_invoices::notes.eq(notes))
+                .for_update()
                 .first::<BillingInvoice>(conn)
                 .optional()?;
             if invoice.is_some() {
