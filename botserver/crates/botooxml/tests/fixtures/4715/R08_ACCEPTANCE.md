@@ -1,8 +1,10 @@
 # R08 acceptance map — native/browser preview comparison
 
-Status: source and inert fixtures are present; executable Rust/browser/native
-runs are **not verified in this offline closure**. Run the CI/suggested
-commands on an authorized runner before claiming PASS.
+Status: source and inert fixtures are present. Local offline LibreOffice
+positive/damaged checks were recorded on 2026-12-30 in
+`LOCAL_OFFLINE_VERIFICATION.md`; executable Rust/browser/native-Office runs are
+still **not verified in this offline closure**. Run the CI/suggested commands on
+an authorized runner before claiming native or browser PASS.
 
 ## Criteria → concrete evidence
 
@@ -45,6 +47,11 @@ commands on an authorized runner before claiming PASS.
 
 ## Unverified / not run here
 
-- No `cargo`, `rustc`, browser, LibreOffice, or native Office renderer was executed in this closure.
-- Real native-vs-browser raster capture and pixel baselines remain unverified; no capture was fabricated.
+- Local LibreOffice 26.8.3.1 positive and intentionally damaged runs for Docs,
+  Sheet and Slides are recorded in `LOCAL_OFFLINE_VERIFICATION.md`; they match
+  the approved inert baselines and report explicit changed regions.
+- No `cargo`, `rustc`, browser, or native Microsoft Office renderer was executed
+  in this closure; Rust test results rely on the CI run linked from issue #4715.
+- Real native-vs-browser raster capture and pixel baselines remain unverified;
+  no capture was fabricated. Project still has no approved render baseline.
 - The pinned LibreOffice PNGs under `botsampledocs/cases/renders/` are prior offline oracle baselines, not native/browser evidence, and are not decoded by R08.

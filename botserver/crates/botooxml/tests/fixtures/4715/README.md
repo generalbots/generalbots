@@ -17,6 +17,10 @@ captures from a native renderer or browser.
   raster evidence is explicitly unverified.
 - `R08_ACCEPTANCE.md` maps each acceptance criterion to concrete code, tests,
   fixtures and CI jobs without claiming unrun evidence.
+- `LOCAL_OFFLINE_VERIFICATION.md` records the offline LibreOffice 26.8.3.1
+  positive/damaged changed-region checks, digest mutation detection and served
+  WASM identity check, while keeping native/browser raster baselines explicitly
+  unverified.
 
 Real native-vs-browser raster evidence still requires an approved external
 reference image and an authorized renderer run; until then that image evidence
