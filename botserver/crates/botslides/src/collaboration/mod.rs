@@ -1,5 +1,6 @@
 pub mod ws;
 pub mod ws_auth;
+mod send_queue;
 mod ws_frames;
 mod ws_guard;
 
