@@ -292,6 +292,7 @@ node botui/ui/suite/tests/issue_4656_contact_calendar_events_scope_offline.js
 node botui/ui/suite/tests/issue_3680_mail_narrow_offline.js
 node botui/ui/suite/tests/issue_4294_goals_chat_goal_offline.js
 node botui/ui/suite/tests/issue_4299_goals_initiatives_ui_offline.js
+node botui/ui/suite/tests/issue_4296_baseline_offline.js
 node botui/ui/suite/goals/tests/issue_4297_growth_plan_review_retry_offline.js
 node botui/ui/suite/drive/tests/issue_4663_archive_preview.test.js
 node botui/ui/suite/drive/tests/issue_4663_compress_api.test.js
