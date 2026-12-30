@@ -6,6 +6,7 @@
 //! the same numbers the catalog advertises.
 
 use super::*;
+mod pinned_limits;
 
 use crate::{default_product_config, LimitValue, PlanLimits, ProductConfig};
 use diesel::prelude::*;
@@ -309,6 +310,9 @@ pub fn resolve_organization_scope_with_pool(
     let org_id = resolved_org.ok_or(BillingError::SubscriptionNotFound)?;
     let overrides = load_quota_overrides(&mut conn, resolved_branch)?;
     apply_quota_overrides(&mut limits, &overrides);
+    if let Some(policy) = partner_resolved {
+        pinned_limits::restrict(&mut limits, &policy.to_quota_limits());
+    }
 
     Ok(ResolvedQuotaScope {
         org_id,
