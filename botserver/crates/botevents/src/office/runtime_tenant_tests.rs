@@ -141,9 +141,13 @@ fn two_tenants_cannot_list_or_replay_each_others_dead_letters() {
 }
 
 #[test]
-fn first_scoped_queue_read_seeds_the_replay_walkthrough() {
+fn only_explicit_sample_workspaces_receive_the_replay_walkthrough() {
     let runtime = OfficeEventsRuntime::new();
     let scope = tenant_scope("fresh-tenant");
+    assert!(runtime.dead_letters_scoped(&scope).is_empty());
+    assert!(runtime.stream().since_scoped(0, &scope).0.is_empty());
+    assert!(matches!(runtime.replay_scoped(&scope, "missing"), Err(ReplayError::NotFound)));
+    assert!(runtime.prepare_tenant(&scope));
 
     let letters = runtime.dead_letters_scoped(&scope);
     assert_eq!(letters.len(), 1, "the first read exposes one demo dead letter");

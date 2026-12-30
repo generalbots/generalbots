@@ -1,8 +1,8 @@
 //! Deterministic sample fixture for the Events app MVP (#4742).
 //!
-//! A fresh tenant would otherwise open the admin console with an empty event
+//! A fresh sample tenant would otherwise open the admin console with an empty event
 //! timeline and dead-letter list. The runtime seeds one fixture copy per
-//! verified org/branch scope, using fixed IDs and a reserved `.test` webhook
+//! verified sample org/branch scope, using fixed IDs and a reserved `.test` webhook
 //! host so the inspect -> replay -> publish walkthrough is reproducible without
 //! external services or real data.
 

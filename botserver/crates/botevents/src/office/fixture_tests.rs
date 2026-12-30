@@ -58,6 +58,8 @@ fn fresh_tenant_list_and_stream_seed_the_fixture_once() {
     let runtime = OfficeEventsRuntime::new();
     let tenant_a = tenant("a");
 
+    assert!(runtime.prepare_tenant(&tenant_a));
+    assert!(runtime.prepare_tenant(&tenant_a));
     let first = runtime.dead_letters_scoped(&tenant_a);
     assert_eq!(first.len(), 1, "fresh tenant sees the deterministic dead letter");
     assert_eq!(first[0].event_id, SAMPLE_EVENT_ID);
@@ -81,6 +83,8 @@ fn fixture_is_tenant_scoped_and_replay_is_independent() {
     let runtime = OfficeEventsRuntime::new();
     let tenant_a = tenant("a");
     let tenant_b = tenant("b");
+    assert!(runtime.prepare_tenant(&tenant_a));
+    assert!(runtime.prepare_tenant(&tenant_b));
 
     let key = sample_idempotency_key();
     let replay_a = runtime.replay_scoped(&tenant_a, &key);
@@ -118,6 +122,7 @@ fn publishing_a_test_event_reacts_without_duplicating_the_fixture() {
 
     let runtime = OfficeEventsRuntime::new();
     let scope = tenant("publish");
+    assert!(runtime.prepare_tenant(&scope));
     assert_eq!(runtime.dead_letters_scoped(&scope).len(), 1);
     let event = DomainEvent::new(
         "evt-publish-test",
