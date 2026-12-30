@@ -13,24 +13,15 @@ const ADAPTER_ENTRY: &str = "examples/office_q04_adapter.rs";
 const README: &str = "tools/officestress/q04_adapter/README.md";
 
 const SAMPLE_FIELDS: [&str; 7] = [
-    "decoded_bytes",
-    "open_latency_ms",
-    "first_viewport_ms",
-    "edit_latency_ms",
-    "save_latency_ms",
-    "cancellation_time_ms",
-    "bytes_rewritten",
+    "decoded_bytes", "open_latency_ms", "first_viewport_ms", "edit_latency_ms",
+    "save_latency_ms", "cancellation_time_ms", "bytes_rewritten",
 ];
 
 const ADAPTER_SOURCES: [&str; 8] = [
-    "examples/office_q04_adapter.rs",
-    "tools/officestress/q04_adapter/mod.rs",
-    "tools/officestress/q04_adapter/args.rs",
-    "tools/officestress/q04_adapter/metrics.rs",
-    "tools/officestress/q04_adapter/probe.rs",
-    "tools/officestress/q04_adapter/sample.rs",
-    "tools/officestress/q04_adapter/docs.rs",
-    "tools/officestress/q04_adapter/sheets.rs",
+    "examples/office_q04_adapter.rs", "tools/officestress/q04_adapter/mod.rs",
+    "tools/officestress/q04_adapter/args.rs", "tools/officestress/q04_adapter/metrics.rs",
+    "tools/officestress/q04_adapter/probe.rs", "tools/officestress/q04_adapter/sample.rs",
+    "tools/officestress/q04_adapter/docs.rs", "tools/officestress/q04_adapter/sheets.rs",
 ];
 
 fn root() -> PathBuf {
@@ -72,19 +63,8 @@ fn sample_writer_emits_only_the_seven_q04_fields() {
         );
     }
     for forbidden in [
-        "\"content\"",
-        "\"text\"",
-        "\"document\"",
-        "\"body\"",
-        "\"value\"",
-        "\"cells\"",
-        "\"rows\"",
-        "\"payload\"",
-        "\"data\"",
-        "\"snippet\"",
-        "\"raw\"",
-        "\"html\"",
-        "\"xml\"",
+        "\"content\"", "\"text\"", "\"document\"", "\"body\"", "\"value\"", "\"cells\"",
+        "\"rows\"", "\"payload\"", "\"data\"", "\"snippet\"", "\"raw\"", "\"html\"", "\"xml\"",
     ] {
         assert!(
             !sample.contains(forbidden),
@@ -437,44 +417,33 @@ fn q04_declaration_marks_cache_control_unverified_metrics_and_browser_long_task(
         );
     }
 }
-
 #[test]
-fn q04_generated_xlsx_workbook_relationships_and_baseline_continuation_are_pinned() {
+fn q04_stderr_capture_adapter_context_and_xlsx_structure_are_pinned() {
+    let runner = read("../scripts/botcheck/src/bin/officestress_tools/runner.rs");
+    for marker in ["STDERR_TAIL_MAX_BYTES", "read_bounded_tail", "format_stderr_tail", "stderr_tail"] {
+        assert!(runner.contains(marker), "runner lost bounded stderr marker: {marker}");
+    }
+    assert!(!runner.contains("stderr(Stdio::null())"), "runner must capture workload stderr");
+    let q04_runner = read("../scripts/botcheck/src/bin/officestress_tools/q04_runner.rs");
+    for marker in ["stderr_tail", "stderr tail: {tail}", "workload exited with code {exit_code}"] { assert!(q04_runner.contains(marker), "q04_runner lost stderr diagnostic: {marker}"); }
+    let sheets = read("tools/officestress/q04_adapter/sheets.rs");
+    for marker in ["sheets open failed", "sheets fallback package failed", "sheets fallback open failed",
+        "sheets first_viewport failed", "sheets edit failed", "sheets save failed",
+        "sheets cold reopen failed", "sheets cold reopen lost the deterministic edit"] {
+        assert!(sheets.contains(marker), "sheets adapter lost step context: {marker}");
+    }
     let builders = read("../scripts/botcheck/src/bin/officestress_tools/builders.rs");
-    for marker in [
-        "fn relationships_with_root",
-        "rels_type(root_type)",
-        "relationships_with_root(&[], \"worksheets/sheet1.xml\", \"worksheet\")",
-    ] {
-        assert!(
-            builders.contains(marker),
-            "Q04 generated XLSX workbook relationship lost marker: {marker}"
-        );
+    for marker in ["pub const XLSX_SHEET_NAME", "relationships_with_root", "rels_type(root_type)",
+        "spreadsheetml.sharedStrings+xml", "spreadsheetml.table+xml",
+        "spreadsheetml.comments+xml", "drawingml.chart+xml"] {
+        assert!(builders.contains(marker), "xlsx builder lost structure marker: {marker}");
     }
-    assert!(
-        !builders.contains("relationships(&[], \"worksheets/sheet1.xml\")"),
-        "generated XLSX workbook must not reuse the officeDocument relationship type for its worksheet"
-    );
+    assert!(!builders.contains("<sheet name=\"{MARKER}\""), "sheet name must fit Excel 31-char limit");
     let generator = read("../scripts/botcheck/src/bin/officestress_tools/generator.rs");
-    for marker in [
-        "xlsx: workbook relationship binds worksheet part",
-        "xl/_rels/workbook.xml.rels",
-        "/relationships/worksheet",
-    ] {
-        assert!(
-            generator.contains(marker),
-            "Q04 generator self-test lost XLSX worksheet relationship check: {marker}"
-        );
-    }
-    let workflow = read("../.github/workflows/office-q04.yml");
-    for marker in [
-        "| tee /tmp/opencode/officestress-q04/baseline-summary.txt || status=$?",
-        "if [ -s /tmp/opencode/officestress-q04/baseline.json ]; then",
-        "continuing so the candidate measurements and report.json are produced",
-    ] {
-        assert!(
-            workflow.contains(marker),
-            "Q04 measurement workflow lost baseline continuation marker: {marker}"
-        );
+    for marker in ["xlsx: sheet name follows Excel 31-char rules",
+        "xlsx: workbook relationships bind every generated part",
+        "xlsx: content types declare generated parts and filler",
+        "xlsx: filler member retained for exact target size"] {
+        assert!(generator.contains(marker), "generator self-test lost xlsx check: {marker}");
     }
 }

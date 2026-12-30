@@ -421,7 +421,17 @@ pub(super) fn run_measurements(config: &Value, args: &Args) -> Result<Value, Str
                 };
                 let exit_code = observed.get("exit_code").and_then(Value::as_i64).unwrap_or(-1);
                 if exit_code != 0 {
-                    let message = format!("{label}: workload exited with code {exit_code}");
+                    let stderr_tail = observed
+                        .get("stderr_tail")
+                        .and_then(Value::as_str)
+                        .map(str::trim)
+                        .filter(|text| !text.is_empty());
+                    let message = match stderr_tail {
+                        Some(tail) => format!(
+                            "{label}: workload exited with code {exit_code}; stderr tail: {tail}"
+                        ),
+                        None => format!("{label}: workload exited with code {exit_code}"),
+                    };
                     errors.push(message.clone());
                     return Ok(unverified_report(message, hardware.clone(), errors));
                 }
