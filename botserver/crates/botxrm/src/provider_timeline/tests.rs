@@ -168,3 +168,67 @@ fn xrm_routes_and_ui_use_the_owned_provider_timeline_contract() {
     assert!(!ui.contains("innerHTML"));
     assert!(!panel.contains("innerHTML"));
 }
+
+#[test]
+#[ignore = "requires XRM_TEST_DATABASE_URL and PostgreSQL temporary tables"]
+fn provider_timeline_isolates_events_customers_and_reviews() -> Result<(), Box<dyn std::error::Error>> {
+    use diesel::connection::SimpleConnection;
+    use diesel::prelude::*;
+    use diesel::sql_types::Uuid as SqlUuid;
+
+    let url = std::env::var("XRM_TEST_DATABASE_URL")?;
+    let conn = &mut PgConnection::establish(&url)?;
+    conn.batch_execute(
+        "CREATE TEMP TABLE provider_commercial_events
+             (LIKE public.provider_commercial_events INCLUDING DEFAULTS);
+         CREATE TEMP TABLE provider_commercial_links
+             (LIKE public.provider_commercial_links INCLUDING DEFAULTS);
+         CREATE TEMP TABLE provider_review_items
+             (LIKE public.provider_review_items INCLUDING DEFAULTS);",
+    )?;
+    let seller = Uuid::new_v4();
+    let branch = Uuid::new_v4();
+    let buyer = Uuid::new_v4();
+    for (org, location, customer) in [
+        (seller, branch, buyer),
+        (seller, Uuid::new_v4(), Uuid::new_v4()),
+        (Uuid::new_v4(), branch, Uuid::new_v4()),
+    ] {
+        for statement in [
+            "INSERT INTO pg_temp.provider_commercial_events
+             (provider_org_id, provider_branch_id, customer_org_id, customer_relationship_id,
+              source_event_id, source, event_kind, occurred_at)
+             VALUES ($1,$2,$3,gen_random_uuid(),gen_random_uuid()::text,'billing','paid',NOW())",
+            "INSERT INTO pg_temp.provider_commercial_links
+             (provider_org_id,provider_branch_id,customer_org_id,relationship_key,link_kind,entity_id)
+             VALUES ($1,$2,$3,'same','account',gen_random_uuid())",
+            "INSERT INTO pg_temp.provider_review_items
+             (provider_org_id,provider_branch_id,customer_org_id,kind,summary)
+             VALUES ($1,$2,$3,'test','same')",
+        ] {
+            diesel::sql_query(statement)
+                .bind::<SqlUuid, _>(org)
+                .bind::<SqlUuid, _>(location)
+                .bind::<SqlUuid, _>(customer)
+                .execute(conn)?;
+        }
+    }
+    let grant = Grant {
+        provider_org_id: seller,
+        provider_name: "Seller".to_string(),
+        provider_slug: "seller".to_string(),
+        role: "sales".to_string(),
+        scopes: scopes_for("sales", &json!([])),
+        operating_branch_id: Some(branch),
+        default_currency: Some("USD".to_string()),
+        timezone: Some("UTC".to_string()),
+    };
+    let result = super::query::build_response(conn, &[grant], Some(seller), None, None)
+        .map_err(|_| "timeline query failed")?;
+    for key in ["customers", "timeline", "review_items"] {
+        let rows = result[key].as_array().ok_or("expected rows")?;
+        assert_eq!(rows.len(), 1, "{key}");
+        assert_eq!(rows[0]["customer_org_id"], json!(buyer), "{key}");
+    }
+    Ok(())
+}

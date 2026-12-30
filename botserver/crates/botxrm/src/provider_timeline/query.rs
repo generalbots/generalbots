@@ -99,6 +99,7 @@ struct AccountProviderRow {
 fn load_events(
     conn: &mut PgConnection,
     provider_org_id: Uuid,
+    operating_branch_id: Option<Uuid>,
     customer_org_id: Option<Uuid>,
     limit: i64,
 ) -> Result<Vec<TimelineEventView>, ProviderTimelineError> {
@@ -110,10 +111,13 @@ fn load_events(
                 u.email AS owner_email, e.occurred_at, e.status, e.last_error, e.processed_at \
            FROM provider_commercial_events e \
            LEFT JOIN users u ON u.id = e.responsible_owner_id \
-          WHERE e.provider_org_id = $1 AND ($2::uuid IS NULL OR e.customer_org_id = $2) \
-          ORDER BY e.occurred_at DESC, e.id DESC LIMIT $3",
+          WHERE e.provider_org_id = $1 \
+            AND e.provider_branch_id IS NOT DISTINCT FROM $2 \
+            AND ($3::uuid IS NULL OR e.customer_org_id = $3) \
+          ORDER BY e.occurred_at DESC, e.id DESC LIMIT $4",
     )
     .bind::<DieselUuid, _>(provider_org_id)
+    .bind::<Nullable<DieselUuid>, _>(operating_branch_id)
     .bind::<Nullable<DieselUuid>, _>(customer_org_id)
     .bind::<diesel::sql_types::Int8, _>(limit)
     .load::<TimelineRow>(conn)
@@ -151,6 +155,7 @@ fn load_events(
 fn load_customers(
     conn: &mut PgConnection,
     provider_org_id: Uuid,
+    operating_branch_id: Option<Uuid>,
 ) -> Result<Vec<Value>, ProviderTimelineError> {
     let rows = diesel::sql_query(
         "SELECT l.customer_org_id, l.entity_id AS xrm_account_id, \
@@ -160,10 +165,13 @@ fn load_customers(
            LEFT JOIN organizations o ON o.org_id = l.customer_org_id \
            LEFT JOIN xrm_accounts a ON a.id = l.entity_id \
            LEFT JOIN users u ON u.id = a.owner_id \
-          WHERE l.provider_org_id = $1 AND l.link_kind = 'account' \
+          WHERE l.provider_org_id = $1 \
+            AND l.provider_branch_id IS NOT DISTINCT FROM $2 \
+            AND l.link_kind = 'account' \
           ORDER BY name ASC, l.created_at DESC LIMIT 200",
     )
     .bind::<DieselUuid, _>(provider_org_id)
+    .bind::<Nullable<DieselUuid>, _>(operating_branch_id)
     .load::<CustomerRow>(conn)
     .map_err(|error| {
         log::warn!("XRM provider timeline customers lookup failed: {error}");
@@ -190,16 +198,19 @@ fn load_customers(
 fn load_review_items(
     conn: &mut PgConnection,
     provider_org_id: Uuid,
+    operating_branch_id: Option<Uuid>,
     customer_org_id: Option<Uuid>,
 ) -> Result<Vec<Value>, ProviderTimelineError> {
     let rows = diesel::sql_query(
         "SELECT id, kind, summary, customer_org_id, created_at \
            FROM provider_review_items \
           WHERE provider_org_id = $1 AND status = 'open' \
-            AND ($2::uuid IS NULL OR customer_org_id = $2) \
+            AND provider_branch_id IS NOT DISTINCT FROM $2 \
+            AND ($3::uuid IS NULL OR customer_org_id = $3) \
           ORDER BY created_at DESC LIMIT 100",
     )
     .bind::<DieselUuid, _>(provider_org_id)
+    .bind::<Nullable<DieselUuid>, _>(operating_branch_id)
     .bind::<Nullable<DieselUuid>, _>(customer_org_id)
     .load::<ReviewRow>(conn)
     .map_err(|error| {
@@ -319,6 +330,7 @@ pub fn build_response(
     let events = dedupe_by_source(load_events(
         conn,
         selected.provider_org_id,
+        selected.operating_branch_id,
         customer_org_id,
         max,
     )?);
@@ -328,11 +340,16 @@ pub fn build_response(
         .map(|event| event_json(event, selected, permissions))
         .collect();
     let customers = if selected.allows(Scope::CustomersSearch) {
-        load_customers(conn, selected.provider_org_id)?
+        load_customers(conn, selected.provider_org_id, selected.operating_branch_id)?
     } else {
         Vec::new()
     };
-    let review_items = load_review_items(conn, selected.provider_org_id, customer_org_id)?;
+    let review_items = load_review_items(
+        conn,
+        selected.provider_org_id,
+        selected.operating_branch_id,
+        customer_org_id,
+    )?;
     let health = sync_health_json(&events);
     let incomplete_sync = !review_items.is_empty()
         || health["pending"].as_i64().unwrap_or(0) > 0
