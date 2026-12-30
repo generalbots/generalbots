@@ -23,7 +23,9 @@ Each app is driven in-process through its public library surface:
 After the timed save, each adapter reopens the saved bytes from a fresh library
 reader (`convert_docx_to_html` + semantic parse, `import_spreadsheet_bytes`,
 `load_pptx`) and fails nonzero if the deterministic edit or decoded model is
-missing. The reopen validation runs outside `save_latency_ms` and does not add an eighth field to the seven numeric metric fields (the only extra sample key is the boolean `fallback_used` provenance flag).
+missing. For Sheets, a saved package that exceeds the 25 MiB full-import cap is
+cold-verified with the product large-file first-viewport reader instead (F1 edit
+marker at `0,5`). The reopen validation runs outside `save_latency_ms` and does not add an eighth field to the seven numeric metric fields (the only extra sample key is the boolean `fallback_used` provenance flag).
 Timings are wall-clock milliseconds from `Instant`, rounded to 0.000001 ms.
 The first-viewport and edit-latency phases warm up once and then time batches of
 repeated deterministic operations spanning at least 5 ms, reporting the average
@@ -183,8 +185,12 @@ comparison evidence, the A02 comparison stays `UNVERIFIED`.
   matching-hardware baseline is supplied and `comparison == ENFORCED`.
 * **Fresh-reader reopen.** Each adapter now reopens its saved/exported bytes
   with a fresh library reader and exits nonzero when the deterministic edit or
-  decoded model is missing. The reopen check is outside `save_latency_ms` and
-  does not add a separate reopen-latency metric to the seven-field sample
-  contract.
+  decoded model is missing. Saved Sheets packages within the 25 MiB import cap
+  use full `import_spreadsheet_bytes` reopen verification; when a source-
+  preserving save grows past that cap, Sheets cold-verifies through the product
+  large-file path `read_first_window` over the first viewport and requires the
+  deterministic edit marker at F1 (cell key `0,5`). The reopen check is outside
+  `save_latency_ms` and does not add a separate reopen-latency metric to the
+  seven-field sample contract.
 * **Blocked app.** `project` remains out of scope in `blocked_scope` pending
   the A04/Q03 standalone MSPDI baseline fixture.

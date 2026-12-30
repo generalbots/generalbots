@@ -146,9 +146,22 @@ fn synthetic_package(size: usize) -> Result<Vec<u8>, String> {
     convert_to_xlsx(&sheet)
 }
 
+/// Default product import cap for `SheetsImport` (25 MiB). Saved packages at
+/// or below this size keep full import reopen verification; packages that grow
+/// past it during source-preserving save use the product large-file window read.
+const MAX_FULL_IMPORT_BYTES: usize = 25 * 1024 * 1024;
+
 fn verify_saved_reopen(saved: &[u8]) -> Result<(), String> {
-    let reopened = import_spreadsheet_bytes(saved, "q04-reopen.xlsx", "q04-runner")
-        .map_err(|error| format!("sheets cold reopen failed: {error}"))?;
+    if saved.len() > MAX_FULL_IMPORT_BYTES {
+        return verify_saved_reopen_first_window(saved);
+    }
+    let reopened = match import_spreadsheet_bytes(saved, "q04-reopen.xlsx", "q04-runner") {
+        Ok(reopened) => reopened,
+        Err(error) if error.contains("too large for this operation") => {
+            return verify_saved_reopen_first_window(saved);
+        }
+        Err(error) => return Err(format!("sheets cold reopen failed: {error}")),
+    };
     if decoded_cells_bytes(&reopened) == 0 {
         return Err("sheets cold reopen failed: decoded no workbook model bytes".to_string());
     }
@@ -162,6 +175,31 @@ fn verify_saved_reopen(saved: &[u8]) -> Result<(), String> {
     });
     if !has_edit {
         return Err("sheets cold reopen lost the deterministic edit".to_string());
+    }
+    Ok(())
+}
+
+/// Cold-verify oversized saved packages through the product large-file path.
+/// The deterministic edit lives in row 0 at F1 (0-based key `0,5`), inside the
+/// first viewport, so a bounded first-window read must still observe it.
+fn verify_saved_reopen_first_window(saved: &[u8]) -> Result<(), String> {
+    let window = read_first_window(saved, 0, XlsxWindowRange::first_viewport())
+        .map_err(|error| format!("sheets cold reopen failed: first_window: {error}"))?;
+    if window.rows_examined == 0 && window.cells_examined == 0 {
+        return Err(
+            "sheets cold reopen failed: first_window examined no rows".to_string(),
+        );
+    }
+    let has_edit = window
+        .cells
+        .get("0,5")
+        .and_then(|cell| cell.value.as_deref())
+        .map(|text| text.contains(EDIT_MARKER))
+        .unwrap_or(false);
+    if !has_edit {
+        return Err(
+            "sheets cold reopen failed: first_window lost the deterministic edit".to_string(),
+        );
     }
     Ok(())
 }

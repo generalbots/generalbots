@@ -119,8 +119,8 @@ fn adapter_drives_existing_docs_sheets_and_slides_library_workflows() {
         "produce_xlsx(&sheet)",
         "convert_to_xlsx",
         "verify_saved_reopen(&saved)",
-        "import_spreadsheet_bytes(saved",
-        "cold reopen lost the deterministic edit",
+        "import_spreadsheet_bytes(saved", "verify_saved_reopen_first_window", "read_first_window(saved",
+        "25 * 1024 * 1024", "first_window lost the deterministic edit", "cold reopen lost the deterministic edit",
         "measure_cancellation",
     ] {
         assert!(
@@ -291,8 +291,8 @@ fn adapter_reopen_proof_is_shared_and_documented() {
     for marker in [
         "fresh library",
         "fails nonzero",
-        "reopen validation",
-        "does not add an eighth field",
+        "reopen validation", "does not add an eighth field", "25 MiB", "first-viewport", "F1",
+        "read_first_window",
     ] {
         assert!(
             readme.contains(marker),
