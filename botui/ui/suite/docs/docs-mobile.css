@@ -137,6 +137,11 @@
         scrollbar-width: none;
     }
     #docs-app .docs-toolbar-row::-webkit-scrollbar { display: none; }
+    /* #4282 — the row owns the single overflow chevron on phones. Hide a
+       nested center chevron defensively (e.g. if a window opened wide and was
+       then resized): it sticks over #docsRedoBtn at 390px. Desktop and the
+       716px narrow desktop pane (wide viewport) keep the existing center root. */
+    #docs-app .docs-toolbar .toolbar-center > .toolbar-overflow-btn { display: none; }
     .docs-toolbar .btn-icon,
     .docs-toolbar .gb-cp-trigger { min-width: 44px; min-height: 44px; height: 44px; }
     #docs-app .docs-toolbar .toolbar-left { flex: 1 1 150px; min-width: 0; }

@@ -46,9 +46,25 @@
     return state === "failed" || state === "timed-out";
   }
 
+  function compactPhone() {
+    try {
+      return !!(window.matchMedia && window.matchMedia("(max-width: 760px)").matches);
+    } catch (error) {
+      return false;
+    }
+  }
+
   function options() {
+    // #4282 — a nested .toolbar-center chevron sticks to the right edge of the
+    // 96px center strip on a 390px phone and covers #docsRedoBtn. On phones the
+    // row owns the single overflow chevron and still lists every hidden center
+    // and right-hand command. Desktop and the 716px narrow desktop pane keep
+    // the original center root.
+    var roots = compactPhone()
+      ? ".docs-toolbar-row"
+      : ".docs-toolbar-row, .docs-toolbar .toolbar-center";
     return {
-      roots: ".docs-toolbar-row, .docs-toolbar .toolbar-center",
+      roots: roots,
       commandSelector: "button, select, input, .docs-color, [role='button']",
       moreKey: "docs-overflow-more",
       moreFallback: "More commands",
