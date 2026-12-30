@@ -244,19 +244,12 @@
             setText("vibeRunOutcome", "\u26A0 " + vibeT("vibe-run-count-stale", "Status stale — retrying"));
         } else if (state.run.error) {
             var outcomeError = "❌ " + state.run.error;
-            if (state.run.last_useful_check &&
-                String(state.run.error).indexOf(state.run.last_useful_check) === -1) {
-                outcomeError += " · " + vibeT("vibe-run-last-check", "Last check") + ": " +
-                    state.run.last_useful_check;
-            }
+            var check = vibeAdditionalCheck(state.run.error, state.run.last_useful_check);
+            if (check) outcomeError += " · " + vibeT("vibe-run-last-check", "Last check") + ": " + check;
             setText("vibeRunOutcome", outcomeError);
         } else if (state.run.state === "failed") {
             var stageReason = failedStageReason();
             setText("vibeRunOutcome", "❌ " + (stageReason || stageStatusLabel("failed")));
-            if (state.run.last_useful_check) {
-                setText("vibeRunLastResult", "🔎 " + vibeT("vibe-run-last-check", "Last check") + ": " +
-                    state.run.last_useful_check);
-            }
         } else if (state.run.state === "completed") {
             setText("vibeRunOutcome", "✅ " + stageStatusLabel("completed"));
         }
@@ -312,6 +305,14 @@
             else if (resultOk && resultSummary) resultText += " — " + String(resultSummary).substring(0, 100);
             if (last && last.metadata && Number(last.metadata.retries) > 0) {
                 resultText += " · " + vibeT("vibe-run-retried-calls", "retried") + " " + last.metadata.retries;
+            }
+        }
+        if (runState === "failed" && !staleReason) {
+            var lastCheck = vibeAdditionalCheck(state.run.error, state.run.last_useful_check);
+            if (!state.run.error && lastCheck) {
+                resultText = "🔎 " + vibeT("vibe-run-last-check", "Last check") + ": " + lastCheck;
+            } else if (state.run.last_useful_check || String(state.run.error).includes("Last useful check:")) {
+                resultText = "";
             }
         }
         setText("vibeRunLastResult", resultText);

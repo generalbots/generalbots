@@ -40,6 +40,10 @@ Check the project and instruction on the permission card. If you switch projects
 
 If Chat cannot confirm your decision within 15 seconds, it closes the card and ignores late replies. The server may have recorded the decision. Check Run Logger before retrying.
 
+## Checking a failed run
+
+Read the failure reason in Run Dock. If verification recorded a last check, that check takes precedence over an earlier tool result. When only a tool name is available, it identifies the last operation. It does not confirm that the app started or that tests passed.
+
 ## Reading an active run
 
 Run Logger counts executed commands separately from skipped requests and model tokens. When the server reports token usage, the card, toolbar and selected history row show it beside the command count. A stale label means a status check failed. The next successful poll refreshes the count. If a run fails after writing a file, review the failure reason and last check before retrying.

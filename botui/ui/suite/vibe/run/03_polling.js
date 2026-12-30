@@ -528,10 +528,10 @@
                     }
                 } else if (data.state === "failed" || data.state === "cancelled") {
                     var failureReason = data.error ? String(data.error) : "";
-                    if (data.last_useful_check &&
-                        failureReason.indexOf(String(data.last_useful_check)) === -1) {
+                    var check = vibeAdditionalCheck(failureReason, data.last_useful_check);
+                    if (check) {
                         failureReason += (failureReason ? " · " : "") +
-                            vibeT("vibe-run-last-check", "Last check") + ": " + data.last_useful_check;
+                            vibeT("vibe-run-last-check", "Last check") + ": " + check;
                     }
                     if (failureReason) {
                         uiMsg("⛔ " + vibeT("vibe-run-failed-chat", "Run failed: { $reason }",

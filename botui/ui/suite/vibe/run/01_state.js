@@ -422,3 +422,15 @@
     function isStaleMilestone(runId, label) {
         try { return sessionStorage.getItem("vibe-milestone-" + runId) === label; } catch (ignore) { return false; }
     }
+
+    // Verification reports already identify the concrete last check. The
+    // telemetry fallback can be an earlier tool result, including raw JSON.
+    function vibeAdditionalCheck(reason, fallback) {
+        var error = String(reason || "");
+        var check = String(fallback || "").trim();
+        if (!check || error.includes("Last useful check:") || error.includes(check)) return "";
+        var verification = check.match(/^(entry|tests|readiness|model_review): (passed|failed|skipped|unavailable|unknown|timeout)\b/i);
+        if (verification) return verification[0];
+        var tool = check.match(/^([a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)?):/);
+        return tool ? tool[1].slice(0, 80) : "";
+    }
