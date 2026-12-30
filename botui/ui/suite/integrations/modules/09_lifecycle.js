@@ -2,7 +2,10 @@
 
 (function (namespace) {
     function t(key, fallback, params) {
-        return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+        var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+        return text.replace(/\{\s*\$(provider|automations|connections)\s*\}/g, function (_, name) {
+            return String(params[name]);
+        });
     }
 
     namespace.revokeImpactText = function (root, connectionId) {
@@ -14,8 +17,8 @@
             return "";
         }
         var slug = namespace.text(connection.provider_slug, "");
-        var provider = namespace.escapeHtml(namespace.text(connection.display_name,
-            slug || namespace.text(connection.id, "this connection")));
+        var provider = namespace.text(connection.display_name,
+            slug || namespace.text(connection.id, "this connection"));
         var cards = root && slug ? root.querySelectorAll("[data-automation-id]") : [];
         var inspected = cards.length > 0;
         var automations = 0;

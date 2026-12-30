@@ -76,6 +76,7 @@ function namespaceSandbox(extra) {
         "data-apikey-form", "data-webhook-form", "data-connector-form", "data-etl-form",
         "data-integrations-fixture", "data-integrations-fixture-status",
         "/suite/css/identity-tokens.css",
+        "/suite/js/gb-modal.js",
         "/suite/integrations/integrations-access.css",
         "/suite/integrations/modules/13_access.js",
         "/suite/integrations/modules/14_etl.js",
@@ -96,6 +97,20 @@ function namespaceSandbox(extra) {
     assert.strictEqual(ns.csrfToken(), "first value", "cookie value decoded");
     sandbox.window.GBSecurity = { getCsrfToken: function () { return "security-token"; } };
     assert.strictEqual(ns.csrfToken(), "security-token", "GBSecurity helper keeps precedence");
+})();
+
+(function testRevokeConfirmation() {
+    var sandbox = namespaceSandbox();
+    loadModule("botui/ui/suite/integrations/modules/01_state.js", sandbox);
+    loadModule("botui/ui/suite/integrations/modules/09_lifecycle.js", sandbox);
+    var ns = sandbox.window.GBIntegrationsCatalog;
+    ns.getState = function () {
+        return { connectors: [{ id: "one", display_name: "A & B", provider_slug: "demo" }] };
+    };
+    var root = { querySelectorAll: function () { return []; } };
+    assert.match(ns.revokeImpactText(root, "one"), /uses A & B\./);
+    root.querySelectorAll = function () { return [{ dataset: { provider: "demo" } }]; };
+    assert.match(ns.revokeImpactText(root, "one"), /A & B is used by 1 automation.*0 other/);
 })();
 
 (function testFallbackInterpolation() {
