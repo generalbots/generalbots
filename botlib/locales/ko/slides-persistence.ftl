@@ -63,3 +63,4 @@ slides-export-filename = 파일 이름
 slides-export-filename-placeholder = 프레젠테이션 이름
 slides-export-format = 형식
 slides-export-download = 다운로드
+slides-save-denied = 이 프레젠테이션을 저장할 권한이 없습니다. 아무것도 덮어쓰지 않았습니다.

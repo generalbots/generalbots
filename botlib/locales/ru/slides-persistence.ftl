@@ -63,3 +63,4 @@ slides-export-filename = Имя файла
 slides-export-filename-placeholder = Название презентации
 slides-export-format = Формат
 slides-export-download = Скачать
+slides-save-denied = У вас нет разрешения сохранить эту презентацию. Ничего не было перезаписано.

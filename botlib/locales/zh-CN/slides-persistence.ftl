@@ -63,3 +63,4 @@ slides-export-filename = 文件名
 slides-export-filename-placeholder = 演示文稿名称
 slides-export-format = 格式
 slides-export-download = 下载
+slides-save-denied = 您没有权限保存此演示文稿。未覆盖任何内容。

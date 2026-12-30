@@ -63,3 +63,4 @@ slides-export-filename = ファイル名
 slides-export-filename-placeholder = プレゼンテーション名
 slides-export-format = 形式
 slides-export-download = ダウンロード
+slides-save-denied = このプレゼンテーションを保存する権限がありません。何も上書きされていません。

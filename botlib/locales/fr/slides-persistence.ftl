@@ -63,3 +63,4 @@ slides-export-filename = Nom du fichier
 slides-export-filename-placeholder = Nom de la présentation
 slides-export-format = Format
 slides-export-download = Télécharger
+slides-save-denied = Vous n’avez pas l’autorisation d’enregistrer cette présentation. Rien n’a été écrasé.

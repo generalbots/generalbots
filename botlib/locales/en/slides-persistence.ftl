@@ -63,3 +63,4 @@ slides-export-filename = File name
 slides-export-filename-placeholder = Presentation name
 slides-export-format = Format
 slides-export-download = Download
+slides-save-denied = You do not have permission to save this presentation. Nothing was overwritten.
