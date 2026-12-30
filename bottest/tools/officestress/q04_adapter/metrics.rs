@@ -11,6 +11,7 @@ pub(crate) struct Metrics {
     pub save_latency_ms: f64,
     pub cancellation_time_ms: f64,
     pub bytes_rewritten: u64,
+    pub fallback_used: bool,
 }
 
 impl Metrics {

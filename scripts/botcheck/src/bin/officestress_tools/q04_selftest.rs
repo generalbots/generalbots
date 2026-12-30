@@ -11,7 +11,7 @@ use super::runner_ext::write_json;
 use super::validate::validate_report;
 use super::{
     Args, WorkloadSpec, BASELINE_TASK, COLD_SAMPLES, ISSUE, METRIC_FIELDS, SCHEMA, TASK,
-    WARM_SAMPLES,
+    UNVERIFIED_METRICS, WARM_SAMPLES,
 };
 
 // ---------------------------------------------------------------------------
@@ -43,10 +43,31 @@ fn synthetic_hardware() -> Value {
         "memory_bytes": 17_179_869_184u64,
         "os_kernel": "selftest-kernel",
         "runner_id": "selftest-runner",
+        "runner_id_source": "Q04_RUNNER_ID",
     })
 }
 
-fn synthetic_sample(spec: &WorkloadSpec) -> Value {
+fn synthetic_fixture_sha() -> String {
+    "0".repeat(64)
+}
+
+fn synthetic_provenance() -> Value {
+    json!({
+        "git_sha": "selftest-candidate-sha",
+        "baseline_git_sha": Value::Null,
+        "release_profile": "selftest",
+        "cgroup_memory_limit_bytes": 4_294_967_296u64,
+        "cgroup_memory_current_bytes": 268_435_456u64,
+        "runner_identity_semantics": "selftest runner identity semantics",
+        "cache_control_configured": true,
+        "fixture_validation": {
+            "actual_bytes_must_equal_declared": true,
+            "generated_bounds_bytes": {"min": 5_242_880u64, "max": 104_857_600u64},
+        },
+    })
+}
+
+fn synthetic_sample(spec: &WorkloadSpec, mode: &str) -> Value {
     let mut sample = Map::new();
     for metric in METRIC_FIELDS {
         let budget = spec.budgets.get(metric).copied().unwrap_or(1.0);
@@ -57,6 +78,23 @@ fn synthetic_sample(spec: &WorkloadSpec) -> Value {
         };
         sample.insert(metric.to_string(), Value::from(value));
     }
+    let rss_mb = spec
+        .budgets
+        .get("peak_rss_bytes")
+        .copied()
+        .unwrap_or(2.0)
+        / 2.0
+        / 1_048_576.0;
+    sample.insert("rss_source".to_string(), json!("os.wait4(ru_maxrss)"));
+    sample.insert("baseline_rss_mb".to_string(), json!(rss_mb));
+    sample.insert("return_rss_mb".to_string(), json!(rss_mb));
+    sample.insert("fixture_actual_bytes".to_string(), json!(spec.fixture_bytes));
+    sample.insert("fixture_sha256".to_string(), json!(synthetic_fixture_sha()));
+    sample.insert("fallback_used".to_string(), json!(false));
+    sample.insert(
+        "cache_state".to_string(),
+        json!(if mode == "cold" { "verified-cold" } else { "unverified" }),
+    );
     Value::Object(sample)
 }
 
@@ -64,8 +102,12 @@ fn synthetic_report(config: &Value) -> Result<Value, String> {
     let specs = specs_from_config(config)?;
     let mut cases = Vec::new();
     for spec in &specs {
-        let cold: Vec<Value> = (0..spec.cold_samples).map(|_| synthetic_sample(spec)).collect();
-        let warm: Vec<Value> = (0..spec.warm_samples).map(|_| synthetic_sample(spec)).collect();
+        let cold: Vec<Value> = (0..spec.cold_samples)
+            .map(|_| synthetic_sample(spec, "cold"))
+            .collect();
+        let warm: Vec<Value> = (0..spec.warm_samples)
+            .map(|_| synthetic_sample(spec, "warm"))
+            .collect();
         cases.push(json!({
             "id": spec.id.clone(),
             "app": spec.app.clone(),
@@ -73,6 +115,9 @@ fn synthetic_report(config: &Value) -> Result<Value, String> {
             "format": spec.format.clone(),
             "fixture": spec.fixture.clone(),
             "fixture_bytes": spec.fixture_bytes,
+            "fixture_actual_bytes": spec.fixture_bytes,
+            "fixture_sha256": synthetic_fixture_sha(),
+            "fallback_used": false,
             "cold": {"sample_count": spec.cold_samples, "samples": cold},
             "warm": {"sample_count": spec.warm_samples, "samples": warm},
         }));
@@ -84,6 +129,8 @@ fn synthetic_report(config: &Value) -> Result<Value, String> {
         "baseline_task": BASELINE_TASK,
         "status": "MEASURED",
         "hardware": synthetic_hardware(),
+        "provenance": synthetic_provenance(),
+        "unverified_metrics": UNVERIFIED_METRICS,
         "cases": cases,
     }))
 }
@@ -145,6 +192,28 @@ fn test_config(config: &Value, checks: &mut Checks) {
         workloads.pop();
     }
     checks.check(!validate_config(&missing_workload).is_empty(), "Q04 missing workload rejected");
+    let mut out_of_bounds = config.clone();
+    if let Some(workloads) = out_of_bounds.get_mut("workloads").and_then(Value::as_array_mut) {
+        if let Some(workload) = workloads
+            .iter_mut()
+            .find(|item| item.get("fixture").and_then(Value::as_str) == Some("officestress:docs-large"))
+            .and_then(Value::as_object_mut)
+        {
+            workload.insert("fixture_bytes".to_string(), json!(1024));
+        }
+    }
+    checks.check(
+        !validate_config(&out_of_bounds).is_empty(),
+        "Q04 generated fixture outside 5..100 MiB bounds rejected",
+    );
+    let mut unverified_metric_declared = config.clone();
+    if let Some(metrics) = unverified_metric_declared.get_mut("metrics").and_then(Value::as_array_mut) {
+        metrics.push(json!("bytes_read"));
+    }
+    checks.check(
+        !validate_config(&unverified_metric_declared).is_empty(),
+        "Q04 declaration cannot list unverified metric bytes_read",
+    );
 }
 
 fn test_plan(config: &Value, checks: &mut Checks) -> Result<(), String> {
@@ -167,6 +236,29 @@ fn test_plan(config: &Value, checks: &mut Checks) -> Result<(), String> {
         .map(|items| items.len())
         .unwrap_or(0);
     checks.check(workload_count == 9, "Q04 plan lists every workload");
+    let unverified = plan
+        .get("unverified_metrics")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    checks.check(
+        UNVERIFIED_METRICS
+            .iter()
+            .all(|metric| unverified.iter().any(|item| item.as_str() == Some(*metric))),
+        "Q04 plan marks unmeasured bytes_read/peak_heap_bytes UNVERIFIED",
+    );
+    checks.check(
+        plan.get("cache_control")
+            .and_then(|value| value.get("gate_requires_verified_cold"))
+            .and_then(Value::as_bool) == Some(true),
+        "Q04 plan requires verified-cold cache state",
+    );
+    checks.check(
+        plan.get("fixture_validation")
+            .and_then(|value| value.get("actual_bytes_must_equal_declared"))
+            .and_then(Value::as_bool) == Some(true),
+        "Q04 plan validates actual fixture bytes",
+    );
     Ok(())
 }
 
@@ -178,10 +270,144 @@ fn test_schema_and_gate(config: &Value, checks: &mut Checks) -> Result<(), Strin
         evaluate_report(&report, config, None).get("verdict").and_then(Value::as_str) == Some("PASS"),
         "Q04 in-budget report passes the budget gate",
     );
+    let pass_result = evaluate_report(&report, config, None);
     checks.check(
-        evaluate_report(&report, config, None).get("a02_comparison").and_then(Value::as_str) == Some("UNVERIFIED"),
+        pass_result.get("a02_comparison").and_then(Value::as_str) == Some("UNVERIFIED"),
         "Q04 A02 comparison stays UNVERIFIED without measurements",
     );
+    let gate_unverified = pass_result
+        .get("unverified_metrics")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    checks.check(
+        UNVERIFIED_METRICS
+            .iter()
+            .all(|metric| gate_unverified.iter().any(|item| item.as_str() == Some(*metric))),
+        "Q04 gate marks bytes_read/peak_heap_bytes UNVERIFIED rather than PASS",
+    );
+    let mut unverified_cold = report.clone();
+    if let Some(sample) = unverified_cold
+        .get_mut("cases")
+        .and_then(Value::as_array_mut)
+        .and_then(|cases| cases.first_mut())
+        .and_then(|case| case.get_mut("cold"))
+        .and_then(|stage| stage.get_mut("samples"))
+        .and_then(Value::as_array_mut)
+        .and_then(|samples| samples.first_mut())
+        .and_then(Value::as_object_mut)
+    {
+        sample.insert("cache_state".to_string(), json!("unverified"));
+    }
+    let unverified_cold_result = evaluate_report(&unverified_cold, config, None);
+    checks.check(
+        unverified_cold_result.get("verdict").and_then(Value::as_str) == Some("UNVERIFIED")
+            && unverified_cold_result.get("cache_state").and_then(Value::as_str) == Some("unverified"),
+        "Q04 unverified cold cache state stays UNVERIFIED",
+    );
+    let mut warm_verified = report.clone();
+    if let Some(sample) = warm_verified
+        .get_mut("cases")
+        .and_then(Value::as_array_mut)
+        .and_then(|cases| cases.first_mut())
+        .and_then(|case| case.get_mut("warm"))
+        .and_then(|stage| stage.get_mut("samples"))
+        .and_then(Value::as_array_mut)
+        .and_then(|samples| samples.first_mut())
+        .and_then(Value::as_object_mut)
+    {
+        sample.insert("cache_state".to_string(), json!("verified-cold"));
+    }
+    checks.check(
+        !validate_report(&warm_verified, config).is_empty()
+            && evaluate_report(&warm_verified, config, None).get("verdict").and_then(Value::as_str) == Some("UNVERIFIED"),
+        "Q04 warm sample cannot claim verified-cold",
+    );
+    let mut fallback = report.clone();
+    if let Some(case) = fallback
+        .get_mut("cases")
+        .and_then(Value::as_array_mut)
+        .and_then(|cases| {
+            cases
+                .iter_mut()
+                .find(|case| case.get("class").and_then(Value::as_str) == Some("large"))
+        })
+    {
+        if let Some(object) = case.as_object_mut() {
+            object.insert("fallback_used".to_string(), json!(true));
+        }
+        if let Some(sample) = case
+            .get_mut("cold")
+            .and_then(|stage| stage.get_mut("samples"))
+            .and_then(Value::as_array_mut)
+            .and_then(|samples| samples.first_mut())
+            .and_then(Value::as_object_mut)
+        {
+            sample.insert("fallback_used".to_string(), json!(true));
+        }
+    }
+    let fallback_result = evaluate_report(&fallback, config, None);
+    checks.check(
+        fallback_result.get("verdict").and_then(Value::as_str) == Some("UNVERIFIED")
+            && fallback_result
+                .get("fallback_cases")
+                .and_then(Value::as_array)
+                .map(|items| !items.is_empty())
+                .unwrap_or(false),
+        "Q04 synthetic fallback is not certified as full-payload PASS",
+    );
+    let mut fixture_mismatch = report.clone();
+    if let Some(case) = fixture_mismatch
+        .get_mut("cases")
+        .and_then(Value::as_array_mut)
+        .and_then(|cases| cases.first_mut())
+        .and_then(Value::as_object_mut)
+    {
+        case.insert("fixture_actual_bytes".to_string(), json!(1));
+    }
+    checks.check(
+        !validate_report(&fixture_mismatch, config).is_empty()
+            && evaluate_report(&fixture_mismatch, config, None).get("verdict").and_then(Value::as_str) == Some("UNVERIFIED"),
+        "Q04 fixture actual bytes mismatch is rejected",
+    );
+    let mut bad_fixture_hash = report.clone();
+    if let Some(sample) = bad_fixture_hash
+        .get_mut("cases")
+        .and_then(Value::as_array_mut)
+        .and_then(|cases| cases.first_mut())
+        .and_then(|case| case.get_mut("cold"))
+        .and_then(|stage| stage.get_mut("samples"))
+        .and_then(Value::as_array_mut)
+        .and_then(|samples| samples.first_mut())
+        .and_then(Value::as_object_mut)
+    {
+        sample.insert("fixture_sha256".to_string(), json!("not-a-sha"));
+    }
+    checks.check(
+        !validate_report(&bad_fixture_hash, config).is_empty()
+            && evaluate_report(&bad_fixture_hash, config, None).get("verdict").and_then(Value::as_str) == Some("UNVERIFIED"),
+        "Q04 invalid fixture hash is rejected",
+    );
+    for metric in UNVERIFIED_METRICS {
+        let mut unverified_metric = report.clone();
+        if let Some(sample) = unverified_metric
+            .get_mut("cases")
+            .and_then(Value::as_array_mut)
+            .and_then(|cases| cases.first_mut())
+            .and_then(|case| case.get_mut("cold"))
+            .and_then(|stage| stage.get_mut("samples"))
+            .and_then(Value::as_array_mut)
+            .and_then(|samples| samples.first_mut())
+            .and_then(Value::as_object_mut)
+        {
+            sample.insert(metric.to_string(), json!(1));
+        }
+        checks.check(
+            !validate_report(&unverified_metric, config).is_empty()
+                && evaluate_report(&unverified_metric, config, None).get("verdict").and_then(Value::as_str) == Some("UNVERIFIED"),
+            &format!("Q04 unverified metric {metric} cannot become PASS"),
+        );
+    }
     for spec in &specs {
         for metric in METRIC_FIELDS {
             let mut over = report.clone();
@@ -432,13 +658,20 @@ fn test_cli_gate(config_path: &Path, config: &Value, checks: &mut Checks, tmp: &
         report: measured.clone(),
         ..Args::default()
     };
-    checks.check(gate_mode(&good_args, false) == 0, "Q04 gate CLI passes an in-budget report");
+    checks.check(
+        gate_mode(&good_args, false) == 1,
+        "Q04 gate CLI fails closed without a baseline",
+    );
     let baseline = tmp.join("q04-baseline.json");
     write_json(&synthetic_report(config)?, &baseline)?;
     let matched_args = Args {
         baseline: Some(baseline),
         ..good_args.clone()
     };
+    checks.check(
+        gate_mode(&matched_args, false) == 0,
+        "Q04 gate CLI passes an in-budget report with matching baseline comparison ENFORCED",
+    );
     checks.check(
         gate_mode(&matched_args, false) == 0,
         "Q04 gate CLI enforces a matching-hardware baseline",
@@ -472,6 +705,32 @@ fn test_cli_gate(config_path: &Path, config: &Value, checks: &mut Checks, tmp: &
         ..Args::default()
     };
     checks.check(gate_mode(&bad_args, false) == 1, "Q04 gate CLI fails closed on UNVERIFIED");
+    let mut unverified_cold = synthetic_report(config)?;
+    if let Some(sample) = unverified_cold
+        .get_mut("cases")
+        .and_then(Value::as_array_mut)
+        .and_then(|cases| cases.first_mut())
+        .and_then(|case| case.get_mut("cold"))
+        .and_then(|stage| stage.get_mut("samples"))
+        .and_then(Value::as_array_mut)
+        .and_then(|samples| samples.first_mut())
+        .and_then(Value::as_object_mut)
+    {
+        sample.insert("cache_state".to_string(), json!("unverified"));
+    }
+    let unverified_cold_path = tmp.join("q04-unverified-cold.json");
+    write_json(&unverified_cold, &unverified_cold_path)?;
+    let unverified_cold_args = Args {
+        action: "gate".to_string(),
+        config: config_path.to_path_buf(),
+        report: unverified_cold_path,
+        baseline: Some(tmp.join("q04-baseline.json")),
+        ..Args::default()
+    };
+    checks.check(
+        gate_mode(&unverified_cold_args, false) == 1,
+        "Q04 gate CLI fails closed on unverified cold cache state",
+    );
     Ok(())
 }
 

@@ -1,7 +1,8 @@
 //! Sample-file writer for the Q04 harness contract (#4718).
 //!
-//! Writes exactly the seven numeric fields the harness merges into its sample;
-//! document text, metadata and raw bytes are never written here.
+//! Writes the seven numeric fields plus the boolean `fallback_used` provenance
+//! flag the harness merges into its sample; document text, metadata and raw
+//! bytes are never written here.
 
 use super::metrics::Metrics;
 use serde_json::json;
@@ -18,6 +19,7 @@ pub(crate) fn write(path: &Path, metrics: &Metrics) -> Result<(), String> {
         "save_latency_ms": metrics.save_latency_ms,
         "cancellation_time_ms": metrics.cancellation_time_ms,
         "bytes_rewritten": metrics.bytes_rewritten,
+        "fallback_used": metrics.fallback_used,
     });
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {

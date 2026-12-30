@@ -187,7 +187,22 @@ office_q04:
   baseline_task: A02
   status: declared-pending-measurement
   blocked_scope: "project app is blocked pending an A04/Q03 standalone MSPDI baseline fixture; no project measurements are invented here"
-  notes: "Run q04 --self-test and --plan offline; run --run on an authorized runner with a real workload adapter; no measured values are committed by this file."
+  notes: "Budgets are provisional and not ratified; run q04 --self-test and --plan offline and --run only on an authorized runner with the release adapter and --cache-control-cmd. Cold samples stay unverified unless the cache-control command succeeds; reports record git SHA, release profile, cgroup memory and runner identity semantics. Generated large fixtures use a bounded synthetic fallback marked fallback_used; the gate returns UNVERIFIED instead of certifying unproven cold or fallback as full-payload parsing. No measured values are committed by this file."
+  unverified_metrics: [bytes_read, peak_heap_bytes]
+  cache_control:
+    option: "--cache-control-cmd"
+    verified_cold_state: verified-cold
+    unverified_state: unverified
+    gate_requires_verified_cold: true
+    note: "A non-root-capable cache-control command is invoked before each cold sample; failure records cache_state=unverified and cannot ratify cold budgets."
+  fixture_bounds:
+    generated_min_mib: 5
+    generated_max_mib: 100
+    note: "Generated officestress: fixtures must match declared fixture_bytes and stay within the #2530 corpus 5..100 MiB bounds; bundled small/typical fixtures are exact-byte verified against their declarations."
+  browser_long_task:
+    status: deferred
+    measured_by_q04: false
+    note: "Browser main-thread long-task/INP responsiveness is not measured by the in-process Rust q04 harness and remains deferred; no browser long-task PASS is claimed."
   sample_policy:
     cold_samples: 3
     warm_samples: 3
@@ -349,4 +364,6 @@ deferred:
   - Perf CI job on fidelity corpus with regression blocking
   - Export progress/cancel UX and synchronous-path refactors
   - Profiling runbook publication and named app owners
+  - Browser main-thread long-task/INP responsiveness measurement (deferred; not claimed by Q04 harness)
+  - bytes_read and peak_heap_bytes measurement contract (reported UNVERIFIED, not PASS)
   - Evidence-based enforcement and budget ratification from measured baselines

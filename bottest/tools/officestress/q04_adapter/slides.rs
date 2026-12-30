@@ -13,8 +13,8 @@ use std::time::Instant;
 pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
     let open_started = Instant::now();
     let opened = open_deck(input.as_slice());
-    let (mut presentation, active_bytes, open_latency_ms) = match opened {
-        Ok(deck) => (deck, Arc::clone(input), elapsed_ms(open_started)),
+    let (mut presentation, active_bytes, open_latency_ms, fallback_used) = match opened {
+        Ok(deck) => (deck, Arc::clone(input), elapsed_ms(open_started), false),
         Err(open_error) => {
             let fallback_deck = create_presentation_with("q04-runner", Some("q04 synthetic"), None);
             let fallback_started = Instant::now();
@@ -24,7 +24,7 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
             let deck = load_pptx(active.as_slice()).map_err(|error| {
                 format!("slides open failed: {open_error}; fallback open failed: {error}")
             })?;
-            (deck, active, elapsed_ms(fallback_started))
+            (deck, active, elapsed_ms(fallback_started), true)
         }
     };
     let decoded_bytes = decoded_deck_bytes(&presentation);
@@ -116,6 +116,7 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
         save_latency_ms,
         cancellation_time_ms,
         bytes_rewritten,
+        fallback_used,
     })
 }
 

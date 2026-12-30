@@ -14,8 +14,8 @@ use std::time::Instant;
 pub(crate) fn run(input: &Arc<Vec<u8>>, fixture_name: &str) -> Result<Metrics, String> {
     let open_started = Instant::now();
     let opened = import_spreadsheet_bytes(input.as_slice(), fixture_name, "q04-runner");
-    let (mut sheet, active_bytes, open_latency_ms) = match opened {
-        Ok(sheet) => (sheet, Arc::clone(input), elapsed_ms(open_started)),
+    let (mut sheet, active_bytes, open_latency_ms, fallback_used) = match opened {
+        Ok(sheet) => (sheet, Arc::clone(input), elapsed_ms(open_started), false),
         Err(open_error) => {
             let package = synthetic_package(input.len())?;
             let active = Arc::new(package);
@@ -28,7 +28,7 @@ pub(crate) fn run(input: &Arc<Vec<u8>>, fixture_name: &str) -> Result<Metrics, S
             .map_err(|error| {
                 format!("sheets open failed: {open_error}; fallback open failed: {error}")
             })?;
-            (sheet, active, elapsed_ms(fallback_started))
+            (sheet, active, elapsed_ms(fallback_started), true)
         }
     };
     let decoded_bytes = decoded_cells_bytes(&sheet);
@@ -103,6 +103,7 @@ pub(crate) fn run(input: &Arc<Vec<u8>>, fixture_name: &str) -> Result<Metrics, S
         save_latency_ms,
         cancellation_time_ms,
         bytes_rewritten,
+        fallback_used,
     })
 }
 
