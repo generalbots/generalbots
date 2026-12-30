@@ -183,3 +183,41 @@ fn an_invalid_scope_has_no_pipeline_at_all() {
         "a nil scope performs no delivery"
     );
 }
+
+#[test]
+fn branch_cursors_and_delayed_replay_stay_with_the_issuing_scope() {
+    let runtime = OfficeEventsRuntime::new();
+    let scopes = [
+        EventTenantScope::new("office", "first").expect("first branch"),
+        EventTenantScope::new("office", "second").expect("second branch"),
+        EventTenantScope::new("other", "first").expect("other organization"),
+    ];
+    let cursors = scopes.each_ref().map(|scope| {
+        assert!(runtime.prepare_tenant(scope));
+        runtime.stream().since_scoped(0, scope).1
+    });
+    let initial = scopes.each_ref().map(|scope| runtime.dead_letters_scoped(scope).len());
+    let ids = ["scope-one", "scope-two", "scope-three"];
+    let mut keys = Vec::new();
+    for (scope, id) in scopes.iter().zip(ids) {
+        let event = DomainEvent::new(id, OfficeEventType::SheetsExported, "sample", "sheet", "actor");
+        keys.push(event.idempotency_key(&format!("sub-{id}")));
+        let result = runtime.publish_scoped(scope, &event, Some("https://events.example.test/hook"));
+        assert_eq!(result.dead_lettered, 1);
+        assert_eq!(result.native_enqueued, 1);
+    }
+    for (i, scope) in scopes.iter().enumerate() {
+        let (events, cursor) = runtime.stream().since_scoped(cursors[i], scope);
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].event_id, ids[i]);
+        assert!(runtime.stream().since_scoped(cursor, scope).0.is_empty());
+        assert_eq!(runtime.dead_letters_scoped(scope).len(), initial[i] + 1);
+    }
+    for foreign in &scopes[1..] {
+        assert!(matches!(runtime.replay_scoped(foreign, &keys[0]), Err(ReplayError::NotFound)));
+    }
+    runtime.replay_scoped(&scopes[0], &keys[0]).expect("owner replay");
+    for (i, scope) in scopes.iter().enumerate() {
+        assert_eq!(runtime.dead_letters_scoped(scope).len(), initial[i] + usize::from(i != 0));
+    }
+}

@@ -245,3 +245,35 @@ fn fixture_writes_and_delayed_rechecks_stay_inside_verified_scope() {
     assert!(!recheck(job_owner, job_org, job_branch, None).allowed);
     assert_eq!(recheck(job_owner, job_org, job_branch, Some(&ctx_a1)).destination.as_deref(), Some(BRANCH_A1));
 }
+
+#[test]
+fn scope_grants_control_detail_export_and_mutations_after_revocation() {
+    let rows = records();
+    let (owner, switched, collaborator, foreign, _) = fixture_contexts();
+    let member = Member { id: "u2", org: ORG_A };
+    let revoked = context_for(Some(&member), Some(BRANCH_A1), &[BRANCH_A2], None);
+    assert!(revoked.is_none());
+    let cases = [
+        (Some(&owner), "bank-a1-1,bank-a1-2,bank-a1-3", true),
+        (Some(&collaborator), "bank-a1-1,bank-a1-2,bank-a1-3", true),
+        (Some(&switched), "bank-a2-1,bank-a2-2", false),
+        (Some(&foreign), "bank-b1-1", false),
+        (revoked.as_ref(), "", false),
+    ];
+    let mut revisions = vec![0; rows.len()];
+    for (context, expected, can_edit) in cases {
+        let listed = filtered(&rows, context, Some("branch"));
+        assert_eq!(ids(&listed), expected);
+        let exported = (1..=2).flat_map(|n| page(&listed, 2, n).iter().copied()).collect::<Vec<_>>();
+        assert_eq!(ids(&exported), expected);
+        let target = &rows[0];
+        assert_eq!(visible(target, context), can_edit);
+        let before = revisions.clone();
+        if write_target(target, context, Some(BRANCH_A1)).ok {
+            revisions[0] += 1;
+        }
+        assert_eq!(revisions[0], before[0] + i32::from(can_edit));
+        assert_eq!(revisions[1..], before[1..]);
+    }
+    assert!(!recheck("u2", ORG_A, Some(BRANCH_A1), revoked.as_ref()).allowed);
+}
