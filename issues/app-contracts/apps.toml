@@ -466,7 +466,7 @@ qa_decision = "mixed"
 qa_fixture = "pending"
 qa_issue = 4163
 qa_fixture_issue = 4163
-routes = ["/api/people", "/api/people/departments", "/api/people/skills"]
+routes = ["/api/people", "/api/people/directory", "/api/people/departments", "/api/people/skills", "/api/people/teams", "/api/people/org-chart", "/api/people/skill-links", "/api/people/import-sample.csv", "/api/people/export.csv", "/api/people/export.zip", "/api/xrm/contacts"]
 
 [app.photos]
 qa_owner = "desktop"
