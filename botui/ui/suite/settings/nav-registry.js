@@ -166,8 +166,7 @@
   // every `scope: "admin"` node. Read the store directly (JSON in
   // localStorage) and only use the shell helper when it exists.
   var USER_KEY = "gb-user";
-  var ADMIN_FLAG = "management_is_admin";
-  var identityAsked = false;
+  var resolvedRoles = null;
 
   function report(where, error) {
     if (typeof window.gbLogError === "function") {
@@ -205,21 +204,14 @@
   }
 
   function isAdminRole(role) {
-    var value = String(role).toLowerCase();
-    // Same rule as the Settings RBAC adapters (settings/main/04_current_user.js
-    // checkAdminAccess and settings/settings-preferences.js
-    // currentUserIsAdmin): any role naming "admin" or "super".
-    return value.indexOf("admin") !== -1 || value.indexOf("super") !== -1;
+    return typeof role === "string" &&
+      /^(?:role[_-])?(?:super|(?:super[_-]?)?admin(?:istrator)?)$/i.test(role.trim());
   }
 
   function isAdmin() {
-    var user = storeGet(USER_KEY, {}) || {};
-    if (Array.isArray(user.roles) && user.roles.length) {
-      return user.roles.some(isAdminRole);
-    }
-    if (user.is_admin === true) { return true; }
-    var flag = storeGet(ADMIN_FLAG, false);
-    return flag === true || flag === "true";
+    var roles = resolvedRoles;
+    if (roles === null) roles = (storeGet(USER_KEY, {}) || {}).roles;
+    return Array.isArray(roles) && roles.some(isAdminRole);
   }
 
   function authToken() {
@@ -236,35 +228,18 @@
     return "";
   }
 
-  function adoptRoles(roles) {
-    if (!Array.isArray(roles) || !roles.length) { return false; }
-    var user = storeGet(USER_KEY, {}) || {};
-    user.roles = roles;
-    try {
-      window.localStorage.setItem(USER_KEY, JSON.stringify(user));
-    } catch (e) {
-      report("store roles", e);
-    }
-    return true;
-  }
-
-  // #3087 — the page's RBAC adapters persist roles only after their own
-  // `/api/auth/me` resolves, which is later than the first nav pass. Confirm
-  // the authenticated identity here (same endpoint, bearer token already on
-  // the page) and re-apply the nav as soon as the roles are known, so the
-  // result no longer depends on which module's request wins.
+  // An empty role list is authoritative too. Never copy an identity response
+  // into a shared user record which may already belong to another session.
   function resolveIdentity() {
-    if (identityAsked) { return; }
-    identityAsked = true;
-    var known = storeGet(USER_KEY, {});
-    if (known && Array.isArray(known.roles) && known.roles.length) { return; }
     if (typeof window.fetch !== "function") {
       report("identity", new Error("/api/auth/me unavailable: no fetch"));
       return;
     }
+    resolvedRoles = [];
     var token = authToken();
     var headers = token ? { Authorization: "Bearer " + token } : {};
-    window.fetch("/api/auth/me", { headers: headers, credentials: "same-origin", cache: "no-store" })
+    var run = window.GBSession?.fetch?.bind(window.GBSession) || window.fetch.bind(window);
+    return run("/api/auth/me", { headers: headers, credentials: "same-origin", cache: "no-store" })
       .then(function (response) {
         if (!response.ok) {
           report("identity", new Error("/api/auth/me answered HTTP " + response.status));
@@ -274,8 +249,9 @@
       })
       .then(function (payload) {
         var me = payload && (payload.user || payload);
-        if (!me || !adoptRoles(me.roles)) { return; }
+        resolvedRoles = me && !me.is_anonymous && Array.isArray(me.roles) ? me.roles : [];
         applyNavVisibility();
+        return me;
       })
       .catch(function (error) {
         report("identity", error);
@@ -364,6 +340,7 @@
     get: function (id) { return BY_ID[id] || null; },
     edition: edition,
     isAdmin: isAdmin,
+    isAdminRole: isAdminRole,
     isVisible: isVisible,
     peerMode: peerMode,
     applyNavVisibility: applyNavVisibility
@@ -371,7 +348,7 @@
 
   ensurePreviewMode();
   resolveProductProfile();
-  resolveIdentity();
+  window.GBNavRegistry.identity = resolveIdentity();
   if (typeof document !== "undefined" && document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", ensurePreviewMode, { once: true });
   }

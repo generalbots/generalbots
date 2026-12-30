@@ -137,8 +137,6 @@
                 </div>
             </div>
 
-            <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
-<div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script>
                 (function () {
                     function currentLocale() {
@@ -178,6 +176,7 @@
                     // localeChanged so launchers and window chrome re-render;
                     // a full page reload is only the no-i18n fallback.
                     function applyLocale(locale) {
+                        var saved = window.GBSettingsSaveLocale?.(locale);
                         try {
                             localStorage.setItem('gb-locale', locale);
                         } catch (e) { }
@@ -186,8 +185,7 @@
                         if (window.i18n && typeof window.i18n.setLocale === 'function') {
                             return window.i18n.setLocale(locale);
                         }
-                        location.reload();
-                        return Promise.resolve();
+                        return Promise.resolve(saved).then(function () { location.reload(); });
                     }
 
                     // #1304 — the <select> calls changeLanguage(value) but only
@@ -228,7 +226,7 @@
                 </div>
                 <div class="form-grid">
                     <div class="form-group">
-                        <label data-i18n="settings-language-date-format">Date Format</label>
+                        <label for="date-format-select" data-i18n="settings-language-date-format">Date Format</label>
                         <select id="date-format-select" class="form-select" onchange="changeDateFormat(this.value)">
                             <option value="MM/DD/YYYY" data-i18n="settings-date-format-mm-dd-yyyy-us">MM/DD/YYYY (US)</option>
                             <option value="DD/MM/YYYY" data-i18n="settings-date-format-dd-mm-yyyy-eu-br">DD/MM/YYYY (EU/BR)</option>
@@ -236,14 +234,14 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label data-i18n="settings-language-time-format">Time Format</label>
+                        <label for="time-format-select" data-i18n="settings-language-time-format">Time Format</label>
                         <select id="time-format-select" class="form-select" onchange="changeTimeFormat(this.value)">
                             <option value="12h" data-i18n="settings-language-time-12h">12-hour (1:30 PM)</option>
                             <option value="24h" data-i18n="settings-language-time-24h">24-hour (13:30)</option>
                         </select>
                     </div>
                     <div class="form-group">
-                        <label data-i18n="settings-language-timezone">Timezone</label>
+                        <label for="timezone-select" data-i18n="settings-language-timezone">Timezone</label>
                         <select id="timezone-select" class="form-select" onchange="changeTimezone(this.value)">
                             <option value="America/Sao_Paulo">São Paulo (GMT-3)</option>
                             <option value="America/New_York" data-i18n="settings-timezone-america-new-york">New York (GMT-5)</option>
@@ -255,7 +253,7 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label data-i18n="settings-language-first-day">First Day of Week</label>
+                        <label for="first-day-select" data-i18n="settings-language-first-day">First Day of Week</label>
                         <select id="first-day-select" class="form-select">
                             <option value="sunday" data-i18n="settings-language-sunday">Sunday</option>
                             <option value="monday" data-i18n="settings-language-monday">Monday</option>

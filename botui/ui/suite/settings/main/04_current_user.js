@@ -6,13 +6,13 @@
 
 function loadCurrentUser() {
   var run = window.GBSession?.fetch?.bind(window.GBSession) || window.fetch.bind(window);
-  run(API_ENDPOINTS.CURRENT_USER, {
+  var identity = window.GBNavRegistry?.identity || run(API_ENDPOINTS.CURRENT_USER, {
     credentials: "same-origin",
   })
-    .then(function (r) {
-      return r.ok ? r.json() : null;
-    })
-    .then(function (user) {
+    .then(function (r) { return r.ok ? r.json() : null; });
+  return identity
+    .then(function (payload) {
+      var user = payload && (payload.user || payload);
       if (user && !user.is_anonymous) {
         currentUser = user;
         S.currentOrgId = user.organization_id;
@@ -53,7 +53,8 @@ function getInitials(name) {
 function checkAdminAccess() {
   S.adminActorId = currentUser?.id;
   var isAdmin = Array.isArray(currentUser?.roles) && currentUser.roles.some(function (r) {
-    return /^(?:role[_-])?(?:super|(?:super[_-]?)?admin(?:istrator)?)$/i.test(String(r).trim());
+    if (window.GBNavRegistry?.isAdminRole) return window.GBNavRegistry.isAdminRole(r);
+    return typeof r === "string" && /^(?:role[_-])?(?:super|(?:super[_-]?)?admin(?:istrator)?)$/i.test(String(r).trim());
   });
   var adminSections = document.querySelectorAll(
     '[data-admin-only="true"], .admin-only',

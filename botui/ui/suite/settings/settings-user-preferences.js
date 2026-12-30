@@ -8,6 +8,10 @@
   var API = "/api/user/preferences";
   var applying = false;
   var loaded = false;
+  var loading = false;
+  var edits = Object.create(null);
+  var pending = Object.create(null);
+  var lastStatus = null;
   var remote = {};
   var SELECT_KEYS = {
     "date-format-select": ["date_format", "gb-date-format"],
@@ -39,6 +43,7 @@
   }
 
   function setStatus(key, fallback, isError, params) {
+    lastStatus = [key, fallback, isError, params];
     var nodes = document.querySelectorAll(".settings-pref-status");
     nodes.forEach(function (node) {
       node.setAttribute("role", isError ? "alert" : "status");
@@ -48,7 +53,24 @@
     });
   }
 
-  async function save(partial) {
+  function preferencesOf(body) {
+    var prefs = body && body.preferences;
+    if (!prefs || typeof prefs !== "object" || Array.isArray(prefs)) throw new Error("Invalid preferences");
+    return prefs;
+  }
+
+  // Serialize writes to the same field. A slow initial GET or an earlier PUT
+  // must never replace a newer picker choice during a partial remount.
+  function save(partial) {
+    var key = Object.keys(partial)[0];
+    edits[key] = remote[key] = partial[key];
+    var previous = pending[key] || Promise.resolve();
+    var next = previous.then(function () { return write(partial, key); });
+    pending[key] = next;
+    return next;
+  }
+
+  async function write(partial, key) {
     try {
       var response = await fetch(API, {
         method: "PUT",
@@ -63,12 +85,11 @@
         error.status = response.status;
         throw error;
       }
-      if (body && body.preferences && typeof body.preferences === "object") {
-        Object.assign(remote, body.preferences);
-      }
+      if (body.success !== true || !Object.hasOwn(preferencesOf(body), key)) throw new Error("Unconfirmed save");
+      if (edits[key] !== partial[key]) return;
       setStatus("settings-preferences-saved", "Saved to your account.", false);
     } catch (error) {
-      if (error && error.status === 401) return;
+      if (edits[key] !== partial[key]) return;
       setStatus("settings-preferences-save-failed", "Could not save your preferences. Try again.", true);
       if (window.GBToasts && typeof window.GBToasts.show === "function") {
         window.GBToasts.show(
@@ -92,11 +113,11 @@
   }
 
   async function applyPreferences(prefs) {
-    remote = prefs && typeof prefs === "object" ? prefs : {};
+    remote = Object.assign({}, prefs, edits);
     applying = true;
     try {
       applySelects();
-      if (typeof remote.wallpaper === "string" && remote.wallpaper) {
+      if (!edits.wallpaper && typeof remote.wallpaper === "string" && remote.wallpaper) {
         try { localStorage.setItem("gb-wallpaper", remote.wallpaper); } catch (e) { /* storage disabled */ }
         var main = window.__GBSettingsMain;
         if (main && typeof main.applyWallpaper === "function") {
@@ -105,7 +126,7 @@
           document.body.setAttribute("data-wallpaper", remote.wallpaper);
         }
       }
-      if (remote.theme && window.GBThemeState && typeof window.GBThemeState.set === "function") {
+      if (!edits.theme && remote.theme && window.GBThemeState && typeof window.GBThemeState.set === "function") {
         var state = window.GBThemeState;
         var target = typeof state.resolve === "function" ? state.resolve(remote.theme) : remote.theme;
         var saved = typeof state.saved === "function" ? state.saved() : null;
@@ -117,7 +138,7 @@
           try { await state.set(remote.theme); } catch (e) { /* keep the local theme */ }
         }
       }
-      if (typeof remote.locale === "string" && remote.locale) {
+      if (!edits.locale && typeof remote.locale === "string" && remote.locale) {
         var current = "";
         try { current = localStorage.getItem("gb-locale") || ""; } catch (e) { /* storage disabled */ }
         if (remote.locale !== current) {
@@ -135,20 +156,22 @@
   }
 
   async function load() {
-    if (loaded) return;
+    if (loaded || loading) return;
+    loading = true;
     try {
       var response = await fetch(API, {
         credentials: "same-origin",
         cache: "no-store",
         headers: headers(),
       });
-      if (response.status === 401) return;
       if (!response.ok) throw new Error("HTTP " + response.status);
       var body = await response.json().catch(function () { return {}; });
+      await applyPreferences(preferencesOf(body));
       loaded = true;
-      await applyPreferences(body.preferences || {});
     } catch (error) {
-      setStatus("settings-preferences-load-failed", "Saved preferences could not be loaded; this browser's choices are kept.", false);
+      setStatus("settings-preferences-load-failed", "Saved preferences could not be loaded; this browser's choices are kept.", true);
+    } finally {
+      loading = false;
     }
   }
 
@@ -160,28 +183,30 @@
   });
 
   window.addEventListener("gb-wallpaper-changed", function (event) {
-    if (applying) return;
     var name = event && event.detail && event.detail.name;
     if (typeof name === "string" && name) save({ wallpaper: name });
   });
 
   document.addEventListener("change", function (event) {
     var target = event.target;
-    if (!target || !target.id || applying) return;
+    if (!target || !Object.hasOwn(SELECT_KEYS, target.id)) return;
     var pair = SELECT_KEYS[target.id];
     if (!pair || !target.value) return;
-    remote[pair[0]] = target.value;
     var partial = {};
     partial[pair[0]] = target.value;
     save(partial);
   });
 
-  document.addEventListener("htmx:afterSwap", function () {
+  window.GBSettingsSaveLocale = function (locale) {
+    return save({ locale: locale });
+  };
+
+  function mounted() {
     if (loaded) applySelects();
-  });
-  document.addEventListener("htmx:load", function () {
-    if (loaded) applySelects();
-  });
+    if (lastStatus) setStatus.apply(null, lastStatus);
+  }
+  document.addEventListener("htmx:afterSwap", mounted);
+  document.addEventListener("htmx:load", mounted);
 
   window.addEventListener("gb:security:ready", function () { load(); });
 
