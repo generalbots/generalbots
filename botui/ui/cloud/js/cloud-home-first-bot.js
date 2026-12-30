@@ -33,6 +33,12 @@
   if (typeof rootScope.addEventListener === "function") {
     rootScope.addEventListener("gb:cloud-fragment-loaded", start);
     rootScope.addEventListener("htmx:afterSwap", start);
+    rootScope.addEventListener("pageshow", function (event) {
+      if (!event.persisted) return;
+      rootScope.document.querySelectorAll("[data-cloud-home-first-bot]").forEach(function (node) {
+        if (node.__chfbController) node.__chfbController.reload();
+      });
+    });
   }
 })(typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : null), function (rootScope) {
   "use strict";
@@ -628,26 +634,36 @@
   }
 
   function loadAndRender(state) {
-    if (state.loading) return state.loading;
+    // A refresh may follow a change of workspace. Never reuse an earlier
+    // request or let a late result restore its bot links or plan.
+    var generation = ++state.generation;
+    state.identity = null;
+    state.plan = null;
     state.root.setAttribute("aria-busy", "true");
     state.root.setAttribute("data-chfb-state", "loading");
     state.root.innerHTML = renderHome({ status: "loading" });
 
-    var botsRequest = requestJson(state, "/api/cloud/bots");
-    var orgsRequest = state.options.plan
-      ? Promise.resolve(null)
-      : requestJson(state, "/api/cloud/organizations").catch(function () { return null; });
-
-    state.loading = Promise.all([botsRequest, orgsRequest]).then(function (results) {
-      var botsData = results[0];
-      var orgsData = results[1];
+    var request;
+    if (typeof state.options.load === "function") {
+      request = Promise.resolve().then(function () { return state.options.load(); });
+    } else {
+      var bots = requestJson(state, "/api/cloud/bots");
+      var orgs = state.options.plan
+        ? Promise.resolve(null)
+        : requestJson(state, "/api/cloud/organizations").catch(function () { return null; });
+      request = Promise.all([bots, orgs]).then(function (results) {
+        return { payload: results[0], plan: planFromOrganizations(results[1]) };
+      });
+    }
+    return request.then(function (data) {
+      if (generation !== state.generation) return null;
       var plan = state.options.plan;
-      if (plan === undefined || plan === null) {
-        plan = orgsData ? planFromOrganizations(orgsData) : "";
-      }
-      applyResult(state, botsData, plan);
+      if (plan == null) plan = data && data.plan;
+      var payload = typeof state.options.load === "function" ? data : data.payload;
+      applyResult(state, payload, plan);
       return state.identity;
     }).catch(function (error) {
+      if (generation !== state.generation) return null;
       state.root.setAttribute("aria-busy", "false");
       state.root.setAttribute("data-chfb-state", "error");
       state.root.innerHTML = renderHome({
@@ -662,16 +678,13 @@
         } catch (_) {}
       }
       return null;
-    }).finally(function () {
-      state.loading = null;
     });
-    return state.loading;
   }
 
   function mount(root, options) {
     if (!root || root.nodeType !== 1) return null;
     if (root.__chfbController) return root.__chfbController;
-    var state = { root: root, options: options || {}, identity: null, plan: null, loading: null, bound: false };
+    var state = { root: root, options: options || {}, identity: null, plan: null, generation: 0, bound: false };
     var controller = {
       reload: function () { return loadAndRender(state); },
       getIdentity: function () { return state.identity; }
@@ -684,30 +697,6 @@
       applyResult(state, initial.bots || initial, state.options.plan !== undefined
         ? state.options.plan
         : (initial && initial.plan ? initial.plan : ""));
-    } else if (typeof state.options.load === "function") {
-      state.root.setAttribute("aria-busy", "true");
-      state.root.setAttribute("data-chfb-state", "loading");
-      state.root.innerHTML = renderHome({ status: "loading" });
-      state.loading = Promise.resolve().then(function () {
-        return state.options.load();
-      }).then(function (data) {
-        var bots = data && data.bots ? data.bots : data;
-        var plan = state.options.plan !== undefined ? state.options.plan : (data && data.plan);
-        applyResult(state, bots, plan);
-        return state.identity;
-      }).catch(function (error) {
-        state.root.setAttribute("aria-busy", "false");
-        state.root.setAttribute("data-chfb-state", "error");
-        state.root.innerHTML = renderHome({
-          status: "error",
-          errorMessage: error && error.status === 401
-            ? t("cloud-home-sign-in-required", "Sign in to load your bots.")
-            : undefined
-        });
-        return null;
-      }).finally(function () {
-        state.loading = null;
-      });
     } else {
       loadAndRender(state);
     }

@@ -1,5 +1,7 @@
 # Cloud Home
 
+When you return to a cached Home page, Cloud refreshes your bot list and plan. Earlier replies cannot replace the new list. Wait for the current tiles before choosing **Open chat**.
+
 A paused bot stays visible on Home with a **Paused** badge. Open chat and Copy link are unavailable until the bot is active again.
 
 Choose **New bot** on the Home page to open the creation dialog. Check the destination workspace, name, template and allowance before submitting. Press **Escape** or choose **Cancel** to return to the tile without creating a bot. When session storage is available, reopening the dialog in the same tab restores the draft for that workspace.
