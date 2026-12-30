@@ -86,7 +86,7 @@
     tbody.textContent = "";
     var button = document.getElementById("events-replay-btn");
     if (button) {
-      button.disabled = state !== "ready";
+      button.disabled = state !== "ready" || !keyToReplay();
       setButton(button, "repeat", contract.tr("events-replay-button", "Replay dead letter"));
     }
 

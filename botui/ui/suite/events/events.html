@@ -37,9 +37,9 @@
 
     <section class="events-panel" aria-labelledby="events-automation-title">
       <h3 class="events-panel-title" id="events-automation-title" data-i18n="events-automation-title">Native automation</h3>
-      <p class="events-panel-desc" data-i18n="events-automation-desc">Subscribed to sheet.exported through the in-platform queue — no polling.</p>
+      <p class="events-panel-desc" data-i18n="events-automation-desc">Subscribed to sheets.exported through the in-platform queue — no polling.</p>
       <div class="events-actions">
-        <button type="button" id="events-export-btn" class="events-btn primary" data-i18n="events-export-button">Export sheet (emit sheet.exported)</button>
+        <button type="button" id="events-export-btn" class="events-btn primary" data-i18n="events-export-button">Export sheet (emit sheets.exported)</button>
         <span class="events-count" id="events-poll-count" role="status" aria-live="polite"></span>
       </div>
       <p class="events-status" id="events-automation-status" role="status" aria-live="polite"></p>
@@ -76,7 +76,7 @@
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/events/00_api.js?v=2"></script>
 <script src="/suite/events/01_contract.js?v=1"></script>
-<script src="/suite/events/02_admin.js?v=1"></script>
+<script src="/suite/events/02_admin.js?v=2"></script>
 <script src="/suite/events/03_automation.js?v=2"></script>
 <script src="/suite/events/04_stream.js?v=2"></script>
 <script src="/suite/events/05_stream_view.js?v=1"></script>
