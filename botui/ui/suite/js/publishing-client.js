@@ -256,6 +256,7 @@
       }
       state.loading = false;
       if (processError) setStatus(tr("process-failed", "Could not process queued receipts: {error}", { error: processError }), "error");
+      else if (state.localErrors.length) setStatus(state.localErrors[0].error, "error");
       else setStatus(tr("done", "Publishing finished; review each destination receipt."));
       render();
       return { receipts: state.receipts.slice(), localErrors: state.localErrors.slice() };

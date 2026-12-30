@@ -24,6 +24,18 @@ pub(crate) fn determine_metric_from_request(request: &Request<Body>) -> UsageMet
         return UsageMetric::StorageBytes;
     }
 
+    // Publishing and connector operations reference an existing bot. Retries
+    // must remain available even when the bot creation allowance is exhausted.
+    if let Some((id, action)) = path.strip_prefix("/api/bots/").and_then(|p| p.split_once('/')) {
+        if !id.is_empty() && matches!(
+            action.split('/').next(),
+            Some("publishing" | "integrations" | "integration-actions"
+                | "integration-automations" | "integration-connections")
+        ) {
+            return UsageMetric::ApiCalls;
+        }
+    }
+
     if path.contains("/bot") && method == "POST" {
         return UsageMetric::Bots;
     }

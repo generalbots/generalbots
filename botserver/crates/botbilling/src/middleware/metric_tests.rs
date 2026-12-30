@@ -150,3 +150,28 @@ fn account_creation_provisioning_and_invitations_still_reserve_users() {
         );
     }
 }
+
+#[test]
+fn existing_bot_publishing_and_connections_do_not_reserve_new_bots() {
+    for action in [
+        "publishing/outbox",
+        "publishing/outbox/receipt/retry",
+        "publishing/outbox/process",
+        "integration-connections",
+        "integration-automations",
+        "integration-actions/test",
+        "integrations/discord",
+    ] {
+        let request = Request::builder()
+            .uri(format!("/api/bots/70000000-0000-0000-0000-000000000103/{action}"))
+            .method("POST")
+            .body(Body::empty())
+            .expect("valid request");
+        assert_eq!(
+            determine_quota_metric(&request),
+            Some(super::UsageMetric::ApiCalls),
+            "{action}"
+        );
+    }
+    assert_eq!(metric("/api/cloud/bots", "POST"), "Bots");
+}

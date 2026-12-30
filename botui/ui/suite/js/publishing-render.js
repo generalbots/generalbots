@@ -259,6 +259,10 @@
         if (token) return token;
       }
     } catch (ignore) { /* optional security bridge */ }
+    try {
+      var cookie = String(window.document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      if (cookie) return decodeURIComponent(cookie[1]);
+    } catch (ignore) { /* fall back to the page token */ }
     var meta = window.document && window.document.querySelector ? window.document.querySelector('meta[name="csrf-token"]') : null;
     return meta && typeof meta.getAttribute === "function" ? meta.getAttribute("content") || "" : "";
   }

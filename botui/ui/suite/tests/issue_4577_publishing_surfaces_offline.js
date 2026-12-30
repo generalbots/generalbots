@@ -145,12 +145,12 @@ function element() {
   var seq = 0;
   var mockWin = {
     __GB_SESSION__: { bot_id: BOT },
-    document: { querySelector: function () { return null; } },
+    document: { cookie: "theme=dark; csrf_token=local%2Bcsrf", querySelector: function () { return null; } },
     location: { origin: "https://example.invalid" },
     fetch: async function (url, init) {
       var method = (init && init.method) || "GET";
       var body = init && init.body ? JSON.parse(init.body) : null;
-      requests.push({ url: url, method: method, body: body });
+      requests.push({ url: url, method: method, body: body, csrf: init.headers["X-CSRF-Token"] });
       if (url === "/api/apps/integrations/publishing/capabilities") {
         calls.capability += 1;
         return response(200, capabilities());
@@ -224,6 +224,7 @@ function element() {
   var postCount = calls.outboxPost;
   var longResult = await controller.publishTo(["bluesky"], { media_kind: "text", caption: "x".repeat(301) });
   assert.strictEqual(calls.outboxPost, postCount, "over-limit caption is rejected locally without posting");
+  assert.strictEqual(controller.state.statusKind, "error", "failed submissions never announce completion");
   assert(longResult.localErrors.length === 1 && /301/.test(longResult.localErrors[0].error) && /300/.test(longResult.localErrors[0].error), "caption error is explicit");
 
   serverReceipts.push({
@@ -236,6 +237,10 @@ function element() {
   assert.strictEqual(calls.retry, 1, "retry called once for failed receipt");
   assert(requests.some(function (r) { return r.url.endsWith("/outbox/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/retry"); }), "retry targets receipt id");
   assert(controller.state.receipts.some(function (r) { return r.id === "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" && r.status === "published"; }), "failed destination recovered after retry");
+
+  assert(requests.every(function (r) {
+    return r.method === "POST" ? r.csrf === "local+csrf" : !r.csrf;
+  }), "cookie-only sessions send the decoded CSRF token on publishing writes");
 
   // No scoped bot id: honest error state, no /api/bots route.
   var noBotRequests = [];
