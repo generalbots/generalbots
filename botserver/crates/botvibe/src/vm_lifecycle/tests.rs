@@ -201,9 +201,9 @@ fn node_runtime_is_provisioned_before_the_codegraph_install() {
 fn installer_scripts_carry_no_shell_metacharacters() {
     let source = include_str!("../vm_incus/linux.rs");
     let literal = source
-        .split("const CODEGRAPH_INSTALL_SCRIPT: &str = ")
-        .nth(1)
-        .and_then(|rest| rest.split(';').next())
+        .split_once("const CODEGRAPH_INSTALL_SCRIPT: &str =")
+        .and_then(|(_, rest)| rest.trim_start().strip_prefix('"'))
+        .and_then(|rest| rest.split_once("\";").map(|(value, _)| value))
         .expect("the installer constant must be defined");
     for forbidden in [';', '|', '&', '$', '`', '<', '>'] {
         assert!(
@@ -216,7 +216,12 @@ fn installer_scripts_carry_no_shell_metacharacters() {
 
 #[test]
 fn terminal_and_vm_list_share_lifecycle_reconciliation() {
-    let handlers = include_str!("../../../../src/api/terminal/routes/handlers.rs");
+    let handlers = concat!(
+        include_str!("../../../../src/api/terminal/routes/handlers.rs"),
+        "\n",
+        include_str!("../../../../src/api/terminal/routes/create.rs"),
+    );
+    assert!(handlers.matches("reconcile_terminal_vm(").count() >= 4);
     assert!(handlers.contains("sync_status"), "terminal must reconcile stored state");
     assert!(handlers.contains("find_by_container"), "terminal must resolve the VM row");
     assert!(handlers.contains("vm_status_refusal"), "terminal must distinguish lifecycle states");
