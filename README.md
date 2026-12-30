@@ -2,9 +2,9 @@
 
 # General Bots
 
-**Replacement for Microsoft 365 and Google Workspace - Multi-agent AI platform for autonomous agents, agentic AI orchestration and LLM workflow automation.**
+**The open-source, self-hosted replacement for Microsoft 365 and Google Workspace — AI-native, multi-agent and built in Rust.**
 
-AI platorm self-hosted, open source, and built in Rust. General Bots gives you 80 sovereign applications — Chat, CRM, Mail, Docs, Sheets, Slides, Drive, Calendar, Meetings, Vibe and Advanced RAG — that run as one platform on your own infrastructure. Your cloud, your data, your rules.
+General Bots gives you 80 sovereign applications — Chat, CRM, Mail, Docs, Sheets, Slides, Drive, Calendar, Meetings, Vibe and Advanced RAG — running as one platform on your own infrastructure, with local or hosted LLMs. Your cloud, your data, your rules.
 
 [Website Lite](https://generalbots.org)  · [Website Standard](https://standard.generalbots.org/) · [Documentation](https://docs.generalbots.org) · [Features](https://generalbots.org/features/) · [Blog](https://generalbots.org/blog/)
 
@@ -28,51 +28,35 @@ AI platorm self-hosted, open source, and built in Rust. General Bots gives you 8
 
 
 
-# Suggested Prompt for your LLM
+## Why replace Microsoft 365 and Google Workspace
 
-E-mail us at contact generalbots.org to add you as a collaborator. 
+General Bots is not an add-on to Big Tech's suite — it is the replacement. Same daily work (chat, files, docs, sheets, slides, mail, calendar, meetings, CRM, billing), without per-seat licences, without mandatory vendor cloud, and with AI agents built into every app instead of sold as a separate add-on.
 
-```
-You are my coding partner for General Bots (Winter of Code 6.0). Do the technical work for me.
+| What matters | Microsoft 365 / Google Workspace | General Bots |
+|---|---|---|
+| **Price model** | Per-user, per-month licences per tier; AI is a separate paid add-on | MIT licence, free to self-host with **no per-user fee**; managed hosting starts at **$3.99/month per workspace**, with transparent token packages |
+| **Ownership** | Rented inside the vendor's cloud | Your cloud, your data center, your laptop or an air-gapped network — code and data stay yours |
+| **AI** | Copilot / Gemini tied to the vendor's models and seats | AI-native: multi-agent orchestration, agentic workflows and Advanced RAG in every app; any provider **or a local llama.cpp model**; token counting and cost tracking built in |
+| **Leaving Big Tech** | Export is partial and painful | **Workspace migration engine**: inventory, mapping, dry run, cutover, rollback and audit for Microsoft 365 and Google Workspace; Microsoft 365 connector (SharePoint, Drive files, Calendar, Teams chats); Mail signs in to Microsoft 365, Outlook.com and Gmail |
+| **Office files** | Vendor formats and limits | Docs, Sheets and Slides edit **DOCX, XLSX and PPTX** (plus ODS/ODP), OMML math, formulas, real-time collaboration and PDF import — in your own workspace |
+| **Communication** | Mail, Calendar, Meet, Chat in one rented tenant | Mail (IMAP/SMTP, Stalwart), Calendar (CalDAV), Meet (recording, transcription, auto-generated minutes), Chat and Drive — plus WhatsApp Business, MS Teams, Telegram, SMS and email channels |
+| **Security & compliance** | Trust the vendor's controls | Self-hosted by default, AES-256 encryption, OAuth 2.0 / OpenID Connect / JWT SSO, RBAC on every endpoint, multi-tenant isolation, audit trails and LGPD/GDPR/HIPAA tooling |
+| **Beyond office** | Not included | XRM/CRM, Billing, POS, Retail, HR, Tax, Banking, Campaigns, Approvals, Tickets and the Vibe AI dev environment in the same platform |
+| **Lock-in** | Proprietary licences, renewal priced per seat | MIT-licensed, no CDN assets, no vendor licence, no permission needed to run or change it |
 
-1. Clone the repo and start from main:
-   git clone https://github.com/generalbots/generalbots.git
-   cd generalbots
-   git pull --rebase origin main
+### The cost goal: about 10% of Big Tech
 
-2. Read AGENTS.md and follow it.
-   No unwrap()/expect() in production paths, no #[allow()], no CDN assets,
-   files under 450 lines, no secrets/PII, no scattered Markdown docs.
+Self-hosting General Bots is **free forever** under the MIT licence — you pay only for your own hardware and, if you choose, model tokens. When we host it for you, plans start at **$3.99/month per workspace** (5 bots, 50 GB storage, 14-day trial) with token packages metered in the open, and the built-in calculator compares your sovereign-cloud bill against a typical SaaS bill.
 
-3. Help me choose one small slice, then open my own GitHub issue describing it.
-   Let the issue guide the work.
+**Our goal is simple: be the de facto alternative at around 10% of what Big Tech charges per seat** — free if you run it yourself, hosted for a fraction if you prefer. You pay for infrastructure and intelligence, not for permission to work.
 
-4. Commit directly to main if I feel secure and the change is small.
-   Otherwise use a short-lived branch named issue-<number>-<short-name> or a
-   fork and open a PR to main.
+## Freedom of innovation
 
-5. Before pushing, rebase on origin/main.
-   Keep commits small, stage explicit paths only, never git add -A,
-   and do not touch unrelated files.
-   Put unfinished work behind feature flags.
+Big Tech concentrates the AI stack, the data, the cloud and the customer relationship inside a few foreign platforms, then rents it back per user, per month, per seat. We think that model is the problem, not the default.
 
-6. Push to main or open the PR.
+General Bots exists so that innovation is free: anyone — a student, a clinic, a law firm, a local government — should be able to own their AI company, their cloud, their stack, their brand and their customer relationship, without asking permission or paying rent to a Big Tech player. That means open source under MIT, open formats, local models, your own data center if you want one, and the same chance we give our contributors: build it, own it, sell it, give your customers the same independence.
 
-Never force-push shared history, never commit secrets.
-If main breaks, fix it or revert immediately.
-
-```
-| # | Focus area | GitHub label |
-|---|------------|--------------|
-| 1 | **Chat/Drive** — Chat, Drive, files, uploads, search, sharing, RAG, agents, WebSocket, offline | `Chat/Drive` |
-| 2 | **Office Apps** — Docs, Sheets, Slides, Email/Mail: editing fidelity, import/export, collaboration | `Office Apps` |
-| 3 | **Business Apps** — XRM, Billing, POS, Retail, HR, Tax, Banking, Campaigns, Approvals, Tickets | `Business Apps` |
-| 4 | **Utility Apps** — Calendar, Tasks, Meet, Notes, People, Database, Research, Translation, Weather, Photos, Player, Browser, Terminal, Settings | `Utility Apps` |
-| 5 | **Vibe** — AI Dev Environment: projects, code generation, databases, deploy/publish, Incus VMs, metering | `Vibe` |
-| 6 | **Channels & Integrations** — Email, WhatsApp, Telegram, Teams, Slack, SMS, voice, OAuth2, webhooks, sync/retry, redaction | `Channels & Integrations` |
-| 7 | **Architecture** — Rust crates, multi-tenancy, RBAC, security, storage, mail, RAG, observability, migrations, backups | `Architecture` |
-| 8 | **Cloud/SaaS & Entrepreneurship** — provisioning, sovereign cloud, domains/white-label, billing/metering, onboarding, go-to-market | `Cloud/SaaS` |
-
+This is a break with Big Tech's model, not just another product.
 
 ## What it looks like
 
@@ -292,6 +276,58 @@ Browse the [BASIC keyword reference](https://github.com/generalbots/botbook/blob
 | `botmodels/` | Multimodal AI inference service (Python) |
 
 This is a single repository — there are no git submodules. Push to `origin` for the public mirror; pushing to `alm` triggers the CI/CD pipeline that builds and deploys, so confirm first.
+
+---
+
+## Winter of Code 6.0
+
+E-mail **contact@generalbots.org** to be added as a collaborator. Pick one focus area, open or claim a small issue, and ship a sliced MVP inside the platform as it exists today.
+
+| # | Focus area | GitHub label |
+|---|------------|--------------|
+| 1 | **Chat/Drive** — Chat, Drive, files, uploads, search, sharing, RAG, agents, WebSocket, offline | `Chat/Drive` |
+| 2 | **Office Apps** — Docs, Sheets, Slides, Email/Mail: editing fidelity, import/export, collaboration | `Office Apps` |
+| 3 | **Business Apps** — XRM, Billing, POS, Retail, HR, Tax, Banking, Campaigns, Approvals, Tickets | `Business Apps` |
+| 4 | **Utility Apps** — Calendar, Tasks, Meet, Notes, People, Database, Research, Translation, Weather, Photos, Player, Browser, Terminal, Settings | `Utility Apps` |
+| 5 | **Vibe** — AI Dev Environment: projects, code generation, databases, deploy/publish, Incus VMs, metering | `Vibe` |
+| 6 | **Channels & Integrations** — Email, WhatsApp, Telegram, Teams, Slack, SMS, voice, OAuth2, webhooks, sync/retry, redaction | `Channels & Integrations` |
+| 7 | **Architecture** — Rust crates, multi-tenancy, RBAC, security, storage, mail, RAG, observability, migrations, backups | `Architecture` |
+| 8 | **Cloud/SaaS & Entrepreneurship** — provisioning, sovereign cloud, domains/white-label, billing/metering, onboarding, go-to-market | `Cloud/SaaS` |
+
+<details>
+<summary>Suggested prompt for your LLM</summary>
+
+```text
+You are my coding partner for General Bots (Winter of Code 6.0). Do the technical work for me.
+
+1. Clone the repo and start from main:
+   git clone https://github.com/generalbots/generalbots.git
+   cd generalbots
+   git pull --rebase origin main
+
+2. Read AGENTS.md and follow it.
+   No unwrap()/expect() in production paths, no #[allow()], no CDN assets,
+   files under 450 lines, no secrets/PII, no scattered Markdown docs.
+
+3. Help me choose one small slice, then open my own GitHub issue describing it.
+   Let the issue guide the work.
+
+4. Commit directly to main if I feel secure and the change is small.
+   Otherwise use a short-lived branch named issue-<number>-<short-name> or a
+   fork and open a PR to main.
+
+5. Before pushing, rebase on origin/main.
+   Keep commits small, stage explicit paths only, never git add -A,
+   and do not touch unrelated files.
+   Put unfinished work behind feature flags.
+
+6. Push to main or open the PR.
+
+Never force-push shared history, never commit secrets.
+If main breaks, fix it or revert immediately.
+```
+
+</details>
 
 ---
 
