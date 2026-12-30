@@ -39,7 +39,7 @@ GOAL: Process all GitHub issues offline first, let GitHub CI do the work, downlo
 - Test suite: http://localhost:3000 | cloud: http://localhost:4000 | login: http://localhost:5000
 - Test login here: http://localhost:5000/login
 - **Login/Signup exclusivity:** `login.generalbots.org` (port 5000) is the **only** domain serving login/signup. Port 4000 (cloud) does NOT serve them — `/login` or `/signup` on 4000 redirects to 5000.
-- Rootless `./restart.sh --user` serves the API on `PORT` (default 3080); the production srv1 systemd drop-ins run the gateway/realtime role binaries on 5858/5859. See [INFRA.md](INFRA.md).
+- Rootless `./restart.sh --user` serves the API on `PORT` (default 3080); deployed stacks run the gateway/realtime role binaries on their configured role ports. See [INFRA.md](INFRA.md).
 
 ### Local UAT stack (required before closing issues)
 
@@ -154,7 +154,7 @@ while migrations are failing.
 - 🚨 **ALL bot tests MUST be done via Chromium, driven by Python over the CDP port.** ❌ **Playwright/Puppeteer/Selenium FORBIDDEN** (no dependency, import, script or CI install). Background and parallel UAT lanes MUST share one **headless single-process Chromium** process per user identity using the exact flags in [Browser CDP Testing](#browser-cdp-testing); use visible Chromium on the operator's display when asked to watch. One user per process/profile — never mix cookies or sessions between users. Measured on this host: **461 MB with 1 tab → 554 MB with 5 tabs**; extra tabs in the shared instance cost only ~20–30 MB each. ❌ Do not drive the product's chat/suite through raw application WebSocket scripts — only the browser reflects the real state of chat, suggestions, buttons, network errors; CDP itself is the browser transport.
 - 🚨 EVERY web-facing task (login, dashboard, settings, etc.) MUST be browser-tested before marking complete. **A shared Chromium process supports memory-scaled concurrent headless tabs/lanes with no fixed cap** (6-lane baseline on the 3.7 GB host; larger-RAM hosts run more; see [Browser CDP Testing](#browser-cdp-testing)), one tab per active issue; recycle a finished issue's tab immediately; NEVER close the Chromium process itself.
 - 🔧 **Use installed Chromium** (`command -v chromium`, or `.local/bin/chromium` in rootless installs). Keep the CDP endpoint on loopback (`127.0.0.1`) and never expose it. Launch one headless single-process Chromium per user with the documented flags, then let each lane open/reuse its own tab via CDP. `scripts/uat_browser_step.py` is the one-short-action helper; see [UAT.md](UAT.md) for the session/evidence flow and [Browser CDP Testing](#browser-cdp-testing) for the flags and tab-pool rules.
-- 🧪 **CI-controlled builds/deploys:** CI and `srv1-bot-deploy` are the build/deploy authority; do not launch local `cargo` builds for parallel lanes. Run headless UAT against the deployed commit and require `/api/product` to match before asserting behavior.
+- 🧪 **CI-controlled builds/deploys:** CI and the deploy pipeline are the build/deploy authority; do not launch local `cargo` builds for parallel lanes. Run headless UAT against the deployed commit and require `/api/product` to match before asserting behavior.
 - ⚠️ `--single-process` is an intentional memory optimization for Chromium UAT and is experimental: a crashed tab can take down all tabs in that instance. Keep the watched visible Chromium in a separate process from background headless lanes, and use the multi-process fallback flags if exact font/pixel fidelity is required.
 
 ### Secrets & IPs
@@ -182,7 +182,7 @@ while migrations are failing.
 
 ```
 1. Pick the next OPEN issue(s)                          → gh issue list --state open
-2. Let CI build/test/deploy (ci-fast → srv1-bot-deploy); do not start local cargo builds while headless UAT lanes run
+2. Let CI build/test/deploy; do not start local cargo builds while headless UAT lanes run
 3. Fan out disjoint headless issue lanes as memory allows (6-lane baseline on the 3.7 GB host; scale higher on larger-RAM hosts), ONE ISSUE EACH → subagent(background=true), one shared Chromium tab per lane
 4. While they run: continue with non-overlapping work    → never poll, never sleep
 5. Agent result arrives → driver checks the evidence
@@ -195,7 +195,7 @@ while migrations are failing.
 ### Fast UAT hand-off (mandatory)
 
 CI is the build/deploy authority for the parallel lanes. Push the focused correction
-to `ci-fast` and let CI + `srv1-bot-deploy` build, guard and deploy; do not block
+to the configured branch and let CI + the deploy pipeline build, guard and deploy; do not block
 live lanes on a local Cargo build. Continue offline regression, fixture preparation
 and issue evidence in parallel, and run live UAT only after `/api/product` shows the
 deployed commit. `UAT.md` is the executable acceptance contract: use its synthetic
@@ -223,7 +223,7 @@ Always run a parallel wave when disjoint work exists — never idle the whole lo
 |------|------|
 | **Issue scope** | Work the next open issue in this repository. **Another colleague works in this same worktree** — never edit or commit files they own; stage explicit paths only |
 | **Agents per batch** | Offline code prep has a workflow cap of **60** parallel lanes; live headless UAT/closure scales to the **memory budget with no fixed cap** (6-lane baseline on this 3.7 GB host; larger-RAM hosts run more; one shared headless Chromium process per user, one tab per lane). Driver waves use the RAM-scaled **~30% live UAT / ~50% offline fix / ~20% offline audit** distribution and process/RAM watchdog above. One issue per agent, never two agents on the same issue. `vibe3` is an active parallel bucket; lanes may take issues from either label |
-| **Offline batch workflow** | Work the open `vibe2` office issues one by one, 50-60 per offline batch across `vibe2` and `vibe3`: each lane edits code and its offline regression only — no server, no browser, no cargo; the driver commits the batch with explicit paths, pushes to `ci-fast` per CI, and applies the `committed` label. Live headless UAT lanes verify only the deployed CI commit |
+| **Offline batch workflow** | Work the open `vibe2` office issues one by one, 50-60 per offline batch across `vibe2` and `vibe3`: each lane edits code and its offline regression only — no server, no browser, no cargo; the driver commits the batch with explicit paths, pushes to the configured branch per CI, and applies the `committed` label. Live headless UAT lanes verify only the deployed CI commit |
 | **Lane I/O** | Lanes read files with the file tools/API (read/grep); set active host work from the memory budget (no fixed 6 cap; baseline 6 headless UAT lanes on the 3.7 GB host, scale up on larger machines until `MemAvailable` approaches the reserve) |
 | **UAT browser slots** | Every headless UAT lane keeps **one tab** on the shared Chromium process for its user. Lane count is memory-scaled with no fixed cap (see [Browser CDP Testing](#browser-cdp-testing)); baseline 6 tabs/headless lanes on this 3.7 GB host, more on larger-RAM hosts. Recycle a finished issue's tab immediately; never launch a Chromium per lane/assertion; never navigate or close another lane's tab; never close the user's Chromium process |
 | **When a code lane finishes** | The driver commits the paths, pushes per CI, and applies the `committed` label to the issue with the commit sha in the closing comment |
@@ -231,10 +231,10 @@ Always run a parallel wave when disjoint work exists — never idle the whole lo
 | **Overlap** | Agents must own **disjoint files**. Two agents may never edit the same crate/UI app |
 | **Code agents** | Read the issue + comments, fix in the working tree, **no commit / no push** — the driver commits |
 | **UAT agents** | Browser-only on their assigned headless Chromium tab: run the flow, screenshot/state dump, report PASS/FAIL; no code changes, no commit/push |
-| **Compilation** | ❌ NEVER run `cargo` locally for the parallel lanes — CI (`ci.yml` / `srv1-bot-deploy`) is the build/deploy authority. Local cargo is only for targeted offline checks when explicitly needed and never while headless UAT is running |
+| **Compilation** | ❌ NEVER run `cargo` locally for the parallel lanes — CI (`ci.yml` / deploy pipeline) is the build/deploy authority. Local cargo is only for targeted offline checks when explicitly needed and never while headless UAT is running |
 | **Server** | ❌ Agents never restart, rebuild, hotfix or kill production services — only CI/deploy or the driver does |
 | **Browser** | **Chromium headless single-process** per user identity using the flags in [Browser CDP Testing](#browser-cdp-testing), driven by Python over CDP. Memory-scaled **tabs/headless lanes with no fixed cap** (baseline 6 on this 3.7 GB host, more on larger-RAM hosts); recycle a finished issue's tab immediately. Keep visible watched Chromium in a separate process. ❌ No Playwright/Puppeteer/Selenium. Never navigate or close a tab another **active** agent owns; close the shared Chromium process only on explicit request |
-| **Shared worktree** | A colleague commits to the same `ci-fast` worktree. ❌ Never `git add -A` or stage a whole directory; stage **explicit file paths** from the lane report only. Check `git log -3` and `git diff --cached --name-only` before each commit, `git pull --rebase --autostash` before each push, never force-push, and never touch files outside your issue (vibe, store, notepad, monitoring, clock, recycle) |
+| **Shared worktree** | A colleague commits to the same shared worktree. ❌ Never `git add -A` or stage a whole directory; stage **explicit file paths** from the lane report only. Check `git log -3` and `git diff --cached --name-only` before each commit, `git pull --rebase --autostash` before each push, never force-push, and never touch files outside your issue (vibe, store, notepad, monitoring, clock, recycle) |
 | **Screenshots** | `~/.cache/vibe/opencode/uat<issue>_<case>.png` — never in the repo |
 | **Closure** | Only the driver closes an issue, and only when the comment body shows per-criterion evidence (screenshot paths, command output, file:line) |
 
@@ -269,7 +269,7 @@ Read AGENTS.md. You own issue #<N> "<title>". Root-cause it offline and fix it.
 - [ ] Issues with evidence closed; issues with gaps commented and still open
 - [ ] Build finished → restart the affected services → re-run the targeted UAT → update the comment
 - [ ] `cargo test -p <touched crate>` green before commit
-- [ ] Commit split by area (sheet, docs, chat, …), stage explicit paths, and push to the agreed remote/branch (`ci-fast` is the deploy branch on `origin`)
+- [ ] Commit split by area (sheet, docs, chat, …), stage explicit paths, and push to the agreed remote/branch
 - [ ] `botbook/` updated when user-facing behaviour changed
 - [ ] `gh issue list --state open` re-read and the next batch started
 
@@ -318,7 +318,7 @@ Run `./PROD-DEPENDENCIES.sh --check` when you only need to run published binarie
 | `SECURITY.md` | Security policy, reporting and deployment hardening guidance |
 | `UAT.md` | User-acceptance test procedures and evidence expectations; pair with the Local UAT stack and browser-testing sections above |
 | `workspace-test-matrix.toml` | Crate/package test matrix for targeted `cargo test` runs and CI parity; selects which packages a change must test |
-| `.github/workflows/` | GitHub Actions CI, deploy, release, security and BotBook publishing definitions that run the gates after pushing `ci-fast`/`main` |
+| `.github/workflows/` | GitHub Actions CI, deploy, release, security and BotBook publishing definitions that run the gates after pushing the working branch or `main` |
 | `.forgejo/workflows/` | Forgejo/ALM mirror workflows (ALM remote checks and sync); not a substitute for GitHub CI gates |
 
 
@@ -804,7 +804,7 @@ DB → commit the migration and the `botschema` change together. See
 - NEVER search compiled artifacts under `/target` instead of source
 - ❌ NEVER build in release mode for local development / server work — use debug builds. The **only** exception is the desktop packaging pipeline (`.github/workflows/release.yml`, version tags), which builds `--release` for the installers.
 - ❌ NEVER run `cargo check` synchronously — run long checks in the background with output under `~/.cache/vibe/tmp/` (or `~/.cache/vibe/opencode/`)
-- ❌ NEVER compile directly for production / copy binaries manually or SSH into the bot container to deploy — push to `ci-fast` and let GitHub Actions `.github/workflows/srv1-bot-deploy.yml` build, test and deploy the verified server bundle (`scripts/install-server-bundle.sh`). See [INFRA.md](INFRA.md) for the deployment/rollback contract.
+- ❌ NEVER compile directly for production / copy binaries manually or SSH into the bot container to deploy — push to the configured deploy branch and let GitHub Actions run the deploy pipeline to build, test and deploy the verified server bundle (`scripts/install-server-bundle.sh`). See [INFRA.md](INFRA.md) for the deployment/rollback contract.
 - ❌ NEVER change git branches without explicit user approval
 - ❌ NEVER use `panic!()`, `todo!()`, `unimplemented!()`
 - ❌ NEVER use `Command::new()` directly — use `SafeCommand`
@@ -860,7 +860,7 @@ modules/
 - Keep compilation non-blocking: long builds run in the background with logs under `~/.cache/vibe/opencode/`; run one full runtime build at a time and check `ps aux | grep -E "[c]argo|[r]ustc"` before starting.
 - Scoped `cargo check`/`cargo test` are allowed; `scripts/verify-rust-syntax.sh [base-ref]` is the quick syntax gate. Stop local services before a large compile to free RAM; restart via the supported script before browser tests.
 - Never use Python/Node batch-fix scripts for repo tooling; fix source directly in Rust/JS and keep changes consistent with existing patterns.
-- CI (`.github/workflows/ci.yml`, `release.yml`, `srv1-bot-deploy.yml`) remains the authoritative type/build gate.
+- CI (`.github/workflows/ci.yml`, `release.yml`, deploy workflow) remains the authoritative type/build gate.
 
 ---
 
@@ -941,7 +941,7 @@ cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-defa
 ```
 
 ### Step 7: Commit
-Stage explicit paths, commit with a focused English message, and push to the agreed remote/branch (`ci-fast` is the deploy branch on `origin`; `.github/workflows/srv1-bot-deploy.yml` builds/tests/deploys it). Never use `git add -A` in a shared worktree.
+Stage explicit paths, commit with a focused English message, and push to the agreed remote/branch; CI builds/tests/deploys it. Never use `git add -A` in a shared worktree.
 
 ---
 
@@ -979,7 +979,7 @@ Stage explicit paths, commit with a focused English message, and push to the agr
 2. **Find the code:** search the owning crate and route registrations; check `mod.rs` structure and related tests.
 3. **Fix minimal changes:** correct the wrong variable/validation/race/config and search for identical patterns elsewhere.
 4. **Test locally:** run scoped `cargo check`/`cargo test`, then start/restart through the supported lifecycle (`./restart.sh --user` or system-wide `./restart.sh`) and verify the scenario in the browser with evidence.
-5. **Commit & deploy:** stage explicit paths, commit in area-sized changes, and push to `ci-fast`; GitHub CI builds/tests/deploys through `srv1-bot-deploy.yml` (see [INFRA.md](INFRA.md)). Never copy binaries or restart production by hand.
+5. **Commit & deploy:** stage explicit paths, commit in area-sized changes, and push to the configured branch; GitHub CI builds/tests/deploys through the deploy workflow (see [INFRA.md](INFRA.md)). Never copy binaries or restart production by hand.
 6. **Document:** update `botbook/` for user-facing behavior, `INFRA.md` for operational changes, and code comments for invariants.
 
 ---
@@ -1025,7 +1025,7 @@ Continue in this workspace following AGENTS.md:
    use scoped cargo check/test or scripts/verify-rust-syntax.sh for quick checks.
 3. Fix warnings and errors in source; never add #[allow()] or dead-code suppressions.
 4. Validate with focused tests and browser UAT evidence where UI-visible.
-5. Stage explicit paths, commit by area, and push to the agreed remote/branch (ci-fast deploys via GitHub CI).
+5. Stage explicit paths, commit by area, and push to the agreed remote/branch (GitHub CI deploys it).
 ```
 
 **Remember:** offline first · batch by file · write once · verify last · never block on a build · delete dead code · never commit secrets · update `botbook/` when behavior changes.
@@ -1034,7 +1034,7 @@ Continue in this workspace following AGENTS.md:
 
 ## Deployment and Production Safety
 
-- **CI/CD authority:** GitHub Actions `.github/workflows/ci.yml` runs quality/security/test gates; `.github/workflows/server.yml` builds and smoke-tests the 13-binary server bundle (`scripts/server-binaries.txt`); `.github/workflows/srv1-bot-deploy.yml` runs on `ci-fast` and deploys the tested bundle to the `srv1` bot container through SSH + `incus exec bot` + `scripts/install-server-bundle.sh` (with backup, rollback and health checks). `.github/workflows/release.yml` builds tagged desktop/server releases.
+- **CI/CD authority:** GitHub Actions `.github/workflows/ci.yml` runs quality/security/test gates; `.github/workflows/server.yml` builds and smoke-tests the 13-binary server bundle (`scripts/server-binaries.txt`); the deploy workflow runs on the configured deploy branch and deploys the tested bundle to the configured server target through SSH + Incus + `scripts/install-server-bundle.sh` (with backup, rollback and health checks). `.github/workflows/release.yml` builds tagged desktop/server releases.
 - **ALM/Forgejo:** `.forgejo/workflows/` runs the supply-chain/security mirrors on the `gbo` host executor; `.forgejo/workflows/README.md` is the source of truth. Do not rely on old `alm-ci` container or manual deploy instructions.
 - **Server roles:** `bot` runs `botgateway` (API/HTTP on port 5858 via the `botserver.service` drop-in) and `botrealtime` (suite/cloud/login on 5859 via `botui.service`), with the gateway supervising the eight workers (`botoffice`, `botagents`, `botinference`, `botvibe-control`, `botvibe-host`, `botmail`, `botscheduler`, `botintegrationworker`). `GB_SERVER_ROLE=all` selects the compatibility `botserver` + `botui` pair. See `botbook/src/11-hardware-scaling/multi-machine.md` and [INFRA.md](INFRA.md).
 - **Infrastructure:** Incus containers follow `{tenant}-{component}`; component ids, pins and ports live in `botserver/3rdparty.toml` and `botserver/crates/botcorepkg/src/installer_regs/`; `conf/topology.json` is the generated contract for Caddy, DNS and service ports. The default install set is `vault` (OpenBao), `tables` (PostgreSQL 18), `cache` (Valkey), `vector_db` (Qdrant), `drive` (OtterIO), `directory` (Zitadel 4.20 on 8300), `llm`, `dns`, `email` (Stalwart 0.15; 25/465/993/8025), `proxy`, `meet`; desktop editions install the reduced set (`tables`, `cache`, `drive`, `directory`, `llm`, `vector_db`).
