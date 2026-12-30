@@ -102,11 +102,8 @@ impl ProviderRole {
             .collect(),
             Self::Support => [
                 WorkspaceRead,
-                BillingRead,
-                XrmRead,
                 CustomersSearch,
                 CustomersDetail,
-                AuditRead,
                 SupportRetry,
                 SyncRetry,
             ]
@@ -196,7 +193,9 @@ impl ProviderGrant {
     #[must_use]
     pub fn scopes(&self) -> BTreeSet<ProviderScope> {
         let mut scopes = self.role.base_scopes();
-        scopes.extend(self.extra_scopes.iter().copied());
+        if self.role != ProviderRole::Support {
+            scopes.extend(self.extra_scopes.iter().copied());
+        }
         scopes
     }
 
@@ -276,7 +275,7 @@ fn detail_permissions_for_scopes(
     scopes: &BTreeSet<ProviderScope>,
 ) -> DetailPermissions {
     DetailPermissions {
-        contacts: scopes.contains(&ProviderScope::CustomersDetail),
+        contacts: role != ProviderRole::Support && scopes.contains(&ProviderScope::CustomersDetail),
         quotes: scopes.contains(&ProviderScope::BillingRead),
         invoices: scopes.contains(&ProviderScope::BillingRead),
         // #4225 — finance is a provider billing role and must never read customer
@@ -284,7 +283,7 @@ fn detail_permissions_for_scopes(
         documents: role == ProviderRole::Admin,
         usage: matches!(
             role,
-            ProviderRole::Admin | ProviderRole::Finance | ProviderRole::Support
+            ProviderRole::Admin | ProviderRole::Finance
         ),
         audit: scopes.contains(&ProviderScope::AuditRead),
         retry: scopes.contains(&ProviderScope::SupportRetry)

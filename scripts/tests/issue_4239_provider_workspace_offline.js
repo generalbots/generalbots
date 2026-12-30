@@ -105,6 +105,8 @@ assert.strictEqual(core.handoffResult({ authorized: false, message_key: "provide
   "provider-handoff-blocked");
 
 /* Grants and role restrictions. */
+const limited = core.scopesForGrant({ role: "support", extra_scopes: ["billing_read", "products_write"] });
+assert.deepStrictEqual(limited.sort(), ["customers_detail", "customers_search", "support_retry", "sync_retry", "workspace_read"]);
 assert.strictEqual(core.safeActionAllowed({ role: "support" }, "price_change"), false);
 assert.strictEqual(core.safeActionAllowed({ role: "support" }, "retry_sync"), true);
 assert.strictEqual(core.safeActionAllowed({ role: "catalog_editor" }, "publish_offer"), true);

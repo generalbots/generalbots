@@ -198,7 +198,7 @@ pub(crate) async fn list_provider_customers(
     Query(query): Query<CustomerQuery>,
 ) -> Result<Json<serde_json::Value>, ProviderError> {
     let mut conn = service.pool().get().map_err(|_| ProviderError::Database)?;
-    require_provider(
+    let access = require_provider(
         &mut conn,
         &headers,
         provider_org_id,
@@ -256,6 +256,13 @@ pub(crate) async fn list_provider_customers(
     let customers: Vec<serde_json::Value> = page
         .into_iter()
         .map(|row| {
+            if access.grant.role == super::model::ProviderRole::Support {
+                return serde_json::json!({
+                    "customer_org_id": row.customer_org_id,
+                    "name": row.name,
+                    "status": row.status,
+                });
+            }
             serde_json::json!({
                 "customer_org_id": row.customer_org_id,
                 "xrm_account_id": row.xrm_account_id,
@@ -293,6 +300,19 @@ pub(crate) async fn get_provider_customer(
     )?;
     let settings = require_settings(&mut conn, provider_org_id)?;
     ensure_customer_link(&mut conn, provider_org_id, customer_org_id)?;
+    if authorized.grant.role == super::model::ProviderRole::Support {
+        let count = provider_service_count(&mut conn, provider_org_id, customer_org_id)?;
+        return Ok(Json(serde_json::json!({
+            "provider_org_id": provider_org_id,
+            "customer_org_id": customer_org_id,
+            "name": load_customer_name(&mut conn, customer_org_id)?,
+            "service_summary": { "links": count },
+            "restricted_fields": {
+                "contacts": true, "quotes": true, "invoices": true, "documents": true,
+                "usage": true, "audit": true
+            }
+        })));
+    }
     let xrm_account_id = load_customer_account_id(&mut conn, provider_org_id, customer_org_id)?;
     let name = load_customer_name(&mut conn, customer_org_id)?;
     let perms = detail_permissions_for_grant(&authorized.grant);
@@ -491,6 +511,15 @@ pub(crate) async fn get_provider_customer_timeline(
     let settings = require_settings(&mut conn, provider_org_id)?;
     ensure_customer_link(&mut conn, provider_org_id, customer_org_id)?;
     let scopes = authorized.grant.scopes();
+    if authorized.grant.role == super::model::ProviderRole::Support {
+        let pending = provider_review_pending(&mut conn, provider_org_id, customer_org_id)?;
+        return Ok(Json(serde_json::json!({
+            "provider_org_id": provider_org_id,
+            "customer_org_id": customer_org_id,
+            "incomplete_sync": pending,
+            "can_retry": scopes.contains(&ProviderScope::SupportRetry)
+        })));
+    }
     let timeline = load_timeline(&mut conn, provider_org_id, customer_org_id, &scopes, &settings)?;
     let reviews = diesel::sql_query(
         "SELECT id, kind, summary, created_at FROM provider_review_items \
@@ -568,4 +597,32 @@ pub(crate) async fn retry_provider_customer_sync(
         "customer_org_id": customer_org_id,
         "summary": summary,
     })))
+}
+
+fn provider_service_count(conn: &mut PgConnection, provider: Uuid, customer: Uuid) -> Result<i64, ProviderError> {
+    #[derive(QueryableByName)]
+    struct Total {
+        #[diesel(sql_type = diesel::sql_types::BigInt)]
+        total: i64,
+    }
+    diesel::sql_query("SELECT COUNT(*) AS total FROM provider_commercial_links WHERE provider_org_id = $1 AND customer_org_id = $2 AND link_kind = 'service'")
+        .bind::<diesel::sql_types::Uuid, _>(provider)
+        .bind::<diesel::sql_types::Uuid, _>(customer)
+        .get_result::<Total>(conn)
+        .map(|row| row.total)
+        .map_err(|_| ProviderError::Database)
+}
+
+fn provider_review_pending(conn: &mut PgConnection, provider: Uuid, customer: Uuid) -> Result<bool, ProviderError> {
+    #[derive(QueryableByName)]
+    struct Health {
+        #[diesel(sql_type = diesel::sql_types::Bool)]
+        pending: bool,
+    }
+    diesel::sql_query("SELECT EXISTS(SELECT 1 FROM provider_review_items WHERE provider_org_id = $1 AND customer_org_id = $2 AND status = 'open') AS pending")
+        .bind::<diesel::sql_types::Uuid, _>(provider)
+        .bind::<diesel::sql_types::Uuid, _>(customer)
+        .get_result::<Health>(conn)
+        .map(|row| row.pending)
+        .map_err(|_| ProviderError::Database)
 }

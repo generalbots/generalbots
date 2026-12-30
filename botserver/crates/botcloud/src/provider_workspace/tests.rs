@@ -6,6 +6,7 @@ use super::model::{
     detail_permissions, detail_permissions_for_grant, grant_matrix, HandoffTarget, MetricCount,
     ProviderError, ProviderGrant, ProviderRole, ProviderScope,
 };
+use super::workspaces::{support_overview, support_readiness};
 use super::settings::{
     build_onboarding_readiness, resolve_handoff_url, ProviderSettings,
 };
@@ -42,9 +43,13 @@ fn support_sees_health_and_safe_retry_but_cannot_change_prices_or_documents() {
     assert!(!support.allows(ProviderScope::FinanceWrite));
     assert!(!support.allows(ProviderScope::GrantsManage));
     let perms = detail_permissions(ProviderRole::Support);
-    assert!(perms.contacts);
-    assert!(!perms.documents);
+    assert!(!perms.contacts && !perms.quotes && !perms.invoices && !perms.audit);
+    assert!(!perms.documents && !perms.usage);
     assert!(perms.retry);
+    let legacy = grant(ProviderRole::Support, vec![
+        ProviderScope::BillingRead, ProviderScope::XrmRead, ProviderScope::FinanceWrite,
+    ]);
+    assert_eq!(legacy.scopes(), support.scopes());
 }
 
 #[test]
@@ -250,4 +255,23 @@ fn unavailable_metric_is_distinct_from_zero() {
         unavailable.unavailable_reason.as_deref(),
         Some("payments_unavailable")
     );
+}
+
+
+#[test]
+fn support_workspace_summaries_expose_health_without_commercial_counts_or_setup_links() {
+    let provider = Uuid::from_u128(10);
+    let overview = support_overview(
+        provider, 30, "UTC", "USD", MetricCount::available(2),
+    );
+    assert_eq!(overview["service_health"]["open_exceptions"], 2);
+    assert_eq!(overview["cards"]["quotes_awaiting_follow_up"]["value"], serde_json::Value::Null);
+    assert_eq!(overview["cards"]["failed_payments"]["unavailable_reason"], "restricted_for_role");
+    assert!(overview.get("filter_urls").is_none());
+
+    let readiness = support_readiness(provider, Some(Utc::now()));
+    assert!(readiness.get("provider_slug").is_none());
+    assert!(readiness["readiness"].get("shareable_offer_url").is_none());
+    assert!(readiness["readiness"].get("preview_url").is_none());
+    assert!(readiness["readiness"]["items"].as_array().unwrap().is_empty());
 }

@@ -266,7 +266,7 @@
     if (!document.querySelector('.cloud-skip-link')) {
       var skip = document.createElement('a');
       skip.className = 'cloud-skip-link';
-      skip.href = '#cloud-main';
+      skip.href = '#' + main.id;
       skip.textContent = t('cloud-skip-to-content', 'Skip to content');
       skip.setAttribute('data-i18n', 'cloud-skip-to-content');
       shell.parentNode.insertBefore(skip, shell);

@@ -211,8 +211,7 @@
         var workspace = state.workspaces.find(function (w) { return w.provider_org_id === wanted; });
         if (wanted && !workspace && !expired) { expireActive(); return; }
         if (!state.workspaces.length) {
-          showNotice(expired ? "cloud-provider-expired" : "cloud-provider-none",
-            expired ? "Your provider access changed. Ask a provider admin for access." : "Provider workspace is available to verified provider staff.");
+          showNotice("cloud-provider-none", "Provider workspace is available to verified provider staff.");
           return;
         }
         buildShell();

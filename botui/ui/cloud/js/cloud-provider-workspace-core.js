@@ -30,8 +30,7 @@
       "finance_write"
     ],
     support: [
-      "workspace_read", "billing_read", "xrm_read", "customers_search",
-      "customers_detail", "audit_read", "support_retry", "sync_retry"
+      "workspace_read", "customers_search", "customers_detail", "support_retry", "sync_retry"
     ]
   };
 
@@ -46,6 +45,7 @@
   function scopesForGrant(grant) {
     if (!grant || !grant.role) return [];
     var base = (ROLE_SCOPES[grant.role] || []).slice();
+    if (grant.role === "support") return base;
     var extra = Array.isArray(grant.extra_scopes) ? grant.extra_scopes : [];
     extra.forEach(function (scope) {
       if (base.indexOf(scope) === -1) base.push(scope);
