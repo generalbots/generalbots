@@ -193,6 +193,7 @@ pub fn usage_visibility(
                 subscription.hard_cap_units,
             ),
             hard_cap_units: subscription.hard_cap_units,
+            hard_cap_remaining_units: hard_cap_remaining,
             overage_consented: subscription.overage_consent,
             overage_rate_micros_per_unit: subscription.revision.overage_rate_micros_per_unit,
             currency: subscription.revision.currency,

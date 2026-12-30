@@ -631,6 +631,7 @@ pub struct AiUsageVisibility {
     pub total_remaining_units: i64,
     pub unlimited_advertised: bool,
     pub hard_cap_units: Option<i64>,
+    pub hard_cap_remaining_units: Option<i64>,
     pub overage_consented: bool,
     pub overage_rate_micros_per_unit: Option<i64>,
     pub currency: String,
