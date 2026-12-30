@@ -131,6 +131,38 @@
     return Boolean(element.closest("#gb-office-root"));
   }
 
+  function hiddenTarget(node) {
+    var element = node && node.nodeType === 3 ? node.parentNode : node;
+    if (!element) return false;
+    try {
+      if (element.hidden === true) return true;
+      if (element.getAttribute && element.getAttribute("aria-hidden") === "true") return true;
+      var marker = String(element.className || "") + " " +
+        String(element.id || "") + " " + String(element.name || "");
+      if (/docs-texteventtarget/i.test(marker)) return true;
+      var style = element.style;
+      if (style && (style.display === "none" || style.visibility === "hidden" ||
+          (style.opacity !== "" && style.opacity != null && Number(style.opacity) === 0))) {
+        return true;
+      }
+      if (typeof element.getBoundingClientRect === "function") {
+        var rect = element.getBoundingClientRect();
+        if (rect && rect.width === 0 && rect.height === 0) return true;
+      }
+      var parent = element.parentNode;
+      while (parent && parent.nodeType === 1) {
+        if (parent.hidden === true ||
+            (parent.getAttribute && parent.getAttribute("aria-hidden") === "true")) {
+          return true;
+        }
+        parent = parent.parentNode;
+      }
+    } catch (error) {
+      return false;
+    }
+    return false;
+  }
+
   function docIdFromUrl() {
     var match = location.pathname.match(/\/document\/d\/([^/]+)/);
     if (match) return match[1];
@@ -257,7 +289,7 @@
     var active = activeElementFrom(document, 0);
     if (active && insideOwnUi(active)) active = null;
     if (active && (active.tagName === "TEXTAREA" || active.tagName === "INPUT")) {
-      if (!active.disabled && !active.readOnly &&
+      if (!hiddenTarget(active) && !active.disabled && !active.readOnly &&
           typeof active.selectionStart === "number" &&
           (allowCollapsed || active.selectionStart !== active.selectionEnd)) {
         var start = active.selectionStart;
@@ -280,6 +312,7 @@
       if (!selected && !allowCollapsed) continue;
       if (!context.text && selected) context.text = selected;
       var editable = editableAncestor(range.commonAncestorContainer);
+      if (editable && hiddenTarget(editable)) editable = null;
       if (editable) {
         context.editable = true;
         target = {
@@ -326,6 +359,7 @@
   function applyDetailed(target, text) {
     if (!target || !target.element) return { ok: false, reason: "invalid_target" };
     var element = target.element;
+    if (hiddenTarget(element)) return { ok: false, reason: "invalid_target" };
     if (target.kind === "field") {
       if (!element.value && element.value !== "") return { ok: false, reason: "invalid_target" };
       if (typeof element.setRangeText !== "function") {

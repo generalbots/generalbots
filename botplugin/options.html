@@ -312,10 +312,10 @@
                         <span data-office-i18n="office-options-title">Docs, Sheets &amp; Slides</span>
                     </h3>
                     <p class="form-hint" style="margin-bottom: 14px" data-office-i18n="office-options-hint">
-                        Adds a selection assistant to Docs, Sheets and Slides.
-                        Native Ctrl/Cmd+C, V, X and editing shortcuts stay untouched.
-                        Clipboard content is never read automatically, and nothing
-                        is sent until you choose an action.
+                        Adds a selection assistant to Google Docs, Sheets and Slides and General Bots suite docs, sheets and slides.
+                        Native Ctrl/Cmd+C, V, X, A, Z/Shift+Z/Y, S and F shortcuts stay untouched.
+                        Right-click Grammar and Translate context-menu actions work on selections; clipboard content is never read automatically,
+                        and nothing is sent until you choose an action.
                     </p>
 
                     <div class="setting-row">
@@ -411,9 +411,11 @@
                     </div>
 
                     <p class="form-hint" style="margin-top: 12px" data-office-i18n="office-options-auth-note">
-                        Suite pages use your browser sign-in. External and Google
-                        pages use the server URL and token configured in this
-                        extension.
+                        Suite pages use your browser sign-in on the allowlisted General Bots hosts
+                        (*.generalbots.org, *.generalbots.com, *.pragmatismo.com.br, localhost and 127.0.0.1).
+                        Google and external pages use the server URL and token configured in this extension.
+                        Custom General Bots origins outside this allowlist are not injected automatically
+                        and need an extension manifest update.
                     </p>
                 </div>
             </div>

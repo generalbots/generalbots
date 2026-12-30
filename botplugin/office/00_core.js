@@ -78,8 +78,8 @@
 
   var APP_ACTIONS = {
     docs: ["summarize", "improve", "simplify", "grammar", "translate", "explain"],
-    sheets: ["summarize", "improve", "formulaExplain", "formulaGenerate", "cleanData", "translate"],
-    slides: ["summarize", "slideOutline", "speakerNotes", "improve", "slideTranslate"]
+    sheets: ["summarize", "improve", "formulaExplain", "formulaGenerate", "cleanData", "grammar", "translate"],
+    slides: ["summarize", "slideOutline", "speakerNotes", "improve", "grammar", "translate", "slideTranslate"]
   };
 
   var ENDPOINTS = {

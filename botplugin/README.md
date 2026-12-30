@@ -31,7 +31,7 @@ entry points. This is the prioritized Office parity slice from #4798.
 
 | Feature | Apps | Trigger | Behavior |
 |---|---|---|---|
-| Selection assistant: Summarize, Improve, Simplify, Fix grammar, Explain, Translate | Docs, Sheets, Slides | Selection chip, floating **Ask General Bots** sidebar, `Alt+Shift+G`, context menus | Sends only the chosen selection when you click an action; shows the result with **Apply to selection** (editable DOM targets, undo-safe insertion only) or **Copy result** (read-only or canvas-backed targets) |
+| Selection assistant: Summarize, Improve, Simplify, Fix grammar, Explain, Translate | Docs, Sheets, Slides | Selection chip, floating **Ask General Bots** sidebar, `Alt+Shift+G`, right-click **Correct Grammar with AI** / **Translate with AI** | Sends only the chosen selection when you click an action or context menu; shows the result with **Apply to selection** (editable DOM targets, undo-safe insertion only) or **Copy result** (read-only or canvas-backed targets). Both context-menu actions route to the same `/api/docs/ai`, `/api/sheet/ai` and `/api/slides/ai` endpoints for Docs, Sheets and Slides |
 | Spreadsheet helpers: Explain formula, Generate formula, Clean data | Sheets | Sidebar quick actions | Reads the active range/cells from the suite page through a validated same-origin MAIN-world provider; returns text or a proposed action and never silently mutates the sheet |
 | Slide helpers: Outline slide, Speaker notes, Translate slide | Slides | Sidebar quick actions | Reads the active slide title and non-note text through the same validated suite provider; speaker notes are excluded from the context |
 | Per-feature settings | All | Options → AI Settings, toolbar popup toggle | Master office toggle, Docs/Sheets/Slides per-app toggles (booted per app), translation target language; controls expose accessible labels and localized status feedback |
@@ -81,8 +81,17 @@ entry points. This is the prioritized Office parity slice from #4798.
   DOM selection, the panel shows the localized selection-unreadable, copy-only fallback; use the
   context menu on selected text or copy text manually. Full inline Google canvas mutation is not
   implemented.
+- **Suite host allowlist and custom origins:** suite content scripts match the allowlisted General Bots
+  hosts `*.generalbots.org`, `*.generalbots.com` and `*.pragmatismo.com.br`, plus `localhost` and
+  `127.0.0.1` on any port. A custom self-hosted General Bots origin outside that allowlist is not
+  injected dynamically; adding it requires updating the extension manifest matches (and host
+  permissions) and rebuilding/reloading the extension. This avoids dynamic-registration broad host
+  access while documenting the exact scope.
 - **Read-only selections:** when the host page does not expose an editable DOM target (for example
   canvas-backed editors), Apply is hidden and the panel explains that the result must be copied.
+  Google Docs/Sheets/Slides hidden event-target fields (for example `docs-texteventtarget`) are
+  never treated as editable document targets, so the panel stays copy-only instead of claiming an
+  Apply that cannot change the document.
 - **AI/auth errors:** `503 ai_unavailable`, `401`/`403` sign-in/token requirements and
   network/HTTP failures produce visible localized error states and state that nothing was changed.
   A selection longer than 8,000 characters is refused instead of truncated silently. Configure the
@@ -98,6 +107,11 @@ entry points. This is the prioritized Office parity slice from #4798.
   Google editors and arbitrary non-suite page APIs remains unsupported; those editors keep the
   honest localized copy-only/unreadable fallback. Browser UAT for the clipboard layer is tracked
   with #4800.
+- **Deferred — suite page-side clipboard request helper:** the extension receiver validates
+  same-origin, source, shape and user-gesture for `GB_BOTPLUGIN_REQUEST` actions (`open` and
+  clipboard copy/cut/paste with bounded text), and the shared suite bridge handles presence/ping and
+  install-suggestion dismissal. A first-class suite helper that originates those clipboard requests
+  from page scripts is not shipped yet; pages must not bypass the receiver validation.
 
 ## Download
 
