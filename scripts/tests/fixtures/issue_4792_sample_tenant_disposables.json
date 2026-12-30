@@ -1,0 +1,14 @@
+{
+  "resources": [
+    {
+      "fixture_id": "GB-COLLAB-NOTES-001",
+      "id": "note-4792-disposable",
+      "kind": "note"
+    },
+    {
+      "fixture_id": "GB-COLLAB-P2P-001",
+      "kind": "drive",
+      "path": "/drive/GB-COLLAB-P2P-001-4792.draw"
+    }
+  ]
+}
