@@ -32,6 +32,46 @@
     }
   };
 
+  G.rerunAssignmentDepartment = async function (departmentId, button) {
+    const draft = G.currentDraft;
+    if (!draft || !draft.draft_id || !G.canEditDraft(draft)) return;
+    const unit = (draft.org_units || []).find(function (entry) {
+      return entry && String(entry.id) === String(departmentId) &&
+        entry.included !== false && !entry.restricted &&
+        (entry.kind === "department" || entry.kind === "team");
+    });
+    if (!unit) return;
+    const revision = draft.revision;
+    const previousDisabled = button && button.disabled;
+    if (button) button.disabled = true;
+    G.status(t("goals-plan-redistributing", "Redistributing department work…"));
+    try {
+      const response = await fetch("/api/goals/growth-plan/" +
+        encodeURIComponent(draft.draft_id) + "/assignments/preview", {
+          method: "POST",
+          headers: G.headers(),
+          credentials: "same-origin",
+          body: JSON.stringify({ rerun_department_id: unit.id }),
+        });
+      if (G.currentDraft !== draft || draft.revision !== revision) return;
+      if (!response.ok) {
+        G.status(G.errorMessage(await G.readError(response)));
+        return;
+      }
+      await G.reloadDraft();
+      if (!G.currentDraft || G.currentDraft.draft_id !== draft.draft_id) return;
+      if (G.currentDraft.revision === revision) {
+        G.status(G.errorMessage(null));
+        return;
+      }
+      G.status(t("goals-plan-redistributed", "Department assignments updated for review."));
+    } catch (error) {
+      if (G.currentDraft === draft) G.status(G.errorMessage(null));
+    } finally {
+      if (button) button.disabled = !!previousDisabled;
+    }
+  };
+
   G.loadGrowthPlanDraft = async function (planId, detailUnit) {
     const id = String(planId || "").trim();
     if (!id) {

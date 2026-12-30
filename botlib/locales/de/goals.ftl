@@ -1083,3 +1083,14 @@ goals-base-returns = Inklusive Retouren
 goals-base-tax = Inklusive Steuern
 goals-base-filter = Filialfilter
 goals-base-sync = ID des synchronisierten Schlüsselergebnisses (Betrag leer lassen)
+
+
+# #4298 — departmental assignment recommendations.
+goals-plan-assignment-recommendations = Vorgeschlagene Zuweisungen
+goals-plan-assignment-owner-rule = Tasks verwaltet Zuweisung, Fälligkeit und Abschluss. Der Aufgabenabschluss schreibt keinen Umsatz gut.
+goals-plan-uncovered-hours = Stunden, die auf die Zuweisung durch eine Führungskraft warten
+goals-plan-rerun-department = Arbeit einer Abteilung neu verteilen
+goals-plan-select-department = Abteilung auswählen
+goals-plan-rerun = Abteilung neu verteilen
+goals-plan-redistributing = Abteilungsarbeit wird neu verteilt…
+goals-plan-redistributed = Abteilungszuweisungen zur Prüfung aktualisiert.

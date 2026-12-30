@@ -1083,3 +1083,14 @@ goals-base-returns = 含退货
 goals-base-tax = 含税
 goals-base-filter = 分支筛选
 goals-base-sync = 已同步的关键结果 ID（金额留空）
+
+
+# #4298 — departmental assignment recommendations.
+goals-plan-assignment-recommendations = 建议分配
+goals-plan-assignment-owner-rule = Tasks 负责分配、截止日期和完成状态。任务完成不会计入收入。
+goals-plan-uncovered-hours = 等待经理分配的工时
+goals-plan-rerun-department = 重新分配一个部门
+goals-plan-select-department = 选择部门
+goals-plan-rerun = 重新分配部门
+goals-plan-redistributing = 正在重新分配部门工作…
+goals-plan-redistributed = 部门分配已更新，等待审核。

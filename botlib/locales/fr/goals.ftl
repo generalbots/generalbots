@@ -1083,3 +1083,14 @@ goals-base-returns = Retours inclus
 goals-base-tax = Taxes incluses
 goals-base-filter = Filtre de succursale
 goals-base-sync = Identifiant du résultat clé synchronisé (laisser le montant vide)
+
+
+# #4298 — departmental assignment recommendations.
+goals-plan-assignment-recommendations = Affectations suggérées
+goals-plan-assignment-owner-rule = Tasks gère l’affectation, l’échéance et la clôture. La clôture d’une tâche ne crédite pas de revenus.
+goals-plan-uncovered-hours = Heures en attente d’affectation par un responsable
+goals-plan-rerun-department = Redistribuer un département
+goals-plan-select-department = Sélectionner un département
+goals-plan-rerun = Redistribuer le département
+goals-plan-redistributing = Redistribution du travail du département…
+goals-plan-redistributed = Affectations du département mises à jour pour révision.

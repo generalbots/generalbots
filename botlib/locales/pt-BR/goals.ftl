@@ -1083,3 +1083,14 @@ goals-base-returns = Inclui devoluções
 goals-base-tax = Inclui impostos
 goals-base-filter = Filtro de filial
 goals-base-sync = ID do resultado-chave sincronizado (deixe o valor em branco)
+
+
+# #4298 — departmental assignment recommendations.
+goals-plan-assignment-recommendations = Atribuições sugeridas
+goals-plan-assignment-owner-rule = Tasks controla a atribuição, o prazo e a conclusão. Concluir uma tarefa não gera crédito de receita.
+goals-plan-uncovered-hours = Horas aguardando atribuição do gestor
+goals-plan-rerun-department = Redistribuir um departamento
+goals-plan-select-department = Selecionar departamento
+goals-plan-rerun = Redistribuir departamento
+goals-plan-redistributing = Redistribuindo o trabalho do departamento…
+goals-plan-redistributed = Atribuições do departamento atualizadas para revisão.

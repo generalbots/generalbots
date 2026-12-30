@@ -1083,3 +1083,14 @@ goals-base-returns = Включая возвраты
 goals-base-tax = Включая налоги
 goals-base-filter = Фильтр филиала
 goals-base-sync = ID синхронизированного ключевого результата (оставьте сумму пустой)
+
+
+# #4298 — departmental assignment recommendations.
+goals-plan-assignment-recommendations = Предлагаемые назначения
+goals-plan-assignment-owner-rule = Tasks управляет назначением, сроком и завершением. Завершение задачи не засчитывает выручку.
+goals-plan-uncovered-hours = Часы, ожидающие назначения руководителем
+goals-plan-rerun-department = Перераспределить работу отдела
+goals-plan-select-department = Выберите отдел
+goals-plan-rerun = Перераспределить отдел
+goals-plan-redistributing = Перераспределение работы отдела…
+goals-plan-redistributed = Назначения отдела обновлены для проверки.

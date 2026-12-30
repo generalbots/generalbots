@@ -1083,3 +1083,14 @@ goals-base-returns = Includes returns
 goals-base-tax = Includes taxes
 goals-base-filter = Branch filter
 goals-base-sync = Synced key result ID (leave the amount blank)
+
+
+# #4298 — departmental assignment recommendations.
+goals-plan-assignment-recommendations = Suggested assignments
+goals-plan-assignment-owner-rule = Tasks owns assignment, due date and completion. Task completion does not credit revenue.
+goals-plan-uncovered-hours = Hours awaiting manager assignment
+goals-plan-rerun-department = Redistribute one department
+goals-plan-select-department = Select department
+goals-plan-rerun = Redistribute department
+goals-plan-redistributing = Redistributing department work…
+goals-plan-redistributed = Department assignments updated for review.

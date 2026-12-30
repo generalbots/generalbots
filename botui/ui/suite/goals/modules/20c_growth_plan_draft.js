@@ -103,27 +103,77 @@
     return html + "</div></section>";
   }
 
-  function workItemsHtml(list) {
+  function workItemsHtml(list, draft, canEdit) {
     let html = '<section class="growth-plan-section"><h3>' +
       escapeHtml(t("goals-plan-work-items", "Work items and assignments")) + "</h3>";
     if (!list.length) {
       return html + '<p class="form-help">' +
         escapeHtml(t("goals-plan-empty-work", "No work items yet.")) + "</p></section>";
     }
+    const preview = draft.assignment_preview || {};
+    const assignments = Array.isArray(preview.assignments) ? preview.assignments : [];
+    const unassigned = Array.isArray(preview.unassigned) ? preview.unassigned : [];
+    const people = Array.isArray(preview.people) ? preview.people : [];
     html += '<div class="growth-plan-list">';
     list.forEach(function (item, index) {
-      const assigned = item.assignment && item.assignment.user_id
-        ? String(item.assignment.user_id)
-        : t("goals-plan-unassigned", "Unassigned");
+      const rows = assignments.filter(function (row) { return row.work_item_key === item.item_key; });
+      const gaps = unassigned.filter(function (row) { return row.work_item_key === item.item_key; });
+      // A department-only rerun can omit preserved assignments from the preview.
+      if (!rows.length && !gaps.length && item.assignment && item.assignment.user_id) {
+        rows.push(item.assignment);
+      }
+      const recommendation = rows.length ? rows.map(function (row) {
+        const person = people.find(function (entry) { return entry.user_id === row.user_id; });
+        return '<li data-assignment-recommendation="' + escapeHtml(String(row.user_id)) + '">' +
+          escapeHtml(person && person.name || String(row.user_id)) + ' · ' +
+          (row.hours == null ? "" : escapeHtml(String(row.hours)) + "h") +
+          (row.reason ? " — " + escapeHtml(String(row.reason)) : "") + '</li>';
+      }).join("") : '<li>' + escapeHtml(t("goals-plan-unassigned", "Unassigned")) + '</li>';
+      const gapHtml = gaps.map(function (row) {
+        return '<li data-assignment-gap>' + escapeHtml(String(row.hours)) + 'h · ' +
+          escapeHtml(String(row.reason || "")) + '</li>';
+      }).join("");
       html += '<div class="growth-plan-row" data-work-index="' + index + '">' +
         '<label>' + escapeHtml(t("goals-plan-work-title", "Work item")) +
           '<input type="text" data-work-field="title" value="' +
             escapeHtml(String(item.title || "")) + '" /></label>' +
-        '<span class="form-help">' + escapeHtml(assigned) + "</span>" +
+        '<ul class="growth-plan-assignment-recommendations" aria-label="' +
+          escapeHtml(t("goals-plan-assignment-recommendations", "Suggested assignments")) + '">' +
+          recommendation + gapHtml + '</ul>' +
         "</div>";
     });
-    return html + "</div></section>";
+    const uncovered = Number(preview.uncovered_hours || 0);
+    html += '</div><p class="form-help" data-assignment-ownership>' +
+      escapeHtml(t("goals-plan-assignment-owner-rule",
+        "Tasks owns assignment, due date and completion. Task completion does not credit revenue.")) + '</p>';
+    if (uncovered > 0) {
+      html += '<p class="growth-plan-warning" data-uncovered-hours>' +
+        escapeHtml(t("goals-plan-uncovered-hours", "Hours awaiting manager assignment") + ": " + uncovered) +
+        '</p>';
+    }
+    if (canEdit) {
+      const includedUnits = (draft.org_units || []).filter(function (unit) {
+        return unit && unit.id && unit.included !== false && !unit.restricted &&
+          (unit.kind === "department" || unit.kind === "team");
+      });
+      if (includedUnits.length) {
+        html += '<div class="form-actions" data-department-redistribution>' +
+          '<label>' + escapeHtml(t("goals-plan-rerun-department", "Redistribute one department")) +
+          '<select data-assignment-rerun-department><option value="">' +
+          escapeHtml(t("goals-plan-select-department", "Select department")) + '</option>' +
+          includedUnits.map(function (unit) {
+            return '<option value="' + escapeHtml(String(unit.id)) + '">' +
+              escapeHtml(String(unit.name || unit.id)) + '</option>';
+          }).join("") + '</select></label>' +
+          '<button type="button" class="btn-secondary" data-assignment-rerun>' +
+          escapeHtml(t("goals-plan-rerun", "Redistribute department")) + '</button></div>';
+      }
+    }
+    return html + "</section>";
   }
+  G.assignmentHtml = function (draft, canEdit) {
+    return workItemsHtml(Array.isArray(draft.work_items) ? draft.work_items : [], draft, canEdit);
+  };
 
   G.renderDraft = function (draft) {
     const root = G.rootBody();
@@ -247,7 +297,7 @@
     html += typeof G.initiativesSectionHtml === "function"
       ? G.initiativesSectionHtml(draft, visibleObjectives)
       : initiativesHtml(draft.initiatives || [], visibleObjectives);
-    html += workItemsHtml(draft.work_items || []);
+    html += workItemsHtml(draft.work_items || [], draft, canEdit);
     html += '<div class="growth-plan-refine">' +
       '<label for="growth-plan-refine-input">' +
         escapeHtml(t("goals-plan-refine-placeholder",
@@ -309,6 +359,12 @@
     if (cancel) cancel.addEventListener("click", function () { G.cancelDraft(); });
     const propose = root.querySelector("[data-growth-plan-propose-initiatives]");
     if (propose) propose.addEventListener("click", function () { G.proposeInitiatives(); });
+    const rerun = root.querySelector("[data-assignment-rerun]");
+    const department = root.querySelector("[data-assignment-rerun-department]");
+    if (rerun && department) rerun.addEventListener("click", function () {
+      const departmentId = String(department.value || "").trim();
+      if (departmentId) G.rerunAssignmentDepartment(departmentId, rerun);
+    });
     root.querySelectorAll("[data-growth-plan-new]").forEach(function (button) {
       button.addEventListener("click", function () {
         G.clearSelection();

@@ -1083,3 +1083,14 @@ goals-base-returns = 반품 포함
 goals-base-tax = 세금 포함
 goals-base-filter = 지점 필터
 goals-base-sync = 동기화된 핵심 결과 ID (금액은 비워 두세요)
+
+
+# #4298 — departmental assignment recommendations.
+goals-plan-assignment-recommendations = 추천 배정
+goals-plan-assignment-owner-rule = Tasks에서 담당자, 기한, 완료를 관리합니다. 작업 완료는 매출로 계산되지 않습니다.
+goals-plan-uncovered-hours = 관리자 배정을 기다리는 시간
+goals-plan-rerun-department = 부서 작업 재배분
+goals-plan-select-department = 부서 선택
+goals-plan-rerun = 부서 재배분
+goals-plan-redistributing = 부서 작업을 재배분하는 중…
+goals-plan-redistributed = 검토를 위해 부서 배정을 업데이트했습니다.

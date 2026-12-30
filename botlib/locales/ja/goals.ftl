@@ -1083,3 +1083,14 @@ goals-base-returns = 返品を含む
 goals-base-tax = 税込み
 goals-base-filter = 支店フィルター
 goals-base-sync = 同期済みの主要な成果の ID（金額は空欄）
+
+
+# #4298 — departmental assignment recommendations.
+goals-plan-assignment-recommendations = 推奨される割り当て
+goals-plan-assignment-owner-rule = 割り当て、期限、完了はTasksが管理します。タスクを完了しても売上には加算されません。
+goals-plan-uncovered-hours = 管理者の割り当て待ち時間
+goals-plan-rerun-department = 部門の作業を再配分
+goals-plan-select-department = 部門を選択
+goals-plan-rerun = 部門を再配分
+goals-plan-redistributing = 部門の作業を再配分しています…
+goals-plan-redistributed = 確認用に部門の割り当てを更新しました。
