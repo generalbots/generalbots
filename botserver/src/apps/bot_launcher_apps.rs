@@ -5,7 +5,7 @@ use super::*;
 /// THAT bot via the `bot` deep-link param (chat-init consumes
 /// `__gbAppParams__.bot` and calls ChatSwitchBot). Query is best-effort: a
 /// DB hiccup degrades to the static catalog only.
-pub(super) fn bot_launcher_apps(bearer: Option<&str>) -> Vec<serde_json::Value> {
+pub(super) fn bot_launcher_apps(scope: StoreScope) -> Vec<serde_json::Value> {
     use diesel::prelude::*;
     let pool = match botcore::shared::utils::create_conn() {
         Ok(p) => p,
@@ -31,27 +31,9 @@ pub(super) fn bot_launcher_apps(bearer: Option<&str>) -> Vec<serde_json::Value> 
     };
     // #1296 — the launcher must list only the caller's organization bots,
     // not every active bot across all tenants.
-    // #1386 — scope resolution now uses the canonical tenant resolver
-    // (botsecurity_core::tenant) instead of hand-rolled claim parsing, so
-    // email-bound sessions resolve the same branch everywhere else does.
-    // #1320 — scope is org AND branch: without the branch predicate a user
-    // belonging to one workspace saw every bot of the org's other branches.
-    // Anonymous/unbound callers get the single global default bot ONLY —
-    // the previous `is_default_for_branch = true` fallback listed 30 bots
-    // from every org in production (cross-tenant leak).
-    let headers = bearer
-        .map(|b| {
-            let mut h = axum::http::HeaderMap::new();
-            h.insert(
-                axum::http::header::AUTHORIZATION,
-                axum::http::HeaderValue::from_str(&format!("Bearer {b}"))
-                    .unwrap_or(axum::http::HeaderValue::from_static("")),
-            );
-            h
-        })
-        .unwrap_or(Default::default());
-    let org_filter = botsecurity_core::tenant::org_from_claims(&headers);
-    let branch_filter = botsecurity_core::tenant::branch_from_claims(&headers);
+    // Use the same verified cookie or token principal as store mutations.
+    let org_filter = (!scope.tenant_id.is_nil()).then_some(scope.tenant_id);
+    let branch_filter = (!scope.branch_id.is_nil()).then_some(scope.branch_id);
     // #1386 follow-up — vibe-origin bots (`bots.origin = 'vibe'`, bot-kind
     // Vibe projects) are TEST bots: they are reachable through the Vibe
     // workbench (Run window / Chat button) and /chat/{slug}, never as
@@ -130,7 +112,7 @@ pub(super) fn bot_launcher_apps(bearer: Option<&str>) -> Vec<serde_json::Value> 
 /// window deep-linked to the app URL (workspace serve route, which proxies
 /// through the platform with auth). Query is best-effort: a DB hiccup
 /// degrades to the static catalog only.
-pub(super) fn published_app_launcher_apps(bearer: Option<&str>) -> Vec<serde_json::Value> {
+pub(super) fn published_app_launcher_apps(scope: StoreScope) -> Vec<serde_json::Value> {
     use diesel::prelude::*;
     use uuid::Uuid;
     let pool = match botcore::shared::utils::create_conn() {
@@ -161,27 +143,7 @@ pub(super) fn published_app_launcher_apps(bearer: Option<&str>) -> Vec<serde_jso
             return Vec::new();
         }
     };
-    // #1320 — the launcher must only show apps published by the caller's
-    // tenant. Without this filter every org's published sites leaked into
-    // every other org's launcher. The org/branch claims come from the same
-    // tenant scope the rest of the app uses (bot listing above); an
-    // unauthenticated or unbound caller sees only the global (nil) scope.
-    // #1386 — claims are read via the canonical tenant resolver so email-
-    // bound sessions resolve identically to every other branch-scoped API.
-    let headers = bearer
-        .map(|b| {
-            let mut h = axum::http::HeaderMap::new();
-            h.insert(
-                axum::http::header::AUTHORIZATION,
-                axum::http::HeaderValue::from_str(&format!("Bearer {b}"))
-                    .unwrap_or(axum::http::HeaderValue::from_static("")),
-            );
-            h
-        })
-        .unwrap_or(Default::default());
-    let org_filter = botsecurity_core::tenant::org_from_claims(&headers);
-    let branch_filter = botsecurity_core::tenant::branch_from_claims(&headers);
-    let nil = Uuid::nil();
+    // Never widen a missing branch to all published projects in the org.
     let rows: Vec<AppRow> = diesel::sql_query(
         // The launcher flag is the explicit publish-time opt-in (payload.
         // launcher.enabled); project `status` tracks the VM lifecycle and
@@ -193,8 +155,8 @@ pub(super) fn published_app_launcher_apps(bearer: Option<&str>) -> Vec<serde_jso
            AND org_id = $1 AND branch_id = $2 \
          ORDER BY updated_at DESC LIMIT 40",
     )
-    .bind::<diesel::sql_types::Uuid, _>(org_filter.unwrap_or(nil))
-    .bind::<diesel::sql_types::Uuid, _>(branch_filter.unwrap_or(nil))
+    .bind::<diesel::sql_types::Uuid, _>(scope.tenant_id)
+    .bind::<diesel::sql_types::Uuid, _>(scope.branch_id)
     .load(&mut conn)
     .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
     rows.into_iter()

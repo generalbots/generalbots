@@ -13,3 +13,8 @@ the server process restarts.
 Use **Pin** to add an installed app to the desktop launcher. **Unpin** keeps
 the app installed. **Remove** clears its installation and launcher pin in
 this browser. Other app, widget and website pins keep their order.
+
+Published Vibe apps appear when the publisher enables a launcher entry in
+your organization and branch. Open the tile to load its published page in
+Browser. Install, Pin and Remove check that the entry is still visible in
+the current workspace. If the publisher withdraws it, refresh the catalog.
