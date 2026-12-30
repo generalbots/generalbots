@@ -228,6 +228,9 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: "22"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
       - uses: ./.github/actions/rust-setup
         with:
           cache-scope: botooxml-wasm
@@ -253,8 +256,12 @@ jobs:
           node botui/ui/suite/tests/issue_3060_office_collab_offline.js
           node botui/ui/suite/tests/issue_3705_sheet_collab_ui_offline.js
           node botui/ui/suite/tests/issue_3716_collab_reconnect_resync_offline.js
-      - name: Run Office, Slides, Docs and Project offline regression tests (#3680, #4186, #4684, #4717, #4776, #4828, #4833-#4858)
+          node scripts/tests/issue_3705_office_collab_fixture_offline.js
+          node scripts/tests/issue_3716_two_replica_harness_offline.js
+      - name: Run Office, Slides, Docs and Project offline regression tests (#2996, #3680, #4186, #4245, #4680, #4684, #4717, #4752, #4776, #4798-#4800, #4828, #4833-#4858)
         run: |
+          node scripts/tests/issue_2996_two_user_day_flows_offline.js
+          node scripts/tests/issue_2996_two_user_isolation_offline.js
           node botui/ui/suite/tests/issue_3680_calendar_review_permissions_offline.js
           node botui/ui/suite/tests/issue_3680_chat_search_container_offline.js
           node botui/ui/suite/tests/issue_3680_locale_parity_offline.js
@@ -266,6 +273,13 @@ jobs:
           node botui/ui/suite/tests/issue_4186_slides_notes_export_offline.js
           node botui/ui/suite/tests/issue_4186_slides_permission_recovery_offline.js
           node botui/ui/suite/tests/issue_4186_slides_print_media_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_accessibility_panel_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_delete_recovery_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_delivery_fit_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_presenter_a11y_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_render_fidelity_offline.js
+          node botui/ui/suite/tests/issue_4245_slides_save_offline.js
+          node botui/ui/suite/tests/issue_4680_docs_patch_boundary_offline.js
           node botui/ui/suite/tests/issue_4684_docs_history_offline.js
           node botui/ui/suite/tests/issue_4717_project_gantt_geometry_offline.js
           node botui/ui/suite/tests/issue_4776_slides_generated_deck_response_offline.js
@@ -283,6 +297,7 @@ jobs:
           node botui/ui/suite/sheet/tests/issue_4835_sheet_sort_offline.js
           node botui/ui/suite/sheet/tests/issue_4836_paste_special_lifecycle_offline.js
           node botui/ui/suite/sheet/tests/issue_4836_paste_special_offline.js
+          node botui/ui/suite/sheet/tests/issue_4837_sheet_input_fallback_offline.js
           node botui/ui/suite/sheet/tests/issue_4838_pivot_cache_offline.js
           node botui/ui/suite/sheet/tests/issue_4838_pivot_preview_offline.js
           node botui/ui/suite/tests/issue_4840_sheet_scenario_planner_offline.js
@@ -307,6 +322,22 @@ jobs:
           node botui/ui/suite/tests/issue_4853_slides_verified_analytics_offline.js
           node botui/ui/suite/tests/issue_4858_brazil_sheet_i18n_offline.js
           node botui/ui/suite/tests/issue_4858_office_fragment_i18n_offline.js
+          node scripts/tests/issue_4752_mail_wave4_offline.js
+          node scripts/tests/issue_4798_4800_botplugin_packaging_offline.js
+          node scripts/tests/issue_4858_suite_i18n_parity_offline.js
+          node scripts/tests/office_corpus_preflight_offline.js
+      - name: Run scripts offline Python tests (#2996, #3705, #3716, #4715, #4752, #4792)
+        run: |
+          python3 scripts/tests/test_uat_mail_wave4.py
+          python3 scripts/tests/test_uat_office_realtime_two_user.py
+          python3 scripts/tests/test_uat_collab_two_replica.py
+          python3 scripts/tests/test_uat_two_user_days_live.py
+          python3 scripts/tests/issue_3705_office_collab_fixture_offline.py
+          python3 scripts/tests/issue_4792_sample_tenant_fixture_offline.py
+          python3 scripts/tests/office_corpus_certify_offline.py
+          python3 scripts/tests/issue_4715_r08_baseline_contract_offline.py
+          python3 scripts/tests/issue_4792_schedule_oracle.py
+          python3 scripts/tests/issue_4792_sheet_recalc_oracle.py
       - name: Install wasm32-unknown-unknown target
         run: rustup target add wasm32-unknown-unknown
       - name: Check botooxml for wasm32-unknown-unknown

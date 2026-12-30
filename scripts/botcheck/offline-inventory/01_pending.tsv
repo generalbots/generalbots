@@ -88,6 +88,13 @@ botui/ui/suite/tests/issue_4186_slides_media_offline.js	standalone-offline	suite
 botui/ui/suite/tests/issue_4186_slides_notes_export_offline.js	standalone-offline	suite-office	ci	-	scheduled
 botui/ui/suite/tests/issue_4186_slides_permission_recovery_offline.js	standalone-offline	suite-office	ci	-	scheduled
 botui/ui/suite/tests/issue_4186_slides_print_media_offline.js	standalone-offline	suite-office	ci	-	scheduled
+botui/ui/suite/tests/issue_4186_slides_accessibility_panel_offline.js	standalone-offline	suite-office	ci	-	scheduled
+botui/ui/suite/tests/issue_4186_slides_delete_recovery_offline.js	standalone-offline	suite-office	ci	-	scheduled
+botui/ui/suite/tests/issue_4186_slides_delivery_fit_offline.js	standalone-offline	suite-office	ci	-	scheduled
+botui/ui/suite/tests/issue_4186_slides_presenter_a11y_offline.js	standalone-offline	suite-office	ci	-	scheduled
+botui/ui/suite/tests/issue_4186_slides_render_fidelity_offline.js	standalone-offline	suite-office	ci	-	scheduled
+botui/ui/suite/tests/issue_4245_slides_save_offline.js	standalone-offline	suite-office	ci	-	scheduled
+botui/ui/suite/tests/issue_4680_docs_patch_boundary_offline.js	standalone-offline	suite-office	ci	-	scheduled
 botui/ui/suite/tests/issue_4684_docs_history_offline.js	standalone-offline	suite-office	ci	-	scheduled
 botui/ui/suite/tests/issue_4833_docs_autosave_queue_offline.js	standalone-offline	suite-office	ci	-	scheduled
 botui/ui/suite/tests/issue_4833_docs_block_delta_offline.js	standalone-offline	suite-office	ci	-	scheduled
