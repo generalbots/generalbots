@@ -182,6 +182,17 @@ const settle = async () => {
     app.init();
     await settle();
     assert.strictEqual(app.state.catalogState, "ready");
+    const catalog = app.state.products;
+    for (const stock of [null, undefined, "", true, 1.5, "-0.5", "bad"]) {
+        app.state.products = [{ ...catalog[0], stock }];
+        app.renderProducts();
+        const html = elements.get("pos-grid").innerHTML;
+        assert.ok(html.includes("Unavailable") && html.includes("disabled"), "invalid stock is unavailable");
+        assert.ok(!html.includes("Out of stock"), "missing stock is not a measured zero");
+        assert.strictEqual(app.hasStock(app.state.products[0]), false);
+    }
+    app.state.products = catalog;
+    app.renderProducts();
     const gridHtml = elements.get("pos-grid").innerHTML;
     assert.ok(gridHtml.includes("5 left"), "finite stock label");
     assert.ok(gridHtml.includes("Unlimited"), "unlimited stock label");

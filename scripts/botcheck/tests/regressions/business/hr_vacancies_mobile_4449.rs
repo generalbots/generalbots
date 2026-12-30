@@ -32,7 +32,7 @@ fn require_before(source: &str, first: &str, second: &str, label: &str) {
 #[test]
 fn vacancy_cards_and_pipeline_fit_the_hr_frame() {
     let html = read("botui/ui/suite/hr/hr.html");
-    require(&html, "/suite/hr/hr-recruitment.css?v=1", "mobile stylesheet linked");
+    require(&html, "/suite/hr/hr-recruitment.css?v=2", "mobile stylesheet linked");
     require(&html, "/suite/hr/hr-frame.css?v=5", "frame stylesheet cache busted");
     require_before(
         &html,
@@ -136,6 +136,8 @@ fn vacancy_dialog_stays_reachable_and_returns_to_the_list() {
     require(&css, "height: 100dvh;", "dialog tracks the dynamic viewport height");
     require(&css, "max-height: 100%;", "dialog sheet stays within the viewport");
     require(&css, "overflow-y: auto;", "dialog body scrolls internally");
+    require(&css, "[data-hr-dialog] .modal .form-group .form-actions {\n  position: static;",
+        "nested actions scroll independently of the sticky footer");
     require(&css, "position: sticky;", "dialog actions remain reachable");
     require(&css, "bottom: 0;", "dialog actions stick to the visible bottom");
     require(&css, "env(safe-area-inset-bottom)", "dialog respects the safe area");

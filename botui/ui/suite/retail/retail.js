@@ -165,7 +165,10 @@ function renderStock(){
         var unlimited = availability==='unlimited' || (avail!==null && avail<0);
         var unavailable = availability==='unavailable' || (!unlimited && avail===null);
         var status=unlimited?'unlimited':unavailable?'unknown':avail<=0?'out':(min!==null&&avail<=min)?'low':'in';
-        var statusText=status==='unlimited'?label('retail-stock-unlimited','Unlimited'):status;
+        var statusText=status==='unlimited'?label('retail-stock-unlimited','Unlimited'):
+            status==='unknown'?label('retail-stock-reading-missing','Reading missing'):
+            status==='out'?label('products-out-of-stock','Out of stock'):
+            status==='low'?label('products-low-stock','Low stock'):label('products-in-stock','In stock');
         var quantity=function(value){ return unlimited?label('retail-stock-unlimited','Unlimited'):String(value==null?'':value); };
         var subject = s.product_id || s.sku || s.id || '';
         return '<tr data-retail-sku="'+escapeHtml(String(s.sku||''))+'" data-retail-key="'+escapeHtml(stockSku(s))+'" data-retail-product="'+escapeHtml(String(s.product||''))+'" data-retail-branch="'+escapeHtml(stockBranch(s))+'">'

@@ -181,7 +181,8 @@
             return;
         }
         if (typeof this.hasStock === 'function' ? !this.hasStock(exact) : (exact.stock || 0) <= 0) {
-            var unavailable = exact.active === false || exact.availability === 'unavailable';
+            var unavailable = typeof this.stockUnavailable === 'function'
+                ? this.stockUnavailable(exact) : exact.active === false || exact.availability === 'unavailable';
             this.announce((unavailable ? t('pos-unavailable', 'Unavailable') : t('pos-out-of-stock', 'Out of stock')) + ' — ' + exact.name, 'alert');
             return;
         }

@@ -48,7 +48,8 @@ pub(crate) async fn create_order(
     let subtotal = order_total(&snapshot).map_err(|(_, message)| {
         CheckoutError::bad_request("pos-invalid-price", message)
     })?;
-    let requested_computed_total = subtotal + tax;
+    // A replay must match the submitted total too. Older clients omit it.
+    let replay_total = requested_total.unwrap_or(subtotal + tax);
     let pool = db::pool().map_err(|(status, message)| {
         CheckoutError::new(status, "pos-storage-unavailable", message)
     })?;
@@ -68,7 +69,7 @@ pub(crate) async fn create_order(
             reference,
             &snapshot,
             tax,
-            requested_computed_total,
+            replay_total,
             &req.payment_method,
         )? {
             return Ok(Json(existing));
@@ -89,7 +90,7 @@ pub(crate) async fn create_order(
                 reference,
                 &snapshot,
                 tax,
-                requested_computed_total,
+                replay_total,
                 &req.payment_method,
             )
             .map_err(|(status, message)| {
@@ -306,7 +307,7 @@ pub(crate) async fn create_order(
                     reference,
                     &snapshot,
                     tax,
-                    requested_computed_total,
+                    replay_total,
                     &req.payment_method,
                 )? {
                     return Ok(Json(existing));

@@ -243,6 +243,11 @@
   max-width: 100%;
 }
 
+/* Only the footer sticks. Nested actions must scroll with their section. */
+[data-hr-dialog] .modal .form-group .form-actions {
+  position: static;
+}
+
 .modal-overlay .modal .form-actions {
   position: sticky;
   bottom: 0;

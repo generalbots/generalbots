@@ -345,6 +345,10 @@ fn replenishment_and_modal_actions_preserve_context_on_compact_screens() {
     require(&layout, "global.GBRetailLayout =", "layout helper is scoped");
 
     let script = read("botui/ui/suite/retail/retail.js");
+    for key in ["products-in-stock", "products-low-stock", "products-out-of-stock",
+                "retail-stock-reading-missing", "retail-stock-unlimited"] {
+        require(&script, &format!("label('{key}'"), "localized stock state");
+    }
     require(
         &script,
         "window.GBRetailLayout.revealTab(btn)",
