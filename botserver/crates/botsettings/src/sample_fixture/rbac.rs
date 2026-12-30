@@ -1,11 +1,29 @@
 //! RBAC half of the Settings sample fixture (roles, groups, permissions and
 //! assignments for the sample admin and member users).
 
-use diesel::sql_types::{Text, Uuid as SqlUuid};
-use diesel::{PgConnection, RunQueryDsl};
+use diesel::sql_types::{Bool, Text, Uuid as SqlUuid};
+use diesel::{PgConnection, OptionalExtension, RunQueryDsl};
 use uuid::Uuid;
 
-use super::{sample_id, IdRow, SampleSettingsScope};
+use super::{sample_id, SampleSettingsScope};
+
+#[derive(Debug, diesel::QueryableByName)]
+struct NamedActiveRow {
+    #[diesel(sql_type = SqlUuid)]
+    id: Uuid,
+    #[diesel(sql_type = Text)]
+    name: String,
+    #[diesel(sql_type = Bool)]
+    is_active: bool,
+}
+
+#[derive(Debug, diesel::QueryableByName)]
+struct NamedRow {
+    #[diesel(sql_type = SqlUuid)]
+    id: Uuid,
+    #[diesel(sql_type = Text)]
+    name: String,
+}
 
 fn ensure_role(
     conn: &mut PgConnection,
@@ -13,17 +31,20 @@ fn ensure_role(
     display_name: &str,
     description: &str,
 ) -> Result<Uuid, String> {
-    let existing: Option<IdRow> = diesel::sql_query(
-        "SELECT id FROM rbac_roles WHERE lower(btrim(name)) = lower($1) \
-         AND is_active = true ORDER BY created_at ASC LIMIT 1",
+    let id = sample_id(&format!("role:{name}"));
+    let existing = diesel::sql_query(
+        "SELECT id, name, is_active FROM rbac_roles WHERE id = $1",
     )
-    .bind::<Text, _>(name)
-    .get_result(conn)
-    .ok();
+    .bind::<SqlUuid, _>(id)
+    .get_result::<NamedActiveRow>(conn)
+    .optional()
+    .map_err(|error| format!("sample settings fixture: role probe failed: {error}"))?;
     if let Some(row) = existing {
+        if row.name != name || !row.is_active {
+            return Err(format!("sample settings fixture: role ID collision for {name}"));
+        }
         return Ok(row.id);
     }
-    let id = sample_id(&format!("role:{name}"));
     diesel::sql_query(
         "INSERT INTO rbac_roles \
             (id, name, display_name, description, is_system, is_active, created_by, created_at, updated_at) \
@@ -45,17 +66,20 @@ fn ensure_group(
     display_name: &str,
     description: &str,
 ) -> Result<Uuid, String> {
-    let existing: Option<IdRow> = diesel::sql_query(
-        "SELECT id FROM rbac_groups WHERE lower(btrim(name)) = lower($1) \
-         AND is_active = true ORDER BY created_at ASC LIMIT 1",
+    let id = sample_id(&format!("group:{name}"));
+    let existing = diesel::sql_query(
+        "SELECT id, name, is_active FROM rbac_groups WHERE id = $1",
     )
-    .bind::<Text, _>(name)
-    .get_result(conn)
-    .ok();
+    .bind::<SqlUuid, _>(id)
+    .get_result::<NamedActiveRow>(conn)
+    .optional()
+    .map_err(|error| format!("sample settings fixture: group probe failed: {error}"))?;
     if let Some(row) = existing {
+        if row.name != name || !row.is_active {
+            return Err(format!("sample settings fixture: group ID collision for {name}"));
+        }
         return Ok(row.id);
     }
-    let id = sample_id(&format!("group:{name}"));
     diesel::sql_query(
         "INSERT INTO rbac_groups \
             (id, name, display_name, description, parent_group_id, is_active, created_by, created_at, updated_at) \
@@ -79,17 +103,21 @@ fn ensure_permission(
     action: &str,
     category: &str,
 ) -> Result<Uuid, String> {
-    let existing: Option<IdRow> = diesel::sql_query(
-        "SELECT id FROM rbac_permissions WHERE lower(btrim(name)) = lower($1) \
-         ORDER BY created_at ASC LIMIT 1",
-    )
-    .bind::<Text, _>(name)
-    .get_result(conn)
-    .ok();
+    let id = sample_id(&format!("permission:{name}"));
+    let existing =
+        diesel::sql_query("SELECT id, name FROM rbac_permissions WHERE id = $1")
+            .bind::<SqlUuid, _>(id)
+            .get_result::<NamedRow>(conn)
+            .optional()
+            .map_err(|error| {
+                format!("sample settings fixture: permission probe failed: {error}")
+            })?;
     if let Some(row) = existing {
+        if row.name != name {
+            return Err(format!("sample settings fixture: permission ID collision for {name}"));
+        }
         return Ok(row.id);
     }
-    let id = sample_id(&format!("permission:{name}"));
     diesel::sql_query(
         "INSERT INTO rbac_permissions \
             (id, name, display_name, description, resource_type, action, category, is_system, created_at) \
@@ -181,6 +209,7 @@ fn link_user_group(conn: &mut PgConnection, user_id: Uuid, group_id: Uuid) -> Re
 pub(super) fn seed_rbac(
     conn: &mut PgConnection,
     scope: &SampleSettingsScope,
+    include_member: bool,
 ) -> Result<(), String> {
     // RBAC tables are global (no tenant column), so every fixture-created row
     // is sample-prefixed and reuses an existing row only when a previous run
@@ -253,9 +282,11 @@ pub(super) fn seed_rbac(
     link_group_role(conn, admin_group, admin_role)?;
     link_group_role(conn, user_group, user_role)?;
     link_user_role(conn, scope.admin_user_id, admin_role)?;
-    link_user_role(conn, scope.member_user_id, user_role)?;
     link_user_group(conn, scope.admin_user_id, admin_group)?;
-    link_user_group(conn, scope.member_user_id, user_group)?;
+    if include_member {
+        link_user_role(conn, scope.member_user_id, user_role)?;
+        link_user_group(conn, scope.member_user_id, user_group)?;
+    }
 
     diesel::sql_query(
         "UPDATE users SET is_admin = true, updated_at = NOW() WHERE id = $1 AND is_admin = false",

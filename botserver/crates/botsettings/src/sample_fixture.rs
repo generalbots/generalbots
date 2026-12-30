@@ -15,7 +15,7 @@
 mod rbac;
 
 use diesel::sql_types::{Bool, Text, Uuid as SqlUuid};
-use diesel::{PgConnection, RunQueryDsl};
+use diesel::{Connection, PgConnection, RunQueryDsl};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -23,6 +23,10 @@ use crate::settings_preferences;
 
 /// Deterministic member user id matching `botsampledata`'s `alice@sample.com`.
 pub const SAMPLE_MEMBER_USER_ID: Uuid = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0011);
+pub const SAMPLE_ORG_ID: Uuid = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0002);
+pub const SAMPLE_BRANCH_ID: Uuid = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0003);
+pub const SAMPLE_BOT_ID: Uuid = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0004);
+pub const SAMPLE_ADMIN_USER_ID: Uuid = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0010);
 
 /// Sample preference values (ids/format codes, not prose).
 pub const SAMPLE_LOCALE: &str = "en";
@@ -77,6 +81,14 @@ impl SampleSettingsScope {
         if self.admin_user_id == self.member_user_id {
             return Err("sample settings fixture: admin and member users must differ".to_string());
         }
+        if self.org_id != SAMPLE_ORG_ID
+            || self.branch_id != SAMPLE_BRANCH_ID
+            || self.bot_id != SAMPLE_BOT_ID
+            || self.admin_user_id != SAMPLE_ADMIN_USER_ID
+            || self.member_user_id != SAMPLE_MEMBER_USER_ID
+        {
+            return Err("sample settings fixture: scope is not the dedicated sample tenant".to_string());
+        }
         Ok(())
     }
 }
@@ -100,6 +112,26 @@ struct BoolRow {
     present: bool,
 }
 
+enum FixtureTxError {
+    Database(diesel::result::Error),
+    Fixture(String),
+}
+
+impl From<diesel::result::Error> for FixtureTxError {
+    fn from(error: diesel::result::Error) -> Self {
+        Self::Database(error)
+    }
+}
+
+impl FixtureTxError {
+    fn into_message(self) -> String {
+        match self {
+            Self::Database(error) => format!("sample settings fixture transaction failed: {error}"),
+            Self::Fixture(message) => message,
+        }
+    }
+}
+
 fn table_exists(conn: &mut PgConnection, name: &str) -> Result<bool, String> {
     diesel::sql_query("SELECT to_regclass($1) IS NOT NULL AS present")
         .bind::<Text, _>(name)
@@ -114,6 +146,22 @@ fn user_exists(conn: &mut PgConnection, user_id: Uuid) -> Result<bool, String> {
         .get_result::<BoolRow>(conn)
         .map(|row| row.present)
         .map_err(|error| format!("sample settings fixture: user probe failed: {error}"))
+}
+
+fn user_is_sample_member(conn: &mut PgConnection, user_id: Uuid) -> Result<bool, String> {
+    diesel::sql_query(
+        "SELECT EXISTS(SELECT 1 FROM user_organizations \
+         WHERE user_id = $1 AND org_id = $2) AS present",
+    )
+    .bind::<SqlUuid, _>(user_id)
+    .bind::<SqlUuid, _>(SAMPLE_ORG_ID)
+    .get_result::<BoolRow>(conn)
+    .map(|row| row.present)
+    .map_err(|error| format!("sample settings fixture: membership probe failed: {error}"))
+}
+
+fn include_member_assignment(user_exists: bool, is_sample_member: bool) -> bool {
+    user_exists && is_sample_member
 }
 
 fn seed_preference(
@@ -239,32 +287,46 @@ fn seed_memory(conn: &mut PgConnection, scope: &SampleSettingsScope) -> Result<(
         "Sample workspace: prefers concise answers and ISO dates.",
     ) {
         Ok(_) => Ok(()),
-        Err(error) => {
-            log::warn!("sample settings fixture: memory note skipped: {error}");
-            Ok(())
-        }
+        Err(error) => Err(format!("sample settings fixture: memory note failed: {error}")),
     }
 }
 
 /// Seed every Settings MVP fixture row for the sample tenant. Idempotent:
-/// rerunning leaves existing rows untouched and never creates duplicates.
+/// rerunning leaves existing rows untouched and never creates duplicates. All
+/// fixture writes commit together; any collision or write error rolls them
+/// back as one transaction.
 pub fn seed_sample_fixture(
     conn: &mut PgConnection,
     scope: &SampleSettingsScope,
 ) -> Result<(), String> {
     scope.validate()?;
-    if !user_exists(conn, scope.admin_user_id)? {
-        return Err("sample settings fixture: admin user does not exist".to_string());
-    }
-    if !user_exists(conn, scope.member_user_id)? {
-        return Err("sample settings fixture: member user does not exist".to_string());
-    }
-    seed_preferences(conn, scope.admin_user_id)?;
-    rbac::seed_rbac(conn, scope)?;
-    seed_ai_account(conn, scope)?;
-    seed_app_permission(conn, scope)?;
-    seed_memory(conn, scope)?;
-    Ok(())
+    conn.transaction::<(), FixtureTxError, _>(|conn| {
+        if !user_exists(conn, scope.admin_user_id).map_err(FixtureTxError::Fixture)?
+            || !user_is_sample_member(conn, scope.admin_user_id)
+                .map_err(FixtureTxError::Fixture)?
+        {
+            return Err(FixtureTxError::Fixture(
+                "sample settings fixture: admin is not a member of the sample organization"
+                    .to_string(),
+            ));
+        }
+        let member_exists = user_exists(conn, scope.member_user_id)
+            .map_err(FixtureTxError::Fixture)?;
+        let member_in_sample_org = if member_exists {
+            user_is_sample_member(conn, scope.member_user_id).map_err(FixtureTxError::Fixture)?
+        } else {
+            false
+        };
+        let include_member = include_member_assignment(member_exists, member_in_sample_org);
+
+        seed_preferences(conn, scope.admin_user_id).map_err(FixtureTxError::Fixture)?;
+        rbac::seed_rbac(conn, scope, include_member).map_err(FixtureTxError::Fixture)?;
+        seed_ai_account(conn, scope).map_err(FixtureTxError::Fixture)?;
+        seed_app_permission(conn, scope).map_err(FixtureTxError::Fixture)?;
+        seed_memory(conn, scope).map_err(FixtureTxError::Fixture)?;
+        Ok(())
+    })
+    .map_err(FixtureTxError::into_message)
 }
 
 #[cfg(test)]
@@ -290,12 +352,26 @@ mod tests {
     }
 
     #[test]
+    fn missing_or_out_of_scope_member_is_not_assigned() {
+        assert!(!include_member_assignment(false, false));
+        assert!(!include_member_assignment(true, false));
+        assert!(include_member_assignment(true, true));
+    }
+
+    #[test]
     fn nil_and_same_user_scopes_are_rejected() {
         let mut scope = valid_scope();
         scope.branch_id = Uuid::nil();
         assert!(scope.validate().is_err());
         let mut scope = valid_scope();
         scope.member_user_id = scope.admin_user_id;
+        assert!(scope.validate().is_err());
+    }
+
+    #[test]
+    fn non_sample_tenant_scope_is_rejected() {
+        let mut scope = valid_scope();
+        scope.org_id = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0099);
         assert!(scope.validate().is_err());
     }
 

@@ -17,8 +17,24 @@ pub(super) fn seed(pool: &DbPool) {
             }
         }
 
+        #[cfg(feature = "settings")]
+        match with_sample_scope(pool, |conn, sample| {
+            let scope = botsettings::sample_fixture::SampleSettingsScope::for_sample_tenant(
+                sample.org_id, sample.branch_id, sample.bot_id, sample.user_id,
+            );
+            botsettings::sample_fixture::seed_sample_fixture(conn, &scope)
+        }) {
+            Ok(Some(())) => info!("botsampledata: Settings fixture ready"),
+            Ok(None) => warn!("botsampledata: Settings sample scope unavailable"),
+            Err(_) => warn!("botsampledata: Settings sample seed failed"),
+        }
+
         #[cfg(feature = "people")]
-        match seed_people(pool) {
+        match with_sample_scope(pool, |conn, sample| {
+            botpeople::seed_people_fixture(
+                conn, sample.org_id, sample.bot_id, sample.branch_id, sample.user_id,
+            )
+        }) {
             Ok(Some(rows)) => info!("botsampledata: People MVP fixture inserted {rows} rows"),
             Ok(None) => warn!("botsampledata: People MVP fixture skipped (sample scope unavailable)"),
             Err(error) => warn!("botsampledata: People MVP fixture failed: {error}"),
@@ -67,8 +83,11 @@ pub(super) fn seed(pool: &DbPool) {
     }
 }
 
-#[cfg(feature = "people")]
-fn seed_people(pool: &DbPool) -> Result<Option<usize>, String> {
+#[cfg(any(feature = "people", feature = "settings"))]
+fn with_sample_scope<T>(
+    pool: &DbPool,
+    seed: impl FnOnce(&mut diesel::PgConnection, &botsampledata::sample::SampleScope) -> Result<T, String>,
+) -> Result<Option<T>, String> {
     use diesel::prelude::*;
     use diesel::sql_types::{Bool, Uuid as SqlUuid};
 
@@ -102,12 +121,5 @@ fn seed_people(pool: &DbPool) -> Result<Option<usize>, String> {
     if !check.ready {
         return Ok(None);
     }
-    botpeople::seed_people_fixture(
-        &mut conn,
-        sample.org_id,
-        sample.bot_id,
-        sample.branch_id,
-        sample.user_id,
-    )
-    .map(Some)
+    seed(&mut conn, &sample).map(Some)
 }
