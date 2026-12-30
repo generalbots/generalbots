@@ -264,3 +264,23 @@ fn locale_catalogs_cover_rust_runtime_and_monorepo_overrides() {
         );
     }
 }
+
+#[test]
+fn recursive_workspace_members_respect_excluded_packages() {
+    let files = vec![
+        text_file(
+            "Cargo.toml",
+            "[workspace]\nmembers = [\"crates/**/server\"]\nexclude = [\"crates/old/beta/server\"]\n",
+        ),
+        text_file("crates/api/v2/server/Cargo.toml", "[package]\nname = \"server\"\n"),
+        f("crates/api/v2/server/src/main.rs"),
+        text_file("crates/old/beta/server/Cargo.toml", "[package]\nname = \"legacy\"\n"),
+        f("crates/old/beta/server/src/main.rs"),
+        text_file("crates/api/client/Cargo.toml", "[package]\nname = \"client\"\n"),
+        f("crates/api/client/src/main.rs"),
+    ];
+    let resolved = resolve_web_entry(&files);
+    assert!(resolved.is_rust, "{:?}", resolved.unsupported_reason);
+    assert_eq!(resolved.package_dir.as_deref(), Some("crates/api/v2/server"));
+    assert_eq!(resolved.entry, "target/release/server");
+}

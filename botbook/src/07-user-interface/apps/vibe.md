@@ -35,3 +35,5 @@ If verification fails and the next write leaves the reviewed files unchanged, Vi
 When you ask about a change from Review, wait for Chat to show the project, branch, and file before sending. Leave **Include code snippet** off to share only that context. If you switch projects or branches, reopen the change and check the new context.
 
 For a delete request in Chat, review the affected items and choose **Confirm** or **Cancel**. Confirmation applies only to that request.
+
+Rust workspaces can use recursive Cargo member patterns such as `crates/**/server`. If several runnable packages match, choose the package directory in project settings.

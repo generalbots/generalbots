@@ -287,13 +287,24 @@ pub(crate) fn glob_match(pattern: &str, value: &str) -> bool {
     let pattern = pattern.trim().trim_start_matches("./").trim_end_matches('/');
     let pattern = if pattern.is_empty() { "." } else { pattern };
     let value = value.trim().trim_start_matches("./").trim_end_matches('/');
-    let pattern_parts: Vec<&str> = pattern.split('/').collect();
-    let value_parts: Vec<&str> = value.split('/').collect();
-    pattern_parts.len() == value_parts.len()
-        && pattern_parts
-            .iter()
-            .zip(value_parts.iter())
-            .all(|(pat, val)| wildcard_segment(pat, val))
+    let parts: Vec<_> = value.split('/').collect();
+    // reachable[i] means the pattern so far matches i complete path segments.
+    // Only a standalone ** can cross separators, including zero directories.
+    let mut reachable = vec![false; parts.len() + 1];
+    reachable[0] = true;
+    for segment in pattern.split('/') {
+        if segment == "**" {
+            for i in 1..=parts.len() {
+                reachable[i] |= reachable[i - 1];
+            }
+        } else {
+            for i in (1..=parts.len()).rev() {
+                reachable[i] = reachable[i - 1] && wildcard_segment(segment, parts[i - 1]);
+            }
+            reachable[0] = false;
+        }
+    }
+    reachable[parts.len()]
 }
 
 fn wildcard_segment(pattern: &str, value: &str) -> bool {
@@ -308,4 +319,18 @@ fn wildcard_segment(pattern: &str, value: &str) -> bool {
         }
     }
     go(&p, &v)
+}
+
+#[cfg(test)]
+mod glob_tests {
+    use super::glob_match;
+
+    #[test]
+    fn recursive_segment_matches_zero_or_many_directories() {
+        assert!(glob_match("crates/**/server", "crates/server"));
+        assert!(glob_match("crates/**/server", "crates/apps/api/server"));
+        assert!(!glob_match("crates/*/server", "crates/apps/api/server"));
+        assert!(!glob_match("crates/**/server", "crates/apps/api/client"));
+        assert!(!glob_match("crates/**/server", "other/apps/server"));
+    }
 }
