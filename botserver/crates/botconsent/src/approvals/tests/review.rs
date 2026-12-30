@@ -77,11 +77,12 @@ fn a_note_survives_a_session_refresh_for_the_same_case() {
 #[test]
 fn peer_decision_preserves_the_note_and_requires_a_renewed_review() {
     let (store, id) = review_store();
+    let revision = store.get(TENANT_A, id).expect("get").expect("record").version_hash;
     store
-        .save_private_note(TENANT_A, id, "alice", "still checking", "v7", 0)
+        .save_private_note(TENANT_A, id, "alice", "still checking", &revision, 0)
         .expect("save");
     store
-        .acknowledge_review(TENANT_A, id, "alice", "v7", 0)
+        .acknowledge_review(TENANT_A, id, "alice", &revision, 0)
         .expect("alice acknowledges");
     store
         .decide(
@@ -111,12 +112,12 @@ fn peer_decision_preserves_the_note_and_requires_a_renewed_review() {
         Err("review_required".to_string())
     );
     assert_eq!(
-        store.acknowledge_review(TENANT_A, id, "alice", "v7", 0),
+        store.acknowledge_review(TENANT_A, id, "alice", &revision, 0),
         Err("stale_review".to_string())
     );
 
     let renewed = store
-        .acknowledge_review(TENANT_A, id, "alice", "v7", 1)
+        .acknowledge_review(TENANT_A, id, "alice", &revision, 1)
         .expect("renewed review");
     assert!(!renewed.requires_review);
     assert!(renewed.comparison.new_decisions.is_empty());
@@ -134,16 +135,23 @@ fn peer_decision_preserves_the_note_and_requires_a_renewed_review() {
 
 #[test]
 fn a_new_revision_keeps_the_note_and_shows_a_comparison() {
-    let (store, id) = review_store();
+    // Only drafts adopt edited content as their next revision. A routed
+    // approval keeps its signed baseline and is invalidated on edit.
+    let store = ApprovalStore::new();
+    let draft = store
+        .create(TENANT_A, "contract-q3", "contract", "Q3 contract", "author", "v7 content")
+        .expect("draft");
+    let id = draft.id;
+    let revision = draft.version_hash;
     store
-        .save_private_note(TENANT_A, id, "alice", "clause 4 is risky", "v7", 0)
+        .save_private_note(TENANT_A, id, "alice", "clause 4 is risky", &revision, 0)
         .expect("save");
     store
-        .acknowledge_review(TENANT_A, id, "alice", "v7", 0)
+        .acknowledge_review(TENANT_A, id, "alice", &revision, 0)
         .expect("acknowledge");
     store
         .update_content(TENANT_A, id, "v8 content")
-        .expect("edit invalidates");
+        .expect("edit draft");
 
     let view = store.review(TENANT_A, id, "alice").expect("review");
     assert_eq!(
