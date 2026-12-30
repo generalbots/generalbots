@@ -19,7 +19,7 @@
                 </div>
             </div>
 
-            <div class="status-bar" id="status-bar">
+            <div class="status-bar" id="status-bar" role="status" aria-live="polite">
                 <span class="status-dot"></span>
                 <span class="status-text">Checking connection...</span>
             </div>
@@ -125,8 +125,8 @@
 
                 <div class="setting-item toggle">
                     <div class="setting-info">
-                        <span class="setting-label">Office Assistant</span>
-                        <span class="setting-hint"
+                        <span class="setting-label" id="office-assistant-label" data-office-i18n="office-popup-label">Office Assistant</span>
+                        <span class="setting-hint" data-office-i18n="office-popup-hint"
                             >Docs, Sheets &amp; Slides selection helper</span
                         >
                     </div>
@@ -134,6 +134,7 @@
                         <input
                             type="checkbox"
                             id="office-assistant-enabled"
+                            aria-labelledby="office-assistant-label"
                             checked
                         />
                         <span class="slider round"></span>
@@ -188,6 +189,8 @@
                 </p>
             </div>
         </div>
+        <script src="office/00_i18n.js"></script>
+        <script src="office/00_office_i18n.js"></script>
         <script src="popup.js"></script>
     </body>
 </html>

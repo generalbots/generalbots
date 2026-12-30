@@ -104,6 +104,8 @@ function showNotification(message, type = "success") {
 
     const notification = document.createElement("div");
     notification.className = `notification ${type}`;
+    notification.setAttribute("role", "status");
+    notification.setAttribute("aria-live", "polite");
     notification.textContent = message;
     document.body.appendChild(notification);
 

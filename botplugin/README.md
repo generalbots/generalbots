@@ -31,10 +31,10 @@ entry points. This is the prioritized Office parity slice from #4798.
 
 | Feature | Apps | Trigger | Behavior |
 |---|---|---|---|
-| Selection assistant: Summarize, Improve, Simplify, Fix grammar, Explain, Translate | Docs, Sheets, Slides | Selection chip, floating **Ask General Bots** sidebar, `Alt+Shift+G`, context menus | Sends only the chosen selection when you click an action; shows the result with **Apply to selection** (editable targets) or **Copy result** (read-only targets) |
-| Spreadsheet helpers: Explain formula, Generate formula, Clean data | Sheets | Sidebar quick actions | Uses the selected range/cells and active cell context; the assistant returns text or a proposed action, and never silently mutates the sheet |
-| Slide helpers: Outline slide, Speaker notes, Translate slide | Slides | Sidebar quick actions | Uses the active slide's title and element text; speaker notes are excluded from the context |
-| Per-feature settings | All | Options → AI Settings, toolbar popup toggle | Master office toggle, Docs/Sheets/Slides toggles and translation target language |
+| Selection assistant: Summarize, Improve, Simplify, Fix grammar, Explain, Translate | Docs, Sheets, Slides | Selection chip, floating **Ask General Bots** sidebar, `Alt+Shift+G`, context menus | Sends only the chosen selection when you click an action; shows the result with **Apply to selection** (editable DOM targets, undo-safe insertion only) or **Copy result** (read-only or canvas-backed targets) |
+| Spreadsheet helpers: Explain formula, Generate formula, Clean data | Sheets | Sidebar quick actions | Reads the active range/cells from the suite page through a validated same-origin MAIN-world provider; returns text or a proposed action and never silently mutates the sheet |
+| Slide helpers: Outline slide, Speaker notes, Translate slide | Slides | Sidebar quick actions | Reads the active slide title and non-note text through the same validated suite provider; speaker notes are excluded from the context |
+| Per-feature settings | All | Options → AI Settings, toolbar popup toggle | Master office toggle, Docs/Sheets/Slides per-app toggles (booted per app), translation target language; controls expose accessible labels and localized status feedback |
 | Clipboard/keyboard shortcut layer | All | Native `Ctrl/Cmd+C`, `V`, `X`, `A`, `Z`/`Shift+Z`/`Y`, `S`, `F`; explicit BotPlugin copy/cut/paste actions | Native shortcuts pass through untouched by default (including IME composition, modals and active editors). Only an explicitly armed BotPlugin action intercepts the matching clipboard event; paste can use the user-gesture `paste` event data into the real editable target and otherwise leaves the native paste untouched |
 | Safe handshake | All | DOM marker (`data-gb-botplugin="present"`, `meta[name="gb-botplugin"]`), `GB_BOTPLUGIN_READY` `postMessage` with capabilities/shortcut names, and validated same-origin `GB_BOTPLUGIN_REQUEST` | Announces that the extension is present without exposing tokens, credentials or document content; page requests must be same-origin, user-initiated and limited to opening the assistant or clipboard actions with bounded text |
 
@@ -48,33 +48,56 @@ entry points. This is the prioritized Office parity slice from #4798.
 - No document text is read or sent until the user opens the assistant or invokes an action; no
   content, credentials or tokens are logged.
 - The background worker validates the app/action and routes requests to the existing General Bots
-  endpoints (`/api/docs/ai`, `/api/sheet/ai`, `/api/slides/ai`) using the configured server URL,
-  or the same origin on a General Bots suite page. Stored credentials stay in extension storage
-  and are sent only as an Authorization header to that configured server.
+  endpoints (`/api/docs/ai`, `/api/sheet/ai`, `/api/slides/ai`). On General Bots suite pages it
+  calls the same origin with the browser's same-origin session cookie (`credentials: "include"`)
+  and does not attach the extension's stored token. On Google and external pages it uses the
+  configured server URL and sends the configured token only as an `Authorization: Bearer` header.
+  HTTP 401/403 responses show a localized sign-in/configure-token status; 503/network errors keep
+  their own messages. No office action mutates the document or credentials.
 - Host access stays scoped to the existing WhatsApp/Free AI hosts plus the office document hosts
   and local suite origins; there is no `<all_urls>` permission.
-- Results are announced through a `role="status" aria-live="polite"` region; the panel has
-  accessible labels, keyboard focus styles and a close button, and follows the light/dark
-  identity tokens with a mobile layout.
+- Results are announced through a `role="status" aria-live="polite"` region; the panel and
+  options/popup switches have accessible labels, keyboard focus styles and a close button. The
+  panel applies the identity token dark set under `prefers-color-scheme: dark` only on its own
+  root element, without setting attributes or theme state on the host page. Office options and
+  popup strings are localized in the 10 extension locales.
 
-### Fallbacks and deferred parity items
+### Supported surfaces, auth and fallbacks
 
+- **Supported mutation surface:** DOM text fields, textareas, contenteditable ranges and
+  same-origin editor frames. Apply uses native range replacement (`setRangeText`) or the browser's
+  undo-capable `execCommand("insertText")`. If undo-safe insertion is unavailable, nothing is
+  mutated and the panel shows a localized non-undoable/copy-only status instead of claiming the
+  edit succeeded or telling you to use undo.
+- **Suite Sheets/Slides context:** suite pages inject a narrow MAIN-world provider scoped to
+  `/suite/sheet/` and `/suite/slides/` that answers explicit same-origin requests for the active
+  range/cells or slide title/body. Origin, source, request shape and size are validated, known
+  fields only are copied and speaker notes are excluded. If the provider is unavailable (for
+  example a browser that does not run MAIN-world content scripts), suite Sheets/Slides fall back
+  to a localized selection-unreadable, copy-only state instead of falsely saying nothing is
+  selected.
+- **Google canvas limits:** Google Docs/Sheets/Slides render much of their content in canvas-like
+  editors that do not expose DOM selections or suite globals. Where the page provides no readable
+  DOM selection, the panel shows the localized selection-unreadable, copy-only fallback; use the
+  context menu on selected text or copy text manually. Full inline Google canvas mutation is not
+  implemented.
 - **Read-only selections:** when the host page does not expose an editable DOM target (for example
   canvas-backed editors), Apply is hidden and the panel explains that the result must be copied.
-- **AI not configured:** `503 ai_unavailable` and network/HTTP failures produce a visible error
-  state and state that nothing was changed. A selection longer than 8,000 characters is refused
-  instead of truncated silently.
+- **AI/auth errors:** `503 ai_unavailable`, `401`/`403` sign-in/token requirements and
+  network/HTTP failures produce visible localized error states and state that nothing was changed.
+  A selection longer than 8,000 characters is refused instead of truncated silently. Configure the
+  server URL and token in the extension popup/Advanced options for Google and external pages; suite
+  pages use your existing browser sign-in.
 - **Deferred — automatic inline grammar while typing:** intentionally not enabled because it
   would mutate documents without an explicit action; the explicit Fix grammar action and context
   menu cover the safe workflow.
 - **Deferred — comments/mentions/templates/export/import conveniences:** suite-native features
   already cover these; porting them would need broad document metadata permissions and shared
   templates without a clear privacy benefit.
-- **Deferred — canvas-only Google Docs/Sheets/Slides mutation and isolated-world GB suite APIs:**
-  editable DOM fields, same-origin editor frames, contenteditable surfaces and slide text editors
-  are transformed through the real selection; canvas-backed grids/slides and page globals that are
-  not reachable from the content script keep the honest copy-only fallback instead of pretending an
-  edit happened. Browser UAT for the clipboard layer is tracked with #4800.
+- **Deferred — canvas-only Google Docs/Sheets/Slides mutation:** direct editing of canvas-backed
+  Google editors and arbitrary non-suite page APIs remains unsupported; those editors keep the
+  honest localized copy-only/unreadable fallback. Browser UAT for the clipboard layer is tracked
+  with #4800.
 
 ## Download
 
