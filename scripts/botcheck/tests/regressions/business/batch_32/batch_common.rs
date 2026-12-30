@@ -5,22 +5,22 @@
 
 #[path = "common.rs"]
 pub mod common;
-#[path = "issue_3542.rs"]
-pub mod issue_3542;
-#[path = "issue_3543.rs"]
-pub mod issue_3543;
-#[path = "issue_3544.rs"]
-pub mod issue_3544;
-#[path = "issue_3545.rs"]
-pub mod issue_3545;
-#[path = "issue_3546.rs"]
-pub mod issue_3546;
-#[path = "issue_3547.rs"]
-pub mod issue_3547;
-#[path = "issue_3549.rs"]
-pub mod issue_3549;
-#[path = "issue_3550.rs"]
-pub mod issue_3550;
+#[path = "goal_handoff_model.rs"]
+pub mod goal_handoff_model;
+#[path = "note_snap_model.rs"]
+pub mod note_snap_model;
+#[path = "replace_ignore_case_model.rs"]
+pub mod replace_ignore_case_model;
+#[path = "changes_ingest_model.rs"]
+pub mod changes_ingest_model;
+#[path = "wallpaper_preview_model.rs"]
+pub mod wallpaper_preview_model;
+#[path = "nested_i64_model.rs"]
+pub mod nested_i64_model;
+#[path = "item_name_model.rs"]
+pub mod item_name_model;
+#[path = "timer_model_tests.rs"]
+pub mod timer_model_tests;
 #[path = "timer_model.rs"]
 pub mod timer_model;
 
@@ -40,51 +40,51 @@ macro_rules! ported_checks {
 }
 
 ported_checks![
-    (issue_3542_offline_retired_endpoint, issue_3542::issue_3542_retired_endpoint_removed, "issue_3542_offline: retired endpoint gone"),
-    (issue_3542_offline_chat_empty_scripts, issue_3542::issue_3542_chat_empty_and_scripts, "issue_3542_offline: chat empty action and scripts"),
-    (issue_3542_offline_goal_handoff, issue_3542::issue_3542_goal_handoff, "issue_3542_offline: goal handoff"),
-    (issue_3542_offline_legacy_routes, issue_3542::issue_3542_legacy_routes, "issue_3542_offline: legacy routes"),
-    (issue_3542_offline_goal_resolver, issue_3542::issue_3542_goal_resolver_contract, "issue_3542_offline: goal resolver"),
-    (issue_3542_offline_locales, issue_3542::issue_3542_locale_strings, "issue_3542_offline: locale strings"),
-    (issue_3542_offline_handoff_draft, issue_3542::issue_3542_goal_handoff_draft_and_panel, "issue_3542_offline: goal draft and panel"),
-    (issue_3542_offline_unavailable, issue_3542::issue_3542_goal_unavailable, "issue_3542_offline: unavailable chat"),
-    (issue_3543_offline_snap, issue_3543::issue_3543_snap_nearest_grid_and_edges, "issue_3543_offline: snap grid and edges"),
-    (issue_3543_offline_delete, issue_3543::issue_3543_delete_recoverable, "issue_3543_offline: delete recoverable"),
-    (issue_3543_offline_edit, issue_3543::issue_3543_edit_recoverable, "issue_3543_offline: edit recoverable"),
-    (issue_3543_offline_arrange, issue_3543::issue_3543_arrange_grid_and_undo, "issue_3543_offline: arrange grid and undo"),
-    (issue_3543_offline_view, issue_3543::issue_3543_list_view_and_hide_board, "issue_3543_offline: list view and hide board"),
-    (issue_3543_offline_surfaces, issue_3543::issue_3543_modules_order_and_surfaces, "issue_3543_offline: module order and surfaces"),
-    (issue_3543_offline_locales, issue_3543::issue_3543_locale_strings, "issue_3543_offline: locale strings"),
-    (issue_3544_offline_glossary, issue_3544::issue_3544_glossary_in_place, "issue_3544_offline: glossary in place"),
-    (issue_3544_offline_dirty, issue_3544::issue_3544_dirty_segment_rules, "issue_3544_offline: dirty segment rules"),
-    (issue_3544_offline_retry, issue_3544::issue_3544_unresolved_retry_and_edit, "issue_3544_offline: unresolved retry and edit"),
-    (issue_3544_offline_estimate, issue_3544::issue_3544_paid_estimate_and_approval, "issue_3544_offline: paid estimate and approval"),
-    (issue_3544_offline_aligned, issue_3544::issue_3544_aligned_rows, "issue_3544_offline: aligned rows"),
-    (issue_3545_offline_ingest, issue_3545::issue_3545_job_envelope_ingest, "issue_3545_offline: job envelope ingest"),
-    (issue_3545_offline_changes, issue_3545::issue_3545_change_summary, "issue_3545_offline: change summary"),
-    (issue_3545_offline_dirty, issue_3545::issue_3545_mark_dirty_invalidates_dry_run, "issue_3545_offline: mark dirty invalidates dry run"),
-    (issue_3545_offline_review, issue_3545::issue_3545_plan_review_render, "issue_3545_offline: plan review render"),
-    (issue_3545_offline_context, issue_3545::issue_3545_contextual_chat_scope, "issue_3545_offline: contextual chat scope"),
-    (issue_3545_offline_panel, issue_3545::issue_3545_mapping_panel_html, "issue_3545_offline: mapping panel html"),
-    (issue_3545_offline_modes, issue_3545::issue_3545_dry_run_execution_labels, "issue_3545_offline: dry-run and execution labels"),
-    (issue_3545_offline_preview, issue_3545::issue_3545_preview_blocks_writes, "issue_3545_offline: preview blocks writes"),
-    (issue_3545_offline_locales, issue_3545::issue_3545_locale_keys, "issue_3545_offline: locale keys"),
-    (issue_3546_offline_preview, issue_3546::issue_3546_preview_fit_fill_and_apply, "issue_3546_offline: preview fit/fill and apply"),
-    (issue_3546_offline_undo_builtin, issue_3546::issue_3546_undo_restores_builtin, "issue_3546_offline: undo restores builtin"),
-    (issue_3546_offline_undo_photo, issue_3546::issue_3546_undo_restores_photo_and_account_isolation, "issue_3546_offline: undo restores photo and account isolation"),
-    (issue_3546_offline_bundled_preview, issue_3546::issue_3546_bundled_preview_fit_crop, "issue_3546_offline: bundled preview fit/crop"),
-    (issue_3546_offline_sources, issue_3546::issue_3546_sources_never_write_image, "issue_3546_offline: sources never write image"),
-    (issue_3547_offline_normal, issue_3547::issue_3547_normal_completion, "issue_3547_offline: normal completion"),
-    (issue_3547_offline_sleep, issue_3547::issue_3547_sleep_completion, "issue_3547_offline: sleep completion"),
-    (issue_3547_offline_reopen_legacy, issue_3547::issue_3547_reopen_and_legacy_zero, "issue_3547_offline: reopen and legacy zero"),
-    (issue_3547_offline_start_break, issue_3547::issue_3547_start_and_break_completion, "issue_3547_offline: start and break completion"),
-    (issue_3547_offline_destroy_locales, issue_3547::issue_3547_destroy_and_locale_keys, "issue_3547_offline: destroy and locale keys"),
-    (issue_3549_offline_item_name, issue_3549::issue_3549_item_name, "issue_3549_offline: item name"),
-    (issue_3549_offline_confirm, issue_3549::issue_3549_confirm_dialog, "issue_3549_offline: confirm dialog"),
-    (issue_3549_offline_restore, issue_3549::issue_3549_restore_contracts, "issue_3549_offline: restore contracts"),
-    (issue_3549_offline_empty, issue_3549::issue_3549_empty_trash_contracts, "issue_3549_offline: empty trash contracts"),
-    (issue_3549_offline_partial, issue_3549::issue_3549_partial_empty_contracts, "issue_3549_offline: partial empty contracts"),
-    (issue_3550_offline_late_get, issue_3550::issue_3550_late_get_dropped, "issue_3550_offline: late editor GET dropped"),
-    (issue_3550_offline_debounced, issue_3550::issue_3550_debounced_save_page_bound, "issue_3550_offline: debounced save page bound"),
-    (issue_3550_offline_sources, issue_3550::issue_3550_source_contracts, "issue_3550_offline: source contracts"),
+    (issue_3542_offline_retired_endpoint, goal_handoff_model::issue_3542_retired_endpoint_removed, "issue_3542_offline: retired endpoint gone"),
+    (issue_3542_offline_chat_empty_scripts, goal_handoff_model::issue_3542_chat_empty_and_scripts, "issue_3542_offline: chat empty action and scripts"),
+    (issue_3542_offline_goal_handoff, goal_handoff_model::issue_3542_goal_handoff, "issue_3542_offline: goal handoff"),
+    (issue_3542_offline_legacy_routes, goal_handoff_model::issue_3542_legacy_routes, "issue_3542_offline: legacy routes"),
+    (issue_3542_offline_goal_resolver, goal_handoff_model::issue_3542_goal_resolver_contract, "issue_3542_offline: goal resolver"),
+    (issue_3542_offline_locales, goal_handoff_model::issue_3542_locale_strings, "issue_3542_offline: locale strings"),
+    (issue_3542_offline_handoff_draft, goal_handoff_model::issue_3542_goal_handoff_draft_and_panel, "issue_3542_offline: goal draft and panel"),
+    (issue_3542_offline_unavailable, goal_handoff_model::issue_3542_goal_unavailable, "issue_3542_offline: unavailable chat"),
+    (issue_3543_offline_snap, note_snap_model::issue_3543_snap_nearest_grid_and_edges, "issue_3543_offline: snap grid and edges"),
+    (issue_3543_offline_delete, note_snap_model::issue_3543_delete_recoverable, "issue_3543_offline: delete recoverable"),
+    (issue_3543_offline_edit, note_snap_model::issue_3543_edit_recoverable, "issue_3543_offline: edit recoverable"),
+    (issue_3543_offline_arrange, note_snap_model::issue_3543_arrange_grid_and_undo, "issue_3543_offline: arrange grid and undo"),
+    (issue_3543_offline_view, note_snap_model::issue_3543_list_view_and_hide_board, "issue_3543_offline: list view and hide board"),
+    (issue_3543_offline_surfaces, note_snap_model::issue_3543_modules_order_and_surfaces, "issue_3543_offline: module order and surfaces"),
+    (issue_3543_offline_locales, note_snap_model::issue_3543_locale_strings, "issue_3543_offline: locale strings"),
+    (issue_3544_offline_glossary, replace_ignore_case_model::issue_3544_glossary_in_place, "issue_3544_offline: glossary in place"),
+    (issue_3544_offline_dirty, replace_ignore_case_model::issue_3544_dirty_segment_rules, "issue_3544_offline: dirty segment rules"),
+    (issue_3544_offline_retry, replace_ignore_case_model::issue_3544_unresolved_retry_and_edit, "issue_3544_offline: unresolved retry and edit"),
+    (issue_3544_offline_estimate, replace_ignore_case_model::issue_3544_paid_estimate_and_approval, "issue_3544_offline: paid estimate and approval"),
+    (issue_3544_offline_aligned, replace_ignore_case_model::issue_3544_aligned_rows, "issue_3544_offline: aligned rows"),
+    (issue_3545_offline_ingest, changes_ingest_model::issue_3545_job_envelope_ingest, "issue_3545_offline: job envelope ingest"),
+    (issue_3545_offline_changes, changes_ingest_model::issue_3545_change_summary, "issue_3545_offline: change summary"),
+    (issue_3545_offline_dirty, changes_ingest_model::issue_3545_mark_dirty_invalidates_dry_run, "issue_3545_offline: mark dirty invalidates dry run"),
+    (issue_3545_offline_review, changes_ingest_model::issue_3545_plan_review_render, "issue_3545_offline: plan review render"),
+    (issue_3545_offline_context, changes_ingest_model::issue_3545_contextual_chat_scope, "issue_3545_offline: contextual chat scope"),
+    (issue_3545_offline_panel, changes_ingest_model::issue_3545_mapping_panel_html, "issue_3545_offline: mapping panel html"),
+    (issue_3545_offline_modes, changes_ingest_model::issue_3545_dry_run_execution_labels, "issue_3545_offline: dry-run and execution labels"),
+    (issue_3545_offline_preview, changes_ingest_model::issue_3545_preview_blocks_writes, "issue_3545_offline: preview blocks writes"),
+    (issue_3545_offline_locales, changes_ingest_model::issue_3545_locale_keys, "issue_3545_offline: locale keys"),
+    (issue_3546_offline_preview, wallpaper_preview_model::issue_3546_preview_fit_fill_and_apply, "issue_3546_offline: preview fit/fill and apply"),
+    (issue_3546_offline_undo_builtin, wallpaper_preview_model::issue_3546_undo_restores_builtin, "issue_3546_offline: undo restores builtin"),
+    (issue_3546_offline_undo_photo, wallpaper_preview_model::issue_3546_undo_restores_photo_and_account_isolation, "issue_3546_offline: undo restores photo and account isolation"),
+    (issue_3546_offline_bundled_preview, wallpaper_preview_model::issue_3546_bundled_preview_fit_crop, "issue_3546_offline: bundled preview fit/crop"),
+    (issue_3546_offline_sources, wallpaper_preview_model::issue_3546_sources_never_write_image, "issue_3546_offline: sources never write image"),
+    (issue_3547_offline_normal, nested_i64_model::issue_3547_normal_completion, "issue_3547_offline: normal completion"),
+    (issue_3547_offline_sleep, nested_i64_model::issue_3547_sleep_completion, "issue_3547_offline: sleep completion"),
+    (issue_3547_offline_reopen_legacy, nested_i64_model::issue_3547_reopen_and_legacy_zero, "issue_3547_offline: reopen and legacy zero"),
+    (issue_3547_offline_start_break, nested_i64_model::issue_3547_start_and_break_completion, "issue_3547_offline: start and break completion"),
+    (issue_3547_offline_destroy_locales, nested_i64_model::issue_3547_destroy_and_locale_keys, "issue_3547_offline: destroy and locale keys"),
+    (issue_3549_offline_item_name, item_name_model::issue_3549_item_name, "issue_3549_offline: item name"),
+    (issue_3549_offline_confirm, item_name_model::issue_3549_confirm_dialog, "issue_3549_offline: confirm dialog"),
+    (issue_3549_offline_restore, item_name_model::issue_3549_restore_contracts, "issue_3549_offline: restore contracts"),
+    (issue_3549_offline_empty, item_name_model::issue_3549_empty_trash_contracts, "issue_3549_offline: empty trash contracts"),
+    (issue_3549_offline_partial, item_name_model::issue_3549_partial_empty_contracts, "issue_3549_offline: partial empty contracts"),
+    (issue_3550_offline_late_get, timer_model_tests::issue_3550_late_get_dropped, "issue_3550_offline: late editor GET dropped"),
+    (issue_3550_offline_debounced, timer_model_tests::issue_3550_debounced_save_page_bound, "issue_3550_offline: debounced save page bound"),
+    (issue_3550_offline_sources, timer_model_tests::issue_3550_source_contracts, "issue_3550_offline: source contracts"),
 ];

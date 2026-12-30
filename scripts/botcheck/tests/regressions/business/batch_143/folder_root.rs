@@ -23,16 +23,16 @@ pub mod review_state;
 pub mod review_load;
 
 #[cfg(test)]
-#[path = "issue_4220.rs"]
-pub mod issue_4220;
+#[path = "partial_and_truncated_reviews_are_never_all_clear.rs"]
+pub mod partial_and_truncated_reviews_are_never_all_clear;
 
 #[cfg(test)]
-#[path = "issue_4221.rs"]
-pub mod issue_4221;
+#[path = "briefing_distinguishes_first_review_and_zero_change.rs"]
+pub mod briefing_distinguishes_first_review_and_zero_change;
 
 #[cfg(test)]
-#[path = "issue_4222.rs"]
-pub mod issue_4222;
+#[path = "preview_is_stable_and_requires_confirmation.rs"]
+pub mod preview_is_stable_and_requires_confirmation;
 
 #[cfg(test)]
 #[path = "contracts.rs"]

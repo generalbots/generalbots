@@ -53,8 +53,8 @@ pub mod autopilot_legend_tests;
 #[path = "deep_link.rs"]
 pub mod deep_link;
 #[cfg(test)]
-#[path = "issue_4269.rs"]
-pub mod issue_4269;
+#[path = "project_link_is_consumed_once_and_late_a_cannot.rs"]
+pub mod project_link_is_consumed_once_and_late_a_cannot;
 #[cfg(test)]
 #[path = "automation_states.rs"]
 pub mod automation_states;

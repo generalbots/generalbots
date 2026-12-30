@@ -18,22 +18,22 @@
 pub mod support;
 
 #[cfg(test)]
-#[path = "issue_4230.rs"]
-pub mod issue_4230;
+#[path = "classify_keeps_server_state_authority.rs"]
+pub mod classify_keeps_server_state_authority;
 
 #[cfg(test)]
-#[path = "issue_4230_server.rs"]
-pub mod issue_4230_server;
+#[path = "resend_and_poll_budget_rules.rs"]
+pub mod resend_and_poll_budget_rules;
 
 #[cfg(test)]
-#[path = "issue_4232.rs"]
-pub mod issue_4232;
+#[path = "bot_create_normalizes_names_and_contracts.rs"]
+pub mod bot_create_normalizes_names_and_contracts;
 
 #[cfg(test)]
-#[path = "issue_4232_server.rs"]
-pub mod issue_4232_server;
+#[path = "server_naming_placement_quota_and_errors.rs"]
+pub mod server_naming_placement_quota_and_errors;
 
 #[cfg(test)]
-#[path = "issue_4232_fragments.rs"]
-pub mod issue_4232_fragments;
+#[path = "html_fragments_routes_css_and_locales.rs"]
+pub mod html_fragments_routes_css_and_locales;
 

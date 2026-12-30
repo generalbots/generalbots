@@ -23,34 +23,34 @@ pub mod support;
 pub mod billing_dates;
 
 #[cfg(test)]
-#[path = "issue_3976.rs"]
-pub mod issue_3976;
+#[path = "first_completion_selects_its_case_and_stale_answer.rs"]
+pub mod first_completion_selects_its_case_and_stale_answer;
 
 #[cfg(test)]
-#[path = "issue_3977.rs"]
-pub mod issue_3977;
+#[path = "static_transcript_and_locale_contracts.rs"]
+pub mod static_transcript_and_locale_contracts;
 
 #[cfg(test)]
-#[path = "issue_3978.rs"]
-pub mod issue_3978;
+#[path = "second_sentence_survives_confirmation.rs"]
+pub mod second_sentence_survives_confirmation;
 
 #[cfg(test)]
-#[path = "issue_3980.rs"]
-pub mod issue_3980;
+#[path = "sweep_sends_no_client_timestamp.rs"]
+pub mod sweep_sends_no_client_timestamp;
 
 #[cfg(test)]
-#[path = "issue_3981.rs"]
-pub mod issue_3981;
+#[path = "terminal_find_wrap_matches_the_shipped_contract.rs"]
+pub mod terminal_find_wrap_matches_the_shipped_contract;
 
 #[cfg(test)]
-#[path = "issue_3987.rs"]
-pub mod issue_3987;
+#[path = "debounce_left_by_departing_thread_never_erases.rs"]
+pub mod debounce_left_by_departing_thread_never_erases;
 
 #[cfg(test)]
-#[path = "issue_3990.rs"]
-pub mod issue_3990;
+#[path = "civil_month_end_and_zone_fixtures.rs"]
+pub mod civil_month_end_and_zone_fixtures;
 
 #[cfg(test)]
-#[path = "issue_3991.rs"]
-pub mod issue_3991;
+#[path = "layout_preferences_results_name_each_own_toggle.rs"]
+pub mod layout_preferences_results_name_each_own_toggle;
 

@@ -19,12 +19,12 @@
 pub mod support;
 
 #[cfg(test)]
-#[path = "issue_3673.rs"]
-pub mod issue_3673;
+#[path = "fraud_source_scopes_tab_and_modal_work_to_the_owning.rs"]
+pub mod fraud_source_scopes_tab_and_modal_work_to_the_owning;
 
 #[cfg(test)]
-#[path = "issue_3674.rs"]
-pub mod issue_3674;
+#[path = "shared_states_source_owns_roles_skeletons_and.rs"]
+pub mod shared_states_source_owns_roles_skeletons_and;
 
 #[cfg(test)]
 #[path = "dom_states.rs"]
@@ -39,30 +39,30 @@ pub mod app_fixtures;
 pub mod fraud_fixture;
 
 #[cfg(test)]
-#[path = "issue_3675_registry.rs"]
-pub mod issue_3675_registry;
+#[path = "object_block.rs"]
+pub mod object_block;
 
 #[cfg(test)]
-#[path = "issue_3675.rs"]
-pub mod issue_3675;
+#[path = "one_shared_definition_per_common_action.rs"]
+pub mod one_shared_definition_per_common_action;
 
 #[cfg(test)]
-#[path = "issue_3679.rs"]
-pub mod issue_3679;
+#[path = "scientific_keys_keep_the_complete_entry_row.rs"]
+pub mod scientific_keys_keep_the_complete_entry_row;
 
 #[cfg(test)]
-#[path = "issue_3684_clock.rs"]
-pub mod issue_3684_clock;
+#[path = "clock_contract.rs"]
+pub mod clock_contract;
 
 #[cfg(test)]
-#[path = "issue_3684_notepad.rs"]
-pub mod issue_3684_notepad;
+#[path = "notepad_contract.rs"]
+pub mod notepad_contract;
 
 #[cfg(test)]
-#[path = "issue_3684_notes_pin.rs"]
-pub mod issue_3684_notes_pin;
+#[path = "notes_pin.rs"]
+pub mod notes_pin;
 
 #[cfg(test)]
-#[path = "issue_3686_lists_import.rs"]
-pub mod issue_3686_lists_import;
+#[path = "lists_import.rs"]
+pub mod lists_import;
 

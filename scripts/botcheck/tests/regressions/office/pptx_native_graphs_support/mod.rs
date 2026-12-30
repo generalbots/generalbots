@@ -56,7 +56,7 @@ pub fn read_json(path: &Path) -> Value {
 
 pub fn expected_evidence() -> Value {
     read_json(
-        &repo_root().join("scripts/botcheck/tests/fixtures/issue_4261/expected_evidence.json"),
+        &repo_root().join("scripts/botcheck/tests/fixtures/pptx_native_graph_evidence/expected_evidence.json"),
     )
 }
 

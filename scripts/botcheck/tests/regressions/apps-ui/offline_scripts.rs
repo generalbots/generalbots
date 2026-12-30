@@ -5,13 +5,13 @@
 //! QuickJS/source contracts. No Node, Python, browser, server or external test
 //! file is executed.
 
-#[path = "../apps-ui/shared_support/issue_4459_api_db.rs"]
+#[path = "../apps-ui/shared_support/harness_api_db.rs"]
 mod api_db;
 
-#[path = "../apps-ui/shared_support/issue_4459_deploy.rs"]
+#[path = "../apps-ui/shared_support/harness_deploy.rs"]
 mod deploy;
 
-#[path = "../apps-ui/shared_support/issue_4459_regressions.rs"]
+#[path = "../apps-ui/shared_support/harness_regressions.rs"]
 mod regressions;
 
 use rquickjs::{Context, Runtime};
@@ -233,7 +233,7 @@ fn pre_fix_failed_command_is_displayed_as_done_before_the_fix() {
         .iter()
         .map(|name| {
             let path = format!(
-                "scripts/botcheck/tests/fixtures/issue_4459/pre_fix_failed_command/{name}"
+                "scripts/botcheck/tests/fixtures/chat_regression_fixtures/pre_fix_failed_command/{name}"
             );
             ((*name).to_string(), read(&path))
         })

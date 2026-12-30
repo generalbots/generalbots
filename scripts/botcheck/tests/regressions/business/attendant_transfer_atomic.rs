@@ -9,7 +9,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-#[path = "../apps-ui/shared_support/issue_4425_fixture.rs"]
+#[path = "../apps-ui/shared_support/deterministic_memory_fixture_acceptance.rs"]
 mod fixture;
 use fixture::{transfer, History, Session, Target};
 

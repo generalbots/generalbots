@@ -18,38 +18,38 @@
 pub mod support;
 
 #[cfg(test)]
-#[path = "issue_4088.rs"]
-pub mod issue_4088;
+#[path = "project_load_simulation_and_preview.rs"]
+pub mod project_load_simulation_and_preview;
 
 #[cfg(test)]
-#[path = "issue_4090.rs"]
-pub mod issue_4090;
+#[path = "sla_boundaries_keep_signed_duration_and_labels.rs"]
+pub mod sla_boundaries_keep_signed_duration_and_labels;
 
 #[cfg(test)]
-#[path = "issue_4091.rs"]
-pub mod issue_4091;
+#[path = "stock_readings_never_pass_when_unmeasured.rs"]
+pub mod stock_readings_never_pass_when_unmeasured;
 
 #[cfg(test)]
-#[path = "issue_4093.rs"]
-pub mod issue_4093;
+#[path = "analytics_period_events_are_scoped_and_localized.rs"]
+pub mod analytics_period_events_are_scoped_and_localized;
 
 #[cfg(test)]
-#[path = "issue_4095.rs"]
-pub mod issue_4095;
+#[path = "job_selection_ignores_stale_resume_and_audit.rs"]
+pub mod job_selection_ignores_stale_resume_and_audit;
 
 #[cfg(test)]
-#[path = "issue_4096.rs"]
-pub mod issue_4096;
+#[path = "review_cycle_uses_local_calendar_and_declared_fiscal.rs"]
+pub mod review_cycle_uses_local_calendar_and_declared_fiscal;
 
 #[cfg(test)]
-#[path = "issue_4097.rs"]
-pub mod issue_4097;
+#[path = "save_keeps_newer_typing_unsaved.rs"]
+pub mod save_keeps_newer_typing_unsaved;
 
 #[cfg(test)]
-#[path = "issue_4098.rs"]
-pub mod issue_4098;
+#[path = "instagram_metrics_are_measured_only.rs"]
+pub mod instagram_metrics_are_measured_only;
 
 #[cfg(test)]
-#[path = "issue_4462.rs"]
-pub mod issue_4462;
+#[path = "run_failure_reports_phase_and_keeps_retry_state.rs"]
+pub mod run_failure_reports_phase_and_keeps_retry_state;
 

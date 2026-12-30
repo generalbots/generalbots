@@ -208,7 +208,7 @@ fn truelayer_banking_locale_keys_cover_all_ten_locales() {
 
 #[test]
 fn truelayer_controlled_fixtures_and_wired_feed_paths_cover_acceptance() {
-    let gbp = read("scripts/botcheck/tests/fixtures/issue_4392/truelayer_gbp.json");
+    let gbp = read("scripts/botcheck/tests/fixtures/truelayer_fixtures/truelayer_gbp.json");
     for needle in [
         "\"deployment_country\": \"GB\"",
         "\"institution_id\": \"uk-monzo-business\"",
@@ -225,7 +225,7 @@ fn truelayer_controlled_fixtures_and_wired_feed_paths_cover_acceptance() {
     ] {
         contains(&gbp, needle, "GBP controlled fixture field");
     }
-    let eur = read("scripts/botcheck/tests/fixtures/issue_4392/truelayer_eur.json");
+    let eur = read("scripts/botcheck/tests/fixtures/truelayer_fixtures/truelayer_eur.json");
     for needle in [
         "\"deployment_country\": \"FR\"",
         "\"institution_id\": \"fr-bnp-business\"",

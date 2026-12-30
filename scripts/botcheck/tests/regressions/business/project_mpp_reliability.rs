@@ -91,10 +91,10 @@ fn native_mpp_entry_is_discoverable_and_ships_in_rust_checks() {
     assert!(frontend.contains("data-allow-mpp"));
     assert!(frontend.contains("projectImportMppVersion"));
     assert!(root()
-        .join("scripts/botcheck/tests/regressions/business/batch_37/issue_3698_project_guard.rs")
+        .join("scripts/botcheck/tests/regressions/business/batch_37/project_guard.rs")
         .is_file());
     assert!(root()
-        .join("scripts/botcheck/tests/regressions/business/batch_37/issue_3699_project_reader.rs")
+        .join("scripts/botcheck/tests/regressions/business/batch_37/project_reader.rs")
         .is_file());
 }
 
@@ -195,7 +195,7 @@ fn zero_duration_milestones_are_handled_in_rust_and_browser_schedulers() {
         "mpp_zero_duration_milestone_round_trip_keeps_gate_instants_durations_successor_and_report"
     ));
     let reference = read(
-        "scripts/botcheck/tests/fixtures/issue_4268/ms_project_reference_plan.xml",
+        "scripts/botcheck/tests/fixtures/ms_project_reference_fixtures/ms_project_reference_plan.xml",
     );
     assert!(reference.contains("<Start>2026-09-04T14:00:00</Start>"));
     assert!(reference.contains("<Finish>2026-09-08T12:00:00</Finish>"));

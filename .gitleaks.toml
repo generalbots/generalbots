@@ -257,7 +257,7 @@ paths = [
   '''^botserver/crates/botrealtime-role/tests/process\.rs$''',
   '''^scripts/botcheck/src/bin/check-botmodels-tests\.rs$''',
   '''^scripts/botcheck/src/bin/ui_tests_batch_95/(docs_large_save|large_model)\.rs$''',
-  '''^scripts/botcheck/tests/fixtures/issue_4388/pluggy_partial_payment_journey\.json$''',
+  '''^scripts/botcheck/tests/fixtures/pluggy_partial_payment_fixtures/pluggy_partial_payment_journey\.json$''',
 ]
 [[allowlists]]
 description = "Inline unit-test fixtures and UI constants flagged by the generic key heuristic; not credentials."

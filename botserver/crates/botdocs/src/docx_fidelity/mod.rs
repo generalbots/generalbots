@@ -71,10 +71,10 @@ pub use validate::{
 
 #[cfg(test)]
 #[path = "../docx_fidelity_4257_support.rs"]
-mod issue_4257_support;
+mod docx_fidelity_4257_support;
 #[cfg(test)]
 #[path = "../docx_fidelity_4257_tests.rs"]
-mod issue_4257_tests;
+mod docx_fidelity_4257_tests;
 #[cfg(test)]
 #[path = "../docx_fidelity_4257_patch_tests.rs"]
-mod issue_4257_patch_tests;
+mod docx_fidelity_4257_patch_tests;

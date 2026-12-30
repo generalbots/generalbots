@@ -267,7 +267,7 @@ async fn rest_tool_list_and_project_execution_contracts_are_preserved() {
 #[tokio::test]
 async fn redacted_handshake_and_invocation_transcript_is_consistent() {
     const REDACTED_TRANSCRIPT: &str = include_str!(
-        "../../tests/fixtures/issue_4337/redacted_transcript.json"
+        "../../tests/fixtures/redacted_transcript_fixture/redacted_transcript.json"
     );
     let transcript: Value = serde_json::from_str(REDACTED_TRANSCRIPT)
         .expect("redacted transcript fixture must be valid JSON");

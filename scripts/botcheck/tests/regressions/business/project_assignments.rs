@@ -200,7 +200,7 @@ fn run_quickjs_scenarios() -> serde_json::Value {
             ctx.eval::<(), _>(source.as_str())
                 .map_err(|error| format!("load {name}: {error}"))?;
         }
-        ctx.eval::<(), _>(include_str!("../apps-ui/shared_support/issue_4272_project.js"))
+        ctx.eval::<(), _>(include_str!("../apps-ui/shared_support/project_jsdom_harness.js"))
             .map_err(|error| format!("run scenarios: {error}"))?;
         Ok(())
     });

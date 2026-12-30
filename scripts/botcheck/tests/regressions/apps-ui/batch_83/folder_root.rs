@@ -18,34 +18,34 @@
 pub mod support;
 
 #[cfg(test)]
-#[path = "issue_3866.rs"]
-pub mod issue_3866;
+#[path = "docs_startup_recovery_keeps_article_and_guides_user.rs"]
+pub mod docs_startup_recovery_keeps_article_and_guides_user;
 
 #[cfg(test)]
-#[path = "issue_3867.rs"]
-pub mod issue_3867;
+#[path = "docs_inline_format_collab_is_idempotent.rs"]
+pub mod docs_inline_format_collab_is_idempotent;
 
 #[cfg(test)]
-#[path = "issue_3869.rs"]
-pub mod issue_3869;
+#[path = "docs_insert_table_escape_closes_only_dialog.rs"]
+pub mod docs_insert_table_escape_closes_only_dialog;
 
 #[cfg(test)]
-#[path = "issue_3870.rs"]
-pub mod issue_3870;
+#[path = "docs_insert_table_validates_dimensions.rs"]
+pub mod docs_insert_table_validates_dimensions;
 
 #[cfg(test)]
-#[path = "issue_3871.rs"]
-pub mod issue_3871;
+#[path = "slides_masters_status_requires_editable_fields.rs"]
+pub mod slides_masters_status_requires_editable_fields;
 
 #[cfg(test)]
-#[path = "issue_3872.rs"]
-pub mod issue_3872;
+#[path = "slides_charts_grid_renders_all_panels_and_closes.rs"]
+pub mod slides_charts_grid_renders_all_panels_and_closes;
 
 #[cfg(test)]
-#[path = "issue_3873.rs"]
-pub mod issue_3873;
+#[path = "slides_charts_input_keeps_focus_and_caret.rs"]
+pub mod slides_charts_input_keeps_focus_and_caret;
 
 #[cfg(test)]
-#[path = "issue_3874.rs"]
-pub mod issue_3874;
+#[path = "slides_charts_columns_share_tracks_and_labels.rs"]
+pub mod slides_charts_columns_share_tracks_and_labels;
 

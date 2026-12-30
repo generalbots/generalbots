@@ -24,38 +24,38 @@ pub mod support;
 pub mod html;
 
 #[cfg(test)]
-#[path = "issue_3705_model.rs"]
-pub mod issue_3705_model;
+#[path = "five_editor_model.rs"]
+pub mod five_editor_model;
 
 #[cfg(test)]
-#[path = "issue_3705_harness.rs"]
-pub mod issue_3705_harness;
+#[path = "five_editor_harness.rs"]
+pub mod five_editor_harness;
 
 #[cfg(test)]
-#[path = "issue_3705_hub.rs"]
-pub mod issue_3705_hub;
+#[path = "five_editor_hub.rs"]
+pub mod five_editor_hub;
 
 #[cfg(test)]
-#[path = "issue_3705_client.rs"]
-pub mod issue_3705_client;
+#[path = "five_editor_client.rs"]
+pub mod five_editor_client;
 
 #[cfg(test)]
-#[path = "issue_3705_world.rs"]
-pub mod issue_3705_world;
+#[path = "five_editor_world.rs"]
+pub mod five_editor_world;
 
 #[cfg(test)]
-#[path = "issue_3705_offline.rs"]
-pub mod issue_3705_offline;
+#[path = "five_editor_offline.rs"]
+pub mod five_editor_offline;
 
 #[cfg(test)]
-#[path = "issue_3706_chat_composer.rs"]
-pub mod issue_3706_chat_composer;
+#[path = "chat_composer.rs"]
+pub mod chat_composer;
 
 #[cfg(test)]
-#[path = "issue_3707_chat_options.rs"]
-pub mod issue_3707_chat_options;
+#[path = "chat_options.rs"]
+pub mod chat_options;
 
 #[cfg(test)]
-#[path = "issue_3708_chat_media_inputs.rs"]
-pub mod issue_3708_chat_media_inputs;
+#[path = "chat_media_inputs.rs"]
+pub mod chat_media_inputs;
 

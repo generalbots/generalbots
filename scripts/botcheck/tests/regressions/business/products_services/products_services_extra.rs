@@ -5,6 +5,6 @@
 //! unavailable aggregates and the existing forecast refresh contract.
 
 #[cfg(test)]
-#[path = "products_services_extra/issue_4404.rs"]
-mod issue_4404;
+#[path = "products_services_extra/shared_stage_weighting_is_pipeline_scoped.rs"]
+mod shared_stage_weighting_is_pipeline_scoped;
 

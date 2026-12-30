@@ -282,8 +282,8 @@ fn docs_table_sorting_and_fit_model() {
 #[test]
 fn docs_table_dom_operations_round_trip_structure_layout_focus_saved_content_and_a11y() {
     let mini_dom = read("botui/tests/lib/mini_dom.js");
-    let scenario_base = read("scripts/botcheck/tests/fixtures/issue_4208/docs_table_dom_base.js");
-    let scenario = read("scripts/botcheck/tests/fixtures/issue_4208/docs_table_dom.js");
+    let scenario_base = read("scripts/botcheck/tests/fixtures/docs_table_fixtures/docs_table_dom_base.js");
+    let scenario = read("scripts/botcheck/tests/fixtures/docs_table_fixtures/docs_table_dom.js");
     let sources = [
         ("33_tables_model.js", read("botui/ui/suite/docs/modules/33_tables_model.js")),
         ("33b_tables_commit.js", read("botui/ui/suite/docs/modules/33b_tables_commit.js")),

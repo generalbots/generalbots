@@ -21,27 +21,27 @@
 #[path = "support.rs"]
 pub mod support;
 #[cfg(test)]
-#[path = "issue_3532.rs"]
-pub mod issue_3532;
+#[path = "compare_view_starts_without_stale_pinned_zone_or.rs"]
+pub mod compare_view_starts_without_stale_pinned_zone_or;
 #[cfg(test)]
-#[path = "issue_3533.rs"]
-pub mod issue_3533;
+#[path = "widgets_host_route_resolves_to_clock.rs"]
+pub mod widgets_host_route_resolves_to_clock;
 #[cfg(test)]
-#[path = "issue_3534.rs"]
-pub mod issue_3534;
+#[path = "employee_selector_lists_placeholder_and_every.rs"]
+pub mod employee_selector_lists_placeholder_and_every;
 #[cfg(test)]
-#[path = "issue_3535.rs"]
-pub mod issue_3535;
+#[path = "services_are_reported_honestly.rs"]
+pub mod services_are_reported_honestly;
 #[cfg(test)]
-#[path = "issue_3536.rs"]
-pub mod issue_3536;
+#[path = "learn_enrollment.rs"]
+pub mod learn_enrollment;
 #[cfg(test)]
-#[path = "issue_3537.rs"]
-pub mod issue_3537;
+#[path = "meeting_fragment_and_hosts_keep_inline_contract.rs"]
+pub mod meeting_fragment_and_hosts_keep_inline_contract;
 #[cfg(test)]
-#[path = "issue_3539.rs"]
-pub mod issue_3539;
+#[path = "history_keeps_raw_value_and_round_trips_local.rs"]
+pub mod history_keeps_raw_value_and_round_trips_local;
 #[cfg(test)]
-#[path = "issue_3541.rs"]
-pub mod issue_3541;
+#[path = "registry_declares_launch_contract_and_blocker_order.rs"]
+pub mod registry_declares_launch_contract_and_blocker_order;
 

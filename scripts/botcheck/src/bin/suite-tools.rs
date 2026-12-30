@@ -42,8 +42,8 @@ mod goals_4294_tests;
 #[path = "suite_tools/qa_4357_4361_tests.rs"]
 mod qa_4357_4361_tests;
 #[cfg(test)]
-#[path = "suite_tools/issue_4433_preview_isolation_tests.rs"]
-mod issue_4433_preview_isolation_tests;
+#[path = "suite_tools/preview_isolation_tests.rs"]
+mod preview_isolation_tests;
 
 use std::env;
 use std::process::ExitCode;

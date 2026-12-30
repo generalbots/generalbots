@@ -6,9 +6,9 @@ mod support;
 #[path = "../../../src/bin/office_fidelity/mod.rs"]
 mod office_fidelity;
 #[path = "office_fidelity_controls_support/mod.rs"]
-mod issue_4247_controls;
+mod office_fidelity_controls_support;
 
-use issue_4247_controls::*;
+use office_fidelity_controls_support::*;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::fs;

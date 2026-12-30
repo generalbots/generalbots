@@ -498,8 +498,8 @@ mod import_persistence_tests;
 mod slides_hostile_corpus;
 
 #[cfg(test)]
-#[path = "issue_3734_reopen_tests.rs"]
-mod issue_3734_reopen_tests;
+#[path = "reopen_tests.rs"]
+mod reopen_tests;
 
 #[cfg(test)]
 #[path = "import_source_state_tests.rs"]

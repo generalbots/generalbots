@@ -11,7 +11,7 @@ fn repo_file(relative: &str) -> String {
 
 #[test]
 fn schema_contract_and_handler_fixtures_cover_the_command_matrix() {
-    let fixture = repo_file("botserver/crates/botvibe/tests/fixtures/issue_4458/command_matrix.json");
+    let fixture = repo_file("botserver/crates/botvibe/tests/fixtures/command_matrix_fixture/command_matrix.json");
     let matrix: serde_json::Value =
         serde_json::from_str(&fixture).expect("command matrix fixture is valid JSON");
     let commands = matrix["commands"].as_array().expect("commands array");

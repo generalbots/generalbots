@@ -61,4 +61,4 @@ BIZ-01	scripts/botcheck/tests/regressions/apps-ui/batch_115/folder_root.rs	botui
 BIZ-03	scripts/botcheck/tests/regressions/apps-ui/batch_93/folder_root.rs	botui/ui/suite/tests/webtest-docs-forms/11_merge_protection.js
 BIZ-09	scripts/botcheck/tests/regressions/apps-ui/batch_134/folder_root.rs	botui/ui/suite/tests/webtest-uat-gaps/15_pos_two_items_card.js
 # Supplementary reviewed mappings (port exercise matches the scenario text).
-DOC-10	scripts/botcheck/tests/regressions/apps-ui/batch_78/issue_4125.rs	botui/ui/suite/tests/issue_4125_docs_share_expiry_layout_offline.js
+DOC-10	scripts/botcheck/tests/regressions/apps-ui/batch_78/docs_share_layout_structure_and_css_contract.rs	botui/ui/suite/tests/issue_4125_docs_share_expiry_layout_offline.js

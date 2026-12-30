@@ -4,12 +4,12 @@
 //! Offline Rust ports of eight botui regression tests (batch 41):
 //!   * issue_3722_active_content_policy_offline.js
 //!   * issue_3723_offline_draft_retention_offline.js
-//!   * issue_3724_docs_paste_caret_vm.js
-//!   * issue_3724_docs_paste_offline.js
-//!   * issue_3725_docs_typing_hot_path.js
-//!   * issue_3726_project_xml_fidelity.js
+//!   * docs_paste_caret_vm.js
+//!   * docs_paste_offline.js
+//!   * docs_typing_hot_path.js
+//!   * project_xml_fidelity.js
 //!   * issue_3728_explorer_startup.js
-//!   * issue_3729_drive_root_my_files_race.js
+//!   * drive_root_my_files_race.js
 //!
 //! Each module reimplements the exercised policy/VM/model assertions and
 //! fixtures in Rust using std, regex and serde_json, without spawning node or
@@ -20,50 +20,50 @@
 pub mod support;
 
 #[cfg(test)]
-#[path = "issue_3722_policy.rs"]
-pub mod issue_3722_policy;
+#[path = "campaigns_policy.rs"]
+pub mod campaigns_policy;
 
 #[cfg(test)]
-#[path = "issue_3722.rs"]
-pub mod issue_3722;
+#[path = "matrix_covers_every_feature_surface_pair_without.rs"]
+pub mod matrix_covers_every_feature_surface_pair_without;
 
 #[cfg(test)]
-#[path = "issue_3723_model.rs"]
-pub mod issue_3723_model;
+#[path = "draft_restore_model.rs"]
+pub mod draft_restore_model;
 
 #[cfg(test)]
-#[path = "issue_3723.rs"]
-pub mod issue_3723;
+#[path = "original_editor_recovers_draft_and_metadata_after.rs"]
+pub mod original_editor_recovers_draft_and_metadata_after;
 
 #[cfg(test)]
-#[path = "issue_3724_docs_paste_offline.rs"]
-pub mod issue_3724_docs_paste_offline;
+#[path = "docs_paste_offline.rs"]
+pub mod docs_paste_offline;
 
 #[cfg(test)]
-#[path = "issue_3724_docs_paste_caret_vm.rs"]
-pub mod issue_3724_docs_paste_caret_vm;
+#[path = "docs_paste_caret_vm.rs"]
+pub mod docs_paste_caret_vm;
 
 #[cfg(test)]
-#[path = "issue_3725_docs_typing_hot_path.rs"]
-pub mod issue_3725_docs_typing_hot_path;
+#[path = "docs_typing_hot_path.rs"]
+pub mod docs_typing_hot_path;
 
 #[cfg(test)]
-#[path = "issue_3726_project_xml_fidelity.rs"]
-pub mod issue_3726_project_xml_fidelity;
+#[path = "project_xml_fidelity.rs"]
+pub mod project_xml_fidelity;
 
 #[cfg(test)]
-#[path = "issue_3728_loader.rs"]
-pub mod issue_3728_loader;
+#[path = "project_loader.rs"]
+pub mod project_loader;
 
 #[cfg(test)]
-#[path = "issue_3728_drive.rs"]
-pub mod issue_3728_drive;
+#[path = "project_drive.rs"]
+pub mod project_drive;
 
 #[cfg(test)]
-#[path = "issue_3728.rs"]
-pub mod issue_3728;
+#[path = "classic_modules_load_as_one_ordered_wave_and_retry.rs"]
+pub mod classic_modules_load_as_one_ordered_wave_and_retry;
 
 #[cfg(test)]
-#[path = "issue_3729_drive_root_my_files_race.rs"]
-pub mod issue_3729_drive_root_my_files_race;
+#[path = "drive_root_my_files_race.rs"]
+pub mod drive_root_my_files_race;
 

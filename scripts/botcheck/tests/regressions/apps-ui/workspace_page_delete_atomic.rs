@@ -8,7 +8,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-#[path = "../apps-ui/shared_support/issue_4430_page_delete_fixture.rs"]
+#[path = "../apps-ui/shared_support/page_delete_fixture.rs"]
 mod fixture;
 
 use fixture::{

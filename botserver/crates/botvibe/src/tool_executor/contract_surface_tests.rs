@@ -31,9 +31,9 @@ struct MatrixCase {
 
 fn matrix() -> Matrix {
     serde_json::from_str(include_str!(
-        "../../tests/fixtures/issue_4458/command_matrix.json"
+        "../../tests/fixtures/command_matrix_fixture/command_matrix.json"
     ))
-    .expect("issue_4458 command matrix fixture must parse")
+    .expect("command_matrix_fixture command matrix fixture must parse")
 }
 
 async fn mcp_list(

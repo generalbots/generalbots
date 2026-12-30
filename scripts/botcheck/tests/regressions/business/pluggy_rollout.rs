@@ -34,7 +34,7 @@ fn contains(haystack: &str, needle: &str, label: &str) {
 }
 
 fn fixture() -> Value {
-    let rel = "scripts/botcheck/tests/fixtures/issue_4388/pluggy_partial_payment_journey.json";
+    let rel = "scripts/botcheck/tests/fixtures/pluggy_partial_payment_fixtures/pluggy_partial_payment_journey.json";
     let text = read(rel);
     serde_json::from_str(&text).unwrap_or_else(|error| panic!("parse {rel}: {error}"))
 }

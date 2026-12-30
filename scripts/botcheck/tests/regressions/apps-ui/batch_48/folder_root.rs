@@ -44,50 +44,50 @@ pub mod palette_fixtures;
 pub mod palette_model;
 
 #[cfg(test)]
-#[path = "issue_3782.rs"]
-pub mod issue_3782;
+#[path = "palette_keyboard_survives_rerenders_and_preserves.rs"]
+pub mod palette_keyboard_survives_rerenders_and_preserves;
 
 #[cfg(test)]
-#[path = "issue_3783.rs"]
-pub mod issue_3783;
+#[path = "existing_draft_opens_preview_and_keep_writing.rs"]
+pub mod existing_draft_opens_preview_and_keep_writing;
 
 #[cfg(test)]
-#[path = "issue_3784.rs"]
-pub mod issue_3784;
+#[path = "at_commands_parse_and_resolve_office_ids.rs"]
+pub mod at_commands_parse_and_resolve_office_ids;
 
 #[cfg(test)]
-#[path = "issue_3785.rs"]
-pub mod issue_3785;
+#[path = "navigation_rows_open_targets_without_touching_chat.rs"]
+pub mod navigation_rows_open_targets_without_touching_chat;
 
 #[cfg(test)]
 #[path = "project_fixture.rs"]
 pub mod project_fixture;
 
 #[cfg(test)]
-#[path = "issue_3786.rs"]
-pub mod issue_3786;
+#[path = "empty_200_response_is_a_valid_first_use_plan.rs"]
+pub mod empty_200_response_is_a_valid_first_use_plan;
 
 #[cfg(test)]
 #[path = "editor_fixture.rs"]
 pub mod editor_fixture;
 
 #[cfg(test)]
-#[path = "issue_3787.rs"]
-pub mod issue_3787;
+#[path = "baseline_and_six_issue_queries_prefer_editor_labels.rs"]
+pub mod baseline_and_six_issue_queries_prefer_editor_labels;
 
 #[cfg(test)]
 #[path = "pivot_binding_fixture.rs"]
 pub mod pivot_binding_fixture;
 
 #[cfg(test)]
-#[path = "issue_3788.rs"]
-pub mod issue_3788;
+#[path = "pivot_opened_on_actual_reads_actual_not_plan.rs"]
+pub mod pivot_opened_on_actual_reads_actual_not_plan;
 
 #[cfg(test)]
 #[path = "pivot_totals_fixture.rs"]
 pub mod pivot_totals_fixture;
 
 #[cfg(test)]
-#[path = "issue_3789.rs"]
-pub mod issue_3789;
+#[path = "seven_row_oracle_matches_every_metric.rs"]
+pub mod seven_row_oracle_matches_every_metric;
 

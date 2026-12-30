@@ -27,42 +27,42 @@ pub mod docs_doc;
 pub mod docs_model;
 
 #[cfg(test)]
-#[path = "issue_3798_sheet_find_readonly.rs"]
-pub mod issue_3798_sheet_find_readonly;
+#[path = "sheet_find_readonly.rs"]
+pub mod sheet_find_readonly;
 
 #[cfg(test)]
 #[path = "docs_authoring_model.rs"]
 pub mod docs_authoring_model;
 
 #[cfg(test)]
-#[path = "issue_3799_docs_insert_dialogs.rs"]
-pub mod issue_3799_docs_insert_dialogs;
+#[path = "docs_insert_dialogs.rs"]
+pub mod docs_insert_dialogs;
 
 #[cfg(test)]
 #[path = "task_dialog_model.rs"]
 pub mod task_dialog_model;
 
 #[cfg(test)]
-#[path = "issue_3799_office_task_dialog.rs"]
-pub mod issue_3799_office_task_dialog;
+#[path = "office_task_dialog.rs"]
+pub mod office_task_dialog;
 
 #[cfg(test)]
-#[path = "issue_3799_sheet_note_dialog.rs"]
-pub mod issue_3799_sheet_note_dialog;
+#[path = "sheet_note_dialog.rs"]
+pub mod sheet_note_dialog;
 
 #[cfg(test)]
-#[path = "issue_3799_sheet_rename_dialog.rs"]
-pub mod issue_3799_sheet_rename_dialog;
+#[path = "sheet_rename_dialog.rs"]
+pub mod sheet_rename_dialog;
 
 #[cfg(test)]
-#[path = "issue_3799_slides_delete_confirm.rs"]
-pub mod issue_3799_slides_delete_confirm;
+#[path = "slides_delete_confirm.rs"]
+pub mod slides_delete_confirm;
 
 #[cfg(test)]
-#[path = "issue_3800_docs_find_queue.rs"]
-pub mod issue_3800_docs_find_queue;
+#[path = "docs_find_queue.rs"]
+pub mod docs_find_queue;
 
 #[cfg(test)]
-#[path = "issue_3800_docs_search_readonly.rs"]
-pub mod issue_3800_docs_search_readonly;
+#[path = "docs_search_readonly.rs"]
+pub mod docs_search_readonly;
 

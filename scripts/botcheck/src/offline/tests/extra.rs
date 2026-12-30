@@ -297,12 +297,12 @@ fn named_retired_cases_map_to_ci_rust_ports() {
     for (former, file, test) in [
         (
             "botui/ui/suite/tests/issue_3723_offline_draft_retention_offline.js",
-            "scripts/botcheck/tests/regressions/business/batch_41/issue_3723.rs",
+            "scripts/botcheck/tests/regressions/business/batch_41/original_editor_recovers_draft_and_metadata_after.rs",
             "original_editor_recovers_draft_and_metadata_after_restart",
         ),
         (
             "botui/ui/suite/tests/issue_3866_docs_startup_recovery_offline.js",
-            "scripts/botcheck/tests/regressions/apps-ui/batch_83/issue_3866.rs",
+            "scripts/botcheck/tests/regressions/apps-ui/batch_83/docs_startup_recovery_keeps_article_and_guides_user.rs",
             "edge_3866_docs_startup_recovery_keeps_article_and_guides_user",
         ),
         (

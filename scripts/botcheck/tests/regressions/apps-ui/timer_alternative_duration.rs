@@ -7,9 +7,9 @@ use rquickjs::{Context, Runtime};
 use std::fs;
 use std::path::PathBuf;
 
-#[path = "../apps-ui/shared_support/issue_4493_timer.rs"]
+#[path = "../apps-ui/shared_support/timer_harness.rs"]
 mod timer_support;
-#[path = "shared_support/issue_4783_timer.rs"]
+#[path = "shared_support/timer_scenarios.rs"]
 mod desktop_support;
 
 const TIMER_JS: &str = concat!(
