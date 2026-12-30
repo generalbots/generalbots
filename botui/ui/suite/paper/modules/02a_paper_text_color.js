@@ -68,6 +68,15 @@
         if (!editor || !textColor || textColor.__gbPaperColorBound) return;
         textColor.__gbPaperColorBound = true;
 
+        function currentEditor() {
+            if (window.__gbPaper && typeof window.__gbPaper.getEditor === "function") {
+                const live = window.__gbPaper.getEditor();
+                if (live) return live;
+            }
+            if (editor && (typeof editor.isConnected !== "boolean" || editor.isConnected)) return editor;
+            return null;
+        }
+
         const initial = normalizeColor(textColor.value) || "#2c2c2c";
         textColor.setAttribute("data-color-state", initial);
         textColor.setAttribute("aria-valuetext", initial);
@@ -78,7 +87,7 @@
             const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
             if (!selection || !selection.rangeCount) return null;
             const range = selection.getRangeAt(0);
-            return rangeInside(editor, range) ? range : null;
+            return rangeInside(currentEditor(), range) ? range : null;
         }
 
         function cloneRange(range) {
@@ -96,16 +105,17 @@
         function chooseCommitRange() {
             const current = selectionInEditor();
             const currentRange = cloneRange(current);
-            const previous = savedRange && rangeInside(editor, savedRange) ? savedRange : null;
+            const previous = savedRange && rangeInside(currentEditor(), savedRange) ? savedRange : null;
             if (currentRange && !rangeCollapsed(currentRange)) return currentRange;
             if (previous && !rangeCollapsed(previous)) return previous;
             return currentRange || previous;
         }
 
         function restoreRange(range) {
-            if (!range || !rangeInside(editor, range)) return false;
+            const live = currentEditor();
+            if (!range || !rangeInside(live, range)) return false;
             try {
-                if (typeof editor.focus === "function") editor.focus({ preventScroll: true });
+                if (live && typeof live.focus === "function") live.focus({ preventScroll: true });
             } catch (error) {
                 // Focus may not accept options in older engines.
             }
@@ -150,9 +160,11 @@
                 const color = computedColor(range.startContainer.parentElement || range.startContainer.parentNode);
                 if (color) colors.push(color);
             } else {
-                const doc = editor.ownerDocument || document;
+                const live = currentEditor();
+                if (!live) return;
+                const doc = live.ownerDocument || document;
                 if (doc && typeof doc.createTreeWalker === "function") {
-                    const walker = doc.createTreeWalker(editor, 4, null, false);
+                    const walker = doc.createTreeWalker(live, 4, null, false);
                     let node = walker.nextNode();
                     while (node) {
                         if (String(node.nodeValue || "").trim() && rangeIntersectsNode(range, node)) {
@@ -180,7 +192,8 @@
                 return;
             }
             try {
-                const doc = editor.ownerDocument || document;
+                const live = currentEditor();
+                const doc = live && live.ownerDocument ? live.ownerDocument : document;
                 if (doc && typeof doc.queryCommandValue === "function") {
                     const commandColor = normalizeColor(doc.queryCommandValue("foreColor"));
                     if (commandColor) setPickerState(commandColor, false);
@@ -225,9 +238,10 @@
                     event = document.createEvent("Event");
                     event.initEvent("input", true, false);
                 }
-                if (event) editor.dispatchEvent(event);
+                const live = currentEditor();
+                if (event && live && typeof live.dispatchEvent === "function") live.dispatchEvent(event);
             } catch (error) {
-                // The editor still holds the formatted DOM without the notification.
+                // The currentEditor() still holds the formatted DOM without the notification.
             }
             try {
                 const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
@@ -244,19 +258,45 @@
             }, true);
         });
         textColor.addEventListener("change", applyTextColor);
-        editor.addEventListener("mouseup", rememberSelection);
-        editor.addEventListener("keyup", rememberSelection);
-        editor.addEventListener("blur", rememberSelection);
-        editor.addEventListener("input", function () {
-            rememberSelection();
-            syncColorState();
-        });
-        document.addEventListener("selectionchange", function () {
-            if (selectionInEditor()) {
+        const activeBinder = {
+            isTarget(event) {
+                const live = currentEditor();
+                if (!live) return false;
+                return !event || !event.target || event.target === live ||
+                    !!(live.contains && live.contains(event.target));
+            },
+            remember(event) {
+                if (!this.isTarget(event)) return;
+                rememberSelection();
+            },
+            input(event) {
+                if (!this.isTarget(event)) return;
                 rememberSelection();
                 syncColorState();
-            }
-        });
+            },
+            selection() {
+                if (selectionInEditor()) {
+                    rememberSelection();
+                    syncColorState();
+                }
+            },
+        };
+        const events = window.__gbPaperTextColorEvents || {};
+        events.active = activeBinder;
+        if (!window.__gbPaperTextColorEvents) {
+            window.__gbPaperTextColorEvents = events;
+            const callActive = function (method) {
+                return function (event) {
+                    const current = window.__gbPaperTextColorEvents && window.__gbPaperTextColorEvents.active;
+                    if (current && typeof current[method] === "function") current[method](event);
+                };
+            };
+            document.addEventListener("mouseup", callActive("remember"), true);
+            document.addEventListener("keyup", callActive("remember"), true);
+            document.addEventListener("focusout", callActive("remember"), true);
+            document.addEventListener("input", callActive("input"), true);
+            document.addEventListener("selectionchange", callActive("selection"));
+        }
         syncColorState();
     }
 

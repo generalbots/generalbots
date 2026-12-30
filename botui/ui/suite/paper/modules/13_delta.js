@@ -74,8 +74,53 @@
     return window.gbT ? window.gbT(key, fallback) : fallback;
   }
 
+  function paperRoot() {
+    if (window.__gbPaper && typeof window.__gbPaper.getRoot === "function") {
+      var live = window.__gbPaper.getRoot();
+      if (live) return live;
+    }
+    var app = document.getElementById ? document.getElementById("paper-app") : null;
+    return app && (typeof app.isConnected !== "boolean" || app.isConnected) ? app : null;
+  }
+
+  function byId(id) {
+    if (window.__gbPaper && typeof window.__gbPaper.getElementById === "function") {
+      var resolved = window.__gbPaper.getElementById(id);
+      if (resolved) return resolved;
+    }
+    var scope = paperRoot();
+    if (scope && scope.querySelector) {
+      if (scope.id === id) return scope;
+      var found = scope.querySelector("#" + id);
+      if (found && (typeof found.isConnected !== "boolean" || found.isConnected)) return found;
+    }
+    var fallback = document.getElementById ? document.getElementById(id) : null;
+    return fallback && (typeof fallback.isConnected !== "boolean" || fallback.isConnected) ? fallback : null;
+  }
+
+  function liveEditor() {
+    if (window.__gbPaper && typeof window.__gbPaper.getEditor === "function") {
+      var live = window.__gbPaper.getEditor();
+      if (live) return live;
+    }
+    var root = byId("editor-content");
+    if (!root) {
+      var scope = paperRoot();
+      root = scope && scope.querySelector ? scope.querySelector(".editor-content") : null;
+    }
+    return root && (typeof root.isConnected !== "boolean" || root.isConnected) ? root : null;
+  }
+
+  function liveTitle() {
+    if (window.__gbPaper && typeof window.__gbPaper.getTitle === "function") {
+      var live = window.__gbPaper.getTitle();
+      if (live) return live;
+    }
+    return byId("paper-title");
+  }
+
   function saveStatus(state, label, retry) {
-    var el = document.getElementById("save-status");
+    var el = byId("save-status");
     if (!el) return;
     el.setAttribute("data-state", state);
     el.textContent = label;
@@ -85,19 +130,23 @@
   }
 
   function persist(appRoot, root) {
-    var titleEl = document.getElementById("paper-title");
-    var title = titleEl && titleEl.innerText.trim();
+    var editorNode = liveEditor() || root;
+    if (!editorNode) return Promise.resolve();
+    var titleEl = liveTitle();
+    var title = titleEl && titleEl.innerText ? titleEl.innerText.trim() : "";
     if (!title) {
-      var heading = root.querySelector("h1, h2, h3");
+      var heading = editorNode.querySelector("h1, h2, h3");
       title = heading && heading.textContent.trim();
     }
-    if (!titleEl.innerText.trim() && title) titleEl.textContent = title;
+    if (titleEl && !titleEl.innerText.trim() && title) titleEl.textContent = title;
+    appRoot = appRoot && (typeof appRoot.isConnected !== "boolean" || appRoot.isConnected)
+      ? appRoot : (paperRoot() || appRoot);
     var noteId = appRoot.getAttribute("data-note-id");
-    if (!noteId && root && root.getAttribute) {
-      noteId = root.getAttribute("data-note-id") || "";
+    if (!noteId && editorNode && editorNode.getAttribute) {
+      noteId = editorNode.getAttribute("data-note-id") || "";
     }
-    if (!noteId && root && root.closest) {
-      var owner = root.closest("[data-note-id]");
+    if (!noteId && editorNode && editorNode.closest) {
+      var owner = editorNode.closest("[data-note-id]");
       noteId = owner ? owner.getAttribute("data-note-id") || "" : "";
     }
     if (noteId) {
@@ -114,10 +163,16 @@
       body: JSON.stringify({
         id: noteId,
         title: title || "Untitled",
-        content: root.innerHTML,
+        content: editorNode.innerHTML,
       }),
     }).then(function (resp) {
       if (!resp.ok) throw new Error("autosave failed (" + resp.status + ")");
+      var current = liveEditor();
+      if (!current || current !== editorNode || current.innerHTML !== editorNode.innerHTML) {
+        saveStatus("error", t("paper-save-failed", "Not saved — retry"),
+          function () { persist(paperRoot() || appRoot, liveEditor() || editorNode); });
+        return;
+      }
       saveStatus("saved", t("paper-saved", "Saved"));
       if (window.htmx && document.getElementById("paper-list")) {
         window.htmx.ajax("GET", "/api/ui/paper/list", { target: "#paper-list" });
@@ -125,14 +180,12 @@
     }).catch(function (error) {
       if (window.console && console.warn) console.warn("[paper] autosave failed:", error);
       saveStatus("error", t("paper-save-failed", "Not saved — retry"),
-        function () { persist(appRoot, root); });
+        function () { persist(paperRoot() || appRoot, liveEditor() || root); });
     });
   }
 
   function apply(payload) {
-    var root = document.getElementById("editor-content") ||
-      document.querySelector(".editor-content") ||
-      document.querySelector("#paper-editor, .paper-editor");
+    var root = liveEditor();
     if (!root) return;
     (payload.ops || []).forEach(function (op) {
       if (op.op === "append_block" || op.op === "update_block") {
@@ -147,7 +200,7 @@
       if (op.op === "fill") {
         var field = String(op.field || "").toLowerCase();
         var target = field.indexOf("title") >= 0
-          ? (document.getElementById("paper-title") || document.querySelector("#paper-title, .paper-title"))
+          ? liveTitle()
           : root;
         if (target) {
           if (target === root) {
@@ -158,7 +211,7 @@
         }
       }
     });
-    var appRoot = document.getElementById("paper-app");
+    var appRoot = paperRoot() || byId("paper-app");
     if (appRoot && root.innerHTML.trim()) persist(appRoot, root);
   }
 

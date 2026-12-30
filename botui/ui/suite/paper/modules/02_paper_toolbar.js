@@ -10,8 +10,50 @@
     const moduleRoot = appScope(document.currentScript);
     let lastCtx = null;
     let lastScope = null;
-    let outsideClickBound = false;
     let observerBound = false;
+    let observer = null;
+    if (typeof window.__gbPaperToolbarCleanup === "function") {
+        try { window.__gbPaperToolbarCleanup(); } catch (error) { /* stale toolbar cleanup */ }
+    }
+
+    function isLive(node) {
+        if (!node) return false;
+        return typeof node.isConnected === "boolean" ? node.isConnected : true;
+    }
+
+    function resolveEditor(ctx, scope) {
+        ctx = ctx || lastCtx || {};
+        scope = scope || lastScope;
+        if (typeof ctx.getEditor === "function") {
+            try { const live = ctx.getEditor(); if (live && isLive(live)) return live; } catch (error) { /* fall through */ }
+        }
+        const found = queryIn(scope, "#editor-content") || queryIn(scope, ".editor-content");
+        if (found && isLive(found)) return found;
+        return ctx.editor && isLive(ctx.editor) ? ctx.editor : null;
+    }
+
+    function resolvePart(ctx, getter, prop, scope, selector) {
+        ctx = ctx || lastCtx || {};
+        scope = scope || lastScope;
+        if (typeof ctx[getter] === "function") {
+            try { const live = ctx[getter](); if (live && isLive(live)) return live; } catch (error) { /* fall through */ }
+        }
+        const found = queryIn(scope, selector);
+        if (found && isLive(found)) return found;
+        return ctx[prop] && isLive(ctx[prop]) ? ctx[prop] : null;
+    }
+
+    function resolveSidebar(ctx, scope) {
+        return resolvePart(ctx, "getSidebar", "sidebar", scope, "#paper-sidebar");
+    }
+
+    function resolveAiPanel(ctx, scope) {
+        return resolvePart(ctx, "getAiPanel", "aiPanel", scope, "#ai-panel");
+    }
+
+    function resolveSlashMenu(ctx, scope) {
+        return resolvePart(ctx, "getSlashMenu", "slashMenu", scope, "#slash-menu");
+    }
 
     function ownerRootFor(editor) {
         if (editor && editor.closest) {
@@ -61,7 +103,7 @@
         const target = scope && scope.nodeType === 1 ? scope : (document.body || document.documentElement);
         if (!target) return;
         observerBound = true;
-        const observer = new MutationObserver(function () {
+        observer = new MutationObserver(function () {
             if (!lastCtx || !hasUnbound(lastScope)) return;
             app.bindToolbar(lastCtx);
         });
@@ -70,24 +112,57 @@
 
     function maybeRebind() {
         if (!lastCtx) return;
-        if (!hasUnbound(lastScope)) return;
+        if (!hasUnbound(lastScope)) {
+            if (lastCtx && typeof lastCtx.reconcile !== "function" &&
+                typeof app.reconcile === "function") app.reconcile();
+            return;
+        }
         app.bindToolbar(lastCtx);
     }
 
-    document.addEventListener("htmx:afterSwap", maybeRebind);
-    document.addEventListener("htmx:afterSettle", maybeRebind);
+    function onSwapRebind(event) {
+        if (event && event.detail && event.detail.target &&
+            typeof app.reconcile === "function") app.reconcile();
+        maybeRebind();
+    }
+
+    document.addEventListener("htmx:afterSwap", onSwapRebind);
+    document.addEventListener("htmx:afterSettle", onSwapRebind);
+    window.__gbPaperToolbarCleanup = function () {
+        document.removeEventListener("htmx:afterSwap", onSwapRebind);
+        document.removeEventListener("htmx:afterSettle", onSwapRebind);
+        if (observer) {
+            try { observer.disconnect(); } catch (error) { /* observer disconnected */ }
+        }
+        observer = null;
+        observerBound = false;
+        lastCtx = null;
+        lastScope = null;
+        if (app && app.__gbPaperOutsideClick) {
+            document.removeEventListener("click", app.__gbPaperOutsideClick);
+            app.__gbPaperOutsideClick = null;
+        }
+        if (window.__gbPaperToolbarCleanup === onCleanupMarker) window.__gbPaperToolbarCleanup = null;
+    };
+    var onCleanupMarker = window.__gbPaperToolbarCleanup;
 
     app.bindToolbar = function (ctx) {
         lastCtx = ctx;
-        const { editor, sidebar, aiPanel, slashMenu, hideSlashMenu, executeSlashCommand, insertTodo, insertTable, insertImage } = ctx;
-        const ownRoot = moduleRoot && moduleRoot !== document &&
-            typeof moduleRoot.querySelector === "function" && moduleRoot.querySelector("#editor-content")
-            ? moduleRoot
-            : null;
-        const scope = ownRoot || ownerRootFor(editor);
+        const { hideSlashMenu, executeSlashCommand, insertTodo, insertTable, insertImage } = ctx;
+        const liveRoot = ctx && typeof ctx.getRoot === "function" ? ctx.getRoot() : null;
+        const initialEditor = resolveEditor(ctx, null);
+        const ownRoot = liveRoot && isLive(liveRoot) ? liveRoot
+            : (moduleRoot && moduleRoot !== document &&
+                typeof moduleRoot.querySelector === "function" && moduleRoot.querySelector("#editor-content")
+                ? moduleRoot
+                : null);
+        const scope = ownRoot || ownerRootFor(initialEditor);
         lastScope = scope;
-        const colorEditor = (scope && typeof scope.querySelector === "function" &&
-            (scope.querySelector(".editor-content") || scope.querySelector("#editor-content"))) || editor;
+        const editor = resolveEditor(ctx, scope);
+        const sidebar = resolveSidebar(ctx, scope);
+        const aiPanel = resolveAiPanel(ctx, scope);
+        const slashMenu = resolveSlashMenu(ctx, scope);
+        const colorEditor = resolveEditor(ctx, scope);
         const query = function (selector) {
             if (scope && typeof scope.querySelector === "function") return scope.querySelector(selector);
             return document.querySelector ? document.querySelector(selector) : null;
@@ -180,7 +255,9 @@
                 // Modal commands own focus until the dialog settles; stealing
                 // focus back to the editor makes the prompt unusable and can
                 // run a second insertion on Enter.
-                if (cmd !== "image" && cmd !== "link") editor.focus();
+                const focusEditor = resolveEditor(ctx, scope);
+                if (cmd !== "image" && cmd !== "link" && focusEditor &&
+                    typeof focusEditor.focus === "function") focusEditor.focus();
             });
         });
         if (toolbar) toolbar.setAttribute("data-gb-paper-bound", "1");
@@ -197,17 +274,19 @@
                     } else {
                         gbFormat("formatBlock", value);
                     }
-                    editor.focus();
+                    const focusEditor = resolveEditor(ctx, scope);
+                    if (focusEditor && typeof focusEditor.focus === "function") focusEditor.focus();
                 });
             }
         }
 
         const toggleSidebar = query("#toggle-sidebar");
-        if (toggleSidebar && sidebar) {
+        if (toggleSidebar) {
             if (toggleSidebar.getAttribute("data-gb-paper-bound") !== "1") {
                 toggleSidebar.setAttribute("data-gb-paper-bound", "1");
                 toggleSidebar.addEventListener("click", function () {
-                    sidebar.classList.toggle("collapsed");
+                    const liveSidebar = resolveSidebar(ctx, scope);
+                    if (liveSidebar) liveSidebar.classList.toggle("collapsed");
                 });
             }
         }
@@ -221,17 +300,19 @@
                     const selectedText = selection ? selection.toString() : "";
                     const input = query("#selected-text-input");
                     if (input) input.value = selectedText || (input.value || "");
-                    if (aiPanel) aiPanel.classList.toggle("hidden");
+                    const livePanel = resolveAiPanel(ctx, scope);
+                    if (livePanel) livePanel.classList.toggle("hidden");
                 });
             }
         }
 
         const closeAiPanel = query("#close-ai-panel");
-        if (closeAiPanel && aiPanel) {
+        if (closeAiPanel) {
             if (closeAiPanel.getAttribute("data-gb-paper-bound") !== "1") {
                 closeAiPanel.setAttribute("data-gb-paper-bound", "1");
                 closeAiPanel.addEventListener("click", function () {
-                    aiPanel.classList.add("hidden");
+                    const livePanel = resolveAiPanel(ctx, scope);
+                    if (livePanel) livePanel.classList.add("hidden");
                 });
             }
         }
@@ -266,17 +347,22 @@
             });
         });
 
-        if (!outsideClickBound) {
-            outsideClickBound = true;
-            document.addEventListener("click", function (e) {
-                if (slashMenu && !slashMenu.contains(e.target) && !editor.contains(e.target)) {
-                    hideSlashMenu();
-                }
-            });
+        const outsideClick = function (e) {
+            const liveSlash = resolveSlashMenu(ctx, scope);
+            const liveEditor = resolveEditor(ctx, scope);
+            if (liveSlash && !liveSlash.contains(e.target) &&
+                liveEditor && !liveEditor.contains(e.target)) {
+                hideSlashMenu();
+            }
+        };
+        if (!app.__gbPaperOutsideClick) {
+            app.__gbPaperOutsideClick = outsideClick;
+            document.addEventListener("click", outsideClick);
         }
 
-        if (slashMenu) {
-            slashMenu.querySelectorAll(".slash-item").forEach((item) => {
+        const liveSlash = resolveSlashMenu(ctx, scope);
+        if (liveSlash) {
+            liveSlash.querySelectorAll(".slash-item").forEach((item) => {
                 if (item.getAttribute("data-gb-paper-bound") === "1") return;
                 item.setAttribute("data-gb-paper-bound", "1");
                 item.addEventListener("click", function () {
