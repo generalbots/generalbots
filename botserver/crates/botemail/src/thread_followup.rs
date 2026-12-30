@@ -258,7 +258,7 @@ pub async fn prepare_follow_up(
         .unwrap_or_else(|| "Follow-up from a conversation".to_string());
     let start = request.start.clone().unwrap_or_default();
     let attached = request.attachments.clone();
-    let participants = crate::invite_dispatch::normalized_emails(&request.participants)
+    let participants = normalized_followup_emails(&request.participants)
         .into_iter()
         .take(50)
         .collect::<Vec<_>>();
@@ -487,4 +487,20 @@ mod tests {
         assert!(html.contains("data-mail-followup-open"), "{html}");
         assert!(html.contains("data-followup-app=\"tasks\""), "{html}");
     }
+}
+
+fn normalized_followup_emails(raw: &[String]) -> Vec<String> {
+    let mut emails: Vec<String> = raw
+        .iter()
+        .map(|value| value.trim().to_ascii_lowercase())
+        .filter(|value| {
+            value.len() <= 254
+                && !value.contains(char::is_whitespace)
+                && value.matches('@').count() == 1
+                && value.split('@').all(|part| !part.is_empty())
+        })
+        .collect();
+    emails.sort();
+    emails.dedup();
+    emails
 }
