@@ -31,3 +31,6 @@ paper-ai-error = Не удалось выполнить команду ИИ.
 paper-export-not-found = Документ не найден.
 paper-history-loading = Загрузка версии…
 paper-auth-required = Требуется аутентификация
+paper-quota-unavailable = Сейчас не удалось проверить квоту вашего тарифа. Повторите попытку позже.
+paper-quota-exceeded = Квота вашего тарифа исчерпана. Обновите тариф или повторите попытку позже.
+paper-permission-denied = У вас нет прав на это действие.

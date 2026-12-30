@@ -31,3 +31,6 @@ paper-ai-error = Impossibile eseguire il comando IA.
 paper-export-not-found = Il documento non è stato trovato.
 paper-history-loading = Caricamento versione…
 paper-auth-required = Autenticazione richiesta
+paper-quota-unavailable = Non è stato possibile verificare la quota del piano in questo momento. Riprova più tardi.
+paper-quota-exceeded = La quota del piano è stata raggiunta. Aggiorna il piano o riprova più tardi.
+paper-permission-denied = Non hai l’autorizzazione per eseguire questa azione.

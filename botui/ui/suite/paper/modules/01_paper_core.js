@@ -881,6 +881,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 }),
             }).then(function (resp) {
                 if (!resp.ok) throw new Error("HTTP " + resp.status);
+                if (saveOwner !== paperOwnerToken()) return;
                 lastPersisted = snapshot;
                 if (saveRevision !== documentRevision) {
                     persistLocalDraft();

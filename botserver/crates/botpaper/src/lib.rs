@@ -64,11 +64,11 @@ pub const PAPER_SEARCH: &str = "/api/ui/paper/search";
 pub const PAPER_SAVE: &str = "/api/ui/paper/save";
 pub const PAPER_AUTOSAVE: &str = "/api/ui/paper/autosave";
 pub const PAPER_IMPORT: &str = "/api/ui/paper/import";
-pub const PAPER_BY_ID: &str = "/api/ui/paper/{id}";
-pub const PAPER_DELETE: &str = "/api/ui/paper/delete/{id}";
-pub const PAPER_HISTORY: &str = "/api/ui/paper/history/{id}";
-pub const PAPER_VERSION: &str = "/api/ui/paper/version/{id}/{version}";
-pub const PAPER_RESTORE: &str = "/api/ui/paper/restore/{id}/{version}";
+pub const PAPER_BY_ID: &str = "/api/ui/paper/:id";
+pub const PAPER_DELETE: &str = "/api/ui/paper/delete/:id";
+pub const PAPER_HISTORY: &str = "/api/ui/paper/history/:id";
+pub const PAPER_VERSION: &str = "/api/ui/paper/version/:id/:version";
+pub const PAPER_RESTORE: &str = "/api/ui/paper/restore/:id/:version";
 pub const PAPER_TEMPLATE_BLANK: &str = "/api/ui/paper/template/blank";
 pub const PAPER_TEMPLATE_MEETING: &str = "/api/ui/paper/template/meeting";
 pub const PAPER_TEMPLATE_TODO: &str = "/api/ui/paper/template/todo";
@@ -124,3 +124,7 @@ pub fn configure_paper_routes() -> Router<Arc<PaperState>> {
 #[cfg(test)]
 #[path = "owner_isolation_tests.rs"]
 mod owner_isolation_tests;
+
+#[cfg(test)]
+#[path = "route_tests.rs"]
+mod route_tests;

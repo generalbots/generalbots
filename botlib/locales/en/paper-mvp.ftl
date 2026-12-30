@@ -31,3 +31,6 @@ paper-ai-error = Could not run the AI command.
 paper-export-not-found = The document was not found.
 paper-history-loading = Loading version…
 paper-auth-required = Authentication required
+paper-quota-unavailable = We could not verify your plan quota right now. Try again later.
+paper-quota-exceeded = Your plan quota has been reached. Upgrade your plan or try again later.
+paper-permission-denied = You do not have permission to do that.

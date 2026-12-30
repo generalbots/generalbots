@@ -31,3 +31,6 @@ paper-ai-error = Der KI-Befehl konnte nicht ausgeführt werden.
 paper-export-not-found = Das Dokument wurde nicht gefunden.
 paper-history-loading = Version wird geladen…
 paper-auth-required = Anmeldung erforderlich
+paper-quota-unavailable = Dein Plannutzungskontingent konnte gerade nicht geprüft werden. Versuche es später erneut.
+paper-quota-exceeded = Dein Plankontingent ist erreicht. Erweitere deinen Plan oder versuche es später erneut.
+paper-permission-denied = Du hast keine Berechtigung für diese Aktion.

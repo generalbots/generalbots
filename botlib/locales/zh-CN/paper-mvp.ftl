@@ -31,3 +31,6 @@ paper-ai-error = 无法运行 AI 命令。
 paper-export-not-found = 未找到该文档。
 paper-history-loading = 正在加载版本…
 paper-auth-required = 需要身份验证
+paper-quota-unavailable = 暂时无法核实您的套餐配额。请稍后重试。
+paper-quota-exceeded = 您的套餐配额已用完。请升级套餐或稍后重试。
+paper-permission-denied = 您没有执行此操作的权限。
