@@ -19,7 +19,9 @@
 
 use super::SheetSession;
 use crate::collab_log::{load_oplog_mirror, oplog_path, OplogFile};
-use crate::state::{save_sheet_to_drive, SheetState};
+use crate::state::{
+    save_sheet_to_drive_guarded, SheetState, SheetWriteError, SheetWritePrecondition,
+};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
@@ -119,16 +121,42 @@ impl SheetSession {
     /// Writes the current state to Drive; runs the xlsx save-back hook too.
     /// Returns what the passthrough did with the modelled cells (#3265) so the
     /// plain save response can name the counters.
+    ///
+    /// A storage revision conflict is reported as a skip for legacy callers
+    /// (the same outcome as the #3705 durable-mirror refusal) so an older
+    /// snapshot never replaces a newer workbook; HTTP save paths that need the
+    /// typed refusal call [`Self::persist_now_typed`] directly.
     pub async fn persist_now(
         &self,
         state: &SheetState,
     ) -> Result<crate::types::SheetSaveOutcome, String> {
+        match self.persist_now_typed(state).await {
+            Ok(outcome) => Ok(outcome),
+            Err(SheetWriteError::Conflict { .. }) => {
+                log::warn!("sheet session revision is stale; refusing a conflicting persist");
+                Ok(crate::types::SheetSaveOutcome::default())
+            }
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
+    /// Version-guarded persist for HTTP save paths: a stale session snapshot
+    /// reaches the caller as [`SheetWriteError::Conflict`] before any write.
+    pub async fn persist_now_typed(
+        &self,
+        state: &SheetState,
+    ) -> Result<crate::types::SheetSaveOutcome, SheetWriteError> {
         // A deleted workbook must stay deleted: a debounced save scheduled
         // before the delete used to recreate `.json` + sidecar seconds later,
         // which is why `delete` reported success while the sheet still loaded
         // (#3052).
         if self.deleted.load(Ordering::SeqCst) {
             log::debug!("sheet session persist skipped: workbook deleted");
+            return Ok(crate::types::SheetSaveOutcome::default());
+        }
+        let _save_guard = self.save_lock.lock().await;
+        if self.deleted.load(Ordering::SeqCst) {
+            log::debug!("sheet session persist skipped: workbook deleted while waiting");
             return Ok(crate::types::SheetSaveOutcome::default());
         }
         let (owner, snapshot) = {
@@ -151,7 +179,22 @@ impl SheetSession {
             );
             return Ok(crate::types::SheetSaveOutcome::default());
         }
-        let outcome = save_sheet_to_drive(state, &owner, &snapshot).await?;
+        // A close can land while the durable revision read is in flight.
+        if self.deleted.load(Ordering::SeqCst) {
+            log::debug!("sheet session persist skipped: workbook deleted before write");
+            return Ok(crate::types::SheetSaveOutcome::default());
+        }
+        let precondition = match self.persisted_version().await {
+            Some(version) => SheetWritePrecondition::Match(version),
+            None => SheetWritePrecondition::CreateOnly,
+        };
+        let (outcome, version) =
+            save_sheet_to_drive_guarded(state, &owner, &snapshot, precondition).await?;
+        self.set_persisted_version(version).await;
+        if self.deleted.load(Ordering::SeqCst) {
+            log::debug!("sheet session persist completed while the workbook was closing");
+            return Ok(outcome);
+        }
         // The durable oplog ships with the workbook so a restart resumes the
         // same version counter and a reconnecting client still finds its ops
         // (#3208).

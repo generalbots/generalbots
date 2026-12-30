@@ -5,11 +5,12 @@ use std::time::Duration;
 
 use chrono::Utc;
 
-use super::state::{can_read_sheet, resolve_shared_sheet_access_async, SheetState};
-use crate::collab_log::{load_oplog_mirror, OpLog, OplogFile, SheetOp};
+use super::state::{SheetObjectVersion, SheetState};
+use crate::collab_log::{OpLog, OplogFile, SheetOp};
 use crate::dependency_graph::{DepGraph, WorkbookDepGraph};
 use crate::types::{Spreadsheet, Worksheet};
 
+mod load;
 mod persist;
 
 static NEXT_SESSION_CACHE_ID: AtomicU64 = AtomicU64::new(1);
@@ -46,11 +47,17 @@ pub struct SheetSession {
     /// Set by `close` when the workbook is being deleted: a persist that was
     /// already scheduled must never write it back (#3052).
     deleted: AtomicBool,
+    /// Storage revision this session last loaded or persisted (#3705). A
+    /// snapshot can only be written while the object still matches it.
+    persisted_version: tokio::sync::Mutex<Option<SheetObjectVersion>>,
+    /// Serialises workbook persists of this session so a snapshot captured
+    /// earlier cannot race a newer one from the same session.
+    save_lock: tokio::sync::Mutex<()>,
     save_handle: Mutex<Option<tokio::task::JoinHandle<()>>>,
 }
 
 impl SheetSession {
-    fn new(sheet: Spreadsheet) -> Arc<Self> {
+    fn new(sheet: Spreadsheet, version: Option<SheetObjectVersion>) -> Arc<Self> {
         let graphs = sheet.worksheets.iter().map(DepGraph::build).collect();
         let workbook_graph = if sheet.worksheets.len() > 1 {
             Some(WorkbookDepGraph::build(&sheet.worksheets))
@@ -70,6 +77,8 @@ impl SheetSession {
             oplog_write: tokio::sync::Mutex::new(()),
             save_running: AtomicBool::new(false),
             deleted: AtomicBool::new(false),
+            persisted_version: tokio::sync::Mutex::new(version),
+            save_lock: tokio::sync::Mutex::new(()),
             save_handle: Mutex::new(None),
         })
     }
@@ -176,6 +185,14 @@ impl SheetSession {
     pub fn is_dirty(&self) -> bool {
         self.dirty.load(Ordering::SeqCst)
     }
+
+    pub(crate) async fn persisted_version(&self) -> Option<SheetObjectVersion> {
+        self.persisted_version.lock().await.clone()
+    }
+
+    pub(crate) async fn set_persisted_version(&self, version: SheetObjectVersion) {
+        *self.persisted_version.lock().await = Some(version);
+    }
 }
 
 /// Registry of live document sessions, keyed by owner + sheet id (#2127).
@@ -186,6 +203,9 @@ impl SheetSession {
 /// namespace loaded it.
 pub struct SessionStore {
     sessions: Arc<tokio::sync::RwLock<HashMap<String, Arc<SheetSession>>>>,
+    /// One lock per cold-load key: simultaneous first opens coalesce into a
+    /// single Drive read/materialisation and every waiter reuses the session.
+    load_locks: Arc<tokio::sync::Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>>,
     /// Handle set at mount time so the eviction loop can persist dirty sheets.
     state_handle: Arc<tokio::sync::Mutex<Option<Arc<SheetState>>>>,
 }
@@ -215,6 +235,7 @@ impl Default for SessionStore {
     fn default() -> Self {
         Self {
             sessions: Arc::new(tokio::sync::RwLock::new(HashMap::new())),
+            load_locks: Arc::new(tokio::sync::Mutex::new(HashMap::new())),
             state_handle: Arc::new(tokio::sync::Mutex::new(None)),
         }
     }
@@ -224,6 +245,7 @@ impl Clone for SessionStore {
     fn clone(&self) -> Self {
         Self {
             sessions: Arc::clone(&self.sessions),
+            load_locks: Arc::clone(&self.load_locks),
             state_handle: Arc::clone(&self.state_handle),
         }
     }
@@ -273,76 +295,6 @@ impl SessionStore {
         });
     }
 
-    /// Returns the live session for a sheet, loading it from Drive on first
-    /// access. Access is denied when the user cannot read the sheet (#789).
-    ///
-    /// One live session per saved workbook (#3051): collaborators share the
-    /// same snapshot so live edits converge and a save writes the merged
-    /// document. A cache hit still re-checks the caller's grant — the collab
-    /// permission store resolves an email invite to the caller's user id —
-    /// so sharing the cache never becomes an access grant (#2127).
-    pub async fn get_or_load(
-        &self,
-        state: &SheetState,
-        user_id: &str,
-        sheet_id: &str,
-    ) -> Result<Arc<SheetSession>, String> {
-        let key = session_key(user_id, sheet_id);
-        let cached = {
-            let map = self.sessions.read().await;
-            map.get(&key).map(Arc::clone)
-        };
-        if let Some(session) = cached {
-            session.touch();
-            let owner_id = {
-                let sheet = session.sheet.read().await;
-                sheet.owner_id.clone()
-            };
-            let is_owner_or_legacy = owner_id == user_id
-                || owner_id.trim().is_empty()
-                || owner_id == "default-user";
-            if is_owner_or_legacy {
-                return Ok(session);
-            }
-            // #4841 — cached collaborative sessions used to trust the ACL
-            // copied into the workbook on first load, so a revoked share kept
-            // loading/printing from the live session forever. Every non-owner
-            // cache hit re-resolves the live collab grant and fails closed when
-            // it is gone; a role change updates the caller's ACL in place.
-            match resolve_shared_sheet_access_async(sheet_id, user_id).await {
-                Some(access) => {
-                    {
-                        let mut sheet = session.sheet.write().await;
-                        sheet.owner_id = access.owner_id.clone();
-                        sheet.acl.remove(user_id);
-                        for (key, role) in access.acl {
-                            sheet.acl.insert(key, role);
-                        }
-                    }
-                    return Ok(session);
-                }
-                None => return Err("Access denied".to_string()),
-            }
-        }
-        let sheet = super::state::load_sheet_by_id(state, user_id, sheet_id).await?;
-        if !super::state::can_read_sheet(user_id, &sheet) {
-            return Err("Access denied".to_string());
-        }
-        let owner_id = sheet.owner_id.clone();
-        let session = SheetSession::new(sheet);
-        // #3208 — a reloaded workbook resumes the version counter and the op
-        // tail from Drive, so `seq` restarts at the last value handed out and a
-        // reconnecting client can still replay what it missed.
-        session.restore_ops(load_oplog_mirror(state, &owner_id, sheet_id).await);
-        let mut map = self.sessions.write().await;
-        if let Some(existing) = map.get(&key) {
-            existing.touch();
-            return Ok(Arc::clone(existing));
-        }
-        map.insert(key, Arc::clone(&session));
-        Ok(session)
-    }
-
     /// Stores a brand-new in-memory workbook for a user and sheet id.
     ///
     /// Used by the Sheet app's unsaved "current" scratch workbook: it never
@@ -355,7 +307,7 @@ impl SessionStore {
         sheet: Spreadsheet,
     ) -> Arc<SheetSession> {
         let key = session_key(user_id, sheet_id);
-        let session = SheetSession::new(sheet);
+        let session = SheetSession::new(sheet, None);
         let mut map = self.sessions.write().await;
         Arc::clone(map.entry(key).or_insert(session))
     }
@@ -407,3 +359,7 @@ impl SessionStore {
 #[cfg(test)]
 #[path = "sessions_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "sessions/revision_tests.rs"]
+mod revision_tests;
