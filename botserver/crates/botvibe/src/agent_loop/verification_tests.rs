@@ -115,3 +115,66 @@ fn verification_prioritizes_executed_checks_over_model_prose() {
         "line one line two"
     );
 }
+
+#[tokio::test]
+async fn repeated_identical_writes_do_not_buy_another_failed_review() {
+    use super::model_fixture::{run_fixture_with_review, tool_call_response};
+    use crate::api::test_support::{TestState, TestWorkspace};
+    use crate::harness::{ensure_workspace, read_rel_file, WORKSPACE_ENV_LOCK};
+    let _guard = WORKSPACE_ENV_LOCK.lock().await;
+    let _workspace = TestWorkspace::new();
+    for (project, verdict) in [
+        ("review-rejected", Some("FAILED")),
+        ("review-unclear", Some("No verdict")),
+        ("review-unavailable", None),
+    ] {
+        ensure_workspace(project).expect("fixture workspace");
+        let page = "<title>Review</title><h1>Keep this page</h1>";
+        let write = tool_call_response(
+            "file/write",
+            serde_json::json!({"path": "index.html", "content": page}),
+        );
+        let out = run_fixture_with_review(
+            project,
+            "Create index.html with the heading Keep this page",
+            vec![write; 4],
+            None,
+            std::sync::Arc::new(TestState::new()),
+            verdict,
+        ).await;
+        assert_eq!(out.run.state, VibeRunState::Failed, "{project}");
+        let reason = out.run.error.as_deref().unwrap_or_default();
+        assert!(reason.contains("Workspace unchanged"), "{project}: {reason}");
+        assert_eq!(out.counts.main_calls, 2);
+        assert_eq!(out.counts.verify_calls, 1);
+        assert_eq!(out.counts.pending_main_responses, 2);
+        assert!(out.elapsed_ms < 30_000);
+        assert!(out.run.tool_calls.iter().all(|call| call.tool_name == "file/write"));
+        assert_eq!(read_rel_file(project, "index.html", 1024).unwrap(), page.as_bytes());
+        let events = out.telemetry.get_events_for_run(out.run.run_id, 100).await;
+        assert_eq!(events.iter().filter(|event| {
+            event.metadata.get("purpose").map(String::as_str) == Some("workspace_review")
+        }).count(), 1);
+    }
+}
+
+#[tokio::test]
+async fn a_changed_file_after_rejection_gets_a_fresh_review() {
+    use super::model_fixture::{run_fixture_with_review, tool_call_response};
+    use crate::api::test_support::{TestState, TestWorkspace};
+    use crate::harness::{ensure_workspace, read_rel_file, WORKSPACE_ENV_LOCK};
+    let _guard = WORKSPACE_ENV_LOCK.lock().await;
+    let _workspace = TestWorkspace::new();
+    let project = "review-changed";
+    ensure_workspace(project).expect("fixture workspace");
+    let writes = ["<h1>Draft</h1>", "<h1>Revised</h1>"].map(|page| {
+        tool_call_response("file/write", serde_json::json!({"path":"index.html","content":page}))
+    });
+    let out = run_fixture_with_review(
+        project, "Create index.html with a revised heading", writes.to_vec(),
+        None, std::sync::Arc::new(TestState::new()), Some("FAILED"),
+    ).await;
+    assert_eq!(out.counts.verify_calls, 2);
+    assert_eq!(out.run.state, VibeRunState::Failed);
+    assert_eq!(read_rel_file(project, "index.html", 1024).unwrap(), b"<h1>Revised</h1>");
+}

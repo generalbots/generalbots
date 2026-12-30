@@ -348,23 +348,39 @@ pub(crate) async fn collect_verification_evidence(
     }
 }
 
-/// Deterministic fingerprint of the latest mutating tool calls. When a failed
-/// review is followed by another mutation that produces the exact same
-/// fingerprint, the loop stops instead of repeating unchanged work.
+/// Compare the resulting bytes of each touched file, not the number of writes.
+/// Unreadable paths and opaque mutations cannot prove that work is unchanged.
 pub(crate) fn workspace_verification_fingerprint(run: &VibeRun) -> String {
     let mut hasher = Sha256::new();
+    let mut paths = std::collections::BTreeMap::new();
     for call in run.tool_calls.iter().filter(|call| call.executed()) {
         if !crate::permissions::is_mutating_tool(&call.tool_name) {
             continue;
         }
-        hasher.update(call.tool_name.as_bytes());
-        hasher.update([0]);
-        hasher.update(call.arguments.to_string().as_bytes());
-        hasher.update([0]);
-        if let Some(result) = call.result.as_ref() {
-            hasher.update(result.data.to_string().as_bytes());
+        if matches!(call.tool_name.as_str(), "file/write" | "file/replace")
+            && call.handler_succeeded()
+        {
+            if let Some(path) = call.arguments.get("path").and_then(|value| value.as_str()) {
+                paths.insert(path, call.call_id);
+                continue;
+            }
         }
-        hasher.update([b'\n']);
+        hasher.update(call.call_id.as_bytes());
+    }
+    let mut remaining = 8 * 1024 * 1024;
+    for (path, id) in paths {
+        hasher.update((path.len() as u64).to_be_bytes());
+        hasher.update(path.as_bytes());
+        let bytes = run.config.project_name.as_deref().and_then(|project| {
+            crate::harness::read_rel_file(project, path, remaining).ok()
+        });
+        if let Some(bytes) = bytes {
+            remaining = remaining.saturating_sub(bytes.len() as u64);
+            hasher.update((bytes.len() as u64).to_be_bytes());
+            hasher.update(bytes);
+        } else {
+            hasher.update(id.as_bytes());
+        }
     }
     format!("{:x}", hasher.finalize())
 }

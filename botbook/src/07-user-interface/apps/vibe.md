@@ -29,3 +29,5 @@ Hover over **MCP** in the project toolbar to see the verified tool count. Chat s
 ## Reading an active run
 
 Run Logger counts executed commands separately from skipped requests and model tokens. When the server reports token usage, the card, toolbar and selected history row show it beside the command count. A stale label means a status check failed. The next successful poll refreshes the count. If a run fails after writing a file, review the failure reason and last check before retrying.
+
+If verification fails and the next write leaves the reviewed files unchanged, Vibe stops before requesting the same review again. The files remain in the workspace. Check the reported failure and revise the affected file before retrying.

@@ -46,7 +46,7 @@ pub(super) struct FixtureOutcome {
 struct FakeModelInner {
     main_responses: VecDeque<String>,
     planner_response: String,
-    verify_response: String,
+    verify_response: Option<String>,
     on_main: Option<MainHook>,
     main_calls: usize,
     planner_calls: usize,
@@ -62,7 +62,7 @@ impl FakeModelInner {
         .to_string()
     }
 
-    fn respond(&mut self, body: &Value) -> String {
+    fn respond(&mut self, body: &Value) -> Option<String> {
         let has_tools = body
             .get("tools")
             .and_then(Value::as_array)
@@ -81,9 +81,9 @@ impl FakeModelInner {
             self.planner_response.clone()
         } else {
             self.verify_calls += 1;
-            self.verify_response.clone()
+            self.verify_response.clone()?
         };
-        Self::completion(&content)
+        Some(Self::completion(&content))
     }
 }
 
@@ -95,7 +95,7 @@ struct FakeModelServer {
 }
 
 impl FakeModelServer {
-    fn start(main_responses: Vec<String>, on_main: Option<MainHook>) -> Self {
+    fn start(main_responses: Vec<String>, on_main: Option<MainHook>, review: Option<&str>) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind fake model listener");
         if let Err(error) = listener.set_nonblocking(true) {
             panic!("fake model listener nonblocking: {error}");
@@ -104,7 +104,7 @@ impl FakeModelServer {
         let state = std::sync::Arc::new(Mutex::new(FakeModelInner {
             main_responses: VecDeque::from(main_responses),
             planner_response: "[]".to_string(),
-            verify_response: "VERIFIED".to_string(),
+            verify_response: review.map(str::to_owned),
             on_main,
             main_calls: 0,
             planner_calls: 0,
@@ -126,10 +126,14 @@ impl FakeModelServer {
                             serde_json::from_slice(&body).unwrap_or(Value::Null);
                         let response = match state_for_thread.lock() {
                             Ok(mut inner) => inner.respond(&request),
-                            Err(_) => "{}".to_string(),
+                            Err(_) => None,
+                        };
+                        let (status, response) = match response {
+                            Some(body) => ("200 OK", body),
+                            None => ("503 Service Unavailable", "{}".to_string()),
                         };
                         let header = format!(
-                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                            "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                             response.len()
                         );
                         let _ = stream.write_all(header.as_bytes());
@@ -304,7 +308,18 @@ pub(super) async fn run_fixture_with_state(
     on_main: Option<MainHook>,
     state: std::sync::Arc<TestState>,
 ) -> FixtureOutcome {
-    let server = FakeModelServer::start(main_responses, on_main);
+    run_fixture_with_review(project, intent, main_responses, on_main, state, Some("VERIFIED")).await
+}
+
+pub(super) async fn run_fixture_with_review(
+    project: &str,
+    intent: &str,
+    main_responses: Vec<String>,
+    on_main: Option<MainHook>,
+    state: std::sync::Arc<TestState>,
+    review: Option<&str>,
+) -> FixtureOutcome {
+    let server = FakeModelServer::start(main_responses, on_main, review);
     let config = VibeRunConfig {
         llm_url: Some(server.url()),
         llm_key: Some("fixture-key".to_string()),
