@@ -20,7 +20,9 @@
         var fromSecurity = window.GBSecurity?.getCsrfToken?.();
         if (fromSecurity) return fromSecurity;
         var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
-        return match ? decodeURIComponent(match[1]) : "";
+        if (!match) return "";
+        try { return decodeURIComponent(match[1]); }
+        catch (_) { return ""; }
     }
 
     function apiFetch(url, init) {
