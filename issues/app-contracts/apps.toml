@@ -439,7 +439,7 @@ qa_decision = "pending"
 qa_fixture = "pending"
 qa_issue = 4163
 qa_fixture_issue = 4163
-routes = ["/api/ui/plugins", "/api/ui/plugins/upload"]
+routes = ["/api/ui/plugins", "/api/ui/plugins/upload", "/api/ui/plugins/reload", "/api/ui/plugins/sample", "/api/ui/plugins/:id/toggle", "/api/ui/plugins/:id"]
 
 [app.pos]
 qa_owner = "business"
