@@ -1,9 +1,14 @@
 let currentProfile = null;
 let selectedLLMPrice = 0;
 
+function setCalculatorChoice(button, selected) {
+  button.classList.toggle('active', selected);
+  button.setAttribute('aria-pressed', String(selected));
+}
+
 function selectProfile(profile) {
   currentProfile = profile;
-  document.querySelectorAll('.calc-prof-btn').forEach(b => b.classList.toggle('active', b.dataset.profile === profile));
+  document.querySelectorAll('.calc-prof-btn').forEach(b => setCalculatorChoice(b, b.dataset.profile === profile));
   const p = PROFILE_RECS[profile];
   const rec = p && p.rec;
   document.querySelectorAll('.calc-vps-btn').forEach(btn => {
@@ -33,12 +38,12 @@ function selectLLM(provider, tokens, price, event) {
   if (event) { event.stopPropagation(); }
   selectedLLMPrice = price || 0;
   document.querySelectorAll('.calc-llm-card').forEach(c => c.classList.remove('selected'));
-  document.querySelectorAll('.calc-pkg-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.calc-pkg-btn').forEach(b => setCalculatorChoice(b, false));
   if (provider) {
     const card = document.querySelector(`.calc-llm-card[data-provider="${provider}"]`);
     if (card) card.classList.add('selected');
     if (event && event.target && event.target.closest('.calc-pkg-btn')) {
-      event.target.closest('.calc-pkg-btn').classList.add('active');
+      setCalculatorChoice(event.target.closest('.calc-pkg-btn'), true);
     }
   } else {
     const noCard = document.querySelector('.calc-llm-card:not([data-provider])');

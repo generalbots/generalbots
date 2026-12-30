@@ -17,3 +17,9 @@ and check the workspace before submitting a creation request again.
 
 See [Cloud and Login components](../../12-ecosystem-reference/component-reference.md)
 for details about the services involved.
+
+## Store calculator
+
+Use Tab to move between choices and Enter to select a profile or package.
+The selected button reports its pressed state to assistive technology.
+Changing the profile keeps your package selection.

@@ -50,7 +50,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       var shell = document.getElementById('calc-shell');
       if (shell) shell.style.display = 'block';
       currentProfile = null;
-      document.querySelectorAll('.calc-prof-btn').forEach(function(b) { b.classList.remove('active'); });
+      document.querySelectorAll('.calc-prof-btn').forEach(function(b) { setCalculatorChoice(b, false); });
       var rec = document.getElementById('calc-recommend');
       if (rec) rec.textContent = gbT('cloud-store-profile-select', 'Select a profile for personalized recommendations');
       calcUpdate();
