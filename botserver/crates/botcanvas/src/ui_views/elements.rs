@@ -3,7 +3,7 @@ use crate::auth::{CanvasUnauthorized, CanvasUser};
 use crate::tenant_scope::{authorize_scoped_canvas, CanvasAction};
 
 pub async fn canvas_elements_svg(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path(canvas_id): Path<Uuid>,
     caller: CanvasUser,
 ) -> Result<Html<String>, CanvasUnauthorized> {
@@ -11,7 +11,7 @@ pub async fn canvas_elements_svg(
         return Ok(Html(String::new()));
     };
 
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     if authorize_scoped_canvas(
         &mut conn,
         canvas_id,

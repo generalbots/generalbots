@@ -16,13 +16,18 @@
         return window.gbT ? window.gbT(key, fallback) : fallback;
     }
 
+    function escape(value) {
+        return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
     function layerId(layer, index) {
         if (layer && layer.id !== undefined && layer.id !== null) return String(layer.id);
         return "layer_" + (index + 1);
     }
 
     function normalizeLayers(layers) {
-        var seen = {};
+        var seen = Object.create(null);
         var next = [];
         (Array.isArray(layers) ? layers : []).forEach(function (layer, index) {
             if (!layer) return;
@@ -52,7 +57,7 @@
 
     C.ensureElementLayers = function ensureElementLayers() {
         C.layers = normalizeLayers(C.layers);
-        var seen = {};
+        var seen = Object.create(null);
         C.layers.forEach(function (layer) { seen[layer.id] = true; });
         (C.elements || []).forEach(function (el, index) {
             if (!el || el.layer === undefined || el.layer === null) return;
@@ -101,7 +106,7 @@
         var list = C.byId("layers-list");
         if (!list) return;
         var focus = focusState();
-        var groups = {};
+        var groups = Object.create(null);
         C.layers.forEach(function (layer) { groups[layer.id] = []; });
         var firstId = C.layers.length ? C.layers[0].id : "";
         C.elements.forEach(function (el) {
@@ -114,21 +119,21 @@
         var html = "";
         C.layers.slice().reverse().forEach(function (layer) {
             html += '<div class="layer-item' + (layer.id === C.activeLayerId ? " active" : "") +
-                '" data-layer-id="' + layer.id + '">' +
-                '<button type="button" class="layer-visibility" data-act="vis" data-layer-id="' + layer.id +
+                '" data-layer-id="' + escape(layer.id) + '">' +
+                '<button type="button" class="layer-visibility" data-act="vis" data-layer-id="' + escape(layer.id) +
                 '" aria-label="' + t("canvas-toggle-layer", "Toggle layer visibility") + '">' +
                 (layer.hidden ? "◌" : "◉") + "</button>" +
-                '<span class="layer-name">' + layer.name + "</span>" +
-                '<button type="button" class="layer-lock" data-act="lock" data-layer-id="' + layer.id +
+                '<span class="layer-name">' + escape(layer.name) + "</span>" +
+                '<button type="button" class="layer-lock" data-act="lock" data-layer-id="' + escape(layer.id) +
                 '" aria-label="' + t("canvas-lock-layer", "Lock layer") + '">' +
                 (layer.locked ? "🔒" : "🔓") + "</button></div>";
             (groups[layer.id] || []).slice().reverse().forEach(function (el) {
                 var selected = C.selectedElements && C.selectedElements.has(el);
                 var index = C.elements.indexOf(el);
                 html += '<button type="button" class="layer-element' + (selected ? " active" : "") +
-                    '" data-element-index="' + index + '" data-element-id="' + el.id +
-                    '" data-layer-id="' + layer.id + '">' +
-                    '<span class="layer-element-type">' + el.type + "</span>" +
+                    '" data-element-index="' + index + '" data-element-id="' + escape(el.id) +
+                    '" data-layer-id="' + escape(layer.id) + '">' +
+                    '<span class="layer-element-type">' + escape(el.type) + "</span>" +
                     '<span class="layer-element-id">' + (el.group ? "▣ " : "") +
                     (C.isElementLocked(el) ? "🔒" : "") + "</span></button>";
             });

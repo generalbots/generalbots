@@ -19,7 +19,12 @@
             return;
         }
         function keepBackground(reason) {
-            if (bg) bg.innerHTML = svgText;
+            if (!bg) { setStatus(t("canvas-svg-read-error", "Could not read SVG")); return; }
+            // Keep unsupported SVG in an isolated image document.
+            var image = document.createElement("img");
+            image.alt = "";
+            image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText);
+            bg.replaceChildren(image);
             if (app && typeof app.setCanvasBackgroundHidden === "function") app.setCanvasBackgroundHidden();
             setStatus(t("canvas-svg-background", "SVG kept as background —") + " " + reason);
         }

@@ -247,6 +247,7 @@ fn table_rank(table: &str) -> u8 {
         | "billing_quote_items"
         | "calendar_event_attendees"
         | "calendar_event_reminders"
+        | "calendar_resource_bookings"
         | "calendar_shares" => 0,
         "user_sessions" => 3, // After handoff_queue (2) and its events (1).
         "handoff_events" | "canvas_elements" | "workspace_pages" | "translation_jobs" => 1,
@@ -402,6 +403,8 @@ mod purge_order_tests {
             &["xrm_activities", "xrm_deals", "xrm_leads", "xrm_contacts", "xrm_accounts"][..],
             &["xrm_leads", "xrm_pipeline_stages", "xrm_pipelines"],
             &["identity_kyc_decisions", "identity_kyc_workflows", "identity_profiles"],
+            &["calendar_resource_bookings", "calendar_events", "calendars"],
+            &["calendar_resource_bookings", "calendar_resources"],
         ] {
             for pair in chain.windows(2) {
                 assert!(table_rank(pair[0]) < table_rank(pair[1]), "{pair:?}");

@@ -9,7 +9,7 @@ pub use elements::canvas_elements_svg;
 pub use forms::{canvas_settings, new_canvas_form};
 
 pub async fn canvas_detail(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path(canvas_id): Path<Uuid>,
     caller: CanvasUser,
 ) -> Result<Html<String>, CanvasUnauthorized> {
@@ -21,7 +21,7 @@ pub async fn canvas_detail(
         )));
     };
 
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     let canvas = match authorize_scoped_canvas(
         &mut conn,
         canvas_id,
@@ -113,7 +113,7 @@ Export JSON
 }
 
 pub async fn canvas_editor(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path(canvas_id): Path<Uuid>,
     caller: CanvasUser,
 ) -> Result<Html<String>, CanvasUnauthorized> {
@@ -125,7 +125,7 @@ pub async fn canvas_editor(
         )));
     };
 
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     let canvas = match authorize_scoped_canvas(
         &mut conn,
         canvas_id,

@@ -1,0 +1,12 @@
+tasks-auto-empty = Noch keine AutoTask-Einträge. Erstellen Sie oben einen.
+tasks-auto-unavailable = AutoTask-Einträge konnten nicht geladen werden.
+tasks-auto-edit-source = Quelltext bearbeiten
+tasks-auto-waiting = Genehmigung ausstehend
+tasks-auto-approve = Genehmigen
+tasks-auto-total = Gesamt
+tasks-auto-running = Laufend
+tasks-auto-completed = Abgeschlossen
+tasks-auto-cancelled = Abgebrochen
+tasks-auto-stats-error = Statistik nicht verfügbar
+tasks-auto-ready = Bereit
+tasks-auto-paused = Pausiert

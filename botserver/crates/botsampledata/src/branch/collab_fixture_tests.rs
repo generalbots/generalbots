@@ -115,7 +115,7 @@ fn office_calendar_task_note_goal_and_meet_writers_are_branch_scoped_and_idempot
 fn collaboration_fixtures_cover_the_planned_module_rows() {
     let expected = [
         ("office", 16),
-        ("calendar", 9),
+        ("calendar", 13),
         ("tasks", 2),
         ("notes", 2),
         ("goals", 3),
@@ -133,6 +133,9 @@ fn collaboration_fixtures_cover_the_planned_module_rows() {
         .find(|module| module.name == "calendar")
         .unwrap_or_else(|| panic!("calendar module is missing"));
     for table in [
+        "calendars",
+        "calendar_resources",
+        "calendar_resource_bookings",
         "calendar_events",
         "calendar_event_attendees",
         "calendar_event_reminders",

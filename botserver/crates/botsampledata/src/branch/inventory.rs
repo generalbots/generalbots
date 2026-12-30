@@ -58,11 +58,12 @@ pub const MODULES: &[ModuleSpec] = &[
             "calendars",
             "calendar_events",
             "calendar_resources",
+            "calendar_resource_bookings",
             "calendar_event_attendees",
             "calendar_event_reminders",
             "calendar_shares",
         ],
-        planned_rows: 9,
+        planned_rows: 13,
     },
     ModuleSpec {
         name: "tickets",

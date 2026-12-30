@@ -30,6 +30,7 @@
 }
 
 .autotask-item {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -54,6 +55,7 @@
 .autotask-item-status.st-running { background: color-mix(in srgb, var(--id-accent) 25%, transparent); color: var(--id-accent-text); }
 
 .autotask-item-title {
+  min-width: 8ch;
   flex: 1 1 auto;
   font-size: var(--text-2xs);
   color: var(--id-muted);
@@ -81,3 +83,14 @@
 .autotask-item-edit:hover {
   background: color-mix(in srgb, var(--id-accent) 25%, transparent);
 }
+
+.autotask-item [data-auto-action] {
+  border: 1px solid var(--id-muted);
+  border-radius: var(--id-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 3px 8px;
+}
+.autotask-item [data-auto-action]:disabled { opacity: .6; cursor: wait; }

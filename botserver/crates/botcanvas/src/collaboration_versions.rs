@@ -11,11 +11,11 @@ fn internal(context: &str, error: impl std::fmt::Display) -> CanvasApiError {
 }
 
 pub(crate) async fn list_versions(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path(canvas_id): Path<Uuid>,
     caller: CanvasUser,
 ) -> Result<Json<Vec<DbCanvasVersion>>, CanvasApiError> {
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     let mut conn = state.pool.get().map_err(|e| internal("DB error", e))?;
     let canvas = load_scoped_canvas(&mut conn, canvas_id, org_id, bot_id)?;
     authorize_canvas_action(
@@ -38,13 +38,13 @@ pub(crate) async fn list_versions(
 }
 
 pub(crate) async fn create_version(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path(canvas_id): Path<Uuid>,
     Query(query): Query<CreateVersionQuery>,
     caller: CanvasUser,
     body: Option<Json<CreateVersionRequest>>,
 ) -> Result<Json<DbCanvasVersion>, CanvasApiError> {
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     let mut conn = state.pool.get().map_err(|e| internal("DB error", e))?;
     let canvas = load_scoped_canvas(&mut conn, canvas_id, org_id, bot_id)?;
     let grants = load_canvas_grants(&mut conn, canvas_id)?;
@@ -78,7 +78,8 @@ pub(crate) async fn create_version(
 
     let elements_snapshot = match request.and_then(|value| value.elements) {
         Some(elements) => {
-            for element in &elements {
+            for item in &elements {
+                let element = &item.drawing;
                 if !element.x.is_finite()
                     || !element.y.is_finite()
                     || !element.width.is_finite()
@@ -91,22 +92,19 @@ pub(crate) async fn create_version(
                     ));
                 }
             }
-            serde_json::to_value(&elements).unwrap_or_else(|_| serde_json::json!([]))
+            serde_json::to_value(&elements).map_err(|e| internal("Encode snapshot", e))?
         }
         None => {
             let db_elements: Vec<DbCanvasElement> = canvas_elements::table
                 .filter(canvas_elements::canvas_id.eq(canvas_id))
                 .order(canvas_elements::z_index.asc())
                 .load(&mut conn)
-                .unwrap_or_else(|e| {
-                    log::warn!("canvas: failed to load version elements: {e}");
-                    Vec::new()
-                });
+                .map_err(|e| internal("Load version elements", e))?;
             let snapshot_elements: Vec<CanvasElement> = db_elements
                 .into_iter()
                 .map(db_to_canvas_element)
                 .collect();
-            serde_json::to_value(&snapshot_elements).unwrap_or_else(|_| serde_json::json!([]))
+            serde_json::to_value(&snapshot_elements).map_err(|e| internal("Encode snapshot", e))?
         }
     };
 
@@ -114,8 +112,7 @@ pub(crate) async fn create_version(
         .filter(canvas_versions::canvas_id.eq(canvas_id))
         .select(diesel::dsl::max(canvas_versions::version_number))
         .first(&mut conn)
-        .ok()
-        .flatten();
+        .map_err(|e| internal("Load version number", e))?;
 
     let now = Utc::now();
     let version = DbCanvasVersion {

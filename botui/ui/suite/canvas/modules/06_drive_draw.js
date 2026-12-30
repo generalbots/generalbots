@@ -139,7 +139,12 @@
             return;
         }
         var bg = board.byId("canvas-bg-svg");
-        if (bg) bg.innerHTML = svgText;
+        if (bg) {
+            var image = document.createElement("img");
+            image.alt = "";
+            image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText);
+            bg.replaceChildren(image);
+        }
         if (board && typeof board.setCanvasBackgroundHidden === "function") {
             board.setCanvasBackgroundHidden();
         }
@@ -181,7 +186,12 @@
                 }
                 if (parsed.generated && parsed.generated.svg) {
                     var bg = board.byId("canvas-bg-svg");
-                    if (bg) bg.innerHTML = parsed.generated.svg;
+                    if (bg) {
+                        var image = document.createElement("img");
+                        image.alt = "";
+                        image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(parsed.generated.svg);
+                        bg.replaceChildren(image);
+                    }
                     if (app && typeof app.setCanvasBackgroundHidden === "function") {
                         app.setCanvasBackgroundHidden();
                     }
@@ -283,6 +293,14 @@
     }
 
     function newCanvas() {
+        if (board._boardSocket) board._boardSocket.disconnect();
+        board._serverCanvasId = "";
+        board._openingBoard = null;
+        board._boardLoadFailed = false;
+        var picker = board.byId("canvas-open-board");
+        if (picker) picker.disabled = false;
+        var root = board.byId("canvas-app-root");
+        if (root) delete root.dataset.canvasId;
         var app = board;
         if (app && typeof app.resetDrawDocument === "function") app.resetDrawDocument();
         if (app && typeof app.setCanvasElements === "function") app.setCanvasElements([]);

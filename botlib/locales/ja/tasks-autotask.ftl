@@ -1,0 +1,12 @@
+tasks-auto-empty = AutoTask の項目はまだありません。上で作成してください。
+tasks-auto-unavailable = AutoTask の項目を読み込めませんでした。
+tasks-auto-edit-source = ソースを編集
+tasks-auto-waiting = 承認待ち
+tasks-auto-approve = 承認
+tasks-auto-total = 合計
+tasks-auto-running = 実行中
+tasks-auto-completed = 完了
+tasks-auto-cancelled = キャンセル済み
+tasks-auto-stats-error = 統計を取得できません
+tasks-auto-ready = 準備完了
+tasks-auto-paused = 一時停止中

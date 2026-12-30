@@ -102,10 +102,10 @@ fn is_canvas_in_scope(canvas: &DbCanvas, org_id: Uuid, bot_id: Uuid) -> bool {
 }
 
 async fn authorize_canvas_ws(
-    state: &CanvasState,
+    state: &CanvasContext,
     canvas_id: &str,
     user_id: &str,
-) -> Result<String, CanvasAccessError> {
+) -> Result<(String, bool), CanvasAccessError> {
     if canvas_id.trim() != canvas_id {
         return Err(CanvasAccessError::InvalidCanvasId);
     }
@@ -160,14 +160,15 @@ async fn authorize_canvas_ws(
         None if canvas.is_public => Some("viewer".to_string()),
         None => None,
     };
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     if grants_canvas_access(
         true,
-        is_canvas_in_scope(&canvas, org_id, bot_id),
+        canvas.branch_id == state.branch_id && is_canvas_in_scope(&canvas, org_id, bot_id),
         owner,
         role.as_deref(),
     ) {
-        Ok(id.to_string())
+        let may_edit = owner || matches!(role.as_deref(), Some("edit" | "editor" | "owner"));
+        Ok((id.to_string(), may_edit))
     } else {
         Err(CanvasAccessError::Forbidden)
     }
@@ -203,11 +204,11 @@ pub async fn handle_canvas_websocket(
     headers: HeaderMap,
     State(state): State<Arc<CanvasState>>,
 ) -> Response {
-    let identity = match extract_user_from_token(&q.token) {
-        Ok(identity) => identity,
+    let (identity, token) = match extract_user_from_token(&q.token) {
+        Ok(identity) => (identity, q.token),
         Err(reason) => {
             let cookie_identity = token_from_cookie(&headers)
-                .and_then(|cookie| extract_user_from_token(&cookie).ok());
+                .and_then(|cookie| extract_user_from_token(&cookie).ok().map(|identity| (identity, cookie)));
             match cookie_identity {
                 Some(identity) => identity,
                 None => {
@@ -221,9 +222,22 @@ pub async fn handle_canvas_websocket(
         }
     };
 
+    // Scope must come from the credential that supplied the socket identity.
+    let mut verified_headers = HeaderMap::new();
+    let Ok(value) = axum::http::HeaderValue::from_str(&format!("Bearer {token}")) else {
+        return forbidden(CanvasAccessError::InvalidIdentity);
+    };
+    verified_headers.insert(axum::http::header::AUTHORIZATION, value);
+    let Ok(user_id) = Uuid::parse_str(&identity.0) else {
+        return forbidden(CanvasAccessError::InvalidIdentity);
+    };
+    let state = match CanvasContext::resolve(&state, &verified_headers, user_id) {
+        Ok(scope) => scope,
+        Err(status) => return status.into_response(),
+    };
     match authorize_canvas_ws(&state, &canvas_id, &identity.0).await {
-        Ok(canvas_id) => ws
-            .on_upgrade(move |socket| handle_canvas_connection(socket, canvas_id, identity))
+        Ok((canvas_id, may_edit)) => ws
+            .on_upgrade(move |socket| handle_canvas_connection(socket, canvas_id, identity, may_edit))
             .into_response(),
         Err(reason) => {
             log::warn!(
@@ -235,10 +249,17 @@ pub async fn handle_canvas_websocket(
     }
 }
 
+#[derive(Deserialize)]
+struct BoardEdit {
+    msg_type: String,
+    elements: Vec<VersionElement>,
+}
+
 async fn handle_canvas_connection(
     socket: WebSocket,
     canvas_id: String,
     identity: (String, String),
+    may_edit: bool,
 ) {
     let (mut sender, mut receiver) = socket.split();
 
@@ -275,16 +296,23 @@ async fn handle_canvas_connection(
     let user_color_clone = user_color.clone();
     let canvas_id_clone = canvas_id.clone();
 
-    let receive_task = tokio::spawn(async move {
+    let mut receive_task = tokio::spawn(async move {
         while let Some(msg) = receiver.next().await {
             match msg {
                 Ok(Message::Text(text)) => {
-                    if let Ok(mut collab_msg) = serde_json::from_str::<CanvasCollabMessage>(&text) {
-                        collab_msg.user_id = user_id_clone.clone();
-                        collab_msg.user_name = user_name_clone.clone();
-                        collab_msg.user_color = user_color_clone.clone();
-                        collab_msg.canvas_id = canvas_id_clone.clone();
-                        collab_msg.timestamp = chrono::Utc::now();
+                    if !may_edit { continue; }
+                    if let Ok(edit) = serde_json::from_str::<BoardEdit>(&text) {
+                        if edit.msg_type != "edit" { continue; }
+                        let Ok(elements) = serde_json::to_value(edit.elements) else { continue };
+                        let collab_msg = CanvasCollabMessage {
+                            msg_type: edit.msg_type,
+                            user_id: user_id_clone.clone(),
+                            user_name: user_name_clone.clone(),
+                            user_color: user_color_clone.clone(),
+                            canvas_id: canvas_id_clone.clone(),
+                            timestamp: chrono::Utc::now(),
+                            elements: Some(elements),
+                        };
                         if let Err(e) = broadcast_tx_clone.send(collab_msg) {
                             log::warn!(
                                 "Canvas WebSocket: failed to broadcast update for {canvas_id_clone}: {e}"
@@ -302,7 +330,7 @@ async fn handle_canvas_connection(
         }
     });
 
-    let send_task = tokio::spawn(async move {
+    let mut send_task = tokio::spawn(async move {
         while let Ok(msg) = broadcast_rx.recv().await {
             if msg.user_id == user_id_for_send {
                 continue;
@@ -316,8 +344,8 @@ async fn handle_canvas_connection(
     });
 
     tokio::select! {
-        _ = receive_task => {}
-        _ = send_task => {}
+        _ = &mut receive_task => send_task.abort(),
+        _ = &mut send_task => receive_task.abort(),
     }
 
     let leave_msg = CanvasCollabMessage {

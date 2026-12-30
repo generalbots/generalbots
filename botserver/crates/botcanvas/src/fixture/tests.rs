@@ -28,7 +28,7 @@ fn plan() -> FixturePlan {
 #[test]
 fn fixture_covers_board_shapes_text_connector_version_comment_and_collaborator() {
     let plan = plan();
-    assert_eq!(plan.board.name, "Sample Flowchart Board");
+    assert_eq!(plan.board.name, "Product Roadmap Board");
     assert!(!plan.board.is_template);
     let kinds: Vec<&str> = plan
         .elements
@@ -118,4 +118,15 @@ fn fixture_seed_is_idempotent_and_never_uses_a_nil_tenant() {
             "fixture source mentions {forbidden}"
         );
     }
+}
+
+#[test]
+fn sample_snapshot_decodes_as_version_input() {
+    let plan = FixturePlan::build(sample_canvas_scope(), now());
+    let elements: Vec<crate::VersionElement> =
+        serde_json::from_value(plan.version.elements_snapshot).expect("valid initial version");
+    assert_eq!(elements.len(), plan.elements.len());
+    assert_eq!(elements[4].drawing.element_type, crate::ElementType::Connector);
+    assert_eq!(plan.collaborator.user_id, SAMPLE_EDITOR);
+    assert_ne!(plan.collaborator.user_id, plan.scope.actor_id);
 }

@@ -51,7 +51,12 @@
                 } catch (e) { return; }
                 var bg = board.byId("canvas-bg-svg");
                 if (parsed.generated && parsed.generated.svg) {
-                    if (bg) bg.innerHTML = parsed.generated.svg;
+                    if (bg) {
+                        var image = document.createElement("img");
+                        image.alt = "";
+                        image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(parsed.generated.svg);
+                        bg.replaceChildren(image);
+                    }
                     var app = board;
                     if (app && typeof app.setCanvasBackgroundHidden === "function") {
                         app.setCanvasBackgroundHidden();

@@ -1,0 +1,12 @@
+tasks-auto-empty = 暂无 AutoTask 项目。请在上方创建。
+tasks-auto-unavailable = 无法加载 AutoTask 项目。
+tasks-auto-edit-source = 编辑源代码
+tasks-auto-waiting = 等待审批
+tasks-auto-approve = 批准
+tasks-auto-total = 总计
+tasks-auto-running = 运行中
+tasks-auto-completed = 已完成
+tasks-auto-cancelled = 已取消
+tasks-auto-stats-error = 统计数据不可用
+tasks-auto-ready = 就绪
+tasks-auto-paused = 已暂停

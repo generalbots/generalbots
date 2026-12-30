@@ -37,7 +37,7 @@ fn validate_element_coords(element: &CreateElementRequest) -> Result<(), (Status
 }
 
 pub(crate) async fn list_canvases(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     caller: CanvasUser,
     Query(query): Query<ListQuery>,
 ) -> Result<Json<Vec<CanvasSummary>>, (StatusCode, String)> {
@@ -47,7 +47,7 @@ pub(crate) async fn list_canvases(
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     let limit = query.limit.unwrap_or(50);
     let offset = query.offset.unwrap_or(0);
 
@@ -110,7 +110,7 @@ pub(crate) async fn list_canvases(
 }
 
 pub(crate) async fn create_canvas(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     caller: CanvasUser,
     Json(req): Json<CreateCanvasRequest>,
 ) -> Result<Json<Canvas>, (StatusCode, String)> {
@@ -141,8 +141,8 @@ pub(crate) async fn create_canvas(
         validate_element_coords(element)?;
     }
 
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
-    let branch_id = branch_for_bot(&mut conn, bot_id);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
+    let branch_id = state.branch_id;
     let id = Uuid::new_v4();
     let now = Utc::now();
     // #2735: the owner must be the verified principal, otherwise no row can
@@ -213,7 +213,7 @@ pub(crate) async fn create_canvas(
 }
 
 pub(crate) async fn get_canvas(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path(canvas_id): Path<Uuid>,
     caller: CanvasUser,
 ) -> Result<Json<Canvas>, (StatusCode, String)> {
@@ -222,7 +222,7 @@ pub(crate) async fn get_canvas(
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     let db_canvas = authorize_scoped_canvas(
         &mut conn,
         canvas_id,
@@ -236,10 +236,7 @@ pub(crate) async fn get_canvas(
         .filter(canvas_elements::canvas_id.eq(canvas_id))
         .order(canvas_elements::z_index.asc())
         .load(&mut conn)
-        .unwrap_or_else(|e| {
-            log::warn!("canvas api: failed to load elements: {e}");
-            Vec::new()
-        });
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Could not read canvas elements".to_string()))?;
 
     let elements: Vec<CanvasElement> = db_elements.into_iter().map(db_to_canvas_element).collect();
     let canvas = db_to_canvas(db_canvas, elements);
@@ -248,7 +245,7 @@ pub(crate) async fn get_canvas(
 }
 
 pub(crate) async fn update_canvas(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path(canvas_id): Path<Uuid>,
     caller: CanvasUser,
     Json(req): Json<UpdateCanvasRequest>,
@@ -258,7 +255,7 @@ pub(crate) async fn update_canvas(
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     let mut db_canvas = authorize_scoped_canvas(
         &mut conn,
         canvas_id,
@@ -324,10 +321,7 @@ pub(crate) async fn update_canvas(
         .filter(canvas_elements::canvas_id.eq(canvas_id))
         .order(canvas_elements::z_index.asc())
         .load(&mut conn)
-        .unwrap_or_else(|e| {
-            log::warn!("canvas api: failed to load elements: {e}");
-            Vec::new()
-        });
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Could not read canvas elements".to_string()))?;
 
     let elements: Vec<CanvasElement> = db_elements.into_iter().map(db_to_canvas_element).collect();
     let canvas = db_to_canvas(db_canvas, elements);
@@ -336,7 +330,7 @@ pub(crate) async fn update_canvas(
 }
 
 pub(crate) async fn delete_canvas(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path(canvas_id): Path<Uuid>,
     caller: CanvasUser,
 ) -> Result<StatusCode, (StatusCode, String)> {
@@ -345,7 +339,7 @@ pub(crate) async fn delete_canvas(
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     authorize_scoped_canvas(
         &mut conn,
         canvas_id,
@@ -403,19 +397,4 @@ pub(crate) async fn delete_canvas(
     } else {
         Err((StatusCode::NOT_FOUND, "Canvas not found".to_string()))
     }
-}
-
-/// Branch that owns `bot`; the branch-scoped canvas/social rows are NOT NULL
-/// against `branches`, so inserts resolve it here (#1517).
-fn branch_for_bot(conn: &mut diesel::PgConnection, bot_id: Uuid) -> Uuid {
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)]
-        branch_id: Uuid,
-    }
-    diesel::sql_query("SELECT branch_id FROM bots WHERE id = $1 LIMIT 1")
-        .bind::<diesel::sql_types::Uuid, _>(bot_id)
-        .get_result::<Row>(conn)
-        .map(|r| r.branch_id)
-        .unwrap_or_else(|_| Uuid::nil())
 }

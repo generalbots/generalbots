@@ -73,6 +73,10 @@
     C.backgroundLayerSvg = function backgroundLayerSvg() {
         const host = C.byId("canvas-bg-svg");
         if (!host) return "";
+        const image = host.querySelector("img");
+        if (image && image.src.startsWith("data:image/svg+xml;charset=utf-8,")) {
+            return '<image width="100%" height="100%" href="' + image.src + '"/>';
+        }
         const layer = host.querySelector("svg");
         const markup = layer ? layer.outerHTML : String(host.innerHTML || "").trim();
         if (!markup) return "";
@@ -95,10 +99,13 @@
         const layer = C.backgroundLayerSvg();
         if (layer) svg += layer;
         C.visibleElements().forEach(function (el) {
-            const stroke = el.stroke || C.strokeColor;
-            const fill = el.fill && el.fill !== "transparent" ? el.fill : "none";
+            const esc = function (s) {
+                return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+            };
+            const stroke = esc(el.stroke || C.strokeColor);
+            const fill = el.fill && el.fill !== "transparent" ? esc(el.fill) : "none";
             const sw = el.strokeWidth || C.strokeWidth;
-            const esc = function (s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
             if (el.type === "rectangle" || el.type === "frame") {
                 svg += '<rect x="' + el.x + '" y="' + el.y + '" width="' + el.width + '" height="' + el.height +
                     '" stroke="' + stroke + '" fill="' + fill + '" stroke-width="' + sw + '"/>';
@@ -129,7 +136,7 @@
                     '" fill="' + stroke + '">' + esc(el.text) + "</text>";
             } else if (el.type === "image" && el.img && el.img.src) {
                 svg += '<image x="' + el.x + '" y="' + el.y + '" width="' + el.width + '" height="' + el.height +
-                    '" href="' + el.img.src + '"/>';
+                    '" href="' + esc(el.img.src) + '"/>';
             } else if (el.points && el.points.length) {
                 const pts = el.points.map(function (p) { return p.x + "," + p.y; }).join(" ");
                 svg += '<polyline points="' + pts + '" stroke="' + stroke + '" fill="none" stroke-width="' + sw + '"/>';

@@ -1,0 +1,12 @@
+tasks-auto-empty = AutoTask 항목이 없습니다. 위에서 만들어 보세요.
+tasks-auto-unavailable = AutoTask 항목을 불러올 수 없습니다.
+tasks-auto-edit-source = 소스 편집
+tasks-auto-waiting = 승인 대기 중
+tasks-auto-approve = 승인
+tasks-auto-total = 전체
+tasks-auto-running = 실행 중
+tasks-auto-completed = 완료
+tasks-auto-cancelled = 취소됨
+tasks-auto-stats-error = 통계를 불러올 수 없습니다
+tasks-auto-ready = 준비됨
+tasks-auto-paused = 일시 중지됨

@@ -37,7 +37,11 @@
             ? window.GBSession.fetch.bind(window.GBSession)
             : fetch;
         return sender(url, request).then(function (response) {
-            if (!response.ok) throw new Error("Canvas request failed (" + response.status + ")");
+            if (!response.ok) {
+                var error = new Error("Canvas request failed");
+                error.status = response.status;
+                throw error;
+            }
             if (response.status === 204) return null;
             return response.json();
         });
@@ -48,7 +52,8 @@
     }
 
     function readCanvasId() {
-        if (C._serverCanvasId && UUID.test(String(C._serverCanvasId))) return String(C._serverCanvasId);
+        if (C._serverCanvasId !== undefined) return C._serverCanvasId;
+        if (C.projectId || (C._fileCtx && C._fileCtx.path)) return "";
         var params = window.__gbAppParams__ || {};
         var query = new URLSearchParams(window.location.search || "");
         var root = boardRoot();
@@ -68,6 +73,27 @@
         C._serverCanvasId = id;
         var root = boardRoot();
         if (root && root.dataset) root.dataset.canvasId = id;
+        if (!window.GBCollab || C.projectId || (C._fileCtx && C._fileCtx.path)) return;
+        if (!C._boardSocket) {
+            // The shared singleton may already belong to another document.
+            C._boardSocket = new window.GBCollab.constructor();
+            if (C.signal) C.signal.addEventListener("abort", function () { C._boardSocket.dispose(); });
+            var history = C.saveHistory;
+            C.saveHistory = function () {
+                history.apply(C, arguments);
+                if (C._boardSocket.connected && C._serverCanvasId === C._boardSocket.docId) {
+                    C._boardSocket.send("edit", { elements: currentElements().map(apiElement) });
+                }
+            };
+        }
+        C._boardSocket.connect({
+            app: "canvas", docId: id, host: root,
+            collaboratorsEl: C.byId("collaborators"),
+            onEdit: function (message) {
+                if (C._openingBoard || message.canvas_id !== C._serverCanvasId || C.isDrawing) return;
+                window.GBCanvasServerBoards.restore(C, message.elements);
+            }
+        });
     }
 
     function canvasTitle() {
@@ -79,6 +105,11 @@
     function setStatus(text) {
         var status = C.byId ? C.byId("save-status") : document.getElementById("save-status");
         if (status) status.textContent = text;
+    }
+
+    function errorText(error, key, fallback) {
+        return error && (error.status === 403 || error.status === 401)
+            ? t("canvas-board-denied", "Access denied") : t(key, fallback);
     }
 
     function apiElementType(type) {
@@ -109,12 +140,20 @@
         if (imageUrl) properties.image_url = imageUrl;
         var path = pathData(element.points);
         if (path) properties.path_data = path;
+        var line = C.hasLineEndpoints && C.hasLineEndpoints(element);
+        var layer = C.layerFor && C.layerFor(element);
         return {
+            group: element.group ? String(element.group) : null,
+            layer: layer ? String(layer.id) : null,
+            layer_name: layer && layer.name,
+            layer_hidden: !!(layer && layer.hidden),
+            layer_locked: !!(layer && layer.locked),
+            locked: !!element.locked,
             element_type: apiElementType(element.type),
-            x: Number(element.x) || 0,
-            y: Number(element.y) || 0,
-            width: Number(element.width) || 0,
-            height: Number(element.height) || 0,
+            x: line ? element.x1 : Number(element.x) || 0,
+            y: line ? element.y1 : Number(element.y) || 0,
+            width: line ? element.x2 - element.x1 : Number(element.width) || 0,
+            height: line ? element.y2 - element.y1 : Number(element.height) || 0,
             rotation: Number(element.rotation) || 0,
             z_index: index + 1,
             properties: properties
@@ -126,9 +165,13 @@
         return Array.isArray(C.elements) ? C.elements : [];
     }
 
+    var creating;
     function ensureBoard() {
+        if (C._openingBoard || C._boardLoadFailed) return Promise.reject(new Error("Board unavailable"));
+        if (creating) return creating;
         var existing = readCanvasId();
         if (existing) return Promise.resolve(existing);
+        var previousId = C._serverCanvasId;
         var elements = currentElements().map(apiElement);
         var body = {
             name: canvasTitle(),
@@ -136,11 +179,21 @@
             height: 1080,
             elements: elements
         };
-        return api("/api/canvas", { method: "POST", body: JSON.stringify(body) }).then(function (board) {
-            if (!board || !board.id) throw new Error("Canvas response has no id");
+        creating = api("/api/canvas", { method: "POST", body: JSON.stringify(body) }).then(function (board) {
+            if (!board || !UUID.test(board.id)) throw new Error("Canvas response has no id");
+            if (previousId !== C._serverCanvasId || (C.signal && C.signal.aborted)) throw new Error("Board changed");
             rememberCanvasId(board.id);
+            var picker = C.byId("canvas-open-board");
+            if (picker && !C.projectId && !(C._fileCtx && C._fileCtx.path)) {
+                var option = document.createElement("option");
+                option.value = board.id;
+                option.textContent = board.name || body.name;
+                picker.appendChild(option);
+                picker.hidden = false;
+            }
             return board.id;
-        });
+        }).finally(function () { creating = null; });
+        return creating;
     }
 
     C.saveCanvasVersion = function saveCanvasVersion() {
@@ -151,11 +204,12 @@
                 elements: currentElements().map(apiElement)
             };
             return api(url, { method: "POST", body: JSON.stringify(body) });
-        }).then(function () {
+        }).then(function (version) {
+            if (!version || !version.version_number) throw new Error("Missing version");
             setStatus(t("canvas-version-saved", "Version saved"));
             return true;
-        }).catch(function () {
-            setStatus(t("canvas-version-failed", "Could not save version"));
+        }).catch(function (error) {
+            setStatus(errorText(error, "canvas-version-failed", "Could not save version"));
             return false;
         });
     };
@@ -215,7 +269,9 @@
             resolve.onclick = function () {
                 api("/api/canvas/" + encodeURIComponent(canvasId) + "/comments/" + encodeURIComponent(comment.id) + "/resolve", {
                     method: "PUT"
-                }).then(function () { return loadComments(canvasId); }).catch(function () {});
+                }).then(function () { return loadComments(canvasId); }).catch(function (error) {
+                    setStatus(errorText(error, "canvas-comment-resolve-failed", "Could not resolve comment"));
+                });
             };
             row.appendChild(resolve);
         }
@@ -227,7 +283,8 @@
         if (!list) return Promise.resolve();
         return api("/api/canvas/" + encodeURIComponent(canvasId) + "/comments").then(function (comments) {
             list.textContent = "";
-            var rows = Array.isArray(comments) ? comments : [];
+            if (!Array.isArray(comments)) throw new Error("Invalid comments");
+            var rows = comments;
             if (!rows.length) {
                 list.appendChild(make("div", "canvas-comments-empty", t("canvas-comment-empty", "No comments yet")));
                 return;
@@ -235,9 +292,9 @@
             rows.forEach(function (comment) {
                 list.appendChild(commentNode(comment, canvasId));
             });
-        }).catch(function () {
+        }).catch(function (error) {
             list.textContent = "";
-            list.appendChild(make("div", "canvas-comments-empty", t("canvas-comment-load-failed", "Could not load comments")));
+            list.appendChild(make("div", "canvas-comments-empty", errorText(error, "canvas-comment-load-failed", "Could not load comments")));
         });
     }
 
@@ -255,8 +312,8 @@
             });
         }).then(function () {
             return true;
-        }).catch(function () {
-            setStatus(t("canvas-comment-failed", "Could not add comment"));
+        }).catch(function (error) {
+            setStatus(errorText(error, "canvas-comment-failed", "Could not add comment"));
             return false;
         });
     }
@@ -265,16 +322,24 @@
         ensureCommentsModal().classList.remove("hidden");
         return ensureBoard().then(function (id) {
             return loadComments(id);
-        }).catch(function () {
+        }).catch(function (error) {
             var list = document.getElementById("canvas-comments-list");
             if (list) {
                 list.textContent = "";
-                list.appendChild(make("div", "canvas-comments-empty", t("canvas-comment-load-failed", "Could not load comments")));
+                list.appendChild(make("div", "canvas-comments-empty", errorText(error, "canvas-comment-load-failed", "Could not load comments")));
             }
         });
     };
 
     C.submitCanvasComment = submitComment;
+    C.initServerBoards = function () {
+        if (window.GBCanvasServerBoards) window.GBCanvasServerBoards.init(C, {
+            api: api, readId: readCanvasId, remember: rememberCanvasId,
+            status: setStatus, errorText: errorText, t: t,
+            busy: function () { return !!creating; }
+        });
+    };
+    if (C._booted) C.initServerBoards();
 
     window.saveCanvasVersion = function () {
         var board = window._canvasApp;

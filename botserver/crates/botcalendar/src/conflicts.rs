@@ -30,13 +30,13 @@ pub async fn check_conflicts_api(
     Json(req): Json<ConflictCheckRequest>,
 ) -> Result<Json<ConflictCheckResponse>, StatusCode> {
     let pool = state.clone();
-    let (org_id, bot_id) = match state.get() {
-        Ok(mut conn) => resolve_scope(&headers, &mut conn),
-        Err(_) => (Uuid::nil(), Uuid::nil()),
-    };
-
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        let scope = super::scope::resolve_calendar_scope(&headers, &mut conn);
+        let (org_id, bot_id) = (scope.org_id, scope.bot_id);
+        if org_id.is_nil() || bot_id.is_nil() || scope.branch_id.is_nil() {
+            return Err(StatusCode::FORBIDDEN);
+        }
         // The event's own calendar always participates; the caller may add the
         // shared calendars it displays so a move is previewed across all of them.
         let mut calendar_ids = merge_calendar_ids(req.calendar_id, req.calendar_ids);
@@ -44,6 +44,7 @@ pub async fn check_conflicts_api(
             calendar_ids = calendars::table
                 .filter(calendars::org_id.eq(org_id))
                 .filter(calendars::bot_id.eq(bot_id))
+                .filter(calendars::branch_id.eq(scope.branch_id))
                 .order(calendars::created_at.asc())
                 .limit(50)
                 .select(calendars::id)
@@ -57,6 +58,7 @@ pub async fn check_conflicts_api(
             &mut conn,
             org_id,
             bot_id,
+            scope.branch_id,
             &calendar_ids,
             req.start_time,
             req.end_time,
@@ -102,6 +104,7 @@ pub(crate) fn detect_conflicts(
     conn: &mut diesel::PgConnection,
     org_id: Uuid,
     bot_id: Uuid,
+    branch_id: Uuid,
     calendar_ids: &[Uuid],
     start: DateTime<Utc>,
     end: DateTime<Utc>,
@@ -111,6 +114,7 @@ pub(crate) fn detect_conflicts(
     let mut q = calendar_events::table
         .filter(calendar_events::org_id.eq(org_id))
         .filter(calendar_events::bot_id.eq(bot_id))
+        .filter(calendar_events::branch_id.eq(branch_id))
         .filter(calendar_events::calendar_id.eq_any(calendar_ids))
         .filter(calendar_events::start_time.lt(end))
         .filter(calendar_events::end_time.gt(start))

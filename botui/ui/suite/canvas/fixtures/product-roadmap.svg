@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="180" viewBox="0 0 600 180">
+  <rect x="30" y="55" width="160" height="70" fill="#dbeafe" stroke="#1d4ed8"/>
+  <text x="95" y="96" fill="#111827" font-size="18">Q1</text>
+  <line x1="190" y1="90" x2="360" y2="90" stroke="#334155" stroke-width="2"/>
+  <ellipse cx="445" cy="90" rx="85" ry="35" fill="#dcfce7" stroke="#15803d"/>
+  <text x="430" y="96" fill="#111827" font-size="18">Q2</text>
+</svg>

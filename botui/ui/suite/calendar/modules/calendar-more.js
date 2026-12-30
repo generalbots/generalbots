@@ -210,10 +210,20 @@
                 function formError(message) {
                     if (window.GBToasts && typeof window.GBToasts.show === 'function') {
                         window.GBToasts.show(t('nav-calendar', 'Calendar'), message, 'error');
-                    } else if (window.console) {
-                        console.warn('[calendar]', message);
+                    } else {
+                        var notice = eventForm.querySelector('[data-calendar-error]');
+                        if (!notice) {
+                            notice = document.createElement('p');
+                            notice.setAttribute('data-calendar-error', '');
+                            notice.setAttribute('role', 'status');
+                            notice.setAttribute('aria-live', 'polite');
+                            eventForm.appendChild(notice);
+                        }
+                        notice.textContent = message;
                     }
                 }
+                var previousError = eventForm.querySelector('[data-calendar-error]');
+                if (previousError) previousError.remove();
                 var problem = window.CalendarInvites && window.CalendarInvites.validateDraft
                     ? window.CalendarInvites.validateDraft(title, startVal, endVal, allDay)
                     : null;
@@ -357,9 +367,9 @@
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(conflictBody)
                     })
-                        .then(function (r) { return r.ok ? r.json() : null; })
+                        .then(window.CalendarConflicts.readResponse)
                         .then(function (conflictRes) {
-                            if (conflictRes && conflictRes.has_conflicts) {
+                            if (conflictRes.has_conflicts) {
                                 var names = conflictRes.conflicts.map(function (c) { return c.title; }).slice(0, 3).join(', ');
                                 calConfirm(t('calendar-conflict-server-confirm', 'Conflicts with: {names}. Save anyway?', { names: names }), function () {
                                     sendEventSave();
@@ -369,8 +379,7 @@
                             sendEventSave();
                         })
                         .catch(function (err) {
-                            console.error("Calendar conflict check failed, saving event anyway:", err);
-                            sendEventSave();
+                            formError(window.CalendarConflicts.failureMessage(err));
                         });
                 }
                 var proceedWithReview = function () {

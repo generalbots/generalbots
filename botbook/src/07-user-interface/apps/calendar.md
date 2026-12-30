@@ -117,7 +117,9 @@ dropped and the list is capped at 50. Cancelled events and events marked free
 (transparent) are excluded. The response is `{ has_conflicts, conflicts }`.
 
 The event form checks locally first and then with the server, listing up to
-three conflicting titles and offering to save anyway.
+three conflicting titles and offering to save anyway. If the server refuses
+the check or returns an incomplete answer, the new event stays in the form.
+Check your permissions or connection and choose Save again.
 
 ### Finding a shared free slot
 
@@ -326,14 +328,20 @@ treat as "use the server's value".
 
 ### Sample workspace
 
-The branch common pack (`botserver/crates/botsampledata/src/branch/seed.rs`
-`seed_calendar` and `branch/common/extras.rs` `calendar`) seeds one Sample
-Calendar, two private confirmed events, one bookable meeting room and one
-accepted attendee using deterministic branch-bound UUIDv5 ids and
-`ON CONFLICT (id) DO NOTHING`. Seeding writes no outbound invitations and no
-reminders. `botserver sampledata preview --branch <uuid>` lists the rows before
-an operator enables the pack; the same fixture is used as the offline base for
-the two-user Calendar UAT in `UAT.md`. Invitations created in the UI are sent
+The common Calendar pack includes Sample Calendar, Sample standup, Sample
+demo and the weekly GB-COLLAB-CALENDAR-001 event. The weekly event has a
+synthetic guest, a 15-minute reminder and four occurrences. The pack also
+creates Sample Meeting Room. A room in the list does not imply a booking.
+
+The common pack also adds GB-CALENDAR-TEAM-001 with
+a read grant to the synthetic collaborator. GB-CALENDAR-ROOM-001 occupies
+Sample Meeting Room from 15 to 45 minutes after the first weekly event
+starts. Select both calendars to check the overlap. The Calendar module
+plans 13 rows in total.
+
+The branch pack uses deterministic UUIDv5 IDs and sends no invitations.
+Use `botserver sampledata preview --branch <uuid>` to inspect planned rows.
+Invitations created in the UI are sent
 through the normal email/iMIP path, and attendee RSVP state is stored in
 `calendar_event_attendees` (`botcalendar/src/invitations.rs`).
 

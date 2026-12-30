@@ -16,6 +16,7 @@ pub(super) use uuid::Uuid;
 pub(super) mod analytics;
 pub(super) mod business;
 pub(super) mod business_extra;
+mod calendar;
 pub(super) mod extras;
 pub(super) mod collab;
 pub(super) mod office;
@@ -125,7 +126,10 @@ pub(super) fn seed_calendar_extra(
     scope: &PackScope,
     run: Uuid,
 ) -> Result<usize, String> {
-    atomic(conn, |conn| extras::calendar(conn, scope, run))
+    atomic(conn, |conn| {
+        let rows = extras::calendar(conn, scope, run)?;
+        Ok(rows + calendar::seed_schedule(conn, scope, run)?)
+    })
 }
 
 pub(super) fn seed_billing_extra(

@@ -4,7 +4,10 @@
     function setBackground(svg, title) {
         var bg = document.getElementById("canvas-bg-svg");
         if (!bg) return false;
-        bg.innerHTML = svg;
+        var image = document.createElement("img");
+        image.alt = "";
+        image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+        bg.replaceChildren(image);
         var app = window._canvasApp;
         if (app && typeof app.setCanvasBackgroundHidden === "function") {
             app.setCanvasBackgroundHidden();

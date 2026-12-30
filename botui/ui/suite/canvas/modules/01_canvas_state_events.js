@@ -123,6 +123,7 @@
         if (typeof C.loadCollaborators === "function") C.loadCollaborators();
         C._boundCanvas = el;
         C._booted = true;
+        if (C.initServerBoards) C.initServerBoards();
         C._bootAttempts = 0;
         clearBootError();
         return true;
