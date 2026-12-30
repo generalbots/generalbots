@@ -180,9 +180,23 @@ pub fn evaluate_entitlement(
         .ok_or_else(|| PlanIdentityError::UnknownPlanKey(plan_id.to_string()))?
         .to_string();
     let limit = limit_for_resource(&key, resource)?;
+    Ok(evaluate_entitlement_with_limit(key, resource, current, pending, limit))
+}
+
+/// Evaluate against a previously resolved limit, including a pinned partner
+/// contract policy. The caller is responsible for resolving and validating
+/// the contract scope before supplying the limit.
+pub(super) fn evaluate_entitlement_with_limit(
+    plan_id: impl Into<String>,
+    resource: EntitlementResource,
+    current: u64,
+    pending: u64,
+    limit: LimitValue,
+) -> EntitlementDecision {
+    let key = plan_id.into();
     let occupied = current.saturating_add(pending);
     match limit {
-        LimitValue::Unlimited => Ok(EntitlementDecision {
+        LimitValue::Unlimited => EntitlementDecision {
             plan_id: key,
             resource,
             limit: None,
@@ -190,8 +204,8 @@ pub fn evaluate_entitlement(
             pending,
             remaining: None,
             allowed: true,
-        }),
-        LimitValue::Limited(max) => Ok(EntitlementDecision {
+        },
+        LimitValue::Limited(max) => EntitlementDecision {
             plan_id: key,
             resource,
             limit: Some(max),
@@ -199,7 +213,7 @@ pub fn evaluate_entitlement(
             pending,
             remaining: Some(max.saturating_sub(occupied)),
             allowed: occupied < max,
-        }),
+        },
     }
 }
 

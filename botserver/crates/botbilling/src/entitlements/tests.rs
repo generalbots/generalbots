@@ -186,3 +186,24 @@ fn workspace_and_app_and_kb_limits_are_enforced_in_memory() {
             .allowed
     );
 }
+
+#[test]
+fn pinned_limits_count_reservations_without_reinterpreting_the_partner_key() {
+    let key = "partner-fixture";
+    for resource in [
+        EntitlementResource::Bots, EntitlementResource::Users,
+        EntitlementResource::Workspaces, EntitlementResource::Apps,
+        EntitlementResource::KbDocuments,
+    ] {
+        let evaluate = |max| evaluate_entitlement_with_limit(
+            key, resource, 1, 1, LimitValue::Limited(max),
+        );
+        let full = evaluate(2);
+        assert_eq!(full.plan_id, key);
+        assert!(full.at_limit());
+        assert_eq!(full.remaining, Some(0));
+        let available = evaluate(3);
+        assert!(available.allowed);
+        assert_eq!(available.remaining, Some(1));
+    }
+}

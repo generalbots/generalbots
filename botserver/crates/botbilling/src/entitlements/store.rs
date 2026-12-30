@@ -24,6 +24,12 @@ pub struct ResolvedOrgPlan {
 
 #[derive(QueryableByName)]
 struct ContractRow {
+    #[diesel(sql_type = SqlUuid)]
+    id: Uuid,
+    #[diesel(sql_type = SqlUuid)]
+    org_id: Uuid,
+    #[diesel(sql_type = SqlUuid)]
+    branch_id: Uuid,
     #[diesel(sql_type = Nullable<Text>)]
     plan_key: Option<String>,
 }
@@ -34,16 +40,13 @@ struct CountRow {
     count: i64,
 }
 
-/// Resolve the organization's active/trialing contract through its explicit
-/// plan key. Missing contracts fall back to Free; missing, unknown or
-/// ambiguous plan keys return an error (fail closed).
-pub fn resolve_org_plan(
+fn active_contract(
     conn: &mut PgConnection,
     org_id: Uuid,
     branch_id: Option<Uuid>,
-) -> Result<ResolvedOrgPlan, EntitlementError> {
-    let contract = diesel::sql_query(
-        "SELECT br.plan_key \
+) -> Result<Option<ContractRow>, EntitlementError> {
+    diesel::sql_query(
+        "SELECT br.id, b.org_id, br.branch_id, br.plan_key \
          FROM billing_recurring br \
          JOIN branches b ON b.id = br.branch_id \
          WHERE br.status IN ('active', 'trialing') \
@@ -56,8 +59,18 @@ pub fn resolve_org_plan(
     .bind::<SqlUuid, _>(org_id)
     .bind::<Nullable<SqlUuid>, _>(branch_id)
     .get_result::<ContractRow>(conn)
-    .optional()?;
+    .optional().map_err(Into::into)
+}
 
+/// Resolve the organization's active/trialing contract through its explicit
+/// plan key. Missing contracts fall back to Free; missing, unknown or
+/// ambiguous plan keys return an error (fail closed).
+pub fn resolve_org_plan(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    branch_id: Option<Uuid>,
+) -> Result<ResolvedOrgPlan, EntitlementError> {
+    let contract = active_contract(conn, org_id, branch_id)?;
     let plan_id = match contract {
         Some(row) => resolve_plan_key_for_contract(row.plan_key.as_deref(), None, 0)?,
         None => FREE_PLAN_KEY.to_string(),
@@ -133,9 +146,36 @@ pub fn assert_org_entitlement_with_pending_tx(
     pending: u64,
 ) -> Result<EntitlementDecision, EntitlementError> {
     lock_org_entitlement_tx(conn, org_id, resource)?;
-    let resolved = resolve_org_plan(conn, org_id, branch_id)?;
+    let contract = active_contract(conn, org_id, branch_id)?;
     let current = count_org_resource(conn, org_id, resource)?;
-    let decision = evaluate_entitlement(&resolved.plan_id, resource, current, pending)?;
+    let decision = match contract {
+        None => evaluate_entitlement(FREE_PLAN_KEY, resource, current, pending)?,
+        Some(row) => {
+            let input = crate::partner_quota::ContractResolutionInput {
+                contract_id: row.id,
+                org_id,
+                branch_id: Some(row.branch_id),
+                plan_key: row.plan_key.clone(),
+            };
+            let partner = crate::partner_quota::resolve_partner_contract_with_conn(conn, &input)
+                .map_err(|_| EntitlementError::Conflict("Contract quota could not be verified".into()))?;
+            if let Some(pin) = partner {
+                if row.org_id != org_id || branch_id.is_some_and(|branch| branch != row.branch_id) {
+                    return Err(EntitlementError::Conflict("Contract quota scope mismatch".into()));
+                }
+                let limit = match resource {
+                    EntitlementResource::Bots | EntitlementResource::Workspaces => pin.policy.bots,
+                    EntitlementResource::Users => pin.policy.users,
+                    EntitlementResource::Apps => pin.policy.apps,
+                    EntitlementResource::KbDocuments => pin.policy.kb_documents,
+                };
+                super::evaluate_entitlement_with_limit(pin.plan_id, resource, current, pending, limit)
+            } else {
+                let key = resolve_plan_key_for_contract(row.plan_key.as_deref(), None, 0)?;
+                evaluate_entitlement(&key, resource, current, pending)?
+            }
+        }
+    };
     if !decision.allowed {
         return Err(EntitlementError::LimitExceeded(decision));
     }
