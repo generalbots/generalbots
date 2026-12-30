@@ -1003,46 +1003,28 @@
     };
   }
 
+  function pasteRefusalStatus(message) {
+    if (sheet && typeof sheet().setStatus === "function") {
+      sheet().setStatus(message, "error");
+    }
+  }
+
   function parseClipboardText(text) {
     var decoder = window.GBTabularText;
-    if (decoder && typeof decoder.decodeSafe === "function") {
-      var decoded = decoder.decodeSafe(text);
-      if (decoded.ok) return decoded.rows;
-      if (sheet && typeof sheet().setStatus === "function") {
-        sheet().setStatus(decoded.message, "error");
-      }
+    if (!decoder || typeof decoder.decodeSafe !== "function") {
+      pasteRefusalStatus(t("project-error", "Error: {error}", {
+        error: "Clipboard decoder is unavailable. Reload the project page and try again."
+      }));
       return [];
     }
-    var delimiter = text.indexOf("\t") >= 0 ? "\t" : ",";
-    var rows = [];
-    var row = [];
-    var cell = "";
-    var inQuotes = false;
-    for (var i = 0; i < text.length; i += 1) {
-      var ch = text.charAt(i);
-      if (inQuotes) {
-        if (ch === "\"") {
-          if (text.charAt(i + 1) === "\"") { cell += "\""; i += 1; }
-          else inQuotes = false;
-        } else {
-          cell += ch;
-        }
-      } else if (ch === "\"" && cell === "") {
-        inQuotes = true;
-      } else if (ch === delimiter) {
-        row.push(cell); cell = "";
-      } else if (ch === "\n") {
-        row.push(cell); rows.push(row); row = []; cell = "";
-      } else if (ch === "\r") {
-        if (text.charAt(i + 1) === "\n") i += 1;
-        row.push(cell); rows.push(row); row = []; cell = "";
-      } else {
-        cell += ch;
-      }
+    var decoded = decoder.decodeSafe(text);
+    if (decoded && decoded.ok) {
+      return Array.isArray(decoded.rows) ? decoded.rows : [];
     }
-    if (cell.length || row.length) { row.push(cell); rows.push(row); }
-    if (rows.length && rows[rows.length - 1].every(function (value) { return value === ""; })) rows.pop();
-    return rows;
+    pasteRefusalStatus(decoded && decoded.message
+      ? decoded.message
+      : t("project-error", "Error: {error}", { error: "Clipboard text cannot be decoded." }));
+    return [];
   }
 
   function compareWbs(left, right) {
