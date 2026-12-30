@@ -1,0 +1,21 @@
+# R02 (#4710) pinned font metrics provenance
+# Generated offline by tools/r02_font_metrics_oracle.py using only the
+# Python standard library (no fontTools). botooxml reads only the committed
+# JSON fixture; it does not load, decode or parse the font binaries.
+schema=r02-pinned-font-metrics-reference-v1
+metrics_version=gb-pinned-metrics-1
+generator=tools/r02_font_metrics_oracle.py
+parser_algorithm=stdlib-sfnt-head-hhea-hmtx-cmap-format4-format12-name-os2
+parser_dependencies=none
+font_family=Liberation Sans
+font_source=botui/ui/suite/vendor/pdfjs/standard_fonts (existing repository PDF.js standard fonts)
+license_name=GNU GPL v2 with Liberation font embedding exception (Liberation Font Software)
+license_file=botui/ui/suite/vendor/pdfjs/standard_fonts/LICENSE_LIBERATION
+license_sha256=d2c4d5b3e115a519cb58eb691aa64538397e2611f9ebe801392cf9667997e7dc
+license_bytes=22154
+real_font_shaping=blocked-single-dependency-wasm-contract
+botooxml_loads_font_binaries=false
+font style=regular path=botui/ui/suite/vendor/pdfjs/standard_fonts/LiberationSans-Regular.ttf sha256=f8ace1f892b2bd9dc1792ba7f097fa7588f84fed48321480e04de5390828221f bytes=139512
+font style=bold path=botui/ui/suite/vendor/pdfjs/standard_fonts/LiberationSans-Bold.ttf sha256=361c61b82d575c5c35fd9157fda8b0194bcfcd0d88ea8521a4fb5dd53d33dddc bytes=137052
+font style=italic path=botui/ui/suite/vendor/pdfjs/standard_fonts/LiberationSans-Italic.ttf sha256=832b4406dbef23628800d3aaad21048534ac84d7e3ad955be83b8172ed8ef512 bytes=162036
+font style=bold-italic path=botui/ui/suite/vendor/pdfjs/standard_fonts/LiberationSans-BoldItalic.ttf sha256=a224075ac17495ad0a3af3bc0a419ac0704a8b3fd1095456201fb9b095fc281d bytes=135124

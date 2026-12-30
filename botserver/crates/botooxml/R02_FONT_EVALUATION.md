@@ -59,6 +59,18 @@ results that were not measured.
 - `tests/fixtures/4710/pinned_fonts.txt` records SHA-256/byte counts for the
   existing repository Liberation Sans TTF files as metadata only
   (`loaded_by_botooxml=false`); no font was copied or loaded.
+- `tests/fixtures/4710/metrics_reference.json` and `provenance.txt` are the
+  committed deterministic offline oracle generated from those pinned fonts by
+  `tools/r02_font_metrics_oracle.py` (Python standard library only, minimal
+  sfnt `head`/`hhea`/`hmtx`/`cmap`/`name`/`OS/2` parser; no `fontTools`). The
+  JSON records `unitsPerEm`, ascent/descent/lineGap, cmap glyph ids, per-glyph
+  advances and representative string totals for all four faces, plus
+  `approximationOracleDelta` showing real mismatches against
+  `gb-pinned-metrics-1` (for example real line height `1.149902` em vs `1.2`
+  em approximated; regular digit `1` `0.556152` em real vs `0.278` em
+  approximated). `text_fixture_tests.rs` verifies the committed hashes, oracle
+  values and explicit mismatch record without forcing equality and without
+  loading a font binary.
 
 ## Blocked decision: pinned-font and shaping-crate evaluation
 
@@ -91,19 +103,24 @@ Pinned font inventory: the repository does contain redistributable PDF.js
 standard `LiberationSans-{Regular,Bold,Italic,BoldItalic}.ttf` files under
 `botui/ui/suite/vendor/pdfjs/standard_fonts/`, plus unrelated UI WOFF2/TTF
 assets (Inter/Fira/KaTeX/codicon). Those Liberation Sans TTFs are not owned by
-or loaded by `botooxml`, and decoding OpenType metrics without `ttf-parser` or
-`rustybuzz` would require a new dependency or an unapproved custom parser.
-`tests/fixtures/4710/pinned_fonts.txt` pins their source hashes and byte
-counts for a future authorized evaluation, and `text_fixture_tests.rs` checks
-that metadata without reading font tables or copying binaries into the crate.
-Therefore no font-table evaluation was run, and no real-font advance/parity
-claim is made here.
+or loaded by `botooxml`. `tests/fixtures/4710/pinned_fonts.txt` pins their
+source hashes and byte counts, and the offline Python generator
+`tools/r02_font_metrics_oracle.py` parsed them at fixture-generation time to
+produce `metrics_reference.json` plus `provenance.txt` (license file, hashes,
+parser algorithm and zero parser dependencies). `botooxml` itself still does
+not load or parse any font binary: its Rust tests only verify the committed
+JSON/manifest hashes and assert the recorded approximation deltas. No
+`ttf-parser`/`rustybuzz` or custom Rust OpenType parser was added, and no
+native-vs-approximation parity is claimed.
 
-Real font metrics, contextual Arabic joining/positioning, full UAX #9 bidi,
-full UAX #14 line breaking and full UAX #29 grapheme rules remain
-approximated or simplified and are disclosed through warnings where
-implemented. Native-vs-WASM shaping parity and browser/OS font rendering are
-not proven here.
+Contextual Arabic joining/positioning, full UAX #9 bidi, full UAX #14 line
+breaking and full UAX #29 grapheme rules remain approximated or simplified and
+are disclosed through warnings where implemented. The committed oracle now
+pins real Liberation Sans metrics and exposes how far the synthetic
+`gb-pinned-metrics-1` table differs (ascent/descent are close, line gap/height
+and many glyph advances are not), so native shaping work can later consume
+those values without adding dependencies now. Native-vs-WASM shaping parity
+and browser/OS font rendering are not proven here.
 
 ## CI coverage
 
@@ -124,18 +141,21 @@ not proven here.
 
 ## Honest status
 
-R02 has a deterministic pure-Rust approximation with explicit warnings and
-unit-test fixtures, and static checks (`check_wasm_readiness.js`,
-`git diff --check`) can run without Rust. In this lane `cargo`/`rustc` were not
+R02 has a deterministic pure-Rust approximation with explicit warnings,
+unit-test fixtures, and a committed real-font metrics oracle generated offline
+with Python standard-library parsing. Static checks
+(`python3 tools/r02_font_metrics_oracle.py --check --selftest`,
+`node botserver/crates/botooxml/scripts/check_wasm_readiness.js`,
+`git diff --check`) run without Rust. In this lane `cargo`/`rustc` were not
 run, so the new and existing Rust tests are statically written but unexecuted
 here; CI or an authorized runner must execute
 `cargo test --locked -p botooxml --lib` before claiming passing test evidence.
-The requested pinned-font/shaping-crate evaluation is still blocked pending an
-approved dependency-contract decision and loading a pinned font binary in
-`botooxml`; the source-hash manifest in `tests/fixtures/4710/` only records the
-existing repository fonts without loading them. The full R02 positive check
-(stable real-font advances, selection ranges and cursor stops in the pinned
-environment across all named scripts) therefore remains **blocked/unverified**,
-not complete. The deterministic approximation, pagination integration, bridge
-shape query and bounded CLI are documented in
+The requested pinned-font/shaping-crate evaluation and native font shaping are
+still blocked pending an approved dependency-contract decision and loading a
+pinned font binary in `botooxml`; the committed JSON oracle records real
+metrics for a future authorized consumer without loading fonts in the crate
+now. The full R02 positive check (real-font shaping advances, selection ranges
+and cursor stops in the pinned environment across all named scripts) therefore
+remains **blocked/unverified**, not complete. The deterministic approximation,
+pagination integration, bridge shape query and bounded CLI are documented in
 `botbook/src/07-user-interface/apps/office-text-shaping.md`.
