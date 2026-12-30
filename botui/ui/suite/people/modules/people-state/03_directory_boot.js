@@ -193,7 +193,7 @@
         }
 
         async function loadGroups() {
-            var el = document.getElementById("groups-list");
+            var el = document.getElementById("people-teams-list");
             if (!el) return;
             try {
                 var teams = await apiGetPeople("/teams");
