@@ -330,3 +330,38 @@ pub extern "C" fn gb_xlsb_preview(
     unsafe { std::ptr::copy_nonoverlapping(json.as_ptr(), output_ptr, json.len()) };
     json.len() as i32
 }
+
+/// Read-only bounded Gantt drag preview (`GBGP1`). Returns written bytes,
+/// negative required capacity, or -1 for invalid pointers/bounds. Refusals are
+/// encoded with stable codes and never apply or mutate task state.
+#[no_mangle]
+pub extern "C" fn gb_gantt_preview_drag(
+    input_ptr: *const u8,
+    input_len: usize,
+    output_ptr: *mut u8,
+    output_cap: usize,
+) -> i32 {
+    use crate::gantt::{run_preview_request, MAX_GANTT_MESSAGE_BYTES};
+    if input_ptr.is_null()
+        || output_ptr.is_null()
+        || input_len == 0
+        || input_len > MAX_GANTT_MESSAGE_BYTES
+        || output_cap == 0
+        || output_cap > MAX_GANTT_MESSAGE_BYTES
+    {
+        return -1;
+    }
+    // SAFETY: input_ptr/input_len were validated against the bounded message
+    // limit; the host owns the input buffer for the duration of the call.
+    let input = unsafe { slice::from_raw_parts(input_ptr, input_len) };
+    let bytes = run_preview_request(input);
+    if bytes.len() > output_cap {
+        return -(bytes.len().min(i32::MAX as usize) as i32);
+    }
+    // SAFETY: output_ptr is valid for output_cap bytes per the host contract
+    // and bytes.len() <= output_cap was just checked.
+    unsafe {
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), output_ptr, bytes.len());
+    }
+    bytes.len() as i32
+}

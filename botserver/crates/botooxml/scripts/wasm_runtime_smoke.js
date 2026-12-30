@@ -9,6 +9,7 @@ const SCRIPT_DIR = __dirname;
 const CRATE_DIR = path.resolve(SCRIPT_DIR, "..");
 const REPO_ROOT = path.resolve(CRATE_DIR, "../../..");
 const MAX_BRIDGE_MESSAGE_BYTES = 1 << 20;
+const MAX_GANTT_MESSAGE_BYTES = 16 * 1024;
 const MAX_DISPLAY_LIST_MESSAGE_BYTES = 1 << 20;
 const DISPLAY_LIST_MAGIC = "GBDLP001";
 const DISPLAY_LIST_DIGEST = 0xadae4e4e22979931n;
@@ -109,7 +110,7 @@ async function main() {
   const exports = instance.exports;
   const requiredFunctions = ["gb_bridge_protocol_version", "gb_alloc", "gb_free", "gb_process",
     "gb_display_list_digest", "gb_reset", "gb_plan_body_edit", "gb_resolve_text_revision",
-    "gb_xlsb_preview", "gb_replace_formatted_range"];
+    "gb_xlsb_preview", "gb_replace_formatted_range", "gb_gantt_preview_drag"];
   for (const name of requiredFunctions) {
     check(
       typeof exports[name] === "function",
@@ -203,6 +204,62 @@ async function main() {
     exports.gb_free(target, 16384);
     exports.gb_free(source, workbook.length);
   }
+  // Same GBGP1 fixture cases as Rust gantt_preview_native_wasm_fixture_parity.
+  const ganttFixture = readFileSync(
+    path.join(SCRIPT_DIR, "fixtures/gantt-preview-parity.txt"),
+    "utf8",
+  );
+  const ganttLines = ganttFixture
+    .split(/\r?\n/)
+    .filter((line) => line.length > 0 && !line.startsWith("#"));
+  const ganttCall = (input, capacity) => {
+    const inputBytes = encode(input);
+    const cap = capacity === undefined ? 2048 : capacity;
+    const inputPtr = exports.gb_alloc(inputBytes.length);
+    const outputPtr = exports.gb_alloc(cap);
+    try {
+      writeBytes(inputPtr, inputBytes);
+      const written = exports.gb_gantt_preview_drag(
+        inputPtr, inputBytes.length, outputPtr, cap,
+      );
+      if (written < 0) return { written };
+      const outputBytes = readBytes(outputPtr, written);
+      const unchanged = readBytes(inputPtr, inputBytes.length)
+        .every((byte, index) => byte === inputBytes[index]);
+      check(unchanged, "gb_gantt_preview_drag leaves request bytes unchanged");
+      return { written, text: decode(outputBytes) };
+    } finally {
+      exports.gb_free(inputPtr, inputBytes.length);
+      exports.gb_free(outputPtr, cap);
+    }
+  };
+  check(ganttLines.length > 0 && ganttLines.length % 2 === 0,
+    "Gantt parity fixture has request/response pairs");
+  for (let index = 0; index < ganttLines.length; index += 2) {
+    const outcome = ganttCall(ganttLines[index]);
+    check(outcome.text === ganttLines[index + 1] + "\n",
+      `WASM Gantt preview matches native fixture case ${index / 2 + 1}`);
+  }
+  const shortGantt = ganttCall(ganttLines[0], 1);
+  check(shortGantt.written === -encode(ganttLines[1] + "\n").length,
+    "gb_gantt_preview_drag reports negative required capacity");
+  const ganttSink = exports.gb_alloc(16);
+  const oversizedInput = exports.gb_alloc(MAX_GANTT_MESSAGE_BYTES + 1);
+  check(exports.gb_gantt_preview_drag(
+    0, 1, ganttSink, 16) === -1, "gb_gantt_preview_drag refuses null input");
+  check(exports.gb_gantt_preview_drag(
+    oversizedInput, 1, 0, 16) === -1, "gb_gantt_preview_drag refuses null output");
+  check(exports.gb_gantt_preview_drag(
+    oversizedInput, 0, ganttSink, 16) === -1,
+  "gb_gantt_preview_drag refuses zero input length");
+  check(exports.gb_gantt_preview_drag(
+    oversizedInput, 1, ganttSink, 0) === -1,
+  "gb_gantt_preview_drag refuses zero output capacity");
+  check(exports.gb_gantt_preview_drag(
+    oversizedInput, MAX_GANTT_MESSAGE_BYTES + 1, ganttSink, 16) === -1,
+  "gb_gantt_preview_drag refuses input above MAX_GANTT_MESSAGE_BYTES");
+  exports.gb_free(ganttSink, 16);
+  exports.gb_free(oversizedInput, MAX_GANTT_MESSAGE_BYTES + 1);
   const revisionCall = (lines) => {
     const bytes = encode(lines.join("\n") + "\n");
     const input = exports.gb_alloc(bytes.length);

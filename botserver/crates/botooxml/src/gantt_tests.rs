@@ -339,3 +339,109 @@ fn invalid_requests_and_unknown_dependencies_are_refused() {
     let request = GanttRenderRequest::new(-1, 9, GanttZoom::Day);
     assert_eq!(render_gantt(&duplicate, &request), Err(GanttError::DuplicateUid(1)));
 }
+
+#[test]
+fn gantt_preview_bridge_native_wasm_fixture_parity() {
+    let fixture = include_str!("../scripts/fixtures/gantt-preview-parity.txt");
+    let mut lines = fixture
+        .lines()
+        .filter(|line| !line.is_empty() && !line.starts_with('#'));
+    let mut count = 0usize;
+    while let (Some(request), Some(expected)) = (lines.next(), lines.next()) {
+        let actual = run_preview_request(request.as_bytes());
+        let text = String::from_utf8_lossy(&actual);
+        assert_eq!(text.trim_end_matches('\n'), expected, "request {request}");
+        count += 1;
+    }
+    assert!(lines.next().is_none(), "fixture has unmatched request line");
+    assert_eq!(count, 8);
+}
+
+#[test]
+fn gantt_preview_bridge_encode_parity_preserves_dates_actuals_and_baseline() {
+    let mut task = GanttTask {
+        uid: 7,
+        name: "Tracked".to_string(),
+        start_day: 1,
+        end_day: 3,
+        is_milestone: false,
+        is_critical: true,
+        baseline: Some(BaselineBar {
+            start_day: 0,
+            end_day: 2,
+        }),
+        actual_start_day: Some(1),
+        actual_end_day: Some(2),
+        parent_uid: None,
+        depth: 0,
+        constraint: Some(TaskConstraint::AsSoonAsPossible),
+    };
+    let snapshot = task.clone();
+    let calendar = WorkCalendar::standard();
+    let request = encode_preview_request(&task, 0, 2, &calendar);
+    assert_eq!(
+        String::from_utf8_lossy(&request),
+        "GBGP1|uid=7|start=0|end=2|constraint=as_soon_as_possible|weekdays=1111100|holidays=\n"
+    );
+    let response = run_preview_request(&request);
+    assert_eq!(
+        String::from_utf8_lossy(&response).trim_end_matches('\n'),
+        "GBGP1|status=ok|task_uid=7|start_day=0|end_day=2|preview_only=true|requires_explicit_commit=true|applied=false"
+    );
+    assert_eq!(task, snapshot);
+    let schedule = ScheduleResult {
+        tasks: vec![task.clone()],
+        dependencies: Vec::new(),
+        calendar: calendar.clone(),
+    };
+    let schedule_snapshot = schedule.clone();
+    let render_request = GanttRenderRequest::new(0, 2, GanttZoom::Day);
+    assert!(render_gantt(&schedule, &render_request).is_ok());
+
+    task.constraint = Some(TaskConstraint::Unsupported("external-only".to_string()));
+    let unsupported = encode_preview_request(&task, 1, 2, &calendar);
+    let refused = run_preview_request(&unsupported);
+    let refused_text = String::from_utf8_lossy(&refused);
+    assert!(refused_text.contains("status=refused|code=unsupported_constraint"));
+    assert!(refused_text.contains("applied=false"));
+    assert_eq!(schedule.tasks[0], schedule_snapshot.tasks[0]);
+    assert_eq!(schedule, schedule_snapshot);
+}
+
+#[test]
+fn gantt_preview_bridge_codec_enforces_bounded_strict_inputs() {
+    let oversized = vec![b'a'; MAX_GANTT_MESSAGE_BYTES + 1];
+    assert_eq!(
+        String::from_utf8_lossy(&run_preview_request(&oversized)),
+        "GBGP1|status=error|code=too_large\n"
+    );
+    for malformed in [
+        "GBGP1|uid=0|start=0|end=1|constraint=none|weekdays=1111100|holidays=\n",
+        "GBGP1|uid=7|start=0|end=1|constraint=none|weekdays=1111100|holidays=0|\n",
+        "GBGP1|uid=7|start=0|end=1|constraint=bogus|weekdays=1111100|holidays=\n",
+    ] {
+        assert_eq!(
+            String::from_utf8_lossy(&run_preview_request(malformed.as_bytes())),
+            "GBGP1|status=error|code=malformed_encoding\n"
+        );
+    }
+    let holidays = (0..=MAX_GANTT_HOLIDAYS as i64)
+        .map(|day| day.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    let too_many = format!(
+        "GBGP1|uid=7|start=1|end=1|constraint=none|weekdays=1111100|holidays={holidays}\n"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&run_preview_request(too_many.as_bytes())),
+        "GBGP1|status=error|code=too_large\n"
+    );
+    let long_reason = format!(
+        "GBGP1|uid=7|start=1|end=1|constraint=unsupported:{}|weekdays=1111100|holidays=\n",
+        "61".repeat(MAX_GANTT_REASON_BYTES + 1)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&run_preview_request(long_reason.as_bytes())),
+        "GBGP1|status=error|code=too_large\n"
+    );
+}

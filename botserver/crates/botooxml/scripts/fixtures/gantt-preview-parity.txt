@@ -1,0 +1,27 @@
+# Shared GBGP1 native/WASM/JS Gantt preview parity fixtures (#4828).
+# Each case is one request line followed by the exact response line
+# (the WASM ABI appends a trailing newline to the encoded response).
+# Standard calendar: weekdays=1111100 (Monday-Friday working, weekend 5-6).
+GBGP1|uid=7|start=0|end=2|constraint=as_soon_as_possible|weekdays=1111100|holidays=
+GBGP1|status=ok|task_uid=7|start_day=0|end_day=2|preview_only=true|requires_explicit_commit=true|applied=false
+
+GBGP1|uid=7|start=5|end=6|constraint=as_soon_as_possible|weekdays=1111100|holidays=
+GBGP1|status=refused|code=non_working_start|task_uid=7|start_day=5|end_day=6|preview_only=true|requires_explicit_commit=true|applied=false|reason=6472616720707265766965772063616e6e6f74207374617274206f6e206e6f6e2d776f726b696e67206461792035
+
+GBGP1|uid=7|start=0|end=1|constraint=as_soon_as_possible|weekdays=1111100|holidays=0
+GBGP1|status=refused|code=non_working_start|task_uid=7|start_day=0|end_day=1|preview_only=true|requires_explicit_commit=true|applied=false|reason=6472616720707265766965772063616e6e6f74207374617274206f6e206e6f6e2d776f726b696e67206461792030
+
+GBGP1|uid=7|start=3|end=2|constraint=as_soon_as_possible|weekdays=1111100|holidays=
+GBGP1|status=refused|code=invalid_range|task_uid=7|start_day=3|end_day=2|preview_only=true|requires_explicit_commit=true|applied=false|reason=6472616720707265766965772072616e676520332e2e3220697320696e76616c6964
+
+GBGP1|uid=9|start=1|end=2|constraint=unsupported:65787465726e616c2d6f6e6c79|weekdays=1111100|holidays=
+GBGP1|status=refused|code=unsupported_constraint|task_uid=9|start_day=1|end_day=2|preview_only=true|requires_explicit_commit=true|applied=false|reason=7461736b20392068617320756e737570706f7274656420636f6e73747261696e743a2065787465726e616c2d6f6e6c79
+
+GBGP1|uid=8|start=1|end=2|constraint=must_start_on:0|weekdays=1111100|holidays=
+GBGP1|status=ok|task_uid=8|start_day=1|end_day=2|preview_only=true|requires_explicit_commit=true|applied=false
+
+GBGP1|uid=7|start=100000001|end=100000001|constraint=as_soon_as_possible|weekdays=1111100|holidays=
+GBGP1|status=refused|code=invalid_range|task_uid=7|start_day=100000001|end_day=100000001|preview_only=true|requires_explicit_commit=true|applied=false|reason=6472616720707265766965772072616e6765203130303030303030312e2e31303030303030303120697320696e76616c6964
+
+GBGP1|uid=7|start=0|end=2|constraint=as_soon_as_possible|weekdays=11111|holidays=
+GBGP1|status=error|code=malformed_encoding
