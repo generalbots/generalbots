@@ -1,0 +1,17 @@
+{
+  "contextMenuCorrectGrammar": { "message": "Grammatik mit KI korrigieren" },
+  "contextMenuTranslate": { "message": "Mit KI übersetzen" },
+  "contextMenuTranslateUnsupported": { "message": "Wählen Sie Text in Dokumente, Tabellen oder Folien aus, um diese Aktion zu verwenden." },
+  "officeTargetLanguageEnglish": { "message": "Englisch" },
+  "officeTargetLanguagePortuguese": { "message": "Portugiesisch" },
+  "officeTargetLanguageSpanish": { "message": "Spanisch" },
+  "officeTargetLanguageFrench": { "message": "Französisch" },
+  "officeTargetLanguageGerman": { "message": "Deutsch" },
+  "officeTargetLanguageItalian": { "message": "Italienisch" },
+  "officeTargetLanguageJapanese": { "message": "Japanisch" },
+  "officeTargetLanguageKorean": { "message": "Koreanisch" },
+  "officeTargetLanguageRussian": { "message": "Russisch" },
+  "officeTargetLanguageChinese": { "message": "Chinesisch" },
+  "officePopupLabel": { "message": "Office-Assistent" },
+  "officePopupHint": { "message": "Auswahlassistent für Dokumente, Tabellen und Folien" }
+}

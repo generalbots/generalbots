@@ -102,6 +102,9 @@ for (const pattern of hostPermissions) {
 if (manifest.background && typeof manifest.background.service_worker !== "string") {
   fail("MV3 background.service_worker is required");
 }
+if (manifest.default_locale !== "en") {
+  fail("manifest default_locale must be \"en\" for extension locales");
+}
 if (!manifest.action || !manifest.action.default_popup) fail("action.default_popup is missing");
 if (!manifest.options_page) fail("options_page is missing");
 
@@ -197,6 +200,73 @@ for (const page of htmlPages) {
     }
   }
 }
+
+// Extension-native _locales catalogs (chrome.i18n.getMessage) must stay
+// complete and non-blank for the 10 shipped browser locales.
+const localeFolders = {
+  en: "en", it: "it", ru: "ru", "pt-BR": "pt_BR", es: "es",
+  fr: "fr", de: "de", ja: "ja", ko: "ko", "zh-CN": "zh_CN"
+};
+const expectedFolders = expectedLocales.map((locale) => localeFolders[locale]);
+const localesRoot = path.join(root, "_locales");
+if (!fs.existsSync(localesRoot)) fail("missing botplugin/_locales directory");
+const actualFolders = fs.readdirSync(localesRoot, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .sort();
+const sortedExpectedFolders = expectedFolders.slice().sort();
+if (JSON.stringify(actualFolders) !== JSON.stringify(sortedExpectedFolders)) {
+  fail("extension locale folders mismatch expected=" +
+    JSON.stringify(sortedExpectedFolders) + " actual=" + JSON.stringify(actualFolders));
+}
+const extensionCatalogs = {};
+let extensionBaseKeys = null;
+for (const folder of expectedFolders) {
+  let messages;
+  try {
+    messages = JSON.parse(read("_locales/" + folder + "/messages.json"));
+  } catch (error) {
+    fail("invalid extension locale file _locales/" + folder + "/messages.json: " + error.message);
+  }
+  if (!messages || typeof messages !== "object" || Array.isArray(messages)) {
+    fail("extension locale _locales/" + folder + "/messages.json must be an object");
+  }
+  const keys = Object.keys(messages).sort();
+  if (keys.length === 0) fail("extension locale catalog is empty: " + folder);
+  extensionCatalogs[folder] = messages;
+  if (extensionBaseKeys === null) {
+    extensionBaseKeys = keys;
+  } else if (JSON.stringify(keys) !== JSON.stringify(extensionBaseKeys)) {
+    const missing = extensionBaseKeys.filter((key) => !keys.includes(key));
+    const extra = keys.filter((key) => !extensionBaseKeys.includes(key));
+    fail("extension locale key parity mismatch for " + folder +
+      " missing=" + JSON.stringify(missing) + " extra=" + JSON.stringify(extra));
+  }
+}
+for (const folder of expectedFolders) {
+  const messages = extensionCatalogs[folder];
+  for (const key of extensionBaseKeys) {
+    const entry = messages[key];
+    if (!entry || typeof entry !== "object" ||
+        typeof entry.message !== "string" || !entry.message.trim()) {
+      fail("blank extension locale string " + folder + ":" + key);
+    }
+  }
+}
+const backgroundSource = read("background.js");
+for (const match of backgroundSource.matchAll(/i18nMessage\("([^"]+)"/g)) {
+  if (!extensionBaseKeys.includes(match[1])) {
+    fail("background.js uses unknown extension locale key " + match[1]);
+  }
+}
+for (const page of htmlPages) {
+  const html = read(page);
+  for (const match of html.matchAll(/data-i18n="([^"]+)"/g)) {
+    if (!extensionBaseKeys.includes(match[1])) {
+      fail(page + " uses unknown extension locale key " + match[1]);
+    }
+  }
+}
 NODE
 
 # Every shipped JavaScript file must parse.
@@ -251,8 +321,15 @@ const fail = (message) => {
   process.exit(1);
 };
 if (manifest.manifest_version !== 3) fail("package manifest is not MV3");
+if (manifest.default_locale !== "en") fail("package manifest default_locale must be en");
 if ((manifest.permissions || []).includes("clipboardRead")) fail("package requests clipboardRead");
+if ((manifest.permissions || []).includes("clipboardWrite")) fail("package requests clipboardWrite");
 if ((manifest.host_permissions || []).includes("<all_urls>")) fail("package requests <all_urls>");
+for (const folder of ["en", "it", "ru", "pt_BR", "es", "fr", "de", "ja", "ko", "zh_CN"]) {
+  if (!fs.existsSync(path.join(dir, "_locales", folder, "messages.json"))) {
+    fail("package missing _locales/" + folder + "/messages.json");
+  }
+}
 const refs = [];
 const add = (value) => {
   if (Array.isArray(value)) value.forEach(add);
@@ -296,8 +373,10 @@ const firefox = JSON.parse(fs.readFileSync(process.env.FIREFOX_MANIFEST, "utf8")
 assert.strictEqual(brave.manifest_version, 3);
 assert.strictEqual(brave.background.service_worker, "background.js");
 assert.strictEqual(brave.browser_specific_settings, undefined);
+assert.strictEqual(brave.default_locale, "en");
 assert.strictEqual(firefox.manifest_version, 3);
 assert.strictEqual(firefox.background.service_worker, undefined);
+assert.strictEqual(firefox.default_locale, "en");
 assert.ok(firefox.background.scripts.includes("office/00_core.js"));
 assert.ok(firefox.background.scripts.indexOf("office/background.js") >
   firefox.background.scripts.indexOf("office/00_core.js"));
@@ -324,10 +403,10 @@ package_dir "$stage/firefox" "$stage/general-bots-botplugin-firefox.xpi"
 package_dir "$stage/brave" "$stage/general-bots-botplugin-brave.zip"
 
 # Manifests must live at the archive root and match each browser contract.
-unzip -Z1 "$stage/general-bots-botplugin-firefox.xpi" | grep -qx 'manifest.json' || fail "Firefox archive missing root manifest.json"
-unzip -Z1 "$stage/general-bots-botplugin-brave.zip" | grep -qx 'manifest.json' || fail "Brave archive missing root manifest.json"
-if unzip -Z1 "$stage/general-bots-botplugin-firefox.xpi" | grep -qx 'README.md'; then fail "Firefox archive contains README.md"; fi
-if unzip -Z1 "$stage/general-bots-botplugin-brave.zip" | grep -qx 'README.md'; then fail "Brave archive contains README.md"; fi
+unzip -Z1 "$stage/general-bots-botplugin-firefox.xpi" | grep -x 'manifest.json' >/dev/null || fail "Firefox archive missing root manifest.json"
+unzip -Z1 "$stage/general-bots-botplugin-brave.zip" | grep -x 'manifest.json' >/dev/null || fail "Brave archive missing root manifest.json"
+if unzip -Z1 "$stage/general-bots-botplugin-firefox.xpi" | grep -x 'README.md' >/dev/null; then fail "Firefox archive contains README.md"; fi
+if unzip -Z1 "$stage/general-bots-botplugin-brave.zip" | grep -x 'README.md' >/dev/null; then fail "Brave archive contains README.md"; fi
 unzip -p "$stage/general-bots-botplugin-firefox.xpi" manifest.json | node -e '
   const fs = require("fs");
   const m = JSON.parse(fs.readFileSync(0, "utf8"));
@@ -342,7 +421,7 @@ unzip -p "$stage/general-bots-botplugin-brave.zip" manifest.json | node -e '
   if (m.browser_specific_settings !== undefined) process.exit(1);
 ' || fail "Brave archive manifest contract failed"
 unzip -p "$stage/general-bots-botplugin-firefox.xpi" background.js |
-  grep -q 'typeof importScripts === "function"' || fail "Firefox background.js lost importScripts guard"
+  grep -F 'typeof importScripts === "function"' >/dev/null || fail "Firefox background.js lost importScripts guard"
 
 rm -f "$out/general-bots-botplugin-firefox.xpi" \
   "$out/general-bots-botplugin-brave.zip" \

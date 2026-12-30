@@ -1,0 +1,17 @@
+{
+  "contextMenuCorrectGrammar": { "message": "AI で文法を修正" },
+  "contextMenuTranslate": { "message": "AI で翻訳" },
+  "contextMenuTranslateUnsupported": { "message": "この操作を使うには、ドキュメント、スプレッドシート、スライドでテキストを選択してください。" },
+  "officeTargetLanguageEnglish": { "message": "英語" },
+  "officeTargetLanguagePortuguese": { "message": "ポルトガル語" },
+  "officeTargetLanguageSpanish": { "message": "スペイン語" },
+  "officeTargetLanguageFrench": { "message": "フランス語" },
+  "officeTargetLanguageGerman": { "message": "ドイツ語" },
+  "officeTargetLanguageItalian": { "message": "イタリア語" },
+  "officeTargetLanguageJapanese": { "message": "日本語" },
+  "officeTargetLanguageKorean": { "message": "韓国語" },
+  "officeTargetLanguageRussian": { "message": "ロシア語" },
+  "officeTargetLanguageChinese": { "message": "中国語" },
+  "officePopupLabel": { "message": "オフィスアシスタント" },
+  "officePopupHint": { "message": "ドキュメント、スプレッドシート、スライドの選択ヘルパー" }
+}

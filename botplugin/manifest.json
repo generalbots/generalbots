@@ -3,6 +3,7 @@
   "name": "General Bots",
   "version": "2.0.0",
   "description": "AI-powered browser assistant with grammar correction, auto-reply, and WhatsApp integration",
+  "default_locale": "en",
   "author": "pragmatismo.com.br",
   "icons": {
     "16": "icons/icon16.png",

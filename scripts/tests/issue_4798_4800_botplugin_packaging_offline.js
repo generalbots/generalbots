@@ -86,8 +86,15 @@ assert.strictEqual(manifest.action.default_popup, "popup.html");
 assert.strictEqual(manifest.options_page, "options.html");
 assert.ok(Array.isArray(manifest.permissions));
 assert.ok(manifest.permissions.includes("contextMenus"), "contextMenus permission for context menu actions");
+assert.strictEqual(manifest.default_locale, "en", "manifest declares default_locale for chrome.i18n");
 assert.ok(!manifest.permissions.includes("clipboardRead"), "no clipboardRead permission");
 assert.ok(!manifest.permissions.includes("clipboardWrite"), "no clipboardWrite permission");
+const allowedPermissions = new Set([
+  "storage", "tabs", "activeTab", "notifications", "identity", "contextMenus"
+]);
+for (const permission of manifest.permissions) {
+  assert.ok(allowedPermissions.has(permission), "manifest permission is allowlisted: " + permission);
+}
 assert.ok(Array.isArray(manifest.host_permissions) && manifest.host_permissions.length > 0);
 const broad = ["<all_urls>", "*://*/*", "http://*/*", "https://*/*"];
 for (const pattern of manifest.host_permissions) {
@@ -242,6 +249,98 @@ for (const entry of contentScripts) {
   }
 }
 
+/* 2b. Extension-native _locales catalogs and context-menu i18n keys. */
+const LOCALE_FOLDERS = {
+  en: "en", it: "it", ru: "ru", "pt-BR": "pt_BR", es: "es",
+  fr: "fr", de: "de", ja: "ja", ko: "ko", "zh-CN": "zh_CN"
+};
+const expectedFolders = LOCALES.map((locale) => LOCALE_FOLDERS[locale]);
+const actualFolders = fs.readdirSync(path.join(EXT, "_locales"), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .sort();
+assert.deepStrictEqual(actualFolders, expectedFolders.slice().sort(),
+  "_locales folders cover the 10 extension locales");
+const extensionCatalogs = {};
+for (const folder of expectedFolders) {
+  const messages = JSON.parse(readExt("_locales/" + folder + "/messages.json"));
+  assert.ok(messages && typeof messages === "object" && !Array.isArray(messages),
+    "extension locale catalog is an object: " + folder);
+  extensionCatalogs[folder] = messages;
+}
+const extensionKeys = Object.keys(extensionCatalogs.en).sort();
+assert.ok(extensionKeys.length >= 15, "extension locale catalog has keys");
+for (const folder of expectedFolders) {
+  const messages = extensionCatalogs[folder];
+  assert.deepStrictEqual(Object.keys(messages).sort(), extensionKeys,
+    "extension locale key parity for " + folder);
+  for (const key of extensionKeys) {
+    const entry = messages[key];
+    assert.ok(entry && typeof entry === "object" && typeof entry.message === "string",
+      folder + ":" + key + " has a message string");
+    assert.ok(entry.message.trim(), folder + ":" + key + " message is not blank");
+  }
+}
+for (const key of [
+  "contextMenuCorrectGrammar", "contextMenuTranslate",
+  "contextMenuTranslateUnsupported", "officeTargetLanguageEnglish",
+  "officeTargetLanguageChinese", "officePopupLabel", "officePopupHint"
+]) {
+  assert.ok(extensionKeys.includes(key), "extension locale catalog includes " + key);
+}
+for (const folder of expectedFolders) {
+  if (folder === "en") continue;
+  assert.notStrictEqual(extensionCatalogs[folder].contextMenuTranslate.message,
+    extensionCatalogs.en.contextMenuTranslate.message,
+    folder + " localizes contextMenuTranslate");
+}
+const backgroundSource = read("botplugin/background.js");
+for (const match of backgroundSource.matchAll(/i18nMessage\("([^"]+)"/g)) {
+  assert.ok(extensionKeys.includes(match[1]),
+    "background.js i18n key exists in _locales: " + match[1]);
+}
+assert.match(backgroundSource, /title:\s*i18nMessage\("contextMenuCorrectGrammar"/);
+assert.match(backgroundSource, /title:\s*i18nMessage\("contextMenuTranslate"/);
+assert.match(backgroundSource, /i18nMessage\(\s*"contextMenuTranslateUnsupported"/);
+function runBackgroundContextMenus(getMessage) {
+  const menus = [];
+  const chromeStub = {
+    runtime: {
+      onInstalled: { addListener() {} },
+      onMessage: { addListener() {} }
+    },
+    tabs: { onUpdated: { addListener() {} }, query: async () => [], sendMessage: async () => ({}) },
+    contextMenus: {
+      removeAll(callback) { callback(); },
+      create(entry) { menus.push(entry); },
+      onClicked: { addListener() {} }
+    },
+    storage: { sync: { get: async (defaults) => defaults || {}, set: async () => {} } },
+    notifications: { create() {} },
+    alarms: { create() {}, onAlarm: { addListener() {} } },
+    i18n: { getMessage }
+  };
+  const context = vm.createContext({
+    chrome: chromeStub, console: { log() {} }, setTimeout, clearTimeout, globalThis: null
+  });
+  context.globalThis = context;
+  for (const file of ["botplugin/office/00_core.js", "botplugin/office/background.js", "botplugin/background.js"]) {
+    vm.runInContext(read(file), context, { filename: file });
+  }
+  context.registerOfficeContextMenus();
+  return menus;
+}
+const localizedMenus = runBackgroundContextMenus((key) => ({
+  contextMenuCorrectGrammar: "Correggi", contextMenuTranslate: "Traduci"
+}[key] || ""));
+assert.deepStrictEqual(localizedMenus.map((entry) => entry.id),
+  ["gb-correct-grammar", "gb-translate"], "context menus register grammar and translate");
+assert.deepStrictEqual(localizedMenus.map((entry) => entry.title),
+  ["Correggi", "Traduci"], "context-menu titles come from chrome.i18n.getMessage");
+const fallbackMenus = runBackgroundContextMenus(() => "");
+assert.deepStrictEqual(fallbackMenus.map((entry) => entry.title),
+  ["Correct Grammar with AI", "Translate with AI"], "context-menu titles keep English fallback");
+
 /* 3. Options/popup pages, localization and accessibility contracts. */
 function scriptSources(relative) {
   const html = read(relative);
@@ -318,6 +417,11 @@ for (const page of ["options.html", "popup.html"]) {
   const used = Array.from(html.matchAll(/data-office-i18n="([^"]+)"/g), (match) => match[1]);
   assert.ok(used.length > 0, page + " has data-office-i18n keys");
   for (const key of used) assert.ok(keys.includes(key), page + " locale key exists: " + key);
+  const extensionUsed = Array.from(html.matchAll(/data-i18n="([^"]+)"/g), (match) => match[1]);
+  assert.ok(extensionUsed.length > 0, page + " has _locales data-i18n keys");
+  for (const key of extensionUsed) {
+    assert.ok(extensionKeys.includes(key), page + " extension locale key exists: " + key);
+  }
 }
 
 // Accessibility: office controls are labelled and status regions are live.
@@ -343,9 +447,26 @@ const optionsHtml = read("botplugin/options.html");
 assert.match(optionsHtml, /<label[^>]*\bfor="office-target-language"[^>]*data-office-i18n=/,
   "target language select has a localized label");
 assert.ok(hasId(optionsHtml, "office-target-language"));
+const targetLanguageSelect = /<select[^>]*\bid="office-target-language"[^>]*>([\s\S]*?)<\/select>/.exec(optionsHtml);
+assert.ok(targetLanguageSelect, "options has the office target language select");
+const targetLanguageOptions = Array.from(
+  targetLanguageSelect[1].matchAll(/<option\b[^>]*>/g), (match) => match[0]);
+assert.strictEqual(targetLanguageOptions.length, 10, "target language select has 10 options");
+for (const optionTag of targetLanguageOptions) {
+  assert.match(optionTag, /\bdata-i18n="officeTargetLanguage[A-Za-z]+"/,
+    "target language option label is localized: " + optionTag);
+}
 assert.match(optionsHtml, /id="llm-router-status"[^>]*role="status"[^>]*aria-live="polite"/);
 const popupHtml = read("botplugin/popup.html");
 assert.match(popupHtml, /id="status-bar"[^>]*role="status"[^>]*aria-live="polite"/);
+assert.match(popupHtml, /id="office-assistant-label"[^>]*data-i18n="officePopupLabel"/,
+  "popup office label uses chrome.i18n locale key");
+assert.match(popupHtml, /\bdata-i18n="officePopupHint"/,
+  "popup office hint uses chrome.i18n locale key");
+assert.match(readExt("options/01_tabs_settings.js"), /chrome\.i18n\.getMessage/,
+  "options localizer uses chrome.i18n.getMessage");
+assert.match(readExt("popup.js"), /chrome\.i18n\.getMessage/,
+  "popup localizer uses chrome.i18n.getMessage");
 const officeUi = readExt("office/01_ui.js");
 assert.match(officeUi, /role:\s*"status"/);
 assert.match(officeUi, /"aria-live":\s*"polite"/);
@@ -414,16 +535,25 @@ try {
     assert.deepStrictEqual(entries, expectedFiles,
       label + " archive file list is sorted and complete");
     assert.ok(!entries.includes("README.md"), label + " archive excludes README.md");
+    for (const folder of expectedFolders) {
+      assert.ok(entries.includes("_locales/" + folder + "/messages.json"),
+        label + " archive includes _locales/" + folder + "/messages.json");
+    }
     for (const entry of entries) {
       assert.ok(!entry.startsWith("/") && !entry.split("/").includes(".."),
         label + " entry is relative: " + entry);
     }
     const packagedManifest = JSON.parse(runZip(["-p", archive, "manifest.json"]));
     assert.strictEqual(packagedManifest.manifest_version, 3, label + " package is MV3");
+    assert.strictEqual(packagedManifest.default_locale, "en", label + " package has default_locale");
     assert.ok(!(packagedManifest.permissions || []).includes("clipboardRead"));
+    assert.ok(!(packagedManifest.permissions || []).includes("clipboardWrite"));
     assert.ok(!(packagedManifest.host_permissions || []).includes("<all_urls>"));
+    assert.deepStrictEqual(packagedManifest.permissions, manifest.permissions);
     assert.deepStrictEqual(packagedManifest.content_scripts, manifest.content_scripts,
       label + " preserves content scripts/MAIN-world provider");
+    assert.strictEqual(runZip(["-p", archive, "_locales/fr/messages.json"]),
+      readExt("_locales/fr/messages.json"), label + " ships the source _locales catalogs");
     assert.ok(runZip(["-p", archive, "background.js"]).includes('typeof importScripts === "function"'));
   }
 
@@ -431,6 +561,7 @@ try {
   assert.deepStrictEqual(braveManifest, manifest, "Brave manifest matches source manifest");
   const firefoxManifest = JSON.parse(runZip(["-p", firefoxArchive, "manifest.json"]));
   assert.strictEqual(firefoxManifest.manifest_version, 3);
+  assert.strictEqual(firefoxManifest.default_locale, "en");
   assert.strictEqual(firefoxManifest.background.service_worker, undefined);
   assert.deepStrictEqual(firefoxManifest.background.scripts, [
     "free-providers.js",
@@ -488,19 +619,43 @@ try {
     value.permissions.push("clipboardRead");
     fs.writeFileSync(manifestPath, JSON.stringify(value, null, 2) + "\n");
   }, "forbidden permission: clipboardRead");
+  tamperedBuild("clipboard-write", (root) => {
+    const manifestPath = path.join(root, "botplugin", "manifest.json");
+    const value = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    value.permissions.push("clipboardWrite");
+    fs.writeFileSync(manifestPath, JSON.stringify(value, null, 2) + "\n");
+  }, "forbidden permission: clipboardWrite");
   tamperedBuild("all-urls", (root) => {
     const manifestPath = path.join(root, "botplugin", "manifest.json");
     const value = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
     value.host_permissions.push("<all_urls>");
     fs.writeFileSync(manifestPath, JSON.stringify(value, null, 2) + "\n");
   }, "broad host permission: <all_urls>");
+  tamperedBuild("missing-default-locale", (root) => {
+    const manifestPath = path.join(root, "botplugin", "manifest.json");
+    const value = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    delete value.default_locale;
+    fs.writeFileSync(manifestPath, JSON.stringify(value, null, 2) + "\n");
+  }, "manifest default_locale");
+  tamperedBuild("extension-locale-parity", (root) => {
+    const messagesPath = path.join(root, "botplugin", "_locales", "fr", "messages.json");
+    const value = JSON.parse(fs.readFileSync(messagesPath, "utf8"));
+    delete value.contextMenuTranslate;
+    fs.writeFileSync(messagesPath, JSON.stringify(value, null, 2) + "\n");
+  }, "extension locale key parity mismatch");
+  tamperedBuild("extension-locale-blank", (root) => {
+    const messagesPath = path.join(root, "botplugin", "_locales", "de", "messages.json");
+    const value = JSON.parse(fs.readFileSync(messagesPath, "utf8"));
+    value.contextMenuCorrectGrammar.message = "   ";
+    fs.writeFileSync(messagesPath, JSON.stringify(value, null, 2) + "\n");
+  }, "blank extension locale string");
   tamperedBuild("js-syntax", (root) => {
     const js = path.join(root, "botplugin", "office", "01_ui.js");
     fs.writeFileSync(js, fs.readFileSync(js, "utf8") + "\nfunction (\n");
   }, "JavaScript syntax error");
 
   console.log("BotPlugin packaging/static smoke PASS: " +
-    expectedFiles.length + " files, " + LOCALES.length + " locales, deterministic archives, 6 negative controls");
+    expectedFiles.length + " files, " + LOCALES.length + " locales, deterministic archives, 10 negative controls");
 } finally {
   fs.rmSync(tmpRoot, { recursive: true, force: true });
 }

@@ -60,7 +60,10 @@ entry points. This is the prioritized Office parity slice from #4798.
   options/popup switches have accessible labels, keyboard focus styles and a close button. The
   panel applies the identity token dark set under `prefers-color-scheme: dark` only on its own
   root element, without setting attributes or theme state on the host page. Office options and
-  popup strings are localized in the 10 extension locales.
+  popup strings are localized in the 10 extension locales; extension-wide labels (context-menu
+  titles and fallbacks, office target-language options, popup office labels) live in
+  `_locales/<locale>/messages.json` (`default_locale: en`) and are read with
+  `chrome.i18n.getMessage`, keeping English fallbacks when a lookup is unavailable.
 
 ### Supported surfaces, auth and fallbacks
 
@@ -144,14 +147,16 @@ node scripts/tests/issue_4798_4800_botplugin_packaging_offline.js
 ```
 
 `scripts/build-botplugin.sh` validates the MV3 manifest JSON, every referenced
-manifest/page/asset file, JavaScript syntax, all 10 extension locale catalogs,
-and rejects `clipboardRead`, `clipboardWrite` and broad host permissions such as
+manifest/page/asset file, JavaScript syntax, all 10 office catalogs and all 10
+extension `_locales` message catalogs (key parity and non-blank messages), and
+rejects `clipboardRead`, `clipboardWrite` and broad host permissions such as
 `<all_urls>`. It normalizes file modes and timestamps and sorts archive entries,
 so repeated builds produce byte-identical packages. The offline regression
-passed with `node v22.24.0` on Linux: 51 shipped files, 10 locales, deterministic
-Firefox/Brave archives, checksum verification and 6 tamper negative controls
-(missing file, invalid manifest JSON, locale key mismatch, `clipboardRead`,
-`<all_urls>` and JavaScript syntax error).
+passed with `node v22.24.0` on Linux: 61 shipped files, 10 locales, deterministic
+Firefox/Brave archives, checksum verification and 10 tamper negative controls
+(missing file, invalid manifest JSON, office locale key mismatch, `clipboardRead`,
+`clipboardWrite`, `<all_urls>`, missing `default_locale`, extension locale key
+mismatch, blank extension locale string and JavaScript syntax error).
 
 Local loading:
 

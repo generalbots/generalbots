@@ -1,0 +1,17 @@
+{
+  "contextMenuCorrectGrammar": { "message": "用 AI 修正语法" },
+  "contextMenuTranslate": { "message": "用 AI 翻译" },
+  "contextMenuTranslateUnsupported": { "message": "请在文档、表格或幻灯片中选择文本以使用此操作。" },
+  "officeTargetLanguageEnglish": { "message": "英语" },
+  "officeTargetLanguagePortuguese": { "message": "葡萄牙语" },
+  "officeTargetLanguageSpanish": { "message": "西班牙语" },
+  "officeTargetLanguageFrench": { "message": "法语" },
+  "officeTargetLanguageGerman": { "message": "德语" },
+  "officeTargetLanguageItalian": { "message": "意大利语" },
+  "officeTargetLanguageJapanese": { "message": "日语" },
+  "officeTargetLanguageKorean": { "message": "韩语" },
+  "officeTargetLanguageRussian": { "message": "俄语" },
+  "officeTargetLanguageChinese": { "message": "中文" },
+  "officePopupLabel": { "message": "办公助手" },
+  "officePopupHint": { "message": "文档、表格和幻灯片选区助手" }
+}
