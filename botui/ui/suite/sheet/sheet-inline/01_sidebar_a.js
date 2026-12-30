@@ -1223,24 +1223,47 @@ function sheetNotify(message, isError) {
 }
 function gbSheetLoadErrorMessage(info) {
     info = info || {};
+    var status = Number(info.status) || 0;
+    var code = String(info.code || '');
+    var message = info.message ? String(info.message) : '';
+    if (!status) {
+        var httpMatch = /\bHTTP\s*(\d{3})\b/i.exec(message);
+        if (httpMatch) status = parseInt(httpMatch[1], 10);
+    }
+    if (!status) {
+        var statusMatch = /(?:^|\b)(401|403|404)(?:\b|$)/.exec(message);
+        if (statusMatch) status = parseInt(statusMatch[1], 10);
+    }
+    if (!code) {
+        if (/\bsheet[_\s-]?not[_\s-]?found\b|\bworkbook[_\s-]?not[_\s-]?found\b/i.test(message)) {
+            code = 'sheet_not_found';
+            if (!status) status = 404;
+        } else if (/\bsheet[_\s-]?permission[_\s-]?denied\b|\bpermission denied\b|\bforbidden\b/i.test(message)) {
+            code = 'sheet_permission_denied';
+            if (!status) status = 403;
+        } else if (/\bsheet[_\s-]?unauthenticated\b|\bunauthenticated\b|\bunauthorized\b/i.test(message)) {
+            code = 'sheet_unauthenticated';
+            if (!status) status = 401;
+        }
+    }
     var key = 'sheet-load-failed';
     var fallback = 'The spreadsheet could not be loaded.';
-    if (info.code === 'sheet_unauthenticated' || info.status === 401) {
+    if (code === 'sheet_unauthenticated' || status === 401) {
         key = 'sheet-permission-signin';
         fallback = 'Sign in to open this workbook.';
-    } else if (info.status === 403 || info.code === 'sheet_permission_denied') {
+    } else if (status === 403 || code === 'sheet_permission_denied') {
         key = 'sheet-permission-denied';
         fallback = 'You do not have permission to open this workbook.';
-    } else if (info.status === 404 || info.code === 'sheet_not_found') {
+    } else if (status === 404 || code === 'sheet_not_found') {
         key = 'sheet-not-found';
         fallback = 'This workbook was not found.';
     }
-    if (info.status || info.code) {
+    if (status || code) {
         var mapped = typeof _t === 'function' ? _t(key, fallback) : fallback;
         if (mapped && mapped !== key) return mapped;
         return fallback;
     }
-    if (info.message) return info.message;
+    if (message) return message;
     var localized = typeof _t === 'function' ? _t(key, fallback) : fallback;
     return localized && localized !== key ? localized : fallback;
 }
@@ -1255,43 +1278,70 @@ function gbSheetShowLoadError(host, info) {
         (info.preserveHost ? 'position:sticky;top:0;z-index:10;background:var(--sheet-bg, var(--id-paper));' : '');
     var title = document.createElement('div');
     title.style.cssText = 'font-weight:600;margin-bottom:8px;';
-    title.textContent = gbSheetLoadErrorMessage(info);
     var hint = document.createElement('div');
     hint.style.cssText = 'font-size: var(--id-text-xs);color:var(--sheet-muted, #94a3b8);margin-bottom:16px;';
-    // #3731 — when the previous workbook is still bound and unchanged, say so;
-    // otherwise the historical "nothing was opened" message is accurate.
-    hint.textContent = info.preserveHost
-        ? (typeof window.gbT === "function" ? window.gbT("sheet-open-failed-kept", "The previous workbook is still open and was not changed. Retry to open the requested file.") : "The previous workbook is still open and was not changed. Retry to open the requested file.")
-        : (typeof window.gbT === "function" ? window.gbT("sheet-save-nothing-open", "Nothing was opened and nothing can be saved. The Drive file is unchanged.") : "Nothing was opened and nothing can be saved. The Drive file is unchanged.");
     box.appendChild(title);
     box.appendChild(hint);
-    if (typeof info.onRetry === "function") {
-        var retryLoad = document.createElement('button');
-        retryLoad.textContent = (typeof window.gbT === "function" ? window.gbT("action-retry", "Retry") : "Retry");
-        retryLoad.style.cssText = 'padding:6px 14px;border-radius: var(--id-radius-sm);border:1px solid var(--sheet-border, #334155);' +
+    var retryButton = null;
+    function addRetry(handler) {
+        var button = document.createElement('button');
+        button.style.cssText = 'padding:6px 14px;border-radius: var(--id-radius-sm);border:1px solid var(--sheet-border, #334155);' +
             'background:var(--sheet-bg-elevated, #1e293b);color:inherit;cursor:pointer;';
-        retryLoad.addEventListener('click', function () { info.onRetry(); });
-        box.appendChild(retryLoad);
-    } else if (info.id && typeof window.loadSheet === "function") {
-        var retryId = document.createElement('button');
-        retryId.textContent = (typeof window.gbT === "function" ? window.gbT("action-retry", "Retry") : "Retry");
-        retryId.style.cssText = 'padding:6px 14px;border-radius: var(--id-radius-sm);border:1px solid var(--sheet-border, #334155);' +
-            'background:var(--sheet-bg-elevated, #1e293b);color:inherit;cursor:pointer;';
-        retryId.addEventListener('click', function () {
+        button.addEventListener('click', handler);
+        box.appendChild(button);
+        retryButton = button;
+    }
+    if (typeof info.onRetry === 'function') {
+        addRetry(function () { info.onRetry(); });
+    } else if (info.id && typeof window.loadSheet === 'function') {
+        addRetry(function () {
             window.__SHEET_LOAD_ERROR = null;
             window.loadSheet(info.id);
         });
-        box.appendChild(retryId);
     } else if (info.bucket && info.path && window.WindowManager && window.WindowManager.openDeepLink) {
-        var retry = document.createElement('button');
-        retry.textContent = (typeof window.gbT === "function" ? window.gbT("action-retry", "Retry") : "Retry");
-        retry.style.cssText = 'padding:6px 14px;border-radius: var(--id-radius-sm);border:1px solid var(--sheet-border, #334155);' +
-            'background:var(--sheet-bg-elevated, #1e293b);color:inherit;cursor:pointer;';
-        retry.addEventListener('click', function () {
+        addRetry(function () {
             window.__SHEET_LOAD_ERROR = null;
             window.WindowManager.openDeepLink('sheet', { bucket: info.bucket, file: info.path });
         });
-        box.appendChild(retry);
     }
+    function translate(key, fallback) {
+        return typeof window.gbT === 'function' ? window.gbT(key, fallback) : fallback;
+    }
+    function paint() {
+        title.textContent = gbSheetLoadErrorMessage(info);
+        // #3731 — when the previous workbook is still bound and unchanged, say so;
+        // otherwise the historical "nothing was opened" message is accurate.
+        hint.textContent = info.preserveHost
+            ? translate("sheet-open-failed-kept", "The previous workbook is still open and was not changed. Retry to open the requested file.")
+            : translate("sheet-save-nothing-open", "Nothing was opened and nothing can be saved. The Drive file is unchanged.");
+        if (retryButton) retryButton.textContent = translate("action-retry", "Retry");
+    }
+    function relocalize() {
+        if (box.isConnected === false) {
+            if (document.removeEventListener) {
+                document.removeEventListener("localeChanged", relocalize);
+                document.removeEventListener("i18n:localeChanged", relocalize);
+                document.removeEventListener("gb-sheet-locale", relocalize);
+            }
+            if (window.removeEventListener) {
+                window.removeEventListener("localeChanged", relocalize);
+                window.removeEventListener("i18n:localeChanged", relocalize);
+                window.removeEventListener("gb-sheet-locale", relocalize);
+            }
+            return;
+        }
+        paint();
+    }
+    if (document.addEventListener) {
+        document.addEventListener("localeChanged", relocalize);
+        document.addEventListener("i18n:localeChanged", relocalize);
+        document.addEventListener("gb-sheet-locale", relocalize);
+    }
+    if (window.addEventListener) {
+        window.addEventListener("localeChanged", relocalize);
+        window.addEventListener("i18n:localeChanged", relocalize);
+        window.addEventListener("gb-sheet-locale", relocalize);
+    }
+    paint();
     host.appendChild(box);
 }
