@@ -353,7 +353,11 @@ qa_decision = "decided"
 qa_fixture = "pending"
 qa_issue = 4163
 qa_fixture_issue = 4163
-routes = ["/api/notes", "/api/notes/preferences"]
+routes = [
+  "/api/notes", "/api/notes/:id", "/api/notes/groups", "/api/notes/groups/:id",
+  "/api/notes/preferences", "/api/notes/reminders", "/api/notes/import", "/api/notes/migrate",
+  "/api/notes/:id/reminder", "/api/notes/:id/pin", "/api/notes/:id/group",
+]
 
 [app.o365]
 qa_owner = "office"
