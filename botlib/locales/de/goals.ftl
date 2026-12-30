@@ -1082,3 +1082,4 @@ goals-base-cancelled = Inklusive Stornierungen
 goals-base-returns = Inklusive Retouren
 goals-base-tax = Inklusive Steuern
 goals-base-filter = Filialfilter
+goals-base-sync = ID des synchronisierten Schlüsselergebnisses (Betrag leer lassen)

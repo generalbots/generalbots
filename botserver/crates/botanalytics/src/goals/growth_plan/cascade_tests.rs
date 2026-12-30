@@ -39,9 +39,14 @@ fn sample(count: usize, prior: Option<&RevenueResolution>) -> Result<GrowthPlanD
         }
     }
     let request = GrowthPlanDraftRequest {
-        intent: "Increase revenue by 30% by department".to_string(),
+        intent: "Increase net invoiced revenue by 30% by department".to_string(),
         currency: Some("BRL".to_string()),
         period: Some("annual-2026".to_string()),
+        revenue: prior.is_none().then(|| RevenueInput {
+            metric: Some("net_invoiced_revenue".into()),
+            comparison_period: Some("annual-2025".into()),
+            ..Default::default()
+        }),
         baseline: prior.is_none().then(|| RevenueBaselineInput {
             amount: Some("10000000".to_string()),
             currency: Some("BRL".to_string()),
@@ -163,5 +168,85 @@ fn inconsistent_windows_and_duplicate_aggregates_require_review() {
     assert!(result.provisional && result.absolute_target.is_none());
     for reason in ["incomparable_windows", "duplicate_import_rows"] {
         assert!(result.unresolved.iter().any(|item| item.reason == reason));
+    }
+}
+
+#[test]
+fn revenue_requires_a_comparable_measure_and_confirmed_window() {
+    let now = Utc::now();
+    let base = RevenueBaselineInput {
+        amount: Some("10.000.000,00".into()),
+        currency: Some("BRL".into()),
+        metric: Some("net_invoiced_revenue".into()),
+        source_kind: Some("manual".into()),
+        verified: Some(true),
+        manual_provenance: Some("Synthetic report".into()),
+        source_revision: Some("r1".into()),
+        as_of: Some(now),
+        ..Default::default()
+    };
+    let run = |base: &RevenueBaselineInput, period: Option<&str>, metric: &str| {
+        super::money::resolve_revenue(
+            &RevenueInput::default(), Some(base), Some(metric), period, Some("BRL"),
+            Some("30,0%"), Some("annual-2026"), false, now,
+        )
+    };
+    let annual = Some("annual-2025");
+    let metric = "net_invoiced_revenue";
+    let r = run(&base, annual, metric);
+    assert!(!r.provisional);
+    assert_eq!(r.requested_relative_change.as_deref(), Some("30"));
+    assert_eq!(r.absolute_target.map(|v| v.minor_units), Some(1_300_000_000));
+    assert_eq!(r.incremental_delta.map(|v| v.minor_units), Some(300_000_000));
+    for invalid in [
+        run(&base, None, metric),
+        run(&base, Some("unknown"), metric),
+        run(&base, Some("q1-2025"), metric),
+        run(&base, annual, "collected_cash"),
+        run(&base, annual, "pipeline"),
+    ] {
+        assert!(invalid.provisional && invalid.absolute_target.is_none());
+        assert!(invalid.incremental_delta.is_none());
+        assert!(invalid.unresolved.iter().any(|item| item.material));
+    }
+    let incomplete = RevenueBaselineInput { period_complete: Some(false), ..base };
+    assert!(run(&incomplete, annual, metric).provisional);
+}
+
+#[test]
+fn duplicate_conflicts_and_invalid_ledgers_never_fall_back_to_the_aggregate()
+    -> Result<(), Box<dyn std::error::Error>>
+{
+    let mut input: RevenueInput = serde_json::from_value(serde_json::json!({
+        "baseline_amount": "999",
+        "events": [
+            {"id":"invoice","kind":"invoice","amount":"100"},
+            {"id":"invoice","kind":"invoice","amount":"100.00"},
+            {"id":"refund","kind":"refund","amount":"10"},
+            {"id":"adjust","kind":"adjustment","amount":"-5"}
+        ]
+    }))?;
+    let totals = super::money::reconcile_revenue_events(&input.events, "BRL")?;
+    assert_eq!(totals.total_minor, 8500);
+    assert_eq!(totals.duplicate_ids_ignored.len(), 1);
+    input.events[1].amount = "110".into();
+    assert!(super::money::reconcile_revenue_events(&input.events, "BRL").is_err());
+    let r = super::money::resolve_revenue(
+        &input, None, None, Some("annual-2025"), Some("BRL"), Some("30"),
+        Some("annual-2026"), false, Utc::now(),
+    );
+    assert!(r.provisional && r.baseline.is_none() && r.absolute_target.is_none());
+    Ok(())
+}
+
+#[test]
+fn generic_revenue_requests_need_a_measure() {
+    for intent in ["Increase revenue by 30%", "Aumentar o faturamento em 30,0%"] {
+        let request = GrowthPlanDraftRequest { intent: intent.into(), ..Default::default() };
+        let parsed = super::intent::interpret_request(&request, None);
+        assert_eq!(parsed.relative_change_percent.as_deref(), Some("30"));
+        for reason in ["comparison_period_ambiguous", "metric_ambiguous"] {
+            assert!(parsed.unresolved_inputs.iter().any(|item| item.reason == reason));
+        }
     }
 }

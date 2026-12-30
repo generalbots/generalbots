@@ -1082,3 +1082,4 @@ goals-base-cancelled = Include annullamenti
 goals-base-returns = Include resi
 goals-base-tax = Include imposte
 goals-base-filter = Filtro filiale
+goals-base-sync = ID del risultato chiave sincronizzato (lascia vuoto l’importo)

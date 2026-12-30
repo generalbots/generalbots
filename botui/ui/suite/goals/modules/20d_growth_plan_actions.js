@@ -72,12 +72,10 @@
 
   G.runRevenueQuery = async function (question, period, currency) {
     G.status(t("goals-plan-loading", "Loading the plan…"));
-    const params = new URLSearchParams();
-    params.set("question", question);
-    if (period) params.set("period", period);
-    if (currency) params.set("currency", currency);
     try {
-      const response = await fetch("/api/goals/growth-plan/revenue/query?" + params.toString(), {
+      const response = await fetch("/api/goals/growth-plan/revenue/query", {
+        method: "POST",
+        body: JSON.stringify({ question, period, currency }),
         headers: G.headers(),
         credentials: "same-origin",
       });

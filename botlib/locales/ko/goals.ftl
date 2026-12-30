@@ -1082,3 +1082,4 @@ goals-base-cancelled = 취소 포함
 goals-base-returns = 반품 포함
 goals-base-tax = 세금 포함
 goals-base-filter = 지점 필터
+goals-base-sync = 동기화된 핵심 결과 ID (금액은 비워 두세요)

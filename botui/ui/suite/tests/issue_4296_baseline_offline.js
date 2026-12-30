@@ -41,3 +41,30 @@ const missing = {};
 G.addManualBaseline(root, missing, "");
 assert.equal(missing.baseline, undefined);
 console.log("PASS #4296 manual baseline, comparable periods, localized display and restricted view");
+
+fields.sync = { value: "synthetic-kr" };
+fields.forecast = { value: "14000000" };
+fields.season = { value: "Holiday peak" };
+const connected = { period: "q1-2026", currency: "BRL" };
+assert.ok(G.addManualBaseline(root, connected, ""));
+assert.equal(connected.baseline, undefined);
+assert.equal(connected.revenue.source_kind, "key_result");
+assert.equal(connected.revenue.source_ref, fields.sync.value);
+assert.equal(connected.revenue.comparison_period, "q1-2025");
+assert.equal(connected.revenue.annual_forecast, fields.forecast.value);
+assert.equal(connected.revenue.seasonality_assumption, fields.season.value);
+assert.doesNotMatch(JSON.stringify(connected), /Synthetic <report>|10000000/);
+
+(async () => {
+  let request;
+  const { G } = loadGrowthPlanUi({ fetch: async (url, options) => {
+    request = { url, options };
+    return { ok: true, json: async () => ({}) };
+  } });
+  G.renderReadOnly = () => {};
+  await G.runRevenueQuery("Synthetic private amount", "annual-2026", "BRL");
+  assert.equal(request.url, "/api/goals/growth-plan/revenue/query");
+  assert.equal(request.options.method, "POST");
+  assert.equal(JSON.parse(request.options.body).question, "Synthetic private amount");
+  console.log("PASS #4296 synced aggregate, partial forecast and private question URL");
+})().catch(error => { console.error(error); process.exitCode = 1; });

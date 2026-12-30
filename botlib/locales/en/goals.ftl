@@ -1082,3 +1082,4 @@ goals-base-cancelled = Includes cancellations
 goals-base-returns = Includes returns
 goals-base-tax = Includes taxes
 goals-base-filter = Branch filter
+goals-base-sync = Synced key result ID (leave the amount blank)

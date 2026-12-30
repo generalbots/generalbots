@@ -344,14 +344,31 @@ pub async fn reconcile_growth_plan_draft(
 }
 
 pub async fn reconcile_growth_plan(
+    user: AuthenticatedUser,
     Json(request): Json<ReconcileRequest>,
 ) -> Result<Json<ReconcileReport>, GrowthPlanError> {
+    let role = super::handlers::server_actor_role(&user);
+    if super::handlers::finance_restricted_for_role(&role) {
+        return Err(GrowthPlanError::forbidden("financial_detail_restricted"));
+    }
     let report = build_reconcile_report(&request, None, Utc::now())?;
     Ok(Json(report))
 }
 
 pub async fn read_growth_plan_revenue(
+    user: AuthenticatedUser,
     Query(query): Query<RevenueQuery>,
 ) -> Result<Json<RevenueReadResponse>, GrowthPlanError> {
+    query_growth_plan_revenue(user, Json(query)).await
+}
+
+pub async fn query_growth_plan_revenue(
+    user: AuthenticatedUser,
+    Json(query): Json<RevenueQuery>,
+) -> Result<Json<RevenueReadResponse>, GrowthPlanError> {
+    let role = super::handlers::server_actor_role(&user);
+    if super::handlers::finance_restricted_for_role(&role) {
+        return Err(GrowthPlanError::forbidden("financial_detail_restricted"));
+    }
     Ok(Json(read_only_revenue_answer(&query, Utc::now())))
 }

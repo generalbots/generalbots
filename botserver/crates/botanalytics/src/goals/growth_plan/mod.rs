@@ -8,6 +8,7 @@
 use super::*;
 
 mod assign;
+mod baseline_source;
 mod cascade;
 #[cfg(test)]
 mod cascade_tests;
@@ -44,7 +45,8 @@ pub(crate) fn routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         )
         .route(
             "/api/goals/growth-plan/revenue/query",
-            axum::routing::get(handlers_preview::read_growth_plan_revenue),
+            axum::routing::get(handlers_preview::read_growth_plan_revenue)
+                .post(handlers_preview::query_growth_plan_revenue),
         )
         .route(
             "/api/goals/growth-plan/reconcile",

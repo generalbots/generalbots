@@ -1082,3 +1082,4 @@ goals-base-cancelled = Включая отмены
 goals-base-returns = Включая возвраты
 goals-base-tax = Включая налоги
 goals-base-filter = Фильтр филиала
+goals-base-sync = ID синхронизированного ключевого результата (оставьте сумму пустой)

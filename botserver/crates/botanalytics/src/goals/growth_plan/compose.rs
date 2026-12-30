@@ -18,48 +18,15 @@ pub fn parse_period_window(period: Option<&str>) -> (Option<NaiveDate>, Option<N
     let Some(raw) = period.map(str::trim).filter(|value| !value.is_empty()) else {
         return (None, None);
     };
-    let lowered = raw.to_ascii_lowercase();
-    let year = lowered
-        .split(|character: char| !character.is_ascii_digit())
-        .find(|part| part.len() == 4)
-        .and_then(|part| part.parse::<i32>().ok());
-    let Some(year) = year else {
-        return (None, None);
+    let key = if raw.len() == 4 && raw.bytes().all(|b| b.is_ascii_digit()) {
+        format!("annual-{raw}")
+    } else {
+        raw.to_string()
     };
-    if lowered.starts_with("annual") || lowered.starts_with('y') || lowered == format!("{year}") {
-        return (
-            NaiveDate::from_ymd_opt(year, 1, 1),
-            NaiveDate::from_ymd_opt(year, 12, 31),
-        );
+    match super::super::period_rule::preset_window(&key) {
+        Some((_, start, end)) => (Some(start), Some(end)),
+        None => (None, None),
     }
-    if lowered.starts_with("h1") {
-        return (
-            NaiveDate::from_ymd_opt(year, 1, 1),
-            NaiveDate::from_ymd_opt(year, 6, 30),
-        );
-    }
-    if lowered.starts_with("h2") {
-        return (
-            NaiveDate::from_ymd_opt(year, 7, 1),
-            NaiveDate::from_ymd_opt(year, 12, 31),
-        );
-    }
-    for quarter in 1..=4 {
-        if lowered.contains(&format!("q{quarter}")) {
-            let start_month = (quarter - 1) * 3 + 1;
-            let end_month = start_month + 2;
-            let end_day = match end_month {
-                3 | 12 => 31,
-                6 => 30,
-                _ => 30,
-            };
-            return (
-                NaiveDate::from_ymd_opt(year, start_month, 1),
-                NaiveDate::from_ymd_opt(year, end_month, end_day),
-            );
-        }
-    }
-    (None, None)
 }
 
 pub struct ComposeInput<'a> {
@@ -150,7 +117,9 @@ pub fn compose_draft(input: ComposeInput<'_>) -> Result<GrowthPlanDraft, GrowthP
                 .as_ref()
                 .and_then(|baseline| baseline.target_currency.clone())
         })
-        .unwrap_or_else(|| "BRL".to_string());
+        .or_else(|| revenue_input.baseline.as_ref().or(input.request.baseline.as_ref())
+            .and_then(|baseline| baseline.currency.clone()))
+        .unwrap_or_default();
     let (target_start, target_end) = parse_period_window(Some(&period));
     let revenue = resolve_revenue(
         &revenue_input,
@@ -165,7 +134,7 @@ pub fn compose_draft(input: ComposeInput<'_>) -> Result<GrowthPlanDraft, GrowthP
     );
     // A refinement that changes only the wording has no new financial input.
     // Retain the original baseline, provenance and target in that case.
-    let revenue = match input.prior_revenue {
+    let mut revenue = match input.prior_revenue {
         Some(prior) if input.request.revenue.is_none()
             && input.request.baseline.is_none()
             && prior.currency == currency
@@ -176,6 +145,13 @@ pub fn compose_draft(input: ComposeInput<'_>) -> Result<GrowthPlanDraft, GrowthP
             }) => prior.clone(),
         _ => revenue,
     };
+    if let Some(question) = intent.unresolved_inputs.iter().find(|item| item.field == "metric") {
+        revenue.provisional = true;
+        revenue.absolute_target = None;
+        revenue.incremental_delta = None;
+        revenue.calculation = "metric pending".into();
+        revenue.unresolved.push(question.clone());
+    }
     let delta_minor = revenue.incremental_delta.as_ref().map(|value| value.minor_units);
     let org_units = build_org_units(&UnitBuildInput {
         units: input.units,
@@ -285,7 +261,11 @@ pub fn compose_draft(input: ComposeInput<'_>) -> Result<GrowthPlanDraft, GrowthP
         restricted_finance: input.restricted_finance,
     });
     let mut unresolved = intent.unresolved_inputs.clone();
-    unresolved.extend(revenue.unresolved.iter().cloned());
+    for question in &revenue.unresolved {
+        if !unresolved.contains(question) {
+            unresolved.push(question.clone());
+        }
+    }
     for gap in &reconciliation.gaps {
         unresolved.push(UnresolvedInput {
             field: "contribution".to_string(),

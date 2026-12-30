@@ -32,7 +32,7 @@ pub fn server_actor_role(user: &AuthenticatedUser) -> String {
     "manager".to_string()
 }
 
-fn finance_restricted_for_role(role: &str) -> bool {
+pub(super) fn finance_restricted_for_role(role: &str) -> bool {
     matches!(
         role.trim().to_ascii_lowercase().as_str(),
         "read_only_observer" | "observer" | "viewer" | "restricted_viewer" | "restricted_manager"
@@ -109,6 +109,7 @@ fn sync_objective_targets(
 /// keeping the tree, owners, gaps and attribution rules visible.
 fn redact_financial_detail(draft: &mut GrowthPlanDraft) {
     draft.review.restricted_finance = true;
+    draft.review.can_edit_revenue = false;
     draft.review.can_edit = false;
     super::money::redact_revenue(&mut draft.revenue);
     draft.reconcile = None;
@@ -231,7 +232,9 @@ pub(super) fn prepare_draft_view(draft: &mut GrowthPlanDraft, role: &str, user_i
     draft.review.can_edit = may_edit_draft(draft, user_id, role);
     draft.review.can_edit_revenue = draft.review.can_edit && is_global_role(role)
         && !draft.revenue.finance_detail_restricted;
-    if finance_restricted_for_role(role) || draft.revenue.finance_detail_restricted {
+    if finance_restricted_for_role(role) || draft.revenue.finance_detail_restricted
+        || (!draft.review.can_edit && draft.created_by != user_id)
+    {
         redact_financial_detail(draft);
     }
 }
@@ -497,7 +500,7 @@ fn apply_detail_filter(draft: &mut GrowthPlanDraft, detail: &str) {
 pub async fn create_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
-    Json(request): Json<GrowthPlanDraftRequest>,
+    Json(mut request): Json<GrowthPlanDraftRequest>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
@@ -516,9 +519,24 @@ pub async fn create_growth_plan_draft(
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
         let now = Utc::now();
+        if request.baseline.as_ref().is_some_and(|base| {
+            base.branch_filter.is_some_and(|id| id != branch_id)
+                || base.source_kind.as_deref().is_some_and(|kind| kind.trim().eq_ignore_ascii_case("key_result"))
+        }) {
+            return Err(GrowthPlanError::validation("source_definition_mismatch", "baseline"));
+        }
+        if let Some(input) = request.revenue.as_mut() {
+            if input.source_kind.as_deref() == Some("key_result") && request.baseline.is_some() {
+                return Err(GrowthPlanError::validation("conflicting_baseline", "baseline"));
+            }
+            super::baseline_source::bind(&mut conn, org_id, branch_id, input, request.period.as_deref())?;
+        }
         if let Some(plan_id) = existing_plan_id {
-            let existing = store::load_draft(&mut conn, org_id, branch_id, plan_id)?
+            let mut existing = store::load_draft(&mut conn, org_id, branch_id, plan_id)?
                 .ok_or_else(|| GrowthPlanError::not_found(plan_id))?;
+            if !matches!(parsed.kind, RequestKind::Cancel) {
+                super::baseline_source::inspect(&mut conn, &mut existing)?;
+            }
             if request.expected_revision.is_some_and(|revision| revision != existing.revision) {
                 return Err(GrowthPlanError::conflict("stale_revision", plan_id));
             }
@@ -686,6 +704,7 @@ pub async fn create_growth_plan_draft(
         );
         let draft_id = stable_item_id(Uuid::nil(), &key);
         if let Some(mut existing) = store::load_draft(&mut conn, org_id, branch_id, draft_id)? {
+            super::baseline_source::inspect(&mut conn, &mut existing)?;
             if matches!(parsed.kind, RequestKind::DetailOnly) {
                 if let Some(detail) = parsed.detail_unit.clone().or(request.detail_unit.clone()) {
                     apply_detail_filter(&mut existing, &detail);
@@ -723,6 +742,9 @@ pub async fn create_growth_plan_draft(
             prepare_draft_view(&mut draft, &actor_role, user_id);
             return Ok(draft);
         }
+        if draft.revenue.baseline.is_some() && !is_global_role(&actor_role) {
+            return Err(GrowthPlanError::forbidden("company_revenue_out_of_scope"));
+        }
         store::save_draft(
             &mut conn,
             super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
@@ -749,8 +771,10 @@ pub async fn get_growth_plan_draft(
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
-        store::load_draft(&mut conn, org_id, branch_id, draft_id)?
-            .ok_or_else(|| GrowthPlanError::not_found(draft_id))
+        let mut draft = store::load_draft(&mut conn, org_id, branch_id, draft_id)?
+            .ok_or_else(|| GrowthPlanError::not_found(draft_id))?;
+        super::baseline_source::inspect(&mut conn, &mut draft)?;
+        Ok(draft)
     })
     .await
     .map_err(GrowthPlanError::database)??;
@@ -765,7 +789,7 @@ pub async fn update_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
     Path(draft_id): Path<Uuid>,
-    Json(edit): Json<PlanEditRequest>,
+    Json(mut edit): Json<PlanEditRequest>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
@@ -812,7 +836,13 @@ pub async fn update_growth_plan_draft(
         }
         let previous_revision = draft.revision;
         let old_revenue = draft.revenue.clone();
-        if let Some(revenue_input) = edit.revenue.as_ref() {
+        if let Some(revenue_input) = edit.revenue.as_mut() {
+            if revenue_input.currency.as_ref().is_some_and(|c| c != &draft.currency)
+                || revenue_input.period.as_ref().is_some_and(|p| p != &draft.period)
+            {
+                return Err(GrowthPlanError::validation("plan_scope_mismatch", "revenue"));
+            }
+            super::baseline_source::bind(&mut conn, org_id, branch_id, revenue_input, Some(&draft.period))?;
             let revenue = resolve_revenue(
                 revenue_input,
                 None,
@@ -827,8 +857,13 @@ pub async fn update_growth_plan_draft(
             draft.unresolved_inputs.retain(|item| {
                 !old_revenue.unresolved.iter().any(|old| old.field == item.field && old.reason == item.reason)
                     && !(item.reason == "comparison_period_ambiguous" && revenue.comparison_period.is_some())
+                    && !(item.reason == "metric_ambiguous" && revenue_input.metric.is_some())
             });
             draft.unresolved_inputs.extend(revenue.unresolved.iter().cloned());
+            draft.intent.unresolved_inputs.retain(|item| {
+                !(item.reason == "comparison_period_ambiguous" && revenue.comparison_period.is_some())
+                    && !(item.reason == "metric_ambiguous" && revenue_input.metric.is_some())
+            });
             draft.intent.comparison_period.clone_from(&revenue.comparison_period);
             draft.intent.metric.clone_from(&revenue.metric);
             for objective in &mut draft.objectives {
@@ -845,14 +880,19 @@ pub async fn update_growth_plan_draft(
                 }
             }
             draft.revenue = revenue;
-            draft.revenue.baseline_changed_from_approved =
-                old_revenue.baseline.as_ref().map(|value| value.amount.clone())
-                    != draft.revenue.baseline.as_ref().map(|value| value.amount.clone());
-            if draft.revenue.baseline_changed_from_approved {
-                draft.revenue.historical_change_note = Some(
-                    "baseline changed since the approved commitment; explicit review required before replacing it"
-                        .to_string(),
-                );
+            let changed = old_revenue.baseline.as_ref().map(|v| v.minor_units)
+                != draft.revenue.baseline.as_ref().map(|v| v.minor_units)
+                || old_revenue.source_revision != draft.revenue.source_revision
+                || old_revenue.metric != draft.revenue.metric;
+            if draft.approval.is_some() && (changed || old_revenue.baseline_changed_from_approved) {
+                draft.revenue.baseline_changed_from_approved = true;
+                draft.revenue.historical_change_note = if changed {
+                    Some(format!("Previous baseline: {} {}. Review the new commitment.",
+                        old_revenue.currency,
+                        old_revenue.baseline.as_ref().map_or("pending", |v| v.amount.as_str())))
+                } else {
+                    old_revenue.historical_change_note.clone()
+                };
             }
             draft.contribution_reconciliation = reconcile_contributions(
                 draft
@@ -975,8 +1015,10 @@ pub async fn review_growth_plan_draft(
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
-        store::load_draft(&mut conn, org_id, branch_id, draft_id)?
-            .ok_or_else(|| GrowthPlanError::not_found(draft_id))
+        let mut draft = store::load_draft(&mut conn, org_id, branch_id, draft_id)?
+            .ok_or_else(|| GrowthPlanError::not_found(draft_id))?;
+        super::baseline_source::inspect(&mut conn, &mut draft)?;
+        Ok(draft)
     })
     .await
     .map_err(GrowthPlanError::database)??;
@@ -1000,7 +1042,9 @@ pub async fn review_growth_plan_draft(
     });
     let mut review = review;
     review.can_edit = may_edit_draft(&draft, user.user_id, &role);
-    if finance_restricted_for_role(&role) || draft.revenue.finance_detail_restricted {
+    if finance_restricted_for_role(&role) || draft.revenue.finance_detail_restricted
+        || (!review.can_edit && draft.created_by != user.user_id)
+    {
         let mut carrier = draft.clone();
         carrier.review = review;
         redact_financial_detail(&mut carrier);
@@ -1057,6 +1101,7 @@ pub async fn approve_growth_plan_draft(
             }
             (Some(led[0]), Some(led[0]))
         };
+        super::baseline_source::require_current(&mut conn, &mut draft)?;
         let fresh_review = build_review(ReviewSources {
             draft_id,
             revision: draft.revision,

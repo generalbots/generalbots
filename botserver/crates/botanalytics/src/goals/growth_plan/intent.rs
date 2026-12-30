@@ -195,8 +195,8 @@ fn extract_metric(lowered: &str) -> Option<String> {
     {
         return Some("recognized_revenue".to_string());
     }
-    if lowered.contains("faturamento") || lowered.contains("invoiced") || lowered.contains("revenue")
-        || lowered.contains("faturamento") || lowered.contains("sales") || lowered.contains("vendas")
+    if lowered.contains("invoiced") || lowered.contains("faturamento líquido")
+        || lowered.contains("faturamento liquido")
     {
         return Some("net_invoiced_revenue".to_string());
     }
@@ -226,7 +226,8 @@ pub fn classify_prompt(text: &str) -> ParsedPrompt {
         || lowered.contains("what was our revenue")
         || lowered.contains("what is our revenue")
         || lowered.contains("quanto de faturamento")
-        || (lowered.ends_with('?') && percent.is_none() && metric.is_some());
+        || (lowered.ends_with('?') && percent.is_none() && (metric.is_some()
+            || lowered.contains("revenue") || lowered.contains("faturamento")));
     let growth_verb = lowered.contains("aument") || lowered.contains("cresc")
         || lowered.contains("increase") || lowered.contains("grow")
         || lowered.contains("raise") || lowered.contains("dobrar") || lowered.contains("double");
@@ -276,7 +277,9 @@ pub fn interpret_request(
     let request_metric = request
         .revenue
         .as_ref()
-        .and_then(|revenue| revenue.metric.clone())
+        .and_then(|revenue| revenue.metric.clone().or_else(|| {
+            revenue.baseline.as_ref().and_then(|base| base.metric.clone())
+        }))
         .filter(|value| !value.trim().is_empty())
         .or_else(|| {
             request

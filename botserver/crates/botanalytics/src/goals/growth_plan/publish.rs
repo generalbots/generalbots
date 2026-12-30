@@ -1098,6 +1098,7 @@ pub fn publish_plan(
     if !is_resume && request.consent != Some(true) {
         return Err(GrowthPlanError::forbidden("publish_consent_required"));
     }
+    super::baseline_source::require_current(conn, draft)?;
     if !is_resume {
         // Apply subset/rejection and recompute gaps BEFORE approval validation.
         // If this changes the approved plan graph, refuse and require a

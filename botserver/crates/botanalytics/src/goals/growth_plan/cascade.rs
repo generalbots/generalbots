@@ -222,9 +222,8 @@ pub fn propose_contributions(
                 0_i64, 100_i64, "contribution not yet assigned",
             ),
         };
-        let amount_minor = if kind == ContributionKind::IncrementalRevenue {
-            let value = split_minor(delta_minor.unwrap_or(0), numerator, denominator);
-            Some(format_minor(value, &currency))
+        let amount = if kind == ContributionKind::IncrementalRevenue {
+            delta_minor.map(|delta| format_minor(split_minor(delta, numerator, denominator), &currency))
         } else {
             None
         };
@@ -232,11 +231,6 @@ pub fn propose_contributions(
             scope.to_string()
         } else {
             supporting_label.to_string()
-        };
-        let amount = if kind == ContributionKind::IncrementalRevenue && delta_minor.is_none() {
-            None
-        } else {
-            amount_minor
         };
         let shared_initiative_key = if matches!(kind_name, Some("incremental") | Some("marketing")) {
             Some(shared_pipeline_key.clone())
@@ -668,6 +662,15 @@ pub fn reconcile_contributions(
 
     let has_gap = approved_minor > 0 && allocated_minor < approved_minor;
     let has_over = approved_minor > 0 && allocated_minor > approved_minor;
+    if target_raw.is_none() {
+        gaps.push(ContributionGap {
+            reason: "missing_approved_delta".into(),
+            amount: None,
+            unit_ids: Vec::new(),
+            item_keys: Vec::new(),
+            question: Some("Which verified baseline determines the incremental target?".into()),
+        });
+    }
     if has_gap {
         let uncovered = approved_minor - allocated_minor;
         gaps.push(ContributionGap {
@@ -699,13 +702,13 @@ pub fn reconcile_contributions(
     let over_minor = (allocated_minor - approved_minor).max(0);
 
     ContributionReconciliation {
-        target_delta: format_minor(approved_minor, &currency),
-        approved_delta: format_minor(approved_minor, &currency),
+        target_delta: parsed_target.map(|v| format_minor(v, &currency)).unwrap_or_default(),
+        approved_delta: parsed_target.map(|v| format_minor(v, &currency)).unwrap_or_default(),
         allocated_incremental: format_minor(allocated_minor, &currency),
         uncovered: format_minor(uncovered_minor, &currency),
         over_allocated: format_minor(over_minor, &currency),
         has_duplicate_coverage: !duplicate_coverage.is_empty(),
-        has_gap,
+        has_gap: has_gap || parsed_target.is_none(),
         has_over_allocation: has_over,
         duplicate_coverage,
         gaps,

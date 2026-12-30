@@ -236,7 +236,7 @@
     }
     html += '<div class="growth-plan-panel" data-growth-plan-panel="plan"' + hide("plan") + ">";
     const manualEdit = canEdit && draft.review.can_edit_revenue &&
-      ["manual", "unconnected"].includes(revenue.source_kind);
+      ["manual", "unconnected", "key_result"].includes(revenue.source_kind);
     if (manualEdit) html += '<div class="growth-plan-form">' + G.manualFields(revenue) + '</div>';
     if (G.cascadeHtml) {
       html += G.cascadeHtml(draft, visibleObjectives, visibleContributions);
@@ -278,10 +278,14 @@
     html += "</div>";
     root.innerHTML = html;
     if (manualEdit) {
-      root.querySelector("#base-amount").value = revenue.baseline?.amount || "";
+      const synced = revenue.source_kind === "key_result";
+      root.querySelector("#base-sync").value = synced ? revenue.source_ref || "" : "";
+      root.querySelector("#base-amount").value = synced ? "" : revenue.baseline?.amount || "";
+      root.querySelector("#base-forecast").value = revenue.annual_forecast || "";
+      root.querySelector("#base-season").value = revenue.seasonality_assumption || "";
       root.querySelector("#base-metric").value = revenue.metric || "";
-      root.querySelector("#base-report").value = revenue.baseline_provenance || "";
-      root.querySelector("#base-revision").value = revenue.source_revision || "";
+      root.querySelector("#base-report").value = synced ? "" : revenue.baseline_provenance || "";
+      root.querySelector("#base-revision").value = synced ? "" : revenue.source_revision || "";
     }
     if (!canEdit) {
       root.querySelectorAll("input, select, textarea, [data-growth-plan-propose-initiatives], " +

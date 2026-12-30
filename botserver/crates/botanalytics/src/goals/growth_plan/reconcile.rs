@@ -34,8 +34,9 @@ pub fn corrected_actual(
         totals.total_minor
     } else {
         actual_minor
-            .unwrap_or(0)
-            .saturating_add(totals.total_minor)
+            .ok_or_else(|| MoneyRuleError::InvalidAmount("missing actual".into()))?
+            .checked_add(totals.total_minor)
+            .ok_or_else(|| MoneyRuleError::InvalidAmount("actual overflow".into()))?
     };
     Ok((corrected, totals))
 }
@@ -95,6 +96,9 @@ pub fn build_reconcile_report(
             .ok_or_else(|| GrowthPlanError::validation("missing_baseline", "baseline"))?,
         }
     };
+    if base_minor <= 0 || baseline_minor.is_some_and(|value| value <= 0) {
+        return Err(GrowthPlanError::validation("absolute_target_required", "baseline"));
+    }
     let growth = growth_rate_percent(base_minor, actual_minor);
     // The elapsed prior-year window is only the comparator for measured growth.
     let annual_base = if partial {

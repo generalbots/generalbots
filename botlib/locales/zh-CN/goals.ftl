@@ -1082,3 +1082,4 @@ goals-base-cancelled = 含取消
 goals-base-returns = 含退货
 goals-base-tax = 含税
 goals-base-filter = 分支筛选
+goals-base-sync = 已同步的关键结果 ID（金额留空）

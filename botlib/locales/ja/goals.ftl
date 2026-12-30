@@ -1082,3 +1082,4 @@ goals-base-cancelled = 取消を含む
 goals-base-returns = 返品を含む
 goals-base-tax = 税込み
 goals-base-filter = 支店フィルター
+goals-base-sync = 同期済みの主要な成果の ID（金額は空欄）

@@ -146,6 +146,7 @@
       name + '">' + escapeHtml(label) + '</label>';
     return '<details class="growth-plan-manual"><summary>' +
       escapeHtml(t("goals-base-manual", "Manual baseline")) + '</summary>' +
+      field("sync", t("goals-base-sync", "Synced key result ID (leave the amount blank)"), "text") +
       (revenue ? field("amount", t("goals-plan-baseline", "Baseline"), "text") : "") +
       '<div class="form-row">' +
       '<div class="form-group"><label for="base-metric">' + escapeHtml(t("goals-plan-metric", "Metric")) +
@@ -156,6 +157,9 @@
       '</div><div class="form-row">' +
       field("revision", t("goals-plan-financial-revision", "Financial source revision"), "text") +
       field("asof", t("goals-plan-source-as-of", "Source verified at (ISO time)"), "datetime-local") +
+      '</div><div class="form-row">' +
+      field("forecast", t("goals-plan-forecast", "Forecast"), "text") +
+      field("season", t("goals-plan-forecast-assumptions", "Forecast assumptions"), "text") +
       '</div>' + check("prior", t("goals-base-prior", "Compare the same period last year")) +
       check("confirm", t("goals-base-confirm", "I confirm the amount and source")) + '</details>';
   };
@@ -168,6 +172,19 @@
     if (value("metric")) revenue.metric = value("metric");
     if (input("prior")?.checked && period) {
       revenue.comparison_period = (period[1] ? period[1] + "-" : "") + (Number(period[2] || period[3]) - 1);
+    }
+    if (value("forecast")) revenue.annual_forecast = value("forecast");
+    if (value("season")) revenue.seasonality_assumption = value("season");
+    if (value("sync")) {
+      if (amount || !revenue.comparison_period) {
+        const field = amount ? input("sync") : input("prior");
+        root.querySelector(".growth-plan-manual").open = true;
+        field.focus();
+        G.status(field.labels[0].textContent);
+        return false;
+      }
+      payload.revenue = { ...revenue, source_kind: "key_result", source_ref: value("sync") };
+      return true;
     }
     if (Object.keys(revenue).length) payload.revenue = revenue;
     const verified = !!input("confirm")?.checked;
@@ -186,8 +203,14 @@
         }
       }
     }
+    if (amount && !payload.currency) {
+      const field = root.querySelector("#growth-plan-currency");
+      if (field) field.focus();
+      G.status(t("goals-plan-currency", "Currency"));
+      return false;
+    }
     if (amount) payload.baseline = {
-      amount, currency: payload.currency || "BRL", source_kind: "manual", verified,
+      amount, currency: payload.currency, source_kind: "manual", verified,
       manual_provenance: value("report") || undefined,
       source_revision: value("revision") || undefined,
       as_of: Number.isFinite(asOf.getTime()) ? asOf.toISOString() : undefined,
@@ -201,7 +224,8 @@
     const patch = { period: draft.period, currency: draft.currency };
     const amount = root.querySelector("#base-amount").value.trim();
     if (!G.addManualBaseline(root, patch, amount)) return false;
-    payload.revenue = { ...patch.revenue, baseline: patch.baseline };
+    payload.revenue = patch.revenue;
+    if (patch.baseline) payload.revenue.baseline = patch.baseline;
     return true;
   };
 

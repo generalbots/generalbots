@@ -6,7 +6,7 @@
 use super::types::*;
 use bigdecimal::BigDecimal;
 use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::str::FromStr;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -388,7 +388,7 @@ pub fn growth_rate_percent(base_minor: i64, actual_minor: i64) -> BigDecimal {
     if base_minor <= 0 {
         return BigDecimal::from(0);
     }
-    let numerator = BigDecimal::from(actual_minor - base_minor) * BigDecimal::from(100);
+    let numerator = (BigDecimal::from(actual_minor) - BigDecimal::from(base_minor)) * BigDecimal::from(100);
     let raw = numerator / BigDecimal::from(base_minor);
     round_decimal_places(&raw, 2)
 }
@@ -426,7 +426,7 @@ pub fn source_freshness(
         ),
         Some(at) => {
             let age = now.signed_duration_since(at);
-            if age < Duration::zero() || age > Duration::hours(limit) {
+            if age < Duration::zero() || Duration::try_hours(limit).is_none_or(|bound| age > bound) {
                 (
                     false,
                     Some(format!("source_stale:last_verified_at={}", at.to_rfc3339())),
@@ -455,7 +455,8 @@ pub fn reconcile_revenue_events(
     currency: &str,
 ) -> Result<EventTotals, MoneyRuleError> {
     let expected = normalize_currency(currency);
-    let mut seen: BTreeSet<String> = BTreeSet::new();
+    let mut seen = BTreeMap::new();
+    let overflow = || MoneyRuleError::InvalidAmount("ledger overflow".to_string());
     let mut duplicates = Vec::new();
     let mut total_minor: i64 = 0;
     let mut refunds_minor: i64 = 0;
@@ -474,31 +475,34 @@ pub fn reconcile_revenue_events(
         if event_id.is_empty() {
             return Err(MoneyRuleError::InvalidAmount("missing event id".to_string()));
         }
-        if !seen.insert(event_id) {
+        let raw = parse_money_minor(&event.amount, &expected)?;
+        let amount = match event.kind {
+            RevenueEventKind::Adjustment => raw,
+            RevenueEventKind::Invoice if raw < 0 => {
+                return Err(MoneyRuleError::InvalidAmount("negative invoice".into()));
+            }
+            _ => raw.checked_abs().ok_or_else(overflow)?,
+        };
+        let entry = (&event.kind, amount, event.occurred_on, event.unit_id, &event.source);
+        if let Some(previous) = seen.insert(event_id, entry) {
+            if previous != entry {
+                return Err(MoneyRuleError::InvalidAmount("conflicting duplicate event".into()));
+            }
             duplicates.push(event.id.clone());
             continue;
         }
-        let amount = parse_money_minor(&event.amount, &expected)?.abs();
-        match event.kind {
-            RevenueEventKind::Invoice => {
-                total_minor = total_minor.saturating_add(amount);
-            }
-            RevenueEventKind::Refund => {
-                refunds_minor = refunds_minor.saturating_add(amount);
-                total_minor = total_minor.saturating_sub(amount);
-            }
-            RevenueEventKind::CreditNote => {
-                refunds_minor = refunds_minor.saturating_add(amount);
-                total_minor = total_minor.saturating_sub(amount);
+        let signed = match event.kind {
+            RevenueEventKind::Invoice | RevenueEventKind::Adjustment => amount,
+            RevenueEventKind::Refund | RevenueEventKind::CreditNote => {
+                refunds_minor = refunds_minor.checked_add(amount).ok_or_else(overflow)?;
+                -amount
             }
             RevenueEventKind::Reversal => {
-                reversals_minor = reversals_minor.saturating_add(amount);
-                total_minor = total_minor.saturating_sub(amount);
+                reversals_minor = reversals_minor.checked_add(amount).ok_or_else(overflow)?;
+                -amount
             }
-            RevenueEventKind::Adjustment => {
-                total_minor = total_minor.saturating_add(amount);
-            }
-        }
+        };
+        total_minor = total_minor.checked_add(signed).ok_or_else(overflow)?;
     }
     Ok(EventTotals {
         total_minor,
@@ -715,6 +719,9 @@ pub fn resolve_revenue(
         if baseline_raw.is_some() {
             warnings.push("baseline_computed_from_reconciled_events".to_string());
         }
+    } else if !input.events.is_empty() {
+        // Never fall back to a caller-supplied aggregate after a ledger error.
+        provisional = true;
     } else if let Some(raw) = baseline_raw {
         if currency_supported {
             let baseline_currency = baseline_currency.clone().unwrap_or_else(|| currency.clone());
@@ -856,7 +863,7 @@ pub fn resolve_revenue(
         });
     }
     if let Some(baseline) = baseline_input {
-        if baseline.incomplete_import.unwrap_or(false) {
+        if baseline.incomplete_import.unwrap_or(false) || baseline.period_complete == Some(false) {
             provisional = true;
             warnings.push("incomplete_import".to_string());
             unresolved.push(UnresolvedInput {
@@ -884,6 +891,7 @@ pub fn resolve_revenue(
     }
 
     if mixed_currency_blocked {
+        provisional = true;
         baseline_minor = None;
         baseline_provenance = None;
     }
@@ -991,20 +999,55 @@ pub fn resolve_revenue(
     let target_window_end = input.target_period_end.or(parsed_target_end);
     let mut baseline_window_start = explicit_baseline_start.or(parsed_comparison_start);
     let mut baseline_window_end = explicit_baseline_end.or(parsed_comparison_end);
-    if baseline_window_start.is_none() && baseline_window_end.is_none() {
+    if comparison_period_text.is_none() && baseline_window_start.is_none() && baseline_window_end.is_none() {
         if let (Some(start), Some(end)) = (target_window_start, target_window_end) {
             baseline_window_start = shift_year(start, -1);
             baseline_window_end = shift_year(end, -1);
-            if comparison_period_text.is_none() {
-                warnings.push("baseline_window_assumed_prior_year".to_string());
-            }
+            warnings.push("baseline_window_assumed_prior_year".to_string());
         }
     }
-    if baseline_minor.is_some() && (target_window_start.is_none() || target_window_end.is_none()
+    let missing_window = target_window_start.is_none() || target_window_end.is_none()
         || baseline_window_start.is_none() || baseline_window_end.is_none()
-        || (comparison_period_text.is_none() && explicit_baseline_start.is_none()))
-    {
-        provisional = true;
+        || (comparison_period_text.is_none() && explicit_baseline_start.is_none());
+    let conflicting_window = [
+        (baseline_input.and_then(|b| b.as_of_period_start), input.baseline_period_start),
+        (baseline_input.and_then(|b| b.as_of_period_end), input.baseline_period_end),
+        (explicit_baseline_start, parsed_comparison_start),
+        (explicit_baseline_end, parsed_comparison_end),
+        (input.target_period_start, parsed_target_start),
+        (input.target_period_end, parsed_target_end),
+    ].iter().any(|(explicit, parsed)| explicit.is_some() && parsed.is_some() && explicit != parsed);
+    let wrong_measure = !matches!(metric.as_str(),
+        "net_invoiced_revenue" | "recognized_revenue" | "collected_cash")
+        || baseline_input.is_some_and(|base| {
+        base.metric.as_deref().is_some_and(|name| canonical_metric(Some(name)) != metric)
+            || (metric == "net_invoiced_revenue"
+                && base.gross_or_net.as_deref().is_some_and(|kind| !kind.trim().eq_ignore_ascii_case("net")))
+    });
+    let outside_period = input.events.iter().any(|event| event.occurred_on.is_some_and(|date| {
+        baseline_window_start.is_some_and(|start| date < start)
+            || baseline_window_end.is_some_and(|end| date > end)
+    }));
+    for (blocked, field, reason, question) in [
+        (baseline_raw.is_some() && baseline_currency.is_none() && explicit_currency.is_none(),
+         "currency", "currency_missing", "Which currency does the baseline use?"),
+        (missing_window || conflicting_window, "comparison_period", "comparison_window_unconfirmed",
+         "Which comparable baseline and target dates should be used?"),
+        (wrong_measure, "metric", "baseline_metric_mismatch",
+         "Which measure should both the report and target use?"),
+        (outside_period, "events", "events_outside_comparison_period",
+         "Which invoices belong to the comparison period?"),
+    ] {
+        if blocked && baseline_minor.is_some() {
+            provisional = true;
+            target_value = None;
+            delta_value = None;
+            calculation = "baseline definition requires review".to_string();
+            unresolved.push(UnresolvedInput {
+                field: field.into(), reason: reason.into(), material: true,
+                question: question.into(), provisional_allowed: false,
+            });
+        }
     }
     let partial_period = input.partial_period.unwrap_or(false)
         || is_partial_year(target_window_start, target_window_end)
@@ -1035,11 +1078,16 @@ pub fn resolve_revenue(
         .or_else(|| baseline_input.and_then(|b| b.seasonality_assumption.clone()))
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty());
-    let annual_forecast = input
-        .annual_forecast
-        .clone()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty());
+    let annual_forecast = input.annual_forecast.as_deref()
+        .filter(|raw| !raw.trim().is_empty())
+        .and_then(|raw| match parse_money_minor(raw, &currency) {
+            Ok(value) => Some(format_minor(value, &currency)),
+            Err(_) => {
+                provisional = true;
+                warnings.push("invalid_annual_forecast".into());
+                None
+            }
+        });
     if partial_period {
         warnings.push("partial_period_compares_same_elapsed_window".to_string());
         if annual_forecast.is_none() {
@@ -1092,7 +1140,7 @@ pub fn resolve_revenue(
             } else {
                 "source_as_of_unknown".to_string()
             },
-            material: as_of.is_some(),
+            material: true,
             question: if as_of.is_some() {
                 "Refresh the revenue source or confirm the stale reading before publishing."
                     .to_string()
@@ -1117,6 +1165,13 @@ pub fn resolve_revenue(
         .and_then(|b| b.includes_taxes)
         .unwrap_or(false);
 
+    if source_kind == "unconnected" && baseline_raw.is_some() {
+        source_kind = "manual".into();
+    }
+    if !matches!(source_kind.as_str(), "manual" | "unconnected" | "key_result") {
+        provisional = true;
+        warnings.push("unverified_source".into());
+    }
     if restricted {
         calculation = "finance detail hidden for this caller".to_string();
     } else if mixed_currency_blocked {
