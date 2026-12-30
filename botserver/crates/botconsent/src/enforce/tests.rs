@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use crate::models::{ConsentScope, Decision};
 
-use super::resolve::resolve_in_memory;
+use super::resolve::{resolve_in_memory, take_approved_match_scoped_from};
 use super::service::{sweep_maps, ttl};
 use super::{PendingMap, PendingRequest, ResolvedOutcome};
 
@@ -39,6 +39,63 @@ use super::{PendingMap, PendingRequest, ResolvedOutcome};
             Some("r1".to_string())
         );
         assert!(take_from(&mut a, "r1").is_none());
+    }
+
+    #[test]
+    fn scoped_vibe_allow_once_only_consumes_matching_thread_project_and_intent() {
+        let user_id = Uuid::from_u128(4344);
+        let mut approved = HashMap::new();
+        for (id, thread, project, intent) in [
+            ("other-thread", "thread-b", "project-a", "Inspect project A"),
+            ("other-project", "thread-a", "project-b", "Inspect project B"),
+            ("other-intent", "thread-a", "project-a", "Edit project A"),
+            ("matching", "thread-a", "project-a", "Inspect project A"),
+        ] {
+            let mut request = req(id);
+            request.user_id = user_id;
+            request.app_id = "vibe".to_string();
+            request.action_class = "create".to_string();
+            request.thread_id = Some(thread.to_string());
+            request.detail = serde_json::json!({
+                "project_id": project,
+                "intent": intent,
+                "params": { "project_id": project, "intent": intent },
+                "resume": { "kind": "vibe_run" },
+            });
+            approved.insert(id.to_string(), (request, Instant::now()));
+        }
+
+        let matched = take_approved_match_scoped_from(
+            &mut approved, user_id, "vibe", "create", "thread-a", "project-a", "Inspect project A",
+        );
+        assert_eq!(matched.map(|request| request.request_id), Some("matching".to_string()));
+        assert_eq!(approved.len(), 3, "mismatched approvals remain available");
+        assert!(approved.contains_key("other-thread"));
+        assert!(approved.contains_key("other-project"));
+        assert!(approved.contains_key("other-intent"));
+    }
+
+    #[test]
+    fn scoped_vibe_allow_once_fails_closed_when_scope_is_incomplete() {
+        let user_id = Uuid::from_u128(4345);
+        let mut approved = HashMap::new();
+        let mut request = req("incomplete");
+        request.user_id = user_id;
+        request.app_id = "vibe".to_string();
+        request.action_class = "create".to_string();
+        request.thread_id = Some("thread-a".to_string());
+        request.detail = serde_json::json!({ "project_id": "project-a", "intent": "Inspect" });
+        approved.insert("incomplete".to_string(), (request, Instant::now()));
+
+        assert!(take_approved_match_scoped_from(
+            &mut approved, user_id, "vibe", "create", "", "project-a", "Inspect",
+        )
+        .is_none());
+        assert!(take_approved_match_scoped_from(
+            &mut approved, user_id, "vibe", "create", "thread-a", "", "Inspect",
+        )
+        .is_none());
+        assert!(approved.contains_key("incomplete"), "invalid scope does not consume approval");
     }
 
     #[test]

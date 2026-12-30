@@ -381,30 +381,14 @@
     var wrapped = function (sender) {
       var result = orig.apply(this, arguments);
       try {
-        var req = sender === "bot" ? lastConsentRequest : null;
-        if (!req && arguments.length > 1) {
-          req = decodeMarker(arguments[1]);
-        }
-        if (sender === "bot" && !req && typeof arguments[1] === "string") {
-          var cleaned = window.GBConsentStrip(arguments[1]);
-          if (cleaned !== arguments[1]) arguments[1] = cleaned;
-        }
-        if (sender === "bot" && req) {
+        var req = sender === "bot" && (lastConsentRequest || decodeMarker(arguments[1]));
+        if (req) {
           var pane = (window.ChatState && ChatState.appendTarget) || document.getElementById("messages");
-          var lastMsgEl = pane ? pane.lastElementChild : null;
-          if (lastMsgEl && lastMsgEl.classList && lastMsgEl.classList.contains("bot")) {
+          var lastMsgEl = pane && pane.lastElementChild;
+          if (lastMsgEl && lastMsgEl.classList.contains("bot")) {
             var body = lastMsgEl.querySelector(".message-content");
-            if (body) {
-              var lead = typeof arguments[1] === "string"
-                ? window.GBConsentStrip(arguments[1])
-                : "";
-              body.innerHTML = lead
-                ? '<div class="gb-message-text">' + escapeHtml(lead) + "</div>"
-                : "";
-              body.appendChild(buildCard(req));
-            } else {
-              window.GBRenderConsentCard(lastMsgEl, req);
-            }
+            if (body) renderCardBody(body, arguments[1], req);
+            else window.GBRenderConsentCard(lastMsgEl, req);
           }
           lastConsentRequest = null;
         }
@@ -415,29 +399,20 @@
     window.addMessage = wrapped;
   }
   function installHookWhenReady(attempt) {
-    var tries = attempt || 0;
-    if (typeof window.addMessage === "function") {
-      installHook();
-      return;
-    }
-    if (tries >= 60) {
-      return;
-    }
-    setTimeout(function () { installHookWhenReady(tries + 1); }, 250);
+    if (typeof window.addMessage === "function") return installHook();
+    if (attempt < 60) setTimeout(function () { installHookWhenReady(attempt + 1); }, 250);
   }
-  installHook();
   installHookWhenReady(0);
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { installHookWhenReady(0); });
-  }
   function renderMessageMarker(msgEl) {
     if (!msgEl || msgEl.dataset.gbConsentDone === "1") return;
     var body = msgEl.querySelector(".message-content") || msgEl;
     var text = body.textContent || "";
     if (text.indexOf(MARKER) === -1) return;
     msgEl.dataset.gbConsentDone = "1";
-    var req = decodeMarker(text);
-    var lead = window.GBConsentStrip(text);
+    renderCardBody(body, text, decodeMarker(text));
+  }
+  function renderCardBody(body, text, req) {
+    var lead = typeof text === "string" ? window.GBConsentStrip(text) : "";
     body.innerHTML = lead ? '<div class="gb-message-text">' + escapeHtml(lead) + "</div>" : "";
     if (req) body.appendChild(buildCard(req));
   }
@@ -460,6 +435,7 @@
   }
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () {
+      installHookWhenReady(0);
       observeConsentMarkers();
       setTimeout(revivePending, 600);
     });
