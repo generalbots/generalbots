@@ -120,7 +120,99 @@ function testDocsPhoneCompactShellToolbarOffset() {
     "compact command sheet rules remain intact");
 }
 
+function testDocsCompactToolbarOrderAndOverflowCoverage() {
+  // Markup order: undo/redo must be the first two controls in the center
+  // strip, and the primary formatting toggles must lead the format row, so
+  // the minimal 390px viewport starts with them before any overflow item.
+  const html = read("botui/ui/suite/docs/docs.html");
+  const centerStart = html.indexOf('<div class="toolbar-center">');
+  const centerEnd = html.indexOf('<div class="toolbar-right">', centerStart);
+  assert.ok(centerStart >= 0 && centerEnd > centerStart, "main row ships a center strip");
+  const center = html.slice(centerStart, centerEnd);
+  const undoAt = center.indexOf('id="docsUndoBtn"');
+  const redoAt = center.indexOf('id="docsRedoBtn"');
+  const styleAt = center.indexOf('id="docStyleSelect"');
+  assert.ok(undoAt >= 0 && redoAt > undoAt, "undo then redo lead the center strip");
+  assert.ok(styleAt > redoAt, "paragraph style follows undo/redo in the center strip");
+  const formatStart = html.indexOf('<div class="docs-toolbar-row docs-toolbar-row-format">');
+  const formatRow = html.slice(formatStart);
+  const boldAt = formatRow.indexOf('id="fmtBold"');
+  const toggleAt = formatRow.indexOf('id="docsFormatToggle"');
+  assert.ok(boldAt >= 0 && toggleAt > boldAt, "bold precedes the command-sheet toggle in the format row");
+  for (const id of ["fmtItalic", "fmtUnderline", "fmtStrike"]) {
+    const at = formatRow.indexOf('id="' + id + '"');
+    assert.ok(at > boldAt && at < toggleAt, `${id} stays next to bold before the command toggle`);
+  }
+
+  // Adapter contract: phones initialize only the row roots, so no nested
+  // sticky center chevron can cover #docsRedoBtn. Desktop/narrow-pane keeps
+  // the original center root.
+  function adapterOptions(compact) {
+    let captured = null;
+    const app = {
+      id: "docs-app",
+      clientWidth: 390,
+      parentElement: null,
+      getAttribute() { return null; },
+      setAttribute() {},
+      closest() { return null; },
+      getBoundingClientRect() { return { width: 390, height: 800 }; },
+    };
+    const document = {
+      readyState: "complete",
+      body: {},
+      getElementById(id) { return id === "docs-app" ? app : null; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      addEventListener() {},
+      createElement() { return { style: {}, setAttribute() {}, addEventListener() {}, appendChild() {} }; },
+    };
+    const sandbox = {
+      console, document,
+      matchMedia(query) {
+        assert.strictEqual(query, "(max-width: 760px)", "compact phone query is the 760px breakpoint");
+        return { matches: compact };
+      },
+      GBToolbarOverflow: {
+        init(options) { captured = options; return 1; },
+      },
+      addEventListener() {},
+      setTimeout() { return 0; },
+    };
+    sandbox.window = sandbox;
+    sandbox.globalThis = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(read("botui/ui/suite/docs/modules/18_toolbar_overflow.js"), sandbox,
+      { filename: "18_toolbar_overflow.js" });
+    assert.ok(captured, "overflow adapter initialized the toolbar");
+    return captured;
+  }
+  const phoneOptions = adapterOptions(true);
+  assert.strictEqual(phoneOptions.roots, ".docs-toolbar-row",
+    "phone toolbar overflows only the rows, never the nested center strip");
+  const wideOptions = adapterOptions(false);
+  assert.ok(wideOptions.roots.includes(".docs-toolbar .toolbar-center"),
+    "desktop and 716px narrow pane keep the center overflow root");
+
+  // CSS contract: on phone width the nested center chevron is hidden while
+  // the row-level chevron remains available; compact command sheet and shell
+  // header offset stay intact.
+  const css = read("botui/ui/suite/docs/docs-mobile.css");
+  const phoneMedia = css.indexOf("@media (max-width: 760px)");
+  const centerOverflowRule = css.indexOf(
+    "#docs-app .docs-toolbar .toolbar-center > .toolbar-overflow-btn { display: none; }");
+  assert.ok(phoneMedia >= 0 && centerOverflowRule > phoneMedia,
+    "nested center overflow chevron is hidden inside the phone breakpoint");
+  assert.ok(!/\.toolbar-center\s*\{[^}]*display:\s*none/.test(css),
+    "the center strip itself is never hidden");
+  assert.ok(css.includes("#docs-app .docs-toolbar-row::-webkit-scrollbar { display: none; }"),
+    "row-level scrolling and its chevron remain available on phones");
+  assert.ok(wideOptions.roots.includes(".docs-toolbar-row"),
+    "row overflow roots are shared by every viewport");
+}
+
 testDocsExportLocalization();
 testI18nCacheRevision();
 testDocsPhoneCompactShellToolbarOffset();
-console.log("issue 4282 docs residuals (localization, cache revision, 390px header offset): PASS");
+testDocsCompactToolbarOrderAndOverflowCoverage();
+console.log("issue 4282 docs residuals (localization, cache revision, 390px header offset, compact toolbar order/overflow): PASS");
