@@ -1,6 +1,6 @@
-GOAL: Process all GitHub issues offline first, let GitHub CI do the work, download releases here to test and fix code, and loop until no issues remain open. Work in parallel on offline code without waiting for responses. Before closing an issue, comment with evidence and browser-test it; follow the rules in this file. Keep `botbook/` updated when behavior changes.
+GOAL: Process all GitHub issues offline first, build and test on your own machine, fix the code, and loop until no issues remain open. Work in parallel on offline code without waiting for responses. Before closing an issue, comment with evidence and browser-test it; follow the rules in this file. Keep `botbook/` updated when behavior changes.
 
-**DEFAULT ACTION (when the user says nothing specific, greets you like “hi”, or just starts a fresh workspace):** do not talk, ask for confirmation, or wait for instructions — immediately act. List every open issue, fan out the offline fix lanes, let CI build/deploy, run live real-browser UAT for every open issue, fix every failure, and close each issue only when **all criteria pass with evidence and no gaps remain**. Repeat until zero open issues. Output is shipped verified fixes, not a plan.
+**DEFAULT ACTION (when the user says nothing specific, greets you like “hi”, or just starts a fresh workspace):** do not talk, ask for confirmation, or wait for instructions — immediately act. List every open issue, fan out the offline fix lanes, build and run the stack on your own machine, run live real-browser UAT for every open issue, fix every failure, and close each issue only when **all criteria pass with evidence and no gaps remain**. Repeat until zero open issues. Output is shipped verified fixes, not a plan.
 
 **Operating model:** run the [Parallel Issue Loop](#-parallel-issue-loop--mandatory-operating-model) below — never idle while compiling, fan out disjoint issue lanes as allowed by the batch contract, close an issue only with browser/test evidence, and loop until zero open issues.
 
@@ -16,10 +16,10 @@ GOAL: Process all GitHub issues offline first, let GitHub CI do the work, downlo
 
 | Rule | Directive |
 |------|-----------|
-| **Default action** | 🚀 If the user says nothing specific (or just greets you), act immediately without asking or narrating: open → fix → CI deploy → real-browser UAT every open issue → close only when every criterion passes with evidence and zero gaps. Never stop at a plan or partial result |
+| **Default action** | 🚀 If the user says nothing specific (or just greets you), act immediately without asking or narrating: open → fix → build and run locally → real-browser UAT every open issue → close only when every criterion passes with evidence and zero gaps. Never stop at a plan or partial result |
 | **Language** | 🌐 ALWAYS respond in English regardless of the user's language — answer directly and concisely |
 | **Design System** | 🎨 `DESIGN-SYSTEM.md` at the repo root is the **mandatory standard for every UI in General Bots** (suite, cloud, login, assistant, splash, desktop). Use the `--id-*` identity tokens, local fonts and the accent-only theming contract. The default theme equals the design system exactly; other themes may vary **only the accent color**. Never introduce ad-hoc colors, fonts, radii or shadows. |
-| **Temp files** | Stop saving `.png`/files on repo root — use `~/.cache/vibe/tmp/` (or `~/.cache/vibe/opencode/` for logs/screenshots; create dirs if missing). NEVER create new files on root — **exception:** `DESIGN-SYSTEM.md`, the mandatory UI standard, is committed at the root by explicit decision |
+| **Temp files** | Stop saving `.png`/files on repo root — use `~/.cache/vibe/tmp/` (create it if missing). NEVER create new files on root — **exception:** `DESIGN-SYSTEM.md`, the mandatory UI standard, is committed at the root by explicit decision |
 | **Backups** | NEVER create `.bak`/`.old`/backup dirs in the repo — use `~/.cache/vibe/tmp/` only; never commit them |
 | **Boteval cost** | ✅ Boteval runs on **CI only** (`ci.yml` → `evaluate` / `boteval-run`). ❌ NEVER run `boteval` / `boteval-run` locally or in dev — every task spends paid model calls. Results live in the CI run report only — do not re-run locally for verification, and do not store e2e run history in the repo. |
 | **Secrets** | ❌ NEVER include sensitive data (IPs, tokens, passwords, keys) in AGENTS.md or any documentation. Never hardcode credentials in source — use `generate_random_string()` or env vars. Secret files go in `~/.cache/vibe/tmp/` only |
@@ -36,7 +36,7 @@ GOAL: Process all GitHub issues offline first, let GitHub CI do the work, downlo
 | **i18n** | 🌍 NEVER hardcode a user-facing string in suite HTML/JS (no Portuguese, no English literals added by hand). HTML uses `data-i18n` (plus `data-i18n-placeholder`, `data-i18n-title`, `data-i18n-aria-label`) with a catalog key; JS uses `gbT("key", "English fallback")`. Every new or changed key MUST be added to **all** locale catalogs (`botlib/locales/{en,it,ru,pt-BR,es,fr,de,ja,ko,zh-CN}/*.ftl`, one `.ftl` per feature). ❌ NEVER invent `auto-*` keys (machine-generated, no catalog entry — see #2542) and never reuse a key whose meaning does not match. Writes to a status region also need `role="status" aria-live="polite"`. |
 
 ### Ports (quick reference)
-8080 = botserver API · 3000 = suite · 4000 = cloud · 5000 = login
+8080 = botgateway API (rootless 3080 · installed 5858) · 3000 = suite · 4000 = cloud · 5000 = login
 - Test suite: http://localhost:3000 | cloud: http://localhost:4000 | login: http://localhost:5000
 - Test login here: http://localhost:5000/login
 - **Login/Signup exclusivity:** `login.generalbots.org` (port 5000) is the **only** domain serving login/signup. Port 4000 (cloud) does NOT serve them — `/login` or `/signup` on 4000 redirects to 5000.
@@ -62,7 +62,7 @@ From a zeroed checkout, the operator must:
 5. Use the visible local browser through the Python CDP helper described in
    `UAT.md`, with one short action per script and isolated Alice/Bob fixtures.
 6. Save screenshots and other redacted evidence under
-   `~/.cache/vibe/opencode/uat<issue>_*` and record exact HTTP status, command
+   `~/.cache/vibe/tmp/uat<issue>_*` and record exact HTTP status, command
    and error text for every failed or unavailable step.
 7. Run the focused tests, `scripts/botcheck` checks and compilation required by
    the issue. A source inspection or a zero-test result is not a PASS.
@@ -77,8 +77,8 @@ these shared steps. This contract makes the normal UAT environment available
 from a fresh checkout, but it does not allow credentials, secrets or machine
 specific paths to be copied into the repository.
 
-Use the supported rootless lifecycle instead of launching `target/debug/botserver`
-directly: without `BOTSERVER_STACK_PATH` it falls back to an empty/default
+Use the supported rootless lifecycle instead of launching `target/debug/botgateway`
+or the worker binaries directly: without `BOTSERVER_STACK_PATH` it falls back to an empty/default
 directory configuration and login/signup fails with invalid directory credentials.
 
 ```bash
@@ -122,7 +122,7 @@ chromium --headless=new \
 ### Fresh-stack recovery (required when provisioning is retried)
 
 Use `./restart.sh --user` / `./scripts/local-uat.sh` as the supported startup
-path. Do not launch `botserver --noconsole` directly and do not create
+path. Do not launch `botgateway --noconsole` directly and do not create
 `.provisioned` by hand: that bypasses component provisioning and can leave Vault,
 PostgreSQL or the directory service in a misleading half-ready state.
 
@@ -141,7 +141,7 @@ require both `initialized: true` and `sealed: false` before UAT.
 
 The PostgreSQL cluster must be initialized with `gbuser` as the bootstrap
 role (the bundled installer uses `initdb -U gbuser`). Do not initialize a
-fallback cluster as an unrelated OS user: botserver must be able to create the
+fallback cluster as an unrelated OS user: botgateway and the role binaries must be able to create the
 per-bot databases, and a wrong owner produces `permission denied to create
 database` during startup.
 
@@ -155,7 +155,7 @@ while migrations are failing.
 - 🚨 **ALL bot tests MUST be done via Chromium, driven by Python over the CDP port.** ❌ **Playwright/Puppeteer/Selenium FORBIDDEN** (no dependency, import, script or CI install). Background and parallel UAT lanes MUST share one **headless single-process Chromium** process per user identity using the exact flags in [Browser CDP Testing](#browser-cdp-testing); use visible Chromium on the operator's display when asked to watch. One user per process/profile — never mix cookies or sessions between users. Measured on this host: **461 MB with 1 tab → 554 MB with 5 tabs**; extra tabs in the shared instance cost only ~20–30 MB each. ❌ Do not drive the product's chat/suite through raw application WebSocket scripts — only the browser reflects the real state of chat, suggestions, buttons, network errors; CDP itself is the browser transport.
 - 🚨 EVERY web-facing task (login, dashboard, settings, etc.) MUST be browser-tested before marking complete. **A shared Chromium process supports memory-scaled concurrent headless tabs/lanes with no fixed cap** (6-lane baseline on the 3.7 GB host; larger-RAM hosts run more; see [Browser CDP Testing](#browser-cdp-testing)), one tab per active issue; recycle a finished issue's tab immediately; NEVER close the Chromium process itself.
 - 🔧 **Use installed Chromium** (`command -v chromium`, or `.local/bin/chromium` in rootless installs). Keep the CDP endpoint on loopback (`127.0.0.1`) and never expose it. Launch one headless single-process Chromium per user with the documented flags, then let each lane open/reuse its own tab via CDP. `scripts/uat_browser_step.py` is the one-short-action helper; see [UAT.md](UAT.md) for the session/evidence flow and [Browser CDP Testing](#browser-cdp-testing) for the flags and tab-pool rules.
-- 🧪 **CI-controlled builds/deploys:** CI and the deploy pipeline are the build/deploy authority; do not launch local `cargo` builds for parallel lanes. Run headless UAT against the deployed commit and require `/api/product` to match before asserting behavior.
+- 🧪 **Build on your machine:** run `./DEV-DEPENDENCIES.sh --user`, `./restart.sh --user` and scoped `cargo build`/`cargo test` locally; run one runtime build at a time and confirm `/api/product` matches the commit under test before asserting behavior.
 - ⚠️ `--single-process` is an intentional memory optimization for Chromium UAT and is experimental: a crashed tab can take down all tabs in that instance. Keep the watched visible Chromium in a separate process from background headless lanes, and use the multi-process fallback flags if exact font/pixel fidelity is required.
 
 ### Secrets & IPs
@@ -183,36 +183,37 @@ while migrations are failing.
 
 ```
 1. Pick the next OPEN issue(s)                          → gh issue list --state open
-2. Let CI build/test/deploy; do not start local cargo builds while headless UAT lanes run
+2. Build and restart the stack on your machine; run one runtime build at a time and never overlap builds with headless UAT
 3. Fan out disjoint headless issue lanes as memory allows (6-lane baseline on the 3.7 GB host; scale higher on larger-RAM hosts), ONE ISSUE EACH → subagent(background=true), one shared Chromium tab per lane
 4. While they run: continue with non-overlapping work    → never poll, never sleep
 5. Agent result arrives → driver checks the evidence
 6. Evidence good → gh issue close --reason completed
    Evidence bad  → comment the FAIL table, leave OPEN
-7. Verify the CI-deployed commit via `/api/product`, then re-run the targeted headless UAT
+7. Verify the running local stack matches the tested commit via `/api/product`, then re-run the targeted headless UAT
 8. Repeat from 1 until `gh issue list --state open` is empty
 ```
 
 ### Fast UAT hand-off (mandatory)
 
-CI is the build/deploy authority for the parallel lanes. Push the focused correction
-to the configured branch and let CI + the deploy pipeline build, guard and deploy; do not block
-live lanes on a local Cargo build. Continue offline regression, fixture preparation
-and issue evidence in parallel, and run live UAT only after `/api/product` shows the
-deployed commit. `UAT.md` is the executable acceptance contract: use its synthetic
+Build on your own machine: run one runtime build at a time (logs under
+`~/.cache/vibe/tmp/`), restart the stack through the supported lifecycle
+(`./restart.sh --user` or `./restart.sh`), and verify `/api/product` matches the
+commit under test before asserting behavior. Continue offline regression, fixture
+preparation and issue evidence in parallel while the build runs; start live UAT
+only after the stack is healthy. `UAT.md` is the executable acceptance contract: use its synthetic
 fixture IDs, existing user fixtures, **headless single-process Chromium over CDP**,
 one short Python CDP action per step, and write the required criterion table plus
-evidence under `~/.cache/vibe/opencode/uat<issue>_<case>.*`. One shared Chromium
+evidence under `~/.cache/vibe/tmp/uat<issue>_<case>.*`. One shared Chromium
 process per user supports memory-scaled concurrent headless tabs/lanes with **no fixed cap** (6-lane baseline on the 3.7 GB host; scale higher on larger-RAM machines — see [Browser CDP Testing](#browser-cdp-testing)); never launch a
 new Chromium process per assertion or per issue — recycle tabs and reuse the running
-process. If the deployed stack is not ready, keep the issue open and record the exact
+process. If the local stack is not ready, keep the issue open and record the exact
 service health/status; do not claim browser PASS from an offline-only check.
 
 ### Agent distribution and process/RAM watchdog (mandatory)
 
 Always run a parallel wave when disjoint work exists — never idle the whole loop waiting for one compile, deploy or agent. Choose the wave size and split from **available RAM and production health**, not from a fixed issue list:
 
-- **Read the host budget before every fan-out/refill:** check `free -m` (`MemAvailable`) and count existing Chromium/Python helper processes. Keep the reserve `max(1024 MB, 20% of MemTotal)` for the OS, OpenCode/subagents and tooling. Compute how many agent slots fit above the reserve plus browser baseline (`~461 MB × active user processes + ~25 MB × extra tabs`) and per-agent tool memory; use the smaller of the RAM budget and the workflow cap.
+- **Read the host budget before every fan-out/refill:** check `free -m` (`MemAvailable`) and count existing Chromium/Python helper processes. Keep the reserve `max(1024 MB, 20% of MemTotal)` for the OS, subagents and tooling. Compute how many agent slots fit above the reserve plus browser baseline (`~461 MB × active user processes + ~25 MB × extra tabs`) and per-agent tool memory; use the smaller of the RAM budget and the workflow cap.
 - **Default wave mix (percent of active agents):** **~30% live browser UAT lanes**, **~50% offline fix/code lanes**, **~20% offline audit/evidence lanes** (read-only source/test/closure analysis). Example: a 10-agent wave is 3 live UAT + 5 offline fix + 2 offline audit. Keep live UAT to the smallest share that preserves closure throughput: cap concurrent live UAT lanes at **3** on the 3.7 GB/production-DB host, and reduce first when RAM approaches the reserve or production health/DB pool degrades. If live slots are constrained, shift their share to offline fix/audit lanes; never stop parallelizing disjoint offline work.
 - **One issue per agent, disjoint files:** never assign two agents to the same issue or overlapping files. One issue result or return frees one slot; immediately refill it from the next open issue/audit while work remains.
 - **Process/RAM watchdog while the wave runs (between driver steps, outside browser scripts):** periodically inspect `free -m`, `ps`/`pgrep -af` for the shared headless Chromium pool, one-shot Python/CDP helpers, screenshot/curl/node/ffmpeg workers, and any timed-out or orphaned lane processes. Recycle each finished issue's tab (`Target.closeTarget` for your own target) and reap exited/idle helper processes and temporary scripts so RAM stays above the reserve. Keep one short-lived Python step per action with a timeout; kill timed-out helpers; never leave polling loops or background watchers.
@@ -224,19 +225,19 @@ Always run a parallel wave when disjoint work exists — never idle the whole lo
 |------|------|
 | **Issue scope** | Work the next open issue in this repository. **Another colleague works in this same worktree** — never edit or commit files they own; stage explicit paths only |
 | **Agents per batch** | Offline code prep has a workflow cap of **60** parallel lanes; live headless UAT/closure scales to the **memory budget with no fixed cap** (6-lane baseline on this 3.7 GB host; larger-RAM hosts run more; one shared headless Chromium process per user, one tab per lane). Driver waves use the RAM-scaled **~30% live UAT / ~50% offline fix / ~20% offline audit** distribution and process/RAM watchdog above. One issue per agent, never two agents on the same issue. `vibe3` is an active parallel bucket; lanes may take issues from either label |
-| **Offline batch workflow** | Work the open `vibe2` office issues one by one, 50-60 per offline batch across `vibe2` and `vibe3`: each lane edits code and its offline regression only — no server, no browser, no cargo; the driver commits the batch with explicit paths, pushes to the configured branch per CI, and applies the `committed` label. Live headless UAT lanes verify only the deployed CI commit |
+| **Offline batch workflow** | Work the open `vibe2` office issues one by one, 50-60 per offline batch across `vibe2` and `vibe3`: each lane edits code and its offline regression only — no server, no browser, no cargo; the driver commits the batch with explicit paths, pushes to the agreed remote/branch, builds on the local machine and applies the `committed` label. Live headless UAT lanes verify the local build of that commit |
 | **Lane I/O** | Lanes read files with the file tools/API (read/grep); set active host work from the memory budget (no fixed 6 cap; baseline 6 headless UAT lanes on the 3.7 GB host, scale up on larger machines until `MemAvailable` approaches the reserve) |
 | **UAT browser slots** | Every headless UAT lane keeps **one tab** on the shared Chromium process for its user. Lane count is memory-scaled with no fixed cap (see [Browser CDP Testing](#browser-cdp-testing)); baseline 6 tabs/headless lanes on this 3.7 GB host, more on larger-RAM hosts. Recycle a finished issue's tab immediately; never launch a Chromium per lane/assertion; never navigate or close another lane's tab; never close the user's Chromium process |
-| **When a code lane finishes** | The driver commits the paths, pushes per CI, and applies the `committed` label to the issue with the commit sha in the closing comment |
+| **When a code lane finishes** | The driver commits the paths, pushes to the agreed remote/branch, builds and restarts the local stack, and applies the `committed` label to the issue with the commit sha in the closing comment |
 | **Closure gate** | Close an issue only with (a) a passing regression run quoted in the comment and (b) a real-browser UAT verdict from Chromium for every visual/interaction criterion, or an explicitly recorded gap the driver accepts. An offline-only run is not UAT; say so in the comment instead of implying it |
 | **Overlap** | Agents must own **disjoint files**. Two agents may never edit the same crate/UI app |
 | **Code agents** | Read the issue + comments, fix in the working tree, **no commit / no push** — the driver commits |
 | **UAT agents** | Browser-only on their assigned headless Chromium tab: run the flow, screenshot/state dump, report PASS/FAIL; no code changes, no commit/push |
-| **Compilation** | ❌ NEVER run `cargo` locally for the parallel lanes — CI (`ci.yml` / deploy pipeline) is the build/deploy authority. Local cargo is only for targeted offline checks when explicitly needed and never while headless UAT is running |
-| **Server** | ❌ Agents never restart, rebuild, hotfix or kill production services — only CI/deploy or the driver does |
+| **Compilation** | Builds run on your own machine: one full runtime build at a time in the background (logs under `~/.cache/vibe/tmp/`); never start a second build while one is running or while headless UAT is running. Scoped `cargo check`/`cargo test` are allowed |
+| **Server** | ❌ Agents never restart, rebuild, hotfix or kill production services — only the driver restarts/rebuilds the local stack through the supported lifecycle |
 | **Browser** | **Chromium headless single-process** per user identity using the flags in [Browser CDP Testing](#browser-cdp-testing), driven by Python over CDP. Memory-scaled **tabs/headless lanes with no fixed cap** (baseline 6 on this 3.7 GB host, more on larger-RAM hosts); recycle a finished issue's tab immediately. Keep visible watched Chromium in a separate process. ❌ No Playwright/Puppeteer/Selenium. Never navigate or close a tab another **active** agent owns; close the shared Chromium process only on explicit request |
 | **Shared worktree** | A colleague commits to the same shared worktree. ❌ Never `git add -A` or stage a whole directory; stage **explicit file paths** from the lane report only. Check `git log -3` and `git diff --cached --name-only` before each commit, `git pull --rebase --autostash` before each push, never force-push, and never touch files outside your issue (vibe, store, notepad, monitoring, clock, recycle) |
-| **Screenshots** | `~/.cache/vibe/opencode/uat<issue>_<case>.png` — never in the repo |
+| **Screenshots** | `~/.cache/vibe/tmp/uat<issue>_<case>.png` — never in the repo |
 | **Closure** | Only the driver closes an issue, and only when the comment body shows per-criterion evidence (screenshot paths, command output, file:line) |
 
 ### UAT agent prompt template
@@ -244,9 +245,9 @@ Always run a parallel wave when disjoint work exists — never idle the whole lo
 ```
 Read AGENTS.md. You own issue #<N> "<title>". Run its UAT in the live app:
 - Headless Chromium CDP endpoint assigned by the driver (Python, no Playwright); share the single-process Chromium instance for your user, open/reuse your OWN tab, and stay within the host memory-scaled lane budget set by the driver (baseline 6 on this 3.7 GB host; no fixed cap on larger machines). NEVER close the Chromium process or navigate/close another tab.
-- Test the CI-deployed production URL (or local stack URL assigned by the driver) using short one-action CDP scripts; check `/api/product` commit when CI-controlled.
+- Test the local stack URL assigned by the driver using short one-action CDP scripts; check `/api/product` matches the commit under test.
 - One message/action at a time: send, wait, read the reply, decide the next step.
-- Screenshots/state → ~/.cache/vibe/opencode/uat<N>_case<k>.png and raw JSON.
+- Screenshots/state → ~/.cache/vibe/tmp/uat<N>_case<k>.png and raw JSON.
 - Never restart/rebuild/hotfix services, never run cargo, never commit or push.
 - Finish with ONE issue comment/report: per-criterion table (criterion | observed | PASS/FAIL),
   screenshot/raw paths, broken behaviour. Close ONLY if every criterion passes with evidence.
@@ -288,14 +289,14 @@ Start from the repository root (the directory that contains `DEV-DEPENDENCIES.sh
 | Entry point | Working directory & prerequisites | Side effects | Next verification |
 |---|---|---|---|
 | `./DEV-DEPENDENCIES.sh --user` | Repository root; non-root Linux web setup; needs a host C compiler (`cc`/`gcc`) and `curl`/`sha256sum`; optional `--desktop-check` is Debian 13 only | Rootless, web-only build: creates `${GB_LOCAL_PREFIX:-.local}` with `cargo`, `rustup`, `bin`, verified runtime package cache, `libpq` links and `web-stack`; writes `.cargo/config.toml` project defaults and the local Cargo config with `gcc` + `mold`; does not install GTK/WebKitGTK unless `--desktop-check`; no root writes | `./restart.sh --user` |
-| `sudo ./DEV-DEPENDENCIES.sh` | Repository root; root on supported Linux family | System-wide developer setup: installs runtime packages via `DEPENDENCIES.sh`, compilers/linkers (`clang`, `lld`, `mold`), `-dev` headers, protobuf, Rust and cargo audit tools; creates `.cargo/config.toml` when absent; starts background `cargo install` for audit tools | `cargo build -p botserver --bin botserver` (or `./restart.sh`) |
+| `sudo ./DEV-DEPENDENCIES.sh` | Repository root; root on supported Linux family | System-wide developer setup: installs runtime packages via `DEPENDENCIES.sh`, compilers/linkers (`clang`, `lld`, `mold`), `-dev` headers, protobuf, Rust and cargo audit tools; creates `.cargo/config.toml` when absent; starts background `cargo install` for audit tools | `cargo build -p botgateway --bin botgateway` (or `./restart.sh`) |
 | `./PROD-DEPENDENCIES.sh --check` | Repository root; non-root Linux/macOS; runtime-only published binaries | Read-only prerequisite report; no installs or writes. Linux delegates to `DEPENDENCIES.sh --check`; macOS reports packaged desktop limits; Windows uses `PROD-DEPENDENCIES.ps1 -Check` | Exit status and printed missing-item list |
 | `./DEPENDENCIES.sh --check` / `sudo ./DEPENDENCIES.sh --install` | Repository root; Linux package matrix; `--install` requires root | Direct runtime implementation used by the entry points: `--check` is read-only; `--install` installs runtime packages and configures the `incus-admin` service group (`GB_SERVICE_USER`, default `$SUDO_USER`) | Re-run `--check`, then `./PROD-DEPENDENCIES.sh --check` |
-| `./restart.sh --user` | Repository root; after `DEV-DEPENDENCIES.sh --user`; non-root | Builds the role binaries into the local prefix, provisions `${BOTSERVER_STACK_PATH:-.local/web-stack}` only when `.provisioned` is absent, starts `botgateway` + `botrealtime` (or `botserver` + `botui` when `GB_SERVER_ROLE=all`) and writes logs under the prefix; does not erase data. Optional `--uat` runs the directory-login verification | Check the prefixed `botserver.log`/`botui.log` and the health endpoint printed by the start path (`PORT` defaults to `3080` in user mode) |
-| `./restart.sh` | Repository root; system-wide dev stack with `.env`, Vault, PostgreSQL and BotModels dependencies | Kills running `botserver`, `botui`, role binaries, `botmodels`/uvicorn and their child processes, rebuilds, sources `.env`, starts BotModels and the API/UI role set; no data reset | `curl http://localhost:8080/health`, `tail -f botserver.log botui.log` |
-| `./reset.sh` | Repository root; interactive destructive developer reset — **do not use for the rootless stack** | **Destructive:** deletes `botserver-stack/`, `botserver/botserver-stack/`, `work/`, `.env`, logs and `botserver`/`botui`/`botmodels` state; kills processes and ports 8080/3000; requires typing `PRUNE`; then rebuilds via `./restart.sh` | Post-reset health output; for rootless work remove only the stack directory under `${GB_LOCAL_PREFIX:-.local}/web-stack` when a clean stack is intended |
+| `./restart.sh --user` | Repository root; after `DEV-DEPENDENCIES.sh --user`; non-root | Builds the role binaries into the local prefix, provisions `${BOTSERVER_STACK_PATH:-.local/web-stack}` only when `.provisioned` is absent, starts `botgateway` + `botrealtime` and writes logs under the prefix; does not erase data. Optional `--uat` runs the directory-login verification | Check the prefixed `botserver.log`/`botui.log` and the health endpoint printed by the start path (`PORT` defaults to `3080` in user mode) |
+| `./restart.sh` | Repository root; system-wide dev stack with `.env`, Vault, PostgreSQL and BotModels dependencies | Kills running `botui`, role binaries, `botmodels`/uvicorn and their child processes, rebuilds, sources `.env`, starts BotModels and the API/UI role set; no data reset | `curl http://localhost:8080/health`, `tail -f botserver.log botui.log` |
+| `./reset.sh` | Repository root; interactive destructive developer reset — **do not use for the rootless stack** | **Destructive:** deletes `botserver-stack/`, `botserver/botserver-stack/`, `work/`, `.env`, logs and `botui`/`botmodels` state; kills processes and ports 8080/3000; requires typing `PRUNE`; then rebuilds via `./restart.sh` | Post-reset health output; for rootless work remove only the stack directory under `${GB_LOCAL_PREFIX:-.local}/web-stack` when a clean stack is intended |
 
-Windows entry points have a Windows host scope: `DEV-DEPENDENCIES.cmd` checks Git/Cargo/Rust and adds the `x86_64-pc-windows-gnu` target, MinGW and PostgreSQL `libpq` under `C:\pgsql\pgsql` (sets `PQ_LIB_DIR` and edits `.cargo\config.toml`); `DEPENDENCIES.ps1` installs/verifies Windows build prerequisites; `PROD-DEPENDENCIES.ps1 -Check` is the read-only runtime prerequisite report and `PROD-DEPENDENCIES.ps1 -Install` prints remediation without downloading or installing; `restart.ps1` is the Windows restart entry point (`GB_SERVER_ROLE=all` selects `botserver` + `botui`). The Linux service stack, Incus agent and rootless `DEV-DEPENDENCIES.sh --user` path are Linux-only.
+Windows entry points have a Windows host scope: `DEV-DEPENDENCIES.cmd` checks Git/Cargo/Rust and adds the `x86_64-pc-windows-gnu` target, MinGW and PostgreSQL `libpq` under `C:\pgsql\pgsql` (sets `PQ_LIB_DIR` and edits `.cargo\config.toml`); `DEPENDENCIES.ps1` installs/verifies Windows build prerequisites; `PROD-DEPENDENCIES.ps1 -Check` is the read-only runtime prerequisite report and `PROD-DEPENDENCIES.ps1 -Install` prints remediation without downloading or installing; `restart.ps1` is the Windows restart entry point. The Linux service stack, Incus agent and rootless `DEV-DEPENDENCIES.sh --user` path are Linux-only.
 
 Cargo configuration note: `.cargo/config.toml` is checked in with shared defaults (parallel jobs, line-level debug info, 256 codegen units). `DEV-DEPENDENCIES.sh` may rewrite it; in `--user` mode the machine-local linker/`PKG_CONFIG_PATH` settings live in `$CARGO_HOME/config.toml`, so keep personal linker paths out of the checked-in file.
 
@@ -319,19 +320,19 @@ Run `./PROD-DEPENDENCIES.sh --check` when you only need to run published binarie
 | `NETWORK.md` | Network contracts, hostnames, ports, proxies and service connectivity |
 | `SECURITY.md` | Security policy, reporting and deployment hardening guidance |
 | `UAT.md` | User-acceptance test procedures and evidence expectations; pair with the Local UAT stack and browser-testing sections above |
-| `workspace-test-matrix.toml` | Crate/package test matrix for targeted `cargo test` runs and CI parity; selects which packages a change must test |
-| `.github/workflows/` | GitHub Actions CI, deploy, release, security and BotBook publishing definitions that run the gates after pushing the working branch or `main` |
-| `.forgejo/workflows/` | Forgejo/ALM mirror workflows (ALM remote checks and sync); not a substitute for GitHub CI gates |
+| `workspace-test-matrix.toml` | Crate/package test matrix for targeted `cargo test` runs and local verification; selects which packages a change must test |
+| `.github/workflows/` | Optional GitHub Actions automation (quality gates, release packaging, security, BotBook publishing) — developers build and test on their own machines |
+| `.forgejo/workflows/` | Forgejo/ALM mirror workflows (ALM remote checks and sync); optional automation, not part of local builds |
 
 
 ### Ports & Services
 
 | Port | Service | Domain | Content | Auth | Routing |
 |------|---------|--------|---------|------|---------|
-| **3000** | Suite (botui) | `localhost:3000` | `botui/ui/suite/*.html` — HTMX apps, chat, desktop | ✅ GB_LOGIN_URL injected | Reverse proxy → botserver `/api/*`, `/ws` |
+| **3000** | Suite (botui) | `localhost:3000` | `botui/ui/suite/*.html` — HTMX apps, chat, desktop | ✅ GB_LOGIN_URL injected | Reverse proxy → botgateway `/api/*`, `/ws` |
 | **4000** | Cloud (botui) | `localhost:4000` | `botui/ui/cloud/*.html` — store, dashboard, plans, offers | ❌ No login/signup — redirects → 5000 | URL rewriting (`/store` → `store.html`), GB_LOGIN_URL injected |
 | **5000** | Login (botui) | `login.generalbots.org` | `botui/ui/login/*.html` — login, signup | ✅ Only domain with auth | Serves CSS/JS/images from cloud via proxy |
-| **8080** | API (botserver) | `localhost:8080` | API endpoints + fragments | ✅ Bearer token | `/api/*`, `/cloud/partials/*`, `/ws` |
+| **8080** | API (botgateway) | `localhost:8080` | API endpoints + fragments | ✅ Bearer token | `/api/*`, `/cloud/partials/*`, `/ws` |
 | **—** | Desktop (botapp) | Tauri 2 | Shell wrapper | N/A | N/A |
 
 ### Cloud UI — Who Serves What
@@ -341,18 +342,18 @@ Run `./PROD-DEPENDENCIES.sh --check` when you only need to run published binarie
 | **3000** (suite) | `botui/ui/suite/*` — chat, apps, desktop | ❌ `/cloud/*` (explicit 404) |
 | **4000** (cloud) | `botui/ui/cloud/*.html` — store, dashboard, plans, offers | ❌ `/login`, `/signup` (redirects 307 → 5000) |
 | **5000** (login) | `botui/ui/login/*.html` — login, signup | Auth only |
-| **8080** (botserver) | API (`/api/cloud/*`), fragments (`/cloud/partials/*`), WebSocket | ❌ Complete HTML pages |
+| **8080** (botgateway) | API (`/api/cloud/*`), fragments (`/cloud/partials/*`), WebSocket | ❌ Complete HTML pages |
 
-**Rule:** botserver NEVER serves complete HTMX pages — only API endpoints and HTML fragments. Complete cloud pages are statically served by botui from `botui/ui/cloud/`.
+**Rule:** botgateway NEVER serves complete HTMX pages — only API endpoints and HTML fragments. Complete cloud pages are statically served by botui from `botui/ui/cloud/`.
 
 **`GB_LOGIN_URL` Injection:** Both 3000 and 4000 inject `<script>window.GB_LOGIN_URL = "http://localhost:5000";</script>` into `<head>`, letting the frontend redirect to port 5000 without hardcoding. Controlled by `LOGIN_URL` env var (default `http://localhost:5000`).
 
 ### Key Paths
-- **Binaries:** build outputs under `target/debug/`; the server bundle manifest `scripts/server-binaries.txt` lists every delivered executable (`botserver`, `botui`, ten role binaries and `botserver-tools`). `restart.sh --user` starts `botgateway` + `botrealtime` by default.
+- **Binaries:** build outputs under `target/debug/`; the server bundle contains `botui`, the ten role binaries and `botserver-tools` (`scripts/server-binaries.txt`) — there is no `botserver` runtime binary. `restart.sh --user` starts `botgateway` + `botrealtime` by default.
 - **Env file:** `.env` at the repository root (git-ignored) contains only Vault connection values (`VAULT_ADDR`, `VAULT_TOKEN`/`VAULT_TOKEN_FILE`, `VAULT_CACERT`).
 - **Stack data:** `${BOTSERVER_STACK_PATH:-.local/web-stack}` for rootless; `/opt/gbo` in containers (`bin/`, `conf/`, `data/`, `logs/`; generated `conf/topology.json`).
 - **Suite UI:** `botui/ui/suite/` · **Cloud UI:** `botui/ui/cloud/` · **Login UI:** `botui/ui/login/`
-- **Cloud API:** botserver `/api/cloud/*` · **Cloud fragment:** botserver `/cloud/partials/sidebar.html`
+- **Cloud API:** botgateway `/api/cloud/*` · **Cloud fragment:** botgateway `/cloud/partials/sidebar.html`
 
 ### BotUI Development Mode
 - BotUI serves static HTML/JS/CSS directly from `botui/ui/` — **NO recompilation needed** for frontend changes; refresh the page.
@@ -373,7 +374,7 @@ The helper reuses `ANDROID_HOME`, `ANDROID_SDK_ROOT` or an existing `~/Android/S
 
 Prefer a host with accessible KVM. Software emulation can time out. The helper checks `sys.boot_completed` on the selected device, prints the log path and stops its own emulator on failure. Set `GB_ANDROID_PORT` (default 5554) and `GB_ANDROID_BOOT_TIMEOUT` (default 600 seconds) as needed. Use the printed ADB command to stop a successful run.
 
-Record the Rust checks, emulator boot and app launch separately. The helper does not install an APK. For an APK, follow `.github/workflows/mobile-artifacts.yml` with a reachable HTTPS `GB_MOBILE_SERVER_URL` serving both `/suite/desktop.html` and the API. Keep credentials out of build inputs.
+Record the Rust checks, emulator boot and app launch separately. The helper does not install an APK. For an APK, build the mobile bundle locally with a reachable HTTPS `GB_MOBILE_SERVER_URL` serving both `/suite/desktop.html` and the API. Keep credentials out of build inputs.
 
 For a quick check, open BotUI's `/mail`, `/calendar` and `/chat` in Chromium (headless or visible) at 390 × 844 and desktop width. Check that the drawer leaves titles readable, the inbox finishes loading or explains why it cannot, the calendar changes weeks, and typing and Send fit in the viewport. Report signed-out or unavailable services separately from layout results. A browser viewport check does not verify the Android WebView.
 
@@ -569,7 +570,7 @@ chromium --headless=new \
 Check first: `pgrep -af "chromium.*--headless=new"`
 
 - **One user per process/profile:** each identity gets its own `--user-data-dir` and cookie/session state; never mix two users in one Chromium process. Multiple tabs/agents for the same user share that user's process. A two-user UAT uses two isolated processes (one per user).
-- **Memory-scaled parallelism budget (no fixed 6-lane cap):** before fan-out, launch one Chromium process per active user identity, then read available RAM (`free -m` or `/proc/meminfo` `MemAvailable`). Reserve `max(1024 MB, 20% of MemTotal)` for the OS, OpenCode/subagents and tooling. Estimate browser use as `~461 MB × active user processes + ~25 MB × extra tabs` (measured: 461 MB 1 tab → 554 MB 5 tabs; ~20–30 MB per extra tab). Add tabs/lanes one at a time while disjoint issues remain and `MemAvailable` stays above the reserve. On the 3.7 GB host start with **6 concurrent headless lanes** as the verified baseline (not a cap); 8/16/32 GB hosts scale to their computed memory budget. If `MemAvailable` approaches the reserve, recycle finished tabs or shrink the wave; never exceed the memory budget. Pair this with the [Agent distribution and process/RAM watchdog](#agent-distribution-and-processram-watchdog-mandatory): monitor Chromium plus one-shot Python/CDP and helper processes, recycle finished tabs/helpers, and abort/refill live lanes according to RAM and production health.
+- **Memory-scaled parallelism budget (no fixed 6-lane cap):** before fan-out, launch one Chromium process per active user identity, then read available RAM (`free -m` or `/proc/meminfo` `MemAvailable`). Reserve `max(1024 MB, 20% of MemTotal)` for the OS, subagents and tooling. Estimate browser use as `~461 MB × active user processes + ~25 MB × extra tabs` (measured: 461 MB 1 tab → 554 MB 5 tabs; ~20–30 MB per extra tab). Add tabs/lanes one at a time while disjoint issues remain and `MemAvailable` stays above the reserve. On the 3.7 GB host start with **6 concurrent headless lanes** as the verified baseline (not a cap); 8/16/32 GB hosts scale to their computed memory budget. If `MemAvailable` approaches the reserve, recycle finished tabs or shrink the wave; never exceed the memory budget. Pair this with the [Agent distribution and process/RAM watchdog](#agent-distribution-and-processram-watchdog-mandatory): monitor Chromium plus one-shot Python/CDP and helper processes, recycle finished tabs/helpers, and abort/refill live lanes according to RAM and production health.
 - **Visible watched lane:** when the operator asks to watch, launch visible Chromium on the operator display with the same flags **without `--headless=new`**; keep it in a separate process from background headless lanes so a background tab crash cannot kill the watched session.
 - **Loopback CDP only:** keep `--remote-debugging-address=127.0.0.1` and never expose the endpoint. Chromium exposes `/json/version` and `/json/list`; use the browser `webSocketDebuggerUrl` from `/json/version` (or a page target's `webSocketDebuggerUrl` directly). Each lane opens/reuses its own tab via CDP (`Target.createTarget` → `Target.attachToTarget`).
 - 🔐 **Production login origin:** authenticate on `https://login.generalbots.org/` (the only login/signup origin), e.g. `fetch('/api/auth/login', {method:'POST', credentials:'same-origin', ...})` from that page. The session cookie is scoped to `.generalbots.org`; then navigate to the target workspace product subdomain (e.g. `https://{workspace}.generalbots.org/slides`) and verify `/api/auth/me`. Logging in directly on a product subdomain is not the supported flow.
@@ -582,7 +583,7 @@ Check first: `pgrep -af "chromium.*--headless=new"`
 2. Navigate: `http://localhost:3000/{bot}` (bot chat) or `http://localhost:4000/cloud` (SaaS cloud), or the assigned production direct URL.
 3. Interact: type messages, click suggestion buttons, execute tools.
 4. 🚨 **NEVER close the Chromium process itself** — it must stay running for the session. Individual tabs belonging to finished issues may be closed/recycled; keep the active batch's tabs as trace evidence until their issue is closed.
-5. Evidence at `~/.cache/vibe/opencode/uat<issue>_<case>.png` plus JSON/state dumps under the run directory (never repo root).
+5. Evidence at `~/.cache/vibe/tmp/uat<issue>_<case>.png` plus JSON/state dumps under the run directory (never repo root).
 
 ### Fragmented CDP Control (MANDATORY)
 ❌ NEVER generate long, all-in-one automation scripts that batch navigation + login + clicks + assertions in a single run. They hide progress, fail opaquely mid-way, and orphan state (e.g. a crashed step closed a tab and every later step died silently).
@@ -651,8 +652,8 @@ Bots live in Drive; for git-owned bots `.gbdialog/` and `.gbot/` sources live in
 
 - `./reset.sh` is the interactive system-wide reset; it asks for `PRUNE`, stops dev services and rebuilds via `./restart.sh`. Never use it for a rootless stack.
 - Rootless stack: `./DEV-DEPENDENCIES.sh --user` then `./restart.sh --user`; data lives in `${GB_LOCAL_PREFIX:-.local}/web-stack`. For a fresh stack, stop the stack and move only that stack directory to `~/.cache/vibe/tmp/` with a timestamp before re-provisioning.
-- If startup hangs, check `botserver.log` / `botui.log` under the prefix (or `~/.cache/vibe/opencode/build.log` for builds); Zitadel may need more than 60 seconds on first boot. Check `./scripts/local-uat.sh --status` for local browser sessions.
-- Verify services with `curl` against the rootless/role ports in use (`PORT` defaults to 3080 in user mode, 8080 in system-wide dev) and keep browser UAT evidence in `~/.cache/vibe/opencode/`.
+- If startup hangs, check `botserver.log` / `botui.log` under the prefix (or `~/.cache/vibe/tmp/build.log` for builds); Zitadel may need more than 60 seconds on first boot. Check `./scripts/local-uat.sh --status` for local browser sessions.
+- Verify services with `curl` against the rootless/role ports in use (`PORT` defaults to 3080 in user mode, 8080 in system-wide dev) and keep browser UAT evidence in `~/.cache/vibe/tmp/`.
 
 ---
 
@@ -693,7 +694,7 @@ the only browser token.
   contains no token.
 
 ### 1. Error Handling — NO PANICS IN PRODUCTION
-`botserver` serves thousands of simultaneous sessions 24/7; any `panic!` crashes the process and interrupts all users. Every error path must propagate via `Result` or be handled locally. `unwrap`, `expect`, `panic!`, `todo!`, `unimplemented!` are strictly forbidden outside tests.
+`botgateway` and the role binaries serve thousands of simultaneous sessions 24/7; any `panic!` crashes a process and interrupts all users. Every error path must propagate via `Result` or be handled locally. `unwrap`, `expect`, `panic!`, `todo!`, `unimplemented!` are strictly forbidden outside tests.
 
 ```rust
 // ❌ FORBIDDEN (aborts process)
@@ -805,8 +806,8 @@ DB → commit the migration and the `botschema` change together. See
 
 - NEVER search compiled artifacts under `/target` instead of source
 - ❌ NEVER build in release mode for local development / server work — use debug builds. The **only** exception is the desktop packaging pipeline (`.github/workflows/release.yml`, version tags), which builds `--release` for the installers.
-- ❌ NEVER run `cargo check` synchronously — run long checks in the background with output under `~/.cache/vibe/tmp/` (or `~/.cache/vibe/opencode/`)
-- ❌ NEVER compile directly for production / copy binaries manually or SSH into the bot container to deploy — push to the configured deploy branch and let GitHub Actions run the deploy pipeline to build, test and deploy the verified server bundle (`scripts/install-server-bundle.sh`). See [INFRA.md](INFRA.md) for the deployment/rollback contract.
+- ❌ NEVER run `cargo check` synchronously — run long checks in the background with output under `~/.cache/vibe/tmp/` (or `~/.cache/vibe/tmp/`)
+- ❌ NEVER compile directly for production / copy binaries manually or SSH into the bot container to deploy — build and test on your machine, push to the agreed remote/branch, and follow [INFRA.md](INFRA.md) for the deployment/rollback contract.
 - ❌ NEVER change git branches without explicit user approval
 - ❌ NEVER use `panic!()`, `todo!()`, `unimplemented!()`
 - ❌ NEVER use `Command::new()` directly — use `SafeCommand`
@@ -859,10 +860,10 @@ modules/
 ## Error Fixing Workflow
 
 - Work offline first: read the whole error list, group by file, fix all issues in a file before rebuilding.
-- Keep compilation non-blocking: long builds run in the background with logs under `~/.cache/vibe/opencode/`; run one full runtime build at a time and check `ps aux | grep -E "[c]argo|[r]ustc"` before starting.
+- Keep compilation non-blocking: long builds run in the background with logs under `~/.cache/vibe/tmp/`; run one full runtime build at a time and check `ps aux | grep -E "[c]argo|[r]ustc"` before starting.
 - Scoped `cargo check`/`cargo test` are allowed; `scripts/verify-rust-syntax.sh [base-ref]` is the quick syntax gate. Stop local services before a large compile to free RAM; restart via the supported script before browser tests.
 - Never use Python/Node batch-fix scripts for repo tooling; fix source directly in Rust/JS and keep changes consistent with existing patterns.
-- CI (`.github/workflows/ci.yml`, `release.yml`, deploy workflow) remains the authoritative type/build gate.
+- Build and type-check on your own machine: run scoped `cargo check`/`cargo test` locally and one full runtime build at a time; never wait on CI to compile.
 
 ---
 
@@ -870,12 +871,12 @@ modules/
 
 **When the user says "test bot":**
 1. Ask which bot/workspace to test; do not assume a bot name.
-2. Start/verify the stack through the supported lifecycle (`./restart.sh --user` + `./scripts/local-uat.sh --check|--cdp`, or the deployed environment). Never launch `target/debug/botserver` directly.
+2. Start/verify the stack through the supported lifecycle (`./restart.sh --user` + `./scripts/local-uat.sh --check|--cdp`, or the deployed environment). Never launch `target/debug/botgateway` or a worker binary directly.
 3. Find the bot in Drive (`oc ls local/`), respecting the org/workspace layout; if it is missing, ask the user where to get it — never copy a local `work/` tree.
 4. Verify loading in logs (`[drive_monitor]`) and read `/api/product` on deployed/preview builds before asserting behavior.
 5. Use Chromium (headless single-process shared pool for parallel lanes, or visible when watched) over CDP (Python, no Playwright), with tabs/headless lanes scaled to the memory budget (6-lane baseline here; no fixed cap) and one per active headless lane; never close the Chromium process; recycle finished tabs and reuse the running process.
 6. Send **one** message per browser step, read the reply, then decide the next message. Never batch-send or pre-define all fields.
-7. Capture screenshots and copy console/network errors under `~/.cache/vibe/opencode/` (never repo root); never print tokens/passwords.
+7. Capture screenshots and copy console/network errors under `~/.cache/vibe/tmp/` (never repo root); never print tokens/passwords.
 8. Report per-case evidence: message sent, observed reply/dialog, suggestions/tools, screenshot path, PASS/FAIL. Close an issue only with that evidence.
 
 Key commands:
@@ -900,6 +901,10 @@ Products live in `botproducts`, not CRM; they share the `org_id`/`bot_id`/`branc
 ---
 
 ## Adding New Features Workflow
+
+### Step 0: File the GitHub issue first
+
+Before writing code, ask the LLM to file the issue on GitHub first (`gh issue create`, or update the existing issue with `gh issue edit`): title, problem, proposed scope, acceptance criteria, owning crate/paths and out-of-scope notes. The issue is the persistent guide for the work — it survives context loss and new sessions, so reference it in commits and keep it updated with progress and evidence.
 
 ### Step 1: Plan
 Understand the problem, owning crate, data structures and security implications. Check existing patterns and callers before adding a keyword or endpoint.
@@ -943,14 +948,14 @@ cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-defa
 ```
 
 ### Step 7: Commit
-Stage explicit paths, commit with a focused English message, and push to the agreed remote/branch; CI builds/tests/deploys it. Never use `git add -A` in a shared worktree.
+Stage explicit paths, commit with a focused English message, build and test on your machine, and push to the agreed remote/branch. Never use `git add -A` in a shared worktree.
 
 ---
 
 ## Testing Strategy
 
 - **Unit tests:** per-crate `tests/` or inline `#[cfg(test)]`; run `cargo test -p <crate>`.
-- **Server unit tests:** `cargo test -p botserver --bin botserver --lib` for launcher/shared HTTP runtime; `cargo test -p botserver --lib route_contract` for route tests.
+- **Server unit tests:** `cargo test -p botserver --lib` for the shared HTTP runtime and `route_contract` route tests; `cargo test -p botgateway` for the gateway role.
 - **Integration tests:** `bottest/` — workflows across crates; run `cargo test -p bottest`.
 - **Tenant isolation regression suite:** `bottest/tests/integration/tenant_isolation.rs` — MUST stay green; run `cargo test -p bottest --features integration tenant_isolation` before touching any tenant/bucket/org-scoped handler.
 - **Offline regression runner:** see `scripts/botcheck/README.md`; `cargo run --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features runner --bin botcheck -- list --json`.
@@ -981,7 +986,7 @@ Stage explicit paths, commit with a focused English message, and push to the agr
 2. **Find the code:** search the owning crate and route registrations; check `mod.rs` structure and related tests.
 3. **Fix minimal changes:** correct the wrong variable/validation/race/config and search for identical patterns elsewhere.
 4. **Test locally:** run scoped `cargo check`/`cargo test`, then start/restart through the supported lifecycle (`./restart.sh --user` or system-wide `./restart.sh`) and verify the scenario in the browser with evidence.
-5. **Commit & deploy:** stage explicit paths, commit in area-sized changes, and push to the configured branch; GitHub CI builds/tests/deploys through the deploy workflow (see [INFRA.md](INFRA.md)). Never copy binaries or restart production by hand.
+5. **Commit & verify:** stage explicit paths, commit in area-sized changes, build and test locally on your machine (`./restart.sh --user`, scoped `cargo test`), and push to the agreed remote/branch. Never copy binaries or restart production by hand.
 6. **Document:** update `botbook/` for user-facing behavior, `INFRA.md` for operational changes, and code comments for invariants.
 
 ---
@@ -1011,7 +1016,7 @@ Use HTMX to minimize JavaScript; server returns HTML fragments, not JSON; use `h
 Release profile in `Cargo.toml`: `opt-level = "z"`, `lto = true`, `codegen-units = 1`, `strip = true`, `panic = "unwind"` (required by the Rust CDP client crate). Weekly: `cargo tree --duplicates`, `cargo machete` (remove unused deps), `cargo audit`. Use `default-features = false` and opt-in features.
 
 ### Linting & Code Quality
-Clippy lint baseline is enforced by `ci.yml` (`cargo clippy --workspace --exclude botapp --message-format=json` + `check-clippy-baseline` against `botserver/clippy-baseline.toml`). Fix warnings; never add `#[allow(clippy::...)]` or suppress diagnostics.
+Run `cargo clippy --workspace --exclude botapp --message-format=json` on your machine and keep it at the baseline in `botserver/clippy-baseline.toml`. Fix warnings; never add `#[allow(clippy::...)]` or suppress diagnostics.
 
 ### Technical Debt Watch
 Error-handling debt (`unwrap`/`expect` in production), performance debt (excessive `clone()`/`to_string()`), file size debt (>450 lines).
@@ -1023,11 +1028,11 @@ Error-handling debt (`unwrap`/`expect` in production), performance debt (excessi
 ```
 Continue in this workspace following AGENTS.md:
 1. Read the issue and the owning crate before editing; keep changes minimal.
-2. Run one full runtime build at a time in the background with logs under ~/.cache/vibe/opencode/;
+2. Run one full runtime build at a time in the background with logs under ~/.cache/vibe/tmp/;
    use scoped cargo check/test or scripts/verify-rust-syntax.sh for quick checks.
 3. Fix warnings and errors in source; never add #[allow()] or dead-code suppressions.
 4. Validate with focused tests and browser UAT evidence where UI-visible.
-5. Stage explicit paths, commit by area, and push to the agreed remote/branch (GitHub CI deploys it).
+5. Stage explicit paths, commit by area, build and verify on your machine, and push to the agreed remote/branch.
 ```
 
 **Remember:** offline first · batch by file · write once · verify last · never block on a build · delete dead code · never commit secrets · update `botbook/` when behavior changes.
@@ -1036,17 +1041,17 @@ Continue in this workspace following AGENTS.md:
 
 ## Deployment and Production Safety
 
-- **CI/CD authority:** GitHub Actions `.github/workflows/ci.yml` runs quality/security/test gates; `.github/workflows/server.yml` builds and smoke-tests the 13-binary server bundle (`scripts/server-binaries.txt`); the deploy workflow runs on the configured deploy branch and deploys the tested bundle to the configured server target through SSH + Incus + `scripts/install-server-bundle.sh` (with backup, rollback and health checks). `.github/workflows/release.yml` builds tagged desktop/server releases.
+- **Local builds:** developers build and test on their own machines (`./DEV-DEPENDENCIES.sh --user`, `./restart.sh --user`, scoped `cargo build`/`cargo test`) and run one full runtime build at a time. The server bundle contains the ten role binaries, `botui` and `botserver-tools` (`scripts/server-binaries.txt`) — there is no `botserver` runtime binary. `.github/workflows/release.yml` holds tagged desktop/server release packaging definitions.
 - **ALM/Forgejo:** `.forgejo/workflows/` runs the supply-chain/security mirrors on the `gbo` host executor; `.forgejo/workflows/README.md` is the source of truth. Do not rely on old `alm-ci` container or manual deploy instructions.
-- **Server roles:** `bot` runs `botgateway` (API/HTTP on port 5858 via the `botserver.service` drop-in) and `botrealtime` (suite/cloud/login on 5859 via `botui.service`), with the gateway supervising the eight workers (`botoffice`, `botagents`, `botinference`, `botvibe-control`, `botvibe-host`, `botmail`, `botscheduler`, `botintegrationworker`). `GB_SERVER_ROLE=all` selects the compatibility `botserver` + `botui` pair. See `botbook/src/11-hardware-scaling/multi-machine.md` and [INFRA.md](INFRA.md).
+- **Server roles:** `bot` runs `botgateway` (API/HTTP on port 5858 via the `botserver.service` drop-in) and `botrealtime` (suite/cloud/login on 5859 via `botui.service`), with the gateway supervising the eight workers (`botoffice`, `botagents`, `botinference`, `botvibe-control`, `botvibe-host`, `botmail`, `botscheduler`, `botintegrationworker`). See `botbook/src/11-hardware-scaling/multi-machine.md` and [INFRA.md](INFRA.md).
 - **Infrastructure:** Incus containers follow `{tenant}-{component}`; component ids, pins and ports live in `botserver/3rdparty.toml` and `botserver/crates/botcorepkg/src/installer_regs/`; `conf/topology.json` is the generated contract for Caddy, DNS and service ports. The default install set is `vault` (OpenBao), `tables` (PostgreSQL 18), `cache` (Valkey), `vector_db` (Qdrant), `drive` (OtterIO), `directory` (Zitadel 4.20 on 8300), `llm`, `dns`, `email` (Stalwart 0.15; 25/465/993/8025), `proxy`, `meet`; desktop editions install the reduced set (`tables`, `cache`, `drive`, `directory`, `llm`, `vector_db`).
-- **Safety rules:** never modify iptables or production services/configs without explicit user approval; never commit credentials, private operator hostnames/IPs or unseal keys; keep secret files and backups in `~/.cache/vibe/tmp/`; use Incus only (never `lxc`/`lxd`); `config.csv` is retired; operate through the documented lifecycle and CI. Full operational runbook: [INFRA.md](INFRA.md).
+- **Safety rules:** never modify iptables or production services/configs without explicit user approval; never commit credentials, private operator hostnames/IPs or unseal keys; keep secret files and backups in `~/.cache/vibe/tmp/`; use Incus only (never `lxc`/`lxd`); `config.csv` is retired; operate through the documented lifecycle. Full operational runbook: [INFRA.md](INFRA.md).
 
 ---
 
 ## Desktop-Local Edition
 
-A full desktop build of General Bots (Tauri 2 + local stack) distributed as native installers. It is not a stripped-down Chat+Drive fork; that reduced profile is the `gbgov`/`gblite` edition below.
+A full desktop build of General Bots (Tauri 2 + local stack) distributed as native installers. It is not a stripped-down Chat+Drive fork; that reduced profile is the `gblite` edition.
 
 ### Design Principles
 
@@ -1095,7 +1100,7 @@ The offline gate lives in `botserver/crates/botcore/src/package_manager/facade/i
 
 **Updater:** no `tauri-plugin-updater` is registered. Upgrades replace files (AppImage executable, deb/rpm package manager, tarball reinstall); user data stays in `~/.local/share/generalbots`. See `botapp/README.md` and `desktop/macos/README.md` for current details.
 
-### Build Pipeline (CI — `.github/workflows/release.yml`, version tags)
+### Build Pipeline (release packaging — `.github/workflows/release.yml`, version tags)
 
 The workflow builds the release assets; the Linux job runs on `ubuntu-22.04` and:
 
@@ -1132,32 +1137,3 @@ Verify `/api/product`:
 curl -s http://localhost:8080/api/product
 # product JSON: full desktop suite, suite_default_app=chat, no_security=false, edition=os
 ```
-
-### gbgov Edition (branch `gbgov`, Windows desktop)
-
-The government edition builds on desktop-local with the `gblite` feature (botserver and botapp) and `.product.gblite`: Chat + Drive only, agent-vm compiled, authentication required (`no_security=false`). Its shell is `botui/ui/suite/assistant/assistant.html` (ordered `"use strict"` IIFE modules in `assistant/modules/NN_*.js` on the shared `A` namespace, `--id-*` tokens, pt-BR + en strings, <450 lines per file). Build, live-check and rig instructions for Windows are in `.claude/gbgov-common.md` (private operator files such as `GBGOV/` are read-only/out of repo).
-
-**Identity: one user, two paths.** HTTP requests resolve the signed-in owner through the auth middleware (`botsecurity-auth/src/auth_api/middleware.rs`). The chat WebSocket resolves its own identity in `botserver/src/core/bot/ws/handler.rs`: (1) token from cookie `gb-access-token`, then query `access_token`/`token`, resolved by `anonymous_auth::resolve_token_user`; (2) `user_id` query value from `/api/auth`; (3) a new guest. Each handshake logs which path was used (`WS handshake: identity=...`). The shell must open the socket only after `/api/auth` answers (`A._authReady` in `assistant/modules/99_init.js` gates `A.connectWs`); a socket opened earlier carries empty ids. A guest turn creates guest-scoped lookups (subscription accounts, enabled models, agent workspace) — check the handshake log and `user_sessions`/`message_history` against `user_llm_accounts` before debugging "not connected" symptoms.
-
-**Subscription agents (`sub:<provider>[/<model>]`).**
-- Accounts live in `user_llm_accounts` (status `linked`, per-user `metadata.enabled_models`).
-- The CLI sign-in lives in the user's Incus container (`/home/claude/.claude/.credentials.json` for Claude Code; `~/.cache/vibe/tmp/gb-<agent>-login.status` is cleared on restart).
-- Disconnecting Claude Code deletes `/home/claude/.claude`; a turn re-checks the VM (`relink_from_vm`, 5 s budget) before refusing.
-- Incus calls have deadlines (`botagent/src/vm/incus_run.rs`); other containers in the WSL distro belong to other people — never exec into them.
-
-**Database on the desktop.** PostgreSQL on `127.0.0.1:5432`, user `gbuser`, trust auth, database `botserver`. Message text is encrypted (`content_encrypted`); use `role`, `llm_model`, `llm_engine`, `llm_provider` and `created_at` to reconstruct a turn. Refused turns log `Subscription turn refused: … code=…`; every turn logs stage lines (`turn stage: …`) and stalled turns log `turn stalled before the model call: stage=…`.
-
-**Engines.** Four engine types share one vocabulary (`assistant/modules/00_engine_names.js`): local, free, own-key and subscription. `FREE_MODEL` lives in `botsettings/src/model_config/mod.rs`; `pipeline/llm/free_model_fallback.rs` replaces it when the gateway retires it (guarded against loops) and the wizard's `FREE_MODEL_ID` must match it. Engine refusals travel as `error_code` + `error_params` (`pipeline/llm/refusal.rs`, shell `03g_engine_errors.js`): `agent_not_linked`, `agent_switch_off`, `agent_model_unavailable`, `agent_workspace_failed`, `account_model_off`, `free_model_unavailable`, `agent_limit_reached`, `agent_unsafe_version`. A selected `sub:` model implies the Agent switch (`chat_controls::subscription_implies_agent`). The local engine is started inside the turn when down (`pipeline/llm/local_recovery.rs`, step `local_engine_start`); engine starts are serialised (`runtime_ctl` `ENSURE_LOCK`) and turn time limits count time without progress (`pipeline/turn_progress.rs`). In the assistant shell, `turn_hooks/computer_action.rs` is skipped.
-
-**Permissions in the Virtual Machine (nothing runs without a decision, and everything is shown).**
-- One gate: `pipeline/vm_consent/` (`ask(identity, VmAction) -> VmDecision`, `report(...)`). VM exec functions require the ticket only the gate issues (`agent_vm_hook/ticketed.rs`). Grants live in `app_permissions` as `vm:<agent>:<thread>` with conversation scope; "Permitir tudo" is VM-only and never covers protected paths.
-- Consent cards live in the waiting answer (`08_consent.js`, `08b_consent_vm.js`, `08c_consent_vm_bar.js`, `08d_consent_vm_wait.js`; steps in `12d_block_vm.js`). Only the owner resolves a card (`botconsent/src/enforce/resolve.rs`); a card lives as long as its turn and a new message replaces the waiting turn (`runs/bus/admit.rs`). Texts for the model go through `native_tools::tell_model` / `ModelOnly`, never the visible answer.
-- CLI bridges run over a two-way session in the container (`botagent/src/duplex`, `vm::exec_in_vm_duplex`; tagged sessions reaped on close): Codex = `codex app-server` with `approvalPolicy:"untrusted"` (`botagent/src/codex/{bridge,turn_loop,app_server}.rs`, `src/llm/subscription/codex_bridge.rs`, pinned `@openai/codex@0.171.0` + bubblewrap, web search disabled); Claude Code = stream-json with `--permission-prompt-tool stdio`, restricted tools + settings so every tool asks (`botagent/src/claude/bridge/`, `src/llm/subscription/claude_bridge.rs`, pinned 2.1.330). Both self-check that the CLI asks; otherwise turns refuse with `agent_unsafe_version`. Antigravity has no bridge yet.
-- WSL stops the distro ~15 s after the last client, wiping tmpfs paths such as `/tmp` and `/run`; keep persistent state under `~/.cache/vibe/`.
-- Rig: `GB_RIG_FAKE_VM=1` (rig server only) fakes VM execution behind the ticket check.
-
-**Accounts and passwords (desktop).** The wizard's administrator record (`admin-credentials.json` in the stack) is checked first and the directory admin is synced to it; the desktop edition writes no plain-text `~/.gb-setup-credentials`. `POST /api/auth/password` changes it (Settings › Conta). "Esqueci minha senha" works only inside the desktop app: a 127.0.0.1-only listener with a secret file in `<stack>\conf\directory\local-recovery.json` and Tauri command `local_password_reset`. Never log any part of a token or query string.
-
-**First-run wizard (`botui/ui/wizard/`, embedded in `generalbots.exe`).** Follows the app identity and Settings › Modelo pattern; always provisions the free engine; logo is the shared lockup (`identity/brand-mark.svg` + "LITE" tag, `identity/lockup.css`; never name a file with "-log" because `botui/.gitignore` ignores `*-log*`). Preview only hidden and isolated: `GB_TEST_RIG=1`, empty `BOTSERVER_STACK_PATH`, its own `WEBVIEW2_USER_DATA_FOLDER`; never press install.
-
-**Releases are committed.** Every release that reaches the owner's install (full or hot swap of `botserver.exe`, `generalbots.exe`, `ui/` or `agent/incus.exe`) is built from committed code: commit changes by area first (exact `git add -- <paths>`, never `git add -A`; messages describe the change only, no co-author lines; reset `botapp/gen/schemas` if a build rewrote it), push to `origin` (branch `gbgov`), and only then stage and swap. Installed binaries must match a pushed commit; build metadata, rollback copies (`*.prev`, `undo.ps1`) and the operator board (private `GBGOV/MVP.md`, out of repo) must point to that commit. A fix found live is committed and pushed before swapping, even for one file.
