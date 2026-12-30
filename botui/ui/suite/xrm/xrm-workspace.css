@@ -274,3 +274,26 @@
 .xrm-container.gb-frame > .xrm-header { grid-column: 2; grid-row: 1; }
 .xrm-container.gb-frame > .xrm-tabs { grid-column: 1; grid-row: 1 / -1; }
 .xrm-container.gb-frame > .xrm-view { grid-column: 2; grid-row: 2; }
+
+/* Standalone views also need full-size targets without shell styles. */
+.xrm-container .xrm-search { padding-block: 0; }
+.xrm-container :is(.xrm-search input, .grid-search, .grid-filter, .gb-table-sort,
+    .xr-tools input, .xr-tools select, .xr-tools button, .xr-meta button,
+    .pipeline-view-btn, .pipeline-add, .gb-frame-toggle, .btn-danger, #opps-bulk-stage),
+#xrm-audit-close {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+}
+.xrm-container :is(.xrm-tab, .xrm-header button, .xrm-list-header button,
+    .pipeline-toolbar button, .bulk-bar button, [id$="-bulk-bar"] button,
+    #stage-add-btn, #xrm-order-new-btn, #xrm-quote-new-btn) {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+}
+.xrm-container .xrm-select-all {
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    cursor: pointer;
+}

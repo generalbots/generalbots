@@ -250,3 +250,17 @@
     }
     .products-modal .image-upload { padding: 16px; }
 }
+
+/* Keep the search field and price list actions reachable in a narrow pane. */
+.products-container .products-search { padding-block: 0; }
+.products-container .products-search input,
+.products-modal #pricelist-currency { min-block-size: 44px; }
+.products-container #pricelists-table-body .btn-sm,
+.products-modal label:has(input[type="checkbox"]) {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+}
+.products-container :is(.products-tab, .products-header-right button, .products-list-header select, .view-btn, [id^="products-new-"]) {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+}

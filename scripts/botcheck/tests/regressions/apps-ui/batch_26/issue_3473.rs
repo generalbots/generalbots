@@ -45,7 +45,7 @@ fn issue_3473_xrm_pipeline_move_preview_and_rollback() {
     );
 
     check(
-        regex_match(r"weighted_delta: weighted_after - weighted_before", &preview),
+        preview.contains("weighted_delta: weights.after - weights.before"),
         "the server computes the same weighted delta",
     );
     check(
@@ -53,14 +53,14 @@ fn issue_3473_xrm_pipeline_move_preview_and_rollback() {
         "the server refuses the same missing fields",
     );
     check(
-        regex_match(
-            r"required_fields_for\(&mut conn, branch_id, &to_stage, pipeline_id\)",
-            &preview,
-        ),
+        preview.contains("catalog.target_for(&to_stage, pipeline_id)?")
+            && preview.contains("required_fields: self.required_fields_for(stage, pipeline_id)")
+            && preview.contains("let required_fields = target.required_fields;"),
         "preview reads required fields from the shared source",
     );
     check(
-        regex_match(r"required_fields_for\(", &deals) && regex_match(r"Some\(pipeline_id\)", &deals),
+        deals.contains("catalog.target_for(&stage, pipeline_id)?")
+            && deals.contains("let required = target.required_fields;"),
         "the write path uses the same required-field source",
     );
     check(
@@ -69,7 +69,9 @@ fn issue_3473_xrm_pipeline_move_preview_and_rollback() {
         "the server rejects a move that lacks required fields",
     );
     check(
-        regex_match(r"stage_probability_for\(", &deals) && regex_match(r"pipeline_id", &deals),
+        preview.contains("probability: self.probability_for(stage, pipeline_id)")
+            && preview.contains("let probability_after = target.probability;")
+            && deals.contains("let probability = target.probability;"),
         "probability is resolved once from the same pipeline",
     );
 

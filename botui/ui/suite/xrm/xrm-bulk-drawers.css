@@ -67,12 +67,13 @@
     background: var(--surface, var(--id-surface-solid));
     border-left: 1px solid var(--border-color, var(--id-line));
     box-shadow: -8px 0 24px color-mix(in srgb, var(--id-overlay) 12%, transparent);
-    transition: right .25s ease;
+    transition: right .25s ease, visibility 0s .25s;
+    visibility: hidden;
     z-index: var(--z-modal-backdrop);
     display: flex;
     flex-direction: column;
 }
-.xrm-audit-drawer.open { right: 0; }
+.xrm-audit-drawer.open { right: 0; visibility: visible; transition-delay: 0s; }
 .xrm-audit-head {
     display: flex;
     align-items: center;
