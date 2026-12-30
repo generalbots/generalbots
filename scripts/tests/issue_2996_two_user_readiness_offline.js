@@ -164,13 +164,14 @@ for (const token of [
   '"uat-" + key.hex[:16]',
   'uuid.uuid5(key, "organization")',
   'uuid.uuid5(key, "branch")',
-  "INSERT INTO users (id, username, email, password_hash, is_active, is_admin, created_at, updated_at)",
+  "INSERT INTO users (id, username, email, password_hash, is_active)",
   "split_part(email, '@', 1)",
-  "FROM fixtures ON CONFLICT (id) DO NOTHING",
+  "ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, is_active = true",
   "'member',true",
   "api_calls_per_day",
   "10000",
-  "NOT EXISTS (SELECT FROM user_organizations",
+  "DELETE FROM user_organizations",
+  "EXISTS (SELECT FROM user_organizations m JOIN fixtures f ON m.user_id=f.id WHERE m.org_id <> '{org}')",
   "RAISE EXCEPTION 'Local fixture identity or organization mismatch'",
 ]) {
   assert(provisioner.includes(token), `uat_workspace.py contract: ${token}`);

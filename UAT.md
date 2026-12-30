@@ -55,22 +55,18 @@ origin; do not switch to `/api/auth/login` or hardcode another tenant.
 ### Local Alice and Bob sessions
 
 Use this on a private Linux development machine with the rootless stack
-running Chromium, Python 3 with `websockets>=15`, and the
+running Obscura, Python 3 with `websockets>=15`, and the
 Rust toolchain from `./DEV-DEPENDENCIES.sh --user`. The launcher uses the
 suite on localhost port 3000 and the local directory on port 8300. Set
 `BOTSERVER_STACK_PATH` for a non-default stack.
 
 | Explicit command | Result |
 | --- | --- |
-| `./scripts/local-uat.sh --check` | Start two isolated Chromium browser sessions, sign in, verify both desktop identities after reload and exit. A failure returns a nonzero status. |
+| `./scripts/local-uat.sh --check` | Start two isolated Obscura browser sessions, sign in, verify both desktop identities after reload and exit. A failure returns a nonzero status. |
 | `./scripts/local-uat.sh --cdp` | Run the same checks and keep both browsers open. The last two endpoint lines identify Alice and Bob. Stop the launcher with Ctrl+C after testing. |
 | `./scripts/local-uat.sh --status` | Show the active browser endpoints for this checkout without signing in. |
 | `./scripts/local-uat.sh --stop` | Close the local CDP sessions created by this launcher. The stack, accounts and saved files remain available. |
 | `./scripts/local-uat.sh --restart` | Stop those sessions and run `--cdp` again with fresh profiles and the same test accounts. |
-
-The launcher defaults to Chromium. Each step reconnects to the same page for
-that identity, so reload checks use the browser's own session cookies. Set
-`GB_UAT_BROWSER=obscura` for the alternative Obscura launcher.
 
 Save any browser-only drafts before stopping. The lifecycle commands use Linux
 process handles and require Python 3.9 or later. If the stack is stopped, start
@@ -116,11 +112,11 @@ evidence when the deployed commit is ready.
   backend/API changes wait for the normal deploy. Never bypass a red guard or
   hand-sync a stale UI tree while CI is red.
 
-### 2. Reuse Chromium processes and the Python CDP driver on this machine
+### 2. Reuse Obscura processes and the Python CDP driver on this machine
 
-- Keep **one dedicated Chromium process per simultaneous user** and reuse
+- Keep **one dedicated Obscura process per simultaneous user** and reuse
   each process with its Python CDP driver across scenarios. For an Alice/Bob
-  test, run exactly two isolated Chromium processes and one authenticated
+  test, run exactly two isolated Obscura processes and one authenticated
   page per process; never share a browser profile, cookie jar, or debugging
   endpoint between identities.
 - Use a **tab pool** (maximum 4 tabs, one per active issue). Recycle a finished
@@ -137,7 +133,7 @@ evidence when the deployed commit is ready.
 #### Browser persistence and tool recovery
 
 - Treat each existing browser session as a shared UAT resource. Keep the
-  currently running Chromium processes and the Alice/Bob sessions open
+  currently running Obscura processes and the Alice/Bob sessions open
   between actions and issue checks; do not stop, replace, or relaunch them
   just because a tool call or UI bridge failed.
 - Reuse the existing CDP endpoint and pages first. Check the endpoint and
@@ -145,12 +141,12 @@ evidence when the deployed commit is ready.
   allowed only when an active issue has no reusable page and the tab pool limit
   is still respected.
 - If the desktop/UI automation bridge is unavailable, record the exact bridge
-  error, preserve the running browser and Chromium processes, and continue
+  error, preserve the running browser and Obscura processes, and continue
   with the supported Python-over-CDP helper or other non-destructive checks.
   Do not claim browser PASS from an offline-only check, and do not close the
   UAT session merely to recover a tool.
 - Only `./scripts/local-uat.sh --stop` or an explicit operator request may
-  close the UAT browser sessions. Never close either Chromium process as
+  close the UAT browser sessions. Never close either Obscura process as
   part of routine cleanup or tool recovery.
 
 ### 3. Parallelism without collisions
@@ -172,7 +168,7 @@ evidence when the deployed commit is ready.
 ### 4. Progressive evidence and closure
 
 - Every browser run records: `/api/product` commit prefix, the reused
-  Chromium process, a compact `criterion | observed | PASS/FAIL` table, JSON evidence
+  Obscura process, a compact `criterion | observed | PASS/FAIL` table, JSON evidence
   under the run directory, screenshot paths, and real artifact validation
   (ZIP/OOXML package inspection and LibreOffice substitution when native
   Microsoft Office is unavailable).
@@ -197,13 +193,6 @@ vault secrets, operator-owned connections/config, VM provisioning, live
 monitors and live external data) never write sample rows. Settings → Sample
 (#4244) keeps the ten industry/locale workday packs and their Drive files; see
 `botbook/src/07-user-interface/apps/sample.md` for the contract.
-
-In a disposable, schema-only local test database, preview before the first
-app visit. Enable all overlays twice and compare the distinct registered
-table and row IDs, bot count and run ID. Disable one overlay and check that
-common rows remain. Disable the rest and check for an empty ledger. Repeat
-with one edited sample product and verify that cleanup reports and preserves
-that product. Never run the cleanup exercise against a customer workspace.
 
 ## Two-user offline readiness matrix (#2996)
 
@@ -233,8 +222,8 @@ would need shared route registration in `botserver/src/main_module/routes/`
 | App | Deterministic fixture / isolation contract | Offline tests | Localized strings | BotBook | Live two-user evidence still required |
 |---|---|---|---|---|---|
 | **Chat** | `PackLayer::ClientFixture` (`branch/layers.rs`): no seeded conversation rows; sample bot prompt is seeded at `sample.gborg/sample.gbai/sample.gbot/PROMPT.md` (`botsampledata/drive.rs`); history/ownership is enforced per identity (`chat_history/*`, `core/bot/ws/handler.rs`). | `botui/ui/suite/tests/issue_4344_chat_ws_legacy_account_offline.js`, `issue_4554_chat_workshop_browser_plugin_offline.js`, `issue_4620_mail_followup_handoff_offline.js`, `issue_4634_taskbar_mail_chat_search_offline.js`; `botserver/src/core/bot/ws/suggestions.rs` tests; `botui/ui/suite/chat/projector-inline-state.js` key coverage. | `ui-app-strings.ftl`, `ui-chat.ftl` (projector + conversation keys all ten locales), `errors.ftl` (chat/model/attachment/Drive errors all ten locales). | `botbook/src/07-user-interface/apps/chat.md` | Day 1: greeting + suggestions, normal turn, TOOL_EXEC type 6, multi-turn history; Alice and Bob see only their own sessions/history. |
-| **Drive** | Common-pack `office` module (`branch/common/office.rs`) owns `drive_files`, `drive_shares`, `drive_starred`: four files, one share and one star, all `row_id(branch, module, key)` UUIDv5, branch-bound, `ON CONFLICT (id) DO NOTHING`; OtterIO bytes stay in the user bucket. | `botui/ui/suite/drive/tests/issue_4663_archive_preview.test.js`, `issue_4663_compress_api.test.js`, `issue_4620_mail_followup_handoff_offline.js`; `botdrive` `drive_handlers/{read_scope_tests,share_guard,version_restore_tests,public_link_tests}.rs`; `botsampledata` branch tests. | `ui-app-strings.ftl`, `ui-drive.ftl`, `drive-intake.ftl`, `drive-archive.ftl`, `errors.ftl` (`chat-drive-*` all ten locales). | `botbook/src/07-user-interface/apps/drive.md` (maintained in its own lane), `sample.md` | Day 2: upload/download/preview, share Alice→Bob, private vs shared visibility, move/rename/delete; cross-user visibility rules. Known open issues #3031/#3033 stay open until live re-test. |
-| **Goals** | Common-pack `goals` module (`branch/common/workplace.rs:seed_goals`) seeds one objective and one key result with deterministic branch IDs and `gb-sample` tag; sample tenant also carries the clothing-retailer pack + check-ins/comments/task/project links (`db/goals_pack/fixture.rs`, #4744). | `botui/ui/suite/tests/issue_4294_goals_chat_goal_offline.js`, `issue_4299_goals_initiatives_ui_offline.js`, `botui/ui/suite/goals/tests/issue_4297_growth_plan_review_retry_offline.js`; `botsampledata` `db/goals_pack/fixture_tests.rs`; branch fixture tests. | `goals.ftl`, `errors.ftl` (`error-goals-automation-*` all ten locales). | `botbook/src/07-user-interface/apps/goals.md` (Sample workspace) | Day 3: create/edit/complete per user, progress/history, list/filter, no cross-user leakage; confirm #3037 private-visibility behaviour live. |
+| **Drive** | Common-pack `office` module (`branch/common/office.rs`) owns `drive_files`, `drive_shares`, `drive_starred`: four files, one share and one star, all `row_id(branch, module, key)` UUIDv5, branch-bound, `ON CONFLICT (id) DO NOTHING`; OtterIO bytes stay in the user bucket. | `botui/ui/suite/drive/tests/issue_4663_archive_preview.test.js`, `issue_4663_compress_api.test.js`, `issue_4620_mail_followup_handoff_offline.js`; `botdrive` `drive_handlers/{read_scope_tests,share_guard,version_restore_tests,public_link_tests}.rs`; `botsampledata` branch tests. | `ui-app-strings.ftl`, `ui-drive.ftl`, `drive-intake.ftl`, `drive-archive.ftl`, `errors.ftl` (`chat-drive-*` all ten locales). | `botbook/src/07-user-interface/apps/drive.md` (maintained in its own lane), `sample.md` | Day 2: upload/download/preview, share Alice→Bob, private vs shared visibility, move/rename/delete; cross-user visibility rules. Issues #3031 and #3033 are closed; verify their fixes in the day-2 live sweep. |
+| **Goals** | Common-pack `goals` module (`branch/common/workplace.rs:seed_goals`) seeds one objective and one key result with deterministic branch IDs and `gb-sample` tag; sample tenant also carries the clothing-retailer pack + check-ins/comments/task/project links (`db/goals_pack/fixture.rs`, #4744). | `botui/ui/suite/tests/issue_4294_goals_chat_goal_offline.js`, `issue_4299_goals_initiatives_ui_offline.js`, `botui/ui/suite/goals/tests/issue_4297_growth_plan_review_retry_offline.js`; `botsampledata` `db/goals_pack/fixture_tests.rs`; branch fixture tests. | `goals.ftl`, `errors.ftl` (`error-goals-automation-*` all ten locales). | `botbook/src/07-user-interface/apps/goals.md` (Sample workspace) | Day 3: create/edit/complete per user, progress/history, list/filter, no cross-user leakage; verify the closed #3037 private-visibility fix live. |
 | **Email / Mail** | `PackLayer::Blocked` for outbound rows; sample mailbox fixture attaches only to sample-org users (`botsampledata/email.rs`, `email_fixture.rs`, `email_objects.rs`): deterministic UUIDv5 messages/folders/labels/draft/rule/signature, no SMTP/IMAP send; local sends are recorded locally with explicit no-external-send state. | `botui/ui/suite/tests/issue_3680_mail_narrow_offline.js`, `issue_4620_mail_followup_handoff_offline.js`, `issue_4634_taskbar_mail_chat_search_offline.js`; `botsampledata/src/email_fixture.rs` tests (including per-user fixture IDs); `botemail` crate tests. | `email.ftl`, `ui-productivity.ftl` (mail keys), `errors.ftl` (`mail-ui-*`/model/attachment keys all ten locales). | `botbook/src/07-user-interface/apps/mail.md` (Sample mailbox fixture) | Day 4: compose/send/reply/forward/attachments/folders/search between Alice and Bob on a live stack (requires configured transport for real delivery or documented local delivery state). |
 | **Calendar** | Common-pack `calendar` module (`branch/seed.rs:seed_calendar` + `branch/common/extras.rs:calendar`) seeds calendar, two private events, room resource and attendee with branch-bound UUIDv5 IDs and `ON CONFLICT`; invitations/RSVP rows persist through `calendar_event_attendees` (`botcalendar/src/invitations.rs`). | `botui/ui/suite/tests/issue_4656_contact_calendar_events_scope_offline.js`, `issue_4620_mail_followup_handoff_offline.js`; `botcalendar` tests (`tests.rs`, `invitations.rs`, `imip*_tests.rs`, `scope.rs`, `free_slots_tests.rs`); branch fixture tests. | `ui-productivity.ftl` (calendar keys; `calendar-tasks.ftl` in es/pt-BR), `errors.ftl` calendar errors (all ten locales). | `botbook/src/07-user-interface/apps/calendar.md` | Day 5: create event, invite Bob, accept/decline, edit/delete, timezone/recurrence; no cross-user leakage. |
 | **Meet** | Common-pack `meet` module (`branch/common/platform.rs:seed_meet`) seeds room `SAMPLE-ROOM`, published minutes and open action with branch-bound UUIDv5 IDs and `ON CONFLICT`; meeting rooms are branch-scoped `meeting_rooms`. No live call is started by the fixture. | `botui/ui/suite/tests/issue_4620_mail_followup_handoff_offline.js`; `botmeet` tests (`secret_resolution_tests.rs`, signaling/room/store/webinar suites); branch fixture tests. | `meet.ftl`, `minutes.ftl`, `webinar.ftl`, `errors.ftl` (all ten locales). | `botbook/src/07-user-interface/apps/meet.md` | Day 6: Alice creates room, Bob joins from second browser, media controls, participant list, in-meeting chat, end session; live WebRTC/TURN requires two real browser sessions. |
@@ -275,11 +264,12 @@ cargo test -p botmeet
 | 6 | Meet | create/join room from both browsers; A/V controls; participants; in-meeting chat; end | both-browser room/participant evidence |
 | 7 | Regression | re-run every defect case from days 1–6; confirm fixes; leave open defects documented | per-criterion PASS/FAIL table + issue links |
 
-Known open gaps from earlier comments remain tracked separately and are not
-waived by this matrix: Drive write permission (#3031), Drive drop-box stub
-(#3033), Goals private visibility (#3037), and live Docs collaboration defects
-from the 2026-12-24 slice. Do not mark this matrix as a UAT PASS; close #2996
-only after the day-7 browser sweep has evidence for both identities.
+Previously tracked issues #3031 (Drive write permission), #3033 (Drive drop-box)
+and #3037 (Goals private visibility) are closed in code and must still be
+verified in the live sweep rather than treated as open gaps. Live Docs
+collaboration defects from the 2026-12-24 slice remain tracked separately and
+are not waived by this matrix. Do not mark this matrix as a UAT PASS; close
+#2996 only after the day-7 browser sweep has evidence for both identities.
 
 ## Office collaboration offline readiness matrix (#3060)
 
@@ -312,13 +302,13 @@ disposable live test accounts/deleted rows, not sample outbound data.
 |---|---|---|---|---|
 | **Calendar** — #3040, #3041, #3043, #3044 | `GB-COLLAB-CALENDAR-001` weekly recurring event with 15-minute reminder, pending attendee and write calendar share; `calendar_event_reminders` and `calendar_shares` recorded under the `calendar` module. | `scripts/botcheck/tests/regressions/apps-ui/batch_15/{calendar_invites,calendar_select}.rs`, `batch_09/invite_draft.rs`, `botui/ui/suite/tests/issue_4656_contact_calendar_events_scope_offline.js`; `botcalendar` invitation/RSVP/iCal tests. | `calendar-tasks.ftl` + office prefix parity in all ten locales; `botbook/src/07-user-interface/apps/calendar.md`. | Shared event appears for User2; invite/RSVP; popup edit/delete; reminder and recurrence survive save; no cross-user leak. |
 | **Docs** — #3010–#3019 | `GB-COLLAB-DOCS-001` shared document with collaborator write grant and deterministic Drive id; Paper stays a Drive metadata fixture only. | `issue_3012_collab_cursor_presence_offline.js`, `issue_3855`/`issue_3867` regressions, `issue_4685`* save/conflict/restore suites, `batch_105/sharing_gaps.rs`, `botdocs` collaboration/presence/replay/export ACL tests. | `docs-*.ftl` keys (including the 18 previously missing in fr/de/ja/zh-CN and 5 in es); `botbook/src/07-user-interface/apps/docs.md`, `14-office/editors.md` and `current-limitations.md`. | Share/commenter, public link revoke, presence avatars/caret/selection/typing, simultaneous edit, comments/reactions/mentions, versions/activity, export gate, templates. |
-| **Drive** — #3030–#3034 | `GB-COLLAB-DRIVE-001` (read share) and `GB-COLLAB-DRIVE-EDIT-001` (write share); Docs/Sheet/Slides fixtures carry editor shares. Shares are branch-bucket scoped with a synthetic branch collaborator. | `issue_4663_archive_preview.test.js`, `issue_4663_compress_api.test.js`, `drive` `share_guard.rs`, `read_scope_tests.rs`, `public_link_tests.rs`, `version_restore_tests.rs`; `batch_105/sharing_gaps.rs`. | `ui-drive.ftl`, `drive-intake.ftl`, `errors.ftl` parity in all ten locales; `botbook/src/07-user-interface/apps/drive.md`. | Shared-tab visibility by email, view→edit permission change, rename/delete follow, drop-box refusal, public-link revoke; #3031/#3033 stay open until fixed live. |
-| **Goals** — #3037 | `GB-COLLAB-GOALS-001` private-visibility objective owned by the branch sample user, alongside the existing `gb-sample` objective/key result. | `issue_4294_goals_chat_goal_offline.js`, `issue_4299_goals_initiatives_ui_offline.js`, `goals/issue_4297_growth_plan_review_retry_offline.js`; `goals` visibility/list/activity tests. | `goals.ftl` parity; `botbook/src/07-user-interface/apps/goals.md`. | User1 assigns a private objective to User2; owner renders correctly and User2 sees the expected private/shared boundary (#3037). |
+| **Drive** — #3030–#3034 | `GB-COLLAB-DRIVE-001` (read share) and `GB-COLLAB-DRIVE-EDIT-001` (write share); Docs/Sheet/Slides fixtures carry editor shares. Shares are branch-bucket scoped with a synthetic branch collaborator. | `issue_4663_archive_preview.test.js`, `issue_4663_compress_api.test.js`, `drive` `share_guard.rs`, `read_scope_tests.rs`, `public_link_tests.rs`, `version_restore_tests.rs`; `batch_105/sharing_gaps.rs`. | `ui-drive.ftl`, `drive-intake.ftl`, `errors.ftl` parity in all ten locales; `botbook/src/07-user-interface/apps/drive.md`. | Shared-tab visibility by email, view→edit permission change, rename/delete follow, drop-box refusal, public-link revoke; verify the closed #3031/#3033 fixes live. |
+| **Goals** — #3037 | `GB-COLLAB-GOALS-001` private-visibility objective owned by the branch sample user, alongside the existing `gb-sample` objective/key result. | `issue_4294_goals_chat_goal_offline.js`, `issue_4299_goals_initiatives_ui_offline.js`, `goals/issue_4297_growth_plan_review_retry_offline.js`; `goals` visibility/list/activity tests. | `goals.ftl` parity; `botbook/src/07-user-interface/apps/goals.md`. | User1 assigns a private objective to User2; owner renders correctly and User2 sees the expected private/shared boundary (closed #3037, verify live). |
 | **Mail** — #3020–#3029 | Outbound sample rows blocked (`PackLayer::Blocked`); deterministic read-only sample mailbox only for sample-org users (`botsampledata/email_fixture.rs`, `email_objects.rs`), no SMTP/IMAP send. | `issue_3680_mail_narrow_offline.js`, `issue_4620_mail_followup_handoff_offline.js`, `issue_4634_taskbar_mail_chat_search_offline.js`; `email_fixture` tests; `botemail` crate tests. | `email.ftl`, `errors.ftl`, mail keys in `ui-navigation.ftl` parity; `botbook/src/07-user-interface/apps/mail.md`. | Separate mail accounts, send/receive Alice↔Bob, reply/forward, CC/BCC, account-scoped search, unified inbox, labels isolation, read receipt. |
 | **Meet / Minutes** — #3042, #3045–#3049 | `GB-COLLAB-MEET-001` room and `GB-COLLAB-MINUTES-001` published minutes with open action; all branch-scoped under the `meet` module. | `scripts/botcheck/tests/regressions/apps-ui/minutes_4498_locale_workflow.rs`; `botmeet` room/participant/signaling/minutes tests; `botminutes` form/action tests. | `meet.ftl`, `minutes.ftl`, `errors.ftl` parity; `botbook/src/07-user-interface/apps/meet.md`. | Room visible to both, both join and see each other, participant mute state, in-room chat, recording/transcription/shared minutes. |
 | **Notes** — #3038 | `GB-COLLAB-NOTES-001` persisted `app_notes` row owned by the branch user; sharing uses `resource_permissions` (`resource_type = 'note'`). | `issue_3684_notepad_more_offline.js`; `notes_routes` access/share tests; `notes-sync` locale checks. | `notes-board` added to es/fr/de/ja/zh-CN; note keys parity; `botbook/src/07-user-interface/apps/notes.md`. | User1 note is not visible to User2 by default; share dialog grant/read-only behavior (#3038 stays open until live). |
 | **Recycle** — #3039 | Client fixture only (`PackLayer::ClientFixture` in `branch/layers.rs`): restore/delete reflect real per-user rows, never sample rows. | `botdrive` `trash_folder_tests.rs`, `trash_preview_tests.rs`, `list_trash` tests, `issue_4663` archive cleanup coverage. | `recycle-empty-failed`/`recycle-restore-failed` added to es/fr/de/ja/zh-CN; `botbook/src/07-user-interface/apps/recycle.md`. | User1 deletes and restores; User2 cannot see/restore User1's item (#3039 stays open until live). |
-| **Sheet** — #3050–#3054 | `GB-COLLAB-SHEET-001` shared workbook metadata with collaborator write grant and deterministic Drive id. | `issue_3012_collab_cursor_presence_offline.js`, `issue_3705`* sheet collaboration model/UI/offline suites, `issue_4834_sheet_validation_offline.js`, `issue_4690`* save-status suites; `botsheet` collaboration merge/undo/anchors/offline tests. | `sheet-*.ftl` keys added for fr/de/ja/zh-CN in `ui-apps-runtime.ftl`; `botbook/src/07-user-interface/apps/sheet.md`. | Presence avatars/cell cursor, simultaneous edits converge, comments aggregation, commenter enforcement, XLSX export/import between browsers. |
+| **Sheet** — #3050–#3054 | `GB-COLLAB-SHEET-001` shared workbook metadata with collaborator write grant and deterministic Drive id. | `issue_3012_collab_cursor_presence_offline.js`, `scripts/botcheck/tests/regressions/apps-ui/batch_38/issue_3705_{model,client,world,hub,offline}.rs`, `botui/ui/suite/tests/issue_3705_sheet_collab_ui_offline.js`, `issue_4834_sheet_validation_offline.js`, `issue_4690`* save-status suites; `botsheet` collaboration merge/undo/anchors/offline tests. | `sheet-*.ftl` keys added for fr/de/ja/zh-CN in `ui-apps-runtime.ftl`; `botbook/src/07-user-interface/apps/sheet.md`. | Presence avatars/cell cursor, simultaneous edits converge, comments aggregation, commenter enforcement, XLSX export/import between browsers. |
 | **Slides** — #3055–#3059 | `GB-COLLAB-SLIDES-001` shared deck metadata with collaborator write grant and deterministic Drive id. | `issue_3012_collab_cursor_presence_offline.js`, `issue_3055_slides_csrf_offline.js`, `issue_4776`/`issue_4187`/`issue_4193`/`issue_4202`/`issue_4842`/`issue_4846`/`issue_4850`/`issue_4851`/`issue_4853` offline suites; `botslides` collaboration/shared-link tests. | `slides-ai-failed`, `slides-ai-generating`, `slides-ai-prompt-required`, `slides-input-destination` added to all ten locales; `slides-shared-save-failed` added to ru/pt-BR; `botbook/src/07-user-interface/apps/slides.md`. | Presence/element cursor/follow, geometry live + text behavior documented, element comments, versions/activity/restore, share role enforcement/link limit (#3056/#3059 gaps confirmed live). |
 | **Tasks** — #3035, #3036 | `GB-COLLAB-TASKS-001` deterministic task assigned to the branch sample user. | `issue_4301_tasks_standalone_offline.js`, `issue_4302_tasks_chat_offline.js`, `issue_4304_tasks_deadline_load_offline.js`, `issue_4311_tasks_redistribution_offline.js`; `bottasks` assignee/deadline API tests. | `tasks-*.ftl` keys added for es/fr/de/ja/zh-CN in `ui-apps-runtime.ftl` and `ui-productivity.ftl`; `botbook/src/07-user-interface/apps/tasks.md`. | Assignee visible to both users; task comment thread through the collaboration grant gate (#3036 gap confirmed live). |
 
@@ -329,6 +319,7 @@ node botui/ui/suite/tests/issue_3060_office_collab_offline.js
 node botui/ui/suite/tests/issue_3012_collab_cursor_presence_offline.js
 node botui/ui/suite/tests/issue_3055_slides_csrf_offline.js
 node botui/ui/suite/tests/issue_3705_sheet_collab_ui_offline.js
+# #3705 Rust ports (batch_38/issue_3705_*.rs) run in CI.
 node botui/ui/suite/tests/issue_3716_collab_reconnect_resync_offline.js
 # Rust branch/fixture and domain tests run in CI (this lane is offline-only):
 #   cargo test -p botsampledata branch::collab_fixture_tests
@@ -1761,7 +1752,7 @@ fixtures for both identities: `common/collab.rs` seeds `GB-COLLAB-DOCS-001`,
 `GB-COLLAB-DRIVE-EDIT-001`, `GB-COLLAB-CALENDAR-001`, `GB-COLLAB-TASKS-001`,
 `GB-COLLAB-NOTES-001`, `GB-COLLAB-GOALS-001`, `GB-COLLAB-MEET-001`,
 `GB-COLLAB-MINUTES-001` and the synthetic collaborator
-`collab-<branch_suffix>@example.com`. Collaboration metadata (Drive shares,
+`collab-<branch_simple>@example.com`. Collaboration metadata (Drive shares,
 calendar reminders, attendee RSVP and minutes actions) stays branch-bound and
 is recorded in the sample ledger, so `sampledata disable` removes only those
 rows. `GB-COLLAB-P2P-001` is the operator-saved `.draw` canvas named by the
@@ -1770,7 +1761,7 @@ Part II lab setup.
 | Part II vertical | Scenarios | Branch fixture IDs | Offline guard | Live two-browser status |
 |---|---|---|---|---|
 | C1 Docs | 11 | `GB-COLLAB-DOCS-001` | `docs-collab-block-replace-offline.test.js`, `docs-virtual-save-offline.test.js`, `issue_3012`, `issue_3716`, `issue_4828`, `issue_4242` | pending |
-| C2 Sheet | 7 | `GB-COLLAB-SHEET-001` | `issue_3705_sheet_collab_ui_offline.js`, `issue_3716`, `issue_4690_*`, `issue_4774_*` | pending |
+| C2 Sheet | 7 | `GB-COLLAB-SHEET-001` | `batch_38/issue_3705_*.rs`, `issue_3705_sheet_collab_ui_offline.js`, `issue_3716`, `issue_4690_*`, `issue_4774_*` | pending |
 | C3 Slides | 6 | `GB-COLLAB-SLIDES-001` | `issue_3055_slides_csrf_offline.js`, `issue_4202_presenter_*`, `issue_3716`, `issue_4853` | pending |
 | C4 Canvas / Plan / Tasks / Notes | 4 | `GB-COLLAB-P2P-001`, `GB-COLLAB-TASKS-001`, `GB-COLLAB-NOTES-001` | `issue_4244_sample_uat_gaps_offline.js`, `issue_4301`, `issue_4487`, `issue_3684` | pending |
 | C5 Notifications | 2 | `GB-COLLAB-DOCS-001` | `issue_4634_taskbar_mail_chat_search_offline.js` (no dedicated two-browser suite) | pending |

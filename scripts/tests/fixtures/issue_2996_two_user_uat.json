@@ -159,7 +159,7 @@
         "private vs shared visibility",
         "move/rename/delete"
       ],
-      "known_open_issues": [3031, 3033]
+      "known_open_issues": []
     },
     {
       "app": "goals",
@@ -203,7 +203,7 @@
         "list/filter",
         "no cross-user leakage"
       ],
-      "known_open_issues": [3037]
+      "known_open_issues": []
     },
     {
       "app": "mail",
@@ -349,6 +349,6 @@
     "day 7 regression sweep with per-criterion PASS/FAIL evidence",
     "two distinct identities in two real browser sessions",
     "screenshots and API/session evidence for Alice and Bob",
-    "known open issues #3031, #3033 and #3037 remain tracked until live re-test"
+    "closed issues #3031, #3033 and #3037 still require live two-browser re-test"
   ]
 }

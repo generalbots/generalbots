@@ -8,7 +8,7 @@
     "heading": "## Part II collaboration scenario cross-walk (#3060)",
     "epic_heading": "## Office collaboration offline readiness matrix (#3060)",
     "part_heading": "# Part II — Collaboration UAT (multi-user)",
-    "out_of_scope_heading": "## II.9 Out of scope — no implementation on dev2",
+    "out_of_scope_heading": "## II.9 Out of scope — no implementation on ci-fast",
     "botbook_path": "botbook/src/07-user-interface/apps/sample.md",
     "botbook_heading": "## Office collaboration fixtures (#3060)",
     "offline_command": "node scripts/tests/issue_3060_office_collab_readiness_offline.js",
@@ -42,7 +42,7 @@
     "namespace_oid": "6ba7b812-9dad-11d1-80b4-00c04fd430c8",
     "branch_id": "70000000-0000-0000-0000-000000000003",
     "other_branch_id": "70000000-0000-0000-0000-000000000099",
-    "synthetic_collaborator_template": "collab-<branch_suffix>@example.com",
+    "synthetic_collaborator_template": "collab-<branch_simple>@example.com",
     "fixture_ids": [
       "GB-COLLAB-DOCS-001",
       "GB-COLLAB-SHEET-001",
