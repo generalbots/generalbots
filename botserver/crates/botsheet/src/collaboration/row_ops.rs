@@ -10,8 +10,8 @@ use super::super::merge::CellKey;
 use super::super::register::{collab_states, ensure_loaded};
 use super::super::{SheetCollab, WriteOutcome};
 use super::{ControlResult, Requester};
-use super::row_formula::{map_row, shift_range};
-use super::row_shift::{
+use self::row_formula::{map_row, shift_range};
+use self::row_shift::{
     parse_grid_key, rewrite_worksheet_formulas, shift_named_ranges, shift_worksheet,
 };
 use crate::state::SheetState;

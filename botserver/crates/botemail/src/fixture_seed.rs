@@ -25,7 +25,7 @@ struct AccountRow {
     password_encrypted: String,
 }
 
-pub(super) fn seed_scope(
+pub(crate) fn seed_scope(
     conn: &mut diesel::PgConnection,
     scope: &FixtureScope<'_>,
 ) -> Result<FixtureSummary, String> {

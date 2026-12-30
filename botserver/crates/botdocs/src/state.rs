@@ -176,6 +176,7 @@ pub fn in_memory_kb_indexer(kb_index: Arc<tokio::sync::RwLock<InMemoryKbIndex>>)
     })
 }
 
+#[path = "doc_history.rs"]
 mod doc_history;
 pub use doc_history::DocHistory;
 

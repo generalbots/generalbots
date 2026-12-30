@@ -96,7 +96,7 @@ pub use handlers_api::*;
 pub use review::{MergedFinding, ReviewOutcome, ReviewerRole, Severity};
 pub use types::{
     AiRequest, AiResponse, CollabMessage, CommentReply, ComparisonSummary, Document,
-    DocumentComment, DocumentComparison, DocumentDiff, DocumentMetadata, DocumentStyle, Endnote,
+    DocumentComment, DocumentComparison, DocumentDiff, DocumentMetadata, DocumentStyle, DocsSaveResponse, Endnote,
     Footnote, OutlineItem, SaveRequest, SaveResponse, SearchQuery, SpellcheckCorrection,
     SpellcheckResponse, TableOfContents, TocEntry, TrackChange,
 };

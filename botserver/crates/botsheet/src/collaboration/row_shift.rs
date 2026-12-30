@@ -67,7 +67,7 @@ pub(super) fn shift_worksheet(ws: &mut Worksheet, target: &str, op: StructuralOp
         }
         ws.conditional_formats = Some(next);
     }
-    if let Some(charts) = ws.charts.take() {
+    if let Some(mut charts) = ws.charts.take() {
         for chart in &mut charts {
             chart.data_range = shift_refs(&chart.data_range, target, target, op, at, count, false);
             chart.label_range = shift_refs(&chart.label_range, target, target, op, at, count, false);
