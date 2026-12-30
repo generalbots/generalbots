@@ -9,14 +9,14 @@ use axum::{
     response::IntoResponse,
     Json,
 };
-use diesel::prelude::*;
-use diesel::sql_types::Uuid as DieselUuid;
 use serde_json::{json, Value};
 use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::models::{extract_user_from_session, AppState, EmailSignatureRow};
-use crate::signature_list::{load_active_signatures, SIGNATURE_SELECT};
+use crate::signature_list::{
+    load_active_signatures, load_default_signature, load_signature_by_id,
+};
 
 fn row_json(row: &EmailSignatureRow) -> Value {
     json!({
@@ -96,29 +96,35 @@ pub async fn get_default_signature(
                 .into_response()
         }
     };
-    let mut conn = match state.pool.get() {
-        Ok(conn) => conn,
-        Err(error) => {
-            return (
+    let pool = state.pool.clone();
+    let loaded = tokio::task::spawn_blocking(move || load_default_signature(&pool, user_id)).await;
+    match loaded {
+        Ok(Ok(Some(row))) => Json(row_json(&row)).into_response(),
+        Ok(Ok(None)) => {
+            (StatusCode::NOT_FOUND, Json(json!({ "signature": null }))).into_response()
+        }
+        Ok(Err(error)) => {
+            log::warn!("Failed to load default signature: {error}");
+            (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({
-                    "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(
-                        &error, "botemail::handlers::signatures", None)
+                    "error": "Could not load signatures",
+                    "signature": null
                 })),
             )
                 .into_response()
         }
-    };
-    let query = format!(
-        "{SIGNATURE_SELECT} WHERE user_id = $1 AND is_default = true AND is_active = true \
-         ORDER BY updated_at DESC LIMIT 1"
-    );
-    let result: Result<EmailSignatureRow, _> = diesel::sql_query(query)
-        .bind::<DieselUuid, _>(user_id)
-        .get_result(&mut conn);
-    match result {
-        Ok(row) => Json(row_json(&row)).into_response(),
-        Err(_) => (StatusCode::NOT_FOUND, Json(json!({ "signature": null }))).into_response(),
+        Err(error) => {
+            log::warn!("Failed to load default signature task: {error}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({
+                    "error": "Could not load signatures",
+                    "signature": null
+                })),
+            )
+                .into_response()
+        }
     }
 }
 
@@ -147,30 +153,33 @@ pub async fn get_signature(
                 .into_response()
         }
     };
-    let mut conn = match state.pool.get() {
-        Ok(conn) => conn,
-        Err(error) => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(json!({
-                    "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(
-                        &error, "botemail::handlers::signatures", None)
-                })),
-            )
-                .into_response()
-        }
-    };
-    let query = format!("{SIGNATURE_SELECT} WHERE id = $1 AND user_id = $2");
-    let result: Result<EmailSignatureRow, _> = diesel::sql_query(query)
-        .bind::<DieselUuid, _>(signature_id)
-        .bind::<DieselUuid, _>(user_id)
-        .get_result(&mut conn);
-    match result {
-        Ok(row) => Json(row_json(&row)).into_response(),
-        Err(_) => (
+    let pool = state.pool.clone();
+    let loaded = tokio::task::spawn_blocking(move || {
+        load_signature_by_id(&pool, user_id, signature_id)
+    })
+    .await;
+    match loaded {
+        Ok(Ok(Some(row))) => Json(row_json(&row)).into_response(),
+        Ok(Ok(None)) => (
             StatusCode::NOT_FOUND,
             Json(json!({ "error": "Signature not found" })),
         )
             .into_response(),
+        Ok(Err(error)) => {
+            log::warn!("Failed to load signature {signature_id}: {error}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": "Could not load signature" })),
+            )
+                .into_response()
+        }
+        Err(error) => {
+            log::warn!("Failed to load signature {signature_id} task: {error}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": "Could not load signature" })),
+            )
+                .into_response()
+        }
     }
 }

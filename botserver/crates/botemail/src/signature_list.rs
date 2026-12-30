@@ -24,6 +24,10 @@ const BASE_SIGNATURE_SELECT: &str =
      WHERE user_id = $1 AND is_active = true \
      ORDER BY is_default DESC, name ASC";
 
+const BASE_SIGNATURE_BY_ID_SELECT: &str =
+    "SELECT id, name, content_plain, is_default FROM email_signatures \
+     WHERE user_id = $1 AND id = $2";
+
 #[derive(Debug, QueryableByName)]
 pub(crate) struct BaseSignatureRow {
     #[diesel(sql_type = diesel::sql_types::Uuid)]
@@ -90,6 +94,52 @@ pub(crate) fn load_active_signatures(
     }
 }
 
+/// Resolves the caller's default active signature through the same loader as
+/// the JSON and HTMX lists (#4752). A schema/row mismatch that makes the rich
+/// select fail must not turn a visible default signature into a 404.
+pub(crate) fn load_default_signature(
+    pool: &DbPool,
+    user_id: Uuid,
+) -> Result<Option<EmailSignatureRow>, String> {
+    let rows = load_active_signatures(pool, user_id)?;
+    Ok(rows
+        .into_iter()
+        .find(|row| row.is_default.unwrap_or(false)))
+}
+
+/// Reads one owned signature with the same rich/base fallback as the lists so
+/// JSON detail and HTMX list views agree on content (#4752).
+pub(crate) fn load_signature_by_id(
+    pool: &DbPool,
+    user_id: Uuid,
+    signature_id: Uuid,
+) -> Result<Option<EmailSignatureRow>, String> {
+    let mut conn = pool
+        .get()
+        .map_err(|error| format!("DB connection error: {error}"))?;
+    let query = format!("{SIGNATURE_SELECT} WHERE id = $1 AND user_id = $2");
+    match diesel::sql_query(query)
+        .bind::<DieselUuid, _>(signature_id)
+        .bind::<DieselUuid, _>(user_id)
+        .get_result::<EmailSignatureRow>(&mut conn)
+        .optional()
+    {
+        Ok(row) => Ok(row),
+        Err(error) => {
+            log::warn!(
+                "Signature detail rich select failed for user {user_id}, using base columns: {error}"
+            );
+            let row = diesel::sql_query(BASE_SIGNATURE_BY_ID_SELECT)
+                .bind::<DieselUuid, _>(user_id)
+                .bind::<DieselUuid, _>(signature_id)
+                .get_result::<BaseSignatureRow>(&mut conn)
+                .optional()
+                .map_err(|fallback| format!("Failed to load signature: {fallback}"))?;
+            Ok(row.map(|row| hydrate_base_row(user_id, row)))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -129,5 +179,28 @@ mod tests {
         assert!(json.contains("load_active_signatures"));
         assert!(htmx.contains("load_active_signatures"));
         assert!(json.contains("StatusCode::INTERNAL_SERVER_ERROR"));
+    }
+
+    #[test]
+    fn default_and_detail_readers_reuse_the_base_fallback() {
+        let source = include_str!("signature_list.rs");
+        let json = include_str!("handlers/signature_read.rs");
+        assert!(source.contains("load_default_signature"));
+        assert!(source.contains("load_signature_by_id"));
+        assert!(source.contains("BASE_SIGNATURE_BY_ID_SELECT"));
+        assert!(source.contains("Signature detail rich select failed"));
+        assert!(json.contains("load_default_signature(&pool, user_id)"));
+        assert!(
+            json.contains("Ok(Ok(None)) => {\n            (StatusCode::NOT_FOUND"),
+            "a missing default row stays 404"
+        );
+        assert!(
+            json.contains("Failed to load default signature"),
+            "a query failure is logged and answers 500 instead of masquerading as 404"
+        );
+        assert!(
+            !json.contains("let query = format!(\n        \"{SIGNATURE_SELECT}"),
+            "default selection must not bypass the shared fallback loader"
+        );
     }
 }

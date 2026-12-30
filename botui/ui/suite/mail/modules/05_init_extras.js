@@ -1,12 +1,12 @@
 /* Mail app — split from mail/mail.js for #1731 */
-  function initMail() {
+  function initMail() { // #4752 bind before either boot path so bulk selection works
+    document.body.removeEventListener("change", handleCheckboxChange);
+    document.body.addEventListener("change", handleCheckboxChange);
     if (window.GBMailBoot && typeof window.GBMailBoot.start === "function") {
       window.GBMailBoot.start();
       return;
     }
     initFolderHandlers();
-    document.body.removeEventListener("change", handleCheckboxChange);
-    document.body.addEventListener("change", handleCheckboxChange);
     // The desktop shell injects the Mail fragment after htmx's initial pass,
     // so process it before the first folder load or the list never leaves its
     // loading spinner.

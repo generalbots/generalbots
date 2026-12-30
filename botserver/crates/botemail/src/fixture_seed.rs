@@ -25,7 +25,7 @@ struct AccountRow {
     password_encrypted: String,
 }
 
-pub(crate) fn seed_scope(
+pub(super) fn seed_scope(
     conn: &mut diesel::PgConnection,
     scope: &FixtureScope<'_>,
 ) -> Result<FixtureSummary, String> {
@@ -68,8 +68,40 @@ fn ensure_account(
     .get_result::<AccountRow>(conn)
     .optional()
     .map_err(|error| format!("Fixture account lookup failed: {error}"))?;
+    let account_id = existing
+        .as_ref()
+        .map(|row| row.id)
+        .unwrap_or_else(|| fixture_id(scope.user_id, scope.branch_id, "account"));
 
-    let account_id = match existing {
+    // Never demote the owner's real primary mailbox (#4752). The fixture is
+    // only primary when no real account exists; if an older fixture run
+    // already demoted a real account, restore the oldest real one below.
+    let other_primary = sql_query(
+        "SELECT id FROM user_email_accounts \
+         WHERE user_id = $1 AND is_active = true AND is_primary = true \
+           AND id <> $2 AND LOWER(email) <> LOWER($3) LIMIT 1",
+    )
+    .bind::<SqlUuid, _>(scope.user_id)
+    .bind::<SqlUuid, _>(account_id)
+    .bind::<Text, _>(DEMO_MAILBOX_EMAIL)
+    .get_result::<IdRow>(conn)
+    .optional()
+    .map_err(|error| format!("Fixture primary lookup failed: {error}"))?;
+    let oldest_real = sql_query(
+        "SELECT id FROM user_email_accounts \
+         WHERE user_id = $1 AND is_active = true AND id <> $2 \
+           AND LOWER(email) <> LOWER($3) \
+         ORDER BY created_at ASC LIMIT 1",
+    )
+    .bind::<SqlUuid, _>(scope.user_id)
+    .bind::<SqlUuid, _>(account_id)
+    .bind::<Text, _>(DEMO_MAILBOX_EMAIL)
+    .get_result::<IdRow>(conn)
+    .optional()
+    .map_err(|error| format!("Fixture real account lookup failed: {error}"))?;
+    let fixture_is_primary = other_primary.is_none() && oldest_real.is_none();
+
+    match existing {
         Some(row) => {
             let password = if row.password_encrypted.starts_with("v1:") {
                 row.password_encrypted
@@ -80,19 +112,18 @@ fn ensure_account(
                 "UPDATE user_email_accounts SET display_name = 'Demo Inbox', \
                  imap_server = 'localhost', imap_port = 993, smtp_server = 'localhost', \
                  smtp_port = 587, username = 'demo', password_encrypted = $3, \
-                 is_primary = true, is_active = true, auth_mode = 'password', \
+                 is_primary = $4, is_active = true, auth_mode = 'password', \
                  last_error = NULL, last_error_at = NULL, updated_at = NOW() \
                  WHERE id = $1 AND user_id = $2",
             )
             .bind::<SqlUuid, _>(row.id)
             .bind::<SqlUuid, _>(scope.user_id)
             .bind::<Text, _>(&password)
+            .bind::<Bool, _>(fixture_is_primary)
             .execute(conn)
             .map_err(|error| format!("Fixture account update failed: {error}"))?;
-            row.id
         }
         None => {
-            let id = fixture_id(scope.user_id, scope.branch_id, "account");
             let password = seal_demo_password()?;
             sql_query(
                 "INSERT INTO user_email_accounts \
@@ -100,27 +131,31 @@ fn ensure_account(
                   smtp_port, username, password_encrypted, is_primary, is_active, \
                   auth_mode, created_at, updated_at) \
                  VALUES ($1, $2, $3, 'Demo Inbox', 'localhost', 993, 'localhost', 587, \
-                         'demo', $4, true, true, 'password', NOW(), NOW())",
+                         'demo', $4, $5, true, 'password', NOW(), NOW())",
             )
-            .bind::<SqlUuid, _>(id)
+            .bind::<SqlUuid, _>(account_id)
             .bind::<SqlUuid, _>(scope.user_id)
             .bind::<Text, _>(DEMO_MAILBOX_EMAIL)
             .bind::<Text, _>(&password)
+            .bind::<Bool, _>(fixture_is_primary)
             .execute(conn)
             .map_err(|error| format!("Fixture account insert failed: {error}"))?;
             *created += 1;
-            id
         }
-    };
+    }
 
-    sql_query(
-        "UPDATE user_email_accounts SET is_primary = false \
-         WHERE user_id = $1 AND id <> $2",
-    )
-    .bind::<SqlUuid, _>(scope.user_id)
-    .bind::<SqlUuid, _>(account_id)
-    .execute(conn)
-    .map_err(|error| format!("Fixture account primary update failed: {error}"))?;
+    if other_primary.is_none() {
+        if let Some(real) = oldest_real {
+            sql_query(
+                "UPDATE user_email_accounts SET is_primary = true, updated_at = NOW() \
+                 WHERE id = $1 AND user_id = $2",
+            )
+            .bind::<SqlUuid, _>(real.id)
+            .bind::<SqlUuid, _>(scope.user_id)
+            .execute(conn)
+            .map_err(|error| format!("Fixture real primary restore failed: {error}"))?;
+        }
+    }
     Ok(account_id)
 }
 
