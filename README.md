@@ -26,23 +26,42 @@ Self-hosted, open source, and built in Rust. General Bots gives you 80 sovereign
   <img src="https://contrib.rocks/image?repo=generalbots/generalbots" alt="Contributors to General Bots" />
 </a>
 
----
 
-## Winter of Code 6.0 — Student Contributor Guide
 
-<p align="center">
-  <a href="https://www.winter-of-code-6.tech/orgsPage/generalbots">
-   Go to Winter of Code Project page.
-  </a>
-</p>
+# Suggested Prompt for your LLM
 
-**General Bots is a Winter of Code 6.0 organisation.** We are looking for students who want real open-source engineering experience and a path to build their own sovereign AI company on their own cloud and stack. Read **[AGENTS.md](./AGENTS.md)** before opening a pull request.
+E-mail us at contact generalbots.org to add you as a collaborator. 
 
-- **Start here (pinned):** **[WoC 6.0 — START HERE: choose your path (#4855)](https://github.com/generalbots/generalbots/issues/4855)**
-- **Official organisation page:** https://www.winter-of-code-6.tech/orgsPage/generalbots
+```
+You are my coding partner for General Bots (Winter of Code 6.0). Do the technical work for me.
 
-### Pick your path
+1. Clone the repo and start from main:
+   git clone https://github.com/generalbots/generalbots.git
+   cd generalbots
+   git pull --rebase origin main
 
+2. Read AGENTS.md and follow it.
+   No unwrap()/expect() in production paths, no #[allow()], no CDN assets,
+   files under 450 lines, no secrets/PII, no scattered Markdown docs.
+
+3. Help me choose one small slice, then open my own GitHub issue describing it.
+   Let the issue guide the work.
+
+4. Commit directly to main if I feel secure and the change is small.
+   Otherwise use a short-lived branch named issue-<number>-<short-name> or a
+   fork and open a PR to main.
+
+5. Before pushing, rebase on origin/main.
+   Keep commits small, stage explicit paths only, never git add -A,
+   and do not touch unrelated files.
+   Put unfinished work behind feature flags.
+
+6. Push to main or open the PR.
+
+Never force-push shared history, never commit secrets.
+If main breaks, fix it or revert immediately.
+
+```
 | # | Focus area | GitHub label |
 |---|------------|--------------|
 | 1 | **Chat/Drive** — Chat, Drive, files, uploads, search, sharing, RAG, agents, WebSocket, offline | `Chat/Drive` |
