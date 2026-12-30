@@ -213,7 +213,7 @@ qa_decision = "decided"
 qa_fixture = "authored"
 qa_issue = 4163
 qa_fixture_issue = 4162
-routes = ["/api/events/publish", "/api/events/replay", "/api/events/dead-letters"]
+routes = ["/api/events/publish", "/api/events/replay", "/api/events/dead-letters", "/ws/events/stream", "/ws/events"]
 
 [app.fraud]
 qa_owner = "business"
