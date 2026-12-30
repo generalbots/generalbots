@@ -66,12 +66,15 @@
             ctx.onVisited(page.url || "", page.title || "");
         }
 
-        function navigateSameOrigin(url, page, preview) {
+        function navigateSameOrigin(url, page, preview, staticSite) {
             var index = state.pages.indexOf(page);
             var host = pageEl(index);
             var iframe = core.ensureIframe(host);
             if (!host || !iframe) return false;
-            if (iframe.getAttribute("sandbox") !== APP_FRAME_SANDBOX) iframe.setAttribute("sandbox", APP_FRAME_SANDBOX);
+            // Workspace HTML can contain arbitrary project scripts. Keep the
+            // static preview in an opaque origin, separate from the Suite.
+            var sandbox = staticSite ? "allow-scripts" : APP_FRAME_SANDBOX;
+            if (iframe.getAttribute("sandbox") !== sandbox) iframe.setAttribute("sandbox", sandbox);
             core.clearNotice(host);
             cancelPage(page);
             var token = page.loadToken;
@@ -110,7 +113,7 @@
                 try {
                     var docTitle = iframe.contentDocument && iframe.contentDocument.title;
                     if (docTitle && docTitle.trim()) page.title = docTitle.trim();
-                    if (!iframe.contentDocument) {
+                    if (!staticSite && !iframe.contentDocument) {
                         core.showEmbedFailure(host, "blocked",
                             t("browser-embed-blocked-body", "The site refused to be embedded."), url, page);
                         return;
@@ -168,7 +171,7 @@
                 var isWorkspace = sameOrigin && /^\/api\/vibe\/projects\/[^\/]+\/serve\//.test(target.pathname);
                 var isPreview = sameOrigin && /^\/api\/vibe\/projects\/[^\/]+\/vm-preview/.test(target.pathname);
                 if (isSuite || isWorkspace || isPreview) {
-                    navigateSameOrigin(target.href, page, isPreview);
+                    navigateSameOrigin(target.href, page, isPreview, isWorkspace && target.searchParams.get("preview") === "static");
                     return;
                 }
                 await fetchViaProxy(url, page);

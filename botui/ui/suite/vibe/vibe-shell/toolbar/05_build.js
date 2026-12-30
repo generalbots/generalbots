@@ -1,4 +1,20 @@
 
+    // Browser can display a static Website without provisioning a VM.
+    // Run and executable Apps still require the normal readiness checks.
+    function browserDestination(pid, kind) {
+        if (kind !== "website") return startDevVm(pid);
+        var path = "/api/vibe/projects/" + encodeURIComponent(pid) + "/serve/index.html?preview=static";
+        var branch = branchSelect().value;
+        return vibeAuthFetch(path, { method: "HEAD", redirect: "error" }).then(function (response) {
+            if (String(S.projectId() || "") !== String(pid) || !selectionReady() || branchSelect().value !== branch) return null;
+            if (response.status === 404) return startDevVm(pid);
+            if (!response.ok || !/^text\/html(?:;|$)/i.test(response.headers.get("content-type") || "")) {
+                throw new Error("HTTP " + response.status);
+            }
+            return { url: window.location.origin + path };
+        });
+    }
+
     function build() {
         if (document.getElementById("vibeShellToolbar")) return;
         var container = document.getElementById("vibeWindow");
@@ -70,9 +86,9 @@
                     }
                     return;
                 }
-                startDevVm(pid)
+                browserDestination(pid, selectedProjectKind())
                     .then(function (vm) {
-                        if (String(S.projectId() || "") !== String(pid)) return;
+                        if (!vm || String(S.projectId() || "") !== String(pid) || !selectionReady()) return;
                         openBrowser(vm.url);
                     })
                     .catch(function (error) {
