@@ -121,16 +121,14 @@
       failReviewed(card, decision, failed);
     }
   }
+  var loggerRequest = 0;
   function openRunLogger(runId) {
     var id = String(runId || "");
     if (!id) return;
+    var request = ++loggerRequest;
     if (window.VibeWindows && typeof window.VibeWindows.openRunDock === "function") {
       window.VibeWindows.openRunDock();
-      if (window.VibeRun && typeof window.VibeRun.focus === "function") {
-        window.VibeRun.focus(id);
-      } else {
-        document.dispatchEvent(new CustomEvent("gb:vibe-run", { detail: { run_id: id } }));
-      }
+      focusRunLoggerWhenReady(id, 0, request);
       return;
     }
     if (window.WindowManager && typeof window.WindowManager.openDeepLink === "function") {
@@ -150,6 +148,24 @@
     } catch (e) {
       document.dispatchEvent(new CustomEvent("gb:vibe-run", { detail: { run_id: id } }));
     }
+  }
+  function focusRunLoggerWhenReady(runId, attempt, request) {
+    if (request !== loggerRequest) return;
+    // Opening the dock loads its partial asynchronously. Focusing before it is
+    // mounted lets the old run remain selected in the shared Vibe state.
+    if (document.getElementById("vibeRunDock")) {
+      if (window.VibeRun && typeof window.VibeRun.focus === "function") {
+        window.VibeRun.focus(runId);
+      } else {
+        document.dispatchEvent(new CustomEvent("gb:vibe-run", { detail: { run_id: runId } }));
+      }
+      return;
+    }
+    if (attempt >= 40) {
+      document.dispatchEvent(new CustomEvent("gb:vibe-run", { detail: { run_id: runId } }));
+      return;
+    }
+    setTimeout(function () { focusRunLoggerWhenReady(runId, attempt + 1, request); }, 50);
   }
   function observeVibeRun(runId, container) {
     var statusEl = container && container.querySelector(".gb-consent-vibe-run-status");
