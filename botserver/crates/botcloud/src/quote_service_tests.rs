@@ -69,6 +69,14 @@ fn revision(price: &str, plan: &str, trial_days: u32) -> PublishedOfferRevision 
 }
 
 fn quote(price: &str, plan: &str, trial_days: u32, unit_minor: i64) -> QuoteSnapshot {
+    quote_with_setup(price, plan, trial_days, unit_minor, 0)
+}
+
+fn quote_with_setup(price: &str, plan: &str, trial_days: u32, unit_minor: i64, setup_fee_minor: i64) -> QuoteSnapshot {
+    let mut offer = revision(price, plan, trial_days);
+    if setup_fee_minor > 0 {
+        offer.tax_rate = dec("0");
+    }
     let input = QuoteInput {
         quote_id: Uuid::new_v4(),
         quote_revision: 1,
@@ -79,7 +87,7 @@ fn quote(price: &str, plan: &str, trial_days: u32, unit_minor: i64) -> QuoteSnap
         seller_name: "Seller A".into(),
         legal_issuer: "Seller A Ltda".into(),
         resolved: ResolvedOffer {
-            revision: revision(price, plan, trial_days),
+            revision: offer,
             unit_amount_minor: unit_minor,
         },
         quantity: 1,
@@ -87,7 +95,7 @@ fn quote(price: &str, plan: &str, trial_days: u32, unit_minor: i64) -> QuoteSnap
         region: Some("BR".into()),
         tax_status: TaxStatus::Taxable,
         addons: Vec::<QuoteAddon>::new(),
-        setup_fee_minor: 0,
+        setup_fee_minor,
         discount_minor: 0,
         promotion_code: None,
         terms_version: "terms-1".into(),
@@ -433,4 +441,45 @@ fn invoice_and_payment_binding_reject_mismatches_and_stay_idempotent() {
             QuoteRefusal::PaymentSessionAlreadyBound
         ))
     );
+}
+
+#[test]
+#[ignore = "requires CLOUD_TEST_DATABASE_URL pointing to migrated PostgreSQL"]
+fn quote_trial_collects_only_setup_and_schedules_recurring_price() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    use crate::api::checkout_settlement::{activate, matches_invoice};
+    use botbilling::api_models::BillingInvoice;
+    use botbilling::schema::billing_invoices as inv;
+    use botbilling::stripe_integration::StripeCheckoutSession;
+    use diesel::{connection::SimpleConnection, prelude::*};
+
+    let q = quote_with_setup("3.99", "shared", 14, 399, 100);
+    assert_eq!((q.total_minor, q.due_now_minor, q.recurring_amount_minor), (499, 100, 399));
+    let mut db = PgConnection::establish(&std::env::var("CLOUD_TEST_DATABASE_URL")?)?;
+    db.batch_execute("SET search_path TO pg_temp;
+        CREATE TEMP TABLE billing_invoices (LIKE public.billing_invoices INCLUDING ALL);
+        CREATE TEMP TABLE billing_recurring (LIKE public.billing_recurring INCLUDING ALL);
+        INSERT INTO billing_invoices
+        (org_id,branch_id,bot_id,invoice_number,customer_name,issue_date,due_date,total,amount_due,amount_paid,currency,status)
+        VALUES (gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'trial','Synthetic',CURRENT_DATE,CURRENT_DATE,4.99,1,0,'USD','draft')")?;
+    let invoice = inv::table.first::<BillingInvoice>(&mut db)?;
+    let mut session: StripeCheckoutSession = serde_json::from_value(serde_json::json!({
+        "id":"cs_trial","status":"complete","mode":"subscription","subscription":"sub_trial",
+        "amount_total":499,"currency":"usd","payment_status":"paid"
+    }))?;
+    assert!(!matches_invoice(&session, &invoice, Some(&q)));
+    session.amount_total = Some(100);
+    assert!(!matches_invoice(&session, &invoice, None));
+    assert_eq!(activate(&mut db, &invoice, &session, Some(&q), Utc::now())?, 1);
+    assert_eq!(activate(&mut db, &invoice, &session, Some(&q), Utc::now())?, 0);
+    let partial = inv::table.first::<BillingInvoice>(&mut db)?;
+    assert_eq!(partial.status, "partial");
+    assert!(partial.paid_at.is_none());
+    assert_eq!(partial.amount_paid, bigdecimal::BigDecimal::from(1));
+    assert_eq!(partial.amount_due, "3.99".parse::<bigdecimal::BigDecimal>()?);
+    db.batch_execute("DO $$ BEGIN IF (SELECT count(*) FROM billing_recurring r
+        JOIN billing_invoices i ON i.id=r.last_invoice_id AND r.branch_id=i.branch_id
+        AND r.org_id=i.org_id AND r.bot_id=i.bot_id
+        WHERE r.amount=3.99 AND r.plan_key='shared') <> 1
+        THEN RAISE EXCEPTION 'recurring amount or scope mismatch'; END IF; END $$")?;
+    Ok(())
 }

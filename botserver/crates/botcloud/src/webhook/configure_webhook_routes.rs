@@ -172,32 +172,49 @@ pub(super) async fn process_checkout_completed(
     let Some(customer) = session.customer.as_deref().filter(|value| !value.trim().is_empty()) else {
         return Ok(InboxState::NeedsReview);
     };
-    let invoice = {
+    let (invoice, plan_label) = {
         let mut conn = service.pool().get().map_err(|e| format!("DB pool: {e}"))?;
         let Some(branch) = super::invoice_repository::load_branch_for_customer(&mut conn, customer)? else {
             return Ok(InboxState::NeedsReview);
         };
         let Some(invoice) = inv::table.filter(inv::id.eq(invoice_id))
-            .filter(inv::branch_id.eq(branch))
+
             .first::<botbilling::api_models::BillingInvoice>(&mut conn)
             .optional().map_err(|e| format!("checkout invoice: {e}"))? else {
             return Ok(InboxState::NeedsReview);
         };
-        if !checkout_settlement::confirmed(session, &invoice.total, &invoice.currency) {
+        #[derive(diesel::QueryableByName)]
+        struct Buyer { #[diesel(sql_type = diesel::sql_types::Uuid)] org_id: Uuid }
+        let buyer = diesel::sql_query("SELECT org_id FROM branches WHERE id=$1")
+            .bind::<diesel::sql_types::Uuid,_>(branch)
+            .get_result::<Buyer>(&mut conn).map_err(|_| "checkout buyer lookup failed")?;
+        let Ok(quote) = crate::api::verified_quote(session, &session.id, &invoice,
+            branch, buyer.org_id, Some(customer)) else {
+            return Ok(InboxState::NeedsReview);
+        };
+        if quote.is_none() && invoice.branch_id != branch {
             return Ok(InboxState::NeedsReview);
         }
-        if invoice.status == "paid" {
+        if !checkout_settlement::matches_invoice(session, &invoice, quote.as_ref()) {
+            return Ok(InboxState::NeedsReview);
+        }
+        if matches!(invoice.status.as_str(), "paid" | "partial") {
             return Ok(InboxState::Applied);
         }
-        let updated = checkout_settlement::activate(&mut conn, &invoice, session, chrono::Utc::now())
+        let updated = checkout_settlement::activate(&mut conn, &invoice, session, quote.as_ref(), chrono::Utc::now())
             .map_err(|e| format!("update invoice: {e}"))?;
         if updated == 0 {
             return Ok(InboxState::NeedsReview);
         }
-        invoice
+        if invoice.amount_due < invoice.total {
+            return Ok(InboxState::Applied);
+        }
+        let plan = quote.map(|q| q.entitlement_plan).or_else(|| metadata.get("plan").cloned())
+            .ok_or("missing plan")?;
+        (invoice, plan)
     };
     let total = botbilling::api_models::bd_to_f64(&invoice.total);
-    let plan_label = metadata.get("plan").cloned().unwrap_or_else(|| "unknown".to_string());
+
 
     integration::record_paid_invoice(service.pool(), invoice_id);
 

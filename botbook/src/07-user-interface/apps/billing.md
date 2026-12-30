@@ -11,6 +11,18 @@ matching an existing payment without recording a second receipt. Pending,
 outgoing, cross-branch, incompatible-currency and overpayment candidates are
 not posted. A failed credit load announces the unavailable state to assistive technology while leaving manual balance review available.
 
+## Check a subscription payment
+
+Compare the amount due today and the currency on the accepted quote with the
+processor receipt. A completed checkout can still be waiting for payment.
+Refresh the invoice before retrying a charge.
+
+When a trial includes a setup fee, the first payment covers only that fee.
+The invoice shows a partial payment and the remaining balance. Check the
+recurring amount and next charge date separately. The setup fee should appear
+only once. If the receipt belongs to a different seller, order or subscription,
+keep it for review and avoid collecting a second payment.
+
 ## Check a renewal or refund
 
 Match the provider invoice ID to the seller branch and subscription before

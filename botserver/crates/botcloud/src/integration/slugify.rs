@@ -144,6 +144,7 @@ pub struct NewSubscription<'a> {
     pub currency: &'a str,
     pub invoice_id: Uuid,
     pub period: &'a str,
+    pub next_invoice: Option<chrono::NaiveDate>,
 }
 
 pub fn create_billing_subscription(subscription: NewSubscription<'_>) -> Result<Uuid, String> {
@@ -157,17 +158,18 @@ pub fn create_billing_subscription(subscription: NewSubscription<'_>) -> Result<
         currency,
         invoice_id,
         period,
+        next_invoice,
     } = subscription;
     let id = Uuid::new_v4();
     let now = Utc::now();
     let frequency = if period == "yearly" { "yearly" } else { "monthly" };
 
     let interval_count = 1i32;
-    let next_invoice = if frequency == "monthly" {
+    let next_invoice = next_invoice.unwrap_or_else(|| if frequency == "monthly" {
         now.date_naive() + chrono::Duration::days(30)
     } else {
         now.date_naive() + chrono::Duration::days(365)
-    };
+    });
 
     let plan_key = botbilling::entitlements::resolve_plan_key_for_contract(
         Some(plan),
@@ -182,7 +184,7 @@ pub fn create_billing_subscription(subscription: NewSubscription<'_>) -> Result<
             invoices_generated, created_at, updated_at, plan_key, org_id, bot_id)
            SELECT $1, $2, $3, $4, 'active', $5, $6, $7, $8, $9, $10, $11, $12, 1, $13, $13, $14,
                   i.org_id, i.bot_id
-           FROM billing_invoices i WHERE i.id = $12 AND i.branch_id = $2 AND i.status = 'paid'"#,
+           FROM billing_invoices i WHERE i.id = $12 AND i.branch_id = $2 AND i.status IN ('paid','partial')"#,
     )
     .bind::<DieselUuid, _>(id)
     .bind::<DieselUuid, _>(branch_id)
