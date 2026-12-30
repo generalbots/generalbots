@@ -13,7 +13,6 @@ use axum::{
     response::{Html, IntoResponse, Response},
     Json,
 };
-use diesel::prelude::*;
 use serde::Deserialize;
 use std::sync::Arc;
 use uuid::Uuid;
@@ -133,100 +132,8 @@ pub struct PreparedAction {
     pub retry: bool,
 }
 
-fn payload_of(request: &FollowUpRequest) -> String {
-    let mut value = serde_json::json!({
-        "title": request.title.as_deref().unwrap_or(""),
-        "note": request.note.as_deref().unwrap_or(""),
-        "start": request.start.as_deref().unwrap_or(""),
-        "end": request.end.as_deref().unwrap_or(""),
-        "attachments": request.attachments,
-    });
-    if !request.participants.is_empty() {
-        if let Some(object) = value.as_object_mut() {
-            object.insert(
-                "participants".to_string(),
-                serde_json::json!(request.participants),
-            );
-        }
-    }
-    if let Some(calendar_id) = request
-        .calendar_id
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    {
-        if let Some(object) = value.as_object_mut() {
-            object.insert(
-                "calendar_id".to_string(),
-                serde_json::json!(calendar_id),
-            );
-        }
-    }
-    value.to_string()
-}
-
-fn prepare(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-    thread_id: Uuid,
-    account_id: Uuid,
-    action: FollowUp,
-    key: &str,
-    payload: &str,
-) -> Result<(Uuid, String, bool), String> {
-    #[derive(QueryableByName)]
-    struct CountRow {
-        #[diesel(sql_type = diesel::sql_types::BigInt)]
-        cnt: i64,
-    }
-    let existing: i64 = match diesel::sql_query(
-        "SELECT COUNT(*) AS cnt FROM mail_thread_actions \
-         WHERE thread_id = $1 AND action_type = $2 AND idempotency_key = $3",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(thread_id)
-    .bind::<diesel::sql_types::Text, _>(action.as_str())
-    .bind::<diesel::sql_types::Text, _>(key)
-    .get_result::<CountRow>(conn)
-    {
-        Ok(row) => row.cnt,
-        Err(error) => {
-            log::warn!("Follow-up idempotency lookup failed: {error}");
-            0
-        }
-    };
-    diesel::sql_query(
-        "INSERT INTO mail_thread_actions \
-         (thread_id, account_id, user_id, action_type, idempotency_key, payload, status) \
-         VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'prepared') \
-         ON CONFLICT (thread_id, action_type, idempotency_key) DO NOTHING",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(thread_id)
-    .bind::<diesel::sql_types::Uuid, _>(account_id)
-    .bind::<diesel::sql_types::Uuid, _>(user_id)
-    .bind::<diesel::sql_types::Text, _>(action.as_str())
-    .bind::<diesel::sql_types::Text, _>(key)
-    .bind::<diesel::sql_types::Text, _>(payload)
-    .execute(conn)
-    .map_err(|error| format!("action insert failed: {error}"))?;
-
-    #[derive(QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)]
-        id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Text)]
-        status: String,
-    }
-    let row: Row = diesel::sql_query(
-        "SELECT id, status FROM mail_thread_actions \
-         WHERE thread_id = $1 AND action_type = $2 AND idempotency_key = $3",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(thread_id)
-    .bind::<diesel::sql_types::Text, _>(action.as_str())
-    .bind::<diesel::sql_types::Text, _>(key)
-    .get_result(conn)
-    .map_err(|error| format!("prepared action lookup failed: {error}"))?;
-    Ok((row.id, row.status, existing > 0))
-}
+#[path = "thread_followup_store.rs"]
+mod store;
 
 pub struct FollowUpError(pub StatusCode, pub &'static str);
 
@@ -249,19 +156,12 @@ pub async fn prepare_follow_up(
     let action = FollowUp::parse(&request.action)
         .ok_or(FollowUpError(StatusCode::BAD_REQUEST, "Unknown follow-up action"))?;
     let pool = state.pool.clone();
-    let payload = payload_of(&request);
-    let key = stable_key(action, &payload);
     let title = request
         .title
         .clone()
         .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(|| "Follow-up from a conversation".to_string());
     let start = request.start.clone().unwrap_or_default();
-    let attached = request.attachments.clone();
-    let participants = normalized_followup_emails(&request.participants)
-        .into_iter()
-        .take(50)
-        .collect::<Vec<_>>();
     let calendar_id = request
         .calendar_id
         .clone()
@@ -275,8 +175,31 @@ pub async fn prepare_follow_up(
         });
     let prepared = tokio::task::spawn_blocking(move || -> Result<PreparedAction, String> {
         let context = resolve_thread(&pool, user_id, thread_uuid)?;
+        // #3680 — collect the thread's real participant addresses when the
+        // caller did not send a list, then forward them on the card button.
+        let mut participants = normalized_followup_emails(&request.participants);
+        if participants.is_empty() {
+            if let Ok(Some((_summary, messages))) =
+                conversation_messages(&pool, user_id, thread_uuid)
+            {
+                let mut raw = Vec::new();
+                for message in messages {
+                    raw.push(message.from_address);
+                    if let Some(to) = message.to_addresses {
+                        raw.push(to);
+                    }
+                }
+                participants = normalized_followup_emails(&raw);
+            }
+        }
+        if participants.is_empty() {
+            participants = normalized_followup_emails(&context.participants);
+        }
+        participants.truncate(50);
+        let payload = store::payload_of(&request, &participants);
+        let key = stable_key(action, &payload);
         let mut conn = pool.get().map_err(|error| format!("DB connection error: {error}"))?;
-        let (id, status, retry) = prepare(
+        let (id, status, retry) = store::prepare(
             &mut conn,
             user_id,
             thread_uuid,
@@ -296,7 +219,7 @@ pub async fn prepare_follow_up(
             destination,
             permissions: action.permissions().to_string(),
             preview_at: chrono::Utc::now().to_rfc3339(),
-            attached,
+            attached: request.attachments,
             participants,
             calendar_id,
             retry,
@@ -434,72 +357,24 @@ pub fn preview_html(prepared: &PreparedAction) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn destinations_carry_a_return_reference() {
-        let thread = Uuid::nil();
-        assert!(FollowUp::Task
-            .destination(thread, "Budget", "")
-            .contains("from_mail=00000000-0000-0000-0000-000000000000"));
-        assert!(FollowUp::Calendar
-            .destination(thread, "Budget", "2026-12-20T10:00")
-            .contains("start=2026-12-20T10%3A00"));
-    }
-
-    #[test]
-    fn the_same_payload_has_the_same_idempotency_key() {
-        let payload = r#"{"title":"Budget"}"#;
-        assert_eq!(
-            stable_key(FollowUp::Task, payload),
-            stable_key(FollowUp::Task, payload)
-        );
-        assert_ne!(
-            stable_key(FollowUp::Task, payload),
-            stable_key(FollowUp::Calendar, payload)
-        );
-    }
-
-    #[test]
-    fn the_preview_never_claims_the_action_is_complete() {
-        let prepared = PreparedAction {
-            id: Uuid::nil(),
-            action: FollowUp::Task,
-            status: "prepared".to_string(),
-            thread_id: Uuid::nil(),
-            title: "Budget".to_string(),
-            start: "2026-12-20T10:00".to_string(),
-            destination: "/tasks?from_mail=x".to_string(),
-            permissions: "Workspace".to_string(),
-            preview_at: "2026-12-13T10:00:00+00:00".to_string(),
-            attached: vec!["budget.pdf".to_string()],
-            participants: vec!["guest@example.com".to_string()],
-            calendar_id: Some("primary".to_string()),
-            retry: false,
-        };
-        let html = preview_html(&prepared);
-        assert!(html.contains(r#"data-status="prepared""#), "{html}");
-        assert!(html.contains("mail-followup-status"), "{html}");
-        assert!(!html.contains(r#"data-status="completed""#), "{html}");
-        assert!(html.contains("budget.pdf"), "{html}");
-        assert!(!html.contains(r#"target="_blank""#), "{html}");
-        assert!(html.contains("data-mail-followup-open"), "{html}");
-        assert!(html.contains("data-followup-app=\"tasks\""), "{html}");
-    }
-}
+#[path = "thread_followup_tests.rs"]
+mod tests;
 
 fn normalized_followup_emails(raw: &[String]) -> Vec<String> {
-    let mut emails: Vec<String> = raw
-        .iter()
-        .map(|value| value.trim().to_ascii_lowercase())
-        .filter(|value| {
-            value.len() <= 254
-                && !value.contains(char::is_whitespace)
-                && value.matches('@').count() == 1
-                && value.split('@').all(|part| !part.is_empty())
-        })
-        .collect();
+    let mut emails: Vec<String> = Vec::new();
+    for value in raw {
+        for candidate in crate::address_list::bare_addresses(value) {
+            let email = candidate.trim().to_ascii_lowercase();
+            if email.len() <= 254
+                && !email.contains(char::is_whitespace)
+                && email.matches('@').count() == 1
+                && email.split('@').all(|part| !part.is_empty())
+                && !emails.iter().any(|known| known == &email)
+            {
+                emails.push(email);
+            }
+        }
+    }
     emails.sort();
     emails.dedup();
     emails

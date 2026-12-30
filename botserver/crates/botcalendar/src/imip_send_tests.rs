@@ -30,6 +30,9 @@ fn event() -> CalendarEvent {
         color: None,
         created_at: Utc::now(),
         updated_at: Utc::now(),
+        recurrence_id: None,
+        recurrence_original_start: None,
+        timezone: None,
     }
 }
 

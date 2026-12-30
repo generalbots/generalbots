@@ -194,6 +194,12 @@
             return;
         }
 
+        var timezone = window.CalendarRecurrence && typeof window.CalendarRecurrence.eventTimezone === "function"
+            ? window.CalendarRecurrence.eventTimezone(null, { calendarId: values.calendar })
+            : (function () {
+                try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; }
+                catch (error) { return "UTC"; }
+            })();
         var version = quickVersion;
         var body = {
             title: values.title,
@@ -203,6 +209,7 @@
             attendees: [],
             organizer: "user",
             calendar_id: values.calendar,
+            timezone: timezone,
             // A quick create has no guests, so nothing may be e-mailed.
             notify: "never"
         };
@@ -270,7 +277,9 @@
                 before: null,
                 after: { start: body.start_time, end: body.end_time },
                 organizer: body.organizer || "",
-                attendees: []
+                attendees: [],
+                timezone: body.timezone,
+                calendarId: values.calendar
             }).then(function (confirmed) {
                 if (confirmed) proceedQuickCreate();
             });

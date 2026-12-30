@@ -43,6 +43,7 @@
     }
 
     var permissions = {};
+    var calendarsById = {};
 
     function isReadOnly(cal) {
         return !!cal && (cal.read_only === true || String(cal.permission || '').toLowerCase() === 'read');
@@ -50,6 +51,15 @@
 
     function permissionFor(id) {
         return permissions[String(id || '')] || 'owner';
+    }
+
+    function timezoneFor(id) {
+        var cal = calendarsById[String(id || '')];
+        return cal && cal.timezone ? String(cal.timezone) : '';
+    }
+
+    function calendar(id) {
+        return calendarsById[String(id || '')] || null;
     }
 
     // Fills the form select from the API list. The already-selected value is
@@ -78,6 +88,7 @@
                 option.value = cal.id;
                 var name = cal.name || cal.id;
                 var readOnly = isReadOnly(cal);
+                calendarsById[String(cal.id)] = cal;
                 permissions[String(cal.id)] = readOnly ? 'read' : String(cal.permission || 'owner');
                 var suffix = readOnly ? ' (' + t('calendar-share-permission-read', 'Read-only') + ')' : '';
                 if (isPrimary(cal)) {
@@ -107,6 +118,8 @@
         populate: populate,
         loadCalendars: loadCalendars,
         permissionFor: permissionFor,
-        permissions: permissions
+        permissions: permissions,
+        timezoneFor: timezoneFor,
+        calendar: calendar
     };
 })();

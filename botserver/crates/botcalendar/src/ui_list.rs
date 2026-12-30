@@ -64,6 +64,9 @@ pub async fn list_calendars_api(
                         "id": c.id,
                         "name": c.name,
                         "color": c.color,
+                        // #3680 — review inspector resolves the calendar's
+                        // recorded timezone without an extra request.
+                        "timezone": c.timezone,
                         "visible": c.is_visible,
                         // #3510 — the free-slot dialog labels shared calendars.
                         "shared": c.is_shared,
@@ -81,6 +84,7 @@ pub async fn list_calendars_api(
                 "id": "default",
                 "name": "My Calendar",
                 "color": "#3b82f6",
+                "timezone": "UTC",
                 "visible": true,
                 "permission": "owner",
                 "read_only": false

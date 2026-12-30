@@ -29,16 +29,35 @@
     }
     return Array.isArray(list) ? list.map(function (item) { return String(item || "").trim(); }).filter(Boolean) : [];
   }
+  function participantsOf(payload) {
+    var list = payload && payload.participants;
+    if (typeof list === "string") {
+      try { list = JSON.parse(list); } catch (_) { list = list ? [list] : []; }
+    }
+    if (!Array.isArray(list)) return [];
+    var seen = {};
+    var out = [];
+    list.forEach(function (item) {
+      var email = String(item || "").trim();
+      var key = email.toLowerCase();
+      if (!email || seen[key]) return;
+      seen[key] = true;
+      out.push(email);
+    });
+    return out;
+  }
   function actionOf(payload, app) {
     return String((payload && payload.action) || app || "task").toLowerCase();
   }
   function contextDescription(payload) {
     var action = actionOf(payload, payload && payload.app);
     var attachments = attachmentsOf(payload);
+    var participants = participantsOf(payload);
     var lines = [
       t("mail-followup-review", "Review before creating") + ": " + t("mail-followup-destination-" + action, action),
       t("mail-followup-thread", "Email conversation") + ": " + String((payload && payload.fromMail) || ""),
       t("mail-followup-title", "Create from this conversation") + ": " + String((payload && payload.title) || ""),
+      t("mail-followup-participants", "Participants") + ": " + (participants.length ? participants.join(", ") : t("mail-followup-participants-empty", "No participants selected.")),
       t("mail-followup-attachments", "Attached content") + ": " + (attachments.length ? attachments.join(", ") : t("mail-followup-no-attachments", "No attachments selected."))
     ];
     return lines.join("\n");
@@ -46,6 +65,7 @@
   function reviewBanner(payload, action) {
     action = action || actionOf(payload, payload && payload.app);
     var attachments = attachmentsOf(payload);
+    var participants = participantsOf(payload);
     var title = String((payload && payload.title) || t("mail-followup-default-title", "Follow-up from a conversation"));
     var div = document.createElement("div");
     div.className = "gb-mail-followup-review mail-followup-card";
@@ -59,6 +79,8 @@
         esc(t("mail-followup-permission-" + action, "Creates the selected item in this workspace.")) + "</p>" +
       "<p>" + esc(t("mail-followup-prefill", "Prefilled for review")) + ": " + esc(t("mail-followup-prefill-" + action, "Title, conversation reference and attachments.")) + "</p>" +
       "<p>" + esc(t("mail-followup-thread", "Email conversation")) + ": <code>" + esc(String((payload && payload.fromMail) || "")) + "</code></p>" +
+      "<p>" + esc(t("mail-followup-participants", "Participants")) + ": " +
+        esc(participants.length ? participants.join(", ") : t("mail-followup-participants-empty", "No participants selected.")) + "</p>" +
       "<p>" + esc(t("mail-followup-attachments", "Attached content")) + ": " +
         esc(attachments.length ? attachments.join(", ") : t("mail-followup-no-attachments", "No attachments selected.")) + "</p>";
     return div;
@@ -164,6 +186,7 @@
     attachReview: attachReview,
     contextDescription: contextDescription,
     attachmentsOf: attachmentsOf,
+    participantsOf: participantsOf,
     rememberMailSource: rememberMailSource
   };
 })();

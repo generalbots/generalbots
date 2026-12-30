@@ -72,6 +72,20 @@ with the full payload (calendar, recurrence, all-day and reminder preserved).
 **Delete** confirms deletion, asks whether to send cancellation mail, and calls
 `DELETE /api/calendar/events/:id` (`?notify=always` when sending).
 
+Every create, edit, drag, resize and keyboard change first opens the narrow
+review inspector. It shows the previous and proposed local times in the event's
+recorded timezone (plus the viewer's timezone when different), organizer,
+participants resolved from the stored event and the number of overlapping
+events. Opening or cancelling it performs no write and sends no invitation;
+only **Confirm change** continues to the notification choice. Recurring events
+also choose **This occurrence only** or **All occurrences in the series**.
+`PUT /api/calendar/events/:id` accepts `recurrence_scope: "instance" | "series"`
+and, for an instance, `recurrence_original_start`; the server stores an
+override row linked through `recurrence_id` and `recurrence_original_start`
+(validated so only recurring events can use instance scope). The event also
+records its `timezone`; undo is silent and writes the original occurrence and
+slot back without sending mail.
+
 ### Direct manipulation
 
 | Interaction | Result |

@@ -444,7 +444,20 @@
         };
         // #3680 — every edit is reviewed in the shared confirm inspector;
         // opening/cancelling it sends no PUT and no invitation.
-        var proceedWithEdit = function () {
+        var proceedWithEdit = function (scope) {
+            if (evt) {
+                if (window.CalendarRecurrence && typeof window.CalendarRecurrence.decoratePayload === "function") {
+                    window.CalendarRecurrence.decoratePayload(payload, evt, evt.start_time, scope);
+                } else {
+                    payload.timezone = evt.timezone || payload.timezone || "";
+                    if (evt.recurrence || evt.recurrence_id) {
+                        payload.recurrence_scope = scope || "series";
+                        if (payload.recurrence_scope === "instance") {
+                            payload.recurrence_original_start = evt.recurrence_original_start || evt.start_time;
+                        }
+                    }
+                }
+            }
             if (!window.CalendarDirect || typeof window.CalendarDirect.confirmNotify !== "function") {
                 // Legacy/test context without the confirmation helper: never mail.
                 send("never");
@@ -458,13 +471,17 @@
                 event: evt,
                 before: evt ? { start: evt.start_time, end: evt.end_time } : null,
                 after: { start: payload.start_time, end: payload.end_time },
-                organizer: payload.organizer || (evt && evt.organizer) || "",
-                attendees: payload.attendees || (evt && evt.attendees) || []
+                organizer: (evt && evt.organizer) || payload.organizer || "",
+                attendees: (evt && evt.attendees) || payload.attendees || [],
+                timezone: evt && evt.timezone ? evt.timezone : "",
+                calendarId: (evt && evt.calendar_id) || payload.calendar_id || null
             }).then(function (confirmed) {
-                if (confirmed) proceedWithEdit();
+                if (!confirmed) return;
+                var scope = window.CalendarReview.lastScope ? window.CalendarReview.lastScope() : "series";
+                proceedWithEdit(scope || "series");
             });
         } else {
-            proceedWithEdit();
+            proceedWithEdit("series");
         }
     }, true);
 })();

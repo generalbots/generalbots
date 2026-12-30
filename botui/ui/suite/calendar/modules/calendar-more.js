@@ -248,6 +248,12 @@
                         : t('calendar-read-only-reason', 'This calendar is shared read-only. You can view events but not change them.'));
                     return;
                 }
+                var timezone = window.CalendarRecurrence && typeof window.CalendarRecurrence.eventTimezone === "function"
+                    ? window.CalendarRecurrence.eventTimezone(null, { calendarId: calendarId })
+                    : (function () {
+                        try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; }
+                        catch (error) { return "UTC"; }
+                    })();
                 var allDayInstant = function (value) {
                     var day = String(value || "").slice(0, 10);
                     return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day + "T00:00:00.000Z" : "";
@@ -262,6 +268,7 @@
                     organizer: 'user',
                     // #3156 — the calendar the user picked, by its real UUID.
                     calendar_id: calendarId,
+                    timezone: timezone,
                     attendees: attendeeList,
                     reminder_minutes: reminderField ? (reminderValues[reminderField.value] || null) : null,
                     recurrence: repeatField ? (repeatValues[repeatField.value] || null) : null
@@ -382,7 +389,9 @@
                         before: null,
                         after: { start: body.start_time, end: body.end_time },
                         organizer: body.organizer || '',
-                        attendees: attendeeList
+                        attendees: attendeeList,
+                        timezone: timezone,
+                        calendarId: calendarId
                     }).then(function (confirmed) {
                         if (confirmed) proceedWithReview();
                     });

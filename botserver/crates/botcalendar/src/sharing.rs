@@ -302,6 +302,8 @@ pub async fn import_ical(
                 metadata: serde_json::json!({}),
                 created_at: now,
                 updated_at: now,
+                timezone: None,
+                recurrence_original_start: None,
             };
 
             diesel::insert_into(calendar_events::table)

@@ -28,6 +28,9 @@ fn sample_event(calendar_id: Uuid) -> CalendarEvent {
         color: None,
         created_at: Utc::now(),
         updated_at: Utc::now(),
+        recurrence_id: None,
+        recurrence_original_start: None,
+        timezone: None,
     }
 }
 
@@ -63,6 +66,8 @@ fn sample_record(calendar_id: Uuid) -> CalendarEventRecord {
         metadata: serde_json::json!({}),
         created_at: Utc::now(),
         updated_at: Utc::now(),
+        timezone: None,
+        recurrence_original_start: None,
     }
 }
 
@@ -135,6 +140,25 @@ fn record_to_event_maps_attendees_and_the_first_reminder() {
     // `owner_id`, which no client could reply to.
     assert!(event.organizer.is_empty());
     assert_eq!(event.sequence, 0);
+}
+
+#[test]
+fn record_to_event_maps_timezone_and_recurrence_override_fields() {
+    let mut record = sample_record(Uuid::new_v4());
+    let parent = Uuid::new_v4();
+    let original_start = Utc
+        .with_ymd_and_hms(2026, 9, 2, 12, 0, 0)
+        .single()
+        .expect("start");
+    record.timezone = Some("America/New_York".to_string());
+    record.recurrence_id = Some(parent);
+    record.recurrence_original_start = Some(original_start);
+
+    let event = record_to_event(record);
+
+    assert_eq!(event.timezone.as_deref(), Some("America/New_York"));
+    assert_eq!(event.recurrence_id, Some(parent));
+    assert_eq!(event.recurrence_original_start, Some(original_start));
 }
 
 #[test]

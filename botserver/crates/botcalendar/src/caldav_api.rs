@@ -341,6 +341,8 @@ pub(crate) async fn caldav_put_event(
         metadata: serde_json::json!({}),
         created_at: now,
         updated_at: now,
+        timezone: None,
+        recurrence_original_start: None,
     };
 
     let result = tokio::task::spawn_blocking(move || {
@@ -407,6 +409,8 @@ mod caldav_ownership_tests {
             metadata: serde_json::json!({}),
             created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
+            timezone: None,
+            recurrence_original_start: None,
         }
     }
 

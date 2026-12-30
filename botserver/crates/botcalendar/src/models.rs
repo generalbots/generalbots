@@ -56,6 +56,13 @@ pub struct CalendarEventRecord {
     pub metadata: serde_json::Value,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// IANA timezone the event times were recorded in (#3680). Nullable for
+    /// rows created before the column existed.
+    #[serde(default)]
+    pub timezone: Option<String>,
+    /// For a per-instance override: the series occurrence this child replaces.
+    #[serde(default)]
+    pub recurrence_original_start: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Insertable)]
@@ -104,6 +111,15 @@ pub struct CalendarEvent {
     pub color: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// Series this row overrides, when it is a per-instance exception.
+    #[serde(default)]
+    pub recurrence_id: Option<Uuid>,
+    /// Original occurrence start replaced by this override.
+    #[serde(default)]
+    pub recurrence_original_start: Option<DateTime<Utc>>,
+    /// Timezone the times were recorded in (#3680).
+    #[serde(default)]
+    pub timezone: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -133,6 +149,18 @@ pub struct CalendarEventInput {
     /// Resource calendar to book together with the event (room/equipment).
     #[serde(default)]
     pub resource_id: Option<Uuid>,
+    /// `series` (default) or `instance` for a recurring event edit. Aliases
+    /// keep the API forgiving while the UI sends the canonical field.
+    #[serde(default, alias = "scope", alias = "edit_scope")]
+    pub recurrence_scope: Option<String>,
+    /// Start of the series occurrence being overridden (also accepted as
+    /// `original_start`) when `recurrence_scope` is `instance`.
+    #[serde(default, alias = "original_start")]
+    pub recurrence_original_start: Option<DateTime<Utc>>,
+    /// Timezone the submitted local times are expressed in; stored on the
+    /// event as the timezone record used by the review inspector (#3680).
+    #[serde(default)]
+    pub timezone: Option<String>,
 }
 
 /// Result of `POST /api/calendar/events/:id/notify` — what the Calendar app

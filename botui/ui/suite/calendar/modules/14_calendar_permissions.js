@@ -7,6 +7,7 @@
 (function (window, document) {
   if (window.CalendarPermissions) return;
   var permissions = {};
+  var timezones = {};
   var loading = null;
 
   function t(key, fallback, params) {
@@ -33,6 +34,7 @@
       if (!row || !row.id) return;
       var readOnly = row.read_only === true || String(row.permission || "").toLowerCase() === "read";
       permissions[String(row.id)] = readOnly ? "read" : String(row.permission || "owner");
+      if (row.timezone) timezones[String(row.id)] = String(row.timezone);
       if (window.CalendarSelect && window.CalendarSelect.permissions) {
         window.CalendarSelect.permissions[String(row.id)] = permissions[String(row.id)];
       }
@@ -221,7 +223,8 @@
     reason: reason,
     remember: remember,
     apply: apply,
-    permissionFor: function (id) { return permissions[String(id || "")] || "owner"; }
+    permissionFor: function (id) { return permissions[String(id || "")] || "owner"; },
+    timezoneFor: function (id) { return timezones[String(id || "")] || ""; }
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);

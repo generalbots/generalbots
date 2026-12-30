@@ -51,6 +51,21 @@
     justify-content: flex-end;
     gap: 8px;
 }
+.calendar-review-scope-field {
+    display: grid;
+    gap: 4px;
+    margin: 0 0 12px;
+    color: var(--id-muted);
+    font: 600 var(--id-text-xs) var(--id-font-sans);
+}
+.calendar-review-scope {
+    min-height: 34px;
+    padding: 6px 8px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+}
 .calendar-readonly-reason {
     margin: 8px 0;
     padding: 8px 10px;
