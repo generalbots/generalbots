@@ -60,6 +60,7 @@ diesel::table! {
     created_at -> Timestamptz,
     updated_at -> Timestamptz,
     branch_id -> Uuid,
+    client_draft_key -> Nullable<Varchar>,
     }
 }
 

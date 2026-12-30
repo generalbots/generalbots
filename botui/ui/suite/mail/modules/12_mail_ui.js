@@ -169,6 +169,9 @@
     applyDensity(prefs.density === "compact" ? "compact" : "comfortable");
     applyReader(prefs.reader !== false);
     restorePaneSize(prefs.pane);
+    if (window.GBMailRailResize && typeof window.GBMailRailResize.applyFromPrefs === "function") {
+      window.GBMailRailResize.applyFromPrefs();
+    }
     if (Array.isArray(prefs.categories) && prefs.categories.length && window.mailFilterByCategory) {
       window.mailFilterByCategory(prefs.categories);
     }

@@ -1228,3 +1228,20 @@ tasks-progress-minimize = 進行状況を最小化
 tasks-progress-output = タスクの出力
 tasks-progress-region = タスクの進行状況
 tasks-terminal-log = エージェントのライブアクティビティ
+
+# #3680 work item / narrow / review strings
+calendar-share-permission-read = 読み取り専用
+calendar-read-only-reason = このカレンダーは読み取り専用で共有されています。予定の閲覧はできますが変更はできません。
+calendar-review-title = カレンダー変更を確認
+calendar-review-no-send = 確認するまで保存も送信もされません。
+calendar-review-old-time = 変更前の時刻
+calendar-review-proposed-time = 変更後の時刻
+calendar-review-timezone = タイムゾーン: {timezone}
+calendar-review-organizer = 主催者: {organizer}
+calendar-review-organizer-unknown = 未指定
+calendar-review-attendees-label = 参加者への影響
+calendar-review-attendees = 参加者への影響: 送信を選ぶと {count} 人のゲストに通知されます。
+calendar-review-attendees-none = 影響を受けるゲストはいません。
+calendar-review-confirm = 変更を確認
+calendar-review-cancel = 現在のまま
+calendar-ask-chat-question = この予定の準備を手伝ってください。

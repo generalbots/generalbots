@@ -1,0 +1,82 @@
+/* #3680 — narrow review inspector for Calendar changes. Tokens only. */
+.calendar-review-inspector {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-system, 1000);
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 16px;
+    background: color-mix(in srgb, var(--id-paper) 45%, transparent);
+}
+.calendar-review-card {
+    width: min(380px, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    overflow: auto;
+    padding: 16px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    box-shadow: var(--id-shadow-float);
+    font-family: var(--id-font-sans);
+}
+.calendar-review-card h3 {
+    margin: 0 0 6px;
+    font: 600 var(--id-text-lg) var(--id-font-heading);
+}
+.calendar-review-hint {
+    margin: 0 0 12px;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+.calendar-review-times {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    margin: 0 0 14px;
+}
+.calendar-review-times dt {
+    color: var(--id-muted);
+    font: 600 var(--id-text-xs) var(--id-font-sans);
+}
+.calendar-review-times dd {
+    margin: 0 0 6px;
+    color: var(--id-text);
+    font: 400 var(--id-text-sm) var(--id-font-sans);
+    overflow-wrap: anywhere;
+}
+.calendar-review-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+.calendar-readonly-reason {
+    margin: 8px 0;
+    padding: 8px 10px;
+    border: 1px solid var(--id-warn);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-warn-soft);
+    color: var(--id-warn-text);
+    font: 500 var(--id-text-xs) var(--id-font-sans);
+}
+.calendar-readonly-reason[hidden] { display: none; }
+@media (max-width: 640px) {
+    .calendar-review-inspector {
+        align-items: flex-end;
+        padding: 0;
+    }
+    .calendar-review-card {
+        width: 100%;
+        max-height: 85vh;
+        border-radius: var(--id-radius-panel) var(--id-radius-panel) 0 0;
+        padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    }
+    .calendar-review-actions {
+        flex-direction: column-reverse;
+    }
+    .calendar-review-actions button {
+        width: 100%;
+        min-height: 44px;
+    }
+}

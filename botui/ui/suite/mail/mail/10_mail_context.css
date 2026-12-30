@@ -250,3 +250,19 @@
     margin: 0;
     padding-left: var(--id-space-3);
 }
+
+.mail-followup-participants,
+.mail-followup-participants-preview {
+    margin: 6px 0;
+    padding: 6px 8px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+    color: var(--id-text);
+    font-size: var(--id-text-xs);
+}
+.mail-followup-participants {
+    list-style: disc;
+    padding-left: 22px;
+    margin: 4px 0;
+}

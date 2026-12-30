@@ -111,8 +111,14 @@
 
 .thread-reply {
     display: flex;
+    align-items: center;
     gap: 0.5rem;
     margin-top: 1rem;
+}
+
+.thread-reply-more .thread-more-menu {
+    top: auto;
+    bottom: calc(100% + 4px);
 }
 
 /* #3827 — the forwarded original is a removable quote inside the composer. */

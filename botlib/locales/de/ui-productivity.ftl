@@ -1228,3 +1228,20 @@ tasks-progress-minimize = Fortschritt minimieren
 tasks-progress-output = Aufgabenausgabe
 tasks-progress-region = Aufgabenfortschritt
 tasks-terminal-log = Live-Agent-Aktivität
+
+# #3680 work item / narrow / review strings
+calendar-share-permission-read = Nur Lesezugriff
+calendar-read-only-reason = Dieser Kalender ist schreibgeschützt geteilt. Sie können Termine ansehen, aber nicht ändern.
+calendar-review-title = Kalenderänderung prüfen
+calendar-review-no-send = Nichts wird gespeichert oder gesendet, bis Sie bestätigen.
+calendar-review-old-time = Bisherige Zeit
+calendar-review-proposed-time = Vorgeschlagene Zeit
+calendar-review-timezone = Zeitzone: {timezone}
+calendar-review-organizer = Organisator: {organizer}
+calendar-review-organizer-unknown = Nicht angegeben
+calendar-review-attendees-label = Auswirkung auf Teilnehmende
+calendar-review-attendees = Auswirkung auf Teilnehmende: {count} Gast/Gäste werden benachrichtigt, wenn Sie senden wählen.
+calendar-review-attendees-none = Keine Gäste sind betroffen.
+calendar-review-confirm = Änderung bestätigen
+calendar-review-cancel = Aktuelles behalten
+calendar-ask-chat-question = Hilf mir, diesen Termin vorzubereiten.

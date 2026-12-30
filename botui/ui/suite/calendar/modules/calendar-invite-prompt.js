@@ -186,6 +186,13 @@
             quickStatus(t("calendar-time-range-invalid", "The end must be after the start"));
             return;
         }
+        if (values.calendar && window.CalendarPermissions &&
+            window.CalendarPermissions.isReadOnly(values.calendar)) {
+            quickStatus(window.CalendarPermissions.reason
+                ? window.CalendarPermissions.reason()
+                : t("calendar-read-only-reason", "This calendar is shared read-only. You can view events but not change them."));
+            return;
+        }
 
         var version = quickVersion;
         var body = {
@@ -201,6 +208,7 @@
         };
         if (availability && availability.roomId) body.resource_id = availability.roomId;
         if (availability && availability.roomName) body.location = availability.roomName;
+        var proceedQuickCreate = async function () {
         var checking = !!availability;
         setQuickBusy(form, true);
         try {
@@ -232,6 +240,10 @@
                     quickStatus(t("calendar-free-slot-no-longer-free", "This time is no longer free. Change the time and save again. Your draft is still here."));
                     return;
                 }
+                if (response.status === 403) {
+                    quickStatus(t("calendar-read-only-reason", "This calendar is shared read-only. You can view events but not change them."));
+                    return;
+                }
                 throw new Error("HTTP " + response.status);
             }
             var saved = await response.json();
@@ -250,6 +262,21 @@
         } finally {
             if (version === quickVersion) setQuickBusy(form, false);
         }
+        };
+        if (window.CalendarReview && typeof window.CalendarReview.request === "function") {
+            window.CalendarReview.request({
+                action: "create",
+                event: null,
+                before: null,
+                after: { start: body.start_time, end: body.end_time },
+                organizer: body.organizer || "",
+                attendees: []
+            }).then(function (confirmed) {
+                if (confirmed) proceedQuickCreate();
+            });
+            return;
+        }
+        proceedQuickCreate();
     }
 
     function install() {

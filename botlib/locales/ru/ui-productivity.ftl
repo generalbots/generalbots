@@ -1230,3 +1230,20 @@ tasks-allocation-loading = Загрузка часов по задачам на 
 tasks-allocation-selected = Выбранная задача
 tasks-allocation-task-today = { $minutes } сегодня
 tasks-allocation-current = Эта задача сейчас получает ваше рабочее время.
+
+# #3680 work item / narrow / review strings
+calendar-share-permission-read = Только чтение
+calendar-read-only-reason = Этот календарь доступен только для чтения. События можно просматривать, но нельзя изменять.
+calendar-review-title = Проверить изменение календаря
+calendar-review-no-send = Ничего не сохраняется и не отправляется до подтверждения.
+calendar-review-old-time = Прежнее время
+calendar-review-proposed-time = Предлагаемое время
+calendar-review-timezone = Часовой пояс: {timezone}
+calendar-review-organizer = Организатор: {organizer}
+calendar-review-organizer-unknown = Не указано
+calendar-review-attendees-label = Влияние на участников
+calendar-review-attendees = Влияние на участников: {count} гость(ей) получат уведомление, если вы выберете отправку.
+calendar-review-attendees-none = Гости не затронуты.
+calendar-review-confirm = Подтвердить изменение
+calendar-review-cancel = Оставить как есть
+calendar-ask-chat-question = Помогите подготовиться к этому событию.

@@ -767,3 +767,11 @@ mail-template-saved = Plantilla guardada
 mail-rule-delete-confirm = ¿Eliminar esta regla?
 mail-rule-deleted = Regla eliminada
 mail-rule-delete-failed = No se pudo eliminar la regla. Vuelve a intentarlo.
+
+# #3680 work item / narrow / review strings
+mail-followup-from-email = Seguimiento del correo
+mail-followup-participants = Participantes
+mail-followup-participants-empty = No hay participantes seleccionados.
+mail-rail-resize-label = Cambiar tamaño de la barra de buzones
+mail-rail-resize-hint = Arrastra o usa las teclas de flecha para cambiar el tamaño de la barra de buzones
+mail-draft-minimized-label = Borrador minimizado: {subject}

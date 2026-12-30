@@ -83,7 +83,7 @@ pub async fn create_event(
     State(state): State<Arc<DbPool>>,
     headers: axum::http::HeaderMap,
     Json(input): Json<CalendarEventInput>,
-) -> Result<Json<serde_json::Value>, StatusCode> {
+) -> Result<Json<serde_json::Value>, crate::sharing::CalendarWriteError> {
     crate::event_rules::validate_event(&input.title, input.start_time, input.end_time)?;
     let pool = state.clone();
     let scope = write_scope_from_headers(&state, &headers);
@@ -102,6 +102,8 @@ pub async fn create_event(
         }
         _ => default_calendar_id(&state, org_id, bot_id, scope.branch_id).await?,
     };
+    // #3680 — a read-only share refuses writes with a typed 403.
+    crate::sharing::ensure_calendar_writable(&state, &headers, calendar_id).await?;
 
     let title = input.title.trim().to_string();
     let reminders = crate::event_rules::reminder_value(input.reminder_minutes);
@@ -231,7 +233,7 @@ pub async fn update_event(
     State(state): State<Arc<DbPool>>,
     Path(id): Path<Uuid>,
     Json(input): Json<CalendarEventInput>,
-) -> Result<Json<serde_json::Value>, StatusCode> {
+) -> Result<Json<serde_json::Value>, crate::sharing::CalendarWriteError> {
     crate::event_rules::validate_event(&input.title, input.start_time, input.end_time)?;
     let pool = state.clone();
     let scope = write_scope_from_headers(&state, &headers);
@@ -248,6 +250,30 @@ pub async fn update_event(
         }
         _ => None,
     };
+    // #3680 — both the existing event's calendar and the destination must be
+    // writable for this caller; a read-only share answers a typed 403.
+    let existing_calendar_id = {
+        let pool = state.clone();
+        tokio::task::spawn_blocking(move || {
+            let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+            calendar_events::table
+                .filter(calendar_events::org_id.eq(org_id))
+                .filter(calendar_events::bot_id.eq(bot_id))
+                .find(id)
+                .first::<CalendarEventRecord>(&mut conn)
+                .optional()
+                .map(|row| row.map(|event| event.calendar_id))
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+        })
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)??
+    };
+    if let Some(calendar_id) = existing_calendar_id {
+        crate::sharing::ensure_calendar_writable(&state, &headers, calendar_id).await?;
+    }
+    if let Some(calendar_id) = target_calendar_id {
+        crate::sharing::ensure_calendar_writable(&state, &headers, calendar_id).await?;
+    }
 
     let title = input.title.trim().to_string();
     let attendees = crate::invite_dispatch::normalized_emails(&input.attendees);
@@ -394,7 +420,7 @@ pub async fn update_event(
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    let (updated, sequence, changed) = result?;
+    let (updated, sequence, changed) = result.map_err(crate::sharing::CalendarWriteError::from)?;
     crate::invitations::sync_attendees(&state, id, &updated_attendees, true);
 
     let event = record_to_event(updated);

@@ -39,68 +39,105 @@
     }
 
     function applyTimeChange(evt, start, end, before, quiet) {
-        var guests = Array.isArray(evt.attendees) ? evt.attendees.length : 0;
-        var ask = promptApi().askNotify
-            ? promptApi().askNotify("update", guests)
-            : Promise.resolve("never");
-        ask.then(function (decision) {
-            if (decision === "cancel") {
-                window.CalendarModule.drawEvents();
-                return;
-            }
-            var rolledBackStart = evt.start_time;
-            var rolledBackEnd = evt.end_time;
-            var writeTime = evt.all_day === true ? civilDayIso : iso;
-            evt.start_time = writeTime(start);
-            evt.end_time = writeTime(end);
-            window.CalendarModule.drawEvents();
-            var body = {
-                title: evt.title,
-                description: evt.description || "",
-                location: evt.location || "",
-                start_time: writeTime(start),
-                end_time: writeTime(end),
-                all_day: evt.all_day === true,
-                recurrence: evt.recurrence || null,
-                reminder_minutes: evt.reminder_minutes || null,
-                attendees: evt.attendees || [],
-                organizer: evt.organizer || "user",
-                calendar_id: evt.calendar_id || null,
-                notify: decision === "always" ? "always" : "never"
-            };
-            fetch("/api/calendar/events/" + encodeURIComponent(evt.id), {
-                method: "PUT",
-                credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(body)
-            }).then(function (response) {
-                if (!response.ok) throw new Error("HTTP " + response.status);
-                return response.json();
-            }).then(function (saved) {
-                if (saved && saved.start_time) {
-                    evt.start_time = saved.start_time;
-                    evt.end_time = saved.end_time;
+        if (window.CalendarPermissions &&
+            typeof window.CalendarPermissions.isReadOnly === "function" &&
+            window.CalendarPermissions.isReadOnly(evt.calendar_id)) {
+            var readonly = window.CalendarPermissions.reason
+                ? window.CalendarPermissions.reason()
+                : t("calendar-read-only-reason", "This calendar is shared read-only. You can view events but not change them.");
+            announce(readonly);
+            notifyToast(readonly, null, null);
+            return Promise.resolve(false);
+        }
+        var run = function () {
+            var guests = Array.isArray(evt.attendees) ? evt.attendees.length : 0;
+            var ask = promptApi().askNotify
+                ? promptApi().askNotify("update", guests)
+                : Promise.resolve("never");
+            return ask.then(function (decision) {
+                if (decision === "cancel") {
+                    window.CalendarModule.drawEvents();
+                    return false;
                 }
-                undoEntry = { id: evt.id, before: before };
-                announce(t("calendar-moved-announce", "{title} moved to {time}", {
+                var rolledBackStart = evt.start_time;
+                var rolledBackEnd = evt.end_time;
+                var writeTime = evt.all_day === true ? civilDayIso : iso;
+                evt.start_time = writeTime(start);
+                evt.end_time = writeTime(end);
+                window.CalendarModule.drawEvents();
+                var body = {
                     title: evt.title,
-                    time: start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-                }));
-                if (!quiet) notifyToast(t("calendar-moved-toast", "Event moved"), t("calendar-undo", "Undo"), undoLast);
-                if (saved && saved.delivery) {
-                    notifyToast(t("calendar-delivery-result", "Sent {sent}, failed {failed}", {
-                        sent: saved.delivery.sent || 0,
-                        failed: saved.delivery.failed || 0
-                    }), null, null);
-                }
-                window.CalendarModule.loadEvents();
-            }).catch(function (error) {
-                evt.start_time = rolledBackStart;
-                evt.end_time = rolledBackEnd;
-                window.CalendarModule.drawEvents();
-                notifyToast(t("calendar-save-failed", "Failed to save event") + " (" + error.message + ")", null, null);
+                    description: evt.description || "",
+                    location: evt.location || "",
+                    start_time: writeTime(start),
+                    end_time: writeTime(end),
+                    all_day: evt.all_day === true,
+                    recurrence: evt.recurrence || null,
+                    reminder_minutes: evt.reminder_minutes || null,
+                    attendees: evt.attendees || [],
+                    organizer: evt.organizer || "user",
+                    calendar_id: evt.calendar_id || null,
+                    notify: decision === "always" ? "always" : "never"
+                };
+                return fetch("/api/calendar/events/" + encodeURIComponent(evt.id), {
+                    method: "PUT",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(body)
+                }).then(function (response) {
+                    if (!response.ok) {
+                        var error = new Error("HTTP " + response.status);
+                        error.status = response.status;
+                        throw error;
+                    }
+                    return response.json();
+                }).then(function (saved) {
+                    if (saved && saved.start_time) {
+                        evt.start_time = saved.start_time;
+                        evt.end_time = saved.end_time;
+                    }
+                    undoEntry = { id: evt.id, before: before };
+                    announce(t("calendar-moved-announce", "{title} moved to {time}", {
+                        title: evt.title,
+                        time: start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                    }));
+                    if (!quiet) notifyToast(t("calendar-moved-toast", "Event moved"), t("calendar-undo", "Undo"), undoLast);
+                    if (saved && saved.delivery) {
+                        notifyToast(t("calendar-delivery-result", "Sent {sent}, failed {failed}", {
+                            sent: saved.delivery.sent || 0,
+                            failed: saved.delivery.failed || 0
+                        }), null, null);
+                    }
+                    window.CalendarModule.loadEvents();
+                }).catch(function (error) {
+                    evt.start_time = rolledBackStart;
+                    evt.end_time = rolledBackEnd;
+                    window.CalendarModule.drawEvents();
+                    var message = error && error.status === 403
+                        ? t("calendar-read-only-reason", "This calendar is shared read-only. You can view events but not change them.")
+                        : t("calendar-save-failed", "Failed to save event") + " (" + error.message + ")";
+                    notifyToast(message, null, null);
+                    return false;
+                });
             });
-        });
+        };
+        if (!quiet && window.CalendarReview && typeof window.CalendarReview.request === "function") {
+            return window.CalendarReview.request({
+                action: "time-change",
+                event: evt,
+                before: before || { start: evt.start_time, end: evt.end_time },
+                after: { start: start, end: end },
+                organizer: evt.organizer || "",
+                attendees: evt.attendees || []
+            }).then(function (confirmed) {
+                if (!confirmed) {
+                    window.CalendarModule.drawEvents();
+                    return false;
+                }
+                return run();
+            });
+        }
+        return run();
     }
 
     function undoLast() {

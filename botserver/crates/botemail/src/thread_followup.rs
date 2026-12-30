@@ -109,6 +109,12 @@ pub struct FollowUpRequest {
     /// Attachment names the reader selected; unselected files are not copied.
     #[serde(default)]
     pub attachments: Vec<String>,
+    /// #3680 — participants carried into the Calendar create-event review.
+    #[serde(default)]
+    pub participants: Vec<String>,
+    /// Optional destination calendar chosen before the review opens.
+    #[serde(default)]
+    pub calendar_id: Option<String>,
 }
 
 pub struct PreparedAction {
@@ -122,18 +128,41 @@ pub struct PreparedAction {
     pub permissions: String,
     pub preview_at: String,
     pub attached: Vec<String>,
+    pub participants: Vec<String>,
+    pub calendar_id: Option<String>,
     pub retry: bool,
 }
 
 fn payload_of(request: &FollowUpRequest) -> String {
-    serde_json::json!({
+    let mut value = serde_json::json!({
         "title": request.title.as_deref().unwrap_or(""),
         "note": request.note.as_deref().unwrap_or(""),
         "start": request.start.as_deref().unwrap_or(""),
         "end": request.end.as_deref().unwrap_or(""),
         "attachments": request.attachments,
-    })
-    .to_string()
+    });
+    if !request.participants.is_empty() {
+        if let Some(object) = value.as_object_mut() {
+            object.insert(
+                "participants".to_string(),
+                serde_json::json!(request.participants),
+            );
+        }
+    }
+    if let Some(calendar_id) = request
+        .calendar_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        if let Some(object) = value.as_object_mut() {
+            object.insert(
+                "calendar_id".to_string(),
+                serde_json::json!(calendar_id),
+            );
+        }
+    }
+    value.to_string()
 }
 
 fn prepare(
@@ -229,6 +258,21 @@ pub async fn prepare_follow_up(
         .unwrap_or_else(|| "Follow-up from a conversation".to_string());
     let start = request.start.clone().unwrap_or_default();
     let attached = request.attachments.clone();
+    let participants = crate::invite_dispatch::normalized_emails(&request.participants)
+        .into_iter()
+        .take(50)
+        .collect::<Vec<_>>();
+    let calendar_id = request
+        .calendar_id
+        .clone()
+        .map(|value| value.trim().to_string())
+        .filter(|value| {
+            !value.is_empty()
+                && value.len() <= 120
+                && value
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':'))
+        });
     let prepared = tokio::task::spawn_blocking(move || -> Result<PreparedAction, String> {
         let context = resolve_thread(&pool, user_id, thread_uuid)?;
         let mut conn = pool.get().map_err(|error| format!("DB connection error: {error}"))?;
@@ -253,6 +297,8 @@ pub async fn prepare_follow_up(
             permissions: action.permissions().to_string(),
             preview_at: chrono::Utc::now().to_rfc3339(),
             attached,
+            participants,
+            calendar_id,
             retry,
         })
     })
@@ -322,6 +368,9 @@ pub fn preview_html(prepared: &PreparedAction) -> String {
     let destination_key = format!("mail-followup-destination-{action_key}");
     let prefill_key = format!("mail-followup-prefill-{action_key}");
     let attachments_json = serde_json::to_string(&prepared.attached).unwrap_or_else(|_| "[]".to_string());
+    let participants_json =
+        serde_json::to_string(&prepared.participants).unwrap_or_else(|_| "[]".to_string());
+    let calendar_attr = prepared.calendar_id.clone().unwrap_or_default();
     let mut attached = String::new();
     if prepared.attached.is_empty() {
         attached.push_str(r#"<span data-i18n="mail-followup-no-attachments">No attachments selected.</span>"#);
@@ -334,10 +383,22 @@ pub fn preview_html(prepared: &PreparedAction) -> String {
         }
         attached = format!(r#"<ul class="mail-followup-attachments" role="list">{attached}</ul>"#);
     }
+    let participants_html = if prepared.participants.is_empty() {
+        r#"<span data-i18n="mail-followup-participants-empty">No participants selected.</span>"#
+            .to_string()
+    } else {
+        let items = prepared
+            .participants
+            .iter()
+            .map(|email| format!(r#"<li>{}</li>"#, escape(email)))
+            .collect::<Vec<_>>()
+            .join("");
+        format!(r#"<ul class="mail-followup-participants" role="list">{items}</ul>"#)
+    };
     let title = escape(&prepared.title);
     let start = escape(&prepared.start);
     format!(
-        r##"<div class="mail-followup-card" data-action-id="{id}" data-status="{status}" data-retry="{retry}"><div class="mail-followup-head"><strong data-i18n="mail-followup-title">Follow-up prepared</strong><span class="mail-followup-status" data-i18n="mail-followup-status">Prepared — not created yet</span></div><dl class="mail-followup-meta"><dt data-i18n="mail-followup-destination">Destination</dt><dd><span data-i18n="{destination_key}">{destination_label}</span></dd><dt data-i18n="mail-followup-permissions">Permissions</dt><dd><span data-i18n="{permission_key}">{permissions}</span></dd><dt data-i18n="mail-followup-prefill">Prefilled for review</dt><dd><span data-i18n="{prefill_key}">{prefill_label}</span> <strong>{title}</strong>{start_suffix}</dd><dt data-i18n="mail-followup-time">Times</dt><dd>{at}</dd><dt data-i18n="mail-followup-attachments">Attached content</dt><dd>{attached}</dd></dl><div class="mail-followup-actions"><button type="button" class="btn-primary" data-mail-followup-open="1" data-followup-app="{app_id}" data-followup-action="{action_key}" data-followup-action-id="{id}" data-followup-thread="{thread_id}" data-followup-title="{title_attr}" data-followup-start="{start_attr}" data-followup-attachments="{attachments_attr}" data-i18n="mail-followup-open">Open destination</button><button type="button" class="btn-secondary" onclick="this.closest('.mail-followup-card').remove()" data-i18n="action-cancel">Cancel</button></div>{retry_note}</div>"##,
+        r##"<div class="mail-followup-card" data-action-id="{id}" data-status="{status}" data-retry="{retry}"><div class="mail-followup-head"><strong data-i18n="mail-followup-title">Follow-up prepared</strong><span class="mail-followup-status" data-i18n="mail-followup-status">Prepared — not created yet</span></div><dl class="mail-followup-meta"><dt data-i18n="mail-followup-destination">Destination</dt><dd><span data-i18n="{destination_key}">{destination_label}</span></dd><dt data-i18n="mail-followup-permissions">Permissions</dt><dd><span data-i18n="{permission_key}">{permissions}</span></dd><dt data-i18n="mail-followup-prefill">Prefilled for review</dt><dd><span data-i18n="{prefill_key}">{prefill_label}</span> <strong>{title}</strong>{start_suffix}</dd><dt data-i18n="mail-followup-participants">Participants</dt><dd>{participants_html}</dd><dt data-i18n="mail-followup-time">Times</dt><dd>{at}</dd><dt data-i18n="mail-followup-attachments">Attached content</dt><dd>{attached}</dd></dl><div class="mail-followup-actions"><button type="button" class="btn-primary" data-mail-followup-open="1" data-followup-app="{app_id}" data-followup-action="{action_key}" data-followup-action-id="{id}" data-followup-thread="{thread_id}" data-followup-title="{title_attr}" data-followup-start="{start_attr}" data-followup-attachments="{attachments_attr}" data-followup-participants="{participants_attr}" data-followup-calendar="{calendar_attr}" data-i18n="mail-followup-open">Open destination</button><button type="button" class="btn-secondary" onclick="this.closest('.mail-followup-card').remove()" data-i18n="action-cancel">Cancel</button></div>{retry_note}</div>"##,
         id = prepared.id,
         status = escape(&prepared.status),
         retry = prepared.retry,
@@ -357,10 +418,13 @@ pub fn preview_html(prepared: &PreparedAction) -> String {
         start_attr = attr(&prepared.start),
         at = escape(&prepared.preview_at),
         attached = attached,
+        participants_html = participants_html,
         app_id = app_id,
         action_key = action_key,
         thread_id = prepared.thread_id,
         attachments_attr = attr(&attachments_json),
+        participants_attr = attr(&participants_json),
+        calendar_attr = attr(&calendar_attr),
         retry_note = if prepared.retry {
             r#"<p class="mail-followup-note" data-i18n="mail-followup-retry">This action already existed; the same action is shown, not a duplicate.</p>"#
         } else {
@@ -410,6 +474,8 @@ mod tests {
             permissions: "Workspace".to_string(),
             preview_at: "2026-12-13T10:00:00+00:00".to_string(),
             attached: vec!["budget.pdf".to_string()],
+            participants: vec!["guest@example.com".to_string()],
+            calendar_id: Some("primary".to_string()),
             retry: false,
         };
         let html = preview_html(&prepared);

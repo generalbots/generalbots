@@ -46,3 +46,13 @@ entity-chat-goals-initiatives = この目標のイニシアチブを作成
 entity-chat-goals-assign = この目標の作業を割り当て
 entity-chat-goals-objective = シンプルな目標を作成
 entity-chat-goals-revenue = いくら請求しましたか？
+
+# #3680 work item / narrow / review strings
+work-item-source-chip-label = 作業項目の参照元
+work-item-source-mail = メール
+work-item-source-calendar = カレンダー
+work-item-return = 参照元に戻る
+work-item-remove = 参照元を削除
+work-item-removed = 参照元を削除しました。下書きは変更されていません。
+work-item-returned = 参照元に戻りました。
+work-item-return-unavailable = 参照元は利用できなくなりました。

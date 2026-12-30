@@ -179,8 +179,12 @@
       undo.addEventListener("click", function () {
         undoArchive();
       });
-      var region = document.getElementById("mail-status");
-      if (region && region.parentNode) region.parentNode.insertBefore(undo, region.nextSibling);
+    var anchor = document.getElementById("bulk-actions") || document.getElementById("mail-status");
+    if (anchor && anchor.parentNode) {
+      // #3680 — Undo sits next to the selection/bulk status row, not at the
+      // bottom of the window away from the action it reverses.
+      anchor.parentNode.insertBefore(undo, anchor.nextSibling);
+    }
     }
     undo.textContent = t("mail-archive-undo", "Undo") + " (" + count + ")";
     undo.hidden = false;

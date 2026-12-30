@@ -46,3 +46,13 @@ entity-chat-goals-initiatives = Create initiatives for this goal
 entity-chat-goals-assign = Assign the work for this goal
 entity-chat-goals-objective = Create a simple objective
 entity-chat-goals-revenue = How much did we bill?
+
+# #3680 work item / narrow / review strings
+work-item-source-chip-label = Work item source
+work-item-source-mail = Mail
+work-item-source-calendar = Calendar
+work-item-return = Back to source
+work-item-remove = Remove source
+work-item-removed = Source removed. Your draft is unchanged.
+work-item-returned = Returned to the source.
+work-item-return-unavailable = The source is no longer available.

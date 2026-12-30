@@ -17,6 +17,172 @@
     let pending;
     let handoffSequence = 0;
 
+    /* #3680 — one work item stays in focus across Mail, Calendar and Chat.
+       The identity is validated, bounded and kept in sessionStorage with a
+       TTL; it never carries message bodies, addresses or credentials. */
+    const WORK_ITEM_KEY = "gb-work-item-source";
+    const WORK_ITEM_RETURN_KEY = "gb-work-item-return";
+    const WORK_ITEM_TTL = 30 * 60 * 1000;
+    const sourceKinds = new Set(["mail", "calendar"]);
+
+    function storageOf(kind) {
+        try { return window[kind]; } catch (error) { return null; }
+    }
+
+    function normalizeSelection(kind, raw) {
+        const out = {};
+        if (!raw || typeof raw !== "object") return out;
+        const field = (name, pattern, max) => {
+            const value = raw[name];
+            if (value == null) return;
+            const text = String(value).trim();
+            if (text && text.length <= max && pattern.test(text)) out[name] = text;
+        };
+        if (kind === "mail") {
+            field("folder", /^[a-z0-9_-]{1,40}$/i, 40);
+            field("threadId", /^[A-Za-z0-9_.:-]{1,120}$/, 120);
+            field("messageId", /^[A-Za-z0-9_.:@<>-]{1,120}$/, 120);
+            field("accountId", /^[A-Za-z0-9_.:-]{1,120}$/, 120);
+        } else if (kind === "calendar") {
+            field("eventId", /^[A-Za-z0-9_.:-]{1,120}$/, 120);
+            field("calendarId", /^[A-Za-z0-9_.:-]{1,120}$/, 120);
+            field("date", /^\d{4}-\d{2}-\d{2}$/, 10);
+            field("view", /^(day|week|month)$/i, 10);
+        }
+        return out;
+    }
+
+    function normalizeWorkItem(record) {
+        if (!record || typeof record !== "object") return null;
+        const kind = String(record.kind || record.sourceKind || "").toLowerCase();
+        if (!sourceKinds.has(kind)) return null;
+        const id = String(record.id || record.sourceId || "").trim();
+        if (!/^[A-Za-z0-9_.:-]{1,120}$/.test(id)) return null;
+        const label = contextLine(record.label || record.title ||
+            (kind === "mail" ? t("work-item-source-mail", "Mail")
+                : t("work-item-source-calendar", "Calendar"))).slice(0, 120);
+        const now = Date.now();
+        const createdAt = Number(record.createdAt) > 0 ? Number(record.createdAt) : now;
+        const ttl = Math.min(Math.max(Number(record.ttl) > 0 ? Number(record.ttl) : WORK_ITEM_TTL, 1000),
+            24 * 60 * 60 * 1000);
+        const expiresAt = Number(record.expiresAt) > 0 ? Number(record.expiresAt) : createdAt + ttl;
+        if (expiresAt < now) return null;
+        return {
+            kind: kind,
+            id: id,
+            label: label || id,
+            selection: normalizeSelection(kind, record.selection || record),
+            createdAt: createdAt,
+            ttl: ttl,
+            expiresAt: expiresAt
+        };
+    }
+
+    function rememberWorkItem(record) {
+        const item = normalizeWorkItem(record);
+        if (!item) return null;
+        const store = storageOf("sessionStorage");
+        if (store) {
+            try { store.setItem(WORK_ITEM_KEY, JSON.stringify(item)); } catch (error) { /* quota */ }
+        }
+        try {
+            window.dispatchEvent(new CustomEvent("gb:work-item-source", { detail: { item: item } }));
+        } catch (error) { void error; }
+        return item;
+    }
+
+    function readWorkItem() {
+        const store = storageOf("sessionStorage");
+        if (!store) return null;
+        let parsed = null;
+        try { parsed = JSON.parse(store.getItem(WORK_ITEM_KEY) || "null"); } catch (error) { parsed = null; }
+        const item = normalizeWorkItem(parsed);
+        if (!item) {
+            try { store.removeItem(WORK_ITEM_KEY); } catch (error) { /* ignore */ }
+            return null;
+        }
+        return item;
+    }
+
+    function clearWorkItem() {
+        const store = storageOf("sessionStorage");
+        if (store) {
+            try { store.removeItem(WORK_ITEM_KEY); } catch (error) { /* ignore */ }
+        }
+        try {
+            window.dispatchEvent(new CustomEvent("gb:work-item-source", { detail: { item: null } }));
+        } catch (error) { void error; }
+    }
+
+    function focusApp(app) {
+        const wm = window.WindowManager;
+        const id = String(app || "").toLowerCase();
+        if (!id) return false;
+        const open = wm && Array.isArray(wm.openWindows)
+            ? wm.openWindows.find(w => w && w.id === id) : null;
+        if (open && open.isMinimized && typeof wm.toggleMinimize === "function") {
+            wm.toggleMinimize(id);
+            return true;
+        }
+        if (open && typeof wm.focus === "function") {
+            wm.focus(id);
+            return true;
+        }
+        if (wm && typeof wm.openDeepLink === "function") {
+            wm.openDeepLink(id, {}, {});
+            return true;
+        }
+        if (typeof window.openDeepLink === "function") {
+            window.openDeepLink(id, {});
+            return true;
+        }
+        return false;
+    }
+
+    function returnToWorkItem(record) {
+        const item = normalizeWorkItem(record) || readWorkItem();
+        if (!item) return false;
+        const store = storageOf("sessionStorage");
+        if (store) {
+            try {
+                store.setItem(WORK_ITEM_RETURN_KEY, JSON.stringify({
+                    kind: item.kind, id: item.id, label: item.label,
+                    selection: item.selection, at: Date.now(), expiresAt: Date.now() + item.ttl
+                }));
+            } catch (error) { /* ignore */ }
+        }
+        focusApp(item.kind);
+        try {
+            window.dispatchEvent(new CustomEvent("gb:work-item-return", { detail: { item: item } }));
+        } catch (error) { void error; }
+        return true;
+    }
+
+    function readWorkItemReturn(kind) {
+        const store = storageOf("sessionStorage");
+        if (!store) return null;
+        let parsed = null;
+        try { parsed = JSON.parse(store.getItem(WORK_ITEM_RETURN_KEY) || "null"); } catch (error) { parsed = null; }
+        const item = normalizeWorkItem(parsed);
+        if (!item) return null;
+        if (parsed && parsed.at && Date.now() - Number(parsed.at) > item.ttl) {
+            try { store.removeItem(WORK_ITEM_RETURN_KEY); } catch (error) { /* ignore */ }
+            return null;
+        }
+        if (kind && item.kind !== String(kind).toLowerCase()) return null;
+        return item;
+    }
+
+    function consumeWorkItemReturn(kind) {
+        const item = readWorkItemReturn(kind);
+        if (!item) return null;
+        const store = storageOf("sessionStorage");
+        if (store) {
+            try { store.removeItem(WORK_ITEM_RETURN_KEY); } catch (error) { /* ignore */ }
+        }
+        return item;
+    }
+
     function reset() {
         if (pending) clearTimeout(pending.timer);
         pending = null;
@@ -160,7 +326,11 @@
         else input.value = previous.replace(/\s+$/, "") + "\n" + insert;
         try { input.setSelectionRange(input.value.length, input.value.length); }
         catch (error) { /* some shells have no selection on a proxy */ }
-        input.dispatchEvent(new Event("input", { bubbles: true }));
+        var EventCtor = (typeof window !== "undefined" && window.Event) ||
+            (typeof Event !== "undefined" ? Event : null);
+        input.dispatchEvent(EventCtor
+            ? new EventCtor("input", { bubbles: true })
+            : { type: "input", bubbles: true });
         saveScopedDraft(store, key, input.value);
         input.focus({ preventScroll: true });
         input.scrollTop = input.scrollHeight;
@@ -309,6 +479,8 @@
             };
         }
         if (typeof opts.recheck === "function") payload.recheck = opts.recheck;
+        const workItem = rememberWorkItem(opts.source || opts.workItem);
+        if (workItem) payload.workItem = workItem;
         const notes = notesLine(opts.notes);
         if (notes.text) {
             payload.notes = notes.text;
@@ -353,7 +525,7 @@
             // land after it just because Chat took longer to open.
             if (sequence !== handoffSequence) return true;
             const input = chatInput();
-            if (!input || (payload.entity && !window.GBChatAskAbout)) return false;
+            if (!input) return false;
             if (payload.docsImproveAnchor && input.dataset) {
                 input.dataset.docsImproveAnchor = payload.docsImproveAnchor;
             }
@@ -1096,6 +1268,15 @@
 
     window.GBEntityChat = {
         open, header, ready, attach, mount, closeMount, handoff, chatAvailable,
-        activate, validContextSuggestions
+        activate, validContextSuggestions,
+        workItem: {
+            remember: rememberWorkItem,
+            read: readWorkItem,
+            clear: clearWorkItem,
+            returnTo: returnToWorkItem,
+            readReturn: readWorkItemReturn,
+            consumeReturn: consumeWorkItemReturn,
+            normalize: normalizeWorkItem
+        }
     };
 })();

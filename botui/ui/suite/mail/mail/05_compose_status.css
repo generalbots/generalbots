@@ -93,6 +93,38 @@
     background: var(--id-surface-solid);
 }
 
+/* #3680 — one minimized draft dock; clicking restores the same draft model. */
+.compose-minimized-dock {
+    position: fixed;
+    right: var(--id-space-4, 16px);
+    bottom: var(--id-space-4, 16px);
+    z-index: 1250;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--id-space-2, 8px);
+    max-width: min(360px, calc(100vw - 32px));
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid var(--id-accent);
+    border-radius: var(--id-radius-control, 10px);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    font: 600 var(--id-text-sm) var(--id-font-sans);
+    box-shadow: var(--id-shadow-float);
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.compose-minimized-dock:hover,
+.compose-minimized-dock:focus-visible {
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+.compose-minimized-dock[hidden] { display: none; }
+
 /* #3298 — the outbox strip: a queued message says how long it has waited. */
 .mail-queue-status {
     margin: var(--id-space-2) var(--id-space-3) 0;

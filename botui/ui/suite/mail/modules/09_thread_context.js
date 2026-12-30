@@ -252,7 +252,9 @@
     if (!button) return;
     var app = String(button.getAttribute("data-followup-app") || "").toLowerCase();
     var parsedAttachments = [];
+    var parsedParticipants = [];
     try { parsedAttachments = JSON.parse(button.getAttribute("data-followup-attachments") || "[]"); } catch (_) { parsedAttachments = []; }
+    try { parsedParticipants = JSON.parse(button.getAttribute("data-followup-participants") || "[]"); } catch (_) { parsedParticipants = []; }
     var payload = {
       app: app,
       action: button.getAttribute("data-followup-action") || app,
@@ -260,7 +262,9 @@
       fromMail: button.getAttribute("data-followup-thread") || "",
       title: button.getAttribute("data-followup-title") || ctxT("mail-followup-default-title", "Follow-up from a conversation"),
       start: button.getAttribute("data-followup-start") || "",
-      attachments: Array.isArray(parsedAttachments) ? parsedAttachments : []
+      attachments: Array.isArray(parsedAttachments) ? parsedAttachments : [],
+      participants: Array.isArray(parsedParticipants) ? parsedParticipants : [],
+      calendarId: button.getAttribute("data-followup-calendar") || ""
     };
     var card = button.closest(".mail-followup-card");
     var status = card ? card.querySelector(".mail-followup-status") : null;

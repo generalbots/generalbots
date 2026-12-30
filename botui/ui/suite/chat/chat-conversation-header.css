@@ -65,6 +65,93 @@
 }
 .gb-chat-conversation-menu button.danger { color: var(--id-danger-text); }
 
+/* #3680 — conversation search in the stable title bar header. */
+.gb-chat-conversation-search {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.gb-chat-conversation-search-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--id-radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.gb-chat-conversation-search-btn:hover,
+.gb-chat-conversation-search-btn:focus-visible {
+  border-color: var(--gb-border, var(--id-line));
+  background: var(--id-fill);
+  outline: none;
+}
+.gb-chat-conversation-search-input {
+  width: 180px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid var(--gb-border, var(--id-line));
+  border-radius: var(--id-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--id-text-xs);
+}
+.gb-chat-conversation-search-input:focus-visible {
+  outline: none;
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+}
+.gb-chat-conversation-search-results {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 60;
+  width: 280px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  box-shadow: var(--id-shadow-float);
+}
+.gb-chat-conversation-search-results[hidden] { display: none; }
+.gb-chat-conversation-search-result {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--id-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gb-chat-conversation-search-result:hover,
+.gb-chat-conversation-search-result:focus-visible {
+  background: var(--id-fill);
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+.gb-chat-conversation-search-status {
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+
 /* #4331 — compact mobile top bar: title + menu stay reachable, actions stay
    on the top edge without colliding with the title. */
 @media (max-width: 768px) {

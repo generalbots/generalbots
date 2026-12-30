@@ -706,3 +706,11 @@ tasks-chat-cancelled-preview = Preview cancelled. No policy was approved, no mes
 tasks-chat-not-handled = I can list overdue/due-soon tasks read-only, preview a follow-up, or preview redistribution. No change was made.
 tasks-chat-failed = The task service did not confirm the operation ({detail}). No success is claimed and nothing was changed.
 tasks-chat-working = Checking Tasks…
+
+# #3680 work item / narrow / review strings
+chat-conversation-search-label = Unterhaltungen durchsuchen
+chat-conversation-search-placeholder = Unterhaltungen durchsuchen…
+chat-conversation-search-loading = Unterhaltungen werden durchsucht…
+chat-conversation-search-empty = Keine Unterhaltung passt zu „{query}“
+chat-conversation-search-failed = Unterhaltungssuche fehlgeschlagen
+chat-conversation-search-open = Unterhaltung öffnen: {title}

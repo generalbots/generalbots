@@ -767,3 +767,11 @@ mail-template-saved = Template saved
 mail-rule-delete-confirm = Delete this rule?
 mail-rule-deleted = Rule deleted
 mail-rule-delete-failed = Could not delete the rule. Try again.
+
+# #3680 work item / narrow / review strings
+mail-followup-from-email = Follow-up from email
+mail-followup-participants = Participants
+mail-followup-participants-empty = No participants selected.
+mail-rail-resize-label = Resize mailbox rail
+mail-rail-resize-hint = Drag or use arrow keys to resize the mailbox rail
+mail-draft-minimized-label = Draft minimized: {subject}

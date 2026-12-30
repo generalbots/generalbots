@@ -65,10 +65,21 @@
         if (popup) popup.classList.add("hidden");
     }
 
+    function readOnlyReason() {
+        return t("calendar-read-only-reason",
+            "This calendar is shared read-only. You can view events but not change them.");
+    }
+
     function openEdit(evt) {
         var form = document.getElementById("event-form");
         var modal = document.getElementById("event-modal");
         if (!form || !modal) return;
+        if (evt && window.CalendarPermissions && window.CalendarPermissions.isReadOnly(evt.calendar_id)) {
+            if (window.GBToasts && window.GBToasts.show) {
+                window.GBToasts.show(t("nav-calendar", "Calendar"), readOnlyReason(), "warning");
+            }
+            return;
+        }
         var set = function (name, value) {
             var el = form.querySelector('[name="' + name + '"]');
             if (el) el.value = value == null ? "" : value;
@@ -145,6 +156,13 @@
     }
 
     function confirmDelete(id) {
+        var existing = eventById(id);
+        if (existing && window.CalendarPermissions && window.CalendarPermissions.isReadOnly(existing.calendar_id)) {
+            if (window.GBToasts && window.GBToasts.show) {
+                window.GBToasts.show(t("nav-calendar", "Calendar"), readOnlyReason(), "warning");
+            }
+            return;
+        }
         var message = t("calendar-delete-confirm", "Delete this event?");
         var proceed = function () {
             var evt = eventById(id);
@@ -399,7 +417,11 @@
                 body: JSON.stringify(payload)
             })
                 .then(function (r) {
-                    if (!r.ok) throw new Error("HTTP " + r.status);
+                    if (!r.ok) {
+                        var error = new Error("HTTP " + r.status);
+                        error.status = r.status;
+                        throw error;
+                    }
                     form.removeAttribute("data-edit-event-id");
                     var modal = document.getElementById("event-modal");
                     if (modal) modal.classList.add("hidden");
@@ -409,19 +431,40 @@
                 })
                 .catch(function (err) {
                     if (window.GBToasts && window.GBToasts.show) {
+                        var message = err && err.status === 403
+                            ? readOnlyReason()
+                            : t("calendar-save-failed", "Failed to save event") + " (" + err.message + ")";
                         window.GBToasts.show(
                             t("nav-calendar", "Calendar"),
-                            t("calendar-save-failed", "Failed to save event") + " (" + err.message + ")",
+                            message,
                             "error"
                         );
                     }
                 });
         };
-        if (!window.CalendarDirect || typeof window.CalendarDirect.confirmNotify !== "function") {
-            // Legacy/test context without the confirmation helper: never mail.
-            send("never");
-            return;
+        // #3680 — every edit is reviewed in the shared confirm inspector;
+        // opening/cancelling it sends no PUT and no invitation.
+        var proceedWithEdit = function () {
+            if (!window.CalendarDirect || typeof window.CalendarDirect.confirmNotify !== "function") {
+                // Legacy/test context without the confirmation helper: never mail.
+                send("never");
+                return;
+            }
+            window.CalendarDirect.confirmNotify("update", guests).then(send);
+        };
+        if (window.CalendarReview && typeof window.CalendarReview.request === "function") {
+            window.CalendarReview.request({
+                action: "edit",
+                event: evt,
+                before: evt ? { start: evt.start_time, end: evt.end_time } : null,
+                after: { start: payload.start_time, end: payload.end_time },
+                organizer: payload.organizer || (evt && evt.organizer) || "",
+                attendees: payload.attendees || (evt && evt.attendees) || []
+            }).then(function (confirmed) {
+                if (confirmed) proceedWithEdit();
+            });
+        } else {
+            proceedWithEdit();
         }
-        window.CalendarDirect.confirmNotify("update", guests).then(send);
     }, true);
 })();

@@ -1230,3 +1230,20 @@ tasks-allocation-loading = Loading today's task hours…
 tasks-allocation-selected = Selected task
 tasks-allocation-task-today = { $minutes } today
 tasks-allocation-current = This task is currently receiving your working time.
+
+# #3680 work item / narrow / review strings
+calendar-share-permission-read = Read-only
+calendar-read-only-reason = This calendar is shared read-only. You can view events but not change them.
+calendar-review-title = Review calendar change
+calendar-review-no-send = Nothing is saved or sent until you confirm.
+calendar-review-old-time = Previous time
+calendar-review-proposed-time = Proposed time
+calendar-review-timezone = Time zone: {timezone}
+calendar-review-organizer = Organizer: {organizer}
+calendar-review-organizer-unknown = Not specified
+calendar-review-attendees-label = Attendee impact
+calendar-review-attendees = Attendee impact: {count} guest(s) will be notified if you choose to send.
+calendar-review-attendees-none = No guests are affected.
+calendar-review-confirm = Confirm change
+calendar-review-cancel = Keep current
+calendar-ask-chat-question = Help me prepare for this event.

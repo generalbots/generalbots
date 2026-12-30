@@ -2,6 +2,137 @@ use super::*;
 use botschema::{calendar_events, calendar_shares, calendars};
 use botsecurity_core::upload_policy::{self, UploadClass};
 
+/// #3680 — canonical share permission values. Unknown/legacy spellings are
+/// normalized conservatively; a read-only share can never become writable.
+pub(crate) fn normalize_share_permission(raw: &str) -> Option<&'static str> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "read" | "read_only" | "read-only" | "readonly" | "view" | "viewer" => Some("read"),
+        "write" | "edit" | "editor" | "edit_all" | "editor_all" => Some("write"),
+        "owner" => Some("owner"),
+        _ => None,
+    }
+}
+
+pub(crate) fn permission_for_caller(
+    conn: &mut PgConnection,
+    calendar_id: Uuid,
+    headers: &axum::http::HeaderMap,
+) -> Result<Option<String>, diesel::result::Error> {
+    let shares = calendar_shares::table
+        .filter(calendar_shares::calendar_id.eq(calendar_id))
+        .load::<CalendarShareRecord>(conn)?;
+    let caller_user = botsecurity_core::tenant::user_id_from_request(headers)
+        .and_then(|value| Uuid::parse_str(&value).ok());
+    let caller_email = botsecurity_core::tenant::email_from_request(headers)
+        .map(|value| value.trim().to_ascii_lowercase())
+        .filter(|value| !value.is_empty());
+    for share in shares {
+        let user_match = match (share.shared_with_user_id, caller_user) {
+            (Some(shared), Some(caller)) => shared == caller,
+            _ => false,
+        };
+        let email_match = match (share.shared_with_email.as_deref(), caller_email.as_deref()) {
+            (Some(shared), Some(caller)) => shared.trim().eq_ignore_ascii_case(caller),
+            _ => false,
+        };
+        if user_match || email_match {
+            return Ok(Some(
+                normalize_share_permission(&share.permission)
+                    .unwrap_or("read")
+                    .to_string(),
+            ));
+        }
+    }
+    Ok(None)
+}
+
+/// Effective permission exposed to the UI: `owner`, `write` or `read`.
+pub(crate) fn effective_permission_for_caller(
+    conn: &mut PgConnection,
+    calendar_id: Uuid,
+    headers: &axum::http::HeaderMap,
+) -> Result<&'static str, diesel::result::Error> {
+    let permission = permission_for_caller(conn, calendar_id, headers)?;
+    Ok(match permission.as_deref() {
+        Some("read") => "read",
+        Some("write") => "write",
+        _ => "owner",
+    })
+}
+
+#[derive(Debug)]
+pub struct CalendarWriteError {
+    pub status: StatusCode,
+    pub code: &'static str,
+    pub message: String,
+}
+
+impl CalendarWriteError {
+    pub fn read_only() -> Self {
+        Self {
+            status: StatusCode::FORBIDDEN,
+            code: "calendar_read_only",
+            message: "This calendar is shared read-only and cannot be changed.".to_string(),
+        }
+    }
+}
+
+impl From<StatusCode> for CalendarWriteError {
+    fn from(status: StatusCode) -> Self {
+        let code = match status {
+            StatusCode::NOT_FOUND => "calendar_not_found",
+            StatusCode::FORBIDDEN => "calendar_forbidden",
+            StatusCode::CONFLICT => "calendar_conflict",
+            StatusCode::BAD_REQUEST => "calendar_bad_request",
+            StatusCode::UNAUTHORIZED => "calendar_unauthorized",
+            _ => "calendar_error",
+        };
+        Self {
+            status,
+            code,
+            message: status
+                .canonical_reason()
+                .unwrap_or("Calendar request failed")
+                .to_string(),
+        }
+    }
+}
+
+impl axum::response::IntoResponse for CalendarWriteError {
+    fn into_response(self) -> axum::response::Response {
+        (
+            self.status,
+            Json(serde_json::json!({
+                "error": self.code,
+                "code": self.code,
+                "message": self.message
+            })),
+        )
+            .into_response()
+    }
+}
+
+pub(crate) async fn ensure_calendar_writable(
+    state: &Arc<DbPool>,
+    headers: &axum::http::HeaderMap,
+    calendar_id: Uuid,
+) -> Result<(), CalendarWriteError> {
+    let pool = state.clone();
+    let headers = headers.clone();
+    let permission = tokio::task::spawn_blocking(move || {
+        let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        permission_for_caller(&mut conn, calendar_id, &headers)
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+    })
+    .await
+    .map_err(|_| CalendarWriteError::from(StatusCode::INTERNAL_SERVER_ERROR))?
+    .map_err(CalendarWriteError::from)?;
+    if permission.as_deref() == Some("read") {
+        return Err(CalendarWriteError::read_only());
+    }
+    Ok(())
+}
+
 pub async fn share_calendar(
     headers: axum::http::HeaderMap,
     State(state): State<Arc<DbPool>>,
@@ -10,6 +141,12 @@ pub async fn share_calendar(
 ) -> Result<Json<CalendarShareRecord>, StatusCode> {
     let pool = state.clone();
     let (org_id, bot_id) = scope_from_headers(&state, &headers);
+
+    let permission = normalize_share_permission(&input.permission)
+        .ok_or(StatusCode::BAD_REQUEST)?;
+    if permission == "owner" {
+        return Err(StatusCode::BAD_REQUEST);
+    }
 
     // The calendar being shared must belong to the caller's scope.
     let owned = tokio::task::spawn_blocking(move || {
@@ -33,7 +170,7 @@ pub async fn share_calendar(
         calendar_id: id,
         shared_with_user_id: input.user_id,
         shared_with_email: input.email,
-        permission: input.permission,
+        permission: permission.to_string(),
         created_at: Utc::now(),
     };
 
@@ -43,6 +180,10 @@ pub async fn share_calendar(
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
         diesel::insert_into(calendar_shares::table)
             .values(&new_share)
+            .execute(&mut conn)
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        diesel::update(calendars::table.find(id))
+            .set(calendars::is_shared.eq(true))
             .execute(&mut conn)
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
         Ok::<_, StatusCode>(())

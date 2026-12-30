@@ -241,6 +241,13 @@
                 // (`CalendarEventInput.calendar_id: Option<Uuid>`). A friendly
                 // "personal/work/family" string is never sent.
                 var calendarId = (calendarSelect && calendarSelect.value) || null;
+                if (calendarId && window.CalendarPermissions &&
+                    window.CalendarPermissions.isReadOnly(calendarId)) {
+                    formError(window.CalendarPermissions.reason
+                        ? window.CalendarPermissions.reason()
+                        : t('calendar-read-only-reason', 'This calendar is shared read-only. You can view events but not change them.'));
+                    return;
+                }
                 var allDayInstant = function (value) {
                     var day = String(value || "").slice(0, 10);
                     return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day + "T00:00:00.000Z" : "";
@@ -291,7 +298,17 @@
                             body: JSON.stringify(body)
                         })
                             .then(function (r) {
-                                if (!r.ok) return Promise.reject(new Error('save failed: ' + r.status));
+                                if (!r.ok) {
+                                    if (r.status === 403) {
+                                        return r.json().catch(function () { return {}; }).then(function (data) {
+                                            var message = data && data.code === "calendar_read_only"
+                                                ? t("calendar-read-only-reason", "This calendar is shared read-only. You can view events but not change them.")
+                                                : t("calendar-read-only-reason", "This calendar is shared read-only. You can view events but not change them.");
+                                            throw new Error(message);
+                                        });
+                                    }
+                                    return Promise.reject(new Error('save failed: ' + r.status));
+                                }
                                 return r.json();
                             })
                             .then(function (event) {
@@ -314,7 +331,8 @@
                                 if (window.GBToasts && window.GBToasts.show) {
                                     window.GBToasts.show(
                                         window.gbT ? window.gbT('nav-calendar', 'Calendar') : 'Calendar',
-                                        window.gbT ? window.gbT('calendar-save-failed', 'Failed to save event') : 'Failed to save event',
+                                        err && err.message ? err.message :
+                                            (window.gbT ? window.gbT('calendar-save-failed', 'Failed to save event') : 'Failed to save event'),
                                         'error'
                                     );
                                 }
@@ -348,13 +366,29 @@
                             sendEventSave();
                         });
                 }
-                if (checkConflict(startVal, endVal)) {
-                    calConfirm(t('calendar-conflict-local-confirm', 'This slot overlaps with an existing event. Book it anyway?'), function () {
-                        proceedAfterLocalCheck();
+                var proceedWithReview = function () {
+                    if (checkConflict(startVal, endVal)) {
+                        calConfirm(t('calendar-conflict-local-confirm', 'This slot overlaps with an existing event. Book it anyway?'), function () {
+                            proceedAfterLocalCheck();
+                        });
+                        return;
+                    }
+                    proceedAfterLocalCheck();
+                };
+                if (window.CalendarReview && typeof window.CalendarReview.request === 'function') {
+                    window.CalendarReview.request({
+                        action: 'create',
+                        event: null,
+                        before: null,
+                        after: { start: body.start_time, end: body.end_time },
+                        organizer: body.organizer || '',
+                        attendees: attendeeList
+                    }).then(function (confirmed) {
+                        if (confirmed) proceedWithReview();
                     });
                     return;
                 }
-                proceedAfterLocalCheck();
+                proceedWithReview();
             });
         }
         function applyMailFollowupPayload(payload) {
@@ -367,7 +401,10 @@
                 var form = document.getElementById('event-form');
                 if (!form) return;
                 var titleInput = form.querySelector('input[name="title"]');
-                if (titleInput) titleInput.value = payload.title || "Follow-up from email";
+                if (titleInput) {
+                    titleInput.value = payload.title || t("mail-followup-from-email", "Follow-up from email");
+                    titleInput.setAttribute("data-followup-editable-subject", "1");
+                }
                 var startInput = form.querySelector('input[name="start"]');
                 var endInput = form.querySelector('input[name="end"]');
                 var rawStart = String(payload.start || "").slice(0, 16);
@@ -385,6 +422,53 @@
                     startInput.value = rawStart + 'T09:00';
                     if (endInput) endInput.value = rawStart + 'T10:00';
                 }
+                var participants = Array.isArray(payload.participants)
+                    ? payload.participants.map(function (value) { return String(value || "").trim(); }).filter(Boolean)
+                    : [];
+                var attendeesField = form.querySelector('input[name="attendees"]');
+                if (attendeesField && participants.length) {
+                    attendeesField.value = participants.join(", ");
+                }
+                function renderParticipantPreview() {
+                    var preview = form.querySelector(".mail-followup-participants-preview");
+                    if (!preview) {
+                        preview = document.createElement("div");
+                        preview.className = "mail-followup-participants-preview";
+                        preview.setAttribute("role", "status");
+                        preview.setAttribute("aria-live", "polite");
+                        var banner = form.querySelector(".gb-mail-followup-review");
+                        if (banner && banner.parentNode) banner.parentNode.insertBefore(preview, banner.nextSibling);
+                        else form.insertBefore(preview, form.firstChild);
+                    }
+                    var current = attendeesField && attendeesField.value
+                        ? attendeesField.value.split(",").map(function (v) { return v.trim(); }).filter(Boolean)
+                        : participants;
+                    preview.textContent = current.length
+                        ? t("mail-followup-participants", "Participants") + ": " + current.join(", ")
+                        : t("mail-followup-participants-empty", "No participants selected.");
+                }
+                renderParticipantPreview();
+                if (attendeesField && !attendeesField.dataset.followupPreviewBound) {
+                    attendeesField.dataset.followupPreviewBound = "1";
+                    attendeesField.addEventListener("input", renderParticipantPreview);
+                }
+                var calendarSelect = form.querySelector('select[name="calendar_id"]');
+                var prefillCalendar = String(payload.calendarId || "").trim();
+                if (calendarSelect && prefillCalendar) {
+                    var applyCalendar = function () {
+                        var hasOption = Array.prototype.some.call(calendarSelect.options || [], function (option) {
+                            return option && String(option.value) === prefillCalendar;
+                        });
+                        if (hasOption) {
+                            calendarSelect.value = prefillCalendar;
+                            calendarSelect.setAttribute("data-followup-calendar-prefill", "1");
+                        }
+                    };
+                    applyCalendar();
+                    if (window.CalendarModule && window.CalendarModule.__populateCalendarSelect) {
+                        Promise.resolve(window.CalendarModule.__populateCalendarSelect(calendarSelect)).then(applyCalendar);
+                    }
+                }
                 var desc = form.querySelector('textarea[name="description"]');
                 if (desc && window.GBMailFollowup && typeof window.GBMailFollowup.contextDescription === "function") {
                     desc.value = window.GBMailFollowup.contextDescription(payload);
@@ -392,6 +476,9 @@
                 if (window.GBMailFollowup && typeof window.GBMailFollowup.attachReview === "function") {
                     window.GBMailFollowup.attachReview(form, payload, "calendar");
                 }
+                // #3680 — opening the review never creates an event or sends
+                // an invitation; only the explicit Save submit does.
+                form.setAttribute("data-followup-review", "1");
             }, 120);
         }
         window.__gbCalendarApplyMailFollowup = applyMailFollowupPayload;
@@ -404,7 +491,7 @@
                 applyMailFollowupPayload({
                     app: "calendar", action: "calendar", actionId: "",
                     fromMail: __follow.get("from_mail") || "",
-                    title: __follow.get("title") || "Follow-up from email",
+                    title: __follow.get("title") || t("mail-followup-from-email", "Follow-up from email"),
                     start: __follow.get("start") || "", attachments: []
                 });
             }

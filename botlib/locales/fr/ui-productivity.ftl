@@ -1228,3 +1228,20 @@ tasks-progress-minimize = Réduire la progression
 tasks-progress-output = Sortie de la tâche
 tasks-progress-region = Progression de la tâche
 tasks-terminal-log = Activité de l’agent en direct
+
+# #3680 work item / narrow / review strings
+calendar-share-permission-read = Lecture seule
+calendar-read-only-reason = Ce calendrier est partagé en lecture seule. Vous pouvez voir les événements mais pas les modifier.
+calendar-review-title = Vérifier la modification du calendrier
+calendar-review-no-send = Rien n’est enregistré ni envoyé tant que vous ne confirmez pas.
+calendar-review-old-time = Heure précédente
+calendar-review-proposed-time = Heure proposée
+calendar-review-timezone = Fuseau horaire : {timezone}
+calendar-review-organizer = Organisateur : {organizer}
+calendar-review-organizer-unknown = Non spécifié
+calendar-review-attendees-label = Impact sur les participants
+calendar-review-attendees = Impact sur les participants : {count} invité(s) seront notifiés si vous choisissez d’envoyer.
+calendar-review-attendees-none = Aucun invité n’est concerné.
+calendar-review-confirm = Confirmer la modification
+calendar-review-cancel = Conserver l’actuel
+calendar-ask-chat-question = Aidez-moi à préparer cet événement.

@@ -29,14 +29,29 @@ pub async fn list_calendars_api(
         Ok(mut conn) => resolve_scope(&headers, &mut conn),
         Err(_) => (Uuid::nil(), Uuid::nil()),
     };
+    let permission_headers = headers.clone();
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().ok()?;
-        calendars::table
+        let calendars = calendars::table
             .filter(calendars::org_id.eq(org_id))
             .filter(calendars::bot_id.eq(bot_id))
             .load::<CalendarRecord>(&mut conn)
-            .ok()
+            .ok()?;
+        Some(
+            calendars
+                .into_iter()
+                .map(|calendar| {
+                    let permission = crate::sharing::effective_permission_for_caller(
+                        &mut conn,
+                        calendar.id,
+                        &permission_headers,
+                    )
+                    .unwrap_or("read");
+                    (calendar, permission)
+                })
+                .collect::<Vec<_>>(),
+        )
     })
     .await;
 
@@ -44,14 +59,18 @@ pub async fn list_calendars_api(
         Ok(Some(cals)) => {
             let calendar_list: Vec<serde_json::Value> = cals
                 .iter()
-                .map(|c| {
+                .map(|(c, permission)| {
                     serde_json::json!({
                         "id": c.id,
                         "name": c.name,
                         "color": c.color,
                         "visible": c.is_visible,
                         // #3510 — the free-slot dialog labels shared calendars.
-                        "shared": c.is_shared
+                        "shared": c.is_shared,
+                        // #3680 — share permission is exposed so the UI can
+                        // disable writes with a localized reason.
+                        "permission": permission,
+                        "read_only": *permission == "read"
                     })
                 })
                 .collect();
@@ -62,7 +81,9 @@ pub async fn list_calendars_api(
                 "id": "default",
                 "name": "My Calendar",
                 "color": "#3b82f6",
-                "visible": true
+                "visible": true,
+                "permission": "owner",
+                "read_only": false
             }]
         })),
     }

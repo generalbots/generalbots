@@ -767,3 +767,11 @@ mail-template-saved = 템플릿 저장됨
 mail-rule-delete-confirm = 이 규칙을 삭제할까요?
 mail-rule-deleted = 규칙 삭제됨
 mail-rule-delete-failed = 규칙을 삭제하지 못했습니다. 다시 시도하세요.
+
+# #3680 work item / narrow / review strings
+mail-followup-from-email = 이메일 후속 조치
+mail-followup-participants = 참가자
+mail-followup-participants-empty = 선택한 참가자가 없습니다.
+mail-rail-resize-label = 사서함 레일 크기 조정
+mail-rail-resize-hint = 끌거나 화살표 키로 사서함 레일 크기를 조정하세요
+mail-draft-minimized-label = 최소화된 임시보관함: {subject}

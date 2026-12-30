@@ -767,3 +767,11 @@ mail-template-saved = 模板已保存
 mail-rule-delete-confirm = 删除此规则？
 mail-rule-deleted = 规则已删除
 mail-rule-delete-failed = 无法删除该规则。请重试。
+
+# #3680 work item / narrow / review strings
+mail-followup-from-email = 邮件跟进
+mail-followup-participants = 参与者
+mail-followup-participants-empty = 未选择参与者。
+mail-rail-resize-label = 调整邮箱栏宽度
+mail-rail-resize-hint = 拖动或使用方向键调整邮箱栏宽度
+mail-draft-minimized-label = 已最小化草稿：{subject}

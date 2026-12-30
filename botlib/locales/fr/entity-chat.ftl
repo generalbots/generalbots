@@ -46,3 +46,13 @@ entity-chat-goals-initiatives = Créez des initiatives pour cet objectif
 entity-chat-goals-assign = Attribuez le travail de cet objectif
 entity-chat-goals-objective = Créez un objectif simple
 entity-chat-goals-revenue = Combien avons-nous facturé ?
+
+# #3680 work item / narrow / review strings
+work-item-source-chip-label = Source de l’élément de travail
+work-item-source-mail = E-mail
+work-item-source-calendar = Calendrier
+work-item-return = Retour à la source
+work-item-remove = Retirer la source
+work-item-removed = Source retirée. Votre brouillon est inchangé.
+work-item-returned = Retour à la source effectué.
+work-item-return-unavailable = La source n’est plus disponible.

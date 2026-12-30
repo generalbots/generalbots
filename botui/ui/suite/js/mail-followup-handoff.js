@@ -90,9 +90,35 @@
     pending[key] = payload;
     emit(key, payload);
   }
+  function mailCurrentFolder(payload) {
+    var folder = payload && payload.folder;
+    if (folder) return String(folder);
+    try {
+      if (typeof window.currentFolder === "string" && window.currentFolder) return window.currentFolder;
+      var active = document.querySelector("#mail-folders .nav-item.active");
+      return active ? String(active.getAttribute("data-folder") || "inbox") : "inbox";
+    } catch (_) { return "inbox"; }
+  }
+  function rememberMailSource(payload) {
+    if (!payload || !payload.fromMail) return null;
+    var source = {
+      kind: "mail",
+      id: String(payload.fromMail),
+      label: String(payload.title || t("mail-followup-default-title", "Follow-up from a conversation")),
+      selection: {
+        folder: mailCurrentFolder(payload),
+        threadId: String(payload.fromMail),
+        messageId: payload.messageId ? String(payload.messageId) : ""
+      }
+    };
+    var api = window.GBEntityChat && window.GBEntityChat.workItem;
+    if (api && typeof api.remember === "function") return api.remember(source);
+    return source;
+  }
   function open(app, payload) {
     app = appKey(app);
     if (!app || !payload) return false;
+    rememberMailSource(payload);
     set(app, payload);
     if (window.WindowManager && typeof window.WindowManager.openDeepLink === "function") {
       window.WindowManager.openDeepLink(app, {}, {});
@@ -137,6 +163,7 @@
     reviewBanner: reviewBanner,
     attachReview: attachReview,
     contextDescription: contextDescription,
-    attachmentsOf: attachmentsOf
+    attachmentsOf: attachmentsOf,
+    rememberMailSource: rememberMailSource
   };
 })();

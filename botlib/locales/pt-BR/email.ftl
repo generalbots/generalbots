@@ -767,3 +767,11 @@ mail-template-saved = Modelo salvo
 mail-rule-delete-confirm = Excluir esta regra?
 mail-rule-deleted = Regra excluída
 mail-rule-delete-failed = Não foi possível excluir a regra. Tente novamente.
+
+# #3680 work item / narrow / review strings
+mail-followup-from-email = Acompanhamento do e-mail
+mail-followup-participants = Participantes
+mail-followup-participants-empty = Nenhum participante selecionado.
+mail-rail-resize-label = Redimensionar a barra de caixas de correio
+mail-rail-resize-hint = Arraste ou use as teclas de seta para redimensionar a barra de caixas de correio
+mail-draft-minimized-label = Rascunho minimizado: {subject}

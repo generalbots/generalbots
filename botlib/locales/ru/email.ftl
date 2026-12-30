@@ -767,3 +767,11 @@ mail-template-saved = Шаблон сохранён
 mail-rule-delete-confirm = Удалить это правило?
 mail-rule-deleted = Правило удалено
 mail-rule-delete-failed = Не удалось удалить правило. Повторите попытку.
+
+# #3680 work item / narrow / review strings
+mail-followup-from-email = Напоминание по письму
+mail-followup-participants = Участники
+mail-followup-participants-empty = Участники не выбраны.
+mail-rail-resize-label = Изменить ширину панели почтовых ящиков
+mail-rail-resize-hint = Перетащите или используйте стрелки, чтобы изменить ширину панели почтовых ящиков
+mail-draft-minimized-label = Черновик свёрнут: {subject}
