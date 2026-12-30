@@ -1,0 +1,67 @@
+# #4858 — 套件和办公片段的剩余 i18n 键。
+# 套件应用和 Rust ui_fragments 引用的每个键都在所有语言中存在。
+
+docs-ai-empty = 此文档仍为空。请先添加或选择文本。
+docs-find-confirm-remove = 从此匹配项中移除“{text}”？
+docs-find-no-change = 没有要应用的更改
+docs-find-position = 第 {current} 个，共 {total} 个
+docs-input-destination = 文档演示
+docs-not-found = 未找到文档
+docs-present-exit = 退出演示
+docs-present-next = 下一页
+docs-present-prev = 上一页
+docs-readonly = 只读
+docs-readonly-hint = 此文档以只读链接共享。
+docs-readonly-status = 只读 — 共享链接
+docs-share-link-active = 已共享 — 只读链接处于活动状态
+docs-shared-unavailable = 此共享链接已失效。
+docs-template-failed = 无法应用模板。
+docs-toc-title = 目录
+docs-untitled = 无标题文档
+mail-draft-attachment-other-conversation = 未添加来自其他会话的文件。请重新附加此邮件所需的文件。
+mail-draft-attachment-other-conversation-name = 未添加来自其他会话的文件。如果此邮件需要 {name}，请重新附加。
+status-saving = 正在保存...
+project-create-form-failed = 无法打开项目表单：{error}
+sheet-unhide-column = 取消隐藏列
+sheet-unhide-failed = 无法取消隐藏此行或列。
+sheet-unhide-row = 取消隐藏行
+slides-deck-readonly = 此演示文稿为只读。您可以预览并导出副本，但无法保存编辑内容。
+slides-deck-unsaved-title = 演示文稿
+slides-delete-failed-title = 删除失败
+slides-import-export-notice = 此文件中的某些功能可能为只读、近似或在导出时被省略（{features}）。编辑前请先检查。
+slides-local-only-objects = 仅本地的对象（未保存到服务器）：{objects}
+slides-save-failed-action = 无法保存演示文稿。您的编辑已保留 — 请重试。
+slides-save-failed-title = 未保存
+slides-save-not-found = 此演示文稿已不可用。您的编辑已保留在此处 — 请选择目标位置以保存新副本。
+slides-save-offline = 您似乎处于离线状态。您的编辑仍在此设备上 — 请重新连接后再试。
+slides-save-unavailable = 演示文稿存储暂时不可用。您的编辑已安全保存在此 — 请重试。
+slides-source-drive = Drive · {file}
+slides-source-drive-file = Drive 文件
+slides-source-library = 我的演示文稿
+slides-source-recent = 最近的演示文稿
+slides-target-library = Drive 演示文稿文件夹
+
+# Backfilled project and dashboard keys absent from this locale.
+dashboards-password = 密码
+dashboards-username = 用户名
+project-create-failed = 创建项目失败：{error}
+project-create-task-failed = 创建任务失败
+project-critical-path = 显示关键路径
+project-dependency-add-failed = 添加依赖项失败
+project-dependency-remove-failed = 移除依赖项失败
+project-empty-tasks = 此项目中没有任务
+project-empty-tasks-found = 未找到任务
+project-empty-tasks-short = 无任务
+project-error = 错误：{error}
+project-export-failed = 导出失败：{error}
+project-import-failed = 导入失败：{error}
+project-milestones = 显示里程碑
+project-name-required = 请输入项目名称
+project-resources-empty = 此项目未分配资源
+project-resources-error = 加载资源时出错
+project-resources-failed = 加载资源失败
+project-select-project-first = 请先选择一个项目
+project-select-project-resources = 请选择项目以查看资源
+project-task-name-required = 请输入任务名称
+project-task-not-found = 未找到任务
+project-title = 项目

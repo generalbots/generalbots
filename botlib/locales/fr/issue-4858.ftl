@@ -1,0 +1,67 @@
+# #4858 — clés i18n résiduelles de la suite et des fragments bureautiques.
+# Chaque clé utilisée par les apps de la suite et les ui_fragments Rust existe dans toutes les langues.
+
+docs-ai-empty = Ce document est encore vide. Ajoutez ou sélectionnez d'abord du texte.
+docs-find-confirm-remove = Supprimer « {text} » de cette correspondance ?
+docs-find-no-change = Aucune modification à appliquer
+docs-find-position = {current} sur {total}
+docs-input-destination = la présentation du document
+docs-not-found = Document introuvable
+docs-present-exit = Quitter la présentation
+docs-present-next = Page suivante
+docs-present-prev = Page précédente
+docs-readonly = Lecture seule
+docs-readonly-hint = Ce document a été partagé via un lien en lecture seule.
+docs-readonly-status = Lecture seule — lien partagé
+docs-share-link-active = Partagé — un lien en lecture seule est actif
+docs-shared-unavailable = Ce lien partagé n'est plus disponible.
+docs-template-failed = Impossible d'appliquer le modèle.
+docs-toc-title = Table des matières
+docs-untitled = Document sans titre
+mail-draft-attachment-other-conversation = Un fichier d'une autre conversation n'a pas été ajouté. Veuillez rattacher les fichiers nécessaires à ce message.
+mail-draft-attachment-other-conversation-name = Un fichier d'une autre conversation n'a pas été ajouté. Veuillez rattacher {name} si ce message en a besoin.
+status-saving = Enregistrement…
+project-create-form-failed = Impossible d'ouvrir le formulaire du projet : {error}
+sheet-unhide-column = Afficher la colonne
+sheet-unhide-failed = Impossible d'afficher cette ligne ou colonne.
+sheet-unhide-row = Afficher la ligne
+slides-deck-readonly = Cette présentation est en lecture seule. Vous pouvez la prévisualiser et en exporter une copie, mais les modifications ne peuvent pas être enregistrées.
+slides-deck-unsaved-title = présentation
+slides-delete-failed-title = Échec de la suppression
+slides-import-export-notice = Certaines fonctionnalités de ce fichier peuvent être en lecture seule, approximées ou omises à l'export ({features}). Vérifiez-les avant de modifier.
+slides-local-only-objects = Objets uniquement locaux (non enregistrés sur le serveur) : {objects}
+slides-save-failed-action = Impossible d'enregistrer la présentation. Vos modifications sont conservées — réessayez.
+slides-save-failed-title = Non enregistré
+slides-save-not-found = Cette présentation n'est plus disponible. Vos modifications sont conservées ici — choisissez une destination pour enregistrer une nouvelle copie.
+slides-save-offline = Vous semblez hors ligne. Vos modifications sont toujours sur cet appareil — reconnectez-vous et réessayez.
+slides-save-unavailable = Le stockage des présentations est temporairement indisponible. Vos modifications sont en sécurité ici — réessayez.
+slides-source-drive = Drive · {file}
+slides-source-drive-file = Fichier Drive
+slides-source-library = Mes présentations
+slides-source-recent = Présentation récente
+slides-target-library = Dossier des présentations Drive
+
+# Backfilled project and dashboard keys absent from this locale.
+dashboards-password = Mot de passe
+dashboards-username = Nom d'utilisateur
+project-create-failed = Échec de la création du projet : {error}
+project-create-task-failed = Échec de la création de la tâche
+project-critical-path = Afficher le chemin critique
+project-dependency-add-failed = Échec de l'ajout de la dépendance
+project-dependency-remove-failed = Échec de la suppression de la dépendance
+project-empty-tasks = Aucune tâche dans ce projet
+project-empty-tasks-found = Aucune tâche trouvée
+project-empty-tasks-short = Aucune tâche
+project-error = Erreur : {error}
+project-export-failed = Échec de l'export : {error}
+project-import-failed = Échec de l'import : {error}
+project-milestones = Afficher les jalons
+project-name-required = Veuillez saisir un nom de projet
+project-resources-empty = Aucune ressource affectée à ce projet
+project-resources-error = Erreur lors du chargement des ressources
+project-resources-failed = Échec du chargement des ressources
+project-select-project-first = Sélectionnez d'abord un projet
+project-select-project-resources = Sélectionnez un projet pour voir les ressources
+project-task-name-required = Veuillez saisir un nom de tâche
+project-task-not-found = Tâche introuvable
+project-title = Projets

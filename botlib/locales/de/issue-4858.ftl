@@ -1,0 +1,67 @@
+# #4858 — verbleibende i18n-Schlüssel für Suite und Office-Fragmente.
+# Jeder Schlüssel der Suite-Apps und Rust-ui_fragments ist in allen Sprachen vorhanden.
+
+docs-ai-empty = Dieses Dokument ist noch leer. Fügen Sie zuerst Text hinzu oder wählen Sie welchen aus.
+docs-find-confirm-remove = „{text}“ aus dieser Übereinstimmung entfernen?
+docs-find-no-change = Keine Änderungen anzuwenden
+docs-find-position = {current} von {total}
+docs-input-destination = die Dokumentpräsentation
+docs-not-found = Dokument nicht gefunden
+docs-present-exit = Präsentation beenden
+docs-present-next = Nächste Seite
+docs-present-prev = Vorherige Seite
+docs-readonly = Schreibgeschützt
+docs-readonly-hint = Dieses Dokument wurde als schreibgeschützter Link geteilt.
+docs-readonly-status = Schreibgeschützt — geteilter Link
+docs-share-link-active = Geteilt — ein schreibgeschützter Link ist aktiv
+docs-shared-unavailable = Dieser geteilte Link ist nicht mehr verfügbar.
+docs-template-failed = Vorlage konnte nicht angewendet werden.
+docs-toc-title = Inhaltsverzeichnis
+docs-untitled = Unbenanntes Dokument
+mail-draft-attachment-other-conversation = Eine Datei aus einer anderen Unterhaltung wurde nicht hinzugefügt. Hängen Sie die für diese Nachricht benötigten Dateien erneut an.
+mail-draft-attachment-other-conversation-name = Eine Datei aus einer anderen Unterhaltung wurde nicht hinzugefügt. Hängen Sie {name} erneut an, falls diese Nachricht sie benötigt.
+status-saving = Speichern…
+project-create-form-failed = Projekteingabeformular konnte nicht geöffnet werden: {error}
+sheet-unhide-column = Spalte einblenden
+sheet-unhide-failed = Diese Zeile oder Spalte konnte nicht eingeblendet werden.
+sheet-unhide-row = Zeile einblenden
+slides-deck-readonly = Diese Präsentation ist schreibgeschützt. Sie können sie in der Vorschau ansehen und eine Kopie exportieren, aber Änderungen können nicht gespeichert werden.
+slides-deck-unsaved-title = Präsentation
+slides-delete-failed-title = Löschen fehlgeschlagen
+slides-import-export-notice = Einige Funktionen in dieser Datei sind möglicherweise schreibgeschützt, angenähert oder werden beim Export weggelassen ({features}). Prüfen Sie sie vor der Bearbeitung.
+slides-local-only-objects = Nur lokale Objekte (nicht auf dem Server gespeichert): {objects}
+slides-save-failed-action = Die Präsentation konnte nicht gespeichert werden. Ihre Änderungen bleiben erhalten — versuchen Sie es erneut.
+slides-save-failed-title = Nicht gespeichert
+slides-save-not-found = Diese Präsentation ist nicht mehr verfügbar. Ihre Änderungen bleiben hier erhalten — wählen Sie ein Ziel, um eine neue Kopie zu speichern.
+slides-save-offline = Sie scheinen offline zu sein. Ihre Änderungen sind noch auf diesem Gerät — verbinden Sie sich erneut und versuchen Sie es noch einmal.
+slides-save-unavailable = Der Präsentationsspeicher ist vorübergehend nicht verfügbar. Ihre Änderungen sind hier sicher — versuchen Sie es erneut.
+slides-source-drive = Drive · {file}
+slides-source-drive-file = Drive-Datei
+slides-source-library = Meine Präsentationen
+slides-source-recent = Letzte Präsentation
+slides-target-library = Drive-Präsentationsordner
+
+# Backfilled project and dashboard keys absent from this locale.
+dashboards-password = Passwort
+dashboards-username = Benutzername
+project-create-failed = Projekt konnte nicht erstellt werden: {error}
+project-create-task-failed = Aufgabe konnte nicht erstellt werden
+project-critical-path = Kritischen Pfad anzeigen
+project-dependency-add-failed = Abhängigkeit konnte nicht hinzugefügt werden
+project-dependency-remove-failed = Abhängigkeit konnte nicht entfernt werden
+project-empty-tasks = Keine Aufgaben in diesem Projekt
+project-empty-tasks-found = Keine Aufgaben gefunden
+project-empty-tasks-short = Keine Aufgaben
+project-error = Fehler: {error}
+project-export-failed = Export fehlgeschlagen: {error}
+project-import-failed = Import fehlgeschlagen: {error}
+project-milestones = Meilensteine anzeigen
+project-name-required = Bitte geben Sie einen Projektnamen ein
+project-resources-empty = Diesem Projekt sind keine Ressourcen zugewiesen
+project-resources-error = Fehler beim Laden der Ressourcen
+project-resources-failed = Ressourcen konnten nicht geladen werden
+project-select-project-first = Wählen Sie zuerst ein Projekt aus
+project-select-project-resources = Wählen Sie ein Projekt aus, um Ressourcen anzuzeigen
+project-task-name-required = Bitte geben Sie einen Aufgabennamen ein
+project-task-not-found = Aufgabe nicht gefunden
+project-title = Projekte

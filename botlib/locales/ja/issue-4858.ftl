@@ -1,0 +1,67 @@
+# #4858 — スイートおよびオフィスフラグメントの残りの i18n キー。
+# スイートアプリと Rust ui_fragments が参照するすべてのキーを全言語に用意します。
+
+docs-ai-empty = このドキュメントはまだ空です。先にテキストを追加または選択してください。
+docs-find-confirm-remove = この一致から「{text}」を削除しますか？
+docs-find-no-change = 適用する変更はありません
+docs-find-position = {current} / {total}
+docs-input-destination = ドキュメントのプレゼンテーション
+docs-not-found = ドキュメントが見つかりません
+docs-present-exit = プレゼンテーションを終了
+docs-present-next = 次のページ
+docs-present-prev = 前のページ
+docs-readonly = 読み取り専用
+docs-readonly-hint = このドキュメントは読み取り専用リンクとして共有されています。
+docs-readonly-status = 読み取り専用 — 共有リンク
+docs-share-link-active = 共有中 — 読み取り専用リンクが有効です
+docs-shared-unavailable = この共有リンクはもう利用できません。
+docs-template-failed = テンプレートを適用できませんでした。
+docs-toc-title = 目次
+docs-untitled = 無題のドキュメント
+mail-draft-attachment-other-conversation = 別の会話のファイルは追加されませんでした。このメッセージに必要なファイルを再添付してください。
+mail-draft-attachment-other-conversation-name = 別の会話のファイルは追加されませんでした。このメッセージに {name} が必要な場合は再添付してください。
+status-saving = 保存中...
+project-create-form-failed = プロジェクトのフォームを開けませんでした: {error}
+sheet-unhide-column = 列を再表示
+sheet-unhide-failed = この行または列を再表示できませんでした。
+sheet-unhide-row = 行を再表示
+slides-deck-readonly = このプレゼンテーションは読み取り専用です。プレビューとコピーのエクスポートはできますが、編集内容は保存できません。
+slides-deck-unsaved-title = プレゼンテーション
+slides-delete-failed-title = 削除に失敗しました
+slides-import-export-notice = このファイルの一部の機能は読み取り専用、近似、またはエクスポート時に省略される場合があります ({features})。編集前に確認してください。
+slides-local-only-objects = ローカルのみのオブジェクト (サーバーに保存されていません): {objects}
+slides-save-failed-action = プレゼンテーションを保存できませんでした。編集内容は保持されています — もう一度お試しください。
+slides-save-failed-title = 未保存
+slides-save-not-found = このプレゼンテーションはもう利用できません。編集内容はここに保持されています — 保存先を選んで新しいコピーを保存してください。
+slides-save-offline = オフラインのようです。編集内容はこのデバイスに残っています — 再接続してもう一度お試しください。
+slides-save-unavailable = プレゼンテーションのストレージは一時的に利用できません。編集内容はここに安全に保持されています — もう一度お試しください。
+slides-source-drive = Drive · {file}
+slides-source-drive-file = Drive ファイル
+slides-source-library = マイプレゼンテーション
+slides-source-recent = 最近のプレゼンテーション
+slides-target-library = Drive プレゼンテーションフォルダー
+
+# Backfilled project and dashboard keys absent from this locale.
+dashboards-password = パスワード
+dashboards-username = ユーザー名
+project-create-failed = プロジェクトの作成に失敗しました: {error}
+project-create-task-failed = タスクの作成に失敗しました
+project-critical-path = クリティカル パスを表示
+project-dependency-add-failed = 依存関係の追加に失敗しました
+project-dependency-remove-failed = 依存関係の削除に失敗しました
+project-empty-tasks = このプロジェクトにタスクはありません
+project-empty-tasks-found = タスクが見つかりません
+project-empty-tasks-short = タスクなし
+project-error = エラー: {error}
+project-export-failed = エクスポートに失敗しました: {error}
+project-import-failed = インポートに失敗しました: {error}
+project-milestones = マイルストーンを表示
+project-name-required = プロジェクト名を入力してください
+project-resources-empty = このプロジェクトに割り当てられたリソースはありません
+project-resources-error = リソースの読み込みエラー
+project-resources-failed = リソースの読み込みに失敗しました
+project-select-project-first = 先にプロジェクトを選択してください
+project-select-project-resources = リソースを表示するにはプロジェクトを選択してください
+project-task-name-required = タスク名を入力してください
+project-task-not-found = タスクが見つかりません
+project-title = プロジェクト
