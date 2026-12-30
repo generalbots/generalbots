@@ -43,3 +43,12 @@ The worker uses the shipped `botooxml.wasm`; when it is disabled or a reply is
 stale, the client falls back to the server preview while preserving the user's
 current decision and never reporting an unsaved change as saved. Saving a
 no-op leaves the DOCX package entries byte-identical.
+
+## No-op saves
+
+When an imported or unbound document's HTML body, title, sidecar fields and
+stored DOCX package already match the save, Docs returns `overwrote:false` with
+the same `previous_version`/`new_version` and `preserved` fidelity instead of
+writing replacement `.html`, `.meta.json` or `.docx` objects, revoking links or
+bumping the revision. A real edit still writes the Docs copy and patches the
+stored package.

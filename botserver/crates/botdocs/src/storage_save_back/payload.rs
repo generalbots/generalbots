@@ -91,7 +91,7 @@ pub fn describe_namespace_target(
     };
     response.target = Some(SaveTargetInfo {
         bucket: bucket.to_string(),
-        path: target_path,
+        path: target_path.clone(),
         in_place: true,
     });
     response.overwrote = report.overwrote;
@@ -100,7 +100,11 @@ pub fn describe_namespace_target(
     response.previous_version = Some(report.previous_version.to_string());
     response.new_version = Some(report.version.to_string());
     response.fidelity = Some(fidelity.as_str().to_string());
-    response.message = Some(message);
+    response.message = Some(if !report.overwrote && report.version == report.previous_version {
+        format!("No changes to save to {target_path}")
+    } else {
+        message
+    });
 }
 
 /// #3264 — the Docs copy was saved but the DOCX package beside it could not be
@@ -234,10 +238,18 @@ pub fn describe_unbound_source(response: &mut DocsSaveResponse, bucket: &str, re
         path: report.path.clone(),
         in_place: false,
     });
-    response.message = Some(format!(
-        "Saved to {} (this document is not linked to a Drive file; re-open it from Drive to write back)",
-        report.path
-    ));
+    let noop = !report.overwrote && report.version == report.previous_version;
+    response.message = Some(if noop {
+        format!(
+            "No changes to save to {} (this document is not linked to a Drive file; re-open it from Drive to write back)",
+            report.path
+        )
+    } else {
+        format!(
+            "Saved to {} (this document is not linked to a Drive file; re-open it from Drive to write back)",
+            report.path
+        )
+    });
     apply_package_refusal(response, bucket, report);
 }
 
