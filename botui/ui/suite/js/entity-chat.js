@@ -525,7 +525,7 @@
             // land after it just because Chat took longer to open.
             if (sequence !== handoffSequence) return true;
             const input = chatInput();
-            if (!input) return false;
+            if (!input || (payload.entity && !window.GBChatAskAbout)) return false;
             if (payload.docsImproveAnchor && input.dataset) {
                 input.dataset.docsImproveAnchor = payload.docsImproveAnchor;
             }
