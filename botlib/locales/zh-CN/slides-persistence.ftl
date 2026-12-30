@@ -52,3 +52,8 @@ slides-export-unavailable = 演示文稿存储暂时不可用。您的演示文�
 slides-export-offline = 您似乎处于离线状态。无法生成导出 — 请重新连接并重试。
 slides-export-too-large = 此演示文稿过大，无法导出。演示文稿未更改。
 slides-export-failed = 无法完成导出。演示文稿未更改 — 请重试。
+
+# #4776 — new blank deck save confirmation before the first Drive write.
+slides-save-continue-title = 保存演示文稿以继续
+slides-save-continue-body = 此演示文稿仅保存在此设备上。目标位置：您的 Drive 演示文稿文件夹。是否保存并继续？
+slides-save-and-continue = 保存并继续

@@ -95,6 +95,9 @@ function localeCatalogs() {
       "slides-notes-save"
     ],
     "slides-insert.ftl": ["slides-insert-url-invalid", "slides-insert-video-url-invalid"],
+    "slides-persistence.ftl": [
+      "slides-save-continue-title", "slides-save-continue-body", "slides-save-and-continue"
+    ],
     "slides-share.ftl": [
       "slides-shared-loading", "slides-shared-missing-token", "slides-shared-unavailable",
       "slides-shared-open-failed", "slides-shared-notes", "slides-shared-image",
@@ -442,7 +445,93 @@ async function main() {
       "shared section planner accepts non-contiguous membership in presentation order");
   }
 
-  // 11. All new UI copy exists exactly once in every locale catalog.
+  // 11. Blank title localization (fragment + client), notes-modal state
+  // initialization, and the localized save confirmation.
+  {
+    const repo = path.join(__dirname, "..", "..", "..", "..");
+    const bridgeRust = read(path.join(repo, "botserver", "crates", "botslides",
+      "src", "ui_fragments", "get_bridge.rs"));
+    check(bridgeRust.indexOf('"slides-default-title"') >= 0 &&
+      bridgeRust.indexOf("locale_from_request") >= 0 &&
+      bridgeRust.indexOf('name: "Untitled Presentation"') < 0,
+      "blank deck fragment uses slides-default-title from the request locale");
+    check(bridgeRust.indexOf("load_or_blank_for_locale") >= 0 &&
+      bridgeRust.indexOf("blank_presentation(") >= 0 &&
+      bridgeRust.indexOf("locale: &botlib::i18n::Locale") >= 0,
+      "blank, empty-boot and fallback fragment paths share the locale-aware blank deck");
+    check(fs.existsSync(path.join(repo, "botserver", "crates", "botslides", "src",
+      "ui_fragments", "get_bridge_tests.rs")) &&
+      read(path.join(repo, "botserver", "crates", "botslides", "src",
+        "ui_fragments", "get_bridge_tests.rs")).indexOf("SAMPLE_LOCALE_CODES") >= 0,
+      "Rust unit test covers all ten locale catalogs for the blank default title");
+    check(initSource.indexOf("deckDisplayName({ name: rawHeadingName })") >= 0 &&
+      initSource.indexOf("heading.textContent = headingName") >= 0,
+      "opened view heading normalizes server placeholders instead of overwriting localized title");
+    check(initSource.indexOf("titleEl.value = slidesDefaultTitle()") >= 0,
+      "new blank deck title is set from the localized catalog key");
+
+    const notesDoc = H.makeDocument();
+    const notesCanvas = notesDoc.createElement("div");
+    notesCanvas.id = "slide-canvas";
+    notesCanvas.setAttribute("data-slide-id", "1");
+    notesCanvas.dataset.slideId = "1";
+    notesDoc.body.appendChild(notesCanvas);
+    notesDoc.documentElement.setAttribute("lang", "pt-BR");
+    const notesSandbox = H.makeSandbox(notesDoc);
+    notesSandbox.context.localStorage = {
+      getItem: function (key) { return key === "gb-locale" ? "pt-BR" : null; },
+      setItem: function () {}
+    };
+    notesSandbox.context.__SLIDES_PRESENTATION_ID = "fixture-4776";
+    notesSandbox.context.__SLIDES_PRESENTATION__ = {
+      id: "fixture-4776",
+      slides: [{ notes: "first" }, { notes: "Receba o público." }]
+    };
+    H.load(path.join("slides", "modules", "04_events.js"), notesSandbox);
+    const configListeners = notesDoc._listeners["htmx:configRequest"] || [];
+    const afterRequestListeners = notesDoc._listeners["htmx:afterRequest"] || [];
+    const notesDetail = {
+      path: "/suite/slides/forms/notes",
+      headers: {},
+      parameters: { presentation_id: "current", slide_index: "current" }
+    };
+    configListeners.forEach(function (fn) { fn({ detail: notesDetail }); });
+    check(notesDetail.headers["X-Locale"] === "pt-BR",
+      "slides htmx requests carry the active locale to the fragment server");
+    check(notesDetail.parameters.presentation_id === "fixture-4776" &&
+      notesDetail.parameters.slide_index === 1 &&
+      notesDetail.parameters.notes === "Receba o público.",
+      "notes form request prefills existing fixture slide notes from state");
+    const saveDetail = {
+      path: "/api/slides/slide/notes",
+      successful: true,
+      requestConfig: {
+        parameters: { presentation_id: "fixture-4776", slide_index: 1, notes: "Updated note" }
+      }
+    };
+    afterRequestListeners.forEach(function (fn) { fn({ detail: saveDetail }); });
+    const reopenedDetail = {
+      path: "/suite/slides/forms/notes",
+      headers: {},
+      parameters: { presentation_id: "current", slide_index: "current" }
+    };
+    configListeners.forEach(function (fn) { fn({ detail: reopenedDetail }); });
+    check(notesSandbox.context.__SLIDES_PRESENTATION__.slides[1].notes === "Updated note" &&
+      reopenedDetail.parameters.notes === "Updated note",
+      "saved slide notes update state and reload on the next notes-modal open");
+    check(read(path.join(SUITE, "slides", "modules", "04b_ai_result.js"))
+      .indexOf("gbSlidesRememberSlideNotes") >= 0,
+      "AI-applied notes also update the in-memory slide notes state");
+    check(read(path.join(SUITE, "slides", "modules", "01b_save_close.js"))
+      .indexOf('slidesTr("slides-save-and-continue"') >= 0 &&
+      read(path.join(SUITE, "slides", "modules", "01b_save_close.js"))
+      .indexOf('slidesTr("slides-save-continue-title"') >= 0 &&
+      read(path.join(SUITE, "slides", "modules", "01b_save_close.js"))
+      .indexOf('slidesTr("slides-save-continue-body"') >= 0,
+      "new-deck save confirmation uses localized catalog keys");
+  }
+
+  // 12. All new UI copy exists exactly once in every locale catalog.
   {
     const catalogs = localeCatalogs();
     check(catalogs.locales.length === 10, "ten locale catalogs covered");

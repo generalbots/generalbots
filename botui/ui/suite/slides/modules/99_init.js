@@ -383,7 +383,13 @@ function syncOpenedDeckView(view, requestGeneration) {
   var scope = slidesScope();
   var titleEl = scope.querySelector('#presTitle');
   var heading = view.querySelector && view.querySelector('.sl-view-header h2');
-  var headingName = heading && heading.textContent ? heading.textContent.trim() : '';
+  var rawHeadingName = heading && heading.textContent ? heading.textContent.trim() : '';
+  // A stored/server English placeholder must never replace the localized
+  // default title (or show literally in the deck heading).
+  var headingName = rawHeadingName ? deckDisplayName({ name: rawHeadingName }) : '';
+  if (heading && headingName && rawHeadingName !== headingName) {
+    heading.textContent = headingName;
+  }
   var currentTitle = titleEl && typeof titleEl.value === 'string' ? titleEl.value.trim() : '';
   var firstView = slidesOpenState.viewDeckId !== adopted;
   if (headingName && (firstView || !currentTitle ||

@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use axum::extract::{Extension, Path, Query, State};
-use axum::http::header;
+use axum::http::{header, HeaderMap};
 use axum::response::{Html, IntoResponse, Response};
 use axum::Json;
 
@@ -127,14 +127,38 @@ fn to_json(mut params: Params) -> Json<serde_json::Value> {
     ))
 }
 
+fn request_locale(headers: &HeaderMap) -> botlib::i18n::Locale {
+    botlib::i18n::locale_from_request(
+        headers
+            .get(botlib::i18n::LOCALE_HEADER)
+            .and_then(|value| value.to_str().ok()),
+        headers
+            .get(header::ACCEPT_LANGUAGE)
+            .and_then(|value| value.to_str().ok()),
+    )
+}
+
+pub(crate) fn localized_default_title(locale: &botlib::i18n::Locale) -> String {
+    let title = botlib::i18n::get(locale, "slides-default-title");
+    if title.trim().is_empty() || title == "slides-default-title" || title.starts_with('[') {
+        botlib::i18n::get(&botlib::i18n::Locale::default(), "slides-default-title")
+    } else {
+        title
+    }
+}
+
 /// The deck an empty session starts from. `id` must be a real, unique deck
 /// id (never the literal `current`) so an unsaved blank deck cannot be
 /// persisted under a shared sentinel and overwrite another deck.
-pub(crate) fn blank_presentation(owner_id: &str, id: &str) -> Presentation {
+pub(crate) fn blank_presentation(
+    owner_id: &str,
+    id: &str,
+    locale: &botlib::i18n::Locale,
+) -> Presentation {
     let theme = crate::utils::create_default_theme();
     Presentation {
         id: id.to_string(),
-        name: "Untitled Presentation".to_string(),
+        name: localized_default_title(locale),
         owner_id: owner_id.to_string(),
         slides: vec![crate::utils::create_blank_slide(&theme)],
         theme,
@@ -169,11 +193,29 @@ pub(super) async fn load_or_blank<D: DriveOps>(
     id: &str,
     transient_new: bool,
 ) -> Result<Presentation, String> {
+    load_or_blank_for_locale(
+        state,
+        user,
+        id,
+        transient_new,
+        &botlib::i18n::Locale::default(),
+    )
+    .await
+}
+
+pub(crate) async fn load_or_blank_for_locale<D: DriveOps>(
+    state: &Arc<SlidesState<D>>,
+    user: &SlidesUser,
+    id: &str,
+    transient_new: bool,
+    locale: &botlib::i18n::Locale,
+) -> Result<Presentation, String> {
     let requested = id.trim();
     if requested.is_empty() || requested == "new" || requested == "current" {
         return Ok(blank_presentation(
             user.owner_id(),
             &uuid::Uuid::new_v4().to_string(),
+            locale,
         ));
     }
     // Ownership is authoritative: a deck stored under the caller's own prefix
@@ -200,12 +242,12 @@ pub(super) async fn load_or_blank<D: DriveOps>(
                 // #3734 — a transient read failure must not become a blank
                 // deck, even for a `new=1` fragment load.
                 Err(error) if transient_new && error == PRESENTATION_NOT_FOUND => {
-                    Ok(blank_presentation(user.owner_id(), requested))
+                    Ok(blank_presentation(user.owner_id(), requested, locale))
                 }
                 Err(_) => Err("Deck not found".to_string()),
             }
         }
-        None if transient_new => Ok(blank_presentation(user.owner_id(), requested)),
+        None if transient_new => Ok(blank_presentation(user.owner_id(), requested, locale)),
         None => Err("Deck not found".to_string()),
     }
 }
@@ -304,6 +346,7 @@ fn thumbnails_html(pres: &Presentation) -> Html<String> {
 pub async fn get_bridge<D: DriveOps + Send + Sync + 'static>(
     State(state): State<Arc<SlidesState<D>>>,
     user: Option<Extension<SlidesUser>>,
+    headers: HeaderMap,
     Path(path): Path<String>,
     Query(params): Query<Params>,
 ) -> Result<Response, SlidesUnauthorized> {
@@ -323,6 +366,7 @@ pub async fn get_bridge<D: DriveOps + Send + Sync + 'static>(
         .get("new")
         .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
+    let locale = request_locale(&headers);
     let html = match path.as_str() {
         "fragments/presentation-view" => {
             // A missing id means "new blank deck" to `load_or_blank`; no warning.
@@ -335,7 +379,7 @@ pub async fn get_bridge<D: DriveOps + Send + Sync + 'static>(
                 .or_else(|| query.get("slide"))
                 .and_then(|value| value.parse::<usize>().ok())
                 .unwrap_or(0);
-            match load_or_blank(&state, &user, &id, transient_new).await {
+            match load_or_blank_for_locale(&state, &user, &id, transient_new, &locale).await {
                 Ok(pres) => Html(super::sidebars::render_presentation_view(
                     &pres,
                     requested_slide,
@@ -348,7 +392,7 @@ pub async fn get_bridge<D: DriveOps + Send + Sync + 'static>(
                 Some(id) => id.clone(),
                 None => String::new(),
             };
-            match load_or_blank(&state, &user, &id, transient_new).await {
+            match load_or_blank_for_locale(&state, &user, &id, transient_new, &locale).await {
                 Ok(pres) => {
                     // #3711 — an edit asks for the touched preview only; the
                     // rail keeps the other thumbnails it already mounted.
@@ -374,7 +418,7 @@ pub async fn get_bridge<D: DriveOps + Send + Sync + 'static>(
         }
         // "+ Nova": mint a fresh unsaved deck with a unique id.
         "fragments/new" => {
-            let deck = blank_presentation(user_id, &uuid::Uuid::new_v4().to_string());
+            let deck = blank_presentation(user_id, &uuid::Uuid::new_v4().to_string(), &locale);
             super::sidebars::handle_presentation_view(Json(deck)).await
         }
         "fragments/themes" => super::themes::handle_theme_picker(json).await,
@@ -391,7 +435,29 @@ pub async fn get_bridge<D: DriveOps + Send + Sync + 'static>(
         "forms/add-shape" => super::toolbar::handle_add_shape_form(json).await,
         "forms/add-chart" => super::toolbar::handle_add_chart_form(json).await,
         "forms/add-table" => super::toolbar::handle_add_table_form(json).await,
-        "forms/notes" => super::toolbar::handle_notes_form(json).await,
+        "forms/notes" => {
+            let Json(mut payload) = json;
+            let id = super::deck_id(&payload);
+            let has_notes = payload
+                .get("notes")
+                .and_then(|value| value.as_str())
+                .is_some_and(|notes| !notes.trim().is_empty());
+            if !has_notes && !id.is_empty() {
+                let index = super::slide_index(&payload).unwrap_or(0);
+                if let Ok(presentation) =
+                    load_or_blank_for_locale(&state, &user, &id, false, &locale).await
+                {
+                    if let Some(notes) = presentation
+                        .slides
+                        .get(index)
+                        .and_then(|slide| slide.notes.as_deref())
+                    {
+                        payload["notes"] = serde_json::Value::String(notes.to_string());
+                    }
+                }
+            }
+            super::toolbar::handle_notes_form(Json(payload)).await
+        }
         "forms/background" => super::toolbar::handle_background_form(json).await,
         "forms/transition" => super::toolbar::handle_transition_form(json).await,
         "forms/animation" => super::toolbar::handle_animation_form(json).await,
@@ -401,3 +467,7 @@ pub async fn get_bridge<D: DriveOps + Send + Sync + 'static>(
     };
     Ok(html.into_response())
 }
+
+#[cfg(test)]
+#[path = "get_bridge_tests.rs"]
+mod get_bridge_tests;

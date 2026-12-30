@@ -52,3 +52,8 @@ slides-export-unavailable = 프레젠테이션 저장소를 일시적으로 사�
 slides-export-offline = 오프라인 상태인 것 같습니다. 내보내기를 생성하지 못했습니다 — 다시 연결하고 시도하세요.
 slides-export-too-large = 이 프레젠테이션은 너무 커서 내보낼 수 없습니다. 프레젠테이션은 변경되지 않았습니다.
 slides-export-failed = 내보내기를 완료하지 못했습니다. 프레젠테이션은 변경되지 않았습니다 — 다시 시도하세요.
+
+# #4776 — new blank deck save confirmation before the first Drive write.
+slides-save-continue-title = 계속하려면 프레젠테이션 저장
+slides-save-continue-body = 이 프레젠테이션은 이 기기에만 있습니다. 대상: Drive 프레젠테이션 폴더. 저장하고 계속하시겠습니까?
+slides-save-and-continue = 저장 후 계속
