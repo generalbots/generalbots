@@ -603,11 +603,11 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
             for index in 0..ticks.len() {
                 let y = 10.0 + index as f64 * 22.5;
                 svg.push_str(&format!(
-                    r#"<line x1="0" y1="{y:.1}" x2="100" y2="{y:.1}" stroke="#e2e8f0" stroke-width="0.5" class="gbch-gridline" data-chart-gridline="1"/>"#
+                    r##"<line x1="0" y1="{y:.1}" x2="100" y2="{y:.1}" stroke="#e2e8f0" stroke-width="0.5" class="gbch-gridline" data-chart-gridline="1"/>"##
                 ));
             }
             svg.push_str(
-                r#"<line x1="0" y1="10" x2="0" y2="100" stroke="#94a3b8" stroke-width="0.5" class="gbch-axis-line"/><line x1="0" y1="100" x2="100" y2="100" stroke="#94a3b8" stroke-width="0.5" class="gbch-axis-line"/>"#,
+                r##"<line x1="0" y1="10" x2="0" y2="100" stroke="#94a3b8" stroke-width="0.5" class="gbch-axis-line"/><line x1="0" y1="100" x2="100" y2="100" stroke="#94a3b8" stroke-width="0.5" class="gbch-axis-line"/>"##,
             );
             for (series_index, values) in series_values.iter().enumerate() {
                 let color = color_for(series_index);
@@ -696,11 +696,11 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
             for index in 0..ticks.len() {
                 let y = 12.0 + index as f64 * 22.0;
                 svg.push_str(&format!(
-                    r#"<line x1="0" y1="{y:.1}" x2="100" y2="{y:.1}" stroke="#e2e8f0" stroke-width="0.5" class="gbch-gridline" data-chart-gridline="1"/>"#
+                    r##"<line x1="0" y1="{y:.1}" x2="100" y2="{y:.1}" stroke="#e2e8f0" stroke-width="0.5" class="gbch-gridline" data-chart-gridline="1"/>"##
                 ));
             }
             svg.push_str(
-                r#"<line x1="0" y1="12" x2="0" y2="100" stroke="#94a3b8" stroke-width="0.5" class="gbch-axis-line"/><line x1="0" y1="100" x2="100" y2="100" stroke="#94a3b8" stroke-width="0.5" class="gbch-axis-line"/>"#,
+                r##"<line x1="0" y1="12" x2="0" y2="100" stroke="#94a3b8" stroke-width="0.5" class="gbch-axis-line"/><line x1="0" y1="100" x2="100" y2="100" stroke="#94a3b8" stroke-width="0.5" class="gbch-axis-line"/>"##,
             );
             for (series_index, values) in series_values.iter().enumerate() {
                 let color = color_for(series_index);
