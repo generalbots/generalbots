@@ -131,12 +131,16 @@ pub fn contact_identity_key(event: &ProjectionEvent) -> String {
     }
 }
 
-fn locked_opportunity(event: &ProjectionEvent, ctx: &ProjectionContext) -> Option<String> {
+fn locked_opportunity(event: &ProjectionEvent, ctx: &ProjectionContext, settings: &ProjectionSettings) -> Option<String> {
     let opportunity_id = ctx.purchase_opportunity_id?;
     if ctx.opportunity_closed
+        || ctx.opportunity_won == Some(true)
+        || ctx.opportunity_stage.as_ref().is_some_and(|stage| {
+            Some(stage) == settings.stage_lost.as_ref() || Some(stage) == settings.stage_won.as_ref()
+        })
         || matches!(
             ctx.opportunity_stage.as_deref(),
-            Some("lost") | Some("closed")
+            Some("lost") | Some("closed") | Some("won")
         )
     {
         return Some(format!("opportunity {opportunity_id} is closed or lost"));
@@ -206,14 +210,17 @@ pub fn plan_projection(
     ctx: &ProjectionContext,
     settings: &ProjectionSettings,
 ) -> Vec<ProjectionAction> {
-    let mut actions = vec![
-        ProjectionAction::EnsureAccount {
-            relationship_key: customer_relationship_key(event.customer_org_id),
-        },
-        ProjectionAction::EnsureContact {
+    let mut actions = vec![ProjectionAction::EnsureAccount {
+        relationship_key: customer_relationship_key(event.customer_org_id),
+    }];
+    // An invoice, renewal or refund is not a new person.
+    let verified_person = event.verified_email
+        && event.stable_identity.as_deref().is_some_and(|id| !id.trim().is_empty());
+    if verified_person {
+        actions.push(ProjectionAction::EnsureContact {
             identity_key: contact_identity_key(event),
-        },
-    ];
+        });
+    }
 
     if settings.operating_branch_id.is_none() || !settings.pipeline_mapping_configured {
         actions.push(ProjectionAction::CreateReviewItem {
@@ -223,7 +230,7 @@ pub fn plan_projection(
         return actions;
     }
 
-    if ctx.contact_id.is_none() {
+    if verified_person && ctx.contact_id.is_none() {
         if let Some(candidate) = ctx.preexisting_lead_contact_id {
             if !ctx.existing_activity_for_event {
                 actions.push(ProjectionAction::CreateReviewItem {
@@ -293,7 +300,7 @@ pub fn plan_projection(
         }
         CommercialEventKind::QuoteAccepted => {
             if let Some(opportunity_id) = ctx.purchase_opportunity_id {
-                if let Some(reason) = locked_opportunity(event, ctx) {
+                if let Some(reason) = locked_opportunity(event, ctx, settings) {
                     actions.push(ProjectionAction::ProtectManualState {
                         opportunity_id,
                         reason,
@@ -309,7 +316,7 @@ pub fn plan_projection(
         }
         CommercialEventKind::QuoteDeclined => {
             if let Some(opportunity_id) = ctx.purchase_opportunity_id {
-                if let Some(reason) = locked_opportunity(event, ctx) {
+                if let Some(reason) = locked_opportunity(event, ctx, settings) {
                     actions.push(ProjectionAction::ProtectManualState {
                         opportunity_id,
                         reason,
@@ -330,7 +337,7 @@ pub fn plan_projection(
             add_activity(&mut actions, ctx, event, "quote", "Quote declined");
         }
         CommercialEventKind::OrderCreated => {
-            if settings.stage_quote.is_none() && settings.stage_won.is_none() {
+            if settings.stage_quote.is_none() {
                 actions.push(ProjectionAction::CreateReviewItem {
                     kind: "missing_pipeline_mapping".to_string(),
                     summary: "Provider has no opportunity stage configured for orders".to_string(),
@@ -351,7 +358,6 @@ pub fn plan_projection(
                     stage: settings
                         .stage_quote
                         .clone()
-                        .or_else(|| settings.stage_won.clone())
                         .unwrap_or_default(),
                     owner_id: event.responsible_owner_id,
                 });
@@ -359,13 +365,25 @@ pub fn plan_projection(
             add_activity(&mut actions, ctx, event, "order", "Order created");
         }
         CommercialEventKind::PaymentSettled => {
-            if let Some(opportunity_id) = ctx.purchase_opportunity_id {
-                if let Some(reason) = locked_opportunity(event, ctx) {
+            if settings.stage_won.is_none() {
+                actions.push(ProjectionAction::CreateReviewItem {
+                    kind: "missing_pipeline_mapping".to_string(),
+                    summary: "Provider has no won stage for settlement".to_string(),
+                });
+            } else if event.purchase_intent_key.as_deref().is_none_or(|key| key.trim().is_empty()) {
+                actions.push(ProjectionAction::CreateReviewItem {
+                    kind: "missing_purchase_intent".to_string(),
+                    summary: "Settlement requires an exact purchase intent".to_string(),
+                });
+            } else if ctx.opportunity_won == Some(true) {
+                // A later notification cannot reopen a completed sale.
+            } else if let Some(opportunity_id) = ctx.purchase_opportunity_id {
+                if let Some(reason) = locked_opportunity(event, ctx, settings) {
                     actions.push(ProjectionAction::ProtectManualState {
                         opportunity_id,
                         reason,
                     });
-                } else if ctx.opportunity_won != Some(true) {
+                } else {
                     actions.push(ProjectionAction::WinExactOpportunity {
                         opportunity_id,
                         purchase_intent_key: event
@@ -396,10 +414,17 @@ pub fn plan_projection(
         CommercialEventKind::OrderCancelled => {
             add_activity(&mut actions, ctx, event, "order", "Order cancelled");
             if let Some(opportunity_id) = ctx.purchase_opportunity_id {
-                if let Some(reason) = locked_opportunity(event, ctx) {
+                if let Some(reason) = locked_opportunity(event, ctx, settings) {
                     actions.push(ProjectionAction::ProtectManualState {
                         opportunity_id,
                         reason,
+                    });
+                } else if let Some(stage) = settings.stage_lost.clone() {
+                    actions.push(ProjectionAction::UpdateOpportunityStage { opportunity_id, stage });
+                } else {
+                    actions.push(ProjectionAction::CreateReviewItem {
+                        kind: "missing_pipeline_mapping".to_string(),
+                        summary: "Provider has no lost stage for cancellation".to_string(),
                     });
                 }
             }

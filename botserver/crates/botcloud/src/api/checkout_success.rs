@@ -341,10 +341,7 @@ pub(crate) async fn checkout_success(
         .map(String::as_str)
         .unwrap_or("unknown");
 
-    let deal_name = format!("Assinatura - {}", invoice.customer_name.as_str());
-    if let Err(e) = integration::win_xrm_deal(service.pool(), invoice.branch_id, &deal_name) {
-        tracing::warn!("XRM win deal failed: {e}");
-    }
+    integration::record_paid_invoice(service.pool(), invoice_id);
 
     if let Err(e) = integration::create_gl_entry_for_invoice(
         service.pool(), invoice_id, total, invoice.customer_name.as_str(),

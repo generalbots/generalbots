@@ -152,68 +152,12 @@ pub(crate) async fn handle_checkout(
     vars.invoice_id = invoice_id.to_string();
     notifier::notify_invoice_created(&vars);
 
-    // --- XRM integration: creates contact and deal ---
-    let contact_id = integration::create_xrm_contact(
-        service.pool(),
-        effective_branch_id,
-        &customer_name,
-        &customer_email,
-        None,  // checkout: no password set
-    )
-    .map_err(|e| {
-        tracing::warn!("XRM contact creation failed (non-fatal): {e}");
-        Uuid::nil()
-    });
-
-    let _deal_id = integration::create_xrm_deal(
-        service.pool(),
-        effective_branch_id,
-        contact_id.unwrap_or(Uuid::nil()),
-        invoice_id,
-        &format!("Assinatura {} - {}", payload.plan, customer_name),
-        total_value,
-        &server_currency,
-    )
-    .map_err(|e| {
-        tracing::warn!("XRM deal creation failed (non-fatal): {e}");
-        Uuid::nil()
-    });
-
-    // #4238 — enqueue one seller-side commercial order event per invoice /
-    // purchase intent. Projection is non-fatal and never blocks checkout.
-    let event_customer_org_id = if org_id != Uuid::nil() {
-        org_id
-    } else {
-        Uuid::new_v5(
-            &Uuid::NAMESPACE_OID,
-            format!("customer:{}", customer_email.trim().to_ascii_lowercase()).as_bytes(),
-        )
-    };
-    let requirements = serde_json::json!({
-        "plan": payload.plan.clone(),
-        "period": payload.period.clone(),
-        "storage_gb": payload.storage,
-        "ai": payload.ai.clone(),
-    });
-    if let Err(e) = integration::emit_order_created_event(
-        service.pool(),
-        integration::CheckoutEventInput {
-            provider_org_id: None,
-            customer_org_id: event_customer_org_id,
-            customer_branch_id: (effective_branch_id != Uuid::nil())
-                .then_some(effective_branch_id),
-            customer_name: &customer_name,
-            customer_email: &customer_email,
-            plan: &payload.plan,
-            invoice_id,
-            amount: total_value,
-            currency: &server_currency,
-            offer_revision: None,
-            requirements,
-            source: "checkout",
-        },
-    ) {
-        tracing::warn!("Commercial order event skipped (non-fatal): {e}");
+    // Anonymous checkout has no verified buyer relationship. Do not infer
+    // one from the invoice issuer, default branch or mailbox.
+    if let Some(buyer) = botsecurity::botsecurity_core::scope::branch_from_claim(&headers) {
+        if let Err(error) = integration::record_checkout(&mut conn, buyer, &invoice, &payload.plan) {
+            tracing::warn!("Commercial checkout projection deferred: {error}");
+        }
     }
 
     // --- Stripe ---

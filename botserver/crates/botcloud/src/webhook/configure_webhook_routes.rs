@@ -197,11 +197,7 @@ pub(super) async fn process_checkout_completed(
     let total = botbilling::api_models::bd_to_f64(&invoice.total);
     let plan_label = metadata.get("plan").cloned().unwrap_or_else(|| "unknown".to_string());
 
-    // 2. XRM: mark deal as won
-    let deal_name = format!("Subscription {} - {}", plan_label, invoice.customer_name.as_str());
-    if let Err(e) = integration::win_xrm_deal(service.pool(), invoice.branch_id, &deal_name) {
-        tracing::warn!("XRM win deal failed: {e}");
-    }
+    integration::record_paid_invoice(service.pool(), invoice_id);
 
     // 3. ERP (GL): posts accounting entry
     if let Err(e) = integration::create_gl_entry_for_invoice(

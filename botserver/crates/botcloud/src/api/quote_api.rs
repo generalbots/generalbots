@@ -207,6 +207,9 @@ pub(crate) async fn create_quote(
             .create_quote(quote)
             .map_err(quote_service_error)?
     };
+    if let Err(error) = crate::integration::record_quote(&mut conn, &quote, None) {
+        tracing::warn!("Commercial quote projection deferred: {error}");
+    }
     let quote_id = quote.quote_id;
     let quote_revision = quote.quote_revision;
     let offer_revision = quote.offer_revision;

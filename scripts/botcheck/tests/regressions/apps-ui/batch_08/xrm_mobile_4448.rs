@@ -187,6 +187,12 @@ pub fn check() -> Result<(), String> {
         "activity inputs, validation status and Log target stay reachable",
     );
 
+    checks.check(
+        crud.contains(".activity-form > .gb-field-wizard-anchor { grid-area: 1 / 2 / 2 / 3; }")
+            && crud.contains(".activity-form > .gb-field-wizard-anchor { grid-area: 2 / 1 / 3 / 2; }"),
+        "the field wizard stays within the subject cell and leaves Log clickable",
+    );
+
     // Shared pane contract: scoped filter restore, trigger focus, overlay rotation.
     checks.check(
         contract.contains("function filterControls(primary)")

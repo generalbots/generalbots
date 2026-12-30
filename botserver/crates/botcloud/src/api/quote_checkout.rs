@@ -268,6 +268,10 @@ pub(crate) async fn handle_quote_checkout(
             })?
     };
 
+    if let Err(error) = crate::integration::record_quote(&mut conn, &quote, Some(&order)) {
+        tracing::warn!("Commercial order projection deferred: {error}");
+    }
+
     // A trial/free transition has no processor session and needs no paid
     // settlement profile; only paid transitions open a session.
     let mut checkout_url: Option<String> = None;

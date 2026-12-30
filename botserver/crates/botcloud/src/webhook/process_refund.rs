@@ -226,8 +226,14 @@ pub(super) async fn process_refund_event(
         })
         .map_err(|e| format!("refund transaction {}: {e}", details.refund_id))?;
 
+    drop(conn);
     match outcome {
         Some((invoice, amount)) => {
+            let source = uuid::Uuid::new_v5(&invoice.id, details.refund_id.as_bytes());
+            crate::integration::record_invoice_event(
+                service.pool(), invoice.id, invoice.id, crate::integration::CommercialEventKind::Refunded,
+                source, Some(&amount),
+            );
             tracing::info!(
                 "refund applied: refund={}, invoice={}, amount={}, status={}",
                 details.refund_id,

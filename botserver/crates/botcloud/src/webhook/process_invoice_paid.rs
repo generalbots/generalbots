@@ -139,6 +139,13 @@ pub(super) async fn process_invoice_paid(
     }
 
     let total = bd_to_f64(&invoice.total);
+    drop(conn);
+    if let Some(previous) = recurring.last_invoice_id {
+        integration::record_invoice_event(
+            service.pool(), invoice.id, previous, integration::CommercialEventKind::RenewalCharged,
+            invoice.id, None,
+        );
+    }
     if let Err(e) = integration::create_gl_entry_for_invoice(
         service.pool(),
         invoice.id,
@@ -296,6 +303,13 @@ pub(super) async fn process_invoice_payment_failed(
     };
 
     let amount = bd_to_f64(&invoice.total);
+    drop(conn);
+    if let Some(previous) = recurring.last_invoice_id {
+        integration::record_invoice_event(
+            service.pool(), invoice.id, previous, integration::CommercialEventKind::PaymentFailed,
+            invoice.id, None,
+        );
+    }
     let mut vars = notifier::EmailVars::new(
         &recurring.customer_name,
         recurring.customer_email.as_deref().unwrap_or(""),
@@ -372,7 +386,14 @@ pub(super) async fn process_subscription_lifecycle(
     .execute(&mut conn)
     .map_err(|e| format!("subscription lifecycle update: {e}"))?;
 
+    drop(conn);
     if mapped_status == "cancelled" {
+        if let Some(invoice) = recurring.last_invoice_id {
+            integration::record_invoice_event(
+                service.pool(), invoice, invoice, integration::CommercialEventKind::SubscriptionEnded,
+                recurring.id, None,
+            );
+        }
         let vars = notifier::EmailVars::new(
             &recurring.customer_name,
             recurring.customer_email.as_deref().unwrap_or(""),
