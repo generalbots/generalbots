@@ -166,6 +166,10 @@ function loadNamespace() {
     assert.ok(note.textContent.indexOf("reuse and rotation") !== -1, "retained messaging shown");
     assert.ok(note.textContent.indexOf("Shared Provider Credential") !== -1, "selected Vault item named");
 
+    delete ns.__testSandbox.window.gbT;
+    helpers.syncCredentialMode(fakeForm);
+    assert.ok(note.textContent.includes(item.name), "standalone picker names the selected item");
+
     select.value = "";
     helpers.syncCredentialMode(fakeForm);
     assert.strictEqual(wrapper.hidden, false, "inline credential inputs shown for new item");
