@@ -12,6 +12,8 @@ mod connectors_routes;
 mod credentials;
 mod etl_routes;
 mod fixture;
+#[cfg(feature = "sampledata")]
+pub(crate) use fixture::seed_demo_integrations;
 mod providers;
 mod provider_store;
 mod routes;

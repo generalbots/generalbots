@@ -31,7 +31,12 @@ fn sample_is_inert_repeatable_and_local() -> Result<(), Box<dyn std::error::Erro
              CREATE TEMP TABLE webhook_deliveries (LIKE public.webhook_deliveries INCLUDING ALL);
              SET LOCAL search_path TO pg_temp, pg_catalog;",
         )?;
-        assert_eq!(seed_rows(conn, &scope)?.total(), 9);
+        let mut sample = botsampledata::sample::SampleScope::build();
+        sample.branch_id = Uuid::nil();
+        assert!(seed_demo_integrations(conn, &sample).is_err());
+        sample.branch_id = SAMPLE_BRANCH_ID;
+        assert_eq!(seed_demo_integrations(conn, &sample)?, 9);
+        assert_eq!(seed_demo_integrations(conn, &sample)?, 0);
         assert_eq!(seed_rows(conn, &scope)?.total(), 0);
         let source = shared_id(&scope, "connector-source");
         let job = shared_id(&scope, "etl-job");

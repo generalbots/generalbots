@@ -32,8 +32,9 @@ pair below supports a local row copy.
 
 ## Sample data
 
-In a build with sample data enabled, select the sample organization, branch
-and bot. An administrator can choose **Load sample data** or open
+A local debug build with sample data enabled loads these examples at startup
+for the dedicated sample organization, branch and bot. Select that workspace
+to inspect them. To reload, a sample administrator can choose **Load sample data** or open
 `/suite/integrations/integrations.html?fixture=1`. Repeating the load preserves
 existing rows. The fixture creates no usable credentials.
 
@@ -45,5 +46,6 @@ The disabled sample webhook has two example deliveries, with HTTP 200 and
 
 The connector pair and job are shared within the sample bot. The revoked
 provider records, inactive key metadata, disabled webhook and delivery log
-belong to the administrator who loaded them. Keys and webhooks are personal
+belong to the primary sample user on startup. A manual load uses the signed-in
+administrator as the owner. Keys and webhooks are personal
 resources and remain visible to their owner when switching bots.

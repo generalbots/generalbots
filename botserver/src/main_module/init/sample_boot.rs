@@ -8,6 +8,15 @@ pub(super) fn seed(pool: &DbPool) {
     if botlib::dev_env_present!("GB_ALLOW_SAMPLEDATA") {
         botsampledata::seed_all(pool);
 
+        match with_sample_scope(pool, |conn, sample| {
+            crate::apps::integration_catalog::seed_demo_integrations(conn, sample)
+                .map_err(|error| error.to_string())
+        }) {
+            Ok(Some(rows)) => info!("botsampledata: Integrations fixture added {rows} rows"),
+            Ok(None) => warn!("botsampledata: Integrations sample scope unavailable"),
+            Err(_) => warn!("botsampledata: Integrations sample seed failed"),
+        }
+
         #[cfg(feature = "social")]
         if let Ok(mut conn) = pool.get() {
             match botsocial::seed_sample_social(&mut conn) {
@@ -83,7 +92,6 @@ pub(super) fn seed(pool: &DbPool) {
     }
 }
 
-#[cfg(any(feature = "people", feature = "settings"))]
 fn with_sample_scope<T>(
     pool: &DbPool,
     seed: impl FnOnce(&mut diesel::PgConnection, &botsampledata::sample::SampleScope) -> Result<T, String>,
