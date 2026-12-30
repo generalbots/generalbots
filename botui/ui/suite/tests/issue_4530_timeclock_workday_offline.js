@@ -28,6 +28,8 @@ assert.match(timeline, /id="gb-task-allocation"/);
 assert.match(timeline, /window\.GBTasksAllocation\.render\(task\)/);
 
 const tasksHtml = read("botui/ui/suite/tasks/tasks.html");
+assert.match(tasksHtml, /name="viewport" content="width=device-width/);
+assert.match(tasksHtml, /identity-tokens\.css/);
 assert.match(tasksHtml, /tasks-allocation\.js/);
 assert.match(tasksHtml, /tasks-allocation\.css/);
 
