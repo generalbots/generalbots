@@ -1,0 +1,5 @@
+{
+  "latency_profile": "local",
+  "max_requests": 24,
+  "timeout_s": 10
+}

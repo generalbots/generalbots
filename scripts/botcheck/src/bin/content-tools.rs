@@ -8381,6 +8381,116 @@ mod i18n {
     fn locales_dir() -> PathBuf { root().join("botlib/locales") }
     fn ui_root() -> PathBuf { root().join("botui/ui") }
 
+    const FRAGMENT_PT_TOKENS: &[&str] = &[
+        "Salvar", "Cancelar", "Excluir", "Arquivo", "Planilha", "Responder",
+        "Carregando", "Erro ao", "Erro", "Nenhuma", "Nenhum", "Atualizar",
+        "Adicionar", "Remover", "Editar", "Fechar", "Abrir", "Enviar",
+        "Voltar", "Pesquisar", "Imprimir", "Exportar", "Importar",
+        "Compartilhar", "Renomear", "Inserir", "Substituir", "Localizar",
+        "Selecionar", "Criar", "Baixar", "Carregar", "Concluir", "Continuar",
+        "Confirmar", "Desfazer", "Refazer", "Mostrar", "Ocultar", "Documento",
+        "Título", "Conteúdo", "Reunião", "Transcrição", "Participante",
+        "Confirmado", "Recusado", "Aprovado", "Atualizado",
+        "Pré-visualização", "Escolher", "Notas", "Apresentação",
+        "Apresentações", "Padrão", "Vídeo", "Gráfico", "Tabela", "Imagem",
+        "Texto", "Forma", "Gerar", "Aplicar", "Pausa", "Entrada", "Saída",
+        "Motivo", "Anexo", "Você",
+    ];
+
+    fn starts_with_chars(chars: &[char], at: usize, needle: &str) -> bool {
+        let mut index = at;
+        for ch in needle.chars() {
+            if chars.get(index) != Some(&ch) { return false; }
+            index += 1;
+        }
+        true
+    }
+
+    fn strip_source_comments(text: &str) -> String {
+        let chars: Vec<char> = text.chars().collect();
+        let mut out = String::with_capacity(text.len());
+        let mut i = 0usize;
+        while i < chars.len() {
+            if starts_with_chars(&chars, i, "<!--") {
+                i += 4;
+                while i < chars.len() {
+                    if starts_with_chars(&chars, i, "-->") {
+                        i += 3;
+                        break;
+                    }
+                    if chars[i] == '\n' || chars[i] == '\r' { out.push(chars[i]); }
+                    i += 1;
+                }
+                continue;
+            }
+            if chars[i] == '/' && chars.get(i + 1) == Some(&'*')
+                && (i == 0 || chars[i - 1].is_whitespace())
+            {
+                i += 2;
+                while i < chars.len() {
+                    if starts_with_chars(&chars, i, "*/") {
+                        i += 2;
+                        break;
+                    }
+                    if chars[i] == '\n' || chars[i] == '\r' { out.push(chars[i]); }
+                    i += 1;
+                }
+                continue;
+            }
+            if chars[i] == '/' && chars.get(i + 1) == Some(&'/')
+                && (i == 0 || chars[i - 1] != ':')
+            {
+                i += 2;
+                while i < chars.len() && chars[i] != '\n' { i += 1; }
+                continue;
+            }
+            out.push(chars[i]);
+            i += 1;
+        }
+        out
+    }
+
+    fn is_fragment_excluded(path: &Path) -> bool {
+        let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("");
+        if name == "tests.rs" || name == "i18n.rs" || name.ends_with("_tests.rs") {
+            return true;
+        }
+        path.components().any(|part| {
+            matches!(part.as_os_str().to_str(), Some("vendor" | "tests" | "fixtures"))
+        })
+    }
+
+    fn fragment_files(repo: &Path) -> Vec<PathBuf> {
+        let crates = repo.join("botserver/crates");
+        let mut files = Vec::new();
+        let Ok(entries) = fs::read_dir(&crates) else { return files; };
+        for entry in entries.flatten() {
+            let dir = entry.path().join("src/ui_fragments");
+            if !dir.is_dir() { continue; }
+            for path in walk(&dir) {
+                if !matches!(
+                    path.extension().and_then(|s| s.to_str()),
+                    Some("rs") | Some("html")
+                ) {
+                    continue;
+                }
+                if is_fragment_excluded(&path) { continue; }
+                files.push(path);
+            }
+        }
+        files.sort_by(|a, b| posix(a).cmp(&posix(b)));
+        files
+    }
+
+    fn fragment_pt_regex() -> R<Regex> {
+        let alternation = FRAGMENT_PT_TOKENS
+            .iter()
+            .map(|word| regex::escape(*word))
+            .collect::<Vec<_>>()
+            .join("|");
+        re(&format!(r"\b(?:{alternation})\b"))
+    }
+
     fn allowlist() -> &'static HashSet<String> {
         static SET: OnceLock<HashSet<String>> = OnceLock::new();
         SET.get_or_init(|| {
@@ -8758,8 +8868,8 @@ mod i18n {
         SKIP_DIRS_SCAN.into_iter().collect()
     }
 
-    fn ui_files(app: &str) -> Vec<PathBuf> {
-        let base = ui_root().join(app);
+    fn ui_files_in(repo: &Path, app: &str) -> Vec<PathBuf> {
+        let base = repo.join("botui/ui").join(app);
         if !base.exists() { return Vec::new(); }
         let skip = skip_dirs_scan();
         let mut files: Vec<PathBuf> = walk(&base)
@@ -8776,9 +8886,9 @@ mod i18n {
         files
     }
 
-    fn scan_file(path: &Path) -> Vec<Literal> {
+    fn scan_file_in(path: &Path, repo: &Path) -> Vec<Literal> {
         let Ok(text) = read_utf8(path) else { return Vec::new() };
-        let relative = if path.is_absolute() { rel_posix(path, &root()) } else { posix(path) };
+        let relative = if path.is_absolute() { rel_posix(path, repo) } else { posix(path) };
         if path.extension().and_then(|s| s.to_str()) == Some("html") {
             scan_html(&text, &relative)
         } else {
@@ -8786,10 +8896,10 @@ mod i18n {
         }
     }
 
-    fn scan_app(app: &str) -> Vec<Literal> {
+    fn scan_app_in(repo: &Path, app: &str) -> Vec<Literal> {
         let mut found = Vec::new();
-        for path in ui_files(app) {
-            found.extend(scan_file(&path));
+        for path in ui_files_in(repo, app) {
+            found.extend(scan_file_in(&path, repo));
         }
         found
     }
@@ -8853,10 +8963,11 @@ mod i18n {
         Ok(entries)
     }
 
-    fn load_catalog() -> R<Catalog> {
+    fn load_catalog() -> R<Catalog> { load_catalog_in(&root()) }
+
+    fn load_catalog_in(repo: &Path) -> R<Catalog> {
         let mut catalog: Catalog = BTreeMap::new();
-        let repo = root();
-        let locales = locales_dir();
+        let locales = repo.join("botlib/locales");
         let mut dirs: Vec<PathBuf> = Vec::new();
         if let Ok(rd) = fs::read_dir(&locales) {
             for e in rd.flatten() {
@@ -8870,7 +8981,7 @@ mod i18n {
             for ftl in list_dir_files(&locale_dir, ".ftl") {
                 let text = read_utf8(&ftl)?;
                 let key_rx = re(r"^([A-Za-z0-9_.-]+)\s*=\s*(.*)$")?;
-                let rel = rel_posix(&ftl, &repo);
+                let rel = rel_posix(&ftl, repo);
                 let mut defs: Vec<(String, FtlDef)> = Vec::new();
                 for (idx, line) in text.lines().enumerate() {
                     let lineno = idx + 1;
@@ -8900,34 +9011,74 @@ mod i18n {
         re(r"^[a-z0-9]+(-[a-z0-9]+)*$")
     }
 
-    fn used_keys() -> R<BTreeMap<String, Vec<String>>> {
+    fn used_keys() -> R<BTreeMap<String, Vec<String>>> { used_keys_in(&root()) }
+
+    fn used_keys_in(repo: &Path) -> R<BTreeMap<String, Vec<String>>> {
         let mut used: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let key_rx = key_regex()?;
         let data_rx = re(r#"data-i18n(?:-[a-z-]+)?="([^"]+)"#)?;
         let call_rx = re(r#"\b(?:t|tOr|i18n\.t)\(\s*['"]([a-z0-9][a-z0-9.-]*)['"]"#)?;
-        let base = ui_root();
-        if !base.exists() { return Ok(used); }
-        let mut files: Vec<PathBuf> = walk(&base).into_iter().filter(|p| matches!(p.extension().and_then(|s| s.to_str()), Some("html") | Some("js"))).collect();
-        files.sort_by(|a, b| posix(a).cmp(&posix(b)));
+        let fragment_data_rx = re(r#"data-i18n(?:-[a-z-]+)?\s*=\s*(?:\\?["'])([a-z0-9][a-z0-9.-]*)(?:\\?["'])"#)?;
+        let fragment_call_rx = re(r#"\b(?:i18n_span|form_field_keyed|i18n::get)\s*\(\s*["']([a-z0-9][a-z0-9.-]*)["']"#)?;
+        let fragment_keyed_rx = re(r#"\b(?:error_box_keyed|err_fragment_keyed)\(\s*[^,\n]+,\s*["']([a-z0-9][a-z0-9.-]*)["']"#)?;
+        let fragment_message_rx = re(r#"\berror_box_message_keyed\(\s*[^,\n]+,\s*["']([a-z0-9][a-z0-9.-]*)["']\s*,\s*["'][^"']*["']\s*,\s*["']([a-z0-9][a-z0-9.-]*)["']"#)?;
+        let base = repo.join("botui/ui");
         let skip: HashSet<&str> = SKIP_DIRS_LINT.into_iter().collect();
-        for path in files {
-            let relative = path.strip_prefix(&base).unwrap_or(&path);
-            let comps: Vec<String> = relative.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
-            if comps.len() > 1 && comps[..comps.len() - 1].iter().any(|c| skip.contains(c.as_str())) {
-                continue;
+        if base.exists() {
+            let mut files: Vec<PathBuf> = walk(&base).into_iter().filter(|p| matches!(p.extension().and_then(|s| s.to_str()), Some("html") | Some("js"))).collect();
+            files.sort_by(|a, b| posix(a).cmp(&posix(b)));
+            for path in files {
+                let relative = path.strip_prefix(&base).unwrap_or(&path);
+                let comps: Vec<String> = relative.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+                if comps.len() > 1 && comps[..comps.len() - 1].iter().any(|c| skip.contains(c.as_str())) {
+                    continue;
+                }
+                let Ok(text) = read_utf8(&path) else { continue };
+                let rel_to_root = rel_posix(&path, repo);
+                for c in data_rx.captures_iter(&text) {
+                    let key = c.get(1).map_or("", |m| m.as_str());
+                    if key_rx.is_match(key) {
+                        used.entry(key.to_string()).or_default().push(rel_to_root.clone());
+                    }
+                }
+                for c in call_rx.captures_iter(&text) {
+                    let key = c.get(1).map_or("", |m| m.as_str());
+                    if key_rx.is_match(key) {
+                        used.entry(key.to_string()).or_default().push(rel_to_root.clone());
+                    }
+                }
             }
+        }
+        for path in fragment_files(repo) {
             let Ok(text) = read_utf8(&path) else { continue };
-            let rel_to_root = rel_posix(&path, &root());
-            for c in data_rx.captures_iter(&text) {
+            let text = strip_source_comments(&text);
+            let rel_to_root = rel_posix(&path, repo);
+            for c in fragment_data_rx.captures_iter(&text) {
                 let key = c.get(1).map_or("", |m| m.as_str());
                 if key_rx.is_match(key) {
                     used.entry(key.to_string()).or_default().push(rel_to_root.clone());
                 }
             }
-            for c in call_rx.captures_iter(&text) {
+            for c in fragment_call_rx.captures_iter(&text) {
                 let key = c.get(1).map_or("", |m| m.as_str());
                 if key_rx.is_match(key) {
                     used.entry(key.to_string()).or_default().push(rel_to_root.clone());
+                }
+            }
+            for c in fragment_keyed_rx.captures_iter(&text) {
+                let key = c.get(1).map_or("", |m| m.as_str());
+                if key_rx.is_match(key) {
+                    used.entry(key.to_string()).or_default().push(rel_to_root.clone());
+                }
+            }
+            for c in fragment_message_rx.captures_iter(&text) {
+                for index in [1usize, 2usize] {
+                    if let Some(m) = c.get(index) {
+                        let key = m.as_str();
+                        if key_rx.is_match(key) {
+                            used.entry(key.to_string()).or_default().push(rel_to_root.clone());
+                        }
+                    }
                 }
             }
         }
@@ -8951,10 +9102,10 @@ mod i18n {
         parts.first().map_or(".".to_string(), |p| (*p).to_string())
     }
 
-    fn app_local_keys(scope: &str, cache: &mut HashMap<String, BTreeSet<String>>) -> R<BTreeSet<String>> {
+    fn app_local_keys_in(repo: &Path, scope: &str, cache: &mut HashMap<String, BTreeSet<String>>) -> R<BTreeSet<String>> {
         if let Some(keys) = cache.get(scope) { return Ok(keys.clone()); }
         let mut keys = BTreeSet::new();
-        let base = ui_root().join(scope);
+        let base = repo.join("botui/ui").join(scope);
         if base.exists() {
             let dict_rx = re(r#"(?:["']([A-Za-z0-9_.-]+)["']|\b([A-Za-z_][A-Za-z0-9_.-]*))\s*:\s*["'`]"#)?;
             let mut files: Vec<PathBuf> = walk(&base).into_iter().filter(|p| matches!(p.extension().and_then(|s| s.to_str()), Some("html") | Some("js"))).collect();
@@ -8987,8 +9138,31 @@ mod i18n {
         if items.len() == 1 { format!("({joined},)") } else { format!("({joined})") }
     }
 
-    fn lint() -> R<Vec<Violation>> {
-        let catalog = load_catalog()?;
+    fn fragment_pt_findings(repo: &Path) -> R<Vec<(String, String, String)>> {
+        let pt_rx = fragment_pt_regex()?;
+        let mut found = Vec::new();
+        for path in fragment_files(repo) {
+            let Ok(text) = read_utf8(&path) else { continue };
+            let stripped = strip_source_comments(&text);
+            let rel = rel_posix(&path, repo);
+            for (index, line) in stripped.lines().enumerate() {
+                if let Some(matched) = pt_rx.find(line) {
+                    let excerpt: String = line.trim().chars().take(120).collect();
+                    found.push((
+                        rel.clone(),
+                        matched.as_str().to_string(),
+                        format!("line {}: {excerpt}", index + 1),
+                    ));
+                }
+            }
+        }
+        Ok(found)
+    }
+
+    fn lint() -> R<Vec<Violation>> { lint_in(&root()) }
+
+    fn lint_in(repo: &Path) -> R<Vec<Violation>> {
+        let catalog = load_catalog_in(repo)?;
         let key_rx = key_regex()?;
         let mut violations: Vec<Violation> = Vec::new();
         let mut add = |kind: &str, key: &str, location: &str, detail: &str| {
@@ -9011,23 +9185,26 @@ mod i18n {
         }
         let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
         for app in APPS {
-            for literal in scan_app(app) {
+            for literal in scan_app_in(repo, app) {
                 let fingerprint_key = (literal.text.clone(), literal.path.clone());
                 if seen.contains(&fingerprint_key) { continue; }
                 seen.insert(fingerprint_key);
                 add("HARDCODED", &literal.text, &literal.path, &format!("{app} {}", literal.tag));
             }
         }
+        for (location, key, detail) in fragment_pt_findings(repo)? {
+            add("HARDCODED_PT", &key, &location, &detail);
+        }
         let empty: BTreeMap<String, Vec<FtlDef>> = BTreeMap::new();
         let english = catalog.get("en").unwrap_or(&empty);
         let mut cache = HashMap::new();
-        let used = used_keys()?;
+        let used = used_keys_in(repo)?;
         for (key, paths) in &used {
             if english.contains_key(key) { continue; }
             let mut silenced = false;
             for path in paths {
                 let scope = app_scope(path);
-                if app_local_keys(&scope, &mut cache)?.contains(key) { silenced = true; break; }
+                if app_local_keys_in(repo, &scope, &mut cache)?.contains(key) { silenced = true; break; }
             }
             if silenced { continue; }
             let mut sorted = paths.clone();
@@ -9719,6 +9896,123 @@ mod i18n {
             }
         }
         0
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        fn write_fixture(repo: &Path, rel: &str, text: &str) {
+            let path = repo.join(rel);
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent).expect("create fixture directory");
+            }
+            fs::write(&path, text).expect("write fixture file");
+        }
+
+    #[test]
+    fn fragment_walker_reads_keys_and_skips_comments_and_tests() {
+        let repo = make_temp("i18n-fragment-walker-").expect("temp dir");
+        write_fixture(
+            &repo,
+            "botserver/crates/botdemo/src/ui_fragments/panels.rs",
+            r##"// data-i18n="demo-commented"
+pub fn panel() -> String { r#"<span data-i18n="demo-title">Title</span>"#.to_string() }
+pub fn escaped() -> String { "<span data-i18n=\"demo-escaped\">Escaped</span>".to_string() }
+pub fn helper() { let _ = i18n_span("demo-helper", "Helper"); }
+"##,
+        );
+        write_fixture(
+            &repo,
+            "botserver/crates/botdemo/src/ui_fragments/shells_tests.rs",
+            r##"pub fn test() { let _ = r#"<span data-i18n="demo-test-only">Test</span>"#; }
+"##,
+        );
+        write_fixture(
+            &repo,
+            "botserver/crates/botdemo/src/ui_fragments/tests/fixture.rs",
+            r##"pub fn fixture() { let _ = r#"<span data-i18n="demo-fixture-only">Fixture</span>"#; }
+"##,
+        );
+        let used = used_keys_in(&repo).expect("used keys");
+        assert!(used.contains_key("demo-title"), "static data-i18n key");
+        assert!(used.contains_key("demo-escaped"), "escaped Rust string data-i18n key");
+        assert!(used.contains_key("demo-helper"), "Rust helper key");
+        assert!(!used.contains_key("demo-commented"), "comment key ignored");
+        assert!(!used.contains_key("demo-test-only"), "test file ignored");
+        assert!(!used.contains_key("demo-fixture-only"), "fixture file ignored");
+        let _ = fs::remove_dir_all(&repo);
+    }
+
+    #[test]
+    fn missing_key_and_portuguese_fail_while_clean_fragment_passes() {
+        let repo = make_temp("i18n-fragment-lint-").expect("temp dir");
+        write_fixture(
+            &repo,
+            "botlib/locales/en/demo.ftl",
+            "demo-title = Title\ndemo-escaped = Escaped\ndemo-helper = Helper\n",
+        );
+        write_fixture(
+            &repo,
+            "botserver/crates/botdemo/src/ui_fragments/panel.rs",
+            r##"// Salvar and data-i18n="demo-commented"
+pub fn panel() -> String { r#"<span data-i18n="demo-title">Title</span>"#.to_string() }
+pub fn escaped() -> String { "<span data-i18n=\"demo-escaped\">Escaped</span>".to_string() }
+pub fn helper() { let _ = i18n_span("demo-helper", "Helper"); }
+"##,
+        );
+        write_fixture(
+            &repo,
+            "botserver/crates/botdemo/src/ui_fragments/shells_tests.rs",
+            r##"pub fn test() { let _ = r#"<span data-i18n="demo-test-only">Salvar</span>"#; }
+"##,
+        );
+        write_fixture(
+            &repo,
+            "botserver/crates/botdemo/src/ui_fragments/i18n.rs",
+            r##"const PT: &[(&str, &str)] = &[("demo.pt", "Salvar")];
+"##,
+        );
+        let clean = lint_in(&repo).expect("clean lint");
+        assert!(
+            clean.is_empty(),
+            "clean fixture must pass without violations, got {}",
+            clean.len()
+        );
+
+        write_fixture(
+            &repo,
+            "botserver/crates/botdemo/src/ui_fragments/panel.rs",
+            r##"pub fn panel() -> String { r#"<span data-i18n="demo-missing">Missing</span>"#.to_string() }
+"##,
+        );
+        let missing = lint_in(&repo).expect("lint missing key");
+        assert!(
+            missing.iter().any(|v| {
+                v.kind == "MISSING"
+                    && v.key == "demo-missing"
+                    && v.location.ends_with("ui_fragments/panel.rs")
+            }),
+            "missing data-i18n key must fail"
+        );
+
+        write_fixture(
+            &repo,
+            "botserver/crates/botdemo/src/ui_fragments/panel.rs",
+            r##"pub fn panel() -> String { r#"<button>Salvar</button>"#.to_string() }
+"##,
+        );
+        let hardcoded = lint_in(&repo).expect("lint hardcoded PT");
+        assert!(
+            hardcoded.iter().any(|v| {
+                v.kind == "HARDCODED_PT"
+                    && v.key == "Salvar"
+                    && v.location.ends_with("ui_fragments/panel.rs")
+            }),
+            "hardcoded Portuguese fragment string must fail"
+        );
+        let _ = fs::remove_dir_all(&repo);
+        }
     }
 
     pub fn i18n_scan(_args: &[String]) -> i32 { 0 }

@@ -40,7 +40,7 @@ pub async fn handle_footnotes_panel(
     Html(panel_shell(
         "dc",
         "footnotes-panel",
-        "Notas de Rodapé",
+        r#"<span data-i18n="docs-footnotes">Footnotes</span>"#,
         &body,
     ))
 }
@@ -82,7 +82,12 @@ pub async fn handle_endnotes_panel(
             content = html_escape(&n.content)
         ));
     }
-    Html(panel_shell("dc", "endnotes-panel", "Notas Finais", &body))
+    Html(panel_shell(
+        "dc",
+        "endnotes-panel",
+        r#"<span data-i18n="docs-endnotes">Endnotes</span>"#,
+        &body,
+    ))
 }
 
 pub async fn handle_styles_panel(
@@ -123,12 +128,17 @@ pub async fn handle_styles_panel(
         body.push_str(&format!(
             r##"<div class="dc-style-item" style="padding:8px;border-bottom:1px solid #334155;">
 <div style="font-weight:600;color:#f8fafc;">{name}</div>
-<div style="font-size:11px;color:#94a3b8;">Tipo: {kind} • Fonte: {font}</div>
+<div style="font-size:11px;color:#94a3b8;"><span data-i18n="label-type">Type</span>: {kind} • <span data-i18n="docs-style-font">Font</span>: {font}</div>
 </div>"##,
             name = html_escape(&s.name),
             kind = html_escape(&s.style_type),
             font = html_escape(&font_preview)
         ));
     }
-    Html(panel_shell("dc", "styles-panel", "Estilos", &body))
+    Html(panel_shell(
+        "dc",
+        "styles-panel",
+        r#"<span data-i18n="docs-styles">Styles</span>"#,
+        &body,
+    ))
 }

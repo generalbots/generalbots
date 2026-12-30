@@ -81,10 +81,19 @@
     return count;
   }
 
+  function conflictPending() {
+    var close = window.GBSlidesClose;
+    if (close && typeof close.conflict === "function") {
+      try { return !!close.conflict(); } catch (error) { /* optional */ }
+    }
+    return false;
+  }
+
   function deriveSaveState() {
     if (isOffline()) return "offline";
     if (pendingWrites() > 0) return "saving";
     if (lastSaveResult === "failed") return "failed";
+    if (conflictPending()) return "failed";
     if (isLocalDeck()) return "local";
     var meta = deckMeta();
     if (meta.id && meta.persisted !== false) return "saved";
@@ -106,7 +115,11 @@
     var key;
     var label;
     var state;
-    if (!saved) {
+    if (conflictPending()) {
+      key = "slides-outline-local-only";
+      label = t(key, "Local only");
+      state = "local";
+    } else if (!saved) {
       key = "slides-outline-local-only";
       label = t(key, "Local only");
       state = "local";
@@ -156,14 +169,27 @@
     updateCollab();
   }
 
+  function isDrawerWidth(root, main) {
+    try {
+      if (typeof window.matchMedia === "function" &&
+          window.matchMedia("(max-width: 760px)").matches) return true;
+    } catch (error) { /* fall through to container width */ }
+    // #4186 — a desktop window can be narrow while the browser viewport is
+    // wide; the drawer breakpoint follows the app container, not the viewport.
+    var node = main || root;
+    if (node && typeof node.getBoundingClientRect === "function") {
+      var rect = node.getBoundingClientRect();
+      if (rect && rect.width > 0 && rect.width <= 760) return true;
+    }
+    if (node && node.clientWidth > 0 && node.clientWidth <= 760) return true;
+    if (root && root.clientWidth > 0 && root.clientWidth <= 760) return true;
+    return false;
+  }
+
   function openFiles() {
     var root = appRoot() || document;
     var main = root.querySelector ? root.querySelector(".slides-main") : null;
-    var narrow = false;
-    try {
-      narrow = typeof window.matchMedia === "function" &&
-        window.matchMedia("(max-width: 760px)").matches;
-    } catch (error) { narrow = false; }
+    var narrow = isDrawerWidth(root, main);
     if (main && narrow) {
       main.classList.add("sidebar-open");
       var toggle = byId("slidesSidebarToggle");
@@ -298,6 +324,7 @@
     docOn("visibilitychange", refresh);
     winOn("online", refresh);
     winOn("offline", refresh);
+    winOn("gb:slides-save-state", refresh);
   }
 
   function bindShell() {
@@ -403,7 +430,7 @@
      widths; only secondary commands collapse into the overflow menu. */
   function isPinnedCommand(el) {
     if (!el) return false;
-    if (el.id === "slidesSavePptxBtn") return true;
+    if (el.id === "slidesSaveBtn" || el.id === "slidesSavePptxBtn") return true;
     return !!(el.getAttribute && el.getAttribute("data-command-pinned") === "true");
   }
 
@@ -505,6 +532,7 @@
     winOn("resize", scheduleCollapse);
   }
 
+  window.gbSlidesRefreshShellState = refresh;
   window.slidesInitToolbarOverflow = init;
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

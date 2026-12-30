@@ -1,0 +1,17 @@
+{
+  "contextMenuCorrectGrammar": { "message": "AI로 문법 수정" },
+  "contextMenuTranslate": { "message": "AI로 번역" },
+  "contextMenuTranslateUnsupported": { "message": "이 작업을 사용하려면 문서, 스프레드시트, 슬라이드에서 텍스트를 선택하세요." },
+  "officeTargetLanguageEnglish": { "message": "영어" },
+  "officeTargetLanguagePortuguese": { "message": "포르투갈어" },
+  "officeTargetLanguageSpanish": { "message": "스페인어" },
+  "officeTargetLanguageFrench": { "message": "프랑스어" },
+  "officeTargetLanguageGerman": { "message": "독일어" },
+  "officeTargetLanguageItalian": { "message": "이탈리아어" },
+  "officeTargetLanguageJapanese": { "message": "일본어" },
+  "officeTargetLanguageKorean": { "message": "한국어" },
+  "officeTargetLanguageRussian": { "message": "러시아어" },
+  "officeTargetLanguageChinese": { "message": "중국어" },
+  "officePopupLabel": { "message": "오피스 어시스턴트" },
+  "officePopupHint": { "message": "문서, 스프레드시트, 슬라이드 선택 도우미" }
+}

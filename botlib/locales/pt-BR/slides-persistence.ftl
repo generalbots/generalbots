@@ -57,3 +57,10 @@ slides-export-failed = Não foi possível concluir a exportação. Sua apresenta
 slides-save-continue-title = Salvar apresentação para continuar
 slides-save-continue-body = Esta apresentação está apenas neste dispositivo. Destino: sua pasta de apresentações no Drive. Salvar e continuar?
 slides-save-and-continue = Salvar e continuar
+
+slides-export-title = Exportar apresentação
+slides-export-filename = Nome do arquivo
+slides-export-filename-placeholder = Nome da apresentação
+slides-export-format = Formato
+slides-export-download = Baixar
+slides-save-denied = Você não tem permissão para salvar esta apresentação. Nada foi sobrescrito.

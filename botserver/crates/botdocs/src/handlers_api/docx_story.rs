@@ -239,11 +239,13 @@ async fn handle_patch_docx_story_with_store(
     .map_err(error_response)?;
 
     if receipt.changed {
-        super::history::capture_snapshot(
+        super::history::capture_snapshot_for_owner(
             state,
+            &namespace,
             doc_id,
             &receipt.title,
-            &receipt.previous_content,
+            &receipt.content,
+            receipt.version,
         )
         .await;
         state.project_to_kb(&namespace, doc_id, &receipt.title, &receipt.content);

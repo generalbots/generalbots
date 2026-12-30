@@ -363,6 +363,10 @@
   }
 
   function requestPreview(taskId, direction) {
+    var review = root.ProjectGanttScheduleReview;
+    if (review && typeof review.previewNudge === "function") {
+      return review.previewNudge(taskId, direction);
+    }
     var geometryApi = api();
     if (!geometryApi) return null;
     var task = findTask(taskId);
@@ -391,7 +395,7 @@
       (row && row.getAttribute ? row.getAttribute("data-task-id") : null);
     if (!taskId) return;
     var result = requestPreview(taskId, event.key === "ArrowLeft" ? -1 : 1);
-    if (result && result.refused) {
+    if ((result && typeof result.then === "function") || (result && result.refused)) {
       event.preventDefault();
       if (typeof event.stopImmediatePropagation === "function") event.stopImmediatePropagation();
       else if (typeof event.stopPropagation === "function") event.stopPropagation();

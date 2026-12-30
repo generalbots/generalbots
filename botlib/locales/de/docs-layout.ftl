@@ -71,3 +71,8 @@ docs-layout-invalid-size = Wählen Sie Papierformat A4 oder Brief.
 docs-layout-invalid-orientation = Wählen Sie Hoch- oder Querformat.
 docs-layout-invalid-margin = Ränder müssen eine ganze Zahl von Pixeln zwischen 0 und 500 sein.
 docs-layout-margin-too-wide = Ränder müssen Platz für den Text lassen: höchstens { $max } px auf dieser Seite.
+
+docs-print-preview-title = Druckvorschau des Dokuments
+docs-print-a4-note = Das PDF wird im A4-Format mit 2-cm-Rändern erzeugt.
+docs-print-output-format = Ausgabeformat
+docs-export-format-text = Text

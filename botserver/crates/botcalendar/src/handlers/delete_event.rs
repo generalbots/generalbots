@@ -9,6 +9,7 @@ pub async fn delete_event(
 ) -> Response {
     let pool = state.clone();
     let (org_id, bot_id) = scope_from_headers(&state, &headers);
+    let permission_headers = headers.clone();
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
@@ -22,6 +23,15 @@ pub async fn delete_event(
         let Some(record) = found else {
             return Ok::<_, StatusCode>((StatusCode::NOT_FOUND, None));
         };
+        let permission = crate::sharing::permission_for_caller(
+            &mut conn,
+            record.calendar_id,
+            &permission_headers,
+        )
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        if permission.as_deref() == Some("read") {
+            return Err(StatusCode::FORBIDDEN);
+        }
         let sequence = sequence_from_metadata(&record.metadata).saturating_add(1);
 
         let deleted = diesel::delete(
@@ -68,6 +78,9 @@ pub async fn delete_event(
             status.into_response()
         }
         Ok(Ok((status, None))) => status.into_response(),
+        Ok(Err(status)) if status == StatusCode::FORBIDDEN => {
+            crate::sharing::CalendarWriteError::read_only().into_response()
+        }
         Ok(Err(status)) => status.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }

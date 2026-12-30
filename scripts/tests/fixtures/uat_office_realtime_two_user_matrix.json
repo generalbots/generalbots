@@ -1,0 +1,82 @@
+{
+  "issue": 3060,
+  "fixture_kind": "two-user-office-realtime-uat-contract",
+  "offline_only": true,
+  "live_uat_claimed": false,
+  "expected_issue_order": [
+    3012, 3013, 3014, 3015, 3016, 3017, 3018, 3019,
+    3050, 3051, 3052, 3053, 3054,
+    3055, 3056, 3057, 3058, 3059
+  ],
+  "issue_apps": {
+    "3012": "docs", "3013": "docs", "3014": "docs", "3015": "docs",
+    "3016": "docs", "3017": "docs", "3018": "docs", "3019": "docs",
+    "3050": "sheet", "3051": "sheet", "3052": "sheet", "3053": "sheet", "3054": "sheet",
+    "3055": "slides", "3056": "slides", "3057": "slides", "3058": "slides", "3059": "slides"
+  },
+  "required_topics": [
+    "presence", "avatars", "carets", "cursors", "follow", "typing",
+    "conflict_convergence", "undo", "reconnect", "offline", "share", "csrf"
+  ],
+  "issue_topics": {
+    "3012": ["presence", "avatars", "carets", "cursors", "typing"],
+    "3013": ["share"],
+    "3014": ["conflict_convergence"],
+    "3015": ["conflict_convergence"],
+    "3016": ["save_status", "offline", "reconnect"],
+    "3017": ["comments", "presence"],
+    "3018": ["review", "share"],
+    "3019": ["versions", "conflict_convergence", "follow"],
+    "3050": ["presence", "avatars", "cursors", "typing"],
+    "3051": ["conflict_convergence"],
+    "3052": ["undo"],
+    "3053": ["offline", "reconnect"],
+    "3054": ["comments", "share", "csrf"],
+    "3055": ["csrf", "versions"],
+    "3056": ["share"],
+    "3057": ["presence", "avatars", "cursors", "follow", "typing"],
+    "3058": ["conflict_convergence"],
+    "3059": ["undo", "offline", "reconnect", "versions", "comments"]
+  },
+  "fixtures": {
+    "docs": {
+      "fixture_id": "GB-COLLAB-DOCS-001",
+      "resource_type": "docs",
+      "route": "/docs",
+      "vector": "0be33ceb-5b4d-5497-9734-0cdf183e7006",
+      "share_vector": "4dd4a652-e3d8-520b-98bc-ecfe19ffc6c2"
+    },
+    "sheet": {
+      "fixture_id": "GB-COLLAB-SHEET-001",
+      "resource_type": "sheet",
+      "route": "/sheet",
+      "vector": "fefcf818-0e07-564a-91ba-4a476d04d07b",
+      "share_vector": "3ee135cb-b011-5770-a815-416b18b8ce1a"
+    },
+    "slides": {
+      "fixture_id": "GB-COLLAB-SLIDES-001",
+      "resource_type": "slides",
+      "route": "/slides",
+      "vector": "f9c8521c-2eab-518f-b6aa-7ceb480e5061",
+      "share_vector": "cb6c903a-259a-5005-9c2f-5c13b9f155c6"
+    }
+  },
+  "fixture_vector_contract": {
+    "marker": "gb-sample",
+    "branch_id": "70000000-0000-0000-0000-000000000003",
+    "namespace_oid": "6ba7b812-9dad-11d1-80b4-00c04fd430c8"
+  },
+  "profiles": {
+    "owner": {"local_fixture": "alice", "role": "owner"},
+    "collaborator": {"local_fixture": "bob", "role": "collaborator"}
+  },
+  "verdicts": ["PASS", "FAIL", "GAP"],
+  "evidence_kinds": ["screenshot", "state", "dom", "console", "network"],
+  "evidence_prefixes": ["~/.cache/vibe/opencode/", "~/.cache/vibe/tmp/", "/tmp/"],
+  "forbidden_automation": ["playwright", "puppeteer", "selenium"],
+  "expected_counts": {
+    "issues": 18,
+    "criteria": 30,
+    "steps": 54
+  }
+}

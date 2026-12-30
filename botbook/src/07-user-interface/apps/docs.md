@@ -43,3 +43,27 @@ The worker uses the shipped `botooxml.wasm`; when it is disabled or a reply is
 stale, the client falls back to the server preview while preserving the user's
 current decision and never reporting an unsaved change as saved. Saving a
 no-op leaves the DOCX package entries byte-identical.
+
+## No-op saves
+
+When an imported or unbound document's HTML body, title, sidecar fields and
+stored DOCX package already match the save, Docs returns `overwrote:false` with
+the same `previous_version`/`new_version` and `preserved` fidelity instead of
+writing replacement `.html`, `.meta.json` or `.docx` objects, revoking links or
+bumping the revision. A real edit still writes the Docs copy and patches the
+stored package.
+
+## Collaboration deployment modes
+
+The office collaboration transports in `botsheet`, `botdocs` and `botslides`
+keep presence, per-user undo and live socket broadcast state in process
+memory. The server-authoritative `/api/collab/ops` log is durable and shared
+between server processes (advisory-locked revisions, Lamport clocks,
+idempotent `client_op_id` and `/api/collab/ops/sync` replay verdicts). That
+log alone does not replicate live rooms, presence or undo stacks. A
+multi-replica deployment must therefore not claim multi-writer collaboration
+over these live transports unless all writers for a document are routed to one
+owning process (single-writer/sticky routing) or the room/presence/undo
+backend is moved to shared state. In the default single-process topology the
+in-memory transport state and the shared operation log live in the same
+process. See also [Sheet](sheet.md).

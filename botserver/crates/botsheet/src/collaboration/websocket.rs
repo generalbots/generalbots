@@ -1,3 +1,4 @@
+use super::send_queue::{drain_ready, SendQueue, SEND_QUEUE_CAPACITY};
 use super::{
     ensure_sweep_started, get_collab_channels, get_presence, get_presence_owners,
     get_random_color, get_selections, get_typing, scrub_presence, sheet_audience,
@@ -14,7 +15,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use chrono::Utc;
-use futures_util::{SinkExt, StreamExt};
+use futures_util::{stream::SplitSink, SinkExt, StreamExt};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -350,7 +351,7 @@ pub async fn handle_sheet_connection(
     let state_clone = Arc::clone(&state);
     let reply_tx_receive = reply_tx.clone();
 
-    let receive_task = tokio::spawn(async move {
+    let mut receive_task = tokio::spawn(async move {
         while let Some(msg) = receiver.next().await {
             match msg {
                 Ok(Message::Text(text)) => {
@@ -462,42 +463,65 @@ pub async fn handle_sheet_connection(
 
     let public_id_for_send = public_id.clone();
     let sheet_id_for_send = sheet_id.clone();
-    let send_task = tokio::spawn(async move {
+    let mut send_task = tokio::spawn(async move {
+        let mut queue = SendQueue::new(SEND_QUEUE_CAPACITY);
         loop {
             tokio::select! {
                 // A targeted reply (undo_ack, anchors, offline_merged, refused)
                 // always reaches the connection that asked for it.
                 reply = reply_rx.recv() => {
                     let Some(text) = reply else { break };
+                    if !flush_send_queue(&mut sender, &mut queue).await {
+                        break;
+                    }
                     if sender.send(Message::Text(text)).await.is_err() {
                         break;
                     }
                 }
                 msg = broadcast_rx.recv() => {
-                    let msg = match msg {
+                    let first = match msg {
                         Ok(msg) => msg,
                         Err(broadcast::error::RecvError::Lagged(skipped)) => {
-                            let resync = resync_frame(&sheet_id_for_send, skipped);
-                            if let Ok(json) = serde_json::to_string(&resync) {
-                                if sender.send(Message::Text(json)).await.is_err() {
-                                    break;
-                                }
+                            // #3716 — reset the bounded socket queue and tell the
+                            // client explicitly so it can reconcile the workbook
+                            // instead of silently missing edits.
+                            queue.reset_for_lag(&sheet_id_for_send, skipped);
+                            let (drained, more_lagged) = drain_ready(&mut broadcast_rx);
+                            if let Some(more) = more_lagged {
+                                queue.reset_for_lag(&sheet_id_for_send, more);
+                            }
+                            let batch: Vec<CollabMessage> = drained
+                                .into_iter()
+                                .filter(|msg| {
+                                    msg.user_id != user_id_for_send
+                                        && msg.user_id != public_id_for_send
+                                })
+                                .collect();
+                            queue.push_batch(batch);
+                            if !flush_send_queue(&mut sender, &mut queue).await {
+                                break;
                             }
                             continue;
                         }
                         Err(broadcast::error::RecvError::Closed) => break,
                     };
-                    if msg.user_id == user_id_for_send || msg.user_id == public_id_for_send {
-                        continue;
+                    let mut batch = vec![first];
+                    let (drained, lagged) = drain_ready(&mut broadcast_rx);
+                    batch.extend(drained);
+                    if let Some(skipped) = lagged {
+                        queue.reset_for_lag(&sheet_id_for_send, skipped);
                     }
-                    if let Ok(json) = serde_json::to_string(&msg) {
-                        if sender.send(Message::Text(json)).await.is_err() {
-                            break;
-                        }
+                    batch.retain(|msg| {
+                        msg.user_id != user_id_for_send && msg.user_id != public_id_for_send
+                    });
+                    queue.push_batch(batch);
+                    if !flush_send_queue(&mut sender, &mut queue).await {
+                        break;
                     }
                 }
             }
         }
+        queue.close();
     });
 
     let sheet_id_leave = sheet_id.clone();
@@ -520,9 +544,17 @@ pub async fn handle_sheet_connection(
     };
 
     tokio::select! {
-        _ = receive_task => {}
-        _ = send_task => {}
+        _ = &mut receive_task => {}
+        _ = &mut send_task => {}
     }
+
+    // #3716 — stop the sibling task and release its per-socket queue even when
+    // only one side of the split socket noticed the disconnect, so no send or
+    // receive task outlives the connection.
+    receive_task.abort();
+    send_task.abort();
+    let _ = receive_task.await;
+    let _ = send_task.await;
 
     let released = {
         let mut owners = get_presence_owners().write().await;
@@ -557,4 +589,19 @@ pub async fn handle_sheet_connection(
     if let Err(e) = broadcast_tx.send(leave_msg) {
         log::warn!("Sheet collaboration: failed to broadcast leave: {e}");
     }
+}
+
+async fn flush_send_queue(
+    sender: &mut SplitSink<WebSocket, Message>,
+    queue: &mut SendQueue,
+) -> bool {
+    for message in queue.drain_all() {
+        let Ok(json) = serde_json::to_string(&message) else {
+            continue;
+        };
+        if sender.send(Message::Text(json)).await.is_err() {
+            return false;
+        }
+    }
+    true
 }

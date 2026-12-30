@@ -9,9 +9,10 @@
 //! visible instead of implied.
 
 use super::{
-    empty_state, error_box, form_field, htmx_escape, modal_body, modal_shell,
-    modal_shell_width, modal_shell_with_content_style, panel_shell,
-    panel_shell_with_body_style, sidebar_shell, sidebar_shell_plain,
+    empty_state, error_box, error_box_keyed, error_box_message_keyed, form_field,
+    form_field_keyed, htmx_escape, i18n_span, modal_body, modal_shell, modal_shell_width,
+    modal_shell_with_content_style, panel_shell, panel_shell_with_body_style, sidebar_shell,
+    sidebar_shell_plain,
 };
 
 #[test]
@@ -154,4 +155,37 @@ fn form_field_escapes_the_label_and_keeps_the_control() {
     let hostile = form_field("<script>x</script>", "<input>");
     assert!(!hostile.contains("<script>x</script>"));
     assert!(hostile.contains("&lt;script&gt;x&lt;/script&gt;"));
+}
+
+#[test]
+fn keyed_error_box_emits_i18n_span_and_escapes_dynamic_message() {
+    let html = error_box_keyed("dc-error", "common-error-prefix", "Error:", "bad <tag>");
+    assert!(html.contains("<strong><span data-i18n=\"common-error-prefix\">Error:</span></strong>"));
+    assert!(html.contains("bad &lt;tag&gt;"));
+    assert!(!html.contains("bad <tag>"));
+}
+
+#[test]
+fn keyed_message_error_box_emits_two_i18n_spans() {
+    let html = error_box_message_keyed(
+        "sl-error",
+        "common-error-prefix",
+        "Error:",
+        "slides-error-missing-id",
+        "Missing id",
+    );
+    assert!(html.contains("<span data-i18n=\"common-error-prefix\">Error:</span>"));
+    assert!(html.contains("<span data-i18n=\"slides-error-missing-id\">Missing id</span>"));
+}
+
+#[test]
+fn keyed_helpers_escape_keys_and_fallbacks() {
+    let span = i18n_span("bad\"key", "<unsafe>");
+    assert!(span.contains("data-i18n=\"bad&quot;key\""));
+    assert!(span.contains("&lt;unsafe&gt;"));
+
+    let field = form_field_keyed("docs-label", "<Label>", "<input name=\"title\">");
+    assert!(field.contains("<span data-i18n=\"docs-label\">&lt;Label&gt;</span>"));
+    assert!(field.contains("<input name=\"title\">"));
+    assert!(field.ends_with("</label>"));
 }

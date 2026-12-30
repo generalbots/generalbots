@@ -1,0 +1,42 @@
+# #4858 — residual suite and office i18n keys.
+# Every key referenced by suite apps and Rust ui_fragments resolves in all locales.
+
+docs-ai-empty = This document is still empty. Add or select text first.
+docs-find-confirm-remove = Remove "{text}" from this match?
+docs-find-no-change = No changes to apply
+docs-find-position = {current} of {total}
+docs-input-destination = the document presentation
+docs-not-found = Document not found
+docs-present-exit = Exit presentation
+docs-present-next = Next page
+docs-present-prev = Previous page
+docs-readonly = Read-only
+docs-readonly-hint = This document was shared as a read-only link.
+docs-readonly-status = Read-only — shared link
+docs-share-link-active = Shared — a read-only link is active
+docs-shared-unavailable = This shared link is no longer available.
+docs-template-failed = Template could not be applied.
+docs-toc-title = Table of contents
+docs-untitled = Untitled Document
+mail-draft-attachment-other-conversation = A file from another conversation was not added. Reattach the files this message needs.
+mail-draft-attachment-other-conversation-name = A file from another conversation was not added. Reattach {name} if this message needs it.
+status-saving = Saving...
+project-create-form-failed = Could not open the project form: {error}
+sheet-unhide-column = Unhide column
+sheet-unhide-failed = Could not unhide this row or column.
+sheet-unhide-row = Unhide row
+slides-deck-readonly = This presentation is read-only. You can preview it and export a copy, but edits cannot be saved.
+slides-deck-unsaved-title = presentation
+slides-delete-failed-title = Delete failed
+slides-import-export-notice = Some features in this file may be read-only, approximated or left out on export ({features}). Review them before editing.
+slides-local-only-objects = Local-only objects (not saved to the server): {objects}
+slides-save-failed-action = The presentation could not be saved. Your edits are kept — try again.
+slides-save-failed-title = Not saved
+slides-save-not-found = This presentation is no longer available. Your edits are kept here — choose a destination to save a new copy.
+slides-save-offline = You appear to be offline. Your edits are still on this device — reconnect and try again.
+slides-save-unavailable = Presentation storage is temporarily unavailable. Your edits are safe here — try again.
+slides-source-drive = Drive · {file}
+slides-source-drive-file = Drive file
+slides-source-library = My presentations
+slides-source-recent = Recent presentation
+slides-target-library = Drive presentations folder

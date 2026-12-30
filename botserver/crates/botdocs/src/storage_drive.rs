@@ -28,34 +28,9 @@ pub(crate) const DOC_META_EXTRAS: [&str; 9] = [
     "classification",
 ];
 
-/// GHSA-7g4m-qrx4-c49j — a public Drive link resolves bytes by `(bucket, key)`,
-/// not by content, so a save-back that overwrites the key must first revoke the
-/// file's live links. Fail closed: the save is refused when revocation fails,
-/// otherwise the link would publish the new bytes to its old audience.
-fn revoke_public_links(state: &DocState, key: &str) -> Result<(), String> {
-    #[cfg(test)]
-    if state.skip_public_link_revocation { return Ok(()); }
-    botdrive::drive_handlers::revoke_links_for_pool(&state.pool, &state.bucket_name, key)
-}
-
-/// Save-test seam: the revision contract must not require a live database.
-type RevokeLinks = fn(&DocState, &str) -> Result<(), String>;
-
-async fn read_doc_meta(state: &DocState, meta_path: &str) -> serde_json::Value {
-    match state.drive.get_object(&state.bucket_name, meta_path).await {
-        Ok(bytes) => String::from_utf8(bytes)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or(serde_json::Value::Null),
-        Err(_) => serde_json::Value::Null,
-    }
-}
-
-fn meta_field<T: serde::de::DeserializeOwned>(meta: &serde_json::Value, key: &str) -> Option<T> {
-    meta.get(key)
-        .cloned()
-        .and_then(|value| serde_json::from_value(value).ok())
-}
+#[path = "storage_drive_noop.rs"]
+mod drive_noop;
+use drive_noop::{meta_field, read_doc_meta, revoke_public_links, RevokeLinks};
 
 /// What a Docs save wrote, for the response payload (#3267).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -212,6 +187,40 @@ async fn save_document_with_extras(
         })));
     }
 
+    // #3014 — a body-only autosave reaches the storage layer with an empty
+    // title when the existing document could not be read (a slow or failed
+    // read must never rename the document). The sidecar already carries the
+    // previous title, so keep it; only a document that never had one gets
+    // the default.
+    let title = if title.trim().is_empty() {
+        existing
+            .get("title")
+            .and_then(serde_json::Value::as_str)
+            .filter(|stored| !stored.trim().is_empty())
+            .unwrap_or("Untitled Document")
+    } else {
+        title
+    };
+
+    // #4792 — an unchanged unbound/imported document is a true no-op: do not
+    // revoke links, replace .html/.meta/.docx or bump the revision.
+    if let Some(report) = drive_noop::unchanged_noop_report(
+        state,
+        user_identifier,
+        doc_id,
+        &doc_path,
+        title,
+        content,
+        document,
+        &existing,
+        previous_version,
+    )
+    .await
+    {
+        drop(save_guard);
+        return Ok(report);
+    }
+
     // GHSA-7g4m-qrx4-c49j — revoke only for a write that will happen: a stale
     // save must not strip the sharing of a document it is not overwriting.
     revoke(state, &doc_path).map_err(DocsSaveError::Failed)?;
@@ -236,21 +245,6 @@ async fn save_document_with_extras(
         .unwrap_or_else(|| Utc::now().to_rfc3339());
     let version = previous_version.saturating_add(1);
     let overwrote = body_exists;
-
-    // #3014 — a body-only autosave reaches the storage layer with an empty
-    // title when the existing document could not be read (a slow or failed
-    // read must never rename the document). The sidecar already carries the
-    // previous title, so keep it; only a document that never had one gets
-    // the default.
-    let title = if title.trim().is_empty() {
-        existing
-            .get("title")
-            .and_then(serde_json::Value::as_str)
-            .filter(|stored| !stored.trim().is_empty())
-            .unwrap_or("Untitled Document")
-    } else {
-        title
-    };
 
     let mut metadata = serde_json::json!({
         "id": doc_id,
@@ -443,7 +437,7 @@ pub async fn load_document_from_drive(
         classification: meta_field(&meta, "classification"),
     }))
 }
-#[cfg(test)]
-#[path = "storage_drive_revision_tests.rs"] mod revision_tests;
+#[cfg(test)] #[path = "storage_drive_revision_tests.rs"] mod revision_tests;
 #[cfg(test)] #[path = "storage_drive_cold_save_tests.rs"] mod cold_save_tests;
 #[cfg(test)] #[path = "storage_drive_import_rebuild_tests.rs"] mod import_rebuild_tests;
+#[cfg(test)] #[path = "storage_drive_noop_tests.rs"] mod noop_tests;

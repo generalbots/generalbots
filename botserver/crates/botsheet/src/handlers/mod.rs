@@ -108,6 +108,10 @@ mod storage_failure_tests;
 mod save_preview_refusal_tests;
 
 #[cfg(test)]
+#[path = "save_revision_conflict_tests.rs"]
+mod save_revision_conflict_tests;
+
+#[cfg(test)]
 #[path = "validation_test_support.rs"]
 mod validation_test_support;
 #[cfg(test)]

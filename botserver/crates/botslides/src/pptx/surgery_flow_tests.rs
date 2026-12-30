@@ -121,13 +121,13 @@ fn deleting_every_slide_is_refused() {
 }
 
 #[test]
-fn a_new_slide_with_notes_needs_a_notes_master() {
+fn a_new_slide_with_notes_synthesizes_a_missing_notes_master() {
     let original = full_deck(&[&text_box(10, 20, 400, 100, &["Body"], true)], &[None]);
     let with_notes = model_with(
         vec![shape(&["Second"], (10.0, 20.0, 400.0, 100.0))],
         &["A note"],
     );
-    match preserve_pptx(
+    let patched = match preserve_pptx(
         &original,
         &source_of(&original),
         &[
@@ -137,11 +137,15 @@ fn a_new_slide_with_notes_needs_a_notes_master() {
     )
     .expect("preserve")
     {
-        PreservedPptx::Refused(report) => {
-            assert_eq!(report.warning_codes(), "notes_master_missing");
+        PreservedPptx::Patched(bytes, report) => {
+            assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+            bytes
         }
-        other => panic!("a notes page needs a master to attach to: {other:?}"),
-    }
+        other => panic!("a notes page must synthesize its master: {other:?}"),
+    };
+    assert!(has_part(&patched, "ppt/notesMasters/notesMaster1.xml"));
+    assert!(has_part(&patched, "ppt/notesSlides/notesSlide1.xml"));
+    assert!(part(&patched, "ppt/notesSlides/notesSlide1.xml").contains("<a:t>A note</a:t>"));
 }
 
 #[test]

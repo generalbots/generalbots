@@ -23,6 +23,9 @@ use botsheet_core::sessions::SheetSession;
 use chrono::Utc;
 use std::sync::Arc;
 
+#[path = "row_ops.rs"]
+mod row_ops;
+
 /// The verified identity of the connection the frame arrived on. Names and
 /// colours are display-only; `id` is what the engine records as the author.
 #[derive(Debug, Clone, Copy)]
@@ -120,6 +123,28 @@ pub(super) async fn handle(
             ControlResult::reply(SheetCollabReply::Anchors {
                 anchors: anchor_list(collab),
             })
+        }
+        SheetCollabFrame::RowOp {
+            op,
+            at,
+            count,
+            worksheet_index,
+            control_id,
+        } => {
+            row_ops::row_step(
+                state,
+                &session,
+                sheet_id,
+                requester,
+                row_ops::RowRequest {
+                    op,
+                    worksheet_index,
+                    at,
+                    count,
+                    control_id,
+                },
+            )
+            .await
         }
         SheetCollabFrame::AnchorShift {
             axis,

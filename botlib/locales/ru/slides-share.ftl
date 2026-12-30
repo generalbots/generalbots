@@ -20,3 +20,10 @@ slides-versions-dialog-title = История версий — {title}
 slides-share-fallback-title = Презентация
 slides-comment-action = Комментировать…
 slides-comments-element-title = Комментарии к элементу (слайд {n})
+
+slides-share-email = Email
+slides-share-permission = Разрешение
+slides-share-view = Просмотр
+slides-share-comment = Комментирование
+slides-share-edit = Редактирование
+slides-share-present = Показ

@@ -71,3 +71,8 @@ docs-layout-invalid-size = Elija papel A4 o Carta.
 docs-layout-invalid-orientation = Elija orientación vertical u horizontal.
 docs-layout-invalid-margin = Los márgenes deben ser un número entero de píxeles entre 0 y 500.
 docs-layout-margin-too-wide = Los márgenes deben dejar espacio para el texto: como máximo { $max } px en esta página.
+
+docs-print-preview-title = Vista previa de impresión del documento
+docs-print-a4-note = El PDF se genera en formato A4 con márgenes de 2 cm.
+docs-print-output-format = Formato de salida
+docs-export-format-text = Texto

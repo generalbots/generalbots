@@ -47,8 +47,20 @@
 
   function setDrawer(open) {
     if (!main) return;
+    var wasOpen = main.classList.contains("sidebar-open");
+    var sidebar = main.querySelector(".slides-sidebar");
+    var active = document.activeElement;
+    var hadFocus = !!(sidebar && active && sidebar.contains &&
+      sidebar.contains(active));
     main.classList.toggle("sidebar-open", open);
     toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open && wasOpen !== !!open) {
+      if (close && typeof close.focus === "function") {
+        try { close.focus(); } catch (_) { /* optional */ }
+      }
+    } else if (!open && wasOpen && hadFocus && typeof toggle.focus === "function") {
+      try { toggle.focus(); } catch (_) { /* optional */ }
+    }
   }
   toggle.addEventListener("click", function () { setDrawer(!main.classList.contains("sidebar-open")); });
   close.addEventListener("click", function () { setDrawer(false); });
@@ -69,6 +81,17 @@
   var userZoom = 1;
 
   function fit() {
+    // #4186 — one Fit implementation owns the scale so touch and windowed
+    // resizes never fight over the canvas zoom. GBSlidesZoom already clips
+    // the stage to the visible content box; pinch keeps its user factor.
+    if (window.GBSlidesZoom && typeof window.GBSlidesZoom.fit === "function") {
+      var base = window.GBSlidesZoom.fit();
+      if (isFinite(base) && base > 0 && userZoom !== 1 &&
+          typeof window.GBSlidesZoom.setZoom === "function") {
+        window.GBSlidesZoom.setZoom(base * userZoom);
+      }
+      return;
+    }
     scroll = main.querySelector(".sl-canvas-scroll") || main.querySelector(".sl-canvas-container");
     if (!scroll) { setTimeout(fit, 200); return; }
     var canvas = scroll.querySelector(".sl-canvas");

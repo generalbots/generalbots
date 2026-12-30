@@ -98,3 +98,8 @@ tax-issue-nfse = Вопрос NFSe
 tax-issue-cte = Вопрос CT-e
 docs-share-save-first = Сохраните документ перед тем, как поделиться им.
 sheet-cell-comment-needs-save = Сначала сохраните таблицу, затем комментируйте ячейку.
+
+# #4858 — sheet data-validation labels and missing-id fallback.
+sheet-dv-min = Мин.
+sheet-dv-max = Макс.
+sheet-error-missing-id = ID отсутствует

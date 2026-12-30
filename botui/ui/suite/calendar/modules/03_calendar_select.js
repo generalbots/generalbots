@@ -42,6 +42,26 @@
         return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
     }
 
+    var permissions = {};
+    var calendarsById = {};
+
+    function isReadOnly(cal) {
+        return !!cal && (cal.read_only === true || String(cal.permission || '').toLowerCase() === 'read');
+    }
+
+    function permissionFor(id) {
+        return permissions[String(id || '')] || 'owner';
+    }
+
+    function timezoneFor(id) {
+        var cal = calendarsById[String(id || '')];
+        return cal && cal.timezone ? String(cal.timezone) : '';
+    }
+
+    function calendar(id) {
+        return calendarsById[String(id || '')] || null;
+    }
+
     // Fills the form select from the API list. The already-selected value is
     // kept when it still exists (reopen/edit), otherwise the primary calendar
     // is selected; a workspace without calendars keeps a single empty option
@@ -67,13 +87,19 @@
                 var option = document.createElement('option');
                 option.value = cal.id;
                 var name = cal.name || cal.id;
+                var readOnly = isReadOnly(cal);
+                calendarsById[String(cal.id)] = cal;
+                permissions[String(cal.id)] = readOnly ? 'read' : String(cal.permission || 'owner');
+                var suffix = readOnly ? ' (' + t('calendar-share-permission-read', 'Read-only') + ')' : '';
                 if (isPrimary(cal)) {
-                    option.textContent = name;
+                    option.textContent = name + suffix;
                 } else {
                     // Secondary calendars keep their real name and colour.
-                    option.textContent = '● ' + name;
+                    option.textContent = '● ' + name + suffix;
                     if (isColor(cal.color)) option.style.color = cal.color;
                 }
+                option.setAttribute('data-permission', permissions[String(cal.id)]);
+                if (readOnly) option.setAttribute('data-read-only', '1');
                 select.appendChild(option);
                 if (primaryCal && cal.id === primaryCal.id) {
                     option.selected = true;
@@ -88,5 +114,12 @@
         });
     }
 
-    window.CalendarSelect = { populate: populate, loadCalendars: loadCalendars };
+    window.CalendarSelect = {
+        populate: populate,
+        loadCalendars: loadCalendars,
+        permissionFor: permissionFor,
+        permissions: permissions,
+        timezoneFor: timezoneFor,
+        calendar: calendar
+    };
 })();

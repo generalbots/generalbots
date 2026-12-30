@@ -97,3 +97,15 @@ slides-export-asset-slide = Слайд { $slide }, изображение { $ind
 slides-export-retry-print = Повторить печать
 slides-anim-status-invalid-duration = Длительность должна быть больше нуля
 slides-anim-status-invalid-delay = Задержка не может быть отрицательной
+
+slides-transition-duration = Длительность (мс)
+slides-transition-dir-in = Внутрь
+slides-transition-dir-out = Наружу
+slides-transition-apply = Применить переход
+slides-animation-duration = Длительность (с)
+slides-animation-delay = Задержка (с)
+slides-animation-trigger = Триггер
+slides-animation-trigger-on-load = При появлении
+slides-animation-apply = Применить анимацию
+slides-transition-title = Переход: { $type }
+slides-animation-title = Анимация: { $type }

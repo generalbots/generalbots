@@ -36,6 +36,8 @@ mod xlsx_cell_dimension;
 mod xlsx_cell_emit;
 mod xlsx_cell_guard;
 mod xlsx_cell_match;
+#[cfg(test)]
+mod xlsx_cell_match_tests;
 mod xlsx_cell_patch;
 mod xlsx_cell_scan;
 mod xlsx_cell_shared;

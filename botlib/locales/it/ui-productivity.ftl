@@ -1230,3 +1230,27 @@ tasks-allocation-loading = Caricamento delle ore delle attività di oggi…
 tasks-allocation-selected = Attività selezionata
 tasks-allocation-task-today = { $minutes } oggi
 tasks-allocation-current = Questa attività sta ricevendo il tuo tempo di lavoro.
+
+# #3680 work item / narrow / review strings
+calendar-share-permission-read = Solo lettura
+calendar-read-only-reason = Questo calendario è condiviso in sola lettura. Puoi vedere gli eventi ma non modificarli.
+calendar-review-title = Rivedi modifica calendario
+calendar-review-no-send = Niente viene salvato o inviato finché non confermi.
+calendar-review-old-time = Orario precedente
+calendar-review-proposed-time = Orario proposto
+calendar-review-timezone = Fuso orario: {timezone}
+calendar-review-organizer = Organizzatore: {organizer}
+calendar-review-organizer-unknown = Non specificato
+calendar-review-attendees-label = Impatto sui partecipanti
+calendar-review-attendees = Impatto sui partecipanti: {count} ospite/i verranno avvisati se scegli di inviare.
+calendar-review-attendees-none = Nessun ospite è interessato.
+calendar-review-confirm = Conferma modifica
+calendar-review-cancel = Mantieni attuale
+calendar-review-viewer-timezone = Visore: {timezone}
+calendar-review-participants = Partecipanti
+calendar-review-conflicts-label = Conflitti
+calendar-review-conflicts = Si sovrappone a {count} evento/i esistente/i.
+calendar-review-scope = Applica modifica a
+calendar-review-scope-instance = Solo questa occorrenza
+calendar-review-scope-series = Tutte le occorrenze della serie
+calendar-ask-chat-question = Aiutami a preparare questo evento.

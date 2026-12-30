@@ -57,3 +57,10 @@ slides-export-failed = Der Export konnte nicht abgeschlossen werden. Ihre Präse
 slides-save-continue-title = Präsentation speichern, um fortzufahren
 slides-save-continue-body = Diese Präsentation ist nur auf diesem Gerät gespeichert. Ziel: Ihr Drive-Präsentationsordner. Speichern und fortsetzen?
 slides-save-and-continue = Speichern und fortsetzen
+
+slides-export-title = Präsentation exportieren
+slides-export-filename = Dateiname
+slides-export-filename-placeholder = Präsentationsname
+slides-export-format = Format
+slides-export-download = Herunterladen
+slides-save-denied = Sie haben keine Berechtigung, diese Präsentation zu speichern. Nichts wurde überschrieben.

@@ -684,42 +684,24 @@
   }
 
   function nudgeTask(taskId, days) {
-    var task = findTask(taskId);
-    if (!task) return;
-    var beforeSchedule = scheduleFor(tasks());
-    var schedule = beforeSchedule;
-    var calendar = schedule && schedule.calendar;
-    if (!calendar && window.GBProjectCalendar && typeof window.GBProjectCalendar.createCalendar === "function") {
-      calendar = window.GBProjectCalendar.createCalendar(calendarOptions());
+    var review = window.ProjectGanttScheduleReview;
+    if (review && typeof review.previewNudge === "function") {
+      return review.previewNudge(taskId, days);
     }
-    var startValue = task.start_date || task.startDate;
-    var endValue = task.end_date || task.endDate;
-    if (!calendar || !window.GBProjectSchedule || typeof window.GBProjectSchedule.dayNumber !== "function") return;
-    var startDay = window.GBProjectSchedule.dayNumber(startValue);
-    var endDay = window.GBProjectSchedule.dayNumber(endValue);
-    if (!isFinite(startDay) || !isFinite(endDay)) return;
-    var duration = Math.max(1, endDay - startDay + 1);
-    var newStart = calendar.shift(startDay, days);
-    var newEnd = calendar.shift(newStart, duration - 1);
-    var patch = {
-      start_date: window.GBProjectSchedule.dateFromDay(newStart),
-      end_date: window.GBProjectSchedule.dateFromDay(newEnd)
-    };
-    var before = snapshot();
-    var candidate = Object.assign({}, task, patch);
-    putTaskPatch(taskId, patch).then(function (result) {
-      if (!result.ok) {
-        sheet().setStatus(errorStatusText(result, t("project-task-update-failed", "Could not save the task change.")), "error");
-        return;
-      }
-      applyUpdatedTask(result.data && result.data.id ? result.data : candidate);
-      pushUndo(before);
-      var after = scheduleFor(tasks());
-      sheet().setStatus(impactMessage(beforeSchedule, after, ""), "info");
-      refreshViews();
-    }).catch(function (error) {
-      sheet().setStatus(t("project-error", "Error: {error}", { error: error && error.message ? error.message : String(error) }), "error");
-    });
+    if (sheet() && typeof sheet().setStatus === "function") {
+      sheet().setStatus(t("project-load-status-invalid", "Cannot preview"), "error");
+    }
+    return Promise.resolve(null);
+  }
+
+  function applyScheduleResult(updated, resultingRevision, previousTasks) {
+    if (Array.isArray(previousTasks)) pushUndo(previousTasks);
+    if (updated && updated.id) applyUpdatedTask(updated);
+    if (window.currentProjectData && resultingRevision != null) {
+      var value = Number(resultingRevision);
+      if (isFinite(value)) window.currentProjectData.revision = value;
+    }
+    refreshViews();
   }
 
   function recalculateStructure(list) {
@@ -1576,6 +1558,7 @@
     parsePredecessorExpression: parsePredecessorExpression,
     impactMessage: impactMessage,
     nudgeTask: nudgeTask,
+    applyScheduleResult: applyScheduleResult,
     undo: undo,
     redo: redo,
     validateSimple: validateSimple,

@@ -98,3 +98,8 @@ tax-issue-nfse = 开具 NFSe
 tax-issue-cte = 开具 CT-e
 docs-share-save-first = 请在共享前保存文档。
 sheet-cell-comment-needs-save = 请先保存电子表格，然后再对单元格发表评论。
+
+# #4858 — sheet data-validation labels and missing-id fallback.
+sheet-dv-min = 最小值
+sheet-dv-max = 最大值
+sheet-error-missing-id = 缺少 ID

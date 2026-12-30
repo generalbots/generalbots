@@ -71,3 +71,8 @@ docs-layout-invalid-size = A4 またはレターを選択してください。
 docs-layout-invalid-orientation = 縦または横を選択してください。
 docs-layout-invalid-margin = 余白は 0 から 500 までの整数のピクセルで指定してください。
 docs-layout-margin-too-wide = 余白は本文のスペースを残す必要があります。このページでは最大 { $max } px です。
+
+docs-print-preview-title = 文書の印刷プレビュー
+docs-print-a4-note = PDFはA4形式、余白2cmで生成されます。
+docs-print-output-format = 出力形式
+docs-export-format-text = テキスト

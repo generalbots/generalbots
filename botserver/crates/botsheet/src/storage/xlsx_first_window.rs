@@ -378,3 +378,6 @@ pub(super) struct ScanStats {
 #[cfg(test)]
 #[path = "xlsx_first_window_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "xlsx_first_window_deep_tests.rs"]
+mod deep_tests;

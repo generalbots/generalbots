@@ -12,7 +12,20 @@ document.addEventListener("DOMContentLoaded", async function () {
     }
   }
 
+  function localizeStaticUi() {
+    if (typeof chrome === "undefined" || !chrome.i18n ||
+        typeof chrome.i18n.getMessage !== "function") return;
+    const nodes = document.querySelectorAll("[data-i18n]");
+    for (let i = 0; i < nodes.length; i += 1) {
+      const key = nodes[i].getAttribute("data-i18n");
+      if (!key) continue;
+      const text = chrome.i18n.getMessage(key);
+      if (text) nodes[i].textContent = text;
+    }
+  }
+
   localizeOfficeUi();
+  localizeStaticUi();
 
   const DEFAULT_SETTINGS = {
     serverUrl: "https://api.generalbots.com",

@@ -11,7 +11,7 @@
     notesToken: 0, notesController: null, previousFocus: null, timerTicker: null,
     timerStart: 0, deck: "", revision: "", summary: null, staticFallback: false, pointer: null,
     loadingKey: "", audienceWindow: null, audienceMode: "single-screen", audienceStatus: null,
-    focusToken: 0
+    focusToken: 0, backgroundHidden: []
   };
   function byId(id) {
     return document.getElementById ? document.getElementById(id) : null;
@@ -65,6 +65,59 @@
     if (!active || active === document.body || active === document.documentElement) return true;
     if (P.root && typeof P.root.contains === "function" && P.root.contains(active)) return true;
     return false;
+  }
+  // #4186 — present mode is a modal dialog: keep the editor behind it out of
+  // the tab order/accessibility tree until the show exits.
+  function hideBackground(root) {
+    restoreBackground();
+    var body = document.body;
+    if (!body || !body.children || typeof Array.prototype.slice !== "function") return;
+    Array.prototype.slice.call(body.children).forEach(function (node) {
+      if (!node || node === root || !node.tagName) return;
+      var tag = String(node.tagName).toUpperCase();
+      if (tag === "SCRIPT" || tag === "STYLE" || tag === "LINK" || tag === "TEMPLATE") return;
+      var entry = {
+        node: node,
+        ariaHidden: node.getAttribute ? node.getAttribute("aria-hidden") : null,
+        inert: node.getAttribute ? node.getAttribute("inert") : null
+      };
+      if (node.setAttribute) {
+        node.setAttribute("aria-hidden", "true");
+        node.setAttribute("inert", "");
+      }
+      P.backgroundHidden.push(entry);
+    });
+  }
+  function restoreBackground() {
+    if (!P.backgroundHidden || !P.backgroundHidden.length) {
+      P.backgroundHidden = [];
+      return;
+    }
+    P.backgroundHidden.forEach(function (entry) {
+      var node = entry && entry.node;
+      if (!node || !node.setAttribute) return;
+      if (entry.ariaHidden === null) {
+        if (node.removeAttribute) node.removeAttribute("aria-hidden");
+      } else node.setAttribute("aria-hidden", entry.ariaHidden);
+      if (entry.inert === null) {
+        if (node.removeAttribute) node.removeAttribute("inert");
+      } else node.setAttribute("inert", entry.inert);
+    });
+    P.backgroundHidden = [];
+  }
+  function focusPresenterDialog(presenterMode) {
+    if (!P.root) return;
+    if (presenterMode && P.dock && D.presenterInput &&
+        typeof D.presenterInput.focusables === "function") {
+      var order = D.presenterInput.focusables(P.dock);
+      if (order.length && typeof order[0].focus === "function") {
+        try { order[0].focus(); } catch (error) { /* optional */ }
+        if (document.activeElement === order[0]) return;
+      }
+    }
+    if (typeof P.root.focus === "function") {
+      try { P.root.focus(); } catch (error) { /* optional */ }
+    }
   }
   function focusStillValid(token) {
     return token === P.focusToken && !P.active;
@@ -188,6 +241,15 @@
       }
       var built = audienceWindowBuild(audienceWindowOpen());
       P.audienceWindow = built;
+      if (built && built.win && typeof built.win.addEventListener === "function") {
+        try {
+          built.win.addEventListener("resize", function () {
+            if (!P.active || !P.current || P.audienceWindow !== built) return;
+            if (!built.root || (built.win && built.win.closed === true)) return;
+            if (D.renderScene) D.renderScene(built.root, P.current, { info: P.current });
+          });
+        } catch (error) { /* window listener is optional */ }
+      }
       P.audienceMode = built ? "window" : "single-screen";
       return P.audienceMode;
     },
@@ -423,6 +485,7 @@
     root.setAttribute("role", "dialog");
     root.setAttribute("aria-modal", "true");
     root.setAttribute("aria-label", tr("slides-presenter-view", "Presenter View"));
+    root.setAttribute("tabindex", "-1");
     root.style.cssText = "position:fixed;inset:0;z-index:var(--z-blocker,9999);display:none;" +
       "background:var(--id-ink);color:var(--id-ink);";
     P.audience = D.el("div", "sd-presenter-audience sd-audience-output");
@@ -556,7 +619,9 @@
         P.timerTicker = window.setInterval(paintTimer, 1000);
       }
       P.root.style.display = "block";
+      hideBackground(P.root);
       if (document.addEventListener) document.addEventListener("keydown", onKeyDown, true);
+      focusPresenterDialog(presenterMode);
       var initial = D.resolveSlide(D.currentSlide());
       if (initial) commitPresenter(initial);
     } else {
@@ -568,6 +633,7 @@
         P.audienceMode = "single-screen";
       }
       paintAudienceMode();
+      focusPresenterDialog(presenterMode);
     }
     var target;
     if (options.from === "beginning") target = D.resolveSlide(0);
@@ -593,12 +659,18 @@
     if (D.presenterAudience) D.presenterAudience.close(P);
     P.audienceMode = "single-screen";
     paintAudienceMode();
+    restoreBackground();
     D.presenterSupport.cancelNotes(P);
     if (P.timerTicker !== null && typeof window.clearInterval === "function") {
       window.clearInterval(P.timerTicker);
       P.timerTicker = null;
     }
     if (P.root) P.root.style.display = "none";
+    if (P.root && typeof P.root.contains === "function" &&
+        document.activeElement && P.root.contains(document.activeElement) &&
+        document.body && typeof document.body.focus === "function") {
+      try { document.body.focus(); } catch (error) { /* focus optional */ }
+    }
     if (document.removeEventListener) document.removeEventListener("keydown", onKeyDown, true);
     if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
       // Fullscreen exit is asynchronous and Chromium resets focus to BODY when

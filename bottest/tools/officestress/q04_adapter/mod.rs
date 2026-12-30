@@ -1,9 +1,10 @@
 //! Real workload adapter for the Q04 Rust Office measurement harness (#4718).
 //!
 //! Drives the existing Docs, Sheets and Slides libraries over a fixture and
-//! emits only the seven numeric sample fields the `officestress-tools q04`
-//! runner reads from `{sample_file}`. `peak_rss_bytes` is measured by the
-//! harness from this process; nothing here invents or declares measurements.
+//! emits the seven numeric sample fields plus the boolean `fallback_used`
+//! provenance flag the `officestress-tools q04` runner reads from
+//! `{sample_file}`. `peak_rss_bytes` is measured by the harness from this
+//! process; nothing here invents or declares measurements.
 
 mod args;
 mod docs;

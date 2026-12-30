@@ -1,4 +1,5 @@
-use super::{empty_fragment, err_fragment, html_escape, render_metadata_card};
+use super::{empty_fragment, err_fragment_keyed, html_escape, render_metadata_card};
+use botuifragments::ui_fragments::i18n_span;
 use crate::auth::DocUser;
 use crate::state::DocState;
 use crate::types_core::DocumentMetadata;
@@ -18,7 +19,7 @@ pub async fn handle_document_view_by_id(
 ) -> Html<String> {
     let doc_id = params.get("id").cloned().unwrap_or_else(String::new);
     if doc_id.is_empty() {
-        return Html(err_fragment("id ausente"));
+        return Html(err_fragment_keyed("docs-error-missing-id", "Missing id"));
     }
     let user_id = user.id();
     match crate::storage_drive::load_document_from_drive(&state, user_id, &doc_id).await {
@@ -53,10 +54,16 @@ pub async fn handle_document_view_by_id(
                             })))
                             .await
                         }
-                        _ => Html(err_fragment("Documento não encontrado")),
+                        _ => Html(err_fragment_keyed(
+                            "docs-error-document-not-found",
+                            "Document not found",
+                        )),
                     }
                 }
-                None => Html(err_fragment("Documento não encontrado")),
+                None => Html(err_fragment_keyed(
+                    "docs-error-document-not-found",
+                    "Document not found",
+                )),
             }
         }
     }
@@ -72,11 +79,11 @@ pub async fn handle_doc_list_sidebar(Json(items): Json<Vec<DocumentMetadata>>) -
     for m in &items {
         body.push_str(&render_metadata_card(m));
     }
-    let action = r##"<button hx-get="/suite/docs/fragments/new" hx-target="#docs-content" hx-swap="innerHTML" style="background:#10b981;color:white;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px;">+ Novo</button>"##;
+    let action = r##"<button hx-get="/suite/docs/fragments/new" hx-target="#docs-content" hx-swap="innerHTML" style="background:#10b981;color:white;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px;">+ <span data-i18n="label-new">New</span></button>"##;
     Html(sidebar_shell(
         "dc",
         "doc-list-sidebar",
-        "Meus Documentos",
+        r#"<span data-i18n="docs-sidebar-title">My Documents</span>"#,
         action,
         &body,
     ))
@@ -90,14 +97,17 @@ pub async fn handle_search_sidebar(Json(items): Json<Vec<DocumentMetadata>>) -> 
     for m in &items {
         body.push_str(&render_metadata_card(m));
     }
+    let count = items.len();
+    let count_params = html_escape(&serde_json::json!({ "count": count }).to_string());
     body.push_str(&format!(
-        r##"<div style="padding:8px;color:#94a3b8;font-size:12px;text-align:center;">{} documento(s) encontrado(s)</div>"##,
-        items.len()
+        r##"<div style="padding:8px;color:#94a3b8;font-size:12px;text-align:center;"><span data-i18n="docs-search-count" data-i18n-params='{params}'>{count} document(s) found</span></div>"##,
+        count = count,
+        params = count_params
     ));
     Html(sidebar_shell_plain(
         "dc",
         "search-sidebar",
-        "Resultados da Busca",
+        r#"<span data-i18n="docs-search-title">Search Results</span>"#,
         &body,
     ))
 }
@@ -114,38 +124,46 @@ pub async fn handle_recent_sidebar(Json(items): Json<Vec<DocumentMetadata>>) -> 
     Html(sidebar_shell_plain(
         "dc",
         "recent-sidebar",
-        "Recentes",
+        r#"<span data-i18n="docs-recent-title">Recent</span>"#,
         &body,
     ))
 }
 
 pub async fn handle_document_view(Json(payload): Json<serde_json::Value>) -> Html<String> {
-    let title = payload
+    let provided_title = payload
         .get("title")
         .and_then(|v| v.as_str())
-        .unwrap_or("Documento sem título");
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let title = provided_title.unwrap_or("Untitled document");
+    let title_attr = html_escape(title);
+    let title_display = match provided_title {
+        Some(value) => html_escape(value),
+        None => i18n_span("docs-untitled-document", "Untitled document"),
+    };
     let content = payload
         .get("content")
         .and_then(|v| v.as_str())
         .unwrap_or("");
     let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
     let word_count = content.split_whitespace().count();
+    let word_params = html_escape(&serde_json::json!({ "count": word_count }).to_string());
     // #GHSA-pg7j-pqpj-87m3 — the body is authored by any collaborator with
     // Edit. It is entity-escaped here so the fragment never ships live markup;
     // the viewer decodes it once and runs it through the client allowlist
     // before it becomes part of the DOM. Defence in depth, not the only gate.
     let content = html_escape(content);
     Html(format!(
-        r##"<div class="dc-view" id="doc-view" data-id="{id}" data-title="{title}">
+        r##"<div class="dc-view" id="doc-view" data-id="{id}" data-title="{title_attr}">
 <div class="dc-view-header" style="padding:16px;border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center;background:#0f172a;">
 <div>
-<h2 style="margin:0;color:#f8fafc;">{title}</h2>
-<div style="font-size:12px;color:#94a3b8;margin-top:4px;">{words} palavras • ID: {id}</div>
+<h2 style="margin:0;color:#f8fafc;">{title_display}</h2>
+<div style="font-size:12px;color:#94a3b8;margin-top:4px;"><span data-i18n="docs-word-count" data-i18n-params='{word_params}'>{words} word(s)</span> • ID: {id}</div>
 </div>
 <div style="display:flex;gap:8px;">
-<button hx-post="/suite/docs/modals/ai" hx-vals='{{"id":"{id}"}}' hx-target="#docs-modal-container" hx-swap="innerHTML" style="background:#6366f1;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">✨ IA</button>
-<button hx-post="/suite/docs/modals/share" hx-vals='{{"id":"{id}"}}' hx-target="#docs-modal-container" hx-swap="innerHTML" style="background:#3b82f6;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">🔗 Compartilhar</button>
-<button hx-post="/suite/docs/modals/find-replace" hx-vals='{{"id":"{id}"}}' hx-target="#docs-modal-container" hx-swap="innerHTML" style="background:#0f172a;color:#f8fafc;border:1px solid #334155;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">🔍 Buscar</button>
+<button hx-post="/suite/docs/modals/ai" hx-vals='{{"id":"{id}"}}' hx-target="#docs-modal-container" hx-swap="innerHTML" style="background:#6366f1;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">✨ <span data-i18n="docs-ai-button">AI</span></button>
+<button hx-post="/suite/docs/modals/share" hx-vals='{{"id":"{id}"}}' hx-target="#docs-modal-container" hx-swap="innerHTML" style="background:#3b82f6;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">🔗 <span data-i18n="action-share">Share</span></button>
+<button hx-post="/suite/docs/modals/find-replace" hx-vals='{{"id":"{id}"}}' hx-target="#docs-modal-container" hx-swap="innerHTML" style="background:#0f172a;color:#f8fafc;border:1px solid #334155;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">🔍 <span data-i18n="action-search">Search</span></button>
 </div>
 </div>
 <!-- The body is entity-escaped here and decoded + allowlisted by the viewer
@@ -154,9 +172,11 @@ pub async fn handle_document_view(Json(payload): Json<serde_json::Value>) -> Htm
 <article class="dc-content docs-doc-view" id="doc-content" data-doc-id="{id}" contenteditable="true" style="padding:48px 64px;line-height:1.8;color:#cbd5e1;font-size:15px;background:#0f172a;min-height:60vh;outline:none;font-family:Georgia,serif;">{content}</article>
 </div>"##,
         id = html_escape(id),
-        title = html_escape(title),
+        title_attr = title_attr,
+        title_display = title_display,
         content = content,
-        words = word_count
+        words = word_count,
+        word_params = word_params
     ))
 }
 

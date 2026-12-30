@@ -3,13 +3,14 @@
   "name": "General Bots",
   "version": "2.0.0",
   "description": "AI-powered browser assistant with grammar correction, auto-reply, and WhatsApp integration",
+  "default_locale": "en",
   "author": "pragmatismo.com.br",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "permissions": ["storage", "tabs", "activeTab", "notifications", "identity"],
+  "permissions": ["storage", "tabs", "activeTab", "notifications", "identity", "contextMenus"],
   "host_permissions": [
     "https://web.whatsapp.com/*",
     "https://docs.google.com/document/*",

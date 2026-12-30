@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -13,18 +13,18 @@
 <div class="gb-brazil-app" data-gb-app="brazil">
   <link rel="stylesheet" href="/suite/brazil/brazil.css?v=2" />
   <header class="gb-suite-header">
-    <h1 data-i18n="brazil-title">Compliance Fiscal Brasileiro</h1>
+    <h1 data-i18n="brazil-title">Brazilian tax compliance</h1>
   </header>
 
   <nav class="gb-tabs" id="tax-tabs" role="tablist" aria-label="Brazil tax sections" data-i18n-aria-label="brazil-tabs-aria">
-    <button class="gb-tab active" role="tab" aria-selected="true" aria-controls="gb-brazil-content" id="brazil-tab-dashboard" data-tab-trigger="dashboard" hx-get="/suite/brazil/fragments/dashboard" hx-target="#gb-brazil-content" hx-swap="innerHTML" data-i18n="brazil-tab-overview">Visão Geral</button>
+    <button class="gb-tab active" role="tab" aria-selected="true" aria-controls="gb-brazil-content" id="brazil-tab-dashboard" data-tab-trigger="dashboard" hx-get="/suite/brazil/fragments/dashboard" hx-target="#gb-brazil-content" hx-swap="innerHTML" data-i18n="brazil-tab-overview">Overview</button>
     <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" id="brazil-tab-nfe" data-tab-trigger="nfe" hx-get="/suite/brazil/fragments/nfe" hx-target="#gb-brazil-content" hx-swap="innerHTML">NFe</button>
     <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" id="brazil-tab-nfse" data-tab-trigger="nfse" hx-get="/suite/brazil/fragments/nfse" hx-target="#gb-brazil-content" hx-swap="innerHTML">NFSe</button>
     <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" id="brazil-tab-cte" data-tab-trigger="cte" hx-get="/suite/brazil/fragments/cte" hx-target="#gb-brazil-content" hx-swap="innerHTML" data-i18n="brazil-tab-cte-mdfe">CTe / MDFe</button>
     <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" id="brazil-tab-sped" data-tab-trigger="sped" hx-get="/suite/brazil/fragments/sped" hx-target="#gb-brazil-content" hx-swap="innerHTML" data-i18n="brazil-tab-efd-sped">EFD / SPED</button>
-    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" id="brazil-tab-history" data-tab-trigger="history" hx-get="/suite/brazil/fragments/history" hx-target="#gb-brazil-content" hx-swap="innerHTML" data-i18n="brazil-tab-history">Histórico</button>
-    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-validators" id="brazil-tab-validators" data-tab-trigger="validators" data-panel="validators" data-i18n="brazil-tab-validators">Validadores</button>
-    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" id="brazil-tab-settings" data-tab-trigger="settings" hx-get="/suite/brazil/fragments/dashboard" hx-target="#gb-brazil-content" hx-swap="innerHTML" data-i18n="brazil-tab-settings">Configurações</button>
+    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" id="brazil-tab-history" data-tab-trigger="history" hx-get="/suite/brazil/fragments/history" hx-target="#gb-brazil-content" hx-swap="innerHTML" data-i18n="brazil-tab-history">History</button>
+    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-validators" id="brazil-tab-validators" data-tab-trigger="validators" data-panel="validators" data-i18n="brazil-tab-validators">Validators</button>
+    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" id="brazil-tab-settings" data-tab-trigger="settings" hx-get="/suite/brazil/fragments/dashboard" hx-target="#gb-brazil-content" hx-swap="innerHTML" data-i18n="brazil-tab-settings">Settings</button>
   </nav>
 
   <div class="gb-status-bar" id="gb-brazil-status" aria-live="polite">
@@ -34,22 +34,22 @@
   </div>
 
   <main id="gb-brazil-content" role="tabpanel" aria-labelledby="brazil-tab-dashboard" hx-get="/suite/brazil/fragments/dashboard" hx-trigger="load delay:0" hx-swap="innerHTML">
-    <p class="gb-loading" role="status" aria-live="polite" data-i18n="brazil-loading-overview">Carregando visão geral…</p>
+    <p class="gb-loading" role="status" aria-live="polite" data-i18n="brazil-loading-overview">Loading overview…</p>
   </main>
 
   <aside class="gb-validators" id="gb-validators" role="tabpanel" aria-labelledby="brazil-tab-validators" hidden>
-    <h3 data-i18n="brazil-validators-title">Validador rápido</h3>
+    <h3 data-i18n="brazil-validators-title">Quick validator</h3>
     <form hx-post="/api/brazil/forms/validate" hx-swap="outerHTML" hx-target="#gb-validate-result">
-      <label><span data-i18n="brazil-validator-kind">Tipo</span>
+      <label><span data-i18n="brazil-validator-kind">Type</span>
         <select name="kind">
           <option value="cnpj">CNPJ</option>
           <option value="cpf">CPF</option>
           <option value="cep">CEP</option>
-          <option value="nfe-key" data-i18n="brazil-validator-nfe-key">Chave NFe</option>
+          <option value="nfe-key" data-i18n="brazil-validator-nfe-key">NFe key</option>
         </select>
       </label>
-      <label><span data-i18n="brazil-validator-value">Valor</span> <input name="value" required></label>
-      <button type="submit" class="gb-btn gb-btn-primary" data-i18n="brazil-validate">Validar</button>
+      <label><span data-i18n="brazil-validator-value">Value</span> <input name="value" required></label>
+      <button type="submit" class="gb-btn gb-btn-primary" data-i18n="brazil-validate">Validate</button>
     </form>
     <div id="gb-validate-result"></div>
   </aside>

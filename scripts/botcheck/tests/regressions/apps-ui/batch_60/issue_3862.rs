@@ -71,8 +71,8 @@ impl SlidesAiDialog {
             form_url: FORM_PATH.to_string(),
             presentation_id: "deck-1".to_string(),
             slide_index: "2".to_string(),
-            error_copy: "Não foi possível abrir o assistente".to_string(),
-            retry_copy: "Tentar novamente".to_string(),
+            error_copy: "Could not open the assistant".to_string(),
+            retry_copy: "Retry".to_string(),
         }
     }
 
@@ -84,7 +84,7 @@ impl SlidesAiDialog {
         self.alert_text.clear();
         self.retry_text.clear();
         self.focus = Focus::Close;
-        self.loading_text = "Carregando formulário…".to_string();
+        self.loading_text = "Loading form…".to_string();
         self.focus = Focus::Modal;
         self.focus_prompt_or_close();
         if !pending {
@@ -300,9 +300,10 @@ fn slides_ai_fragment_keyboard_and_loader_contracts() {
     );
     for needle in [
         "data-slides-ai-close",
-        "aria-label=\"Fechar assistente\"",
-        "Criar com IA",
-        "Carregando formulário…",
+        "aria-label=\"Close assistant\"",
+        "data-i18n-aria-label=\"slides-ai-close-assistant\"",
+        "data-i18n=\"slides-ai-modal-title\">Create with AI<",
+        "data-i18n=\"slides-ai-loading-form\"",
     ] {
         require_text(&modal_source, needle, "Slides AI modal fragment");
     }
@@ -395,7 +396,7 @@ fn pending_form_keeps_user_focus_and_late_reply_is_ignored() {
     let mut env = SlidesAiDialog::new();
     env.open_modal(true);
     assert_eq!(env.focus, Focus::Close, "focus moves inside as soon as the dialog opens");
-    assert_eq!(env.loading_text, "Carregando formulário…");
+    assert_eq!(env.loading_text, "Loading form…");
     let base = env.shell_escaped;
     env.fire_keydown(Focus::Close, KeyKind::Escape);
     assert!(!env.is_open(), "Escape cancels the prompt before the form loads");
@@ -423,8 +424,8 @@ fn failed_load_offers_retry_nested_dialog_owns_escape_and_shell_restores() {
     let mut env = SlidesAiDialog::new();
     env.open_modal(false);
     env.response_error(FORM_PATH);
-    assert_eq!(env.alert_text, "Não foi possível abrir o assistente");
-    assert_eq!(env.retry_text, "Tentar novamente");
+    assert_eq!(env.alert_text, "Could not open the assistant");
+    assert_eq!(env.retry_text, "Retry");
     env.click_retry();
     let attempt = env.ajax_attempt.clone().unwrap_or_else(|| { assert!(false, "retry issued an ajax request"); unreachable!() });
     assert_eq!(attempt.verb, "POST");

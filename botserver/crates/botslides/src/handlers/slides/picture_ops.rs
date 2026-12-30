@@ -183,6 +183,7 @@ pub(super) async fn add<D: DriveOps>(
     if revision != Some(presentation_revision(&deck)) {
         return Err(fail(StatusCode::CONFLICT, "picture_stale_revision"));
     }
+    crate::handlers::slides::guard_source_version(state, owner, &deck).await?;
     let slide = deck
         .slides
         .get(slide_index)

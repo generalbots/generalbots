@@ -6,6 +6,7 @@ mod merge;
 mod offline;
 mod offline_dispatch;
 mod register;
+mod send_queue;
 mod socket_edit;
 mod socket_frames;
 mod undo;

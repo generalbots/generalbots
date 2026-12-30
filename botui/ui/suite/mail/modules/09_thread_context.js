@@ -74,6 +74,35 @@
       });
   }
 
+  function collectedParticipants(container) {
+    var seen = {};
+    var list = [];
+    function add(value) {
+      var email = String(value || "").trim().toLowerCase();
+      if (!email || email.indexOf("@") <= 0 || seen[email]) return;
+      seen[email] = true;
+      list.push(email);
+    }
+    if (container && container.getAttribute) {
+      var raw = container.getAttribute("data-thread-participants") || "";
+      if (raw) {
+        try {
+          var parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) parsed.forEach(add);
+        } catch (_) { /* ignore malformed attribute */ }
+      }
+    }
+    var nodes = document.querySelectorAll
+      ? document.querySelectorAll("#mail-content .thread-from, #mail-content .thread-sender, #mail-content .thread-message")
+      : [];
+    Array.prototype.forEach.call(nodes || [], function (node) {
+      var text = (node && (node.textContent || (node.getAttribute && node.getAttribute("data-email")))) || "";
+      var matches = String(text).match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) || [];
+      matches.forEach(add);
+    });
+    return list.slice(0, 50);
+  }
+
   function runFollowUp(button) {
     var container = launcher(button);
     var thread = threadOf(container);
@@ -85,6 +114,7 @@
       action: button.getAttribute("data-followup"),
       title: ctxT("mail-followup-default-title", "Follow-up from a conversation"),
       attachments: [],
+      participants: collectedParticipants(container),
       note: scope ? selectedIds(scope).join(",") : "",
     })
       .then(function (html) {
@@ -252,7 +282,9 @@
     if (!button) return;
     var app = String(button.getAttribute("data-followup-app") || "").toLowerCase();
     var parsedAttachments = [];
+    var parsedParticipants = [];
     try { parsedAttachments = JSON.parse(button.getAttribute("data-followup-attachments") || "[]"); } catch (_) { parsedAttachments = []; }
+    try { parsedParticipants = JSON.parse(button.getAttribute("data-followup-participants") || "[]"); } catch (_) { parsedParticipants = []; }
     var payload = {
       app: app,
       action: button.getAttribute("data-followup-action") || app,
@@ -260,7 +292,9 @@
       fromMail: button.getAttribute("data-followup-thread") || "",
       title: button.getAttribute("data-followup-title") || ctxT("mail-followup-default-title", "Follow-up from a conversation"),
       start: button.getAttribute("data-followup-start") || "",
-      attachments: Array.isArray(parsedAttachments) ? parsedAttachments : []
+      attachments: Array.isArray(parsedAttachments) ? parsedAttachments : [],
+      participants: Array.isArray(parsedParticipants) ? parsedParticipants : [],
+      calendarId: button.getAttribute("data-followup-calendar") || ""
     };
     var card = button.closest(".mail-followup-card");
     var status = card ? card.querySelector(".mail-followup-status") : null;

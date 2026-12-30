@@ -17,6 +17,20 @@ captures from a native renderer or browser.
   raster evidence is explicitly unverified.
 - `R08_ACCEPTANCE.md` maps each acceptance criterion to concrete code, tests,
   fixtures and CI jobs without claiming unrun evidence.
+- `LOCAL_OFFLINE_VERIFICATION.md` records the offline LibreOffice 26.8.3.1
+  positive/damaged changed-region checks, digest mutation detection and served
+  WASM identity check, while keeping native/browser raster baselines explicitly
+  unverified.
+- `NATIVE_BROWSER_CAPTURE_CONTRACT.md` documents the exact metadata required
+  before any future native/browser baseline may be approved (app, renderer/build,
+  font hashes, locale, TZ, scale, viewport, tolerances, changed regions and PNG
+  digests). The deterministic offline validator
+  `botserver/crates/botooxml/scripts/validate_r08_baseline_manifest.py` verifies
+  the six reference hashes, requires honest unverified status
+  (`none-approved-render-baseline` / `unverified-no-approved-capture`) and
+  rejects mutated/missing digests or false `native_browser=verified` claims
+  without a complete approved capture manifest. Its regression is
+  `scripts/tests/issue_4715_r08_baseline_contract_offline.py`.
 
 Real native-vs-browser raster evidence still requires an approved external
 reference image and an authorized renderer run; until then that image evidence

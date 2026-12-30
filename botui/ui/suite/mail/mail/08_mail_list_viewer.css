@@ -30,7 +30,7 @@
 
 .mail-layout {
     display: grid;
-    grid-template-columns: 224px minmax(0, 1fr);
+    grid-template-columns: var(--mail-rail-width, 224px) minmax(0, 1fr);
     height: 100%;
     min-height: 0;
     background: var(--id-paper);
@@ -39,6 +39,7 @@
 }
 
 .mail-sidebar {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-height: 0;

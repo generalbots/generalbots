@@ -767,3 +767,11 @@ mail-template-saved = Vorlage gespeichert
 mail-rule-delete-confirm = Diese Regel löschen?
 mail-rule-deleted = Regel gelöscht
 mail-rule-delete-failed = Die Regel konnte nicht gelöscht werden. Versuchen Sie es erneut.
+
+# #3680 work item / narrow / review strings
+mail-followup-from-email = Follow-up per E-Mail
+mail-followup-participants = Teilnehmende
+mail-followup-participants-empty = Keine Teilnehmenden ausgewählt.
+mail-rail-resize-label = Postfachleiste anpassen
+mail-rail-resize-hint = Ziehen oder Pfeiltasten verwenden, um die Postfachleiste anzupassen
+mail-draft-minimized-label = Entwurf minimiert: {subject}

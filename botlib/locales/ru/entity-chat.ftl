@@ -46,3 +46,13 @@ entity-chat-goals-initiatives = Создайте инициативы для э�
 entity-chat-goals-assign = Назначьте работу для этой цели
 entity-chat-goals-objective = Создайте простую цель
 entity-chat-goals-revenue = Сколько мы выставили счетов?
+
+# #3680 work item / narrow / review strings
+work-item-source-chip-label = Источник рабочего элемента
+work-item-source-mail = Почта
+work-item-source-calendar = Календарь
+work-item-return = Вернуться к источнику
+work-item-remove = Удалить источник
+work-item-removed = Источник удалён. Черновик не изменён.
+work-item-returned = Возврат к источнику.
+work-item-return-unavailable = Источник больше недоступен.

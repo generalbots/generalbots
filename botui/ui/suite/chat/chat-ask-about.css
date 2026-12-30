@@ -85,6 +85,63 @@
   color: var(--id-muted) !important;
   font-size: var(--id-text-md) !important;
 }
+
+/* #3680 — removable Mail/Calendar source chip alongside the draft. */
+#chat-app .gb-chat-source-chip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+  margin: 0 var(--id-space-3) var(--id-space-2);
+  padding: var(--id-space-2) var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-left: 3px solid var(--id-accent);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+  font-size: var(--id-text-xs);
+}
+#chat-app .gb-chat-source-chip[hidden] { display: none; }
+#chat-app .gb-chat-source-kind {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: var(--id-radius-pill);
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
+  font-weight: 600;
+}
+#chat-app .gb-chat-source-title {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#chat-app .gb-chat-source-chip button {
+  appearance: none;
+  min-height: 28px;
+  padding: 0 var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-accent-text);
+  font: inherit;
+  font-size: var(--id-text-xs);
+  cursor: pointer;
+}
+#chat-app .gb-chat-source-chip button:hover,
+#chat-app .gb-chat-source-chip button:focus-visible {
+  background: var(--id-accent);
+  color: var(--id-on-accent);
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+#chat-app .gb-chat-source-remove {
+  border-color: transparent !important;
+  background: transparent !important;
+  color: var(--id-muted) !important;
+  font-size: var(--id-text-md) !important;
+}
 #chat-app .gb-chat-ask.is-error .gb-chat-ask-text { color: var(--id-danger-text); }
 
 /* Long press, keyboard focus and the message menu all reveal the same bar. */

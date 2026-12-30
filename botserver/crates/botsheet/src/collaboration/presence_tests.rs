@@ -398,3 +398,56 @@ async fn stale_sheet_socket_late_cursor_typing_and_selection_are_ignored() {
     get_typing().write().await.remove(id);
     get_selections().write().await.remove(id);
 }
+
+#[tokio::test]
+async fn cursor_frame_carries_worksheet_index_to_presence_and_peers() {
+    let (state, _drive) = state();
+    let id = "sheet-presence-worksheet";
+    let generation = next_presence_generation();
+    let mut owners: HashMap<String, HashMap<String, u64>> = HashMap::new();
+    owners
+        .entry(id.to_string())
+        .or_default()
+        .insert("u-alice".into(), generation);
+    get_presence()
+        .write()
+        .await
+        .insert(id.into(), vec![row("u-alice", None)]);
+    let (tx, mut rx) = tokio::sync::broadcast::channel(8);
+
+    let mut on_second = cursor(id, "u-alice");
+    on_second.worksheet_index = Some(2);
+    on_second.row = Some(5);
+    on_second.col = Some(3);
+    stamp_frame_identity(&mut on_second, id, "u-alice", "Alice", "#FF6B6B");
+    let _ = handle_message(&state, on_second, &tx, &owners, generation).await;
+    let broadcast = rx.try_recv().expect("cursor frame");
+    assert_eq!(broadcast.msg_type, "cursor");
+    assert_eq!(broadcast.worksheet_index, Some(2));
+    {
+        let presence = get_presence().read().await;
+        let member = &presence.get(id).expect("roster")[0];
+        assert_eq!(member.current_worksheet, Some(2));
+        assert_eq!(member.current_cell.as_deref(), Some("D6"));
+    }
+
+    let mut legacy = cursor(id, "u-alice");
+    legacy.worksheet_index = None;
+    legacy.row = Some(1);
+    legacy.col = Some(1);
+    stamp_frame_identity(&mut legacy, id, "u-alice", "Alice", "#FF6B6B");
+    let _ = handle_message(&state, legacy, &tx, &owners, generation).await;
+    let broadcast = rx.try_recv().expect("legacy cursor frame");
+    assert_eq!(
+        broadcast.worksheet_index,
+        Some(2),
+        "a cursor without worksheet_index keeps the stored worksheet"
+    );
+    {
+        let presence = get_presence().read().await;
+        let member = &presence.get(id).expect("roster")[0];
+        assert_eq!(member.current_worksheet, Some(2));
+        assert_eq!(member.current_cell.as_deref(), Some("B2"));
+    }
+    get_presence().write().await.remove(id);
+}

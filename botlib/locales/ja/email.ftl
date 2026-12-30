@@ -767,3 +767,11 @@ mail-template-saved = テンプレートを保存しました
 mail-rule-delete-confirm = このルールを削除しますか？
 mail-rule-deleted = ルールを削除しました
 mail-rule-delete-failed = ルールを削除できませんでした。もう一度お試しください。
+
+# #3680 work item / narrow / review strings
+mail-followup-from-email = メールからのフォローアップ
+mail-followup-participants = 参加者
+mail-followup-participants-empty = 参加者が選択されていません。
+mail-rail-resize-label = メールボックスバーのサイズ変更
+mail-rail-resize-hint = ドラッグまたは矢印キーでメールボックスバーのサイズを変更します
+mail-draft-minimized-label = 最小化した下書き: {subject}

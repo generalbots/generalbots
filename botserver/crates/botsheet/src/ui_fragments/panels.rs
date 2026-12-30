@@ -22,12 +22,10 @@ pub async fn handle_named_ranges_panel(
     // The panel refresh posts only {id} (a browser fetch), not a whole
     // Spreadsheet; binding Json<Spreadsheet> answered 422 and the panel was
     // never refreshed after create/delete.
-    let id = payload
-        .get("id")
-        .and_then(|value| value.as_str())
-        .unwrap_or("");
+    let id = payload.get("id").and_then(|value| value.as_str()).unwrap_or("");
     if id.is_empty() {
-        return Ok(Html(super::err_fragment(lang, "id ausente")));
+        return Ok(Html(botuifragments::ui_fragments::error_box_message_keyed("fragment-error",
+            "common-error-prefix", "Error:", "sheet-error-missing-id", "Missing id")));
     }
     let session = match state.sessions.get_or_load(&state, &user_id, id).await {
         Ok(session) => session,

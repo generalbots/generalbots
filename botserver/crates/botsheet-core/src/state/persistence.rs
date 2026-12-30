@@ -12,7 +12,26 @@ pub async fn save_sheet_to_drive(
     user_id: &str,
     sheet: &crate::types::Spreadsheet,
 ) -> Result<crate::types::SheetSaveOutcome, String> {
-    persist_sheet_to_drive(state, user_id, sheet).await?;
+    let (outcome, version) =
+        save_sheet_to_drive_guarded(state, user_id, sheet, SheetWritePrecondition::Any)
+            .await
+            .map_err(|error| error.to_string())?;
+    state
+        .sessions
+        .note_persisted_version(&sheet.id, version)
+        .await;
+    Ok(outcome)
+}
+
+/// Writes a workbook under an explicit revision precondition and runs the
+/// on-save hook only after the guarded JSON write succeeded.
+pub async fn save_sheet_to_drive_guarded(
+    state: &SheetState,
+    user_id: &str,
+    sheet: &crate::types::Spreadsheet,
+    precondition: SheetWritePrecondition,
+) -> Result<(crate::types::SheetSaveOutcome, SheetObjectVersion), SheetWriteError> {
+    let version = persist_sheet_to_drive_guarded(state, user_id, sheet, precondition).await?;
 
     // Post-save hook (xlsx export back to original bucket/path) (#3272).
     //
@@ -20,10 +39,11 @@ pub async fn save_sheet_to_drive(
     // save into a lost edit. It is awaited with a bounded timeout and its typed
     // outcome (`ok` / `pending_retry` / `failed`) travels in the result: the
     // caller must not report a clean save when the file was not written.
-    match state.on_save {
-        Some(ref hook) => Ok(hook.write_back(sheet).await),
-        None => Ok(crate::types::SheetSaveOutcome::default()),
-    }
+    let outcome = match state.on_save {
+        Some(ref hook) => hook.write_back(sheet).await,
+        None => crate::types::SheetSaveOutcome::default(),
+    };
+    Ok((outcome, version))
 }
 
 /// Persists a sheet's JSON + listing sidecar WITHOUT firing the on-save xlsx
@@ -35,25 +55,133 @@ pub async fn persist_sheet_to_drive(
     user_id: &str,
     sheet: &crate::types::Spreadsheet,
 ) -> Result<(), String> {
+    let version =
+        persist_sheet_to_drive_guarded(state, user_id, sheet, SheetWritePrecondition::Any)
+            .await
+            .map_err(|error| error.to_string())?;
+    state
+        .sessions
+        .note_persisted_version(&sheet.id, version)
+        .await;
+    Ok(())
+}
+
+/// Version-guarded workbook JSON + metadata sidecar writer.
+///
+/// The preflight read refuses a stale snapshot before any PUT is attempted;
+/// the conditional write then rejects a racing writer atomically on adapters
+/// with storage-native preconditions (the production Drive adapter uses S3
+/// `If-Match`/`If-None-Match`). Legacy adapters fall back to the preflight
+/// compare followed by a plain PUT, which leaves only the race between that
+/// read and PUT unprotected — documented residual for non-CAS backends.
+pub async fn persist_sheet_to_drive_guarded(
+    state: &SheetState,
+    user_id: &str,
+    sheet: &crate::types::Spreadsheet,
+    precondition: SheetWritePrecondition,
+) -> Result<SheetObjectVersion, SheetWriteError> {
     let drive = state
         .drive
         .as_ref()
-        .ok_or_else(|| "Drive not available".to_string())?;
+        .ok_or_else(|| SheetWriteError::Storage("Drive not available".to_string()))?;
 
     let path = format!("{}/{}.json", get_user_sheets_path(user_id), sheet.id);
-    let content =
-        serde_json::to_string_pretty(sheet).map_err(|e| format!("Serialization error: {e}"))?;
-    let content = embed_settings_in_workbook_json(&content, &workbook_settings(&sheet.id))?;
-    // #3197 — the enterprise policy is part of the same document (`policy`
-    // key), so a policy change and a save can never disagree about what is
-    // stored and no new table is needed.
-    let content = embed_policy_in_workbook_json(&content, &enterprise_policy(&sheet.id))?;
-    let content =
-        embed_scenarios_in_workbook_json(&content, &workbook_scenarios(&sheet.id))?;
+    let content = serialize_workbook(sheet)?;
 
-    drive
-        .put_object("gbo", &path, content.into_bytes(), "application/json")
-        .await?;
+    let current_object = match drive.get_object_versioned("gbo", &path).await {
+        Ok(stored) => Some(stored),
+        Err(error) if drive_error_is_not_found(&error) => None,
+        Err(error) => return Err(SheetWriteError::Storage(error)),
+    };
+    let current = current_object.as_ref().map(|stored| {
+        if stored.version.is_known() {
+            stored.version.clone()
+        } else {
+            SheetObjectVersion {
+                digest: Some(sheet_content_digest(&stored.bytes)),
+                ..Default::default()
+            }
+        }
+    });
+    let expected = match precondition {
+        SheetWritePrecondition::Any => current.clone(),
+        SheetWritePrecondition::CreateOnly => None,
+        SheetWritePrecondition::Match(version) => {
+            if !version.is_known() {
+                return Err(SheetWriteError::MissingPrecondition);
+            }
+            Some(version)
+        }
+    };
+    match (expected.as_ref(), current.as_ref()) {
+        (None, Some(current)) => {
+            return Err(SheetWriteError::Conflict {
+                current: current.clone(),
+            });
+        }
+        (None, None) => {}
+        (Some(_), None) => {
+            return Err(SheetWriteError::Conflict {
+                current: SheetObjectVersion::default(),
+            });
+        }
+        (Some(expected), Some(current)) => {
+            if !expected.matches(current) {
+                return Err(SheetWriteError::Conflict {
+                    current: current.clone(),
+                });
+            }
+        }
+    }
+
+    let body = content.into_bytes();
+    let body_digest = sheet_content_digest(&body);
+    let written = match drive
+        .put_object_if_match(
+            "gbo",
+            &path,
+            body.clone(),
+            "application/json",
+            expected.as_ref(),
+        )
+        .await
+    {
+        Ok(version) => version,
+        Err(ConditionalSheetWriteError::Conflict { current }) => {
+            return Err(SheetWriteError::Conflict { current });
+        }
+        Err(ConditionalSheetWriteError::MissingPrecondition) => {
+            return Err(SheetWriteError::MissingPrecondition);
+        }
+        Err(ConditionalSheetWriteError::Failed(error)) => {
+            return Err(SheetWriteError::Storage(error));
+        }
+        Err(ConditionalSheetWriteError::Unsupported) => {
+            // Preflight above already matched. Keep legacy backends working;
+            // this race window is the documented residual when the adapter
+            // cannot expose a storage-enforced precondition.
+            drive
+                .put_object("gbo", &path, body, "application/json")
+                .await
+                .map_err(SheetWriteError::Storage)?;
+            SheetObjectVersion {
+                digest: Some(body_digest.clone()),
+                ..Default::default()
+            }
+        }
+    };
+    let version = if written.is_known() {
+        let mut version = written;
+        if version.digest.is_none() {
+            version.digest = Some(body_digest);
+        }
+        version
+    } else {
+        SheetObjectVersion {
+            digest: Some(body_digest),
+            ..Default::default()
+        }
+    };
 
     // Keep the lightweight listing sidecar in sync (#789, gap 24): listing a
     // library no longer deserialises every workbook, only this small record.
@@ -68,7 +196,7 @@ pub async fn persist_sheet_to_drive(
         acl: sheet.acl.clone(),
     };
     let meta_json =
-        serde_json::to_string(&meta).map_err(|e| format!("Serialization error: {e}"))?;
+        serde_json::to_string(&meta).map_err(|e| SheetWriteError::Serialization(format!("Serialization error: {e}")))?;
     drive
         .put_object(
             "gbo",
@@ -76,9 +204,26 @@ pub async fn persist_sheet_to_drive(
             meta_json.into_bytes(),
             "application/json",
         )
-        .await?;
+        .await
+        .map_err(SheetWriteError::Storage)?;
 
-    Ok(())
+    Ok(version)
+}
+
+fn serialize_workbook(
+    sheet: &crate::types::Spreadsheet,
+) -> Result<String, SheetWriteError> {
+    let content = serde_json::to_string_pretty(sheet)
+        .map_err(|e| SheetWriteError::Serialization(format!("Serialization error: {e}")))?;
+    let content = embed_settings_in_workbook_json(&content, &workbook_settings(&sheet.id))
+        .map_err(SheetWriteError::Serialization)?;
+    // #3197 — the enterprise policy is part of the same document (`policy`
+    // key), so a policy change and a save can never disagree about what is
+    // stored and no new table is needed.
+    let content = embed_policy_in_workbook_json(&content, &enterprise_policy(&sheet.id))
+        .map_err(SheetWriteError::Serialization)?;
+    embed_scenarios_in_workbook_json(&content, &workbook_scenarios(&sheet.id))
+        .map_err(SheetWriteError::Serialization)
 }
 
 pub async fn load_sheet_from_drive(
@@ -180,7 +325,7 @@ async fn fetch_sheet_bytes_by_id(
     state: &SheetState,
     user_id: &str,
     sheet_id: &str,
-) -> Result<(Vec<u8>, Option<SharedSheetAccess>), String> {
+) -> Result<(Vec<u8>, Option<SharedSheetAccess>, SheetObjectVersion), String> {
     // A missing id would otherwise become a degenerate S3 GET of `sheets/.json`
     // whose raw storage error leaked to the client — validate it first.
     if sheet_id.trim().is_empty() {
@@ -192,8 +337,8 @@ async fn fetch_sheet_bytes_by_id(
         .ok_or_else(|| "Drive not available".to_string())?;
 
     let own_path = format!("{}/{}.json", get_user_sheets_path(user_id), sheet_id);
-    match drive.get_object("gbo", &own_path).await {
-        Ok(bytes) => Ok((bytes, None)),
+    match drive.get_object_versioned("gbo", &own_path).await {
+        Ok(stored) => Ok((stored.bytes, None, stored.version)),
         Err(error) => {
             if !drive_error_is_not_found(&error) {
                 log::error!("sheet load of {own_path} failed: {error}");
@@ -217,15 +362,18 @@ async fn fetch_sheet_bytes_by_id(
             // caller's next save. A timeout or 5xx while reading the shared
             // workbook must stay a failure; collapsing it into "Sheet not
             // found" let a save materialise an empty copy under the shared id.
-            let bytes = drive.get_object("gbo", &shared_path).await.map_err(|error| {
-                if drive_error_is_not_found(&error) {
-                    "Sheet not found".to_string()
-                } else {
-                    log::warn!("shared sheet load of {shared_path} failed: {error}");
-                    "Failed to load sheet".to_string()
-                }
-            })?;
-            Ok((bytes, Some(access)))
+            let stored = drive
+                .get_object_versioned("gbo", &shared_path)
+                .await
+                .map_err(|error| {
+                    if drive_error_is_not_found(&error) {
+                        "Sheet not found".to_string()
+                    } else {
+                        log::warn!("shared sheet load of {shared_path} failed: {error}");
+                        "Failed to load sheet".to_string()
+                    }
+                })?;
+            Ok((stored.bytes, Some(access), stored.version))
         }
     }
 }
@@ -235,8 +383,21 @@ pub async fn load_sheet_by_id(
     user_id: &str,
     sheet_id: &str,
 ) -> Result<crate::types::Spreadsheet, String> {
-    let (bytes, shared) = fetch_sheet_bytes_by_id(state, user_id, sheet_id).await?;
-    decode_loaded_sheet(&bytes, sheet_id, user_id, shared.as_ref())
+    load_sheet_by_id_versioned(state, user_id, sheet_id)
+        .await
+        .map(|(sheet, _)| sheet)
+}
+
+/// Loads a workbook together with the storage revision it was read from, so a
+/// save can condition on the exact version the editor started from.
+pub async fn load_sheet_by_id_versioned(
+    state: &SheetState,
+    user_id: &str,
+    sheet_id: &str,
+) -> Result<(crate::types::Spreadsheet, SheetObjectVersion), String> {
+    let (bytes, shared, version) = fetch_sheet_bytes_by_id(state, user_id, sheet_id).await?;
+    let sheet = decode_loaded_sheet(&bytes, sheet_id, user_id, shared.as_ref())?;
+    Ok((sheet, version))
 }
 
 /// Loads the persisted workbook for read-only status reporting **without**
@@ -247,7 +408,7 @@ pub async fn load_persisted_sheet_by_id(
     user_id: &str,
     sheet_id: &str,
 ) -> Result<crate::types::Spreadsheet, String> {
-    let (bytes, shared) = fetch_sheet_bytes_by_id(state, user_id, sheet_id).await?;
+    let (bytes, shared, _) = fetch_sheet_bytes_by_id(state, user_id, sheet_id).await?;
     parse_persisted_sheet(&bytes, user_id, shared.as_ref())
 }
 

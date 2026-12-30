@@ -7,6 +7,7 @@
 (function (window, document) {
   var HANDOFF_KEY = "gb-entity-chat-handoff";
   var RETURN_KEY = "gb-chat-return-context";
+  var SOURCE_KEY = "gb-work-item-source";
   var HANDOFF_TTL = 10 * 60 * 1000;
   var STATE = { ctx: null, announcing: false, applying: false, bound: false };
   function t(key, fallback, params) {
@@ -69,6 +70,102 @@
       root && root.dataset && root.dataset.gbChatAskReady === "1" &&
       root.dataset.gbChatSessionReady === "1");
   }
+  function sourceChip() {
+    return document.getElementById("gbChatSourceChip");
+  }
+  function workItemApi() {
+    return window.GBEntityChat && window.GBEntityChat.workItem || null;
+  }
+  function ensureSourceChip() {
+    if (sourceChip()) return sourceChip();
+    var host = footer();
+    if (!host || typeof document.createElement !== "function") return null;
+    var form = document.getElementById("chatForm");
+    var el = document.createElement("div");
+    el.id = "gbChatSourceChip";
+    el.className = "gb-chat-source-chip";
+    el.hidden = true;
+    el.setAttribute("role", "group");
+    el.setAttribute("aria-label", t("work-item-source-chip-label", "Work item source"));
+    el.innerHTML =
+      '<span class="gb-chat-source-kind"></span>' +
+      '<span class="gb-chat-source-title"></span>' +
+      '<button type="button" class="gb-chat-source-return"></button>' +
+      '<button type="button" class="gb-chat-source-remove"></button>' +
+      '<span class="gb-chat-source-status sr-only" role="status" aria-live="polite"></span>';
+    var returnButton = el.querySelector(".gb-chat-source-return");
+    var removeButton = el.querySelector(".gb-chat-source-remove");
+    if (returnButton) returnButton.addEventListener("click", returnToSource);
+    if (removeButton) removeButton.addEventListener("click", removeSourceChip);
+    if (form && form.parentNode === host) host.insertBefore(el, form);
+    else host.appendChild(el);
+    return el;
+  }
+  function announceSource(message, kind) {
+    var el = ensureSourceChip();
+    if (!el) return;
+    var region = el.querySelector(".gb-chat-source-status");
+    if (region) region.textContent = message || "";
+    if (kind === "error") el.classList.add("is-error");
+    else el.classList.remove("is-error");
+  }
+  function renderSourceChip(item) {
+    var el = ensureSourceChip();
+    if (!el) return;
+    var api = workItemApi();
+    var source = item === null ? null : (item || (api && api.read ? api.read() : null));
+    el.hidden = !source;
+    if (!source) return;
+    var kindLabel = t("work-item-source-" + source.kind, source.kind === "mail" ? "Mail" : "Calendar");
+    var kindEl = el.querySelector(".gb-chat-source-kind");
+    var titleEl = el.querySelector(".gb-chat-source-title");
+    var returnButton = el.querySelector(".gb-chat-source-return");
+    var removeButton = el.querySelector(".gb-chat-source-remove");
+    if (kindEl) kindEl.textContent = kindLabel;
+    if (titleEl) titleEl.textContent = source.label || source.id || "";
+    if (returnButton) returnButton.textContent = t("work-item-return", "Back to source");
+    if (removeButton) {
+      var removeLabel = t("work-item-remove", "Remove source");
+      removeButton.textContent = "\u00d7";
+      removeButton.setAttribute("aria-label", removeLabel);
+      removeButton.setAttribute("title", removeLabel);
+    }
+    el.setAttribute("data-work-item-kind", source.kind);
+    return el;
+  }
+  function closeSourceChip() {
+    var el = sourceChip();
+    if (el) el.hidden = true;
+    var store = storage("sessionStorage");
+    if (store) { try { store.removeItem(SOURCE_KEY); } catch (error) { /* ignore */ } }
+  }
+  function removeSourceChip() {
+    var api = workItemApi();
+    if (api && typeof api.clear === "function") api.clear();
+    closeSourceChip();
+    announceSource(t("work-item-removed", "Source removed. Your draft is unchanged."));
+    var input = composer();
+    if (input && typeof input.focus === "function") input.focus({ preventScroll: true });
+  }
+  function returnToSource() {
+    var api = workItemApi();
+    var source = api && typeof api.read === "function" ? api.read() : null;
+    if (!source) {
+      closeSourceChip();
+      announceSource(t("work-item-return-unavailable", "The source is no longer available."), "error");
+      return false;
+    }
+    if (typeof api.returnTo === "function") {
+      var moved = api.returnTo(source);
+      if (!moved) {
+        announceSource(t("work-item-return-unavailable", "The source is no longer available."), "error");
+        return false;
+      }
+      announceSource(t("work-item-returned", "Returned to the source."));
+      return true;
+    }
+    return false;
+  }
   function footer() {
     var input = composer();
     var form = document.getElementById("chatForm");
@@ -103,6 +200,8 @@
     if (window.GBChatAskNotes) window.GBChatAskNotes.mount(el, removeNotes);
     if (form && form.parentNode === host) host.insertBefore(el, form);
     else host.appendChild(el);
+    ensureSourceChip();
+    renderSourceChip();
     return el;
   }
   function announce(message, kind) {
@@ -203,6 +302,11 @@
       try { ret = JSON.parse(store.getItem(RETURN_KEY) || "null"); } catch (error) { ret = null; }
     }
     if (ret && ret.app && ret.app !== "chat") {
+      var sourceApi = workItemApi();
+      if (ret.workItem && sourceApi && typeof sourceApi.returnTo === "function") {
+        sourceApi.returnTo(ret.workItem);
+        return;
+      }
       if (typeof window.openDeepLink === "function") {
         window.openDeepLink(ret.app, ret.params || {});
         return;
@@ -213,11 +317,11 @@
     var target = id ? (document.querySelector('[data-message-id="' + safe + '"]') ||
       document.querySelector('[data-gb-ask-id="' + safe + '"]')) : null;
     if (!target || target.isConnected === false) {
-      STATE.ctx.excerpt = "";
-      STATE.ctx.messageId = "";
-      if (store) store.removeItem(RETURN_KEY);
-      render();
+      // #3680 — no return target must not clear the quote, source or draft.
+      // Keep the context reviewable and only report that the anchor moved.
       announce(t("chat-ask-about-unavailable", "This message is no longer available."), "error");
+      var inputKeep = composer();
+      if (inputKeep && typeof inputKeep.focus === "function") inputKeep.focus({ preventScroll: true });
       return;
     }
     target.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -329,6 +433,13 @@
     // #3834 — notes travel outside the question, bound to their deck/slide.
     var bound = window.GBChatAskNotes ? window.GBChatAskNotes.bind(payload) : { notes: "" };
     var entity = payload.entity || {};
+    if (payload.workItem) {
+      var workApi = workItemApi();
+      if (workApi && typeof workApi.remember === "function") {
+        workApi.remember(payload.workItem);
+      }
+      renderSourceChip();
+    }
     return {
       messageId: "",
       excerpt: String(payload.context || "").trim(),
@@ -417,12 +528,17 @@
     if (root && root.dataset) root.dataset.gbChatAskReady = "1";
     bindComposerQuestion();
     bindQa();
+    ensureSourceChip();
+    renderSourceChip();
     consumeStoredHandoff();
     if (!STATE.bound) {
       STATE.bound = true;
       window.addEventListener("gb:entity-chat-handoff", function (event) {
         if (window.GBChatAskAbout !== API) return;
         if (event && event.detail && !STATE.applying) consumePayload(event.detail);
+      });
+      window.addEventListener("gb:work-item-source", function (event) {
+        renderSourceChip(event && event.detail ? event.detail.item : undefined);
       });
       document.addEventListener("gb:deep-link", function (event) {
         var appId = String((event.detail && event.detail.appId) || "");
@@ -489,6 +605,9 @@
     removeChip: removeChip,
     removeNotes: removeNotes,
     insertQuestion: insertQuestion,
+    renderSourceChip: renderSourceChip,
+    removeSourceChip: removeSourceChip,
+    returnToSource: returnToSource,
     consumeStoredHandoff: consumeStoredHandoff,
     acceptHandoff: acceptHandoff,
     isReady: handoffReady,

@@ -564,7 +564,7 @@ fn parse_slide_xml(
                 element
             }),
             SlideBlock::Picture(pic_xml) => parse_pic_element(pic_xml, rels, archive),
-            SlideBlock::GraphicFrame(frame_xml) => parse_table_element(frame_xml)
+            SlideBlock::GraphicFrame(frame_xml) => parse_table_element(frame_xml, theme)
                 .or_else(|| parse_chart_element(frame_xml, rels, archive, theme))
                 .or_else(|| parse_unsupported_graphic(frame_xml)),
             SlideBlock::Connector(connector_xml) => {
@@ -1154,11 +1154,214 @@ fn drawing_paragraphs(xml: &str) -> Vec<String> {
     paragraphs
 }
 
-fn parse_table_element(block: &str) -> Option<SlideElement> {
+struct TableStyleSpec {
+    first_row: bool,
+    band_row: bool,
+    header_fill: Option<String>,
+    header_color: Option<String>,
+    band_fill: Option<String>,
+    border: Option<String>,
+}
+
+fn blend_hex(foreground: &str, background: &str, weight: f64) -> String {
+    fn rgb(value: &str) -> Option<(u8, u8, u8)> {
+        let hex = value.trim().trim_start_matches('#');
+        let expanded = if hex.len() == 3 {
+            hex.chars().flat_map(|ch| [ch, ch]).collect::<String>()
+        } else {
+            hex.to_string()
+        };
+        if expanded.len() != 6 || !expanded.chars().all(|ch| ch.is_ascii_hexdigit()) {
+            return None;
+        }
+        let channel = |range: std::ops::Range<usize>| {
+            u8::from_str_radix(&expanded[range], 16).ok()
+        };
+        Some((channel(0..2)?, channel(2..4)?, channel(4..6)?))
+    }
+    let (front, back) = (
+        rgb(foreground).unwrap_or((79, 129, 189)),
+        rgb(background).unwrap_or((255, 255, 255)),
+    );
+    let weight = weight.clamp(0.0, 1.0);
+    let mix = |a: u8, b: u8| -> u8 {
+        (f64::from(a) * weight + f64::from(b) * (1.0 - weight)).round() as u8
+    };
+    format!(
+        "#{:02x}{:02x}{:02x}",
+        mix(front.0, back.0),
+        mix(front.1, back.1),
+        mix(front.2, back.2)
+    )
+}
+
+/// Read `<a:tblPr firstRow bandRow><a:tableStyleId>` into the cell paints the
+/// model uses. Office's built-in table style GUIDs carry their intent in the
+/// flags and accent slot, even when the package has no styles.xml part (#4186).
+fn parse_table_style(block: &str, theme: &ThemeColors) -> TableStyleSpec {
+    let mut spec = TableStyleSpec {
+        first_row: false,
+        band_row: false,
+        header_fill: None,
+        header_color: None,
+        band_fill: None,
+        border: None,
+    };
+    let mut style_id = String::new();
+    if let Some(start) = find_tag(block, "<a:tblPr") {
+        let rest = &block[start..];
+        if let Some(open_end) = rest.find('>') {
+            let tag = &rest[..=open_end];
+            spec.first_row = attr_value(tag, "firstRow")
+                .and_then(|value| ooxml_flag(&value))
+                .unwrap_or(false);
+            spec.band_row = attr_value(tag, "bandRow")
+                .and_then(|value| ooxml_flag(&value))
+                .unwrap_or(false);
+            if !tag.trim_end().ends_with("/>") {
+                let body = &rest[open_end + 1..];
+                let end = body.find("</a:tblPr>").unwrap_or(body.len());
+                let body = &body[..end];
+                if let Some(id_start) = find_tag(body, "<a:tableStyleId") {
+                    let id_rest = &body[id_start..];
+                    if let Some(id_open_end) = id_rest.find('>') {
+                        let after = &id_rest[id_open_end + 1..];
+                        if let Some(close) = after.find("</a:tableStyleId>") {
+                            style_id = after[..close].trim().to_string();
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let no_style = style_id.eq_ignore_ascii_case("{2D5ABB26-0587-4C30-8999-92F81FD0307C}");
+    let grid_style = style_id.eq_ignore_ascii_case("{5940675A-B579-460E-94D1-54222C63F5DA}");
+    if no_style {
+        return spec;
+    }
+    if grid_style {
+        spec.border = Some(
+            theme
+                .resolve("tx1")
+                .or_else(|| theme.resolve("dk1"))
+                .unwrap_or_else(|| "#000000".to_string()),
+        );
+        return spec;
+    }
+    if !spec.first_row && !spec.band_row && style_id.is_empty() {
+        return spec;
+    }
+    let accent = theme
+        .resolve("accent1")
+        .unwrap_or_else(|| "#4f81bd".to_string());
+    let light = theme
+        .resolve("lt1")
+        .unwrap_or_else(|| "#ffffff".to_string());
+    if spec.first_row {
+        spec.header_fill = Some(accent.clone());
+        spec.header_color = Some(light.clone());
+    }
+    if spec.band_row {
+        spec.band_fill = Some(blend_hex(&accent, &light, 0.20));
+    }
+    spec.border = Some(blend_hex(&accent, &light, 0.55));
+    spec
+}
+
+fn table_cell_properties(cell: &str) -> Option<&str> {
+    let start = find_tag(cell, "<a:tcPr")?;
+    let rest = &cell[start..];
+    let open_end = rest.find('>')?;
+    if rest[..=open_end].trim_end().ends_with("/>") {
+        return None;
+    }
+    let body = &rest[open_end + 1..];
+    let end = body.find("</a:tcPr>")?;
+    Some(&body[..end])
+}
+
+fn table_cell_style(
+    cell: &str,
+    row_index: usize,
+    spec: &TableStyleSpec,
+    theme: &ThemeColors,
+) -> Option<ElementStyle> {
+    let mut style = ElementStyle::default();
+    let mut styled = false;
+    if spec.first_row && row_index == 0 {
+        if let Some(fill) = spec.header_fill.as_ref() {
+            style.fill = Some(fill.clone());
+            styled = true;
+        }
+        if let Some(color) = spec.header_color.as_ref() {
+            style.color = Some(color.clone());
+        }
+        style.font_weight = Some("bold".to_string());
+        styled = true;
+    } else if spec.band_row {
+        let data_row = if spec.first_row {
+            row_index.saturating_sub(1)
+        } else {
+            row_index
+        };
+        if data_row % 2 == 0 {
+            if let Some(fill) = spec.band_fill.as_ref() {
+                style.fill = Some(fill.clone());
+                styled = true;
+            }
+        }
+    }
+    if let Some(border) = spec.border.as_ref() {
+        style.stroke = Some(border.clone());
+        style.stroke_width = Some(1.0);
+        styled = true;
+    }
+    if let Some(tcpr) = table_cell_properties(cell) {
+        if let Some(start) = find_tag(tcpr, "<a:solidFill") {
+            let rest = &tcpr[start..];
+            let end = rest
+                .find("</a:solidFill>")
+                .map(|offset| offset + "</a:solidFill>".len())
+                .unwrap_or(rest.len());
+            if let Some(color) = fragment_color(&rest[..end], theme) {
+                style.fill = Some(color);
+                styled = true;
+            }
+        }
+        for tag in ["<a:lnB", "<a:lnT", "<a:lnL", "<a:lnR"] {
+            let Some(start) = find_tag(tcpr, tag) else {
+                continue;
+            };
+            let rest = &tcpr[start..];
+            let end = rest
+                .find('>')
+                .and_then(|open_end| {
+                    rest[open_end + 1..]
+                        .find("</a:ln")
+                        .map(|close| open_end + 1 + close)
+                })
+                .unwrap_or(rest.len());
+            if let Some(color) = fragment_color(&rest[..end], theme) {
+                style.stroke = Some(color);
+                style.stroke_width = Some(1.0);
+                styled = true;
+                break;
+            }
+        }
+    }
+    if styled {
+        Some(style)
+    } else {
+        None
+    }
+}
+
+fn parse_table_element(block: &str, theme: &ThemeColors) -> Option<SlideElement> {
     if !block.contains("<a:tbl") {
         return None;
     }
     let frame = graphic_frame_bounds(block);
+    let style_spec = parse_table_style(block, theme);
     let mut col_widths = Vec::new();
     if let Some(grid_start) = find_tag(block, "<a:tblGrid") {
         let grid = &block[grid_start..];
@@ -1192,6 +1395,7 @@ fn parse_table_element(block: &str) -> Option<SlideElement> {
             .and_then(|value| value.trim().parse::<f64>().ok())
             .filter(|value| value.is_finite() && *value > 0.0)
             .map(|value| value / EMU_PER_PX);
+        let row_index = rows.len();
         let mut cells = Vec::new();
         for cell in block_ranges(row, "<a:tc", "</a:tc>") {
             let cell_open_end = cell.find('>').unwrap_or(0);
@@ -1205,11 +1409,12 @@ fn parse_table_element(block: &str) -> Option<SlideElement> {
                 .unwrap_or(1)
                 .max(1);
             let text = drawing_paragraphs(cell).join("\n");
+            let style = table_cell_style(cell, row_index, &style_spec, theme);
             cells.push(crate::types::TableCell {
                 content: text,
                 colspan: if colspan > 1 { colspan } else { 0 },
                 rowspan: if rowspan > 1 { rowspan } else { 0 },
-                style: None,
+                style,
             });
         }
         if !cells.is_empty() {
@@ -1387,6 +1592,15 @@ fn chart_title(chart_xml: &str) -> String {
         .filter(|value| !value.is_empty())
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+fn chart_auto_title_enabled(chart_xml: &str) -> bool {
+    let Some(start) = find_tag(chart_xml, "<c:autoTitleDeleted") else {
+        return true;
+    };
+    !attr_value(color_open_attr(chart_xml, start), "val")
+        .and_then(|value| ooxml_flag(&value))
+        .unwrap_or(false)
 }
 
 fn color_open_attr<'a>(xml: &'a str, start: usize) -> &'a str {
@@ -1734,7 +1948,12 @@ fn parse_chart_element(
     if labels.is_empty() {
         labels = default_chart_labels(datasets[0].data.len());
     }
-    let title = chart_title(&chart_xml);
+    let mut title = chart_title(&chart_xml);
+    if title.trim().is_empty() && chart_auto_title_enabled(&chart_xml) {
+        if let Some(dataset) = datasets.iter().find(|dataset| !dataset.label.trim().is_empty()) {
+            title = dataset.label.trim().to_string();
+        }
+    }
     Some(SlideElement {
         id: uuid::Uuid::new_v4().to_string(),
         element_type: "chart".to_string(),
@@ -1767,16 +1986,19 @@ fn parse_unsupported_graphic(block: &str) -> Option<SlideElement> {
         return None;
     }
     let frame = graphic_frame_bounds(block);
-    let label = if block.contains("<dgm:") || block.contains("diagram") {
-        "SmartArt diagram (preserved, read-only)"
+    let (label, media_type) = if block.contains("<dgm:") || block.contains("diagram") {
+        ("SmartArt diagram (preserved, read-only)", None)
     } else if block.contains("oleObj")
         || block.contains("oleObject")
         || block.contains("/ole")
         || block.contains(":ole")
     {
-        "Embedded object (preserved, read-only)"
+        (
+            "Embedded object (preserved, read-only)",
+            Some("embedded_object"),
+        )
     } else {
-        "Unsupported object (preserved, read-only)"
+        ("Unsupported object (preserved, read-only)", None)
     };
     Some(SlideElement {
         id: uuid::Uuid::new_v4().to_string(),
@@ -1788,6 +2010,7 @@ fn parse_unsupported_graphic(block: &str) -> Option<SlideElement> {
         rotation: frame.rotation,
         content: ElementContent {
             text: Some(label.to_string()),
+            shape_type: media_type.map(str::to_string),
             ..Default::default()
         },
         style: ElementStyle {
@@ -2235,6 +2458,173 @@ fn picture_crop(pic_xml: &str) -> Option<crate::types::ImageCrop> {
     (crop.is_visible() && !crop.is_identity()).then_some(crop)
 }
 
+fn read_part_bytes(archive: &mut ZipArchive<Cursor<&[u8]>>, path: &str) -> Option<Vec<u8>> {
+    let mut file = archive.by_name(path).ok()?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes).ok()?;
+    Some(bytes)
+}
+
+fn open_tag_at<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
+    let start = find_tag(xml, tag)?;
+    let rest = &xml[start..];
+    let end = rest.find('>')?;
+    Some(&rest[..=end])
+}
+
+fn attr_from_any(tag: &str, names: &[&str]) -> Option<String> {
+    names.iter().find_map(|name| attr_value(tag, name))
+}
+
+/// The image relationship of a picture (`a:blipFill/a:blip`), never a
+/// `p14:media` or video/audio link that precedes it in the same `p:pic`.
+fn picture_blip_embed(pic_xml: &str) -> Option<String> {
+    let blip = open_tag_at(pic_xml, "<a:blip")?;
+    attr_from_any(blip, &["r:embed", "embed"])
+}
+
+/// The video/audio relationship of a media picture (#4186).
+fn picture_media_reference(pic_xml: &str) -> Option<(String, Option<&'static str>)> {
+    for (tag, hint) in [
+        ("<a:videoFile", Some("video")),
+        ("<a:audioFile", Some("audio")),
+        ("<a:wavAudioFile", Some("audio")),
+        ("<p14:media", None),
+    ] {
+        let Some(open) = open_tag_at(pic_xml, tag) else {
+            continue;
+        };
+        let Some(id) = attr_from_any(open, &["r:link", "r:embed", "link", "embed"]) else {
+            continue;
+        };
+        if !id.trim().is_empty() {
+            return Some((id, hint));
+        }
+    }
+    None
+}
+
+/// Video/audio signature in the bytes themselves, independent of extension.
+fn media_kind_from_bytes(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.len() >= 12 && &bytes[4..8] == b"ftyp" {
+        return Some("video");
+    }
+    if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"AVI " {
+        return Some("video");
+    }
+    if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WAVE" {
+        return Some("audio");
+    }
+    if bytes.len() >= 4 && (&bytes[0..4] == b"OggS" || bytes.starts_with(b"fLaC")) {
+        return Some("audio");
+    }
+    if bytes.len() >= 3 && bytes.starts_with(b"ID3") {
+        return Some("audio");
+    }
+    None
+}
+
+fn media_kind_for(path: &str, bytes: &[u8]) -> Option<&'static str> {
+    let ext = path
+        .rsplit('.')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let from_ext = match ext.as_str() {
+        "mp4" | "m4v" | "mov" | "webm" | "avi" | "mkv" | "wmv" | "mpg" | "mpeg" | "3gp" => {
+            Some("video")
+        }
+        "mp3" | "wav" | "m4a" | "aac" | "ogg" | "flac" | "wma" => Some("audio"),
+        _ => None,
+    };
+    from_ext.or_else(|| media_kind_from_bytes(bytes))
+}
+
+fn image_mime_for(path: &str, bytes: &[u8]) -> Option<&'static str> {
+    // An mp4/audio payload is never a picture, even if the part extension
+    // claims `.png`; keep it out of data:image data URIs (#4186).
+    if media_kind_from_bytes(bytes).is_some() {
+        return None;
+    }
+    let ext = path
+        .rsplit('.')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let from_ext = match ext.as_str() {
+        "png" => Some("image/png"),
+        "jpg" | "jpeg" => Some("image/jpeg"),
+        "gif" => Some("image/gif"),
+        "svg" => Some("image/svg+xml"),
+        "webp" => Some("image/webp"),
+        _ => None,
+    };
+    if from_ext.is_some() {
+        return from_ext;
+    }
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if bytes.len() >= 3 && bytes[0] == 0xff && bytes[1] == 0xd8 && bytes[2] == 0xff {
+        Some("image/jpeg")
+    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        Some("image/gif")
+    } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else if bytes.starts_with(b"<svg") || bytes.starts_with(b"<?xml") {
+        Some("image/svg+xml")
+    } else {
+        None
+    }
+}
+
+fn media_placeholder_label(kind: &str) -> &'static str {
+    match kind {
+        "video" => "Video (preserved, read-only)",
+        "audio" => "Audio (preserved, read-only)",
+        _ => "Unsupported media (preserved, read-only)",
+    }
+}
+
+fn media_placeholder(
+    id: String,
+    frame: Frame,
+    alt: Option<String>,
+    name: Option<String>,
+    kind: &str,
+    media_name: Option<String>,
+    poster: Option<String>,
+) -> SlideElement {
+    SlideElement {
+        id,
+        element_type: "media".to_string(),
+        x: frame.x,
+        y: frame.y,
+        width: frame.width,
+        height: frame.height,
+        rotation: frame.rotation,
+        content: ElementContent {
+            text: Some(media_placeholder_label(kind).to_string()),
+            // #4186 — `shape_type` carries the media kind (`video`/`audio`/
+            // `media`/`embedded_object`), `alt` the source media name and
+            // `src` only a validated poster image (never raw media bytes).
+            alt: media_name.or(alt).or(name),
+            src: poster,
+            shape_type: Some(kind.to_string()),
+            ..Default::default()
+        },
+        style: ElementStyle {
+            fill: Some("#f1f5f9".to_string()),
+            color: Some("#475569".to_string()),
+            font_size: Some(14.0),
+            text_align: Some("center".to_string()),
+            ..Default::default()
+        },
+        animations: Vec::new(),
+        z_index: 0,
+        locked: true,
+    }
+}
+
 fn parse_pic_element(
     pic_xml: &str,
     rels: &HashMap<String, String>,
@@ -2245,8 +2635,11 @@ fn parse_pic_element(
     let properties = document.elements.iter().find(|element| {
         crate::ooxml::xml::element_matches(element, "cNvPr", crate::ooxml::xml::PRESENTATION_NS)
     });
-    let name = properties.and_then(|element| crate::ooxml::xml::attr_unprefixed(element, "name"));
+    let name = properties
+        .and_then(|element| crate::ooxml::xml::attr_unprefixed(element, "name"))
+        .map(str::to_string);
     let id = name
+        .as_deref()
         .and_then(|name| name.strip_prefix("gb-picture:"))
         .filter(|id| !id.is_empty() && id.len() <= 256)
         .map(str::to_string)
@@ -2261,26 +2654,85 @@ fn parse_pic_element(
         .and_then(|element| crate::ooxml::xml::attr_unprefixed(element, "descr"))
         .map(str::to_string);
 
-    // r:embed="rId1" → the relationship id carrying the media part.
-    let r_id = attr_value(pic_xml, "r:embed").or_else(|| attr_value(pic_xml, "embed"))?;
-    let media_path = rels.get(&r_id)?;
-    let mut file = archive.by_name(media_path).ok()?;
-    let mut bytes = Vec::new();
-    file.read_to_end(&mut bytes).ok()?;
+    let blip_path = picture_blip_embed(pic_xml)
+        .and_then(|id| rels.get(&id).cloned());
+    // A video/audio picture keeps its media part untouched and only carries the
+    // real poster image, when one exists (#4186).
+    if let Some((media_id, hint)) = picture_media_reference(pic_xml) {
+        let resolved = rels.get(&media_id).cloned();
+        let bytes = resolved
+            .as_deref()
+            .and_then(|path| read_part_bytes(archive, path))
+            .unwrap_or_default();
+        let kind = hint
+            .or_else(|| resolved.as_deref().and_then(|path| media_kind_for(path, &bytes)))
+            .unwrap_or("media");
+        let mut poster = None;
+        if let Some(path) = blip_path.as_deref() {
+            if resolved.as_deref() != Some(path) {
+                if let Some(image_bytes) = read_part_bytes(archive, path) {
+                    if let Some(mime) = image_mime_for(path, &image_bytes) {
+                        poster = Some(format!(
+                            "data:{mime};base64,{}",
+                            base64::engine::general_purpose::STANDARD.encode(&image_bytes)
+                        ));
+                    }
+                }
+            }
+        }
+        let media_name = resolved
+            .as_deref()
+            .and_then(|path| path.rsplit('/').next())
+            .filter(|value| !value.trim().is_empty())
+            .map(str::to_string)
+            .or_else(|| name.clone())
+            .unwrap_or_else(|| "media".to_string());
+        return Some(media_placeholder(
+            id,
+            frame,
+            alt,
+            name,
+            kind,
+            Some(media_name),
+            poster,
+        ));
+    }
 
-    let mime = match media_path
-        .rsplit('.')
-        .next()
-        .unwrap_or("")
-        .to_ascii_lowercase()
-        .as_str()
-    {
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "svg" => "image/svg+xml",
-        "webp" => "image/webp",
-        _ => "image/png",
+    let media_path = blip_path?;
+    let bytes = read_part_bytes(archive, &media_path)?;
+    if let Some(kind) = media_kind_for(&media_path, &bytes) {
+        let media_name = media_path
+            .rsplit('/')
+            .next()
+            .filter(|value| !value.trim().is_empty())
+            .map(str::to_string)
+            .or_else(|| name.clone());
+        return Some(media_placeholder(
+            id,
+            frame,
+            alt,
+            name,
+            kind,
+            media_name,
+            None,
+        ));
+    }
+    let Some(mime) = image_mime_for(&media_path, &bytes) else {
+        let media_name = media_path
+            .rsplit('/')
+            .next()
+            .filter(|value| !value.trim().is_empty())
+            .map(str::to_string)
+            .or_else(|| name.clone());
+        return Some(media_placeholder(
+            id,
+            frame,
+            alt,
+            name,
+            "media",
+            media_name,
+            None,
+        ));
     };
     let src = format!(
         "data:{mime};base64,{}",

@@ -51,10 +51,13 @@
     var source = replyTarget(view);
     var senderEl = source ? source.querySelector(".thread-from") : null;
     var sender = senderEl ? senderEl.textContent.replace(/[<>]/g, "").trim() : "";
+    var messageId = source && source.getAttribute
+      ? (source.getAttribute("data-id") || source.getAttribute("data-message-id") || "") : "";
     return {
       id: view.getAttribute("data-thread-id") || "",
       subject: subject,
       sender: sender,
+      messageId: messageId,
       count: messages.length,
     };
   }
@@ -322,6 +325,16 @@
               var current = activeView();
               return !!current && current.getAttribute("data-thread-id") === ref.id;
             },
+            source: {
+              kind: "mail",
+              id: ref.id,
+              label: ref.subject || t("work-item-source-mail", "Mail"),
+              selection: {
+                folder: currentFolder(),
+                threadId: ref.id,
+                messageId: ref.messageId || ""
+              }
+            }
           });
         } catch (error) {
           result = null;

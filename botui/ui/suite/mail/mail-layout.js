@@ -70,6 +70,7 @@
     '      <button class="nav-item" type="button" onclick="openRules()"><span data-i18n="mail-dialog-rules-title">Email Rules</span></button>',
     '      <button class="nav-item" type="button" onclick="openAutoResponder()"><span data-i18n="mail-dialog-automatic-replies-title">Automatic Replies</span></button>',
     '    </div>',
+    '    <div id="mail-rail-resizer" class="mail-rail-resizer" role="separator" aria-orientation="vertical" aria-controls="mail-sidebar" aria-valuemin="180" aria-valuemax="420" aria-valuenow="224" tabindex="0" data-i18n-aria-label="mail-rail-resize-label" data-i18n-title="mail-rail-resize-hint" title="Drag or use arrow keys to resize the mailbox rail" aria-label="Resize mailbox rail"></div>',
     '  </aside>',
     /* #3814 — at phone widths the <aside> is translated off-canvas, so the
      * mailbox toggle lives in the visible toolbar instead of inside it. */

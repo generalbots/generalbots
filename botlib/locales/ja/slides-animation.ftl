@@ -97,3 +97,15 @@ slides-export-asset-slide = スライド { $slide }、画像 { $index }
 slides-export-retry-print = 印刷を再試行
 slides-anim-status-invalid-duration = 再生時間は 0 より大きい必要があります
 slides-anim-status-invalid-delay = 遅延は負の値にできません
+
+slides-transition-duration = 時間（ms）
+slides-transition-dir-in = 内側
+slides-transition-dir-out = 外側
+slides-transition-apply = 画面切り替えを適用
+slides-animation-duration = 時間（秒）
+slides-animation-delay = 遅延（秒）
+slides-animation-trigger = トリガー
+slides-animation-trigger-on-load = 表示時
+slides-animation-apply = アニメーションを適用
+slides-transition-title = 画面切り替え: { $type }
+slides-animation-title = アニメーション: { $type }

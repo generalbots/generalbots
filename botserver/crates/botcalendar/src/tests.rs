@@ -64,6 +64,8 @@ mod calendar_scope_tests {
             metadata: serde_json::json!({}),
             created_at: now,
             updated_at: now,
+            timezone: None,
+            recurrence_original_start: None,
         }
     }
 

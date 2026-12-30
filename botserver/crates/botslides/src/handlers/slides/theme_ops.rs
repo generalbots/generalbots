@@ -1,5 +1,6 @@
 //! Theme, master and transition operations.
 
+use super::guard_source_version;
 use crate::auth::SlidesUser;
 use crate::storage::DriveOps;
 use crate::types::{
@@ -20,6 +21,7 @@ pub async fn handle_apply_theme<D: DriveOps>(
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
+    guard_source_version(&state, &user_id, &presentation).await?;
 
     // The master picker posts to the same route; it changes each slide's
     // layout and must leave the current theme untouched.
@@ -62,6 +64,7 @@ pub async fn handle_set_transition<D: DriveOps>(
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
+    guard_source_version(&state, &user_id, &presentation).await?;
 
     if req.slide_index >= presentation.slides.len() {
         return Err((
@@ -97,6 +100,7 @@ pub async fn handle_apply_transition_to_all<D: DriveOps>(
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
+    guard_source_version(&state, &user_id, &presentation).await?;
 
     for slide in presentation.slides.iter_mut() {
         slide.transition_config = Some(req.transition.clone());
@@ -118,6 +122,7 @@ pub async fn handle_remove_transition<D: DriveOps>(
 ) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = write_scope!(&state, &req.presentation_id, &user);
     let mut presentation = load_pres!(state, &user_id, &req.presentation_id);
+    guard_source_version(&state, &user_id, &presentation).await?;
 
     if req.slide_index >= presentation.slides.len() {
         return Err((

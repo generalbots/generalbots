@@ -71,3 +71,8 @@ docs-layout-invalid-size = Выберите бумагу A4 или Письмо.
 docs-layout-invalid-orientation = Выберите книжную или альбомную ориентацию.
 docs-layout-invalid-margin = Поля должны быть целым числом пикселей от 0 до 500.
 docs-layout-margin-too-wide = Поля должны оставлять место для текста: не более { $max } px на этой странице.
+
+docs-print-preview-title = Предпросмотр печати документа
+docs-print-a4-note = PDF создаётся в формате A4 с полями 2 см.
+docs-print-output-format = Формат вывода
+docs-export-format-text = Текст

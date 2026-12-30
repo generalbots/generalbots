@@ -12,8 +12,8 @@ use std::time::Instant;
 pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
     let open_started = Instant::now();
     let opened = convert_docx_to_html(input.as_slice());
-    let (html, open_latency_ms) = match opened {
-        Ok(html) => (html, elapsed_ms(open_started)),
+    let (html, open_latency_ms, fallback_used) = match opened {
+        Ok(html) => (html, elapsed_ms(open_started), false),
         Err(open_error) => {
             let fallback_html = synthetic_html(input.len());
             let fallback_docx = convert_html_to_docx("q04 synthetic", &fallback_html)
@@ -22,7 +22,7 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
             let html = convert_docx_to_html(&fallback_docx).map_err(|error| {
                 format!("docs open failed: {open_error}; fallback open failed: {error}")
             })?;
-            (html, elapsed_ms(fallback_started))
+            (html, elapsed_ms(fallback_started), true)
         }
     };
     let decoded_bytes = html.len() as u64;
@@ -102,6 +102,7 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
         save_latency_ms,
         cancellation_time_ms,
         bytes_rewritten,
+        fallback_used,
     })
 }
 

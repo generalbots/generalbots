@@ -36,7 +36,7 @@ pub(super) fn owns_sheet_generation(
 /// any presence, typing, selection or edit state is touched.
 pub(super) async fn handle_message(
     state: &Arc<SheetState>,
-    collab_msg: CollabMessage,
+    mut collab_msg: CollabMessage,
     broadcast_tx: &broadcast::Sender<CollabMessage>,
     owners: &HashMap<String, HashMap<String, u64>>,
     generation: u64,
@@ -66,9 +66,19 @@ pub(super) async fn handle_message(
                     if let (Some(row), Some(col)) = (collab_msg.row, collab_msg.col) {
                         user.current_cell = cell_to_a1(row, col);
                     }
-                    user.current_worksheet = collab_msg.worksheet_index;
+                    if let Some(worksheet_index) = collab_msg.worksheet_index {
+                        user.current_worksheet = Some(worksheet_index);
+                    }
+                    if collab_msg.worksheet_index.is_none() {
+                        collab_msg.worksheet_index = user.current_worksheet;
+                    }
                     user.last_active = Utc::now();
                 }
+            }
+            // Always carry the worksheet the cursor belongs to so peers can
+            // gate off-tab cursors and follow onto the right tab.
+            if collab_msg.worksheet_index.is_none() {
+                collab_msg.worksheet_index = Some(0);
             }
             if !audience.cursor {
                 return None;

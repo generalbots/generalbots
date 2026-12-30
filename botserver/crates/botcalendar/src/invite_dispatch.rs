@@ -178,6 +178,8 @@ mod invite_dispatch_tests {
             metadata: serde_json::json!({}),
             created_at: Utc::now(),
             updated_at: Utc::now(),
+            timezone: None,
+            recurrence_original_start: None,
         }
     }
 
@@ -202,6 +204,9 @@ mod invite_dispatch_tests {
             all_day: false,
             notify: None,
             resource_id: None,
+            recurrence_scope: None,
+            recurrence_original_start: None,
+            timezone: None,
         }
     }
 

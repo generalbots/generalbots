@@ -46,3 +46,13 @@ entity-chat-goals-initiatives = Crie iniciativas para esta meta
 entity-chat-goals-assign = Distribua o trabalho desta meta
 entity-chat-goals-objective = Crie um objetivo simples
 entity-chat-goals-revenue = Quanto faturamos?
+
+# #3680 work item / narrow / review strings
+work-item-source-chip-label = Origem do item de trabalho
+work-item-source-mail = E-mail
+work-item-source-calendar = Calendário
+work-item-return = Voltar à origem
+work-item-remove = Remover origem
+work-item-removed = Origem removida. Seu rascunho não mudou.
+work-item-returned = Retornou à origem.
+work-item-return-unavailable = A origem não está mais disponível.

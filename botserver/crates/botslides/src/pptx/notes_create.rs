@@ -9,8 +9,10 @@
 //! override. Every other part keeps its bytes.
 //!
 //! PowerPoint only accepts a notes page in a deck that ships a notes master, so
-//! [`notes_master`] answers whether the package has one; a package without it
-//! stays a typed refusal rather than a deck that opens with repair prompts.
+//! a package without one gets a minimal master synthesized on first notes
+//! creation (#4186). A package whose referenced notes master is missing or
+//! malformed stays a typed refusal rather than a deck that opens with repair
+//! prompts.
 
 use std::collections::HashSet;
 
@@ -24,6 +26,9 @@ use crate::ooxml::xml::Document;
 use super::notes_creation_guard::{
     complete_master_link, ensure_master_content_type, referenced_notes_parts,
     validate_created_notes, validate_created_notes_rels,
+};
+use super::notes_master_synthesis::{
+    synthesize_notes_master, NOTES_MASTER_CONTENT_TYPE, THEME_CONTENT_TYPE, THEME_REL,
 };
 use super::surgery_parts::{add_content_type, next_relationship_id};
 
@@ -81,6 +86,16 @@ pub fn notes_master(original: &[u8]) -> Result<Option<String>, String> {
     Ok(None)
 }
 
+/// True when the package has a notes master it cannot use: one is referenced or
+/// present but missing/malformed, so synthesis must not overwrite the intent.
+pub(super) fn notes_master_unsupported(original: &[u8]) -> Result<bool, String> {
+    if notes_master(original)?.is_some() {
+        return Ok(false);
+    }
+    let names: HashSet<String> = part_names(original)?.into_iter().collect();
+    super::notes_master_synthesis::package_claims_notes_master(original, &names)
+}
+
 fn is_notes_master_part(original: &[u8], name: &str) -> Result<bool, String> {
     let Some(xml) = read_part_text(original, name)? else {
         return Ok(false);
@@ -101,20 +116,47 @@ pub fn apply_notes_creations(
     if creations.is_empty() {
         return Ok(original.to_vec());
     }
-    let Some(master) = notes_master(original)? else {
-        return Err("the package has no valid notes master".to_string());
-    };
     let Some(content_types) = read_part_text(original, CONTENT_TYPES)? else {
         return Err("the package has no [Content_Types].xml".to_string());
     };
     let existing: HashSet<String> = part_names(original)?.into_iter().collect();
     let referenced = referenced_notes_parts(original, &existing)?;
-    let mut types = ensure_master_content_type(content_types, &master);
+    let mut types = content_types;
     let mut edits = PackageEdits::new();
-    if let Some((presentation, rels)) = complete_master_link(original, &master)? {
+    let master = if let Some(master) = notes_master(original)? {
+        types = ensure_master_content_type(types, &master);
+        if let Some((presentation, rels)) = complete_master_link(original, &master)? {
+            edits.put(PRESENTATION, presentation.into_bytes());
+            edits.put(PRESENTATION_RELS, rels.into_bytes());
+        }
+        master
+    } else {
+        if super::notes_master_synthesis::package_claims_notes_master(original, &existing)? {
+            return Err("the package has no valid notes master".to_string());
+        }
+        let plan = synthesize_notes_master(original, &existing)?;
+        let theme_marker = format!("PartName=\"/{}\"", plan.theme_part);
+        if plan.new_theme_xml.is_some() || !types.contains(&theme_marker) {
+            types = add_content_type(&types, &plan.theme_part, THEME_CONTENT_TYPE);
+        }
+        if let Some(xml) = plan.new_theme_xml {
+            edits.add(&plan.theme_part, xml.into_bytes());
+        }
+        types = add_content_type(&types, &plan.master_part, NOTES_MASTER_CONTENT_TYPE);
+        edits.add(&plan.master_part, plan.master_xml.into_bytes());
+        edits.add(&plan.master_rels_part, plan.master_rels_xml.into_bytes());
+        let Some((presentation, mut rels)) =
+            complete_master_link(original, &plan.master_part)?
+        else {
+            return Err("the package already links a notes master".to_string());
+        };
+        if let Some(target) = &plan.presentation_theme_target {
+            rels = add_relationship(&rels, THEME_REL, target);
+        }
         edits.put(PRESENTATION, presentation.into_bytes());
         edits.put(PRESENTATION_RELS, rels.into_bytes());
-    }
+        plan.master_part
+    };
     let mut number = existing
         .iter()
         .filter_map(|name| {

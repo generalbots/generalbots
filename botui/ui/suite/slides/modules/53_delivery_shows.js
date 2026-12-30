@@ -149,6 +149,26 @@
     }).catch(function () { done(false); }).then(function () { delete preloads[url]; });
     return true;
   };
+  function hostContentSize(host) {
+    var box = host && typeof host.getBoundingClientRect === "function"
+      ? host.getBoundingClientRect() : null;
+    var bw = (box && box.width) || (host && host.clientWidth) || 0;
+    var bh = (box && box.height) || (host && host.clientHeight) || 0;
+    var style = null;
+    try {
+      if (typeof window.getComputedStyle === "function") style = window.getComputedStyle(host);
+    } catch (error) { style = null; }
+    if (style) {
+      var pl = parseFloat(style.paddingLeft) || 0;
+      var pr = parseFloat(style.paddingRight) || 0;
+      var pt = parseFloat(style.paddingTop) || 0;
+      var pb = parseFloat(style.paddingBottom) || 0;
+      bw = Math.max(0, bw - pl - pr);
+      bh = Math.max(0, bh - pt - pb);
+    }
+    return { width: bw, height: bh };
+  }
+
   D.renderScene = function (host, target, options) {
     if (!host) return false;
     options = options || {};
@@ -168,8 +188,8 @@
     viewport.setAttribute("data-page-width", String(pageW));
     viewport.setAttribute("data-page-height", String(pageH));
     viewport.style.position = "relative";
-    viewport.style.width = "100%";
-    viewport.style.height = "100%";
+    viewport.style.maxWidth = "100%";
+    viewport.style.maxHeight = "100%";
     viewport.style.aspectRatio = pageW + " / " + pageH;
     viewport.style.overflow = "hidden";
     viewport.style.pointerEvents = "none";
@@ -183,11 +203,13 @@
     stage.style.height = pageH + "px";
     stage.style.transformOrigin = "top left";
     stage.style.pointerEvents = "none";
-    var box = host.getBoundingClientRect ? host.getBoundingClientRect() : null;
-    var bw = (box && box.width) || host.clientWidth || 0;
-    var bh = (box && box.height) || host.clientHeight || 0;
+    var hostBox = hostContentSize(host);
+    var bw = hostBox.width;
+    var bh = hostBox.height;
     var scale = bw > 0 && bh > 0 ? Math.min(bw / pageW, bh / pageH) : 1;
     if (!isFinite(scale) || scale <= 0) scale = 1;
+    viewport.style.width = (pageW * scale) + "px";
+    viewport.style.height = (pageH * scale) + "px";
     stage.style.transform = "scale(" + scale + ")";
     cleaned.className = "sl-scene sd-shared-scene";
     cleaned.setAttribute("aria-hidden", "true");

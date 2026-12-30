@@ -61,9 +61,10 @@ fn edge_3862_slides_ai_fixture_dom_and_keyboard_scope() {
         r#"id="ai-modal"[^>]*role="dialog""#,
         r#"id="ai-modal"[^>]*aria-modal="true""#,
         r#"data-slides-ai-close"#,
-        r#"aria-label="Fechar assistente""#,
-        r#"Criar com IA"#,
-        r#"Carregando formulário…"#,
+        r#"aria-label="Close assistant""#,
+        r#"data-i18n-aria-label="slides-ai-close-assistant""#,
+        r#"data-i18n="slides-ai-modal-title">Create with AI<"#,
+        r#"data-i18n="slides-ai-loading-form""#,
         r#"id="ai-modal-body"[^>]*data-ai-form-url="#,
     ] {
         require_match(&modals, pattern, "AI modal fragment markup");

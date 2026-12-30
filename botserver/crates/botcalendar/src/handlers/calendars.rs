@@ -50,14 +50,15 @@ pub async fn create_calendar(
 pub async fn list_calendars_db(
     State(state): State<Arc<DbPool>>,
     headers: axum::http::HeaderMap,
-) -> Result<Json<Vec<CalendarRecord>>, StatusCode> {
+) -> Result<Json<Vec<serde_json::Value>>, StatusCode> {
     let pool = state.clone();
     let scope = write_scope_from_headers(&state, &headers);
     let (org_id, bot_id, branch_id) = (scope.org_id, scope.bot_id, scope.branch_id);
+    let permission_headers = headers.clone();
 
-    let result = tokio::task::spawn_blocking(move || -> Result<Vec<CalendarRecord>, StatusCode> {
+    let result = tokio::task::spawn_blocking(move || -> Result<Vec<serde_json::Value>, StatusCode> {
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        let calendars = calendars::table
+        let mut calendars = calendars::table
             .filter(calendars::org_id.eq(org_id))
             .filter(calendars::bot_id.eq(bot_id))
             .order(calendars::created_at.desc())
@@ -93,9 +94,30 @@ pub async fn list_calendars_db(
             {
                 log::warn!("Failed to auto-provision default calendar (likely a benign concurrent insert): {e}");
             }
-            return Ok(vec![default_calendar]);
+            calendars = vec![default_calendar];
         }
-        Ok(calendars)
+        Ok(calendars
+            .into_iter()
+            .map(|calendar| {
+                let permission = crate::sharing::effective_permission_for_caller(
+                    &mut conn,
+                    calendar.id,
+                    &permission_headers,
+                )
+                .unwrap_or("read");
+                let mut value = serde_json::to_value(&calendar)
+                    .unwrap_or_else(|_| serde_json::json!({}));
+                if let Some(object) = value.as_object_mut() {
+                    object.insert("permission".to_string(), serde_json::json!(permission));
+                    object.insert(
+                        "read_only".to_string(),
+                        serde_json::json!(permission == "read"),
+                    );
+                    object.insert("shared".to_string(), serde_json::json!(calendar.is_shared));
+                }
+                value
+            })
+            .collect())
     })
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;

@@ -72,7 +72,7 @@ async fn upcoming(headers: HeaderMap) -> Result<Html<String>, (StatusCode, Strin
                 Ok(Html(format!(
                     r##"<div class="min-upcoming" data-count="{count}" hx-get="/suite/minutes/fragments/upcoming" hx-trigger="every 60s" hx-swap="outerHTML">
   <header class="gb-toolbar">
-<button class="gb-btn gb-btn-primary" hx-get="/suite/minutes/forms/meeting-modal" hx-target="#min-meeting-modal" hx-swap="innerHTML">+ Agendar reunião</button>
+<button class="gb-btn gb-btn-primary" hx-get="/suite/minutes/forms/meeting-modal" hx-target="#min-meeting-modal" hx-swap="innerHTML">+ <span data-i18n="minutes-action-schedule">Schedule meeting</span></button>
   </header>
   <div class="min-meeting-grid">{cards}</div>
 </div>"##,
@@ -90,8 +90,8 @@ async fn upcoming(headers: HeaderMap) -> Result<Html<String>, (StatusCode, Strin
 fn render_meetings_empty() -> String {
     r##"<div class="gb-empty">
   <div class="gb-empty-icon">📅</div>
-  <h3>Nenhuma reunião agendada</h3>
-  <p>Use o botão acima para criar uma.</p>
+  <h3 data-i18n="minutes-state-empty-title">No meetings scheduled</h3>
+  <p data-i18n="minutes-upcoming-empty-desc">Use the button above to create one.</p>
 </div>"##.to_string()
 }
 
@@ -132,14 +132,14 @@ fn render_meeting_card(card: &MeetingCard<'_>) -> String {
         r##"<article class="min-card" data-id="{id}">
   <header><h4>{title}</h4><span class="min-badge {cls}">{status}</span></header>
   <dl>
-<dt>Data</dt><dd>{date}</dd>
-<dt>Hora</dt><dd>{time} ({dur} min)</dd>
-<dt>Local</dt><dd>{loc}</dd>
+<dt data-i18n="minutes-label-date">Date</dt><dd>{date}</dd>
+<dt data-i18n="minutes-label-time">Time</dt><dd>{time} ({dur} min)</dd>
+<dt data-i18n="minutes-label-location">Location</dt><dd>{loc}</dd>
   </dl>
   {participants}
   <footer class="min-card-actions">
-<button class="gb-btn gb-btn-primary" hx-post="/api/minutes/forms/meeting/start/{id}" hx-swap="none">Iniciar</button>
-<button class="gb-btn" hx-get="/suite/minutes/fragments/attendance/{id}" hx-target="#min-attendance-modal" hx-swap="innerHTML">Presença</button>
+<button class="gb-btn gb-btn-primary" hx-post="/api/minutes/forms/meeting/start/{id}" hx-swap="none"><span data-i18n="minutes-action-start">Start</span></button>
+<button class="gb-btn" hx-get="/suite/minutes/fragments/attendance/{id}" hx-target="#min-attendance-modal" hx-swap="innerHTML"><span data-i18n="minutes-attendance-button">Attendance</span></button>
 <button class="gb-btn" type="button" data-i18n="minutes-meeting-open"
   onclick="if(window.minutesOpenMeeting){{window.minutesOpenMeeting('{id}')}}else if(window.openDeepLink){{window.openDeepLink('minutes',{{meeting_id:'{id}'}})}}else{{location.href='/suite/minutes/minutes.html?meeting_id={id}'}}">Open Minutes</button>
   </footer>
@@ -165,7 +165,7 @@ fn render_meeting_card(card: &MeetingCard<'_>) -> String {
 async fn live(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
     let empty = Html(
         r##"<section class="min-live" hx-get="/suite/minutes/fragments/live" hx-trigger="every 30s" hx-swap="outerHTML">
-  <div class="gb-empty">Nenhuma reunião em andamento.</div>
+  <div class="gb-empty" data-i18n="minutes-live-empty">No meeting in progress.</div>
 </section>"##
             .to_string(),
     );
@@ -185,12 +185,15 @@ async fn live(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> 
     }) else {
         return Ok(empty);
     };
-    let title = htmx_escape(
-        meeting
-            .get("title")
-            .and_then(|v| v.as_str())
-            .unwrap_or("Reunião em andamento"),
-    );
+    let title = match meeting
+        .get("title")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        Some(value) => htmx_escape(value),
+        None => i18n_span("minutes-live-default-title", "Meeting in progress"),
+    };
     let started = meeting
         .get("date")
         .and_then(|v| v.as_str())
@@ -216,10 +219,10 @@ async fn live(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> 
   </header>
   <div class="min-live-grid">
 <article class="min-live-transcript">
-  <p class="min-live-placeholder">A transcrição aparece na aba Transcrições quando a reunião terminar.</p>
+  <p class="min-live-placeholder" data-i18n="minutes-live-transcript-placeholder">The transcript appears on the Transcripts tab when the meeting ends.</p>
 </article>
 <aside class="min-live-side">
-  <h4>Participantes</h4>
+  <h4 data-i18n="minutes-live-participants">Participants</h4>
   <ul class="min-participants-list">{participants}</ul>
 </aside>
   </div>
@@ -236,16 +239,18 @@ async fn transcripts(headers: HeaderMap) -> Result<Html<String>, (StatusCode, St
             let items = value.get("items").cloned().unwrap_or(serde_json::Value::Array(vec![]));
             let arr = items.as_array().cloned().unwrap_or_else(Vec::new);
             if arr.is_empty() {
-                return Ok(Html(r#"<div class="gb-empty">Nenhuma transcrição disponível.</div>"#.to_string()));
+                return Ok(Html(r#"<div class="gb-empty" data-i18n="minutes-transcripts-empty">No transcripts available.</div>"#.to_string()));
             }
             let cards = arr.iter().filter_map(|t| {
                 let meeting = t.get("title").and_then(|v| v.as_str()).filter(|v| !v.trim().is_empty()).or_else(|| t.get("meeting_id").and_then(|v| v.as_str()))?;
                 let content = t.get("content").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 let created = t.get("created_at").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 let wc = t.get("word_count").and_then(|v| v.as_u64()).unwrap_or(0);
+                let meeting_params = htmx_escape(&serde_json::json!({ "meeting": meeting }).to_string());
+                let word_params = htmx_escape(&serde_json::json!({ "count": wc }).to_string());
                 Some(format!(
                     r##"<article class="min-card">
-  <header><h4>Reunião {meeting}</h4><span class="min-badge active">{wc} palavras</span></header>
+  <header><h4 data-i18n="minutes-transcript-meeting" data-i18n-params='{meeting_params}'>Meeting {meeting}</h4><span class="min-badge active" data-i18n="minutes-transcript-word-count" data-i18n-params='{word_params}'>{wc} words</span></header>
   <p class="min-muted">{created}</p>
   <pre class="min-transcript">{content}</pre>
 </article>"##,
@@ -253,13 +258,15 @@ async fn transcripts(headers: HeaderMap) -> Result<Html<String>, (StatusCode, St
                     wc = wc,
                     created = htmx_escape(&created),
                     content = htmx_escape(&content),
+                    meeting_params = meeting_params,
+                    word_params = word_params,
                 ))
             }).collect::<String>();
             Ok(Html(format!(
                 r##"<div class="min-transcripts" hx-get="/suite/minutes/fragments/transcripts" hx-trigger="every 60s" hx-swap="outerHTML">
   <header class="gb-toolbar">
-<input type="search" name="q" placeholder="Buscar nas transcrições…" hx-get="/suite/minutes/fragments/transcripts" hx-trigger="keyup delay:300ms changed" hx-target="#min-transcripts-body" hx-swap="innerHTML" class="gb-search">
-<button class="gb-btn">Exportar CSV</button>
+<input type="search" name="q" data-i18n-placeholder="minutes-transcripts-search-placeholder" placeholder="Search transcripts…" hx-get="/suite/minutes/fragments/transcripts" hx-trigger="keyup delay:300ms changed" hx-target="#min-transcripts-body" hx-swap="innerHTML" class="gb-search">
+<button class="gb-btn" data-i18n="minutes-export-csv">Export CSV</button>
   </header>
   <div id="min-transcripts-body" class="min-card-grid">{cards}</div>
 </div>"##,
@@ -276,7 +283,7 @@ async fn documents(headers: HeaderMap) -> Result<Html<String>, (StatusCode, Stri
             let items = value.get("items").cloned().unwrap_or(serde_json::Value::Array(vec![]));
             let arr = items.as_array().cloned().unwrap_or_else(Vec::new);
             if arr.is_empty() {
-                return Ok(Html(r#"<div class="gb-empty">Nenhuma ata gerada.</div>"#.to_string()));
+                return Ok(Html(r#"<div class="gb-empty" data-i18n="minutes-documents-empty">No minutes generated.</div>"#.to_string()));
             }
             let rows = arr.iter().filter_map(|d| {
                 let id = d.get("id")?.as_str()?.to_string();
@@ -289,8 +296,8 @@ async fn documents(headers: HeaderMap) -> Result<Html<String>, (StatusCode, Stri
                     r##"<tr>
 <td>{title}</td><td>v{v}</td><td><span class="gb-badge {cls}">{status}</span></td><td>{updated}</td>
 <td>
-  <button class="gb-btn" hx-get="/suite/minutes/forms/edit/{id}" hx-target="#min-edit-modal" hx-swap="innerHTML">Editar</button>
-  <button class="gb-btn gb-btn-success" hx-post="/api/minutes/forms/document/{id}/approve" hx-swap="none" hx-trigger="click" hx-on::after-request="htmx.ajax('GET', '/suite/minutes/fragments/documents', '#min-documents-body')">Aprovar</button>
+  <button class="gb-btn" hx-get="/suite/minutes/forms/edit/{id}" hx-target="#min-edit-modal" hx-swap="innerHTML"><span data-i18n="action-edit">Edit</span></button>
+  <button class="gb-btn gb-btn-success" hx-post="/api/minutes/forms/document/{id}/approve" hx-swap="none" hx-trigger="click" hx-on::after-request="htmx.ajax('GET', '/suite/minutes/fragments/documents', '#min-documents-body')"><span data-i18n="action-approve">Approve</span></button>
 </td>
 </tr>"##,
                     id = htmx_escape(&id),
@@ -304,10 +311,10 @@ async fn documents(headers: HeaderMap) -> Result<Html<String>, (StatusCode, Stri
             Ok(Html(format!(
                 r##"<div class="min-documents" hx-get="/suite/minutes/fragments/documents" hx-trigger="every 30s" hx-swap="outerHTML">
   <header class="gb-toolbar">
-<input type="search" name="q" placeholder="Buscar atas…" class="gb-search" hx-get="/suite/minutes/fragments/documents" hx-trigger="keyup delay:300ms changed" hx-target="#min-documents-body" hx-swap="innerHTML">
+<input type="search" name="q" data-i18n-placeholder="minutes-documents-search-placeholder" placeholder="Search minutes…" class="gb-search" hx-get="/suite/minutes/fragments/documents" hx-trigger="keyup delay:300ms changed" hx-target="#min-documents-body" hx-swap="innerHTML">
   </header>
   <div id="min-documents-body" class="gb-table-wrapper"><table class="gb-table">
-<thead><tr><th>Título</th><th>Versão</th><th>Status</th><th>Atualizada</th><th>Ações</th></tr></thead>
+<thead><tr><th data-i18n="minutes-label-title">Title</th><th data-i18n="minutes-col-version">Version</th><th data-i18n="minutes-label-status">Status</th><th data-i18n="minutes-col-updated">Updated</th><th data-i18n="minutes-col-actions">Actions</th></tr></thead>
 <tbody>{rows}</tbody>
   </table></div>
 </div>"##,
@@ -339,9 +346,9 @@ async fn actions() -> Result<Html<String>, (StatusCode, String)> {
     if rows.is_empty() {
         return Ok(Html(r##"<div class="min-actions" hx-get="/suite/minutes/fragments/actions" hx-trigger="every 30s" hx-swap="outerHTML">
   <header class="gb-toolbar">
-<button class="gb-btn gb-btn-primary" hx-get="/suite/minutes/forms/action-modal" hx-target="#min-action-modal" hx-swap="innerHTML">+ Nova ação</button>
+<button class="gb-btn gb-btn-primary" hx-get="/suite/minutes/forms/action-modal" hx-target="#min-action-modal" hx-swap="innerHTML">+ <span data-i18n="minutes-action-new">New action</span></button>
   </header>
-  <p class="gb-empty">Nenhuma ação cadastrada.</p>
+  <p class="gb-empty" data-i18n="minutes-actions-empty">No actions recorded.</p>
 </div>"##.to_string()));
     }
     let body = rows.iter().map(|r| {
@@ -349,7 +356,7 @@ async fn actions() -> Result<Html<String>, (StatusCode, String)> {
         let cls = if r.status == "done" { "ok" } else if r.priority == "critical" { "err" } else { "warn" };
         let action = if r.status != "done" {
             format!(
-                r#"<button class="gb-btn" hx-post="/api/minutes/forms/action/{id}/done" hx-swap="none" hx-trigger="click" hx-on::after-request="htmx.ajax('GET', '/suite/minutes/fragments/actions', '#min-actions-body')">Concluir</button>"#,
+                r#"<button class="gb-btn" hx-post="/api/minutes/forms/action/{id}/done" hx-swap="none" hx-trigger="click" hx-on::after-request="htmx.ajax('GET', '/suite/minutes/fragments/actions', '#min-actions-body')"><span data-i18n="minutes-action-complete">Complete</span></button>"#,
                 id = r.id,
             )
         } else { String::from("<span class=\"gb-ok\">✓</span>") };
@@ -373,11 +380,11 @@ async fn actions() -> Result<Html<String>, (StatusCode, String)> {
     Ok(Html(format!(
         r##"<div class="min-actions" hx-get="/suite/minutes/fragments/actions" hx-trigger="every 30s" hx-swap="outerHTML">
   <header class="gb-toolbar">
-<button class="gb-btn gb-btn-primary" hx-get="/suite/minutes/forms/action-modal" hx-target="#min-action-modal" hx-swap="innerHTML">+ Nova ação</button>
-<input type="search" name="q" placeholder="Filtrar…" class="gb-search" hx-get="/suite/minutes/fragments/actions" hx-trigger="keyup delay:300ms changed" hx-target="#min-actions-body" hx-swap="innerHTML">
+<button class="gb-btn gb-btn-primary" hx-get="/suite/minutes/forms/action-modal" hx-target="#min-action-modal" hx-swap="innerHTML">+ <span data-i18n="minutes-action-new">New action</span></button>
+<input type="search" name="q" data-i18n-placeholder="minutes-actions-filter-placeholder" placeholder="Filter…" class="gb-search" hx-get="/suite/minutes/fragments/actions" hx-trigger="keyup delay:300ms changed" hx-target="#min-actions-body" hx-swap="innerHTML">
   </header>
   <div id="min-actions-body" class="gb-table-wrapper"><table class="gb-table">
-<thead><tr><th>Título</th><th>Responsável</th><th>Prazo</th><th>Prioridade</th><th>Status</th><th>Ações</th></tr></thead>
+<thead><tr><th data-i18n="minutes-label-title">Title</th><th data-i18n="minutes-col-owner">Owner</th><th data-i18n="minutes-col-due">Due date</th><th data-i18n="minutes-col-priority">Priority</th><th data-i18n="minutes-label-status">Status</th><th data-i18n="minutes-col-actions">Actions</th></tr></thead>
 <tbody>{body}</tbody>
   </table></div>
 </div>"##,
@@ -389,28 +396,28 @@ async fn templates() -> Result<Html<String>, (StatusCode, String)> {
     Ok(Html(r##"<div class="min-templates" hx-get="/suite/minutes/fragments/templates" hx-trigger="every 5m" hx-swap="outerHTML">
   <div class="min-template-grid">
 <article class="min-template-card">
-  <h4>☕ Stand-up diário</h4>
-  <p class="min-muted">Duração: 15 min</p>
-  <ul><li>O que fiz ontem</li><li>O que farei hoje</li><li>Impedimentos</li></ul>
-  <button class="gb-btn gb-btn-primary" hx-post="/api/minutes/forms/template/standup" hx-swap="none">Usar template</button>
+  <h4>☕ <span data-i18n="minutes-template-standup-title">Daily stand-up</span></h4>
+  <p class="min-muted" data-i18n="minutes-template-duration" data-i18n-params='{"minutes":15}'>Duration: 15 min</p>
+  <ul><li data-i18n="minutes-template-standup-yesterday">What I did yesterday</li><li data-i18n="minutes-template-standup-today">What I will do today</li><li data-i18n="minutes-template-standup-blockers">Blockers</li></ul>
+  <button class="gb-btn gb-btn-primary" hx-post="/api/minutes/forms/template/standup" hx-swap="none" data-i18n="minutes-template-use">Use template</button>
 </article>
 <article class="min-template-card">
-  <h4>🤝 1:1 trimestral</h4>
-  <p class="min-muted">Duração: 45 min</p>
-  <ul><li>Conquistas e desafios</li><li>Metas de carreira</li><li>Feedback mútuo</li></ul>
-  <button class="gb-btn gb-btn-primary" hx-post="/api/minutes/forms/template/1on1" hx-swap="none">Usar template</button>
+  <h4>🤝 <span data-i18n="minutes-template-1on1-title">Quarterly 1:1</span></h4>
+  <p class="min-muted" data-i18n="minutes-template-duration" data-i18n-params='{"minutes":45}'>Duration: 45 min</p>
+  <ul><li data-i18n="minutes-template-1on1-wins">Wins and challenges</li><li data-i18n="minutes-template-1on1-goals">Career goals</li><li data-i18n="minutes-template-1on1-feedback">Mutual feedback</li></ul>
+  <button class="gb-btn gb-btn-primary" hx-post="/api/minutes/forms/template/1on1" hx-swap="none" data-i18n="minutes-template-use">Use template</button>
 </article>
 <article class="min-template-card">
-  <h4>🔄 Retrospectiva</h4>
-  <p class="min-muted">Duração: 60 min</p>
-  <ul><li>O que foi bem</li><li>O que melhorar</li><li>Ações</li></ul>
-  <button class="gb-btn gb-btn-primary" hx-post="/api/minutes/forms/template/retro" hx-swap="none">Usar template</button>
+  <h4>🔄 <span data-i18n="minutes-template-retro-title">Retrospective</span></h4>
+  <p class="min-muted" data-i18n="minutes-template-duration" data-i18n-params='{"minutes":60}'>Duration: 60 min</p>
+  <ul><li data-i18n="minutes-template-retro-good">What went well</li><li data-i18n="minutes-template-retro-improve">What to improve</li><li data-i18n="minutes-template-retro-actions">Actions</li></ul>
+  <button class="gb-btn gb-btn-primary" hx-post="/api/minutes/forms/template/retro" hx-swap="none" data-i18n="minutes-template-use">Use template</button>
 </article>
 <article class="min-template-card">
-  <h4>🏛️ Board meeting</h4>
-  <p class="min-muted">Duração: 90 min</p>
-  <ul><li>Update do CEO</li><li>Revisão financeira</li><li>Decisões estratégicas</li></ul>
-  <button class="gb-btn gb-btn-primary" hx-post="/api/minutes/forms/template/board" hx-swap="none">Usar template</button>
+  <h4>🏛️ <span data-i18n="minutes-template-board-title">Board meeting</span></h4>
+  <p class="min-muted" data-i18n="minutes-template-duration" data-i18n-params='{"minutes":90}'>Duration: 90 min</p>
+  <ul><li data-i18n="minutes-template-board-ceo">CEO update</li><li data-i18n="minutes-template-board-finance">Financial review</li><li data-i18n="minutes-template-board-strategy">Strategic decisions</li></ul>
+  <button class="gb-btn gb-btn-primary" hx-post="/api/minutes/forms/template/board" hx-swap="none" data-i18n="minutes-template-use">Use template</button>
 </article>
   </div>
 </div>"##.to_string()))
@@ -419,7 +426,7 @@ async fn templates() -> Result<Html<String>, (StatusCode, String)> {
 /// #3049 — the signature list comes from `minutes_signatures` for the
 /// caller's branch; the old fragment rendered two invented minutes.
 async fn signatures(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
-    let empty = Html(r#"<div class="gb-empty">Nenhuma assinatura registrada.</div>"#.to_string());
+    let empty = Html(r#"<div class="gb-empty" data-i18n="minutes-meeting-empty-signatures">No signature recorded.</div>"#.to_string());
     let Ok(Json(value)) = minutes::list_signatures(headers).await else {
         return Ok(empty);
     };
@@ -437,15 +444,16 @@ async fn signatures(headers: HeaderMap) -> Result<Html<String>, (StatusCode, Str
             let title = row
                 .get("document_title")
                 .and_then(|v| v.as_str())
-                .unwrap_or("Documento");
+                .map(htmx_escape)
+                .unwrap_or_else(|| i18n_span("minutes-col-document", "Document"));
             let signer = row.get("signer").and_then(|v| v.as_str()).unwrap_or("");
             let signed = row
                 .get("signed_at")
                 .and_then(|v| v.as_str())
                 .unwrap_or("");
             format!(
-                "<tr><td>{}</td><td>{}</td><td><span class=\"gb-badge ok\">assinado</span></td><td>{}</td></tr>",
-                htmx_escape(title),
+                "<tr><td>{}</td><td>{}</td><td><span class=\"gb-badge ok\" data-i18n=\"minutes-status-signed\">Signed</span></td><td>{}</td></tr>",
+                title,
                 htmx_escape(signer),
                 htmx_escape(signed),
             )
@@ -453,7 +461,7 @@ async fn signatures(headers: HeaderMap) -> Result<Html<String>, (StatusCode, Str
         .collect();
     Ok(Html(format!(
         "<div class=\"gb-table-wrapper\"><table class=\"gb-table\">\
-         <thead><tr><th>Documento</th><th>Signatário</th><th>Status</th><th>Assinado em</th></tr></thead>\
+         <thead><tr><th data-i18n=\"minutes-col-document\">Document</th><th data-i18n=\"minutes-col-signer\">Signer</th><th data-i18n=\"minutes-label-status\">Status</th><th data-i18n=\"minutes-col-signed-at\">Signed at</th></tr></thead>\
          <tbody>{rows}</tbody></table></div>"
     )))
 }
@@ -466,7 +474,7 @@ async fn attendance(
 ) -> Result<Html<String>, (StatusCode, String)> {
     let Ok(meeting_id) = uuid::Uuid::parse_str(&id) else {
         return Ok(Html(format!(
-            "<div class=\"gb-empty\">Reunião inválida: {}</div>",
+            "<div class=\"gb-empty\"><span data-i18n=\"minutes-meeting-invalid\">Invalid meeting:</span> {}</div>",
             htmx_escape(&id)
         )));
     };
@@ -482,10 +490,10 @@ async fn attendance(
                 let status = row.get("status").and_then(|v| v.as_str()).unwrap_or("confirmed");
                 let checked = if status == "confirmed" { " checked" } else { "" };
                 let label = match status {
-                    "confirmed" => "Confirmado",
-                    "declined" => "Recusado",
-                    "tentative" => "Talvez",
-                    other => other,
+                    "confirmed" => i18n_span("minutes-status-confirmed", "Confirmed"),
+                    "declined" => i18n_span("minutes-status-declined", "Declined"),
+                    "tentative" => i18n_span("minutes-status-tentative", "Maybe"),
+                    other => htmx_escape(other),
                 };
                 format!(
                     "<li class=\"min-att-{}\"><label><input type=\"checkbox\" name=\"{}\"{}> {} <span class=\"min-att-status\">{}</span></label></li>",
@@ -493,7 +501,7 @@ async fn attendance(
                     htmx_escape(name),
                     checked,
                     htmx_escape(name),
-                    htmx_escape(label),
+                    label,
                 )
             })
             .collect::<Vec<_>>()
@@ -501,7 +509,7 @@ async fn attendance(
         Err(_) => String::new(),
     };
     let list = if attendees.is_empty() {
-        "<li class=\"gb-empty\">Nenhum participante registrado.</li>".to_string()
+        "<li class=\"gb-empty\" data-i18n=\"minutes-meeting-empty-attendees\">No attendee recorded.</li>".to_string()
     } else {
         attendees
     };
@@ -510,20 +518,20 @@ async fn attendance(
     // button a dead end (#3042).
     Ok(Html(format!(
         r##"<div class="min-attendance">
-  <h3>Confirmação de presença</h3>
+  <h3 data-i18n="minutes-attendance-title">Attendance confirmation</h3>
   <form onsubmit="return submitMinuteFormWithId(event, 'min-att-meeting-{id}', '/api/minutes/forms/attendance/')">
     <input type="hidden" id="min-att-meeting-{id}" value="{id}">
-    <label>Participante <input type="text" name="attendee" required></label>
-    <label>Situação
+    <label><span data-i18n="minutes-label-participant">Participant</span> <input type="text" name="attendee" required></label>
+    <label><span data-i18n="minutes-label-status">Status</span>
       <select name="status">
-        <option value="confirmed">Confirmado</option>
-        <option value="declined">Recusado</option>
-        <option value="tentative">Talvez</option>
+        <option value="confirmed" data-i18n="minutes-status-confirmed">Confirmed</option>
+        <option value="declined" data-i18n="minutes-status-declined">Declined</option>
+        <option value="tentative" data-i18n="minutes-status-tentative">Maybe</option>
       </select>
     </label>
     <footer class="gb-form-actions">
-      <button type="button" class="gb-btn" onclick="document.getElementById('min-attendance-modal').hidden=true">Fechar</button>
-      <button type="submit" class="gb-btn gb-btn-primary">Registrar</button>
+      <button type="button" class="gb-btn" onclick="document.getElementById('min-attendance-modal').hidden=true" data-i18n="action-close">Close</button>
+      <button type="submit" class="gb-btn gb-btn-primary" data-i18n="minutes-action-register">Register</button>
     </footer>
   </form>
   <ul class="min-att-list">{list}</ul>

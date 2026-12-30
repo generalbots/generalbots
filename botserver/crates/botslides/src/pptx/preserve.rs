@@ -22,15 +22,16 @@
 //!   wired in (or the part, its rels, its notes page and their content-type
 //!   overrides are dropped) and every other part keeps its bytes;
 //! * speaker notes edited on a slide with no notes page → the `notesSlideN.xml`
-//!   part, its relationships and its content type are created (#3268).
+//!   part, its relationships and its content type are created (#3268), with a
+//!   minimal notes master synthesized when the deck has none (#4186).
 //!
 //! Everything else is refused with a typed [`PptxPatchWarning`]: a
 //! picture/chart/smart-art added or removed that the model cannot express, a
 //! grouped shape being moved or cloned next to, a table with merged cells, a
-//! shape or cell with no XML to write into, speaker notes for a deck that ships
-//! no notes master. A refused patch never writes a package — it reports the
-//! warning and leaves the source untouched, so the caller can never claim a
-//! lossy rebuild as a save.
+//! shape or cell with no XML to write into, speaker notes for a deck whose
+//! referenced notes master is missing or malformed. A refused patch never
+//! writes a package — it reports the warning and leaves the source untouched,
+//! so the caller can never claim a lossy rebuild as a save.
 
 use std::collections::BTreeMap;
 
@@ -40,7 +41,7 @@ use crate::types::{PptxPatchReport, PptxPatchWarning};
 use super::alignment::align_slides;
 use super::graph::GraphicGraphs;
 use super::model::ModelSlide;
-use super::notes_create::{apply_notes_creations, notes_master, NewNotes};
+use super::notes_create::{apply_notes_creations, notes_master_unsupported, NewNotes};
 use super::planning::plan_slide;
 use super::preserve_helpers::{build_changes, normalise_model, refuse_graph, refused_from};
 use super::reference_fingerprint::ReferenceFingerprints;
@@ -160,7 +161,7 @@ pub fn preserve_pptx(
         .copied()
         .filter(|index| !model[*index].notes.is_empty())
         .collect();
-    if (!notes.is_empty() || !added_notes.is_empty()) && notes_master(original)?.is_none() {
+    if (!notes.is_empty() || !added_notes.is_empty()) && notes_master_unsupported(original)? {
         let slide = notes
             .first()
             .map(|(index, _)| *index)

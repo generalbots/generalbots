@@ -173,3 +173,48 @@ if a future payload explicitly provides one.
 Browser UAT evidence for these MVP paths remains pending until the live
 environment is retested; the offline tests and the Rust fixture/order tests are
 source-checked but do not claim a browser pass.
+
+## Collaboration deployment modes
+
+The office collaboration transports in `botsheet`, `botdocs` and `botslides`
+keep presence, per-user undo and live socket broadcast state in process
+memory. The server-authoritative `/api/collab/ops` log is durable and shared
+between server processes (advisory-locked revisions, Lamport clocks,
+idempotent `client_op_id` and `/api/collab/ops/sync` replay verdicts). That
+log alone does not replicate live rooms, presence or undo stacks. A
+multi-replica deployment must therefore not claim multi-writer collaboration
+over these live transports unless all writers for a document are routed to one
+owning process (single-writer/sticky routing) or the room/presence/undo
+backend is moved to shared state. In the default single-process topology the
+in-memory transport state and the shared operation log live in the same
+process. See also [Sheet](sheet.md).
+
+## Print/PDF media and permission-change recovery (#4186)
+
+The Slides PDF command requests the printable HTML export from
+`POST /api/slides/export` (`format: "html"`), pins each distinct slide
+width/height to its own named `@page` rule (`gb-slide-<W>x<H>`), injects
+`@media print` rules that start each slide on a new sheet and request exact
+colors (`print-color-adjust: exact`), waits for images to load/decode and fonts
+to be ready (bounded at 15 seconds with a slide/image failure report and retry),
+and prints the result through a sandboxed iframe. Text, images (including
+crops), shapes (fill, stroke, opacity and rotation), tables and charts are
+included in the HTML and server PDF exports at the authored page size. Unknown
+or unsupported media remains a visible read-only placeholder with a
+compatibility warning rather than a silent image conversion.
+
+Slides writes require an `owner` or `editor` grant; `commenter`, `viewer` and
+revoked callers receive a typed `403 slides_acl_denied` without modifying the
+stored presentation. The editor keeps the local draft and edited title on a
+denied element update, save or rename, marks the deck unsaved, and reports the
+permission refusal instead of reloading or discarding the draft. Sharing
+protects the owner grant from the remove control, applies role changes by
+upserting the grant, reports revoke/transfer failures in the dialog, and the
+shared reader revalidates its link on focus, visibility and a bounded interval,
+clearing the rendered deck on `401`/`403`/`404`/`410`.
+
+Offline regressions for these paths are source-checked and executed in
+`botui/ui/suite/tests/issue_4186_slides_print_media_offline.js` and
+`botui/ui/suite/tests/issue_4186_slides_permission_recovery_offline.js`; live
+browser UAT for print/PDF and a two-user permission downgrade/revocation still
+requires a running stack and Chromium.

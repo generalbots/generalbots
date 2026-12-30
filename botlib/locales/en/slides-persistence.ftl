@@ -57,3 +57,10 @@ slides-export-failed = The export could not be completed. Your deck is unchanged
 slides-save-continue-title = Save presentation to continue
 slides-save-continue-body = This presentation is only on this device. Destination: your Drive presentations folder. Save it and continue?
 slides-save-and-continue = Save and continue
+
+slides-export-title = Export presentation
+slides-export-filename = File name
+slides-export-filename-placeholder = Presentation name
+slides-export-format = Format
+slides-export-download = Download
+slides-save-denied = You do not have permission to save this presentation. Nothing was overwritten.

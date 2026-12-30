@@ -21,6 +21,7 @@
     var cachedAttachments = null;
     var serverSaved = false;
     var explicitSaving = false;
+    var minimized = false;
 
     function mailT(key, fallback, params) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -128,9 +129,150 @@
         return Array.isArray(window.__mailPendingAttachments) ? window.__mailPendingAttachments : [];
     }
 
+    function ensureClientDraftKey() {
+        var current = form();
+        var key = current && typeof current.getAttribute === "function"
+            ? current.getAttribute("data-client-draft-key") || "" : "";
+        if (key) return key;
+        try {
+            if (window.crypto && typeof window.crypto.randomUUID === "function") {
+                key = "cdk-" + window.crypto.randomUUID();
+            }
+        } catch (error) { key = ""; }
+        if (!key) {
+            key = "cdk-" + Date.now().toString(36) + "-" +
+                Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);
+        }
+        if (current && typeof current.setAttribute === "function") {
+            current.setAttribute("data-client-draft-key", key);
+        }
+        return key;
+    }
+
+    function textLength(node) {
+        if (!node) return 0;
+        if (node.nodeType === 3) return String(node.nodeValue || "").length;
+        var list = node.childNodes || node.children || [];
+        var total = 0;
+        for (var i = 0; i < list.length; i += 1) total += textLength(list[i]);
+        return total;
+    }
+
+    function offsetWithin(root, node, offset) {
+        var total = 0;
+        var found = false;
+        function walk(current) {
+            if (found || !current) return;
+            if (current === node) {
+                if (current.nodeType === 3) {
+                    total += Math.min(Number(offset) || 0, String(current.nodeValue || "").length);
+                } else {
+                    var kids = current.childNodes || current.children || [];
+                    var stop = Math.min(Number(offset) || 0, kids.length);
+                    for (var i = 0; i < stop; i += 1) total += textLength(kids[i]);
+                }
+                found = true;
+                return;
+            }
+            if (current.nodeType === 3) {
+                total += String(current.nodeValue || "").length;
+                return;
+            }
+            var list = current.childNodes || current.children || [];
+            for (var j = 0; j < list.length; j += 1) walk(list[j]);
+        }
+        walk(root);
+        return found ? total : -1;
+    }
+
+    function locateOffset(root, offset) {
+        var remaining = Math.max(0, Number(offset) || 0);
+        function walk(node) {
+            if (!node) return null;
+            if (node.nodeType === 3) {
+                var len = String(node.nodeValue || "").length;
+                if (remaining <= len) return { node: node, offset: remaining };
+                remaining -= len;
+                return null;
+            }
+            var list = node.childNodes || node.children || [];
+            for (var i = 0; i < list.length; i += 1) {
+                var found = walk(list[i]);
+                if (found) return found;
+            }
+            return null;
+        }
+        return walk(root) || { node: root, offset: 0 };
+    }
+
+    function captureSelection() {
+        var body = field("compose-body");
+        if (!body) return { start: null, end: null };
+        try {
+            var selection = typeof window.getSelection === "function" ? window.getSelection() : null;
+            if (!selection || !selection.rangeCount) return { start: null, end: null };
+            var range = selection.getRangeAt(0);
+            if (!range || !body.contains(range.startContainer) || !body.contains(range.endContainer)) {
+                return { start: null, end: null };
+            }
+            return {
+                start: offsetWithin(body, range.startContainer, range.startOffset),
+                end: offsetWithin(body, range.endContainer, range.endOffset)
+            };
+        } catch (error) {
+            return { start: null, end: null };
+        }
+    }
+
+    function restoreSelection(body, data) {
+        if (!body || !data || typeof data.caretStart !== "number" ||
+            typeof data.caretEnd !== "number") return false;
+        try {
+            var start = locateOffset(body, data.caretStart);
+            var end = locateOffset(body, data.caretEnd);
+            var range = document.createRange();
+            range.setStart(start.node, start.offset);
+            range.setEnd(end.node, end.offset);
+            var selection = typeof window.getSelection === "function" ? window.getSelection() : null;
+            if (!selection) return false;
+            if (typeof selection.removeAllRanges === "function") selection.removeAllRanges();
+            selection.addRange(range);
+            return true;
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function captureFilters() {
+        var filters = {};
+        var ids = ["filter-unread", "filter-has-attachment", "filter-from", "filter-date"];
+        ids.forEach(function (id) {
+            var el = field(id);
+            if (!el) return;
+            filters[id] = el.type === "checkbox" ? !!el.checked : String(el.value || "");
+        });
+        if (window.GBMailSearch && typeof window.GBMailSearch.state === "function") {
+            try { filters.search = window.GBMailSearch.state(); } catch (error) { /* ignore */ }
+        }
+        return filters;
+    }
+
+    function restoreFilters(filters) {
+        if (!filters || typeof filters !== "object") return;
+        ["filter-unread", "filter-has-attachment", "filter-from", "filter-date"].forEach(function (id) {
+            var el = field(id);
+            if (!el || !Object.prototype.hasOwnProperty.call(filters, id)) return;
+            if (el.type === "checkbox") el.checked = !!filters[id];
+            else el.value = String(filters[id] || "");
+        });
+    }
+
     function snapshotData(attachments) {
         var draft = window.GBMailDraftRecipients.capture();
         var heading = window.GBMailDraftRecipients.project(draft);
+        var body = field("compose-body");
+        var compose = field("compose-form");
+        var selection = captureSelection();
         return {
             accountId: accountId(),
             // The delivery projection: valid committed chips only. The editable
@@ -143,6 +285,12 @@
             body: bodyHtml(),
             inReplyTo: (field("compose-in-reply-to") || {}).value || "",
             draftId: form() ? form().getAttribute("data-draft-id") || "" : "",
+            clientDraftKey: ensureClientDraftKey(),
+            caretStart: selection.start,
+            caretEnd: selection.end,
+            scrollTop: body ? Number(body.scrollTop) || 0 : 0,
+            formScrollTop: compose ? Number(compose.scrollTop) || 0 : 0,
+            filters: captureFilters(),
             updatedAt: new Date().toISOString(),
             attachments: attachments || []
         };
@@ -284,6 +432,9 @@
         }
         var current = form();
         if (current && data.draftId) current.setAttribute("data-draft-id", data.draftId);
+        if (current && data.clientDraftKey) {
+            current.setAttribute("data-client-draft-key", data.clientDraftKey);
+        }
         serverSaved = !!(data.draftId && form() && form().getAttribute("data-draft-id"));
         var missing = (data.attachments || []).filter(function (item) {
             return item && item.name && !item.dataUrl;
@@ -294,6 +445,17 @@
         }
         window.GBMailDraftAttachments.restore(data.attachments);
         restoring = false;
+        minimized = false;
+        hideDock();
+        if (body) {
+            try {
+                body.scrollTop = Number(data.scrollTop) || 0;
+                var compose = field("compose-form");
+                if (compose) compose.scrollTop = Number(data.formScrollTop) || 0;
+            } catch (error) { /* scroll is best-effort */ }
+            restoreSelection(body, data);
+        }
+        restoreFilters(data.filters);
         // The choice was made: the offer no longer needs protecting, so the
         // next autosave may write this composer again.
         pendingOffer = null;
@@ -402,6 +564,7 @@
                 body: row.body || "",
                 inReplyTo: "",
                 draftId: row.id || draftId,
+                clientDraftKey: row.client_draft_key || "",
                 attachments: Array.isArray(row.attachments) ? row.attachments : []
             });
             // The draft belongs to a mailbox; send/save must use that one even
@@ -516,7 +679,61 @@
         pendingOffer = null;
         offerShown = false;
         serverSaved = false;
+        minimized = false;
+        hideDock();
         status("");
+    }
+
+    function dockEl() {
+        return document.getElementById("compose-minimized-dock");
+    }
+
+    function hideDock() {
+        minimized = false;
+        var dock = dockEl();
+        if (dock && dock.parentNode) dock.parentNode.removeChild(dock);
+    }
+
+    function showDock(data) {
+        if (!document.body && !form()) return;
+        var dock = dockEl();
+        if (!dock) {
+            dock = document.createElement("button");
+            dock.type = "button";
+            dock.id = "compose-minimized-dock";
+            dock.className = "compose-minimized-dock";
+            dock.setAttribute("role", "status");
+            dock.setAttribute("aria-live", "polite");
+            dock.addEventListener("click", function (event) {
+                if (event && typeof event.preventDefault === "function") event.preventDefault();
+                if (typeof window.openCompose === "function") window.openCompose();
+            });
+            var modal = field("compose-modal");
+            var host = modal && modal.parentNode ? modal.parentNode : document.body;
+            if (host && typeof host.appendChild === "function") host.appendChild(dock);
+        }
+        var subject = String(data && data.subject || "").trim() ||
+            mailT("mail-no-subject", "(No subject)");
+        var to = String(data && data.to || "").trim();
+        var label = mailT("mail-draft-minimized-label", "Draft minimized: {subject}", {
+            subject: subject
+        });
+        dock.setAttribute("data-i18n-aria-label", "mail-draft-minimized-label");
+        dock.setAttribute("aria-label", label);
+        dock.textContent = label + (to ? " · " + to : "");
+        dock.hidden = false;
+        minimized = true;
+    }
+
+    function reopen() {
+        if (!minimized) return false;
+        var current = form();
+        if (!current || !composerHasWork()) {
+            hideDock();
+            return false;
+        }
+        hideDock();
+        return true;
     }
 
     function discard() {
@@ -524,7 +741,10 @@
         var draftId = current ? current.getAttribute("data-draft-id") : "";
         discarding = true;
         clear();
-        if (current) current.removeAttribute("data-draft-id");
+        if (current) {
+            current.removeAttribute("data-draft-id");
+            current.removeAttribute("data-client-draft-key");
+        }
         if (typeof window.closeCompose === "function") window.closeCompose();
         var body = field("compose-body");
         if (body) body.innerHTML = "";
@@ -546,7 +766,10 @@
     function forget() {
         var current = form();
         var draftId = current ? current.getAttribute("data-draft-id") : "";
-        if (current) current.removeAttribute("data-draft-id");
+        if (current) {
+            current.removeAttribute("data-draft-id");
+            current.removeAttribute("data-client-draft-key");
+        }
         clear();
         return deleteServer(draftId);
     }
@@ -555,10 +778,13 @@
         return saveOutcome(false).then(function (result) {
             // #3763 — Minimize closes only with a durable copy of the text.
             if (!result || !result.durable) return result;
+            var subject = (field("compose-subject") || {}).value || "";
+            var to = (field("compose-to") || {}).value || "";
             if (typeof window.closeCompose === "function") {
                 closingAfterDurableSave = true;
                 window.closeCompose();
             }
+            showDock({ subject: subject, to: to });
             return result;
         });
     }
@@ -618,6 +844,9 @@
         discard: discard,
         clear: clear,
         forget: forget,
+        reopen: reopen,
+        hideDock: hideDock,
+        showDock: showDock,
         open: openServerDraft,
         persist: persistLocal,
         flush: flushLocal,

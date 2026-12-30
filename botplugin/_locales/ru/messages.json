@@ -1,0 +1,17 @@
+{
+  "contextMenuCorrectGrammar": { "message": "Исправить грамматику с ИИ" },
+  "contextMenuTranslate": { "message": "Перевести с ИИ" },
+  "contextMenuTranslateUnsupported": { "message": "Выделите текст в Документах, Таблицах или Слайдах, чтобы использовать это действие." },
+  "officeTargetLanguageEnglish": { "message": "Английский" },
+  "officeTargetLanguagePortuguese": { "message": "Португальский" },
+  "officeTargetLanguageSpanish": { "message": "Испанский" },
+  "officeTargetLanguageFrench": { "message": "Французский" },
+  "officeTargetLanguageGerman": { "message": "Немецкий" },
+  "officeTargetLanguageItalian": { "message": "Итальянский" },
+  "officeTargetLanguageJapanese": { "message": "Японский" },
+  "officeTargetLanguageKorean": { "message": "Корейский" },
+  "officeTargetLanguageRussian": { "message": "Русский" },
+  "officeTargetLanguageChinese": { "message": "Китайский" },
+  "officePopupLabel": { "message": "Офисный помощник" },
+  "officePopupHint": { "message": "Помощник выделения для Документов, Таблиц и Слайдов" }
+}

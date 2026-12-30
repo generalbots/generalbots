@@ -81,6 +81,27 @@
     grid-template-columns: 52px minmax(0, 1fr);
 }
 
+/* #3680 — pointer/keyboard rail resizer, persisted per account. */
+.mail-rail-resizer {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: -3px;
+    z-index: 5;
+    width: 6px;
+    cursor: col-resize;
+    background: transparent;
+    touch-action: none;
+}
+.mail-rail-resizer:hover,
+.mail-rail-resizer:focus-visible {
+    background: var(--id-accent-soft);
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--id-accent);
+}
+.mail-layout.is-rail-collapsed .mail-rail-resizer {
+    display: none;
+}
+
 .mail-layout.is-rail-collapsed .mail-rail-body,
 .mail-layout.is-rail-collapsed .mail-add-account,
 .mail-layout.is-rail-collapsed .mail-sidebar-footer,

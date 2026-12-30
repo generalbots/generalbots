@@ -8,7 +8,7 @@ use crate::ooxml::load_pptx_preserving;
 use crate::storage::{
     load_presentation_pptx_checked, storage_failure_kind, DriveOps, StorageFailureKind,
 };
-use crate::types::{PptxPatchReport, Presentation};
+use crate::types::{PptxPatchReport, PptxPatchWarning, Presentation};
 
 use super::merge::keep_original_theme;
 use super::model::model_slides;
@@ -88,6 +88,47 @@ fn has_authored_timing(presentation: &Presentation) -> bool {
     })
 }
 
+/// #4186 — unsupported media placeholders in the editor model. They are safe
+/// only while the original package is preserved untouched; a rebuild would
+/// lose the native media, so it is refused with the same explicit code.
+fn unsupported_media_warnings(presentation: &Presentation) -> Vec<PptxPatchWarning> {
+    let mut warnings = Vec::new();
+    for (slide_index, slide) in presentation.slides.iter().enumerate() {
+        for element in &slide.elements {
+            let kind = match element.element_type.as_str() {
+                "media" => Some(
+                    element
+                        .content
+                        .shape_type
+                        .clone()
+                        .filter(|kind| !kind.trim().is_empty())
+                        .unwrap_or_else(|| "media".to_string()),
+                ),
+                "unsupported" => {
+                    let label = element.content.text.as_deref().unwrap_or("");
+                    let lower = label.to_ascii_lowercase();
+                    if element.content.shape_type.as_deref() == Some("embedded_object")
+                        || lower.contains("embedded object")
+                        || lower.contains("ole object")
+                    {
+                        Some("embedded_object".to_string())
+                    } else {
+                        None
+                    }
+                }
+                _ => None,
+            };
+            if let Some(kind) = kind {
+                warnings.push(PptxPatchWarning::UnsupportedMediaPreserved {
+                    slide: slide_index,
+                    kind,
+                });
+            }
+        }
+    }
+    warnings
+}
+
 /// Export using an already loaded source package, if available.
 pub fn export_pptx_with_original(
     presentation: &Presentation,
@@ -96,6 +137,8 @@ pub fn export_pptx_with_original(
     let mut reason: Option<&'static str> = None;
     let mut patch = PptxPatchReport::new();
     let mut refused = false;
+    let media_warnings = unsupported_media_warnings(presentation);
+    let has_media = !media_warnings.is_empty();
 
     if let Some(original) = original {
         let staged =
@@ -143,6 +186,8 @@ pub fn export_pptx_with_original(
                             }
                         };
                         if !with_sections.is_empty() && !has_authored_timing(presentation) {
+                            let mut report = report;
+                            report.warnings.extend(media_warnings.iter().cloned());
                             return Ok(ExportedPptx {
                                 bytes: with_sections,
                                 fidelity: "preserved",
@@ -203,6 +248,15 @@ pub fn export_pptx_with_original(
         }
     }
 
+    if has_media {
+        // A regenerated package cannot carry the source's native video/audio or
+        // embedded object bytes. Refuse instead of emitting a lossy rebuild.
+        refused = true;
+        reason = Some("media_rebuild_unsupported");
+        for warning in &media_warnings {
+            patch.warn(warning.clone());
+        }
+    }
     let regenerated = crate::pptx::export_to_pptx(presentation)?;
     if let Some(original) = original {
         if let Some(merged) = keep_original_theme(&regenerated, original) {

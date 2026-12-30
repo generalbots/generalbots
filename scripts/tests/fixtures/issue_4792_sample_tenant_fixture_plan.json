@@ -1,0 +1,574 @@
+{
+  "case": "C7",
+  "cleanup": {
+    "delete_status_ok": [
+      200,
+      204,
+      404
+    ],
+    "disposables_schema": "gb-sample-disposables/v1",
+    "drive_delete_path": "/api/files/delete",
+    "drive_list_path": "/api/files/list",
+    "drive_metadata_path": "/api/files/metadata",
+    "list_must_be_clean": true,
+    "notes_list_path": "/api/notes",
+    "p2p_fixture_cleanup_required": "GB-COLLAB-P2P-001",
+    "post_delete_metadata_status": 404
+  },
+  "fixture_catalog_hash": "22fc6dbf231eae385b4c000bd7f0a85a58eeb73ced3d8978ea147e9edb16b4c8",
+  "fixtures": [
+    {
+      "branch_id": "70000000-0000-0000-0000-000000000003",
+      "cleanup": "seed_owned_by_sample_branch",
+      "id": "GB-COLLAB-DOCS-001",
+      "kind": "seeded",
+      "owner_id": "70000000-0000-0000-0000-000000000010",
+      "rows": [
+        {
+          "key": "GB-COLLAB-DOCS-001",
+          "module": "office",
+          "note": "file:/docs/GB-COLLAB-DOCS-001.md",
+          "row_id": "0be33ceb-5b4d-5497-9734-0cdf183e7006",
+          "table": "drive_files"
+        },
+        {
+          "key": "collab-share-GB-COLLAB-DOCS-001",
+          "module": "office",
+          "note": "share:write",
+          "row_id": "4dd4a652-e3d8-520b-98bc-ecfe19ffc6c2",
+          "table": "drive_shares"
+        }
+      ],
+      "surface": "docs"
+    },
+    {
+      "branch_id": "70000000-0000-0000-0000-000000000003",
+      "cleanup": "seed_owned_by_sample_branch",
+      "id": "GB-COLLAB-SHEET-001",
+      "kind": "seeded",
+      "owner_id": "70000000-0000-0000-0000-000000000010",
+      "rows": [
+        {
+          "key": "GB-COLLAB-SHEET-001",
+          "module": "office",
+          "note": "file:/sheets/GB-COLLAB-SHEET-001.xlsx",
+          "row_id": "fefcf818-0e07-564a-91ba-4a476d04d07b",
+          "table": "drive_files"
+        },
+        {
+          "key": "collab-share-GB-COLLAB-SHEET-001",
+          "module": "office",
+          "note": "share:write",
+          "row_id": "3ee135cb-b011-5770-a815-416b18b8ce1a",
+          "table": "drive_shares"
+        }
+      ],
+      "surface": "sheet"
+    },
+    {
+      "branch_id": "70000000-0000-0000-0000-000000000003",
+      "cleanup": "seed_owned_by_sample_branch",
+      "id": "GB-COLLAB-SLIDES-001",
+      "kind": "seeded",
+      "owner_id": "70000000-0000-0000-0000-000000000010",
+      "rows": [
+        {
+          "key": "GB-COLLAB-SLIDES-001",
+          "module": "office",
+          "note": "file:/slides/GB-COLLAB-SLIDES-001.pptx",
+          "row_id": "f9c8521c-2eab-518f-b6aa-7ceb480e5061",
+          "table": "drive_files"
+        },
+        {
+          "key": "collab-share-GB-COLLAB-SLIDES-001",
+          "module": "office",
+          "note": "share:write",
+          "row_id": "cb6c903a-259a-5005-9c2f-5c13b9f155c6",
+          "table": "drive_shares"
+        }
+      ],
+      "surface": "slides"
+    },
+    {
+      "branch_id": "70000000-0000-0000-0000-000000000003",
+      "cleanup": "seed_owned_by_sample_branch",
+      "id": "GB-COLLAB-DRIVE-001",
+      "kind": "seeded",
+      "owner_id": "70000000-0000-0000-0000-000000000010",
+      "rows": [
+        {
+          "key": "GB-COLLAB-DRIVE-001",
+          "module": "office",
+          "note": "file:/drive/GB-COLLAB-DRIVE-001.txt",
+          "row_id": "4e88b2f1-bef0-51b5-a8d2-27ec4d7243ab",
+          "table": "drive_files"
+        },
+        {
+          "key": "collab-share-GB-COLLAB-DRIVE-001",
+          "module": "office",
+          "note": "share:read",
+          "row_id": "a81e426d-d691-5ec1-a34f-9c2722876ab5",
+          "table": "drive_shares"
+        }
+      ],
+      "surface": "drive"
+    },
+    {
+      "branch_id": "70000000-0000-0000-0000-000000000003",
+      "cleanup": "seed_owned_by_sample_branch",
+      "id": "GB-COLLAB-DRIVE-EDIT-001",
+      "kind": "seeded",
+      "owner_id": "70000000-0000-0000-0000-000000000010",
+      "rows": [
+        {
+          "key": "GB-COLLAB-DRIVE-EDIT-001",
+          "module": "office",
+          "note": "file:/drive/GB-COLLAB-DRIVE-EDIT-001.txt",
+          "row_id": "d343520c-9465-5bcc-a2ce-e794ed58d7a7",
+          "table": "drive_files"
+        },
+        {
+          "key": "collab-share-GB-COLLAB-DRIVE-EDIT-001",
+          "module": "office",
+          "note": "share:write",
+          "row_id": "9fe950d0-4c6e-5d69-9271-0484fcbe295a",
+          "table": "drive_shares"
+        }
+      ],
+      "surface": "drive"
+    },
+    {
+      "branch_id": "70000000-0000-0000-0000-000000000003",
+      "cleanup": "seed_owned_by_sample_branch",
+      "id": "GB-COLLAB-CALENDAR-001",
+      "kind": "seeded",
+      "owner_id": "70000000-0000-0000-0000-000000000010",
+      "rows": [
+        {
+          "key": "collab-event",
+          "module": "calendar",
+          "note": "recurring:weekly:pending_attendee",
+          "row_id": "f525740e-cb60-5ba1-bc85-a60d2e9cbfe2",
+          "table": "calendar_events"
+        },
+        {
+          "key": "collab-attendee",
+          "module": "calendar",
+          "note": "attendee:pending",
+          "row_id": "71d18eac-df68-5b2d-bce8-b7c1cbc3fa29",
+          "table": "calendar_event_attendees"
+        },
+        {
+          "key": "collab-reminder",
+          "module": "calendar",
+          "note": "reminder:15m",
+          "row_id": "5a0ef3b2-e0ca-56c5-a6b7-0e3c75a18f4f",
+          "table": "calendar_event_reminders"
+        },
+        {
+          "key": "collab-share",
+          "module": "calendar",
+          "note": "share:write",
+          "row_id": "9df67aa4-38c8-55e4-ad9a-d512e9e14136",
+          "table": "calendar_shares"
+        }
+      ],
+      "surface": "calendar"
+    },
+    {
+      "branch_id": "70000000-0000-0000-0000-000000000003",
+      "cleanup": "seed_owned_by_sample_branch",
+      "id": "GB-COLLAB-TASKS-001",
+      "kind": "seeded",
+      "owner_id": "70000000-0000-0000-0000-000000000010",
+      "rows": [
+        {
+          "key": "collab-task",
+          "module": "tasks",
+          "note": "assignee:sample_user",
+          "row_id": "0af23616-5a8d-5e51-9714-6afe2e09a6ac",
+          "table": "tasks"
+        }
+      ],
+      "surface": "tasks"
+    },
+    {
+      "branch_id": "70000000-0000-0000-0000-000000000003",
+      "cleanup": "seed_owned_by_sample_branch",
+      "id": "GB-COLLAB-NOTES-001",
+      "kind": "seeded",
+      "owner_id": "70000000-0000-0000-0000-000000000010",
+      "rows": [
+        {
+          "key": "collab-note",
+          "module": "notes",
+          "note": "owner:sample_user",
+          "row_id": "0086630b-176f-5ba0-a04d-4298f5f29291",
+          "table": "app_notes"
+        }
+      ],
+      "surface": "notes"
+    },
+    {
+      "branch_id": "70000000-0000-0000-0000-000000000003",
+      "cleanup": "seed_owned_by_sample_branch",
+      "id": "GB-COLLAB-GOALS-001",
+      "kind": "seeded",
+      "owner_id": "70000000-0000-0000-0000-000000000010",
+      "rows": [
+        {
+          "key": "collab-objective",
+          "module": "goals",
+          "note": "visibility:private",
+          "row_id": "69472c1e-2fd7-5a1a-a737-eb58bfe370fd",
+          "table": "okr_objectives"
+        }
+      ],
+      "surface": "goals"
+    },
+    {
+      "branch_id": "70000000-0000-0000-0000-000000000003",
+      "cleanup": "seed_owned_by_sample_branch",
+      "id": "GB-COLLAB-MEET-001",
+      "kind": "seeded",
+      "owner_id": "70000000-0000-0000-0000-000000000010",
+      "rows": [
+        {
+          "key": "collab-room",
+          "module": "meet",
+          "note": "room:branch_scoped",
+          "row_id": "aca30408-ecb9-5970-9ceb-f48af2105733",
+          "table": "meeting_rooms"
+        }
+      ],
+      "surface": "meet"
+    },
+    {
+      "branch_id": "70000000-0000-0000-0000-000000000003",
+      "cleanup": "seed_owned_by_sample_branch",
+      "id": "GB-COLLAB-MINUTES-001",
+      "kind": "seeded",
+      "owner_id": "70000000-0000-0000-0000-000000000010",
+      "rows": [
+        {
+          "key": "collab-minutes",
+          "module": "meet",
+          "note": "status:published",
+          "row_id": "68c15e55-67dd-5abd-b7e0-773747c79fe8",
+          "table": "meet_minutes"
+        },
+        {
+          "key": "collab-action",
+          "module": "meet",
+          "note": "status:open",
+          "row_id": "8e95685f-0c3f-53c2-985e-93c20416ce35",
+          "table": "minutes_actions"
+        }
+      ],
+      "surface": "meet"
+    },
+    {
+      "branch_id": "70000000-0000-0000-0000-000000000003",
+      "cleanup": "operator_created_canvas_delete_after_run",
+      "id": "GB-COLLAB-P2P-001",
+      "kind": "client_created",
+      "owner_id": "70000000-0000-0000-0000-000000000010",
+      "rows": [],
+      "surface": "canvas"
+    }
+  ],
+  "idempotence": {
+    "compare": "probe baseline vs rerun probe counts per expected token",
+    "expected_rows": 26,
+    "pass_rule": "no added, removed, changed or duplicated fixture tokens"
+  },
+  "isolation": {
+    "checks": [
+      {
+        "id": "fixture_ids_unique",
+        "passed": true
+      },
+      {
+        "id": "row_ids_unique_in_branch",
+        "passed": true
+      },
+      {
+        "id": "row_ids_branch_scoped",
+        "passed": true
+      },
+      {
+        "id": "owner_is_sample_user",
+        "passed": true
+      },
+      {
+        "id": "branch_is_sample_branch",
+        "passed": true
+      },
+      {
+        "id": "collaborator_email_branch_scoped",
+        "passed": true
+      },
+      {
+        "id": "other_branch_scope_distinct",
+        "passed": true
+      }
+    ],
+    "collaborator_email": "collab-70000000000000000000000000000003@example.com",
+    "cross_branch_collisions": 0,
+    "other_branch_id": "70000000-0000-0000-0000-000000000099",
+    "other_collaborator_email": "collab-70000000000000000000000000000099@example.com",
+    "owner_id": "70000000-0000-0000-0000-000000000010",
+    "sample_branch_id": "70000000-0000-0000-0000-000000000003"
+  },
+  "issue": 4792,
+  "kind": "sample-tenant-fixture-plan",
+  "live_uat_claimed": false,
+  "mode": "dry-run",
+  "network_used": false,
+  "office_fixtures": [
+    {
+      "branch_id": "70000000-0000-0000-0000-000000000003",
+      "id": "office:docs-brief",
+      "key": "docs-brief",
+      "module": "office",
+      "name": "Sample Project Brief.md",
+      "note": "file",
+      "owner_id": "70000000-0000-0000-0000-000000000010",
+      "path": "/docs/Sample Project Brief.md",
+      "row_id": "849407c0-5bcb-5e6e-9aac-b56e4eac9209",
+      "table": "drive_files"
+    },
+    {
+      "branch_id": "70000000-0000-0000-0000-000000000003",
+      "id": "office:sheet-tracker",
+      "key": "sheet-tracker",
+      "module": "office",
+      "name": "Sample Tracker.xlsx",
+      "note": "file",
+      "owner_id": "70000000-0000-0000-0000-000000000010",
+      "path": "/sheets/Sample Tracker.xlsx",
+      "row_id": "ff52c852-1ddd-545f-af7e-06f85feb374e",
+      "table": "drive_files"
+    },
+    {
+      "branch_id": "70000000-0000-0000-0000-000000000003",
+      "id": "office:slides-recap",
+      "key": "slides-recap",
+      "module": "office",
+      "name": "Sample Recap.pptx",
+      "note": "file",
+      "owner_id": "70000000-0000-0000-0000-000000000010",
+      "path": "/slides/Sample Recap.pptx",
+      "row_id": "51fb838c-6518-5806-9bdb-7dd775cccaaa",
+      "table": "drive_files"
+    },
+    {
+      "branch_id": "70000000-0000-0000-0000-000000000003",
+      "id": "office:paper-note",
+      "key": "paper-note",
+      "module": "office",
+      "name": "Sample Meeting Note.md",
+      "note": "file",
+      "owner_id": "70000000-0000-0000-0000-000000000010",
+      "path": "/papers/Sample Meeting Note.md",
+      "row_id": "4559f3a1-281c-50ee-a5f3-8b1484e02687",
+      "table": "drive_files"
+    },
+    {
+      "branch_id": "70000000-0000-0000-0000-000000000003",
+      "id": "office:drive-share",
+      "key": "drive-share",
+      "module": "office",
+      "name": "sample-colleague@example.com",
+      "note": "share:read",
+      "owner_id": "70000000-0000-0000-0000-000000000010",
+      "path": "/docs/Sample Project Brief.md",
+      "row_id": "aa72dea0-2a90-5040-8c99-5e5289f8077a",
+      "table": "drive_shares"
+    },
+    {
+      "branch_id": "70000000-0000-0000-0000-000000000003",
+      "id": "office:drive-star",
+      "key": "drive-star",
+      "module": "office",
+      "name": "Sample Project Brief.md",
+      "note": "star",
+      "owner_id": "70000000-0000-0000-0000-000000000010",
+      "path": "/docs/Sample Project Brief.md",
+      "row_id": "136c3619-bea7-579b-8e5b-2a258a120951",
+      "table": "drive_starred"
+    }
+  ],
+  "probes": {
+    "actor": "sample",
+    "auth": "owner_only_local_cookie",
+    "method": "GET",
+    "requests": [
+      {
+        "expect_status": 200,
+        "expected": [
+          "GB-COLLAB-DOCS-001.md",
+          "Sample Project Brief.md"
+        ],
+        "id": "office-docs-files",
+        "method": "GET",
+        "path": "/api/files/list?path=/docs"
+      },
+      {
+        "expect_status": 200,
+        "expected": [
+          "GB-COLLAB-SHEET-001.xlsx",
+          "Sample Tracker.xlsx"
+        ],
+        "id": "office-sheets-files",
+        "method": "GET",
+        "path": "/api/files/list?path=/sheets"
+      },
+      {
+        "expect_status": 200,
+        "expected": [
+          "GB-COLLAB-SLIDES-001.pptx",
+          "Sample Recap.pptx"
+        ],
+        "id": "office-slides-files",
+        "method": "GET",
+        "path": "/api/files/list?path=/slides"
+      },
+      {
+        "expect_status": 200,
+        "expected": [
+          "GB-COLLAB-DRIVE-001.txt",
+          "GB-COLLAB-DRIVE-EDIT-001.txt"
+        ],
+        "id": "office-drive-files",
+        "method": "GET",
+        "path": "/api/files/list?path=/drive"
+      },
+      {
+        "expect_status": 200,
+        "expected": [
+          "Sample Meeting Note.md"
+        ],
+        "id": "office-papers-files",
+        "method": "GET",
+        "path": "/api/files/list?path=/papers"
+      },
+      {
+        "expect_status": 200,
+        "expected": [
+          "GB-COLLAB-NOTES-001"
+        ],
+        "id": "collab-notes",
+        "method": "GET",
+        "path": "/api/notes"
+      },
+      {
+        "expect_status": 200,
+        "expected": [
+          "GB-COLLAB-GOALS-001"
+        ],
+        "id": "collab-goals",
+        "method": "GET",
+        "path": "/api/goals/objectives"
+      },
+      {
+        "expect_status": 200,
+        "expected": [
+          "GB-COLLAB-CALENDAR-001"
+        ],
+        "id": "collab-calendar",
+        "method": "GET",
+        "path": "/api/calendar/events"
+      },
+      {
+        "expect_status": 200,
+        "expected": [
+          "GB-COLLAB-TASKS-001"
+        ],
+        "id": "collab-tasks",
+        "method": "GET",
+        "path": "/api/tasks"
+      },
+      {
+        "expect_status": 200,
+        "expected": [
+          "GB-COLLAB-MEET-001"
+        ],
+        "id": "collab-meet-rooms",
+        "method": "GET",
+        "path": "/api/meet/rooms"
+      },
+      {
+        "expect_status": 200,
+        "expected": [
+          "GB-COLLAB-MINUTES-001"
+        ],
+        "id": "collab-meet-minutes",
+        "method": "GET",
+        "path": "/api/meet/minutes/bot/70000000-0000-0000-0000-000000000004"
+      }
+    ]
+  },
+  "provisioning": {
+    "api_base": null,
+    "max_requests": 64,
+    "plan": [
+      "preview",
+      "enable_first",
+      "enable_rerun",
+      "status"
+    ],
+    "timeout_s": 10
+  },
+  "schema": "gb-sample-tenant-fixture/v1",
+  "scope": {
+    "bot_id": "70000000-0000-0000-0000-000000000004",
+    "branch_id": "70000000-0000-0000-0000-000000000003",
+    "branch_suffix": "70000000",
+    "org_id": "70000000-0000-0000-0000-000000000002",
+    "run_id": "0589fd50-847d-587b-9e72-271e1e84be63",
+    "tenant_id": "70000000-0000-0000-0000-000000000001",
+    "user_id": "70000000-0000-0000-0000-000000000010",
+    "workspace_slug": "sample"
+  },
+  "seed_plan": {
+    "commands": [
+      {
+        "command": "botserver sampledata preview --branch 70000000-0000-0000-0000-000000000003",
+        "expect": {
+          "branch": "70000000-0000-0000-0000-000000000003",
+          "exit_code": 0
+        },
+        "step": "preview"
+      },
+      {
+        "command": "botserver sampledata enable --branch 70000000-0000-0000-0000-000000000003 --yes --overlay all",
+        "expect": {
+          "exit_code": 0,
+          "seeded_rows": 26
+        },
+        "step": "enable_first"
+      },
+      {
+        "command": "botserver sampledata enable --branch 70000000-0000-0000-0000-000000000003 --yes --overlay all",
+        "expect": {
+          "exit_code": 0,
+          "inserted_rows": 0
+        },
+        "step": "enable_rerun"
+      },
+      {
+        "command": "botserver sampledata status --branch 70000000-0000-0000-0000-000000000003",
+        "expect": {
+          "duplicates": 0,
+          "exit_code": 0
+        },
+        "step": "status"
+      }
+    ],
+    "expected_rows": 26,
+    "idempotent_rule": "ON CONFLICT (id) DO NOTHING; rerun inserts 0 rows",
+    "marker": "gb-sample",
+    "run_id": "0589fd50-847d-587b-9e72-271e1e84be63"
+  }
+}

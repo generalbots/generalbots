@@ -38,6 +38,45 @@
         return "";
     }
 
+    var FONT_FALLBACKS = {
+        arial: 'Arial, "Liberation Sans", "Helvetica Neue", Helvetica, sans-serif',
+        helvetica: 'Helvetica, Arial, "Liberation Sans", sans-serif',
+        calibri: 'Calibri, Carlito, "Segoe UI", Arial, "Liberation Sans", sans-serif',
+        cambria: 'Cambria, Caladea, Georgia, "Liberation Serif", serif',
+        "times new roman": '"Times New Roman", "Liberation Serif", Times, serif',
+        "courier new": '"Courier New", "Liberation Mono", Courier, monospace',
+        consolas: 'Consolas, "Liberation Mono", Menlo, monospace'
+    };
+
+    function fontStack(value) {
+        var raw = String(value == null ? "" : value).trim();
+        if (!raw) return "";
+        var first = raw.split(",")[0].trim().replace(/^["']|["']$/g, "").toLowerCase();
+        return FONT_FALLBACKS[first] || raw;
+    }
+
+    function appendTokenizedText(node, textValue) {
+        var text = String(textValue == null ? "" : textValue);
+        if (!/[0-9]/.test(text)) {
+            node.textContent = text;
+            return;
+        }
+        var lines = text.split("\n");
+        lines.forEach(function (line, lineIndex) {
+            if (lineIndex > 0) node.appendChild(document.createTextNode("\n"));
+            var parts = line.match(/\s+|\S+/g) || [];
+            parts.forEach(function (part) {
+                if (/^\s+$/.test(part) || !/[0-9]/.test(part)) {
+                    node.appendChild(document.createTextNode(part));
+                } else {
+                    var token = elementNode("span", "slides-shared-nowrap", part);
+                    token.style.whiteSpace = "nowrap";
+                    node.appendChild(token);
+                }
+            });
+        });
+    }
+
     function plainText(element) {
         var content = (element && element.content) || {};
         if (typeof content.text === "string" && content.text.trim()) return content.text;
@@ -85,6 +124,8 @@
         node.style.fontSize = (size / dims.w * 100).toFixed(3) + "cqw";
         var color = safeCssColor(style.color);
         if (color) node.style.color = color;
+        var family = fontStack(style.font_family);
+        if (family) node.style.fontFamily = family;
         if (style.font_weight) node.style.fontWeight = String(style.font_weight);
         if (style.font_style) node.style.fontStyle = String(style.font_style);
         if (style.text_align && /^(left|right|center|justify)$/i.test(String(style.text_align))) {
@@ -111,6 +152,21 @@
                 var cellText = typeof cell === "string" ? cell : String(cell.content || "");
                 var cellTag = r === 0 && rows > 1 ? "th" : "td";
                 var node = elementNode(cellTag, "", cellText);
+                var cellStyle = cell && typeof cell === "object" ? cell.style : null;
+                if (cellStyle && typeof cellStyle === "object") {
+                    var fill = safeCssColor(cellStyle.fill);
+                    if (fill) node.style.background = fill;
+                    var ink = safeCssColor(cellStyle.color);
+                    if (ink) node.style.color = ink;
+                    var stroke = safeCssColor(cellStyle.stroke);
+                    if (stroke) node.style.borderColor = stroke;
+                    var cellFamily = fontStack(cellStyle.font_family);
+                    if (cellFamily) node.style.fontFamily = cellFamily;
+                    if (cellStyle.font_weight) node.style.fontWeight = String(cellStyle.font_weight);
+                    if (cellStyle.text_align && /^(left|right|center|justify)$/i.test(String(cellStyle.text_align))) {
+                        node.style.textAlign = String(cellStyle.text_align);
+                    }
+                }
                 var colspan = Number(cell.colspan);
                 if (isFinite(colspan) && colspan > 1) node.setAttribute("colspan", String(Math.min(colspan, cols)));
                 var rowspan = Number(cell.rowspan);
@@ -145,6 +201,17 @@
         });
         svg.classList.add("slides-shared-element", "slides-shared-chart");
         svg.setAttribute("data-chart-type", String(data.chart_type || "bar"));
+        var title = element && element.content && typeof element.content.text === "string"
+            ? element.content.text.trim() : "";
+        if (title) {
+            var titleNode = svgNode("text", {
+                x: 160, y: 12, "text-anchor": "middle", "font-size": "11",
+                "font-weight": "600", "class": "slides-shared-chart-title",
+                style: "fill: var(--id-ink)"
+            });
+            titleNode.textContent = title;
+            svg.appendChild(titleNode);
+        }
         var maxValue = 0;
         datasets.forEach(function (dataset) {
             (Array.isArray(dataset.data) ? dataset.data.slice(0, 80) : []).forEach(function (value) {
@@ -186,14 +253,42 @@
             }
             return positionElement(svg, element, dims);
         }
-        var left = 16, plotTop = 14, plotWidth = 288, plotHeight = 150;
+        var left = 34, plotTop = 22, plotWidth = 272, plotHeight = 126;
         var bottom = plotTop + plotHeight;
         var categoryCount = Math.max(1, labels.length || (datasets[0] && datasets[0].data ? datasets[0].data.length : 0));
         var groupWidth = plotWidth / categoryCount;
+        var ticks = [];
+        for (var tickIndex = 0; tickIndex <= 4; tickIndex += 1) {
+            var tickValue = maxValue * (4 - tickIndex) / 4;
+            var tickLabel = Math.abs(tickValue - Math.round(tickValue)) < 0.001
+                ? String(Math.round(tickValue))
+                : String(Math.round(tickValue * 100) / 100);
+            ticks.push({ value: tickValue, label: tickLabel });
+            var gridY = plotTop + (plotHeight / 4) * tickIndex;
+            svg.appendChild(svgNode("line", {
+                x1: left, y1: gridY.toFixed(2), x2: left + plotWidth, y2: gridY.toFixed(2),
+                stroke: "var(--id-line)", "stroke-width": "0.5", "class": "slides-shared-chart-gridline"
+            }));
+            var yTick = svgNode("text", {
+                x: left - 4, y: (gridY + 3).toFixed(2), "text-anchor": "end", "font-size": "8",
+                "class": "slides-shared-chart-y-tick", style: "fill: var(--id-muted)"
+            });
+            yTick.textContent = tickLabel;
+            svg.appendChild(yTick);
+        }
+        svg.appendChild(svgNode("line", {
+            x1: left, y1: plotTop, x2: left, y2: bottom,
+            stroke: "var(--id-muted)", "stroke-width": "0.75", "class": "slides-shared-chart-axis"
+        }));
+        svg.appendChild(svgNode("line", {
+            x1: left, y1: bottom, x2: left + plotWidth, y2: bottom,
+            stroke: "var(--id-muted)", "stroke-width": "0.75", "class": "slides-shared-chart-axis"
+        }));
         labels.forEach(function (label, index) {
             var textNode = svgNode("text", {
-                x: (left + groupWidth * (index + 0.5)).toFixed(2), y: 190,
-                "text-anchor": "middle", "font-size": "10", style: "fill: var(--id-muted)"
+                x: (left + groupWidth * (index + 0.5)).toFixed(2), y: bottom + 14,
+                "text-anchor": "middle", "font-size": "9", "class": "slides-shared-chart-x-label",
+                style: "fill: var(--id-muted)"
             });
             textNode.textContent = String(label == null ? "" : label);
             svg.appendChild(textNode);
@@ -241,6 +336,25 @@
                 });
             }
         });
+        if (datasets.length) {
+            var legend = svgNode("g", { "class": "slides-shared-chart-legend" });
+            datasets.forEach(function (dataset, datasetIndex) {
+                var color = safeCssColor(dataset.color) || "var(--id-accent)";
+                var lx = left + (datasetIndex % 3) * 92;
+                var ly = 180 + Math.floor(datasetIndex / 3) * 12;
+                var swatch = svgNode("rect", {
+                    x: lx, y: (ly - 7).toFixed(2), width: "7", height: "7", style: "fill: " + color
+                });
+                legend.appendChild(swatch);
+                var labelNode = svgNode("text", {
+                    x: lx + 10, y: ly.toFixed(2), "font-size": "8",
+                    "class": "slides-shared-chart-legend-label", style: "fill: var(--id-text)"
+                });
+                labelNode.textContent = String(dataset.label || ("Series " + (datasetIndex + 1)));
+                legend.appendChild(labelNode);
+            });
+            svg.appendChild(legend);
+        }
         return positionElement(svg, element, dims);
     }
 
@@ -290,7 +404,8 @@
         }
         var textValue = plainText(element);
         if (!textValue && kind !== "shape") return null;
-        var node = elementNode("div", "slides-shared-element slides-shared-text slides-shared-" + kind, textValue);
+        var node = elementNode("div", "slides-shared-element slides-shared-text slides-shared-" + kind);
+        appendTokenizedText(node, textValue);
         if (kind === "shape") {
             var style = element.style || {};
             var fill = safeCssColor(style.fill);
@@ -397,6 +512,7 @@
         renderSlide: renderSlide,
         safeSrc: safeSrc,
         safeCssColor: safeCssColor,
+        fontStack: fontStack,
         dimsOf: dimsOf
     };
 })(window);

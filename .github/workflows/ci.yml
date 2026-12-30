@@ -228,6 +228,9 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: "22"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
       - uses: ./.github/actions/rust-setup
         with:
           cache-scope: botooxml-wasm
@@ -248,8 +251,93 @@ jobs:
           node botui/ui/suite/tests/issue_4685_refused_draft_reopen_offline.js
       - name: Run Q05 release refusal response adapter offline test (#4721)
         run: node botui/ui/suite/tests/issue_4721_q05_release_response_offline.js
-      - name: Run Office collaboration offline readiness test (#3060)
-        run: node botui/ui/suite/tests/issue_3060_office_collab_offline.js
+      - name: Run Office collaboration offline readiness tests (#3060, #3705, #3716)
+        run: |
+          node botui/ui/suite/tests/issue_3060_office_collab_offline.js
+          node botui/ui/suite/tests/issue_3705_sheet_collab_ui_offline.js
+          node botui/ui/suite/tests/issue_3716_collab_reconnect_resync_offline.js
+          node scripts/tests/issue_3705_office_collab_fixture_offline.js
+          node scripts/tests/issue_3716_two_replica_harness_offline.js
+      - name: Run Office, Slides, Docs and Project offline regression tests (#2996, #3680, #4186, #4245, #4680, #4684, #4717, #4752, #4776, #4798-#4800, #4828, #4833-#4858)
+        run: |
+          node scripts/tests/issue_2996_two_user_day_flows_offline.js
+          node scripts/tests/issue_2996_two_user_isolation_offline.js
+          node botui/ui/suite/tests/issue_3680_calendar_review_permissions_offline.js
+          node botui/ui/suite/tests/issue_3680_chat_search_container_offline.js
+          node botui/ui/suite/tests/issue_3680_locale_parity_offline.js
+          node botui/ui/suite/tests/issue_3680_mail_workflow_offline.js
+          node botui/ui/suite/tests/issue_3680_work_item_cross_window_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_conflict_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_layout_fit_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_media_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_notes_export_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_permission_recovery_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_print_media_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_accessibility_panel_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_delete_recovery_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_delivery_fit_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_presenter_a11y_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_render_fidelity_offline.js
+          node botui/ui/suite/tests/issue_4245_slides_save_offline.js
+          node botui/ui/suite/tests/issue_4680_docs_patch_boundary_offline.js
+          node botui/ui/suite/tests/issue_4684_docs_history_offline.js
+          node botui/ui/suite/tests/issue_4717_project_gantt_geometry_offline.js
+          node botui/ui/suite/tests/issue_4776_slides_generated_deck_response_offline.js
+          node botui/ui/suite/tests/issue_4776_slides_mvp_offline.js
+          node botui/ui/suite/tests/issue_4828_docs_block_patch_save_offline.js
+          node botui/ui/suite/tests/issue_4828_gantt_wasm_parity_offline.js
+          node botui/ui/suite/tests/issue_4828_project_paste_gantt_parity_offline.js
+          node botui/ui/suite/tests/issue_4833_docs_autosave_queue_offline.js
+          node botui/ui/suite/tests/issue_4833_docs_block_delta_offline.js
+          node botui/ui/suite/tests/issue_4833_docs_first_edit_offline.js
+          node botui/ui/suite/tests/issue_4833_docs_first_edit_state_offline.js
+          node botui/ui/suite/tests/issue_4833_docs_save_latency_offline.js
+          node botui/ui/suite/tests/issue_4833_docs_utf8_payload_bytes_offline.js
+          node botui/ui/suite/sheet/tests/issue_4834_sheet_validation_offline.js
+          node botui/ui/suite/sheet/tests/issue_4835_sheet_sort_offline.js
+          node botui/ui/suite/sheet/tests/issue_4836_paste_special_lifecycle_offline.js
+          node botui/ui/suite/sheet/tests/issue_4836_paste_special_offline.js
+          node botui/ui/suite/sheet/tests/issue_4837_sheet_input_fallback_offline.js
+          node botui/ui/suite/sheet/tests/issue_4838_pivot_cache_offline.js
+          node botui/ui/suite/sheet/tests/issue_4838_pivot_preview_offline.js
+          node botui/ui/suite/tests/issue_4840_sheet_scenario_planner_offline.js
+          node botui/ui/suite/tests/issue_4840_sheet_scenarios_offline.js
+          node botui/ui/suite/tests/issue_4840_sheet_undo_refresh_offline.js
+          node botui/ui/suite/tests/issue_4841_report_time_offline.js
+          node botui/ui/suite/tests/issue_4841_sheet_scheduled_reports_offline.js
+          node botui/ui/suite/tests/issue_4842_slides_chart_binding_offline.js
+          node botui/ui/suite/tests/issue_4843_charts_dialog_offline.js
+          node botui/ui/suite/tests/issue_4843_slides_chart_insert_offline.js
+          node botui/ui/suite/tests/issue_4843_slides_column_chart_offline.js
+          node botui/ui/suite/tests/issue_4844_picture_placement_offline.js
+          node botui/ui/suite/tests/issue_4845_slides_formatted_range_offline.js
+          node botui/ui/suite/tests/issue_4846_slides_merged_table_offline.js
+          node botui/ui/suite/tests/issue_4847_slides_group_move_offline.js
+          node botui/ui/suite/tests/issue_4848_theme_persistence_offline.js
+          node botui/ui/suite/tests/issue_4849_slides_pptx_timing_offline.js
+          node botui/ui/suite/tests/issue_4850_slides_diagram_offline.js
+          node botui/ui/suite/tests/issue_4851_slides_sections_offline.js
+          node botui/ui/suite/tests/issue_4852_captions_offline.js
+          node botui/ui/suite/tests/issue_4852_slides_core_host_offline.js
+          node botui/ui/suite/tests/issue_4853_slides_verified_analytics_offline.js
+          node botui/ui/suite/tests/issue_4858_brazil_sheet_i18n_offline.js
+          node botui/ui/suite/tests/issue_4858_office_fragment_i18n_offline.js
+          node scripts/tests/issue_4752_mail_wave4_offline.js
+          node scripts/tests/issue_4798_4800_botplugin_packaging_offline.js
+          node scripts/tests/issue_4858_suite_i18n_parity_offline.js
+          node scripts/tests/office_corpus_preflight_offline.js
+      - name: Run scripts offline Python tests (#2996, #3705, #3716, #4715, #4752, #4792)
+        run: |
+          python3 scripts/tests/test_uat_mail_wave4.py
+          python3 scripts/tests/test_uat_office_realtime_two_user.py
+          python3 scripts/tests/test_uat_collab_two_replica.py
+          python3 scripts/tests/test_uat_two_user_days_live.py
+          python3 scripts/tests/issue_3705_office_collab_fixture_offline.py
+          python3 scripts/tests/issue_4792_sample_tenant_fixture_offline.py
+          python3 scripts/tests/office_corpus_certify_offline.py
+          python3 scripts/tests/issue_4715_r08_baseline_contract_offline.py
+          python3 scripts/tests/issue_4792_schedule_oracle.py
+          python3 scripts/tests/issue_4792_sheet_recalc_oracle.py
       - name: Install wasm32-unknown-unknown target
         run: rustup target add wasm32-unknown-unknown
       - name: Check botooxml for wasm32-unknown-unknown
@@ -1293,7 +1381,7 @@ jobs:
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-suite-infrastructure -- --check-reference-apps
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin suite-tools -- app-404-smoke --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-suite-assets -- js-size
-          cargo test --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,runner --test office --test business --test apps-ui --test vibe
+          cargo test --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --test office --test business --test apps-ui --test vibe
           # #3664 — the suite data scope inventory, resolver precedence and the
           # isolated branch/organization/personal fixture contract.
           # #3622/#3623/#3624 — credential/session/logging source guards: no JWT
@@ -2458,6 +2546,24 @@ jobs:
         run: cargo test --locked -p botsecurity-core --lib upload_hostile
       - name: Q04 adapter offline source contract
         run: cargo test --locked -p bottest --test office_q04_adapter_test
+      - name: Q04 measurement harness self-test and plan (#4718)
+        run: |
+          set -euo pipefail
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+            --no-default-features --features tools --bin officestress-tools -- q04 --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+            --no-default-features --features tools --bin officestress-tools -- q04 --plan \
+            > /tmp/office-q04-plan.json
+          python3 - <<'PY'
+          import json
+          plan = json.load(open("/tmp/office-q04-plan.json"))
+          assert plan["status"] == "UNVERIFIED" and plan["measurements"] is None
+          assert len(plan["workloads"]) == 9
+          assert {"bytes_read", "peak_heap_bytes"} <= set(plan["unverified_metrics"])
+          assert plan["cache_control"]["gate_requires_verified_cold"] is True
+          assert plan["fixture_validation"]["actual_bytes_must_equal_declared"] is True
+          print("Q04 offline plan: UNVERIFIED (no measurements), 9 workloads")
+          PY
       - name: Office fidelity certifier self-test
         run: |
           set -euo pipefail

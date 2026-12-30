@@ -83,8 +83,10 @@ pub async fn create_event(
     State(state): State<Arc<DbPool>>,
     headers: axum::http::HeaderMap,
     Json(input): Json<CalendarEventInput>,
-) -> Result<Json<serde_json::Value>, StatusCode> {
+) -> Result<Json<serde_json::Value>, crate::sharing::CalendarWriteError> {
     crate::event_rules::validate_event(&input.title, input.start_time, input.end_time)?;
+    let timezone = crate::recurrence::validate_timezone(input.timezone.as_deref())?;
+    crate::recurrence::parse_recurrence_scope(input.recurrence_scope.as_deref())?;
     let pool = state.clone();
     let scope = write_scope_from_headers(&state, &headers);
     let (org_id, bot_id) = (scope.org_id, scope.bot_id);
@@ -102,6 +104,8 @@ pub async fn create_event(
         }
         _ => default_calendar_id(&state, org_id, bot_id, scope.branch_id).await?,
     };
+    // #3680 — a read-only share refuses writes with a typed 403.
+    crate::sharing::ensure_calendar_writable(&state, &headers, calendar_id).await?;
 
     let title = input.title.trim().to_string();
     let reminders = crate::event_rules::reminder_value(input.reminder_minutes);
@@ -112,6 +116,7 @@ pub async fn create_event(
     let caller_email = botsecurity_core::tenant::email_from_request(&headers);
     let mut metadata = serde_json::json!({});
     stamp_metadata(&mut metadata, 0, organizer_email.as_deref());
+    crate::recurrence::stamp_timezone(&mut metadata, timezone.as_deref());
 
     let new_event = CalendarEventRecord {
         id: Uuid::new_v4(),
@@ -138,6 +143,8 @@ pub async fn create_event(
         metadata,
         created_at: now,
         updated_at: now,
+        timezone,
+        recurrence_original_start: None,
     };
 
     let event_record = new_event.clone();
@@ -231,8 +238,11 @@ pub async fn update_event(
     State(state): State<Arc<DbPool>>,
     Path(id): Path<Uuid>,
     Json(input): Json<CalendarEventInput>,
-) -> Result<Json<serde_json::Value>, StatusCode> {
+) -> Result<Json<serde_json::Value>, crate::sharing::CalendarWriteError> {
     crate::event_rules::validate_event(&input.title, input.start_time, input.end_time)?;
+    let recurrence_scope =
+        crate::recurrence::parse_recurrence_scope(input.recurrence_scope.as_deref())?;
+    let timezone = crate::recurrence::validate_timezone(input.timezone.as_deref())?;
     let pool = state.clone();
     let scope = write_scope_from_headers(&state, &headers);
     let (org_id, bot_id) = (scope.org_id, scope.bot_id);
@@ -248,154 +258,76 @@ pub async fn update_event(
         }
         _ => None,
     };
+    // #3680 — both the existing event's calendar and the destination must be
+    // writable for this caller; a read-only share answers a typed 403.
+    let existing_calendar_id = {
+        let pool = state.clone();
+        tokio::task::spawn_blocking(move || {
+            let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+            calendar_events::table
+                .filter(calendar_events::org_id.eq(org_id))
+                .filter(calendar_events::bot_id.eq(bot_id))
+                .find(id)
+                .first::<CalendarEventRecord>(&mut conn)
+                .optional()
+                .map(|row| row.map(|event| event.calendar_id))
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+        })
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)??
+    };
+    if let Some(calendar_id) = existing_calendar_id {
+        crate::sharing::ensure_calendar_writable(&state, &headers, calendar_id).await?;
+    }
+    if let Some(calendar_id) = target_calendar_id {
+        crate::sharing::ensure_calendar_writable(&state, &headers, calendar_id).await?;
+    }
 
     let title = input.title.trim().to_string();
     let attendees = crate::invite_dispatch::normalized_emails(&input.attendees);
     let attendees_json = serde_json::to_value(&attendees).unwrap_or(serde_json::json!([]));
     let reminders_json = crate::event_rules::reminder_value(input.reminder_minutes);
     let reminder_minutes = input.reminder_minutes;
-    let start_time = input.start_time;
-    let end_time = input.end_time;
     let requested_resource = input.resource_id.filter(|id| !id.is_nil());
     let caller_subject = botsecurity_core::tenant::user_id_from_request(&headers);
     let caller_email = botsecurity_core::tenant::email_from_request(&headers);
     let material_input = input.clone();
     let updated_attendees = attendees.clone();
-    let booking_title = title.clone();
 
     let result = tokio::task::spawn_blocking(move || -> Result<_, StatusCode> {
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        let mut event = calendar_events::table
-            .filter(calendar_events::org_id.eq(org_id))
-            .filter(calendar_events::bot_id.eq(bot_id))
-            .find(id)
-            .first::<CalendarEventRecord>(&mut conn)
-            .optional()
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-            .ok_or(StatusCode::NOT_FOUND)?;
-
-        let previous = event.clone();
-        let existing_resource = crate::resources::find_booking_resource(&mut conn, id)
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        let target_resource = requested_resource.or(existing_resource);
-        let resource_changed = requested_resource.is_some() && requested_resource != existing_resource;
-        let time_changed = previous.start_time != start_time || previous.end_time != end_time;
-        let title_changed = previous.title != title;
-        let mut booked_by = None;
-        if let Some(resource_id) = target_resource {
-            if resource_changed || existing_resource.is_none() {
-                let exists = crate::resources::resource_exists(&mut conn, bot_id, resource_id)
-                    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-                if !exists {
-                    return Err(StatusCode::NOT_FOUND);
-                }
-            }
-            if resource_changed || existing_resource.is_none() || time_changed || title_changed {
-                let conflict = crate::resources::resource_has_conflict(
-                    &mut conn,
-                    resource_id,
-                    start_time,
-                    end_time,
-                    Some(id),
-                )
-                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-                if conflict {
-                    return Err(StatusCode::CONFLICT);
-                }
-                booked_by = crate::resources::resolve_user_id(
-                    &mut conn,
-                    caller_subject.as_deref(),
-                    caller_email.as_deref(),
-                );
-                if existing_resource.is_none() && booked_by.is_none() {
-                    return Err(StatusCode::FORBIDDEN);
-                }
-            }
-        }
-
-        let changed = material_change(&previous, &material_input);
-        let sequence = if changed {
-            sequence_from_metadata(&previous.metadata).saturating_add(1)
-        } else {
-            sequence_from_metadata(&previous.metadata)
-        };
-        let organizer_email = organizer_for_update
-            .as_ref()
-            .map(|value| value.email.clone())
-            .or_else(|| organizer_from_metadata(&previous.metadata));
-
-        event.title = title;
-        event.description = material_input.description.clone();
-        event.location = material_input.location.clone();
-        event.start_time = start_time;
-        event.end_time = end_time;
-        event.all_day = material_input.all_day;
-        event.recurrence_rule = material_input.recurrence.clone();
-        event.attendees = attendees_json;
-        event.reminders = reminders_json;
-        event.updated_at = Utc::now();
-        stamp_metadata(&mut event.metadata, sequence, organizer_email.as_deref());
-        if let Some(calendar_id) = target_calendar_id {
-            event.calendar_id = calendar_id;
-        }
-
-        diesel::update(calendar_events::table.find(id))
-            .set(&event)
-            .execute(&mut conn)
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        crate::reminders::replace_reminders(&mut conn, id, reminder_minutes, Utc::now())
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-
-        if let Some(resource_id) = target_resource {
-            if existing_resource.is_some() {
-                let updated = crate::resources::update_booking(
-                    &mut conn,
-                    id,
-                    resource_id,
-                    &booking_title,
-                    start_time,
-                    end_time,
-                )
-                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-                if updated == 0 {
-                    let user = booked_by.ok_or(StatusCode::FORBIDDEN)?;
-                    let booked = crate::resources::book_resource(
-                        &mut conn,
-                        resource_id,
-                        id,
-                        user,
-                        &booking_title,
-                        start_time,
-                        end_time,
-                    )
-                    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-                    if !booked {
-                        return Err(StatusCode::CONFLICT);
-                    }
-                }
-            } else if let Some(user) = booked_by {
-                let booked = crate::resources::book_resource(
-                    &mut conn,
-                    resource_id,
-                    id,
-                    user,
-                    &booking_title,
-                    start_time,
-                    end_time,
-                )
-                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-                if !booked {
-                    return Err(StatusCode::CONFLICT);
-                }
-            }
-        }
-        Ok((event, sequence, changed))
+        crate::recurrence::apply_event_update(
+            &mut conn,
+            crate::recurrence::EventUpdateInput {
+                org_id,
+                bot_id,
+                event_id: id,
+                scope: recurrence_scope,
+                input: &material_input,
+                title,
+                attendees_json,
+                reminders_json,
+                reminder_minutes,
+                organizer_email: organizer_for_update
+                    .as_ref()
+                    .map(|value| value.email.clone()),
+                target_calendar_id,
+                timezone,
+                requested_resource,
+                caller_subject,
+                caller_email,
+            },
+        )
     })
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    let (updated, sequence, changed) = result?;
-    crate::invitations::sync_attendees(&state, id, &updated_attendees, true);
+    let crate::recurrence::EventUpdateResult {
+        updated,
+        sequence,
+        changed,
+    } = result.map_err(crate::sharing::CalendarWriteError::from)?;
+    crate::invitations::sync_attendees(&state, updated.id, &updated_attendees, true);
 
     let event = record_to_event(updated);
     let delivery = if changed && notify_policy(notify.as_deref()) == NotifyPolicy::Always {

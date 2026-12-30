@@ -44,6 +44,12 @@ fn parse_args(argv: &[String]) -> Result<Args, String> {
             "--workload-cmd" => {
                 args.workload_cmd = Some(take_arg(argv, &mut index, inline_ref, "argument --workload-cmd: expected one argument")?)
             }
+            "--cache-control-cmd" => {
+                args.cache_control_cmd = Some(take_arg(argv, &mut index, inline_ref, "argument --cache-control-cmd: expected one argument")?)
+            }
+            "--release-profile" => {
+                args.release_profile = take_arg(argv, &mut index, inline_ref, "argument --release-profile: expected one argument")?
+            }
             "--out" => {
                 args.out = PathBuf::from(take_arg(argv, &mut index, inline_ref, "argument --out: expected one argument")?)
             }
@@ -112,7 +118,13 @@ pub(super) fn gate_mode(args: &Args, verbose: bool) -> i32 {
     let comparison_enforced =
         result.get("comparison").and_then(Value::as_str) == Some("ENFORCED");
     let passed = result.get("verdict").and_then(Value::as_str) == Some("PASS")
-        && (args.baseline.is_none() || comparison_enforced);
+        && args.baseline.is_some()
+        && comparison_enforced;
+    if !passed && verbose && args.baseline.is_none() {
+        eprintln!(
+            "error: Q04 --gate fails closed without --baseline; comparison must be ENFORCED"
+        );
+    }
     if passed {
         0
     } else {

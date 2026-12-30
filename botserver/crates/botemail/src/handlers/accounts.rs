@@ -385,6 +385,31 @@ pub async fn delete_email_account(
             .execute(&mut db_conn)
             .map_err(|e| format!("Failed to delete account: {e}"))?;
 
+        // #4752 — deactivating the primary (or the fixture demo mailbox that
+        // an older run made primary) must leave an active primary behind and
+        // prefer the owner's real mailbox over the fixture. Never demote a
+        // remaining real primary.
+        diesel::sql_query(
+            "UPDATE user_email_accounts SET is_primary = true \
+             WHERE id = ( \
+                 SELECT candidate.id FROM user_email_accounts candidate \
+                 WHERE candidate.user_id = $1 AND candidate.is_active = true \
+                   AND NOT EXISTS ( \
+                       SELECT 1 FROM user_email_accounts primary_row \
+                       WHERE primary_row.user_id = $1 \
+                         AND primary_row.is_active = true \
+                         AND primary_row.is_primary = true \
+                   ) \
+                 ORDER BY CASE WHEN LOWER(candidate.email) = LOWER($2) THEN 1 ELSE 0 END, \
+                          candidate.created_at ASC \
+                 LIMIT 1 \
+             ) AND user_id = $1",
+        )
+            .bind::<diesel::sql_types::Uuid, _>(caller_id)
+            .bind::<diesel::sql_types::Text, _>(crate::models::DEMO_MAILBOX_EMAIL)
+            .execute(&mut db_conn)
+            .map_err(|e| format!("Failed to restore primary account: {e}"))?;
+
         Ok::<_, String>(())
     })
     .await

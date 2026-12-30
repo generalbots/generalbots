@@ -1228,3 +1228,27 @@ tasks-progress-minimize = 最小化进度
 tasks-progress-output = 任务输出
 tasks-progress-region = 任务进度
 tasks-terminal-log = 实时智能体活动
+
+# #3680 work item / narrow / review strings
+calendar-share-permission-read = 只读
+calendar-read-only-reason = 此日历为只读共享。您可以查看活动，但不能更改。
+calendar-review-title = 审核日历更改
+calendar-review-no-send = 确认前不会保存或发送任何内容。
+calendar-review-old-time = 原时间
+calendar-review-proposed-time = 建议时间
+calendar-review-timezone = 时区：{timezone}
+calendar-review-organizer = 组织者：{organizer}
+calendar-review-organizer-unknown = 未指定
+calendar-review-attendees-label = 参与者影响
+calendar-review-attendees = 参与者影响：如果您选择发送，将通知 {count} 位来宾。
+calendar-review-attendees-none = 没有来宾受影响。
+calendar-review-confirm = 确认更改
+calendar-review-cancel = 保留当前
+calendar-review-viewer-timezone = 查看者：{timezone}
+calendar-review-participants = 参与者
+calendar-review-conflicts-label = 冲突
+calendar-review-conflicts = 与 {count} 个现有活动重叠。
+calendar-review-scope = 更改应用范围
+calendar-review-scope-instance = 仅此次发生
+calendar-review-scope-series = 系列中的所有发生
+calendar-ask-chat-question = 帮我准备这个活动。

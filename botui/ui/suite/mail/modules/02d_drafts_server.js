@@ -33,6 +33,33 @@
         });
     }
 
+    function newClientKey() {
+        try {
+            if (window.crypto && typeof window.crypto.randomUUID === "function") {
+                return "cdk-" + window.crypto.randomUUID();
+            }
+        } catch (error) { /* fall through */ }
+        return "cdk-" + Date.now().toString(36) + "-" +
+            Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);
+    }
+
+    function clientDraftKey(data) {
+        var key = (data && data.clientDraftKey) || "";
+        if (!key) {
+            var form = document.getElementById("compose-form");
+            key = form && typeof form.getAttribute === "function"
+                ? form.getAttribute("data-client-draft-key") || "" : "";
+        }
+        if (!key) {
+            key = newClientKey();
+            var current = document.getElementById("compose-form");
+            if (current && typeof current.setAttribute === "function") {
+                current.setAttribute("data-client-draft-key", key);
+            }
+        }
+        return key;
+    }
+
     function saveServer(data) {
         var headers = draftHeaders();
         var payload = {
@@ -42,6 +69,7 @@
             bcc: data.bcc || undefined,
             subject: data.subject,
             body_html: data.body,
+            client_draft_key: clientDraftKey(data),
             attachments: (data.attachments || []).map(function (item) {
                 return { name: item.name, type: item.type, size: item.size };
             })
@@ -70,11 +98,21 @@
                 throw { status: 0, timeout: !!(error && error.name === "AbortError") };
             });
         }
-        return post(payload).then(function (response) {
+        function sendWithRetry(body, retriesLeft) {
+            // #3680 — a timeout/network retry reuses the exact same payload
+            // including client_draft_key, so the server upserts one draft row.
+            return post(body).catch(function (error) {
+                if (retriesLeft > 0 && error && error.status === 0) {
+                    return sendWithRetry(body, retriesLeft - 1);
+                }
+                throw error;
+            });
+        }
+        return sendWithRetry(payload, 1).then(function (response) {
             if (response.status === 404 || response.status === 409) {
                 var copy = Object.assign({}, payload);
                 delete copy.draft_id;
-                return post(copy).then(function (retry) {
+                return sendWithRetry(copy, 1).then(function (retry) {
                     if (!retry.ok) throw { status: retry.status, conflict: true };
                     return retry.json().then(function (row) {
                         return { row: row, copied: true };
@@ -88,6 +126,10 @@
             var id = row.id || row.draft_id;
             var form = document.getElementById("compose-form");
             if (id && form) form.setAttribute("data-draft-id", id);
+            if (form && row.client_draft_key &&
+                typeof form.setAttribute === "function") {
+                form.setAttribute("data-client-draft-key", row.client_draft_key);
+            }
             return result;
         });
     }

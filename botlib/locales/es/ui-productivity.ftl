@@ -1228,3 +1228,27 @@ tasks-progress-minimize = Minimizar progreso
 tasks-progress-output = Salida de la tarea
 tasks-progress-region = Progreso de la tarea
 tasks-terminal-log = Actividad del agente en vivo
+
+# #3680 work item / narrow / review strings
+calendar-share-permission-read = Solo lectura
+calendar-read-only-reason = Este calendario se comparte en solo lectura. Puedes ver eventos, pero no cambiarlos.
+calendar-review-title = Revisar cambio de calendario
+calendar-review-no-send = No se guarda ni se envía nada hasta que confirmes.
+calendar-review-old-time = Hora anterior
+calendar-review-proposed-time = Hora propuesta
+calendar-review-timezone = Zona horaria: {timezone}
+calendar-review-organizer = Organizador: {organizer}
+calendar-review-organizer-unknown = No especificado
+calendar-review-attendees-label = Impacto en asistentes
+calendar-review-attendees = Impacto en asistentes: se notificará a {count} invitado(s) si eliges enviar.
+calendar-review-attendees-none = Ningún invitado se ve afectado.
+calendar-review-confirm = Confirmar cambio
+calendar-review-cancel = Mantener actual
+calendar-review-viewer-timezone = Visor: {timezone}
+calendar-review-participants = Participantes
+calendar-review-conflicts-label = Conflictos
+calendar-review-conflicts = Se superpone con {count} evento(s) existente(s).
+calendar-review-scope = Aplicar cambio a
+calendar-review-scope-instance = Solo esta ocurrencia
+calendar-review-scope-series = Todas las ocurrencias de la serie
+calendar-ask-chat-question = Ayúdame a preparar este evento.

@@ -1,0 +1,42 @@
+# #4858 — suíte e fragmentos de escritório: chaves i18n residuais em coreano.
+# Cada chave usada pelos apps da suíte e pelos ui_fragments Rust existe em todos os idiomas.
+
+docs-ai-empty = 이 문서는 아직 비어 있습니다. 먼저 텍스트를 추가하거나 선택하세요.
+docs-find-confirm-remove = 이 일치 항목에서 "{text}"을(를) 제거할까요?
+docs-find-no-change = 적용할 변경 사항 없음
+docs-find-position = {current} / {total}
+docs-input-destination = 문서 프레젠테이션
+docs-not-found = 문서를 찾을 수 없음
+docs-present-exit = 프레젠테이션 종료
+docs-present-next = 다음 페이지
+docs-present-prev = 이전 페이지
+docs-readonly = 읽기 전용
+docs-readonly-hint = 이 문서는 읽기 전용 링크로 공유되었습니다.
+docs-readonly-status = 읽기 전용 — 공유 링크
+docs-share-link-active = 공유됨 — 읽기 전용 링크 활성
+docs-shared-unavailable = 이 공유 링크는 더 이상 사용할 수 없습니다.
+docs-template-failed = 템플릿을 적용하지 못했습니다.
+docs-toc-title = 목차
+docs-untitled = 제목 없는 문서
+mail-draft-attachment-other-conversation = 다른 대화의 파일이 추가되지 않았습니다. 이 메시지에 필요한 파일을 다시 첨부하세요.
+mail-draft-attachment-other-conversation-name = 다른 대화의 파일이 추가되지 않았습니다. 이 메시지에 {name}이(가) 필요하면 다시 첨부하세요.
+status-saving = 저장 중...
+project-create-form-failed = 프로젝트 양식을 열지 못했습니다: {error}
+sheet-unhide-column = 열 숨기기 해제
+sheet-unhide-failed = 이 행이나 열의 숨기기를 해제하지 못했습니다.
+sheet-unhide-row = 행 숨기기 해제
+slides-deck-readonly = 이 프레젠테이션은 읽기 전용입니다. 미리 보고 사본을 내보낼 수는 있지만 편집 내용은 저장할 수 없습니다.
+slides-deck-unsaved-title = 프레젠테이션
+slides-delete-failed-title = 삭제 실패
+slides-import-export-notice = 이 파일의 일부 기능은 읽기 전용이거나 근사화되었거나 내보내기 시 제외될 수 있습니다 ({features}). 편집하기 전에 확인하세요.
+slides-local-only-objects = 로컬 전용 개체(서버에 저장되지 않음): {objects}
+slides-save-failed-action = 프레젠테이션을 저장하지 못했습니다. 편집 내용은 유지됩니다 — 다시 시도하세요.
+slides-save-failed-title = 저장되지 않음
+slides-save-not-found = 이 프레젠테이션은 더 이상 사용할 수 없습니다. 편집 내용이 여기에 유지됩니다 — 새 사본을 저장할 대상을 선택하세요.
+slides-save-offline = 오프라인 상태인 것 같습니다. 편집 내용은 이 기기에 남아 있습니다 — 다시 연결한 후 시도하세요.
+slides-save-unavailable = 프레젠테이션 저장소를 일시적으로 사용할 수 없습니다. 편집 내용은 여기에 안전하게 보관됩니다 — 다시 시도하세요.
+slides-source-drive = Drive · {file}
+slides-source-drive-file = Drive 파일
+slides-source-library = 내 프레젠테이션
+slides-source-recent = 최근 프레젠테이션
+slides-target-library = Drive 프레젠테이션 폴더

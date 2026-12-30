@@ -74,6 +74,13 @@ assert.strictEqual(GBOfficeI18n.t(ptLocale, "office-status-cut"),
 assert.notStrictEqual(GBOfficeI18n.CATALOGS[ptLocale]["office-status-cut"],
   GBOfficeI18n.CATALOGS.en["office-status-cut"]);
 
+// Context-menu actions are registered for every office app.
+const officeCore = i18nContext.GBOffice;
+assert.ok(officeCore.actionsFor("sheets").includes("grammar"));
+assert.ok(officeCore.actionsFor("sheets").includes("translate"));
+assert.ok(officeCore.actionsFor("slides").includes("grammar"));
+assert.ok(officeCore.actionsFor("slides").includes("translate"));
+
 // Shortcut classification (Ctrl or Cmd, no IME/alt/shift collisions).
 const classifyKeyEvent = GBOfficeShortcuts.classifyKeyEvent;
 const cases = [
@@ -419,7 +426,18 @@ assert.match(readme, /Clipboard\/keyboard shortcut layer/);
 assert.match(readme, /native paste completes normally/i);
 assert.match(readme, /No clipboard read API/);
 assert.match(readme, /Deferred —/);
-assert.match(read("botplugin/options.html"),
-  /Native Ctrl\/Cmd\+C, V, X and editing shortcuts stay untouched/);
+const optionsHtml = read("botplugin/options.html").replace(/\s+/g, " ");
+assert.match(optionsHtml, /Google Docs, Sheets and Slides and General Bots suite docs, sheets and slides/);
+assert.match(optionsHtml, /Native Ctrl\/Cmd\+C, V, X, A, Z\/Shift\+Z\/Y, S and F shortcuts stay untouched/);
+assert.match(optionsHtml, /Right-click Grammar and Translate context-menu actions work on selections/);
+assert.match(optionsHtml, /clipboard content is never read automatically/i);
+assert.match(optionsHtml, /allowlisted General Bots hosts/);
+assert.match(optionsHtml, /Custom General Bots origins outside this allowlist are not injected automatically/);
+const sheetHtml = read("botui/ui/suite/sheet/sheet.html");
+assert.ok(sheetHtml.indexOf("05a_clipboard_helpers.js") >= 0);
+assert.ok(sheetHtml.indexOf("05a_clipboard_helpers.js") < sheetHtml.indexOf("05_clipboard.js"));
+const officeReadme = read("botplugin/README.md");
+assert.match(officeReadme, /Suite host allowlist and custom origins/);
+assert.match(officeReadme, /first-class suite helper/);
 
 console.log("issue 4800 BotPlugin office clipboard shortcuts: PASS");

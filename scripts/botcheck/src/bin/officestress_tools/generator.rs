@@ -255,6 +255,25 @@ pub fn self_test() -> i32 {
                 &mut checks,
                 &mut failures,
             );
+            if kind == "xlsx" {
+                let (_, parts) =
+                    crate::zip::zip_names_and_payloads(&root.join("a").join(first_file), true)?;
+                let rels_ok = parts
+                    .iter()
+                    .find(|(name, _)| name.as_str() == "xl/_rels/workbook.xml.rels")
+                    .map(|(_, payload)| {
+                        let text = String::from_utf8_lossy(payload);
+                        text.contains("/relationships/worksheet")
+                            && text.contains("Target=\"worksheets/sheet1.xml\"")
+                    })
+                    .unwrap_or(false);
+                check(
+                    rels_ok,
+                    "xlsx: workbook relationship binds worksheet part".to_string(),
+                    &mut checks,
+                    &mut failures,
+                );
+            }
             let all_positive = first
                 .get("feature_counts")
                 .and_then(Value::as_object)

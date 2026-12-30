@@ -9,6 +9,19 @@ use bottax::models as tax_models;
 
 use super::brazil_queries::{count_cte, count_nfe, count_nfse, sum_nfe_total};
 
+type ValidationOutcome = (bool, &'static str, String, Option<serde_json::Value>);
+
+fn validation_span(key: &str, fallback: &str, params: Option<serde_json::Value>) -> String {
+    match params {
+        Some(params) => format!(
+            r#"<span data-i18n="{key}" data-i18n-params='{params}'>{fallback}</span>"#,
+            key = htmx_escape(key), params = htmx_escape(&params.to_string()),
+            fallback = htmx_escape(fallback),
+        ),
+        None => i18n_span(key, fallback),
+    }
+}
+
 pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
     Router::new()
         .route("/suite/brazil/fragments/dashboard", get(dashboard))
@@ -43,19 +56,19 @@ async fn render_dashboard() -> Result<String, String> {
     Ok(format!(
         r##"<section class="gb-dashboard" hx-get="/suite/brazil/fragments/dashboard" hx-trigger="every 30s" hx-swap="outerHTML">
   <div class="gb-kpi-grid">
-<article class="gb-kpi"><span class="gb-kpi-label">NFe emitidas</span><span class="gb-kpi-value blue">{nfe_count}</span></article>
+<article class="gb-kpi"><span class="gb-kpi-label" data-i18n="brazil-kpi-nfe-issued">NF-e issued</span><span class="gb-kpi-value blue">{nfe_count}</span></article>
 <article class="gb-kpi"><span class="gb-kpi-label">NFSe</span><span class="gb-kpi-value purple">{nfse_count}</span></article>
 <article class="gb-kpi"><span class="gb-kpi-label">CTe</span><span class="gb-kpi-value orange">{cte_count}</span></article>
-<article class="gb-kpi"><span class="gb-kpi-label">Faturamento (R$)</span><span class="gb-kpi-value green">{total}</span></article>
+<article class="gb-kpi"><span class="gb-kpi-label" data-i18n="brazil-kpi-revenue">Revenue (R$)</span><span class="gb-kpi-value green">{total}</span></article>
   </div>
   <div class="gb-dashboard-row">
 <section class="gb-panel" hx-get="/suite/brazil/fragments/events" hx-trigger="load delay:200ms" hx-swap="innerHTML">
-  <h3>Eventos recentes</h3>
-  <p class="gb-loading">Carregando…</p>
+  <h3 data-i18n="brazil-events-title">Recent events</h3>
+  <p class="gb-loading" data-i18n="status-loading">Loading…</p>
 </section>
 <section class="gb-panel" hx-get="/suite/brazil/fragments/alerts" hx-trigger="load delay:400ms" hx-swap="innerHTML">
-  <h3>Alertas fiscais</h3>
-  <p class="gb-loading">Carregando…</p>
+  <h3 data-i18n="brazil-alerts-title">Tax alerts</h3>
+  <p class="gb-loading" data-i18n="status-loading">Loading…</p>
 </section>
   </div>
 </section>"##,
@@ -73,7 +86,7 @@ async fn list_nfe(headers: HeaderMap) -> Result<Html<String>, (StatusCode, Strin
 
 fn render_nfe_table(items: &[tax_models::NFe]) -> String {
     if items.is_empty() {
-        return r#"<div class="gb-empty">Nenhuma NFe emitida.</div>"#.to_string();
+        return r#"<div class="gb-empty" data-i18n="tax-empty-nfe">No NF-e found</div>"#.to_string();
     }
     let rows = items.iter().map(|n| {
         format!(
@@ -90,18 +103,21 @@ fn render_nfe_table(items: &[tax_models::NFe]) -> String {
             status_cls = if n.status == "authorized" { "ok" } else { "warn" },
         )
     }).collect::<Vec<_>>().join("\n");
+    let count = items.len();
+    let count_params = htmx_escape(&serde_json::json!({ "count": count }).to_string());
     format!(
         r##"{notice}<div class="gb-table-wrapper" role="region" aria-labelledby="brazil-tab-nfe" tabindex="0">
 <table class="gb-table"><thead><tr>
-  <th scope="col">Número</th><th scope="col">Série</th><th scope="col">Emissor</th><th scope="col">Destinatário</th>
-  <th scope="col">Total</th><th scope="col">Status</th>
+  <th scope="col" data-i18n="billing-col-number">Number</th><th scope="col" data-i18n="brazil-col-series">Series</th><th scope="col" data-i18n="brazil-col-emitter">Issuer</th><th scope="col" data-i18n="brazil-col-recipient">Recipient</th>
+  <th scope="col" data-i18n="label-total">Total</th><th scope="col" data-i18n="label-status">Status</th>
 </tr></thead><tbody>{rows}</tbody></table>
-<footer class="gb-table-footer"><span>{count} NFe(s)</span></footer>
+<footer class="gb-table-footer"><span data-i18n="brazil-nfe-count" data-i18n-params='{count_params}'>{count} NFe(s)</span></footer>
 </div>"##,
         rows = rows,
-        count = items.len(),
+        count = count,
+        count_params = count_params,
         notice = if items.iter().any(|n| n.status == "pending") {
-            r#"<p data-i18n="tax-nfe-pending">NFe salva como pendente — a autorização não está disponível nesta versão</p>"#
+            r#"<p data-i18n="tax-nfe-pending">NF-e saved as pending — authorization is unavailable in this build</p>"#
         } else {
             ""
         },
@@ -115,7 +131,7 @@ async fn list_nfse(headers: HeaderMap) -> Result<Html<String>, (StatusCode, Stri
 
 fn render_nfse_table(items: &[tax_models::NFSe]) -> String {
     if items.is_empty() {
-        return r#"<div class="gb-empty">Nenhuma NFSe emitida.</div>"#.to_string();
+        return r#"<div class="gb-empty" data-i18n="tax-empty-nfse">No NFS-e found</div>"#.to_string();
     }
     let rows = items.iter().map(|n| {
         format!(
@@ -130,7 +146,7 @@ fn render_nfse_table(items: &[tax_models::NFSe]) -> String {
     }).collect::<Vec<_>>().join("\n");
     format!(
         r##"<div class="gb-table-wrapper" role="region" aria-labelledby="brazil-tab-nfse" tabindex="0"><table class="gb-table">
-<thead><tr><th scope="col">Número</th><th scope="col">Cód. Serviço</th><th scope="col">Prestador</th><th scope="col">Total</th><th scope="col">Status</th></tr></thead>
+<thead><tr><th scope="col" data-i18n="billing-col-number">Number</th><th scope="col" data-i18n="brazil-col-service-code">Service code</th><th scope="col" data-i18n="brazil-col-provider">Provider</th><th scope="col" data-i18n="label-total">Total</th><th scope="col" data-i18n="label-status">Status</th></tr></thead>
 <tbody>{rows}</tbody></table></div>"##,
         rows = rows,
     )
@@ -143,7 +159,7 @@ async fn list_cte(headers: HeaderMap) -> Result<Html<String>, (StatusCode, Strin
 
 fn render_cte_table(items: &[tax_models::CTe]) -> String {
     if items.is_empty() {
-        return r#"<div class="gb-empty">Nenhum CTe emitido.</div>"#.to_string();
+        return r#"<div class="gb-empty" data-i18n="tax-empty-cte">No CT-e found</div>"#.to_string();
     }
     let rows = items.iter().map(|n| {
         format!(
@@ -159,14 +175,14 @@ fn render_cte_table(items: &[tax_models::CTe]) -> String {
     }).collect::<Vec<_>>().join("\n");
     format!(
         r##"<div class="gb-table-wrapper" role="region" aria-labelledby="brazil-tab-cte" tabindex="0"><table class="gb-table">
-<thead><tr><th scope="col">Número</th><th scope="col">Remetente</th><th scope="col">Destinatário</th><th scope="col">Modalidade</th><th scope="col">Total</th><th scope="col">Status</th></tr></thead>
+<thead><tr><th scope="col" data-i18n="billing-col-number">Number</th><th scope="col" data-i18n="brazil-col-sender">Sender</th><th scope="col" data-i18n="brazil-col-recipient">Recipient</th><th scope="col" data-i18n="brazil-col-modality">Modality</th><th scope="col" data-i18n="label-total">Total</th><th scope="col" data-i18n="label-status">Status</th></tr></thead>
 <tbody>{rows}</tbody></table></div>"##,
         rows = rows,
     )
 }
 
 async fn list_mdfe() -> Result<Html<String>, (StatusCode, String)> {
-    Ok(Html(r#"<div class="gb-empty">MDFe em homologação. Nenhum manifesto registrado.</div>"#.to_string()))
+    Ok(Html(r#"<div class="gb-empty" data-i18n="brazil-empty-mdfe">MDFe is in staging. No manifests registered.</div>"#.to_string()))
 }
 
 async fn list_sped(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
@@ -176,7 +192,7 @@ async fn list_sped(headers: HeaderMap) -> Result<Html<String>, (StatusCode, Stri
 
 fn render_sped_table(items: &[tax_models::Sped]) -> String {
     if items.is_empty() {
-        return r#"<div class="gb-empty">Nenhum arquivo SPED gerado.</div>"#.to_string();
+        return r#"<div class="gb-empty" data-i18n="brazil-empty-sped">No SPED file generated.</div>"#.to_string();
     }
     let rows = items.iter().map(|s| {
         format!(
@@ -190,7 +206,7 @@ fn render_sped_table(items: &[tax_models::Sped]) -> String {
     }).collect::<Vec<_>>().join("\n");
     format!(
         r##"<div class="gb-table-wrapper" role="region" aria-labelledby="brazil-tab-sped" tabindex="0"><table class="gb-table">
-<thead><tr><th scope="col">Período</th><th scope="col">Tipo</th><th scope="col">Status</th><th scope="col">Criado em</th></tr></thead>
+<thead><tr><th scope="col" data-i18n="brazil-col-period">Period</th><th scope="col" data-i18n="label-type">Type</th><th scope="col" data-i18n="label-status">Status</th><th scope="col" data-i18n="label-created">Created</th></tr></thead>
 <tbody>{rows}</tbody></table></div>"##,
         rows = rows,
     )
@@ -201,35 +217,31 @@ async fn history() -> Html<&'static str> {
 }
 
 async fn sefaz() -> Result<Html<String>, (StatusCode, String)> {
-    let env_label = "Produção";
-    Ok(Html(format!(
-        r##"<div class="gb-sefaz-bar" data-env="production">
+    Ok(Html(r##"<div class="gb-sefaz-bar" data-env="production">
   <div class="gb-sefaz-dot ok" title="SEFAZ SP"><span>SP</span></div>
   <div class="gb-sefaz-dot ok" title="SEFAZ RJ"><span>RJ</span></div>
   <div class="gb-sefaz-dot ok" title="SEFAZ MG"><span>MG</span></div>
-  <div class="gb-sefaz-dot warn" title="SEFAZ PR — instável"><span>PR</span></div>
-  <span class="gb-sefaz-env">Ambiente: <strong>{env_label}</strong></span>
-  <span class="gb-sefaz-cert">Certificado A1: <strong>vence em 47 dias</strong></span>
-  <button class="gb-btn gb-btn-secondary" hx-get="/suite/brazil/fragments/sefaz" hx-swap="outerHTML">Atualizar</button>
-</div>"##,
-        env_label = env_label,
-    )))
+  <div class="gb-sefaz-dot warn" title="SEFAZ PR — unstable" data-i18n-title="brazil-sefaz-pr-unstable"><span>PR</span></div>
+  <span class="gb-sefaz-env"><span data-i18n="brazil-environment-label">Environment:</span> <strong data-i18n="brazil-env-production">Production</strong></span>
+  <span class="gb-sefaz-cert"><span data-i18n="brazil-certificate-label">A1 certificate:</span> <strong data-i18n="brazil-certificate-expires-days" data-i18n-params='{"days":47}'>expires in 47 days</strong></span>
+  <button class="gb-btn gb-btn-secondary" hx-get="/suite/brazil/fragments/sefaz" hx-swap="outerHTML" data-i18n="action-refresh">Refresh</button>
+</div>"##.to_string()))
 }
 
 async fn events() -> Result<Html<String>, (StatusCode, String)> {
     Ok(Html(r#"<ul class="gb-event-list">
-<li><span class="gb-event-time">14:32</span> NFe 4521 autorizada — R$ 1.250,00</li>
-<li><span class="gb-event-time">13:18</span> CTe 110 emitido — carga 1.2t</li>
-<li><span class="gb-event-time">11:05</span> NFSe 789 processada — R$ 480,00</li>
-<li><span class="gb-event-time">09:47</span> SPED EFD gerado para 05/2025</li>
+<li><span class="gb-event-time">14:32</span> <span data-i18n="brazil-event-nfe-authorized">NFe 4521 authorized — R$ 1,250.00</span></li>
+<li><span class="gb-event-time">13:18</span> <span data-i18n="brazil-event-cte-issued">CTe 110 issued — cargo 1.2t</span></li>
+<li><span class="gb-event-time">11:05</span> <span data-i18n="brazil-event-nfse-processed">NFSe 789 processed — R$ 480.00</span></li>
+<li><span class="gb-event-time">09:47</span> <span data-i18n="brazil-event-sped-generated">SPED EFD generated for 05/2025</span></li>
 </ul>"#.to_string()))
 }
 
 async fn alerts() -> Result<Html<String>, (StatusCode, String)> {
     Ok(Html(r#"<ul class="gb-alert-list">
-<li class="gb-alert warn">⚠ 3 NFe pendentes de autorização há mais de 24h</li>
-<li class="gb-alert info">ℹ Certificado A1 vence em 47 dias — agendar renovação</li>
-<li class="gb-alert warn">⚠ SEFAZ PR intermitente — tentar novamente em 5 min</li>
+<li class="gb-alert warn" data-i18n="brazil-alert-nfe-pending">⚠ 3 NFe pending authorization for over 24h</li>
+<li class="gb-alert info" data-i18n="brazil-alert-cert-expiring">ℹ A1 certificate expires in 47 days — schedule renewal</li>
+<li class="gb-alert warn" data-i18n="brazil-alert-sefaz-intermittent">⚠ SEFAZ PR intermittent — try again in 5 min</li>
 </ul>"#.to_string()))
 }
 
@@ -253,21 +265,26 @@ async fn create_nfe_form(
         total: f.total,
     };
     match tax_handlers::create_nfe(HeaderMap::new(), Json(req)).await {
-        Ok(Json(n)) => Ok(Html(format!(
-            r##"<div id="nfe-new-result" hx-get="/suite/brazil/fragments/nfe" hx-trigger="load delay:200ms" hx-swap="innerHTML" hx-target="#gb-nfe-body">
+        Ok(Json(n)) => {
+            let number = htmx_escape(&n.number);
+            let params = htmx_escape(&serde_json::json!({ "number": &n.number }).to_string());
+            Ok(Html(format!(
+                r##"<div id="nfe-new-result" hx-get="/suite/brazil/fragments/nfe" hx-trigger="load delay:200ms" hx-swap="innerHTML" hx-target="#gb-nfe-body">
 <input type="hidden" name="nfe_id" value="{id}">
-<p class="gb-ok">NFe {number} criada — aguardando autorização.</p>
+<p class="gb-ok" data-i18n="brazil-nfe-created" data-i18n-params='{params}'>NFe {number} created — awaiting authorization.</p>
 </div>"##,
-            id = n.id,
-            number = htmx_escape(&n.number),
-        ))),
+                id = n.id,
+                number = number,
+                params = params,
+            )))
+        }
         Err((c, e)) => Ok(Html(err_fragment(&format!("HTTP {c}: {e}")))),
     }
 }
 
 async fn authorize_nfe_form(Path(id): Path<String>) -> Result<Html<String>, (StatusCode, String)> {
     match tax_handlers::authorize_nfe(HeaderMap::new(), Path(id)).await {
-        Ok(_) => Ok(Html(r#"<span class="gb-ok">✓ Autorizada</span>"#.to_string())),
+        Ok(_) => Ok(Html(r#"<span class="gb-ok" data-i18n="brazil-nfe-authorized">✓ Authorized</span>"#.to_string())),
         Err((c, e)) => Ok(Html(err_fragment(&format!("HTTP {c}: {e}")))),
     }
 }
@@ -292,12 +309,17 @@ async fn create_cte_form(
         total: f.total,
     };
     match tax_handlers::create_cte(HeaderMap::new(), Json(req)).await {
-        Ok(Json(c)) => Ok(Html(format!(
-            r##"<div hx-get="/suite/brazil/fragments/cte" hx-trigger="load delay:200ms" hx-swap="innerHTML" hx-target="#gb-cte-body">
-<p class="gb-ok">CTe {number} criado.</p>
+        Ok(Json(c)) => {
+            let number = htmx_escape(&c.number);
+            let params = htmx_escape(&serde_json::json!({ "number": &c.number }).to_string());
+            Ok(Html(format!(
+                r##"<div hx-get="/suite/brazil/fragments/cte" hx-trigger="load delay:200ms" hx-swap="innerHTML" hx-target="#gb-cte-body">
+<p class="gb-ok" data-i18n="brazil-cte-created" data-i18n-params='{params}'>CTe {number} created.</p>
 </div>"##,
-            number = htmx_escape(&c.number),
-        ))),
+                number = number,
+                params = params,
+            )))
+        }
         Err((sc, e)) => Ok(Html(err_fragment(&format!("HTTP {sc}: {e}")))),
     }
 }
@@ -320,12 +342,17 @@ async fn create_nfse_form(
         total: f.total,
     };
     match tax_handlers::create_nfse(HeaderMap::new(), Json(req)).await {
-        Ok(Json(n)) => Ok(Html(format!(
-            r##"<div hx-get="/suite/brazil/fragments/nfse" hx-trigger="load delay:200ms" hx-swap="innerHTML" hx-target="#gb-nfse-body">
-<p class="gb-ok">NFSe {number} criada.</p>
+        Ok(Json(n)) => {
+            let number = htmx_escape(&n.number);
+            let params = htmx_escape(&serde_json::json!({ "number": &n.number }).to_string());
+            Ok(Html(format!(
+                r##"<div hx-get="/suite/brazil/fragments/nfse" hx-trigger="load delay:200ms" hx-swap="innerHTML" hx-target="#gb-nfse-body">
+<p class="gb-ok" data-i18n="brazil-nfse-created" data-i18n-params='{params}'>NFSe {number} created.</p>
 </div>"##,
-            number = htmx_escape(&n.number),
-        ))),
+                number = number,
+                params = params,
+            )))
+        }
         Err((sc, e)) => Ok(Html(err_fragment(&format!("HTTP {sc}: {e}")))),
     }
 }
@@ -337,23 +364,23 @@ pub struct ValidateForm {
 }
 
 async fn validate(Form(f): Form<ValidateForm>) -> Result<Html<String>, (StatusCode, String)> {
-    let result = match f.kind.as_str() {
+    let (ok, key, fallback, params) = match f.kind.as_str() {
         "cnpj" => validate_cnpj(&f.value),
         "cpf" => validate_cpf(&f.value),
         "cep" => validate_cep(&f.value),
         "nfe-key" => validate_nfe_key(&f.value),
-        _ => (false, format!("Tipo desconhecido: {}", f.kind)),
+        _ => (false, "brazil-validation-unknown-kind", format!("Unknown type: {}", f.kind),
+            Some(serde_json::json!({ "kind": &f.kind }))),
     };
-    let (ok, msg) = result;
     let cls = if ok { "ok" } else { "warn" };
+    let label = i18n_span(if ok { "brazil-validation-valid" } else { "brazil-validation-invalid" },
+        if ok { "✓ Valid" } else { "✗ Invalid" });
+    let msg = validation_span(key, &fallback, params);
     Ok(Html(format!(
         r#"<div class="gb-validate-result gb-{cls}">
 <strong>{label}</strong> {value} — {msg}
 </div>"#,
-        cls = cls,
-        label = if ok { "✓ Válido" } else { "✗ Inválido" },
-        value = htmx_escape(&f.value),
-        msg = htmx_escape(&msg),
+        cls = cls, label = label, value = htmx_escape(&f.value), msg = msg,
     )))
 }
 
@@ -361,14 +388,21 @@ fn only_digits(s: &str) -> String {
     s.chars().filter(|c| c.is_ascii_digit()).collect()
 }
 
-fn validate_cnpj(raw: &str) -> (bool, String) {
+fn validate_cnpj(raw: &str) -> ValidationOutcome {
     let d = only_digits(raw);
-    if d.len() != 14 { return (false, format!("CNPJ deve ter 14 dígitos (recebido {})", d.len())); }
-    match d.chars().next() {
-        Some(first) => if d.chars().all(|c| c == first) { return (false, "CNPJ com dígitos repetidos".into()); },
-        None => return (false, "CNPJ vazio".into()),
+    if d.len() != 14 {
+        return (false, "brazil-validation-cnpj-length", format!("CNPJ must have 14 digits (received {})", d.len()),
+            Some(serde_json::json!({ "count": d.len() })));
     }
-    (true, format!("{} válido", format_cnpj(&d)))
+    match d.chars().next() {
+        Some(first) => if d.chars().all(|c| c == first) {
+            return (false, "brazil-validation-cnpj-repeated", "CNPJ has repeated digits".into(), None);
+        },
+        None => return (false, "brazil-validation-cnpj-empty", "CNPJ is empty".into(), None),
+    }
+    let value = format_cnpj(&d);
+    let fallback = format!("{value} is valid");
+    (true, "brazil-validation-valid-value", fallback, Some(serde_json::json!({ "value": value })))
 }
 
 fn format_cnpj(d: &str) -> String {
@@ -377,10 +411,15 @@ fn format_cnpj(d: &str) -> String {
     } else { d.to_string() }
 }
 
-fn validate_cpf(raw: &str) -> (bool, String) {
+fn validate_cpf(raw: &str) -> ValidationOutcome {
     let d = only_digits(raw);
-    if d.len() != 11 { return (false, format!("CPF deve ter 11 dígitos (recebido {})", d.len())); }
-    (true, format!("{} válido", format_cpf(&d)))
+    if d.len() != 11 {
+        return (false, "brazil-validation-cpf-length", format!("CPF must have 11 digits (received {})", d.len()),
+            Some(serde_json::json!({ "count": d.len() })));
+    }
+    let value = format_cpf(&d);
+    let fallback = format!("{value} is valid");
+    (true, "brazil-validation-valid-value", fallback, Some(serde_json::json!({ "value": value })))
 }
 
 fn format_cpf(d: &str) -> String {
@@ -389,14 +428,22 @@ fn format_cpf(d: &str) -> String {
     } else { d.to_string() }
 }
 
-fn validate_cep(raw: &str) -> (bool, String) {
+fn validate_cep(raw: &str) -> ValidationOutcome {
     let d = only_digits(raw);
-    if d.len() != 8 { return (false, format!("CEP deve ter 8 dígitos (recebido {})", d.len())); }
-    (true, format!("{}-{}", &d[0..5], &d[5..8]))
+    if d.len() != 8 {
+        return (false, "brazil-validation-cep-length", format!("CEP must have 8 digits (received {})", d.len()),
+            Some(serde_json::json!({ "count": d.len() })));
+    }
+    let value = format!("{}-{}", &d[0..5], &d[5..8]);
+    let fallback = format!("{value} is valid");
+    (true, "brazil-validation-valid-value", fallback, Some(serde_json::json!({ "value": value })))
 }
 
-fn validate_nfe_key(raw: &str) -> (bool, String) {
+fn validate_nfe_key(raw: &str) -> ValidationOutcome {
     let d = only_digits(raw);
-    if d.len() != 44 { return (false, format!("Chave NFe deve ter 44 dígitos (recebido {})", d.len())); }
-    (true, "Chave de acesso válida".into())
+    if d.len() != 44 {
+        return (false, "brazil-validation-nfe-key-length", format!("NFe key must have 44 digits (received {})", d.len()),
+            Some(serde_json::json!({ "count": d.len() })));
+    }
+    (true, "brazil-validation-nfe-key-valid", "Access key is valid".into(), None)
 }

@@ -118,12 +118,32 @@ fn fixture_seed_is_owner_scoped_idempotent_and_never_deletes_real_rows() {
 }
 
 #[test]
-fn fixture_account_is_local_primary_and_send_stays_offline() {
+fn fixture_account_keeps_real_mailbox_primary_and_stays_offline() {
     assert!(SEED_SOURCE.contains("'localhost', 993, 'localhost', 587"));
     assert!(SEED_SOURCE.contains("auth_mode = 'password'"));
-    assert!(SEED_SOURCE.contains("is_primary = false"));
     assert!(SEED_SOURCE.contains("crate::secret_box::seal"));
     assert!(!SEED_SOURCE.contains("::new_v4().to_string()") || SEED_SOURCE.contains("secret_box::seal"));
+    assert!(
+        !SEED_SOURCE.contains("UPDATE user_email_accounts SET is_primary = false"),
+        "fixture seeding must not demote the owner's real primary mailbox"
+    );
+    assert!(
+        SEED_SOURCE.contains("fixture_is_primary = other_primary.is_none() && oldest_real.is_none()"),
+        "fixture is primary only when the owner has no real mailbox"
+    );
+    assert!(
+        SEED_SOURCE.contains("AND is_primary = true") && SEED_SOURCE.contains("ORDER BY created_at ASC LIMIT 1"),
+        "an older fixture run that demoted a real mailbox restores the oldest real account"
+    );
+    assert!(
+        SEED_SOURCE.contains("UPDATE user_email_accounts SET is_primary = true, updated_at = NOW()"),
+        "the fixture cleanup path restores the real primary explicitly"
+    );
+    let accounts = include_str!("handlers/accounts.rs");
+    assert!(
+        accounts.contains("NOT EXISTS (") && accounts.contains("Failed to restore primary account"),
+        "deactivating a primary/fixture account restores another active primary"
+    );
     for source in [FIXTURE_SOURCE, SEED_SOURCE, OBJECTS_SOURCE, COPY_SOURCE] {
         assert!(!source.contains("GB_ALLOW_SAMPLEDATA"));
         assert!(!source.contains("reqwest"));
@@ -161,6 +181,31 @@ fn fixture_route_rbac_contract_and_data_scope_are_wired() {
     assert!(DATA_SCOPE_SOURCE.contains("[fixture.evidence.mail]"));
     assert!(DATA_SCOPE_SOURCE.contains("tracking_issue = 4752"));
     assert!(DATA_SCOPE_SOURCE.contains("mail/messages-accounts-drafts-attachments"));
+}
+
+#[test]
+fn mail_delete_and_content_report_missing_rows_as_404() {
+    let htmx = include_str!("handlers/htmx/list_emails_htmx.rs");
+    assert!(
+        htmx.contains("Result<Option<LoadedMessage>, String>"),
+        "content lookup distinguishes a missing row from a query error"
+    );
+    assert!(
+        !htmx.contains(".ok_or_else(|| \"Email not found\".to_string())"),
+        "a deleted/foreign row must not become EmailError -> 500"
+    );
+    assert!(
+        htmx.contains("Ok(None) => {") && htmx.contains("StatusCode::NOT_FOUND"),
+        "missing content returns 404"
+    );
+    assert!(
+        htmx.contains("Ok(Ok(0)) => (\n            StatusCode::NOT_FOUND"),
+        "deleting an already-deleted row returns 404"
+    );
+    assert!(
+        htmx.contains("StatusCode::UNAUTHORIZED") && htmx.contains("StatusCode::BAD_REQUEST"),
+        "delete keeps explicit auth and id validation statuses"
+    );
 }
 
 #[test]

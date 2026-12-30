@@ -27,7 +27,7 @@ pub async fn handle_toc_panel(Json(payload): Json<serde_json::Value>) -> Html<St
             } else {
                 Some(TableOfContents {
                     id: uuid::Uuid::new_v4().to_string(),
-                    title: "Sumário".to_string(),
+                    title: "Table of contents".to_string(),
                     entries: items
                         .iter()
                         .map(|item| TocEntry {
@@ -50,8 +50,8 @@ pub async fn handle_toc_panel(Json(payload): Json<serde_json::Value>) -> Html<St
             let mut html = String::from(
                 r##"<div class="dc-panel" id="toc-panel">
 <div class="dc-panel-header" style="display:flex;justify-content:space-between;align-items:center;padding:12px;border-bottom:1px solid #334155;">
-<h3 style="margin:0;color:#f8fafc;font-size:16px;">Sumário</h3>
-<button class="btn-icon" hx-post="/suite/docs/fragments/toc" hx-vals='{"id":"{id}"}' hx-target="#docs-panel-body" hx-swap="innerHTML" style="background:#3b82f6;color:white;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px;">⟳ Atualizar</button>
+<h3 style="margin:0;color:#f8fafc;font-size:16px;"><span data-i18n="docs-toc">Table of contents</span></h3>
+<button class="btn-icon" hx-post="/suite/docs/fragments/toc" hx-vals='{"id":"{id}"}' hx-target="#docs-panel-body" hx-swap="innerHTML" style="background:#3b82f6;color:white;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px;">⟳ <span data-i18n="action-refresh">Refresh</span></button>
 </div>
 <div class="dc-panel-body" style="padding:8px;">"##,
             );
@@ -121,5 +121,10 @@ pub async fn handle_outline_panel(Json(payload): Json<serde_json::Value>) -> Htm
             text = html_escape(&o.text)
         ));
     }
-    Html(panel_shell("dc", "outline-panel", "Estrutura", &body))
+    Html(panel_shell(
+        "dc",
+        "outline-panel",
+        r#"<span data-i18n="docs-outline">Outline</span>"#,
+        &body,
+    ))
 }

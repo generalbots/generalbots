@@ -107,16 +107,26 @@ fn the_created_page_is_read_back_by_the_importer() {
 }
 
 #[test]
-fn a_deck_without_a_notes_master_is_refused_with_a_typed_code() {
+fn a_deck_without_a_notes_master_gets_a_minimal_master_and_notes_page() {
     let original = full_deck(&[&text_box(10, 20, 400, 100, &[BODY], true)], &[None]);
     let model = [model_with(vec![shape(&[BODY], rect())], &["Note"])];
-    match preserve_pptx(&original, &source_of(&original), &model).expect("preserve") {
-        PreservedPptx::Refused(report) => {
-            assert_eq!(report.warning_codes(), "notes_master_missing");
-            assert_eq!(report.slides_patched, 0, "a refusal writes nothing");
+    let patched = match preserve_pptx(&original, &source_of(&original), &model).expect("preserve") {
+        PreservedPptx::Patched(bytes, report) => {
+            assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+            bytes
         }
-        other => panic!("without a notes master the page cannot be created: {other:?}"),
-    }
+        other => panic!("without a notes master the master must be synthesized: {other:?}"),
+    };
+    assert!(has_part(&patched, "ppt/notesMasters/notesMaster1.xml"));
+    assert_eq!(
+        notes_master(&patched).expect("notes master lookup"),
+        Some("ppt/notesMasters/notesMaster1.xml".to_string())
+    );
+    let imported = crate::pptx::load_pptx(&patched).expect("the patched deck must import");
+    assert_eq!(
+        imported.slides.first().and_then(|slide| slide.notes.clone()),
+        Some("Note".to_string())
+    );
 }
 
 #[test]
@@ -191,21 +201,24 @@ fn a_slide_added_with_notes_gets_a_page_of_its_own() {
 }
 
 #[test]
-fn a_deck_without_a_notes_master_refuses_a_new_slide_with_notes() {
+fn a_deck_without_a_notes_master_attaches_a_new_slide_with_notes() {
     let original = full_deck(&[&text_box(10, 20, 400, 100, &[BODY], true)], &[None]);
     let added = model_with(vec![shape(&["Second"], rect())], &["Note"]);
-    match preserve_pptx(
+    let patched = match preserve_pptx(
         &original,
         &source_of(&original),
         &[model(vec![shape(&[BODY], rect())]), added],
     )
     .expect("preserve")
     {
-        PreservedPptx::Refused(report) => {
-            assert_eq!(report.warning_codes(), "notes_master_missing");
+        PreservedPptx::Patched(bytes, report) => {
+            assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+            bytes
         }
-        other => panic!("a notes page needs a master to attach to: {other:?}"),
-    }
+        other => panic!("a notes master must be synthesized for the new slide: {other:?}"),
+    };
+    assert!(has_part(&patched, "ppt/notesMasters/notesMaster1.xml"));
+    assert!(part(&patched, NOTES1).contains("<a:t>Note</a:t>"));
 }
 
 #[test]

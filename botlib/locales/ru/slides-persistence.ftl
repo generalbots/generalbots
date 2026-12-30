@@ -57,3 +57,10 @@ slides-export-failed = Не удалось завершить экспорт. П
 slides-save-continue-title = Сохранить презентацию, чтобы продолжить
 slides-save-continue-body = Эта презентация есть только на этом устройстве. Назначение: ваша папка презентаций на Drive. Сохранить её и продолжить?
 slides-save-and-continue = Сохранить и продолжить
+
+slides-export-title = Экспорт презентации
+slides-export-filename = Имя файла
+slides-export-filename-placeholder = Название презентации
+slides-export-format = Формат
+slides-export-download = Скачать
+slides-save-denied = У вас нет разрешения сохранить эту презентацию. Ничего не было перезаписано.

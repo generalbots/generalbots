@@ -709,6 +709,7 @@ function gbBuildSlidesPrintDocument(html) {
     "<style>" + pageRules +
     "html,body{margin:0!important;padding:0!important;background:var(--id-surface-solid,#fff)!important;}" +
     "@media print{" +
+    "html,body,.slide,.slide *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}" +
     ".slide{margin:0!important;box-shadow:none!important;break-inside:avoid;page-break-inside:avoid;overflow:hidden;}" +
     ".slide + .slide{break-before:page;page-break-before:always;}" +
     "}" +
@@ -1114,7 +1115,10 @@ window.GBSlidesExport = function (event) {
     var reason = headerValue(headers, "x-gb-pptx-fidelity-reason") || "";
     var codes = headerValue(headers, "x-gb-pptx-warning-codes") || "";
     if (codes === "none") codes = "";
-    if (fidelity === "preserved" && !codes) return null;
+    // #4186 — a preserved package is returned untouched, even when it carries
+    // an informational compatibility warning (unsupported media preserved).
+    // Only a regenerated/rebuilt package needs the degraded-copy confirm.
+    if (fidelity === "preserved") return null;
     var reasonLabel = {
       structural_change: "the slide structure changed",
       timing_change: "animation and transition timing changed",

@@ -38,6 +38,27 @@ clear the registered pack. Review any edited or referenced rows reported by
 the command. Keep operator edits unless you have checked that they can be
 discarded. Clearing the pack leaves the sample workspace and accounts in place.
 
+## Two-user UAT fixture coverage (#2996)
+
+The six apps in the day-by-day, two-identity UAT (Chat, Drive, Goals, Mail,
+Calendar and Meet) use the same branch-scoped rules:
+
+| App | Layer | Deterministic data and boundaries |
+| --- | --- | --- |
+| **Chat** | Client fixture | Chat is user conversation: no seeded messages or sessions. The sample bot prompt is seeded in the sample bot's `.gbot/PROMPT.md`; each identity's history and ownership stay server-scoped. |
+| **Drive** | Common pack (`office`) | Four file rows, one share and one starred path per branch, deterministic UUIDv5 from `gb-sample:{branch}:office:{key}`. File bytes remain in the user's OtterIO bucket. |
+| **Goals** | Common pack (`goals`) | One objective and one key result per branch; the sample tenant also carries the clothing-retailer launch pack with check-ins, comments and links. |
+| **Mail** | Blocked (outbound) + read-only sample mailbox | No sample row sends or queues mail. The sample tenant's local mailbox fixture seeds deterministic messages, folders, labels, draft, rule and signature per sample user; local composition reports that no external message was sent. |
+| **Calendar** | Common pack (`calendar`) | One sample calendar, two private events, one bookable room and one attendee per branch; seed never sends invitations. Live invitations/RSVP are persisted through `calendar_event_attendees` rows and the event API. |
+| **Meet** | Common pack (`meet`) | One room (`SAMPLE-ROOM`), published minutes and one open action per branch; seed does not start a call. Live rooms and signaling remain scoped to the branch. |
+
+All common-pack rows derive their ids from the selected branch (`row_id`) and
+insert with `ON CONFLICT (id) DO NOTHING`; overlays reuse the same writers and
+ledger. `botserver sampledata preview --branch <uuid>` shows the rows before an
+operator enables them. The live two-browser day-by-day checklist and evidence
+requirements are in `UAT.md` (#2996); this section records only the offline
+fixture contract and does not claim live UAT.
+
 ## Office collaboration fixtures (#3060)
 
 The following names identify synthetic records. This list does not claim live two-user UAT.
@@ -45,21 +66,26 @@ Open the same record in two separate signed-in profiles, make a small edit
 as Alice and check Bob’s view after reloading. Check read-only access
 separately before recording the result.
 
-| App | Search for |
-| --- | --- |
-| Docs | GB-COLLAB-DOCS-001 |
-| Sheet | GB-COLLAB-SHEET-001 |
-| Slides | GB-COLLAB-SLIDES-001 |
-| Drive | GB-COLLAB-DRIVE-001 for read access and GB-COLLAB-DRIVE-EDIT-001 for editing |
-| Calendar | GB-COLLAB-CALENDAR-001 |
-| Tasks | GB-COLLAB-TASKS-001 |
-| Notes | GB-COLLAB-NOTES-001 |
-| Goals | GB-COLLAB-GOALS-001 |
-| Meet | GB-COLLAB-MEET-001 |
-| Minutes | GB-COLLAB-MINUTES-001 |
-| Peer-to-peer | GB-COLLAB-P2P-001 |
+Part II of `UAT.md` (41 acceptance scenarios plus 9 out-of-scope items) and
+the 50 child cases of epic #3060 reuse the same branch-scoped common pack for
+two-user Office collaboration. The additional rows are deterministic UUIDv5
+from `gb-sample:{branch}:{module}:{key}`, inserted with
+`ON CONFLICT (id) DO NOTHING`, and recorded in the sample ledger:
 
-New fixture addresses use `collab-<branch_uuid_without_hyphens>@example.com`.
-The full branch identifier distinguishes branches that share the same first
-eight characters. These addresses are placeholders. Do not send invitations
-to them or use them as login credentials.
+| Module | Extra collaboration fixtures |
+| --- | --- |
+| `office` | `GB-COLLAB-DOCS-001`, `GB-COLLAB-SHEET-001`, `GB-COLLAB-SLIDES-001`, `GB-COLLAB-DRIVE-001`, `GB-COLLAB-DRIVE-EDIT-001` drive rows and their shares to `collab-<branch_uuid_without_hyphens>@example.com` (`planned_rows` = 16) |
+| `calendar` | one shared recurring event titled `GB-COLLAB-CALENDAR-001` with attendee, reminder and calendar share (`planned_rows` = 9) |
+| `tasks` | one extra task named `GB-COLLAB-TASKS-001` (`planned_rows` = 2) |
+| `notes` | one extra sticky note named `GB-COLLAB-NOTES-001` (`planned_rows` = 2) |
+| `goals` | one private objective named `GB-COLLAB-GOALS-001` (`planned_rows` = 3) |
+| `meet` | one room, published minutes and open action named `GB-COLLAB-MEET-001` / `GB-COLLAB-MINUTES-001` (`planned_rows` = 6) |
+
+The collaborator identity is synthetic and branch-derived, never a real
+Directory user. `GB-COLLAB-P2P-001` remains the operator-created `.draw` canvas
+from the UAT lab setup. Fixtures are seeded only through `botserver sampledata
+enable`; no outbound mail, request or call is performed. The offline readiness
+guard is `node scripts/tests/issue_3060_office_collab_readiness_offline.js`
+(manifest `scripts/tests/fixtures/issue_3060_office_collab_uat.json`) and the
+Rust source guards live in `branch::collab_fixture_tests`. This section records
+the fixture contract only; it does not claim live two-user UAT.

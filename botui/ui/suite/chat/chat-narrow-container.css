@@ -1,0 +1,143 @@
+/* #3680 — Chat compact rules follow the Chat app container width, not the
+ * browser viewport, so a 360px app window in a wide desktop stays usable:
+ * header/search, composer, model dock, source chip and workshop. */
+#window-body-chat #chat-app,
+#chat-app {
+    container: chat-app / inline-size;
+}
+
+@container chat-app (max-width: 480px) {
+    #chat-app .gb-chat-conversation-header {
+        gap: 4px;
+        padding: 2px 66px 2px 6px;
+    }
+
+    #chat-app .gb-chat-conversation-title {
+        min-height: 44px;
+        font-size: var(--id-text-sm);
+        padding: 2px 6px;
+    }
+
+    #chat-app .gb-chat-conversation-menu-btn,
+    #chat-app .gb-chat-conversation-search-btn {
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    #chat-app .gb-chat-conversation-search-input {
+        width: min(180px, 48cqi);
+        min-height: 44px;
+    }
+
+    #chat-app .gb-chat-conversation-search-results {
+        width: min(280px, calc(100cqi - 16px));
+    }
+
+    #chat-app #chatHeaderActions {
+        top: 2px;
+        right: 4px;
+        gap: 0;
+    }
+
+    #chat-app .gb-chat-header-btn {
+        width: 40px;
+        height: 40px;
+        min-width: 40px;
+        min-height: 40px;
+    }
+
+    #chat-app .parity-workshop-btn,
+    #chat-app .gb-parity-workshop-btn {
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+        padding: 0;
+    }
+
+    #chat-app .gb-parity-workshop-lbl {
+        display: none;
+    }
+
+    #chat-app footer {
+        padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+    }
+
+    #chat-app #chatForm,
+    #chat-app form.input-container {
+        gap: 2px;
+        min-height: 0;
+        padding: 5px 5px 5px 6px;
+        border-radius: var(--id-radius-hero);
+    }
+
+    #chat-app .composer-writing-head {
+        flex-wrap: wrap;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    #chat-app .gb-model-picker,
+    #chat-app .gb-parity-model-dock,
+    #chat-app .gb-parity-model-dock select {
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    #chat-app .gb-parity-model-dock {
+        display: inline-flex;
+        flex: 1 1 auto;
+    }
+
+    #chat-app #messageInput,
+    #chat-app textarea#messageInput {
+        min-height: 44px;
+        font-size: var(--id-text-md);
+    }
+
+    #chat-app .chat-tool-toggle,
+    #chat-app #sendBtn {
+        width: 40px;
+        height: 40px;
+        min-width: 40px;
+    }
+
+    #chat-app .gb-chat-ask,
+    #chat-app .gb-chat-source-chip {
+        margin: 0 4px 6px;
+        padding: 6px 8px;
+        gap: 4px;
+    }
+
+    #chat-app .gb-chat-source-title,
+    #chat-app .gb-chat-ask-text {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    #chat-app .gb-chat-source-chip button,
+    #chat-app .gb-chat-ask button {
+        min-height: 36px;
+    }
+
+    #chat-app #messages {
+        padding: 12px 10px 8px;
+    }
+}
+
+@container chat-app (max-width: 360px) {
+    #chat-app .gb-chat-conversation-header {
+        padding-right: 50px;
+    }
+
+    #chat-app .gb-chat-conversation-search-input {
+        width: calc(100cqi - 140px);
+        min-width: 96px;
+    }
+
+    #chat-app #chatHeaderActions .gb-chat-header-btn:not(.gb-parity-workshop-btn) {
+        width: 36px;
+        min-width: 36px;
+    }
+}

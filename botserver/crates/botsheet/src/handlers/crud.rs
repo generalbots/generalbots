@@ -1,8 +1,8 @@
 use crate::auth::{resolve_user_id, SheetUser};
 use crate::handlers::admission::admit;
 use crate::state::{
-    delete_sheet_from_drive, list_sheets_for, load_sheet_by_id, load_sheet_from_drive,
-    persist_sheet_to_drive, save_sheet_to_drive, SheetState,
+    delete_sheet_from_drive, list_sheets_for, load_sheet_from_drive,
+    persist_sheet_to_drive, SheetState,
 };
 use crate::storage::import::{
     create_new_spreadsheet, parse_csv_to_worksheets, parse_xlsx_to_worksheets,
@@ -426,6 +426,8 @@ pub async fn handle_load_from_drive(
 
 mod handle_save_sheet;
 pub use handle_save_sheet::*;
+mod handle_sheet_access;
+pub use handle_sheet_access::*;
 
 mod sheet_ops;
 pub use sheet_ops::*;

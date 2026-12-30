@@ -98,6 +98,16 @@ pub(crate) fn matches_source(
                 && parts.value.as_deref() == Some(error.as_str())
         }
         Desired::Text(text) => {
+            // FIN-204 writes plain string cells as `t="str"` with the decoded
+            // value in `<v>` (formula-string cells use the same type). Accept
+            // it only when that cached/decoded value equals the desired text,
+            // so a formula cell with a mismatched cache is still rewritten.
+            if parts.type_attr.as_deref() == Some("str") {
+                return parts
+                    .value
+                    .as_deref()
+                    .is_some_and(|stored| stored == text);
+            }
             if formula_present {
                 return false;
             }

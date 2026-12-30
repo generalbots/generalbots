@@ -3,10 +3,17 @@
   "branch": "integrate-mpp",
   "kind": "two-user-offline-readiness-fixture",
   "live_uat_claimed": false,
+  "live_uat_status": "pending_live_two_browser_evidence",
+  "offline_only": true,
+  "offline_command": "node scripts/tests/issue_2996_two_user_readiness_offline.js",
+  "offline_day_flow_test": "scripts/tests/issue_2996_two_user_day_flows_offline.js",
+  "offline_isolation_test": "scripts/tests/issue_2996_two_user_isolation_offline.js",
   "matrix": {
     "path": "UAT.md",
     "heading": "## Two-user offline readiness matrix (#2996)",
     "checklist_heading": "### Day-by-day live UAT checklist (not yet run in this offline lane)",
+    "isolation_heading": "### Identity isolation checks (both browser sessions)",
+    "day7_heading": "### Day 7 regression sweep criteria (not yet run in this offline lane)",
     "botbook_path": "botbook/src/07-user-interface/apps/sample.md",
     "botbook_heading": "## Two-user UAT fixture coverage (#2996)"
   },
@@ -34,6 +41,9 @@
     "other_branch_id": "70000000-0000-0000-0000-000000000099",
     "row_ids": {
       "office:docs-brief": "849407c0-5bcb-5e6e-9aac-b56e4eac9209",
+      "office:sheet-tracker": "ff52c852-1ddd-545f-af7e-06f85feb374e",
+      "office:slides-recap": "51fb838c-6518-5806-9bdb-7dd775cccaaa",
+      "office:paper-note": "4559f3a1-281c-50ee-a5f3-8b1484e02687",
       "office:drive-share": "aa72dea0-2a90-5040-8c99-5e5289f8077a",
       "office:drive-star": "136c3619-bea7-579b-8e5b-2a258a120951",
       "goals:objective": "69336df9-6faf-5a2b-9bdf-e9427ee61e98",
@@ -47,7 +57,10 @@
       "meet:action": "8656a71e-7627-55de-a58f-f6b8cbe22b4e"
     },
     "other_branch_row_id": {
-      "office:docs-brief": "8ae601bc-a12e-5bdd-84e8-a771cabbafd9"
+      "office:docs-brief": "8ae601bc-a12e-5bdd-84e8-a771cabbafd9",
+      "office:sheet-tracker": "acafc95a-7b9a-5e1e-b988-506ac3f558e0",
+      "goals:objective": "e2e084ff-35d8-5c42-8182-9b3c92871712",
+      "meet:room": "fcd37e84-d126-5382-95b2-6a5cdcf84a3a"
     },
     "mail_namespace": "70002026-4752-0000-0000-000000000000",
     "mail_users": {
@@ -71,6 +84,7 @@
       "label": "Chat",
       "checklist_label": "Chat",
       "day": 1,
+      "live_uat_status": "pending",
       "layer": "ClientFixture",
       "module": "",
       "fixture_sources": [
@@ -78,6 +92,11 @@
         "botserver/crates/botsampledata/src/drive.rs",
         "botserver/src/core/bot/ws/handler.rs",
         "botserver/src/core/bot/ws/suggestions.rs",
+        "botlib/src/message_types.rs",
+        "botui/ui/suite/chat/chat-state.js",
+        "botui/ui/suite/chat/chat-suggestions.js",
+        "botui/ui/suite/chat/chat-session.js",
+        "botui/ui/suite/chat/chat-websocket_b.js",
         "botui/ui/suite/chat/projector-inline-state.js"
       ],
       "fixture_tokens": [
@@ -107,6 +126,11 @@
         "TOOL_EXEC type 6",
         "multi-turn history"
       ],
+      "identity_isolation_checks": [
+        "Alice and Bob use separate browser profiles and receive distinct /api/auth identities",
+        "each identity lists and reopens only its own chat sessions and history",
+        "a socket welcome with a mismatched account/user identity is closed with 4008"
+      ],
       "known_open_issues": []
     },
     {
@@ -114,6 +138,7 @@
       "label": "Drive",
       "checklist_label": "Drive",
       "day": 2,
+      "live_uat_status": "pending",
       "layer": "Common",
       "module": "office",
       "fixture_sources": [
@@ -159,19 +184,26 @@
         "private vs shared visibility",
         "move/rename/delete"
       ],
-      "known_open_issues": [3031, 3033]
+      "identity_isolation_checks": [
+        "an unshared private file is invisible to the other identity",
+        "only an explicit drive_shares row grants the recipient access to that bucket/path",
+        "write actions require a matching write grant; a read grant or another path/bucket is refused"
+      ],
+      "known_open_issues": []
     },
     {
       "app": "goals",
       "label": "Goals",
       "checklist_label": "Goals",
       "day": 3,
+      "live_uat_status": "pending",
       "layer": "Common",
       "module": "goals",
       "fixture_sources": [
         "botserver/crates/botsampledata/src/branch/layers.rs",
         "botserver/crates/botsampledata/src/branch/inventory.rs",
         "botserver/crates/botsampledata/src/branch/common/workplace.rs",
+        "botserver/crates/botsampledata/src/branch/common/collab.rs",
         "botserver/crates/botsampledata/src/db/goals_pack/fixture.rs",
         "botserver/crates/botsampledata/src/db/goals_pack/fixture_tests.rs"
       ],
@@ -180,6 +212,7 @@
         "INSERT INTO okr_objectives",
         "INSERT INTO okr_key_results",
         "ARRAY['gb-sample']",
+        "'private'",
         "ON CONFLICT (id) DO NOTHING"
       ],
       "offline_tests": [
@@ -189,7 +222,8 @@
       ],
       "rust_guards": [
         "botsampledata branch::tests",
-        "botsampledata goals_pack fixture_tests"
+        "botsampledata goals_pack fixture_tests",
+        "botanalytics goals visibility tests"
       ],
       "locale_files": ["goals.ftl", "errors.ftl"],
       "locale_extras": [],
@@ -203,13 +237,19 @@
         "list/filter",
         "no cross-user leakage"
       ],
-      "known_open_issues": [3037]
+      "identity_isolation_checks": [
+        "a private objective is visible only to its owner (admin oversight excepted)",
+        "objective list, links, comments and activity feeds apply the same visibility gate",
+        "Bob cannot see Alice's private objective in lists, search, links or activity"
+      ],
+      "known_open_issues": []
     },
     {
       "app": "mail",
       "label": "Email / Mail",
       "checklist_label": "Mail",
       "day": 4,
+      "live_uat_status": "pending",
       "layer": "Blocked",
       "module": "",
       "fixture_sources": [
@@ -247,6 +287,11 @@
         "attachments",
         "folders/search"
       ],
+      "identity_isolation_checks": [
+        "mail fixture rows use per-user UUIDv5 ids and never overlap between Alice and Bob",
+        "the sample mailbox attaches only to members of the sample organization",
+        "each account searches and lists only its own mailbox"
+      ],
       "known_open_issues": []
     },
     {
@@ -254,6 +299,7 @@
       "label": "Calendar",
       "checklist_label": "Calendar",
       "day": 5,
+      "live_uat_status": "pending",
       "layer": "Common",
       "module": "calendar",
       "fixture_sources": [
@@ -299,6 +345,11 @@
         "edit/delete",
         "timezone/recurrence"
       ],
+      "identity_isolation_checks": [
+        "private events and their attendees stay scoped to the owner/invited users",
+        "the other identity cannot list or edit an unshared private event",
+        "RSVP state is visible only on the relevant event and attendee row"
+      ],
       "known_open_issues": []
     },
     {
@@ -306,12 +357,14 @@
       "label": "Meet",
       "checklist_label": "Meet",
       "day": 6,
+      "live_uat_status": "pending",
       "layer": "Common",
       "module": "meet",
       "fixture_sources": [
         "botserver/crates/botsampledata/src/branch/layers.rs",
         "botserver/crates/botsampledata/src/branch/inventory.rs",
         "botserver/crates/botsampledata/src/branch/common/platform.rs",
+        "botserver/crates/botsampledata/src/branch/common/collab.rs",
         "botserver/crates/botmeet/src/secret_resolution_tests.rs"
       ],
       "fixture_tokens": [
@@ -342,13 +395,204 @@
         "in-meeting chat",
         "end session"
       ],
+      "identity_isolation_checks": [
+        "Alice and Bob join the same room from two isolated browser profiles",
+        "both participants appear in the participant list with distinct identities",
+        "in-meeting messages and room membership stay scoped to that room/branch",
+        "leaving/ending releases local media and removes the participant"
+      ],
       "known_open_issues": []
     }
   ],
+  "day_checklists": [
+    {
+      "day": 1,
+      "app": "chat",
+      "title": "Day 1 — Accounts & Chat",
+      "status": "pending_live_uat",
+      "cases": [
+        "login Alice and Bob in two isolated browser profiles and verify distinct /api/auth identities",
+        "greeting + suggestions",
+        "normal turn",
+        "TOOL_EXEC type 6",
+        "multi-turn history",
+        "Alice and Bob see only their own sessions/history"
+      ],
+      "evidence": [
+        "screenshots + session/identity JSON per user",
+        "per-user session/history listing proving the other identity's session is absent"
+      ]
+    },
+    {
+      "day": 2,
+      "app": "drive",
+      "title": "Day 2 — Drive",
+      "status": "pending_live_uat",
+      "cases": [
+        "folder nav",
+        "upload/download/preview",
+        "share Alice↔Bob",
+        "private vs shared visibility",
+        "move/rename/delete",
+        "cross-user visibility rules"
+      ],
+      "evidence": [
+        "before/after listing per user + HTTP status",
+        "share/visibility assertions for both identities",
+        "closed #3031 write-permission and #3033 drop-box fixes verified live"
+      ]
+    },
+    {
+      "day": 3,
+      "app": "goals",
+      "title": "Day 3 — Goals",
+      "status": "pending_live_uat",
+      "cases": [
+        "create/edit/complete per user",
+        "progress/history",
+        "list/filter",
+        "no cross-user leakage",
+        "private visibility verified live (closed #3037)"
+      ],
+      "evidence": [
+        "objective IDs per owner + per-user list JSON",
+        "negative cross-user list/link/activity checks"
+      ]
+    },
+    {
+      "day": 4,
+      "app": "mail",
+      "title": "Day 4 — Email / Mail",
+      "status": "pending_live_uat",
+      "cases": [
+        "compose/send Alice↔Bob",
+        "inbox/reply/forward",
+        "attachments",
+        "folders/search"
+      ],
+      "evidence": [
+        "message IDs/subjects per mailbox + API status",
+        "account-scoped search and folder isolation"
+      ]
+    },
+    {
+      "day": 5,
+      "app": "calendar",
+      "title": "Day 5 — Calendar",
+      "status": "pending_live_uat",
+      "cases": [
+        "create event",
+        "invite Bob",
+        "accept/decline",
+        "edit/delete",
+        "timezone/recurrence"
+      ],
+      "evidence": [
+        "event IDs, attendee RSVP rows, both calendars",
+        "private-event isolation check for the uninvited identity"
+      ]
+    },
+    {
+      "day": 6,
+      "app": "meet",
+      "title": "Day 6 — Meet",
+      "status": "pending_live_uat",
+      "cases": [
+        "create/join room from both browsers",
+        "media controls",
+        "participant list",
+        "in-meeting chat",
+        "end session"
+      ],
+      "evidence": [
+        "both-browser room/participant evidence",
+        "screenshots of both identities in the same room and chat"
+      ]
+    },
+    {
+      "day": 7,
+      "app": "regression",
+      "title": "Day 7 — Regression sweep",
+      "status": "pending_live_uat",
+      "cases": [
+        "re-run every defect case from days 1-6 with both identities",
+        "confirm each fix with browser evidence and issue links",
+        "leave remaining defects open and documented",
+        "re-verify closed issues #3031, #3033 and #3037 in the live two-browser sweep",
+        "re-verify live Docs collaboration defects from the 2026-12-24 slice without waiving them",
+        "produce per-criterion PASS/FAIL table with screenshot and API/session evidence for Alice and Bob",
+        "do not mark #2996 or the day-7 sweep PASS until every criterion has live evidence"
+      ],
+      "evidence": [
+        "per-criterion PASS/FAIL table",
+        "screenshot paths and API/session evidence for Alice and Bob",
+        "issue links for remaining open defects"
+      ]
+    }
+  ],
+  "identity_isolation": {
+    "identities": ["alice", "bob"],
+    "profiles": ["browser A", "browser B"],
+    "cdp_ports": [9222, 9224],
+    "shared_profile_allowed": false,
+    "shared_cookies_or_storage_allowed": false,
+    "workspace": {
+      "same_tenant": true,
+      "same_organization": true,
+      "same_branch": true,
+      "distinct_directory_subjects": true,
+      "membership_role": "member"
+    },
+    "required_checks": [
+      "two isolated browser profiles and debugging endpoints; never share cookies/localStorage between Alice and Bob",
+      "distinct /api/auth identities in the same fixture-keyed uat-<hash> workspace",
+      "Chat: Alice and Bob see only their own sessions/history",
+      "Drive: unshared private files stay hidden; explicit shares grant only the shared bucket/path",
+      "Goals: private objectives, links, comments and activity stay owner-scoped",
+      "Mail: per-user fixture IDs and sample-org-only mailbox attachment",
+      "Calendar: private events and attendee/RSVP rows stay scoped",
+      "Meet: room participants and in-meeting chat stay scoped to the shared room/branch",
+      "live evidence records both identities and negative cross-user checks"
+    ],
+    "offline_contracts": [
+      "scripts/local-uat.sh",
+      "scripts/uat_browser_step.py",
+      "scripts/uat_workspace.py",
+      "botserver/crates/botsampledata/src/email_fixture.rs",
+      "botserver/crates/botdrive/src/drive_handlers/read_scope_tests.rs",
+      "botserver/crates/botanalytics/src/goals/activity_tests.rs",
+      "botui/ui/suite/chat/chat-websocket_b.js"
+    ],
+    "statement": "offline checks verify fixture/source isolation contracts only; live two-browser isolation evidence remains required"
+  },
+  "day7_regression": {
+    "status": "pending_live_uat",
+    "criteria": [
+      "re-run every defect case from days 1-6 with both identities",
+      "confirm each fix with browser evidence and issue links",
+      "leave remaining defects open and documented",
+      "re-verify closed issues #3031, #3033 and #3037 in the live two-browser sweep",
+      "re-verify live Docs collaboration defects from the 2026-12-24 slice without waiving them",
+      "produce per-criterion PASS/FAIL table with screenshot and API/session evidence for Alice and Bob",
+      "do not mark #2996 or the day-7 sweep PASS until every criterion has live evidence"
+    ],
+    "defect_record_format": "app | day | user(s) | steps | expected | observed | PASS/FAIL | screenshot path",
+    "required_evidence": [
+      "per-criterion PASS/FAIL table",
+      "screenshot paths and API/session evidence for Alice and Bob",
+      "issue links for remaining open defects",
+      "two distinct browser identities"
+    ]
+  },
   "live_uat_requirements": [
     "day 7 regression sweep with per-criterion PASS/FAIL evidence",
     "two distinct identities in two real browser sessions",
     "screenshots and API/session evidence for Alice and Bob",
-    "known open issues #3031, #3033 and #3037 remain tracked until live re-test"
+    "closed issues #3031, #3033 and #3037 still require live two-browser re-test",
+    "day 1 chat greeting/suggestions, normal turn, TOOL_EXEC type 6, multi-turn isolation",
+    "day 2 drive upload/download/preview, share, private-vs-shared visibility, move/rename/delete",
+    "day 3 goals create/edit/complete, progress/history, list/filter, private-visibility isolation",
+    "day 6 meet create/join room, media controls, participants, in-meeting chat, end session",
+    "identity isolation for chat, drive, goals, mail, calendar and meet"
   ]
 }

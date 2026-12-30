@@ -71,3 +71,8 @@ docs-layout-invalid-size = A4 또는 레터 용지를 선택하세요.
 docs-layout-invalid-orientation = 세로 또는 가로 방향을 선택하세요.
 docs-layout-invalid-margin = 여백은 0에서 500 사이의 정수 픽셀이어야 합니다.
 docs-layout-margin-too-wide = 여백은 본문을 위한 공간을 남겨야 합니다. 이 페이지에서는 최대 { $max } px입니다.
+
+docs-print-preview-title = 문서 인쇄 미리보기
+docs-print-a4-note = PDF는 여백 2cm의 A4 형식으로 생성됩니다.
+docs-print-output-format = 출력 형식
+docs-export-format-text = 텍스트

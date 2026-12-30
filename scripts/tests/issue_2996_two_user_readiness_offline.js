@@ -55,6 +55,12 @@ function uuidV5(namespace, name) {
 assert.strictEqual(manifest.issue, 2996, "manifest issue");
 assert.strictEqual(manifest.branch, "integrate-mpp", "manifest branch");
 assert.strictEqual(manifest.live_uat_claimed, false, "manifest must not claim live UAT");
+assert.strictEqual(manifest.offline_only, true, "manifest marks itself offline-only");
+assert.strictEqual(
+  manifest.live_uat_status,
+  "pending_live_two_browser_evidence",
+  "manifest has no live PASS status"
+);
 assert.deepStrictEqual(
   manifest.apps.map((app) => app.app).sort(),
   ["calendar", "chat", "drive", "goals", "mail", "meet"],
@@ -65,14 +71,133 @@ assert.deepStrictEqual(
   [1, 2, 3, 4, 5, 6],
   "matrix assigns one day per app"
 );
+for (const app of manifest.apps) {
+  assert.strictEqual(
+    app.live_uat_status,
+    "pending",
+    `${app.app} live status must stay pending`
+  );
+  assert(
+    Array.isArray(app.identity_isolation_checks) && app.identity_isolation_checks.length > 0,
+    `${app.app} records identity isolation checks`
+  );
+}
+
+/* ---- Day-by-day checklist metadata stays offline-only ---- */
+assert(Array.isArray(manifest.day_checklists), "day checklists present");
+assert.deepStrictEqual(
+  manifest.day_checklists.map((day) => day.day),
+  [1, 2, 3, 4, 5, 6, 7],
+  "day checklists cover days 1 through 7"
+);
+const appByDay = new Map(manifest.apps.map((app) => [app.day, app]));
+for (const day of manifest.day_checklists) {
+  assert.strictEqual(day.status, "pending_live_uat", `day ${day.day} is pending live UAT`);
+  assert(day.title && day.title.length > 0, `day ${day.day} has a title`);
+  assert(Array.isArray(day.cases) && day.cases.length >= 3, `day ${day.day} lists live cases`);
+  assert(
+    Array.isArray(day.evidence) && day.evidence.length > 0,
+    `day ${day.day} lists required evidence`
+  );
+  const expectedApp = day.day === 7 ? "regression" : appByDay.get(day.day).app;
+  assert.strictEqual(day.app, expectedApp, `day ${day.day} maps to ${expectedApp}`);
+  assert(
+    !Object.prototype.hasOwnProperty.call(day, "live_uat_claimed"),
+    `day ${day.day} has no embedded live UAT claim`
+  );
+}
+
+/* ---- Identity isolation and day-7 regression metadata ---- */
+const isolation = manifest.identity_isolation;
+assert(isolation, "identity isolation block present");
+assert.deepStrictEqual(isolation.identities, ["alice", "bob"], "two identities");
+assert.deepStrictEqual(isolation.cdp_ports, [9222, 9224], "two distinct CDP endpoints");
+assert.strictEqual(isolation.shared_profile_allowed, false, "profiles never shared");
+assert.strictEqual(
+  isolation.shared_cookies_or_storage_allowed,
+  false,
+  "cookies/storage never shared"
+);
+assert.strictEqual(isolation.workspace.same_tenant, true, "same fixture tenant");
+assert.strictEqual(isolation.workspace.same_organization, true, "same fixture organization");
+assert.strictEqual(isolation.workspace.same_branch, true, "same fixture branch");
+assert.strictEqual(
+  isolation.workspace.distinct_directory_subjects,
+  true,
+  "distinct directory subjects"
+);
+assert(
+  Array.isArray(isolation.required_checks) && isolation.required_checks.length >= 6,
+  "identity isolation lists required live checks"
+);
+for (const contract of isolation.offline_contracts) {
+  assert(exists(contract), `identity isolation contract exists: ${contract}`);
+}
+
+const day7 = manifest.day7_regression;
+assert(day7, "day-7 regression block present");
+assert.strictEqual(day7.status, "pending_live_uat", "day-7 regression is pending live UAT");
+assert(Array.isArray(day7.criteria) && day7.criteria.length >= 5, "day-7 criteria listed");
+assert(
+  day7.defect_record_format ===
+    "app | day | user(s) | steps | expected | observed | PASS/FAIL | screenshot path",
+  "day-7 defect record format"
+);
+assert(
+  Array.isArray(day7.required_evidence) && day7.required_evidence.length >= 3,
+  "day-7 evidence requirements listed"
+);
 
 /* ---- Docs: readiness matrix + BotBook fixture contract ---- */
 const uat = read(manifest.matrix.path);
+const uatFlat = uat.replace(/\s+/g, " ");
 assert(uat.includes(manifest.matrix.heading), "UAT matrix heading present");
 assert(uat.includes(manifest.matrix.checklist_heading), "live UAT checklist heading present");
+assert(uat.includes(manifest.matrix.isolation_heading), "identity isolation heading present");
+assert(uat.includes(manifest.matrix.day7_heading), "day-7 regression heading present");
 assert(uat.includes("is **not** live UAT evidence"), "matrix states it is not live evidence");
 assert(uat.includes("Do not mark this matrix as a UAT PASS"), "matrix forbids false PASS");
 assert(uat.includes("| 7 | Regression |"), "day-7 regression sweep scheduled");
+assert(
+  uatFlat.includes("two isolated browser profiles and debugging endpoints"),
+  "UAT documents isolated profiles/endpoints"
+);
+assert(uatFlat.includes("distinct `/api/auth` ids"), "UAT documents distinct auth identities");
+assert(uat.includes("closed #3037"), "UAT records closed #3037 live re-test");
+assert(uat.includes("#3031"), "UAT records closed #3031 live re-test");
+assert(uat.includes("#3033"), "UAT records closed #3033 live re-test");
+assert(
+  uatFlat.includes(day7.defect_record_format),
+  "UAT documents day-7 defect record format"
+);
+for (const criterion of day7.criteria) {
+  assert(
+    uatFlat.includes(criterion.replace(/\s+/g, " ")),
+    `UAT day-7 criterion present: ${criterion}`
+  );
+}
+for (const [key, label, verdict] of [
+  ["offline_day_flow_test", "day-flow", "day 2996 two-user day flows offline: PASS"],
+  [
+    "offline_isolation_test",
+    "isolation/regression",
+    "day 2996 two-user isolation/regression offline: PASS",
+  ],
+]) {
+  assert(exists(manifest[key]), `${label} offline test exists`);
+  assert(uat.includes(manifest[key]), `UAT cites the ${label} offline test command`);
+  const source = read(manifest[key]);
+  assert(source.length > 0, `${label} offline test is non-empty`);
+  assert(source.includes(verdict), `${label} offline test reports its own offline-only verdict`);
+  assert(
+    !/live_uat_claimed\s*[:=]\s*true/.test(source),
+    `${label} offline test never sets live_uat_claimed true`
+  );
+}
+assert(
+  uat.includes(manifest.offline_command),
+  "UAT cites the readiness guard command"
+);
 for (const app of manifest.apps) {
   assert(uat.includes(`| **${app.label}** |`), `UAT matrix row for ${app.label}`);
   assert(uat.includes(`| ${app.day} | ${app.checklist_label} |`), `UAT checklist day ${app.day}`);
@@ -103,12 +228,16 @@ for (const [key, expected] of Object.entries(vectors.other_branch_row_id)) {
   const split = key.indexOf(":");
   const module = key.slice(0, split);
   const fixtureKey = key.slice(split + 1);
+  assert(vectors.row_ids[key], `other-branch vector ${key} has a branch counterpart`);
   assert.strictEqual(
     uuidV5(OID_NAMESPACE, `${vectors.marker}:${otherBranch}:${module}:${fixtureKey}`),
     expected,
     `other-branch row vector ${key}`
   );
   assert.notStrictEqual(expected, vectors.row_ids[key], `${key} must not leak across branches`);
+}
+for (const key of ["office:sheet-tracker", "office:slides-recap", "office:paper-note"]) {
+  assert(vectors.row_ids[key], `Drive fixture vector ${key}`);
 }
 for (const [key, expected] of Object.entries(vectors.mail_ids)) {
   const split = key.indexOf(":");
@@ -164,13 +293,14 @@ for (const token of [
   '"uat-" + key.hex[:16]',
   'uuid.uuid5(key, "organization")',
   'uuid.uuid5(key, "branch")',
-  "INSERT INTO users (id, username, email, password_hash, is_active, is_admin, created_at, updated_at)",
+  "INSERT INTO users (id, username, email, password_hash, is_active)",
   "split_part(email, '@', 1)",
-  "FROM fixtures ON CONFLICT (id) DO NOTHING",
+  "ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, is_active = true",
   "'member',true",
   "api_calls_per_day",
   "10000",
-  "NOT EXISTS (SELECT FROM user_organizations",
+  "DELETE FROM user_organizations",
+  "EXISTS (SELECT FROM user_organizations m JOIN fixtures f ON m.user_id=f.id WHERE m.org_id <> '{org}')",
   "RAISE EXCEPTION 'Local fixture identity or organization mismatch'",
 ]) {
   assert(provisioner.includes(token), `uat_workspace.py contract: ${token}`);

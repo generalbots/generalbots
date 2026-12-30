@@ -420,10 +420,10 @@ pub fn validate_upload_with_policy(
     let malware_scan = match needs_standalone_malware_scan(expected) {
         false => {
             let mut hostile_policy = *policy;
-            if class == UploadClass::PresentationImport {
+            if matches!(class, UploadClass::PresentationImport | UploadClass::Drive) {
                 hostile_policy.allow_ppt_embedded_workbooks = true;
             }
-            if class == UploadClass::SpreadsheetImport {
+            if matches!(class, UploadClass::SpreadsheetImport | UploadClass::Drive) {
                 hostile_policy.allow_sheet_embedded_workbooks = true;
             }
             let report = crate::upload_hostile::inspect_hostile_upload_with(
@@ -472,3 +472,7 @@ mod malware_coverage_tests {
         assert!(needs_standalone_malware_scan("application/msword"));
     }
 }
+
+#[cfg(test)]
+#[path = "upload_policy_embedded_workbook_tests.rs"]
+mod embedded_workbook_tests;

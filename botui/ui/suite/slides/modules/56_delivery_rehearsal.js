@@ -467,12 +467,26 @@
           }
         });
         var kindEl = String(el.element_type || el.type || "").toLowerCase();
+        var content = el.content && typeof el.content === "object" ? el.content : {};
         var mediaType = el.media
           ? String(el.media.media_type || el.media.type || kindEl || "").toLowerCase() : "";
-        if (kindEl === "video" || kindEl === "audio" || kindEl === "iframe" ||
-            (el.media && mediaType !== "image")) {
-          add(out.media, slideIndex + "|" + (el.id || "") + "|" + (kindEl || mediaType || "media"),
-            { slide: slideIndex, element: el.id || "", type: kindEl || mediaType || "media" });
+        var shapeType = String(content.shape_type || "").toLowerCase();
+        var contentText = String(content.text || "").toLowerCase();
+        var mediaKind = "";
+        if (kindEl === "video" || kindEl === "audio" || kindEl === "iframe") {
+          mediaKind = kindEl;
+        } else if (kindEl === "media") {
+          mediaKind = shapeType || "media";
+        } else if (kindEl === "unsupported" &&
+            (shapeType === "embedded_object" || contentText.indexOf("embedded object") >= 0 ||
+             contentText.indexOf("ole object") >= 0)) {
+          mediaKind = "embedded_object";
+        } else if (el.media && mediaType !== "image") {
+          mediaKind = mediaType || kindEl || "media";
+        }
+        if (mediaKind) {
+          add(out.media, slideIndex + "|" + (el.id || "") + "|" + mediaKind,
+            { slide: slideIndex, element: el.id || "", type: mediaKind });
         }
       });
       var mediaList = Array.isArray(slide.media) ? slide.media

@@ -1,8 +1,10 @@
 # R08 acceptance map — native/browser preview comparison
 
-Status: source and inert fixtures are present; executable Rust/browser/native
-runs are **not verified in this offline closure**. Run the CI/suggested
-commands on an authorized runner before claiming PASS.
+Status: source and inert fixtures are present. Local offline LibreOffice
+positive/damaged checks were recorded on 2026-12-30 in
+`LOCAL_OFFLINE_VERIFICATION.md`; executable Rust/browser/native-Office runs are
+still **not verified in this offline closure**. Run the CI/suggested commands on
+an authorized runner before claiming native or browser PASS.
 
 ## Criteria → concrete evidence
 
@@ -19,7 +21,20 @@ commands on an authorized runner before claiming PASS.
 | Lost glyph, wrong UID, clipped control fail even with matching/valid pixels | `compare_eval.rs` failure classification + candidate-wide clipped pass | `compare::tests::lost_glyph_wrong_uid_and_clipped_control_fail_even_with_identical_pixels`; `compare::fixture_tests::wrong_app_case_kind_label_control_and_duplicate_glyph_loss_fail`; Docs glyph/UID test; per-app clipped-hit/row tests | `workspace-tests` matrix |
 | No automatic golden update | `compare_previews` takes `Option<&ApprovedBaseline>`; no writer/persist path | `compare::tests::compare_is_deterministic_and_never_updates_the_golden_baseline`, `compare::fixture_tests::fixture_unverified_states_never_become_passed_and_baseline_is_not_updated`, baseline snapshot assertions in per-app tests | `workspace-tests` matrix |
 | Reopen/preserve unrelated bytes | Comparison is read-only over projected models; no package/source rewrite | `pdf::portable::tests::render_pdf_display_list_preserves_current_pdf_bytes_and_geometry`; fixture immutability in `botsampledocs/manifest.json` | `workspace-tests` matrix (`botdocs`) |
-| Absent native/browser evidence stays unverified | No native/browser raster fixtures exist in tree; approved LibreOffice baselines are recorded only as inert metadata | `approved_inert_references.txt` (`app=project status=none-approved-render-baseline`, `native_browser=unverified`) | Static fixture metadata; real capture remains **unverified** |
+| Absent native/browser evidence stays unverified | No native/browser raster fixtures exist in tree; approved LibreOffice baselines are recorded only as inert metadata | `approved_inert_references.txt` (`app=project status=none-approved-render-baseline`, `native_browser=unverified`); `validate_r08_baseline_manifest.py` + `scripts/tests/issue_4715_r08_baseline_contract_offline.py` verify the 6 digests and reject false `native_browser=verified` without approved capture metadata | Offline Python validator/test; real capture remains **unverified** |
+
+## Native/browser capture metadata contract
+
+`NATIVE_BROWSER_CAPTURE_CONTRACT.md` defines the exact required metadata for
+future native/browser baselines: app/case/kind, renderer and build string,
+font family/file/SHA-256 entries, locale, timezone, scale, viewport, explicit
+tolerances, changed-region records and PNG reference/candidate paths plus
+SHA-256 digests. The contract requires approved coverage for all four apps
+(`docs`, `sheet`, `slides`, `project`) in both `native` and `browser` kinds
+before `native_browser=verified` is accepted. No such capture manifest exists
+in this tree, so the project remains `none-approved-render-baseline` and
+`unverified-no-approved-capture`; the contract is documentation of the approval
+gate, not claimed render evidence.
 
 ## Per-app coverage
 
@@ -35,6 +50,9 @@ commands on an authorized runner before claiming PASS.
 - `.github/workflows/ci.yml` `workspace-tests` matrix runs `cargo test -p <crate> --lib` for `botdocs`, `botooxml`, `botsheet`, `botslides`, and `botproject`; all R08 module tests above are inside those lib targets.
 - `.github/workflows/ci.yml` `workspace-test-matrix` runs `quality-tools unit_coverage_report --check`; `botbook/src/12-ecosystem-reference/unit-coverage.md` must match static `#[test]` counts.
 - `.github/workflows/ci.yml` `office-fidelity` runs `bottest --test office_fidelity` and the `office-fidelity` certifier self-test (broader Office contract; not native/browser preview comparison).
+- Offline approval-contract checks (no cargo/browser/network):
+  `python3 botserver/crates/botooxml/scripts/validate_r08_baseline_manifest.py`
+  and `python3 scripts/tests/issue_4715_r08_baseline_contract_offline.py`.
 - Suggested authorized commands from the issue:
   `cargo test --locked -p botooxml --lib`,
   `cargo test --locked -p botdocs --lib pdf::portable_compare`,
@@ -45,6 +63,11 @@ commands on an authorized runner before claiming PASS.
 
 ## Unverified / not run here
 
-- No `cargo`, `rustc`, browser, LibreOffice, or native Office renderer was executed in this closure.
-- Real native-vs-browser raster capture and pixel baselines remain unverified; no capture was fabricated.
+- Local LibreOffice 26.8.3.1 positive and intentionally damaged runs for Docs,
+  Sheet and Slides are recorded in `LOCAL_OFFLINE_VERIFICATION.md`; they match
+  the approved inert baselines and report explicit changed regions.
+- No `cargo`, `rustc`, browser, or native Microsoft Office renderer was executed
+  in this closure; Rust test results rely on the CI run linked from issue #4715.
+- Real native-vs-browser raster capture and pixel baselines remain unverified;
+  no capture was fabricated. Project still has no approved render baseline.
 - The pinned LibreOffice PNGs under `botsampledocs/cases/renders/` are prior offline oracle baselines, not native/browser evidence, and are not decoded by R08.

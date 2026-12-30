@@ -50,7 +50,22 @@ pub fn err_fragment(msg: &str) -> String {
     if msg == "Deck not found" || msg == "Presentation not found" {
         return r##"<div class="sl-error" role="alert" data-i18n="slides-deck-not-found" style="padding:12px;border:1px solid #f87171;background:#7f1d1d;color:#fecaca;border-radius:6px;margin:8px 0;">Presentation not found</div>"##.to_string();
     }
-    botuifragments::ui_fragments::error_box("sl-error", "Erro:", msg)
+    botuifragments::ui_fragments::error_box_keyed(
+        "sl-error",
+        "common-error-prefix",
+        "Error:",
+        msg,
+    )
+}
+
+pub fn err_fragment_keyed(key: &str, fallback: &str) -> String {
+    botuifragments::ui_fragments::error_box_message_keyed(
+        "sl-error",
+        "common-error-prefix",
+        "Error:",
+        key,
+        fallback,
+    )
 }
 
 /// Deck id carried by a toolbar/modals payload. The shell buttons post
@@ -263,15 +278,17 @@ async fn health() -> &'static str {
 }
 
 pub fn render_metadata_card(m: &crate::types::PresentationMetadata) -> String {
+    let count_params = html_escape(&serde_json::json!({ "count": m.slide_count }).to_string());
     format!(
         r##"<div class="sl-metadata-card" role="button" tabindex="0" data-slides-deck-id="{id}" hx-post="/suite/slides/fragments/view" hx-trigger="click[!window.gbSlidesOpenDeck]" hx-vals='{{"id":"{id}","action":"load"}}' hx-target="#slides-content" hx-swap="innerHTML" style="padding:12px;border:1px solid #334155;border-radius:6px;background:#1e293b;cursor:pointer;">
 <div style="font-weight:600;color:#f8fafc;">{name}</div>
-<div style="font-size:12px;color:#94a3b8;margin-top:4px;">{slides} slide(s) • Atualizado {updated}</div>
+<div style="font-size:12px;color:#94a3b8;margin-top:4px;"><span data-i18n="slides-slide-count" data-i18n-params='{count_params}'>{slides} slide(s)</span> • <span data-i18n="label-updated">Updated</span> {updated}</div>
 <button type="button" onclick="event.stopPropagation(); deletePresentation('{id}')" title="Delete presentation" style="margin-top:6px;background:#7f1d1d;color:#fecaca;border:1px solid #991b1b;border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;">🗑 Delete</button>
 </div>"##,
         id = html_escape(&m.id),
         name = html_escape(&m.name),
         slides = m.slide_count,
-        updated = m.updated_at.format("%d/%m/%Y %H:%M")
+        updated = m.updated_at.format("%d/%m/%Y %H:%M"),
+        count_params = count_params
     )
 }

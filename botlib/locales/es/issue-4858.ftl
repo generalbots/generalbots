@@ -1,0 +1,42 @@
+# #4858 — claves i18n residuales de la suite y los fragmentos de oficina.
+# Cada clave usada por las apps de la suite y los ui_fragments Rust existe en todos los idiomas.
+
+docs-ai-empty = Este documento aún está vacío. Añade o selecciona texto primero.
+docs-find-confirm-remove = ¿Quitar "{text}" de esta coincidencia?
+docs-find-no-change = No hay cambios para aplicar
+docs-find-position = {current} de {total}
+docs-input-destination = la presentación del documento
+docs-not-found = Documento no encontrado
+docs-present-exit = Salir de la presentación
+docs-present-next = Página siguiente
+docs-present-prev = Página anterior
+docs-readonly = Solo lectura
+docs-readonly-hint = Este documento se compartió como un enlace de solo lectura.
+docs-readonly-status = Solo lectura — enlace compartido
+docs-share-link-active = Compartido — un enlace de solo lectura está activo
+docs-shared-unavailable = Este enlace compartido ya no está disponible.
+docs-template-failed = No se pudo aplicar la plantilla.
+docs-toc-title = Índice
+docs-untitled = Documento sin título
+mail-draft-attachment-other-conversation = No se añadió un archivo de otra conversación. Vuelve a adjuntar los archivos que necesita este mensaje.
+mail-draft-attachment-other-conversation-name = No se añadió un archivo de otra conversación. Vuelve a adjuntar {name} si este mensaje lo necesita.
+status-saving = Guardando...
+project-create-form-failed = No se pudo abrir el formulario del proyecto: {error}
+sheet-unhide-column = Mostrar columna
+sheet-unhide-failed = No se pudo mostrar esta fila o columna.
+sheet-unhide-row = Mostrar fila
+slides-deck-readonly = Esta presentación es de solo lectura. Puedes previsualizarla y exportar una copia, pero las ediciones no se pueden guardar.
+slides-deck-unsaved-title = presentación
+slides-delete-failed-title = Error al eliminar
+slides-import-export-notice = Algunas funciones de este archivo pueden ser de solo lectura, aproximadas u omitidas al exportar ({features}). Revísalas antes de editar.
+slides-local-only-objects = Objetos solo locales (no guardados en el servidor): {objects}
+slides-save-failed-action = No se pudo guardar la presentación. Tus ediciones se conservan — inténtalo de nuevo.
+slides-save-failed-title = No guardado
+slides-save-not-found = Esta presentación ya no está disponible. Tus ediciones se conservan aquí — elige un destino para guardar una nueva copia.
+slides-save-offline = Parece que estás sin conexión. Tus ediciones siguen en este dispositivo — vuelve a conectarte e inténtalo de nuevo.
+slides-save-unavailable = El almacenamiento de presentaciones no está disponible temporalmente. Tus ediciones están a salvo aquí — inténtalo de nuevo.
+slides-source-drive = Drive · {file}
+slides-source-drive-file = Archivo de Drive
+slides-source-library = Mis presentaciones
+slides-source-recent = Presentación reciente
+slides-target-library = Carpeta de presentaciones de Drive

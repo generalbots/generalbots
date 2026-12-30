@@ -12,7 +12,7 @@ pub async fn handle_share_modal(Json(payload): Json<serde_json::Value>) -> Html<
     let name = payload
         .get("name")
         .and_then(|v| v.as_str())
-        .unwrap_or("Apresentação");
+        .unwrap_or("Presentation");
     let body = modal_body(
         "sl",
         &format!(
@@ -20,10 +20,15 @@ pub async fn handle_share_modal(Json(payload): Json<serde_json::Value>) -> Html<
         ),
         "",
     );
+    let safe_name = html_escape(name);
+    let params = html_escape(&serde_json::json!({ "title": name }).to_string());
+    let title_html = format!(
+        r#"<span data-i18n="slides-share-dialog-title" data-i18n-params='{params}'>Share &quot;{safe_name}&quot;</span>"#
+    );
     Html(modal_shell(
         "sl",
         "share-modal",
-        &format!("Compartilhar \"{}\"", html_escape(name)),
+        &title_html,
         &body,
     ))
 }
@@ -52,10 +57,10 @@ pub async fn handle_ai_modal(Json(payload): Json<serde_json::Value>) -> Html<Str
         r##"<div class="sl-modal" id="ai-modal" role="dialog" aria-modal="true" aria-labelledby="ai-modal-title" tabindex="-1" data-gb-keyboard-overlay="ai" style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:1000;display:flex;align-items:center;justify-content:center;">
 <div class="sl-modal-content" style="background:#1e293b;border:1px solid #4338ca;border-radius:8px;max-width:560px;width:90%;">
 <div class="sl-modal-header" style="padding:16px;border-bottom:1px solid #4338ca;display:flex;justify-content:space-between;align-items:center;">
-<h3 id="ai-modal-title" style="margin:0;color:#c7d2fe;">✨ Criar com IA</h3>
-<button type="button" data-slides-ai-close="1" aria-label="Fechar assistente" title="Fechar assistente" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:20px;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:4px;">×</button>
+<h3 id="ai-modal-title" style="margin:0;color:#c7d2fe;">✨ <span data-i18n="slides-ai-modal-title">Create with AI</span></h3>
+<button type="button" data-slides-ai-close="1" aria-label="Close assistant" title="Close assistant" data-i18n-aria-label="slides-ai-close-assistant" data-i18n-title="slides-ai-close-assistant" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:20px;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:4px;">×</button>
 </div>
-<div class="sl-modal-body" id="ai-modal-body" hx-post="/suite/slides/forms/ai" hx-vals='{values}' hx-trigger="load" hx-swap="innerHTML" data-ai-form-url="/suite/slides/forms/ai" data-ai-presentation-id="{deck_attr}" data-ai-slide-index="{slide_attr}" data-ai-error="Não foi possível abrir o assistente" data-ai-retry="Tentar novamente"><p id="ai-modal-loading" role="status" aria-live="polite" style="margin:0;padding:16px;color:#cbd5e1;font-size:13px;">Carregando formulário…</p></div>
+<div class="sl-modal-body" id="ai-modal-body" hx-post="/suite/slides/forms/ai" hx-vals='{values}' hx-trigger="load" hx-swap="innerHTML" data-ai-form-url="/suite/slides/forms/ai" data-ai-presentation-id="{deck_attr}" data-ai-slide-index="{slide_attr}" data-ai-error="Could not open the assistant" data-ai-retry="Retry" data-ai-error-key="slides-ai-open-failed" data-ai-retry-key="action-retry"><p id="ai-modal-loading" role="status" aria-live="polite" data-i18n="slides-ai-loading-form" style="margin:0;padding:16px;color:#cbd5e1;font-size:13px;">Loading form…</p></div>
 <div id="ai-result" role="status" aria-live="polite" style="margin:0 16px 16px;padding:8px;background:#0f172a;border-radius:4px;min-height:80px;color:#cbd5e1;font-size:13px;"></div>
 </div>
 </div>"##
@@ -83,7 +88,7 @@ pub async fn handle_new_slide_modal(Json(payload): Json<serde_json::Value>) -> H
     Html(modal_shell_width(
         "sl",
         "new-slide-modal",
-        "Adicionar Slide",
+        r#"<span data-i18n="slides-add-slide">Add slide</span>"#,
         560,
         &body,
     ))
@@ -110,7 +115,7 @@ pub async fn handle_insert_element_modal(Json(payload): Json<serde_json::Value>)
     Html(modal_shell_width(
         "sl",
         "insert-element-modal",
-        "Inserir Elemento",
+        r#"<span data-i18n="slides-insert-element-title">Insert element</span>"#,
         560,
         &body,
     ))
@@ -137,7 +142,7 @@ pub async fn handle_add_text_modal(Json(payload): Json<serde_json::Value>) -> Ht
     Html(modal_shell(
         "sl",
         "add-text-modal",
-        "Adicionar Texto",
+        r#"<span data-i18n="slides-add-text">Add text</span>"#,
         &body,
     ))
 }
@@ -159,7 +164,7 @@ pub async fn handle_add_image_modal(Json(payload): Json<serde_json::Value>) -> H
     Html(modal_shell(
         "sl",
         "add-image-modal",
-        "Adicionar Imagem",
+        r#"<span data-i18n="slides-add-image">Add image</span>"#,
         &body,
     ))
 }
@@ -185,7 +190,7 @@ pub async fn handle_add_shape_modal(Json(payload): Json<serde_json::Value>) -> H
     Html(modal_shell(
         "sl",
         "add-shape-modal",
-        "Adicionar Forma",
+        r#"<span data-i18n="slides-add-shape">Add shape</span>"#,
         &body,
     ))
 }
@@ -211,7 +216,7 @@ pub async fn handle_add_chart_modal(Json(payload): Json<serde_json::Value>) -> H
     Html(modal_shell(
         "sl",
         "add-chart-modal",
-        "Adicionar Gráfico",
+        r#"<span data-i18n="slides-add-chart">Add chart</span>"#,
         &body,
     ))
 }
@@ -237,7 +242,7 @@ pub async fn handle_add_table_modal(Json(payload): Json<serde_json::Value>) -> H
     Html(modal_shell(
         "sl",
         "add-table-modal",
-        "Adicionar Tabela",
+        r#"<span data-i18n="slides-add-table">Add table</span>"#,
         &body,
     ))
 }
@@ -287,7 +292,7 @@ pub async fn handle_background_modal(Json(payload): Json<serde_json::Value>) -> 
     Html(modal_shell(
         "sl",
         "background-modal",
-        "🎨 Fundo do Slide",
+        r#"🎨 <span data-i18n="slides-background-title">Slide background</span>"#,
         &body,
     ))
 }
@@ -303,12 +308,12 @@ pub async fn handle_transition_modal(Json(payload): Json<serde_json::Value>) -> 
         .get("slide_index")
         .and_then(|v| v.as_u64())
         .unwrap_or(0);
-    let ttype = html_escape(
-        payload
-            .get("transition_type")
-            .and_then(|v| v.as_str())
-            .unwrap_or("fade"),
-    );
+    let ttype_raw = payload
+        .get("transition_type")
+        .and_then(|v| v.as_str())
+        .unwrap_or("fade");
+    let ttype = html_escape(ttype_raw);
+    let type_params = html_escape(&serde_json::json!({ "type": ttype_raw }).to_string());
     let body = modal_body(
         "sl",
         &format!(
@@ -319,7 +324,9 @@ pub async fn handle_transition_modal(Json(payload): Json<serde_json::Value>) -> 
     Html(modal_shell(
         "sl",
         "transition-modal",
-        &format!("✨ Transição: {ttype}"),
+        &format!(
+            r#"✨ <span data-i18n="slides-transition-title" data-i18n-params='{type_params}'>Transition: {ttype}</span>"#
+        ),
         &body,
     ))
 }
@@ -331,12 +338,12 @@ pub async fn handle_animation_modal(Json(payload): Json<serde_json::Value>) -> H
             .and_then(|v| v.as_str())
             .unwrap_or(""),
     );
-    let atype = html_escape(
-        payload
-            .get("type")
-            .and_then(|v| v.as_str())
-            .unwrap_or("fade_in"),
-    );
+    let atype_raw = payload
+        .get("type")
+        .and_then(|v| v.as_str())
+        .unwrap_or("fade_in");
+    let atype = html_escape(atype_raw);
+    let type_params = html_escape(&serde_json::json!({ "type": atype_raw }).to_string());
     let body = modal_body(
         "sl",
         &format!(
@@ -347,7 +354,9 @@ pub async fn handle_animation_modal(Json(payload): Json<serde_json::Value>) -> H
     Html(modal_shell(
         "sl",
         "animation-modal",
-        &format!("🎬 Animação: {atype}"),
+        &format!(
+            r#"🎬 <span data-i18n="slides-animation-title" data-i18n-params='{type_params}'>Animation: {atype}</span>"#
+        ),
         &body,
     ))
 }
@@ -369,7 +378,7 @@ pub async fn handle_export_modal(Json(payload): Json<serde_json::Value>) -> Html
     Html(modal_shell(
         "sl",
         "export-modal",
-        "📥 Exportar Apresentação",
+        r#"📥 <span data-i18n="slides-export-title">Export presentation</span>"#,
         &body,
     ))
 }
@@ -388,5 +397,10 @@ pub async fn handle_master_modal(Json(payload): Json<serde_json::Value>) -> Html
         ),
         "",
     );
-    Html(modal_shell("sl", "master-modal", "📐 Slide Mestre", &body))
+    Html(modal_shell(
+        "sl",
+        "master-modal",
+        r#"📐 <span data-i18n="slides-master-title">Slide master</span>"#,
+        &body,
+    ))
 }

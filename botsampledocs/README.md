@@ -78,10 +78,22 @@ passed.
    verified`, `protected read-only`, `failed` and `not run` separate. A blocked
    write preserves the original but earns no round-trip credit.
 
-## Offline Rust checks
+## Offline Rust checks and preflight runner
 
-All maintained checks are Rust `botcheck` binaries/tests; no new Python or Node
-scripts are added.
+The maintained corpus/certification checks are Rust `botcheck` binaries/tests.
+`scripts/office-corpus-preflight.sh` is a deterministic offline preflight and
+certification runner (shell wrapper plus embedded Python stdlib, no network) that
+validates pinned hashes, catalog structure, per-case reports, matrix schema and
+status enums, reconciliation evidence, and native/product not-run honesty, then
+emits a JSON report. Its regression is
+`scripts/tests/office_corpus_preflight_offline.js` (Node, no server/browser).
+
+```sh
+# Deterministic offline preflight report (exit 0 only when the corpus/matrix
+# passes; tampered pins, status enums or false native/product pass claims fail).
+scripts/office-corpus-preflight.sh --root . --report /tmp/office-corpus-preflight.json
+node scripts/tests/office_corpus_preflight_offline.js
+```
 
 ```sh
 # Validate manifest pins, required parts/relationships and package counts.
@@ -136,7 +148,8 @@ with per-case `#4169` logging.
 `scripts/botcheck/tests/regressions/office/office_certification_matrix_audit.rs`
 audits matrix/manifest/negative-control agreement, recomputes summary counts,
 requires every not-run lifecycle stage to be declared in `unverified_stages`,
-and keeps recorded product-lifecycle failures visible.
+validates `offline_fixes`/`reconciliation` commit evidence without accepting
+product/native claims, and keeps recorded product-lifecycle blockers visible.
 `scripts/botcheck/tests/regressions/office/office_corpus_catalog_audit.rs`
 hash-checks every pinned manifest artifact, verifies all 200 workday Office
 entries against the pinned local catalog, cross-checks `issue_4169_log.json`
@@ -187,8 +200,14 @@ The permanent negative controls are also exercised by
 `2026-12-17.1`. It lists all manifest negative controls, declares every not-run
 stage in `unverified_stages`, and records the known product-lifecycle failures
 observed on build `7ba52e89` plus the missing native desktop Office gap in
-`known_failures` without claiming certification. Each case also has a JSON
-report and the exact no-edit/edited artifacts under `results/2026-12-17.1/`:
+`known_failures` without claiming certification. `offline_fixes` cites committed
+source/tests for verified offline fixes (embedded workbook import, XLSX
+`t="str"` matching, Docs no-op/package fidelity, PPTX section import/CSRF/chart
+workbook); reconciled failures use `fixed-offline-pending-product-reverify` and
+still block certification until live product/native re-verification. The PPTX
+ordinary Save failure stays `failed` because `#slidesSaveBtn` is still absent
+from the current Slides source. Each case also has a JSON report and the exact
+no-edit/edited artifacts under `results/2026-12-17.1/`:
 
 | Case | Report | Unmodified output | Edited output | Offline semantic | LibreOffice render | Native desktop reopen | Product route |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -216,5 +235,5 @@ individual data-loss failure.
 | `cases/controls/` | Pinned no-edit, edited and DOCX Accept All/Reject All resolution controls |
 | `cases/renders/` | Deterministic offline LibreOffice PNG render baselines (pages, print areas, slides, notes) pinned by SHA-256 |
 | `results/2026-12-17.1/` | Per-case reports, no-edit copies, deterministic edited outputs and `issue_4169_log.json` |
-| `matrix.json` | Published per-case / per-stage pass/fail matrix for revision `2026-12-17.1` |
+| `matrix.json` | Published per-case / per-stage pass/fail matrix for revision `2026-12-17.1`, including `offline_fixes`, reconciliation status and known-failure blockers |
 | `negative-controls/` | Reserved for pinned failure copies generated from the control table |

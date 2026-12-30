@@ -1,6 +1,6 @@
 /* Slides app — layout, document bar and responsive command row (#1976/#4195).
    Every colour, radius, shadow and type step comes from the --id-* tokens. */
-.slides-app { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--id-paper); color: var(--id-text); }
+.slides-app { display: flex; flex-direction: column; height: 100%; min-height: 0; max-height: 100%; min-width: 0; overflow: hidden; background: var(--id-paper); color: var(--id-text); }
 
 /* ── Toolbar and document bar ─────────────────────────────── */
 .slides-toolbar { display: flex; flex-direction: column; align-items: stretch; gap: 0; flex-shrink: 0; min-height: 48px; padding: 0; background: var(--id-fill); border-bottom: 1px solid var(--id-line-soft); }
@@ -93,9 +93,50 @@
 .slides-save-status { color: var(--id-text-secondary); font-size: var(--id-text-xs); white-space: nowrap; }
 
 /* ── Body: outline beside the viewport ─────────────────────── */
-.slides-main { display: flex; flex-direction: row; align-items: stretch; flex: 1; min-height: 0; overflow: hidden; }
-.slides-main > .slides-sidebar { flex: 0 0 auto; min-height: 0; }
+.slides-main { display: flex; flex-direction: row; align-items: stretch; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
+.slides-main > .slides-sidebar { flex: 0 0 auto; min-height: 0; max-height: 100%; }
 .slides-main > .slides-content { flex: 1 1 auto; min-width: 0; min-height: 0; }
+
+/* #4186 — the windowed stage must fill the body instead of letting the
+   server fragment's inline min-height:60vh push the canvas below the fold.
+   The scroll host keeps manual zoom scrollable while Fit always sees the
+   real visible content box. */
+#slides-app .slides-content { overflow: hidden !important; min-height: 0; }
+#slides-app .slides-content > .sl-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+#slides-app .slides-content .sl-canvas-container,
+#slides-app .slides-content .sl-canvas-scroll {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0 !important;
+  max-height: 100%;
+  box-sizing: border-box;
+  justify-content: safe center !important;
+  align-items: safe center !important;
+  overflow: auto !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* #4186 — injected start actions stay inside the app width and are hidden in
+   compact/short containers where the File panel owns the same actions. */
+#slides-app > .sl-file-start-actions {
+  flex: 0 0 auto;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
 
 /* #4195 — token stage; hide duplicated server chrome outside the slide. */
 .sl-view-header,
@@ -113,12 +154,18 @@
   .slides-main { position: relative; flex-direction: row; }
   .slides-main > .slides-sidebar {
     position: absolute !important; left: 0; right: 0; bottom: 0; top: auto;
-    width: 100% !important; max-width: 100%; height: min(62vh, 420px); max-height: 62vh;
-    z-index: var(--z-fixed); transform: translateY(102%); transition: transform 0.2s ease;
+    width: 100% !important; max-width: 100%; height: min(62vh, 420px); max-height: 100%;
+    z-index: var(--z-fixed); transform: translateY(102%); visibility: hidden;
+    transition: transform 0.2s ease, visibility 0s linear 0.2s;
     border-right: 0; border-radius: var(--id-radius-bar) var(--id-radius-bar) 0 0;
+    overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
     box-shadow: 0 -10px 30px color-mix(in srgb, var(--id-ink) 45%, transparent);
   }
   .slides-main.sidebar-open > .slides-sidebar { transform: translateY(0); }
+  #slides-app .slides-main.sidebar-open > .slides-sidebar {
+    visibility: visible;
+    transition: transform 0.2s ease;
+  }
   .slides-backdrop { display: none; position: absolute; inset: 0; z-index: var(--z-sticky); background: color-mix(in srgb, var(--id-ink) 60%, transparent); }
   .slides-main.sidebar-open > .slides-backdrop { display: block; }
   .gb-mobile-sidebar-toggle { display: inline-flex; }

@@ -1,11 +1,34 @@
 /* Outline sidebar chrome — the assistant sidebar surface, not a dark panel. */
 .slides-sidebar {
   width: 200px;
+  min-height: 0;
+  max-height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   background: var(--id-surface-solid);
   border-right: 1px solid var(--id-line);
+}
+
+/* #4186 — the slide rail and Files panel scroll inside the drawer without
+   growing the window or pushing their actions below the visible stage. */
+.slides-sidebar .sidebar-tabs {
+  flex: 0 0 auto;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--id-surface-solid);
+}
+.slides-sidebar .sidebar-content {
+  min-height: 0;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+.slides-sidebar .sl-file-actions {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
 }
 
 /* #4195 — the filmstrip is resizable on desktop; mobile owns the drawer. */

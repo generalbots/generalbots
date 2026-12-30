@@ -86,6 +86,9 @@ impl CalendarEvent {
             color: None,
             created_at: Utc::now(),
             updated_at: Utc::now(),
+            recurrence_id: None,
+            recurrence_original_start: None,
+            timezone: None,
         })
     }
 }
@@ -173,6 +176,15 @@ pub(crate) fn record_to_event(record: CalendarEventRecord) -> CalendarEvent {
         color: record.color,
         created_at: record.created_at,
         updated_at: record.updated_at,
+        recurrence_id: record.recurrence_id,
+        recurrence_original_start: record.recurrence_original_start,
+        timezone: record.timezone.or_else(|| {
+            record
+                .metadata
+                .get("timezone")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+        }),
     }
 }
 

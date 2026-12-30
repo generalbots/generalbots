@@ -28,18 +28,38 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   const existing = await chrome.storage.sync.get(DEFAULT_CONFIG);
   await chrome.storage.sync.set({ ...DEFAULT_CONFIG, ...existing });
 
+  if (chrome.contextMenus?.removeAll) {
+    chrome.contextMenus.removeAll(() => registerOfficeContextMenus());
+  } else {
+    registerOfficeContextMenus();
+  }
+});
+
+function i18nMessage(key, fallback) {
+  if (typeof chrome === "undefined" || !chrome.i18n ||
+      typeof chrome.i18n.getMessage !== "function") {
+    return fallback;
+  }
+  try {
+    return chrome.i18n.getMessage(key) || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function registerOfficeContextMenus() {
   chrome.contextMenus?.create({
     id: "gb-correct-grammar",
-    title: "Correct Grammar with AI",
+    title: i18nMessage("contextMenuCorrectGrammar", "Correct Grammar with AI"),
     contexts: ["selection"],
   });
 
   chrome.contextMenus?.create({
     id: "gb-translate",
-    title: "Translate with AI",
+    title: i18nMessage("contextMenuTranslate", "Translate with AI"),
     contexts: ["selection"],
   });
-});
+}
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (
@@ -164,8 +184,11 @@ chrome.contextMenus?.onClicked.addListener(async (info, tab) => {
         );
       } else {
         showNotification(
-          "Translate with AI",
-          "Select text in Docs, Sheets or Slides to use this action.",
+          i18nMessage("contextMenuTranslate", "Translate with AI"),
+          i18nMessage(
+            "contextMenuTranslateUnsupported",
+            "Select text in Docs, Sheets or Slides to use this action.",
+          ),
         );
       }
       break;

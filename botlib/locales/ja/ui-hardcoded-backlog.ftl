@@ -98,3 +98,8 @@ tax-issue-nfse = NFSe を発行
 tax-issue-cte = CT-e を発行
 docs-share-save-first = 共有する前にドキュメントを保存してください。
 sheet-cell-comment-needs-save = 先にスプレッドシートを保存してから、セルにコメントしてください。
+
+# #4858 — sheet data-validation labels and missing-id fallback.
+sheet-dv-min = 最小
+sheet-dv-max = 最大
+sheet-error-missing-id = ID がありません

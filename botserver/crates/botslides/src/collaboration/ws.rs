@@ -1,10 +1,11 @@
+use super::send_queue::{drain_ready, SendQueue, SEND_QUEUE_CAPACITY};
 use super::ws_frames::{
     apply_slide_cursor_frame, apply_slide_selection_frame, apply_slide_typing_start_frame,
     apply_slide_typing_stop_frame, owns_slides_generation,
 };
 use super::ws_guard::{
     authorize_slides_ws, clear_slides_typing, mark_slides_presence_active,
-    next_presence_generation, register_slides_presence, release_slides_presence, resync_frame,
+    next_presence_generation, register_slides_presence, release_slides_presence,
     stamp_slide_frame,
 };
 use crate::collaboration::ws_auth::{
@@ -24,7 +25,7 @@ use axum::extract::{
 };
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
-use futures_util::{SinkExt, StreamExt};
+use futures_util::{stream::SplitSink, SinkExt, StreamExt};
 use std::sync::Arc;
 
 pub async fn handle_slides_websocket<D: DriveOps + Send + Sync + 'static>(
@@ -158,7 +159,7 @@ async fn handle_slides_connection(
     let user_name_clone = user_name.clone();
     let user_color_clone = user_color.clone();
 
-    let receive_task = tokio::spawn(async move {
+    let mut receive_task = tokio::spawn(async move {
         while let Some(msg) = receiver.next().await {
             match msg {
                 Ok(Message::Text(text)) => {
@@ -438,30 +439,46 @@ async fn handle_slides_connection(
     });
 
     let presentation_id_for_send = presentation_id.clone();
-    let send_task = tokio::spawn(async move {
+    let mut send_task = tokio::spawn(async move {
+        let mut queue = SendQueue::new(SEND_QUEUE_CAPACITY);
         loop {
-            let msg = match broadcast_rx.recv().await {
+            let first = match broadcast_rx.recv().await {
                 Ok(msg) => msg,
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
-                    let resync = resync_frame(&presentation_id_for_send, skipped);
-                    if let Ok(json) = serde_json::to_string(&resync) {
-                        if sender.send(Message::Text(json)).await.is_err() {
-                            break;
-                        }
+                    // #3716 — reset the bounded socket queue and tell the
+                    // client explicitly so it can reconcile the deck instead
+                    // of silently missing edits.
+                    queue.reset_for_lag(&presentation_id_for_send, skipped);
+                    let (drained, more_lagged) = drain_ready(&mut broadcast_rx);
+                    if let Some(more) = more_lagged {
+                        queue.reset_for_lag(&presentation_id_for_send, more);
+                    }
+                    let batch: Vec<SlideMessage> = drained
+                        .into_iter()
+                        .filter(|msg| msg.user_id != user_id_for_send)
+                        .collect();
+                    queue.push_batch(batch);
+                    if !flush_send_queue(&mut sender, &mut queue).await {
+                        break;
                     }
                     continue;
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             };
-            if msg.user_id == user_id_for_send {
-                continue;
+
+            let mut batch = vec![first];
+            let (drained, lagged) = drain_ready(&mut broadcast_rx);
+            batch.extend(drained);
+            if let Some(skipped) = lagged {
+                queue.reset_for_lag(&presentation_id_for_send, skipped);
             }
-            if let Ok(json) = serde_json::to_string(&msg) {
-                if sender.send(Message::Text(json)).await.is_err() {
-                    break;
-                }
+            batch.retain(|msg| msg.user_id != user_id_for_send);
+            queue.push_batch(batch);
+            if !flush_send_queue(&mut sender, &mut queue).await {
+                break;
             }
         }
+        queue.close();
     });
 
     let presentation_id_leave = presentation_id.clone();
@@ -481,9 +498,17 @@ async fn handle_slides_connection(
     };
 
     tokio::select! {
-        _ = receive_task => {}
-        _ = send_task => {}
+        _ = &mut receive_task => {}
+        _ = &mut send_task => {}
     }
+
+    // #3716 — stop the sibling task and release its per-socket queue even when
+    // only one side of the split socket noticed the disconnect, so no send or
+    // receive task outlives the connection.
+    receive_task.abort();
+    send_task.abort();
+    let _ = receive_task.await;
+    let _ = send_task.await;
 
     let released = release_slides_presence(
         &presentation_id_leave,
@@ -509,4 +534,19 @@ async fn handle_slides_connection(
     if let Err(e) = broadcast_tx.send(leave_msg) {
         log::info!("User left (broadcast may have no receivers): {}", e);
     }
+}
+
+async fn flush_send_queue(
+    sender: &mut SplitSink<WebSocket, Message>,
+    queue: &mut SendQueue,
+) -> bool {
+    for message in queue.drain_all() {
+        let Ok(json) = serde_json::to_string(&message) else {
+            continue;
+        };
+        if sender.send(Message::Text(json)).await.is_err() {
+            return false;
+        }
+    }
+    true
 }

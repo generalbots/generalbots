@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "kind": "product-lifecycle-observations",
+  "issue": 4245,
+  "corpus": "botsampledocs",
+  "revision": "2099-01-01.1",
+  "driver": {
+    "kind": "sample-fixture",
+    "build_commit": "0000000000000000000000000000000000000000"
+  },
+  "cases": [
+    {
+      "id": "SAMPLE-DOCX-AGREEMENT",
+      "pristine_after_sha256": "f5c6dce6ac049fa6bd99abe94d90238b959463937c516ef0472d59922f052075",
+      "stages": {
+        "open": {
+          "status": "verified",
+          "evidence": {
+            "http_status": 200,
+            "product_id": "sample-docx-doc-1",
+            "input_sha256": "f5c6dce6ac049fa6bd99abe94d90238b959463937c516ef0472d59922f052075",
+            "output_sha256": "f5c6dce6ac049fa6bd99abe94d90238b959463937c516ef0472d59922f052075",
+            "observed_deltas": [],
+            "allowance_ok": true,
+            "pristine_unchanged": true
+          }
+        },
+        "noedit_save": {
+          "status": "verified",
+          "evidence": {
+            "http_status": 200,
+            "input_sha256": "f5c6dce6ac049fa6bd99abe94d90238b959463937c516ef0472d59922f052075",
+            "output_sha256": "f5c6dce6ac049fa6bd99abe94d90238b959463937c516ef0472d59922f052075",
+            "observed_deltas": [],
+            "allowance_ok": true,
+            "pristine_unchanged": true
+          }
+        },
+        "edit_save": {
+          "status": "verified",
+          "evidence": {
+            "http_status": 200,
+            "input_sha256": "f5c6dce6ac049fa6bd99abe94d90238b959463937c516ef0472d59922f052075",
+            "output_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "observed_deltas": [
+              {
+                "kind": "text_token_replacement",
+                "part": "word/document.xml",
+                "from": "TERM-12",
+                "to": "TERM-18",
+                "count": 1
+              }
+            ],
+            "allowance_ok": true,
+            "pristine_unchanged": true
+          }
+        },
+        "restart_reopen": {
+          "status": "verified",
+          "evidence": {
+            "http_status": 200,
+            "product_id": "sample-docx-doc-1",
+            "input_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "output_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "observed_deltas": [
+              {
+                "kind": "text_token_replacement",
+                "part": "word/document.xml",
+                "from": "TERM-12",
+                "to": "TERM-18",
+                "count": 1
+              }
+            ],
+            "allowance_ok": true,
+            "pristine_unchanged": true,
+            "persisted_matches_edit": true
+          }
+        },
+        "export": {
+          "status": "verified",
+          "evidence": {
+            "http_status": 200,
+            "input_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "output_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "observed_deltas": [
+              {
+                "kind": "text_token_replacement",
+                "part": "word/document.xml",
+                "from": "TERM-12",
+                "to": "TERM-18",
+                "count": 1
+              }
+            ],
+            "allowance_ok": true,
+            "pristine_unchanged": true,
+            "format": "docx",
+            "degraded": false,
+            "refused": false
+          }
+        }
+      }
+    },
+    {
+      "id": "SAMPLE-XLSX-CLOSE",
+      "pristine_after_sha256": "0c015ba522224abacf9e83908bbe39b1fe2710e04f131e7c78dc3e1beafe0216",
+      "stages": {
+        "open": {
+          "status": "verified",
+          "evidence": {
+            "http_status": 200,
+            "product_id": "sample-xlsx-sheet-1",
+            "input_sha256": "0c015ba522224abacf9e83908bbe39b1fe2710e04f131e7c78dc3e1beafe0216",
+            "output_sha256": "0c015ba522224abacf9e83908bbe39b1fe2710e04f131e7c78dc3e1beafe0216",
+            "observed_deltas": [],
+            "allowance_ok": true,
+            "pristine_unchanged": true
+          }
+        },
+        "noedit_save": {
+          "status": "blocked_read_only",
+          "evidence": {
+            "write_blocked": true,
+            "original_preserved": true,
+            "pristine_unchanged": true,
+            "failure_kind": "write_refused_read_only",
+            "http_status": 403
+          }
+        },
+        "edit_save": {
+          "status": "blocked_read_only",
+          "evidence": {
+            "write_blocked": true,
+            "original_preserved": true,
+            "pristine_unchanged": true,
+            "failure_kind": "write_refused_read_only",
+            "http_status": 403
+          }
+        }
+      }
+    },
+    {
+      "id": "SAMPLE-PPTX-BOARD",
+      "pristine_after_sha256": "d7ba4e46409c887d1dba3febd55f9ea647716e1157b688feac8738c08bfa927a",
+      "stages": {
+        "open": {
+          "status": "verified",
+          "evidence": {
+            "http_status": 200,
+            "product_id": "sample-pptx-deck-1",
+            "input_sha256": "d7ba4e46409c887d1dba3febd55f9ea647716e1157b688feac8738c08bfa927a",
+            "output_sha256": "d7ba4e46409c887d1dba3febd55f9ea647716e1157b688feac8738c08bfa927a",
+            "observed_deltas": [],
+            "allowance_ok": true,
+            "pristine_unchanged": true
+          }
+        },
+        "noedit_save": {
+          "status": "verified",
+          "evidence": {
+            "http_status": 200,
+            "input_sha256": "d7ba4e46409c887d1dba3febd55f9ea647716e1157b688feac8738c08bfa927a",
+            "output_sha256": "d7ba4e46409c887d1dba3febd55f9ea647716e1157b688feac8738c08bfa927a",
+            "observed_deltas": [],
+            "allowance_ok": true,
+            "pristine_unchanged": true
+          }
+        },
+        "edit_save": {
+          "status": "failed",
+          "evidence": {
+            "failure_kind": "save_control_missing",
+            "error_code": "slides_save_btn_missing",
+            "http_status": 0
+          }
+        }
+      }
+    }
+  ]
+}

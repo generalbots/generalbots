@@ -1,0 +1,773 @@
+{
+  "branch_id": "aa327927-2e97-5505-a1d4-0aad3121d3a1",
+  "identities": [
+    {
+      "can_edit": true,
+      "email": "alice-3705@example.test",
+      "fixture_user_id": "efdfc5b2-aab1-5f40-a215-7b152645afbd",
+      "key": "alice",
+      "name": "Alice",
+      "profile": "alice-3705",
+      "read_only": false,
+      "role": "owner",
+      "scopes": [
+        "sheet:read",
+        "sheet:write",
+        "sheet:comment",
+        "sheet:share",
+        "collab:presence",
+        "collab:connect"
+      ],
+      "workbook_acl": "owner"
+    },
+    {
+      "can_edit": true,
+      "email": "bob-3705@example.test",
+      "fixture_user_id": "e494525d-2f6e-5ef3-a2f8-cf770d3922d4",
+      "key": "bob",
+      "name": "Bob",
+      "profile": "bob-3705",
+      "read_only": false,
+      "role": "editor",
+      "scopes": [
+        "sheet:read",
+        "sheet:write",
+        "sheet:comment",
+        "collab:presence",
+        "collab:connect"
+      ],
+      "workbook_acl": "edit"
+    },
+    {
+      "can_edit": true,
+      "email": "carol-3705@example.test",
+      "fixture_user_id": "b137b1f4-d3a3-5886-bcd3-0f7030b8e34a",
+      "key": "carol",
+      "name": "Carol",
+      "profile": "carol-3705",
+      "read_only": false,
+      "role": "editor",
+      "scopes": [
+        "sheet:read",
+        "sheet:write",
+        "sheet:comment",
+        "collab:presence",
+        "collab:connect"
+      ],
+      "workbook_acl": "edit"
+    },
+    {
+      "can_edit": true,
+      "email": "dave-3705@example.test",
+      "fixture_user_id": "31a854c2-287a-5c0f-af5d-65f9ca184c33",
+      "key": "dave",
+      "name": "Dave",
+      "profile": "dave-3705",
+      "read_only": false,
+      "role": "editor",
+      "scopes": [
+        "sheet:read",
+        "sheet:write",
+        "sheet:comment",
+        "collab:presence",
+        "collab:connect"
+      ],
+      "workbook_acl": "edit"
+    },
+    {
+      "can_edit": true,
+      "email": "erin-3705@example.test",
+      "fixture_user_id": "c6b1688a-d628-5f5a-893c-1434185d9469",
+      "key": "erin",
+      "name": "Erin",
+      "profile": "erin-3705",
+      "read_only": false,
+      "role": "editor",
+      "scopes": [
+        "sheet:read",
+        "sheet:write",
+        "sheet:comment",
+        "collab:presence",
+        "collab:connect"
+      ],
+      "workbook_acl": "edit"
+    },
+    {
+      "can_edit": false,
+      "email": "observer-3705@example.test",
+      "fixture_user_id": "adfd4f03-de2c-5881-9d0b-6f5189820c65",
+      "key": "observer",
+      "name": "Olga",
+      "profile": "observer-3705",
+      "read_only": true,
+      "role": "observer",
+      "scopes": [
+        "sheet:read"
+      ],
+      "workbook_acl": "view"
+    }
+  ],
+  "identity_summary": {
+    "editors": 5,
+    "observers": 1,
+    "read_only_profiles": [
+      "observer-3705"
+    ],
+    "total": 6
+  },
+  "issue": 3705,
+  "issues": [
+    3705,
+    3716
+  ],
+  "kind": "five-editor-office-collab-uat-fixture",
+  "live_uat_claimed": false,
+  "mode": "dry-run",
+  "namespace": "7c320cae-5d2f-5a62-922f-3417a76dae30",
+  "network_used": false,
+  "provisioning": {
+    "api_base": null,
+    "max_requests": 24,
+    "plan": [
+      {
+        "actor": "alice",
+        "body": {
+          "rows": [
+            [
+              "1",
+              "2"
+            ],
+            [
+              "3",
+              "4"
+            ],
+            [
+              "seed-a",
+              ""
+            ]
+          ],
+          "styles": {
+            "0,0": {
+              "bold": true
+            }
+          },
+          "title": "Five editors"
+        },
+        "expect": {
+          "status": [
+            200,
+            201
+          ]
+        },
+        "method": "POST",
+        "path": "/api/sheet/new",
+        "step": "create_workbook"
+      },
+      {
+        "actor": "alice",
+        "body": {
+          "id": "$sheet_id"
+        },
+        "expect": {
+          "status": [
+            200,
+            201
+          ]
+        },
+        "method": "POST",
+        "path": "/api/sheet/worksheets/add",
+        "step": "add_summary_worksheet"
+      },
+      {
+        "actor": "alice",
+        "body": {
+          "col": 0,
+          "row": 0,
+          "sheet_id": "$sheet_id",
+          "value": "10",
+          "worksheet_index": 1
+        },
+        "expect": {
+          "status": [
+            200
+          ]
+        },
+        "method": "POST",
+        "path": "/api/sheet/cell",
+        "step": "seed_summary_0_0"
+      },
+      {
+        "actor": "alice",
+        "body": {
+          "col": 1,
+          "formula": "=A1*2",
+          "row": 0,
+          "sheet_id": "$sheet_id",
+          "value": "20",
+          "worksheet_index": 1
+        },
+        "expect": {
+          "status": [
+            200
+          ]
+        },
+        "method": "POST",
+        "path": "/api/sheet/cell",
+        "step": "seed_summary_0_1"
+      },
+      {
+        "actor": "alice",
+        "body": {
+          "range": "A1",
+          "sheet_id": "$sheet_id",
+          "style": {
+            "bold": true
+          },
+          "worksheet_index": 0
+        },
+        "expect": {
+          "status": [
+            200
+          ]
+        },
+        "method": "POST",
+        "path": "/api/sheet/format",
+        "step": "seed_style_inputs_a1"
+      },
+      {
+        "actor": "alice",
+        "body": {
+          "range": "B1",
+          "sheet_id": "$sheet_id",
+          "style": {
+            "italic": true
+          },
+          "worksheet_index": 1
+        },
+        "expect": {
+          "status": [
+            200
+          ]
+        },
+        "method": "POST",
+        "path": "/api/sheet/format",
+        "step": "seed_style_summary_b1"
+      },
+      {
+        "actor": "alice",
+        "body": {
+          "col": 0,
+          "content": "seed comment",
+          "row": 0,
+          "sheet_id": "$sheet_id",
+          "worksheet_index": 0
+        },
+        "expect": {
+          "status": [
+            200
+          ]
+        },
+        "method": "POST",
+        "path": "/api/sheet/comment",
+        "step": "seed_comment_c1"
+      },
+      {
+        "actor": "alice",
+        "body": {
+          "col": 1,
+          "content": "seeded formula must stay deterministic",
+          "row": 0,
+          "sheet_id": "$sheet_id",
+          "worksheet_index": 1
+        },
+        "expect": {
+          "status": [
+            200
+          ]
+        },
+        "method": "POST",
+        "path": "/api/sheet/comment",
+        "step": "seed_comment_c2"
+      },
+      {
+        "actor": "alice",
+        "body": {
+          "email": "bob-3705@example.test",
+          "permission": "edit",
+          "sheet_id": "$sheet_id"
+        },
+        "expect": {
+          "status": [
+            200
+          ]
+        },
+        "method": "POST",
+        "path": "/api/sheet/share",
+        "step": "share_bob"
+      },
+      {
+        "actor": "alice",
+        "body": {
+          "email": "carol-3705@example.test",
+          "permission": "edit",
+          "sheet_id": "$sheet_id"
+        },
+        "expect": {
+          "status": [
+            200
+          ]
+        },
+        "method": "POST",
+        "path": "/api/sheet/share",
+        "step": "share_carol"
+      },
+      {
+        "actor": "alice",
+        "body": {
+          "email": "dave-3705@example.test",
+          "permission": "edit",
+          "sheet_id": "$sheet_id"
+        },
+        "expect": {
+          "status": [
+            200
+          ]
+        },
+        "method": "POST",
+        "path": "/api/sheet/share",
+        "step": "share_dave"
+      },
+      {
+        "actor": "alice",
+        "body": {
+          "email": "erin-3705@example.test",
+          "permission": "edit",
+          "sheet_id": "$sheet_id"
+        },
+        "expect": {
+          "status": [
+            200
+          ]
+        },
+        "method": "POST",
+        "path": "/api/sheet/share",
+        "step": "share_erin"
+      },
+      {
+        "actor": "alice",
+        "body": {
+          "email": "observer-3705@example.test",
+          "permission": "view",
+          "sheet_id": "$sheet_id"
+        },
+        "expect": {
+          "status": [
+            200
+          ]
+        },
+        "method": "POST",
+        "path": "/api/sheet/share",
+        "step": "share_observer"
+      },
+      {
+        "actor": "observer",
+        "expect": {
+          "status": [
+            200
+          ]
+        },
+        "method": "GET",
+        "path": "/api/sheet/load?id=$sheet_id",
+        "step": "observer_load"
+      },
+      {
+        "actor": "observer",
+        "body": {
+          "col": 2,
+          "row": 2,
+          "sheet_id": "$sheet_id",
+          "value": "observer-write",
+          "worksheet_index": 0
+        },
+        "expect": {
+          "error_any": [
+            "Access denied",
+            "sheet_acl_denied",
+            "insufficient-role",
+            "forbidden"
+          ],
+          "status": [
+            403
+          ]
+        },
+        "method": "POST",
+        "path": "/api/sheet/cell",
+        "step": "observer_write_probe"
+      },
+      {
+        "actor": "alice",
+        "body": {
+          "action": "save",
+          "id": "$sheet_id",
+          "name": "Five editors"
+        },
+        "expect": {
+          "status": [
+            200,
+            201
+          ]
+        },
+        "method": "POST",
+        "path": "/api/sheet/save",
+        "step": "save_workbook"
+      }
+    ],
+    "timeout_s": 10
+  },
+  "provisioning_result": {
+    "applied": false,
+    "mode": "dry-run",
+    "requests": 0
+  },
+  "scenario_plan": {
+    "latency": {
+      "bounded": true,
+      "broadcast_ms": 125,
+      "max_latency_ms": 5000,
+      "profile": "local",
+      "reconnect_ms": 2000,
+      "save_ms": 250,
+      "unit": "ms",
+      "write_ack_ms": 75
+    },
+    "scenarios": [
+      {
+        "actors": [
+          "alice",
+          "bob",
+          "carol",
+          "dave",
+          "erin",
+          "observer"
+        ],
+        "expected": {
+          "loads": 6,
+          "materializations": 1,
+          "observer_read_only": true,
+          "presence_other_identities": 5
+        },
+        "id": "S1-cold-open-presence",
+        "issue": 3705,
+        "kind": "presence",
+        "steps": [
+          {
+            "action": "load_saved_workbook",
+            "clients": 6,
+            "workbook": "wb-3705-five-editors"
+          },
+          {
+            "action": "assert_presence",
+            "actor": "alice",
+            "other_identities": 5
+          }
+        ]
+      },
+      {
+        "actors": [
+          "alice",
+          "bob"
+        ],
+        "cell": "Inputs!D1",
+        "expected": {
+          "conflict_actor": "alice",
+          "final_value": "A-first",
+          "stale": true
+        },
+        "id": "S2-conflict-take-theirs",
+        "issue": 3705,
+        "kind": "conflict",
+        "steps": [
+          {
+            "action": "write",
+            "actor": "alice",
+            "value": "A-first"
+          },
+          {
+            "action": "stale_write",
+            "actor": "bob",
+            "value": "B-loses"
+          },
+          {
+            "action": "resolve_conflict",
+            "actor": "bob",
+            "choice": "take_theirs"
+          }
+        ]
+      },
+      {
+        "actors": [
+          "alice",
+          "bob"
+        ],
+        "cell": "Inputs!D2",
+        "expected": {
+          "final_value": "B-second",
+          "rebased": true,
+          "seq_gt_conflict_seq": true,
+          "stale": true
+        },
+        "id": "S3-conflict-keep-mine",
+        "issue": 3705,
+        "kind": "conflict",
+        "steps": [
+          {
+            "action": "write",
+            "actor": "alice",
+            "value": "A-second"
+          },
+          {
+            "action": "stale_write",
+            "actor": "bob",
+            "value": "B-second"
+          },
+          {
+            "action": "resolve_conflict",
+            "actor": "bob",
+            "choice": "keep_mine"
+          }
+        ]
+      },
+      {
+        "actors": [
+          "erin",
+          "carol"
+        ],
+        "expected": {
+          "converged": "offline-intent",
+          "offline_replay_frames": 1,
+          "queue_after": 0
+        },
+        "id": "S4-offline-replay",
+        "issue": 3716,
+        "kind": "offline",
+        "steps": [
+          {
+            "action": "disconnect",
+            "actor": "erin"
+          },
+          {
+            "action": "offline_edit",
+            "actor": "erin",
+            "cell": "Inputs!B1",
+            "queued": 1,
+            "value": "offline-intent"
+          },
+          {
+            "action": "online_write",
+            "actor": "carol",
+            "cell": "Summary!B1",
+            "value": "peer-online"
+          },
+          {
+            "action": "reconnect",
+            "actor": "erin",
+            "advance_ms": 29000,
+            "backoff_window_ms": 2000
+          }
+        ]
+      },
+      {
+        "actors": [
+          "erin",
+          "alice"
+        ],
+        "expected": {
+          "authoritative_reload": true,
+          "duplicate_replay": 0,
+          "reconcile_before_flush": true
+        },
+        "id": "S5-resync-required",
+        "issue": 3716,
+        "kind": "resync",
+        "steps": [
+          {
+            "action": "force_resync_required",
+            "reason": "retained_tail_truncated"
+          },
+          {
+            "action": "reconcile_ops",
+            "method": "GET",
+            "path": "/api/sheet/wb-3705-five-editors/ops?since={cursor}"
+          },
+          {
+            "action": "reload_authoritative_workbook"
+          }
+        ]
+      },
+      {
+        "actors": [
+          "observer"
+        ],
+        "expected": {
+          "http_status": 403,
+          "read_only": true,
+          "value_unchanged": "seed-a",
+          "write_allowed": false
+        },
+        "id": "S6-observer-read-only",
+        "issue": 3705,
+        "kind": "read_only",
+        "steps": [
+          {
+            "action": "load_saved_workbook",
+            "actor": "observer",
+            "can_read": true
+          },
+          {
+            "action": "write_probe",
+            "actor": "observer",
+            "cell": "Inputs!C3",
+            "value": "observer-write"
+          }
+        ]
+      },
+      {
+        "actors": [
+          "alice",
+          "carol"
+        ],
+        "expected": {
+          "converged_clients": 6,
+          "durable": true,
+          "save_waits_for_pending": true
+        },
+        "id": "S7-latency-save",
+        "issue": 3705,
+        "kind": "latency",
+        "latency_ref": "local",
+        "steps": [
+          {
+            "action": "inject_latency",
+            "delays": [
+              "write_ack_ms",
+              "broadcast_ms",
+              "save_ms"
+            ]
+          },
+          {
+            "action": "edit",
+            "actor": "alice",
+            "cell": "Inputs!A10",
+            "value": "acked-before-durable"
+          },
+          {
+            "action": "save",
+            "wait_for_pending": true
+          },
+          {
+            "action": "restart_and_reload",
+            "clients": 6
+          }
+        ]
+      }
+    ]
+  },
+  "schema": "gb-office-collab-fixture/v1",
+  "workbook": {
+    "acl": {
+      "alice-3705": "owner",
+      "bob-3705": "edit",
+      "carol-3705": "edit",
+      "dave-3705": "edit",
+      "erin-3705": "edit",
+      "observer-3705": "view"
+    },
+    "comments": [
+      {
+        "author": "alice-3705",
+        "cell": "A1",
+        "col": 0,
+        "id": "c1",
+        "resolved": false,
+        "row": 0,
+        "text": "seed comment",
+        "worksheet": 0,
+        "worksheet_name": "Inputs"
+      },
+      {
+        "author": "bob-3705",
+        "cell": "B1",
+        "col": 1,
+        "id": "c2",
+        "resolved": false,
+        "row": 0,
+        "text": "seeded formula must stay deterministic",
+        "worksheet": 1,
+        "worksheet_name": "Summary"
+      }
+    ],
+    "id": "wb-3705-five-editors",
+    "import_identity": {
+      "bucket": "fixture",
+      "bytes": 2048,
+      "path": "five-editors.xlsx"
+    },
+    "name": "Five editors",
+    "owner": "alice-3705",
+    "saved": {
+      "drive_id": "41005bd2-f7b8-5dea-9ab9-9a4d2c9f0974",
+      "revision": 1,
+      "saved": true,
+      "saved_at": "2026-01-01T00:00:00Z"
+    },
+    "schema": "gb-sheet-workbook-fixture/v1",
+    "worksheets": [
+      {
+        "data": {
+          "0,0": {
+            "formula": null,
+            "style": {
+              "bold": true
+            },
+            "value": "1"
+          },
+          "0,1": {
+            "formula": null,
+            "value": "2"
+          },
+          "1,0": {
+            "formula": null,
+            "value": "3"
+          },
+          "1,1": {
+            "formula": null,
+            "value": "4"
+          },
+          "2,0": {
+            "formula": null,
+            "value": "seed-a"
+          }
+        },
+        "name": "Inputs"
+      },
+      {
+        "data": {
+          "0,0": {
+            "formula": null,
+            "value": "10"
+          },
+          "0,1": {
+            "formula": "=A1*2",
+            "style": {
+              "italic": true
+            },
+            "value": "20"
+          }
+        },
+        "name": "Summary"
+      }
+    ]
+  },
+  "workbook_hash": "246e8fe5dfd4a0e78b8b92c4fe113df6d00eae2e09dc6598e20acfad1541765e",
+  "workspace_slug": "uat-3705-office-collab"
+}

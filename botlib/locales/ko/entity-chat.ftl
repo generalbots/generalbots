@@ -46,3 +46,13 @@ entity-chat-goals-initiatives = 이 목표의 이니셔티브 생성
 entity-chat-goals-assign = 이 목표의 작업 할당
 entity-chat-goals-objective = 간단한 목표 생성
 entity-chat-goals-revenue = 얼마나 청구했나요?
+
+# #3680 work item / narrow / review strings
+work-item-source-chip-label = 작업 항목 출처
+work-item-source-mail = 메일
+work-item-source-calendar = 캘린더
+work-item-return = 출처로 돌아가기
+work-item-remove = 출처 제거
+work-item-removed = 출처를 제거했습니다. 임시보관함은 변경되지 않았습니다.
+work-item-returned = 출처로 돌아갔습니다.
+work-item-return-unavailable = 출처를 더 이상 사용할 수 없습니다.

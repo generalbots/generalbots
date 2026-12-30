@@ -398,6 +398,9 @@ pub(crate) async fn persist_original_to(
     source_content: &str,
 ) -> Result<(), String> {
     let content_hash = content_fingerprint(source_content);
+    if source_noop::skip_persist(store, user_identifier, doc_id, bytes, &content_hash).await {
+        return Ok(());
+    }
     let fingerprint = serde_json::json!({
         "content_hash": content_hash,
         "docx_source": true,
@@ -463,6 +466,8 @@ pub async fn mark_docx_source_history(
     Ok(())
 }
 
+#[path = "storage_docx_source_noop.rs"]
+pub(crate) mod source_noop;
 #[cfg(test)] #[path = "storage_docx_test_support.rs"] mod test_support;
 #[cfg(test)] #[path = "storage_docx_source_tests.rs"] mod tests;
 #[cfg(test)] #[path = "storage_docx_source_table_tests.rs"] mod table_tests;
@@ -470,4 +475,5 @@ pub async fn mark_docx_source_history(
 #[cfg(test)] #[path = "storage_docx_source_table_verification_tests.rs"] mod table_verification_tests;
 #[cfg(test)] #[path = "storage_docx_refusal_tests.rs"] mod refusal_tests;
 #[cfg(test)] #[path = "storage_docx_cold_failure_tests.rs"] mod cold_failure_tests;
+#[cfg(test)] #[path = "storage_docx_source_noop_tests.rs"] mod source_noop_tests;
 #[cfg(test)] #[path = "storage_docx_retry_tests.rs"] mod retry_tests;

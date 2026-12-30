@@ -53,7 +53,7 @@ pub async fn get_email_content_htmx(
     State(state): State<Arc<AppState>>,
     headers: axum::http::HeaderMap,
     Path(id): Path<String>,
-) -> Result<impl IntoResponse, EmailError> {
+) -> Result<axum::response::Response, EmailError> {
     let user_id = extract_user_from_session(&headers)
         .map_err(|_| EmailError("Authentication required".to_string()))?;
 
@@ -66,7 +66,7 @@ pub async fn get_email_content_htmx(
     // previous path always failed → clicks rendered nothing).
     let pool = state.pool.clone();
     let id_for_content = id.clone();
-    let loaded = tokio::task::spawn_blocking(move || -> Result<LoadedMessage, String> {
+    let loaded = tokio::task::spawn_blocking(move || -> Result<Option<LoadedMessage>, String> {
         use diesel::sql_query;
         let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
 
@@ -112,8 +112,11 @@ pub async fn get_email_content_htmx(
         .bind::<diesel::sql_types::Uuid, _>(user_id)
         .get_result::<MsgRow>(&mut db_conn)
         .optional()
-        .map_err(|e| format!("Message query failed: {e}"))?
-        .ok_or_else(|| "Email not found".to_string())?;
+        .map_err(|e| format!("Message query failed: {e}"))?;
+        // A deleted or foreign row is a missing resource, not a query failure.
+        let Some(row) = row else {
+            return Ok(None);
+        };
 
         // #3075 D5 — a stored HTML body is markup: sanitise it instead of
         // escaping it, otherwise every tag and tracking pixel shows as text.
@@ -153,7 +156,7 @@ pub async fn get_email_content_htmx(
         let reply_sender = participants.first().cloned().unwrap_or_default();
         let reply_cc = participants.iter().skip(1).cloned().collect::<Vec<_>>().join(", ");
 
-        Ok(LoadedMessage {
+        Ok(Some(LoadedMessage {
             content: crate::models::EmailContent {
                 id: id_for_content,
                 from_name: row.from_address.clone(),
@@ -171,11 +174,23 @@ pub async fn get_email_content_htmx(
             has_attachments: row.has_attachments,
             reply_sender,
             reply_cc,
-        })
+        }))
     })
     .await
-    .map_err(|e| EmailError(format!("Task join error: {e}")))?
-    .map_err(EmailError)?;
+    .map_err(|e| EmailError(format!("Task join error: {e}")))?;
+    let loaded = match loaded {
+        Ok(Some(loaded)) => loaded,
+        Ok(None) => {
+            return Ok((
+                StatusCode::NOT_FOUND,
+                axum::response::Html(
+                    r#"<div class="empty-state"><h3>Email not found</h3></div>"#.to_string(),
+                ),
+            )
+                .into_response())
+        }
+        Err(error) => return Err(EmailError(error)),
+    };
 
     // #3075 D4 — read the attachment names on demand; the body table does not
     // keep the parts. A mailbox hiccup must not break reading the message.
@@ -236,7 +251,7 @@ pub async fn get_email_content_htmx(
     date = content.date,
     body = content.body);
 
-    Ok(axum::response::Html(html))
+    Ok(axum::response::Html(html).into_response())
 }
 #[cfg(not(feature = "mail"))]
 pub async fn get_email_content_htmx(
@@ -253,12 +268,28 @@ pub async fn delete_email_htmx(
 ) -> impl IntoResponse {
     let user_id = match extract_user_from_session(&headers) {
         Ok(id) => id,
-        Err(_) => return axum::response::Html(r#"<div class="empty-state"><h3>Authentication required</h3><p>Please sign in to delete emails</p></div>"#.to_string()),
+        Err(_) => {
+            return (
+                StatusCode::UNAUTHORIZED,
+                axum::response::Html(
+                    r#"<div class="empty-state"><h3>Authentication required</h3><p>Please sign in to delete emails</p></div>"#.to_string(),
+                ),
+            )
+                .into_response()
+        }
     };
 
     let msg_id = match uuid::Uuid::parse_str(&id) {
         Ok(mid) => mid,
-        Err(_) => return axum::response::Html(r#"<div class="empty-state"><h3>Invalid message id</h3></div>"#.to_string()),
+        Err(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                axum::response::Html(
+                    r#"<div class="empty-state"><h3>Invalid message id</h3></div>"#.to_string(),
+                ),
+            )
+                .into_response()
+        }
     };
 
     // Delete the message from the local store, scoped to the caller's
@@ -283,12 +314,41 @@ pub async fn delete_email_htmx(
     .await;
 
     match deleted {
-        Ok(Ok(0)) => axum::response::Html(r#"<div class="empty-state"><h3>Email not found</h3></div>"#.to_string()),
+        Ok(Ok(0)) => (
+            StatusCode::NOT_FOUND,
+            axum::response::Html(
+                r#"<div class="empty-state"><h3>Email not found</h3></div>"#.to_string(),
+            ),
+        )
+            .into_response(),
         Ok(Ok(_)) => {
             info!("Email {id} deleted from local store");
-            axum::response::Html(r#"<div class="success-message"><p>Email deleted</p></div><script>setTimeout(function() { htmx.trigger('#mail-list', 'load'); }, 100);</script>"#.to_string())
+            (
+                StatusCode::OK,
+                axum::response::Html(r#"<div class="success-message"><p>Email deleted</p></div><script>setTimeout(function() { htmx.trigger('#mail-list', 'load'); }, 100);</script>"#.to_string()),
+            )
+                .into_response()
         }
-        _ => axum::response::Html(r#"<div class="empty-state"><h3>Error deleting email</h3><p>Could not delete email</p></div>"#.to_string()),
+        Ok(Err(error)) => {
+            log::warn!("Failed to delete email {id}: {error}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                axum::response::Html(
+                    r#"<div class="empty-state"><h3>Error deleting email</h3><p>Could not delete email</p></div>"#.to_string(),
+                ),
+            )
+                .into_response()
+        }
+        Err(error) => {
+            log::warn!("Failed to delete email task {id}: {error}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                axum::response::Html(
+                    r#"<div class="empty-state"><h3>Error deleting email</h3><p>Could not delete email</p></div>"#.to_string(),
+                ),
+            )
+                .into_response()
+        }
     }
 }
 #[cfg(not(feature = "mail"))]

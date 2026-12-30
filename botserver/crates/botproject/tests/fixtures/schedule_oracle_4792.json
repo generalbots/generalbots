@@ -1,0 +1,264 @@
+{
+  "fixture": "issue_4792_project_schedule_oracle",
+  "project_id": "47920000-0000-4000-8000-000000000000",
+  "project_start": "2026-01-05",
+  "settings": {
+    "working_days": [
+      "monday",
+      "tuesday",
+      "wednesday",
+      "thursday",
+      "friday"
+    ],
+    "holidays": [
+      "2026-01-08"
+    ]
+  },
+  "baseline": {
+    "total_work_hours": 112.0,
+    "tasks": [
+      {
+        "task_id": "47920000-0000-4000-8000-000000000001",
+        "name": "Requirements",
+        "baseline_start": "2026-01-05",
+        "baseline_finish": "2026-01-07",
+        "duration_days": 3,
+        "work_hours": 24.0,
+        "remaining_work_hours": 24.0,
+        "dependencies": []
+      },
+      {
+        "task_id": "47920000-0000-4000-8000-000000000002",
+        "name": "Design",
+        "baseline_start": "2026-01-08",
+        "baseline_finish": "2026-01-09",
+        "duration_days": 2,
+        "work_hours": 16.0,
+        "remaining_work_hours": 16.0,
+        "dependencies": [
+          {
+            "predecessor_id": "47920000-0000-4000-8000-000000000001",
+            "dependency_type": "finish_to_start",
+            "lag_days": 0
+          }
+        ]
+      },
+      {
+        "task_id": "47920000-0000-4000-8000-000000000003",
+        "name": "Build",
+        "baseline_start": "2026-01-12",
+        "baseline_finish": "2026-01-15",
+        "duration_days": 4,
+        "work_hours": 32.0,
+        "remaining_work_hours": 32.0,
+        "dependencies": [
+          {
+            "predecessor_id": "47920000-0000-4000-8000-000000000002",
+            "dependency_type": "finish_to_start",
+            "lag_days": 1
+          }
+        ]
+      },
+      {
+        "task_id": "47920000-0000-4000-8000-000000000004",
+        "name": "Audit plan",
+        "baseline_start": "2026-01-08",
+        "baseline_finish": "2026-01-09",
+        "duration_days": 2,
+        "work_hours": 16.0,
+        "remaining_work_hours": 16.0,
+        "dependencies": [
+          {
+            "predecessor_id": "47920000-0000-4000-8000-000000000001",
+            "dependency_type": "finish_to_start",
+            "lag_days": 2
+          }
+        ]
+      },
+      {
+        "task_id": "47920000-0000-4000-8000-000000000005",
+        "name": "Release",
+        "baseline_start": "2026-01-16",
+        "baseline_finish": "2026-01-16",
+        "duration_days": 1,
+        "work_hours": 8.0,
+        "remaining_work_hours": 8.0,
+        "dependencies": [
+          {
+            "predecessor_id": "47920000-0000-4000-8000-000000000003",
+            "dependency_type": "finish_to_start",
+            "lag_days": 0
+          }
+        ]
+      },
+      {
+        "task_id": "47920000-0000-4000-8000-000000000006",
+        "name": "Audit",
+        "baseline_start": "2026-01-12",
+        "baseline_finish": "2026-01-13",
+        "duration_days": 2,
+        "work_hours": 16.0,
+        "remaining_work_hours": 16.0,
+        "dependencies": [
+          {
+            "predecessor_id": "47920000-0000-4000-8000-000000000004",
+            "dependency_type": "finish_to_start",
+            "lag_days": 0
+          }
+        ]
+      }
+    ]
+  },
+  "oracle": {
+    "project_start": "2026-01-05",
+    "project_end": "2026-01-20",
+    "total_duration_days": 16,
+    "critical_path_tasks": [
+      "47920000-0000-4000-8000-000000000001",
+      "47920000-0000-4000-8000-000000000002",
+      "47920000-0000-4000-8000-000000000003",
+      "47920000-0000-4000-8000-000000000005"
+    ],
+    "fs_lag_checks": [
+      {
+        "predecessor_id": "47920000-0000-4000-8000-000000000001",
+        "successor_id": "47920000-0000-4000-8000-000000000002",
+        "lag_days": 0,
+        "shift_working_days": 1,
+        "expected_start": "2026-01-09"
+      },
+      {
+        "predecessor_id": "47920000-0000-4000-8000-000000000002",
+        "successor_id": "47920000-0000-4000-8000-000000000003",
+        "lag_days": 1,
+        "shift_working_days": 2,
+        "expected_start": "2026-01-14"
+      },
+      {
+        "predecessor_id": "47920000-0000-4000-8000-000000000001",
+        "successor_id": "47920000-0000-4000-8000-000000000004",
+        "lag_days": 2,
+        "shift_working_days": 3,
+        "expected_start": "2026-01-13"
+      },
+      {
+        "predecessor_id": "47920000-0000-4000-8000-000000000003",
+        "successor_id": "47920000-0000-4000-8000-000000000005",
+        "lag_days": 0,
+        "shift_working_days": 1,
+        "expected_start": "2026-01-20"
+      },
+      {
+        "predecessor_id": "47920000-0000-4000-8000-000000000004",
+        "successor_id": "47920000-0000-4000-8000-000000000006",
+        "lag_days": 0,
+        "shift_working_days": 1,
+        "expected_start": "2026-01-15"
+      }
+    ],
+    "tasks": [
+      {
+        "task_id": "47920000-0000-4000-8000-000000000001",
+        "name": "Requirements",
+        "baseline_start": "2026-01-05",
+        "baseline_finish": "2026-01-07",
+        "duration_days": 3,
+        "work_hours": 24.0,
+        "remaining_work_hours": 24.0,
+        "dependency_count": 0,
+        "early_start": "2026-01-05",
+        "early_finish": "2026-01-07",
+        "late_start": "2026-01-05",
+        "late_finish": "2026-01-07",
+        "total_float_days": 0,
+        "free_float_days": 0,
+        "is_critical": true
+      },
+      {
+        "task_id": "47920000-0000-4000-8000-000000000002",
+        "name": "Design",
+        "baseline_start": "2026-01-08",
+        "baseline_finish": "2026-01-09",
+        "duration_days": 2,
+        "work_hours": 16.0,
+        "remaining_work_hours": 16.0,
+        "dependency_count": 1,
+        "early_start": "2026-01-09",
+        "early_finish": "2026-01-12",
+        "late_start": "2026-01-09",
+        "late_finish": "2026-01-12",
+        "total_float_days": 0,
+        "free_float_days": 0,
+        "is_critical": true
+      },
+      {
+        "task_id": "47920000-0000-4000-8000-000000000003",
+        "name": "Build",
+        "baseline_start": "2026-01-12",
+        "baseline_finish": "2026-01-15",
+        "duration_days": 4,
+        "work_hours": 32.0,
+        "remaining_work_hours": 32.0,
+        "dependency_count": 1,
+        "early_start": "2026-01-14",
+        "early_finish": "2026-01-19",
+        "late_start": "2026-01-14",
+        "late_finish": "2026-01-19",
+        "total_float_days": 0,
+        "free_float_days": 0,
+        "is_critical": true
+      },
+      {
+        "task_id": "47920000-0000-4000-8000-000000000004",
+        "name": "Audit plan",
+        "baseline_start": "2026-01-08",
+        "baseline_finish": "2026-01-09",
+        "duration_days": 2,
+        "work_hours": 16.0,
+        "remaining_work_hours": 16.0,
+        "dependency_count": 1,
+        "early_start": "2026-01-13",
+        "early_finish": "2026-01-14",
+        "late_start": "2026-01-15",
+        "late_finish": "2026-01-16",
+        "total_float_days": 2,
+        "free_float_days": 0,
+        "is_critical": false
+      },
+      {
+        "task_id": "47920000-0000-4000-8000-000000000005",
+        "name": "Release",
+        "baseline_start": "2026-01-16",
+        "baseline_finish": "2026-01-16",
+        "duration_days": 1,
+        "work_hours": 8.0,
+        "remaining_work_hours": 8.0,
+        "dependency_count": 1,
+        "early_start": "2026-01-20",
+        "early_finish": "2026-01-20",
+        "late_start": "2026-01-20",
+        "late_finish": "2026-01-20",
+        "total_float_days": 0,
+        "free_float_days": 0,
+        "is_critical": true
+      },
+      {
+        "task_id": "47920000-0000-4000-8000-000000000006",
+        "name": "Audit",
+        "baseline_start": "2026-01-12",
+        "baseline_finish": "2026-01-13",
+        "duration_days": 2,
+        "work_hours": 16.0,
+        "remaining_work_hours": 16.0,
+        "dependency_count": 1,
+        "early_start": "2026-01-15",
+        "early_finish": "2026-01-16",
+        "late_start": "2026-01-19",
+        "late_finish": "2026-01-20",
+        "total_float_days": 2,
+        "free_float_days": 2,
+        "is_critical": false
+      }
+    ]
+  }
+}

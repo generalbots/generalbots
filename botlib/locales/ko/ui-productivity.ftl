@@ -1226,3 +1226,27 @@ tasks-allocation-loading = 오늘의 작업 시간을 불러오는 중…
 tasks-allocation-selected = 선택한 작업
 tasks-allocation-task-today = 오늘 { $minutes }
 tasks-allocation-current = 이 작업이 현재 근무 시간을 받고 있습니다.
+
+# #3680 work item / narrow / review strings
+calendar-share-permission-read = 읽기 전용
+calendar-read-only-reason = 이 캘린더는 읽기 전용으로 공유되었습니다. 일정을 볼 수는 있지만 변경할 수는 없습니다.
+calendar-review-title = 캘린더 변경 검토
+calendar-review-no-send = 확인하기 전까지 저장되거나 전송되지 않습니다.
+calendar-review-old-time = 이전 시간
+calendar-review-proposed-time = 제안된 시간
+calendar-review-timezone = 시간대: {timezone}
+calendar-review-organizer = 주최자: {organizer}
+calendar-review-organizer-unknown = 지정되지 않음
+calendar-review-attendees-label = 참석자 영향
+calendar-review-attendees = 참석자 영향: 보내기를 선택하면 {count}명의 게스트에게 알림이 전송됩니다.
+calendar-review-attendees-none = 영향을 받는 게스트가 없습니다.
+calendar-review-confirm = 변경 확인
+calendar-review-cancel = 현재 유지
+calendar-review-viewer-timezone = 보는 사람: {timezone}
+calendar-review-participants = 참가자
+calendar-review-conflicts-label = 충돌
+calendar-review-conflicts = 기존 일정 {count}개와 겹칩니다.
+calendar-review-scope = 변경 적용 범위
+calendar-review-scope-instance = 이번 일정만
+calendar-review-scope-series = 시리즈의 모든 일정
+calendar-ask-chat-question = 이 일정을 준비하도록 도와주세요.

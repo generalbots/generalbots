@@ -73,6 +73,7 @@ decided = [
   # Campaign previews apply the suppression to both audience types.
   "lists/crud-segment-previews",
   "mail/account-list",
+  "mail/messages-accounts-drafts-attachments",
   "meet/conversations-trunks-moderation",
   "memory/owned-items-import-export",
   "memory/branch-shared-visibility",
@@ -139,7 +140,6 @@ pending = [
   "jukebox/audio-jobs",
   "learn/courses-progress-certifications",
   "lists/members-search-refresh",
-  "mail/messages-accounts-drafts-attachments",
   "memory/delegated-chat-attachments",
   "migration/jobs-source-data",
   "minutes/parent-references-export",

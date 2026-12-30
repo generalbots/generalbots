@@ -99,6 +99,11 @@ fn sample_writer_emits_only_the_seven_q04_fields() {
         );
     }
     assert!(
+        sample.contains("\"fallback_used\": metrics.fallback_used")
+            && metrics.contains("pub fallback_used: bool"),
+        "sample/metrics contract lost fallback_used provenance flag"
+    );
+    assert!(
         !metrics.contains("peak_rss_bytes"),
         "peak_rss_bytes must remain owned by the q04 harness, not this adapter"
     );
@@ -253,9 +258,9 @@ fn q04_declared_fixture_matrix_matches_bundled_bytes_and_large_spec() {
             ) {
                 errors.push(format!("unexpected generated Q04 workload {id}"));
             }
-            if *declared_bytes < 5 * 1024 * 1024 {
+            if *declared_bytes < 5 * 1024 * 1024 || *declared_bytes > 100 * 1024 * 1024 {
                 errors.push(format!(
-                    "generated Q04 fixture {id} must declare at least the generator minimum size"
+                    "generated Q04 fixture {id} must declare a size within the 5..100 MiB corpus bounds"
                 ));
             }
             continue;
@@ -349,6 +354,9 @@ fn adapter_cli_and_docs_match_the_q04_runner_contract() {
         "cargo build --locked --release -p bottest --example office_q04_adapter",
         "test -x target/release/examples/office_q04_adapter",
         "--workload-cmd 'target/release/examples/office_q04_adapter --app {app}",
+        "--cache-control-cmd",
+        "--release-profile release",
+        "posix_fadvise",
     ] {
         assert!(
             workflow.contains(marker),
@@ -369,4 +377,104 @@ fn adapter_cli_and_docs_match_the_q04_runner_contract() {
         !readme.contains("verdict=PASS") && !readme.contains("live proof complete"),
         "adapter docs must not claim hardware/live proof"
     );
+    for marker in [
+        "fallback_used",
+        "--cache-control-cmd",
+        "verified-cold",
+        "unverified_metrics",
+        "bytes_read",
+        "peak_heap_bytes",
+        "browser_long_task",
+        "fails closed unless",
+    ] {
+        assert!(
+            readme.contains(marker),
+            "adapter README lost honest provenance/cache marker: {marker}"
+        );
+    }
+}
+
+#[test]
+fn q04_declaration_marks_cache_control_unverified_metrics_and_browser_long_task() {
+    let slo = read("../ops/office-slo.yaml");
+    for marker in [
+        "status: declared-pending-measurement",
+        "unverified_metrics: [bytes_read, peak_heap_bytes]",
+        "cache_control:",
+        "verified_cold_state: verified-cold",
+        "unverified_state: unverified",
+        "gate_requires_verified_cold: true",
+        "generated_min_mib: 5",
+        "generated_max_mib: 100",
+        "browser_long_task:",
+        "status: deferred",
+        "measured_by_q04: false",
+    ] {
+        assert!(
+            slo.contains(marker),
+            "Q04 declaration lost honesty marker: {marker}"
+        );
+    }
+    let q04 = read("../scripts/botcheck/src/bin/officestress_tools/q04.rs");
+    for marker in [
+        "pub const SCHEMA: i64 = 2;",
+        "UNVERIFIED_METRICS",
+        "CACHE_CONTROL_VERIFIED_COLD",
+        "CACHE_CONTROL_UNVERIFIED",
+        "GENERATED_FIXTURE_MIN_BYTES",
+        "GENERATED_FIXTURE_MAX_BYTES",
+    ] {
+        assert!(q04.contains(marker), "Q04 schema v2 lost marker: {marker}");
+    }
+    let ci = read("../.github/workflows/ci.yml");
+    for marker in [
+        "officestress-tools -- q04 --self-test",
+        "officestress-tools -- q04 --plan",
+    ] {
+        assert!(
+            ci.contains(marker),
+            "office-fidelity CI job lost offline Q04 marker: {marker}"
+        );
+    }
+}
+
+#[test]
+fn q04_generated_xlsx_workbook_relationships_and_baseline_continuation_are_pinned() {
+    let builders = read("../scripts/botcheck/src/bin/officestress_tools/builders.rs");
+    for marker in [
+        "fn relationships_with_root",
+        "rels_type(root_type)",
+        "relationships_with_root(&[], \"worksheets/sheet1.xml\", \"worksheet\")",
+    ] {
+        assert!(
+            builders.contains(marker),
+            "Q04 generated XLSX workbook relationship lost marker: {marker}"
+        );
+    }
+    assert!(
+        !builders.contains("relationships(&[], \"worksheets/sheet1.xml\")"),
+        "generated XLSX workbook must not reuse the officeDocument relationship type for its worksheet"
+    );
+    let generator = read("../scripts/botcheck/src/bin/officestress_tools/generator.rs");
+    for marker in [
+        "xlsx: workbook relationship binds worksheet part",
+        "xl/_rels/workbook.xml.rels",
+        "/relationships/worksheet",
+    ] {
+        assert!(
+            generator.contains(marker),
+            "Q04 generator self-test lost XLSX worksheet relationship check: {marker}"
+        );
+    }
+    let workflow = read("../.github/workflows/office-q04.yml");
+    for marker in [
+        "| tee /tmp/opencode/officestress-q04/baseline-summary.txt || status=$?",
+        "if [ -s /tmp/opencode/officestress-q04/baseline.json ]; then",
+        "continuing so the candidate measurements and report.json are produced",
+    ] {
+        assert!(
+            workflow.contains(marker),
+            "Q04 measurement workflow lost baseline continuation marker: {marker}"
+        );
+    }
 }

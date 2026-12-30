@@ -10,3 +10,14 @@ and `archive_key_for` provide the resolver used by the archive API.
 Moving a file records its original bucket, path, checksum, actor, reason and
 optional record link. Restoring a file checks for a newer active copy before
 writing it back. Archived files are not listed as active documents.
+
+## OOXML uploads
+
+Drive uploads validate Office packages through the shared hostile-file gate:
+macros/VBA, encrypted parts, zip bombs, unsafe relationship targets and
+arbitrary nested archives are refused. An XLSX or PPTX upload may carry inert
+chart workbooks under `xl/embeddings/` or `ppt/embeddings/`; those embedded
+`.xlsx` parts are inspected recursively with the same size, macro, XML and
+relationship rules without fetching external links. Valid embedded workbooks
+are accepted; macro-bearing, oversized, malformed or externally unsafe embedded
+objects are refused.

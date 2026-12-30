@@ -11,16 +11,23 @@ function setComposeSending(sending) {
 }
 function bumpComposeSession() { window.__mailComposeSession = (window.__mailComposeSession || 0) + 1; return window.__mailComposeSession; }
 function openCompose() {
+  var reopened = !!(window.GBMailDrafts && typeof window.GBMailDrafts.reopen === "function" &&
+    window.GBMailDrafts.reopen());
   composeSendAttempt = null; bumpComposeSession();
   window.__mailComposeOpener = document.activeElement; setComposeSending(false);
   var modal = document.getElementById("compose-modal"); if (modal && modal.showModal) modal.showModal();
   var status = document.getElementById("compose-status"); if (status) status.textContent = "";
-  resetComposeModel();
-  if (window.GBMailDrafts && typeof window.GBMailDrafts.begin === "function") { window.GBMailDrafts.begin(); }
+  if (!reopened) {
+    resetComposeModel();
+    if (window.GBMailDrafts && typeof window.GBMailDrafts.begin === "function") { window.GBMailDrafts.begin(); }
+  }
   loadMailAccounts();
 }
 function resetComposeModel() {
   bumpComposeSession();
+  if (window.GBMailDrafts && typeof window.GBMailDrafts.hideDock === "function") {
+    window.GBMailDrafts.hideDock();
+  }
   if (typeof window.resetSignatureInsertionState === "function") window.resetSignatureInsertionState();
   ["compose-to", "compose-cc", "compose-bcc", "compose-subject", "compose-in-reply-to", "compose-body-hidden"].forEach(function (id) {
     var field = document.getElementById(id);
@@ -29,7 +36,10 @@ function resetComposeModel() {
   var body = document.getElementById("compose-body");
   if (body) body.innerHTML = "";
   var form = document.getElementById("compose-form");
-  if (form) form.removeAttribute("data-draft-id");
+  if (form) {
+    form.removeAttribute("data-draft-id");
+    form.removeAttribute("data-client-draft-key");
+  }
   if (window.GBRecipientChips && typeof window.GBRecipientChips.reset === "function") window.GBRecipientChips.reset();
   ["compose-track-opens", "compose-tracking-disclosure", "compose-notify-opens"].forEach(function (id) {
     var input = document.getElementById(id);

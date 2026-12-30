@@ -14,6 +14,14 @@ use crate::text::FontRegistry;
 
 #[path = "gantt_render.rs"]
 mod render;
+#[path = "bridge_gantt.rs"]
+mod bridge_gantt;
+
+pub use bridge_gantt::{
+    decode_preview_request, encode_preview_request, run_preview_request,
+    DecodedPreviewRequest, GanttPreviewCodecError, MAX_GANTT_DAY, MAX_GANTT_HOLIDAYS,
+    MAX_GANTT_MESSAGE_BYTES, MAX_GANTT_REASON_BYTES,
+};
 
 pub const MAX_GANTT_ROWS: usize = 200;
 pub const MAX_GANTT_DAYS: i64 = 400;

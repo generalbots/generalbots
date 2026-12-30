@@ -1,0 +1,17 @@
+{
+  "contextMenuCorrectGrammar": { "message": "Correct Grammar with AI" },
+  "contextMenuTranslate": { "message": "Translate with AI" },
+  "contextMenuTranslateUnsupported": { "message": "Select text in Docs, Sheets or Slides to use this action." },
+  "officeTargetLanguageEnglish": { "message": "English" },
+  "officeTargetLanguagePortuguese": { "message": "Portuguese" },
+  "officeTargetLanguageSpanish": { "message": "Spanish" },
+  "officeTargetLanguageFrench": { "message": "French" },
+  "officeTargetLanguageGerman": { "message": "German" },
+  "officeTargetLanguageItalian": { "message": "Italian" },
+  "officeTargetLanguageJapanese": { "message": "Japanese" },
+  "officeTargetLanguageKorean": { "message": "Korean" },
+  "officeTargetLanguageRussian": { "message": "Russian" },
+  "officeTargetLanguageChinese": { "message": "Chinese" },
+  "officePopupLabel": { "message": "Office Assistant" },
+  "officePopupHint": { "message": "Docs, Sheets & Slides selection helper" }
+}

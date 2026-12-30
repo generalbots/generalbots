@@ -97,3 +97,15 @@ slides-export-asset-slide = Diapositive { $slide }, image { $index }
 slides-export-retry-print = Réessayer l’impression
 slides-anim-status-invalid-duration = La durée doit être supérieure à zéro
 slides-anim-status-invalid-delay = Le délai ne peut pas être négatif
+
+slides-transition-duration = Durée (ms)
+slides-transition-dir-in = Entrer
+slides-transition-dir-out = Sortir
+slides-transition-apply = Appliquer la transition
+slides-animation-duration = Durée (s)
+slides-animation-delay = Délai (s)
+slides-animation-trigger = Déclencheur
+slides-animation-trigger-on-load = À l’apparition
+slides-animation-apply = Appliquer l’animation
+slides-transition-title = Transition : { $type }
+slides-animation-title = Animation : { $type }

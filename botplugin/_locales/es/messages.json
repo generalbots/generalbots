@@ -1,0 +1,17 @@
+{
+  "contextMenuCorrectGrammar": { "message": "Corregir gramática con IA" },
+  "contextMenuTranslate": { "message": "Traducir con IA" },
+  "contextMenuTranslateUnsupported": { "message": "Selecciona texto en Documentos, Hojas o Diapositivas para usar esta acción." },
+  "officeTargetLanguageEnglish": { "message": "Inglés" },
+  "officeTargetLanguagePortuguese": { "message": "Portugués" },
+  "officeTargetLanguageSpanish": { "message": "Español" },
+  "officeTargetLanguageFrench": { "message": "Francés" },
+  "officeTargetLanguageGerman": { "message": "Alemán" },
+  "officeTargetLanguageItalian": { "message": "Italiano" },
+  "officeTargetLanguageJapanese": { "message": "Japonés" },
+  "officeTargetLanguageKorean": { "message": "Coreano" },
+  "officeTargetLanguageRussian": { "message": "Ruso" },
+  "officeTargetLanguageChinese": { "message": "Chino" },
+  "officePopupLabel": { "message": "Asistente office" },
+  "officePopupHint": { "message": "Asistente de selección para Documentos, Hojas y Diapositivas" }
+}

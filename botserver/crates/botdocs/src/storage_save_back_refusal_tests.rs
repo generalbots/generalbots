@@ -4,7 +4,8 @@
 
 use super::test_support::*;
 use super::*;
-use crate::types_core::DriveSource;
+use crate::storage_drive::DriveSaveReport;
+use crate::types_core::{DocsSaveResponse, DriveSource};
 
 #[tokio::test]
 async fn a_changed_remote_object_is_refused_and_kept() {
@@ -375,4 +376,73 @@ async fn a_legacy_doc_key_is_refused_with_the_unsupported_format_code() {
         doc_bytes,
         "the source must be untouched"
     );
+}
+
+#[tokio::test]
+async fn hyperlink_and_formatting_run_crossings_report_model_only_and_keep_source()
+-> Result<(), String> {
+    let cases = [
+        (
+            "hyperlink",
+            r#"<w:p><w:r><w:t>AB</w:t></w:r><w:hyperlink r:id="rId4"><w:r><w:t>CD</w:t></w:r></w:hyperlink></w:p>"#,
+            "<p>AZh1D</p>",
+        ),
+        (
+            "runs",
+            r#"<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>AB</w:t></w:r><w:r><w:rPr><w:i/></w:rPr><w:t>CD</w:t></w:r></w:p>"#,
+            "<p><strong>AZruns1</strong><em>D</em></p>",
+        ),
+    ];
+    for (label, body, html) in cases {
+        let original = docx_with_document(body)?;
+        let store = seeded_source(original.clone());
+        let policy = RecordingPolicy::new(&store);
+        let save_back = SourceSaveBack::new(&store, BOT, USER, DOC);
+        let source = DriveSource {
+            bucket: BOT.to_string(),
+            path: SOURCE.to_string(),
+        };
+        save_back
+            .bind(&source)
+            .await
+            .map_err(|error| format!("{label} bind: {error}"))?;
+        let request = SaveBackRequest { content: html, ..Default::default() };
+        let error = save_back
+            .plan(&policy, &request)
+            .await
+            .err()
+            .ok_or_else(|| format!("{label} crossing must be refused"))?;
+        assert_eq!(error.code(), "doc_save_fidelity_refused", "{label}");
+        assert_eq!(error.status(), axum::http::StatusCode::UNPROCESSABLE_ENTITY, "{label}");
+        assert_eq!(
+            error.body()["docx_patch"]["warnings"][0]["code"].as_str(),
+            Some("unpatchable_paragraph"),
+            "{label}: {}",
+            error.body()
+        );
+        let report = DriveSaveReport {
+            path: format!("users/alice/docs/{DOC}.html"),
+            version: 2, previous_version: 1, size: html.len() as u64,
+            overwrote: true, docx: None,
+        };
+        let mut response = DocsSaveResponse {
+            id: DOC.to_string(),
+            success: true,
+            ..DocsSaveResponse::default()
+        };
+        describe_unwritten_source(&mut response, BOT, &report, &error);
+        assert_eq!(response.fidelity.as_deref(), Some("model_only"), "{label}");
+        assert_eq!(response.fidelity_reason.as_deref(), Some("doc_save_fidelity_refused"), "{label}");
+        assert_eq!(response.untouched_source.as_ref().map(|t| t.path.as_str()), Some(SOURCE), "{label}");
+        assert_eq!(
+            store.bytes(BOT, SOURCE).as_deref(),
+            Some(original.as_slice()),
+            "{label} source bytes must stay unchanged"
+        );
+        assert!(
+            !store.log().iter().any(|event| event == &format!("write:{BOT}/{SOURCE}")),
+            "{label} must not write the source"
+        );
+    }
+    Ok(())
 }

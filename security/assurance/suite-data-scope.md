@@ -38,8 +38,8 @@ organization rows) and 49 acknowledged pending groups, each with an owning
 team and tracking issue `#4163`. Classification describes intended ownership;
 it is not evidence of a disclosure or a successful runtime test.
 
-The current inventory has 67 decided groups and 47 pending groups. Two
-synthetic app fixtures passed, eight await execution and 61 await authoring.
+The current inventory has 68 decided groups and 46 pending groups. Two
+synthetic app fixtures passed, nine await execution and 60 await authoring.
 Keep retired IDs in the baseline when recording replacements in `[mappings]`.
 The report includes their IDs on each replacement under `previous_ids`.
 
@@ -370,7 +370,7 @@ built-in demo transport. It checks replay and queue destinations. The Goals
 fixture passes synthetic rows to the production export predicate and assembler.
 Both branches have a private objective owned by the same viewer. An explicitly shared
 catalog and actual multi-branch grant resolution still need fixture coverage.
-The 61 other apps remain `pending` for an isolated synthetic data-scope
+The 60 other apps remain `pending` for an isolated synthetic data-scope
 fixture; each still needs the required outcomes (owner, approved collaborator,
 different branch, different organization, revoked grant, list/detail/pagination
 and export where applicable, denied edit leaving every fixture unchanged, and

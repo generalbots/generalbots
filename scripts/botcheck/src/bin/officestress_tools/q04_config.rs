@@ -6,8 +6,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{
-    WorkloadSpec, ALLOWED_FORMATS, BASELINE_TASK, COLD_SAMPLES, HARDWARE_FIELDS, ISSUE,
-    METRIC_FIELDS, REGRESSION_AGGREGATION, REQUIRED_APPS, REQUIRED_CLASSES, TASK, WARM_SAMPLES,
+    WorkloadSpec, ALLOWED_FORMATS, BASELINE_TASK, COLD_SAMPLES, GENERATED_FIXTURE_MAX_BYTES,
+    GENERATED_FIXTURE_MIN_BYTES, HARDWARE_FIELDS, ISSUE, METRIC_FIELDS, REGRESSION_AGGREGATION,
+    REQUIRED_APPS, REQUIRED_CLASSES, TASK, UNVERIFIED_METRICS, WARM_SAMPLES,
 };
 
 pub(super) fn repo_root() -> PathBuf {
@@ -322,6 +323,14 @@ pub(super) fn specs_from_config(config: &Value) -> Result<Vec<WorkloadSpec>, Str
         let fixture_bytes = integer_u64(object.get("fixture_bytes"))
             .filter(|value| *value > 0)
             .ok_or_else(|| format!("Q04 workload {id}: fixture_bytes must be positive"))?;
+        if fixture.starts_with("officestress:")
+            && !(GENERATED_FIXTURE_MIN_BYTES..=GENERATED_FIXTURE_MAX_BYTES).contains(&fixture_bytes)
+        {
+            return Err(format!(
+                "Q04 workload {id}: generated fixture_bytes {fixture_bytes} outside {}-{} bytes (5..100 MiB corpus bounds)",
+                GENERATED_FIXTURE_MIN_BYTES, GENERATED_FIXTURE_MAX_BYTES
+            ));
+        }
         let budget_object = object
             .get("budgets")
             .and_then(Value::as_object)
@@ -415,6 +424,15 @@ pub(super) fn validate_config(config: &Value) -> Vec<String> {
     for metric in METRIC_FIELDS {
         if !metrics.iter().any(|candidate| candidate == metric) {
             problems.push(format!("office_q04.metrics is missing '{metric}'"));
+        }
+    }
+    for metric in &metrics {
+        if UNVERIFIED_METRICS.contains(&metric.as_str()) {
+            problems.push(format!(
+                "office_q04.metrics must not declare unverified metric '{metric}'"
+            ));
+        } else if !METRIC_FIELDS.contains(&metric.as_str()) {
+            problems.push(format!("office_q04.metrics declares unknown metric '{metric}'"));
         }
     }
     match specs_from_config(config) {

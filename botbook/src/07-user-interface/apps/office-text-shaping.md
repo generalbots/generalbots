@@ -62,7 +62,7 @@ diagnostics.
 | Line breaking | Cluster-safe spaces/hyphens/CJK breaks, not full UAX #14. |
 | Grapheme segmentation | Custom cluster rules covering combining/emoji/CJK marks/CRLF, not full UAX #29. |
 | Font substitution | Family aliases share one synthetic table; no per-family metrics. |
-| Fonts | Repository Liberation Sans TTFs are fingerprinted only, never loaded. |
+| Fonts | Repository Liberation Sans TTFs are fingerprinted and their metrics are committed as an offline JSON oracle; `botooxml` never loads font binaries. |
 
 ## CLI parity surface
 
@@ -125,6 +125,26 @@ SHA-256 and byte counts for the repository's existing redistributable
 those hashes; the manifest marks `loaded_by_botooxml=false` and no font binary
 was copied.
 
+`tests/fixtures/4710/metrics_reference.json` is the committed deterministic
+offline oracle generated from those exact pinned fonts by
+`tools/r02_font_metrics_oracle.py` (Python standard library minimal
+`head`/`hhea`/`hmtx`/`cmap`/`name`/`OS/2` parser; no `fontTools`, no new Rust
+dependency). `provenance.txt` pins the generator, license file/hash and source
+font hashes. The JSON records for all four faces:
+
+- `unitsPerEm=2048`, `head` bbox, `hhea` ascender/descender/lineGap (em
+  `0.905273`/`0.211914`/`0.032715`, line height `1.149902`) and `OS/2`;
+- `cmap` glyph ids and `hmtx` advances for representative Latin upper/lower,
+  digits, spaces and punctuation;
+- total advance widths and glyph sequences for representative test strings
+  (`"General Bots"`, the pangram, alphabet/digit/punctuation runs,
+  `"office efficient workflow"`, `"R02 #4710 pinned metrics"`);
+- `approximationOracleDelta`: the current `gb-pinned-metrics-1` approximation
+  next to the real oracle value and signed delta. Fixture tests assert these
+  recorded mismatches rather than forcing equality (for example real line
+  height `1.149902` em vs `1.2` em approximated; regular `1` is `0.556152` em
+  real vs `0.278` em approximated).
+
 Real-font shaping evaluation (`rustybuzz`, `ttf-parser`, `unicode-bidi`,
 `unicode-linebreak`, a grapheme crate, or loading the Liberation Sans binaries)
 remains **blocked** by the single-dependency pure-Rust WASM contract in
@@ -133,9 +153,29 @@ dependencies must remain exactly the workspace `flate2` pin with only
 `miniz_oxide`. See `botserver/crates/botooxml/R02_FONT_EVALUATION.md` for the
 candidate table and CI evidence expectations.
 
+### How native shaping can consume the oracle later (no deps now)
+
+The committed JSON is a stable test oracle and test-vector source, not a
+runtime dependency:
+
+1. A future approved native shaping implementation (for example `rustybuzz`
+   plus `ttf-parser` behind a dependency-contract revision or native-only
+   feature) can assert its shaped advances, glyph ids, caret/selection stops
+   and line metrics against `metrics_reference.json` for the same pinned
+   strings and font hashes without re-deriving fixtures.
+2. Alternatively, a future `gb-pinned-metrics-2` can embed a compact static
+   advance/cmap table generated from this JSON (a build-time table, not a
+   font parser) to replace the synthetic `FontFace::advance_em` buckets while
+   keeping production dependencies unchanged.
+3. `botooxml` keeps reading only the JSON via `include_str!` in tests today;
+   no font binary is decoded at runtime or build time and no lockfile/manifest
+   change is made now.
+
 ## Verification commands
 
 ```bash
+python3 tools/r02_font_metrics_oracle.py --check
+python3 tools/r02_font_metrics_oracle.py --selftest
 node botserver/crates/botooxml/scripts/check_wasm_readiness.js
 cargo test --locked -p botooxml --lib
 cargo test --locked --manifest-path scripts/botcheck/Cargo.toml \

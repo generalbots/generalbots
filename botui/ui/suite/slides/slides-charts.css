@@ -126,6 +126,16 @@
 .gbch-gridline { shape-rendering: crispEdges; }
 .gbch-datalabel { font-weight: 500; }
 .gbch-title { font-weight: 600; }
+
+/* #4186 — imported chart chassis: title, y-axis ticks, gridlines and legend
+   must stay legible inside the slide canvas against the active skin. */
+.sl-canvas .gbch-chart { color: var(--id-text, #4b5563); }
+.sl-canvas .gbch-title { color: var(--id-ink, #0f172a); font-weight: 600; }
+.sl-canvas .gbch-y-axis,
+.sl-canvas .gbch-x-labels,
+.sl-canvas .gbch-legend { color: var(--id-muted, #475569); }
+.sl-canvas .gbch-gridline { stroke: var(--id-line, #e2e8f0); }
+.sl-canvas .gbch-axis-line { stroke: var(--id-muted, #94a3b8); }
 @media (max-width: 640px) {
   .gbch-overlay { padding: 6px; }
   .gbch-dialog { width: 100%; max-height: 98vh; }

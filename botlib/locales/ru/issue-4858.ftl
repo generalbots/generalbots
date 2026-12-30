@@ -1,0 +1,42 @@
+# #4858 — остаточные ключи i18n для suite и офисных фрагментов.
+# Все ключи, используемые приложениями suite и Rust ui_fragments, присутствуют во всех локалях.
+
+docs-ai-empty = Этот документ всё ещё пуст. Сначала добавьте или выделите текст.
+docs-find-confirm-remove = Удалить "{text}" из этого совпадения?
+docs-find-no-change = Нет изменений для применения
+docs-find-position = {current} из {total}
+docs-input-destination = презентацию документа
+docs-not-found = Документ не найден
+docs-present-exit = Выйти из показа
+docs-present-next = Следующая страница
+docs-present-prev = Предыдущая страница
+docs-readonly = Только чтение
+docs-readonly-hint = Этот документ был предоставлен по ссылке только для чтения.
+docs-readonly-status = Только чтение — общая ссылка
+docs-share-link-active = Общий доступ — активна ссылка только для чтения
+docs-shared-unavailable = Эта общая ссылка больше недоступна.
+docs-template-failed = Не удалось применить шаблон.
+docs-toc-title = Оглавление
+docs-untitled = Документ без названия
+mail-draft-attachment-other-conversation = Файл из другой переписки не добавлен. Прикрепите файлы, необходимые для этого сообщения.
+mail-draft-attachment-other-conversation-name = Файл из другой переписки не добавлен. Прикрепите {name}, если он нужен для этого сообщения.
+status-saving = Сохранение...
+project-create-form-failed = Не удалось открыть форму проекта: {error}
+sheet-unhide-column = Показать столбец
+sheet-unhide-failed = Не удалось показать эту строку или столбец.
+sheet-unhide-row = Показать строку
+slides-deck-readonly = Эта презентация доступна только для чтения. Вы можете просмотреть её и экспортировать копию, но изменения нельзя сохранить.
+slides-deck-unsaved-title = презентация
+slides-delete-failed-title = Не удалось удалить
+slides-import-export-notice = Некоторые возможности этого файла могут быть доступны только для чтения, приближены или исключены при экспорте ({features}). Проверьте их перед редактированием.
+slides-local-only-objects = Локальные объекты (не сохранены на сервере): {objects}
+slides-save-failed-action = Не удалось сохранить презентацию. Ваши изменения сохранены — попробуйте снова.
+slides-save-failed-title = Не сохранено
+slides-save-not-found = Эта презентация больше недоступна. Ваши изменения сохранены здесь — выберите место, чтобы сохранить новую копию.
+slides-save-offline = Похоже, вы не в сети. Ваши изменения всё ещё на этом устройстве — восстановите подключение и попробуйте снова.
+slides-save-unavailable = Хранилище презентаций временно недоступно. Ваши изменения сохранены здесь — попробуйте снова.
+slides-source-drive = Drive · {file}
+slides-source-drive-file = Файл Drive
+slides-source-library = Мои презентации
+slides-source-recent = Недавняя презентация
+slides-target-library = Папка презентаций в Drive

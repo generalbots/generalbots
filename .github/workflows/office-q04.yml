@@ -1,7 +1,8 @@
 name: Office Q04 measurements
 
-# Opt-in hardware measurement job for Q04 (#4718). This workflow is
-# workflow_dispatch-only so normal pull-request and push CI load is unchanged.
+# Opt-in hardware measurement job for Q04 (#4718). It runs on manual
+# workflow_dispatch or pushes to measure/office-q04 touching relevant Q04
+# sources, so normal pull-request and main push CI load is unchanged.
 #
 # A02 records the timing protocol only (measurements: null); it contains no
 # historical numbers to replay. This workflow measures a baseline revision and
@@ -16,6 +17,14 @@ name: Office Q04 measurements
 on:
   push:
     branches: ["measure/office-q04"]
+    paths:
+      - "scripts/botcheck/src/bin/officestress_tools/q04*.rs"
+      - "scripts/botcheck/src/bin/officestress-tools.rs"
+      - "bottest/tools/officestress/q04_adapter/**"
+      - "bottest/examples/office_q04_adapter.rs"
+      - "bottest/tests/office_q04_adapter_test.rs"
+      - "ops/office-slo.yaml"
+      - ".github/workflows/office-q04.yml"
   workflow_dispatch:
     inputs:
       baseline_ref:
@@ -49,7 +58,7 @@ jobs:
       - name: Resolve Q04 input refs and check out candidate
         id: resolve-q04-refs
         env:
-          BASELINE_INPUT_REF: ${{ inputs.baseline_ref }}
+          BASELINE_INPUT_REF: ${{ inputs.baseline_ref || 'af2be656344171e64d211138a24049a3a50ccd4f' }}
           CANDIDATE_INPUT_REF: ${{ inputs.candidate_ref || github.sha }}
         run: |
           set -euo pipefail
@@ -73,7 +82,7 @@ jobs:
           cache-scope: office-q04-measure
       - name: Record measured revisions
         env:
-          BASELINE_INPUT_REF: ${{ inputs.baseline_ref }}
+          BASELINE_INPUT_REF: ${{ inputs.baseline_ref || 'af2be656344171e64d211138a24049a3a50ccd4f' }}
           CANDIDATE_INPUT_REF: ${{ inputs.candidate_ref || github.sha }}
         run: |
           set -euo pipefail
@@ -124,17 +133,47 @@ jobs:
           test -x target/release/examples/office_q04_adapter
           cp target/release/examples/office_q04_adapter /tmp/opencode/officestress-q04/bin/office_q04_adapter_baseline
           rm -rf target
+      - name: Prepare non-root Q04 cold cache control
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/opencode/officestress-q04
+          cat > /tmp/opencode/officestress-q04/drop-fixture-cache.sh <<'SH'
+          #!/bin/sh
+          set -eu
+          sync
+          python3 - "$Q04_FIXTURE_PATH" <<'PY'
+          import os, sys
+          fd = os.open(sys.argv[1], os.O_RDONLY)
+          try:
+              os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+          finally:
+              os.close(fd)
+          PY
+          SH
+          chmod +x /tmp/opencode/officestress-q04/drop-fixture-cache.sh
       - name: Run Q04 baseline measurements
         run: |
           set -euo pipefail
           mkdir -p /tmp/opencode/officestress-q04
+          status=0
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- q04 --run \
             --require-runtime \
+            --release-profile release \
+            --cache-control-cmd '/tmp/opencode/officestress-q04/drop-fixture-cache.sh' \
             --out /tmp/opencode/officestress-q04/baseline-samples \
             --workload-cmd '/tmp/opencode/officestress-q04/bin/office_q04_adapter_baseline --app {app} --class {class} --fixture {fixture} --mode {mode} --iteration {iteration} --sample-file {sample_file}' \
             --report /tmp/opencode/officestress-q04/baseline.json \
-            | tee /tmp/opencode/officestress-q04/baseline-summary.txt
-          cat /tmp/opencode/officestress-q04/baseline-summary.txt >> "$GITHUB_STEP_SUMMARY"
+            | tee /tmp/opencode/officestress-q04/baseline-summary.txt || status=$?
+          if [ -s /tmp/opencode/officestress-q04/baseline-summary.txt ]; then
+            cat /tmp/opencode/officestress-q04/baseline-summary.txt >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$status" -ne 0 ]; then
+            if [ -s /tmp/opencode/officestress-q04/baseline.json ]; then
+              echo "::warning::Q04 baseline --run exited ${status} without a PASS/ENFORCED gate; continuing so the candidate measurements and report.json are produced"
+            else
+              exit "$status"
+            fi
+          fi
       - name: Run Q04 candidate measurements against baseline
         run: |
           set -euo pipefail
@@ -142,6 +181,8 @@ jobs:
           status=0
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- q04 --run \
             --require-runtime \
+            --release-profile release \
+            --cache-control-cmd '/tmp/opencode/officestress-q04/drop-fixture-cache.sh' \
             --baseline /tmp/opencode/officestress-q04/baseline.json \
             --out /tmp/opencode/officestress-q04/candidate-samples \
             --workload-cmd 'target/release/examples/office_q04_adapter --app {app} --class {class} --fixture {fixture} --mode {mode} --iteration {iteration} --sample-file {sample_file}' \
@@ -162,24 +203,46 @@ jobs:
           candidate = json.loads(Path("/tmp/opencode/officestress-q04/report.json").read_text())
           fields = ["cpu_model", "logical_cpus", "memory_bytes", "os_kernel", "runner_id"]
 
+          assert baseline.get("schema") == 2 and candidate.get("schema") == 2, "schema must be v2"
           assert baseline.get("status") == "MEASURED", "baseline report is not MEASURED"
           assert candidate.get("status") == "MEASURED", "candidate report is not MEASURED"
           assert baseline.get("hardware") == candidate.get("hardware"), "hardware mismatch between baseline and candidate"
           for field in fields:
               assert baseline["hardware"].get(field), f"missing hardware field {field}"
+          for label, report in (("baseline", baseline), ("candidate", candidate)):
+              provenance = report.get("provenance", {})
+              for field in ("git_sha", "release_profile", "runner_identity_semantics"):
+                  assert provenance.get(field), f"{label} provenance missing {field}"
+              assert provenance.get("release_profile") == "release", f"{label} release profile mismatch"
+              assert provenance.get("cache_control_configured") is True, f"{label} cache control not configured"
+              assert {"bytes_read", "peak_heap_bytes"} <= set(report.get("unverified_metrics", [])), f"{label} unverified metrics missing"
           gate = candidate.get("gate", {})
           assert gate.get("verdict") == "PASS", f"candidate gate verdict is {gate.get('verdict')}"
           assert gate.get("comparison") == "ENFORCED", f"baseline comparison is {gate.get('comparison')}"
           assert gate.get("a02_comparison") == "ENFORCED", f"A02 comparison is {gate.get('a02_comparison')}"
+          assert gate.get("cache_state") == "verified-cold", f"gate cache state is {gate.get('cache_state')}"
+          assert {"bytes_read", "peak_heap_bytes"} <= set(gate.get("unverified_metrics", [])), "gate unverified metrics missing"
           assert gate.get("breaches") == [], f"candidate gate has breaches: {gate.get('breaches')}"
           for label, report in (("baseline", baseline), ("candidate", candidate)):
               cases = report.get("cases", [])
               assert len(cases) == 9, f"{label} report has {len(cases)} cases"
               for case in cases:
+                  assert case.get("fixture_actual_bytes") == case.get("fixture_bytes"), f"{label} {case.get('id')} actual fixture bytes mismatch"
+                  assert len(str(case.get("fixture_sha256", ""))) == 64, f"{label} {case.get('id')} fixture hash missing"
+                  assert isinstance(case.get("fallback_used"), bool), f"{label} {case.get('id')} fallback_used missing"
                   for mode in ("cold", "warm"):
                       stage = case.get(mode, {})
                       samples = stage.get("samples", [])
                       assert stage.get("sample_count") == 3 and len(samples) == 3, f"{label} {case.get('id')} {mode} sample count mismatch"
+                      for sample in samples:
+                          assert sample.get("rss_source"), f"{label} {case.get('id')} rss_source missing"
+                          assert isinstance(sample.get("baseline_rss_mb"), (int, float)), f"{label} {case.get('id')} baseline_rss_mb missing"
+                          assert isinstance(sample.get("return_rss_mb"), (int, float)), f"{label} {case.get('id')} return_rss_mb missing"
+                          assert sample.get("fixture_actual_bytes") == case.get("fixture_bytes"), f"{label} {case.get('id')} sample fixture bytes mismatch"
+                          assert len(str(sample.get("fixture_sha256", ""))) == 64, f"{label} {case.get('id')} sample fixture hash missing"
+                          assert isinstance(sample.get("fallback_used"), bool), f"{label} {case.get('id')} sample fallback_used missing"
+                          expected_state = "verified-cold" if mode == "cold" else "unverified"
+                          assert sample.get("cache_state") == expected_state, f"{label} {case.get('id')} {mode} cache_state mismatch"
           print(
               "Q04 same-run evidence: baseline={} candidate={} hardware_equal=true comparison={} a02_comparison={} verdict={}".format(
                   baseline.get("status"),

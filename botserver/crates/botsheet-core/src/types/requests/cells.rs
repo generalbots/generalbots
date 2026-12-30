@@ -8,6 +8,10 @@ use crate::dependency_graph::{RecalcOutcome, WorkbookRecalcOutcome};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CellUpdateRequest {
     pub sheet_id: String,
+    /// Zero-based worksheet index. Omitted by older single-sheet clients, so it
+    /// defaults to the first worksheet like `FormatRequest` and
+    /// `BatchCellsRequest`.
+    #[serde(default)]
     pub worksheet_index: usize,
     pub row: u32,
     pub col: u32,

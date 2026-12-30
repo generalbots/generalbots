@@ -21,11 +21,11 @@ pub async fn handle_presentation_list_sidebar(
     for m in &items {
         body.push_str(&render_metadata_card(m));
     }
-    let action = r##"<button hx-get="/suite/slides/fragments/new" hx-target="#slides-content" hx-swap="innerHTML" style="background:#10b981;color:white;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px;">+ Nova</button>"##;
+    let action = r##"<button hx-get="/suite/slides/fragments/new" hx-target="#slides-content" hx-swap="innerHTML" style="background:#10b981;color:white;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px;">+ <span data-i18n="label-new">New</span></button>"##;
     Html(sidebar_shell(
         "sl",
         "presentation-list-sidebar",
-        "Apresentações",
+        r#"<span data-i18n="slides-sidebar-title">Presentations</span>"#,
         action,
         &body,
     ))
@@ -39,14 +39,17 @@ pub async fn handle_search_sidebar(Json(items): Json<Vec<PresentationMetadata>>)
     for m in &items {
         body.push_str(&render_metadata_card(m));
     }
+    let count = items.len();
+    let count_params = html_escape(&serde_json::json!({ "count": count }).to_string());
     body.push_str(&format!(
-        r##"<div style="padding:8px;color:#94a3b8;font-size:12px;text-align:center;">{} apresentação(ões) encontrada(s)</div>"##,
-        items.len()
+        r##"<div style="padding:8px;color:#94a3b8;font-size:12px;text-align:center;"><span data-i18n="slides-search-count" data-i18n-params='{params}'>{count} presentation(s) found</span></div>"##,
+        count = count,
+        params = count_params
     ));
     Html(sidebar_shell_plain(
         "sl",
         "search-sidebar",
-        "Resultados da Busca",
+        r#"<span data-i18n="slides-search-title">Search Results</span>"#,
         &body,
     ))
 }
@@ -63,7 +66,7 @@ pub async fn handle_recent_sidebar(Json(items): Json<Vec<PresentationMetadata>>)
     Html(sidebar_shell_plain(
         "sl",
         "recent-sidebar",
-        "Recentes",
+        r#"<span data-i18n="slides-recent-title">Recent</span>"#,
         &body,
     ))
 }
@@ -77,11 +80,17 @@ pub async fn handle_presentation_view_by_id<D: crate::storage::DriveOps>(
 ) -> Result<Html<String>, SlidesUnauthorized> {
     let pid = params.get("id").map_or_else(String::new, Clone::clone);
     if pid.is_empty() {
-        return Ok(Html(super::err_fragment("id ausente")));
+        return Ok(Html(super::err_fragment_keyed(
+            "slides-error-missing-id",
+            "Missing id",
+        )));
     }
     let user_id = user.owner_id();
     let Some(drive) = state.drive.as_ref() else {
-        return Ok(Html(super::err_fragment("Drive indisponível")));
+        return Ok(Html(super::err_fragment_keyed(
+            "slides-error-drive-unavailable",
+            "Drive unavailable",
+        )));
     };
     let requested = params
         .get("slide_index")
@@ -166,25 +175,29 @@ pub fn render_presentation_view(pres: &Presentation, requested: usize) -> String
             }
         })
         .unwrap_or_default();
+    let slide_count_params = html_escape(&serde_json::json!({ "count": total }).to_string());
+    let slide_pos_params = html_escape(
+        &serde_json::json!({ "current": current + 1, "total": total }).to_string(),
+    );
     format!(
         r##"<div class="sl-view" id="slides-view" data-presentation-id="{id}" data-current-slide="{cur0}" data-page-width="{pw}" data-page-height="{ph}">
 <div class="sl-view-header" style="padding:12px;border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center;background:#0f172a;">
 <div>
 <h2 style="margin:0;color:#f8fafc;">{name}</h2>
-<div style="font-size:12px;color:#94a3b8;margin-top:2px;">{total} slides • Tema: {theme}</div>
+<div style="font-size:12px;color:#94a3b8;margin-top:2px;"><span data-i18n="slides-slide-count" data-i18n-params='{slide_count_params}'>{total} slide(s)</span> • <span data-i18n="slides-masters-theme-select">Theme</span>: {theme}</div>
 </div>
 <div style="display:flex;gap:6px;">
-<button hx-post="/suite/slides/modals/insert-element" hx-vals='{{"presentation_id":"{id}","slide_index":"{cur0}"}}' hx-target="#slides-modal-container" hx-swap="innerHTML" style="background:#3b82f6;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">+ Elemento</button>
-<button hx-post="/suite/slides/modals/ai" hx-vals='{{"presentation_id":"{id}"}}' hx-target="#slides-modal-container" hx-swap="innerHTML" style="background:#6366f1;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">✨ IA</button>
-<button hx-post="/api/slides/presenter/start" hx-vals='{{"presentation_id":"{id}"}}' hx-swap="none" hx-on::after-request="if(event.detail.successful && window.GBSlidesStartPresent) GBSlidesStartPresent()" style="background:#f59e0b;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">▶ Apresentar</button>
+<button hx-post="/suite/slides/modals/insert-element" hx-vals='{{"presentation_id":"{id}","slide_index":"{cur0}"}}' hx-target="#slides-modal-container" hx-swap="innerHTML" style="background:#3b82f6;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">+ <span data-i18n="slides-insert-element-title">Insert element</span></button>
+<button hx-post="/suite/slides/modals/ai" hx-vals='{{"presentation_id":"{id}"}}' hx-target="#slides-modal-container" hx-swap="innerHTML" style="background:#6366f1;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">✨ <span data-i18n="slides-ai-button">AI</span></button>
+<button hx-post="/api/slides/presenter/start" hx-vals='{{"presentation_id":"{id}"}}' hx-swap="none" hx-on::after-request="if(event.detail.successful && window.GBSlidesStartPresent) GBSlidesStartPresent()" style="background:#f59e0b;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">▶ <span data-i18n="slides-view-present">Present</span></button>
 </div>
 </div>
 <div class="sl-canvas-container sl-canvas-scroll" id="slides-canvas-container" style="background:#1e293b;padding:24px;display:flex;align-items:center;justify-content:center;min-height:60vh;overflow:auto;">
 <div class="sl-canvas" id="slide-canvas" data-bg="{bg}" data-slide-id="{cur0}" data-slide-key="{slide_key}" data-page-width="{pw}" data-page-height="{ph}"{slide_objects} style="aspect-ratio:{pw}/{ph};width:{pw}px;height:{ph}px;flex:0 0 auto;background:{bg_css};border:1px solid #334155;border-radius:8px;position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.4);transform-origin:top left;">{slide_html}</div>
 </div>
 <div class="sl-status-bar" style="padding:8px 12px;border-top:1px solid #334155;display:flex;justify-content:space-between;align-items:center;background:#0f172a;font-size:12px;color:#94a3b8;">
-<span>Slide {cur} de {total}</span>
-<span>Cor primária: <span style="color:{primary};">●</span> {primary}</span>
+<span data-i18n="slides-slide-of-total" data-i18n-params='{slide_pos_params}'>Slide {cur} of {total}</span>
+<span><span data-i18n="slides-primary-color-label">Primary colour</span>: <span style="color:{primary};">●</span> {primary}</span>
 </div>
 </div>"##,
         id = html_escape(&pres.id),
@@ -200,7 +213,9 @@ pub fn render_presentation_view(pres: &Presentation, requested: usize) -> String
         bg = html_escape(&bg),
         bg_css = html_escape(&bg_css),
         primary = html_escape(&primary),
-        slide_html = slide_html
+        slide_html = slide_html,
+        slide_count_params = slide_count_params,
+        slide_pos_params = slide_pos_params
     )
 }
 
@@ -275,6 +290,68 @@ pub async fn handle_slide_thumbnails(Json(payload): Json<serde_json::Value>) -> 
     ))
 }
 
+/// Inline CSS for one table cell: authored fill, border, ink and type win over
+/// the neutral fallback grid so imported PPTX table styles survive (#4186).
+fn table_cell_inline_style(cell: &crate::types::TableCell, is_header: bool) -> String {
+    let mut css =
+        String::from("padding:3px 6px;text-align:left;white-space:pre-wrap;overflow-wrap:break-word;");
+    let mut border = "#cbd5e1".to_string();
+    let mut border_width = 1.0_f64;
+    if let Some(style) = cell.style.as_ref() {
+        if let Some(stroke) = style.stroke.as_deref() {
+            let resolved = css_color(Some(stroke), border.as_str());
+            if !resolved.is_empty() {
+                border = resolved;
+            }
+        }
+        if let Some(width) = style.stroke_width.filter(|value| value.is_finite() && *value > 0.0) {
+            border_width = width.clamp(0.5, 12.0);
+        }
+        if let Some(fill) = style.fill.as_deref() {
+            let resolved = css_color(Some(fill), "transparent");
+            if !resolved.is_empty() {
+                css.push_str(&format!("background:{resolved};"));
+            }
+        }
+        if let Some(color) = style.color.as_deref() {
+            let resolved = css_color(Some(color), "");
+            if !resolved.is_empty() {
+                css.push_str(&format!("color:{resolved};"));
+            }
+        }
+        if let Some(size) = style.font_size.filter(|value| value.is_finite() && *value > 0.0) {
+            css.push_str(&format!("font-size:{}px;", size.clamp(1.0, 400.0)));
+        }
+        if let Some(family) = style.font_family.as_deref() {
+            if !family.trim().is_empty() {
+                css.push_str(&format!(
+                    "font-family:{};",
+                    html_escape(&crate::identity::css_font_stack(Some(family)))
+                ));
+            }
+        }
+        if let Some(weight) = style.font_weight.as_deref() {
+            if !weight.is_empty() {
+                css.push_str(&format!("font-weight:{};", html_escape(weight)));
+            }
+        }
+        if let Some(slant) = style.font_style.as_deref() {
+            if matches!(slant, "normal" | "italic" | "oblique") {
+                css.push_str(&format!("font-style:{slant};"));
+            }
+        }
+        if let Some(align) = style.text_align.as_deref() {
+            if matches!(align, "left" | "center" | "right" | "justify") {
+                css.push_str(&format!("text-align:{align};"));
+            }
+        }
+    }
+    if is_header && cell.style.as_ref().and_then(|style| style.font_weight.as_deref()).is_none() {
+        css.push_str("font-weight:600;");
+    }
+    format!("border:{border_width}px solid {border};{css}")
+}
+
 /// Renders a table element with escaped cell text and a header row.
 ///
 /// A merged cell is stored once with its `colspan`/`rowspan`; the grid slots
@@ -325,14 +402,77 @@ fn render_table_html(data: &crate::types::TableData) -> String {
                     String::new()
                 }
             );
+            let style = table_cell_inline_style(cell, row_index == 0);
             html.push_str(&format!(
-                r#"<{tag}{span} style="border:1px solid #cbd5e1;padding:3px 6px;text-align:left;">{}</{tag}>"#,
-                html_escape(&cell.content)
+                r#"<{tag}{span} style="{style}">{}</{tag}>"#,
+                html_escape(&cell.content),
+                style = html_escape(&style)
             ));
         }
         html.push_str("</tr>");
     }
     html.push_str("</table>");
+    html
+}
+
+fn chart_tick_label(value: f64) -> String {
+    if !value.is_finite() {
+        return "0".to_string();
+    }
+    let rounded = (value * 100.0).round() / 100.0;
+    if (rounded - rounded.round()).abs() < 0.0001 {
+        format!("{}", rounded.round() as i64)
+    } else {
+        let mut text = format!("{rounded:.2}");
+        while text.ends_with('0') {
+            text.pop();
+        }
+        if text.ends_with('.') {
+            text.pop();
+        }
+        if text == "-0" {
+            "0".to_string()
+        } else {
+            text
+        }
+    }
+}
+
+fn chart_ticks(max: f64) -> Vec<(f64, String)> {
+    let max = if max.is_finite() && max > 0.0 { max } else { 1.0 };
+    (0..=4)
+        .map(|index| {
+            let value = max * (4 - index) as f64 / 4.0;
+            (value, chart_tick_label(value))
+        })
+        .collect()
+}
+
+fn chart_axis_column(ticks: &[(f64, String)]) -> String {
+    let mut html = String::new();
+    for (_, label) in ticks {
+        html.push_str(&format!(
+            r#"<span class="gbch-y-tick" style="display:block;">{}</span>"#,
+            html_escape(label)
+        ));
+    }
+    html
+}
+
+fn chart_gridline_html(count: usize) -> String {
+    let mut html = String::new();
+    for index in 0..count {
+        let border = if index == 0 {
+            "border-top:1px solid #cbd5e1;border-bottom:1px solid transparent;"
+        } else if index + 1 == count {
+            "border-top:1px solid transparent;border-bottom:1px solid #cbd5e1;"
+        } else {
+            "border-top:1px solid #e2e8f0;border-bottom:1px solid transparent;"
+        };
+        html.push_str(&format!(
+            r#"<div class="gbch-gridline" data-chart-gridline="1" style="flex:1;{border}"></div>"#
+        ));
+    }
     html
 }
 
@@ -345,7 +485,8 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
         "#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4",
     ];
     let mut html = format!(
-        r#"<div style="width:100%;height:100%;display:flex;flex-direction:column;gap:4px;padding:4px;box-sizing:border-box;"><div style="font-weight:600;font-size:13px;color:#0f172a;">{}</div>"#,
+        r#"<div class="gbch-chart" data-chart-type="{}" style="width:100%;height:100%;display:flex;flex-direction:column;gap:4px;padding:4px;box-sizing:border-box;"><div class="gbch-title" style="font-weight:600;font-size:13px;color:#0f172a;">{}</div>"#,
+        html_escape(&data.chart_type),
         html_escape(title)
     );
     if let Some(boundary) = data
@@ -430,7 +571,7 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                 ""
             };
             html.push_str(&format!(
-                r#"<div style="flex:1;display:flex;align-items:center;gap:10px;min-height:60px;"><div style="width:110px;height:110px;border-radius:50%;background:{hole}conic-gradient({stops});border:1px solid #cbd5e1;"></div><div style="display:flex;flex-direction:column;gap:2px;font-size:11px;color:#334155;">"#,
+                r#"<div style="flex:1;display:flex;align-items:center;gap:10px;min-height:60px;"><div style="width:110px;height:110px;border-radius:50%;background:{hole}conic-gradient({stops});border:1px solid #cbd5e1;"></div><div class="gbch-legend" style="display:flex;flex-direction:column;gap:2px;font-size:11px;color:#334155;">"#,
                 hole = hole,
                 stops = stops
             ));
@@ -440,7 +581,8 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                     .get(index)
                     .map_or_else(String::new, Clone::clone);
                 html.push_str(&format!(
-                    r#"<span><b style="color:{color};">&#9632;</b> {label}: {value}</span>"#,
+                    r#"<span class="gbch-legend-item" data-legend-series="{series}"><b style="color:{color};">&#9632;</b> {label}: {value}</span>"#,
+                    series = index,
                     color = color,
                     label = html_escape(&label),
                     value = value
@@ -455,7 +597,18 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                 .copied()
                 .fold(0.0_f64, f64::max)
                 .max(1.0);
+            let ticks = chart_ticks(max);
+            let axis = chart_axis_column(&ticks);
             let mut svg = String::new();
+            for index in 0..ticks.len() {
+                let y = 10.0 + index as f64 * 22.5;
+                svg.push_str(&format!(
+                    r##"<line x1="0" y1="{y:.1}" x2="100" y2="{y:.1}" stroke="#e2e8f0" stroke-width="0.5" class="gbch-gridline" data-chart-gridline="1"/>"##
+                ));
+            }
+            svg.push_str(
+                r##"<line x1="0" y1="10" x2="0" y2="100" stroke="#94a3b8" stroke-width="0.5" class="gbch-axis-line"/><line x1="0" y1="100" x2="100" y2="100" stroke="#94a3b8" stroke-width="0.5" class="gbch-axis-line"/>"##,
+            );
             for (series_index, values) in series_values.iter().enumerate() {
                 let color = color_for(series_index);
                 let points: Vec<String> = values
@@ -487,11 +640,15 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                 }
             }
             html.push_str(&format!(
-                r#"<div style="flex:1;display:flex;flex-direction:column;min-height:60px;"><svg viewBox="0 0 100 100" preserveAspectRatio="none" style="flex:1;width:100%;">{svg}</svg><div style="display:flex;justify-content:space-between;font-size:10px;color:#475569;">"#,
+                r#"<div class="gbch-plot" style="flex:1;display:flex;flex-direction:column;min-height:60px;"><div style="flex:1;display:flex;min-height:40px;"><div class="gbch-y-axis" style="display:flex;flex-direction:column;justify-content:space-between;font-size:9px;line-height:1;color:#475569;padding:0 3px 0 0;text-align:right;min-width:18px;">{axis}</div><div class="gbch-plot-area" style="flex:1;min-width:0;position:relative;"><svg viewBox="0 0 100 100" preserveAspectRatio="none" style="width:100%;height:100%;">{svg}</svg></div></div><div class="gbch-x-labels" style="display:flex;justify-content:space-between;font-size:10px;color:#475569;">"#,
+                axis = axis,
                 svg = svg
             ));
             for label in &data.labels {
-                html.push_str(&format!("<span>{}</span>", html_escape(label)));
+                html.push_str(&format!(
+                    r#"<span class="gbch-x-tick">{}</span>"#,
+                    html_escape(label)
+                ));
             }
             html.push_str("</div></div>");
         }
@@ -502,6 +659,8 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                 .copied()
                 .fold(0.0_f64, f64::max)
                 .max(1.0);
+            let ticks = chart_ticks(max);
+            let axis = chart_axis_column(&ticks);
             let category_count = data
                 .labels
                 .len()
@@ -534,6 +693,15 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                 .max(1);
             let mut bar_slot = 0usize;
             let mut svg = String::new();
+            for index in 0..ticks.len() {
+                let y = 12.0 + index as f64 * 22.0;
+                svg.push_str(&format!(
+                    r##"<line x1="0" y1="{y:.1}" x2="100" y2="{y:.1}" stroke="#e2e8f0" stroke-width="0.5" class="gbch-gridline" data-chart-gridline="1"/>"##
+                ));
+            }
+            svg.push_str(
+                r##"<line x1="0" y1="12" x2="0" y2="100" stroke="#94a3b8" stroke-width="0.5" class="gbch-axis-line"/><line x1="0" y1="100" x2="100" y2="100" stroke="#94a3b8" stroke-width="0.5" class="gbch-axis-line"/>"##,
+            );
             for (series_index, values) in series_values.iter().enumerate() {
                 let color = color_for(series_index);
                 let is_line = line_series.get(series_index).copied().unwrap_or(false);
@@ -585,11 +753,15 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                 }
             }
             html.push_str(&format!(
-                r#"<div style="flex:1;display:flex;flex-direction:column;min-height:60px;"><svg viewBox="0 0 100 100" preserveAspectRatio="none" style="flex:1;width:100%;">{svg}</svg><div style="display:flex;justify-content:space-between;font-size:10px;color:#475569;">"#,
+                r#"<div class="gbch-plot" style="flex:1;display:flex;flex-direction:column;min-height:60px;"><div style="flex:1;display:flex;min-height:40px;"><div class="gbch-y-axis" style="display:flex;flex-direction:column;justify-content:space-between;font-size:9px;line-height:1;color:#475569;padding:0 3px 0 0;text-align:right;min-width:18px;">{axis}</div><div class="gbch-plot-area" style="flex:1;min-width:0;position:relative;"><svg viewBox="0 0 100 100" preserveAspectRatio="none" style="width:100%;height:100%;">{svg}</svg></div></div><div class="gbch-x-labels" style="display:flex;justify-content:space-between;font-size:10px;color:#475569;">"#,
+                axis = axis,
                 svg = svg
             ));
             for label in &data.labels {
-                html.push_str(&format!("<span>{}</span>", html_escape(label)));
+                html.push_str(&format!(
+                    r#"<span class="gbch-x-tick">{}</span>"#,
+                    html_escape(label)
+                ));
             }
             html.push_str("</div></div>");
         }
@@ -600,13 +772,18 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                 .copied()
                 .fold(0.0_f64, f64::max)
                 .max(1.0);
+            let ticks = chart_ticks(max);
+            let axis = chart_axis_column(&ticks);
+            let gridlines = chart_gridline_html(ticks.len());
             let count = data
                 .labels
                 .len()
                 .max(series_values.iter().map(Vec::len).max().unwrap_or(0));
-            html.push_str(
-                r#"<div style="flex:1;display:flex;align-items:flex-end;gap:6px;min-height:40px;">"#,
-            );
+            html.push_str(&format!(
+                r#"<div class="gbch-plot" style="flex:1;display:flex;min-height:40px;position:relative;"><div class="gbch-y-axis" style="display:flex;flex-direction:column;justify-content:space-between;font-size:9px;line-height:1;color:#475569;padding:0 3px 0 0;text-align:right;min-width:18px;">{axis}</div><div class="gbch-plot-area" style="flex:1;min-width:0;position:relative;display:flex;flex-direction:column;"><div class="gbch-gridlines" aria-hidden="true" style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;">{gridlines}</div><div class="gbch-bars" style="flex:1;display:flex;align-items:flex-end;gap:6px;min-height:40px;position:relative;z-index:1;">"#,
+                axis = axis,
+                gridlines = gridlines
+            ));
             for index in 0..count {
                 let label = data
                     .labels
@@ -636,16 +813,18 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                 }
                 html.push_str("</div>");
                 html.push_str(&format!(
-                    r#"<span style="font-size:10px;color:#475569;">{label}</span></div>"#,
+                    r#"<span class="gbch-x-tick" style="font-size:10px;color:#475569;">{label}</span></div>"#,
                     label = html_escape(&label)
                 ));
             }
-            html.push_str("</div>");
+            html.push_str("</div></div></div>");
         }
     }
-    if data.datasets.len() > 1 {
+    if !data.datasets.is_empty()
+        && !matches!(data.chart_type.as_str(), "pie" | "doughnut")
+    {
         html.push_str(
-            r#"<div style="display:flex;flex-wrap:wrap;gap:6px;font-size:10px;color:#334155;">"#,
+            r#"<div class="gbch-legend" style="display:flex;flex-wrap:wrap;gap:6px;font-size:10px;color:#334155;">"#,
         );
         for (index, dataset) in data.datasets.iter().enumerate() {
             let label = if dataset.label.trim().is_empty() {
@@ -655,7 +834,8 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
             };
             let color = color_for(index);
             html.push_str(&format!(
-                r#"<span><b style="color:{color};">&#9632;</b> {label}</span>"#,
+                r#"<span class="gbch-legend-item" data-legend-series="{series}"><b style="color:{color};">&#9632;</b> {label}</span>"#,
+                series = index,
                 color = html_escape(&color),
                 label = html_escape(&label)
             ));
@@ -714,6 +894,38 @@ pub(crate) fn css_color(value: Option<&str>, fallback: &str) -> String {
 /// colour, highlight and size. When the model has no rich paragraphs (a fresh
 /// text element, a legacy deck JSON) the plain text is split into paragraphs so
 /// multiline content still renders as `<p>` nodes instead of one pre-wrap span.
+///
+/// Numeric tokens are emitted in `.sl-nowrap` spans: page numbers such as
+/// `04`/`05` and values like `15 g` or `64%` must never split inside a narrow
+/// authored text box (#4186). Whitespace is preserved between tokens so the
+/// authored line breaks and spacing survive.
+fn render_text_tokens(text: &str) -> String {
+    fn push_token(out: &mut String, token: &str) {
+        if token.is_empty() {
+            return;
+        }
+        let escaped = html_escape(token);
+        if token.chars().any(|ch| ch.is_ascii_digit()) {
+            out.push_str(r#"<span class="sl-nowrap">"#);
+            out.push_str(&escaped);
+            out.push_str("</span>");
+        } else {
+            out.push_str(&escaped);
+        }
+    }
+    let mut out = String::new();
+    let mut token_start = 0usize;
+    for (index, ch) in text.char_indices() {
+        if ch.is_whitespace() {
+            push_token(&mut out, &text[token_start..index]);
+            out.push_str(&html_escape(&ch.to_string()));
+            token_start = index + ch.len_utf8();
+        }
+    }
+    push_token(&mut out, &text[token_start..]);
+    out
+}
+
 pub(crate) fn render_text_html(e: &crate::types::SlideElement) -> String {
     let paragraphs: Vec<crate::types::TextParagraph> = if !e.content.paragraphs.is_empty() {
         e.content.paragraphs.clone()
@@ -749,7 +961,7 @@ pub(crate) fn render_text_html(e: &crate::types::SlideElement) -> String {
         let line_height = paragraph.line_height.or(base_line_height);
         let bullet = paragraph.bullet.as_deref().or(base_bullet);
         let mut style = format!(
-            "margin:0;padding:0;width:100%;text-align:{safe_align};overflow-wrap:break-word;white-space:pre-wrap;"
+            "margin:0;padding:0;width:100%;text-align:{safe_align};overflow-wrap:break-word;word-break:normal;line-break:auto;hyphens:none;white-space:pre-wrap;"
         );
         if rtl {
             style.push_str("direction:rtl;unicode-bidi:isolate;");
@@ -831,7 +1043,7 @@ pub(crate) fn render_text_html(e: &crate::types::SlideElement) -> String {
                     if !family.trim().is_empty() {
                         run_style.push_str(&format!(
                             "font-family:{};",
-                            html_escape(family)
+                            html_escape(&crate::identity::css_font_stack(Some(family)))
                         ));
                     }
                 }
@@ -859,7 +1071,7 @@ pub(crate) fn render_text_html(e: &crate::types::SlideElement) -> String {
                         db = data_bold,
                         di = data_italic,
                         style = run_style,
-                        text = html_escape(segment)
+                        text = render_text_tokens(segment)
                     ));
                 }
             }
@@ -1165,7 +1377,10 @@ fn render_slide_mode(slide: &Slide, interactive: bool) -> String {
                     style.push_str(&format!("font-size:{}px;", size.clamp(1.0, 1000.0)));
                 }
                 if let Some(family) = inherited.style.font_family.as_deref() {
-                    style.push_str(&format!("font-family:{};", html_escape(family)));
+                    style.push_str(&format!(
+                        "font-family:{};",
+                        html_escape(&crate::identity::css_font_stack(Some(family)))
+                    ));
                 }
                 if inherited.style.bold == Some(true) {
                     style.push_str("font-weight:700;");
@@ -1213,11 +1428,7 @@ fn render_slide_mode(slide: &Slide, interactive: bool) -> String {
         // a resolved colour uses a legible ink against the effective page.
         let color = css_color(e.style.color.as_deref(), fallback_ink);
         let font_size = e.style.font_size.unwrap_or(16.0);
-        let font_family = e
-            .style
-            .font_family
-            .clone()
-            .unwrap_or_else(|| crate::identity::DEFAULT_FONT.to_string());
+        let font_family = crate::identity::css_font_stack(e.style.font_family.as_deref());
         let font_weight = e
             .style
             .font_weight

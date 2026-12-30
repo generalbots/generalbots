@@ -767,3 +767,11 @@ mail-template-saved = Modèle enregistré
 mail-rule-delete-confirm = Supprimer cette règle ?
 mail-rule-deleted = Règle supprimée
 mail-rule-delete-failed = Impossible de supprimer la règle. Réessayez.
+
+# #3680 work item / narrow / review strings
+mail-followup-from-email = Suivi de l’e-mail
+mail-followup-participants = Participants
+mail-followup-participants-empty = Aucun participant sélectionné.
+mail-rail-resize-label = Redimensionner la barre des boîtes aux lettres
+mail-rail-resize-hint = Faites glisser ou utilisez les flèches pour redimensionner la barre des boîtes aux lettres
+mail-draft-minimized-label = Brouillon réduit : {subject}

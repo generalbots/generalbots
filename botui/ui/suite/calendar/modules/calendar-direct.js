@@ -192,6 +192,10 @@
         var id = chip.getAttribute("data-event-id");
         var evt = eventById(id);
         if (!evt || evt.all_day) return;
+        if (window.CalendarPermissions && window.CalendarPermissions.isReadOnly(evt.calendar_id)) {
+            announce(window.CalendarPermissions.reason());
+            return;
+        }
         var target = columnOf(event.clientX, event.clientY);
         if (!target) return;
         var rect = chip.getBoundingClientRect();
@@ -288,6 +292,14 @@
         if (!chip) return;
         var evt = eventById(chip.getAttribute("data-event-id"));
         if (!evt) return;
+        if (window.CalendarPermissions && window.CalendarPermissions.isReadOnly(evt.calendar_id)) {
+            if (event.key === "ArrowLeft" || event.key === "ArrowRight" || event.key === "ArrowUp" || event.key === "ArrowDown") {
+                event.preventDefault();
+                event.stopPropagation();
+                announce(window.CalendarPermissions.reason());
+            }
+            return;
+        }
         // An all-day event moves in whole days; shifting it by minutes would
         // also turn its civil day into an arbitrary instant.
         if (evt.all_day === true) {

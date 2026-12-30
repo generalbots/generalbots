@@ -268,3 +268,6 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod oracle_tests;

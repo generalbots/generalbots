@@ -46,3 +46,13 @@ entity-chat-goals-initiatives = 为此目标创建举措
 entity-chat-goals-assign = 分配此目标的工作
 entity-chat-goals-objective = 创建简单目标
 entity-chat-goals-revenue = 我们开票多少？
+
+# #3680 work item / narrow / review strings
+work-item-source-chip-label = 工作项来源
+work-item-source-mail = 邮件
+work-item-source-calendar = 日历
+work-item-return = 返回来源
+work-item-remove = 移除来源
+work-item-removed = 已移除来源。您的草稿未更改。
+work-item-returned = 已返回来源。
+work-item-return-unavailable = 来源已不可用。

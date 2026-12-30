@@ -66,7 +66,8 @@ test("Fraud and Tax direct pages load shared formatters before their controllers
 test("Admin shell role follows /api/auth/me roles", function () {
   assert(/user\.roles\.indexOf\("admin"\) !== -1/.test(sidebar), "sidebar maps admin role into session");
   assert(/window\.WindowManager\.revalidateAppAccess\(\)/.test(sidebar), "role refresh revalidates app access");
-  assert(/Array\.isArray\(session\.roles\) && session\.roles\.indexOf\("admin"\) !== -1/.test(registry),
+  assert(/function hasAdminRole\(role\)/.test(registry), "registry defines hasAdminRole");
+  assert(/Array\.isArray\(session\.roles\) && session\.roles\.some\(hasAdminRole\)/.test(registry),
     "canSeeAdminApps accepts session roles");
 });
 

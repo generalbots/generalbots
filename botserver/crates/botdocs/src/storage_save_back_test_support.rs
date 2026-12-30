@@ -194,6 +194,27 @@ pub(super) fn sample_docx(text: &str) -> Vec<u8> {
     buffer.into_inner()
 }
 
+/// A valid DOCX package whose `word/document.xml` body is `body`.
+pub(super) fn docx_with_document(body: &str) -> Result<Vec<u8>, String> {
+    let xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>{body}<w:sectPr/></w:body></w:document>"#
+    );
+    let seed = docx_rs::Docx::new()
+        .add_paragraph(docx_rs::Paragraph::new().add_run(docx_rs::Run::new().add_text("seed")))
+        .build();
+    let mut cursor = std::io::Cursor::new(Vec::new());
+    seed.pack(&mut cursor).map_err(|error| format!("pack seed: {error}"))?;
+    crate::package_zip::rewrite_package(
+        &cursor.into_inner(),
+        &[crate::docx_patch::DOCUMENT_PART],
+        |name, _content| match name {
+            crate::docx_patch::DOCUMENT_PART => Ok(Some(xml.as_bytes().to_vec())),
+            _ => Ok(None),
+        },
+    )
+    .map_err(|error| format!("rewrite package: {error}"))
+}
+
 /// A minimal ODF text package: a ZIP whose first, stored entry is the ODF text
 /// mimetype. This is what a real `.odt` looks like to the format gate (#3269).
 pub(super) fn odt_package() -> Vec<u8> {

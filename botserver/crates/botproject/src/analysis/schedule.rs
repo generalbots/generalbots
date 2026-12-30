@@ -499,3 +499,6 @@ mod schedule_tests;
 #[cfg(test)]
 #[path = "milestone_schedule_tests.rs"]
 mod milestone_schedule_tests;
+#[cfg(test)]
+#[path = "schedule_oracle_tests.rs"]
+mod schedule_oracle_tests;

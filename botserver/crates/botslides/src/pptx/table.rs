@@ -21,12 +21,15 @@ enum Merge {
     Vertical,
 }
 
-const CELL_BORDERS: &str = concat!(
-    "<a:lnL w=\"6350\"><a:solidFill><a:srgbClr val=\"D9D9D9\"/></a:solidFill></a:lnL>",
-    "<a:lnR w=\"6350\"><a:solidFill><a:srgbClr val=\"D9D9D9\"/></a:solidFill></a:lnR>",
-    "<a:lnT w=\"6350\"><a:solidFill><a:srgbClr val=\"D9D9D9\"/></a:solidFill></a:lnT>",
-    "<a:lnB w=\"6350\"><a:solidFill><a:srgbClr val=\"D9D9D9\"/></a:solidFill></a:lnB>",
-);
+fn cell_borders(color: Option<&String>) -> String {
+    let color = hex_color(color, "D9D9D9");
+    format!(
+        "<a:lnL w=\"6350\"><a:solidFill><a:srgbClr val=\"{color}\"/></a:solidFill></a:lnL>\
+         <a:lnR w=\"6350\"><a:solidFill><a:srgbClr val=\"{color}\"/></a:solidFill></a:lnR>\
+         <a:lnT w=\"6350\"><a:solidFill><a:srgbClr val=\"{color}\"/></a:solidFill></a:lnT>\
+         <a:lnB w=\"6350\"><a:solidFill><a:srgbClr val=\"{color}\"/></a:solidFill></a:lnB>"
+    )
+}
 
 pub(super) fn is_table_element(element: &SlideElement) -> bool {
     element.element_type == "table" && element.content.table_data.is_some()
@@ -204,10 +207,15 @@ pub(super) fn table_shape_xml(element: &SlideElement, id: usize) -> String {
                 Some(style) => fill_xml(style, "FFFFFF"),
                 None => fill_xml(&element.style, "FFFFFF"),
             };
+            let borders = cell_borders(
+                cell_style
+                    .and_then(|style| style.stroke.as_ref())
+                    .or(element.style.stroke.as_ref()),
+            );
             let paragraphs = cell_paragraphs(element, cell);
             cells.push_str(&format!(
                 "<a:tc><a:txBody><a:bodyPr wrap=\"square\"/><a:lstStyle/>{paragraphs}</a:txBody>\
-                 <a:tcPr{attrs}>{CELL_BORDERS}{fill}</a:tcPr></a:tc>"
+                 <a:tcPr{attrs}>{borders}{fill}</a:tcPr></a:tc>"
             ));
         }
         let height = heights.get(row).copied().unwrap_or(MIN_EMU);

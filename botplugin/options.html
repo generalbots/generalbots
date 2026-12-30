@@ -312,10 +312,10 @@
                         <span data-office-i18n="office-options-title">Docs, Sheets &amp; Slides</span>
                     </h3>
                     <p class="form-hint" style="margin-bottom: 14px" data-office-i18n="office-options-hint">
-                        Adds a selection assistant to Docs, Sheets and Slides.
-                        Native Ctrl/Cmd+C, V, X and editing shortcuts stay untouched.
-                        Clipboard content is never read automatically, and nothing
-                        is sent until you choose an action.
+                        Adds a selection assistant to Google Docs, Sheets and Slides and General Bots suite docs, sheets and slides.
+                        Native Ctrl/Cmd+C, V, X, A, Z/Shift+Z/Y, S and F shortcuts stay untouched.
+                        Right-click Grammar and Translate context-menu actions work on selections; clipboard content is never read automatically,
+                        and nothing is sent until you choose an action.
                     </p>
 
                     <div class="setting-row">
@@ -397,23 +397,25 @@
                             Translation target language
                         </label>
                         <select class="form-select" id="office-target-language">
-                            <option value="English">English</option>
-                            <option value="Portuguese">Portuguese</option>
-                            <option value="Spanish">Spanish</option>
-                            <option value="French">French</option>
-                            <option value="German">German</option>
-                            <option value="Italian">Italian</option>
-                            <option value="Japanese">Japanese</option>
-                            <option value="Korean">Korean</option>
-                            <option value="Russian">Russian</option>
-                            <option value="Chinese">Chinese</option>
+                            <option value="English" data-i18n="officeTargetLanguageEnglish">English</option>
+                            <option value="Portuguese" data-i18n="officeTargetLanguagePortuguese">Portuguese</option>
+                            <option value="Spanish" data-i18n="officeTargetLanguageSpanish">Spanish</option>
+                            <option value="French" data-i18n="officeTargetLanguageFrench">French</option>
+                            <option value="German" data-i18n="officeTargetLanguageGerman">German</option>
+                            <option value="Italian" data-i18n="officeTargetLanguageItalian">Italian</option>
+                            <option value="Japanese" data-i18n="officeTargetLanguageJapanese">Japanese</option>
+                            <option value="Korean" data-i18n="officeTargetLanguageKorean">Korean</option>
+                            <option value="Russian" data-i18n="officeTargetLanguageRussian">Russian</option>
+                            <option value="Chinese" data-i18n="officeTargetLanguageChinese">Chinese</option>
                         </select>
                     </div>
 
                     <p class="form-hint" style="margin-top: 12px" data-office-i18n="office-options-auth-note">
-                        Suite pages use your browser sign-in. External and Google
-                        pages use the server URL and token configured in this
-                        extension.
+                        Suite pages use your browser sign-in on the allowlisted General Bots hosts
+                        (*.generalbots.org, *.generalbots.com, *.pragmatismo.com.br, localhost and 127.0.0.1).
+                        Google and external pages use the server URL and token configured in this extension.
+                        Custom General Bots origins outside this allowlist are not injected automatically
+                        and need an extension manifest update.
                     </p>
                 </div>
             </div>

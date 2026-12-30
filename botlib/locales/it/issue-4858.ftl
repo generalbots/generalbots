@@ -1,0 +1,42 @@
+# #4858 — chiavi i18n residue per la suite e l'ufficio.
+# Ogni chiave usata dalle app della suite e dai ui_fragments Rust è presente in tutte le localizzazioni.
+
+docs-ai-empty = Questo documento è ancora vuoto. Aggiungi o seleziona prima del testo.
+docs-find-confirm-remove = Rimuovere "{text}" da questa corrispondenza?
+docs-find-no-change = Nessuna modifica da applicare
+docs-find-position = {current} di {total}
+docs-input-destination = la presentazione del documento
+docs-not-found = Documento non trovato
+docs-present-exit = Esci dalla presentazione
+docs-present-next = Pagina successiva
+docs-present-prev = Pagina precedente
+docs-readonly = Sola lettura
+docs-readonly-hint = Questo documento è stato condiviso come link di sola lettura.
+docs-readonly-status = Sola lettura — link condiviso
+docs-share-link-active = Condiviso — un link di sola lettura è attivo
+docs-shared-unavailable = Questo link condiviso non è più disponibile.
+docs-template-failed = Impossibile applicare il modello.
+docs-toc-title = Indice
+docs-untitled = Documento senza titolo
+mail-draft-attachment-other-conversation = Un file di un'altra conversazione non è stato aggiunto. Riallega i file necessari per questo messaggio.
+mail-draft-attachment-other-conversation-name = Un file di un'altra conversazione non è stato aggiunto. Riallega {name} se questo messaggio ne ha bisogno.
+status-saving = Salvataggio...
+project-create-form-failed = Impossibile aprire il modulo del progetto: {error}
+sheet-unhide-column = Mostra colonna
+sheet-unhide-failed = Impossibile mostrare questa riga o colonna.
+sheet-unhide-row = Mostra riga
+slides-deck-readonly = Questa presentazione è di sola lettura. Puoi visualizzarla ed esportarne una copia, ma le modifiche non possono essere salvate.
+slides-deck-unsaved-title = presentazione
+slides-delete-failed-title = Eliminazione non riuscita
+slides-import-export-notice = Alcune funzionalità di questo file potrebbero essere di sola lettura, approssimate o omesse durante l'esportazione ({features}). Rivedile prima di modificare.
+slides-local-only-objects = Oggetti solo locali (non salvati sul server): {objects}
+slides-save-failed-action = Impossibile salvare la presentazione. Le modifiche sono state conservate — riprova.
+slides-save-failed-title = Non salvato
+slides-save-not-found = Questa presentazione non è più disponibile. Le modifiche sono state conservate qui — scegli una destinazione per salvarne una nuova copia.
+slides-save-offline = Sembri essere offline. Le modifiche sono ancora su questo dispositivo — riconnettiti e riprova.
+slides-save-unavailable = Lo storage delle presentazioni non è temporaneamente disponibile. Le modifiche sono al sicuro qui — riprova.
+slides-source-drive = Drive · {file}
+slides-source-drive-file = File di Drive
+slides-source-library = Le mie presentazioni
+slides-source-recent = Presentazione recente
+slides-target-library = Cartella presentazioni di Drive

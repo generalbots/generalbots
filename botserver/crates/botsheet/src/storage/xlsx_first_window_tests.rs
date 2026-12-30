@@ -139,7 +139,7 @@ fn preview_is_triggered_only_above_a_full_import_limit() {
 
 /// Minimal valid-enough OOXML package: the preview scanner only needs the
 /// workbook metadata, relationship target and one worksheet part.
-fn synthetic_rows_workbook(rows: u32, cols: u32) -> Vec<u8> {
+pub(super) fn synthetic_rows_workbook(rows: u32, cols: u32) -> Vec<u8> {
     use std::io::{Cursor, Write};
     use zip::write::SimpleFileOptions;
     let mut xml = String::from(

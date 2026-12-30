@@ -51,6 +51,7 @@ mod imip_send;
 mod invitations;
 mod invite_dispatch;
 mod models;
+mod recurrence;
 mod reminders;
 mod resources;
 mod scope;

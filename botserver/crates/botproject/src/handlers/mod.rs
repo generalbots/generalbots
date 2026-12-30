@@ -96,6 +96,8 @@ mod tracking;
 mod timeclock;
 mod acceleration;
 mod task_xml_rename;
+mod gantt_schedule_support;
+mod gantt_schedule;
 
 #[cfg(test)]
 mod export_original_tests;
@@ -115,6 +117,14 @@ mod import_revision_unresolved_tests;
 mod tracking_baseline_tests;
 #[cfg(test)]
 mod timeclock_tests;
+#[cfg(test)]
+mod gantt_schedule_test_support;
+#[cfg(test)]
+#[path = "gantt_schedule_tests.rs"]
+mod gantt_schedule_tests;
+#[cfg(test)]
+#[path = "gantt_schedule_confirm_tests.rs"]
+mod gantt_schedule_confirm_tests;
 
 pub use forbidden::*;
 pub use get_timeline::*;
@@ -124,3 +134,4 @@ pub use tracking::*;
 pub use timeclock::*;
 pub use acceleration::*;
 pub use task_xml_rename::*;
+pub use gantt_schedule::*;
