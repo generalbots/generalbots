@@ -16,7 +16,7 @@
 #   qa_owner          owning team from the registry ownership table
 #   qa_decision       decided | mixed | pending (resource groups in
 #                     `security/assurance/suite-data-scope.md`)
-#   qa_fixture        pending | authored (isolated data-scope fixture)
+#   qa_fixture        pending | authored | executed_pass | executed_fail | skipped
 #   qa_issue          tracking issue for this app's QA record
 #   qa_fixture_issue  tracking issue for the fixture outcome
 # The `suite_data_scope_check` Rust guard reconciles these fields with the
@@ -210,7 +210,7 @@ routes = ["/api/editor", "/api/editor/files", "/api/editor/format"]
 [app.events]
 qa_owner = "office"
 qa_decision = "decided"
-qa_fixture = "authored"
+qa_fixture = "executed_pass"
 qa_issue = 4163
 qa_fixture_issue = 4162
 routes = ["/api/events/publish", "/api/events/replay", "/api/events/dead-letters", "/ws/events/stream", "/ws/events"]
@@ -226,7 +226,7 @@ routes = ["/api/fraud", "/api/fraud/assess", "/api/fraud/blocklist"]
 [app.goals]
 qa_owner = "office"
 qa_decision = "mixed"
-qa_fixture = "authored"
+qa_fixture = "executed_pass"
 qa_issue = 4163
 qa_fixture_issue = 4162
 routes = ["/api/goals", "/api/goals/ai/suggest", "/api/goals/alignment"]
@@ -408,8 +408,8 @@ routes = ["/api/people", "/api/people/departments", "/api/people/skills"]
 [app.photos]
 qa_owner = "desktop"
 qa_decision = "decided"
-qa_fixture = "available"
-qa_issue = 4763
+qa_fixture = "authored"
+qa_issue = 4163
 qa_fixture_issue = 4763
 routes = ["/api/files", "/api/files/search", "/api/files/download", "/api/files/download-inline", "/api/files/write"]
 
@@ -458,8 +458,8 @@ issue = 2119
 [app.products]
 qa_owner = "business"
 qa_decision = "mixed"
-qa_fixture = "available"
-qa_issue = 4769
+qa_fixture = "authored"
+qa_issue = 4163
 qa_fixture_issue = 4769
 routes = [
   "/api/products/items",
@@ -499,8 +499,8 @@ routes = ["/api/ui/research/collections", "/api/ui/paper/template/research"]
 [app.retail]
 qa_owner = "business"
 qa_decision = "decided"
-qa_fixture = "available"
-qa_issue = 4772
+qa_fixture = "authored"
+qa_issue = 4163
 qa_fixture_issue = 4772
 routes = [
   "/api/retail",
@@ -593,8 +593,8 @@ routes = [
 [app.translation]
 qa_owner = "office"
 qa_decision = "mixed"
-qa_fixture = "available"
-qa_issue = 4785
+qa_fixture = "authored"
+qa_issue = 4163
 qa_fixture_issue = 4785
 routes = ["/api/translation", "/api/translation/jobs", "/api/translation/glossaries"]
 
@@ -609,8 +609,8 @@ routes = ["/api/tickets", "/api/tickets/canned", "/api/tickets/categories"]
 [app.timeclock]
 qa_owner = "office"
 qa_decision = "decided"
-qa_fixture = "available"
-qa_issue = 4782
+qa_fixture = "authored"
+qa_issue = 4163
 qa_fixture_issue = 4782
 routes = ["/api/timeclock", "/api/timeclock/clock", "/api/timeclock/forms/break-end"]
 
