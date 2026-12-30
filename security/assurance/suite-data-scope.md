@@ -9,8 +9,8 @@ The latest source pass reviewed `origin/ci-fast` at `30c687e6eb449f3b3423f2dddb8
 which includes the Vision branch checks from `f2158e60095629e9af7948ee1ded096a25395b77`.
 The classified rows below were rechecked on `fd34395c1a` for the offline #3664 lane.
 Roles decide which operations a caller may perform. Data scope decides which
-records those operations may touch. Runtime and browser results remain pending;
-the isolated offline fixture contract is recorded in
+records those operations may touch. Runtime and browser results are tracked separately.
+The isolated offline fixture contract is recorded in
 [Scope boundaries](#scope-boundaries-and-the-isolated-fixture-contract).
 
 Issue #4163 records the QA ownership baseline and synthetic-fixture tracking without
@@ -23,9 +23,10 @@ also holds the fixture-state inventory and any reviewed split/merge/rename
 mappings. The owning team is read from the registry ownership table, and the
 app set is reconciled against both the registry and
 [`issues/app-contracts/apps.toml`](../../issues/app-contracts/apps.toml).
-The guard reports the current baseline as sorted JSON with `--json`; it does
-not invent execution results, so fixture entries stay `pending` or
-`authored`/source-checked awaiting execution with browser evidence pending.
+The guard emits sorted JSON on standard output with `--json` and sends
+warnings to standard error. The `dynamic_tiles` section tracks Store tiles
+outside the built-in app count. Each executed Rust fixture identifies its
+40-character revision and test function. Browser checks remain separate.
 
 ## QA ownership baseline and fixture states
 
@@ -37,7 +38,12 @@ organization rows) and 49 acknowledged pending groups, each with an owning
 team and tracking issue `#4163`. Classification describes intended ownership;
 it is not evidence of a disclosure or a successful runtime test.
 
-The baseline is a set comparison, not a count comparison. A new registry app
+The current inventory has 67 decided groups and 47 pending groups. Two
+synthetic app fixtures passed, eight await execution and 61 await authoring.
+Keep retired IDs in the baseline when recording replacements in `[mappings]`.
+The report includes their IDs on each replacement under `previous_ids`.
+
+The baseline compares resource IDs. A new registry app
 without a contract or inventory entry, a duplicate resource ID, a missing
 source, a previously decided group reverting to `unclassified`, an
 unexplained deletion, or a pending group changing state without updating the
@@ -202,7 +208,7 @@ or gaps, and source review alone provides no runtime verdict.
 | products | `public-storefront-catalog` · read · Public storefront item catalog | shared catalog | `botserver/crates/botproducts/src/create_product.rs` | The no-Bearer list selects active public nil-branch rows. Verify that unresolved credentials and the cookie-only desktop path preserve the intended public predicate. |
 | products | `services-inventory-prices` · read · Services, inventory, prices, counts and suggestions | unclassified | `botserver/crates/botproducts/src/list_price_lists.rs`, `botserver/crates/botproducts/src/handle_product_detail_view.rs`, `botserver/crates/botproducts/src/routes.rs` | Trace each operation and fragment, including auxiliary stock and POS paths. |
 | project | `projects-tasks-imports` · read_write · Projects, tasks, fragments and imports | unclassified | `botui/ui/suite/project/project.html` | Trace project and task access and import destination. |
-| recycle | `drive-trash-restore` · read_write · Drive trash, restore and deletion | user | `botserver/crates/botdrive/src/drive_handlers/{list_trash,trash_preview,trash_empty}.rs` | Listing and mutations use the effective owner. Only platform admins may override it. Restore uses the saved trash destination. |
+| recycle | `drive-trash-restore` · read_write · Drive trash, restore and deletion | user | `botserver/crates/botdrive/src/drive_handlers/list_trash.rs`, `botserver/crates/botdrive/src/drive_handlers/trash_preview.rs`, `botserver/crates/botdrive/src/drive_handlers/trash_empty.rs` | Listing and mutations use the effective owner. Only platform admins may override it. Restore uses the saved trash destination. |
 | research | `collections-saved-answers` · read_write · Collection list, detail, creation, source counts and saved-answer shares | bot | `botserver/crates/botresearch/src/bot_scope_clause.rs`, `botserver/crates/botresearch/src/share.rs` | The resolver selects the default bot for the verified branch. Collection reads and source counts use the bot predicate. Saved-answer creation and reopening require resolved bot scope. |
 | research | `recent-searches-trending` · read · Recent searches and trending counts | branch | `botserver/crates/botresearch/src/handle_search.rs` | Search history records a branch and both history fragments query by branch. Review their nil fallback and parity with the search resolver. |
 | research | `search-export-paper` · read_write · Search results, citation export and linked Paper actions | unclassified | `botserver/crates/botresearch/src/handle_search.rs`, `botserver/crates/botresearch/src/lib.rs`, `botui/ui/suite/research/research.html` | Verify scope consistently covers every search result and trace export and delegated Paper access. |
@@ -280,9 +286,9 @@ guard rejects drift between the two.
 | docs | office | decided | 1 decided, 0 pending | pending (not authored) | none | #4163 |
 | drive | desktop | mixed | 2 decided, 1 pending | pending (not authored) | none | #4163 |
 | editor | platform | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
-| events | office | decided | 1 decided, 0 pending | authored, awaiting execution | `botserver/crates/botevents/src/office/runtime_tenant_tests.rs` | #4162 |
+| events | office | decided | 1 decided, 0 pending | passed at `cece4f1152` | `botserver/crates/botevents/src/office/runtime_tenant_tests.rs` | #4162 |
 | fraud | business | decided | 1 decided, 0 pending | pending (not authored) | none | #4163 |
-| goals | office | mixed | 3 decided, 1 pending | authored, awaiting execution | `botserver/crates/botanalytics/src/goals/export_roundtrip_tests.rs` | #4162 |
+| goals | office | mixed | 3 decided, 1 pending | passed at `cece4f1152` | `botserver/crates/botanalytics/src/goals/export_tests.rs` | #4162 |
 | handoff | business | decided | 1 decided, 0 pending | pending (not authored) | none | #4163 |
 | hr | business | decided | 1 decided, 0 pending | pending (not authored) | none | #4163 |
 | integrations | platform | decided | 1 decided, 0 pending | pending (not authored) | none | #4163 |
@@ -301,17 +307,17 @@ guard rejects drift between the two.
 | o365 | office | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
 | paper | office | decided | 2 decided, 0 pending | authored, awaiting execution | `botserver/crates/botpaper/src/seed_tests.rs` | #4761 |
 | people | business | mixed | 1 decided, 1 pending | pending (not authored) | none | #4163 |
-| photos | desktop | decided | 1 decided, 0 pending | pending (not authored) | none | #4163 |
+| photos | desktop | decided | 1 decided, 0 pending | authored, awaiting execution | `botui/ui/suite/tests/issue_4763_photos_fixture_offline.js` | #4763 |
 | plan | office | decided | 1 decided, 0 pending | pending (not authored) | none | #4163 |
 | player | desktop | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
 | plugins | platform | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
 | pos | business | decided | 1 decided, 0 pending | pending (not authored) | none | #4163 |
 | preview | office | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
-| products | business | mixed | 2 decided, 1 pending | pending (not authored) | none | #4163 |
+| products | business | mixed | 2 decided, 1 pending | authored, awaiting execution | `botserver/crates/botproducts/src/fixtures_tests.rs` | #4769 |
 | project | office | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
 | recycle | desktop | decided | 1 decided, 0 pending | pending (not authored) | none | #4163 |
 | research | chat-ai | mixed | 2 decided, 1 pending | pending (not authored) | none | #4163 |
-| retail | business | decided | 1 decided, 0 pending | pending (not authored) | none | #4163 |
+| retail | business | decided | 1 decided, 0 pending | authored, awaiting execution | `botserver/crates/botretail/src/fixtures_tests.rs` | #4772 |
 | settings | platform | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
 | sheet | office | pending | 0 decided, 1 pending | authored, awaiting execution | `botserver/crates/botsheet/src/fixture_tests.rs` | #4774 |
 | slides | office | decided | 1 decided, 0 pending | authored, awaiting execution | `botserver/crates/botslides/src/mvp_fixture_tests.rs` | #4776 |
@@ -321,9 +327,9 @@ guard rejects drift between the two.
 | tax | business | mixed | 3 decided, 1 pending | pending (not authored) | none | #4163 |
 | terminal | platform | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
 | tickets | business | mixed | 1 decided, 1 pending | pending (not authored) | none | #4163 |
-| timeclock | office | decided | 1 decided, 0 pending | pending (not authored) | none | #4163 |
+| timeclock | office | decided | 1 decided, 0 pending | authored, awaiting execution | `botserver/crates/bottimeclock/src/fixture/tests.rs` | #4782 |
 | timer | desktop | decided | 1 decided, 0 pending | pending (not authored) | none | #4163 |
-| translation | office | mixed | 2 decided, 1 pending | pending (not authored) | none | #4163 |
+| translation | office | mixed | 2 decided, 1 pending | authored, awaiting execution | `botui/ui/suite/tests/issue_4785_translation_fixture_offline.js` | #4785 |
 | vault | platform | mixed | 2 decided, 1 pending | pending (not authored) | none | #4163 |
 | vibe | chat-ai | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
 | video | chat-ai | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
@@ -347,18 +353,23 @@ but its execution results are not recorded here as runtime or browser passes.
 
 | App ID | Fixture source | Assertions | Result |
 | --- | --- | --- | --- |
-| events | `botserver/crates/botevents/src/office/runtime_tenant_tests.rs` | Two branches of one organization and one branch of another each see their own stream IDs, cursor pages and dead-letter counts. The same actor publishes in both branches of the first organization. Delayed replay stays in the issuing branch and leaves the other queues intact. | Authored and source-checked, awaiting execution; browser evidence pending |
-| goals | `botserver/crates/botanalytics/src/goals/export_roundtrip_tests.rs` | The export predicate and assembler produce exact IDs and counts for the same user in two fixture scopes. A workspace-shared objective stays in its issuing branch and a foreign organization is excluded. | Authored and source-checked, awaiting execution; browser evidence pending |
+| events | `botserver/crates/botevents/src/office/runtime_tenant_tests.rs` | Two branches of one organization and one branch of another each see their own stream IDs, cursor pages and dead-letter counts. The same actor publishes in both branches of the first organization. Delayed replay stays in the issuing branch and leaves the other queues intact. | Passed `branch_cursors_and_delayed_replay_stay_with_the_issuing_scope` at `cece4f1152`. Browser evidence pending |
+| goals | `botserver/crates/botanalytics/src/goals/export_tests.rs` | The export predicate and assembler produce exact IDs and counts for the same user in two fixture scopes. A private objective stays in its issuing branch and a foreign organization is excluded. | Passed `same_viewer_exports_only_the_selected_branch_and_organization` at `cece4f1152`. Browser evidence pending |
 | paper | `botserver/crates/botpaper/src/seed_tests.rs` | The release-safe authenticated POST /api/ui/paper/fixture seeds two current documents plus one named copy with metadata and two history versions under the verified caller owner and branch, uses localized copy, lists and opens them, preserves history, isolates a foreign owner, refuses unauthenticated callers with 401, and a rerun creates no duplicate objects; boot sample seeding keeps the same tenant/branch/owner scope. Route, AI and export regressions cover the dynamic Paper endpoints and localized UI states. | Authored and source-checked, awaiting execution; browser evidence pending |
 | sheet | `botserver/crates/botsheet/src/fixture_tests.rs` | The deterministic Q3 Sales workbook seeds once per user into Drive, reruns leave the stored JSON and listing unchanged, another user gets a distinct id and namespace, formulas/chart/table/filter/validation are present, localized copy keeps invariant formulas and recalculates cached values. | Authored and source-checked, awaiting execution; browser evidence pending |
 | slides | `botserver/crates/botslides/src/mvp_fixture_tests.rs` | The release-safe authenticated POST /api/slides/fixture seeds the deterministic four-slide localized sample deck once per branch and owner, reruns leave stored bytes unchanged, a foreign owner cannot read it, its title/bullets/image/table plus speaker notes round-trip through native PPTX export and import, and the real PPTX-BOARD-01 fixture preserves presentation order with non-contiguous sections; offline UI tests cover boot-race cancellation, localized title/notes/media copy, media URL refusal and the rich safe shared reader. | Authored and source-checked, awaiting execution; browser evidence pending |
+| photos | `botui/ui/suite/tests/issue_4763_photos_fixture_offline.js` | Checks three sample photos, owner-specific object keys, branch-specific row IDs and conflict-safe inserts. | Authored and source-checked, awaiting execution. Browser evidence pending. |
+| products | `botserver/crates/botproducts/src/fixtures_tests.rs` | Checks catalog categories, services and price lists with distinct branch-scoped identifiers. | Authored and source-checked, awaiting execution. Browser evidence pending. |
+| retail | `botserver/crates/botretail/src/fixtures_tests.rs` | Checks deterministic branch stock, a low-stock row and idempotent sample seeding. | Authored and source-checked, awaiting execution. Browser evidence pending. |
+| timeclock | `botserver/crates/bottimeclock/src/fixture/tests.rs` | Checks branch-scoped deterministic time records and open work durations. | Authored and source-checked, awaiting execution. Browser evidence pending. |
+| translation | `botui/ui/suite/tests/issue_4785_translation_fixture_offline.js` | Checks the glossary and translation review seed without calling a provider. | Authored and source-checked, awaiting execution. Browser evidence pending. |
 
 The Events fixture calls the in-memory runtime with preselected scopes and its
 built-in demo transport. It checks replay and queue destinations. The Goals
 fixture passes synthetic rows to the production export predicate and assembler.
-Its shared objective represents workspace visibility. An explicitly shared
+Both branches have a private objective owned by the same viewer. An explicitly shared
 catalog and actual multi-branch grant resolution still need fixture coverage.
-The 66 other apps remain `pending` for an isolated synthetic data-scope
+The 61 other apps remain `pending` for an isolated synthetic data-scope
 fixture; each still needs the required outcomes (owner, approved collaborator,
 different branch, different organization, revoked grant, list/detail/pagination
 and export where applicable, denied edit leaving every fixture unchanged, and

@@ -323,3 +323,30 @@ fn the_owner_column_is_the_identifier_the_app_already_shows() {
     assert!(name.ends_with(".json"));
     assert!(!name.contains('/') && !name.contains('\\'), "{name}");
 }
+
+#[test]
+fn same_viewer_exports_only_the_selected_branch_and_organization() {
+    let second = Uuid::from_u128(0x22);
+    let first_id = Uuid::from_u128(0x101);
+    let second_id = Uuid::from_u128(0x102);
+    for (selected, expected) in [(branch(), first_id), (second, second_id)] {
+        let mut scope = scope_info(false);
+        scope.branch_id = selected;
+        let rows = [
+            (first_id, org(), branch()),
+            (second_id, org(), second),
+            (Uuid::from_u128(0x103), Uuid::from_u128(0x99), selected),
+        ];
+        let sources = rows.into_iter().filter_map(|(id, tenant, workspace)| {
+            let mut row = objective_record(id, "Sample", viewer(), None, "private", None);
+            row.org_id = tenant;
+            row.branch_id = workspace;
+            objective_in_export_scope(
+                &row, ExportScope::Visible, &[viewer()], None, false, org(), selected,
+            ).then(|| source(row, Vec::new(), Vec::new(), None))
+        }).collect();
+        let result = super::export::assemble_envelope(scope, at(1), today(), sources);
+        assert_eq!(result.counts.objectives, 1);
+        assert_eq!(result.objectives.iter().map(|row| row.id).collect::<Vec<_>>(), [expected]);
+    }
+}
