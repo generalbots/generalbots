@@ -6,7 +6,7 @@
 
 General Bots gives you 80 sovereign applications — Chat, CRM, Mail, Docs, Sheets, Slides, Drive, Calendar, Meetings, Vibe and Advanced RAG — running as one platform on your own infrastructure, with local or hosted LLMs. Your cloud, your data, your rules.
 
-[Website Lite](https://generalbots.org)  · [Website Standard](https://standard.generalbots.org/) · [Documentation](https://docs.generalbots.org) · [Features](https://generalbots.org/features/) · [Blog](https://generalbots.org/blog/)
+[Website Lite](https://generalbots.org)  · [Website Standard](https://standard.generalbots.org/) · [Documentation](https://docs.generalbots.org) · [Features](https://features.generalbots.org/) · [Blog](https://generalbots.org/blog/)
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Built with Rust](https://img.shields.io/badge/built%20with-Rust-orange.svg?logo=rust&logoColor=white)](https://www.rust-lang.org/)
