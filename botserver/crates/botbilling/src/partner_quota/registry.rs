@@ -13,7 +13,7 @@ use super::types::*;
 pub struct PartnerPlanRegistry {
     revisions: HashMap<(Uuid, Uuid, u64), OfferRevisionQuotaSnapshot>,
     by_plan_revision: HashMap<(Uuid, String, u64), Uuid>,
-    pinned: HashMap<Uuid, OfferRevisionQuotaSnapshot>,
+    pinned: HashMap<Uuid, (ContractQuotaScope, OfferRevisionQuotaSnapshot)>,
 }
 
 impl PartnerPlanRegistry {
@@ -125,18 +125,21 @@ impl PartnerPlanRegistry {
                 revision: snapshot.offer_revision,
             });
         }
-        if let Some(existing) = self.pinned.get(&contract.contract_id) {
+        if let Some((owner, existing)) = self.pinned.get(&contract.contract_id) {
+            if owner != contract {
+                return Err(PartnerQuotaError::ContractScopeMismatch);
+            }
             if existing == snapshot {
                 return Ok(PinOutcome::AlreadyPinned);
             }
             return Err(PartnerQuotaError::PinnedSnapshotConflict(contract.contract_id));
         }
-        self.pinned.insert(contract.contract_id, snapshot.clone());
+        self.pinned.insert(contract.contract_id, (contract.clone(), snapshot.clone()));
         Ok(PinOutcome::Pinned)
     }
 
     pub fn contract_snapshot(&self, contract_id: Uuid) -> Option<&OfferRevisionQuotaSnapshot> {
-        self.pinned.get(&contract_id)
+        self.pinned.get(&contract_id).map(|(_, snapshot)| snapshot)
     }
 
     pub fn resolve(
@@ -161,7 +164,14 @@ impl PartnerPlanRegistry {
             });
         };
 
-        if contract.customer_org_id != request.customer_org_id {
+        if contract.customer_org_id != request.customer_org_id
+            || (contract.customer_branch_id.is_some()
+                && contract.customer_branch_id != request.customer_branch_id)
+            || self.pinned.get(&contract.contract_id).is_some_and(|(owner, _)| {
+                owner.customer_org_id != contract.customer_org_id
+                    || owner.customer_branch_id != contract.customer_branch_id
+            })
+        {
             return Err(PartnerQuotaError::ContractScopeMismatch);
         }
         let pinned_registry = self.contract_snapshot(contract.contract_id).cloned();

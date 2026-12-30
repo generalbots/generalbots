@@ -55,6 +55,17 @@ fn partner_policy_above_platform_ceiling_is_rejected_unless_operator_tier_allows
         tier: "enterprise".to_string(),
         approved_at: fx.now,
     };
+    // An override still has a finite ceiling. The original fixture exceeds
+    // even enterprise concurrency, so it must remain invalid with approval.
+    let excessive = build_offer_snapshot(
+        fx.provider_a_org_id, fx.provider_a_branch_id, fx.offer_a_id, 1,
+        "growth", over.clone(), Some(approval.clone()), Some(fx.now),
+    );
+    assert!(matches!(excessive, Err(PartnerQuotaError::CeilingExceeded {
+        field: "concurrency", ..
+    })));
+    let mut over = over;
+    over.concurrency = PlatformCeilings::enterprise().concurrency;
     let approved = build_offer_snapshot(
         fx.provider_a_org_id,
         fx.provider_a_branch_id,
@@ -372,4 +383,33 @@ fn policy_schema_rejects_invalid_timezone_and_schema_version() {
         policy.validate(),
         Err(PartnerQuotaError::InvalidSchemaVersion { .. })
     ));
+}
+
+#[test]
+fn customer_scope_stays_bound_across_pin_retries_and_resolution() {
+    let fx = fixture();
+    let mut registry = PartnerPlanRegistry::new();
+    seed_partner_quota_fixture(&mut registry, &fx).expect("fixture");
+    let snapshot = fixture_contract_a_snapshot(&fx).expect("valid fixture");
+    for (org, branch) in [
+        (fx.provider_b_org_id, Some(fx.customer_branch_id)),
+        (fx.customer_org_id, Some(fx.provider_b_branch_id)),
+        (fx.customer_org_id, None),
+    ] {
+        let mut wrong = fx.contract_a_scope();
+        wrong.customer_org_id = org;
+        wrong.customer_branch_id = branch;
+        assert!(matches!(registry.pin_contract_snapshot(&wrong, &snapshot),
+            Err(PartnerQuotaError::ContractScopeMismatch)));
+        let mut request = fx.contract_a_request(None);
+        request.customer_org_id = org;
+        request.customer_branch_id = branch;
+        if let Some(contract) = request.contract.as_mut() {
+            contract.customer_org_id = org;
+            contract.customer_branch_id = branch;
+        }
+        assert!(matches!(registry.resolve(&request),
+            Err(PartnerQuotaError::ContractScopeMismatch)));
+    }
+    assert!(registry.resolve(&fx.contract_a_request(None)).is_ok());
 }

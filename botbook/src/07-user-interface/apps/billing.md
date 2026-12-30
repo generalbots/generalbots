@@ -10,3 +10,10 @@ evidence and review history. Provider-feed references are preserved for
 matching an existing payment without recording a second receipt. Pending,
 outgoing, cross-branch, incompatible-currency and overpayment candidates are
 not posted. A failed credit load announces the unavailable state to assistive technology while leaving manual balance review available.
+
+## Partner quota revisions
+
+A pinned partner quota belongs to the customer organization and, when
+specified, its branch. Publishing a new offer revision leaves existing pins
+unchanged. Repeating a pin for another customer or branch fails. An approved
+operator tier still has finite limits, including a concurrency ceiling.
