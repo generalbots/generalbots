@@ -40,6 +40,7 @@
   opacity: var(--id-disabled-opacity);
   cursor: not-allowed;
 }
+.bot-create :is(button, a.btn) { min-inline-size: 44px; }
 .bot-create-actions {
   display: flex;
   flex-wrap: wrap;
