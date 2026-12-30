@@ -253,6 +253,16 @@ jobs:
           node botui/ui/suite/tests/issue_3060_office_collab_offline.js
           node botui/ui/suite/tests/issue_3705_sheet_collab_ui_offline.js
           node botui/ui/suite/tests/issue_3716_collab_reconnect_resync_offline.js
+      - name: Run Slides, Docs and Project offline regression tests (#4186, #4717, #4776, #4828, #4851)
+        run: |
+          node botui/ui/suite/tests/issue_4186_slides_layout_fit_offline.js
+          node botui/ui/suite/tests/issue_4717_project_gantt_geometry_offline.js
+          node botui/ui/suite/tests/issue_4776_slides_generated_deck_response_offline.js
+          node botui/ui/suite/tests/issue_4776_slides_mvp_offline.js
+          node botui/ui/suite/tests/issue_4828_docs_block_patch_save_offline.js
+          node botui/ui/suite/tests/issue_4828_gantt_wasm_parity_offline.js
+          node botui/ui/suite/tests/issue_4828_project_paste_gantt_parity_offline.js
+          node botui/ui/suite/tests/issue_4851_slides_sections_offline.js
       - name: Install wasm32-unknown-unknown target
         run: rustup target add wasm32-unknown-unknown
       - name: Check botooxml for wasm32-unknown-unknown
