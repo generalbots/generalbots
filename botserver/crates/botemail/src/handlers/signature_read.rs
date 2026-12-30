@@ -16,11 +16,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::models::{extract_user_from_session, AppState, EmailSignatureRow};
-
-/// Columns every reader selects; the delivered bytes stay out of list views.
-const SIGNATURE_SELECT: &str =
-    "SELECT id, user_id, bot_id, name, content_html, content_plain, is_default, is_active, \
-     created_at, updated_at, source_svg, design_json, account_scope, image_cid, image_alt, image_jpeg";
+use crate::signature_list::{load_active_signatures, SIGNATURE_SELECT};
 
 fn row_json(row: &EmailSignatureRow) -> Value {
     json!({
@@ -54,32 +50,34 @@ pub async fn list_signatures(
                 .into_response()
         }
     };
-    let mut conn = match state.pool.get() {
-        Ok(conn) => conn,
-        Err(error) => {
-            return Json(json!({
-                "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(
-                    &error, "botemail::handlers::signatures", None),
-                "signatures": []
-            }))
-            .into_response()
-        }
-    };
-    let query = format!(
-        "{SIGNATURE_SELECT} WHERE user_id = $1 AND is_active = true \
-         ORDER BY is_default DESC, name ASC"
-    );
-    let result: Result<Vec<EmailSignatureRow>, _> = diesel::sql_query(query)
-        .bind::<DieselUuid, _>(user_id)
-        .load(&mut conn);
-    match result {
-        Ok(rows) => Json(json!({
+    let pool = state.pool.clone();
+    let loaded = tokio::task::spawn_blocking(move || load_active_signatures(&pool, user_id)).await;
+    match loaded {
+        Ok(Ok(rows)) => Json(json!({
             "signatures": rows.iter().map(row_json).collect::<Vec<_>>()
         }))
         .into_response(),
-        Err(error) => {
+        Ok(Err(error)) => {
             log::warn!("Failed to list signatures: {error}");
-            Json(json!({ "signatures": [] })).into_response()
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({
+                    "error": "Could not load signatures",
+                    "signatures": []
+                })),
+            )
+                .into_response()
+        }
+        Err(error) => {
+            log::warn!("Failed to list signatures task: {error}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({
+                    "error": "Could not load signatures",
+                    "signatures": []
+                })),
+            )
+                .into_response()
         }
     }
 }

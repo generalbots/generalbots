@@ -11,3 +11,12 @@ slides-shared-notes = Заметки докладчика
 slides-shared-image = Изображение
 slides-shared-table = Таблица
 slides-shared-chart = Диаграмма
+
+# #4776 — Slides share, comments and activity dialog titles
+slides-share-dialog-title = Поделиться: {title}
+slides-comments-dialog-title = Комментарии к {title}
+slides-activity-dialog-title = Журнал: {title}
+slides-versions-dialog-title = История версий — {title}
+slides-share-fallback-title = Презентация
+slides-comment-action = Комментировать…
+slides-comments-element-title = Комментарии к элементу (слайд {n})

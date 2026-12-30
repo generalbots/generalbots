@@ -91,10 +91,10 @@ function applyProjectSelection(p, persist, opts) {
     window.currentProjectId = id;
     window.currentProjectBotId = projectBotId ? String(projectBotId) : "";
     window.currentProjectBotIdProject = projectBotId ? String(idText) : "";
-    if (env) {
-        window.vibeEnvironment = env;
-        window.currentEnvironment = env;
-    }
+    // Environment is part of the selected project identity. Clear it when the
+    // new project has no explicit environment so a prior target cannot leak.
+    window.vibeEnvironment = env;
+    window.currentEnvironment = env;
     if (persist !== false) {
         try {
             localStorage.setItem("gb-vibe-project-id", idText);

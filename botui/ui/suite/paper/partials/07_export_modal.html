@@ -82,20 +82,47 @@
             return fallback;
         }
 
-        function currentId() {
+        function paperRoot() {
+            if (window.__gbPaper && typeof window.__gbPaper.getRoot === "function") {
+                var live = window.__gbPaper.getRoot();
+                if (live) return live;
+            }
             var app = document.getElementById("paper-app");
+            return app && (typeof app.isConnected !== "boolean" || app.isConnected) ? app : null;
+        }
+
+        function byId(id) {
+            if (window.__gbPaper && typeof window.__gbPaper.getElementById === "function") {
+                var resolved = window.__gbPaper.getElementById(id);
+                if (resolved) return resolved;
+            }
+            var root = paperRoot();
+            if (root && root.querySelector) {
+                if (root.id === id) return root;
+                var found = root.querySelector("#" + id);
+                if (found && (typeof found.isConnected !== "boolean" || found.isConnected)) return found;
+            }
+            var fallback = document.getElementById ? document.getElementById(id) : null;
+            return fallback && (typeof fallback.isConnected !== "boolean" || fallback.isConnected) ? fallback : null;
+        }
+
+        function currentId() {
+            if (window.__gbPaper && typeof window.__gbPaper.getActiveDocumentId === "function") {
+                return window.__gbPaper.getActiveDocumentId() || "";
+            }
+            var app = byId("paper-app");
             if (app && app.getAttribute("data-note-id")) return app.getAttribute("data-note-id");
             var holder = document.querySelector(".paper-editor[data-note-id]");
             return holder ? holder.getAttribute("data-note-id") || "" : "";
         }
 
         function status(message) {
-            var node = document.getElementById("paper-export-status");
+            var node = byId("paper-export-status");
             if (node) node.textContent = message || "";
         }
 
         function closeModal() {
-            var modal = document.getElementById("export-modal");
+            var modal = byId("export-modal");
             if (modal) modal.classList.add("hidden");
         }
 

@@ -1,4 +1,19 @@
 document.addEventListener("DOMContentLoaded", async function () {
+  function localizeOfficeUi() {
+    const i18n = window.GBOfficeI18n;
+    if (!i18n || typeof document.querySelectorAll !== "function") return;
+    const locale = i18n.resolveLocale(
+      (typeof navigator !== "undefined" && navigator.language) || "en",
+    );
+    const nodes = document.querySelectorAll("[data-office-i18n]");
+    for (let i = 0; i < nodes.length; i += 1) {
+      const key = nodes[i].getAttribute("data-office-i18n");
+      if (key) nodes[i].textContent = i18n.t(locale, key);
+    }
+  }
+
+  localizeOfficeUi();
+
   const DEFAULT_SETTINGS = {
     serverUrl: "https://api.generalbots.com",
     gbServerUrl: "https://api.pragmatismo.com.br",
@@ -209,6 +224,8 @@ document.addEventListener("DOMContentLoaded", async function () {
 
     const notification = document.createElement("div");
     notification.className = `popup-notification ${type}`;
+    notification.setAttribute("role", "status");
+    notification.setAttribute("aria-live", "polite");
     notification.textContent = message;
 
     document.body.appendChild(notification);

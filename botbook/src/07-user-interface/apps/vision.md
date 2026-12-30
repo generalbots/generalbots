@@ -13,8 +13,9 @@ error states.
 ## Reopen a scan
 
 Choose **Scan document** and select the sample invoice PDF. Once processing
-finishes, review the page layout. Use **Reopen** with the job ID to check
-the same scan again. The server keeps document jobs in a bounded queue.
+finishes, review the page layout. **Recent document jobs** refreshes after
+processing, including scans with failed pages. Select a row or enter the job ID
+and choose **Reopen** to review the same scan again. The server keeps document jobs in a bounded queue.
 A restart or eviction can make an old job unavailable.
 
 For an image, check the file dimensions, type and digest under **Verifiable

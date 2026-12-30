@@ -89,15 +89,25 @@
             var name = typeof value.name === 'string' ? value.name.trim() : '';
             var method = typeof value.method === 'string' ? value.method.trim().toUpperCase() : '';
             var path = typeof value.path === 'string' ? value.path : '';
-            var methods = { GET: true, POST: true, PUT: true, PATCH: true, DELETE: true };
-            if (!name || !method || !methods[method] || !path || path.trim() !== path ||
-                /[\u0000-\u0020\u007f]/.test(path) || path.charAt(0) !== '/') return false;
-            if (path.split('/').some(function (part) { return part === '..'; })) return false;
-            if (!Array.isArray(value.parameters)) return false;
-            return value.parameters.every(function (parameter) {
+            // Designer manifests use params and let the runtime supply the verb and path.
+            var designer = Object.prototype.hasOwnProperty.call(value, 'params');
+            var parameters = designer ? value.params : value.parameters;
+            if (designer) {
+                if (typeof value.description !== 'string' || typeof value.return_type !== 'string') return false;
+                if (value.method == null) method = 'POST';
+                if (value.path == null) {
+                    if (!/^[a-zA-Z0-9_.-]+$/.test(value.name)) return false;
+                    path = '/functions/' + name;
+                }
+            }
+            if (!name || !['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return false;
+            if (!path.startsWith('/') || path.includes('..') || /[\s\u0000-\u001f\u007f]/.test(path)) return false;
+            if (!Array.isArray(parameters)) return false;
+            return parameters.every(function (parameter) {
                 if (!parameter || typeof parameter !== 'object' || Array.isArray(parameter)) return false;
                 if (typeof parameter.name !== 'string' || !parameter.name.trim()) return false;
                 if (typeof parameter.param_type !== 'string' || !parameter.param_type.trim()) return false;
+                if (designer) return typeof parameter.description === 'string' && typeof parameter.required === 'boolean';
                 return parameter.required == null || typeof parameter.required === 'boolean';
             });
         }
@@ -107,8 +117,9 @@
             try { parsed = JSON.parse(text); }
             catch (error) { return { error: t('plugins-invalid-manifest', 'The file is not valid JSON.') }; }
             if (!parsed || typeof parsed !== 'object') return { error: t('plugins-invalid-manifest', 'The file is not valid JSON.') };
-            if (!String(parsed.name || '').trim()) return { error: t('plugins-invalid-name', 'The manifest needs a plugin name.') };
-            if (!String(parsed.version || '').trim()) return { error: t('plugins-invalid-version', 'The manifest needs a version.') };
+            if (typeof parsed.name !== 'string' || !parsed.name.trim()) return { error: t('plugins-invalid-name', 'The manifest needs a plugin name.') };
+            if (/[\\/]/.test(parsed.name) || parsed.name.includes('..')) return { error: t('plugins-upload-error-name', 'The plugin name must not contain path separators.') };
+            if (typeof parsed.version !== 'string' || !parsed.version.trim()) return { error: t('plugins-invalid-version', 'The manifest needs a version.') };
             if (parsed.functions != null && !Array.isArray(parsed.functions)) return { error: invalidFunction() };
             if (parsed.permissions != null && !Array.isArray(parsed.permissions)) return { error: t('plugins-invalid-permissions', 'Permissions must be a list of non-empty names.') };
             if (parsed.functions && parsed.functions.some(function (value) { return !validFunction(value); })) return { error: invalidFunction() };
@@ -168,6 +179,56 @@
             alert.appendChild(heading);
             alert.appendChild(description);
             list.appendChild(alert);
+            if (copy.state === 'unsupported') return;
+            var retry = document.createElement('button');
+            retry.type = 'button';
+            retry.className = 'btn btn-outline';
+            retry.textContent = t('gb-state-retry', 'Try again');
+            retry.setAttribute('hx-get', '/api/ui/plugins');
+            retry.setAttribute('hx-target', '#plugin-list');
+            retry.setAttribute('hx-swap', 'outerHTML');
+            retry.setAttribute('hx-disabled-elt', 'this');
+            list.appendChild(retry);
+            if (window.htmx) window.htmx.process(retry);
+        }
+
+        function bindListRequests(parseList, commitList, syncControls) {
+            var handled = typeof WeakSet === 'function' ? new WeakSet() : null;
+            function handle(event) {
+                var detail = event.detail || {};
+                var list = document.getElementById('plugin-list');
+                if (!list || (detail.target || event.target) !== list) return;
+                var xhr = detail.xhr || {};
+                if (handled && xhr && typeof xhr === 'object' && handled.has(xhr)) return;
+                var body = xhr.responseText || '';
+                if (event.type === 'htmx:beforeSwap' && !detail.shouldSwap && xhr.status !== 204) {
+                    if (xhr.status < 400) return;
+                }
+                var parsed = parseList(body);
+                var source = detail.requestConfig?.elt || detail.elt || event.target;
+                var has = function (attribute) { return !!(source && source.hasAttribute && source.hasAttribute(attribute)); };
+                var loading = source === list || has('hx-get');
+                if (event.type === 'htmx:beforeSwap') {
+                    if (parsed) return;
+                    // A login page or an empty response is never a plugin listing.
+                    detail.shouldSwap = false;
+                }
+                if (handled && xhr && typeof xhr === 'object') handled.add(xhr);
+                if (loading) {
+                    showLoadError(list, xhr.status);
+                    syncControls();
+                    return;
+                }
+                if (parsed) commitList(parsed);
+                var message = noticeText(body);
+                if (!message && source.id === 'pluginReloadBtn') message = t('plugins-reload-failed', 'Could not reload the plugin registry');
+                if (!message && has('hx-delete')) message = t('plugins-remove-failed', 'Could not remove the plugin');
+                if (!message && [401, 403, 429].includes(xhr.status)) message = loadErrorCopy(xhr.status).desc;
+                setStatus(message || t('plugins-toggle-failed', 'Could not change the plugin state'), 'error');
+            }
+            ['htmx:beforeSwap', 'htmx:responseError', 'htmx:sendError', 'htmx:timeout'].forEach(function (type) {
+                document.body.addEventListener(type, handle);
+            });
         }
 
         function syncConfirmAttributes() {
@@ -188,6 +249,7 @@
             blockedTitle: blockedTitle,
             noticeText: noticeText,
             uploadErrorMessage: uploadErrorMessage,
+            bindListRequests: bindListRequests,
             showLoadError: showLoadError,
             syncConfirmAttributes: syncConfirmAttributes
         };

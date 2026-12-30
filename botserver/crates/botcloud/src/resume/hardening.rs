@@ -196,6 +196,8 @@ mod tests {
             "free-trial",
             "start-trial",
             "14-day-trial",
+            " 14 Day Free Trial ",
+            " SHARED_TRIAL ",
         ] {
             assert_eq!(
                 admit_signup_plan(Some(raw)),

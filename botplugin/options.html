@@ -308,9 +308,10 @@
 
                 <div class="card" id="office-assistant-card">
                     <h3 class="card-title">
-                        <span class="icon"></span> Docs, Sheets &amp; Slides
+                        <span class="icon"></span>
+                        <span data-office-i18n="office-options-title">Docs, Sheets &amp; Slides</span>
                     </h3>
-                    <p class="form-hint" style="margin-bottom: 14px">
+                    <p class="form-hint" style="margin-bottom: 14px" data-office-i18n="office-options-hint">
                         Adds a selection assistant to Docs, Sheets and Slides.
                         Native Ctrl/Cmd+C, V, X and editing shortcuts stay untouched.
                         Clipboard content is never read automatically, and nothing
@@ -319,10 +320,10 @@
 
                     <div class="setting-row">
                         <div class="setting-info">
-                            <div class="setting-label">
+                            <div class="setting-label" id="office-assistant-label" data-office-i18n="office-options-master-label">
                                 Enable office assistant
                             </div>
-                            <div class="setting-hint">
+                            <div class="setting-hint" data-office-i18n="office-options-master-hint">
                                 Master toggle for Docs, Sheets and Slides
                             </div>
                         </div>
@@ -330,6 +331,7 @@
                             <input
                                 type="checkbox"
                                 id="office-assistant-enabled"
+                                aria-labelledby="office-assistant-label"
                                 checked
                             />
                             <span class="slider"></span>
@@ -338,8 +340,8 @@
 
                     <div class="setting-row">
                         <div class="setting-info">
-                            <div class="setting-label">Docs</div>
-                            <div class="setting-hint">
+                            <div class="setting-label" id="office-docs-label" data-office-i18n="office-app-docs">Docs</div>
+                            <div class="setting-hint" data-office-i18n="office-options-docs-hint">
                                 Selection assistant on document pages
                             </div>
                         </div>
@@ -347,6 +349,7 @@
                             <input
                                 type="checkbox"
                                 id="office-docs-enabled"
+                                aria-labelledby="office-docs-label"
                                 checked
                             />
                             <span class="slider"></span>
@@ -355,8 +358,8 @@
 
                     <div class="setting-row">
                         <div class="setting-info">
-                            <div class="setting-label">Sheets</div>
-                            <div class="setting-hint">
+                            <div class="setting-label" id="office-sheets-label" data-office-i18n="office-app-sheets">Sheets</div>
+                            <div class="setting-hint" data-office-i18n="office-options-sheets-hint">
                                 Selection assistant and spreadsheet helpers
                             </div>
                         </div>
@@ -364,6 +367,7 @@
                             <input
                                 type="checkbox"
                                 id="office-sheets-enabled"
+                                aria-labelledby="office-sheets-label"
                                 checked
                             />
                             <span class="slider"></span>
@@ -372,8 +376,8 @@
 
                     <div class="setting-row">
                         <div class="setting-info">
-                            <div class="setting-label">Slides</div>
-                            <div class="setting-hint">
+                            <div class="setting-label" id="office-slides-label" data-office-i18n="office-app-slides">Slides</div>
+                            <div class="setting-hint" data-office-i18n="office-options-slides-hint">
                                 Selection assistant and slide helpers
                             </div>
                         </div>
@@ -381,6 +385,7 @@
                             <input
                                 type="checkbox"
                                 id="office-slides-enabled"
+                                aria-labelledby="office-slides-label"
                                 checked
                             />
                             <span class="slider"></span>
@@ -388,7 +393,7 @@
                     </div>
 
                     <div class="form-group" style="margin-top: 16px">
-                        <label class="form-label" for="office-target-language">
+                        <label class="form-label" for="office-target-language" data-office-i18n="office-options-language-label">
                             Translation target language
                         </label>
                         <select class="form-select" id="office-target-language">
@@ -404,6 +409,12 @@
                             <option value="Chinese">Chinese</option>
                         </select>
                     </div>
+
+                    <p class="form-hint" style="margin-top: 12px" data-office-i18n="office-options-auth-note">
+                        Suite pages use your browser sign-in. External and Google
+                        pages use the server URL and token configured in this
+                        extension.
+                    </p>
                 </div>
             </div>
 
@@ -606,6 +617,8 @@
         </div>
 
         <script src="free-providers.js"></script>
+        <script src="office/00_i18n.js"></script>
+        <script src="office/00_office_i18n.js"></script>
         <script src="options/01_tabs_settings.js"></script>
         <script src="options/02_actions_boot.js"></script>
         <script src="options/03_llm_router.js"></script>

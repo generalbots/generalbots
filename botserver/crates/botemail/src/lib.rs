@@ -12,6 +12,7 @@ pub(crate) mod credential_migration;
 pub mod delivery;
 pub mod draft_handler;
 pub mod email_triage;
+pub mod fixture;
 pub mod handlers;
 pub mod html_body;
 #[cfg(feature = "mail")]
@@ -37,6 +38,7 @@ pub mod search_handler;
 pub mod search_query;
 pub mod secret_box;
 pub mod sent_store;
+pub mod signature_list;
 pub mod signature_delivery;
 pub mod signature_design;
 pub mod signature_vector;

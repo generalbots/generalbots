@@ -200,3 +200,41 @@ slides-notes-modal-title = Presenter notes
 slides-notes-label = Presenter notes (not visible to the public)
 slides-notes-placeholder = Write speaker notes…
 slides-notes-save = Save Notes
+
+# #4776 — Slides toolbar and thumbnail control labels
+slides-present-view = Presenter View
+slides-zoom-level = Zoom level
+slides-zoom-label = Zoom
+slides-duplicate-slide = Duplicate slide
+slides-delete-slide = Delete slide
+slides-delete-element = Delete element
+slides-paragraph-formatting = Paragraph formatting
+slides-text-formatting = Text formatting
+slides-text-color = Text colour
+slides-shape-fill = Shape fill
+slides-rotation-degrees = Rotation degrees
+slides-reset-rotation = Reset rotation
+
+# #4776 — Presenter Q&A and laser announcements
+slides-qa-aria = Questions
+slides-qa-title = Questions & answers
+slides-qa-placeholder = Ask a question…
+slides-qa-question-aria = Question
+slides-qa-ask = Ask
+slides-qa-empty = No questions yet — be the first to ask.
+slides-qa-anonymous = Anonymous
+slides-qa-you = You
+slides-qa-attendee = Attendee
+slides-qa-answered = answered
+slides-qa-open = open
+slides-qa-reopen = Reopen
+slides-qa-mark-answered = Mark answered
+slides-qa-question-asked = Question asked
+slides-qa-opened = Questions panel opened
+slides-qa-asked = {name} asked a question
+slides-qa-presenting = You are now presenting
+slides-qa-stopped-presenting = You stopped presenting
+slides-qa-moved = {name} moved to slide {n}
+slides-qa-presenter = Presenter
+slides-laser-on = Laser pointer on
+slides-laser-off = Laser pointer off

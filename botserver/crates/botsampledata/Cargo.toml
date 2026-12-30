@@ -28,6 +28,7 @@ botsecurity-crypto = { workspace = true }
 botemail = { workspace = true }
 # Reuse the Products app's canonical deterministic fixture so the sample pack
 # and the app-level fixture cannot drift apart.
+botpos = { workspace = true }
 botproducts = { workspace = true }
 # Project's typed fixture is the source of truth for the durable Project
 # snapshot seeded by the branch sample pack.

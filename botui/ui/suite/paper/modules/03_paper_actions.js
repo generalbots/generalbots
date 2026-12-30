@@ -10,12 +10,44 @@
     return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
   }
 
+  function paperRoot() {
+    if (window.__gbPaper && typeof window.__gbPaper.getRoot === "function") {
+      var live = window.__gbPaper.getRoot();
+      if (live) return live;
+    }
+    var app = document.getElementById ? document.getElementById("paper-app") : null;
+    return app && (typeof app.isConnected !== "boolean" || app.isConnected) ? app : null;
+  }
+
+  function byId(id) {
+    if (window.__gbPaper && typeof window.__gbPaper.getElementById === "function") {
+      var resolved = window.__gbPaper.getElementById(id);
+      if (resolved) return resolved;
+    }
+    var root = paperRoot();
+    if (root && typeof root.querySelector === "function") {
+      if (root.id === id) return root;
+      var found = root.querySelector("#" + id);
+      if (found && (typeof found.isConnected !== "boolean" || found.isConnected)) return found;
+    }
+    var fallback = document.getElementById ? document.getElementById(id) : null;
+    return fallback && (typeof fallback.isConnected !== "boolean" || fallback.isConnected) ? fallback : null;
+  }
+
   function editor() {
-    return document.getElementById("editor-content");
+    if (window.__gbPaper && typeof window.__gbPaper.getEditor === "function") {
+      var live = window.__gbPaper.getEditor();
+      if (live) return live;
+    }
+    return byId("editor-content");
   }
 
   function noteId() {
-    var app = document.getElementById("paper-app");
+    if (window.__gbPaper && typeof window.__gbPaper.getActiveDocumentId === "function") {
+      var active = window.__gbPaper.getActiveDocumentId();
+      if (active) return active;
+    }
+    var app = byId("paper-app");
     return (app && app.getAttribute("data-note-id")) || "note";
   }
 
@@ -28,9 +60,9 @@
     var text = String(range.toString() || "").trim();
     if (!text) return;
     saved = { range: range.cloneRange(), text: text, noteId: noteId() };
-    var selectionInput = document.getElementById("selected-text-input");
+    var selectionInput = byId("selected-text-input");
     if (selectionInput && selectionInput.value !== text) selectionInput.value = text;
-    var excerpt = document.getElementById("paper-selection-excerpt");
+    var excerpt = byId("paper-selection-excerpt");
     if (excerpt) excerpt.textContent = text.length > 160 ? text.slice(0, 160) + "…" : text;
   }
 
@@ -118,7 +150,7 @@
   }
 
   function suggestionNodes() {
-    var content = document.getElementById("ai-response-content");
+    var content = byId("ai-response-content");
     if (!content) return [];
     var nodes = Array.prototype.slice.call(content.querySelectorAll("li"));
     if (!nodes.length) {
@@ -140,7 +172,7 @@
   }
 
   function decorate() {
-    var content = document.getElementById("ai-response-content");
+    var content = byId("ai-response-content");
     if (!content || content.getAttribute("data-paper-reviewed") === "1") return;
     var nodes = suggestionNodes();
     var lines = nodes.map(textOf).filter(function (text) {
@@ -191,7 +223,7 @@
       dismiss.addEventListener("click", function () {
         item.classList.add("is-dismissed");
         item.hidden = true;
-        var status = document.getElementById("paper-review-status");
+        var status = byId("paper-review-status");
         if (status) status.textContent = t("paper-review-dismissed", "Suggestion dismissed. The note and the source text are unchanged.");
         if (actions.isConnected) actions.hidden = true;
       });
@@ -209,7 +241,7 @@
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
     content.appendChild(status);
-    var panel = document.getElementById("ai-response");
+    var panel = byId("ai-response");
     if (panel) panel.classList.remove("hidden");
   }
 
@@ -217,7 +249,7 @@
     if (!saved.text) {
       capture();
     }
-    var host = document.getElementById("paper-excerpt-review");
+    var host = byId("paper-excerpt-review");
     if (!host) return;
     if (!saved.text) {
       host.hidden = false;
@@ -270,13 +302,14 @@
           : { allowed: false, message: t("paper-next-steps-stale", "The selected text changed, so the draft was not created. Select it again.") };
       },
     });
-    var host = document.getElementById("paper-excerpt-review");
+    var host = byId("paper-excerpt-review");
     if (host) host.hidden = true;
   }
 
   function decorateStatus() {
-    var center = document.querySelector(".paper-status-bar .status-center");
-    if (!center || document.getElementById("paper-save-destination")) return;
+    var root = paperRoot();
+    var center = root && root.querySelector ? root.querySelector(".paper-status-bar .status-center") : document.querySelector(".paper-status-bar .status-center");
+    if (!center || byId("paper-save-destination")) return;
     var node = document.createElement("span");
     node.id = "paper-save-destination";
     node.className = "status-item paper-save-destination";
@@ -287,9 +320,9 @@
   }
 
   function stampSaved() {
-    var node = document.getElementById("paper-save-destination");
+    var node = byId("paper-save-destination");
     if (!node) return;
-    var status = document.getElementById("save-status");
+    var status = byId("save-status");
     var state = status && status.getAttribute("data-state");
     if (state === "saved" || state === "saving") {
       var time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -301,10 +334,8 @@
     }
   }
 
-  var actionsBound = false;
-
   function refreshStatus() {
-    var status = document.getElementById("save-status");
+    var status = byId("save-status");
     if (status && typeof MutationObserver === "function" && !status.__paperStatusObserved) {
       status.__paperStatusObserved = true;
       new MutationObserver(stampSaved).observe(status, { attributes: true, attributeFilter: ["data-state"], childList: true, characterData: true, subtree: true });
@@ -314,53 +345,68 @@
   }
 
   function init() {
-    if (!actionsBound) {
-      actionsBound = true;
-      // #4761 — the editor/toolbar partials can load after this module. Keep
-      // selection capture on the document and resolve the editor lazily so it
-      // works regardless of which partial settles first.
-      document.addEventListener("mouseup", function (event) {
-        var root = editor();
-        if (root && root.contains(event.target)) capture();
-      });
-      document.addEventListener("keyup", function (event) {
-        var root = editor();
-        if (root && root.contains(event.target)) capture();
-      });
-      document.addEventListener("selectionchange", function () {
-        var sel = window.getSelection ? window.getSelection() : null;
-        if (sel && sel.rangeCount && editor() && editor().contains(sel.anchorNode)) capture();
-      });
-      document.addEventListener("click", function (event) {
-        var next = event.target && event.target.closest
-          ? event.target.closest("#paperNextStepsBtn") : null;
-        if (!next) return;
-        event.preventDefault();
-        openExcerptReview();
-      });
-      document.addEventListener("htmx:afterSwap", function (event) {
-        var target = event.detail && event.detail.target;
-        if (target && (target.id === "ai-response-content" || (target.closest && target.closest("#ai-response-content")))) {
-          target.removeAttribute("data-paper-reviewed");
-          decorate();
-        }
-        refreshStatus();
-      });
-      document.addEventListener("htmx:afterRequest", function (event) {
-        var path = (event.detail && event.detail.pathInfo && event.detail.pathInfo.requestPath) || "";
-        if (path.indexOf("/api/ui/paper/ai/") === 0) {
-          var content = document.getElementById("ai-response-content");
-          if (content) content.removeAttribute("data-paper-reviewed");
-          decorate();
-        }
-      });
-    }
+    if (window.__gbPaperActionsCleanup) return;
+    // #4761 — the editor/toolbar partials can load after this module. Keep
+    // selection capture on the document and resolve the editor lazily so it
+    // works regardless of which partial settles first.
+    var onMouse = function (event) {
+      var root = editor();
+      if (root && root.contains(event.target)) capture();
+    };
+    var onKey = function (event) {
+      var root = editor();
+      if (root && root.contains(event.target)) capture();
+    };
+    var onSelection = function () {
+      var sel = window.getSelection ? window.getSelection() : null;
+      var root = editor();
+      if (sel && sel.rangeCount && root && root.contains(sel.anchorNode)) capture();
+    };
+    var onClick = function (event) {
+      var next = event.target && event.target.closest
+        ? event.target.closest("#paperNextStepsBtn") : null;
+      if (!next) return;
+      event.preventDefault();
+      openExcerptReview();
+    };
+    var onSwap = function (event) {
+      var target = event.detail && event.detail.target;
+      if (target && (target.id === "ai-response-content" || (target.closest && target.closest("#ai-response-content")))) {
+        target.removeAttribute("data-paper-reviewed");
+        decorate();
+      }
+      refreshStatus();
+    };
+    var onRequest = function (event) {
+      var path = (event.detail && event.detail.pathInfo && event.detail.pathInfo.requestPath) || "";
+      if (path.indexOf("/api/ui/paper/ai/") === 0) {
+        var content = byId("ai-response-content");
+        if (content) content.removeAttribute("data-paper-reviewed");
+        decorate();
+      }
+    };
+    var onEscape = function (event) {
+      if (event.key === "Escape" && saved.range) restore();
+    };
+    document.addEventListener("mouseup", onMouse);
+    document.addEventListener("keyup", onKey);
+    document.addEventListener("selectionchange", onSelection);
+    document.addEventListener("click", onClick);
+    document.addEventListener("htmx:afterSwap", onSwap);
+    document.addEventListener("htmx:afterRequest", onRequest);
+    document.addEventListener("keydown", onEscape);
+    window.__gbPaperActionsCleanup = function () {
+      document.removeEventListener("mouseup", onMouse);
+      document.removeEventListener("keyup", onKey);
+      document.removeEventListener("selectionchange", onSelection);
+      document.removeEventListener("click", onClick);
+      document.removeEventListener("htmx:afterSwap", onSwap);
+      document.removeEventListener("htmx:afterRequest", onRequest);
+      document.removeEventListener("keydown", onEscape);
+    };
     refreshStatus();
   }
 
-  document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape" && saved.range) restore();
-  });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
   window.PaperActions = { capture: capture, restore: restore, decorate: decorate, openExcerptReview: openExcerptReview };

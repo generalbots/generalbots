@@ -265,7 +265,8 @@
   }
   /** Entry point kept for the message-pane lifecycle (htmx:afterSwap). */
   function injectMeetingAction() {
-    var view = document.querySelector("#mail-content .mail-content-view");
+    var view = document.querySelector("#mail-content .mail-content-view") ||
+      document.querySelector("#mail-content .thread-view");
     if (!view || view.dataset.meetingChecked) return;
     view.dataset.meetingChecked = "1";
     var titleEl = view.querySelector("h2");
@@ -419,8 +420,7 @@
       var replyCc = button.getAttribute("data-reply-cc") || "";
       var inReplyTo = button.getAttribute("data-in-reply-to") || "";
       if (!forward && window.GBMailReply && typeof window.GBMailReply.beginFromButton === "function") {
-        window.GBMailReply.beginFromButton(button);
-        return;
+        if (window.GBMailReply.beginFromButton(button)) return;
       }
       window.openCompose();
       if (typeof window.loadMailAccounts === "function") window.loadMailAccounts(true);

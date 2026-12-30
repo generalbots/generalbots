@@ -16,7 +16,7 @@
     <div class="container" data-gb-app="plugins">
         <div class="header">
             <h1 data-i18n="plugins-title">Plugin Manager</h1>
-            <button class="btn btn-outline" id="pluginReloadBtn" type="button"
+            <button class="btn btn-outline" id="pluginReloadBtn" type="button" disabled aria-disabled="true"
                     hx-post="/api/ui/plugins/reload" hx-target="#plugin-list" hx-swap="outerHTML"
                     data-i18n="plugins-action-reload">
                 Reload
@@ -62,7 +62,7 @@
     </div>
     <script src="/suite/plugins/tour.js?v=1"></script>
     <script src="/suite/plugins/plugins-transport.js?v=1"></script>
-    <script src="/suite/plugins/plugins-state.js?v=1"></script>
+    <script src="/suite/plugins/plugins-state.js?v=2"></script>
     <script src="/suite/plugins/plugins-controls.js"></script>
     <script src="/suite/plugins/plugins-workflow.js"></script>
 </body>

@@ -26,19 +26,49 @@
     return t(key, fallback);
   }
 
+  function paperRoot() {
+    if (window.__gbPaper && typeof window.__gbPaper.getRoot === "function") {
+      var live = window.__gbPaper.getRoot();
+      if (live) return live;
+    }
+    var app = document.getElementById ? document.getElementById("paper-app") : null;
+    if (app && (typeof app.isConnected !== "boolean" || app.isConnected)) return app;
+    if (root && root !== document && (typeof root.isConnected !== "boolean" || root.isConnected)) return root;
+    return document;
+  }
+
   function q(id) {
+    if (window.__gbPaper && typeof window.__gbPaper.getElementById === "function") {
+      var resolved = window.__gbPaper.getElementById(id);
+      if (resolved) return resolved;
+    }
     if (root && root !== document && root.querySelector) {
       if (root.id === id) return root;
-      return root.querySelector("#" + id);
+      var inRoot = root.querySelector("#" + id);
+      if (inRoot && (typeof inRoot.isConnected !== "boolean" || inRoot.isConnected)) return inRoot;
     }
-    return document.getElementById ? document.getElementById(id) : null;
+    var scope = paperRoot();
+    if (scope && scope !== document && scope.querySelector) {
+      if (scope.id === id) return scope;
+      var found = scope.querySelector("#" + id);
+      if (found && (typeof found.isConnected !== "boolean" || found.isConnected)) return found;
+    }
+    var fallback = document.getElementById ? document.getElementById(id) : null;
+    return fallback && (typeof fallback.isConnected !== "boolean" || fallback.isConnected) ? fallback : null;
   }
 
   function owns(target) {
-    return !root || root === document || !root.contains || root.contains(target);
+    var scope = paperRoot();
+    if (!scope || scope === document) return true;
+    if (scope === target) return true;
+    return !!(scope.contains && scope.contains(target));
   }
 
   function editor() {
+    if (window.__gbPaper && typeof window.__gbPaper.getEditor === "function") {
+      var live = window.__gbPaper.getEditor();
+      if (live) return live;
+    }
     return q("editor-content");
   }
 
@@ -187,7 +217,7 @@
     navigator.clipboard.writeText(text).catch(function () { /* clipboard unavailable */ });
   }
 
-  document.addEventListener("click", function (event) {
+  function onAiClick(event) {
     var target = event.target;
     if (!target || !target.closest || !owns(target)) return;
     var actionButton = target.closest("[data-ai-action]");
@@ -241,7 +271,13 @@
       event.preventDefault();
       insertResult(true);
     }
-  });
+  }
+
+  if (window.__gbPaperAICleanup) window.__gbPaperAICleanup();
+  document.addEventListener("click", onAiClick);
+  window.__gbPaperAICleanup = function () {
+    document.removeEventListener("click", onAiClick);
+  };
 
   window.__gbPaperAI = { runAction: runAction, insertResult: insertResult };
 })(window);

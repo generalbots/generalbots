@@ -46,6 +46,17 @@ const controller = window.GBVisionScanJob.createController({
   assert.strictEqual(controller.state().record, null);
   assert.deepStrictEqual(calls, [["GET", "/api/vision/layout/jobs"]]);
   assert.strictEqual(stored, null);
+  const job = { id: "22222222-2222-4222-8222-222222222222", status: "completed",
+    document_id: "scan-doc-new", file_name: "new.pdf" };
+  const finished = window.GBVisionScanJob.createController({
+    storage,
+    request: async (_method, url) => ({
+      ok: true, status: 200, data: url.endsWith("/jobs") ? { items: [job] } : job,
+    }),
+  });
+  await finished.reattach(job.id);
+  assert.strictEqual(finished.state().entriesStatus, "ready");
+  assert.strictEqual(finished.state().entries[0].id, job.id);
   process.stdout.write("Vision scan recovery generation checks passed\n");
 })().catch((error) => {
   process.stderr.write(String(error.stack || error) + "\n");

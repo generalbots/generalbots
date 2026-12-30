@@ -19,6 +19,206 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 const exists = (rel) => fs.existsSync(path.join(ROOT, rel));
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
+function walkElements(node, visit) {
+  if (!node) return;
+  visit(node);
+  for (const child of node.children || []) walkElements(child, visit);
+}
+
+function makeFakeElement(tag) {
+  const element = {
+    tagName: String(tag).toUpperCase(),
+    children: [],
+    parentNode: null,
+    attributes: {},
+    dataset: {},
+    style: {},
+    className: "",
+    id: "",
+    hidden: false,
+    disabled: false,
+    value: "",
+    _text: "",
+    _listeners: {},
+    setAttribute(name, value) {
+      this.attributes[name] = String(value);
+      if (name === "id") this.id = String(value);
+      if (name === "class") this.className = String(value);
+      if (name === "hidden") this.hidden = true;
+    },
+    getAttribute(name) {
+      return Object.prototype.hasOwnProperty.call(this.attributes, name)
+        ? this.attributes[name] : null;
+    },
+    removeAttribute(name) { delete this.attributes[name]; },
+    appendChild(child) {
+      if (child.parentNode) child.parentNode.removeChild(child);
+      child.parentNode = this;
+      this.children.push(child);
+      return child;
+    },
+    removeChild(child) {
+      const index = this.children.indexOf(child);
+      if (index >= 0) this.children.splice(index, 1);
+      child.parentNode = null;
+      return child;
+    },
+    addEventListener(type, fn) {
+      (this._listeners[type] = this._listeners[type] || []).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const list = this._listeners[type] || [];
+      const index = list.indexOf(fn);
+      if (index >= 0) list.splice(index, 1);
+    },
+    dispatchEvent() {},
+    focus() {},
+    querySelector(selector) { return this.querySelectorAll(selector)[0] || null; },
+    querySelectorAll(selector) {
+      const found = [];
+      for (const child of this.children) {
+        walkElements(child, (node) => {
+          if (selector === "button" && node.tagName === "BUTTON") found.push(node);
+          else if (selector.startsWith(".") &&
+            String(node.className).split(/\s+/).includes(selector.slice(1))) found.push(node);
+        });
+      }
+      return found;
+    },
+    getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0 }; },
+    closest() { return null; }
+  };
+  Object.defineProperty(element, "textContent", {
+    get() { return element._text; },
+    set(value) {
+      element._text = String(value);
+      if (element._text === "") {
+        for (const child of element.children) child.parentNode = null;
+        element.children.length = 0;
+      }
+    }
+  });
+  return element;
+}
+
+function makeFakeDocument() {
+  const doc = {
+    readyState: "complete",
+    activeElement: null,
+    _listeners: {},
+    documentElement: makeFakeElement("html"),
+    head: makeFakeElement("head"),
+    body: makeFakeElement("body"),
+    createElement(tag) { return makeFakeElement(tag); },
+    createTextNode(text) { return { nodeType: 3, textContent: String(text) }; },
+    addEventListener(type, fn) {
+      (this._listeners[type] = this._listeners[type] || []).push(fn);
+    },
+    removeEventListener() {},
+    getElementById(id) {
+      let found = null;
+      walkElements(this.documentElement, (node) => {
+        if (!found && node.id === id) found = node;
+      });
+      return found;
+    }
+  };
+  doc.documentElement.appendChild(doc.head);
+  doc.documentElement.appendChild(doc.body);
+  return doc;
+}
+
+function runOfficeBoot(urlString, settingsOverride, options) {
+  const opts = options || {};
+  const doc = makeFakeDocument();
+  const windowStub = {
+    innerWidth: 1024,
+    innerHeight: 768,
+    addEventListener() {},
+    removeEventListener() {},
+    postMessage() {},
+    getSelection() { return { rangeCount: 0, isCollapsed: true }; },
+    matchMedia(query) {
+      return {
+        media: query,
+        matches: Boolean(opts.dark),
+        addEventListener() {},
+        removeEventListener() {}
+      };
+    }
+  };
+  const origin = new URL(urlString).origin;
+  const locationStub = {
+    href: urlString,
+    origin,
+    pathname: new URL(urlString).pathname,
+    searchParams: new URLSearchParams("")
+  };
+  windowStub.location = locationStub;
+  const stored = Object.assign({
+    officeAssistantEnabled: true,
+    officeDocsEnabled: true,
+    officeSheetsEnabled: true,
+    officeSlidesEnabled: true,
+    officeTargetLanguage: "English"
+  }, settingsOverride || {});
+  const chromeStub = {
+    runtime: {
+      lastError: null,
+      getURL: (file) => "chrome-extension://test/" + file,
+      onMessage: { addListener() {} }
+    },
+    storage: {
+      sync: {
+        get(defaults, callback) {
+          const value = Object.assign({}, defaults, stored);
+          if (callback) callback(value);
+          return Promise.resolve(value);
+        },
+        set() {}
+      },
+      onChanged: { addListener() {} }
+    }
+  };
+  const context = vm.createContext({
+    URL,
+    URLSearchParams,
+    console,
+    setTimeout,
+    clearTimeout,
+    location: locationStub,
+    navigator: { language: "en" },
+    window: windowStub,
+    document: doc,
+    chrome: chromeStub,
+    globalThis: null
+  });
+  context.globalThis = context;
+  for (const file of [
+    "botplugin/office/00_i18n.js",
+    "botplugin/office/00_office_i18n.js",
+    "botplugin/office/00_core.js",
+    "botplugin/office/01_ui.js",
+    "botplugin/office/02_context.js",
+    "botplugin/office/03_boot.js"
+  ]) {
+    vm.runInContext(read(file), context);
+  }
+  const actions = [];
+  let badge = null;
+  walkElements(doc.documentElement, (node) => {
+    const action = node.getAttribute("data-office-action");
+    if (action) actions.push({ id: action, disabled: Boolean(node.disabled) });
+    if (String(node.className).split(/\s+/).includes("gb-office-badge")) badge = node;
+  });
+  return {
+    doc,
+    actions,
+    badgeText: badge ? badge.textContent : "",
+    root: doc.getElementById("gb-office-root")
+  };
+}
+
 function loadOfficeContext(extra) {
   const context = vm.createContext(Object.assign({
     URL,
@@ -28,6 +228,7 @@ function loadOfficeContext(extra) {
   }, extra || {}));
   context.globalThis = context;
   vm.runInContext(read("botplugin/office/00_i18n.js"), context);
+  vm.runInContext(read("botplugin/office/00_office_i18n.js"), context);
   vm.runInContext(read("botplugin/office/00_core.js"), context);
   vm.runInContext(read("botplugin/office/00_selection.js"), context);
   return context;
@@ -55,8 +256,18 @@ assert.ok(officeContent.js.includes("office/00_selection.js"));
 assert.ok(officeContent.js.includes("office/02_context.js"));
 assert.ok(officeContent.js.includes("office/03_boot.js"));
 assert.ok(officeContent.css.includes("office/office.css"));
+const providerContent = manifest.content_scripts.find((entry) =>
+  Array.isArray(entry.js) && entry.js.includes("office/00_suite_provider.js"));
+assert.ok(providerContent, "manifest injects a MAIN-world suite context provider");
+assert.strictEqual(providerContent.world, "MAIN");
+assert.ok(providerContent.matches.some((m) => m.includes("/suite/sheet/*")));
+assert.ok(providerContent.matches.some((m) => m.includes("/suite/slides/*")));
+assert.ok(!providerContent.matches.some((m) => m.includes("docs.google.com")),
+  "suite provider is not injected on Google pages");
+assert.ok(exists("botplugin/office/00_suite_provider.js"));
 for (const file of [
   ...officeContent.js,
+  ...providerContent.js,
   ...officeContent.css,
   manifest.background.service_worker,
   "office/00_core.js",
@@ -107,10 +318,23 @@ assert.strictEqual(
 for (const key of [
   "office-title", "office-action-summarize", "office-action-formula-explain",
   "office-action-slide-outline", "office-privacy", "office-status-ai-unavailable",
-  "office-status-apply-failed", "office-readonly-hint"
+  "office-status-apply-failed", "office-readonly-hint",
+  "office-status-selection-unreadable", "office-status-auth-required",
+  "office-status-apply-non-undoable", "office-options-title",
+  "office-options-auth-note", "office-popup-label"
 ]) {
   assert.ok(keys.includes(key), `required i18n key ${key}`);
 }
+assert.strictEqual(GBOffice.statusKeyForError("selection_unavailable"),
+  "office-status-selection-unreadable");
+assert.strictEqual(GBOffice.statusKeyForError("auth_required"),
+  "office-status-auth-required");
+assert.strictEqual(GBOffice.statusKeyForError("http_403"),
+  "office-status-auth-required");
+assert.strictEqual(GBOffice.statusKeyForError("non_undoable"),
+  "office-status-apply-non-undoable");
+assert.strictEqual(GBOffice.statusKeyForError("ai_unavailable"),
+  "office-status-ai-unavailable");
 
 // App detection and endpoint resolution.
 const appCases = [
@@ -211,6 +435,43 @@ const slideTranslated = GBOffice.buildRequest(
 assert.match(slideTranslated.payload.command, /Portuguese/);
 assert.match(slideTranslated.payload.command, /Selected text:\nShip it/);
 assert.deepStrictEqual(plain(GBOffice.buildRequest("slides", "summarize", {})), { ok: false, error: "empty" });
+assert.deepStrictEqual(
+  plain(GBOffice.buildRequest("sheets", "formulaExplain", { selectionUnavailable: true })),
+  { ok: false, error: "selection_unavailable" });
+assert.deepStrictEqual(
+  plain(GBOffice.buildRequest("slides", "speakerNotes", { selectionUnavailable: true })),
+  { ok: false, error: "selection_unavailable" });
+
+// Suite provider context validation: bounded size and notes/unknown fields dropped.
+const oversizedProviderContext = GBOffice.sanitizeSuiteContext("sheets", {
+  text: "A1: 1",
+  sheetId: "sheet-1",
+  activeCell: { address: "A1", row: 0, col: 0, value: "1" },
+  sheetSelection: {
+    range: "A1:A600",
+    worksheet_index: 0,
+    cells: Array.from({ length: 600 }, (_, i) => ({
+      address: "A" + (i + 1), row: i, col: 0, value: String(i), extra: "drop"
+    }))
+  }
+});
+assert.strictEqual(oversizedProviderContext.sheetSelection.cells.length,
+  GBOffice.MAX_SHEET_CELLS);
+assert.strictEqual(oversizedProviderContext.sheetSelection.truncated, true);
+assert.ok(!("extra" in oversizedProviderContext.sheetSelection.cells[0]));
+const sanitizedSlideContext = GBOffice.sanitizeSuiteContext("slides", {
+  presentationId: "deck-9",
+  slideIndex: 1,
+  slideTitle: "Plan",
+  slideContent: "title: Plan\nbody: Ship",
+  text: "title: Plan\nbody: Ship",
+  speakerNotes: "Secret notes",
+  notes: "Secret notes"
+});
+assert.ok(sanitizedSlideContext);
+assert.ok(!JSON.stringify(sanitizedSlideContext).includes("Secret notes"));
+assert.strictEqual(GBOffice.sanitizeSuiteContext("slides", { slideIndex: -1 }), null);
+assert.strictEqual(GBOffice.sanitizeSuiteContext("sheets", null), null);
 
 assert.deepStrictEqual(
   plain(GBOffice.parseResponse({ response: "  Result text  " })),
@@ -337,7 +598,38 @@ assert.strictEqual(docsContext.GBOfficePage.apply(captured.target, "howdy"), tru
 assert.strictEqual(field.value, "howdy world");
 assert.strictEqual(field.events.length, 1);
 
+// Undo-safe apply: if execCommand insertText fails, never mutate the DOM and
+// return an explicit non-undoable/copy-only result.
+let unsafeRangeMutations = 0;
+const unsafeEditable = {
+  isConnected: true,
+  focus() {},
+  dispatchEvent() {}
+};
+const unsafeSelection = {
+  removeAllRanges() {},
+  addRange() {}
+};
+const unsafeDoc = {
+  defaultView: { getSelection: () => unsafeSelection },
+  execCommand: () => false,
+  createTextNode: () => { unsafeRangeMutations += 1; return {}; }
+};
+unsafeEditable.ownerDocument = unsafeDoc;
+const unsafeRange = {
+  collapsed: false,
+  deleteContents() { unsafeRangeMutations += 1; },
+  insertNode() { unsafeRangeMutations += 1; }
+};
+const unsafeTarget = { kind: "range", element: unsafeEditable, range: unsafeRange, text: "helo" };
+const unsafeDetailed = docsContext.GBOfficePage.applyDetailed(unsafeTarget, "hello");
+assert.deepStrictEqual(plain(unsafeDetailed), { ok: false, reason: "non_undoable" });
+assert.strictEqual(docsContext.GBOfficePage.apply(unsafeTarget, "hello"), false);
+assert.strictEqual(unsafeRangeMutations, 0, "failed undo-safe insertion never mutates the DOM");
+
 // Content context capture (Sheets suite grid) is read-only unless editable DOM.
+// Page globals are NOT read from the isolated content script; without the
+// validated MAIN-world provider the context is explicitly selection-unavailable.
 const sheetsContext = loadOfficeContext({
   location: {
     href: "http://localhost:3000/suite/sheet/sheet.html",
@@ -351,14 +643,14 @@ const sheetsContext = loadOfficeContext({
   }, sheetWin)
 });
 vm.runInContext(read("botplugin/office/02_context.js"), sheetsContext);
-const capturedSheet = sheetsContext.GBOfficePage.capture();
-assert.strictEqual(capturedSheet.context.sheetId, "sheet-id-1");
-assert.strictEqual(capturedSheet.context.sheetSelection.range, "A1:B2");
-assert.strictEqual(capturedSheet.context.editable, false);
-assert.strictEqual(capturedSheet.target, null);
-const sheetRequest = sheetsContext.GBOffice.buildRequest(
-  "sheets", "formulaExplain", capturedSheet.context);
-assert.ok(sheetRequest.ok);
+const fallbackCaptured = sheetsContext.GBOfficePage.capture();
+assert.strictEqual(fallbackCaptured.context.selectionUnavailable, true);
+assert.ok(!fallbackCaptured.context.sheetSelection,
+  "content script ignores page globals without the MAIN-world provider");
+assert.strictEqual(fallbackCaptured.target, null);
+assert.deepStrictEqual(
+  plain(GBOffice.buildRequest("sheets", "formulaExplain", fallbackCaptured.context)),
+  { ok: false, error: "selection_unavailable" });
 
 // Background service worker simulation.
 const storedSettings = {
@@ -430,6 +722,180 @@ function dispatchToBackground(message, sender) {
 }
 
 (async () => {
+  function wireWorldPair(contentWindow, pageWindow, origin) {
+    const contentListeners = [];
+    const pageListeners = [];
+    function add(list, fn) { if (list.indexOf(fn) < 0) list.push(fn); }
+    function remove(list, fn) {
+      const index = list.indexOf(fn);
+      if (index >= 0) list.splice(index, 1);
+    }
+    contentWindow.addEventListener = (type, fn) => { if (type === "message") add(contentListeners, fn); };
+    contentWindow.removeEventListener = (type, fn) => { if (type === "message") remove(contentListeners, fn); };
+    contentWindow.postMessage = (data, targetOrigin) => {
+      if (targetOrigin !== origin) return;
+      const event = { origin, source: pageWindow, data: JSON.parse(JSON.stringify(data)) };
+      pageListeners.slice().forEach((fn) => fn(event));
+    };
+    pageWindow.addEventListener = (type, fn) => { if (type === "message") add(pageListeners, fn); };
+    pageWindow.removeEventListener = (type, fn) => { if (type === "message") remove(pageListeners, fn); };
+    pageWindow.postMessage = (data, targetOrigin) => {
+      if (targetOrigin !== origin) return;
+      const event = { origin, source: contentWindow, data: JSON.parse(JSON.stringify(data)) };
+      contentListeners.slice().forEach((fn) => fn(event));
+    };
+  }
+
+  function makeSuiteContentWorld(urlString, providerDocument) {
+    const origin = new URL(urlString).origin;
+    const contentWindow = {
+      getSelection: () => ({ rangeCount: 0, isCollapsed: true })
+    };
+    const context = vm.createContext({
+      URL,
+      URLSearchParams,
+      console,
+      setTimeout,
+      clearTimeout,
+      location: {
+        href: urlString,
+        origin,
+        pathname: new URL(urlString).pathname,
+        searchParams: new URLSearchParams("")
+      },
+      navigator: { language: "en" },
+      window: contentWindow,
+      document: providerDocument || {
+        activeElement: null,
+        getElementById: () => null,
+        querySelectorAll: () => []
+      },
+      globalThis: null
+    });
+    context.globalThis = context;
+    for (const file of [
+      "botplugin/office/00_i18n.js",
+      "botplugin/office/00_office_i18n.js",
+      "botplugin/office/00_core.js",
+      "botplugin/office/00_selection.js",
+      "botplugin/office/02_context.js"
+    ]) {
+      vm.runInContext(read(file), context);
+    }
+    return { context, contentWindow, origin };
+  }
+
+  function makeSuitePageWorld(urlString) {
+    const origin = new URL(urlString).origin;
+    const context = vm.createContext({
+      URL,
+      URLSearchParams,
+      console,
+      setTimeout,
+      clearTimeout,
+      location: {
+        href: urlString,
+        origin,
+        pathname: new URL(urlString).pathname,
+        searchParams: new URLSearchParams("")
+      },
+      globalThis: null
+    });
+    context.globalThis = context;
+    context.window = context;
+    for (const file of [
+      "botplugin/office/00_core.js",
+      "botplugin/office/00_selection.js"
+    ]) {
+      vm.runInContext(read(file), context);
+    }
+    const pageWindow = vm.runInContext("globalThis", context);
+    return { context, pageWindow, origin };
+  }
+
+  function loadSuiteProvider(world) {
+    vm.runInContext(read("botplugin/office/00_suite_provider.js"), world.context);
+  }
+
+  // Two-world bridge: suite Sheets page globals live only in the MAIN world;
+  // the isolated content script receives a validated context response.
+  const sheetUrl = "http://localhost:3000/suite/sheet/sheet.html";
+  const sheetPage = makeSuitePageWorld(sheetUrl);
+  sheetPage.context.SheetAdvanced = sheetWin.SheetAdvanced;
+  sheetPage.context.SheetVirtualGrid = sheetWin.SheetVirtualGrid;
+  sheetPage.context.__LOADED_SHEET = sheetWin.__LOADED_SHEET;
+  const sheetContent = makeSuiteContentWorld(sheetUrl);
+  wireWorldPair(sheetContent.contentWindow, sheetPage.pageWindow, sheetPage.origin);
+  loadSuiteProvider(sheetPage);
+  const bridgedSheet = await sheetContent.context.GBOfficePage.captureAsync({ timeoutMs: 50 });
+  assert.strictEqual(bridgedSheet.context.sheetId, "sheet-id-1");
+  assert.strictEqual(bridgedSheet.context.sheetSelection.range, "A1:B2");
+  assert.strictEqual(bridgedSheet.context.sheetSelection.cells.length, 4);
+  assert.strictEqual(bridgedSheet.context.editable, false);
+  assert.notStrictEqual(bridgedSheet.context.selectionUnavailable, true);
+  assert.strictEqual(bridgedSheet.target, null);
+  const capturedSheet = bridgedSheet;
+
+  // Provider request validation rejects wrong origin/source/shape.
+  const providerValid = sheetPage.context.GBOfficeSuiteProvider.validRequest;
+  const baseMeta = {
+    origin: sheetPage.origin,
+    expectedOrigin: sheetPage.origin,
+    sourceMatches: true
+  };
+  const validRequestData = {
+    type: "GB_OFFICE_CONTEXT_REQUEST", requestId: "req-1", app: "sheets"
+  };
+  assert.strictEqual(providerValid(validRequestData, baseMeta), true);
+  assert.strictEqual(providerValid(validRequestData, Object.assign({}, baseMeta, {
+    origin: "https://evil.example"
+  })), false);
+  assert.strictEqual(providerValid(validRequestData, Object.assign({}, baseMeta, {
+    sourceMatches: false
+  })), false);
+  assert.strictEqual(providerValid(Object.assign({}, validRequestData, {
+    requestId: "x".repeat(65)
+  }), baseMeta), false);
+  assert.strictEqual(providerValid(Object.assign({}, validRequestData, {
+    app: "docs"
+  }), baseMeta), false);
+
+  // Two-world bridge: suite Slides title/body arrives and speaker notes never do.
+  const slideUrl = "http://localhost:3000/suite/slides/slides.html";
+  const slidePage = makeSuitePageWorld(slideUrl);
+  slidePage.context.document = slideDoc;
+  slidePage.context.__SLIDES_PRESENTATION_ID = "deck-2";
+  const slideContent = makeSuiteContentWorld(slideUrl, {
+    activeElement: null,
+    getElementById: () => null,
+    querySelectorAll: () => []
+  });
+  wireWorldPair(slideContent.contentWindow, slidePage.pageWindow, slidePage.origin);
+  loadSuiteProvider(slidePage);
+  const bridgedSlide = await slideContent.context.GBOfficePage.captureAsync({ timeoutMs: 50 });
+  assert.strictEqual(bridgedSlide.context.slideIndex, 2);
+  assert.strictEqual(bridgedSlide.context.presentationId, "deck-2");
+  assert.strictEqual(bridgedSlide.context.slideTitle, "Deck Title");
+  assert.match(bridgedSlide.context.slideContent, /body: Point one/);
+  assert.ok(!bridgedSlide.context.slideContent.includes("Secret speaker note"));
+  assert.ok(!JSON.stringify(bridgedSlide.context).includes("Secret speaker note"));
+  assert.notStrictEqual(bridgedSlide.context.selectionUnavailable, true);
+
+  // Fallback: without a provider, suite/Google canvas surfaces are explicitly
+  // selection-unreadable (not falsely "nothing selected").
+  const fallbackWorld = makeSuiteContentWorld(slideUrl);
+  const fallbackSlides = await fallbackWorld.context.GBOfficePage.captureAsync({ timeoutMs: 10 });
+  assert.strictEqual(fallbackSlides.context.selectionUnavailable, true);
+  assert.deepStrictEqual(
+    plain(GBOffice.buildRequest("slides", "speakerNotes", fallbackSlides.context)),
+    { ok: false, error: "selection_unavailable" });
+  const googleWorld = makeSuiteContentWorld("https://docs.google.com/presentation/d/p1/edit");
+  const googleFallback = await googleWorld.context.GBOfficePage.captureAsync({ timeoutMs: 10 });
+  assert.strictEqual(googleFallback.context.selectionUnavailable, true);
+  assert.strictEqual(
+    GBOfficeI18n.t("pt-BR", GBOffice.statusKeyForError("selection_unavailable")).trim().length > 0,
+    true);
+
   // Docs transform from Google Docs uses configured server + auth header.
   let response = await dispatchToBackground({
     action: "officeTransform",
@@ -443,6 +909,7 @@ function dispatchToBackground(message, sender) {
   let sent = fetchCalls[fetchCalls.length - 1].options;
   assert.strictEqual(sent.method, "POST");
   assert.strictEqual(sent.headers.Authorization, "Bearer test-token-4798");
+  assert.strictEqual(sent.credentials, "omit");
   assert.strictEqual(JSON.parse(sent.body).selected_text, "Hello office");
   assert.ok(!JSON.stringify(response).includes("test-token-4798"));
 
@@ -456,6 +923,9 @@ function dispatchToBackground(message, sender) {
   assert.deepStrictEqual(plain(response), { success: true, text: "AI result" });
   const sheetCall = fetchCalls[fetchCalls.length - 1];
   assert.strictEqual(sheetCall.url, "http://localhost:3000/api/sheet/ai");
+  assert.strictEqual(sheetCall.options.credentials, "include");
+  assert.ok(!sheetCall.options.headers.Authorization,
+    "suite requests use same-origin session cookies, not the stored Bearer token");
   const sheetBody = JSON.parse(sheetCall.options.body);
   assert.match(sheetBody.command, /formula/i);
   assert.strictEqual(sheetBody.sheet_id, "sheet-id-1");
@@ -508,6 +978,29 @@ function dispatchToBackground(message, sender) {
     success: false, error: "ai_unavailable", reason: "not_configured"
   });
   assert.ok(!JSON.stringify(response).includes("do not echo"));
+
+  // 401/403 map to an explicit sign-in/configure-token status without leaking.
+  for (const status of [401, 403]) {
+    nextFetch = async () => ({
+      ok: false,
+      status,
+      json: async () => ({ error: "unauthorized", detail: "Bearer test-token-4798" })
+    });
+    response = await dispatchToBackground({
+      action: "officeTransform", app: "docs", actionId: "improve",
+      context: { text: "do not echo this document text" }
+    });
+    assert.deepStrictEqual(plain(response), { success: false, error: "auth_required" });
+    assert.strictEqual(GBOffice.statusKeyForError(response.error),
+      "office-status-auth-required");
+    assert.ok(!JSON.stringify(response).includes("test-token-4798"));
+    assert.ok(!JSON.stringify(response).includes("do not echo"));
+  }
+  response = await dispatchToBackground({
+    action: "officeTransform", app: "sheets", actionId: "formulaExplain",
+    context: capturedSheet.context
+  }, { tab: { url: "http://localhost:3000/suite/sheet/sheet.html" } });
+  assert.deepStrictEqual(plain(response), { success: false, error: "auth_required" });
 
   // Network failures never leak tokens or document text.
   nextFetch = async () => {
@@ -587,8 +1080,11 @@ function dispatchToBackground(message, sender) {
   // Privacy, accessibility and UI contracts.
   const officeSources = [
     "botplugin/office/00_i18n.js",
+    "botplugin/office/00_office_i18n.js",
+    "botplugin/office/00_shortcuts_i18n.js",
     "botplugin/office/00_core.js",
     "botplugin/office/00_selection.js",
+    "botplugin/office/00_suite_provider.js",
     "botplugin/office/01_ui.js",
     "botplugin/office/02_context.js",
     "botplugin/office/03_boot.js",
@@ -615,6 +1111,59 @@ function dispatchToBackground(message, sender) {
   assert.match(css, /@media print/);
   assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(css), "office CSS uses identity tokens, not ad-hoc colors");
 
+  // Boot identity: ui.setApp(app) runs before configure so per-app actions and
+  // per-app toggles are evaluated for the actual detected app.
+  const bootSource = read("botplugin/office/03_boot.js");
+  assert.ok(bootSource.indexOf("ui.setApp(app)") >= 0,
+    "boot sets app identity before configure");
+  assert.ok(bootSource.indexOf("ui.setApp(app)") < bootSource.indexOf("configure();"),
+    "ui.setApp(app) precedes configure()");
+  assert.ok(!/collectSheetSelection\s*\(\s*window/.test(read("botplugin/office/02_context.js")),
+    "content script never reads suite page globals");
+  assert.ok(!/collectSlidesContext\s*\(\s*document\s*,\s*window/.test(
+    read("botplugin/office/02_context.js")), "content script never reads suite slide globals");
+  const sheetBoot = runOfficeBoot(
+    "http://localhost:3000/suite/sheet/sheet.html",
+    { officeSheetsEnabled: true, officeSlidesEnabled: false });
+  assert.strictEqual(sheetBoot.badgeText, "Sheets");
+  const sheetActionIds = sheetBoot.actions.map((entry) => entry.id);
+  for (const action of ["formulaExplain", "formulaGenerate", "cleanData"]) {
+    assert.ok(sheetActionIds.includes(action), `Sheets boot exposes ${action}`);
+  }
+  assert.ok(!sheetActionIds.includes("slideOutline"), "Sheets boot omits slide actions");
+  assert.ok(sheetBoot.actions.every((entry) => entry.disabled === false),
+    "Sheets buttons are enabled when Sheets is enabled");
+  const slidesBoot = runOfficeBoot(
+    "http://localhost:3000/suite/slides/slides.html",
+    { officeSheetsEnabled: false, officeSlidesEnabled: true });
+  assert.strictEqual(slidesBoot.badgeText, "Slides");
+  const slideActionIds = slidesBoot.actions.map((entry) => entry.id);
+  for (const action of ["slideOutline", "speakerNotes", "slideTranslate"]) {
+    assert.ok(slideActionIds.includes(action), `Slides boot exposes ${action}`);
+  }
+  assert.ok(!slideActionIds.includes("formulaExplain"), "Slides boot omits sheet actions");
+  assert.ok(slidesBoot.actions.every((entry) => entry.disabled === false),
+    "Slides buttons stay enabled while Sheets is disabled (per-app toggle isolation)");
+  const disabledSheetsBoot = runOfficeBoot(
+    "http://localhost:3000/suite/sheet/sheet.html",
+    { officeSheetsEnabled: false, officeSlidesEnabled: true });
+  assert.strictEqual(disabledSheetsBoot.badgeText, "Sheets");
+  assert.ok(disabledSheetsBoot.actions.length > 0);
+  assert.ok(disabledSheetsBoot.actions.every((entry) => entry.disabled === true),
+    "disabling Sheets disables only its own actions");
+  const darkBoot = runOfficeBoot(
+    "http://localhost:3000/suite/sheet/sheet.html", {}, { dark: true });
+  assert.strictEqual(darkBoot.root.getAttribute("data-gb-office-scheme"), "dark");
+  assert.strictEqual(darkBoot.doc.documentElement.getAttribute("data-color-scheme"), null,
+    "office dark scheme does not mutate the host document root");
+  assert.match(read("botplugin/office/01_ui.js"), /matchMedia\("\(prefers-color-scheme: dark\)"\)/);
+  assert.match(read("botplugin/identity-tokens.css"),
+    /\.gb-office-root\[data-gb-office-scheme="dark"\]/);
+  assert.match(read("botplugin/office/03_boot.js"), /applyDetailed/);
+  assert.match(read("botplugin/office/02_context.js"), /non_undoable/);
+  assert.match(read("botplugin/office/background.js"), /credentials: suiteRequest \? "include" : "omit"/);
+  assert.match(read("botplugin/office/background.js"), /response\.status === 401 \|\| response\.status === 403/);
+
   const optionsHtml = read("botplugin/options.html");
   const optionsSettings = read("botplugin/options/01_tabs_settings.js");
   const optionsSave = read("botplugin/options/02_actions_boot.js");
@@ -630,6 +1179,26 @@ function dispatchToBackground(message, sender) {
   assert.ok(optionsSave.includes("officeSheetsEnabled"));
   assert.ok(popupHtml.includes('id="office-assistant-enabled"'));
   assert.ok(popupJs.includes("officeAssistantEnabled"));
+  for (const labelId of [
+    "office-assistant-label", "office-docs-label",
+    "office-sheets-label", "office-slides-label"
+  ]) {
+    assert.ok(optionsHtml.includes(`id="${labelId}"`), `options switch label ${labelId}`);
+  }
+  assert.ok(optionsHtml.includes('aria-labelledby="office-assistant-label"'));
+  assert.ok(popupHtml.includes('aria-labelledby="office-assistant-label"'));
+  assert.ok(optionsHtml.includes('src="office/00_office_i18n.js"'));
+  assert.ok(popupHtml.includes('src="office/00_office_i18n.js"'));
+  assert.ok(optionsHtml.includes("data-office-i18n="));
+  assert.ok(popupHtml.includes("data-office-i18n="));
+  assert.match(optionsSettings, /GBOfficeI18n/);
+  assert.match(popupJs, /GBOfficeI18n/);
+  assert.match(optionsSave, /setAttribute\("role", "status"\)/);
+  assert.match(optionsSave, /aria-live/);
+  assert.match(popupJs, /setAttribute\("role", "status"\)/);
+  assert.match(popupHtml, /role="status"/);
+  assert.ok(GBOfficeI18n.CATALOGS["pt-BR"]["office-options-auth-note"] !==
+    GBOfficeI18n.CATALOGS.en["office-options-auth-note"]);
   const readme = read("botplugin/README.md");
   assert.match(readme, /Docs, Sheets and Slides assistant/);
   assert.match(readme, /Selection assistant/);
@@ -640,6 +1209,9 @@ function dispatchToBackground(message, sender) {
   assert.match(readme, /clipboard only after the user presses/);
   assert.match(readme, /Kilo Free/);
   assert.match(readme, /Free AI Router/);
+  assert.match(readme, /MAIN-world provider/);
+  assert.match(readme, /same-origin session cookie/);
+  assert.match(readme, /non-undoable\/copy-only/);
 
   console.log("issue 4798 BotPlugin office parity: PASS");
 })().catch((error) => {

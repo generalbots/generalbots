@@ -87,6 +87,7 @@
       ],
       "js": [
         "office/00_i18n.js",
+        "office/00_office_i18n.js",
         "office/00_shortcuts_i18n.js",
         "office/00_core.js",
         "office/00_selection.js",
@@ -97,6 +98,27 @@
       ],
       "css": ["identity-tokens.css", "fonts.css", "office/office.css"],
       "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "https://*.generalbots.com/suite/sheet/*",
+        "https://*.generalbots.com/suite/slides/*",
+        "https://*.generalbots.org/suite/sheet/*",
+        "https://*.generalbots.org/suite/slides/*",
+        "https://*.pragmatismo.com.br/suite/sheet/*",
+        "https://*.pragmatismo.com.br/suite/slides/*",
+        "http://localhost/suite/sheet/*",
+        "http://localhost/suite/slides/*",
+        "http://127.0.0.1/suite/sheet/*",
+        "http://127.0.0.1/suite/slides/*"
+      ],
+      "js": [
+        "office/00_core.js",
+        "office/00_selection.js",
+        "office/00_suite_provider.js"
+      ],
+      "run_at": "document_end",
+      "world": "MAIN"
     }
   ],
   "background": {

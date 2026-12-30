@@ -61,15 +61,38 @@
     var closeButton = null;
     var resultTitle = null;
     var launcherLabel = null;
+    var schemeMedia = null;
 
     function t(key, params) { return tr(state, key, params); }
+
+    function syncScheme() {
+      if (!root) return;
+      var dark = Boolean(schemeMedia && schemeMedia.matches);
+      root.setAttribute("data-gb-office-scheme", dark ? "dark" : "light");
+    }
+
+    function watchScheme() {
+      var scope = typeof global.matchMedia === "function"
+        ? global : (global.window || null);
+      if (!scope || typeof scope.matchMedia !== "function") return;
+      try {
+        schemeMedia = scope.matchMedia("(prefers-color-scheme: dark)");
+      } catch (error) {
+        schemeMedia = null;
+      }
+      if (schemeMedia && typeof schemeMedia.addEventListener === "function") {
+        schemeMedia.addEventListener("change", syncScheme);
+      }
+    }
 
     function build() {
       if (document.getElementById("gb-office-root")) {
         root = document.getElementById("gb-office-root");
+        syncScheme();
         return;
       }
       root = make("div", { id: "gb-office-root", className: "gb-office-root" });
+      syncScheme();
 
       launcher = make("button", {
         id: "gb-office-launcher",
@@ -150,7 +173,7 @@
         className: "gb-office-result-text",
         tabindex: "0",
         role: "region",
-        "aria-label": "Result"
+        "aria-label": t("office-result-title")
       });
       hintNode = make("p", { className: "gb-office-hint" });
       var resultActions = make("div", { className: "gb-office-result-actions" });
@@ -377,10 +400,14 @@
 
     function destroy() {
       document.removeEventListener("keydown", onKeydown);
+      if (schemeMedia && typeof schemeMedia.removeEventListener === "function") {
+        schemeMedia.removeEventListener("change", syncScheme);
+      }
       if (root && root.parentNode) root.parentNode.removeChild(root);
       root = null;
     }
 
+    watchScheme();
     build();
     applyLocale();
     return {

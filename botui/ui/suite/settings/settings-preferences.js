@@ -13,7 +13,10 @@
         var appParams = window.__gbAppParams__ || {};
         // The generic admin shortcut belongs to Users, even when model
         // settings appear earlier in the navigation. Reuse open windows.
-        function openAdminView() {
+        async function openAdminView() {
+            await window.GBNavRegistry?.identity;
+            if (!currentUserIsAdmin()) return;
+            applySettingsRbac();
             var target = document.querySelector('.settings-nav .nav-item[href="#users"]');
             if (target && target.style.display !== "none") target.click();
         }
@@ -32,18 +35,14 @@
     })();
 
     function currentUserIsAdmin() {
+        if (typeof window !== "undefined" && window.GBNavRegistry) return window.GBNavRegistry.isAdmin();
         try {
-            var raw = localStorage.getItem('gb-user');
-            if (raw) {
-                var u = JSON.parse(raw);
-                if (u && u.roles && u.roles.length) {
-                    return u.roles.some(function (r) {
-                        return /^(?:role[_-])?(?:super|(?:super[_-]?)?admin(?:istrator)?)$/i.test(String(r || '').trim());
-                    });
-                }
-            }
-        } catch (e) { window.gbLogError ? gbLogError(e, "currentUserIsAdmin") : console.error("currentUserIsAdmin", e); }
-        return localStorage.getItem('management_is_admin') === 'true';
+            var user = JSON.parse(localStorage.getItem("gb-user") || "{}");
+            return Array.isArray(user.roles) && user.roles.some(function (role) {
+                return typeof role === "string" &&
+                    /^(?:role[_-])?(?:super|(?:super[_-]?)?admin(?:istrator)?)$/i.test(role.trim());
+            });
+        } catch (error) { return false; }
     }
 
     function applySettingsRbac() {
@@ -60,35 +59,11 @@
         }
     }
 
-    function settingsAuthHeaders() {
-        if (typeof window.authHeaders === 'function') {
-            try { return window.authHeaders(); } catch (e) { window.gbLogError ? gbLogError(e, 'settingsAuthHeaders') : console.error('settingsAuthHeaders', e); }
-        }
-        if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === 'function') {
-            try { return window.GBSecurity.buildAuthHeaders({}); }
-            catch (e) { window.gbLogError ? gbLogError(e, 'settingsAuthHeaders') : console.error('settingsAuthHeaders', e); }
-        }
-        return {};
+    if (window.GBNavRegistry?.identity) {
+        window.GBNavRegistry.identity.then(applySettingsRbac);
+    } else {
+        applySettingsRbac();
     }
-
-    applySettingsRbac();
-    fetch('/api/auth/me', { headers: settingsAuthHeaders(), credentials: 'same-origin' })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (me) {
-            var u = me && (me.user || me);
-            if (u && u.roles && u.roles.length) {
-                try {
-                    var stored = {};
-                    try { stored = (typeof window.gbStoreGet === 'function' ? window.gbStoreGet('gb-user', {}) : JSON.parse(localStorage.getItem('gb-user') || '{}')) || {}; } catch (e) { window.gbLogError ? gbLogError(e, "applySettingsRbac") : console.error("applySettingsRbac", e); }
-                    stored.roles = u.roles;
-                    localStorage.setItem('gb-user', JSON.stringify(stored));
-                } catch (e) { window.gbLogError ? gbLogError(e, "applySettingsRbac") : console.error("applySettingsRbac", e); }
-                applySettingsRbac();
-            }
-        })
-        .catch(function (err) {
-            console.debug("[gb-settings] Preferences fetch failed:", err);
-        });
 
     window.addEventListener('storage', function (e) {
         if (e.key === 'gb-wallpaper' && e.newValue) {

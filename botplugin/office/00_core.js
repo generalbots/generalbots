@@ -204,6 +204,15 @@
     var ctx = context && typeof context === "object" ? context : {};
     var text = cleanText(ctx.text);
     if (text.length > MAX_TEXT) return { ok: false, error: "too_long" };
+    if (ctx.selectionUnavailable === true) {
+      if (app === "docs" && !text) return { ok: false, error: "selection_unavailable" };
+      if (app === "sheets" && !sheetHasContent(ctx)) {
+        return { ok: false, error: "selection_unavailable" };
+      }
+      if (app === "slides" && !slideHasContent(ctx)) {
+        return { ok: false, error: "selection_unavailable" };
+      }
+    }
     var language = targetLanguage(options);
     var def = ACTION_DEFS[actionId];
     var prompt = def.prompt;
@@ -304,6 +313,101 @@
     return "";
   }
 
+  function statusKeyForError(error) {
+    if (error === "too_long") return "office-status-too-long";
+    if (error === "empty") return "office-status-no-selection";
+    if (error === "selection_unavailable") return "office-status-selection-unreadable";
+    if (error === "ai_unavailable") return "office-status-ai-unavailable";
+    if (error === "auth_required" || error === "http_401" || error === "http_403") {
+      return "office-status-auth-required";
+    }
+    if (error === "non_undoable") return "office-status-apply-non-undoable";
+    return "office-status-error";
+  }
+
+  function cleanCell(raw, row, col) {
+    var item = raw && typeof raw === "object" ? raw : {};
+    var entry = {
+      address: cleanText(item.address).slice(0, 32),
+      row: Number.isInteger(item.row) ? item.row : row,
+      col: Number.isInteger(item.col) ? item.col : col,
+      value: String(item.value == null ? "" : item.value).slice(0, 2000)
+    };
+    if (typeof item.formula === "string" && item.formula) {
+      entry.formula = item.formula.slice(0, 2000);
+    }
+    return entry;
+  }
+
+  function sanitizeSheetContext(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    var selection = raw.sheetSelection && typeof raw.sheetSelection === "object"
+      ? raw.sheetSelection : null;
+    var rawCells = selection && Array.isArray(selection.cells) ? selection.cells : [];
+    var limit = Math.min(rawCells.length, MAX_SHEET_CELLS);
+    var cells = [];
+    for (var i = 0; i < limit; i += 1) {
+      cells.push(cleanCell(rawCells[i], 0, i));
+    }
+    var active = raw.activeCell && typeof raw.activeCell === "object"
+      ? cleanCell(raw.activeCell, 0, 0) : null;
+    var sheetSelection = null;
+    if (selection) {
+      sheetSelection = {
+        sheet_id: cleanText(selection.sheet_id).slice(0, 200),
+        worksheet_index: Number.isInteger(selection.worksheet_index)
+          ? Math.max(0, selection.worksheet_index) : 0,
+        worksheet_name: cleanText(selection.worksheet_name).slice(0, 200),
+        range: cleanText(selection.range).slice(0, 64),
+        start_row: Number.isInteger(selection.start_row) ? selection.start_row : 0,
+        start_col: Number.isInteger(selection.start_col) ? selection.start_col : 0,
+        end_row: Number.isInteger(selection.end_row) ? selection.end_row : 0,
+        end_col: Number.isInteger(selection.end_col) ? selection.end_col : 0,
+        addresses: Array.isArray(selection.addresses)
+          ? selection.addresses.slice(0, MAX_SHEET_CELLS).map(function (address) {
+            return cleanText(address).slice(0, 32);
+          }) : cells.map(function (cell) { return cell.address; }),
+        cells: cells,
+        active_cell: active,
+        truncated: Boolean(selection.truncated) ||
+          (Array.isArray(selection.cells) && selection.cells.length > cells.length)
+      };
+    }
+    return {
+      text: cleanText(raw.text).slice(0, MAX_TEXT),
+      sheetId: cleanText(raw.sheetId).slice(0, 200),
+      range: cleanText(raw.range).slice(0, 64),
+      activeCell: active,
+      sheetSelection: sheetSelection
+    };
+  }
+
+  function sanitizeSlidesContext(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    var index = Number(raw.slideIndex);
+    if (!Number.isInteger(index) || index < 0 || index > 100000) return null;
+    var title = cleanText(raw.slideTitle).slice(0, 240);
+    var content = cleanText(raw.slideContent).slice(0, MAX_SLIDE_CHARS);
+    var text = cleanText(raw.text).slice(0, MAX_TEXT);
+    return {
+      presentationId: cleanText(raw.presentationId).slice(0, 200),
+      slideIndex: index,
+      slideTitle: title,
+      slideContent: content,
+      slideIdentity: cleanText(raw.slideIdentity).slice(0, 4000),
+      text: text || title || content
+    };
+  }
+
+  /* Normalizes a MAIN-world suite context response. Only known fields are
+     copied (speaker notes and unknown keys are dropped) and sizes are bounded. */
+  function sanitizeSuiteContext(app, raw) {
+    if (!raw || typeof raw !== "object") return null;
+    if (app === "sheets") return sanitizeSheetContext(raw);
+    if (app === "slides") return sanitizeSlidesContext(raw);
+    return null;
+  }
+
   global.GBOffice = {
     APPS: APPS,
     ACTION_DEFS: ACTION_DEFS,
@@ -321,6 +425,8 @@
     actionAllowed: actionAllowed,
     actionDefinition: function (id) { return ACTION_DEFS[id] || null; },
     cleanText: cleanText,
+    statusKeyForError: statusKeyForError,
+    sanitizeSuiteContext: sanitizeSuiteContext,
     buildHandshake: buildHandshake,
     buildRequest: buildRequest,
     parseResponse: parseResponse,

@@ -61,6 +61,12 @@
     var token = (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) || '';
     return token ? { Authorization: 'Bearer ' + token } : {};
   }
+  function sheetHttpError(r, body) {
+    var err = new Error((body && (body.error || body.message)) || ('HTTP ' + r.status));
+    err.status = r.status;
+    err.code = (body && body.code) || '';
+    return err;
+  }
   function refreshShell(sheet, nameInput, fallbackName) {
     if (window.SheetCore && window.SheetCore.refreshWidths) window.SheetCore.refreshWidths();
     var nameField = nameInput || q('.sheet-name-input') || q('#sheetName');
@@ -100,6 +106,8 @@
         var seq = entry.requestSeq = (entry.requestSeq || 0) + 1;
         entry.state = 'loading';
         entry.loadError = null;
+        entry.loadErrorStatus = 0;
+        entry.loadErrorCode = '';
         entry.loadedSheet = null;
         if (entry._controller) {
           try { entry._controller.abort(); } catch (_) { /* older engines */ }
@@ -115,7 +123,7 @@
         var request = fetch('/api/sheet/load-from-drive', options)
           .then(function (r) {
             return r.json().catch(function () { return null; }).then(function (body) {
-              if (!r.ok) throw new Error((body && (body.error || body.message)) || ('HTTP ' + r.status));
+              if (!r.ok) throw sheetHttpError(r, body);
               return body;
             });
           })
@@ -124,6 +132,8 @@
             if (!sheet || !sheet.id) throw new Error('The response named no workbook');
             entry.loadedSheet = sheet;
             entry.loadError = null;
+            entry.loadErrorStatus = 0;
+            entry.loadErrorCode = '';
             entry.state = 'loaded';
             return sheet;
           })
@@ -138,6 +148,8 @@
                 })
               : 'Could not open ' + (fileName || 'file') + ' from Drive (' +
                 (err && err.message ? err.message : 'network error') + ').';
+            entry.loadErrorStatus = (err && err.status) || 0;
+            entry.loadErrorCode = (err && err.code) || '';
             return null;
           });
         entry.boot = request;
@@ -212,7 +224,12 @@
       if (inst && inst.sheetOpenRequest === request) inst.sheetOpenRequest = null;
       if (typeof De.endSheetOpen === 'function') De.endSheetOpen(inst, openToken);
       var message = (err && err.message) ? err.message : 'load failed';
-      var info = { message: message, onRetry: retry };
+      var info = {
+        message: message,
+        status: (err && err.status) || 0,
+        code: (err && err.code) || '',
+        onRetry: retry
+      };
       if (options.errorContext) Object.assign(info, options.errorContext);
       if (inst) {
         if (typeof De.clearSheetBinding === 'function') De.clearSheetBinding(inst);
@@ -268,7 +285,10 @@
             return null;
           }
           if (entry.loadError || entry.state === 'error') {
-            throw new Error(entry.loadError || 'load failed');
+            var loadError = new Error(entry.loadError || 'load failed');
+            loadError.status = entry.loadErrorStatus || 0;
+            loadError.code = entry.loadErrorCode || '';
+            throw loadError;
           }
           var sheet = entry.loadedSheet || result;
           if (!sheet || !sheet.id) throw new Error('The response named no workbook');
@@ -277,6 +297,8 @@
           if (entry && !entry.cancelled) {
             entry.state = 'error';
             entry.loadError = (err && err.message) ? err.message : 'load failed';
+            entry.loadErrorStatus = (err && err.status) || 0;
+            entry.loadErrorCode = (err && err.code) || '';
           }
           throw err;
         });
@@ -288,6 +310,8 @@
       onSuccess: function (sheet) {
         entry.loadedSheet = sheet;
         entry.loadError = null;
+        entry.loadErrorStatus = 0;
+        entry.loadErrorCode = '';
         entry.state = 'loaded';
         return bindLoadedSheet(sheet, nameInput, fileName);
       },
@@ -323,6 +347,8 @@
         : ((entry.loadError && entry.loadError.message) || 'load failed');
       var info = {
         message: message,
+        status: entry.loadErrorStatus || 0,
+        code: entry.loadErrorCode || '',
         bucket: entry.requestedBucket || '',
         path: entry.requestedPath || '',
         onRetry: retry
@@ -370,8 +396,8 @@
           headers: headers,
           signal: init && init.signal
         }).then(function (r) {
-          return r.json().then(function (body) {
-            if (!r.ok) throw new Error((body && (body.error || body.message)) || ('HTTP ' + r.status));
+          return r.json().catch(function () { return null; }).then(function (body) {
+            if (!r.ok) throw sheetHttpError(r, body);
             return body;
           });
         });
@@ -408,7 +434,11 @@
       run: function (request, isCurrent, init) {
         return fetch('/api/sheet/new', { method: 'GET', signal: init && init.signal })
           .then(function (r) {
-            if (!r.ok) throw new Error('HTTP ' + r.status);
+            if (!r.ok) {
+              var err = new Error('HTTP ' + r.status);
+              err.status = r.status;
+              throw err;
+            }
             return r.json();
           });
       },

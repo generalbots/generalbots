@@ -106,8 +106,10 @@ const sourceCheckedLine = fixtureBlock.split(/\r?\n/).find((line) => line.starts
 assert.ok(authoredLine && authoredLine.includes("\"sheet\""), "sheet fixture is authored");
 assert.ok(sourceCheckedLine && sourceCheckedLine.includes("\"sheet\""), "sheet fixture is source_checked");
 const pendingSection = fixtureBlock.slice(0, fixtureBlock.indexOf("authored ="));
-assert.ok(!/"?sheet"?/.test(pendingSection.split("pending = [")[1] || ""),
-  "sheet is not left in fixture.pending");
+const pendingMatch = /pending\s*=\s*\[([\s\S]*?)\]/.exec(pendingSection);
+assert.ok(pendingMatch, "fixture.pending list is present");
+const pendingApps = (pendingMatch[1].match(/"[^"]+"/g) || []).map((item) => item.slice(1, -1));
+assert.ok(!pendingApps.includes("sheet"), "sheet is not left in fixture.pending");
 const evidence = fixtureBlock.slice(fixtureBlock.indexOf("[fixture.evidence.sheet]"));
 assert.ok(/tracking_issue\s*=\s*4774/.test(evidence));
 assert.ok(evidence.includes("botserver/crates/botsheet/src/fixture_tests.rs"));
@@ -117,7 +119,10 @@ assert.ok(/browser_evidence\s*=\s*"pending"/.test(evidence),
 const scopeMd = read("security/assurance/suite-data-scope.md");
 assert.ok(/\| sheet \| office \| pending \| 0 decided, 1 pending \| authored, awaiting execution \| `botserver\/crates\/botsheet\/src\/fixture_tests\.rs` \| #4774 \|/.test(scopeMd));
 assert.ok(!/\| sheet \| office \| pending \| 0 decided, 1 pending \| pending \(not authored\) \|/.test(scopeMd));
-assert.ok(scopeMd.includes("The 67 other apps remain `pending`"));
+const pendingSummary = /The (\d+) other apps remain `pending`/.exec(scopeMd);
+assert.ok(pendingSummary, "data-scope doc states how many fixture apps remain pending");
+assert.strictEqual(Number(pendingSummary[1]), pendingApps.length,
+  "data-scope pending summary matches fixture.pending (" + pendingApps.length + ")");
 
 // --- API documentation ---
 const apiDoc = read("botbook/src/08-rest-api-tools/sheets-api.md");

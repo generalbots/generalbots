@@ -72,7 +72,7 @@ class LearnFixture(unittest.TestCase):
         self.assertEqual([batch[0] for batch in BATCHES], TABLES)
         self.assertEqual(len(TABLES), 9)
         planned = int(re.search(r"PLANNED_ROWS: usize = (\d+)", SOURCE)[1])
-        self.assertEqual(planned, 21)
+        self.assertEqual(planned, 22)
         for consolidated in (False, True):
             db = database(consolidated)
             self.assertEqual(seed(db), planned)
@@ -96,6 +96,10 @@ class LearnFixture(unittest.TestCase):
     def test_resume_complete_and_enroll(self):
         db = database()
         seed(db)
+        self.assertEqual(db.execute("""
+            SELECT count(*) FROM learn_quizzes q JOIN learn_lessons l
+            ON q.lesson_id=l.id AND q.course_id=l.course_id WHERE l.lesson_order=3
+        """).fetchone(), (1,))
         courses = db.execute("""
             SELECT e.status, count(l.id), sum(CASE WHEN p.status='completed' THEN 1 ELSE 0 END),
                    max(CASE WHEN p.status='in_progress' THEN l.lesson_order END)

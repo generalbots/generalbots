@@ -11,3 +11,4 @@ monitoring-marker-status-ok = On track
 monitoring-marker-status-at-risk = At risk
 monitoring-marker-status-breached = Breached
 monitoring-marker-status-info = Info
+monitoring-tile-marker-fixture-note = Sample markers are illustrative and are not live measurements.

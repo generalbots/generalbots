@@ -128,6 +128,13 @@ fn request_bodies_accept_expected_version_alias_and_legacy_payload() {
     assert_eq!(patch.expected_version, Some(3));
     assert_eq!(patch.text.as_deref(), Some("new"));
     assert!(patch.expected_updated_at.is_some());
+    assert!(patch.has_concurrency_token());
+
+    let unversioned: super::UpdateNoteBody = serde_json::from_value(json!({
+        "text": "legacy unconditional overwrite"
+    }))
+    .expect("legacy PATCH body should deserialize so the route can return a clear error");
+    assert!(!unversioned.has_concurrency_token());
 
     let reminder: LegacyReminder = serde_json::from_value(json!({
         "dueAtMs": 1700000000000i64,
@@ -186,10 +193,16 @@ fn migration_is_idempotent_and_creates_state_tables() {
         "ADD COLUMN IF NOT EXISTS version",
         "ADD COLUMN IF NOT EXISTS client_key",
         "CREATE UNIQUE INDEX IF NOT EXISTS uq_app_notes_owner_client_key",
+        "CREATE INDEX IF NOT EXISTS idx_app_notes_client_key",
         "CREATE TABLE IF NOT EXISTS app_note_groups",
         "CREATE TABLE IF NOT EXISTS app_note_preferences",
         "CREATE TABLE IF NOT EXISTS app_note_user_prefs",
         "CREATE TABLE IF NOT EXISTS app_note_migrations",
+        "ON app_note_groups (owner_id, lower(name))",
+        "note_id UUID NOT NULL REFERENCES app_notes(id) ON DELETE CASCADE",
+        "group_id UUID REFERENCES app_note_groups(id) ON DELETE SET NULL",
+        "PRIMARY KEY (owner_id, note_id)",
+        "PRIMARY KEY (owner_id, client_id)",
         "reminder_at",
         "reminder_zone",
         "reminder_state",
@@ -203,7 +216,11 @@ fn migration_is_idempotent_and_creates_state_tables() {
     }
     assert!(down.contains("DROP TABLE IF EXISTS app_note_preferences"));
     assert!(down.contains("DROP TABLE IF EXISTS app_note_groups"));
+    assert!(down.contains("DROP TABLE IF EXISTS app_note_migrations"));
+    assert!(down.contains("DROP TABLE IF EXISTS app_note_user_prefs"));
+    assert!(down.contains("DROP INDEX IF EXISTS uq_app_notes_owner_client_key"));
     assert!(down.contains("DROP COLUMN IF EXISTS version"));
+    assert!(down.contains("DROP COLUMN IF EXISTS client_key"));
 }
 
 #[test]

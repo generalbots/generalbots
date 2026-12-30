@@ -61,8 +61,15 @@
       ),
       body: JSON.stringify({ bucket: bucket, path: path })
     }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
+      return r.json().catch(function () { return null; }).then(function (body) {
+        if (!r.ok) {
+          var err = new Error((body && (body.error || body.message)) || ('HTTP ' + r.status));
+          err.status = r.status;
+          err.code = (body && body.code) || '';
+          throw err;
+        }
+        return body;
+      });
     }).then(function (sheet) {
       if (!isCurrent()) return;
       if (!sheet || !sheet.id) throw new Error('no sheet in response');
@@ -80,9 +87,14 @@
       console.error('Sheet deep-link load error:', err);
       if (typeof sheetNotify === 'function') {
         var detail = err && err.message ? err.message : 'load failed';
-        sheetNotify(typeof _t === 'function'
-          ? _t('sheet-drive-open-error', 'Could not open the spreadsheet from Drive ({error}).', { error: detail })
-          : 'Could not open the spreadsheet from Drive (' + detail + ').', true);
+        var status = (err && err.status) || 0;
+        var code = (err && err.code) || '';
+        var message = (status || code) && typeof gbSheetLoadErrorMessage === 'function'
+          ? gbSheetLoadErrorMessage({ message: detail, status: status, code: code })
+          : (typeof _t === 'function'
+              ? _t('sheet-drive-open-error', 'Could not open the spreadsheet from Drive ({error}).', { error: detail })
+              : 'Could not open the spreadsheet from Drive (' + detail + ').');
+        sheetNotify(message, true);
       }
     });
   });

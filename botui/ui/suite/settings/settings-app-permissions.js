@@ -6,6 +6,7 @@
 (function () {
   var API = "/api/user/app-permissions";
   var loading = false;
+  var generation = 0;
 
   function t(key, fallback, params) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -126,16 +127,24 @@
     });
   }
 
-  async function load() {
+  async function load(force) {
     var list = document.getElementById("app-permissions-list");
-    if (!list || loading) return;
+    if (!list || (loading && force !== true)) return;
+    var requestId = ++generation;
     loading = true;
     list.setAttribute("aria-busy", "true");
     setListAnnouncement(list, false);
     try {
       var body = await request(API);
-      render(Array.isArray(body.permissions) ? body.permissions : []);
+      if (requestId !== generation) return;
+      if (!Array.isArray(body.permissions) || !body.permissions.every(function (row) {
+        return row && typeof row.id === "string" && row.id.trim() &&
+          typeof row.app_id === "string" && row.app_id.trim() &&
+          typeof row.granted === "boolean" && typeof row.effective === "boolean";
+      })) throw new Error("Invalid permissions response");
+      render(body.permissions);
     } catch (error) {
+      if (requestId !== generation) return;
       list.replaceChildren();
       setListAnnouncement(list, true);
       list.setAttribute("aria-busy", "false");
@@ -147,7 +156,7 @@
         add(list, "p", t("settings-app-permissions-error", "App permissions are unavailable right now. Try again."), "setting-desc");
       }
     } finally {
-      loading = false;
+      if (requestId === generation) loading = false;
     }
   }
 
@@ -156,14 +165,15 @@
     button.disabled = true;
     say(t("settings-app-permissions-revoking", "Revoking permission…"), false);
     try {
-      await request(API + "/" + encodeURIComponent(String(row.id)), { method: "DELETE" });
+      var body = await request(API + "/" + encodeURIComponent(String(row.id)), { method: "DELETE" });
+      if (body.success !== true || body.removed !== 1) throw new Error("Unconfirmed revocation");
       say(t("settings-app-permissions-revoked", "Permission revoked. The next action will ask for consent again."), false);
-      await load();
+      await load(true);
     } catch (error) {
       button.disabled = error.status === 403 || error.status === 401;
       if (error.status === 404) {
         say(t("settings-app-permissions-not-found", "That permission is already gone."), true);
-        load();
+        load(true);
       } else if (error.status === 401) {
         say(t("settings-app-permissions-sign-in", "Sign in again to manage app permissions."), true);
       } else if (error.status === 403) {

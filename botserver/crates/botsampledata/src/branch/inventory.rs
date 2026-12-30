@@ -37,7 +37,7 @@ pub const MODULES: &[ModuleSpec] = &[
         name: "pos",
         apps: &["pos"],
         tables: &["pos_products", "pos_orders"],
-        planned_rows: 6,
+        planned_rows: 5,
     },
     ModuleSpec {
         name: "products",
@@ -244,8 +244,8 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "retail",
         apps: &["retail"],
-        tables: &["retail_branches", "retail_promotions"],
-        planned_rows: 2,
+        tables: &["retail_branches", "retail_promotions", "retail_suppliers", "retail_product_stock", "retail_product_prices", "retail_stock_movements", "retail_reorders"],
+        planned_rows: 14,
     },
     ModuleSpec {
         name: "database",

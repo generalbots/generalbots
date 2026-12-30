@@ -263,6 +263,7 @@ fn common_pack_writes_are_idempotent_ledgered_atomic_and_offline() {
     }
     assert!(common_mod.contains("conn.transaction::<usize, AtomicError, _>"));
     assert!(common_mod.contains("task(conn).map_err(AtomicError)"));
+    assert!(!common_mod.contains("sql_query(\"SAVEPOINT"));
     for source in COMMON_FILES {
         assert!(source.contains("ON CONFLICT (id) DO NOTHING"));
         assert!(source.contains("record("));

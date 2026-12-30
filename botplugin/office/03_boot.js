@@ -61,8 +61,10 @@
     }
   }
 
-  function captureContext() {
-    var captured = page.capture();
+  async function captureContext() {
+    var captured = typeof page.captureAsync === "function"
+      ? await page.captureAsync()
+      : page.capture();
     currentContext = captured.context;
     currentTarget = captured.target;
     return currentContext;
@@ -82,10 +84,22 @@
   }
 
   function mapErrorToStatus(error) {
+    if (core.statusKeyForError) return core.statusKeyForError(error);
     if (error === "too_long") return "office-status-too-long";
     if (error === "empty") return "office-status-no-selection";
+    if (error === "selection_unavailable") return "office-status-selection-unreadable";
     if (error === "ai_unavailable") return "office-status-ai-unavailable";
+    if (error === "auth_required" || error === "http_401" || error === "http_403") {
+      return "office-status-auth-required";
+    }
     return "office-status-error";
+  }
+
+  function selectionStatus() {
+    if (currentContext && currentContext.selectionUnavailable) {
+      return ["office-status-selection-unreadable", "error"];
+    }
+    return ["office-status-no-selection", "error"];
   }
 
   function sendOfficeRequest(actionId, context) {
@@ -115,7 +129,10 @@
       ui.setStatus("office-status-app-disabled", "error");
       return;
     }
-    if (!currentContext || !hasContent()) captureContext();
+    if (!currentContext ||
+        (!hasContent() && !currentContext.selectionUnavailable)) {
+      await captureContext();
+    }
     var built = core.buildRequest(app, actionId, currentContext || {}, {
       targetLanguage: ui.getState().language
     });
@@ -145,14 +162,18 @@
       ui.setStatus("office-status-apply-failed", "error");
       return;
     }
-    var ok = page.apply(currentTarget, lastResult);
-    if (!ok) {
+    var result = typeof page.applyDetailed === "function"
+      ? page.applyDetailed(currentTarget, lastResult)
+      : { ok: page.apply(currentTarget, lastResult) };
+    if (!result.ok) {
       currentTarget = null;
       ui.showResult({
         text: lastResult,
         actionId: lastAction,
         canApply: false,
-        statusKey: "office-status-apply-failed",
+        statusKey: result.reason === "non_undoable"
+          ? "office-status-apply-non-undoable"
+          : "office-status-apply-failed",
         statusKind: "error"
       });
       return;
@@ -199,17 +220,26 @@
       onToggle: function () {
         if (ui.isOpen()) {
           ui.closePanel();
-        } else {
-          captureContext();
-          ui.openPanel();
-          if (!hasContent()) ui.setStatus("office-status-idle", "info");
+          return;
         }
+        captureContext().then(function () {
+          ui.openPanel();
+          if (!hasContent()) {
+            var status = selectionStatus();
+            ui.setStatus(status[0], currentContext && currentContext.selectionUnavailable
+              ? status[1] : "info");
+          }
+        });
       },
       onOpenFromSelection: function () {
-        captureContext();
-        ui.openPanel();
-        if (hasContent()) ui.setStatus("office-status-idle", "info");
-        else ui.setStatus("office-status-no-selection", "error");
+        captureContext().then(function () {
+          ui.openPanel();
+          if (hasContent()) ui.setStatus("office-status-idle", "info");
+          else {
+            var status = selectionStatus();
+            ui.setStatus(status[0], status[1]);
+          }
+        });
       },
       onClose: function () { ui.closePanel(); },
       onLanguage: function (language) {
@@ -220,6 +250,7 @@
       onApply: function () { applyResult(); },
       onCopy: function () { copyResult(); }
     });
+    ui.setApp(app);
     configure();
   }
 
@@ -231,10 +262,14 @@
       },
       onOpen: function () {
         if (!ui || !ui.getState().enabled) return false;
-        captureContext();
-        ui.openPanel();
-        if (hasContent()) ui.setStatus("office-status-idle", "info");
-        else ui.setStatus("office-status-no-selection", "error");
+        captureContext().then(function () {
+          ui.openPanel();
+          if (hasContent()) ui.setStatus("office-status-idle", "info");
+          else {
+            var status = selectionStatus();
+            ui.setStatus(status[0], status[1]);
+          }
+        });
         return true;
       },
       onShortcut: function () { /* explicit shortcut consumed */ }
@@ -313,21 +348,22 @@
     chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
       if (!message || typeof message !== "object") return false;
       if (message.action === "gbOfficeShowResult") {
-        captureContext();
-        ui.openPanel();
-        lastAction = message.actionId || null;
-        lastResult = typeof message.text === "string" ? message.text : "";
-        var def = lastAction ? core.actionDefinition(lastAction) : null;
-        var canApply = Boolean(lastResult && currentTarget && def && def.replace &&
-          currentContext.editable);
-        currentTarget = canApply ? currentTarget : null;
-        if (lastResult) {
-          ui.showResult({ text: lastResult, actionId: lastAction, canApply: canApply });
-        } else {
-          ui.setStatus("office-status-error", "error");
-        }
-        sendResponse({ success: true });
-        return false;
+        captureContext().then(function () {
+          ui.openPanel();
+          lastAction = message.actionId || null;
+          lastResult = typeof message.text === "string" ? message.text : "";
+          var def = lastAction ? core.actionDefinition(lastAction) : null;
+          var canApply = Boolean(lastResult && currentTarget && def && def.replace &&
+            currentContext.editable);
+          currentTarget = canApply ? currentTarget : null;
+          if (lastResult) {
+            ui.showResult({ text: lastResult, actionId: lastAction, canApply: canApply });
+          } else {
+            ui.setStatus("office-status-error", "error");
+          }
+          sendResponse({ success: true });
+        });
+        return true;
       }
       if (message.action === "gbOfficeShowError") {
         ui.openPanel();

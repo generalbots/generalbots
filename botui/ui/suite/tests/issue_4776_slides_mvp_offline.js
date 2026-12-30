@@ -549,6 +549,400 @@ async function main() {
     });
   }
 
+  // 13. Present-with-notes toolbar button uses a localized catalog value in
+  // every locale (including pt-BR) and renders that value on title/aria-label.
+  {
+    const repo = path.join(__dirname, "..", "..", "..", "..");
+    const locales = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
+    function parseCatalog(text) {
+      const map = {};
+      text.split(/\r?\n/).forEach(function (line) {
+        if (!/^[a-z0-9-]+ = /.test(line)) return;
+        const at = line.indexOf(" = ");
+        map[line.slice(0, at)] = line.slice(at + 3);
+      });
+      return map;
+    }
+    const catalogs = {};
+    locales.forEach(function (locale) {
+      catalogs[locale] = parseCatalog(read(path.join(repo, "botlib", "locales",
+        locale, "slides-outline.ftl")));
+    });
+    const englishKeys = Object.keys(catalogs.en).sort().join("|");
+    const englishButton = catalogs.en["slides-present-notes-chat"];
+    locales.forEach(function (locale) {
+      check(Object.keys(catalogs[locale]).sort().join("|") === englishKeys,
+        "slides-outline.ftl key parity for " + locale);
+      const value = catalogs[locale]["slides-present-notes-chat"];
+      check(typeof value === "string" && value.trim().length > 0 &&
+        value === value.trim(),
+        locale + " defines a non-empty slides-present-notes-chat value");
+      if (locale !== "en") {
+        check(value !== englishButton,
+          locale + " translates slides-present-notes-chat instead of copying English");
+      }
+    });
+    const ptButton = catalogs["pt-BR"]["slides-present-notes-chat"];
+    check(ptButton.indexOf("apresentar") >= 0 && ptButton.indexOf("notas") >= 0 &&
+      !/\b(speaker|notes|help|present)\b/i.test(ptButton),
+      "pt-BR slides-present-notes-chat is localized Portuguese");
+    const nearbyKeys = [
+      "slides-filmstrip-actions", "slides-filmstrip-selected",
+      "slides-filmstrip-move-before", "slides-filmstrip-move-after",
+      "slides-filmstrip-edge", "slides-filmstrip-unsaved",
+      "slides-filmstrip-saved", "slides-filmstrip-no-undo",
+      "slides-filmstrip-local-undo", "slides-present-placeholder",
+      "slides-present-lost", "slides-present-notes-label",
+      "slides-present-notes-included", "slides-analytics-unavailable",
+      "slides-analytics-follow-disconnected", "slides-analytics-follow-mode",
+      "slides-analytics-follow-live", "slides-analytics-follow-simulated"
+    ];
+    nearbyKeys.forEach(function (key) {
+      const value = catalogs["pt-BR"][key];
+      check(typeof value === "string" && value.length > 0 &&
+        value !== catalogs.en[key],
+        "pt-BR nearby key " + key + " is translated instead of raw English");
+    });
+
+    const presentDoc = H.makeDocument();
+    const bar = presentDoc.createElement("div");
+    bar.className = "slides-toolbar-row-main";
+    presentDoc.body.appendChild(bar);
+    presentDoc.querySelector = function (selector) {
+      if (selector === "#slides-app .slides-toolbar-row-main") return bar;
+      return null;
+    };
+    const presentSandbox = H.makeSandbox(presentDoc);
+    presentSandbox.context.gbT = function (key, fallback) {
+      if (Object.prototype.hasOwnProperty.call(catalogs["pt-BR"], key)) {
+        return catalogs["pt-BR"][key];
+      }
+      return fallback == null ? key : String(fallback);
+    };
+    H.load(path.join("slides", "modules", "91b_present_chat.js"), presentSandbox);
+    const notesBtn = presentDoc.getElementById("slPresentNotesChatBtn");
+    check(notesBtn !== null, "present-with-notes toolbar button is created");
+    check(notesBtn &&
+      notesBtn.getAttribute("data-i18n-title") === "slides-present-notes-chat" &&
+      notesBtn.getAttribute("data-i18n-aria-label") === "slides-present-notes-chat",
+      "present-with-notes button carries the slides-present-notes-chat i18n keys");
+    check(notesBtn && notesBtn.title === ptButton &&
+      notesBtn.getAttribute("aria-label") === ptButton,
+      "present-with-notes button title and aria-label render the pt-BR translation");
+  }
+
+  // 14. Presenter View, zoom, thumbnail and share-dialog labels are localized
+  // in all ten catalogs, wired into the shell/helpers and rendered in pt-BR.
+  {
+    const repo = path.join(__dirname, "..", "..", "..", "..");
+    const locales = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
+    function parseFtl(file) {
+      const map = {};
+      read(file).split(/\r?\n/).forEach(function (line) {
+        if (!/^[a-z0-9-]+ = /.test(line)) return;
+        const at = line.indexOf(" = ");
+        map[line.slice(0, at)] = line.slice(at + 3);
+      });
+      return map;
+    }
+    function countKey(file, key) {
+      return read(file).split(/\r?\n/).filter(function (line) {
+        return line.indexOf(key + " = ") === 0;
+      }).length;
+    }
+    const outlineKeys = [
+      "slides-present-view", "slides-zoom-level", "slides-zoom-label",
+      "slides-duplicate-slide", "slides-delete-slide", "slides-delete-element",
+      "slides-paragraph-formatting", "slides-text-formatting",
+      "slides-text-color", "slides-shape-fill", "slides-rotation-degrees",
+      "slides-reset-rotation", "slides-qa-aria", "slides-qa-title",
+      "slides-qa-placeholder", "slides-qa-question-aria", "slides-qa-ask",
+      "slides-qa-empty", "slides-qa-anonymous", "slides-qa-you",
+      "slides-qa-attendee", "slides-qa-answered", "slides-qa-open",
+      "slides-qa-reopen", "slides-qa-mark-answered", "slides-qa-question-asked",
+      "slides-qa-opened", "slides-qa-asked", "slides-qa-presenting",
+      "slides-qa-stopped-presenting", "slides-qa-moved", "slides-qa-presenter",
+      "slides-laser-on", "slides-laser-off"
+    ];
+    const shareKeys = [
+      "slides-share-dialog-title", "slides-comments-dialog-title",
+      "slides-activity-dialog-title", "slides-versions-dialog-title",
+      "slides-share-fallback-title", "slides-comment-action",
+      "slides-comments-element-title"
+    ];
+    const outlineCatalogs = {}, shareCatalogs = {};
+    locales.forEach(function (locale) {
+      const outlineFile = path.join(repo, "botlib", "locales", locale, "slides-outline.ftl");
+      const shareFile = path.join(repo, "botlib", "locales", locale, "slides-share.ftl");
+      outlineCatalogs[locale] = parseFtl(outlineFile);
+      shareCatalogs[locale] = parseFtl(shareFile);
+    });
+    outlineKeys.forEach(function (key) {
+      check(typeof outlineCatalogs.en[key] === "string" &&
+        outlineCatalogs.en[key].trim().length > 0,
+        "en defines slides-outline key " + key);
+      locales.forEach(function (locale) {
+        const file = path.join(repo, "botlib", "locales", locale, "slides-outline.ftl");
+        check(countKey(file, key) === 1,
+          locale + "/slides-outline.ftl defines " + key + " exactly once");
+        const value = outlineCatalogs[locale][key];
+        check(typeof value === "string" && value.trim().length > 0 &&
+          value === value.trim(),
+          locale + " defines a non-empty " + key + " value");
+        if (locale !== "en") {
+          check(value !== outlineCatalogs.en[key],
+            locale + " translates " + key + " instead of copying English");
+        }
+      });
+    });
+    shareKeys.forEach(function (key) {
+      check(typeof shareCatalogs.en[key] === "string" &&
+        shareCatalogs.en[key].trim().length > 0,
+        "en defines slides-share key " + key);
+      locales.forEach(function (locale) {
+        const file = path.join(repo, "botlib", "locales", locale, "slides-share.ftl");
+        check(countKey(file, key) === 1,
+          locale + "/slides-share.ftl defines " + key + " exactly once");
+        const value = shareCatalogs[locale][key];
+        check(typeof value === "string" && value.trim().length > 0 &&
+          value === value.trim(),
+          locale + " defines a non-empty " + key + " value");
+        if (locale !== "en") {
+          check(value !== shareCatalogs.en[key],
+            locale + " translates " + key + " instead of copying English");
+        }
+      });
+    });
+
+    const ptOutline = outlineCatalogs["pt-BR"];
+    const ptShare = shareCatalogs["pt-BR"];
+    const ptInsert = parseFtl(path.join(repo, "botlib", "locales", "pt-BR",
+      "slides-insert.ftl"));
+    check(/apresentador/i.test(ptOutline["slides-present-view"]) &&
+      !/presenter/i.test(ptOutline["slides-present-view"]),
+      "pt-BR slides-present-view is localized Portuguese");
+    check(/zoom/i.test(ptOutline["slides-zoom-level"]) &&
+      ptOutline["slides-zoom-level"] !== outlineCatalogs.en["slides-zoom-level"],
+      "pt-BR slides-zoom-level is localized Portuguese");
+    check(/Duplicar/i.test(ptOutline["slides-duplicate-slide"]) &&
+      /Excluir/i.test(ptOutline["slides-delete-slide"]),
+      "pt-BR slide duplicate/delete labels are localized Portuguese");
+    check(/Compartilhar/i.test(ptShare["slides-share-dialog-title"]) &&
+      /Comentários/i.test(ptShare["slides-comments-dialog-title"]),
+      "pt-BR share and comments dialog titles are localized Portuguese");
+
+    function ptCatalog() {
+      return Object.assign({}, ptOutline, ptShare, ptInsert,
+        { "slides-zoom-reset": "100%" });
+    }
+    function translateFrom(map, key, fallback, params) {
+      let text = Object.prototype.hasOwnProperty.call(map, key) ? map[key] : fallback;
+      if (text === undefined || text === null) text = fallback === undefined || fallback === null ? key : fallback;
+      text = String(text);
+      if (params && typeof params === "object") {
+        Object.keys(params).forEach(function (name) {
+          text = text.split("{" + name + "}").join(String(params[name]));
+          text = text.split("{ $" + name + " }").join(String(params[name]));
+          text = text.split("{$" + name + "}").join(String(params[name]));
+        });
+      }
+      return text;
+    }
+
+    const html = read(path.join(SUITE, "slides", "slides.html"));
+    function tagWithId(id) {
+      const match = new RegExp('<[^>]*\\bid="' + id + '"[^>]*>').exec(html);
+      return match ? match[0] : "";
+    }
+    const presenterTag = tagWithId("presenterBtn");
+    check(presenterTag.indexOf('data-i18n-title="slides-present-view"') >= 0 &&
+      presenterTag.indexOf('data-i18n-aria-label="slides-present-view"') >= 0,
+      "#presenterBtn carries slides-present-view title/aria keys");
+    const zoomPctTag = tagWithId("slZoomPct");
+    check(zoomPctTag.indexOf('data-i18n-aria-label="slides-zoom-level"') >= 0 &&
+      zoomPctTag.indexOf('data-i18n-title="slides-zoom-reset"') >= 0,
+      "#slZoomPct carries localized zoom title/aria keys");
+    check(tagWithId("newSlideBtn").indexOf('data-i18n-title="slides-insert-new-slide"') >= 0 &&
+      tagWithId("slDeleteBtn").indexOf('data-i18n-title="slides-delete-element"') >= 0 &&
+      tagWithId("rotationInput").indexOf('data-i18n-title="slides-rotation-degrees"') >= 0 &&
+      tagWithId("resetRotationBtn").indexOf('data-i18n-title="slides-reset-rotation"') >= 0,
+      "remaining toolbar controls carry localized title/aria keys");
+    check(html.indexOf('data-i18n-aria-label="slides-zoom-label"') >= 0 &&
+      html.indexOf('data-i18n-aria-label="slides-paragraph-formatting"') >= 0 &&
+      html.indexOf('data-i18n-aria-label="slides-text-formatting"') >= 0 &&
+      html.indexOf('data-i18n-title="slides-text-color"') >= 0 &&
+      html.indexOf('data-i18n-title="slides-shape-fill"') >= 0,
+      "toolbar groups and colour pickers carry localized keys");
+    check(html.indexOf("/suite/slides/modules/08c_slide_control_i18n.js") >= 0,
+      "slides.html loads the slide control i18n module");
+
+    // DOM rendering: static controls + server-rendered thumbnail actions.
+    const controlDoc = H.makeDocument();
+    const presenterBtn = controlDoc.createElement("button");
+    presenterBtn.id = "presenterBtn";
+    presenterBtn.setAttribute("title", "Presenter View");
+    presenterBtn.setAttribute("aria-label", "Presenter View");
+    controlDoc.body.appendChild(presenterBtn);
+    const zoomPct = controlDoc.createElement("button");
+    zoomPct.id = "slZoomPct";
+    zoomPct.setAttribute("title", "100%");
+    zoomPct.setAttribute("aria-label", "Zoom level");
+    controlDoc.body.appendChild(zoomPct);
+    const newSlideBtn = controlDoc.createElement("button");
+    newSlideBtn.id = "newSlideBtn";
+    newSlideBtn.setAttribute("title", "New Slide");
+    newSlideBtn.setAttribute("aria-label", "New Slide");
+    controlDoc.body.appendChild(newSlideBtn);
+    const deleteElementBtn = controlDoc.createElement("button");
+    deleteElementBtn.id = "slDeleteBtn";
+    deleteElementBtn.setAttribute("title", "Delete element");
+    deleteElementBtn.setAttribute("aria-label", "Delete element");
+    controlDoc.body.appendChild(deleteElementBtn);
+    const thumbsHost = controlDoc.createElement("div");
+    thumbsHost.id = "sidebar-thumbs";
+    const dupBtn = controlDoc.createElement("button");
+    dupBtn.setAttribute("hx-post", "/api/slides/slide/duplicate");
+    dupBtn.setAttribute("title", "Duplicate slide");
+    dupBtn.setAttribute("aria-label", "Duplicate slide");
+    const delBtn = controlDoc.createElement("button");
+    delBtn.setAttribute("hx-post", "/api/slides/slide/delete");
+    delBtn.setAttribute("title", "Delete slide");
+    delBtn.setAttribute("aria-label", "Delete slide");
+    thumbsHost.appendChild(dupBtn);
+    thumbsHost.appendChild(delBtn);
+    controlDoc.body.appendChild(thumbsHost);
+    const controlSandbox = H.makeSandbox(controlDoc);
+    const ptMap = ptCatalog();
+    controlSandbox.context.gbT = function (key, fallback, params) {
+      return translateFrom(ptMap, key, fallback, params);
+    };
+    H.load(path.join("slides", "modules", "08c_slide_control_i18n.js"), controlSandbox);
+    const controlApi = controlSandbox.context.GBSlidesControlI18n;
+    check(controlApi && typeof controlApi.localize === "function",
+      "slide control i18n module exposes localize()");
+    check(presenterBtn.getAttribute("title") === ptOutline["slides-present-view"] &&
+      presenterBtn.getAttribute("aria-label") === ptOutline["slides-present-view"] &&
+      presenterBtn.getAttribute("data-i18n-title") === "slides-present-view",
+      "presenter button DOM renders pt-BR title and aria-label");
+    check(zoomPct.getAttribute("aria-label") === ptOutline["slides-zoom-level"] &&
+      zoomPct.getAttribute("title") === "100%" &&
+      zoomPct.getAttribute("data-i18n-aria-label") === "slides-zoom-level",
+      "zoom control DOM renders pt-BR aria-label and reset title");
+    check(newSlideBtn.getAttribute("title") === ptInsert["slides-insert-new-slide"] &&
+      deleteElementBtn.getAttribute("title") === ptOutline["slides-delete-element"],
+      "new-slide and delete-element controls render pt-BR labels");
+    check(dupBtn.getAttribute("title") === ptOutline["slides-duplicate-slide"] &&
+      dupBtn.getAttribute("aria-label") === ptOutline["slides-duplicate-slide"] &&
+      dupBtn.getAttribute("data-i18n-title") === "slides-duplicate-slide",
+      "duplicate-slide thumbnail button renders pt-BR title and aria-label");
+    check(delBtn.getAttribute("title") === ptOutline["slides-delete-slide"] &&
+      delBtn.getAttribute("aria-label") === ptOutline["slides-delete-slide"] &&
+      delBtn.getAttribute("data-i18n-title") === "slides-delete-slide",
+      "delete-slide thumbnail button renders pt-BR title and aria-label");
+
+    // Zoom module also updates the zoom-level aria-label from the catalog.
+    const zoomDoc = H.makeDocument();
+    const zoomCtrl = zoomDoc.createElement("button");
+    zoomCtrl.id = "slZoomPct";
+    zoomCtrl.setAttribute("title", "100%");
+    zoomCtrl.setAttribute("aria-label", "Zoom level");
+    zoomDoc.body.appendChild(zoomCtrl);
+    zoomDoc.querySelector = function () { return null; };
+    const zoomSandbox = H.makeSandbox(zoomDoc);
+    zoomSandbox.context.gbT = function (key, fallback, params) {
+      return translateFrom(ptMap, key, fallback, params);
+    };
+    H.load(path.join("slides", "modules", "04e_zoom.js"), zoomSandbox);
+    check(zoomCtrl.getAttribute("aria-label") === ptOutline["slides-zoom-level"] &&
+      zoomCtrl.getAttribute("title") === "100%",
+      "04e_zoom renders the localized zoom-level aria-label");
+
+    // Share/comments/activity/versions dialogs receive localized titles.
+    const collabDoc = H.makeDocument();
+    const presTitle = collabDoc.createElement("input");
+    presTitle.id = "presTitle";
+    presTitle.value = "Apresentação sem título";
+    collabDoc.body.appendChild(presTitle);
+    collabDoc.querySelector = function () { return null; };
+    const collabSandbox = H.makeSandbox(collabDoc);
+    collabSandbox.context.gbT = function (key, fallback, params) {
+      return translateFrom(ptCatalog(), key, fallback, params);
+    };
+    collabSandbox.context.getSlidesPresentationId = function () { return "deck-4776"; };
+    let openedShare = null, openedComments = null, openedActivity = null, openedVersions = null;
+    collabSandbox.context.GBCollabShare = { open: function (opts) { openedShare = opts; } };
+    collabSandbox.context.GBCollabComments = {
+      open: function (opts) { openedComments = opts; },
+      bindBadge: function () {}
+    };
+    collabSandbox.context.GBCollabActivity = {
+      open: function (opts) { openedActivity = opts; },
+      record: function () {}
+    };
+    collabSandbox.context.GBCollabVersions = {
+      open: function (opts) { openedVersions = opts; }
+    };
+    collabSandbox.context.GBCollabConflict = { start: function () {} };
+    H.load(path.join("slides", "slides-collab.js"), collabSandbox);
+    const ctx = collabSandbox.context;
+    ["openSlidesShare", "openSlidesComments", "openSlidesActivity", "openSlidesVersions"]
+      .forEach(function (name) { if (typeof ctx[name] === "function") ctx[name](); });
+    const expectedTitle = "Apresentação sem título";
+    check(openedShare && openedShare.title ===
+      ptShare["slides-share-dialog-title"].replace("{title}", expectedTitle),
+      "share dialog title renders pt-BR with the deck title");
+    check(openedComments && openedComments.title ===
+      ptShare["slides-comments-dialog-title"].replace("{title}", expectedTitle) &&
+      openedActivity && openedActivity.title ===
+      ptShare["slides-activity-dialog-title"].replace("{title}", expectedTitle) &&
+      openedVersions && openedVersions.title ===
+      ptShare["slides-versions-dialog-title"].replace("{title}", expectedTitle),
+      "comments, activity and version-history dialog titles render pt-BR");
+
+    // Delivery tools menu renders the localized Presenter View entry.
+    const menuDoc = H.makeDocument();
+    menuDoc.readyState = "loading";
+    const menuPresenterBtn = menuDoc.createElement("button");
+    menuPresenterBtn.id = "presenterBtn";
+    menuDoc.body.appendChild(menuPresenterBtn);
+    const menuToolsBtn = menuDoc.createElement("button");
+    menuToolsBtn.id = "slDeliveryToolsBtn";
+    menuDoc.body.appendChild(menuToolsBtn);
+    const menuSandbox = H.makeSandbox(menuDoc);
+    menuSandbox.context.gbT = function (key, fallback, params) {
+      return translateFrom(ptCatalog(), key, fallback, params);
+    };
+    ["51_delivery_state.js", "54_delivery_sections.js", "56_delivery_rehearsal.js",
+      "59_delivery_init.js"].forEach(function (name) {
+      H.load(path.join("slides", "modules", name), menuSandbox);
+    });
+    const D = menuSandbox.context.GBSlidesDelivery;
+    D.captions = { apply: function () {} };
+    D.recording = { resume: function () {} };
+    D.init();
+    menuToolsBtn.click();
+    const menuButtons = findNodes(menuDoc.body, function (node) {
+      return String(node.tagName || "").toUpperCase() === "BUTTON";
+    });
+    const presenterMenuItem = menuButtons.filter(function (button) {
+      return button.textContent === ptOutline["slides-present-view"] &&
+        (" " + button.className + " ").indexOf(" sd-btn-menu ") >= 0;
+    })[0];
+    check(!!presenterMenuItem,
+      "delivery tools menu renders the localized Presenter View item in pt-BR");
+
+    // Comments and presenter Q&A modules use catalog keys instead of raw English.
+    const commentsSrc = read(path.join(SUITE, "slides", "modules", "06_comments.js"));
+    check(commentsSrc.indexOf('tr("slides-comments-element-title"') >= 0 &&
+      commentsSrc.indexOf('tr("slides-comment-action"') >= 0,
+      "slide element comments use localized dialog title and menu action keys");
+    const presenterSrc = read(path.join(SUITE, "slides", "modules", "07_presenter.js"));
+    check(presenterSrc.indexOf('tr("slides-qa-title"') >= 0 &&
+      presenterSrc.indexOf('tr("slides-qa-aria"') >= 0 &&
+      presenterSrc.indexOf('tr("slides-laser-on"') >= 0,
+      "presenter Q&A and laser labels use localized catalog keys");
+  }
+
   if (failures.length) {
     console.error("\n" + failures.length + " failed, " + passed + " passed");
     process.exit(1);

@@ -77,9 +77,14 @@ class PeopleBoot(unittest.TestCase):
     def test_boot_guards_and_order(self):
         self.assertIn('#[cfg(feature = "sampledata")]\nmod sample_boot;', INIT)
         self.assertLess(INIT.index("run_diesel_migrations(&mut conn)"), INIT.index("sample_boot::seed(&pool)"))
-        self.assertRegex(HOOK, r'if botlib::dev_env_present!\("GB_ALLOW_SAMPLEDATA"\) \{\s+botsampledata::seed_all\(pool\);\s+#\[cfg\(feature = "people"\)\]\s+match seed_people\(pool\)')
+        self.assertRegex(HOOK, r'if botlib::dev_env_present!\("GB_ALLOW_SAMPLEDATA"\) \{\s+botsampledata::seed_all\(pool\);')
         self.assertIn("botsampledata::sample::SampleScope::build()", HOOK)
-        self.assertRegex(HOOK, r'if !check.ready \{\s+return Ok\(None\);\s+\}\s+botpeople::seed_people_fixture\(\s+&mut conn,\s+sample.org_id,\s+sample.bot_id,\s+sample.branch_id,\s+sample.user_id,')
+        self.assertRegex(HOOK, r'if !check.ready \{\s+return Ok\(None\);\s+\}\s+seed\(&mut conn, &sample\)')
+        demo = HOOK.split("botsampledata::seed_all(pool);", 1)[1].split("} else {", 1)[0]
+        for app in ("people", "settings"):
+            self.assertIn(f'#[cfg(feature = "{app}")]\n        match with_sample_scope(pool, |conn, sample|', demo)
+        self.assertRegex(demo, r'botpeople::seed_people_fixture\(\s+conn,\s+sample.org_id,\s+sample.bot_id,\s+sample.branch_id,\s+sample.user_id,')
+        self.assertIn("botsettings::sample_fixture::seed_sample_fixture(conn, &scope)", demo)
         self.assertIn("conn.transaction::<", FIXTURE)
         self.assertIn('"carla-vacation", carla, "approved", Some(alice)', FIXTURE)
         self.assertNotIn("botsampledata", (ROOT / "Cargo.toml").read_text())

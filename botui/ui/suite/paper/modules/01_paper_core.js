@@ -5,6 +5,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
     // #4489 — scope every Paper lookup to the window that owns this script so
     // a second Paper window or Docs alongside cannot redirect the editor,
     // toolbar or slash menu of another app.
+    if (typeof app.__teardown === "function") {
+        try { app.__teardown(); } catch (error) { /* stale instance already detached */ }
+    }
+    if (typeof app.__dispose === "function") {
+        try { app.__dispose(); } catch (error) { /* stale instance already disposed */ }
+    }
+
     function appScope(el) {
         return (el && el.closest &&
             (el.closest('[data-app-id], [data-gb-window-app], [id^="window-body-"], .gb-app'))) || document;
@@ -13,17 +20,51 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
     const moduleRoot = appScope(document.currentScript);
 
     function scopedById(id) {
-        if (moduleRoot && moduleRoot !== document && moduleRoot.querySelector) {
-            if (moduleRoot.id === id) return moduleRoot;
-            return moduleRoot.querySelector("#" + id);
+        if (!id) return null;
+        const root = livePaperRoot();
+        if (!root) {
+            if (id === "paper-app" && typeof document !== "undefined" && document &&
+                typeof document.getElementById === "function") {
+                const appNode = document.getElementById("paper-app");
+                return isVisibleNode(appNode) ? appNode : null;
+            }
+            return null;
         }
-        return document.getElementById ? document.getElementById(id) : null;
+        if (root.id === id) return root;
+        let found = null;
+        if (typeof root.querySelector === "function") {
+            try { found = root.querySelector("#" + id); } catch (error) { found = null; }
+        }
+        if (!found && moduleRoot && moduleRoot !== document && moduleRoot.id === id) found = moduleRoot;
+        return isConnectedNode(found) ? found : null;
     }
 
     function scopedQuery(selector) {
-        if (moduleRoot && moduleRoot.querySelector) return moduleRoot.querySelector(selector);
-        return document.querySelector ? document.querySelector(selector) : null;
+        const root = livePaperRoot();
+        if (root && typeof root.querySelector === "function") {
+            try { return root.querySelector(selector); } catch (error) { return null; }
+        }
+        return null;
     }
+
+    function visibleById(id) {
+        const node = scopedById(id);
+        return isVisibleNode(node) ? node : null;
+    }
+
+    function liveEditorEl() {
+        const node = visibleById("editor-content");
+        return node && node.nodeType === 1 ? node : null;
+    }
+
+    function liveTitleEl() {
+        const node = visibleById("paper-title");
+        return node && node.nodeType === 1 ? node : null;
+    }
+
+    function liveSlashMenuEl() { return scopedById("slash-menu"); }
+    function liveAiPanelEl() { return scopedById("ai-panel"); }
+    function liveSidebarEl() { return scopedById("paper-sidebar"); }
 
     let editor = null;
     let title = null;
@@ -33,6 +74,117 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
     let documentRevision = 0;
     let lastPersisted = "";
     let autosaveTimer = null;
+    let instanceActive = true;
+    let initialized = false;
+    let bootQueued = false;
+    let openRequestSeq = 0;
+    let pendingOpenId = "";
+    let pendingApply = null;
+    let lastAppliedDoc = null;
+    let liveDraft = null;
+    let lastSaveStatus = null;
+    let cleanups = [];
+    let timerIds = new Set();
+
+    function isConnectedNode(node) {
+        if (!node || node.nodeType !== 1) return false;
+        if (typeof node.isConnected === "boolean") return node.isConnected;
+        const doc = node.ownerDocument || (typeof document !== "undefined" ? document : null);
+        if (doc && typeof doc.contains === "function") {
+            try { return doc.contains(node); } catch (error) { return false; }
+        }
+        return true;
+    }
+
+    function isHiddenNode(node) {
+        let cur = node;
+        while (cur && cur.nodeType === 1) {
+            if (cur.hidden === true) return true;
+            if (cur.getAttribute) {
+                if (cur.getAttribute("hidden") !== null) return true;
+                if (cur.getAttribute("aria-hidden") === "true") return true;
+            }
+            if (cur.classList && typeof cur.classList.contains === "function" &&
+                cur.classList.contains("hidden")) return true;
+            if (cur.style && (cur.style.display === "none" || cur.style.visibility === "hidden")) return true;
+            cur = cur.parentElement || cur.parentNode;
+        }
+        return false;
+    }
+
+    function isVisibleNode(node) {
+        return isConnectedNode(node) && !isHiddenNode(node);
+    }
+
+    function livePaperRoot() {
+        const roots = [];
+        const add = function (node) {
+            if (!isConnectedNode(node) || roots.indexOf(node) >= 0) return;
+            if (node.querySelector || node.id === "paper-app") roots.push(node);
+        };
+        if (typeof document !== "undefined" && document) {
+            if (document.querySelectorAll) {
+                let list = [];
+                try { list = Array.from(document.querySelectorAll("#paper-app")); } catch (error) { list = []; }
+                list.forEach(add);
+            }
+            if (!roots.length && document.getElementById) add(document.getElementById("paper-app"));
+        }
+        if (!roots.length && moduleRoot && moduleRoot !== document) {
+            if (moduleRoot.id === "paper-app") add(moduleRoot);
+            else if (moduleRoot.querySelector) add(moduleRoot.querySelector("#paper-app"));
+        }
+        const visible = roots.filter(function (root) { return isVisibleNode(root); });
+        if (!visible.length) return null;
+        if (visible.length === 1) return visible[0];
+        let preferred = null;
+        if (moduleRoot && moduleRoot !== document && typeof moduleRoot.contains === "function") {
+            visible.forEach(function (root) {
+                if (root === moduleRoot || moduleRoot.contains(root)) preferred = root;
+            });
+        }
+        return preferred || visible[visible.length - 1];
+    }
+
+    function isInstanceActive() {
+        if (!instanceActive) return false;
+        if (moduleRoot && moduleRoot !== document && !isConnectedNode(moduleRoot)) return false;
+        return true;
+    }
+
+    function listen(target, type, handler, options) {
+        if (!target || typeof target.addEventListener !== "function") return;
+        target.addEventListener(type, handler, options);
+        cleanups.push(function () { target.removeEventListener(type, handler, options); });
+    }
+
+    function later(fn, delay) {
+        const id = setTimeout(function () {
+            timerIds.delete(id);
+            if (!isInstanceActive()) return;
+            fn();
+        }, delay);
+        timerIds.add(id);
+        return id;
+    }
+
+    function clearLater(id) {
+        if (id == null) return;
+        clearTimeout(id);
+        timerIds.delete(id);
+    }
+
+    function teardown() {
+        instanceActive = false;
+        if (autosaveTimer) clearLater(autosaveTimer);
+        autosaveTimer = null;
+        timerIds.forEach(function (id) { clearTimeout(id); });
+        timerIds.clear();
+        while (cleanups.length) {
+            const remove = cleanups.pop();
+            try { remove(); } catch (error) { /* already detached */ }
+        }
+    }
 
     function paperOwnerToken() {
         return JSON.stringify([window.GBSession?.credentialVersion?.(),
@@ -146,128 +298,211 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
         if (!selection || !selection.rangeCount) return null;
         const range = selection.getRangeAt(0);
-        if (!range || !range.startContainer || !editor) return null;
-        if (!editor.contains(range.startContainer)) return null;
-        if (range.endContainer && !editor.contains(range.endContainer)) return null;
+        const root = liveEditorEl();
+        if (!range || !range.startContainer || !root) return null;
+        if (!root.contains(range.startContainer)) return null;
+        if (range.endContainer && !root.contains(range.endContainer)) return null;
         return range;
     }
 
+    function scheduleBoot() {
+        if (bootQueued || initialized || !isInstanceActive()) return;
+        bootQueued = true;
+        later(function () {
+            bootQueued = false;
+            boot();
+        }, 50);
+    }
+
     function boot() {
-        const editor = scopedById("editor-content");
-        if (!editor) { setTimeout(boot, 100); return; }
-        init(editor);
+        if (!isInstanceActive() || initialized) return;
+        const liveEditor = liveEditorEl();
+        if (!liveEditor) { scheduleBoot(); return; }
+        init(liveEditor);
     }
 
     function init(editorArg) {
-        editor = editorArg;
-        title = scopedById("paper-title");
-        slashMenu = scopedById("slash-menu");
-        aiPanel = scopedById("ai-panel");
-        sidebar = scopedById("paper-sidebar");
+        if (initialized) {
+            if (typeof app.reconcile === "function") app.reconcile();
+            return;
+        }
+        initialized = true;
+        editor = liveEditorEl() || (editorArg && isVisibleNode(editorArg) ? editorArg : null);
+        title = liveTitleEl();
+        slashMenu = liveSlashMenuEl();
+        aiPanel = liveAiPanelEl();
+        sidebar = liveSidebarEl();
 
-        editor.addEventListener("input", function (e) {
-            documentRevision += 1;
-            updateWordCount();
-            scheduleAutosave();
-
-            const range = selectionInsideEditor();
-            if (!range) {
-                if (slashMenu && !slashMenu.classList.contains("hidden")) hideSlashMenu();
-                return;
-            }
-            if (slashMenu && !slashMenu.classList.contains("hidden")) {
-                if (slashTrigger) updateSlashFilter(range);
-                else hideSlashMenu();
-                return;
-            }
-            const caret = caretTextPosition(range, editor);
-            if (!caret) return;
-            const value = nodeText(caret.node);
-            if (caret.offset > 0 && value.charAt(caret.offset - 1) === "/") {
-                slashTrigger = {
-                    editor: editor,
-                    node: caret.node,
-                    startOffset: caret.offset - 1,
-                    endOffset: caret.offset,
-                    prefix: value.slice(0, caret.offset - 1),
-                    suffix: value.slice(caret.offset),
-                    text: "/",
-                    range: makeTextRange(caret.node, caret.offset - 1, caret.offset),
-                };
-                showSlashMenu(range);
-            }
-        });
-
-        if (title) {
-            title.addEventListener("input", function () {
-                documentRevision += 1;
-                scheduleAutosave();
-            });
+        function titleValue(node) {
+            if (!node) return "";
+            if (typeof node.innerText === "string") return node.innerText.trim();
+            return typeof node.textContent === "string" ? node.textContent.trim() : "";
         }
 
-        editor.addEventListener("keydown", function (e) {
-            if (slashMenu && !slashMenu.classList.contains("hidden")) {
-                if (e.key === "Escape") {
+        function eventTouchesPaper(event) {
+            const target = event && event.detail && event.detail.target;
+            if (!target) return false;
+            const root = livePaperRoot();
+            if (target === document || target === document.body) return true;
+            if (moduleRoot && moduleRoot !== document &&
+                (target === moduleRoot || (moduleRoot.contains && moduleRoot.contains(target)))) return true;
+            if (!root) return !moduleRoot || moduleRoot === document || target === moduleRoot ||
+                (target.contains && target.contains(moduleRoot));
+            if (target === root) return true;
+            if (typeof root.contains === "function" && root.contains(target)) return true;
+            return !!(typeof target.contains === "function" && target.contains(root));
+        }
+
+        function captureLiveDraft() {
+            const liveEditor = liveEditorEl();
+            if (!liveEditor) return null;
+            const root = livePaperRoot();
+            const id = root ? root.getAttribute("data-note-id") || "" : "";
+            if (!id) return null;
+            liveDraft = {
+                id: id,
+                title: titleValue(liveTitleEl()),
+                content: liveEditor.innerHTML,
+                revision: documentRevision,
+            };
+            lastAppliedDoc = null;
+            return liveDraft;
+        }
+
+        function onPaperInput(event) {
+            if (!isInstanceActive()) return;
+            const target = event && event.target;
+            const liveEditor = liveEditorEl();
+            if (liveEditor && (target === liveEditor ||
+                (liveEditor.contains && liveEditor.contains(target)))) {
+                documentRevision += 1;
+                updateWordCount();
+                captureLiveDraft();
+                scheduleAutosave();
+                const menu = liveSlashMenuEl();
+                const range = selectionInsideEditor();
+                if (!range) {
+                    if (menu && !menu.classList.contains("hidden")) hideSlashMenu();
+                    return;
+                }
+                if (menu && !menu.classList.contains("hidden")) {
+                    if (slashTrigger) updateSlashFilter(range);
+                    else hideSlashMenu();
+                    return;
+                }
+                const caret = caretTextPosition(range, liveEditor);
+                if (!caret) return;
+                const value = nodeText(caret.node);
+                if (caret.offset > 0 && value.charAt(caret.offset - 1) === "/") {
+                    slashTrigger = {
+                        editor: liveEditor,
+                        node: caret.node,
+                        startOffset: caret.offset - 1,
+                        endOffset: caret.offset,
+                        prefix: value.slice(0, caret.offset - 1),
+                        suffix: value.slice(caret.offset),
+                        text: "/",
+                        range: makeTextRange(caret.node, caret.offset - 1, caret.offset),
+                    };
+                    showSlashMenu(range, liveEditor);
+                }
+                return;
+            }
+            const liveTitle = liveTitleEl();
+            if (liveTitle && (target === liveTitle ||
+                (liveTitle.contains && liveTitle.contains(target)))) {
+                documentRevision += 1;
+                captureLiveDraft();
+                scheduleAutosave();
+            }
+        }
+
+        function onPaperKeydown(event) {
+            if (!isInstanceActive()) return;
+            const liveEditor = liveEditorEl();
+            if (!liveEditor) return;
+            const target = event && event.target;
+            if (!(target === liveEditor ||
+                (liveEditor.contains && liveEditor.contains(target)))) return;
+            const menu = liveSlashMenuEl();
+            if (menu && !menu.classList.contains("hidden")) {
+                if (event.key === "Escape") {
                     hideSlashMenu();
-                    e.preventDefault();
-                } else if (e.key === "Enter") {
-                    const selected = slashMenu.querySelector(".slash-item.selected");
+                    event.preventDefault();
+                } else if (event.key === "Enter") {
+                    const selected = menu.querySelector(".slash-item.selected");
                     if (selected) {
                         executeSlashCommand(selected.dataset.cmd);
-                        e.preventDefault();
+                        event.preventDefault();
                     } else hideSlashMenu();
-                } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                    navigateSlashMenu(e.key === "ArrowDown" ? 1 : -1);
-                    e.preventDefault();
+                } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                    navigateSlashMenu(event.key === "ArrowDown" ? 1 : -1);
+                    event.preventDefault();
                 }
             }
-
-            if (e.ctrlKey || e.metaKey) {
-                switch (e.key.toLowerCase()) {
+            if (event.ctrlKey || event.metaKey) {
+                switch (String(event.key || "").toLowerCase()) {
                     case "b":
-                        e.preventDefault();
+                        event.preventDefault();
                         gbFormat("bold");
                         break;
                     case "i":
-                        e.preventDefault();
+                        event.preventDefault();
                         gbFormat("italic");
                         break;
                     case "u":
-                        e.preventDefault();
+                        event.preventDefault();
                         gbFormat("underline");
                         break;
                     case "s":
-                        e.preventDefault();
+                        event.preventDefault();
                         saveDocument();
                         break;
                 }
             }
-        });
+        }
 
-        function showSlashMenu(range) {
-            if (!slashMenu) return;
+        function onPaperBeforeSwap(event) {
+            if (!isInstanceActive() || !eventTouchesPaper(event)) return;
+            captureLiveDraft();
+        }
+
+        function onPaperAfterSwap(event) {
+            if (!isInstanceActive()) return;
+            if (event && !eventTouchesPaper(event)) return;
+            reconcile();
+        }
+
+        function showSlashMenu(range, liveEditor) {
+            const menu = liveSlashMenuEl();
+            if (!menu) return;
+            const ed = liveEditor || liveEditorEl();
+            if (!ed) return;
             const rect = typeof range.getBoundingClientRect === "function"
                 ? range.getBoundingClientRect()
                 : { bottom: 0, left: 0 };
-            const editorRect = typeof editor.getBoundingClientRect === "function"
-                ? editor.getBoundingClientRect()
+            const editorRect = typeof ed.getBoundingClientRect === "function"
+                ? ed.getBoundingClientRect()
                 : { top: 0, left: 0 };
 
-            slashMenu.style.top =
-                rect.bottom - editorRect.top + editor.scrollTop + 8 + "px";
-            slashMenu.style.left = rect.left - editorRect.left + "px";
+            menu.style.top =
+                rect.bottom - editorRect.top + ed.scrollTop + 8 + "px";
+            menu.style.left = rect.left - editorRect.left + "px";
             filterSlashMenu("");
-            slashMenu.classList.remove("hidden");
+            menu.classList.remove("hidden");
         }
 
         function hideSlashMenu() {
+            const menu = liveSlashMenuEl();
+            if (menu) menu.classList.add("hidden");
             if (slashMenu) slashMenu.classList.add("hidden");
             slashTrigger = null;
         }
 
         function filterSlashMenu(filter) {
-            if (!slashMenu) return;
-            const items = slashMenu.querySelectorAll(".slash-item");
+            const menu = liveSlashMenuEl() || slashMenu;
+            if (!menu) return;
+            const items = menu.querySelectorAll(".slash-item");
             let firstVisible = null;
 
             items.forEach((item) => {
@@ -285,12 +520,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
 
         function updateSlashFilter(range) {
             const trigger = slashTrigger;
-            if (!trigger || trigger.editor !== editor || !trigger.node ||
-                !editor.contains(trigger.node)) {
+            const liveEditor = liveEditorEl();
+            if (!trigger || !liveEditor || trigger.editor !== liveEditor || !trigger.node ||
+                !liveEditor.contains(trigger.node)) {
                 hideSlashMenu();
                 return;
             }
-            const caret = caretTextPosition(range, editor);
+            const caret = caretTextPosition(range, liveEditor);
             if (!caret || caret.node !== trigger.node) {
                 hideSlashMenu();
                 return;
@@ -319,9 +555,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         }
 
         function navigateSlashMenu(direction) {
-            if (!slashMenu) return;
+            const menu = liveSlashMenuEl() || slashMenu;
+            if (!menu) return;
             const items = Array.from(
-                slashMenu.querySelectorAll(".slash-item"),
+                menu.querySelectorAll(".slash-item"),
             ).filter((i) => i.style.display !== "none");
             const current = items.findIndex((i) =>
                 i.classList.contains("selected"),
@@ -342,8 +579,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         }
 
         function consumeSlashTrigger(trigger) {
-            if (!trigger || trigger.editor !== editor || !trigger.node ||
-                !editor.contains(trigger.node)) return false;
+            const liveEditor = liveEditorEl();
+            if (!trigger || !liveEditor || trigger.editor !== liveEditor || !trigger.node ||
+                !liveEditor.contains(trigger.node)) return false;
             const node = trigger.node;
             const text = nodeText(node);
             if (trigger.startOffset < 0 || trigger.startOffset >= text.length ||
@@ -373,7 +611,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 caretRange = makeTextRange(node, trigger.startOffset, trigger.startOffset);
             }
             try {
-                if (typeof editor.focus === "function") editor.focus({ preventScroll: true });
+                if (typeof liveEditor.focus === "function") liveEditor.focus({ preventScroll: true });
             } catch (error) { /* focus is best effort */ }
             const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
             if (selection && caretRange) {
@@ -461,13 +699,15 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         `.trim();
             // Native insertion otherwise converts an adjacent space to NBSP
             // when it becomes the first character after the table.
-            const originalStyle = editor.getAttribute("style");
-            editor.style.setProperty("white-space", "pre-wrap");
+            const liveEditor = liveEditorEl();
+            if (!liveEditor) return;
+            const originalStyle = liveEditor.getAttribute("style");
+            liveEditor.style.setProperty("white-space", "pre-wrap");
             try {
                 gbFormat("insertHTML", html);
             } finally {
-                if (originalStyle === null) editor.removeAttribute("style");
-                else editor.setAttribute("style", originalStyle);
+                if (originalStyle === null) liveEditor.removeAttribute("style");
+                else liveEditor.setAttribute("style", originalStyle);
             }
         }
 
@@ -477,11 +717,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 ? selection.getRangeAt(0).cloneRange()
                 : null;
             function restoreDraftCaret() {
-                if (!savedRange || !editor || !editor.contains(savedRange.startContainer)) return;
+                const liveEditor = liveEditorEl();
+                if (!savedRange || !liveEditor || !liveEditor.contains(savedRange.startContainer)) return;
                 const sel = typeof window.getSelection === "function" ? window.getSelection() : null;
                 if (!sel) return;
                 try {
-                    if (typeof editor.focus === "function") editor.focus({ preventScroll: true });
+                    if (typeof liveEditor.focus === "function") liveEditor.focus({ preventScroll: true });
                     sel.removeAllRanges();
                     sel.addRange(savedRange);
                 } catch (error) { /* caret restoration is best effort */ }
@@ -503,11 +744,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             const selectedText = selection ? selection.toString() : "";
             const input = scopedById("selected-text-input");
             if (input) input.value = selectedText;
-            if (aiPanel) aiPanel.classList.remove("hidden");
+            const panel = liveAiPanelEl() || aiPanel;
+            if (panel) panel.classList.remove("hidden");
         }
 
         function updateWordCount() {
-            const text = editor.innerText || "";
+            const liveEditor = liveEditorEl();
+            const text = liveEditor ? (liveEditor.innerText || "") : "";
             const words = text
                 .trim()
                 .split(/\s+/)
@@ -587,12 +830,26 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
 
         function persistLocalDraft() {
             try {
+                const liveEditor = liveEditorEl();
+                const liveTitle = liveTitleEl();
+                let id = documentId();
+                let content = "";
+                let draftTitle = "";
+                if (liveEditor) {
+                    content = liveEditor.innerHTML;
+                    draftTitle = titleValue(liveTitle);
+                } else if (liveDraft && liveDraft.id) {
+                    id = liveDraft.id;
+                    content = liveDraft.content || "";
+                    draftTitle = liveDraft.title || "";
+                } else {
+                    return false;
+                }
                 const draft = {
-                    content: editor.innerHTML,
-                    title: (title && title.innerText ? title.innerText : "").trim(),
+                    content: content,
+                    title: draftTitle,
                     at: Date.now(),
                 };
-                const id = documentId();
                 localStorage.setItem("gb-paper-local:" + id, JSON.stringify(draft));
                 rememberLocalDraft(id, draft);
                 return true;
@@ -613,6 +870,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
 
         function restoreLocalDraftById(id) {
             try {
+                const liveEditor = liveEditorEl();
+                if (!liveEditor) return false;
                 const raw = localStorage.getItem("gb-paper-local:" + id);
                 if (!raw) return false;
                 const draft = JSON.parse(raw);
@@ -621,15 +880,23 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 const appRoot = scopedById("paper-app");
                 if (appRoot) appRoot.setAttribute("data-note-id", id);
                 try { localStorage.setItem("gb-paper-active-id", id); } catch (error) { /* storage disabled */ }
-                if (title && draft.title) title.innerText = draft.title;
-                editor.innerHTML = safeLocalDraftHtml(draft.content);
-                editor.dispatchEvent(new Event("input", { bubbles: true }));
+                const liveTitle = liveTitleEl();
+                if (liveTitle && draft.title) liveTitle.textContent = draft.title;
+                liveEditor.innerHTML = safeLocalDraftHtml(draft.content);
+                if (typeof Event === "function") {
+                    liveEditor.dispatchEvent(new Event("input", { bubbles: true }));
+                } else {
+                    documentRevision += 1;
+                    updateWordCount();
+                    scheduleAutosave();
+                }
                 const status = scopedById("save-status");
                 if (status) {
                     status.textContent = paperText("paper-local-restored", "Local draft restored — not yet saved");
                     status.className = "status-item save-status error";
                     status.setAttribute("data-state", "error");
                     status.onclick = saveDocument;
+                    lastSaveStatus = { state: "error", label: status.textContent, retry: saveDocument, title: "" };
                 }
                 return true;
             } catch (error) {
@@ -740,7 +1007,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         }
 
         function currentTitle() {
-            const value = title && title.innerText ? title.innerText.trim() : "";
+            const value = titleValue(liveTitleEl());
             return value || paperText("paper-untitled", "Untitled");
         }
 
@@ -751,18 +1018,41 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             return "note-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
         }
 
-        function setSaveStatus(state, label, retry) {
+        function applySaveStatusRecord(node, record) {
+            if (!node || !record) return;
+            const state = record.state;
+            node.className = "status-item save-status " +
+                (state === "saved" ? "saved" : state === "syncing" ? "saving" : "error");
+            node.setAttribute("data-state", state);
+            node.textContent = record.label;
+            node.title = record.title || "";
+            node.onclick = record.retry || null;
+        }
+
+        function setSaveStatus(state, label, retry, titleHint) {
+            lastSaveStatus = {
+                state: state,
+                label: label,
+                retry: retry || null,
+                title: titleHint || "",
+            };
             const status = scopedById("save-status");
-            if (!status) return;
-            status.className = "status-item save-status " + (state === "saved" ? "saved" : state === "syncing" ? "saving" : "error");
-            status.setAttribute("data-state", state);
-            status.textContent = label;
-            status.title = "";
-            status.onclick = retry || null;
+            if (status) applySaveStatusRecord(status, lastSaveStatus);
+        }
+
+        function setSaveFailure(local) {
+            setSaveStatus(
+                "error",
+                local
+                    ? paperText("paper-save-offline", "Saved locally — retry when online")
+                    : paperText("paper-save-failed", "Not saved — retry"),
+                saveDocument,
+                paperText("paper-save-retry-hint", "Click to retry saving")
+            );
         }
 
         function setActiveItem(id) {
-            const host = sidebar || scopedById("paper-sidebar") || document;
+            const host = liveSidebarEl() || document;
             const items = host.querySelectorAll ? host.querySelectorAll(".paper-item") : [];
             Array.prototype.forEach.call(items, function (item) {
                 item.classList.toggle("is-active", item.getAttribute("data-id") === id);
@@ -779,26 +1069,52 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             node.textContent = paperText("paper-last-edited", "Last edited: {time}", { time: time });
         }
 
-        function applyDocument(doc) {
-            if (!doc || !doc.id) return;
+        function renderDocument(doc) {
+            if (!doc || !doc.id) return false;
             const appRoot = scopedById("paper-app");
             if (appRoot) appRoot.setAttribute("data-note-id", doc.id);
-            if (title) title.textContent = doc.title || paperText("paper-untitled", "Untitled");
-            editor.innerHTML = paperContentHtml(doc.content || "");
+            const liveEditor = liveEditorEl();
+            const liveTitle = liveTitleEl();
+            if (!liveEditor) {
+                pendingApply = { doc: doc };
+                return false;
+            }
+            pendingApply = null;
+            if (liveTitle) liveTitle.textContent = doc.title || paperText("paper-untitled", "Untitled");
+            liveEditor.innerHTML = paperContentHtml(doc.content || "");
             documentRevision = 0;
-            lastPersisted = JSON.stringify({ title: currentTitle(), content: editor.innerHTML });
+            lastPersisted = JSON.stringify({ title: currentTitle(), content: liveEditor.innerHTML });
+            lastAppliedDoc = doc;
+            liveDraft = {
+                id: doc.id,
+                title: titleValue(liveTitle),
+                content: liveEditor.innerHTML,
+                revision: 0,
+            };
             updateWordCount();
             updateLastEdited(doc.updated_at);
             setSaveStatus("saved", paperText("paper-saved", "Saved"));
             setActiveItem(doc.id);
+            hideSlashMenu();
             const response = scopedById("ai-response");
             if (response) response.classList.add("hidden");
             const aiInput = scopedById("selected-text-input");
             if (aiInput) aiInput.value = "";
+            return true;
+        }
+
+        function applyDocument(doc) {
+            openRequestSeq += 1;
+            pendingOpenId = "";
+            return renderDocument(doc);
         }
 
         function openDocument(id) {
             if (!id) return Promise.resolve(null);
+            openRequestSeq += 1;
+            const seq = openRequestSeq;
+            pendingOpenId = id;
+            pendingApply = null;
             return fetch("/api/ui/paper/" + encodeURIComponent(id), {
                 method: "GET",
                 headers: { Accept: "application/json" },
@@ -807,11 +1123,16 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 if (!resp.ok) throw new Error("HTTP " + resp.status);
                 return resp.json();
             }).then(function (doc) {
-                applyDocument(doc);
+                if (!isInstanceActive() || seq !== openRequestSeq) return null;
+                pendingOpenId = "";
+                renderDocument(doc);
                 return doc;
             }).catch(function (error) {
+                if (seq === openRequestSeq) pendingOpenId = "";
                 console.warn("[paper] open failed:", error);
-                setSaveStatus("error", paperText("paper-load-failed", "Could not load documents."));
+                if (seq === openRequestSeq) {
+                    setSaveStatus("error", paperText("paper-load-failed", "Could not load documents."));
+                }
                 return null;
             });
         }
@@ -827,7 +1148,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 .then(function (resp) { return resp.ok ? resp.text() : ""; })
                 .then(function (html) {
                     if (!html) return;
-                    list.innerHTML = html;
+                    const liveList = scopedById("paper-list");
+                    if (!liveList) return;
+                    liveList.innerHTML = html;
                     if (window.gbTranslations && typeof window.gbTranslations.translatePage === "function") {
                         window.gbTranslations.translatePage();
                     }
@@ -839,13 +1162,19 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         function openFirstIfNeeded() {
             const appRoot = scopedById("paper-app");
             if (appRoot && appRoot.getAttribute("data-note-id")) return;
-            if ((editor.innerText || "").trim()) return;
-            const host = sidebar || scopedById("paper-sidebar") || document;
+            if (pendingOpenId || pendingApply) return;
+            const liveEditor = liveEditorEl();
+            if (liveEditor && (liveEditor.innerText || "").trim()) return;
+            const host = liveSidebarEl() || document;
             const first = host.querySelector ? host.querySelector(".paper-item[data-id]") : null;
             if (first) openDocument(first.getAttribute("data-id"));
         }
 
         function createDocument(endpoint) {
+            openRequestSeq += 1;
+            const seq = openRequestSeq;
+            pendingOpenId = "";
+            pendingApply = null;
             return fetch(endpoint, {
                 method: "POST",
                 headers: { Accept: "application/json" },
@@ -854,7 +1183,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 if (!resp.ok) throw new Error("HTTP " + resp.status);
                 return resp.json();
             }).then(function (doc) {
-                applyDocument(doc);
+                if (!isInstanceActive() || seq !== openRequestSeq) return null;
+                renderDocument(doc);
                 refreshList();
                 return doc;
             }).catch(function (error) {
@@ -865,17 +1195,24 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         }
 
         function scheduleAutosave() {
-            if (autosaveTimer) clearTimeout(autosaveTimer);
-            autosaveTimer = setTimeout(function () {
+            if (autosaveTimer) clearLater(autosaveTimer);
+            autosaveTimer = later(function () {
                 autosaveTimer = null;
                 autosaveDocument();
             }, 3500);
         }
 
         function autosaveDocument() {
+            if (!isInstanceActive()) return;
+            const liveEditor = liveEditorEl();
+            if (!liveEditor) {
+                const local = persistLocalDraft();
+                setSaveFailure(local);
+                return;
+            }
             const saveId = documentId();
             const saveTitle = currentTitle();
-            const saveContent = editor.innerHTML;
+            const saveContent = liveEditor.innerHTML;
             const snapshot = JSON.stringify({ title: saveTitle, content: saveContent });
             if (snapshot === lastPersisted && scopedById("paper-app") && scopedById("paper-app").getAttribute("data-note-id")) {
                 return;
@@ -888,40 +1225,61 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 credentials: "same-origin",
                 body: JSON.stringify({ id: saveId, title: saveTitle, content: saveContent }),
             }).then(function (resp) {
+                if (!isInstanceActive()) return;
                 if (!resp.ok) throw new Error("HTTP " + resp.status);
-                lastPersisted = snapshot;
                 if (saveRevision !== documentRevision) {
                     scheduleAutosave();
                     return;
                 }
+                const currentEditor = liveEditorEl();
+                if (!currentEditor || currentEditor !== liveEditor ||
+                    currentEditor.innerHTML !== saveContent || currentTitle() !== saveTitle) {
+                    captureLiveDraft();
+                    const local = persistLocalDraft();
+                    setSaveFailure(local);
+                    return;
+                }
+                lastPersisted = snapshot;
                 setSaveStatus("saved", paperText("paper-saved", "Saved"));
                 refreshList();
             }).catch(function (error) {
+                if (!isInstanceActive()) return;
                 console.warn("[paper] autosave failed:", error);
                 const local = persistLocalDraft();
-                setSaveStatus("error", local
-                    ? paperText("paper-save-offline", "Saved locally — retry when online")
-                    : paperText("paper-save-failed", "Not saved — retry"), saveDocument);
+                setSaveFailure(local);
             });
         }
 
         function saveDocument() {
+            if (!isInstanceActive()) return;
             const status = scopedById("save-status");
             if (!status) return;
             const saveOwner = paperOwnerToken();
             const saveRevision = documentRevision;
-            const saveId = documentId();
-            const saveTitle = currentTitle();
-            const saveContent = editor.innerHTML;
-            const snapshot = JSON.stringify({ title: saveTitle, content: saveContent });
             if (autosaveTimer) {
-                clearTimeout(autosaveTimer);
+                clearLater(autosaveTimer);
                 autosaveTimer = null;
             }
-            status.textContent = paperText("paper-saving", "Saving...");
-            status.className = "status-item save-status saving";
-            status.setAttribute("data-state", "syncing");
-            status.onclick = null;
+            const liveEditor = liveEditorEl();
+            if (!liveEditor) {
+                const local = persistLocalDraft();
+                setSaveFailure(local);
+                return;
+            }
+            const saveId = documentId();
+            const saveTitle = currentTitle();
+            const saveContent = liveEditor.innerHTML;
+            const snapshot = JSON.stringify({ title: saveTitle, content: saveContent });
+            const verifyEditor = liveEditorEl();
+            if (!verifyEditor || verifyEditor !== liveEditor ||
+                verifyEditor.innerHTML !== saveContent || currentTitle() !== saveTitle) {
+                captureLiveDraft();
+                const local = persistLocalDraft();
+                setSaveFailure(local);
+                return;
+            }
+            captureLiveDraft();
+            setSaveStatus("syncing", paperText("paper-saving", "Saving..."));
 
             // #3362 — only a 2xx response is an acknowledged write.
             fetch("/api/ui/paper/save", {
@@ -934,104 +1292,190 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                     content: saveContent,
                 }),
             }).then(function (resp) {
+                if (!isInstanceActive()) return;
                 if (!resp.ok) throw new Error("HTTP " + resp.status);
                 if (saveOwner !== paperOwnerToken()) return;
-                lastPersisted = snapshot;
                 if (saveRevision !== documentRevision) {
+                    lastPersisted = snapshot;
+                    captureLiveDraft();
                     persistLocalDraft();
-                    status.textContent = paperText("paper-save-offline", "Saved locally — retry when online");
-                    status.className = "status-item save-status error";
-                    status.setAttribute("data-state", "stale");
-                    status.onclick = saveDocument;
+                    lastSaveStatus = {
+                        state: "stale",
+                        label: paperText("paper-save-offline", "Saved locally — retry when online"),
+                        retry: saveDocument,
+                        title: "",
+                    };
+                    applySaveStatusRecord(scopedById("save-status"), lastSaveStatus);
                     return;
                 }
+                const currentEditor = liveEditorEl();
+                if (!currentEditor || currentEditor !== liveEditor ||
+                    currentEditor.innerHTML !== saveContent || currentTitle() !== saveTitle) {
+                    captureLiveDraft();
+                    const local = persistLocalDraft();
+                    setSaveFailure(local);
+                    return;
+                }
+                lastPersisted = snapshot;
                 try { localStorage.removeItem("gb-paper-local:" + saveId); } catch (error) { /* storage disabled */ }
                 forgetLocalDraft(saveId);
                 try { localStorage.removeItem("gb-paper-active-id"); } catch (error) { /* storage disabled */ }
-                status.textContent = paperText("paper-saved", "Saved");
-                status.className = "status-item save-status saved";
-                status.setAttribute("data-state", "saved");
-                status.title = "";
-                status.onclick = null;
+                setSaveStatus("saved", paperText("paper-saved", "Saved"));
                 updateLastEdited(null);
                 refreshList();
             }).catch(function (error) {
+                if (!isInstanceActive()) return;
                 if (saveOwner !== paperOwnerToken()) return;
                 console.warn("[paper] save failed:", error);
                 // #3506 — a failed write keeps the note and the selection and is
                 // labelled as a local copy; the retry reads the same editor DOM.
-                var local = persistLocalDraft();
-                status.textContent = local
-                    ? paperText("paper-save-offline", "Saved locally — retry when online")
-                    : paperText("paper-save-failed", "Not saved — retry");
-                status.className = "status-item save-status error";
-                status.setAttribute("data-state", "error");
-                status.onclick = saveDocument;
-                status.title = paperText("paper-save-retry-hint", "Click to retry saving");
+                const local = persistLocalDraft();
+                setSaveFailure(local);
             });
         }
 
+        function ownsNode(node) {
+            if (!node) return false;
+            const root = livePaperRoot();
+            if (!root) return false;
+            if (root === node) return true;
+            if (typeof root.contains === "function" && root.contains(node)) return true;
+            return !!(moduleRoot && moduleRoot !== document &&
+                typeof moduleRoot.contains === "function" && moduleRoot.contains(node));
+        }
+
         function bindDelegated() {
-            const scopeRoot = moduleRoot && moduleRoot !== document ? moduleRoot : document;
-            scopeRoot.addEventListener("click", function (event) {
+            listen(document, "click", function (event) {
+                if (!isInstanceActive()) return;
                 const target = event.target;
                 if (!target || !target.closest) return;
                 const item = target.closest("[data-paper-open]");
-                if (item && (!moduleRoot || moduleRoot === document || moduleRoot.contains(item))) {
+                if (item && ownsNode(item)) {
                     event.preventDefault();
                     openDocument(item.getAttribute("data-id"));
                     return;
                 }
                 const newButton = target.closest("[data-paper-new]");
-                if (newButton && (!moduleRoot || moduleRoot === document || moduleRoot.contains(newButton))) {
+                if (newButton && ownsNode(newButton)) {
                     event.preventDefault();
                     createDocument("/api/ui/paper/new");
                     return;
                 }
                 const templateButton = target.closest("[data-paper-template]");
-                if (templateButton && (!moduleRoot || moduleRoot === document || moduleRoot.contains(templateButton))) {
+                if (templateButton && ownsNode(templateButton)) {
                     event.preventDefault();
                     const name = templateButton.getAttribute("data-paper-template") || "blank";
                     createDocument("/api/ui/paper/template/" + encodeURIComponent(name));
                 }
             });
-            scopeRoot.addEventListener("keydown", function (event) {
+            listen(document, "keydown", function (event) {
+                if (!isInstanceActive()) return;
                 if (event.key !== "Enter" && event.key !== " ") return;
                 const item = event.target && event.target.closest ? event.target.closest("[data-paper-open]") : null;
-                if (!item) return;
+                if (!item || !ownsNode(item)) return;
                 event.preventDefault();
                 openDocument(item.getAttribute("data-id"));
             });
-            const onAfterSwap = function (event) {
+            listen(document, "htmx:afterSwap", function (event) {
+                if (!isInstanceActive()) return;
                 const target = event.detail && event.detail.target;
                 if (!target || target.id !== "paper-list") return;
                 if (window.gbTranslations && typeof window.gbTranslations.translatePage === "function") {
                     window.gbTranslations.translatePage();
                 }
                 openFirstIfNeeded();
-            };
-            document.addEventListener("htmx:afterSwap", onAfterSwap);
+            });
         }
+
+        let initialLoadHandled = false;
+
+        function ensureInitialLoad() {
+            if (initialLoadHandled || !liveEditorEl()) return;
+            initialLoadHandled = true;
+            const restoredLocal = restoreLocalDraft();
+            updateWordCount();
+            if (!restoredLocal) {
+                later(openFirstIfNeeded, 250);
+            }
+        }
+
+        function toolbarContext() {
+            return {
+                editor: editor,
+                sidebar: sidebar,
+                aiPanel: aiPanel,
+                slashMenu: slashMenu,
+                getEditor: liveEditorEl,
+                getTitle: liveTitleEl,
+                getSidebar: liveSidebarEl,
+                getAiPanel: liveAiPanelEl,
+                getSlashMenu: liveSlashMenuEl,
+                getRoot: livePaperRoot,
+                hideSlashMenu: hideSlashMenu,
+                executeSlashCommand: executeSlashCommand,
+                insertTodo: insertTodo,
+                insertTable: insertTable,
+                insertImage: insertImage,
+            };
+        }
+
+        function reconcile() {
+            if (!isInstanceActive()) return;
+            const previousEditor = editor;
+            const nextEditor = liveEditorEl();
+            const nextTitle = liveTitleEl();
+            editor = nextEditor;
+            title = nextTitle;
+            slashMenu = liveSlashMenuEl();
+            aiPanel = liveAiPanelEl();
+            sidebar = liveSidebarEl();
+            if (previousEditor !== nextEditor && slashTrigger) {
+                slashTrigger = null;
+                const menu = liveSlashMenuEl();
+                if (menu) menu.classList.add("hidden");
+            }
+            if (pendingApply && nextEditor) {
+                const doc = pendingApply.doc;
+                pendingApply = null;
+                renderDocument(doc);
+            } else if (nextEditor && nextEditor !== previousEditor) {
+                const root = scopedById("paper-app");
+                const rootId = root ? root.getAttribute("data-note-id") || "" : "";
+                if (liveDraft && liveDraft.id && rootId === liveDraft.id) {
+                    if (nextEditor.innerHTML !== liveDraft.content) {
+                        nextEditor.innerHTML = liveDraft.content;
+                    }
+                    if (nextTitle && liveDraft.title && titleValue(nextTitle) !== liveDraft.title) {
+                        nextTitle.textContent = liveDraft.title;
+                    }
+                } else if (lastAppliedDoc && lastAppliedDoc.id === rootId) {
+                    renderDocument(lastAppliedDoc);
+                }
+            }
+            if (nextEditor) updateWordCount();
+            if (lastSaveStatus) {
+                const status = scopedById("save-status");
+                if (status) applySaveStatusRecord(status, lastSaveStatus);
+            }
+            ensureInitialLoad();
+            if (!initialized) {
+                boot();
+                return;
+            }
+            if (typeof app.bindToolbar === "function") app.bindToolbar(toolbarContext());
+        }
+
+        listen(document, "input", onPaperInput);
+        listen(document, "keydown", onPaperKeydown);
+        listen(document, "htmx:beforeSwap", onPaperBeforeSwap);
+        listen(document, "htmx:afterSwap", onPaperAfterSwap);
+        listen(document, "htmx:afterSettle", onPaperAfterSwap);
 
         bindDelegated();
 
-        app.bindToolbar({
-            editor: editor,
-            sidebar: sidebar,
-            aiPanel: aiPanel,
-            slashMenu: slashMenu,
-            hideSlashMenu: hideSlashMenu,
-            executeSlashCommand: executeSlashCommand,
-            insertTodo: insertTodo,
-            insertTable: insertTable,
-            insertImage: insertImage,
-        });
+        if (typeof app.bindToolbar === "function") app.bindToolbar(toolbarContext());
 
-        const restoredLocal = restoreLocalDraft();
-        updateWordCount();
-        if (!restoredLocal) {
-            setTimeout(openFirstIfNeeded, 250);
-        }
+        ensureInitialLoad();
         app.saveDocument = saveDocument;
         app.persistLocalDraft = persistLocalDraft;
         app.openDocument = openDocument;
@@ -1040,7 +1484,39 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         app.newId = newId;
         app.scheduleAutosave = scheduleAutosave;
         app.setSaveStatus = setSaveStatus;
+        app.reconcile = reconcile;
+        app.captureDraft = captureLiveDraft;
+        app.getRoot = livePaperRoot;
+        app.getElementById = scopedById;
+        app.getActiveDocumentId = function () {
+            const root = scopedById("paper-app");
+            return root ? root.getAttribute("data-note-id") || "" : "";
+        };
+        app.getEditor = liveEditorEl;
+        app.getTitle = liveTitleEl;
+        app.getTitleText = currentTitle;
+        app.getContent = function () {
+            const liveEditor = liveEditorEl();
+            return liveEditor ? liveEditor.innerHTML : "";
+        };
+        app.setContent = function (html) {
+            const liveEditor = liveEditorEl();
+            if (!liveEditor) return false;
+            liveEditor.innerHTML = safePaperHtml(html);
+            captureLiveDraft();
+            updateWordCount();
+            return true;
+        };
+
+        function dispose() {
+            app.__teardown = null;
+            if (app.__instance === instance) app.__instance = null;
+        }
+        app.__dispose = dispose;
     }
 
-    Object.assign(app, { boot: boot, init: init });
+    const instance = {};
+    app.__instance = instance;
+    app.__teardown = teardown;
+    Object.assign(app, { boot: boot, init: init, teardown: teardown });
 })(window.__gbPaper = window.__gbPaper || {});

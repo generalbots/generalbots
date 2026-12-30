@@ -84,6 +84,7 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
         .route("/api/email/folders/rename", post(messages::rename_folder))
         .route("/api/email/folders/delete", post(messages::delete_folder))
         .route("/api/email/rules", post(htmx::create_rule))
+        .route("/api/email/rules/:id", delete(htmx::delete_rule))
         // #3902 — persist the switch instead of only painting the checkbox.
         .route(
             "/api/email/rules/:id/enabled",
@@ -171,6 +172,10 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
         .route(
             "/api/ui/email/accounts",
             get(accounts::list_email_accounts_htmx),
+        )
+        .route(
+            "/api/ui/email/fixture",
+            post(crate::fixture::handle_email_fixture),
         )
         .route("/api/ui/email/list", get(htmx::list_emails_htmx))
         .route("/api/ui/email/folders", get(htmx::list_folders_htmx))

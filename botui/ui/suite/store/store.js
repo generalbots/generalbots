@@ -394,11 +394,6 @@
         headers: writeHeaders(),
         body: JSON.stringify({ app_id: id }),
       }).then(function (r) {
-        if (r.status === 404 || r.status === 405) {
-          // Install state is owned by this browser; an older server has no
-          // uninstall route, so the local list is the acknowledgment.
-          return { ok: true, localOnly: true };
-        }
         if (!r.ok) throw new Error("HTTP " + r.status);
         return ack(r, id);
       });
@@ -414,7 +409,6 @@
       headers: writeHeaders(),
       body: JSON.stringify({ app_id: id, pinned: nextPinned }),
     }).then(function (r) {
-      if (r.status === 404 || r.status === 405) return { ok: true, localOnly: true };
       if (!r.ok) throw new Error("HTTP " + r.status);
       return ack(r, id);
     }).then(function (body) {

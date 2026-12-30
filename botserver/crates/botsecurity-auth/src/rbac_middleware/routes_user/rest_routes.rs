@@ -213,6 +213,8 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         // Social
         RoutePermission::new("/api/social/**", "GET", ""),
         RoutePermission::new("/api/social/**", "POST", ""),
+        // The Social handler checks post visibility and removes only the caller's like.
+        RoutePermission::new("/api/social/posts/:id/react/like", "DELETE", ""),
 
         // LLM
         RoutePermission::new("/api/llm/**", "GET", ""),
@@ -306,6 +308,18 @@ mod memory_routes_tests {
             assert!(route.required_roles.is_empty(), "{method} role gate");
             assert!(!route.allow_anonymous, "{method} must require a session");
         }
+    }
+
+    #[test]
+    fn social_unlike_requires_a_session_and_does_not_authorize_post_deletion() {
+        let route = super::routes()
+            .into_iter()
+            .find(|r| r.method == "DELETE" && r.matches_path("/api/social/posts/42/react/like"))
+            .expect("Social unlike route");
+        assert!(!route.allow_anonymous);
+        assert!(!route.matches_path("/api/social/posts/42"));
+        assert!(!route.matches_path("/api/social/posts/42/react/like/other"));
+        assert!(!route.matches_path("/api/social/posts/42/comments"));
     }
 
     #[test]

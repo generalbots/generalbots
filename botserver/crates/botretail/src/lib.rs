@@ -15,6 +15,7 @@ pub mod mutations;
 pub mod edits;
 
 mod schema;
+pub use schema::ensure_schema;
 mod fixtures;
 mod validation;
 mod stock_merge;

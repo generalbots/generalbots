@@ -14,6 +14,11 @@
   let serverMode = false;
   let denied = false;
   let serverNotes = [];
+  let syncTicket = 0;
+  let session = 0;
+  const writes = new Map();
+  const cache = new Map();
+  const localKeys = new Set();
   const patchTimers = {};
   const failedPatches = {};
   const textBases = {};
@@ -33,7 +38,8 @@
   }
   function readLocal() {
     try {
-      return gbStoreGet(KEY, []);
+      const rows = typeof gbStoreGet === "function" ? gbStoreGet(KEY, []) : JSON.parse(localStorage.getItem(KEY) || "[]");
+      return Array.isArray(rows) ? rows : [];
     } catch (e) {
       return [];
     }
@@ -50,96 +56,139 @@
       ? security.buildAuthHeaders(headers) : headers;
   }
   function api(path, options) {
+    const epoch = session;
     const opts = Object.assign({ headers: authHeaders() }, options || {});
     return fetch(path, opts).then(function (res) {
       return Promise.resolve().then(function () { return res.json(); }).catch(function () { return null; })
         .then(function (data) {
+          if (epoch !== session) throw new Error("stale session");
           if (!res.ok) {
             const err = new Error((data && (data.error || data.code)) || ("HTTP " + res.status));
             err.status = res.status; err.code = data && data.code; err.data = data;
+            if (res.status === 401) denyAccess(err);
             throw err;
           }
+          if (!data || data.ok === false) throw new Error("Invalid Notes response");
           return data;
         });
     });
   }
-  function list() { return serverMode ? serverNotes : readLocal(); }
+  function list() { return serverMode ? serverNotes : readLocal().filter(n => localKeys.has(n.ts)); }
   function canEdit(note) {
+    if (denied || !note || (serverMode && note.pending)) return false;
     if (!serverMode) return true;
     return note.role === "owner" || note.role === "editor" || note.mine === true;
   }
-  function canDelete(note) { return !serverMode || (note.mine === true && !note.pending); }
+  function canDelete(note) { return !denied && (!serverMode || (note.mine === true && !note.pending)); }
   function entryKey(note) { return note && note.id ? String(note.id) : String(note.ts); }
   function announceAdd(kind) {
     const fn = window.GBNotesStatus && window.GBNotesStatus[kind === "failed" ? "addFailed" : kind];
     if (fn) fn();
   }
+  function noteFor(key) { return serverNotes.find(note => entryKey(note) === String(key)); }
+  // Personal-state responses also contain a snapshot of the content. They
+  // must never replace the editor draft or advance its optimistic version.
   function replaceNote(key, next) {
-    if (!next) return null;
-    const at = indexOfKey(serverNotes, key);
-    const merged = Object.assign({}, at === -1 ? {} : serverNotes[at], next);
-    if (at === -1) serverNotes.unshift(merged);
-    else serverNotes[at] = merged;
-    return merged;
+    const note = noteFor(key);
+    if (!note || !next || denied) return null;
+    for (const field of ["pinned", "group_id", "reminder_at", "reminder_zone", "reminder_state",
+      "reminder_snoozed_from", "preferences_updated_at"]) {
+      if (field in next) note[field] = next[field];
+    }
+    return note;
+  }
+  function forgetDraft(key) {
+    clearTimeout(patchTimers[key]);
+    clearTimeout(textTimers[key]);
+    writes.delete(key);
+    for (const map of [patchTimers, textTimers, textBases, failedPatches, noteConflicts]) delete map[key];
   }
   function applyServerData(data) {
-    const incoming = Array.isArray(data.notes) ? data.notes : [];
-    serverNotes = incoming.map(function (note) {
-      const key = entryKey(note);
-      if (noteConflicts[key]) noteConflicts[key].current = note;
-      if (failedPatches[key] === undefined) return note;
-      return Object.assign({}, note, { text: failedPatches[key] });
-    });
+    const incoming = new Map(data.notes.map(note => [entryKey(note), note]));
+    for (const old of serverNotes) {
+      const key = entryKey(old);
+      const next = incoming.get(key);
+      if (!next || !canEdit(next)) forgetDraft(key);
+      else if (noteConflicts[key]) noteConflicts[key].current = next;
+      else if (patchTimers[key] || writes.has(key) || failedPatches[key] !== undefined || next.version < old.version) {
+        incoming.set(key, old);
+      }
+    }
+    serverNotes = Array.from(incoming.values());
     if (window.GBNotesGroups && window.GBNotesGroups.applyServer) window.GBNotesGroups.applyServer(data);
     if (window.GBNotesPin && window.GBNotesPin.applyServer) window.GBNotesPin.applyServer(serverNotes);
     if (window.GBNotesReminders && window.GBNotesReminders.applyServer) window.GBNotesReminders.applyServer(serverNotes);
     if (window.GBNotesView && window.GBNotesView.applyServer) window.GBNotesView.applyServer(data.preferences);
   }
-  function applyPatchResult(key, text, data) {
-    if (data && data.note) replaceNote(key, data.note);
-    else {
-      const current = serverNotes[indexOfKey(serverNotes, key)];
-      if (current) {
-        current.text = text;
-        if (data && data.version !== undefined) current.version = data.version;
-        if (data && data.updated_at) current.updated_at = data.updated_at;
+  // Serialize all versioned writes for a card. A drag or color change also
+  // saves the debounced text so a response cannot restore an older draft.
+  function save(key, fields) {
+    const note = noteFor(key);
+    if (!canEdit(note) || noteConflicts[key]) return Promise.resolve(false);
+    if (patchTimers[key]) {
+      clearTimeout(patchTimers[key]);
+      delete patchTimers[key];
+      fields.text = note.text;
+    }
+    let job = writes.get(key);
+    if (job) {
+      Object.assign(job.next, fields);
+      return job.done;
+    }
+    job = { next: fields };
+    writes.set(key, job);
+    job.done = drain(key, note, job);
+    return job.done;
+  }
+  async function drain(key, note, job) {
+    try {
+      while (Object.keys(job.next).length) {
+        const fields = job.next;
+        job.next = {};
+        const payload = Object.assign({}, fields);
+        if (note.version !== undefined) payload.expected_version = note.version;
+        else if (note.updated_at) payload.expected_updated_at = note.updated_at;
+        try {
+          const data = await api("/api/notes/" + encodeURIComponent(key), { method: "PATCH", body: JSON.stringify(payload) });
+          if (writes.get(key) !== job) return false;
+          const saved = data.note || data;
+          if (saved.version !== undefined) note.version = saved.version;
+          if (saved.updated_at) note.updated_at = saved.updated_at;
+          if (fields.text !== undefined && note.text === fields.text) {
+            delete failedPatches[key];
+            flushText(key);
+          }
+        } catch (err) {
+          if (writes.get(key) !== job) return false;
+          const draft = note.text;
+          const dirty = fields.text !== undefined || job.next.text !== undefined || patchTimers[key];
+          forgetDraft(key);
+          if (err.status === 409 && err.data && err.data.current) {
+            Object.assign(note, err.data.current);
+            if (dirty) noteConflicts[key] = { local: draft, current: err.data.current };
+          } else if (err.status === 403 || err.status === 404) {
+            serverNotes = serverNotes.filter(item => item !== note);
+          } else if (err.status !== 401) {
+            if (dirty) failedPatches[key] = draft;
+            if (fields.color || fields.x !== undefined || Object.keys(job.next).length) syncFromServer();
+          }
+          window.GBNotesSync?.reportError(err, "notes-save-failed");
+          render();
+          return false;
+        }
       }
+      return true;
+    } finally {
+      if (writes.get(key) === job) writes.delete(key);
+      updateStatus();
     }
-    if (failedPatches[key] === text) delete failedPatches[key];
-    delete noteConflicts[key];
-    updateStatus();
-    if (typeof flushText === "function") flushText(key);
-  }
-  function handlePatchFailure(key, text, err) {
-    if (err && err.status === 409 && err.data && err.data.current) {
-      noteConflicts[key] = { local: text, current: err.data.current };
-      replaceNote(key, err.data.current);
-    }
-    failedPatches[key] = text;
-    updateStatus();
-    if (window.GBNotesSync) window.GBNotesSync.reportError(err, "notes-save-failed");
-    window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: patch failed: " + err) : null;
-  }
-  function expectedFields(key) {
-    const at = indexOfKey(serverNotes, key);
-    const note = at !== -1 ? serverNotes[at] : null;
-    const fields = {};
-    if (note && note.version !== undefined) fields.expected_version = note.version;
-    else if (note && note.updated_at) fields.expected_updated_at = note.updated_at;
-    return fields;
-  }
-  function sendTextPatch(key, value) {
-    const payload = Object.assign({ text: value }, expectedFields(key));
-    return api("/api/notes/" + encodeURIComponent(key), { method: "PATCH", body: JSON.stringify(payload) })
-      .then(function (data) { applyPatchResult(key, value, data); })
-      .catch(function (err) { handlePatchFailure(key, value, err); });
   }
   function resolveConflict(key, useServer) {
     const conflict = noteConflicts[key];
     if (!conflict) return false;
     if (useServer) {
       delete failedPatches[key]; delete noteConflicts[key];
-      replaceNote(key, conflict.current);
+      Object.assign(noteFor(key), conflict.current);
       render(); updateStatus();
       return true;
     }
@@ -151,9 +200,12 @@
   // storage (modules/17_pending.js): a successful sync shows them immediately
   // and posts them once, so a quick Add is never dropped (#4134).
   function syncFromServer() {
+    const ticket = ++syncTicket;
     syncInFlight = true;
     return api("/api/notes")
       .then(function (data) {
+        if (ticket !== syncTicket) return;
+        if (!Array.isArray(data.notes)) throw new Error("Invalid Notes list");
         if (window.GBNotesLegacy && typeof window.GBNotesLegacy.migrate === "function") {
           return window.GBNotesLegacy.migrate(api).then(function (migrated) {
             return migrated ? api("/api/notes") : data;
@@ -162,15 +214,20 @@
         return data;
       })
       .then(function (data) {
-        applyServerData(data);
+        if (ticket !== syncTicket) return;
+        if (!Array.isArray(data.notes)) throw new Error("Invalid Notes list");
         denied = false;
+        serverMode = true;
+        window.GBNotesPreferences?.notice(null);
+        applyServerData(data);
         if (window.GBNotesPending) window.GBNotesPending.merge(serverNotes);
-        serverMode = true; render(); updateStatus(); syncInFlight = false;
+        render(); updateStatus(); syncInFlight = false;
         if (window.GBNotesStatus && window.GBNotesStatus.settleCount) window.GBNotesStatus.settleCount();
         if (window.GBNotesPending) {
           window.GBNotesPending.flush(api, function (created, note, slot) {
             const temp = indexOfKey(serverNotes, "pending-" + note.ts);
             if (temp !== -1) serverNotes.splice(temp, 1);
+            if (noteFor(created.id)) { render(); return; }
             serverNotes.unshift(Object.assign({}, created, {
               id: created.id, ts: created.ts, text: note.text, color: note.color, role: "owner", mine: true,
               x: slot ? slot.x : created.x, y: slot ? slot.y : created.y,
@@ -185,22 +242,31 @@
         }
       })
       .catch(function (err) {
-        if (err && (err.status === 401 || err.status === 403)) {
-          // Authentication/authorization failures are not offline mode. Do
-          // not expose a browser-local profile when PostgreSQL has rejected
-          // the request; the server remains the authority for this session.
-          denied = true;
-          serverMode = true;
-          serverNotes = [];
-        } else {
-          serverMode = false;
-        }
+        if (ticket !== syncTicket) return;
+        if (err.status === 401 || err.status === 403) denyAccess(err);
+        // Transient failures retain the current board and its access mode.
         syncInFlight = false;
         if (window.GBNotesSync) window.GBNotesSync.reportError(err, "notes-sync-failed");
         window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: server sync failed: " + err) : null;
         render();
         if (window.GBNotesStatus && window.GBNotesStatus.settleCount) window.GBNotesStatus.settleCount();
       });
+  }
+  function denyAccess(err) {
+    denied = serverMode = true;
+    session++;
+    syncTicket++;
+    syncInFlight = false;
+    for (const note of serverNotes) forgetDraft(entryKey(note));
+    serverNotes = [];
+    localKeys.clear();
+    cache.clear();
+    window.GBNotesRecover?.reset?.();
+    window.GBNotesFind?.close?.();
+    window.GBNotesPreferences?.disconnect?.(new Error("HTTP " + err.status));
+    clearAddStatus();
+    render();
+    updateStatus();
   }
   // Drawing lives in modules/11_render.js; this keeps the store call sites stable.
   function render() { if (window.GBNotesRender) window.GBNotesRender.draw(); }
@@ -248,6 +314,7 @@
     const note = { text: clean, color: pick, ts: ts, pending: true };
     if (slot) { note.x = slot.x; note.y = slot.y; }
     announceAdd("adding");
+    localKeys.add(ts);
     local.unshift(note);
     writeLocal(local);
     if (window.GBNotesGroups) window.GBNotesGroups.assignNew(ts);
@@ -284,12 +351,12 @@
       return true;
     }
     clearTimeout(patchTimers[key]);
-    if (failedPatches[key] !== undefined || noteConflicts[key]) {
-      delete failedPatches[key];
-      delete noteConflicts[key];
-      updateStatus();
+    if (noteConflicts[key]) {
+      noteConflicts[key].local = value;
+      return true;
     }
-    patchTimers[key] = setTimeout(function () { sendTextPatch(key, value); }, 600);
+    delete failedPatches[key];
+    patchTimers[key] = setTimeout(function () { save(key, { text: value }); }, 600);
     return true;
   }
   function flushText(key) {
@@ -307,7 +374,7 @@
     return true;
   }
   function patch(key, text) {
-    if (typeof text !== "string") return false;
+    if (denied || noteConflicts[key] || typeof text !== "string") return false;
     clearTimeout(patchTimers[key]);
     clearTimeout(textTimers[key]);
     delete textTimers[key];
@@ -317,7 +384,7 @@
       const at = indexOfKey(serverNotes, key);
       if (at === -1 || !canEdit(serverNotes[at])) return false;
       serverNotes[at].text = text;
-      sendTextPatch(key, text);
+      save(key, { text });
       render();
       return true;
     }
@@ -329,47 +396,31 @@
     render();
     return true;
   }
-  function move(key, x, y) {
-    if (typeof x !== "number" || typeof y !== "number" || !isFinite(x) || !isFinite(y)) return false;
-    const nx = Math.max(0, Math.round(x));
-    const ny = Math.max(0, Math.round(y));
-    if (serverMode) {
-      const at = indexOfKey(serverNotes, key);
-      if (at === -1 || !canEdit(serverNotes[at])) return false;
-      const note = serverNotes[at];
-      const previous = { x: note.x, y: note.y };
-      serverNotes[at].x = nx;
-      serverNotes[at].y = ny;
-      const payload = Object.assign({ x: nx, y: ny }, expectedFields(key));
-      api("/api/notes/" + encodeURIComponent(key), {
-        method: "PATCH",
-        body: JSON.stringify(payload),
-      }).then(function (data) {
-        if (data && data.note) replaceNote(key, data.note);
-      }).catch(function (err) {
-        if (err && err.status === 409 && err.data && err.data.current) {
-          replaceNote(key, err.data.current);
-          render();
-          if (window.GBNotesSync) window.GBNotesSync.announce("notes-sync-conflict-reload", "This note changed in another window. Server state was reloaded.");
-        } else if (window.GBNotesSync) {
-          window.GBNotesSync.reportError(err, "notes-save-failed");
-        }
-        window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: move failed: " + err) : null;
-      });
-      render();
-      return true;
+  function change(key, fields) {
+    const items = list();
+    const note = items[indexOfKey(items, key)];
+    if (!note || !canEdit(note) || noteConflicts[key]) return false;
+    Object.assign(note, fields);
+    if (!serverMode) {
+      const local = readLocal();
+      local[indexOfKey(local, key)] = note;
+      writeLocal(local);
     }
-    const items = readLocal();
-    const at = indexOfKey(items, key);
-    if (at === -1) return false;
-    items[at].x = nx;
-    items[at].y = ny;
-    writeLocal(items);
+    const result = serverMode ? save(key, fields) : true;
     render();
-    return true;
+    return result;
+  }
+  function recolor(key) {
+    const note = list().find(item => entryKey(item) === String(key));
+    if (!note || note.pending || !canEdit(note)) return false;
+    return change(key, { color: COLORS[(COLORS.indexOf(note.color) + 1) % COLORS.length] });
+  }
+  function move(key, x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    return !!change(key, { x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)) });
   }
   function restore(note) {
-    if (!note) return false;
+    if (denied || !note) return false;
     const copy = Object.assign({}, note);
     if (serverMode) {
       api("/api/notes", {
@@ -391,11 +442,16 @@
       return true;
     }
     const items = readLocal();
+    localKeys.add(copy.ts);
     items.push(copy);
     items.sort(function (a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
     writeLocal(items);
     render();
     return true;
+  }
+  function clearAddStatus() {
+    const status = document.getElementById("notesAddStatus");
+    if (status) status.textContent = "";
   }
   function remove(key, options) {
     const record = !!(options && options.record);
@@ -409,9 +465,7 @@
           // A new card may have moved the original index during the request.
           window.GBNotesPreferences?.forget(String(key));
           serverNotes = serverNotes.filter(note => entryKey(note) !== String(key));
-          clearTimeout(patchTimers[key]);
-          delete failedPatches[key];
-          delete noteConflicts[key];
+          forgetDraft(key);
           updateStatus();
           clearAddStatus();
           if (record) recordUndo({ kind: "delete", key: String(key), note: snapshot });
@@ -423,8 +477,8 @@
         });
       return true;
     }
-    items.splice(at, 1);
-    writeLocal(items);
+    localKeys.delete(snapshot.ts);
+    writeLocal(readLocal().filter(n => entryKey(n) !== String(key)));
     clearAddStatus();
     if (record) recordUndo({ kind: "delete", key: String(key), note: snapshot });
     render();
@@ -453,14 +507,16 @@
   function boot() { attach(); syncFromServer(); }
   window.GBNotesCore = {
     board: boardElement, escape: escapeHtml, colors: COLORS, api: api,
+    denied: () => denied,
+    cache: { getItem: key => cache.get(key) ?? null, setItem: (key, value) => cache.set(key, value) },
     isServer: function () { return serverMode; },
     replaceNote: replaceNote,
-    note: function (key) { const at = indexOfKey(serverNotes, key); return at === -1 ? null : serverNotes[at]; },
+    note: noteFor,
     conflicts: function () { return noteConflicts; },
   };
   window.GBNotes = {
     add: add, patch: patch, remove: remove, render: render, sync: syncFromServer,
-    move: move, restore: restore, textChanged: textChanged, flushText: flushText,
+    recolor: recolor, move: move, restore: restore, textChanged: textChanged, flushText: flushText,
     recordUndo: recordUndo, list: list, keyOf: entryKey, canEdit: canEdit,
     attach: attach, canDelete: canDelete, resolveConflict: resolveConflict,
   };

@@ -11,3 +11,4 @@ monitoring-marker-status-ok = В норме
 monitoring-marker-status-at-risk = Под угрозой
 monitoring-marker-status-breached = Нарушено
 monitoring-marker-status-info = Информация
+monitoring-tile-marker-fixture-note = Примеры маркеров носят иллюстративный характер и не являются измерениями в реальном времени.

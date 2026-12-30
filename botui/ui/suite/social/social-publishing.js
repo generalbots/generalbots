@@ -55,6 +55,7 @@
 
     var controller = window.GBPublishing.create({
       prefix: "social-publishing",
+      permissionDeniedMessage: t("social-publish-denied", "You no longer have permission to publish here."),
       sourceKind: "social_post",
       statusId: "socialInlinePublishingStatus",
       container: host,

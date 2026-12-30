@@ -23,9 +23,10 @@
     var baseUrl = core.resolveBaseUrl(tabUrl, settings.serverUrl);
     var endpoint = core.endpointFor(app);
     if (!endpoint) return { success: false, error: "unsupported_app" };
+    var suiteRequest = Boolean(tabUrl && core.isSuiteUrl(tabUrl));
 
     var headers = { "Content-Type": "application/json" };
-    if (settings.authToken) {
+    if (!suiteRequest && settings.authToken) {
       headers.Authorization = "Bearer " + settings.authToken;
     }
     var controller =
@@ -38,6 +39,7 @@
       response = await fetch(baseUrl + endpoint, {
         method: "POST",
         headers: headers,
+        credentials: suiteRequest ? "include" : "omit",
         body: JSON.stringify(built.payload),
         signal: controller ? controller.signal : undefined
       });
@@ -59,6 +61,9 @@
             ? body.reason
             : undefined;
         return { success: false, error: "ai_unavailable", reason: reason };
+      }
+      if (response.status === 401 || response.status === 403) {
+        return { success: false, error: "auth_required" };
       }
       return { success: false, error: "http_" + response.status };
     }
@@ -106,9 +111,13 @@
     var key =
       result.error === "ai_unavailable"
         ? "office-status-ai-unavailable"
-        : result.error === "too_long"
-          ? "office-status-too-long"
-          : "office-status-error";
+        : result.error === "auth_required"
+          ? "office-status-auth-required"
+          : result.error === "selection_unavailable"
+            ? "office-status-selection-unreadable"
+            : result.error === "too_long"
+              ? "office-status-too-long"
+              : "office-status-error";
     chrome.tabs
       .sendMessage(tab.id, { action: "gbOfficeShowError", key: key })
       .catch(function () {

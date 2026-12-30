@@ -95,3 +95,13 @@ async function run() {
     console.log("People #4762 sample CSV and standalone review: PASS");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });
+
+// Contact writes from the People importer and the batch CSV endpoint must
+// match the People fixture when an organization and its branch differ.
+const migration = fs.readFileSync(path.join(root, "botserver/migrations/6.5.16-branch-id-isolation/up.sql"), "utf8");
+assert.match(migration, /xrm_contacts_org_id_fkey FOREIGN KEY \(org_id\) REFERENCES branches\(id\)/);
+for (const handler of ["contacts.rs", "contacts_csv.rs"]) {
+    const source = fs.readFileSync(path.join(root, "botserver/crates/botxrm/src/handlers", handler), "utf8");
+    assert.match(source, /let branch_id = workspace\.branch_id;/);
+    assert.match(source, /let contact = XrmContact \{[^}]*org_id: branch_id,/, handler);
+}

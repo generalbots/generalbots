@@ -7,6 +7,14 @@ pub async fn create_label(
 ) -> Result<Json<ApiResponse<()>>, EmailError> {
     let user_id = extract_user_from_session(&headers)
         .map_err(|_| EmailError("Authentication required".to_string()))?;
+    let locale = botlib::i18n::locale_from_request(
+        headers
+            .get(botlib::i18n::LOCALE_HEADER)
+            .and_then(|value| value.to_str().ok()),
+        headers
+            .get("accept-language")
+            .and_then(|value| value.to_str().ok()),
+    );
     let pool = state.pool.clone();
     let default_bot = state.get_default_bot.clone();
 
@@ -39,6 +47,6 @@ pub async fn create_label(
     Ok(Json(ApiResponse {
         success: true,
         data: Some(()),
-        message: Some("Label created successfully".to_string()),
+        message: Some(botlib::i18n::translate(&locale, "mail-label-created", &[])),
     }))
 }

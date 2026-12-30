@@ -204,7 +204,8 @@ pub async fn import_contacts_csv(
 
         let contact = XrmContact {
             id: Uuid::new_v4(),
-            org_id: workspace.org_id,
+            // Migration 6.5.16 makes xrm_contacts.org_id a foreign key to branches.id.
+            org_id: branch_id,
             bot_id: state.bot_for_branch(branch_id),
             branch_id,
             first_name: row.first_name.clone(),

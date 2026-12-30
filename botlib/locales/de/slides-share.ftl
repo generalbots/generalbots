@@ -11,3 +11,12 @@ slides-shared-notes = Referentennotizen
 slides-shared-image = Bild
 slides-shared-table = Tabelle
 slides-shared-chart = Diagramm
+
+# #4776 — Slides share, comments and activity dialog titles
+slides-share-dialog-title = {title} teilen
+slides-comments-dialog-title = Kommentare zu {title}
+slides-activity-dialog-title = Aktivität zu {title}
+slides-versions-dialog-title = Versionsverlauf — {title}
+slides-share-fallback-title = Präsentation
+slides-comment-action = Kommentieren…
+slides-comments-element-title = Kommentare zum Element (Folie {n})

@@ -188,9 +188,9 @@
     if (/expired|rejected|sign[_ -]?in|log[_ -]?in|unauthori[sz]ed|authentication required|\b401\b|oauth|token|session/.test(key)) {
       return "auth_expired";
     }
-    if (/load|could not fetch|failed to fetch|network|offline|timeout|timed out|connection|unavailable|unreachable/.test(key)) {
-      return "load_failed";
-    }
+    /* Reachability of the mail/SMTP server is not an account-list load failure. */
+    if (/could not reach|can(?:not|'t) reach|unreachable|connection refused|econnrefused|smtp.*(?:failed|refused|timeout)|mail server.*(?:failed|refused|timeout)|contactar.*servidor|joindre.*serveur|raggiungere.*server|связаться с.*сервер|サーバーに接続できません|서버에 연결하지 못|无法连接.*服务器/.test(key)) return "server_unreachable";
+    if (/load|could not fetch|failed to fetch|network|offline|timeout|timed out|connection|unavailable/.test(key)) return "load_failed";
     /* A sentence that still lists account columns is a setup gap in any
      * language. The field list is never shown. */
     if (hasFieldName(text)) return "missing_sender";

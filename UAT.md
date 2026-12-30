@@ -198,6 +198,13 @@ monitors and live external data) never write sample rows. Settings → Sample
 (#4244) keeps the ten industry/locale workday packs and their Drive files; see
 `botbook/src/07-user-interface/apps/sample.md` for the contract.
 
+In a disposable, schema-only local test database, preview before the first
+app visit. Enable all overlays twice and compare the distinct registered
+table and row IDs, bot count and run ID. Disable one overlay and check that
+common rows remain. Disable the rest and check for an empty ledger. Repeat
+with one edited sample product and verify that cleanup reports and preserves
+that product. Never run the cleanup exercise against a customer workspace.
+
 ## Two-user offline readiness matrix (#2996)
 
 This matrix is the offline preparation for the day-by-day, two-identity UAT

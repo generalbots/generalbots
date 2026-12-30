@@ -32,12 +32,8 @@ fn route_policy(method: &str, path: &str) -> serde_json::Value {
     })
 }
 
-pub async fn catalog_handler(headers: axum::http::HeaderMap) -> Json<serde_json::Value> {
-    let bearer = headers
-        .get("authorization")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "))
-        .map(|s| s.to_string());
+pub async fn catalog_handler(user: Principal, headers: axum::http::HeaderMap) -> Json<serde_json::Value> {
+    let (scope, _) = principal_scope(&user, &headers);
     let apps = registry::all_apps();
 
     // #1811 — `.product` still decides what a deployment enables (`apps`) and
@@ -224,8 +220,8 @@ pub async fn catalog_handler(headers: axum::http::HeaderMap) -> Json<serde_json:
     // surface in the launcher (frontend merges by id; static wins nothing
     // since bot ids are namespaced `bot-`).
     let mut all_items = items;
-    all_items.extend(bot_launcher_apps(bearer.as_deref()));
-    all_items.extend(published_app_launcher_apps(bearer.as_deref()));
+    all_items.extend(bot_launcher_apps(scope));
+    all_items.extend(published_app_launcher_apps(scope));
     Json(json!({
         "apps": all_items,
         "categories": registry::CATEGORIES

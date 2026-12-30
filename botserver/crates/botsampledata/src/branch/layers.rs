@@ -157,7 +157,7 @@ pub const APP_LAYERS: &[AppClassification] = &[
     layer!("project", Overlay, "projects", PROJECT_TABLES, "sample project plus code automation overlay"),
     layer!("recycle", ClientFixture, "", &[], "reflects real deleted rows"),
     layer!("research", Overlay, "research", &["research_projects", "research_findings"], "sample research project plus research overlay"),
-    layer!("retail", Common, "retail", &["retail_branches", "retail_promotions"], "sample retail branch and promotion"),
+    layer!("retail", Common, "retail", &["retail_branches", "retail_promotions", "retail_suppliers", "retail_product_stock", "retail_product_prices", "retail_stock_movements", "retail_reorders"], "sample stores, stock, prices, promotion, supplier, movements and reorder"),
     layer!("settings", Blocked, "", &[], "configuration is operator-owned"),
     layer!("sheet", Overlay, "office", OFFICE_TABLES, "sample Drive workbook metadata plus spreadsheets overlay"),
     layer!("slides", Overlay, "office", OFFICE_TABLES, "sample Drive deck metadata plus presentations overlay"),

@@ -30,14 +30,14 @@ function languageChangedLabel() {
 }
 
 function applyLocale(locale) {
+  var saved = window.GBSettingsSaveLocale?.(locale);
   localStorage.setItem(STORAGE_KEYS.LOCALE, locale);
   document.documentElement.lang = locale;
   markLanguage(locale);
   if (window.i18n && typeof window.i18n.setLocale === "function") {
     return window.i18n.setLocale(locale);
   }
-  location.reload();
-  return Promise.resolve();
+  return Promise.resolve(saved).then(function () { location.reload(); });
 }
 
 window.changeLanguage = function (locale) {

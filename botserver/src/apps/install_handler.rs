@@ -7,13 +7,32 @@ use uuid::Uuid;
 mod store_state;
 pub use store_state::*;
 
-type Principal = Option<Extension<AuthenticatedUser>>;
+pub(super) type Principal = Option<Extension<AuthenticatedUser>>;
 
-fn principal_scope(user: &Principal) -> (StoreScope, Uuid) {
-    match user {
-        Some(Extension(user)) => (StoreScope::from_user(Some(user)), user.user_id),
-        None => (StoreScope::default(), Uuid::nil()),
+pub(super) fn principal_scope(
+    user: &Principal,
+    headers: &axum::http::HeaderMap,
+) -> (StoreScope, Uuid) {
+    let Some(Extension(user)) = user else {
+        return (StoreScope::default(), Uuid::nil());
+    };
+    let scope = StoreScope::from_user(Some(user));
+    // Some providers omit branch metadata. Resolve only from a verified
+    // request for the same organization, never a client-selected branch.
+    if !scope.branch_id.is_nil() || !user.is_authenticated() || user.is_bot() || user.is_service() {
+        return (scope, user.user_id);
     }
+    let Some(org) = botsecurity_core::tenant::org_from_request(headers).filter(|id| !id.is_nil()) else {
+        return (scope, user.user_id);
+    };
+    if !scope.tenant_id.is_nil() && scope.tenant_id != org {
+        return (scope, user.user_id);
+    }
+    let branch = botsecurity_core::tenant::branch_from_claims(headers).or_else(|| {
+        let pool = botcore::shared::utils::create_conn().ok()?;
+        botsecurity_core::scope::branch_from_jwt_pool(headers, &pool)
+    });
+    (StoreScope::new(org, branch.unwrap_or_default()), user.user_id)
 }
 
 /// Keep the legacy process-wide aggregate updated for compatibility while the
@@ -32,18 +51,46 @@ fn sync_legacy_aggregate(app_id: &str, delta: i64) {
     }
 }
 
-fn dynamic_install_app(app_id: &str, bearer: Option<&str>) -> Option<serde_json::Value> {
+fn dynamic_install_app(app_id: &str, scope: StoreScope) -> Option<serde_json::Value> {
     if app_id.starts_with("vibeapp-") {
-        return published_app_launcher_apps(bearer)
+        return published_app_launcher_apps(scope)
             .into_iter()
             .find(|app| app.get("id").and_then(|v| v.as_str()) == Some(app_id));
     }
     if app_id.starts_with("bot-") {
-        return bot_launcher_apps(bearer)
+        return bot_launcher_apps(scope)
             .into_iter()
             .find(|app| app.get("id").and_then(|v| v.as_str()) == Some(app_id));
     }
     None
+}
+
+/// Check visibility again for every mutation. A client-supplied dynamic id
+/// alone never authorizes a change to a user's launcher.
+fn resolve_store_app(app_id: &str, scope: StoreScope) -> Option<serde_json::Value> {
+    registry::all_apps()
+        .into_iter()
+        .find(|a| a.id == app_id)
+        .map(|a| {
+            json!({
+                "ok": true,
+                "app_id": a.id,
+                "title": a.title,
+                "category": a.category,
+                "url": a.url,
+            })
+        })
+        .or_else(|| {
+            dynamic_install_app(app_id, scope).map(|app| {
+                json!({
+                    "ok": true,
+                    "app_id": app_id,
+                    "title": app.get("title").cloned().unwrap_or_else(|| json!(app_id)),
+                    "category": app.get("category").cloned().unwrap_or_else(|| json!("all")),
+                    "url": app.get("url").cloned().unwrap_or_else(|| json!("")),
+                })
+            })
+        })
 }
 
 /// Records an app-store install for the caller's tenant/branch scope and
@@ -57,38 +104,10 @@ pub async fn install_handler(
     Json(body): Json<InstallBody>,
 ) -> Json<serde_json::Value> {
     let app_id = body.app_id.unwrap_or_default();
-    let bearer = headers
-        .get("authorization")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "))
-        .map(str::to_string);
-    let dynamic = dynamic_install_app(&app_id, bearer.as_deref());
-    let resolved = registry::all_apps()
-        .into_iter()
-        .find(|a| a.id == app_id)
-        .map(|a| {
-            json!({
-                "ok": true,
-                "app_id": a.id,
-                "title": a.title,
-                "category": a.category,
-                "url": a.url,
-            })
-        })
-        .or_else(|| {
-            dynamic.map(|app| {
-                json!({
-                    "ok": true,
-                    "app_id": app_id,
-                    "title": app.get("title").cloned().unwrap_or_else(|| json!(app_id)),
-                    "category": app.get("category").cloned().unwrap_or_else(|| json!("all")),
-                    "url": app.get("url").cloned().unwrap_or_else(|| json!("")),
-                })
-            })
-        });
+    let (scope, user_id) = principal_scope(&user, &headers);
+    let resolved = resolve_store_app(&app_id, scope);
     match resolved {
         Some(mut app) => {
-            let (scope, user_id) = principal_scope(&user);
             let change = store_state().install(scope, user_id, &app_id);
             if change.changed {
                 sync_legacy_aggregate(&app_id, 1);
@@ -107,21 +126,22 @@ pub async fn install_handler(
 /// the same `unknown_app` shape as install.
 pub async fn uninstall_handler(
     user: Principal,
+    headers: axum::http::HeaderMap,
     Json(body): Json<InstallBody>,
 ) -> Json<serde_json::Value> {
     let app_id = body.app_id.unwrap_or_default();
-    let found = registry::all_apps().into_iter().find(|a| a.id == app_id);
+    let (scope, user_id) = principal_scope(&user, &headers);
+    let found = resolve_store_app(&app_id, scope);
     match found {
         Some(app) => {
-            let (scope, user_id) = principal_scope(&user);
-            let change = store_state().uninstall(scope, user_id, &app.id);
+            let change = store_state().uninstall(scope, user_id, &app_id);
             if change.changed {
-                sync_legacy_aggregate(&app.id, -1);
+                sync_legacy_aggregate(&app_id, -1);
             }
             Json(json!({
                 "ok": true,
-                "app_id": app.id,
-                "title": app.title,
+                "app_id": app_id,
+                "title": app["title"],
                 "installs": change.installs,
                 "installed": false,
                 "pinned": false,
@@ -141,17 +161,18 @@ pub struct PinBody {
 /// sending an explicit boolean makes retries idempotent.
 pub async fn pin_handler(
     user: Principal,
+    headers: axum::http::HeaderMap,
     Json(body): Json<PinBody>,
 ) -> Json<serde_json::Value> {
     let app_id = body.app_id.unwrap_or_default();
-    let found = registry::all_apps().into_iter().find(|a| a.id == app_id);
+    let (scope, user_id) = principal_scope(&user, &headers);
+    let found = resolve_store_app(&app_id, scope);
     match found {
-        Some(app) => {
-            let (scope, user_id) = principal_scope(&user);
-            let change = store_state().set_pinned(scope, user_id, &app.id, body.pinned);
+        Some(_) => {
+            let change = store_state().set_pinned(scope, user_id, &app_id, body.pinned);
             Json(json!({
                 "ok": true,
-                "app_id": app.id,
+                "app_id": app_id,
                 "pinned": change.pinned,
                 "changed": change.changed,
                 "installs": change.installs,
@@ -163,8 +184,8 @@ pub async fn pin_handler(
 
 /// Returns the caller's installed and pinned app ids for the current
 /// tenant/branch scope.
-pub async fn pin_state_handler(user: Principal) -> Json<serde_json::Value> {
-    let (scope, user_id) = principal_scope(&user);
+pub async fn pin_state_handler(user: Principal, headers: axum::http::HeaderMap) -> Json<serde_json::Value> {
+    let (scope, user_id) = principal_scope(&user, &headers);
     let snapshot = store_state().snapshot(scope, user_id);
     Json(json!({
         "ok": true,
@@ -179,8 +200,8 @@ pub async fn pin_state_handler(user: Principal) -> Json<serde_json::Value> {
 /// #2965 — this handler also serves `GET /api/apps/install` as a read-only
 /// status/list probe. It must never mutate the counters: callers (including
 /// anonymous-denied RBAC probes) may poll it any number of times.
-pub async fn install_stats_handler(user: Principal) -> Json<serde_json::Value> {
-    let (scope, _) = principal_scope(&user);
+pub async fn install_stats_handler(user: Principal, headers: axum::http::HeaderMap) -> Json<serde_json::Value> {
+    let (scope, _) = principal_scope(&user, &headers);
     let counts = store_state().stats(scope);
     let total: u64 = counts.values().sum();
     Json(json!({ "installs": counts, "total": total }))

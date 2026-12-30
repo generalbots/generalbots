@@ -20,12 +20,17 @@ const store = read("botui/ui/suite/store/store.js");
 const compat = read("botui/ui/suite/js/window-manager/01b_compat.js");
 const catalog = read("botserver/src/apps/catalog_handler.rs");
 
-assert.match(handler, /pub async fn install_handler\(\s*headers: axum::http::HeaderMap,\s*Json\(body\): Json<InstallBody>,?\s*\)/);
-assert.match(handler, /fn dynamic_install_app\(app_id: &str, bearer: Option<&str>\)/);
+const launcher = read("botserver/src/apps/bot_launcher_apps.rs");
+assert.match(catalog, /principal_scope\(&user, &headers\)/);
+assert.match(handler, /StoreScope::from_user\(Some\(user\)\)/);
+assert.strictEqual(handler.split("resolve_store_app(&app_id, scope)").length - 1, 3,
+  "install, uninstall and pin check the same visible catalog");
+assert.doesNotMatch(launcher, /from_claims|Bearer /);
+assert.match(launcher, /org_id = \$1 AND branch_id = \$2/);
 assert.match(handler, /app_id\.starts_with\("vibeapp-"\)/);
-assert.match(handler, /published_app_launcher_apps\(bearer\)/);
+assert.match(handler, /published_app_launcher_apps\(scope\)/);
 assert.match(handler, /app_id\.starts_with\("bot-"\)/);
-assert.match(handler, /bot_launcher_apps\(bearer\)/);
+assert.match(handler, /bot_launcher_apps\(scope\)/);
 assert.ok(handler.includes('"app_id": app_id') || handler.includes('"app_id": a.id'), "install response echoes the resolved id");
 
 assert.match(store, /var deepLinkValues = \{\};/);
@@ -39,6 +44,6 @@ assert.match(compat, /raw\.indexOf\("vibeapp-"\) === 0/);
 assert.match(compat, /url: "\/suite\/browser\/browser\.html"/);
 assert.match(compat, /raw\.indexOf\("bot-"\) === 0/);
 assert.match(compat, /url: "\/suite\/partials\/chat\.html"/);
-assert.match(catalog, /published_app_launcher_apps\(bearer\.as_deref\(\)\)/);
+assert.match(catalog, /published_app_launcher_apps\(scope\)/);
 
 console.log("issue 4557 Store dynamic vibeapp install/deep-link: PASS");

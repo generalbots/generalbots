@@ -64,7 +64,7 @@ course. **Creator** does not publish new quizzes.
 
 ## Sample courses
 
-**Sample team handoffs** has three lessons. **Sample data privacy** includes
+**Sample team handoffs** has three lessons and a final quiz. **Sample data privacy** includes
 a quiz and **Sample concise writing** gives learners a separate course to
 start. The sample learner has an assignment, lesson progress and a prior
 certificate. Reapplying the pack preserves existing progress.

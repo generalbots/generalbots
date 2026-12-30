@@ -115,27 +115,44 @@ pub async fn list_signatures_htmx(
 ) -> impl IntoResponse {
     let user_id = match extract_user_from_session(&headers) {
         Ok(id) => id,
-        Err(_) => return axum::response::Html(r#"<div class="signature-item">Please sign in</div>"#.to_string()),
+        Err(_) => {
+            return axum::response::Html(
+                r#"<div class="signature-item">Please sign in</div>"#.to_string(),
+            )
+                .into_response();
+        }
     };
 
     let pool = state.pool.clone();
     let sigs_result = tokio::task::spawn_blocking(move || {
-        let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {}", e))?;
-        diesel::sql_query("SELECT id, name, content_plain, is_default FROM email_signatures WHERE user_id = $1 AND is_active = true ORDER BY is_default DESC, name ASC")
-            .bind::<diesel::sql_types::Uuid, _>(user_id)
-            .get_results::<SignatureRow>(&mut db_conn)
-            .map_err(|e| format!("Failed to load signatures: {}", e))
-    }).await;
+        crate::signature_list::load_active_signatures(&pool, user_id)
+    })
+    .await;
 
     let sigs = match sigs_result {
         Ok(Ok(list)) => list,
-        _ => Vec::new(),
+        Ok(Err(error)) => {
+            log::error!("Failed to load mail signatures: {error}");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                axum::response::Html(String::new()),
+            )
+                .into_response();
+        }
+        Err(error) => {
+            log::error!("Failed to load mail signatures task: {error}");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                axum::response::Html(String::new()),
+            )
+                .into_response();
+        }
     };
 
     if sigs.is_empty() {
         // Let the shared empty-state render "No signatures yet" and its
         // create action; fabricated rows used to fail when clicked.
-        return axum::response::Html(String::new());
+        return axum::response::Html(String::new()).into_response();
     }
 
     let mut html = String::new();
@@ -167,7 +184,7 @@ pub async fn list_signatures_htmx(
         }
     }
 
-    axum::response::Html(html)
+    axum::response::Html(html).into_response()
 }
 pub async fn list_rules_htmx(
     State(state): State<Arc<AppState>>,
@@ -226,7 +243,7 @@ pub async fn list_rules_htmx(
         // the last acknowledged value.
         if let Err(e) = write!(
             html,
-            r##"<div class="rule-item" data-rule-id="{id}"><div class="rule-header"><span class="rule-name">{name}</span><label class="toggle-label"><input type="checkbox" class="rule-toggle" role="switch" data-rule-id="{id}" data-rule-active="{active}" aria-label="{name}"{checked}><span class="toggle-switch" aria-hidden="true"></span></label></div><p class="text-sm text-gray">If: {conditions} → Action: {actions}</p><p class="rule-status" data-rule-status role="status" aria-live="polite" hidden></p></div>"##,
+            r##"<div class="rule-item" data-rule-id="{id}"><div class="rule-header"><span class="rule-name">{name}</span><label class="toggle-label"><input type="checkbox" class="rule-toggle" role="switch" data-rule-id="{id}" data-rule-active="{active}" aria-label="{name}"{checked}><span class="toggle-switch" aria-hidden="true"></span></label><button type="button" class="btn-link rule-delete" onclick="deleteRule('{id}')" data-i18n="action-delete">Delete</button></div><p class="text-sm text-gray">If: {conditions} → Action: {actions}</p><p class="rule-status" data-rule-status role="status" aria-live="polite" hidden></p></div>"##,
             id = rule.id,
             name = name,
             active = active,

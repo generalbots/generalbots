@@ -388,7 +388,7 @@ fn every_demo_suggestion_names_an_associated_pack_tool() {
             "duplicate suggestion for tool {name}"
         );
         assert!(
-            associated.contains(&name),
+            associated.contains(&name) && dialog_dir().join(format!("{name}.bas")).is_file(),
             "suggestion references unassociated or missing tool {name}"
         );
     }

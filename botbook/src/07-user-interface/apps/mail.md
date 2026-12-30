@@ -310,14 +310,26 @@ page; the count says how many are loaded, never a guessed total.
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/email/inbox` | GET | List inbox messages |
-| `/api/email/send` | POST | Send email |
+| `/api/ui/email/fixture` | POST | Seed the release-safe localized demo mailbox for the verified caller |
+| `/api/ui/email/list` | GET | List messages for the rendered inbox view |
+| `/api/email/list` | POST | List messages from a connected mailbox |
+| `/api/ui/email/content/:id` | GET | Read one message |
+| `/api/ui/email/:id/delete` | DELETE | Permanently delete one owned message |
+| `/api/email/send` | POST | Send email (local Sent-only path for the demo mailbox) |
 | `/api/email/draft` | POST | Save draft |
-| `/api/email/:id` | GET | Read email |
-| `/api/email/:id` | DELETE | Delete email |
-| `/api/email/:id/star` | POST | Toggle star |
-| `/api/email/:id/label` | POST | Add label |
-| `/api/email/search` | GET | Search emails |
+| `/api/email/draft/auto` | POST | Upsert the open draft |
+| `/api/email/draft/:id` | GET / DELETE | Reopen or discard a saved draft |
+| `/api/email/rules` | POST | Create an auto-filing rule |
+| `/api/email/rules/:id` | DELETE | Delete one owned rule |
+| `/api/email/rules/:id/enabled` | POST | Enable or disable one owned rule |
+| `/api/email/labels` | POST | Create a category |
+| `/api/email/labels/delete` | POST | Delete a category without deleting messages |
+| `/api/email/folders/delete` | POST | Remove a local folder and move its mail to Trash |
+| `/api/email/signatures` | GET / POST | List or create signatures |
+| `/api/email/signatures/:id` | GET / PUT / DELETE | Read, edit or delete a signature |
+| `/api/ui/email/signatures` | GET | Rendered signature list |
+| `/api/email/search` | GET | Search emails (filtered) |
+| `/api/ui/email/search` | GET | Plain authenticated search fragment |
 | `/api/email/refine-draft` | POST | Reviewable tone comparison |
 | `/api/email/compose/capabilities` | GET | Tone/tracking availability for the composer |
 | `/api/ui/email/thread/:thread_id/context` | GET | Related-record and assistant panel |
@@ -418,13 +430,19 @@ indistinguishable from an empty one.
 
 ### Sample mailbox fixture
 
-Demo seeding creates a local `demo@generalbots.local` mailbox for each user in
-the dedicated sample tenant. Its deterministic UUIDv5 rows cover eight messages
-across Inbox, Sent, Archive, Work and Finance (unread, flagged and attachment
-messages included), Work/Finance/Personal categories with assignments, a saved
-draft, an archive-newsletters rule and a default signature. Rerunning updates
-the same rows instead of duplicating them (`botserver/crates/botsampledata/src/email.rs`,
-`email_fixture.rs`, `email_objects.rs`).
+The release-safe authenticated `POST /api/ui/email/fixture` seeds the local
+`demo@generalbots.local` mailbox for the verified caller's own owner and branch
+(a `locale` query or browser language selects localized copy). Its deterministic
+UUIDv5 rows cover four inbox messages and eight total messages across Inbox,
+Sent, Archive, Work and Finance (unread, flagged and attachment messages
+included), Work/Finance/Personal categories with assignments, a saved draft, an
+archive-newsletters rule and a default signature. Rerunning updates the same
+rows instead of duplicating them; an unauthenticated caller receives 401 and no
+SMTP, IMAP, network or paid model call is made
+(`botserver/crates/botemail/src/fixture.rs`, `fixture_seed.rs`,
+`fixture_objects.rs`). The debug-only sample boot seed in
+`botserver/crates/botsampledata/src/email*.rs` remains scoped to the dedicated
+sample tenant.
 
 Messages composed from the demo mailbox are accepted into Sent locally without
 opening an SMTP connection; the confirmation states that no external message
@@ -434,6 +452,18 @@ authenticated download route as synced attachments
 rail lists the messages filed in it, and the plain search fragment
 `/api/ui/email/search` uses the same authenticated, mailbox-scoped search as the
 filtered search view.
+
+### Cleanup and deletion
+
+- Remove a saved rule with `DELETE /api/email/rules/:id`; only the signed-in
+  owner's rule is deleted (a foreign or unknown id answers 404) and the rule
+  list refreshes immediately after the confirmation.
+- Permanently remove one owned message with `DELETE /api/ui/email/:id/delete`.
+  The UI route is allowed for signed-in members by the same RBAC catalogue that
+  serves `GET`/`POST` under `/api/ui/email/**`.
+- Drafts, categories, local folders and signatures keep their own delete
+  endpoints (`DELETE /api/email/draft/:id`, `POST /api/email/labels/delete`,
+  `POST /api/email/folders/delete`, `DELETE /api/email/signatures/:id`).
 
 ---
 

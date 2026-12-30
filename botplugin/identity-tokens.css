@@ -187,7 +187,8 @@
  * Derived aliases resolve to the dark bases below.
  */
 
-:root[data-color-scheme="dark"] {
+:root[data-color-scheme="dark"],
+.gb-office-root[data-gb-office-scheme="dark"] {
   color-scheme: dark;
   /* Accent — darker paper, brighter accent and accent text. */
   --id-accent: hsl(30 89% 55%);

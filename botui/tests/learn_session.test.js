@@ -1,5 +1,7 @@
 "use strict";
-const h = require("../ui/suite/tests/shared_ui_harness");
+const h = typeof process !== "undefined" && process.versions?.node
+  ? require("../ui/suite/tests/shared_ui_harness")
+  : require("./shared_ui_harness");
 const sources = ["learn/learn-preview.js", "learn/learn-enroll.js", "learn/learn-app.js"]
   .map(file => h.src(file));
 

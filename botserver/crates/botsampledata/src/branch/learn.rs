@@ -21,7 +21,7 @@ pub(super) const TABLES: &[&str] = &[
     "learn_path_courses",
 ];
 
-pub(super) const PLANNED_ROWS: usize = 21;
+pub(super) const PLANNED_ROWS: usize = 22;
 
 // Bind row IDs first, then foreign keys in the order used by the statement.
 // All SQL is static. Untargeted conflicts also respect the migration's partial
@@ -81,19 +81,28 @@ const BATCHES: &[Batch] = &[
     },
     Batch {
         table: "learn_quizzes",
-        keys: &["privacy-quiz"],
-        refs: &["safe-data", "privacy", "privacy-question"],
+        keys: &["privacy-quiz", "handoff-quiz"],
+        refs: &["safe-data", "privacy", "privacy-question", "followup", "handoff", "handoff-question"],
         sql: r#"INSERT INTO learn_quizzes
             (id, lesson_id, course_id, title, passing_score, max_attempts, questions)
-            VALUES ($1, $2, $3, 'Choose training data', 70, 3,
+            VALUES ($1, $3, $4, 'Choose training data', 70, 3,
                 jsonb_build_array(jsonb_build_object(
-                    'id', $4, 'text', 'Which data belongs in a training example?',
+                    'id', $5, 'text', 'Which data belongs in a training example?',
                     'question_type', 'single_choice', 'points', 100,
                     'options', jsonb_build_array(
                         jsonb_build_object('text', 'Fictional records', 'is_correct', true),
                         jsonb_build_object('text', 'Customer records', 'is_correct', false)),
                     'correct_answers', jsonb_build_array(0),
-                    'explanation', 'Fictional records protect customer privacy.')))
+                    'explanation', 'Fictional records protect customer privacy.'))),
+            ($2, $6, $7, 'Check the handoff', 70, 3,
+                jsonb_build_array(jsonb_build_object(
+                    'id', $8, 'text', 'What does each open task need?',
+                    'question_type', 'single_choice', 'points', 100,
+                    'options', jsonb_build_array(
+                        jsonb_build_object('text', 'Only a description', 'is_correct', false),
+                        jsonb_build_object('text', 'An owner and a due date', 'is_correct', true)),
+                    'correct_answers', jsonb_build_array(1),
+                    'explanation', 'An owner and a due date make the next step clear.')))
             ON CONFLICT DO NOTHING RETURNING id"#,
     },
     Batch {

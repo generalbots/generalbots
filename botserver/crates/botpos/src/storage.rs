@@ -6,6 +6,15 @@ use crate::db;
 pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    ensure_schema_on(&mut conn).map_err(db::map_diesel_err)?;
+    // #4768 — deterministic sample-branch fixture (no-op for real tenants).
+    crate::sample::ensure_sample_fixture(&mut conn).map_err(db::map_diesel_err)?;
+    Ok(())
+}
+
+/// Prepare only the register tables on the caller's connection. The sample
+/// pack owns its own rows and does not invoke the automatic app fixture.
+pub fn ensure_schema_on(conn: &mut diesel::PgConnection) -> Result<(), diesel::result::Error> {
     diesel::sql_query(
         "CREATE TABLE IF NOT EXISTS pos_products (
             id UUID PRIMARY KEY,
@@ -19,8 +28,7 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
             branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'
         )",
     )
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
+    .execute(conn)?;
     diesel::sql_query(
         "CREATE TABLE IF NOT EXISTS pos_orders (
             id UUID PRIMARY KEY,
@@ -33,42 +41,36 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
             branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'
         )",
     )
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
+    .execute(conn)?;
     // #3528 — the register's recovery key. A confirmation whose response was
     // lost can be retried with the same key; the unique index lets the order
     // route return the recorded sale instead of charging a second time.
     diesel::sql_query(
         "ALTER TABLE pos_orders ADD COLUMN IF NOT EXISTS tax NUMERIC(18,2) NOT NULL DEFAULT 0",
     )
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
+    .execute(conn)?;
     diesel::sql_query(
         "ALTER TABLE pos_orders ADD COLUMN IF NOT EXISTS client_reference TEXT",
     )
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
+    .execute(conn)?;
     // #4439 — the register's stable link to a sellable Products item. The
     // column stays nullable so existing standalone register rows keep working;
     // when it is set the sale validates and consumes managed Products stock.
     diesel::sql_query(
         "ALTER TABLE pos_products ADD COLUMN IF NOT EXISTS product_id UUID",
     )
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
+    .execute(conn)?;
     // SKUs are only unique inside one branch, matching the Products catalog
     // and the second-branch isolation required by the checkout integrity fix.
     diesel::sql_query(
         "ALTER TABLE pos_products DROP CONSTRAINT IF EXISTS pos_products_sku_key",
     )
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
+    .execute(conn)?;
     diesel::sql_query(
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_pos_products_branch_sku
          ON pos_products (branch_id, sku)",
     )
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
+    .execute(conn)?;
     // #4440 — a named POS sale links to the branch-scoped customer/account
     // and later hands off to XRM/Billing; a walk-in stays unassigned.
     for statement in [
@@ -88,17 +90,13 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_pos_orders_payment_ref ON pos_orders (branch_id, payment_reference) WHERE payment_reference IS NOT NULL",
     ] {
         diesel::sql_query(statement)
-            .execute(&mut conn)
-            .map_err(db::map_diesel_err)?;
+            .execute(conn)?;
     }
     diesel::sql_query(
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_pos_orders_client_ref
          ON pos_orders (branch_id, client_reference)
          WHERE client_reference IS NOT NULL",
     )
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    // #4768 — deterministic sample-branch fixture (no-op for real tenants).
-    crate::sample::ensure_sample_fixture(&mut conn).map_err(db::map_diesel_err)?;
+    .execute(conn)?;
     Ok(())
 }

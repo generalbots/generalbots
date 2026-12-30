@@ -10,41 +10,59 @@ function sanitizeSlidesHtml(html) {
     return inert.innerHTML;
 }
 
+function tr(key, fallback, params) {
+    var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    if (text === undefined || text === null) text = fallback;
+    if (params && typeof text === "string") {
+        Object.keys(params).forEach(function (name) {
+            text = String(text).split("{" + name + "}").join(String(params[name]));
+            text = text.split("{ $" + name + " }").join(String(params[name]));
+            text = text.split("{$" + name + "}").join(String(params[name]));
+        });
+    }
+    return String(text === undefined || text === null ? fallback : text);
+}
+
+function slidesDeckDisplayTitle() {
+    var title = (document.getElementById("presTitle") && document.getElementById("presTitle").value) || "";
+    return title || tr("slides-share-fallback-title", "Presentation");
+}
+
 function openSlidesComments() {
     if (!window.GBCollabComments) return;
-    var title = (document.getElementById("presTitle") && document.getElementById("presTitle").value) || "Presentation";
+    var title = slidesDeckDisplayTitle();
     window.GBCollabComments.open({
         resourceType: "slides",
         resourceId: (window.getSlidesPresentationId && window.getSlidesPresentationId()) || "",
-        title: "Comments on " + title,
+        title: tr("slides-comments-dialog-title", "Comments on {title}", { title: title }),
         includeChildren: true,
     });
 }
 function openSlidesActivity() {
     if (!window.GBCollabActivity) return;
-    var title = (document.getElementById("presTitle") && document.getElementById("presTitle").value) || "Presentation";
+    var title = slidesDeckDisplayTitle();
     window.GBCollabActivity.open({
         resourceType: "slides",
         resourceId: (window.getSlidesPresentationId && window.getSlidesPresentationId()) || "",
-        title: "Activity on " + title,
+        title: tr("slides-activity-dialog-title", "Activity on {title}", { title: title }),
     });
 }
 function openSlidesShare() {
     if (!window.GBCollabShare) return;
-    var title = (document.getElementById("presTitle") && document.getElementById("presTitle").value) || "Presentation";
+    var title = slidesDeckDisplayTitle();
     window.GBCollabShare.open({
         resourceType: "slides",
         resourceId: (window.getSlidesPresentationId && window.getSlidesPresentationId()) || "",
-        title: "Share " + title,
+        title: tr("slides-share-dialog-title", "Share {title}", { title: title }),
     });
 }
 function openSlidesVersions() {
     if (!window.GBCollabVersions) return;
-    var title = (document.getElementById("presTitle") && document.getElementById("presTitle").value) || "Presentation";
+    var title = slidesDeckDisplayTitle();
     window.GBCollabVersions.open({
         resourceType: "slides",
         resourceId: (window.getSlidesPresentationId && window.getSlidesPresentationId()) || "",
-        title: "Version history — " + title,
+        title: tr("slides-versions-dialog-title", "Version history — {title}", { title: title }),
         onRestore: function (content) {
             var sid = (window.getSlidesPresentationId && window.getSlidesPresentationId()) || "";
             var applyHtml = function (html) {
