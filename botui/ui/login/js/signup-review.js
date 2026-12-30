@@ -278,8 +278,13 @@
     var hashIndex = base.indexOf("#");
     var hash = hashIndex === -1 ? "" : base.slice(hashIndex);
     var beforeHash = hashIndex === -1 ? base : base.slice(0, hashIndex);
-    var joiner = beforeHash.indexOf("?") === -1 ? "?" : "&";
-    return beforeHash + joiner + query + hash;
+    var cut = beforeHash.indexOf("?");
+    var path = cut === -1 ? beforeHash : beforeHash.slice(0, cut);
+    var params = new URLSearchParams(cut === -1 ? "" : beforeHash.slice(cut + 1));
+    new URLSearchParams(query).forEach(function (value, key) {
+      params.set(key, value);
+    });
+    return path + "?" + params.toString() + hash;
   }
 
   /* ── Offers ────────────────────────────────────────────────────────── */
@@ -1058,10 +1063,10 @@
 
     /* Keep the existing-account link on the same offer/query. */
     var altLink = doc.querySelector(".alt a[href]");
+    var accountHref = altLink && altLink.getAttribute("href");
     function renderAccountLink() {
       if (!altLink) return;
-      var href = altLink.getAttribute("href") || "/";
-      altLink.setAttribute("href", preservePublicQuery(href, location.search || ""));
+      altLink.setAttribute("href", preservePublicQuery(accountHref, location.search || ""));
     }
 
     /* ── Template helpers ─────────────────────────────────────────────── */
