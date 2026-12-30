@@ -252,6 +252,7 @@
 .calc-pkg-btn {
   display: block;
   width: 100%;
+  min-height: 44px;
   padding: .35rem .3rem;
   font-size: .68rem;
   font-weight: 600;

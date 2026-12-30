@@ -354,6 +354,7 @@
 .calc-prof-btn {
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
   gap: .35rem;
   padding: .5rem .9rem;
   font-size: .82rem;
