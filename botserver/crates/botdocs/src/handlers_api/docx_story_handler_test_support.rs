@@ -192,6 +192,19 @@ pub(crate) fn state_with_story_store(drive: Arc<MemoryDrive>) -> Arc<DocState> {
     Arc::new(base_state(drive).with_story_store(store))
 }
 
+pub(crate) fn opted_in_release_rollout(
+    tenant: &str,
+) -> botsecurity_core::office_release_rollout::ResolvedRolloutPolicy {
+    botsecurity_core::office_release_rollout::ResolvedRolloutPolicy::from_pairs(vec![
+        ("GB_OFFICE_RELEASE_DOCS_SAVE".to_string(), "true".to_string()),
+        (
+            "GB_OFFICE_RELEASE_DOCS_SAVE_TEST_TENANTS".to_string(),
+            "1".to_string(),
+        ),
+        ("GB_OFFICE_RELEASE_OPT_IN_TENANTS".to_string(), tenant.to_string()),
+    ])
+}
+
 pub(crate) fn state_with_story_store_and_rollout(
     drive: Arc<MemoryDrive>,
     rollout: botsecurity_core::office_release_rollout::ResolvedRolloutPolicy,

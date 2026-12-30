@@ -112,6 +112,37 @@ async fn feature_switch_off_refuses_story_patch_without_writes() -> Result<(), S
 }
 
 #[tokio::test]
+async fn unconfigured_story_patch_fails_closed_without_writes() -> Result<(), String> {
+    let drive = Arc::new(MemoryDrive::default());
+    let package = story_package()?;
+    let initial_html = convert_docx_to_html(&package)?;
+    let doc_id = "release-unconfigured";
+    seed_story_document(&drive, doc_id, &package, &initial_html, 4);
+    let before = drive.snapshot();
+    let state = state_with_story_store(Arc::clone(&drive));
+
+    let (status, Json(body)) = handle_patch_docx_story(
+        State(Arc::clone(&state)),
+        user(ALICE),
+        Json(request(
+            doc_id,
+            "word/document.xml",
+            "BODY_B",
+            "Unconfigured edit must not land",
+        )),
+    )
+    .await
+    .expect_err("unconfigured release flags must refuse the new writer");
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["code"], "office_release_feature_disabled");
+    assert_eq!(body["fallback_allowed"], false);
+    assert_eq!(body["legacy_route_available"], true);
+    assert_eq!(body["legacy_route"], "/api/docs/save");
+    assert_eq!(drive.snapshot(), before, "unconfigured refusal must not write any object");
+    Ok(())
+}
+
+#[tokio::test]
 async fn story_patch_refuses_non_opted_in_tenant_without_writes() -> Result<(), String> {
     let drive = Arc::new(MemoryDrive::default());
     let package = story_package()?;

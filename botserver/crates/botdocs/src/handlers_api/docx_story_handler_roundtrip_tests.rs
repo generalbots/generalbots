@@ -27,7 +27,10 @@ async fn story_patch_handler_round_trip_preserves_package_and_updates_docs_copy(
     let initial_html = convert_docx_to_html(&package)?;
     let doc_id = "doc-roundtrip";
     seed_story_document(&drive, doc_id, &package, &initial_html, 4);
-    let state = state(Arc::clone(&drive));
+    let state = state_with_story_store_and_rollout(
+        Arc::clone(&drive),
+        opted_in_release_rollout(BUCKET),
+    );
     let store = DriveSourceStore(Arc::clone(&drive));
 
     let response = handle_patch_docx_story_with_store(

@@ -174,7 +174,10 @@ async fn http_story_edits_run_across_all_story_kinds_and_the_map_stays_read_only
     let package = all_story_package()?;
     let doc_id = "multi-story";
     seed_story_document(&drive, doc_id, &package, "<p>Repeated </p><p>Repeated</p>", 4);
-    let state = state_with_story_store(Arc::clone(&drive));
+    let state = state_with_story_store_and_rollout(
+        Arc::clone(&drive),
+        opted_in_release_rollout(BUCKET),
+    );
     let app = app(Arc::clone(&state));
 
     // Initial discovery: identical text has one independent handle per story.

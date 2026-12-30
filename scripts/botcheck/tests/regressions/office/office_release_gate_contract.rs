@@ -23,6 +23,12 @@ const ROLLOUT_TESTS_PATH: &str =
     "botserver/crates/botsecurity-core/src/office_release_rollout_tests.rs";
 const LIB_PATH: &str = "botserver/crates/botsecurity-core/src/lib.rs";
 const PRODUCT_HANDLER_PATH: &str = "botserver/src/main_module/routes/product_handlers.rs";
+const RELEASE_WRITE_GATE_PATH: &str =
+    "botserver/crates/botdocs/src/handlers_api/release_write_gate.rs";
+const DOCX_STORY_TESTS_PATH: &str =
+    "botserver/crates/botdocs/src/handlers_api/docx_story_release_gate_tests.rs";
+const ROLLOUT_ENFORCEMENT_PATH: &str = "bottest/tests/office_fidelity/rollout_enforcement.rs";
+const BOTBOOK_PAGE: &str = "botbook/src/07-user-interface/apps/office-release.md";
 const FLAG_PREFIX: &str = "GB_OFFICE_RELEASE_";
 
 fn repo_root() -> PathBuf {
@@ -115,6 +121,17 @@ fn matrix_covers_every_format_and_operation_with_honest_gate_stages() {
             assert!(flags.insert(flag.to_string()), "duplicate flag {flag}");
         }
         assert!(field(row, "/rust/route").starts_with(format));
+        let wired = format == "docs" && operation == "save";
+        assert_eq!(
+            row.pointer("/rust/wired").and_then(Value::as_bool),
+            Some(wired),
+            "only docs/save may claim a wired Rust route for {format}/{operation}"
+        );
+        assert_eq!(
+            field(row, "/rust/route_status"),
+            if wired { "wired" } else { "contract_only_unwired" },
+            "route status for {format}/{operation}"
+        );
         if legacy_stage == "legacy_stable" {
             assert!(
                 row.pointer("/legacy/route")
@@ -197,6 +214,27 @@ fn release_evidence_mpp_and_rollback_contracts_are_honest() {
         Value::Bool(true)
     );
     assert_eq!(policy["rollback_policy"]["silent_fallback"], Value::Bool(false));
+
+    let native = policy.get("native_write").and_then(Value::as_object)
+        .expect("native_write capability table");
+    assert_eq!(native["mpp"]["enabled"], Value::Bool(false));
+    assert_eq!(native["mpp"]["native_write"], Value::Bool(false));
+    assert_eq!(native["mpp"]["code"], Value::from("mpp_native_write_disabled"));
+    assert_eq!(native["mpp"]["enabled"], policy["mpp_native_write"]["enabled"]);
+    for format in ["docx", "xlsx", "pptx", "xml"] {
+        let entry = &native[format];
+        assert_eq!(entry["format"], Value::from(format));
+        assert_eq!(entry["native_write"], Value::Bool(true), "{format} flag");
+        assert_eq!(entry["enabled"], Value::Bool(true), "{format} enabled");
+        assert!(!field(entry, "/extension").is_empty(), "{format} extension");
+        assert!(!field(entry, "/content_type").is_empty(), "{format} content type");
+        assert!(entry["format_versions"].as_array().is_some_and(|v| !v.is_empty()));
+        assert!(entry["corpus_refs"].as_array().is_some_and(|v| !v.is_empty()));
+    }
+    for disabled in ["doc", "xls", "ppt"] {
+        assert_eq!(native[disabled]["enabled"], Value::Bool(false), "{disabled}");
+        assert_eq!(native[disabled]["code"], Value::from("office_release_native_write_disabled"));
+    }
 }
 
 #[test]
@@ -248,6 +286,9 @@ fn shipped_rust_gate_and_product_endpoint_wiring_exist() {
         "ROLLBACK_CODE",
         "SHADOW_READ_ONLY_CODE",
         "MPP_NATIVE_WRITE_CODE",
+        "NATIVE_WRITE_DISABLED_CODE",
+        "UNKNOWN_OUTPUT_CODE",
+        "OUTPUT_FORMAT_MISMATCH_CODE",
         "opted_in_tenant_count",
         "shadow_read_only",
         "live_proof",
@@ -261,6 +302,8 @@ fn shipped_rust_gate_and_product_endpoint_wiring_exist() {
         "rollback_switch_stops_new_rust_writes_immediately",
         "shadow_mode_stays_read_only_and_writer_helper_refuses_writes",
         "mpp_native_write_stays_disabled_under_rollback_and_bad_config",
+        "unconfigured_rollout_fails_closed_for_new_writes_and_preserves_legacy",
+        "native_write_output_refusals_survive_rollback_and_bad_config",
         "product_capabilities_expose_resolved_rollout_honestly",
     ] {
         assert!(rollout_tests.contains(marker), "rollout test missing {marker:?}");
@@ -273,9 +316,37 @@ fn shipped_rust_gate_and_product_endpoint_wiring_exist() {
         "test_tenant_opt_in_requires_feature_opt_in_flag_and_allowlisted_tenant",
         "unsupported_and_unknown_capabilities_fail_closed",
         "mpp_native_write_stays_disabled_even_with_every_gate_enabled",
+        "native_write_metadata_covers_formats_versions_corpus_and_refusals",
+        "requested_output_is_validated_against_native_write_for_all_formats",
         "capabilities_json_exposes_the_matrix_and_keeps_legacy_mpp_and_evidence_honest",
     ] {
         assert!(tests.contains(marker), "release gate Rust test missing {marker:?}");
+    }
+    let release_gate = read(RELEASE_WRITE_GATE_PATH);
+    assert!(release_gate.contains("ResolvedRolloutPolicy::from_env()"));
+    assert!(
+        !release_gate.contains("if rollout.configured || rollout.rollback_active"),
+        "unconfigured env must not bypass the new writer gate"
+    );
+    assert!(!release_gate.contains("else {\n        return Ok(())"), "no unconfigured bypass");
+    for marker in ["unconfigured_default_rollout_refuses_new_docs_write_without_fallback", "disabled_unknown_and_mismatched_outputs_are_typed_refusals"] {
+        assert!(release_gate.contains(marker), "write-gate test missing {marker:?}");
+    }
+    let story_tests = read(DOCX_STORY_TESTS_PATH);
+    assert!(
+        story_tests.contains("unconfigured_story_patch_fails_closed_without_writes"),
+        "handler tests must prove unconfigured story-patch refusal"
+    );
+    let enforcement = read(ROLLOUT_ENFORCEMENT_PATH);
+    for marker in [
+        "unconfigured_rollout_refuses_new_routes_and_exposes_native_write_metadata",
+        "all_flags_only_allow_the_docs_save_test_tenant_writer_and_refuse_shadow_writes",
+    ] {
+        assert!(enforcement.contains(marker), "rollout enforcement missing {marker:?}");
+    }
+    let book = read(BOTBOOK_PAGE);
+    for needle in ["GB_OFFICE_RELEASE_ROLLBACK", "office_release_feature_disabled", "mpp_native_write_disabled", "contract-only", "not-run", "supported", "docx", "xlsx", "pptx", "mpp", "xml"] {
+        assert!(book.contains(needle), "office release botbook page missing {needle:?}");
     }
     assert!(
         handler.contains("\"office_release_capabilities\""),
@@ -325,6 +396,9 @@ fn release_refusal_response_adapter_and_locale_catalogs_are_wired() {
         "office_release_unknown_operation",
         "office_release_unknown_capability",
         "office_release_ambiguous_capability",
+        "office_release_unknown_output",
+        "office_release_native_write_disabled",
+        "office_release_output_format_mismatch",
         "mpp_native_write_disabled",
     ] {
         assert!(adapter.contains(code), "response adapter missing refusal code {code}");

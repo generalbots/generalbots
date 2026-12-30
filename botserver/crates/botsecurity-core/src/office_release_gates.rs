@@ -12,10 +12,13 @@
 //! typed refusal and may only serve the legacy path when the client explicitly
 //! selected the legacy route, never as a hidden retry that rebuilds an original.
 //!
-//! The stored evidence is contract-only (`live_proof: "not-run"`). This module
-//! advertises the honest release state through `/api/product`; it does not claim
-//! a staging rollback, browser UAT or native desktop round trip happened.
+//! The stored evidence is contract-only (`live_proof: "not-run"`), so only the
+//! Docs story-patch route (`docs/save`) is marked wired; the other Rust rows
+//! are explicitly contract-only/unwired. This module advertises the honest
+//! release state through `/api/product`; it does not claim a staging rollback,
+//! browser UAT or native desktop round trip happened.
 
+use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
@@ -34,6 +37,12 @@ pub const FLAG_PREFIX: &str = "GB_OFFICE_RELEASE_";
 pub const OPT_IN_TENANTS_ENV: &str = "GB_OFFICE_RELEASE_OPT_IN_TENANTS";
 /// Stable refusal code for any native .mpp write attempt.
 pub const MPP_NATIVE_WRITE_CODE: &str = "mpp_native_write_disabled";
+/// Stable refusal code for another disabled native-write output format.
+pub const NATIVE_WRITE_DISABLED_CODE: &str = "office_release_native_write_disabled";
+/// Refusal code when a requested output is absent from the native-write table.
+pub const UNKNOWN_OUTPUT_CODE: &str = "office_release_unknown_output";
+/// Refusal code when a requested output belongs to a different format family.
+pub const OUTPUT_FORMAT_MISMATCH_CODE: &str = "office_release_output_format_mismatch";
 
 /// The four Office product families covered by the release matrix.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -180,10 +189,20 @@ pub struct LegacyRoute {
     pub more_capable: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RouteWiring {
+    Wired,
+    ContractOnlyUnwired,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RustRoute {
     pub route: String,
     pub stage: RustStage,
+    /// True only when a runtime handler actually calls this release gate.
+    pub wired: bool,
+    pub route_status: RouteWiring,
     pub feature_flag: String,
     pub opt_in_flag: Option<String>,
     pub shadow_flag: Option<String>,
@@ -202,6 +221,52 @@ pub struct CapabilityRow {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NativeWriteCapability {
+    pub format: String,
+    pub product_format: OfficeFormat,
+    pub native_write: bool,
+    pub enabled: bool,
+    pub code: Option<String>,
+    pub reason: Option<String>,
+    pub extension: String,
+    pub content_type: String,
+    pub format_versions: Vec<String>,
+    pub corpus_refs: Vec<String>,
+    #[serde(default)]
+    pub aliases: Vec<String>,
+}
+
+impl NativeWriteCapability {
+    /// Match an output name, extension (including `out.ext`), content type or
+    /// declared alias. Callers pass a trimmed lowercase value.
+    #[must_use]
+    pub fn matches_output(&self, raw_lower: &str) -> bool {
+        let value = raw_lower.split(';').next().unwrap_or(raw_lower).trim();
+        let content_type = self
+            .content_type
+            .split(';')
+            .next()
+            .unwrap_or(self.content_type.as_str())
+            .trim()
+            .to_ascii_lowercase();
+        if value == self.format || value == self.extension || value == content_type {
+            return true;
+        }
+        if !self.extension.is_empty() && value.ends_with(&format!(".{}", self.extension)) {
+            return true;
+        }
+        self.aliases.iter().any(|alias| {
+            alias
+                .split(';')
+                .next()
+                .unwrap_or(alias.as_str())
+                .trim()
+                .eq_ignore_ascii_case(value)
+        })
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ReleasePolicy {
     pub version: u32,
     pub issue: u32,
@@ -209,6 +274,7 @@ pub struct ReleasePolicy {
     pub fail_closed: bool,
     pub evidence: Evidence,
     pub mpp_native_write: MppWritePolicy,
+    pub native_write: BTreeMap<String, NativeWriteCapability>,
     pub legacy_policy: LegacyPolicy,
     pub rollback_policy: RollbackPolicy,
     pub formats: Vec<OfficeFormat>,
@@ -235,6 +301,7 @@ fn fail_closed_policy() -> ReleasePolicy {
             code: MPP_NATIVE_WRITE_CODE.to_string(),
             reason: "MPP native writing is disabled.".to_string(),
         },
+        native_write: BTreeMap::new(),
         legacy_policy: LegacyPolicy {
             preserved: true,
             more_capable: true,
@@ -254,7 +321,8 @@ fn fail_closed_policy() -> ReleasePolicy {
     }
 }
 
-/// The embedded matrix. A parse failure stays fail-closed with no capabilities.
+/// The embedded matrix. A parse failure or inconsistent native-write metadata
+/// stays fail-closed with no capabilities.
 #[must_use]
 pub fn policy() -> &'static ReleasePolicy {
     RELEASE_POLICY.get_or_init(|| {
@@ -263,7 +331,8 @@ pub fn policy() -> &'static ReleasePolicy {
         match parsed {
             Ok(table)
                 if table.fail_closed
-                    && table.mpp_native_write.code.as_str() == MPP_NATIVE_WRITE_CODE =>
+                    && table.mpp_native_write.code.as_str() == MPP_NATIVE_WRITE_CODE
+                    && native_write_table_is_honest(&table) =>
             {
                 table
             }
@@ -280,6 +349,25 @@ pub fn policy() -> &'static ReleasePolicy {
             }
         }
     })
+}
+
+fn native_write_table_is_honest(table: &ReleasePolicy) -> bool {
+    let Some(mpp) = table.native_write.get("mpp") else {
+        return false;
+    };
+    let mpp_honest = !mpp.enabled
+        && !mpp.native_write
+        && mpp.code.as_deref() == Some(MPP_NATIVE_WRITE_CODE)
+        && table.mpp_native_write.enabled == mpp.enabled;
+    let entries_honest = table.native_write.iter().all(|(key, entry)| {
+        key == &entry.format
+            && entry.native_write == entry.enabled
+            && !entry.extension.trim().is_empty()
+            && !entry.content_type.trim().is_empty()
+            && !entry.format_versions.is_empty()
+            && (entry.enabled || entry.code.as_deref().is_some_and(|code| !code.is_empty()))
+    });
+    mpp_honest && entries_honest
 }
 
 /// Honest capability payload published in `/api/product` under
@@ -310,6 +398,7 @@ pub fn capabilities_json_with_rollout(
                 "code": MPP_NATIVE_WRITE_CODE,
                 "reason": "MPP native writing is disabled."
             },
+            "native_write": {},
             "capabilities": []
         })
     });

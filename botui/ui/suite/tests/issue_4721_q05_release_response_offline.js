@@ -37,6 +37,9 @@ const REASONS = {
   office_release_unknown_operation: "release_capability_unavailable",
   office_release_unknown_capability: "release_capability_unavailable",
   office_release_ambiguous_capability: "release_capability_unavailable",
+  office_release_unknown_output: "release_capability_unavailable",
+  office_release_native_write_disabled: "release_capability_unavailable",
+  office_release_output_format_mismatch: "release_capability_unavailable",
   mpp_native_write_disabled: "mpp_native_write_disabled"
 };
 const REQUIRED_KEYS = [

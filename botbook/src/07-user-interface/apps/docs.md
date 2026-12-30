@@ -24,6 +24,16 @@ remain untouched. Selections that overlap revisions, cross a protected field
 or move text are refused without changing the stored document, and the same
 refusal rules apply natively and in the browser worker.
 
+## Release gates for the Rust writer
+
+The new Rust Docs story-patch writer (`POST /api/docs/docx/story-patch`) is
+fail-closed behind the `GB_OFFICE_RELEASE_DOCS_SAVE*` opt-in flags and tenant
+allowlist, with `GB_OFFICE_RELEASE_ROLLBACK=1` as the global stop switch. When
+unconfigured it refuses with `office_release_feature_disabled` and
+`fallback_allowed: false`; the legacy `/api/docs/save` route stays ungated.
+See [Office release gates](office-release.md) for the full per-format matrix,
+native-write metadata, refusal codes, rollback and `.mpp` limitation.
+
 ## Shared Rust and WebAssembly rule
 
 `resolve_text_revision` in `botserver/crates/botooxml/src/text_revision.rs`
