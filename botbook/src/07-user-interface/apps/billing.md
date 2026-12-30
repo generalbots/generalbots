@@ -11,6 +11,20 @@ matching an existing payment without recording a second receipt. Pending,
 outgoing, cross-branch, incompatible-currency and overpayment candidates are
 not posted. A failed credit load announces the unavailable state to assistive technology while leaving manual balance review available.
 
+## Check a renewal or refund
+
+Match the provider invoice ID to the seller branch and subscription before
+recording a manual adjustment. A buyer may use the same email with multiple
+sellers. Check the payment currency and full invoice total when a signed
+renewal payment has not appeared. A mismatched payment leaves the balance
+unchanged.
+
+For a partial refund, compare the individual refund ID and amount with the
+provider record. The charge's cumulative refund total includes earlier
+refunds. For example, a new JPY 250 refund after a JPY 200 refund reduces
+the paid balance by JPY 250. A delayed payment notification must leave
+that refund in place.
+
 ## Partner quota revisions
 
 A pinned partner quota belongs to the customer organization and, when

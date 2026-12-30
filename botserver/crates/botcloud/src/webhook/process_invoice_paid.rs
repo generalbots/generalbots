@@ -6,6 +6,9 @@ use super::invoice_repository::{
 use super::processor_mapping::current_processor_identity;
 use botbilling::api_models::{bd, bd_to_f64};
 use botbilling::schema::{billing_invoices, billing_recurring};
+#[path = "settlement_scope.rs"]
+mod settlement_scope;
+use settlement_scope::{bound_to_subscription, closed_to_settlement, lock_subscription};
 use botbilling::commerce::money::{from_minor_units, normalize_currency};
 use bigdecimal::BigDecimal;
 
@@ -60,13 +63,7 @@ pub(super) async fn process_invoice_paid(
         .build_transaction()
         .read_write()
         .run::<_, diesel::result::Error, _>(|tx| {
-            // A concurrent retry must observe the invoice created by the first event.
-            let recurring = billing_recurring::table
-                .filter(billing_recurring::id.eq(recurring.id))
-                .filter(billing_recurring::branch_id.eq(recurring.branch_id))
-                .filter(billing_recurring::org_id.eq(recurring.org_id))
-                .for_update()
-                .first::<botbilling::api_models::BillingRecurring>(tx)?;
+            let recurring = lock_subscription(tx, &recurring)?;
             let existing = find_invoice_by_external_id(
                 tx,
                 &identity,
@@ -74,9 +71,7 @@ pub(super) async fn process_invoice_paid(
                 &stripe_invoice.id,
             )?;
             if let Some(invoice) = existing.as_ref() {
-                if crate::api::checkout_binding::invoice_subscription_scope_failure(
-                    invoice.org_id, invoice.branch_id, recurring.org_id, recurring.branch_id,
-                ).is_some()
+                if !bound_to_subscription(invoice, &recurring)
                     || !matches_settlement(&paid, &stripe_invoice.currency, &invoice.total, &invoice.currency)
                 {
                     tracing::warn!("invoice.paid requires scope or amount review: {}", stripe_invoice.id);
@@ -90,6 +85,9 @@ pub(super) async fn process_invoice_paid(
 
             let invoice = match existing {
                 Some(mut invoice) => {
+                    if closed_to_settlement(&invoice.status) {
+                        return Ok((invoice, false));
+                    }
                     if !already_paid {
                         let amount_paid = paid.clone();
                         let transitioned = diesel::update(
@@ -235,6 +233,7 @@ pub(super) async fn process_invoice_payment_failed(
         .build_transaction()
         .read_write()
         .run::<_, diesel::result::Error, _>(|tx| {
+            let recurring = lock_subscription(tx, &recurring)?;
             let existing = find_invoice_by_external_id(
                 tx,
                 &identity,
@@ -255,10 +254,10 @@ pub(super) async fn process_invoice_payment_failed(
                 )?,
             };
 
-            if matches!(
-                invoice.status.as_str(),
-                "paid" | "refunded" | "partially_refunded" | "void" | "voided"
-            ) {
+            if !bound_to_subscription(&invoice, &recurring) {
+                return Err(diesel::result::Error::RollbackTransaction);
+            }
+            if invoice.status == "paid" || closed_to_settlement(&invoice.status) {
                 return Ok(None);
             }
 
@@ -439,20 +438,5 @@ pub(super) async fn process_subscription_lifecycle(
 }
 
 #[cfg(test)]
-mod settlement_tests {
-    use super::*;
-
-    #[test]
-    fn paid_amount_and_currency_must_match_the_local_invoice() {
-        let total = BigDecimal::from(100);
-        for (currency, minor) in [("USD", 10000), ("JPY", 100), ("KWD", 100000)] {
-            let paid = from_minor_units(minor, currency).expect("supported currency");
-            assert!(matches_settlement(&paid, &currency.to_lowercase(), &total, currency));
-            assert!(!matches_settlement(&paid, currency, &total, "EUR"));
-            for mismatch in [0, minor - 1, minor + 1] {
-                let partial = from_minor_units(mismatch, currency).expect("supported currency");
-                assert!(!matches_settlement(&partial, currency, &total, currency));
-            }
-        }
-    }
-}
+#[path = "settlement_tests.rs"]
+mod settlement_tests;

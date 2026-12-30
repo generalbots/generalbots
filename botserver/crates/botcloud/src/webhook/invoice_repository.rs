@@ -142,39 +142,37 @@ pub(super) fn find_invoice_by_external_id(
     if external_invoice_id.is_empty() {
         return Ok(None);
     }
+    // Filter on the encoded identifier before loading candidates. The
+    // processor and exact binding are checked on the parsed marker below.
+    let encoded = serde_json::to_string(external_invoice_id)
+        .map_err(|e| diesel::result::Error::SerializationError(Box::new(e)))?;
     let rows: Vec<InvoiceNotesRow> = diesel::sql_query(
         "SELECT id, notes FROM billing_invoices \
          WHERE branch_id = $1 AND notes LIKE $2 \
-         ORDER BY created_at DESC LIMIT 500",
+         AND strpos(notes, $3) > 0",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch_id)
     .bind::<diesel::sql_types::Text, _>("%[gb-invoice]%")
+    .bind::<diesel::sql_types::Text, _>(encoded)
     .load(conn)?;
 
-    for row in rows {
-        let Some(notes) = row.notes.as_deref() else {
-            continue;
-        };
-        let Some(marker) = find_invoice_marker(notes) else {
-            continue;
-        };
-        if marker.processor == *identity
-            && marker.external_invoice_id.trim() == external_invoice_id
-        {
-            let invoice = billing_invoices::table
-                .filter(billing_invoices::id.eq(row.id))
-                .filter(billing_invoices::branch_id.eq(branch_id))
-                // Serialize settlement and refund arithmetic on the current balance.
-                .filter(billing_invoices::notes.eq(notes))
-                .for_update()
-                .first::<BillingInvoice>(conn)
-                .optional()?;
-            if invoice.is_some() {
-                return Ok(invoice);
-            }
-        }
+    let mut matching = rows.into_iter().filter(|row| {
+        row.notes.as_deref().and_then(find_invoice_marker).is_some_and(|marker| {
+            marker.processor == *identity && marker.external_invoice_id.trim() == external_invoice_id
+        })
+    });
+    let Some(row) = matching.next() else { return Ok(None) };
+    if matching.next().is_some() {
+        return Err(diesel::result::Error::RollbackTransaction);
     }
-    Ok(None)
+    // A changed binding is a conflict, never permission to issue another invoice.
+    billing_invoices::table
+        .filter(billing_invoices::id.eq(row.id))
+        .filter(billing_invoices::branch_id.eq(branch_id))
+        .filter(billing_invoices::notes.eq(row.notes))
+        .for_update()
+        .first::<BillingInvoice>(conn)
+        .map(Some)
 }
 
 /// Inserts a provider payment/refund row once per external reference.
