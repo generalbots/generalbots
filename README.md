@@ -32,7 +32,7 @@ Self-hosted, open source, and built in Rust. General Bots gives you 80 sovereign
 
 <p align="center">
   <a href="https://www.winter-of-code-6.tech/orgsPage/generalbots">
-    <img src=".github/woc/woc6-generalbots.png" alt="General Bots at Winter of Code 6.0 — Unlock innovation" width="420">
+   Go to Winter of Code Project page.
   </a>
 </p>
 
