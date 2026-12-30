@@ -9,7 +9,7 @@
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "permissions": ["storage", "tabs", "activeTab", "notifications", "identity"],
+  "permissions": ["storage", "tabs", "activeTab", "notifications", "identity", "contextMenus"],
   "host_permissions": [
     "https://web.whatsapp.com/*",
     "https://docs.google.com/document/*",

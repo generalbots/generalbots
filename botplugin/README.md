@@ -127,6 +127,42 @@ pushes to `main` (and on manual dispatch):
 All builds are also attached to each CI run as the `general-bots-botplugin-firefox-brave`
 artifact. Build history: [Browser extension CI](https://github.com/generalbots/generalbots/actions/workflows/botplugin.yml).
 
+### Local validation and packaging
+
+The same offline validation and deterministic packaging used by CI can be run without a browser:
+
+```bash
+# Validate sources and write general-bots-botplugin-firefox.xpi,
+# general-bots-botplugin-brave.zip and SHA256SUMS to an output directory
+./scripts/build-botplugin.sh --out ~/.cache/vibe/tmp/botplugin-dist
+(cd ~/.cache/vibe/tmp/botplugin-dist && sha256sum -c SHA256SUMS)
+
+# Full offline packaging/static smoke test (manifest, files, locale keys,
+# load order, MAIN-world provider, options/popup accessibility, hygiene,
+# deterministic archives and tamper negative controls)
+node scripts/tests/issue_4798_4800_botplugin_packaging_offline.js
+```
+
+`scripts/build-botplugin.sh` validates the MV3 manifest JSON, every referenced
+manifest/page/asset file, JavaScript syntax, all 10 extension locale catalogs,
+and rejects `clipboardRead`, `clipboardWrite` and broad host permissions such as
+`<all_urls>`. It normalizes file modes and timestamps and sorts archive entries,
+so repeated builds produce byte-identical packages. The offline regression
+passed with `node v22.24.0` on Linux: 51 shipped files, 10 locales, deterministic
+Firefox/Brave archives, checksum verification and 6 tamper negative controls
+(missing file, invalid manifest JSON, locale key mismatch, `clipboardRead`,
+`<all_urls>` and JavaScript syntax error).
+
+Local loading:
+
+1. **Firefox:** open `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** and select `~/.cache/vibe/tmp/botplugin-dist/general-bots-botplugin-firefox.xpi`.
+2. **Brave:** unzip `~/.cache/vibe/tmp/botplugin-dist/general-bots-botplugin-brave.zip` into a folder, open `brave://extensions/`, enable **Developer mode**, click **Load unpacked** and select that folder.
+3. Reload the extension after changing `botplugin/` sources, then run the offline regression again.
+
+Live Brave/Firefox UAT is still required for runtime clipboard shortcuts,
+context-menu actions and MAIN-world suite context; the offline checks verify
+packaging and static contracts only.
+
 ### Firefox installation
 
 1. Download and save `general-bots-botplugin-firefox.xpi`.
