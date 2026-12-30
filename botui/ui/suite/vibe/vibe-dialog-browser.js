@@ -154,16 +154,14 @@
         });
     }
 
-    function workspaceServeUrl(projectId) {
-        if (!projectId) return Promise.resolve(null);
+    function workspaceServeUrl(projectId, project) {
+        // A VM-backed app can contain index.html even when its server failed.
+        // Only an explicit Website may skip runtime preview readiness.
+        if (!projectId || !project || project.project_type !== "website") return Promise.resolve(null);
         return D.api("/api/vibe/projects/" + encodeURIComponent(projectId) + "/files")
             .then(function (data) {
-                var files = (data && data.files) || [];
-                var hasIndex = files.some(function (f) { return f === "index.html"; });
-                state.isNodeApp = !hasIndex && files.some(function (f) { return f === "package.json"; });
-                if (!hasIndex) return null;
-                /* #3622 — same-origin serve route: the HttpOnly session cookie
-                 * authenticates the iframe, so the JWT never goes in the URL. */
+                if (!data || data.success === false || !Array.isArray(data.files) ||
+                    !data.files.includes("index.html")) return null;
                 return window.location.origin + "/api/vibe/projects/" + encodeURIComponent(projectId) + "/serve/index.html";
             })
             .catch(function () { return null; });
@@ -172,17 +170,11 @@
     function resolveProjectUrl() {
         var pid = typeof window.currentProjectId !== "undefined" ? window.currentProjectId : null;
         if (!pid) return Promise.reject(new Error(t("vibe-browser-select-project", "Select a project first")));
-        return workspaceServeUrl(pid).then(function (url) {
-            if (url) {
-                state.url = url;
-                var serveInput = document.getElementById("vibeBrowserUrl");
-                if (serveInput) serveInput.value = url;
-                logLine(t("vibe-browser-custom-preview", "custom app preview resolved: {url}", { url: url }), "ok");
-                return url;
-            }
-            return D.api("/api/vibe/projects/" + encodeURIComponent(pid)).then(function (projectData) {
-                if (projectData && projectData.success === false) throw new Error(projectData.error || t("vibe-browser-project-lookup-failed", "Project lookup failed"));
-                var project = projectData && projectData.project;
+        return D.api("/api/vibe/projects/" + encodeURIComponent(pid)).then(function (projectData) {
+            if (projectData && projectData.success === false) throw new Error(projectData.error || t("vibe-browser-project-lookup-failed", "Project lookup failed"));
+            var project = projectData && projectData.project;
+            return workspaceServeUrl(pid, project).then(function (url) {
+                if (url) return url;
                 var env = (project && (project.environment || project.env)) || "production";
                 return D.api("/api/vibe/projects/" + encodeURIComponent(pid) + "/preview?env=" + encodeURIComponent(env));
             }).then(function (data) {
@@ -199,8 +191,8 @@
                 if (stale) throw new Error(stale);
                 var preview = payload && payload.preview_url;
                 if (!preview || !/^https?:\/\//i.test(preview)) {
-                    throw new Error(state.isNodeApp
-                        ? t("vibe-browser-run-first", "Run the project first — the Node app serves from its VM once it starts")
+                    throw new Error(project && project.project_type !== "website"
+                        ? t("vibe-browser-no-preview", "No preview is available")
                         : t("vibe-browser-publish-first", "Publish the project to create its app URL"));
                 }
                 return sandboxPreviewStatus(preview).then(function (reason) {

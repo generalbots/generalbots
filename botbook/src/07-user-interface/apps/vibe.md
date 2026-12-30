@@ -16,7 +16,7 @@ Select the Website and wait for the branch to load. Choose **Browser** to open
 its workspace `index.html` in an isolated preview. The preview can run scripts
 but cannot read Suite storage or submit forms. Use **Run** to test the
 development runtime. Apps and Websites without a root index still need that
-runtime to open in Browser.
+runtime to open in Browser. If an App fails to start, Browser reports the preview failure even when the project includes an `index.html` file.
 
 ## Navigating a VM preview
 
