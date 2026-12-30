@@ -28,3 +28,11 @@ pub fn run_git_with_env(
     }
     Ok(stdout)
 }
+
+/// Git terminates the ref name with a newline. Review compares the name
+/// exactly, while other commands (notably diff) must preserve their output.
+pub(crate) fn current_branch(repo: &str) -> Option<String> {
+    run_git(repo, &["rev-parse", "--abbrev-ref", "HEAD"])
+        .ok()
+        .map(|name| name.trim_end_matches(['\r', '\n']).to_owned())
+}
