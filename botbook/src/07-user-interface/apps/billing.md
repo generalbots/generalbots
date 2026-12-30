@@ -17,3 +17,5 @@ A pinned partner quota belongs to the customer organization and, when
 specified, its branch. Publishing a new offer revision leaves existing pins
 unchanged. Repeating a pin for another customer or branch fails. An approved
 operator tier still has finite limits, including a concurrency ceiling.
+Branch quota settings can lower a pinned limit. A higher or unlimited branch
+setting cannot raise the allowance on the pinned partner revision.
