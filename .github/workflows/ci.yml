@@ -253,16 +253,60 @@ jobs:
           node botui/ui/suite/tests/issue_3060_office_collab_offline.js
           node botui/ui/suite/tests/issue_3705_sheet_collab_ui_offline.js
           node botui/ui/suite/tests/issue_3716_collab_reconnect_resync_offline.js
-      - name: Run Slides, Docs and Project offline regression tests (#4186, #4717, #4776, #4828, #4851)
+      - name: Run Office, Slides, Docs and Project offline regression tests (#3680, #4186, #4684, #4717, #4776, #4828, #4833-#4858)
         run: |
+          node botui/ui/suite/tests/issue_3680_calendar_review_permissions_offline.js
+          node botui/ui/suite/tests/issue_3680_chat_search_container_offline.js
+          node botui/ui/suite/tests/issue_3680_locale_parity_offline.js
+          node botui/ui/suite/tests/issue_3680_mail_workflow_offline.js
+          node botui/ui/suite/tests/issue_3680_work_item_cross_window_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_conflict_offline.js
           node botui/ui/suite/tests/issue_4186_slides_layout_fit_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_media_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_notes_export_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_permission_recovery_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_print_media_offline.js
+          node botui/ui/suite/tests/issue_4684_docs_history_offline.js
           node botui/ui/suite/tests/issue_4717_project_gantt_geometry_offline.js
           node botui/ui/suite/tests/issue_4776_slides_generated_deck_response_offline.js
           node botui/ui/suite/tests/issue_4776_slides_mvp_offline.js
           node botui/ui/suite/tests/issue_4828_docs_block_patch_save_offline.js
           node botui/ui/suite/tests/issue_4828_gantt_wasm_parity_offline.js
           node botui/ui/suite/tests/issue_4828_project_paste_gantt_parity_offline.js
+          node botui/ui/suite/tests/issue_4833_docs_autosave_queue_offline.js
+          node botui/ui/suite/tests/issue_4833_docs_block_delta_offline.js
+          node botui/ui/suite/tests/issue_4833_docs_first_edit_offline.js
+          node botui/ui/suite/tests/issue_4833_docs_first_edit_state_offline.js
+          node botui/ui/suite/tests/issue_4833_docs_save_latency_offline.js
+          node botui/ui/suite/tests/issue_4833_docs_utf8_payload_bytes_offline.js
+          node botui/ui/suite/sheet/tests/issue_4834_sheet_validation_offline.js
+          node botui/ui/suite/sheet/tests/issue_4835_sheet_sort_offline.js
+          node botui/ui/suite/sheet/tests/issue_4836_paste_special_lifecycle_offline.js
+          node botui/ui/suite/sheet/tests/issue_4836_paste_special_offline.js
+          node botui/ui/suite/sheet/tests/issue_4838_pivot_cache_offline.js
+          node botui/ui/suite/sheet/tests/issue_4838_pivot_preview_offline.js
+          node botui/ui/suite/tests/issue_4840_sheet_scenario_planner_offline.js
+          node botui/ui/suite/tests/issue_4840_sheet_scenarios_offline.js
+          node botui/ui/suite/tests/issue_4840_sheet_undo_refresh_offline.js
+          node botui/ui/suite/tests/issue_4841_report_time_offline.js
+          node botui/ui/suite/tests/issue_4841_sheet_scheduled_reports_offline.js
+          node botui/ui/suite/tests/issue_4842_slides_chart_binding_offline.js
+          node botui/ui/suite/tests/issue_4843_charts_dialog_offline.js
+          node botui/ui/suite/tests/issue_4843_slides_chart_insert_offline.js
+          node botui/ui/suite/tests/issue_4843_slides_column_chart_offline.js
+          node botui/ui/suite/tests/issue_4844_picture_placement_offline.js
+          node botui/ui/suite/tests/issue_4845_slides_formatted_range_offline.js
+          node botui/ui/suite/tests/issue_4846_slides_merged_table_offline.js
+          node botui/ui/suite/tests/issue_4847_slides_group_move_offline.js
+          node botui/ui/suite/tests/issue_4848_theme_persistence_offline.js
+          node botui/ui/suite/tests/issue_4849_slides_pptx_timing_offline.js
+          node botui/ui/suite/tests/issue_4850_slides_diagram_offline.js
           node botui/ui/suite/tests/issue_4851_slides_sections_offline.js
+          node botui/ui/suite/tests/issue_4852_captions_offline.js
+          node botui/ui/suite/tests/issue_4852_slides_core_host_offline.js
+          node botui/ui/suite/tests/issue_4853_slides_verified_analytics_offline.js
+          node botui/ui/suite/tests/issue_4858_brazil_sheet_i18n_offline.js
+          node botui/ui/suite/tests/issue_4858_office_fragment_i18n_offline.js
       - name: Install wasm32-unknown-unknown target
         run: rustup target add wasm32-unknown-unknown
       - name: Check botooxml for wasm32-unknown-unknown
