@@ -22,6 +22,18 @@
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
+  function tr(key, fallback, params) {
+    var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    if (text === undefined || text === null) text = fallback;
+    if (params && typeof text === "string") {
+      Object.keys(params).forEach(function (name) {
+        text = String(text).split("{" + name + "}").join(String(params[name]));
+        text = text.split("{ $" + name + " }").join(String(params[name]));
+        text = text.split("{$" + name + "}").join(String(params[name]));
+      });
+    }
+    return String(text === undefined || text === null ? fallback : text);
+  }
   function canvasHost() {
     return document.getElementById("slides-content");
   }
@@ -134,7 +146,9 @@
       if (laserActive) host.addEventListener("mousemove", onCanvasMove);
       else host.removeEventListener("mousemove", onCanvasMove);
     }
-    announce(laserActive ? "Laser pointer on" : "Laser pointer off");
+    announce(laserActive
+      ? tr("slides-laser-on", "Laser pointer on")
+      : tr("slides-laser-off", "Laser pointer off"));
   }
 
   function ensurePanel() {
@@ -143,16 +157,16 @@
     panel = document.createElement("div");
     panel.id = "gb-qa-panel";
     panel.setAttribute("role", "dialog");
-    panel.setAttribute("aria-label", "Questions");
+    panel.setAttribute("aria-label", tr("slides-qa-aria", "Questions"));
     panel.innerHTML =
       '<div class="gqa-header">' +
-      '<span class="gqa-title">Questions &amp; answers</span>' +
-      '<button class="gqa-close" title="Close" aria-label="Close" data-i18n-title="action-close" data-i18n-aria-label="action-close">×</button>' +
+      '<span class="gqa-title" data-i18n="slides-qa-title">' + esc(tr("slides-qa-title", "Questions & answers")) + '</span>' +
+      '<button class="gqa-close" title="' + esc(tr("action-close", "Close")) + '" aria-label="' + esc(tr("action-close", "Close")) + '" data-i18n-title="action-close" data-i18n-aria-label="action-close">×</button>' +
       '</div>' +
       '<div class="gqa-list"></div>' +
       '<div class="gqa-compose">' +
-      '<textarea class="gqa-input" placeholder="Ask a question…" aria-label="Question" data-i18n-aria-label="webinar-poll-question"></textarea>' +
-      '<button class="gqa-send">Ask</button>' +
+      '<textarea class="gqa-input" placeholder="' + esc(tr("slides-qa-placeholder", "Ask a question…")) + '" aria-label="' + esc(tr("slides-qa-question-aria", "Question")) + '" data-i18n-placeholder="slides-qa-placeholder" data-i18n-aria-label="slides-qa-question-aria"></textarea>' +
+      '<button class="gqa-send" data-i18n="slides-qa-ask">' + esc(tr("slides-qa-ask", "Ask")) + '</button>' +
       '</div>';
     document.body.appendChild(panel);
     listEl = panel.querySelector(".gqa-list");
@@ -165,11 +179,11 @@
       input.value = "";
       send("question", { data: { text: text } });
       state.questions.unshift({
-        id: "local-" + Date.now(), author_name: "You", text: text,
+        id: "local-" + Date.now(), author_name: tr("slides-qa-you", "You"), text: text,
         upvotes: 0, answered: false
       });
       renderQuestions();
-      announce("Question asked");
+      announce(tr("slides-qa-question-asked", "Question asked"));
     }
     sendBtn.addEventListener("click", doSend);
     input.addEventListener("keydown", function (e) {
@@ -188,21 +202,23 @@
   function renderQuestions() {
     if (!listEl) return;
     if (!state.questions.length) {
-      listEl.innerHTML = '<div class="gqa-empty">No questions yet — be the first to ask.</div>';
+      listEl.innerHTML = '<div class="gqa-empty">' +
+        esc(tr("slides-qa-empty", "No questions yet — be the first to ask.")) + '</div>';
       return;
     }
     listEl.innerHTML = state.questions.map(function (q) {
       var answered = !!q.answered;
       return '<div class="gqa-item' + (answered ? " answered" : "") + '">' +
         '<div class="gqa-meta">' +
-        '<span class="gqa-author">' + esc(q.author_name || q.author_id || "Anonymous") + '</span>' +
+        '<span class="gqa-author">' + esc(q.author_name || q.author_id || tr("slides-qa-anonymous", "Anonymous")) + '</span>' +
         '<span class="gqa-badge ' + (answered ? "answered" : "open") + '">' +
-        (answered ? "answered" : "open") + '</span>' +
+        esc(answered ? tr("slides-qa-answered", "answered") : tr("slides-qa-open", "open")) + '</span>' +
         '</div>' +
         '<div class="gqa-text">' + esc(q.text) + '</div>' +
         '<div class="gqa-actions">' +
         '<button data-q="' + esc(q.id) + '" data-act="upvote">' + (window.GBIcons ? window.GBIcons.html("chevronUp", 13) : "") + ' ' + (q.upvotes || 0) + '</button>' +
-        '<button data-q="' + esc(q.id) + '" data-act="answered">' + (answered ? "Reopen" : "Mark answered") + '</button>' +
+        '<button data-q="' + esc(q.id) + '" data-act="answered">' +
+        esc(answered ? tr("slides-qa-reopen", "Reopen") : tr("slides-qa-mark-answered", "Mark answered")) + '</button>' +
         '</div>' +
         '</div>';
     }).join("");
@@ -235,7 +251,7 @@
       renderQuestions();
       bindPanelActions();
     });
-    announce("Questions panel opened");
+    announce(tr("slides-qa-opened", "Questions panel opened"));
   }
 
   function closeQa() {
@@ -251,13 +267,15 @@
     if (!msg || !msg.data || !msg.data.text) return;
     state.questions.unshift({
       id: msg.data.question_id || ("q-" + Date.now()),
-      author_name: msg.user_name || "Attendee",
+      author_name: msg.user_name || tr("slides-qa-attendee", "Attendee"),
       text: msg.data.text,
       upvotes: 0,
       answered: false
     });
     if (panel && panel.classList.contains("gqa-open")) { renderQuestions(); bindPanelActions(); }
-    announce((msg.user_name || "An attendee") + " asked a question");
+    announce(tr("slides-qa-asked", "{name} asked a question", {
+      name: msg.user_name || tr("slides-qa-attendee", "Attendee")
+    }));
   }
 
   function presenterBadge() {
@@ -270,14 +288,14 @@
     send("presenter_take");
     state.isPresenter = true;
     presenterBadge();
-    announce("You are now presenting");
+    announce(tr("slides-qa-presenting", "You are now presenting"));
   }
 
   function releasePresenter() {
     send("presenter_release");
     state.isPresenter = false;
     presenterBadge();
-    announce("You stopped presenting");
+    announce(tr("slides-qa-stopped-presenting", "You stopped presenting"));
   }
 
   function presenter(msg) {
@@ -298,7 +316,10 @@
       ? window.GBSlidesThumbWindow.railNodes()
       : document.querySelectorAll(".sl-thumb");
     if (thumbs[idx]) thumbs[idx].click();
-    announce((msg.user_name || "Presenter") + " moved to slide " + (idx + 1));
+    announce(tr("slides-qa-moved", "{name} moved to slide {n}", {
+      name: msg.user_name || tr("slides-qa-presenter", "Presenter"),
+      n: idx + 1
+    }));
   }
 
   function refreshQa() {

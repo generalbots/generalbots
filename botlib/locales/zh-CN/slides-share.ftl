@@ -11,3 +11,12 @@ slides-shared-notes = 演讲者备注
 slides-shared-image = 图片
 slides-shared-table = 表格
 slides-shared-chart = 图表
+
+# #4776 — Slides share, comments and activity dialog titles
+slides-share-dialog-title = 共享 {title}
+slides-comments-dialog-title = 关于 {title} 的评论
+slides-activity-dialog-title = {title} 的活动
+slides-versions-dialog-title = 版本历史 — {title}
+slides-share-fallback-title = 演示文稿
+slides-comment-action = 评论…
+slides-comments-element-title = 元素评论（幻灯片 {n}）

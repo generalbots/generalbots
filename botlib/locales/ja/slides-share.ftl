@@ -11,3 +11,12 @@ slides-shared-notes = 発表者ノート
 slides-shared-image = 画像
 slides-shared-table = 表
 slides-shared-chart = グラフ
+
+# #4776 — Slides share, comments and activity dialog titles
+slides-share-dialog-title = {title} を共有
+slides-comments-dialog-title = {title} へのコメント
+slides-activity-dialog-title = {title} のアクティビティ
+slides-versions-dialog-title = バージョン履歴 — {title}
+slides-share-fallback-title = プレゼンテーション
+slides-comment-action = コメント…
+slides-comments-element-title = 要素へのコメント（スライド {n}）

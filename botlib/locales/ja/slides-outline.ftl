@@ -201,3 +201,41 @@ slides-notes-modal-title = 発表者ノート
 slides-notes-label = 発表者ノート（公開されません）
 slides-notes-placeholder = 発表者ノートを入力…
 slides-notes-save = ノートを保存
+
+# #4776 — Slides toolbar and thumbnail control labels
+slides-present-view = 発表者ビュー
+slides-zoom-level = ズームレベル
+slides-zoom-label = ズーム
+slides-duplicate-slide = スライドを複製
+slides-delete-slide = スライドを削除
+slides-delete-element = 要素を削除
+slides-paragraph-formatting = 段落の書式
+slides-text-formatting = テキストの書式
+slides-text-color = テキストの色
+slides-shape-fill = 図形の塗りつぶし
+slides-rotation-degrees = 回転角度（度）
+slides-reset-rotation = 回転をリセット
+
+# #4776 — Presenter Q&A and laser announcements
+slides-qa-aria = 質問
+slides-qa-title = 質疑応答
+slides-qa-placeholder = 質問を入力…
+slides-qa-question-aria = 質問内容
+slides-qa-ask = 質問する
+slides-qa-empty = まだ質問はありません。最初に質問してみましょう。
+slides-qa-anonymous = 匿名
+slides-qa-you = あなた
+slides-qa-attendee = 参加者
+slides-qa-answered = 回答済み
+slides-qa-open = 未回答
+slides-qa-reopen = 再開
+slides-qa-mark-answered = 回答済みにする
+slides-qa-question-asked = 質問を送信しました
+slides-qa-opened = 質問パネルを開きました
+slides-qa-asked = {name} が質問しました
+slides-qa-presenting = あなたが発表しています
+slides-qa-stopped-presenting = 発表を終了しました
+slides-qa-moved = {name} がスライド {n} に移動しました
+slides-qa-presenter = 発表者
+slides-laser-on = レーザーポインターをオンにしました
+slides-laser-off = レーザーポインターをオフにしました

@@ -201,3 +201,41 @@ slides-notes-modal-title = 발표자 노트
 slides-notes-label = 발표자 노트(공개되지 않음)
 slides-notes-placeholder = 발표자 노트를 입력하세요…
 slides-notes-save = 노트 저장
+
+# #4776 — Slides toolbar and thumbnail control labels
+slides-present-view = 발표자 보기
+slides-zoom-level = 확대/축소 수준
+slides-zoom-label = 확대/축소
+slides-duplicate-slide = 슬라이드 복제
+slides-delete-slide = 슬라이드 삭제
+slides-delete-element = 요소 삭제
+slides-paragraph-formatting = 단락 서식
+slides-text-formatting = 텍스트 서식
+slides-text-color = 텍스트 색상
+slides-shape-fill = 도형 채우기
+slides-rotation-degrees = 회전 각도
+slides-reset-rotation = 회전 초기화
+
+# #4776 — Presenter Q&A and laser announcements
+slides-qa-aria = 질문
+slides-qa-title = 질의 응답
+slides-qa-placeholder = 질문을 입력하세요…
+slides-qa-question-aria = 질문 내용
+slides-qa-ask = 질문하기
+slides-qa-empty = 아직 질문이 없습니다. 첫 질문을 남겨 보세요.
+slides-qa-anonymous = 익명
+slides-qa-you = 나
+slides-qa-attendee = 참석자
+slides-qa-answered = 답변됨
+slides-qa-open = 미답변
+slides-qa-reopen = 다시 열기
+slides-qa-mark-answered = 답변됨으로 표시
+slides-qa-question-asked = 질문을 보냈습니다
+slides-qa-opened = 질문 패널을 열었습니다
+slides-qa-asked = {name}님이 질문했습니다
+slides-qa-presenting = 지금 발표 중입니다
+slides-qa-stopped-presenting = 발표를 중지했습니다
+slides-qa-moved = {name}님이 슬라이드 {n}(으)로 이동했습니다
+slides-qa-presenter = 발표자
+slides-laser-on = 레이저 포인터 켜짐
+slides-laser-off = 레이저 포인터 꺼짐

@@ -201,3 +201,41 @@ slides-notes-modal-title = Referentennotizen
 slides-notes-label = Referentennotizen (nicht öffentlich sichtbar)
 slides-notes-placeholder = Referentennotizen schreiben…
 slides-notes-save = Notizen speichern
+
+# #4776 — Slides toolbar and thumbnail control labels
+slides-present-view = Referentenansicht
+slides-zoom-level = Zoomstufe
+slides-zoom-label = Vergrößerung
+slides-duplicate-slide = Folie duplizieren
+slides-delete-slide = Folie löschen
+slides-delete-element = Element löschen
+slides-paragraph-formatting = Absatzformatierung
+slides-text-formatting = Textformatierung
+slides-text-color = Textfarbe
+slides-shape-fill = Formfüllung
+slides-rotation-degrees = Drehwinkel (Grad)
+slides-reset-rotation = Drehung zurücksetzen
+
+# #4776 — Presenter Q&A and laser announcements
+slides-qa-aria = Publikumsfragen
+slides-qa-title = Fragen und Antworten
+slides-qa-placeholder = Stelle eine Frage…
+slides-qa-question-aria = Frage
+slides-qa-ask = Fragen
+slides-qa-empty = Noch keine Fragen — stelle die erste Frage.
+slides-qa-anonymous = Anonym
+slides-qa-you = Du
+slides-qa-attendee = Teilnehmer
+slides-qa-answered = beantwortet
+slides-qa-open = offen
+slides-qa-reopen = Wieder öffnen
+slides-qa-mark-answered = Als beantwortet markieren
+slides-qa-question-asked = Frage gesendet
+slides-qa-opened = Fragenbereich geöffnet
+slides-qa-asked = {name} hat eine Frage gestellt
+slides-qa-presenting = Du präsentierst jetzt
+slides-qa-stopped-presenting = Du hast die Präsentation beendet
+slides-qa-moved = {name} ist zu Folie {n} gewechselt
+slides-qa-presenter = Referent
+slides-laser-on = Laserpointer eingeschaltet
+slides-laser-off = Laserpointer ausgeschaltet

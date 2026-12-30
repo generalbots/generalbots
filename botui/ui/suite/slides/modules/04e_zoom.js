@@ -189,6 +189,7 @@
     if (pct) {
       pct.addEventListener("click", actual);
       pct.setAttribute("title", t("slides-zoom-reset", "100%"));
+      pct.setAttribute("aria-label", t("slides-zoom-level", "Zoom level"));
     }
     window.addEventListener("resize", function () {
       scheduleApply();

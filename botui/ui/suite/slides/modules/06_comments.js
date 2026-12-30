@@ -2,6 +2,19 @@
 (function () {
   var menu = null;
 
+  function tr(key, fallback, params) {
+    var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    if (text === undefined || text === null) text = fallback;
+    if (params && typeof text === "string") {
+      Object.keys(params).forEach(function (name) {
+        text = String(text).split("{" + name + "}").join(String(params[name]));
+        text = text.split("{ $" + name + " }").join(String(params[name]));
+        text = text.split("{$" + name + "}").join(String(params[name]));
+      });
+    }
+    return String(text === undefined || text === null ? fallback : text);
+  }
+
   function presentationId() {
     return (window.getSlidesPresentationId && window.getSlidesPresentationId()) || "";
   }
@@ -16,7 +29,7 @@
     window.GBCollabComments.open({
       resourceType: "slides:element",
       resourceId: presentationId() + ":" + el.dataset.id,
-      title: "Comments on element (slide " + slide + ")",
+      title: tr("slides-comments-element-title", "Comments on element (slide {n})", { n: slide }),
     });
   }
 
@@ -43,7 +56,7 @@
       b.addEventListener("click", function () { closeMenu(); fn(); });
       return b;
     };
-    menu.appendChild(item("Comment\u2026", function () { openElementComments(el); }));
+    menu.appendChild(item(tr("slides-comment-action", "Comment…"), function () { openElementComments(el); }));
     document.body.appendChild(menu);
     var left = e.clientX;
     var top = e.clientY;

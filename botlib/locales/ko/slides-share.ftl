@@ -11,3 +11,12 @@ slides-shared-notes = 발표자 노트
 slides-shared-image = 이미지
 slides-shared-table = 표
 slides-shared-chart = 차트
+
+# #4776 — Slides share, comments and activity dialog titles
+slides-share-dialog-title = {title} 공유
+slides-comments-dialog-title = {title}에 대한 댓글
+slides-activity-dialog-title = {title} 활동
+slides-versions-dialog-title = 버전 기록 — {title}
+slides-share-fallback-title = 프레젠테이션
+slides-comment-action = 댓글…
+slides-comments-element-title = 요소 댓글(슬라이드 {n})

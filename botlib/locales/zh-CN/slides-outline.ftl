@@ -201,3 +201,41 @@ slides-notes-modal-title = 演讲者备注
 slides-notes-label = 演讲者备注（不对外公开）
 slides-notes-placeholder = 编写演讲者备注…
 slides-notes-save = 保存备注
+
+# #4776 — Slides toolbar and thumbnail control labels
+slides-present-view = 演讲者视图
+slides-zoom-level = 缩放级别
+slides-zoom-label = 缩放
+slides-duplicate-slide = 复制幻灯片
+slides-delete-slide = 删除幻灯片
+slides-delete-element = 删除元素
+slides-paragraph-formatting = 段落格式
+slides-text-formatting = 文本格式
+slides-text-color = 文字颜色
+slides-shape-fill = 形状填充
+slides-rotation-degrees = 旋转角度
+slides-reset-rotation = 重置旋转
+
+# #4776 — Presenter Q&A and laser announcements
+slides-qa-aria = 提问
+slides-qa-title = 问答
+slides-qa-placeholder = 输入问题…
+slides-qa-question-aria = 问题内容
+slides-qa-ask = 提问
+slides-qa-empty = 还没有问题 — 来提第一个问题吧。
+slides-qa-anonymous = 匿名
+slides-qa-you = 你
+slides-qa-attendee = 参会者
+slides-qa-answered = 已回答
+slides-qa-open = 未回答
+slides-qa-reopen = 重新打开
+slides-qa-mark-answered = 标记为已回答
+slides-qa-question-asked = 问题已发送
+slides-qa-opened = 已打开提问面板
+slides-qa-asked = {name} 提出了一个问题
+slides-qa-presenting = 你现在正在演示
+slides-qa-stopped-presenting = 你已停止演示
+slides-qa-moved = {name} 已移动到第 {n} 张幻灯片
+slides-qa-presenter = 演示者
+slides-laser-on = 激光笔已开启
+slides-laser-off = 激光笔已关闭

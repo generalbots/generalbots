@@ -200,3 +200,41 @@ slides-notes-modal-title = Заметки докладчика
 slides-notes-label = Заметки докладчика (не видны аудитории)
 slides-notes-placeholder = Напишите заметки докладчика…
 slides-notes-save = Сохранить заметки
+
+# #4776 — Slides toolbar and thumbnail control labels
+slides-present-view = Режим докладчика
+slides-zoom-level = Уровень масштаба
+slides-zoom-label = Масштаб
+slides-duplicate-slide = Дублировать слайд
+slides-delete-slide = Удалить слайд
+slides-delete-element = Удалить элемент
+slides-paragraph-formatting = Форматирование абзаца
+slides-text-formatting = Форматирование текста
+slides-text-color = Цвет текста
+slides-shape-fill = Заливка фигуры
+slides-rotation-degrees = Угол поворота (градусы)
+slides-reset-rotation = Сбросить поворот
+
+# #4776 — Presenter Q&A and laser announcements
+slides-qa-aria = Вопросы
+slides-qa-title = Вопросы и ответы
+slides-qa-placeholder = Задайте вопрос…
+slides-qa-question-aria = Вопрос
+slides-qa-ask = Спросить
+slides-qa-empty = Вопросов пока нет — задайте первый.
+slides-qa-anonymous = Аноним
+slides-qa-you = Вы
+slides-qa-attendee = Участник
+slides-qa-answered = отвечен
+slides-qa-open = открыт
+slides-qa-reopen = Открыть снова
+slides-qa-mark-answered = Отметить отвеченным
+slides-qa-question-asked = Вопрос задан
+slides-qa-opened = Панель вопросов открыта
+slides-qa-asked = {name} задал(а) вопрос
+slides-qa-presenting = Теперь вы ведёте презентацию
+slides-qa-stopped-presenting = Вы прекратили вести презентацию
+slides-qa-moved = {name} перешёл(ла) к слайду {n}
+slides-qa-presenter = Докладчик
+slides-laser-on = Лазерный указатель включён
+slides-laser-off = Лазерный указатель выключен

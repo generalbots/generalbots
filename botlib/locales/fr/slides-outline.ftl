@@ -201,3 +201,41 @@ slides-notes-modal-title = Notes du présentateur
 slides-notes-label = Notes du présentateur (non visibles du public)
 slides-notes-placeholder = Rédigez les notes du présentateur…
 slides-notes-save = Enregistrer les notes
+
+# #4776 — Slides toolbar and thumbnail control labels
+slides-present-view = Mode présentateur
+slides-zoom-level = Niveau de zoom
+slides-zoom-label = Agrandissement
+slides-duplicate-slide = Dupliquer la diapositive
+slides-delete-slide = Supprimer la diapositive
+slides-delete-element = Supprimer l’élément
+slides-paragraph-formatting = Mise en forme du paragraphe
+slides-text-formatting = Mise en forme du texte
+slides-text-color = Couleur du texte
+slides-shape-fill = Remplissage de la forme
+slides-rotation-degrees = Degrés de rotation
+slides-reset-rotation = Réinitialiser la rotation
+
+# #4776 — Presenter Q&A and laser announcements
+slides-qa-aria = Questions du public
+slides-qa-title = Questions et réponses
+slides-qa-placeholder = Posez une question…
+slides-qa-question-aria = Votre question
+slides-qa-ask = Demander
+slides-qa-empty = Aucune question pour l'instant — soyez le premier à poser une question.
+slides-qa-anonymous = Anonyme
+slides-qa-you = Vous
+slides-qa-attendee = Participant
+slides-qa-answered = répondue
+slides-qa-open = ouverte
+slides-qa-reopen = Rouvrir
+slides-qa-mark-answered = Marquer comme répondue
+slides-qa-question-asked = Question envoyée
+slides-qa-opened = Panneau des questions ouvert
+slides-qa-asked = {name} a posé une question
+slides-qa-presenting = Vous présentez maintenant
+slides-qa-stopped-presenting = Vous avez arrêté de présenter
+slides-qa-moved = {name} est passé à la diapositive {n}
+slides-qa-presenter = Présentateur
+slides-laser-on = Pointeur laser activé
+slides-laser-off = Pointeur laser désactivé
