@@ -4,6 +4,14 @@ Search **Explore** by provider or action. Open a card to inspect permissions,
 authentication fields and available actions. Viewing a profile does not connect
 the account.
 
+## Shared credentials
+
+When connecting a provider, choose an existing Vault credential you can
+access or enter new values to create one. Connections that share an item
+use its current version after rotation. Revoking a connection keeps the
+credential available for other connections. Vault refuses to delete an item
+while any integration still references it.
+
 ## Access and data scope
 
 **API keys & webhooks** lists the signed-in user's keys and endpoints. Copy

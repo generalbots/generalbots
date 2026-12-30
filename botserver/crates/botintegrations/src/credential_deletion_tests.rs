@@ -47,6 +47,10 @@ fn link_and_delete_preserve_references_in_both_orders() -> Result<(), Box<dyn st
     assert_eq!(delete_unreferenced_item(conn, scope.org_id, id)?, ItemDeletion::Deleted);
     assert!(matches!(insert(conn, &scope, &link), Err(IntegrationError::NotFound)));
     assert_eq!(count_references(conn, scope.org_id, id)?, 0);
+    assert!(matches!(
+        update_connection_configuration(conn, scope.org_id, link.connection_id, &config),
+        Err(IntegrationError::NotFound)
+    ));
     insert(conn, &scope, &NewConnectionInsert { configuration: &json!({}), ..link })?;
     Ok(())
 }

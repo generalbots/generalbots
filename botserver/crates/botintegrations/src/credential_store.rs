@@ -356,6 +356,15 @@ pub fn update_connection_configuration(
     connection_id: Uuid,
     configuration: &Value,
 ) -> Result<bool, IntegrationError> {
+    // Imported links can reuse an existing item. Its deletion follows the
+    // same locking protocol as links made through the connection form.
+    let item = crate::credential_ref::checked_vault_item_id(configuration)?;
+    if let Some(id) = item {
+        diesel::sql_query("SELECT id FROM vault_items WHERE id = $1 AND org_id = $2 FOR KEY SHARE")
+            .bind::<SqlUuid, _>(id)
+            .bind::<SqlUuid, _>(org_id)
+            .get_result::<IdRow>(conn)?;
+    }
     let affected = diesel::sql_query(
         "UPDATE integration_connections SET configuration = $3, updated_at = NOW() \
          WHERE id = $1 AND org_id = $2",
