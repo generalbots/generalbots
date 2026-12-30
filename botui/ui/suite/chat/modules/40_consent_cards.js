@@ -15,7 +15,9 @@
   var CONFIRM_WIRE_DECISION = "allow_once", CANCEL_WIRE_DECISION = "deny";
   function wireDecision(d) { return d === "confirm" ? CONFIRM_WIRE_DECISION : (d === "cancel" ? CANCEL_WIRE_DECISION : d); }
   function isConfirmGate(r) {
-    return !!(r && (r.confirm_required === true || r.action_class === "delete"));
+    var detail = r && r.detail;
+    return !!(r && (r.confirm_required === true || r.action_class === "delete" ||
+      (detail && (detail.confirm_required === true || detail.action_class === "delete"))));
   }
   var lastConsentRequest = null;
   function batchIdFrom(req) {
