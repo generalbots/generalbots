@@ -233,6 +233,14 @@ pub fn last_punch_kind(
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
 
+    last_punch_kind_on(&mut conn, branch, employee_id)
+}
+
+fn last_punch_kind_on(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    employee_id: Uuid,
+) -> Result<Option<PunchKind>, (StatusCode, String)> {
     #[derive(diesel::QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Text)]
@@ -246,7 +254,7 @@ pub fn last_punch_kind(
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .bind::<diesel::sql_types::Uuid, _>(employee_id)
-    .load(&mut conn)
+    .load(conn)
     .map_err(db::map_diesel_err)?;
 
     Ok(rows
@@ -260,7 +268,19 @@ pub fn ensure_next_punch(
     employee_id: Uuid,
     kind: PunchKind,
 ) -> Result<(), (StatusCode, String)> {
-    let last = last_punch_kind(branch, employee_id)?;
+    let pool = db::pool()?;
+    let mut conn = pool.get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    ensure_next_punch_on(&mut conn, branch, employee_id, kind)
+}
+
+pub(crate) fn ensure_next_punch_on(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    employee_id: Uuid,
+    kind: PunchKind,
+) -> Result<(), (StatusCode, String)> {
+    let last = last_punch_kind_on(conn, branch, employee_id)?;
     if WorkdayTimeline::is_valid_next(last, kind) {
         return Ok(());
     }

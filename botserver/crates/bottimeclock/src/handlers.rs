@@ -4,7 +4,7 @@ use chrono::Utc;
 use rust_decimal::prelude::ToPrimitive;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use diesel::{OptionalExtension, RunQueryDsl};
+use diesel::{Connection, OptionalExtension, RunQueryDsl};
 
 use botclock::punch::PunchKind;
 
@@ -95,6 +95,26 @@ pub struct ClockEvent {
     pub notes: Option<String>,
 }
 
+enum PunchTransactionError {
+    Api((StatusCode, String)),
+    Database(diesel::result::Error),
+}
+
+impl From<diesel::result::Error> for PunchTransactionError {
+    fn from(error: diesel::result::Error) -> Self {
+        Self::Database(error)
+    }
+}
+
+impl PunchTransactionError {
+    fn into_api(self) -> (StatusCode, String) {
+        match self {
+            Self::Api(error) => error,
+            Self::Database(error) => db::map_diesel_err(error),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TimeRecord {
     pub id: Uuid,
@@ -159,50 +179,71 @@ pub async fn clock_in_out(headers: HeaderMap, Json(req): Json<NewClockEvent>) ->
             format!("Invalid punch kind '{}'", req.kind),
         )
     })?;
-    // #3534 — recheck the server before retrying a punch, so a repeated
-    // submission (or a lost response) never creates two punches.
+    // The process mutex reduces local contention. The advisory transaction
+    // lock below is the cross-gateway serialization boundary.
     let _worker = crate::worker_lock::acquire(branch, req.employee_id);
-    let now = Utc::now();
-    let day = reconcile::workday_date_for(branch, req.employee_id, now)?;
-    let events = reconcile::events_for_day(branch, req.employee_id, day)?;
-    if let Some(last) = events.last() {
-        if is_recent_duplicate(last.kind, last.at, kind, now) {
-            return Ok(Json(ClockEvent {
-                id: last.id,
-                employee_id: req.employee_id,
-                kind: last.kind.as_str().to_string(),
-                timestamp: last.at,
-                notes: last.notes.clone(),
-            }));
-        }
-    }
-    reconcile::ensure_next_punch(branch, req.employee_id, kind)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let id = Uuid::new_v4();
-    diesel::sql_query(
-        "INSERT INTO timeclock_events (id, employee_id, kind, ts, notes, branch_id)
-         VALUES ($1, $2, $3, $4, $5, $6)",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Uuid, _>(req.employee_id)
-    .bind::<diesel::sql_types::Text, _>(kind.as_str())
-    .bind::<diesel::sql_types::Timestamptz, _>(now)
-    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(req.notes.as_deref())
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
+    let (event, inserted_day) = conn
+        .transaction::<_, PunchTransactionError, _>(|conn| {
+            crate::allocation_sync::lock_worker_on(conn, branch, req.employee_id)
+                .map_err(PunchTransactionError::Api)?;
+            let now = Utc::now();
+            let day = reconcile::workday_date_for_on(conn, branch, req.employee_id, now)
+                .map_err(PunchTransactionError::Api)?;
+            let events = reconcile::events_for_day_on(conn, branch, req.employee_id, day)
+                .map_err(PunchTransactionError::Api)?;
+            if let Some(last) = events.last() {
+                if is_recent_duplicate(last.kind, last.at, kind, now) {
+                    return Ok((
+                        ClockEvent {
+                            id: last.id,
+                            employee_id: req.employee_id,
+                            kind: last.kind.as_str().to_string(),
+                            timestamp: last.at,
+                            notes: last.notes.clone(),
+                        },
+                        None,
+                    ));
+                }
+            }
+            reconcile::ensure_next_punch_on(conn, branch, req.employee_id, kind)
+                .map_err(PunchTransactionError::Api)?;
+            let id = Uuid::new_v4();
+            diesel::sql_query(
+                "INSERT INTO timeclock_events (id, employee_id, kind, ts, notes, branch_id)
+                 VALUES ($1, $2, $3, $4, $5, $6)",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(id)
+            .bind::<diesel::sql_types::Uuid, _>(req.employee_id)
+            .bind::<diesel::sql_types::Text, _>(kind.as_str())
+            .bind::<diesel::sql_types::Timestamptz, _>(now)
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(req.notes.as_deref())
+            .bind::<diesel::sql_types::Uuid, _>(branch)
+            .execute(conn)?;
+            Ok((
+                ClockEvent {
+                    id,
+                    employee_id: req.employee_id,
+                    kind: kind.as_str().to_string(),
+                    timestamp: now,
+                    notes: req.notes.clone(),
+                },
+                Some(day),
+            ))
+        })
+        .map_err(PunchTransactionError::into_api)?;
     drop(conn);
-    // Keep the Records tab in step with the event log (#3534).
-    reconcile::reconcile_record(branch, req.employee_id, day)?;
-    // Mirror the accepted punch into reconciled task allocations (#4532).
-    // Downstream failure stays pending and never blocks the attendance punch.
-    if let Err(error) = crate::workday_service::sync_after_punch(branch, req.employee_id, day) {
-        log::warn!("Timeclock allocation reconciliation after punch failed: {error}");
+    if let Some(day) = inserted_day {
+        // Keep the Records tab in step with the event log (#3534).
+        reconcile::reconcile_record(branch, req.employee_id, day)?;
+        // Mirror the accepted punch into reconciled task allocations (#4532).
+        // Downstream failure stays pending and never blocks the attendance punch.
+        if let Err(error) = crate::workday_service::sync_after_punch(branch, req.employee_id, day) {
+            log::warn!("Timeclock allocation reconciliation after punch failed: {error}");
+        }
     }
-    Ok(Json(ClockEvent {
-        id, employee_id: req.employee_id, kind: kind.as_str().to_string(), timestamp: now, notes: req.notes,
-    }))
+    Ok(Json(event))
 }
 
 #[derive(Debug, Deserialize)]
