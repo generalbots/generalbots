@@ -759,15 +759,15 @@ pub(super) fn seed_billing(conn: &mut diesel::PgConnection, s: &Scopes) -> Resul
             .map_err(|e| e.to_string())?;
     }
 
+    // Migration 6.5.16 made billing_invoices.org_id a foreign key to branches.id.
     sql_query(
         "INSERT INTO billing_invoices (id, org_id, bot_id, invoice_number, customer_id, customer_name, customer_email, status, issue_date, due_date, subtotal, tax_rate, tax_amount, total, amount_paid, amount_due, currency, notes, created_at, updated_at, branch_id)
-         VALUES ($1, $2, $3, 'INV-2026-0001', NULL, 'Sample1 Company', 'billing@sample1.example.com', 'paid', '2026-07-01', '2026-07-31', 2500, 0, 0, 2500, 2500, 0, 'USD', 'Sample paid invoice', NOW(), NOW(), $4)
+         VALUES ($1, $2, $3, 'INV-2026-0001', NULL, 'Sample1 Company', 'billing@sample1.example.com', 'paid', '2026-07-01', '2026-07-31', 2500, 0, 0, 2500, 2500, 0, 'USD', 'Sample paid invoice', NOW(), NOW(), $2)
          ON CONFLICT (org_id, invoice_number) DO NOTHING",
     )
         .bind::<SqlUuid, _>(Uuid::new_v4())
-        .bind::<SqlUuid, _>(org)
-        .bind::<SqlUuid, _>(bot)
         .bind::<SqlUuid, _>(branch)
+        .bind::<SqlUuid, _>(bot)
         .execute(conn)
         .map_err(|e| e.to_string())?;
     Ok(())
