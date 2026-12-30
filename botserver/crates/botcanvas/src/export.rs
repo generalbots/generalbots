@@ -3,7 +3,7 @@ use crate::auth::CanvasUser;
 use crate::tenant_scope::{authorize_scoped_canvas, CanvasAction};
 
 pub(crate) async fn export_canvas(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path(canvas_id): Path<Uuid>,
     caller: CanvasUser,
     Json(req): Json<ExportRequest>,
@@ -13,7 +13,7 @@ pub(crate) async fn export_canvas(
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     let db_canvas = authorize_scoped_canvas(
         &mut conn,
         canvas_id,

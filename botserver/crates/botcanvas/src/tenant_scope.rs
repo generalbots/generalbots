@@ -1,8 +1,8 @@
 //! Tenant and ownership enforcement for the canvas collaboration REST layer
 //! (#2735).
 //!
-//! Every handler resolves the caller's tenant from `get_bot_context` — never
-//! from the request — and passes the loaded canvas through the pure
+//! Every handler resolves the caller's tenant from the verified Canvas context
+//! and passes the loaded canvas through the pure
 //! [`authorize_canvas_action`] predicate. A canvas that is not in that tenant
 //! is indistinguishable from one that does not exist (`404`); a caller who is
 //! neither the canvas owner nor an editor cannot mutate (`403`).

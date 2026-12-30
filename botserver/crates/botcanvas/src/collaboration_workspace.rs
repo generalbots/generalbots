@@ -38,9 +38,9 @@ impl WorkspaceCollaboratorRow {
 /// #1248 — workspace collaborators for the Canvas app's `loadCollaborators()`:
 /// `GET /api/canvas/collaborators` (no canvas id). Returns every user granted
 /// access to any canvas in the caller's `(org, bot)` scope, deduplicated.
-/// #2735: the scope comes from `get_bot_context`, never from the request.
+/// #2735: the scope comes from the verified Canvas context, never from the request.
 pub(crate) async fn list_workspace_collaborators(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     caller: CanvasUser,
 ) -> Result<Json<Vec<WorkspaceCollaborator>>, CanvasApiError> {
     log::debug!(
@@ -48,7 +48,7 @@ pub(crate) async fn list_workspace_collaborators(
         caller.user_id
     );
     let mut conn = state.pool.get().map_err(|e| internal("DB error", e))?;
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
 
     let rows = diesel::sql_query(
         "SELECT DISTINCT u.email AS email, u.username AS username, cc.permission AS role \

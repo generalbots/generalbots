@@ -102,7 +102,7 @@ pub(crate) fn render_canvas_row(canvas: &DbCanvas, element_count: i64) -> String
 }
 
 pub async fn canvas_list(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     caller: CanvasUser,
     Query(query): Query<UiListQuery>,
 ) -> Result<Html<String>, CanvasUnauthorized> {
@@ -115,7 +115,7 @@ pub async fn canvas_list(
         )));
     };
 
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
 
     let mut q = canvases::table
         .filter(canvases::org_id.eq(org_id))
@@ -187,7 +187,7 @@ pub async fn canvas_list(
 }
 
 pub async fn canvas_cards(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     caller: CanvasUser,
     Query(query): Query<UiListQuery>,
 ) -> Result<Html<String>, CanvasUnauthorized> {
@@ -200,7 +200,7 @@ pub async fn canvas_cards(
         )));
     };
 
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
 
     let mut q = canvases::table
         .filter(canvases::org_id.eq(org_id))
@@ -258,7 +258,7 @@ pub async fn canvas_cards(
 }
 
 pub async fn canvas_count(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     caller: CanvasUser,
 ) -> Result<Html<String>, CanvasUnauthorized> {
     log::debug!("canvas ui count requested by {}", caller.user_id);
@@ -266,7 +266,7 @@ pub async fn canvas_count(
         return Ok(Html("0".to_string()));
     };
 
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
 
     let count: i64 = canvases::table
         .filter(canvases::org_id.eq(org_id))
@@ -279,7 +279,7 @@ pub async fn canvas_count(
 }
 
 pub async fn canvas_templates_count(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     caller: CanvasUser,
 ) -> Result<Html<String>, CanvasUnauthorized> {
     log::debug!("canvas ui templates count requested by {}", caller.user_id);
@@ -287,7 +287,7 @@ pub async fn canvas_templates_count(
         return Ok(Html("0".to_string()));
     };
 
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
 
     let count: i64 = canvases::table
         .filter(canvases::org_id.eq(org_id))

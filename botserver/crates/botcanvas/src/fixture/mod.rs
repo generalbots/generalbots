@@ -4,7 +4,7 @@
 //! org/branch/bot/actor scope and every row id is derived from that scope.
 //! It creates one board with a rectangle, ellipse, text label, arrow and
 //! curved connector, plus an initial version snapshot, one review comment and
-//! one editor collaborator row. Re-running never duplicates rows because every
+//! an editor grant when the sample editor exists. Re-running never duplicates rows because every
 //! insert uses a fixed UUID and `ON CONFLICT DO NOTHING`.
 
 mod plan;
@@ -57,5 +57,18 @@ pub fn canvas_fixture_id(scope: &FixtureScope, key: &str) -> Uuid {
             scope.org_id, scope.branch_id, scope.bot_id
         )
         .as_bytes(),
+    )
+}
+
+// Dedicated sample identities from botsampledata::sample. A free workspace
+// may have only the owner. Never create an account or grant an arbitrary seat.
+const SAMPLE_EDITOR: Uuid = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0011);
+
+pub fn sample_canvas_scope() -> FixtureScope {
+    FixtureScope::new(
+        Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0002),
+        Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0003),
+        Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0004),
+        Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0010),
     )
 }

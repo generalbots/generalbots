@@ -336,7 +336,20 @@ pub struct CreateVersionQuery {
 pub struct CreateVersionRequest {
     pub name: Option<String>,
     #[serde(default)]
-    pub elements: Option<Vec<CreateElementRequest>>,
+    pub elements: Option<Vec<VersionElement>>,
+}
+
+/// Editor-only metadata belongs to the snapshot, not the live element table.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct VersionElement {
+    #[serde(flatten)]
+    pub drawing: CreateElementRequest,
+    pub group: Option<String>,
+    pub layer: Option<String>,
+    pub locked: Option<bool>,
+    pub layer_name: Option<String>,
+    pub layer_hidden: Option<bool>,
+    pub layer_locked: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]

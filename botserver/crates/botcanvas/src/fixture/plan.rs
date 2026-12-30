@@ -104,8 +104,8 @@ impl FixturePlan {
         let board_id = canvas_fixture_id(&scope, "board");
         let board = FixtureBoard {
             id: board_id,
-            name: "Sample Flowchart Board",
-            description: "Deterministic Canvas sample board",
+            name: "Product Roadmap Board",
+            description: "Planning whiteboard",
             width: 1200,
             height: 800,
             background_color: "#ffffff",
@@ -159,7 +159,7 @@ impl FixturePlan {
                     stroke_color: Some("#111827".to_string()),
                     fill_color: Some("#111827".to_string()),
                     opacity: Some(1.0),
-                    text: Some("Canvas MVP Flowchart".to_string()),
+                    text: Some("Product Roadmap".to_string()),
                     font_size: Some(24.0),
                     font_family: Some("Inter".to_string()),
                     ..ElementProperties::default()
@@ -216,7 +216,7 @@ impl FixturePlan {
 
         let collaborator = FixtureCollaborator {
             id: canvas_fixture_id(&scope, "collaborator-1"),
-            user_id: canvas_fixture_id(&scope, "collaborator-user"),
+            user_id: super::SAMPLE_EDITOR,
             permission: "edit",
             added_by: scope.actor_id,
             added_at: now,

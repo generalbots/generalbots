@@ -46,25 +46,98 @@ pub fn seed_canvas_fixture_at(
     if scope.actor_id.is_nil() {
         return Err("canvas fixture requires an owner/actor id".to_string());
     }
-    let plan = FixturePlan::build(*scope, now);
-    let mut inserted_rows = 0;
-    inserted_rows += seed_board(conn, &plan)?;
-    for element in &plan.elements {
-        inserted_rows += seed_element(conn, &plan, element)?;
+    if scope != &super::sample_canvas_scope() {
+        return Err("canvas fixture requires the dedicated sample workspace".into());
     }
-    inserted_rows += seed_version(conn, &plan)?;
-    inserted_rows += seed_comment(conn, &plan)?;
-    inserted_rows += seed_collaborator(conn, &plan)?;
-    let rows = plan
-        .rows()
-        .into_iter()
-        .map(|(table, id)| FixtureRow { table, id })
-        .collect();
-    Ok(FixtureSummary {
-        board_id: plan.board.id,
-        rows,
-        inserted_rows,
-    })
+    conn.transaction::<_, diesel::result::Error, _>(|tx| {
+        seed_plan(tx, FixturePlan::build(*scope, now))
+    }).map_err(|error| format!("canvas sample transaction: {error}"))
+}
+
+fn seed_plan(conn: &mut PgConnection, mut plan: FixturePlan) -> QueryResult<FixtureSummary> {
+    use crate::canvases as c;
+    let scope = plan.scope;
+    #[derive(QueryableByName)]
+    struct Members {
+        #[diesel(sql_type = Bool)]
+        editor: bool,
+    }
+    let members = diesel::sql_query(
+        "SELECT EXISTS (SELECT 1 FROM user_organizations m JOIN users u ON u.id = m.user_id
+                        WHERE m.org_id = $1 AND m.user_id = $5 AND u.is_active) AS editor
+         FROM bots b JOIN branches r ON r.id = b.branch_id AND r.org_id = b.org_id
+         JOIN user_organizations m ON m.org_id = b.org_id
+         JOIN users u ON u.id = m.user_id
+         WHERE b.org_id = $1 AND b.branch_id = $2 AND b.id = $3 AND u.id = $4
+           AND b.tenant_id = $6 AND r.tenant_id = b.tenant_id
+           AND b.is_active AND r.is_active AND u.is_active FOR UPDATE OF b"
+    ).bind::<SqlUuid, _>(scope.org_id)
+     .bind::<SqlUuid, _>(scope.branch_id)
+     .bind::<SqlUuid, _>(scope.bot_id)
+     .bind::<SqlUuid, _>(scope.actor_id)
+     .bind::<SqlUuid, _>(plan.collaborator.user_id)
+     .bind::<SqlUuid, _>(Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0001))
+     .get_result::<Members>(conn)?;
+
+    // The original sample pack gave its empty board a random UUID. Reuse
+    // only that exact template in the dedicated scope, never a name alone.
+    let existing = c::table.filter(c::id.eq(plan.board.id).or(
+        c::branch_id.eq(scope.branch_id).and(c::name.eq(plan.board.name))
+    )).for_update().load::<crate::DbCanvas>(conn)?;
+    match existing.as_slice() {
+        [] => (),
+        [board] if board.org_id == scope.org_id && board.bot_id == scope.bot_id
+            && board.branch_id == scope.branch_id && board.created_by == scope.actor_id
+            && (board.id == plan.board.id || (board.is_public && !board.is_template
+                && board.description.as_deref() == Some("Planning whiteboard")
+                && board.width == 1920 && board.height == 1080)) => {
+            plan.board.id = board.id;
+        }
+        _ => return Err(diesel::result::Error::RollbackTransaction),
+    }
+    let mut inserted_rows = seed_board(conn, &plan)?;
+    if existing.is_empty() && inserted_rows == 0 {
+        return Err(diesel::result::Error::RollbackTransaction);
+    }
+    use crate::{canvas_elements as e, canvas_versions as v};
+    let initialized = v::table.filter(v::canvas_id.eq(plan.board.id))
+        .filter(v::id.eq(plan.version.id)).count().get_result::<i64>(conn)? > 0;
+    let mut has_editor = false;
+    if !initialized {
+        // Do not mix fixture elements with an existing drawing or snapshot.
+        if e::table.filter(e::canvas_id.eq(plan.board.id)).count().get_result::<i64>(conn)? > 0
+            || v::table.filter(v::canvas_id.eq(plan.board.id)).count().get_result::<i64>(conn)? > 0 {
+            return Err(diesel::result::Error::RollbackTransaction);
+        }
+        for element in &plan.elements {
+            if seed_element(conn, &plan, element)? != 1 {
+                return Err(diesel::result::Error::RollbackTransaction);
+            }
+            inserted_rows += 1;
+        }
+        if seed_version(conn, &plan)? != 1 || seed_comment(conn, &plan)? != 1 {
+            return Err(diesel::result::Error::RollbackTransaction);
+        }
+        inserted_rows += 2;
+        if members.editor {
+            if seed_collaborator(conn, &plan)? != 1 {
+                return Err(diesel::result::Error::RollbackTransaction);
+            }
+            inserted_rows += 1;
+            has_editor = true;
+        }
+    }
+    if initialized {
+        use crate::canvas_collaborators as cc;
+        has_editor = cc::table.filter(cc::canvas_id.eq(plan.board.id))
+            .filter(cc::id.eq(plan.collaborator.id))
+            .filter(cc::user_id.eq(plan.collaborator.user_id))
+            .count().get_result::<i64>(conn)? > 0;
+    }
+    let rows = plan.rows().into_iter()
+        .filter(|(table, _)| *table != "canvas_collaborators" || has_editor)
+        .map(|(table, id)| FixtureRow { table, id }).collect();
+    Ok(FixtureSummary { board_id: plan.board.id, rows, inserted_rows })
 }
 
 /// Alias kept for callers following the common `seed_sample_fixture` name.
@@ -75,7 +148,7 @@ pub fn seed_sample_fixture(
     seed_canvas_fixture(conn, scope)
 }
 
-fn seed_board(conn: &mut PgConnection, plan: &FixturePlan) -> Result<usize, String> {
+fn seed_board(conn: &mut PgConnection, plan: &FixturePlan) -> QueryResult<usize> {
     diesel::sql_query(
         "INSERT INTO canvases (id, org_id, bot_id, branch_id, name, description, width, height, \
          background_color, is_public, is_template, created_by, created_at, updated_at) \
@@ -97,14 +170,13 @@ fn seed_board(conn: &mut PgConnection, plan: &FixturePlan) -> Result<usize, Stri
     .bind::<Timestamptz, _>(plan.board.created_at)
     .bind::<Timestamptz, _>(plan.board.updated_at)
     .execute(conn)
-    .map_err(|error| format!("seed canvases: {error}"))
 }
 
 fn seed_element(
     conn: &mut PgConnection,
     plan: &FixturePlan,
     element: &super::FixtureElement,
-) -> Result<usize, String> {
+) -> QueryResult<usize> {
     let properties = crate::properties_codec::encode(&element.properties);
     diesel::sql_query(
         "INSERT INTO canvas_elements (id, canvas_id, element_type, x, y, width, height, rotation, \
@@ -127,10 +199,9 @@ fn seed_element(
     .bind::<Timestamptz, _>(plan.board.created_at)
     .bind::<Timestamptz, _>(plan.board.updated_at)
     .execute(conn)
-    .map_err(|error| format!("seed canvas_elements: {error}"))
 }
 
-fn seed_version(conn: &mut PgConnection, plan: &FixturePlan) -> Result<usize, String> {
+fn seed_version(conn: &mut PgConnection, plan: &FixturePlan) -> QueryResult<usize> {
     diesel::sql_query(
         "INSERT INTO canvas_versions (id, canvas_id, version_number, name, elements_snapshot, \
          created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7) \
@@ -144,10 +215,9 @@ fn seed_version(conn: &mut PgConnection, plan: &FixturePlan) -> Result<usize, St
     .bind::<SqlUuid, _>(plan.version.created_by)
     .bind::<Timestamptz, _>(plan.version.created_at)
     .execute(conn)
-    .map_err(|error| format!("seed canvas_versions: {error}"))
 }
 
-fn seed_comment(conn: &mut PgConnection, plan: &FixturePlan) -> Result<usize, String> {
+fn seed_comment(conn: &mut PgConnection, plan: &FixturePlan) -> QueryResult<usize> {
     diesel::sql_query(
         "INSERT INTO canvas_comments (id, canvas_id, element_id, parent_comment_id, author_id, \
          content, x_position, y_position, resolved, created_at, updated_at) \
@@ -165,10 +235,9 @@ fn seed_comment(conn: &mut PgConnection, plan: &FixturePlan) -> Result<usize, St
     .bind::<Timestamptz, _>(plan.comment.created_at)
     .bind::<Timestamptz, _>(plan.comment.created_at)
     .execute(conn)
-    .map_err(|error| format!("seed canvas_comments: {error}"))
 }
 
-fn seed_collaborator(conn: &mut PgConnection, plan: &FixturePlan) -> Result<usize, String> {
+fn seed_collaborator(conn: &mut PgConnection, plan: &FixturePlan) -> QueryResult<usize> {
     diesel::sql_query(
         "INSERT INTO canvas_collaborators (id, canvas_id, user_id, permission, added_by, added_at) \
          VALUES ($1, $2, $3, $4, $5, $6) \
@@ -181,5 +250,4 @@ fn seed_collaborator(conn: &mut PgConnection, plan: &FixturePlan) -> Result<usiz
     .bind::<Nullable<SqlUuid>, _>(Some(plan.collaborator.added_by))
     .bind::<Timestamptz, _>(plan.collaborator.added_at)
     .execute(conn)
-    .map_err(|error| format!("seed canvas_collaborators: {error}"))
 }

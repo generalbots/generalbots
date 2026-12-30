@@ -10,11 +10,11 @@ fn internal(context: &str, error: impl std::fmt::Display) -> CanvasApiError {
 }
 
 pub(crate) async fn list_collaborators(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path(canvas_id): Path<Uuid>,
     caller: CanvasUser,
 ) -> Result<Json<Vec<DbCanvasCollaborator>>, CanvasApiError> {
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     let mut conn = state.pool.get().map_err(|e| internal("DB error", e))?;
     let canvas = load_scoped_canvas(&mut conn, canvas_id, org_id, bot_id)?;
     authorize_canvas_action(
@@ -36,12 +36,12 @@ pub(crate) async fn list_collaborators(
 }
 
 pub(crate) async fn add_collaborator(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path(canvas_id): Path<Uuid>,
     caller: CanvasUser,
     Json(req): Json<AddCollaboratorRequest>,
 ) -> Result<Json<DbCanvasCollaborator>, CanvasApiError> {
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     let mut conn = state.pool.get().map_err(|e| internal("DB error", e))?;
     let canvas = load_scoped_canvas(&mut conn, canvas_id, org_id, bot_id)?;
     let grants = load_canvas_grants(&mut conn, canvas_id)?;
@@ -123,11 +123,11 @@ pub(crate) async fn add_collaborator(
 }
 
 pub(crate) async fn remove_collaborator(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path((canvas_id, user_id)): Path<(Uuid, Uuid)>,
     caller: CanvasUser,
 ) -> Result<StatusCode, CanvasApiError> {
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     let mut conn = state.pool.get().map_err(|e| internal("DB error", e))?;
     let canvas = load_scoped_canvas(&mut conn, canvas_id, org_id, bot_id)?;
     let grants = load_canvas_grants(&mut conn, canvas_id)?;
@@ -157,11 +157,11 @@ pub(crate) async fn remove_collaborator(
 }
 
 pub(crate) async fn list_comments(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path(canvas_id): Path<Uuid>,
     caller: CanvasUser,
 ) -> Result<Json<Vec<DbCanvasComment>>, CanvasApiError> {
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     let mut conn = state.pool.get().map_err(|e| internal("DB error", e))?;
     let canvas = load_scoped_canvas(&mut conn, canvas_id, org_id, bot_id)?;
     authorize_canvas_action(
@@ -184,12 +184,12 @@ pub(crate) async fn list_comments(
 }
 
 pub(crate) async fn create_comment(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path(canvas_id): Path<Uuid>,
     caller: CanvasUser,
     Json(req): Json<CreateCommentRequest>,
 ) -> Result<Json<DbCanvasComment>, CanvasApiError> {
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     let mut conn = state.pool.get().map_err(|e| internal("DB error", e))?;
     let canvas = load_scoped_canvas(&mut conn, canvas_id, org_id, bot_id)?;
     let grants = load_canvas_grants(&mut conn, canvas_id)?;
@@ -265,11 +265,11 @@ pub(crate) async fn create_comment(
 }
 
 pub(crate) async fn resolve_comment(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path((canvas_id, comment_id)): Path<(Uuid, Uuid)>,
     caller: CanvasUser,
 ) -> Result<Json<DbCanvasComment>, CanvasApiError> {
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     let mut conn = state.pool.get().map_err(|e| internal("DB error", e))?;
     let canvas = load_scoped_canvas(&mut conn, canvas_id, org_id, bot_id)?;
     let grants = load_canvas_grants(&mut conn, canvas_id)?;
@@ -311,11 +311,11 @@ pub(crate) async fn resolve_comment(
 }
 
 pub(crate) async fn get_collaboration_info(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path(canvas_id): Path<Uuid>,
     caller: CanvasUser,
 ) -> Result<Json<Vec<CollaborationSession>>, CanvasApiError> {
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     let mut conn = state.pool.get().map_err(|e| internal("DB error", e))?;
     let canvas = load_scoped_canvas(&mut conn, canvas_id, org_id, bot_id)?;
     authorize_canvas_action(

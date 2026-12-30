@@ -25,7 +25,7 @@ fn validate_element_geometry(
 }
 
 pub(crate) async fn list_elements(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path(canvas_id): Path<Uuid>,
     caller: CanvasUser,
 ) -> Result<Json<Vec<CanvasElement>>, (StatusCode, String)> {
@@ -34,7 +34,7 @@ pub(crate) async fn list_elements(
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     authorize_scoped_canvas(
         &mut conn,
         canvas_id,
@@ -60,7 +60,7 @@ pub(crate) async fn list_elements(
 }
 
 pub(crate) async fn create_element(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path(canvas_id): Path<Uuid>,
     caller: CanvasUser,
     Json(req): Json<CreateElementRequest>,
@@ -70,7 +70,7 @@ pub(crate) async fn create_element(
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     authorize_scoped_canvas(
         &mut conn,
         canvas_id,
@@ -137,7 +137,7 @@ pub(crate) async fn create_element(
 }
 
 pub(crate) async fn update_element(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path((canvas_id, element_id)): Path<(Uuid, Uuid)>,
     caller: CanvasUser,
     Json(req): Json<UpdateElementRequest>,
@@ -147,7 +147,7 @@ pub(crate) async fn update_element(
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     authorize_scoped_canvas(
         &mut conn,
         canvas_id,
@@ -222,7 +222,7 @@ pub(crate) async fn update_element(
 }
 
 pub(crate) async fn delete_element(
-    State(state): State<Arc<CanvasState>>,
+    state: crate::CanvasContext,
     Path((canvas_id, element_id)): Path<(Uuid, Uuid)>,
     caller: CanvasUser,
 ) -> Result<StatusCode, (StatusCode, String)> {
@@ -231,7 +231,7 @@ pub(crate) async fn delete_element(
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let (org_id, bot_id) = (state.org_id, state.bot_id);
     authorize_scoped_canvas(
         &mut conn,
         canvas_id,
