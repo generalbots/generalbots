@@ -648,13 +648,10 @@
   }
 
   function persistDeck(payload, epoch) {
-    var headers = (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders)
-      ? window.GBSidebarConvos.authHeaders()
-      : {};
-    headers["Content-Type"] = "application/json";
-    if (typeof slidesCsrfHeaders === "function") headers = slidesCsrfHeaders(headers);
+    var headers = writeHeaders({ "Content-Type": "application/json" });
     return window.fetch("/api/slides/save", {
       method: "POST",
+      credentials: "same-origin",
       headers: headers,
       body: JSON.stringify(payload)
     }).then(function (response) {
@@ -701,6 +698,7 @@
         if (!isDurableSave(body)) {
           var refused = new Error("presentation not persisted");
           refused.notPersisted = true;
+          refused.status = response.status || 200;
           refused.body = body || {};
           throw refused;
         }
@@ -834,6 +832,65 @@
     return task;
   }
 
+  /// #4245 — explicit ordinary Save (button and Ctrl/Cmd+S). It flushes the
+  /// title/animation/filmstrip queues, then writes the current deck through
+  /// the same durable-save path as close/export. A local deck still asks for
+  /// its destination first; any refusal or missing persisted layer returns
+  /// false and keeps the dirty editor open instead of claiming Saved.
+  async function saveNow(options) {
+    options = options || {};
+    var purpose = options.purpose || "save";
+    var meta = deckMeta();
+    var id = deckId();
+    var local = (meta && meta.persisted === false) || !id || state.notPersisted ||
+      (typeof window.gbSlidesDeckIsLocal === "function" && window.gbSlidesDeckIsLocal());
+    if (local) {
+      var ensured = await ensurePersisted({ purpose: purpose });
+      if (ensured && ensured.ok) {
+        clearSaveStatus();
+        refreshShellState();
+        if (window.GBOfficeSaveNotice && state.lastSaveBody) {
+          window.GBOfficeSaveNotice.show(state.lastSaveBody, { app: "slides", dedupe: true });
+        }
+        return true;
+      }
+      if (ensured && !ensured.cancelled && ensured.message) {
+        showFailureMessage(ensured.message, ensured.retryable, function () {
+          saveNow({ purpose: purpose });
+        });
+      }
+      return false;
+    }
+    await flush();
+    if (state.conflict) return false;
+    if (state.notPersisted || state.failures > 0 || !id) {
+      var pendingFailure = saveFailure(state.lastError || { status: 0 }, purpose);
+      showFailureMessage(pendingFailure.message, pendingFailure.retryable, function () {
+        saveNow({ purpose: purpose });
+      });
+      return false;
+    }
+    var epoch = persistEpoch;
+    try {
+      var body = await persistDeck(buildDeckPayload(id), epoch);
+      if (epoch !== persistEpoch) {
+        return false;
+      }
+      clearSaveStatus();
+      refreshShellState();
+      if (window.GBOfficeSaveNotice && body) {
+        window.GBOfficeSaveNotice.show(body, { app: "slides", dedupe: true });
+      }
+      return true;
+    } catch (error) {
+      state.notPersisted = true;
+      state.titleDirty = true;
+      if (!state.conflict) showSaveFailure(error, purpose);
+      refreshShellState();
+      return false;
+    }
+  }
+
   function slidesTr(key, fallback, params) {
     var text = t(key, fallback);
     if (text == null || text === key) text = fallback || key;
@@ -883,6 +940,32 @@
       message: slidesTr("slides-save-failed-action",
         "The presentation could not be saved. Your edits are kept — try again.")
     };
+  }
+
+  function showFailureMessage(message, retry, retryFn) {
+    var host = statusRegion();
+    if (!host) return;
+    host.textContent = message || "";
+    host.hidden = false;
+    var stale = host.querySelector && host.querySelector(".save-status-retry");
+    if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
+    if (!retry || typeof doc.createElement !== "function") return;
+    var button = doc.createElement("button");
+    button.type = "button";
+    button.className = "save-status-retry";
+    button.textContent = t("slides-present-notes-retry", "Try again");
+    button.style.minHeight = "44px";
+    button.style.minWidth = "44px";
+    button.addEventListener("click", function () { retryFn(); });
+    host.appendChild(button);
+  }
+
+  function showSaveFailure(error, purpose) {
+    var result = saveFailure(error, purpose);
+    showFailureMessage(result.message, result.retryable, function () {
+      saveNow({ purpose: purpose });
+    });
+    return result;
   }
 
   function confirmSaveDestination(id) {
@@ -1207,13 +1290,10 @@
       return Promise.resolve();
     }
     state.titleDirty = false;
-    var headers = (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders)
-      ? window.GBSidebarConvos.authHeaders()
-      : {};
-    headers["Content-Type"] = "application/json";
-    if (typeof slidesCsrfHeaders === "function") headers = slidesCsrfHeaders(headers);
+    var headers = writeHeaders({ "Content-Type": "application/json" });
     return window.fetch("/api/slides/save", {
       method: "POST",
+      credentials: "same-origin",
       headers: headers,
       body: JSON.stringify({
         id: id,
@@ -1370,6 +1450,26 @@
       input.__gbSlidesCloseBound = true;
       input.addEventListener("input", function () { markEdited(); });
     }
+    var saveButton = doc.getElementById && typeof doc.getElementById === "function"
+      ? doc.getElementById("slidesSaveBtn") : null;
+    if (!saveButton && app.querySelector) saveButton = app.querySelector("#slidesSaveBtn");
+    if (saveButton && typeof saveButton.addEventListener === "function" && !saveButton.__gbSlidesSaveBound) {
+      saveButton.__gbSlidesSaveBound = true;
+      saveButton.addEventListener("click", function (event) {
+        if (event && event.preventDefault) event.preventDefault();
+        saveNow({ purpose: "save" });
+      });
+    }
+    if (typeof app.addEventListener === "function" && !app.__gbSlidesSaveShortcutBound) {
+      app.__gbSlidesSaveShortcutBound = true;
+      app.addEventListener("keydown", function (event) {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+        if (String(event.key || "").toLowerCase() !== "s") return;
+        if (event.preventDefault) event.preventDefault();
+        if (event.target && event.target.isContentEditable && event.target.blur) event.target.blur();
+        saveNow({ purpose: "save" });
+      });
+    }
     installFetchTracker();
     installHtmxTracker();
   }
@@ -1382,6 +1482,7 @@
   };
   window.GBSlidesClose = {
     flush: flush,
+    saveNow: saveNow,
     retry: retrySave,
     ensurePersisted: ensurePersisted,
     resetPersistence: resetPersistence,

@@ -430,7 +430,7 @@
      widths; only secondary commands collapse into the overflow menu. */
   function isPinnedCommand(el) {
     if (!el) return false;
-    if (el.id === "slidesSavePptxBtn") return true;
+    if (el.id === "slidesSaveBtn" || el.id === "slidesSavePptxBtn") return true;
     return !!(el.getAttribute && el.getAttribute("data-command-pinned") === "true");
   }
 
