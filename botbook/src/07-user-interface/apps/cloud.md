@@ -25,3 +25,5 @@ for details about the services involved.
 Use Tab to move between choices and Enter to select a profile or package.
 The selected button reports its pressed state to assistive technology.
 Changing the profile keeps your package selection.
+
+If bot creation fails, read the recovery message in the same dialog before retrying.
