@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "corpus": "botsampledocs",
+  "revision": "2099-01-01.1",
+  "issue": 4245,
+  "status": "offline-verified-native-pending",
+  "cases": [
+    {
+      "id": "SAMPLE-DOCX-AGREEMENT",
+      "format": "docx",
+      "role": "combined-complex-case",
+      "input_sha256": "f5c6dce6ac049fa6bd99abe94d90238b959463937c516ef0472d59922f052075",
+      "unmodified_output_sha256": "f5c6dce6ac049fa6bd99abe94d90238b959463937c516ef0472d59922f052075",
+      "edited_output_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "result_report": "scripts/tests/fixtures/office_corpus_certify/sample-docx-report.json"
+    },
+    {
+      "id": "SAMPLE-XLSX-CLOSE",
+      "format": "xlsx",
+      "role": "combined-complex-case",
+      "input_sha256": "0c015ba522224abacf9e83908bbe39b1fe2710e04f131e7c78dc3e1beafe0216",
+      "unmodified_output_sha256": "0c015ba522224abacf9e83908bbe39b1fe2710e04f131e7c78dc3e1beafe0216",
+      "edited_output_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "result_report": "scripts/tests/fixtures/office_corpus_certify/sample-xlsx-report.json"
+    },
+    {
+      "id": "SAMPLE-PPTX-BOARD",
+      "format": "pptx",
+      "role": "combined-complex-case",
+      "input_sha256": "d7ba4e46409c887d1dba3febd55f9ea647716e1157b688feac8738c08bfa927a",
+      "unmodified_output_sha256": "d7ba4e46409c887d1dba3febd55f9ea647716e1157b688feac8738c08bfa927a",
+      "edited_output_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "result_report": "scripts/tests/fixtures/office_corpus_certify/sample-pptx-report.json"
+    },
+    {
+      "id": "SAMPLE-DOCX-STARTER",
+      "format": "docx",
+      "role": "pinned-starter-no-edit-control",
+      "input_sha256": "6e407c5b8c351b56435e14a76d75cb247f82a9ab00ced086143df5e5cf9df328",
+      "unmodified_output_sha256": "6e407c5b8c351b56435e14a76d75cb247f82a9ab00ced086143df5e5cf9df328",
+      "edited_output_sha256": null,
+      "result_report": "scripts/tests/fixtures/office_corpus_certify/sample-starter-report.json"
+    }
+  ]
+}

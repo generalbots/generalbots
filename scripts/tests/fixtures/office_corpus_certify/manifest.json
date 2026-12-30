@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "corpus": "botsampledocs",
+  "revision": "2099-01-01.1",
+  "issue": 4246,
+  "epic": 4245,
+  "status": "offline-verified-native-pending",
+  "cases": [
+    {
+      "id": "SAMPLE-DOCX-AGREEMENT",
+      "format": "docx",
+      "role": "combined-complex-case",
+      "issues": [4245, 4246],
+      "required_checks": [
+        {"issue": 4246, "check": "sample docx fixture pinned by sha256"}
+      ],
+      "source": {
+        "local_path": "scripts/tests/fixtures/office_corpus_certify/sample-docx.bin",
+        "sha256": "f5c6dce6ac049fa6bd99abe94d90238b959463937c516ef0472d59922f052075",
+        "bytes": 45
+      },
+      "edit": {
+        "applied": true,
+        "description": "Sample deterministic token replacement.",
+        "allowed_deltas": [
+          {
+            "kind": "text_token_replacement",
+            "part": "word/document.xml",
+            "from": "TERM-12",
+            "to": "TERM-18",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "SAMPLE-XLSX-CLOSE",
+      "format": "xlsx",
+      "role": "combined-complex-case",
+      "issues": [4245, 4246],
+      "required_checks": [
+        {"issue": 4246, "check": "sample xlsx fixture pinned by sha256"}
+      ],
+      "source": {
+        "local_path": "scripts/tests/fixtures/office_corpus_certify/sample-xlsx.bin",
+        "sha256": "0c015ba522224abacf9e83908bbe39b1fe2710e04f131e7c78dc3e1beafe0216",
+        "bytes": 41
+      },
+      "edit": {
+        "applied": true,
+        "description": "Sample deterministic one-unit value change.",
+        "allowed_deltas": [
+          {
+            "kind": "xlsx_value_change",
+            "sheet": "Transactions",
+            "cell": "B7",
+            "delta": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "SAMPLE-PPTX-BOARD",
+      "format": "pptx",
+      "role": "combined-complex-case",
+      "issues": [4245, 4246],
+      "required_checks": [
+        {"issue": 4246, "check": "sample pptx fixture pinned by sha256"}
+      ],
+      "source": {
+        "local_path": "scripts/tests/fixtures/office_corpus_certify/sample-pptx.bin",
+        "sha256": "d7ba4e46409c887d1dba3febd55f9ea647716e1157b688feac8738c08bfa927a",
+        "bytes": 41
+      },
+      "edit": {
+        "applied": true,
+        "description": "Sample deterministic slide token replacement.",
+        "allowed_deltas": [
+          {
+            "kind": "text_token_replacement",
+            "part": "ppt/slides/slide2.xml",
+            "from": "Q3 review",
+            "to": "Q4 review",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "SAMPLE-DOCX-STARTER",
+      "format": "docx",
+      "role": "pinned-starter-no-edit-control",
+      "issues": [4245, 4246],
+      "required_checks": [
+        {"issue": 4246, "check": "sample starter fixture pinned by sha256"}
+      ],
+      "source": {
+        "local_path": "scripts/tests/fixtures/office_corpus_certify/sample-starter.bin",
+        "sha256": "6e407c5b8c351b56435e14a76d75cb247f82a9ab00ced086143df5e5cf9df328",
+        "bytes": 43
+      },
+      "edit": {
+        "applied": false,
+        "description": "No-edit starter control.",
+        "allowed_deltas": []
+      }
+    }
+  ]
+}
