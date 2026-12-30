@@ -183,6 +183,21 @@ fn published_matrix_matches_manifest_and_keeps_gaps_visible() -> Result<(), Stri
         "allowed_outcomes must match the five required outcomes",
     )?;
 
+    let allowed_failure_statuses = req_array(&matrix, "allowed_known_failure_statuses", "matrix")?;
+    let expected_failure_statuses = [
+        "failed",
+        "not run",
+        "fixed-offline-pending-product-reverify",
+    ];
+    ensure(
+        allowed_failure_statuses.len() == expected_failure_statuses.len()
+            && allowed_failure_statuses
+                .iter()
+                .zip(expected_failure_statuses)
+                .all(|(actual, expected)| actual.as_str() == Some(expected)),
+        "allowed_known_failure_statuses must match the three declared statuses",
+    )?;
+
     let claim = req(&matrix, "compatibility_claim", "matrix")?;
     ensure(
         !req_bool(claim, "blanket_format_or_percentage_claim", "claim")?,
@@ -353,15 +368,78 @@ fn published_matrix_matches_manifest_and_keeps_gaps_visible() -> Result<(), Stri
         }
     }
 
+    let offline_fixes = req_array(&matrix, "offline_fixes", "matrix")?;
+    ensure(!offline_fixes.is_empty(), "matrix offline_fixes must not be empty")?;
+    let mut offline_fix_ids = BTreeSet::new();
+    for fix in offline_fixes {
+        let id = req_str(fix, "id", "offline_fix")?;
+        ensure(
+            offline_fix_ids.insert(id.to_string()),
+            format!("{id}: duplicate offline fix id"),
+        )?;
+        ensure(
+            req_str(fix, "status", id)? == "verified-offline",
+            format!("{id}: offline fix status must stay verified-offline"),
+        )?;
+        ensure(!req_str(fix, "scope", id)?.is_empty(), format!("{id}: empty scope"))?;
+        ensure(!req_str(fix, "summary", id)?.is_empty(), format!("{id}: empty summary"))?;
+        ensure(!req_str(fix, "note", id)?.is_empty(), format!("{id}: empty note"))?;
+        let commits = req_array(fix, "commits", id)?;
+        ensure(!commits.is_empty(), format!("{id}: offline fix has no commits"))?;
+        for commit in commits {
+            let commit = commit
+                .as_str()
+                .ok_or_else(|| format!("{id}: commit hash is not a string"))?;
+            ensure(
+                commit.len() == 40 && commit.bytes().all(|byte| byte.is_ascii_hexdigit()),
+                format!("{id}: commit hash must be a full 40-hex SHA: {commit}"),
+            )?;
+        }
+        let evidence = req_array(fix, "commit_evidence", id)?;
+        ensure(!evidence.is_empty(), format!("{id}: offline fix has no commit_evidence"))?;
+        for item in evidence {
+            let commit = req_str(item, "commit", id)?;
+            ensure(
+                commits.iter().any(|value| value.as_str() == Some(commit)),
+                format!("{id}: commit_evidence commit {commit} is not listed in commits"),
+            )?;
+            let paths = req_array(item, "paths", id)?;
+            ensure(!paths.is_empty(), format!("{id}: commit_evidence has no paths"))?;
+            for path in paths {
+                ensure(
+                    path.as_str().is_some_and(|text| !text.is_empty()),
+                    format!("{id}: commit_evidence path is not a non-empty string"),
+                )?;
+            }
+        }
+        ensure(
+            !req_bool(fix, "product_verified", id)?,
+            format!("{id}: offline fix must not claim product verification"),
+        )?;
+        ensure(
+            !req_bool(fix, "native_verified", id)?,
+            format!("{id}: offline fix must not claim native verification"),
+        )?;
+    }
+
     let known = req_array(&matrix, "known_failures", "matrix")?;
     ensure(!known.is_empty(), "matrix known_failures must not be empty")?;
+    let mut reconciled_offline = 0u64;
+    let mut still_failed = 0u64;
+    let mut native_not_run = 0u64;
     for failure in known {
         let id = req_str(failure, "id", "known_failure")?;
         let status = req_str(failure, "status", id)?;
         ensure(
-            status == "failed" || status == "not run",
+            expected_failure_statuses.contains(&status),
             format!("{id}: unexpected status {status}"),
         )?;
+        match status {
+            "failed" => still_failed += 1,
+            "not run" => native_not_run += 1,
+            "fixed-offline-pending-product-reverify" => reconciled_offline += 1,
+            _ => {}
+        }
         ensure(
             req_bool(failure, "blocks_certification", id)?,
             format!("{id}: recorded blocker must set blocks_certification true"),
@@ -379,17 +457,95 @@ fn published_matrix_matches_manifest_and_keeps_gaps_visible() -> Result<(), Stri
         if let Some(related) = failure.get("related_issues") {
             ensure(related.is_array(), format!("{id}: related_issues must be an array"))?;
         }
+        if status == "fixed-offline-pending-product-reverify" {
+            let reconciliation = req(failure, "reconciliation", id)?;
+            ensure(
+                req_str(reconciliation, "status", id)? == status,
+                format!("{id}: reconciliation status mismatch"),
+            )?;
+            let fixes = req_array(reconciliation, "offline_fixes", id)?;
+            ensure(!fixes.is_empty(), format!("{id}: reconciliation has no offline_fixes"))?;
+            for fix_id in fixes {
+                let fix_id = fix_id
+                    .as_str()
+                    .ok_or_else(|| format!("{id}: reconciliation fix id is not a string"))?;
+                ensure(
+                    offline_fix_ids.contains(fix_id),
+                    format!("{id}: reconciliation references unknown offline fix {fix_id}"),
+                )?;
+            }
+            ensure(
+                !req_bool(reconciliation, "product_reverified", id)?,
+                format!("{id}: reconciliation must not claim product re-verification"),
+            )?;
+            ensure(
+                !req_bool(reconciliation, "native_reverified", id)?,
+                format!("{id}: reconciliation must not claim native re-verification"),
+            )?;
+            ensure(
+                !req_str(reconciliation, "evidence", id)?.is_empty(),
+                format!("{id}: reconciliation evidence is empty"),
+            )?;
+            ensure(
+                !req_str(reconciliation, "note", id)?.is_empty(),
+                format!("{id}: reconciliation note is empty"),
+            )?;
+        } else if let Some(reconciliation) = failure.get("reconciliation") {
+            let fixes = req_array(reconciliation, "offline_fixes", id)?;
+            ensure(!fixes.is_empty(), format!("{id}: reconciliation has no offline_fixes"))?;
+            for fix_id in fixes {
+                let fix_id = fix_id
+                    .as_str()
+                    .ok_or_else(|| format!("{id}: reconciliation fix id is not a string"))?;
+                ensure(
+                    offline_fix_ids.contains(fix_id),
+                    format!("{id}: reconciliation references unknown offline fix {fix_id}"),
+                )?;
+            }
+            ensure(
+                !req_bool(reconciliation, "product_reverified", id)?,
+                format!("{id}: reconciliation must not claim product re-verification"),
+            )?;
+            ensure(
+                !req_bool(reconciliation, "native_reverified", id)?,
+                format!("{id}: reconciliation must not claim native re-verification"),
+            )?;
+        }
     }
     for case_id in COMBINED {
         let visible = known.iter().any(|failure| {
             failure.get("case").and_then(Value::as_str) == Some(case_id)
-                && failure.get("status").and_then(Value::as_str) == Some("failed")
+                && matches!(
+                    failure.get("status").and_then(Value::as_str),
+                    Some("failed") | Some("fixed-offline-pending-product-reverify")
+                )
                 && failure.get("blocks_certification").and_then(Value::as_bool) == Some(true)
         });
         ensure(
             visible,
-            format!("{case_id}: recorded product lifecycle failure is not visible"),
+            format!("{case_id}: recorded product lifecycle failure/blocker is not visible"),
         )?;
     }
+    ensure(
+        req_u64(summary, "known_failures_total", "summary")? == known.len() as u64,
+        "known_failures_total: summary mismatch",
+    )?;
+    ensure(
+        req_u64(summary, "known_failures_reconciled_offline_pending_product", "summary")?
+            == reconciled_offline,
+        "known_failures_reconciled_offline_pending_product: summary mismatch",
+    )?;
+    ensure(
+        req_u64(summary, "known_failures_still_failed", "summary")? == still_failed,
+        "known_failures_still_failed: summary mismatch",
+    )?;
+    ensure(
+        req_u64(summary, "known_failures_native_not_run", "summary")? == native_not_run,
+        "known_failures_native_not_run: summary mismatch",
+    )?;
+    ensure(
+        req_u64(summary, "offline_fixes_verified", "summary")? == offline_fixes.len() as u64,
+        "offline_fixes_verified: summary mismatch",
+    )?;
     Ok(())
 }

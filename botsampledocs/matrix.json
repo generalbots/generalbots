@@ -16,7 +16,7 @@
     "kind": "per-case-only",
     "blanket_format_or_percentage_claim": false,
     "desktop_office_certified": false,
-    "statement": "Each file is reported separately. Offline structural, semantic and LibreOffice render checks are recorded; Microsoft Office desktop reopen and product open -> edit -> save stages are NOT RUN in this offline matrix, and recorded product-lifecycle failures on build 7ba52e89 keep certification blocked. No percentage or format-wide compatibility claim overrides any individual data-loss failure."
+    "statement": "Each file is reported separately. Offline structural, semantic and LibreOffice render checks are recorded; Microsoft Office desktop reopen and product open -> edit -> save stages are NOT RUN in this offline matrix. Offline fixes for embedded workbook import, XLSX t=\"str\" cells, Docs no-op/package fidelity, and PPTX import/CSRF/chart-workbook handling are backed by committed tests and listed in offline_fixes, but they do not count as product or native verification. The still-missing Slides ordinary Save control (#slidesSaveBtn) and pending live product/native re-verification keep certification blocked. No percentage or format-wide compatibility claim overrides any individual data-loss failure."
   },
   "offline_render_environment": {
     "tool": "LibreOffice 26.8.2.2 680(Build:2)",
@@ -621,7 +621,7 @@
       "id": "LIFECYCLE-DOCX-SAVE-REFUSED-EXPORT-LOSS",
       "case": "DOCX-AGREEMENT-01",
       "stage": "product_open_edit_save",
-      "status": "failed",
+      "status": "fixed-offline-pending-product-reverify",
       "blocks_certification": true,
       "related_issues": [
         4256,
@@ -629,17 +629,39 @@
         4258
       ],
       "detail": "Production build 7ba52e89: import drops tracked changes/comments/anchors/live fields; ordinary autosave returned model_only/docx_patch_refused preserving the original; edited DOCX export dropped header/footer/image/theme/comments/bookmarks/fields/tracked changes and a second edit lost them again.",
-      "evidence": "Issue #4245 production UAT comment 2026-12-24T23:40:19Z (build 7ba52e89)"
+      "evidence": "Issue #4245 production UAT comment 2026-12-24T23:40:19Z (build 7ba52e89)",
+      "reconciliation": {
+        "status": "fixed-offline-pending-product-reverify",
+        "offline_fixes": [
+          "OFFLINE-DOCX-NOOP-SAVE",
+          "OFFLINE-DOCX-PACKAGE-FIDELITY"
+        ],
+        "product_reverified": false,
+        "native_reverified": false,
+        "evidence": "Committed source/tests listed in offline_fixes; no live deployed product or native Microsoft Word run.",
+        "note": "The recorded build 7ba52e89 failure is reconciled offline by committed no-op/fail-closed save and package fidelity fixes/tests; the product open -> edit -> save stage and native desktop stay not run and certification remains blocked until live re-verification."
+      }
     },
     {
       "id": "LIFECYCLE-XLSX-OPEN-REFUSED-NESTED-ARCHIVE",
       "case": "XLSX-CLOSE-01",
       "stage": "product_open_edit_save",
-      "status": "failed",
+      "status": "fixed-offline-pending-product-reverify",
       "blocks_certification": true,
       "related_issues": [],
       "detail": "Production build 7ba52e89: POST /api/sheet/import returned HTTP 400 error-file-archive-unsafe ('nested archive') because the fixture legitimately embeds xl/embeddings/Microsoft_Excel_Worksheet1.xlsx; no sheet was created so edit/save/export/cold-reopen were unreachable while original fixture bytes stayed pinned and unmodified.",
-      "evidence": "Issue #4245 production UAT comment 2026-12-24T23:40:19Z (build 7ba52e89)"
+      "evidence": "Issue #4245 production UAT comment 2026-12-24T23:40:19Z (build 7ba52e89)",
+      "reconciliation": {
+        "status": "fixed-offline-pending-product-reverify",
+        "offline_fixes": [
+          "OFFLINE-XLSX-EMBEDDED-WORKBOOK-IMPORT",
+          "OFFLINE-XLSX-T-STR-CELL-MATCH"
+        ],
+        "product_reverified": false,
+        "native_reverified": false,
+        "evidence": "Committed source/tests listed in offline_fixes; fixture bytes remain pinned and unmodified; no live deployed product route run.",
+        "note": "Committed import/hostile validation tests accept the fixture embedded workbook and t=\"str\" matching keeps untouched cells byte-identical, so the recorded 7ba52e89 nested-archive refusal is reconciled offline; deployed product open -> edit -> save and native Excel remain not run and certification stays blocked until live re-verification."
+      }
     },
     {
       "id": "LIFECYCLE-PPTX-ORDINARY-SAVE-MISSING",
@@ -649,7 +671,19 @@
       "blocks_certification": true,
       "related_issues": [],
       "detail": "Production build 7ba52e89: import and no-op export preserved parts and edit exports kept 41/42 parts, but the ordinary Save control (#slidesSaveBtn) was absent, Ctrl+S sent no save request, title-blur save returned 403 csrf_validation_failed and auto-save reported model_only.",
-      "evidence": "Issue #4245 production UAT comment 2026-12-24T23:40:19Z (build 7ba52e89)"
+      "evidence": "Issue #4245 production UAT comment 2026-12-24T23:40:19Z (build 7ba52e89)",
+      "reconciliation": {
+        "status": "partially-fixed-offline-product-pending",
+        "offline_fixes": [
+          "OFFLINE-PPTX-TITLE-SAVE-CSRF",
+          "OFFLINE-PPTX-IMPORT-SECTIONS",
+          "OFFLINE-PPTX-CHART-WORKBOOK-ATOMIC"
+        ],
+        "product_reverified": false,
+        "native_reverified": false,
+        "evidence": "Committed source/tests listed in offline_fixes; current botui/ui/suite/slides/slides.html still has no #slidesSaveBtn while 01_persistence.js binds it; no live deployed product or native PowerPoint run.",
+        "note": "Title-blur CSRF, PPTX section import and chart/embedded-workbook save paths are reconciled offline, but the recorded ordinary Save failure stays failed because #slidesSaveBtn is still absent in the current source and the deployed product route remains unverified."
+      }
     }
   ],
   "unverified_stages": [
@@ -687,7 +721,7 @@
       "stages": [
         "product_open_edit_save"
       ],
-      "reason": "No built product open -> edit -> save route was exercised in this offline matrix; recorded product-lifecycle failures on build 7ba52e89 keep certification blocked.",
+      "reason": "No built product open -> edit -> save route was exercised in this offline matrix; offline fixes are recorded in offline_fixes/reconciliation but deployed product re-verification is not run, the Slides #slidesSaveBtn gap remains open, and certification stays blocked.",
       "cases": [
         "DOCX-AGREEMENT-01",
         "XLSX-CLOSE-01",
@@ -709,6 +743,239 @@
     "native_desktop_verified": 0,
     "product_route_verified": 0,
     "individual_data_loss_failures": 0,
-    "blanket_percentage_override": false
-  }
+    "blanket_percentage_override": false,
+    "known_failures_total": 4,
+    "known_failures_reconciled_offline_pending_product": 2,
+    "known_failures_still_failed": 1,
+    "known_failures_native_not_run": 1,
+    "offline_fixes_verified": 7
+  },
+  "allowed_known_failure_statuses": [
+    "failed",
+    "not run",
+    "fixed-offline-pending-product-reverify"
+  ],
+  "offline_fixes": [
+    {
+      "id": "OFFLINE-XLSX-EMBEDDED-WORKBOOK-IMPORT",
+      "scope": "XLSX-CLOSE-01 open/import prerequisite",
+      "status": "verified-offline",
+      "summary": "Spreadsheet imports and Drive OOXML uploads accept inert embedded xl/embeddings/*.xlsx chart workbooks after recursive bounded validation instead of returning 400 nested archive, while macros, bombs, unsafe relationships and arbitrary nested archives stay refused.",
+      "commits": [
+        "a81da24a02d7cc03716dbf90dcd1a4c0c3a6ebc0",
+        "03a634997e286f3b09b6936329e68ecf1c371f9b"
+      ],
+      "commit_evidence": [
+        {
+          "commit": "a81da24a02d7cc03716dbf90dcd1a4c0c3a6ebc0",
+          "paths": [
+            "botserver/crates/botsecurity-core/src/upload_hostile.rs",
+            "botserver/crates/botsecurity-core/src/upload_hostile_tests.rs",
+            "botserver/crates/botsheet/src/handlers/export_import.rs",
+            "botserver/crates/botsheet/src/handlers/hostile_import_tests.rs"
+          ]
+        },
+        {
+          "commit": "03a634997e286f3b09b6936329e68ecf1c371f9b",
+          "paths": [
+            "botserver/crates/botsecurity-core/src/upload_policy.rs",
+            "botserver/crates/botsecurity-core/src/upload_policy_embedded_workbook_tests.rs"
+          ]
+        }
+      ],
+      "product_verified": false,
+      "native_verified": false,
+      "note": "Committed Rust source/tests confirm the offline import gate; no deployed product import/open/edit/save route was run for this reconciliation."
+    },
+    {
+      "id": "OFFLINE-XLSX-T-STR-CELL-MATCH",
+      "scope": "XLSX no-edit dirty-cell matching (P0 t=\"str\")",
+      "status": "verified-offline",
+      "summary": "Plain and formula-string t=\"str\" cells carry decoded text in <v>; matching compares that cached text so untouched workbooks stay byte-identical while a formula cell with a mismatched cache is still rewritten.",
+      "commits": [
+        "03a634997e286f3b09b6936329e68ecf1c371f9b",
+        "3e39219f82c9e4e827726c2408f3e3897288f928"
+      ],
+      "commit_evidence": [
+        {
+          "commit": "03a634997e286f3b09b6936329e68ecf1c371f9b",
+          "paths": [
+            "botserver/crates/botsheet/src/storage/xlsx_cell_match.rs",
+            "botserver/crates/botsheet/src/storage/xlsx_cell_match_tests.rs"
+          ]
+        },
+        {
+          "commit": "3e39219f82c9e4e827726c2408f3e3897288f928",
+          "paths": [
+            "botserver/crates/botsheet/src/storage/mod.rs"
+          ]
+        }
+      ],
+      "product_verified": false,
+      "native_verified": false,
+      "note": "Committed Rust source/tests confirm the offline t=\"str\" no-op and stale-cache behavior; product save UAT is not claimed."
+    },
+    {
+      "id": "OFFLINE-DOCX-NOOP-SAVE",
+      "scope": "DOCX/Docs no-op save and save-back prerequisites",
+      "status": "verified-offline",
+      "summary": "Identical Docs saves short-circuit without rewriting the package or content fingerprint or revoking links; no-op package saves preserve original ZIP bytes/versions and only genuine edits patch the DOCX.",
+      "commits": [
+        "03a634997e286f3b09b6936329e68ecf1c371f9b",
+        "875ba6035fa031940ce6df0ed6c469f22afcc5c8",
+        "5901b5255b2760cfd62231d0cd5b0d9f02d2d480"
+      ],
+      "commit_evidence": [
+        {
+          "commit": "03a634997e286f3b09b6936329e68ecf1c371f9b",
+          "paths": [
+            "botserver/crates/botdocs/src/storage_docx_source_noop.rs",
+            "botserver/crates/botdocs/src/storage_docx_source_noop_tests.rs",
+            "botserver/crates/botdocs/src/storage_drive_noop.rs",
+            "botserver/crates/botdocs/src/storage_drive_noop_tests.rs",
+            "botserver/crates/botdocs/src/storage_save_back/payload.rs"
+          ]
+        },
+        {
+          "commit": "875ba6035fa031940ce6df0ed6c469f22afcc5c8",
+          "paths": [
+            "botserver/crates/botdocs/src/storage_save_back/lower_fidelity.rs",
+            "botserver/crates/botdocs/src/storage_save_back/write.rs",
+            "botserver/crates/botdocs/src/storage_save_back_cold_tests.rs"
+          ]
+        },
+        {
+          "commit": "5901b5255b2760cfd62231d0cd5b0d9f02d2d480",
+          "paths": [
+            "botserver/crates/botcore/src/office_zip/write.rs",
+            "botserver/crates/botcore/src/office_zip/tests.rs"
+          ]
+        }
+      ],
+      "product_verified": false,
+      "native_verified": false,
+      "note": "Committed Rust source/tests confirm no-op/fail-closed save behavior; no deployed product route is claimed."
+    },
+    {
+      "id": "OFFLINE-DOCX-PACKAGE-FIDELITY",
+      "scope": "DOCX import/save package fidelity prerequisites",
+      "status": "verified-offline",
+      "summary": "Committed DOCX fidelity tests cover tracked revisions, comments/anchors, bookmarks, live fields/notes, section/header/footer bindings and preservation of every non-document part across edits, plus keeping the default package patchable for a second edit.",
+      "commits": [
+        "32dae290dd5fb54c5fb30133dce92ff29c8ca2c0",
+        "9588b192c4991c6f991736d95bbd1152c3130c95",
+        "a31b10548c1939adef0e535badfdb436dcbb156a",
+        "ad77118a9a1154d9cdeecca2cba7fcf63cc9d8e1",
+        "2dc3a73444187f9d6a95d20f6390b17de3c603df",
+        "88d60463369c87602281b4ea5b833e7213337e01"
+      ],
+      "commit_evidence": [
+        {
+          "commit": "32dae290dd5fb54c5fb30133dce92ff29c8ca2c0",
+          "paths": [
+            "botserver/crates/botdocs/src/docx_fidelity/fields_tests.rs"
+          ]
+        },
+        {
+          "commit": "9588b192c4991c6f991736d95bbd1152c3130c95",
+          "paths": [
+            "botserver/crates/botdocs/src/docx_fidelity/revisions/revisions_tests.rs"
+          ]
+        },
+        {
+          "commit": "a31b10548c1939adef0e535badfdb436dcbb156a",
+          "paths": [
+            "botserver/crates/botdocs/src/docx_patch_package_tests.rs"
+          ]
+        },
+        {
+          "commit": "ad77118a9a1154d9cdeecca2cba7fcf63cc9d8e1",
+          "paths": [
+            "botserver/crates/botdocs/src/storage_docx_source.rs",
+            "botserver/crates/botdocs/src/storage_drive_revision_tests.rs"
+          ]
+        },
+        {
+          "commit": "2dc3a73444187f9d6a95d20f6390b17de3c603df",
+          "paths": [
+            "botserver/crates/botdocs/src/docx_fidelity_4257_tests.rs"
+          ]
+        },
+        {
+          "commit": "88d60463369c87602281b4ea5b833e7213337e01",
+          "paths": [
+            "botserver/crates/botdocs/src/docx_fidelity_4257_patch_tests.rs"
+          ]
+        }
+      ],
+      "product_verified": false,
+      "native_verified": false,
+      "note": "Committed Rust tests confirm the offline fidelity coverage; live product import/export and Microsoft Word desktop remain not run."
+    },
+    {
+      "id": "OFFLINE-PPTX-IMPORT-SECTIONS",
+      "scope": "PPTX import/read section resolution",
+      "status": "verified-offline",
+      "summary": "PPTX import and section readers resolve p14:sectionLst against presentation order, including non-contiguous PowerPoint sections such as the PPTX-BOARD-01 Board/Appendix shape, while still rejecting unknown, repeated or uncovered slide ids.",
+      "commits": [
+        "fac36f5643e63bd5b05d0d57e65a83dbbf33b329"
+      ],
+      "commit_evidence": [
+        {
+          "commit": "fac36f5643e63bd5b05d0d57e65a83dbbf33b329",
+          "paths": [
+            "botserver/crates/botslides-core/src/sections.rs",
+            "botserver/crates/botslides-core/tests/sections.rs",
+            "botserver/crates/botslides/src/pptx/order.rs",
+            "botserver/crates/botslides/src/pptx/issue_4851_tests.rs"
+          ]
+        }
+      ],
+      "product_verified": false,
+      "native_verified": false,
+      "note": "Committed source/tests confirm the offline section import fix; deployed product open/save and native PowerPoint remain not run."
+    },
+    {
+      "id": "OFFLINE-PPTX-TITLE-SAVE-CSRF",
+      "scope": "Slides title-blur save CSRF prerequisite",
+      "status": "verified-offline",
+      "summary": "Standalone Slides boots the shared security bootstrap before htmx and attaches the rotated CSRF token to title-save and collab activity/version requests, removing the recorded 403 csrf_validation_failed path.",
+      "commits": [
+        "e42efb2c6e35337ae7cbd4cae50d923fba5ddf1d"
+      ],
+      "commit_evidence": [
+        {
+          "commit": "e42efb2c6e35337ae7cbd4cae50d923fba5ddf1d",
+          "paths": [
+            "botui/ui/suite/tests/issue_3055_slides_csrf_offline.js",
+            "botui/ui/suite/slides/slides-htmx-loader.js"
+          ]
+        }
+      ],
+      "product_verified": false,
+      "native_verified": false,
+      "note": "Committed offline regression confirms CSRF handling only; it does not restore the missing ordinary Save control or verify the deployed product route."
+    },
+    {
+      "id": "OFFLINE-PPTX-CHART-WORKBOOK-ATOMIC",
+      "scope": "PPTX chart cache and embedded workbook save",
+      "status": "verified-offline",
+      "summary": "Editing chart data stages chart cache and embedded workbook updates atomically so preserved PPTX saves keep chart bindings and embedded workbook parts consistent.",
+      "commits": [
+        "c298e5b84a1ebf9f3ebfdd9d2dffec7772cc0d51"
+      ],
+      "commit_evidence": [
+        {
+          "commit": "c298e5b84a1ebf9f3ebfdd9d2dffec7772cc0d51",
+          "paths": [
+            "botserver/crates/botslides/src/pptx/chart_workbook.rs",
+            "botserver/crates/botslides/src/pptx/issue_4842_tests.rs"
+          ]
+        }
+      ],
+      "product_verified": false,
+      "native_verified": false,
+      "note": "Committed Rust tests confirm the offline chart/workbook preservation path; deployed product save and native PowerPoint remain not claimed."
+    }
+  ]
 }
