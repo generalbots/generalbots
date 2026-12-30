@@ -278,7 +278,7 @@ pub(super) fn seed_retail(
     .map_err(|error| format!("retail reorder: {error}"))?;
     record(conn, run, branch, "retail", "retail_reorders", reorder_id)?;
 
-    Ok(2 + 1 + stock_rows.len() + price_rows.len() + movement_rows.len() + 1)
+    Ok(2 + 2 + stock_rows.len() + price_rows.len() + movement_rows.len() + 1)
 }
 
 pub(super) fn seed_integrations(

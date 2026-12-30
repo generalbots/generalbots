@@ -28,6 +28,11 @@ planned reorder. Stable row IDs and conflict-safe inserts make a rerun safe and
 allow an interrupted seed to repair its missing rows. No real PII, credentials,
 payments, outbound messages or external calls are used.
 
+When an operator enables the branch sample pack, it prepares the Retail and
+point-of-sale tables even if nobody has opened either app yet. The pack
+contains 14 Retail rows and five point-of-sale rows. Running it again reuses
+the existing sample bot, including on a Free plan at its bot limit.
+
 The fixture's rows are owned by these tables:
 
 - `retail_branches`, `retail_product_stock`, `retail_product_prices`

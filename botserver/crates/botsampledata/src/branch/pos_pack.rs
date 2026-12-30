@@ -6,49 +6,21 @@
 //! and are removed only through the ledger of registered row ids.
 
 use diesel::prelude::*;
-use diesel::sql_query;
 use uuid::Uuid;
 
 use super::seed::EnableReport;
 use super::store::PurgeReport;
 use super::{PackScope, MODULES};
 
-/// POS tables live in `pos_products`/`pos_orders`. They are normally created
-/// by the POS runtime; enabling samples first must still be safe on a fresh
-/// branch, so create the same idempotent base tables before seeding.
-const POS_SCHEMA_SQL: &[&str] = &[
-    "CREATE TABLE IF NOT EXISTS pos_products (
-        id UUID PRIMARY KEY,
-        sku TEXT NOT NULL,
-        name TEXT NOT NULL,
-        price NUMERIC(18,2) NOT NULL DEFAULT 0,
-        stock BIGINT NOT NULL DEFAULT 0,
-        category VARCHAR(100) NOT NULL DEFAULT 'general',
-        active BOOLEAN NOT NULL DEFAULT true,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
-        product_id UUID
-    )",
-    "CREATE TABLE IF NOT EXISTS pos_orders (
-        id UUID PRIMARY KEY,
-        items JSONB NOT NULL,
-        tax NUMERIC(18,2) NOT NULL DEFAULT 0,
-        total NUMERIC(18,2) NOT NULL DEFAULT 0,
-        status VARCHAR(30) NOT NULL DEFAULT 'created',
-        payment_method VARCHAR(50) NOT NULL DEFAULT 'cash',
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
-        client_reference TEXT
-    )",
-];
-
-pub(super) fn ensure_pos_schema(conn: &mut PgConnection) -> Result<(), String> {
-    for statement in POS_SCHEMA_SQL {
-        sql_query(*statement)
-            .execute(conn)
-            .map_err(|error| format!("ensure POS sample schema: {error}"))?;
+/// Both Settings and the CLI prepare the same app-owned schemas before
+/// checking dependencies. Neither path starts the apps or their auto-seeds.
+pub(super) fn prepare_schema(conn: &mut PgConnection, module: &str) -> Result<(), String> {
+    match module {
+        "pos" => botpos::storage::ensure_schema_on(conn),
+        "retail" => botretail::ensure_schema(conn),
+        _ => Ok(()),
     }
-    Ok(())
+    .map_err(|error| format!("prepare {module} tables: {error}"))
 }
 
 fn module_spec(module: &str) -> Result<&'static super::ModuleSpec, String> {
@@ -67,9 +39,7 @@ pub fn enable_module(
     actor: &str,
 ) -> Result<EnableReport, String> {
     let spec = module_spec(module)?;
-    if module == "pos" {
-        ensure_pos_schema(conn)?;
-    }
+    prepare_schema(conn, module)?;
     let run = super::store::ensure_run(conn, scope.branch_id, actor)?;
     let missing: Vec<&str> = spec
         .tables
@@ -115,20 +85,19 @@ mod tests {
     fn pos_module_owns_branch_scoped_products_and_orders() {
         let spec = module_spec("pos").unwrap_or_else(|error| panic!("{error}"));
         assert_eq!(spec.tables, &["pos_products", "pos_orders"]);
-        assert_eq!(spec.planned_rows, 6);
+        assert_eq!(spec.planned_rows, 5);
         assert!(module_spec("missing-module").is_err());
         assert_eq!(super::super::MARKER, "gb-sample");
     }
 
     #[test]
     fn pos_schema_is_idempotent_and_branch_scoped() {
-        assert_eq!(POS_SCHEMA_SQL.len(), 2);
-        assert!(POS_SCHEMA_SQL[0].contains("CREATE TABLE IF NOT EXISTS pos_products"));
-        assert!(POS_SCHEMA_SQL[0].contains("branch_id UUID NOT NULL"));
-        assert!(POS_SCHEMA_SQL[1].contains("CREATE TABLE IF NOT EXISTS pos_orders"));
-        assert!(POS_SCHEMA_SQL[1].contains("branch_id UUID NOT NULL"));
-        for statement in POS_SCHEMA_SQL {
-            assert!(!statement.to_ascii_lowercase().contains("secret"));
+        let schema = include_str!("../../../botpos/src/storage.rs");
+        for table in ["pos_products", "pos_orders"] {
+            let ddl = schema.split_once(&format!("CREATE TABLE IF NOT EXISTS {table} ("))
+                .map(|(_, rest)| rest.split(")\"").next().unwrap_or_default()).unwrap_or_default();
+            assert!(ddl.contains("branch_id UUID NOT NULL"));
+            assert!(!ddl.to_ascii_lowercase().contains("secret"));
         }
     }
 }

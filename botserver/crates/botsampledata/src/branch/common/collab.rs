@@ -35,7 +35,7 @@ pub(crate) const COLLAB_FIXTURE_IDS: &[&str] = &[
 
 /// Synthetic collaborator identity derived from the branch, never a real user.
 pub(crate) fn collaborator_email(branch: Uuid) -> String {
-    format!("collab-{}@example.com", branch_suffix(branch))
+    format!("collab-{}@example.com", branch.simple())
 }
 
 /// Docs, Sheet, Slides and Drive collaboration fixtures in the `office` module.

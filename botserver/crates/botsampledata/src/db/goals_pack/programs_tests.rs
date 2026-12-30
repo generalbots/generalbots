@@ -360,9 +360,12 @@ fn every_demo_suggestion_names_an_associated_pack_tool() {
     // as ordinary tool calls, so a renamed or removed tool cannot produce a
     // dead button in a fresh organization.
     let start = read(&dialog_dir().join("start.bas"));
-    let associated: std::collections::BTreeSet<String> = PACK_PROGRAMS
-        .iter()
-        .filter_map(|program| program.tool_name())
+    // Interactive setup and viewing tools have no scheduled goal. Their
+    // association comes from the same USE TOOL gate as scheduled programs.
+    let associated: std::collections::BTreeSet<String> = start
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("USE TOOL \""))
+        .filter_map(|name| name.strip_suffix('"'))
         .map(str::to_ascii_lowercase)
         .collect();
     let mut suggestions = std::collections::BTreeSet::new();
@@ -383,7 +386,7 @@ fn every_demo_suggestion_names_an_associated_pack_tool() {
             "duplicate suggestion for tool {name}"
         );
         assert!(
-            associated.contains(&name),
+            associated.contains(&name) && dialog_dir().join(format!("{name}.bas")).is_file(),
             "suggestion references unassociated or missing tool {name}"
         );
     }

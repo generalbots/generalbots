@@ -37,12 +37,12 @@ pub const MODULES: &[ModuleSpec] = &[
         name: "pos",
         apps: &["pos"],
         tables: &["pos_products", "pos_orders"],
-        planned_rows: 6,
+        planned_rows: 5,
     },
     ModuleSpec {
         name: "products",
         apps: &["products"],
-        tables: &["products", "product_price_lists", "product_prices", "product_variations", "product_stock", "product_categories"],
+        tables: super::layers::PRODUCT_TABLES,
         planned_rows: 13,
     },
     ModuleSpec {
@@ -117,7 +117,7 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "tax",
         apps: &["tax"],
-        tables: &["tax_calculations"],
+        tables: super::layers::TAX_TABLES,
         planned_rows: 1,
     },
     ModuleSpec {
@@ -153,7 +153,7 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "projects",
         apps: &["project", "plan"],
-        tables: &["projects", "project_tasks", "execution_plans"],
+        tables: &["projects", "project_tasks", "execution_plans", "project_snapshots"],
         planned_rows: 3,
     },
     ModuleSpec {
@@ -171,15 +171,7 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "translation",
         apps: &["translation"],
-        tables: &[
-            "translation_glossaries",
-            "translation_terms",
-            "translation_jobs",
-            "translation_segments",
-            "translation_versions",
-            "translation_version_segments",
-            "translation_spend",
-        ],
+        tables: super::layers::TRANSLATION_TABLES,
         planned_rows: 12,
     },
     ModuleSpec {
@@ -251,8 +243,8 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "retail",
         apps: &["retail"],
-        tables: &["retail_branches", "retail_promotions"],
-        planned_rows: 2,
+        tables: &["retail_branches", "retail_promotions", "retail_suppliers", "retail_product_stock", "retail_product_prices", "retail_stock_movements", "retail_reorders"],
+        planned_rows: 14,
     },
     ModuleSpec {
         name: "database",

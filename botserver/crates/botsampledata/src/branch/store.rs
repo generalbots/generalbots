@@ -225,6 +225,14 @@ pub(super) fn status(conn: &mut PgConnection, branch_id: Uuid) -> Result<StatusR
 /// registered children had a chance to go.
 fn table_rank(table: &str) -> u8 {
     match table {
+        // Delete children before a parent can cascade or SET NULL. Otherwise
+        // our own purge changes the hash of an untouched lead or workflow.
+        "xrm_attachments" | "xrm_tasks" | "xrm_notes" | "xrm_activities"
+        | "identity_kyc_decisions" => 0,
+        "xrm_deals" | "identity_kyc_workflows" => 1,
+        "xrm_leads" | "identity_profiles" => 2,
+        "xrm_contacts" | "xrm_pipeline_stages" => 3,
+        "xrm_accounts" | "xrm_pipelines" => 4,
         "product_prices" | "product_stock" | "product_variations" => 0,
         "billing_invoice_items" | "calendar_events" => 1,
         "dashboard_widgets"
@@ -370,4 +378,22 @@ fn remove_ledger(conn: &mut PgConnection, ledger_id: Uuid) -> Result<(), String>
         .execute(conn)
         .map_err(|e| format!("remove ledger {ledger_id}: {e}"))?;
     Ok(())
+}
+
+#[cfg(test)]
+mod purge_order_tests {
+    use super::table_rank;
+
+    #[test]
+    fn deletes_dependents_before_foreign_keys_change_tracked_rows() {
+        for chain in [
+            &["xrm_activities", "xrm_deals", "xrm_leads", "xrm_contacts", "xrm_accounts"][..],
+            &["xrm_leads", "xrm_pipeline_stages", "xrm_pipelines"],
+            &["identity_kyc_decisions", "identity_kyc_workflows", "identity_profiles"],
+        ] {
+            for pair in chain.windows(2) {
+                assert!(table_rank(pair[0]) < table_rank(pair[1]), "{pair:?}");
+            }
+        }
+    }
 }

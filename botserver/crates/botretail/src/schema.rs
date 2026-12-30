@@ -114,7 +114,7 @@ const STATEMENTS: &[&str] = &[
 ];
 
 /// Creates/upgrades every table the retail handlers touch.
-pub(crate) fn ensure_schema(conn: &mut PgConnection) -> Result<(), diesel::result::Error> {
+pub fn ensure_schema(conn: &mut PgConnection) -> Result<(), diesel::result::Error> {
     for statement in STATEMENTS {
         diesel::sql_query(*statement).execute(conn)?;
     }

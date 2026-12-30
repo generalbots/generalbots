@@ -25,6 +25,10 @@ pub fn enable(
     let mut skipped = Vec::new();
 
     for module in MODULES {
+        if let Err(error) = super::pos_pack::prepare_schema(conn, module.name) {
+            skipped.push((module.name.to_string(), error));
+            continue;
+        }
         let missing: Vec<&str> = module
             .tables
             .iter()
@@ -173,7 +177,7 @@ fn seed_pos(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Result<usi
     .map_err(|e| format!("pos return: {e}"))?;
     super::store::record_object(conn, run, branch, "pos", "pos_orders", returned_id)?;
 
-    Ok(6)
+    Ok(product_ids.len() + 2)
 }
 
 fn seed_products(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Result<usize, String> {

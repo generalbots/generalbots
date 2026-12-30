@@ -49,7 +49,7 @@ macro_rules! layer {
 }
 
 const OFFICE_TABLES: &[&str] = &["drive_files", "drive_shares", "drive_starred"];
-const PRODUCT_TABLES: &[&str] = &[
+pub(super) const PRODUCT_TABLES: &[&str] = &[
     "products",
     "services",
     "price_lists",
@@ -76,13 +76,22 @@ const BILLING_TABLES: &[&str] = &[
     "billing_quote_items",
 ];
 const CANVAS_TABLES: &[&str] = &["canvases", "canvas_elements"];
+pub(super) const TRANSLATION_TABLES: &[&str] = &[
+    "translation_glossaries",
+    "translation_terms",
+    "translation_jobs",
+    "translation_segments",
+    "translation_versions",
+    "translation_version_segments",
+    "translation_spend",
+];
 const PROJECT_TABLES: &[&str] = &[
     "projects",
     "project_tasks",
     "execution_plans",
     "project_snapshots",
 ];
-const TAX_TABLES: &[&str] = &[
+pub(super) const TAX_TABLES: &[&str] = &[
     "brazil_nfe",
     "brazil_nfse",
     "brazil_cte",
@@ -148,7 +157,7 @@ pub const APP_LAYERS: &[AppClassification] = &[
     layer!("project", Overlay, "projects", PROJECT_TABLES, "sample project plus code automation overlay"),
     layer!("recycle", ClientFixture, "", &[], "reflects real deleted rows"),
     layer!("research", Overlay, "research", &["research_projects", "research_findings"], "sample research project plus research overlay"),
-    layer!("retail", Common, "retail", &["retail_branches", "retail_promotions"], "sample retail branch and promotion"),
+    layer!("retail", Common, "retail", &["retail_branches", "retail_promotions", "retail_suppliers", "retail_product_stock", "retail_product_prices", "retail_stock_movements", "retail_reorders"], "sample stores, stock, prices, promotion, supplier, movements and reorder"),
     layer!("settings", Blocked, "", &[], "configuration is operator-owned"),
     layer!("sheet", Overlay, "office", OFFICE_TABLES, "sample Drive workbook metadata plus spreadsheets overlay"),
     layer!("slides", Overlay, "office", OFFICE_TABLES, "sample Drive deck metadata plus presentations overlay"),
@@ -175,7 +184,7 @@ pub const APP_LAYERS: &[AppClassification] = &[
     ),
     layer!("timeclock", Common, "hr", &["hr_holidays", "hr_clock_entries"], "sample time clock entry"),
     layer!("timer", ClientFixture, "", &[], "pure client-side timer"),
-    layer!("translation", Common, "translation", &["translation_glossaries", "translation_jobs", "translation_segments"], "sample glossary, job and segment"),
+    layer!("translation", Common, "translation", TRANSLATION_TABLES, "sample glossary, job and segment"),
     layer!("vault", Blocked, "", &[], "secrets are never sample data"),
     layer!("vibe", Blocked, "", &[], "projects raise real VMs"),
     layer!("video", Common, "video", &["video_projects"], "sample video project"),

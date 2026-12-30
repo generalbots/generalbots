@@ -124,28 +124,43 @@ pub fn ensure_sample_scope(conn: &mut diesel::PgConnection) -> Result<SampleScop
     .map_err(|e| format!("fail to create sample branch: {e}"))?;
 
     // 4. Bot bound to the sample branch (a workspace bot for the demo tenant).
-    botbilling::entitlements::assert_org_entitlement_tx(
-        conn,
-        scope.org_id,
-        Some(scope.branch_id),
-        botbilling::entitlements::EntitlementResource::Bots,
-    )
-    .map_err(|error| error.to_string())?;
-    sql_query(
-        "INSERT INTO bots (id, name, slug, org_id, branch_id, tenant_id, is_default_for_branch, \
-                           is_active, created_at, updated_at, llm_provider, llm_config, \
-                           context_provider, context_config, is_public, database_name) \
-         VALUES ($1, 'sample', 'sample', $2, $3, $4, true, \
-                 true, NOW(), NOW(), 'openai', '{}'::jsonb, \
-                 'openai', '{}'::jsonb, true, 'sample_demo') \
-         ON CONFLICT (id) DO NOTHING",
+    // Only a new bot consumes a seat. A rerun at the Free limit must
+    // reuse the original bot, and an unrelated id collision must fail.
+    let present = sql_query(
+        "SELECT count(*) AS n FROM bots WHERE id = $1 AND org_id = $2 \
+         AND branch_id = $3 AND tenant_id = $4",
     )
     .bind::<SqlUuid, _>(scope.bot_id)
     .bind::<SqlUuid, _>(scope.org_id)
     .bind::<SqlUuid, _>(scope.branch_id)
     .bind::<SqlUuid, _>(scope.tenant_id)
-    .execute(conn)
-    .map_err(|e| format!("fail to create sample bot: {e}"))?;
+    .get_result::<CountRow>(conn)
+    .map_err(|e| format!("fail to probe sample bot: {e}"))?;
+    if present.n == 0 {
+        botbilling::entitlements::with_org_entitlement(
+            conn,
+            scope.org_id,
+            Some(scope.branch_id),
+            botbilling::entitlements::EntitlementResource::Bots,
+            |tx| {
+                sql_query(
+                    "INSERT INTO bots (id, name, slug, org_id, branch_id, tenant_id, is_default_for_branch, \
+                                       is_active, created_at, updated_at, llm_provider, llm_config, \
+                                       context_provider, context_config, is_public, database_name) \
+                     VALUES ($1, 'sample', 'sample', $2, $3, $4, true, \
+                             true, NOW(), NOW(), 'openai', '{}'::jsonb, \
+                             'openai', '{}'::jsonb, true, 'sample_demo')",
+                )
+                .bind::<SqlUuid, _>(scope.bot_id)
+                .bind::<SqlUuid, _>(scope.org_id)
+                .bind::<SqlUuid, _>(scope.branch_id)
+                .bind::<SqlUuid, _>(scope.tenant_id)
+                .execute(tx)?;
+                Ok(())
+            },
+        )
+        .map_err(|e| format!("fail to create sample bot: {e}"))?;
+    }
 
     // 5. Cloud workspace row so the demo org shows in the SaaS cloud UI.
     let workspace_id = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0005);
