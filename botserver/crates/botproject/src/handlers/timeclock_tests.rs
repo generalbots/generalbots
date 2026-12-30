@@ -73,7 +73,7 @@ async fn link_confirmation_requires_authorized_project_scope_and_write_role() {
     let viewer = caller(org, Uuid::new_v4());
     let read_only = confirm_timeclock_link(
         State(service.clone()),
-        Extension(viewer),
+        Extension(viewer.clone()),
         axum::http::HeaderMap::new(),
         Path(project.id),
         Json(link_request(activity, project.revision)),
@@ -109,6 +109,15 @@ async fn link_confirmation_requires_authorized_project_scope_and_write_role() {
     assert_eq!(confirmed.0["link"]["active"], serde_json::json!(true));
     assert_eq!(confirmed.0["durable"], serde_json::json!(true));
     assert_eq!(confirmed.0["idempotent"], serde_json::json!(false));
+    let visible = get_tasks(State(service.clone()), Extension(viewer.clone()), Path(project.id))
+        .await.expect("viewer can read project activities");
+    assert!(visible.0.iter().all(|item| item.meta.timeclock_links.is_empty()));
+    let detail = get_project_task(State(service.clone()), Extension(viewer), Path(activity))
+        .await.expect("viewer can read the activity");
+    assert!(detail.0.meta.timeclock_links.is_empty());
+    let editable = get_project_task(State(service.clone()), Extension(owner_user.clone()), Path(activity))
+        .await.expect("owner can still review the link");
+    assert_eq!(editable.0.meta.timeclock_links.len(), 1);
     let task = service.get_task(activity).await.expect("activity");
     assert!(task
         .meta
