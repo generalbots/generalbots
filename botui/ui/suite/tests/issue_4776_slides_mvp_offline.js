@@ -549,6 +549,88 @@ async function main() {
     });
   }
 
+  // 13. Present-with-notes toolbar button uses a localized catalog value in
+  // every locale (including pt-BR) and renders that value on title/aria-label.
+  {
+    const repo = path.join(__dirname, "..", "..", "..", "..");
+    const locales = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
+    function parseCatalog(text) {
+      const map = {};
+      text.split(/\r?\n/).forEach(function (line) {
+        if (!/^[a-z0-9-]+ = /.test(line)) return;
+        const at = line.indexOf(" = ");
+        map[line.slice(0, at)] = line.slice(at + 3);
+      });
+      return map;
+    }
+    const catalogs = {};
+    locales.forEach(function (locale) {
+      catalogs[locale] = parseCatalog(read(path.join(repo, "botlib", "locales",
+        locale, "slides-outline.ftl")));
+    });
+    const englishKeys = Object.keys(catalogs.en).sort().join("|");
+    const englishButton = catalogs.en["slides-present-notes-chat"];
+    locales.forEach(function (locale) {
+      check(Object.keys(catalogs[locale]).sort().join("|") === englishKeys,
+        "slides-outline.ftl key parity for " + locale);
+      const value = catalogs[locale]["slides-present-notes-chat"];
+      check(typeof value === "string" && value.trim().length > 0 &&
+        value === value.trim(),
+        locale + " defines a non-empty slides-present-notes-chat value");
+      if (locale !== "en") {
+        check(value !== englishButton,
+          locale + " translates slides-present-notes-chat instead of copying English");
+      }
+    });
+    const ptButton = catalogs["pt-BR"]["slides-present-notes-chat"];
+    check(ptButton.indexOf("apresentar") >= 0 && ptButton.indexOf("notas") >= 0 &&
+      !/\b(speaker|notes|help|present)\b/i.test(ptButton),
+      "pt-BR slides-present-notes-chat is localized Portuguese");
+    const nearbyKeys = [
+      "slides-filmstrip-actions", "slides-filmstrip-selected",
+      "slides-filmstrip-move-before", "slides-filmstrip-move-after",
+      "slides-filmstrip-edge", "slides-filmstrip-unsaved",
+      "slides-filmstrip-saved", "slides-filmstrip-no-undo",
+      "slides-filmstrip-local-undo", "slides-present-placeholder",
+      "slides-present-lost", "slides-present-notes-label",
+      "slides-present-notes-included", "slides-analytics-unavailable",
+      "slides-analytics-follow-disconnected", "slides-analytics-follow-mode",
+      "slides-analytics-follow-live", "slides-analytics-follow-simulated"
+    ];
+    nearbyKeys.forEach(function (key) {
+      const value = catalogs["pt-BR"][key];
+      check(typeof value === "string" && value.length > 0 &&
+        value !== catalogs.en[key],
+        "pt-BR nearby key " + key + " is translated instead of raw English");
+    });
+
+    const presentDoc = H.makeDocument();
+    const bar = presentDoc.createElement("div");
+    bar.className = "slides-toolbar-row-main";
+    presentDoc.body.appendChild(bar);
+    presentDoc.querySelector = function (selector) {
+      if (selector === "#slides-app .slides-toolbar-row-main") return bar;
+      return null;
+    };
+    const presentSandbox = H.makeSandbox(presentDoc);
+    presentSandbox.context.gbT = function (key, fallback) {
+      if (Object.prototype.hasOwnProperty.call(catalogs["pt-BR"], key)) {
+        return catalogs["pt-BR"][key];
+      }
+      return fallback == null ? key : String(fallback);
+    };
+    H.load(path.join("slides", "modules", "91b_present_chat.js"), presentSandbox);
+    const notesBtn = presentDoc.getElementById("slPresentNotesChatBtn");
+    check(notesBtn !== null, "present-with-notes toolbar button is created");
+    check(notesBtn &&
+      notesBtn.getAttribute("data-i18n-title") === "slides-present-notes-chat" &&
+      notesBtn.getAttribute("data-i18n-aria-label") === "slides-present-notes-chat",
+      "present-with-notes button carries the slides-present-notes-chat i18n keys");
+    check(notesBtn && notesBtn.title === ptButton &&
+      notesBtn.getAttribute("aria-label") === ptButton,
+      "present-with-notes button title and aria-label render the pt-BR translation");
+  }
+
   if (failures.length) {
     console.error("\n" + failures.length + " failed, " + passed + " passed");
     process.exit(1);
