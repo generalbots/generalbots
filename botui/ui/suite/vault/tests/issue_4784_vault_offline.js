@@ -44,9 +44,11 @@ assert.ok(fixture.indexOf("seed_sample_tenant") !== -1, "fixture exposes sample 
 assert.ok(fixture.indexOf('"password".to_string()') !== -1, "fixture synthetic secret only in Vault path");
 assert.ok(fixture.indexOf("WHERE item_id = $1 AND org_id = $2") !== -1,
   "fixture audit idempotency remains item-scoped");
-var startup = read("botserver/src/main_module/init.rs");
-assert.ok(startup.indexOf("crate::vault::fixture::seed_sample_tenant") !== -1,
-  "fresh sample startup invokes the Vault fixture");
+var startup = read("botserver/src/main_module/init/sample_boot.rs");
+var sampleGuard = startup.indexOf('botlib::dev_env_present!("GB_ALLOW_SAMPLEDATA")');
+var vaultSeed = startup.indexOf("crate::vault::fixture::seed_sample_tenant");
+assert.ok(sampleGuard !== -1 && vaultSeed > sampleGuard,
+  "sample startup invokes the Vault fixture inside the sample-data guard");
 var book = read("botbook/src/07-user-interface/apps/vault.md");
 assert.ok(book.indexOf("sample tenant") !== -1 && book.indexOf("Vault KV") !== -1,
   "Vault BotBook documents the sample data scope");
