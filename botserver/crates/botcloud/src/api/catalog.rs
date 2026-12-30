@@ -22,6 +22,8 @@ pub(crate) async fn list_bots(
         id: Uuid,
         #[diesel(sql_type = diesel::sql_types::Text)]
         name: String,
+        #[diesel(sql_type = diesel::sql_types::Timestamptz)]
+        created_at: chrono::DateTime<chrono::Utc>,
         #[diesel(sql_type = diesel::sql_types::Text)]
         slug: String,
         #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
@@ -41,7 +43,7 @@ pub(crate) async fn list_bots(
     // #4232 — include the latest additional-bot provisioning state without
     // changing the existing list contract. Pending tiles can be recovered by
     // creation ID after a refresh; failed tiles offer the same-ID retry.
-    const BOT_LIST_SELECT: &str = "SELECT b.id, b.name, b.slug, b.description, b.is_active, \
+    const BOT_LIST_SELECT: &str = "SELECT b.id, b.name, b.created_at, COALESCE(b.slug, '') AS slug, b.description, COALESCE(b.is_active, false) AS is_active, \
         b.is_public, b.is_default_for_branch, p.id AS creation_id, p.status AS provisioning_status \
         FROM bots b LEFT JOIN LATERAL ( \
             SELECT id, status FROM cloud_bot_provisions WHERE bot_id = b.id \
@@ -64,6 +66,7 @@ pub(crate) async fn list_bots(
         serde_json::json!({
             "id": r.id,
             "name": r.name,
+            "created_at": r.created_at,
             "slug": r.slug,
             "description": r.description,
             "is_active": r.is_active,

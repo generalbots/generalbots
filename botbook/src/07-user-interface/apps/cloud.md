@@ -4,6 +4,17 @@ A paused bot stays visible on Home with a **Paused** badge. Open chat and Copy l
 
 Choose **New bot** on the Home page to open the creation dialog. Check the destination workspace, name, template and allowance before submitting. Press **Escape** or choose **Cancel** to return to the tile without creating a bot. When session storage is available, reopening the dialog in the same tab restores the draft for that workspace.
 
+Home shows the setup status while a bot is being prepared or if setup fails.
+Open chat becomes available when the bot is ready and active. Only a public
+bot offers **Copy link**. If setup fails, read the recovery message before
+retrying. A dashboard return link opens Home. Press Enter on **New bot** to
+open the dialog without leaving Home.
+
+Members need a workspace branch to list organizations. Only platform
+administrators can list every organization. The Standard invitation appears
+for a single verified Free workspace and stays hidden on the administrator
+overview.
+
 ## Follow an offer to your first bot
 
 Open the Cloud Store or the link supplied by your hosting provider. Check the
@@ -25,7 +36,3 @@ for details about the services involved.
 Use Tab to move between choices and Enter to select a profile or package.
 The selected button reports its pressed state to assistive technology.
 Changing the profile keeps your package selection.
-
-If bot creation fails, read the recovery message in the same dialog before retrying.
-
-After signing in with a dashboard return link, Cloud opens Home. Press Enter on **New bot** to open the dialog without leaving Home.

@@ -536,3 +536,5 @@ cloud-plan-review-no-annual = 연간 기간이 게시되지 않았습니다
 cloud-plan-review-unavailable = 이 기간에는 게시되지 않았습니다
 cloud-plan-review-close = 플랜 비교 닫기
 cloud-plans-trust-annual-num = 연간
+cloud-home-bot-preparing = 봇을 준비하는 중…
+cloud-home-bot-failed = 봇 설정에 실패했습니다.

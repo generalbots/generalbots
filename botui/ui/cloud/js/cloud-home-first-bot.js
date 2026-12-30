@@ -306,9 +306,18 @@
     };
   }
 
+  function canOpenBot(bot) {
+    return bot.is_active !== false && (!bot.provisioning_status || bot.provisioning_status === "ready");
+  }
+
   function botBadges(bot) {
     var html = "";
-    if (bot.is_active === false) {
+    if (bot.provisioning_status && bot.provisioning_status !== "ready") {
+      var label = bot.provisioning_status === "failed"
+        ? t("cloud-home-bot-failed", "Bot setup failed.")
+        : t("cloud-home-bot-preparing", "Preparing your bot…");
+      html += '<span class="chfb-badge" role="status">' + escapeHtml(label) + "</span>";
+    } else if (bot.is_active === false) {
       html += '<span class="chfb-badge chfb-badge-paused">' +
         escapeHtml(t("cloud-home-badge-paused", "Paused")) + "</span>";
     }
@@ -328,14 +337,14 @@
     var name = text(bot.name, bot.slug || bot.id || "Bot");
     var slug = text(bot.slug);
     var description = text(bot.description);
-    var active = bot.is_active !== false;
+    var active = canOpenBot(bot);
     return '<article class="chfb-first-bot" data-chfb-bot-id="' + escapeHtml(bot.id) +
       '" data-chfb-role="first" aria-current="true">' +
       botBadges(bot) +
       "<div><h3>" + escapeHtml(name) + "</h3>" +
       (slug ? '<p class="chfb-slug">' + escapeHtml(slug) + "</p>" : "") +
       (description ? '<p class="chfb-description">' + escapeHtml(description) + "</p>" : "") +
-      (!active ? '<p class="chfb-paused-note">' + escapeHtml(t("cloud-home-paused-explanation", "This bot is paused and cannot be opened right now.")) + "</p>" : "") +
+      (!active && (!bot.provisioning_status || bot.provisioning_status === "ready") ? '<p class="chfb-paused-note">' + escapeHtml(t("cloud-home-paused-explanation", "This bot is paused and cannot be opened right now.")) + "</p>" : "") +
       "</div>" +
       '<div class="chfb-actions">' +
       (active && chatUrl
@@ -344,7 +353,7 @@
           escapeHtml(t("cloud-home-open-chat-with", "Open chat with {name}", { name: name })) +
           '">' + escapeHtml(t("cloud-home-open-chat", "Open chat")) + "</a>"
         : "") +
-      (active ? '<button type="button" class="chfb-btn chfb-btn-ghost" data-chfb-action="copy" data-chfb-bot-id="' +
+      (active && bot.is_public === true && chatUrl ? '<button type="button" class="chfb-btn chfb-btn-ghost" data-chfb-action="copy" data-chfb-bot-id="' +
       escapeHtml(bot.id) + '" aria-label="' +
       escapeHtml(t("cloud-home-copy-link", "Copy link") + ": " + name) + '">' +
       escapeHtml(t("cloud-home-copy-link", "Copy link")) + "</button>" +
@@ -357,14 +366,14 @@
     var slug = text(bot.slug);
     var description = text(bot.description);
     var role = bot.is_newest_bot ? "new" : "bot";
-    var active = bot.is_active !== false;
+    var active = canOpenBot(bot);
     return '<li><article class="chfb-tile" data-chfb-bot-id="' + escapeHtml(bot.id) +
       '" data-chfb-role="' + escapeHtml(role) + '">' +
       botBadges(bot) +
       "<div><h3>" + escapeHtml(name) + "</h3>" +
       (slug ? '<p class="chfb-slug">' + escapeHtml(slug) + "</p>" : "") +
       (description ? '<p class="chfb-description">' + escapeHtml(description) + "</p>" : "") +
-      (!active ? '<p class="chfb-paused-note">' + escapeHtml(t("cloud-home-paused-explanation", "This bot is paused and cannot be opened right now.")) + "</p>" : "") +
+      (!active && (!bot.provisioning_status || bot.provisioning_status === "ready") ? '<p class="chfb-paused-note">' + escapeHtml(t("cloud-home-paused-explanation", "This bot is paused and cannot be opened right now.")) + "</p>" : "") +
       "</div>" +
       '<div class="chfb-actions">' +
       (active && chatUrl
@@ -373,7 +382,7 @@
           escapeHtml(t("cloud-home-open-chat-with", "Open chat with {name}", { name: name })) +
           '">' + escapeHtml(t("cloud-home-open", "Open")) + "</a>"
         : "") +
-      (active ? '<button type="button" class="chfb-btn chfb-btn-ghost" data-chfb-action="copy" data-chfb-bot-id="' +
+      (active && bot.is_public === true && chatUrl ? '<button type="button" class="chfb-btn chfb-btn-ghost" data-chfb-action="copy" data-chfb-bot-id="' +
       escapeHtml(bot.id) + '" aria-label="' +
       escapeHtml(t("cloud-home-copy-link", "Copy link") + ": " + name) + '">' +
       escapeHtml(t("cloud-home-copy-link", "Copy link")) + "</button>" +
@@ -402,7 +411,11 @@
 
     var identity = opts.identity || identifyBots(opts.bots || []);
     var urlOptions = resolveUrlOptions(opts);
-    var leadUrl = identity.lead ? buildChatUrl(identity.lead, urlOptions) : "";
+    // A paused lead has no supported launch action. Keep its URL out of the
+    // shortcut model as well as hiding the card's Open and Copy controls.
+    var leadUrl = identity.lead && canOpenBot(identity.lead)
+      ? buildChatUrl(identity.lead, urlOptions)
+      : "";
     var newBotHref = text(opts.newBotHref, "/dashboard?new=bot");
     var html = '<header class="chfb-head"><div>' +
       '<h2 class="chfb-title">' + escapeHtml(t("cloud-your-bots", "Your Bots")) + "</h2>" +
@@ -500,8 +513,12 @@
 
   function planFromOrganizations(data) {
     var list = Array.isArray(data) ? data : (data && Array.isArray(data.organizations) ? data.organizations : []);
-    if (!list.length) return "free";
-    return text(list[0] && list[0].plan, "free").toLowerCase() || "free";
+    // The Standard invitation is only safe when the account has one known
+    // Free organization. Missing, ambiguous, and incomplete responses must
+    // not be interpreted as Free.
+    if ((data && data.is_admin === true) || list.length !== 1 || !list[0] || typeof list[0].plan !== "string") return "";
+    var plan = list[0].plan.trim().toLowerCase();
+    return plan === "free" ? plan : "";
   }
 
   function announce(target, message) {
@@ -572,7 +589,8 @@
             if (text(state.identity.bots[i].id) === id) { bot = state.identity.bots[i]; break; }
           }
         }
-        var url = bot ? buildChatUrl(bot, state.urlOptions || resolveUrlOptions(state.options)) : "";
+        if (!bot || bot.is_public !== true || !canOpenBot(bot)) return;
+        var url = buildChatUrl(bot, state.urlOptions || resolveUrlOptions(state.options));
         if (!url) return;
         writeClipboard(url, target).then(function () {
           announce(target, t("cloud-home-link-copied", "Link copied"));
@@ -715,6 +733,7 @@
     identifyBots: identifyBots,
     buildChatUrl: buildChatUrl,
     standardInvitation: standardInvitation,
+    planFromOrganizations: planFromOrganizations,
     shortcutItems: shortcutItems,
     renderHome: renderHome,
     mount: mount,

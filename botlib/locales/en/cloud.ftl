@@ -538,3 +538,5 @@ cloud-plan-review-no-annual = Annual term is not published
 cloud-plan-review-unavailable = Not published for this term
 cloud-plan-review-close = Close plan comparison
 cloud-plans-trust-annual-num = Annual
+cloud-home-bot-preparing = Preparing your bot…
+cloud-home-bot-failed = Bot setup failed.

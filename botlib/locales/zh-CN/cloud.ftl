@@ -536,3 +536,5 @@ cloud-plan-review-no-annual = 未发布年度周期
 cloud-plan-review-unavailable = 此周期未发布
 cloud-plan-review-close = 关闭方案比较
 cloud-plans-trust-annual-num = 年度
+cloud-home-bot-preparing = 正在准备你的机器人…
+cloud-home-bot-failed = 机器人设置失败。

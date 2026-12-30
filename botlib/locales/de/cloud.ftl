@@ -536,3 +536,5 @@ cloud-plan-review-no-annual = Jahreslaufzeit ist nicht veröffentlicht
 cloud-plan-review-unavailable = Für diese Laufzeit nicht veröffentlicht
 cloud-plan-review-close = Tarifvergleich schließen
 cloud-plans-trust-annual-num = Jährlich
+cloud-home-bot-preparing = Dein Bot wird vorbereitet…
+cloud-home-bot-failed = Die Bot-Einrichtung ist fehlgeschlagen.
