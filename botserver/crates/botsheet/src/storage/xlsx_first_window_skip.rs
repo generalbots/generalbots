@@ -5,8 +5,17 @@
 //! carries `<row r="N">` markers, so the reader can scan raw bytes to the
 //! requested row and hand only the remaining stream to the XML scanner. Any
 //! row without an explicit `r` attribute falls back to the full scan.
+//!
+//! The matched row slice keeps the worksheet's original opening preamble
+//! (`<?xml?>`, `<worksheet ...>`, `<dimension .../>`, `<sheetData ...>`), so
+//! the scanner always sees well-formed XML rooted at the real worksheet.
 
 use std::io::BufRead;
+
+/// Bounded worksheet preamble kept for the deep-window scanner. Normal
+/// worksheet headers are tiny; a hostile file with a giant header falls back
+/// to the full streaming scan instead of materialising the header.
+const MAX_PREAMBLE_BYTES: usize = 512 * 1024;
 
 /// Result of skipping whole rows before the requested window.
 pub(super) enum SkipOutcome {
@@ -45,6 +54,8 @@ pub(super) fn skip_rows_before<R: BufRead>(
     let mut tag: Vec<u8> = Vec::with_capacity(128);
     let mut quote: Option<u8> = None;
     let mut terminator_index = 0usize;
+    let mut preamble: Vec<u8> = Vec::new();
+    let mut preamble_complete = false;
 
     loop {
         let (position, next_mode, found, special) = {
@@ -61,6 +72,7 @@ pub(super) fn skip_rows_before<R: BufRead>(
             let mut next_mode = mode;
             let mut found: Option<SkipOutcome> = None;
             let mut special: Option<Mode> = None;
+            let mut preamble_overflow = false;
 
             while index < buf.len() {
                 let byte = buf[index];
@@ -99,8 +111,8 @@ pub(super) fn skip_rows_before<R: BufRead>(
                         // text; skip them without treating their contents as
                         // worksheet tags.
                         if tag.len() <= 9
-                            && (b"<!--"[..].starts_with(tag.as_slice())
-                                || b"<![CDATA["[..].starts_with(tag.as_slice()))
+                            && (&b"<!--"[..].starts_with(tag.as_slice())
+                                || &b"<![CDATA["[..].starts_with(tag.as_slice()))
                         {
                             if tag.as_slice() == &b"<!--"[..] {
                                 special = Some(Mode::Comment);
@@ -120,21 +132,39 @@ pub(super) fn skip_rows_before<R: BufRead>(
                         } else if byte == b'"' || byte == b'\'' {
                             quote = Some(byte);
                         } else if byte == b'>' {
-                            match classify_row_tag(&tag) {
-                                RowTag::Row(row0) => {
-                                    if row0 >= start_row {
-                                        found = Some(SkipOutcome::Found {
-                                            prefix: tag.clone(),
-                                            skipped,
-                                        });
-                                    } else {
-                                        skipped = skipped.saturating_add(1);
-                                    }
-                                }
-                                RowTag::MissingNumber => {
+                            if !preamble_complete && is_sheet_data_start(&tag) {
+                                let end = index + 1;
+                                if preamble.len().saturating_add(end) > MAX_PREAMBLE_BYTES {
+                                    preamble_overflow = true;
                                     found = Some(SkipOutcome::NeedsFullScan);
+                                } else {
+                                    preamble.extend_from_slice(&buf[..end]);
+                                    preamble_complete = true;
                                 }
-                                RowTag::NotRow => {}
+                            }
+                            if !preamble_overflow {
+                                match classify_row_tag(&tag) {
+                                    RowTag::Row(row0) => {
+                                        if row0 >= start_row {
+                                            if preamble_complete {
+                                                let mut prefix = std::mem::take(&mut preamble);
+                                                prefix.extend_from_slice(&tag);
+                                                found = Some(SkipOutcome::Found {
+                                                    prefix,
+                                                    skipped,
+                                                });
+                                            } else {
+                                                found = Some(SkipOutcome::NeedsFullScan);
+                                            }
+                                        } else {
+                                            skipped = skipped.saturating_add(1);
+                                        }
+                                    }
+                                    RowTag::MissingNumber => {
+                                        found = Some(SkipOutcome::NeedsFullScan);
+                                    }
+                                    RowTag::NotRow => {}
+                                }
                             }
                             tag.clear();
                             quote = None;
@@ -145,6 +175,15 @@ pub(super) fn skip_rows_before<R: BufRead>(
                 }
                 if found.is_some() || special.is_some() {
                     break;
+                }
+            }
+            if !preamble_complete && !preamble_overflow && found.is_none() {
+                if index > 0 {
+                    if preamble.len().saturating_add(index) > MAX_PREAMBLE_BYTES {
+                        found = Some(SkipOutcome::NeedsFullScan);
+                    } else {
+                        preamble.extend_from_slice(&buf[..index]);
+                    }
                 }
             }
             (index, next_mode, found, special)
@@ -166,6 +205,27 @@ pub(super) fn skip_rows_before<R: BufRead>(
             return Ok(SkipOutcome::NeedsFullScan);
         }
     }
+}
+
+fn is_sheet_data_start(tag: &[u8]) -> bool {
+    if tag.len() < 4 || tag[0] != b'<' || tag[tag.len() - 1] != b'>' {
+        return false;
+    }
+    let mut end = tag.len() - 1;
+    if end > 1 && tag[end - 1] == b'/' {
+        return false;
+    }
+    let body = &tag[1..end];
+    let name_end = body
+        .iter()
+        .position(|byte| byte.is_ascii_whitespace() || *byte == b'/')
+        .unwrap_or(body.len());
+    let raw_name = &body[..name_end];
+    let local = match raw_name.iter().rposition(|byte| *byte == b':') {
+        Some(index) => &raw_name[index + 1..],
+        None => raw_name,
+    };
+    local == b"sheetData"
 }
 
 fn classify_row_tag(tag: &[u8]) -> RowTag {
@@ -265,7 +325,12 @@ mod tests {
         match skip_rows_before(&mut reader, 2).expect("skip") {
             SkipOutcome::Found { prefix, skipped } => {
                 assert_eq!(skipped, 2);
-                assert!(String::from_utf8_lossy(&prefix).starts_with("<row r=\"3\">"));
+                let text = String::from_utf8_lossy(&prefix);
+                assert!(
+                    text.starts_with("<worksheet><sheetData>"),
+                    "worksheet opening tags must wrap the row slice: {text}"
+                );
+                assert!(text.ends_with("<row r=\"3\">"), "target row tag kept: {text}");
                 let mut rest = Vec::new();
                 std::io::Read::read_to_end(&mut reader, &mut rest).expect("rest");
                 assert!(String::from_utf8_lossy(&rest).contains("</sheetData>"));
@@ -285,10 +350,14 @@ mod tests {
             match skip_rows_before(&mut reader, 1).expect("skip") {
                 SkipOutcome::Found { prefix, skipped } => {
                     assert_eq!(skipped, 1, "chunk {chunk}");
+                    let text = String::from_utf8_lossy(&prefix);
                     assert!(
-                        String::from_utf8_lossy(&prefix).starts_with("<row r=\"2\">"),
-                        "chunk {chunk}: {}",
-                        String::from_utf8_lossy(&prefix)
+                        text.starts_with("<worksheet><sheetData>"),
+                        "chunk {chunk}: {text}"
+                    );
+                    assert!(
+                        text.ends_with("<row r=\"2\">"),
+                        "chunk {chunk}: {text}"
                     );
                 }
                 _ => panic!("expected target row for chunk {chunk}"),
@@ -308,5 +377,51 @@ mod tests {
             SkipOutcome::PastEnd { skipped } => assert_eq!(skipped, 2),
             _ => panic!("expected past end"),
         }
+    }
+
+    #[test]
+    fn keeps_prefixed_preamble_and_quoted_multi_char_rows() {
+        let xml = b"<?xml version=\"1.0\"?><x:worksheet xmlns:x=\"urn:x\"><x:dimension ref=\"A1:C50000\"/><x:sheetData><x:row r='1'><x:c r='A1'><x:v>1</x:v></x:c></x:row><x:row spans='1:3' r='50000'><x:c r='A50000'><x:v>9</x:v></x:c></x:row></x:sheetData></x:worksheet>";
+        for chunk in [1usize, 2, 5, 17, 512] {
+            let mut reader = std::io::BufReader::with_capacity(
+                chunk,
+                Cursor::new(xml.as_slice()),
+            );
+            match skip_rows_before(&mut reader, 49_999).expect("skip") {
+                SkipOutcome::Found { prefix, skipped } => {
+                    assert_eq!(skipped, 1, "chunk {chunk}");
+                    let text = String::from_utf8_lossy(&prefix);
+                    assert!(
+                        text.contains("<?xml version=\"1.0\"?>")
+                            && text.contains("<x:worksheet xmlns:x=\"urn:x\">")
+                            && text.contains("<x:dimension ref=\"A1:C50000\"/>")
+                            && text.contains("<x:sheetData>"),
+                        "chunk {chunk}: {text}"
+                    );
+                    assert!(
+                        text.ends_with("<x:row spans='1:3' r='50000'>"),
+                        "chunk {chunk}: {text}"
+                    );
+                }
+                _ => panic!("expected target row for chunk {chunk}"),
+            }
+        }
+    }
+
+    #[test]
+    fn row_before_sheet_data_or_oversized_preamble_uses_full_scan() {
+        let mut reader = Cursor::new(b"<worksheet><row r=\"2\"/></worksheet>".as_slice());
+        assert!(matches!(
+            skip_rows_before(&mut reader, 1),
+            Ok(SkipOutcome::NeedsFullScan)
+        ));
+        let mut xml = b"<worksheet>".to_vec();
+        xml.resize(MAX_PREAMBLE_BYTES + 16, b' ');
+        xml.extend_from_slice(b"<sheetData><row r=\"2\"/></sheetData></worksheet>");
+        let mut reader = Cursor::new(xml.as_slice());
+        assert!(matches!(
+            skip_rows_before(&mut reader, 1),
+            Ok(SkipOutcome::NeedsFullScan)
+        ));
     }
 }
