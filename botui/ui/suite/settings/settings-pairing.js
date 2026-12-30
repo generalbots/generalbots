@@ -10,6 +10,7 @@
   var POLL_MS = 3000;
   var state = {
     active: false,
+    generation: 0,
     expiresAt: 0,
     pollTimer: null,
     tickTimer: null,
@@ -177,8 +178,9 @@
 
   function poll() {
     if (!state.active) return;
-    json("/api/auth/pair/status").then(function (data) {
-      if (!state.active) return;
+    var generation = state.generation;
+    json("/api/auth/pair/status", { cache: "no-store" }).then(function (data) {
+      if (!state.active || generation !== state.generation) return;
       if (data && data.active && data.pairing && data.pairing.code) {
         var parsed = Date.parse(data.pairing.expires_at || "");
         state.expiresAt = isFinite(parsed) ? parsed : state.expiresAt;
@@ -186,29 +188,36 @@
         tick();
         return;
       }
-      var claimed = state.expiresAt && Date.now() < state.expiresAt;
-      state.active = false;
-      stopTimers();
-      render({});
-      say(
-        claimed ? "ok" : "info",
-        claimed
-          ? t("settings-pair-device-claimed", "Device paired. The other device is now signed in.")
-          : t("settings-pair-device-expired", "This code expired. Generate a new one.")
-      );
+      if (!data || data.active !== false) return;
+      if (Date.now() >= state.expiresAt) return expire();
+      // The status API only reports availability. Disappearance alone does
+      // not establish that another browser obtained a session.
+      stop();
+      say("info", t("settings-pair-device-inactive", "This code is no longer active. Check the other device."));
     }).catch(function () {
       /* transient network errors keep the current countdown and retry */
     });
   }
 
+  function stop() {
+    state.generation += 1;
+    state.active = false;
+    state.busy = false;
+    stopTimers();
+    render({});
+    var button = byId("settings-pair-device-start");
+    if (button) button.disabled = false;
+  }
+
   function start() {
     if (state.busy) return;
+    stop();
+    var generation = state.generation;
     state.busy = true;
     var button = byId("settings-pair-device-start");
     if (button) button.disabled = true;
-    stopTimers();
-    state.active = false;
     json("/api/auth/pair/start", { method: "POST", body: "{}" }).then(function (data) {
+      if (generation !== state.generation) return;
       var pairing = data && data.pairing ? data.pairing : data;
       if (!pairing || !pairing.code) throw new Error("invalid pairing response");
       render(pairing);
@@ -223,6 +232,7 @@
         button.textContent = t("settings-pair-device-regenerate", "Generate new code");
       }
     }).catch(function (error) {
+      if (generation !== state.generation) return;
       render({});
       if (error && error.code === "pairing-unavailable") {
         say("error", t("settings-pair-device-unavailable", "Pairing is unavailable right now."));
@@ -231,6 +241,7 @@
         say("error", fill(t("settings-pair-device-error", "Could not generate a pairing code: {error}"), params));
       }
     }).then(function () {
+      if (generation !== state.generation) return;
       state.busy = false;
       var current = byId("settings-pair-device-start");
       if (current) current.disabled = false;
@@ -256,10 +267,7 @@
     if (typeof previousHook === "function") {
       try { previousHook(section); } catch (e) { /* previous hook failed */ }
     }
-    if (section !== "security") {
-      state.active = false;
-      stopTimers();
-    }
+    if (section !== "security") stop();
   };
 
   window.GBSettingsPairing = {
@@ -267,6 +275,6 @@
     poll: poll,
     expiresText: expiresText,
     render: render,
-    stop: function () { state.active = false; stopTimers(); },
+    stop: stop,
   };
 })();

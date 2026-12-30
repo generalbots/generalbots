@@ -1382,6 +1382,7 @@ settings-pair-device-code-label = ペアリングコード
 settings-pair-device-open = ペアリングページを開く
 settings-pair-device-expires = コードの有効期限はあと { $minutes } 分です。
 settings-pair-device-expired = このコードは期限切れです。新しいコードを生成してください。
+settings-pair-device-inactive = このコードは無効になりました。もう一方のデバイスを確認してください。
 settings-pair-device-claimed = デバイスをペアリングしました。もう一方のデバイスはサインイン済みです。
 settings-pair-device-error = ペアリングコードを生成できませんでした: { $error }
 settings-pair-device-unavailable = 現在ペアリングを利用できません。

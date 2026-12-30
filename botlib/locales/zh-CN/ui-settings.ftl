@@ -1382,6 +1382,7 @@ settings-pair-device-code-label = 配对码
 settings-pair-device-open = 打开配对页面
 settings-pair-device-expires = 代码将在 { $minutes } 分钟后过期。
 settings-pair-device-expired = 此代码已过期。请生成新代码。
+settings-pair-device-inactive = 此代码已失效。请检查另一台设备。
 settings-pair-device-claimed = 设备已配对。另一台设备现已登录。
 settings-pair-device-error = 无法生成配对码：{ $error }
 settings-pair-device-unavailable = 配对当前不可用。

@@ -1382,6 +1382,7 @@ settings-pair-device-code-label = Код сопряжения
 settings-pair-device-open = Открыть страницу сопряжения
 settings-pair-device-expires = Срок действия кода истекает через { $minutes } мин.
 settings-pair-device-expired = Срок действия этого кода истёк. Создайте новый.
+settings-pair-device-inactive = Этот код больше не активен. Проверьте другое устройство.
 settings-pair-device-claimed = Устройство сопряжено. На другом устройстве выполнен вход.
 settings-pair-device-error = Не удалось создать код сопряжения: { $error }
 settings-pair-device-unavailable = Сопряжение сейчас недоступно.

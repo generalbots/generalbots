@@ -51,6 +51,7 @@ const SETTINGS_KEYS = [
   "settings-pair-device-expires",
   "settings-pair-device-expired",
   "settings-pair-device-claimed",
+  "settings-pair-device-inactive",
   "settings-pair-device-error",
   "settings-pair-device-unavailable",
   "settings-pair-device-qr-alt",
@@ -209,12 +210,12 @@ assert.ok(securityPartial.includes('role="status" aria-live="polite"'));
 for (const key of ["settings-pair-device-title", "settings-pair-device-desc", "settings-pair-device-start"]) {
   assert.ok(securityPartial.includes(`data-i18n="${key}"`), `security partial uses ${key}`);
 }
-assert.ok(settingsIndex.includes('/suite/settings/settings-pairing.js?v=1'));
+assert.ok(settingsIndex.includes('/suite/settings/settings-pairing.js?v=2'));
 assert.ok(settingsIndex.includes('/suite/settings/settings-pairing.css?v=1'));
 assert.ok(pairingSettingsJs.includes("/api/auth/pair/start"));
 assert.ok(pairingSettingsJs.includes("/api/auth/pair/status"));
 assert.ok(pairingSettingsJs.includes("window.GBSettingsPairing"));
-assert.ok(pairingSettingsJs.includes("settings-pair-device-claimed"));
+assert.ok(pairingSettingsJs.includes("settings-pair-device-inactive"));
 assert.ok(pairingSettingsJs.includes("safeSvg(pairing.qr_svg)"));
 assert.ok(pairingSettingsJs.includes("X-CSRF-Token"));
 assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(stripCssComments(pairingSettingsCss)), "pairing settings CSS uses identity tokens");
