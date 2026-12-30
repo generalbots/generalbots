@@ -47,8 +47,20 @@
 
   function setDrawer(open) {
     if (!main) return;
+    var wasOpen = main.classList.contains("sidebar-open");
+    var sidebar = main.querySelector(".slides-sidebar");
+    var active = document.activeElement;
+    var hadFocus = !!(sidebar && active && sidebar.contains &&
+      sidebar.contains(active));
     main.classList.toggle("sidebar-open", open);
     toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open && wasOpen !== !!open) {
+      if (close && typeof close.focus === "function") {
+        try { close.focus(); } catch (_) { /* optional */ }
+      }
+    } else if (!open && wasOpen && hadFocus && typeof toggle.focus === "function") {
+      try { toggle.focus(); } catch (_) { /* optional */ }
+    }
   }
   toggle.addEventListener("click", function () { setDrawer(!main.classList.contains("sidebar-open")); });
   close.addEventListener("click", function () { setDrawer(false); });

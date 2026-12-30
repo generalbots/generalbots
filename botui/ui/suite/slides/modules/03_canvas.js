@@ -363,6 +363,18 @@ SlideCanvas.deleteElement = function (el) {
     var rg = document.getElementById("rotation-group");
     if (rg) rg.style.display = "none";
   }
+  var self = this;
+  var handledConflict = false;
+  function restoreElement() {
+    if (!parent || parent.isConnected === false ||
+        (parent.contains && parent.contains(el))) return;
+    var reference = nextSibling && nextSibling.parentNode === parent ? nextSibling : null;
+    try { parent.insertBefore(el, reference); } catch (_) { parent.appendChild(el); }
+    if (wasSelected && self && typeof self.selectElement === "function" && !self.selectedId &&
+        (self.activeCanvas ? self.activeCanvas() === canvas : self.canvas === canvas)) {
+      self.selectElement(el);
+    }
+  }
   fetch("/api/slides/element/delete", {
     method: "POST",
     headers: slidesCanvasWriteHeaders(),
@@ -372,27 +384,64 @@ SlideCanvas.deleteElement = function (el) {
       element_id: elementId
     })
   }).then(function (response) {
-    if (!response || !response.ok) throw new Error("HTTP " + (response && response.status || "error"));
-    if (typeof response.json === "function") return response.json();
-    return null;
-  }).then(function (result) {
-    if (result && result.success === false) throw new Error(result.message || "Delete refused");
-    if (window.SlidesUndo && typeof window.SlidesUndo.recordDelete === "function" && !(window.SlidesUndo.isApplying && window.SlidesUndo.isApplying())) {
-      window.SlidesUndo.recordDelete(elementId, el, slideIndex);
+    if (response && (response.status === 401 || response.status === 403)) {
+      var denied = new Error("HTTP " + response.status);
+      denied.denied = true;
+      denied.status = response.status;
+      throw denied;
     }
+    var bodyPromise = response && typeof response.json === "function"
+      ? response.json().catch(function () { return null; })
+      : Promise.resolve(null);
+    return bodyPromise.then(function (body) {
+      if (body && window.GBSlidesConflict &&
+          typeof window.GBSlidesConflict.fromBody === "function") {
+        var conflict = window.GBSlidesConflict.fromBody(body);
+        if (conflict) {
+          handledConflict = true;
+          if (window.GBSlidesClose && typeof window.GBSlidesClose.markDirty === "function") {
+            window.GBSlidesClose.markDirty();
+          }
+          var context = {
+            origin: "element",
+            deckId: deck,
+            body: body,
+            slideIndex: slideIndex,
+            elementId: elementId
+          };
+          if (typeof window.GBSlidesConflict.noteMutation === "function") {
+            window.GBSlidesConflict.noteMutation(conflict, context);
+          } else if (typeof window.GBSlidesConflict.show === "function") {
+            window.GBSlidesConflict.show(conflict, context);
+          }
+          return { conflict: true };
+        }
+      }
+      if (!response || !response.ok) throw new Error("HTTP " + (response && response.status || "error"));
+      if (body && body.success === false) throw new Error(body.message || "Delete refused");
+      if (window.SlidesUndo && typeof window.SlidesUndo.recordDelete === "function" &&
+          !(window.SlidesUndo.isApplying && window.SlidesUndo.isApplying())) {
+        window.SlidesUndo.recordDelete(elementId, el, slideIndex);
+      }
+      return { ok: true };
+    });
   }).catch(function (err) {
+    if (handledConflict) return;
     console.error("[gb-slides] Failed to delete element:", err);
     // #4190 — a failed delete restores the object, selection and preview so
     // the user never sees a ghost deletion the server rejected.
-    if (parent && parent.isConnected !== false && (!parent.contains || !parent.contains(el))) {
-      var reference = nextSibling && nextSibling.parentNode === parent ? nextSibling : null;
-      try { parent.insertBefore(el, reference); } catch (_) { parent.appendChild(el); }
-      if (wasSelected && this && typeof this.selectElement === "function" && !this.selectedId &&
-          (this.activeCanvas ? this.activeCanvas() === canvas : this.canvas === canvas)) {
-        this.selectElement(el);
-      }
-    }
+    restoreElement();
     if (window.SlidesUndo && typeof window.SlidesUndo.updateButtons === "function") window.SlidesUndo.updateButtons();
+    if (err && err.denied) {
+      if (window.GBToasts && window.GBToasts.show) {
+        window.GBToasts.show(
+          siT("slides-readonly-title", "Read-only"),
+          siT("slides-edit-denied", "This share does not allow editing."),
+          "error"
+        );
+      }
+      return;
+    }
     if (window.GBToasts && window.GBToasts.show) {
       window.GBToasts.show(
         siT("slides-delete-failed-title", "Delete failed"),

@@ -10,31 +10,98 @@
     return [item.slideIndex, item.elementId, item.elementIndex, item.type, item.mediaIndex || 0].join("|");
   }
 
+  function semanticNode(item) {
+    var node = item && item.node;
+    if (!node) return null;
+    if (item.kind === "image") return node;
+    var selector = item.kind === "table" ? "table"
+      : (item.kind === "chart" ? "svg, img, [role='img']" : "");
+    if (selector && typeof node.querySelector === "function") {
+      try {
+        var found = node.querySelector(selector);
+        if (found) return found;
+      } catch (_) { /* fall through to wrapper */ }
+    }
+    return node;
+  }
+  function readAlt(item) {
+    var node = semanticNode(item);
+    if (!node || !node.getAttribute) return "";
+    if (item.kind === "image") return node.getAttribute("alt") || "";
+    return node.getAttribute("aria-label") || "";
+  }
+  function writeAlt(item, text) {
+    var node = semanticNode(item);
+    if (!node || !node.setAttribute) return;
+    var value = String(text === undefined || text === null ? "" : text);
+    if (item.kind === "image") {
+      node.setAttribute("alt", value);
+      return;
+    }
+    if (value) node.setAttribute("aria-label", value);
+    else if (node.removeAttribute) node.removeAttribute("aria-label");
+    if (item.kind === "chart" && node === item.node) {
+      if (value) node.setAttribute("role", "img");
+      else if (node.removeAttribute) node.removeAttribute("role");
+    }
+  }
+  function applyStored(item) {
+    if (!item || !item.node) return;
+    var key = refKey(item);
+    if (decorStore()[key]) {
+      applyDecor(item, true, true);
+      return;
+    }
+    if (item.node.getAttribute && item.node.getAttribute("aria-hidden") === "true" &&
+        item.node.removeAttribute) {
+      item.node.removeAttribute("aria-hidden");
+    }
+    if (item.kind !== "image" && item.node.getAttribute &&
+        item.node.getAttribute("role") === "presentation" &&
+        item.node.removeAttribute) {
+      item.node.removeAttribute("role");
+    }
+    var stored = altStore()[key];
+    if (typeof stored === "string") writeAlt(item, stored);
+  }
+
   function collect() {
     var items = [];
+    var seen = {};
+    function pushItem(item) {
+      var dedupe = item.elementId
+        ? [item.kind, item.slideIndex, item.elementId, item.type, item.mediaIndex || 0].join("|")
+        : refKey(item);
+      if (seen[dedupe]) return;
+      seen[dedupe] = true;
+      applyStored(item);
+      item.missing = item.kind === "image"
+        ? !readAlt(item).trim()
+        : !String(altStore()[refKey(item)] || "").trim();
+      items.push(item);
+    }
     O.slides().forEach(function (slide) {
-      slide.elements.concat(slide.canvasElements).forEach(function (element, position) {
+      slide.canvasElements.concat(slide.elements).forEach(function (element, position) {
         var type = element.getAttribute("data-type") || "";
         var images = O.$$("img", element);
         if (type === "image" || images.length) {
           images.forEach(function (image, imageIndex) {
-            var alt = image.getAttribute("alt") || "";
-            items.push({
+            pushItem({
               kind: "image", type: type, slideIndex: slide.index,
               elementId: element.getAttribute("data-id") || "",
               elementIndex: position, mediaIndex: imageIndex,
-              node: image, missing: !alt.trim(), labelKey: "slides-outline-a11y-image"
+              node: image, missing: true, labelKey: "slides-outline-a11y-image"
             });
           });
           if (type === "image" && !images.length) {
-            items.push({
+            pushItem({
               kind: "image", type: type, slideIndex: slide.index,
               elementId: element.getAttribute("data-id") || "", elementIndex: position,
               node: element, missing: true, labelKey: "slides-outline-a11y-image"
             });
           }
         } else if (type === "chart" || type === "table") {
-          items.push({
+          pushItem({
             kind: type, type: type, slideIndex: slide.index,
             elementId: element.getAttribute("data-id") || "", elementIndex: position,
             node: element, missing: true,
@@ -44,11 +111,10 @@
       });
       if (slide.thumb) {
         O.$$("img.sl-media", slide.thumb).forEach(function (image, index) {
-          var alt = image.getAttribute("alt") || "";
-          items.push({
+          pushItem({
             kind: "image", type: "media", slideIndex: slide.index,
             elementId: "", elementIndex: -1, mediaIndex: index,
-            node: image, missing: !alt.trim(), labelKey: "slides-outline-a11y-image-media"
+            node: image, missing: true, labelKey: "slides-outline-a11y-image-media"
           });
         });
       }
@@ -58,14 +124,17 @@
 
   function parseColor(value) {
     var text = String(value || "").trim();
+    if (!text || /^transparent$/i.test(text)) return null;
     var hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text);
     if (hex) {
       var h = hex[1];
       if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
       return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
     }
-    var rgb = /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i.exec(text);
-    return rgb ? [parseInt(rgb[1], 10), parseInt(rgb[2], 10), parseInt(rgb[3], 10)] : null;
+    var rgb = /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s/]+([0-9.]+))?/i.exec(text);
+    if (!rgb) return null;
+    if (rgb[4] !== undefined && parseFloat(rgb[4]) <= 0) return null;
+    return [parseInt(rgb[1], 10), parseInt(rgb[2], 10), parseInt(rgb[3], 10)];
   }
   function luminance(rgb) {
     var channels = rgb.map(function (channel) {
@@ -78,18 +147,41 @@
     var a = luminance(foreground), b = luminance(background);
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   }
+  function slideBackground(slide, fallback) {
+    var thumb = slide && slide.thumb;
+    if (thumb && thumb.getAttribute) {
+      var bg = thumb.getAttribute("data-bg");
+      if (bg) return bg;
+    }
+    if (thumb && typeof thumb.querySelector === "function") {
+      var scene = thumb.querySelector(".sl-scene, .sl-thumb-preview");
+      if (scene && scene.style) {
+        var styleBg = scene.style.background || scene.style.backgroundColor || "";
+        if (styleBg) return styleBg;
+      }
+    }
+    return fallback;
+  }
   function contrastWarnings() {
     var warnings = [];
     var canvas = O.$("#slide-canvas") || document.getElementById("slide-canvas");
     var deckBg = canvas ? (canvas.getAttribute("data-bg") || "") : "";
+    var seen = {};
     O.slides().forEach(function (slide) {
-      slide.elements.concat(slide.canvasElements).forEach(function (element) {
+      var slideBg = slideBackground(slide, deckBg);
+      slide.canvasElements.concat(slide.elements).forEach(function (element, position) {
         var type = element.getAttribute("data-type") || "";
         if (type !== "text" && type !== "title") return;
+        var elementId = element.getAttribute("data-id") || ("position:" + position);
+        var dedupe = slide.index + "|" + elementId + "|" + type;
+        if (seen[dedupe]) return;
+        seen[dedupe] = true;
         var node = element.querySelector("p,h1,h2,h3") || element;
         var style = window.getComputedStyle ? window.getComputedStyle(element) : element.style;
-        var foreground = parseColor(style.color || element.style.color);
-        var behind = parseColor(element.style.background || element.style.backgroundColor) || parseColor(deckBg);
+        var foreground = parseColor((style && style.color) || element.style.color);
+        var elementBg = (style && style.backgroundColor) ||
+          element.style.background || element.style.backgroundColor || "";
+        var behind = parseColor(elementBg) || parseColor(slideBg);
         if (!foreground || !behind) return;
         var value = contrast(foreground, behind);
         if (value < 4.5) {
@@ -101,28 +193,34 @@
     return warnings;
   }
 
-  function applyDecor(item, decorative) {
-    var store = decorStore();
-    var key = refKey(item);
-    if (decorative) store[key] = true; else delete store[key];
-    O.save(DECOR, store);
+  function applyDecor(item, decorative, skipStore) {
+    if (!skipStore) {
+      var store = decorStore();
+      var key = refKey(item);
+      if (decorative) store[key] = true; else delete store[key];
+      O.save(DECOR, store);
+    }
     if (item.node && item.node.setAttribute) {
       if (decorative) {
         item.node.setAttribute("aria-hidden", "true");
-        if (item.kind === "image") item.node.setAttribute("alt", "");
-        else item.node.setAttribute("role", "presentation");
+        if (item.kind !== "image") item.node.setAttribute("role", "presentation");
       } else {
-        item.node.removeAttribute("aria-hidden");
-        if (item.kind !== "image") item.node.removeAttribute("role");
+        if (item.node.removeAttribute) item.node.removeAttribute("aria-hidden");
+        if (item.kind !== "image" && item.node.getAttribute &&
+            item.node.getAttribute("role") === "presentation" &&
+            item.node.removeAttribute) {
+          item.node.removeAttribute("role");
+        }
       }
     }
   }
   function setAlt(item, text) {
     var store = altStore();
     var key = refKey(item);
-    if (text) store[key] = text; else delete store[key];
+    var value = String(text === undefined || text === null ? "" : text);
+    if (value) store[key] = value; else delete store[key];
     O.save(ALT, store);
-    if (item.node && item.node.setAttribute) item.node.setAttribute("alt", text);
+    writeAlt(item, value);
   }
 
   function describeDialog(item, render) {
@@ -133,7 +231,7 @@
       O.t("slides-outline-a11y-describe", "Description"), "slides-outline-a11y-describe");
     var input = document.createElement("input");
     input.type = "text";
-    input.value = altStore()[refKey(item)] || "";
+    input.value = altStore()[refKey(item)] || readAlt(item) || "";
     input.setAttribute("data-i18n-placeholder", "slides-outline-a11y-describe");
     input.placeholder = O.t("slides-outline-a11y-describe", "Description");
     label.appendChild(input);
@@ -219,6 +317,7 @@
   function open() {
     var items = collect();
     var warnings = contrastWarnings();
+    var summaryNode = null;
     var panel = O.openPanel("slides-a11y-panel", function () {
       var root = O.el("section", "slides-tools-panel slides-a11y-panel");
       var head = O.el("div", "slides-tools-panel-head");
@@ -231,6 +330,7 @@
       var summary = O.el("p", "slides-a11y-summary",
         O.t("slides-outline-a11y-summary", "{n} item(s) need a text alternative", { n: items.length }),
         "slides-outline-a11y-summary");
+      summaryNode = summary;
       root.appendChild(summary);
       var list = O.el("div", "slides-a11y-list");
       root.appendChild(list);
@@ -251,6 +351,11 @@
       });
       if (!shown) list.appendChild(O.el("p", "slides-tools-empty",
         O.t("slides-outline-a11y-clear", "No missing text alternatives"), "slides-outline-a11y-clear"));
+      if (summaryNode) {
+        summaryNode.textContent = O.t("slides-outline-a11y-summary",
+          "{n} item(s) need a text alternative", { n: shown });
+      }
+      O.status(O.t("slides-outline-a11y-status", "{n} item(s) need review", { n: shown + warnings.length }));
     }
     render();
     var warningHost = panel.querySelector(".slides-a11y-warnings");
@@ -272,7 +377,6 @@
         warningHost.appendChild(row);
       });
     }
-    O.status(O.t("slides-outline-a11y-status", "{n} item(s) need review", { n: items.length + warnings.length }));
     return panel;
   }
 

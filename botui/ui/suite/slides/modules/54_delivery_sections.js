@@ -77,6 +77,47 @@
     ));
   }
 
+  // #4186 — presenter mode is a modal surface; collect its focusable controls
+  // even in minimal DOM harnesses where querySelectorAll has no adapter.
+  function presenterFocusables(root) {
+    var selector = "button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex=\"-1\"])";
+    var found = [];
+    if (root && typeof root.querySelectorAll === "function") {
+      try { found = Array.prototype.slice.call(root.querySelectorAll(selector)); } catch (_) { found = []; }
+    }
+    if (!found.length) {
+      (function walk(node) {
+        if (!node) return;
+        var kids = node.children || [];
+        for (var i = 0; i < kids.length; i += 1) {
+          var child = kids[i];
+          var tag = String(child.tagName || "").toUpperCase();
+          var disabled = child.disabled === true ||
+            (child.getAttribute && child.getAttribute("disabled") !== null);
+          var tabindex = child.getAttribute ? child.getAttribute("tabindex") : null;
+          if (!disabled && tabindex !== "-1" &&
+              (tag === "BUTTON" || tag === "INPUT" || tag === "SELECT" ||
+               tag === "TEXTAREA" || tag === "A" || (tabindex !== null && tabindex !== ""))) {
+            found.push(child);
+          }
+          walk(child);
+        }
+      })(root);
+    }
+    return found.filter(function (node) {
+      if (!node || node.disabled === true) return false;
+      var cursor = node;
+      while (cursor) {
+        if (cursor.style && cursor.style.display === "none") return false;
+        if (cursor.getAttribute && (cursor.getAttribute("hidden") !== null ||
+            cursor.getAttribute("aria-hidden") === "true")) return false;
+        if (cursor === root) break;
+        cursor = cursor.parentNode || null;
+      }
+      return true;
+    });
+  }
+
   D.openDialog = function (options) {
     options = options || {};
     var previous = document.activeElement;
@@ -171,6 +212,7 @@
   };
 
   D.presenterInput = {
+    focusables: presenterFocusables,
     keyDown: function (P, event, actions) {
       if (!P.active || !event) return;
       var node = event.target;
@@ -180,6 +222,34 @@
         if (event.preventDefault) event.preventDefault();
         if (event.stopPropagation) event.stopPropagation();
         actions.exit();
+        return;
+      }
+      if (event.key === "Tab") {
+        var scope = P.root;
+        if (!scope) return;
+        var order = presenterFocusables(scope);
+        if (!order.length) {
+          if (event.preventDefault) event.preventDefault();
+          if (typeof scope.focus === "function") scope.focus();
+          return;
+        }
+        var activeEl = document.activeElement;
+        var inside = !!(activeEl && activeEl !== scope &&
+          typeof scope.contains === "function" && scope.contains(activeEl));
+        if (!inside) {
+          if (event.preventDefault) event.preventDefault();
+          (event.shiftKey ? order[order.length - 1] : order[0]).focus();
+          return;
+        }
+        var firstItem = order[0];
+        var lastItem = order[order.length - 1];
+        if (event.shiftKey && activeEl === firstItem) {
+          if (event.preventDefault) event.preventDefault();
+          lastItem.focus();
+        } else if (!event.shiftKey && activeEl === lastItem) {
+          if (event.preventDefault) event.preventDefault();
+          firstItem.focus();
+        }
         return;
       }
       if (editable || tag === "VIDEO" || tag === "AUDIO") return;
