@@ -1,0 +1,12 @@
+tasks-auto-empty = No AutoTask items yet — create one above.
+tasks-auto-unavailable = Could not load AutoTask items.
+tasks-auto-edit-source = Edit source
+tasks-auto-waiting = Awaiting approval
+tasks-auto-approve = Approve
+tasks-auto-total = Total
+tasks-auto-running = Running
+tasks-auto-completed = Completed
+tasks-auto-cancelled = Cancelled
+tasks-auto-stats-error = Statistics unavailable
+tasks-auto-ready = Ready
+tasks-auto-paused = Paused

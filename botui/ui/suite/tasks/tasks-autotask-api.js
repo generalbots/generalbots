@@ -9,9 +9,21 @@
   }
 
   function esc(s) {
-    var d = document.createElement("div");
-    d.textContent = s == null ? "" : String(s);
-    return d.innerHTML;
+    return String(s == null ? "" : s).replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function message(key, fallback) {
+    return esc(typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback);
+  }
+
+  function showState(target, status) {
+    var text = status === 200
+      ? message("tasks-auto-empty", "No AutoTask items yet — create one above.")
+      : message("tasks-auto-unavailable", "Could not load AutoTask items.");
+    if (status === 403) text += " " + message("error-permission-denied", "Access denied.");
+    if (status === 401) text += " " + message("tasks-sign-in-to-load", "Sign in to load tasks.");
+    target.innerHTML = '<div class="autotask-items-empty">' + text + '</div>';
   }
 
   function listEl() {
@@ -38,12 +50,97 @@
     return date.toLocaleString();
   }
 
+  function botQuery(bot) {
+    return bot ? "?bot_id=" + encodeURIComponent(bot) : "";
+  }
+
+  function loadStats(bot, request) {
+    var target = document.getElementById("autotask-stats");
+    if (!target) return;
+    target.textContent = "";
+    function current() {
+      return request === latestRequest && bot === resolveBotId() && target.isConnected;
+    }
+    var expired = false;
+    function unavailable() {
+      if (current()) target.innerHTML = message("tasks-auto-stats-error", "Statistics unavailable");
+    }
+    var timer = window.setTimeout(function () { expired = true; unavailable(); }, LIST_TIMEOUT_MS);
+    fetch("/api/autotask/stats" + botQuery(bot), { headers: authHeaders() })
+      .then(function (response) {
+        if (!response.ok) throw response;
+        return response.json();
+      })
+      .then(function (stats) {
+        if (expired || !current()) return;
+        var labels = [
+          ["total", "tasks-auto-total", "Total"],
+          ["pending", "tasks-detail-status-pending", "Pending"],
+          ["running", "tasks-auto-running", "Running"],
+          ["pending_approval", "tasks-auto-waiting", "Awaiting approval"],
+          ["completed", "tasks-auto-completed", "Completed"],
+          ["failed", "tasks-reminder-status-failed", "Failed"],
+          ["cancelled", "tasks-auto-cancelled", "Cancelled"]
+        ];
+        target.innerHTML = labels.map(function (entry) {
+          var count = stats[entry[0]];
+          if (!Number.isSafeInteger(count) || count < 0) throw new Error();
+          return message(entry[1], entry[2]) + " " + count;
+        }).join(" · ");
+      })
+      .catch(unavailable)
+      .finally(function () { window.clearTimeout(timer); });
+  }
+
+  function controls(row) {
+    if (row.can_manage !== true || !row.bot_id ||
+        !["waiting_approval", "pending", "ready", "running", "paused"].includes(row.status)) return "";
+    function button(action, text) {
+      return '<button type="button" data-auto-action="' + action + '" data-auto-bot="' +
+        esc(row.bot_id) + '" data-auto-id="' + esc(row.id) + '">' + text + '</button>';
+    }
+    return (row.status === "waiting_approval" && row.can_approve === true ? button("approve", message("tasks-auto-approve", "Approve")) : "") +
+      button("cancel", message("common-cancel", "Cancel"));
+  }
+
+  async function act(btn, bot, request) {
+    if (btn.disabled || request !== latestRequest || bot !== resolveBotId()) return;
+    var result = document.getElementById("autotask-action-result");
+    var buttons = btn.parentElement.querySelectorAll("[data-auto-action]");
+    buttons.forEach(function (button) { button.disabled = true; });
+    if (result) result.textContent = "";
+    var timer;
+    try {
+      var path = "/api/autotask/tasks/" + encodeURIComponent(btn.dataset.autoId) + "/" +
+        btn.dataset.autoAction + botQuery(btn.dataset.autoBot);
+      var operation = fetch(path, { method: "POST", headers: authHeaders() }).then(async function (response) {
+        if (!response.ok) throw response;
+        if ((await response.json()).success !== true) throw new Error();
+      });
+      await Promise.race([operation, new Promise(function (_, reject) {
+        timer = window.setTimeout(reject, LIST_TIMEOUT_MS);
+      })]);
+      if (request === latestRequest && bot === resolveBotId()) loadItems();
+    } catch (error) {
+      if (request !== latestRequest || bot !== resolveBotId()) return;
+      var status = error && error.status;
+      if (result) result.innerHTML = status === 403 ? message("error-permission-denied", "Access denied.") :
+        status === 401 ? message("tasks-sign-in-to-load", "Sign in to load tasks.") :
+        message("tasks-decision-failed", "Failed to apply decision");
+      if (status === 409 || !status) loadItems();
+    } finally {
+      window.clearTimeout(timer);
+      buttons.forEach(function (button) { button.disabled = false; });
+    }
+  }
+
   function loadItems() {
     var list = listEl();
     if (!list) return;
     var botId = resolveBotId();
-    var url = "/api/autotask/tasks" + (botId ? "?bot_id=" + encodeURIComponent(botId) : "");
+    var url = "/api/autotask/tasks" + botQuery(botId);
     var request = ++latestRequest;
+    loadStats(botId, request);
     var timedOut = false;
     var scheduleTimeout = typeof window.setTimeout === "function" ? window.setTimeout : setTimeout;
     var cancelTimeout = typeof window.clearTimeout === "function"
@@ -54,50 +151,70 @@
       timedOut = true;
       var target = listEl();
       if (target && target.isConnected) {
-        target.innerHTML = '<div class="autotask-items-empty">Could not load AutoTask items.</div>';
+        showState(target);
       }
     }, LIST_TIMEOUT_MS);
     return fetch(url, { headers: authHeaders() })
       .then(function (r) {
-        if (!r.ok) throw new Error("AutoTask list request failed (" + r.status + ")");
+        if (!r.ok) throw r;
         return r.json();
       })
       .then(function (rows) {
-        if (timedOut || request !== latestRequest) return;
+        if (timedOut || request !== latestRequest || botId !== resolveBotId()) return;
         var target = listEl();
         if (!target || !target.isConnected) return;
-        if (!Array.isArray(rows) || !rows.length) {
-          target.innerHTML =
-            '<div class="autotask-items-empty">No AutoTask items yet — create one above.</div>';
+        if (!Array.isArray(rows) || rows.some(function (row) { return !row || !row.id; })) {
+          showState(target);
+          return;
+        }
+        if (!rows.length) {
+          showState(target, 200);
           return;
         }
         target.innerHTML = rows
           .map(function (row) {
             var title = row.title || "automation";
             var status = row.status || "pending";
+            var label = esc(status);
+            if (status === "running") label = message("tasks-auto-running", "Running");
+            if (status === "completed") label = message("tasks-auto-completed", "Completed");
+            if (status === "cancelled") label = message("tasks-auto-cancelled", "Cancelled");
+            if (status === "ready") label = message("tasks-auto-ready", "Ready");
+            if (status === "paused") label = message("tasks-auto-paused", "Paused");
+            if (status === "waiting_approval") label = message("tasks-auto-waiting", "Awaiting approval");
+            if (status === "failed") label = message("tasks-reminder-status-failed", "Failed");
+            if (status === "pending") label = message("tasks-detail-status-pending", "Pending");
             var when = formatCreatedAt(row.created_at);
             return (
               '<div class="autotask-item" data-item-id="' + esc(row.id) + '">' +
-              '<span class="autotask-item-status st-' + esc(status) + '">' + esc(status) + "</span>" +
+              '<span class="autotask-item-status st-' + esc(status) + '">' + label + "</span>" +
               '<span class="autotask-item-title" title="' + esc(row.intent || "") + '">' + esc(title) + "</span>" +
               '<span class="autotask-item-date">' + esc(when) + "</span>" +
-              '<button class="autotask-item-edit" title="Edit the .bas this item produced" data-item-edit="' +
-              esc(row.id) + '">' + (window.GBIcons ? window.GBIcons.html("pencil", 14) : "") + '</button>' +
+              controls(row) +
+              (typeof row.script_path === "string" && row.script_path.trim()
+                ? '<button type="button" class="autotask-item-edit" title="' +
+                  message("tasks-auto-edit-source", "Edit source") + '" data-item-edit="' +
+                  esc(row.id) + '">' + (window.GBIcons ? window.GBIcons.html("pencil", 14) :
+                    message("tasks-auto-edit-source", "Edit source")) + '</button>'
+                : "") +
               "</div>"
             );
           })
           .join("");
+        target.querySelectorAll("[data-auto-action]").forEach(function (btn) {
+          btn.addEventListener("click", function () { return act(btn, botId, request); });
+        });
         target.querySelectorAll("[data-item-edit]").forEach(function (btn) {
           btn.addEventListener("click", function () {
             editItemSource(btn.getAttribute("data-item-edit"));
           });
         });
       })
-      .catch(function () {
-        if (timedOut || request !== latestRequest) return;
+      .catch(function (error) {
+        if (timedOut || request !== latestRequest || botId !== resolveBotId()) return;
         var target = listEl();
         if (target && target.isConnected) {
-          target.innerHTML = '<div class="autotask-items-empty">Could not load AutoTask items.</div>';
+          showState(target, error && error.status);
         }
       })
       .then(function () {

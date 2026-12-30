@@ -1,0 +1,44 @@
+# Tasks
+
+Use **New task** to enter a title, choose an assignee and set a deadline.
+Open the task to edit its details, add a comment or review reminders. Logged
+hours are a cumulative total. Entering 1.5 sets the total to 90 minutes.
+
+## AutoTask items
+
+An empty list means the request returned an empty array. A failed request,
+invalid response or 15-second timeout shows a load error. If access is denied,
+check the signed-in account and its permissions. Reopen Tasks to retry.
+An item offers **Edit source** only when it reports a source path.
+Awaiting approval and failed items can appear without any generated source.
+
+## Sample workspace
+
+The optional [Tasks SQL fixture](../../../../botserver/crates/bottasks/tests/tasks_4779.sql)
+runs in one PostgreSQL session after sample provisioning and the Goals pack.
+It checks the sample tenant, organization, branch, bot and user membership.
+The standard startup seed does not run this file automatically.
+
+Open **Launch review** to see its comment, paused reminder policy and 1.5
+logged hours. The fixture also stores a 90-minute time entry. A goal link
+requires an unarchived sample objective owned by the sample user.
+**Check launch copy** is an overdue subtask that depends on the completed
+**Review brief**. Deadlines are relative to first insertion. Replaying the
+fixture preserves edits and dates, so Launch review becomes overdue after
+two hours.
+
+The two manual AutoTask records have no program. They illustrate a pending
+approval and a failure without running an automation or sending reminders.
+
+## Reviewing AutoTasks
+
+The summary counts all runs for the selected bot in the active branch.
+The list shows the latest 100. A session without a verified branch needs
+a single active branch in its organization. Without a selected bot, Tasks
+uses the session bot or the branch default.
+
+Organization owners and admins, and administrators with membership in the
+organization, can approve a waiting run with a current pending approval.
+Approval moves it to Ready. Cancel marks an active run as cancelled and
+closes pending approvals and decisions. Cancellation does not undo work
+already performed. Refresh the list if another reviewer changed the run.
