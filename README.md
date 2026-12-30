@@ -40,7 +40,6 @@ Self-hosted, open source, and built in Rust. General Bots gives you 80 sovereign
 
 - **Start here (pinned):** **[WoC 6.0 — START HERE: choose your path (#4855)](https://github.com/generalbots/generalbots/issues/4855)**
 - **Official organisation page:** https://www.winter-of-code-6.tech/orgsPage/generalbots
-- **Mentor:** Rodrigo Rodriguez — founder & software architect, Pragmatismo / General Bots
 
 ### Pick your path
 
@@ -55,51 +54,6 @@ Self-hosted, open source, and built in Rust. General Bots gives you 80 sovereign
 | 7 | **Architecture** — Rust crates, multi-tenancy, RBAC, security, storage, mail, RAG, observability, migrations, backups | `Architecture` |
 | 8 | **Cloud/SaaS & Entrepreneurship** — provisioning, sovereign cloud, domains/white-label, billing/metering, onboarding, go-to-market | `Cloud/SaaS` |
 
-Each student picks **one primary area** (or a clearly scoped slice across two), proposes/claims a small issue, and closes a **sliced MVP** inside the platform as it exists today — the idea comes first, delivery is the consequence.
-
-### Team workflow — work directly on `main` (AI-managed merge)
-
-We work as a large parallel team **directly on `main` in the canonical repository** `generalbots/generalbots` — no fork and no PR required. This keeps speed, SEO, CI and continuous integration on the same repository. An **AI merge manager plus a responsible maintainer** coordinate integration and resolve conflicts.
-
-1. **Request your repo invite by email.** Email the mentor **Rodrigo Rodriguez — me@rodrigorodriguez.com** with your **GitHub username**, the email linked to your GitHub account, your **chosen path** and the subject `WoC 6.0 repo invite`. Accept the collaborator invite before you start.
-2. **Claim the work first.** Comment on [#4855](https://github.com/generalbots/generalbots/issues/4855) with your name, chosen path and the issue/slice you want. One student per issue; a mentor confirms the claim and adds `woc-6.0` plus the area label (`good first issue` where applicable).
-3. **Clone the canonical repo and start from `main`:**
-   ```bash
-   git clone https://github.com/generalbots/generalbots.git
-   cd generalbots
-   git fetch origin
-   git checkout main
-   git pull --rebase origin main
-   ```
-   Install dependencies with `./DEV-DEPENDENCIES.sh --user` and run the local stack with `./restart.sh --user`.
-4. **Work directly on `main`** for one issue/slice. Keep commits small and stage explicit paths only (never `git add -A`). Before every push run `git pull --rebase --autostash origin main`, run the focused tests/checks and `git diff --check`, then `git push origin main`.
-5. **Branches only when needed.** If a change is large, risky, or conflicts with other active work, create a branch named with the **EPIC/Issue number**: `issue-<number>-<short-name>` or `epic-<number>-<short-name>` (for example `issue-4855-woc-guide`). Merge it back to `main` with the AI merge manager / responsible maintainer.
-6. **Read [`AGENTS.md`](./AGENTS.md)** and follow it: no production `unwrap()`/`expect()`, no `#[allow()]` suppressions, no CDN assets, source files under 450 lines, localized strings in all 10 locale catalogs, tests for behavior changes, and documentation in the separate [BotBook](https://github.com/generalbots/botbook) repository (do not add scattered `.md` files here).
-7. **Verify before pushing:** run focused tests/checks for your area, add screenshots for UI changes where relevant, and confirm no secrets/PII are included.
-8. **Never force-push and never rewrite shared history.** If a push is rejected, `git pull --rebase origin main`; if conflicts are unclear, coordinate in the issue with the responsible maintainer before proceeding. Keep the issue open until verification evidence is recorded.
-9. **Weekly update:** comment on your claimed issue every week:
-   ```md
-   ### WoC 6.0 weekly update — <name> — <date>
-   - Path / issue:
-   - Technical progress / commits / branches:
-   - Own cloud / company progress:
-   - Next step:
-   - Blockers / help needed:
-   ```
-
-### Suggested milestones
-
-1. **Discovery & scope** — audit your area, select/propose a starter issue, define your target market and draft the company/cloud architecture.
-2. **Technical contribution** — deliver merged code (direct on `main`, or via a numbered branch when needed) with tests and docs where applicable.
-3. **Own cloud deployment** — deploy General Bots on your own cloud/stack (even a home data center) using the open-source Cloud/SaaS management; configure tenant, branding, backups and onboarding.
-4. **AI company & first customers** — define positioning, pricing and packages; onboard a pilot customer/design partner; collect feedback.
-5. **Final delivery** — public technical demo, repeatable deployment/sales playbook, company landing page and usage/cost/feedback metrics.
-
-**Timeline:** see the [official WoC 6.0 organisation page](https://www.winter-of-code-6.tech/orgsPage/generalbots) for updates. Mentor availability: Community Bonding **25–31 Jan 2027**, Coding **1 Feb–15 Mar 2027**, Final evaluation **16–31 Mar 2027**.
-
-All student contributions are released under the repository's **MIT licence** with credit in release notes and contributor listings. Let's unlock innovation together.
-
----
 
 ## What it looks like
 
