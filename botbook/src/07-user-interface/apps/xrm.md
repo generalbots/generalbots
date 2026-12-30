@@ -31,3 +31,9 @@ again before retrying an event.
 If the timeline is unavailable, ask the branch administrator to verify the
 account’s commercial link. Editing the account’s custom fields cannot change
 which customer’s activity appears.
+
+A paid invoice can settle the original purchase only when it matches a
+single order for the issuing seller. Replaying the same payment leaves one
+settlement. A renewal or refund appears as a separate event. If an expected
+event is missing, check the invoice status and the seller’s branch before
+retrying.

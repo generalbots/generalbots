@@ -20,6 +20,8 @@ Check both date ranges, the branch filter and the treatment of returns, cancella
 
 Company editors can confirm a manual source on the draft and choose **Save changes**. Refresh the verification time and review the resulting allocation and approval before publication. A partial-period comparison keeps the annual forecast separate.
 
+To use a synced value, leave the amount blank and enter the **Synced key result ID**. Choose a company-wide currency metric shared with the organization for the same branch and comparison period. Goals reads the latest successful sync for the selected source. A failed sync or a change to the source configuration requires a fresh sync. Review the baseline again if its revision changes before publication.
+
 ## Review and recover a growth plan
 
 Open **Review** to check the calculation, department owners, missing capacity, costs and proposed changes in each app. Recompute the split after selecting a subset. Review its uncovered amount and dependent work before approving the new revision. Approval applies to that revision and its displayed changes.
