@@ -83,3 +83,16 @@ test("402 bot quota fragment is swapped into the create sheet", () => {
   assert.equal(detail.shouldSwap, true);
   assert.equal(detail.isError, false);
 });
+
+test("500 bot creation error fragment is swapped so its recovery action is visible", () => {
+  const f = fixture();
+  const detail = {
+    target: f.sheet,
+    xhr: { status: 500, responseText: '<div class="bot-create-error"><form><button>Retry</button></form></div>' },
+    shouldSwap: false,
+    isError: true
+  };
+  f.handlers.get("htmx:beforeSwap")({ detail });
+  assert.equal(detail.shouldSwap, true);
+  assert.equal(detail.isError, false);
+});

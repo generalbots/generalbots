@@ -19,3 +19,8 @@ unchanged. Repeating a pin for another customer or branch fails. An approved
 operator tier still has finite limits, including a concurrency ceiling.
 Branch quota settings can lower a pinned limit. A higher or unlimited branch
 setting cannot raise the allowance on the pinned partner revision.
+
+The organization creation guard counts pending reservations against the
+pinned allowance for bots, users, apps and knowledge base documents.
+Workspace creation uses the bot allowance. A missing or mismatched partner
+pin prevents creation.
