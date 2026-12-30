@@ -1,5 +1,19 @@
 /* #4533 — Timeclock daily-hours review inside Project actuals. */
 
+.project-actuals-dialog {
+    box-sizing: border-box;
+    width: min(56rem, calc(100vw - 2rem));
+    max-width: 100%;
+    font-family: var(--id-font-sans);
+    color: var(--id-ink);
+}
+
+.project-timeclock-panel .project-report-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+}
+
 .project-timeclock-review {
     margin-top: 0.75rem;
     border-top: 1px solid var(--border-color);
@@ -113,6 +127,26 @@
 }
 
 @media (max-width: 720px) {
+    .project-actuals-dialog {
+        width: calc(100vw - 1rem);
+        max-height: calc(100dvh - 1rem);
+        padding: 1rem;
+    }
+
+    .project-actuals-dialog .form-input,
+    .project-actuals-dialog label,
+    .project-timeclock-panel {
+        box-sizing: border-box;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .project-timeclock-actions > button,
+    .project-timeclock-link-fields > button,
+    .project-actuals-dialog .form-actions > button {
+        min-height: 44px;
+    }
+
     .project-timeclock-actions,
     .project-timeclock-link-fields {
         flex-direction: column;
