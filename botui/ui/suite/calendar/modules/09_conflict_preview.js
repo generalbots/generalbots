@@ -52,6 +52,7 @@
     function findLocal(events, start, end, excludeId) {
         var list = Array.isArray(events) ? events : [];
         return list.filter(function (evt) {
+            if (!evt || evt.status === "cancelled" || evt.busy_status === "free") return false;
             if (excludeId && String(evt.id) === String(excludeId)) return false;
             return overlaps(start, end, evt);
         });
@@ -100,11 +101,30 @@
         return ids;
     }
 
+    function readResponse(response) {
+        if (!response.ok) throw Object.assign(new Error("HTTP " + response.status), { status: response.status });
+        return response.json().then(function (data) {
+            if (!data || !Array.isArray(data.conflicts) ||
+                data.has_conflicts !== (data.conflicts.length > 0) ||
+                !data.conflicts.every(function (event) { return event && typeof event.title === "string"; })) {
+                throw new Error("Invalid conflict response");
+            }
+            return data;
+        });
+    }
+
+    function failureMessage(error) {
+        if (error && (error.status === 401 || error.status === 403)) {
+            return t("error-permission-denied", "You don't have permission to perform this action.");
+        }
+        return t("calendar-free-slot-check-unavailable",
+            "Could not verify availability. Save again to retry. Your draft is still here.");
+    }
+
     function askServer(range) {
         var calendarIds = calendarIdsFor(range);
         var calendarId = (range && range.calendarId) || calendarIds[0];
-        if (!calendarId) return;
-        if (calendarIds.indexOf(calendarId) === -1) calendarIds.unshift(calendarId);
+        if (calendarId && calendarIds.indexOf(calendarId) === -1) calendarIds.unshift(calendarId);
         var token = ++requestToken;
         var body = {
             calendar_id: calendarId,
@@ -120,16 +140,17 @@
                 credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(body)
-            }).then(function (response) {
-                if (!response.ok) throw new Error("HTTP " + response.status);
-                return response.json();
-            }).then(function (data) {
+            }).then(readResponse).then(function (data) {
                 if (token !== requestToken) return;
-                var conflicts = data && Array.isArray(data.conflicts) ? data.conflicts : [];
-                paint(conflicts);
-                markChips(conflicts);
-            }).catch(function () {
-                // Keep the local preview; a failed check is not "no conflicts".
+                paint(data.conflicts);
+                markChips(data.conflicts);
+            }).catch(function (error) {
+                if (token !== requestToken) return;
+                var node = banner();
+                if (!node || node.getAttribute("data-tone") === "conflict") return;
+                node.textContent = failureMessage(error);
+                node.setAttribute("data-tone", "unavailable");
+                node.classList.remove("hidden");
             });
         }, 250);
     }
@@ -161,6 +182,8 @@
     }
 
     window.CalendarConflicts = {
+        readResponse: readResponse,
+        failureMessage: failureMessage,
         preview: preview,
         clear: clear,
         findLocal: findLocal,

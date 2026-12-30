@@ -65,6 +65,7 @@ const CALENDAR_TABLES: &[&str] = &[
     "calendars",
     "calendar_events",
     "calendar_resources",
+    "calendar_resource_bookings",
     "calendar_event_attendees",
     "calendar_event_reminders",
     "calendar_shares",
