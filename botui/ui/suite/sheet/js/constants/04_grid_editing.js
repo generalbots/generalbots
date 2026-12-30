@@ -76,6 +76,9 @@
     if (D.setActiveSheetInstance && this.instance) D.setActiveSheetInstance(this.instance);
     this.selectedRow = row;
     this.selectedCol = col;
+    if (window.SheetFormatUndo && typeof window.SheetFormatUndo.syncButtons === "function") {
+      window.SheetFormatUndo.syncButtons();
+    }
     positionSelectionOverlay.call(this, row, col);
     updateFormulaBar(this);
     if (!preventScroll) this.ensureVisible(row, col);
@@ -372,6 +375,9 @@
       if (undo && before && typeof undo.recordFormat === "function") {
         undo.recordFormat("Format", before, undo.formatSnapshot(keys));
         if (undo.updateButtons) undo.updateButtons();
+      }
+      if (window.SheetFormatUndo && typeof window.SheetFormatUndo.syncButtons === "function") {
+        window.SheetFormatUndo.syncButtons();
       }
     }).catch(function (err) {
       if (window.sheetNotify) window.sheetNotify(err.message, true);

@@ -104,6 +104,19 @@ fn run_html(
         Some(underline) => toggle_enabled(Some(underline)),
         None => styles.resolve_underline(paragraph_style, run_style),
     };
+    let run_color = run
+        .run_property
+        .color
+        .as_ref()
+        .and_then(|color| serde_json::to_value(color).ok())
+        .and_then(|value| value.as_str().map(str::to_string))
+        .map(|value| value.trim().trim_start_matches('#').to_ascii_uppercase())
+        .filter(|value| {
+            !value.is_empty()
+                && value != "AUTO"
+                && value.len() == 6
+                && value.chars().all(|ch| ch.is_ascii_hexdigit())
+        });
     for child in &run.children {
         match child {
             RunChild::Text(text) => run_text.push_str(&escape_html(&text.text)),
@@ -138,6 +151,9 @@ fn run_html(
     }
     if is_underline {
         run_text = format!("<u>{run_text}</u>");
+    }
+    if let Some(color) = run_color {
+        run_text = format!(r#"<span style="color:#{color}">{run_text}</span>"#);
     }
     run_text
 }

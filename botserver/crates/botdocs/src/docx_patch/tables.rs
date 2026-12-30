@@ -1,11 +1,12 @@
 //! #4210/#4207 — table edits that the paragraph patcher cannot express.
 //!
-//! Text edits still patch only the changed `<w:p>` runs. Table formatting and
-//! style edits are applied as targeted `<w:tblPr>`/`<w:tcPr>` splices against
-//! the stored package, so inherited style defaults are never frozen into the
-//! document: only the property the editor actually changed is written. Edits
-//! the patcher cannot express (row/cell structure, unsupported formatting)
-//! still produce typed refusals and leave the package untouched.
+//! Text edits still patch only the changed `<w:p>` runs. Direct cell formatting
+//! and table width/layout edits are applied as targeted `<w:tblPr>`/`<w:tcPr>`
+//! splices against the stored package, so inherited style defaults are never
+//! frozen into the document. Design-only preset/border/banding/header changes
+//! (#4203/#4206) and edits the patcher cannot express (row/cell structure,
+//! unsupported formatting) produce typed refusals and leave the package
+//! untouched; the editor then offers the explicit rebuilt copy.
 
 use std::collections::BTreeSet;
 

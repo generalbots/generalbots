@@ -122,7 +122,7 @@ fn i18n_revision_declared_once_with_pinned_value() {
         "exactly one revision declaration"
     );
     let decl = span(&src, "const CATALOG_REVISION", ";");
-    require_text(&decl, "= \"r3\"", "pinned catalogue revision value is r3");
+    require_text(&decl, "= \"r4\"", "pinned catalogue revision value is r4");
 }
 
 #[test]

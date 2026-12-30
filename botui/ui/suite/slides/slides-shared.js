@@ -70,12 +70,24 @@
         measurementEnabled: function () { return measurementEnabled; }
     };
 
+    function tr(key, fallback, params) {
+        var value = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+        if (value == null || value === key) value = fallback || key;
+        if (params && typeof value === "string") {
+            Object.keys(params).forEach(function (name) {
+                value = String(value).split("{" + name + "}").join(String(params[name]))
+                    .split("{ $" + name + " }").join(String(params[name]));
+            });
+        }
+        return value;
+    }
+
     function text(id, value) {
         var el = byId(id);
         if (el) el.textContent = value;
     }
 
-    function showError(message) {
+    function showError(key, fallback) {
         var state = byId("sharedState");
         var deck = byId("sharedDeck");
         var badge = byId("sharedBadge");
@@ -86,65 +98,22 @@
         if (state) {
             state.hidden = false;
             state.classList.add("slides-shared-state-error");
-            state.textContent = message;
+            state.setAttribute("data-i18n", key);
+            state.textContent = tr(key, fallback);
         }
     }
 
     function showGone() {
-        showError(tr("docs-share-unavailable", "This shared link is no longer available."));
+        showError("slides-shared-unavailable", "This shared link is no longer available.");
     }
 
     function showUnavailable() {
-        showError(tr("docs-share-open-failed", "The shared presentation could not be opened. Try again later."));
-    }
-
-    function tr(key, fallback) {
-        return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+        showError("slides-shared-open-failed", "The shared presentation could not be opened. Try again later.");
     }
 
     function token() {
         var match = /[?&]link=([^&#]+)/.exec(window.location.search || "");
         return match ? decodeURIComponent(match[1]) : "";
-    }
-
-    function textsOf(slide) {
-        var elements = (slide && slide.elements) || [];
-        return elements
-            .filter(function (el) {
-                return el && el.content && typeof el.content.text === "string" && el.content.text.trim();
-            })
-            .sort(function (a, b) { return (a.y - b.y) || (a.x - b.x); });
-    }
-
-    function renderSlide(slide, index) {
-        var section = document.createElement("section");
-        section.className = "slides-shared-slide";
-        var number = document.createElement("span");
-        number.className = "slides-shared-number";
-        number.textContent = String(index + 1);
-        section.appendChild(number);
-        var body = document.createElement("div");
-        body.className = "slides-shared-content";
-        textsOf(slide).forEach(function (el) {
-            var line = document.createElement("p");
-            line.className = "slides-shared-line slides-shared-" +
-                String(el.element_type || "text").toLowerCase();
-            line.textContent = el.content.text;
-            body.appendChild(line);
-        });
-        if (!body.firstChild) {
-            var empty = document.createElement("p");
-            empty.className = "slides-shared-line slides-shared-empty";
-            empty.textContent = "—";
-            body.appendChild(empty);
-        }
-        section.appendChild(body);
-        section.setAttribute("data-slide-index", String(index));
-        if (slide && slide.id) section.setAttribute("data-slide-id", String(slide.id));
-        section.addEventListener("click", function () {
-            enterSlide(index, slide && slide.id ? slide.id : "");
-        });
-        return section;
     }
 
     function render(deck) {
@@ -154,12 +123,30 @@
         measurementEnabled = !!(deck.measurement && deck.measurement.enabled);
         host.setAttribute("data-measurement",
             measurementEnabled ? "enabled" : "disabled");
-        text("sharedTitle", deck.name || "Shared presentation");
-        document.title = deck.name || "Shared presentation";
-        host.innerHTML = "";
-        (deck.slides || []).forEach(function (slide, index) {
-            host.appendChild(renderSlide(slide, index));
-        });
+        var title = deck.name || tr("slides-shared-title", "Shared presentation");
+        text("sharedTitle", title);
+        document.title = title;
+        var renderer = window.GBSlidesSharedRender;
+        if (renderer && typeof renderer.renderDeck === "function") {
+            renderer.renderDeck(host, deck, enterSlide);
+        } else {
+            host.innerHTML = "";
+            (deck.slides || []).forEach(function (slide, index) {
+                var section = document.createElement("section");
+                section.className = "slides-shared-slide";
+                var body = document.createElement("p");
+                body.className = "slides-shared-line";
+                body.textContent = (slide && slide.elements || []).map(function (element) {
+                    return (element && element.content && element.content.text) || "";
+                }).filter(Boolean).join("\n");
+                section.appendChild(body);
+                section.setAttribute("data-slide-index", String(index));
+                section.addEventListener("click", function () {
+                    enterSlide(index, slide && slide.id ? slide.id : "");
+                });
+                host.appendChild(section);
+            });
+        }
         host.hidden = false;
         var state = byId("sharedState");
         if (state) state.hidden = true;
@@ -169,7 +156,10 @@
 
     function start() {
         var link = token();
-        if (!link) { showError(tr("docs-share-missing-token", "This link is missing its share token.")); return; }
+        if (!link) {
+            showError("slides-shared-missing-token", "This link is missing its share token.");
+            return;
+        }
         currentLink = link;
         fetch(ENDPOINT + encodeURIComponent(link), {
             headers: {
@@ -213,6 +203,13 @@
                 showUnavailable();
             });
     }
+
+    window.GBSlidesSharedReader = {
+        render: render,
+        showGone: showGone,
+        showUnavailable: showUnavailable,
+        token: token
+    };
 
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", start);

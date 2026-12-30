@@ -147,12 +147,30 @@ fn unresolved_or_incomplete_section_lists_fail_closed() {
     let error = slide_sections(&repeated).expect_err("repeated slide must fail");
     assert!(error.contains("repeats slide id 257"), "{error}");
 
-    let non_contiguous = deck_with_manifest(&manifest(&section_list(
-        "<p14:section name=\"A\" id=\"{11111111-1111-1111-1111-111111111111}\">\
-         <p14:sldIdLst><p14:sldId id=\"257\"/><p14:sldId id=\"258\"/></p14:sldIdLst></p14:section>",
+    let full_non_contiguous = deck_with_manifest(&manifest(&section_list(
+        "<p14:section name=\"Board\" id=\"{11111111-1111-1111-1111-111111111111}\">\
+         <p14:sldIdLst><p14:sldId id=\"257\"/><p14:sldId id=\"258\"/></p14:sldIdLst></p14:section>\
+         <p14:section name=\"Appendix\" id=\"{22222222-2222-2222-2222-222222222222}\">\
+         <p14:sldIdLst><p14:sldId id=\"256\"/></p14:sldIdLst></p14:section>",
     )));
-    let error = slide_sections(&non_contiguous).expect_err("non-contiguous must fail");
-    assert!(error.contains("not contiguous"), "{error}");
+    let sections = slide_sections(&full_non_contiguous)
+        .expect("non-contiguous sections that cover every slide are accepted");
+    assert_eq!(sections.len(), 2);
+    assert_eq!(sections[0].name, "Board");
+    assert_eq!(sections[0].start, 0);
+    assert_eq!(
+        sections[0].slide_ids,
+        vec![
+            "pptx:257:ppt/slides/slide2.xml".to_string(),
+            "pptx:258:ppt/slides/slide3.xml".to_string(),
+        ]
+    );
+    assert_eq!(sections[1].name, "Appendix");
+    assert_eq!(sections[1].start, 1);
+    assert_eq!(
+        sections[1].slide_ids,
+        vec!["pptx:256:ppt/slides/slide1.xml".to_string()]
+    );
 
     let partial = deck_with_manifest(&manifest(&section_list(
         "<p14:section name=\"A\" id=\"{11111111-1111-1111-1111-111111111111}\">\
@@ -169,6 +187,73 @@ fn unresolved_or_incomplete_section_lists_fail_closed() {
     )));
     let error = slide_sections(&duplicate_ids).expect_err("duplicate section id must fail");
     assert!(error.contains("duplicate presentation section id"), "{error}");
+}
+
+#[test]
+fn real_board_fixture_imports_with_non_contiguous_sections_and_preserves_order() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../botsampledocs/cases");
+    for relative in ["PPTX-BOARD-01.pptx", "controls/PPTX-BOARD-01.no-edit.pptx"] {
+        let bytes = std::fs::read(root.join(relative)).expect("PPTX-BOARD-01 fixture must exist");
+        let order = slide_order(&bytes).expect("board fixture manifest resolves");
+        assert_eq!(
+            order
+                .iter()
+                .map(|slide| slide.part.as_str())
+                .collect::<Vec<_>>(),
+            vec![
+                "ppt/slides/slide10.xml",
+                "ppt/slides/slide2.xml",
+                "ppt/slides/slide1.xml",
+                "ppt/slides/slide3.xml",
+            ],
+            "presentation order wins over slide file names"
+        );
+        let sections = slide_sections(&bytes).expect("non-contiguous board sections parse");
+        assert_eq!(
+            sections.iter().map(|section| section.name.as_str()).collect::<Vec<_>>(),
+            vec!["Board", "Appendix"]
+        );
+        assert_eq!(sections[0].start, 0);
+        assert_eq!(sections[0].slide_ids.len(), 3);
+        assert_eq!(sections[1].start, 2);
+        assert_eq!(
+            sections[1].slide_ids,
+            vec![order[2].key()],
+            "Appendix keeps the slide in presentation position 3"
+        );
+
+        let imported = crate::pptx::load_pptx(&bytes).expect("board fixture imports");
+        assert_eq!(imported.slides.len(), 4);
+        assert_eq!(
+            imported
+                .slides
+                .iter()
+                .map(|slide| slide.id.as_str())
+                .collect::<Vec<_>>(),
+            order.iter().map(|slide| slide.key()).collect::<Vec<_>>()
+        );
+        let texts: Vec<String> = imported
+            .slides
+            .iter()
+            .map(|slide| {
+                slide
+                    .elements
+                    .iter()
+                    .filter_map(|element| element.content.text.clone())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .collect();
+        assert!(texts[0].contains("Board Agenda"));
+        assert!(texts[1].contains("Q3 review"));
+        assert!(texts[2].contains("Appendix hidden slide"));
+        assert!(texts[3].contains("Section map"));
+        assert_eq!(
+            imported.slides[1].notes.as_deref(),
+            Some("Speaker notes: Q3 summary and follow-up."),
+            "notes stay attached to the same presentation slide"
+        );
+    }
 }
 
 #[test]

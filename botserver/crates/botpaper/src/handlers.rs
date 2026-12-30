@@ -67,7 +67,7 @@ pub(crate) fn created_document_response(headers: &HeaderMap, doc: &Document) -> 
     html.push_str("<script>(function(){var id=");
     html.push_str(&id_json);
     html.push_str(";if(window.__gbPaper&&window.__gbPaper.openDocument){window.__gbPaper.openDocument(id);}else if(window.htmx){htmx.ajax('GET','");
-    html.push_str(&PAPER_BY_ID.replace("{id}", &id_escaped));
+    html.push_str(&PAPER_BY_ID.replace(":id", &id_escaped));
     html.push_str("',{target:'#editor-content',swap:'innerHTML'});}if(window.htmx){htmx.ajax('GET','");
     html.push_str(PAPER_LIST);
     html.push_str("',{target:'#paper-list',swap:'innerHTML'});}})();</script></div>");

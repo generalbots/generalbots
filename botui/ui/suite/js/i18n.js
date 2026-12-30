@@ -17,7 +17,7 @@
   const RTL_LANGUAGES = ["ar", "he", "fa", "ur"];
   const STORAGE_KEY = "gb-locale";
   let cacheBuild = "dev";
-  const CATALOG_REVISION = "r3";
+  const CATALOG_REVISION = "r4";
   const CACHE_TTL_MS = 3600000;
   let supportedLocales = ["en", "pt-BR", "es", "zh-CN", "fr", "de", "it", "ru", "ja", "ko"];
 

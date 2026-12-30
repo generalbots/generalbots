@@ -63,7 +63,16 @@ fn run_failure_ui_stays_on_project_and_offers_retry() {
     require_text(&shared, "showRunFailure", "shared failure presenter exists");
     require_text(&shared, "vibe-run-failed-status", "failure text is localized");
     require_text(&shared, "Press Run to retry", "failure text offers the existing Run retry path");
-    require_text(&status, "error.phase = (data && data.phase) || \"provision\"", "Run error carries backend phase");
+    require_text(
+        &status,
+        "error.phase = (data && data.phase) || (data && data.success ? \"preview\" : \"provision\")",
+        "Run errors distinguish an unsuccessful Run from a missing successful preview URL",
+    );
+    require_text(
+        &status,
+        "typeof data.url === \"string\"\n                    ? data.url.trim() : \"\"",
+        "Run accepts only a non-empty string preview URL",
+    );
     require_text(&chat_info, "showRunFailure(projectName, error, projectId)", "Run failure displays the phase");
     require_text(&chat_info, "startDevVm(projectId)", "Browser/Run request goes through the dev-VM start");
     require_text(&chat_info, "openBrowser(vm.url)", "Browser opens only the URL returned by a successful Run");

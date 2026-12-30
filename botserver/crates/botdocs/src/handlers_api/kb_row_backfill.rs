@@ -218,7 +218,7 @@ mod tests {
         }
     }
 
-    fn state() -> std::sync::Arc<DocState> {
+    fn state_with_bucket(bucket: &str) -> std::sync::Arc<DocState> {
         let manager = diesel::r2d2::ConnectionManager::<diesel::PgConnection>::new(
             "postgres://unused:unused@127.0.0.1:1/unused",
         );
@@ -228,9 +228,13 @@ mod tests {
         std::sync::Arc::new(DocState::with_in_memory_kb_index(
             std::sync::Arc::new(pool),
             std::sync::Arc::new(BackfillDrive),
-            TENANT.to_string(),
+            bucket.to_string(),
             std::sync::Arc::new(MetricsCollector::default()),
         ))
+    }
+
+    fn state() -> std::sync::Arc<DocState> {
+        state_with_bucket(TENANT)
     }
 
 fn owner() -> UserContext {
@@ -358,6 +362,48 @@ fn owner() -> UserContext {
         assert_eq!(
             state.search_text("UAT4543W-VACATION-V2", &owner(), 5).len(),
             1
+        );
+    }
+
+    #[test]
+    fn boot_reindex_projects_org_bucket_legacy_rows_for_deployment_tenant() {
+        // Production shape: the process bucket is the instance base (`gbot`)
+        // while the imported org bot's rows live under `pragmatismo.gborg`.
+        let state = state_with_bucket("gbot");
+        let rows = vec![persisted_row(serde_json::json!({
+            "document_id": "ingest-org-faq",
+            "title": "FAQ",
+            "source_path": "UAT4543X-V3/FAQ.xlsx",
+            "version": "1",
+            "chunks": [{
+                "source": {"kind": "cell", "locator": "sheet:FAQ row:2", "page": null},
+                "heading_path": ["FAQ"],
+                "content": "Org-bucket marker UAT4543X-EXPENSE."
+            }]
+        }))];
+
+        assert_eq!(reindex_kb_document_rows(&state, &rows), 1);
+        let deployment = UserContext::authenticated(
+            Uuid::parse_str(OWNER).unwrap_or(Uuid::nil()),
+            None,
+            Some(DocState::tenant_uuid("gbot")),
+        );
+        let hits = state.search_text("UAT4543X-EXPENSE", &deployment, 5);
+        assert_eq!(
+            hits.len(),
+            1,
+            "org-bucket legacy-import row must be searchable in the deployment KB"
+        );
+        let foreign = UserContext::authenticated(
+            Uuid::parse_str(OWNER).unwrap_or(Uuid::nil()),
+            None,
+            Some(DocState::tenant_uuid("foreign.gborg")),
+        );
+        assert!(
+            state
+                .search_text("UAT4543X-EXPENSE", &foreign, 5)
+                .is_empty(),
+            "reindexed rows must stay scoped to the deployment tenant"
         );
     }
 }

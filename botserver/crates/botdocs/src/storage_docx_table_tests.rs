@@ -410,3 +410,69 @@ fn downloaded_word_output_opens_in_native_editor_without_repair_prompt_and_undoe
         .map_err(|error| format!("undone download needs repair: {error}"))?;
     Ok(())
 }
+
+/// #4203/#4206 — importing a coloured Word run keeps that colour in the
+/// editor HTML so a later rebuild can write it back instead of flattening it.
+#[test]
+fn imported_docx_keeps_run_color_in_editor_html() -> Result<(), String> {
+    let docx = Docx::new().add_paragraph(
+        Paragraph::new().add_run(
+            Run::new()
+                .add_text("Keep red bold")
+                .color("CC0000")
+                .bold(),
+        ),
+    );
+    let bytes = pack(docx);
+    let html = convert_docx_to_html(&bytes).map_err(|error| format!("import: {error}"))?;
+    assert!(
+        html.to_ascii_lowercase().contains("color:#cc0000"),
+        "run colour must survive import into the editor HTML: {html}"
+    );
+    Ok(())
+}
+
+/// #4203/#4206 — a lower-fidelity rebuild from the editor model still keeps
+/// the retained OOXML table style id, repeated header row, cell borders,
+/// shading and inline run colour, and encodes preset header/banding paint.
+#[test]
+fn rebuilt_table_keeps_retained_style_header_borders_and_colors() -> Result<(), String> {
+    let retained = concat!(
+        "<p><strong style=\"color:#cc0000;font-weight:700\">Keep red bold</strong>",
+        " <em>Italic</em></p>",
+        "<table class=\"docs-table\" data-docx-tbl-style=\"WaveAccent4203\" ",
+        "data-docx-table-style=\"WaveAccent4203\" data-docs-tbl-repeat=\"1\" ",
+        "data-docx-direct=\"style width\">",
+        "<thead><tr data-tbl-header=\"1\">",
+        "<th data-tbl-header=\"1\" style=\"border-top:2px solid #FF0000;",
+        "background-color:#F4B183;\">Item</th></tr></thead>",
+        "<tbody><tr><td style=\"border-top:2px solid #FF0000;",
+        "background-color:#F2F6FC;\"><p>Apple</p></td></tr></tbody></table>"
+    );
+    let bytes = convert_html_to_docx("Report", retained)
+        .map_err(|error| format!("rebuild retained table: {error}"))?;
+    let xml = crate::ooxml::main_document_xml(&bytes)
+        .map_err(|error| format!("retained table xml: {error}"))?;
+    docx_rs::read_docx(&bytes)
+        .map_err(|error| format!("rebuilt table needs Word repair: {error}"))?;
+    assert!(xml.contains("w:tblStyle") && xml.contains("WaveAccent4203"), "{xml}");
+    assert!(xml.contains("w:tblHeader"), "header row repeats: {xml}");
+    assert!(xml.contains("w:tcBorders") && xml.contains("FF0000"), "cell border kept: {xml}");
+    assert!(xml.contains("F4B183") && xml.contains("F2F6FC"), "cell shading kept: {xml}");
+    assert!(xml.contains("CC0000"), "red inline run colour kept: {xml}");
+
+    let dark = concat!(
+        "<table class=\"docs-table docs-tbl-style-dark docs-tbl-banded\" ",
+        "data-docs-tbl-style=\"dark\" data-docs-tbl-banded=\"1\">",
+        "<thead><tr><th>Header</th></tr></thead>",
+        "<tbody><tr><td>One</td></tr><tr><td>Two</td></tr></tbody></table>"
+    );
+    let dark_bytes = convert_html_to_docx("Dark", dark)
+        .map_err(|error| format!("rebuild dark table: {error}"))?;
+    let dark_xml = crate::ooxml::main_document_xml(&dark_bytes)
+        .map_err(|error| format!("dark table xml: {error}"))?;
+    assert!(dark_xml.contains("w:tblHeader"), "dark header repeats: {dark_xml}");
+    assert!(dark_xml.contains("2C2C2C"), "dark preset header fill encoded: {dark_xml}");
+    assert!(dark_xml.contains("F1F5F9"), "dark preset banding encoded: {dark_xml}");
+    Ok(())
+}

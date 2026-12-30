@@ -52,3 +52,8 @@ slides-export-unavailable = Presentation storage is temporarily unavailable. You
 slides-export-offline = You appear to be offline. The export could not be generated — reconnect and try again.
 slides-export-too-large = This presentation is too large to export. Your deck is unchanged.
 slides-export-failed = The export could not be completed. Your deck is unchanged — try again.
+
+# #4776 — new blank deck save confirmation before the first Drive write.
+slides-save-continue-title = Save presentation to continue
+slides-save-continue-body = This presentation is only on this device. Destination: your Drive presentations folder. Save it and continue?
+slides-save-and-continue = Save and continue

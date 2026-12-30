@@ -31,3 +31,6 @@ paper-ai-error = Impossible d’exécuter la commande IA.
 paper-export-not-found = Le document est introuvable.
 paper-history-loading = Chargement de la version…
 paper-auth-required = Authentification requise
+paper-quota-unavailable = Impossible de vérifier le quota de votre forfait pour le moment. Réessayez plus tard.
+paper-quota-exceeded = Le quota de votre forfait est atteint. Passez à un forfait supérieur ou réessayez plus tard.
+paper-permission-denied = Vous n’avez pas l’autorisation d’effectuer cette action.

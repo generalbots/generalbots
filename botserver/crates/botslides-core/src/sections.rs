@@ -1,13 +1,16 @@
-//! #4851 — shared section membership planner (native server + WASM worker).
+//! #4851 / #4776 — shared section membership planner (native server + WASM worker).
 //!
-//! Sections are ordered, contiguous groups of stable slide IDs. One edit is
-//! applied atomically and returns the updated groups, membership lookup and
-//! the inverse edit. Validation is fail-closed: unknown or duplicate slide
-//! IDs, duplicate section IDs and incomplete coverage never change the order.
+//! Sections are ordered groups of stable slide IDs. Each section's membership
+//! follows presentation order and may be non-contiguous when a slide is moved
+//! between sections (PowerPoint keeps that shape). One edit is applied
+//! atomically and returns the updated groups, membership lookup and the
+//! inverse edit. Validation is fail-closed: unknown or duplicate slide IDs,
+//! duplicate section IDs, out-of-order membership and incomplete coverage
+//! never change the order.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -82,8 +85,13 @@ fn validate(order: Option<&[String]>, sections: &[SectionGroup]) -> Result<Vec<S
             return Err("duplicate-slide-id".into());
         }
     }
+    let mut positions: BTreeMap<&str, usize> = BTreeMap::new();
+    for (index, slide) in order.iter().enumerate() {
+        positions.insert(slide.as_str(), index);
+    }
     let mut section_ids = BTreeSet::new();
     let mut seen_slides = BTreeSet::new();
+    let mut previous_start: Option<usize> = None;
     for section in sections {
         if section.id.trim().is_empty() {
             return Err("invalid-section-id".into());
@@ -97,6 +105,7 @@ fn validate(order: Option<&[String]>, sections: &[SectionGroup]) -> Result<Vec<S
         if section.slide_ids.is_empty() {
             return Err("empty-section".into());
         }
+        let mut previous_position: Option<usize> = None;
         for slide in &section.slide_ids {
             if slide.trim().is_empty() {
                 return Err("invalid-slide-id".into());
@@ -107,13 +116,27 @@ fn validate(order: Option<&[String]>, sections: &[SectionGroup]) -> Result<Vec<S
             if !seen_slides.insert(slide.clone()) {
                 return Err("duplicate-slide-id".into());
             }
+            let position = positions.get(slide.as_str()).copied().unwrap_or(0);
+            if previous_position.is_some_and(|previous| position <= previous) {
+                return Err("section-order-mismatch".into());
+            }
+            previous_position = Some(position);
         }
+        let start = section
+            .slide_ids
+            .first()
+            .and_then(|slide| positions.get(slide.as_str()).copied())
+            .unwrap_or(0);
+        if previous_start.is_some_and(|previous| start <= previous) {
+            return Err("section-order-mismatch".into());
+        }
+        previous_start = Some(start);
     }
-    if derived != order {
-        if order_seen.iter().any(|slide| !seen_slides.contains(slide)) {
-            return Err("incomplete-sections".into());
-        }
-        return Err("section-order-mismatch".into());
+    // PowerPoint sections can be non-contiguous when a slide is moved into a
+    // later section; each section's own list must still follow presentation
+    // order, but the flattened list does not have to equal the order.
+    if order_seen.iter().any(|slide| !seen_slides.contains(slide)) {
+        return Err("incomplete-sections".into());
     }
     Ok(order)
 }
@@ -377,9 +400,21 @@ fn apply_edit(sections: &mut Vec<SectionGroup>, edit: &EditInput) -> Result<Valu
 pub fn plan_section_membership(input: Value) -> Result<Value, String> {
     let parsed: PlanInput = serde_json::from_value(input).map_err(|_| "invalid-request")?;
     let mut sections = parsed.sections;
-    validate(parsed.order.as_deref(), &sections)?;
+    let initial_order = parsed.order;
+    validate(initial_order.as_deref(), &sections)?;
+    let op = parsed.edit.op.trim().to_string();
     let inverse = apply_edit(&mut sections, &parsed.edit)?;
-    let order = validate(None, &sections)?;
+    // Validation and renames never reorder the deck. Non-contiguous sections
+    // cannot be flattened to recover the presentation order, so keep the
+    // caller's order for those no-reorder edits.
+    let order = if matches!(
+        op.as_str(),
+        "validate" | "validate_sections" | "rename_section" | "rename"
+    ) {
+        validate(initial_order.as_deref(), &sections)?
+    } else {
+        validate(None, &sections)?
+    };
     let groups: Vec<Value> = sections
         .iter()
         .map(|section| {

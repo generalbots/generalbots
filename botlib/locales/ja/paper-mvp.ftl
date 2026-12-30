@@ -31,3 +31,6 @@ paper-ai-error = AI コマンドを実行できませんでした。
 paper-export-not-found = ドキュメントが見つかりませんでした。
 paper-history-loading = 版を読み込み中…
 paper-auth-required = 認証が必要です
+paper-quota-unavailable = 現在プランの利用枠を確認できません。しばらくしてから再試行してください。
+paper-quota-exceeded = プランの利用枠に達しました。プランをアップグレードするか、しばらくしてから再試行してください。
+paper-permission-denied = この操作を行う権限がありません。

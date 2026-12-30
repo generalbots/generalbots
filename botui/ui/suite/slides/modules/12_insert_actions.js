@@ -66,6 +66,29 @@ SlidesInsertHub.supportedVideo = function (src) {
   return /\.(mp4|m4v|webm|mov|ogv)(?:[?#].*)?$/i.test(String(src || "").trim());
 };
 
+// #4776 — media URLs are stored as slide sources, so only absolute HTTP(S)
+// links, root-relative paths, or inline image/video data URIs are accepted.
+// Browsers silently ignore invalid <img>/<video> sources, which made a broken
+// insert look successful.
+SlidesInsertHub.validMediaUrl = function (src, kind) {
+  var value = String(src || "").trim();
+  if (!value || value.length > 4096 || /\s/.test(value)) return false;
+  if (value.charAt(0) === "/" && value.charAt(1) !== "/") return true;
+  if (/^https?:\/\//i.test(value)) {
+    var rest = value.replace(/^https?:\/\//i, "");
+    var authority = rest.split(/[/?#]/)[0];
+    if (!authority || authority.length > 255) return false;
+    var host = authority.replace(/:\d+$/, "");
+    if (host.charAt(0) === "." || host.indexOf("..") >= 0) return false;
+    return host.split(".").every(function (label) {
+      return label.length > 0 && /^[A-Za-z0-9-]+$/.test(label);
+    });
+  }
+  if (kind === "image" && /^data:image\/(png|jpe?g|gif|webp);base64,/i.test(value)) return true;
+  if (kind === "video" && /^data:video\/[a-z0-9.+-]+;base64,/i.test(value)) return true;
+  return false;
+};
+
 // Insert stays disabled until the *current* choice has a value; a Drive path
 // is resolved at commit, a video link only once its extension is playable.
 // This keeps a slow/failed A from being submitted while B is being chosen.

@@ -311,6 +311,11 @@ fn local_editor_engine_replaces_vendored_monaco_bundle() {
         contains(&engine_css, needle, "local editor theme");
     }
     let surface = read("botui/ui/suite/editor/modules/06_editor_surface.js");
+    let page = read("botui/ui/suite/editor.html");
+    let adapter = page.find("06_editor_adapter.js").expect("buffer adapter script");
+    let view = page.find("06_editor_surface.js").expect("project editor script");
+    assert!(adapter < view, "the buffer adapter must load before the editor surface");
+    contains(&surface, "surface.engineApi.languageForPath(buffer.path)", "shared file language detection");
     for binding in ["CtrlCmd+S", "Alt+ArrowDown", "Alt+ArrowUp", "Alt+Shift+C"] {
         contains(&surface, binding, "surface command binding");
     }

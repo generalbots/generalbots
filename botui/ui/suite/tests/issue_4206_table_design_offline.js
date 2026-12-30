@@ -20,6 +20,7 @@ const DIALOGS = path.join(SUITE, "docs", "modules", "35b_tables_dialogs.js");
 const AUTHORING = path.join(SUITE, "docs", "modules", "09_authoring.js");
 const CSS = path.join(SUITE, "docs", "docs-tables.css");
 const VIEW_HTML = path.join(SUITE, "docs", "docs-view-html.js");
+const PLACEMENT = path.join(SUITE, "docs", "modules", "35c_tables_toolbar_placement.js");
 
 let passed = 0;
 const failures = [];
@@ -41,6 +42,7 @@ const dialogs = read(DIALOGS);
 const authoring = read(AUTHORING);
 const css = read(CSS);
 const viewHtml = read(VIEW_HTML);
+const placement = read(PLACEMENT);
 
 // --- presets, recent choices, clear formatting, custom style --------------
 ["plain", "grid", "banded", "accent", "minimal", "light", "medium", "dark", "custom"].forEach(function (key) {
@@ -114,6 +116,27 @@ check(css.indexOf("background-color: var(--gb-surface, var(--id-surface-solid))"
   "table base resolves an opaque theme surface for contrast");
 check(css.indexOf('td.docs-cell-shade,\n.docs-doc-view table.docs-table:not([data-docs-tbl-style]):not([class*="docs-tbl-style-"]) th.docs-cell-shade') !== -1,
   "imported Word shading paints through the theme shade unless a preset is active");
+const shadeRule = css.slice(css.indexOf("td.docs-cell-shade,"), css.indexOf("td.docs-cell-valign-top"));
+check(shadeRule.length > 0 && shadeRule.indexOf("!important") === -1,
+  "imported Word shading never uses !important so authored #hex inline fills win");
+check(css.indexOf('table.docs-table[data-docs-tbl-style="accent"] th') !== -1 &&
+  /table\.docs-tbl-style-accent th[^}]*background-color:\s*var\(--gb-accent/.test(css),
+  "accent preset header paint works through class and attribute selectors");
+check(/@media \(max-width: 900px\), \(max-height: 560px\)[\s\S]*?flex-wrap:\s*nowrap[\s\S]*?overflow-x:\s*auto/.test(css),
+  "narrow/short viewports keep the fixed table toolbar on one compact scrollable row");
+check(placement.indexOf("safeBottom - height") !== -1 &&
+  placement.indexOf("cellRect && overlaps(box, cellRect)") !== -1 &&
+  placement.indexOf("alternateBox") !== -1,
+  "toolbar placement avoids the active cell in narrow and long-table layouts");
+const clearBlock = format.slice(format.indexOf("OPS.clearFormatting ="), format.indexOf("OPS.setCellFill ="));
+check(applyStyleBlock.indexOf("modelToTable") === -1 &&
+  applyStyleBlock.indexOf("replaceTable") === -1 &&
+  "applying a preset updates design attrs in place without rebuilding header cells");
+check(clearBlock.indexOf("modelToTable") === -1 &&
+  clearBlock.indexOf("replaceTable") === -1 &&
+  clearBlock.indexOf('"thead"') === -1 &&
+  clearBlock.indexOf('"th"') === -1,
+  "clear formatting keeps table section and header cell semantics");
 check(viewHtml.indexOf("function normalizeArticle") !== -1 &&
   viewHtml.indexOf("normalizeArticle(article)") !== -1 &&
   viewHtml.indexOf("background-color") !== -1,

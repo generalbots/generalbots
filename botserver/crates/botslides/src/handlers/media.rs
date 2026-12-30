@@ -17,8 +17,80 @@ use std::sync::Arc;
 #[path = "media_caption_tests.rs"]
 mod media_caption_tests;
 
+#[cfg(test)]
+mod media_url_tests {
+    #[test]
+    fn media_url_validation_refuses_invalid_and_accepts_safe_sources() {
+        assert!(!super::valid_media_url("not-a-url", "image"));
+        assert!(!super::valid_media_url("javascript:alert(1)", "video"));
+        assert!(!super::valid_media_url("https://", "image"));
+        assert!(!super::valid_media_url("//evil.example/x.png", "image"));
+        assert!(super::valid_media_url("https://example.com/a.png", "image"));
+        assert!(super::valid_media_url("http://localhost:3000/a.mp4", "video"));
+        assert!(super::valid_media_url("/api/files/123", "video"));
+        assert!(super::valid_media_url(
+            "data:image/png;base64,AAAA",
+            "image"
+        ));
+        assert!(!super::valid_media_url("data:image/png;base64,AAAA", "video"));
+    }
+}
+
 #[path = "media_picture.rs"]
 mod media_picture;
+
+/// Media sources are persisted and rendered by the browser; validate absolute
+/// HTTP(S) links, root-relative paths and inline media data URIs. Invalid
+/// values (for example `not-a-url`) are refused before storing a broken item.
+pub(crate) fn valid_media_url(src: &str, kind: &str) -> bool {
+    let value = src.trim();
+    if value.is_empty()
+        || value.len() > 4096
+        || value.chars().any(|ch| ch.is_control() || ch.is_whitespace())
+    {
+        return false;
+    }
+    if value.starts_with('/') {
+        return !value.starts_with("//");
+    }
+    let lower = value.to_ascii_lowercase();
+    if let Some(rest) = lower
+        .strip_prefix("https://")
+        .or_else(|| lower.strip_prefix("http://"))
+    {
+        let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+        if authority.is_empty() || authority.len() > 255 {
+            return false;
+        }
+        let host = authority
+            .rsplit_once(':')
+            .map(|(host, port)| {
+                if port.is_empty() || !port.chars().all(|ch| ch.is_ascii_digit()) {
+                    authority
+                } else {
+                    host
+                }
+            })
+            .unwrap_or(authority);
+        if host.starts_with('.') || host.contains("..") {
+            return false;
+        }
+        return host.split('.').all(|label| {
+            !label.is_empty()
+                && label
+                    .chars()
+                    .all(|ch| ch.is_ascii_alphanumeric() || ch == '-')
+        });
+    }
+    let type_ok = match kind {
+        "image" => value.starts_with("data:image/"),
+        "video" | "audio" => {
+            value.starts_with("data:video/") || value.starts_with("data:audio/")
+        }
+        _ => false,
+    };
+    type_ok && value.contains(";base64,")
+}
 
 pub async fn handle_add_media<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
@@ -34,10 +106,28 @@ pub async fn handle_add_media<D: DriveOps>(
     let kind = req
         .media
         .as_ref()
-        .map(|m| m.media_type.as_str())
-        .or(req.media_type.as_deref())
-        .unwrap_or("image");
+        .map(|m| m.media_type.clone())
+        .or_else(|| req.media_type.clone())
+        .unwrap_or_else(|| "image".to_string());
     if kind == "image" {
+        let has_drive_source = payload.get("drive_source").is_some();
+        let candidate = req
+            .media
+            .as_ref()
+            .map(|media| media.src.as_str())
+            .or(req.src.as_deref())
+            .or(req.url.as_deref())
+            .unwrap_or("");
+        let image_url_ok = has_drive_source || valid_media_url(candidate, "image");
+        if !image_url_ok {
+            return Err((
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(serde_json::json!({
+                    "error": "invalid_media_url",
+                    "code": "invalid_media_url",
+                })),
+            ));
+        }
         return media_picture::insert(state, user, req, payload).await;
     }
     let scope =
@@ -112,6 +202,15 @@ pub async fn handle_add_media<D: DriveOps>(
             }
         }
     };
+    if !valid_media_url(&media.src, &media.media_type) {
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({
+                "error": "invalid_media_url",
+                "code": "invalid_media_url",
+            })),
+        ));
+    }
     if let Some(track) = &media.captions {
         let start = media.start_time.unwrap_or(0.0);
         if !matches!(media.media_type.as_str(), "video" | "audio")

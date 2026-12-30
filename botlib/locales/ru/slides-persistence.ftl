@@ -52,3 +52,8 @@ slides-export-unavailable = Хранилище презентации време
 slides-export-offline = Похоже, вы офлайн. Не удалось создать экспорт — подключитесь и попробуйте снова.
 slides-export-too-large = Эта презентация слишком велика для экспорта. Презентация не изменена.
 slides-export-failed = Не удалось завершить экспорт. Презентация не изменена — попробуйте снова.
+
+# #4776 — new blank deck save confirmation before the first Drive write.
+slides-save-continue-title = Сохранить презентацию, чтобы продолжить
+slides-save-continue-body = Эта презентация есть только на этом устройстве. Назначение: ваша папка презентаций на Drive. Сохранить её и продолжить?
+slides-save-and-continue = Сохранить и продолжить

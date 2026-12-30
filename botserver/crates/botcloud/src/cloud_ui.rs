@@ -21,6 +21,8 @@ pub mod home_first_bot;
 pub fn configure_cloud_ui_routes() -> Router<Arc<SaasService>> {
     Router::new()
         .route("/cloud/partials/sidebar.html", get(sidebar_partial))
+        // Preserve the extensionless route used by older shell builds.
+        .route("/cloud/partials/sidebar", get(sidebar_partial))
         // #4241 — the dashboard's Your Bots region loads this shell; it has no
         // personalized data, so the fragment proxy can serve it before the
         // authenticated bot list is fetched by the browser module.

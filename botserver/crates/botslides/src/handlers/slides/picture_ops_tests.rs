@@ -95,6 +95,7 @@ fn state(drive: MemoryDrive) -> SlidesState<MemoryDrive> {
         ),
         bucket_name: "test".into(),
         get_default_bot: Arc::new(|_| (uuid::Uuid::nil(), "test".into())),
+        revoke_links: None,
     }
 }
 async fn fixture() -> Result<(SlidesState<MemoryDrive>, Presentation, Value), String> {

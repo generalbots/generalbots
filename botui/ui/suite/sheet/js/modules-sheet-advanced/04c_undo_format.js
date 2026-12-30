@@ -122,9 +122,52 @@
     });
   }
 
+  function toolbarRoot() {
+    return (document.getElementById && document.getElementById("sheet-app")) ||
+      (document.querySelector && document.querySelector('[data-gb-app="sheets"]')) || document;
+  }
+
+  function toolbarButton(id) {
+    var root = toolbarRoot();
+    return (root && typeof root.querySelector === "function" && root.querySelector("#" + id)) ||
+      (document.getElementById ? document.getElementById(id) : null);
+  }
+
+  function activeStyle() {
+    var g = activeGrid();
+    if (!g || !g.cells || g.selectedRow == null || g.selectedCol == null) return {};
+    var cell = g.cells.get(g.selectedRow + "," + g.selectedCol);
+    return (cell && cell.style) || {};
+  }
+
+  function styleMatches(style, prop, pattern) {
+    return pattern.test(String(style[prop] == null ? "" : style[prop]).toLowerCase());
+  }
+
+  function syncButtons() {
+    var style = activeStyle();
+    var align = String(style.text_align || "left").toLowerCase();
+    var states = {
+      boldBtn: styleMatches(style, "font_weight", /bold|[6-9]00/),
+      italicBtn: styleMatches(style, "font_style", /italic|oblique/),
+      underlineBtn: styleMatches(style, "text_decoration", /underline/),
+      strikeBtn: styleMatches(style, "text_decoration", /line-through/),
+      alignLeftBtn: align === "left" || align === "start",
+      alignCenterBtn: align === "center",
+      alignRightBtn: align === "right" || align === "end"
+    };
+    Object.keys(states).forEach(function (id) {
+      var button = toolbarButton(id);
+      if (button && button.setAttribute) button.setAttribute("aria-pressed", states[id] ? "true" : "false");
+    });
+    return states;
+  }
+
   window.SheetFormatUndo = {
     snapshot: snapshot,
     stylePatch: stylePatch,
-    apply: apply
+    apply: apply,
+    activeStyle: activeStyle,
+    syncButtons: syncButtons
   };
 })(typeof window !== "undefined" ? window : globalThis);

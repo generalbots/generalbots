@@ -140,3 +140,5 @@ slides-insert-apply-current-title = 현재 슬라이드에 레이아웃을 적�
 slides-insert-reflow-empty = 레이아웃 자리 표시자가 현재 슬라이드에 추가됩니다.
 slides-bullets = 글머리 기호
 slides-rtl = 오른쪽에서 왼쪽
+slides-insert-url-invalid = 올바른 이미지 URL(http:// 또는 https://)을 입력하세요.
+slides-insert-video-url-invalid = 올바른 동영상 URL(http:// 또는 https://)을 입력하세요.

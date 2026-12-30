@@ -8,7 +8,7 @@
  * a default or project slug, and verifies the persisted list after success.
  */
 (function (window) {
-    if (!window || window.vibeMcpEditor) return;
+    if (!window || (window.vibeMcpEditor && typeof window.vibeMcpEditor.openAdd === "function")) return;
 
     var editor = {
         _mode: "",

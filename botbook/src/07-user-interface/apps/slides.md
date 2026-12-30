@@ -82,3 +82,94 @@ aggregate exceeds **512 bytes** (`slides-analytics-client.js` cutoff), where
 repeated breakdowns outweigh the transfer cost. Disabling the worker or a
 stale/error reply falls back to the local rules while preserving the newest
 permitted result without recording an event.
+
+## App MVP sample deck and live fixture seed (#4776)
+
+The Slides MVP ships a deterministic four-slide sample deck: a localized title
+slide, an agenda with bullets, an image slide and a 3×2 table slide, with
+speaker notes on every slide. All copy is available in the ten suite locales
+and the fixture contains only synthetic text and a tiny inline PNG (no PII,
+secrets, outbound requests or paid calls).
+
+`POST /api/slides/fixture` seeds that deck through the release-safe, always
+compiled handler in `botslides/src/handlers/fixture.rs`. It requires a verified
+Slides identity (`401` without one), scopes the deterministic deck id to the
+caller's owner and branch, and accepts optional `branch_id` and `locale` query
+parameters (otherwise the caller's active branch and `Accept-Language` are
+used). The response is a `FixtureSeedOutcome`:
+
+```json
+{
+  "fixture": "slides-mvp-v1",
+  "id": "<deterministic-deck-uuid>",
+  "name": "Sample presentation",
+  "created": true,
+  "branch_id": "<branch>",
+  "locale": "en",
+  "slides": 4,
+  "notes": 4
+}
+```
+
+The seed is idempotent: rerunning it returns the same `id` with
+`"created": false`, keeps operator edits and does not rewrite the stored JSON
+or PPTX bytes. A different branch or owner receives its own deck. The route is
+not gated behind a dev feature flag or environment variable. If storage is
+unavailable it answers `503` with `slides_fixture_failed` (or
+`slides_fixture_storage_unavailable`).
+
+## PowerPoint order and non-contiguous sections (#4776)
+
+Imported PPTX slide order always comes from `p:sldIdLst`, never from the
+physical `slideN.xml` file names. Named sections (`p14:sectionLst`) may be
+non-contiguous when PowerPoint moves a slide into another section: each
+section keeps its own members in presentation order and section starts must be
+strictly increasing, while the flattened membership still has to cover every
+slide exactly once. Unknown, repeated, out-of-order or uncovered memberships
+still fail closed. The parser in `botslides/src/pptx/order.rs` and the shared
+planner in `botslides-core/src/sections.rs` (mirrored by the browser fallback
+`22a_sections_fallback.js`) apply the same rule. The real
+`botsampledocs/cases/PPTX-BOARD-01.pptx` fixture imports in order
+`slide10, slide2, slide1, slide3` with Board at positions 0/1/3 and Appendix
+at position 2, preserving the attached speaker notes.
+
+## Media URL validation (#4776)
+
+Media sources are validated before they are persisted. The insert hub accepts
+absolute `http://`/`https://` URLs, root-relative single-slash paths and
+base64 image/video/audio data URIs. An invalid value such as `not-a-url`
+disables Insert and shows a localized reason
+(`slides-insert-url-invalid`/`slides-insert-video-url-invalid`) instead of
+previewing or inserting a broken `<img>`/`<video>`. The backend repeats the
+check in `botslides/src/handlers/media.rs` and answers `422` with
+`{"error":"invalid_media_url","code":"invalid_media_url"}` before any deck
+write; a `drive_source` picture upload keeps its authorized Drive path.
+
+## New deck boot race and localized title (#4776)
+
+Boot opens the newest persisted deck from `GET /api/slides/list`; an empty
+library opens one honest local blank deck. If the user creates a new blank
+deck or opens another deck while the boot list is still in flight, the boot
+request is invalidated so the late list response cannot replace the deck the
+user just opened. New blank decks, title placeholders, save fallbacks and
+`missing presentation` states use the localized `slides-default-title` and
+`slides-deck-not-found` catalog keys across all ten locales, and open/import
+failures use the localized `slides-open-*` copy.
+
+## Shared read-only rich reader (#4776)
+
+The standalone `shared.html` reader renders shared decks read-only from the
+existing payload using safe DOM APIs: text, tables, charts (SVG from cached
+chart data), images and media with HTTP(S)/root-relative/safe data sources.
+Deck HTML is never injected; text is written as text nodes. The reader loads
+`i18n.js`/`i18n-elements.js` so title, loading, missing-token, unavailable and
+revocation states use the `slides-shared-*` keys. Revoking a link clears the
+rendered deck and shows the localized unavailable state. Speaker notes remain
+private: the backend `audience_deck` projection strips `slide.notes` before an
+anonymous shared link response is built, so notes are not exposed to shared
+readers even though the renderer is capable of displaying a public notes field
+if a future payload explicitly provides one.
+
+Browser UAT evidence for these MVP paths remains pending until the live
+environment is retested; the offline tests and the Rust fixture/order tests are
+source-checked but do not claim a browser pass.

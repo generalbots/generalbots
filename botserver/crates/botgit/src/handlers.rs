@@ -113,8 +113,7 @@ pub async fn git_status(
             }));
         }
     };
-    let branch_out = run_git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]);
-    let branch = branch_out.ok();
+    let branch = crate::command::current_branch(&repo);
     let (files, error) = match porcelain::collect_status(&repo) {
         Ok(entries) => (
             entries

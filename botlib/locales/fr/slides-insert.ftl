@@ -140,3 +140,5 @@ slides-insert-apply-current-title = Appliquer la mise en page à la diapositive 
 slides-insert-reflow-empty = Les espaces réservés de la mise en page seront ajoutés à la diapositive actuelle.
 slides-bullets = Puces
 slides-rtl = De droite à gauche
+slides-insert-url-invalid = Saisissez une URL d’image valide (http:// ou https://).
+slides-insert-video-url-invalid = Saisissez une URL de vidéo valide (http:// ou https://).

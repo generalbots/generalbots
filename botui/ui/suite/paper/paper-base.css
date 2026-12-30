@@ -1,4 +1,10 @@
 
+    /* #4761 — partial slot stays layout-transparent; each htmx partial swaps
+       its content into the slot without racing outerHTML removal. */
+    .paper-slot {
+        display: contents;
+    }
+
     /* Paper Container */
     .paper-container {
         display: flex;

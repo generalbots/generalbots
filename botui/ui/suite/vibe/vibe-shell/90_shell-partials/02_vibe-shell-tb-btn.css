@@ -121,8 +121,18 @@ body.vibe-toolbar-mode #vibeMcpPanel:not(.vibe-palette-mounted) {
 .window-body-glass.vibe-shell-palette-body,
 div[id^="window-body-"].vibe-shell-palette-body {
     position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
     overflow: hidden;
     background: var(--bg, var(--id-paper));
+}
+
+.vibe-shell-palette-body > .gb-window-content {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
 }
 
 /* Inline geometry is stripped by vibe-windows.js at init; ID+class wins over

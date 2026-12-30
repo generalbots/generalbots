@@ -194,7 +194,10 @@ fn fixture_copy(locale: &str) -> FixtureCopy {
 }
 
 fn scope_hash(scope: &PaperSeedScope<'_>, key: &str) -> String {
-    let material = format!("{}:{}:{}", scope.tenant_id, scope.branch_id, key);
+    let material = format!(
+        "{}:{}:{}:{}",
+        scope.tenant_id, scope.branch_id, scope.owner_id, key
+    );
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in material.as_bytes() {
         hash ^= u64::from(*byte);

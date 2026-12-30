@@ -131,6 +131,23 @@ fn product_edits_preserve_catalog_fields_transactionally() {
 }
 
 #[test]
+fn issue_4651_suite_bot_create_holds_entitlement_lock_through_insert() {
+    let handler = source("botserver/src/main_module/routes/bot_tree/handle_bot_config_get.rs");
+    let guarded_write = handler
+        .find("botbilling::entitlements::with_org_entitlement(")
+        .expect("suite bot creation uses the transactional entitlement guard");
+    let insert = handler
+        .find("|tx| insert_bot().execute(tx).map_err(Into::into)")
+        .expect("the bot insert executes inside the guard transaction");
+
+    assert!(guarded_write < insert, "entitlement lock encloses the bot insert");
+    assert!(
+        !handler.contains("botbilling::entitlements::assert_org_entitlement_tx("),
+        "a standalone check releases its transaction-scoped lock before the insert"
+    );
+}
+
+#[test]
 fn xrm_won_month_uses_calendar_bounds() {
     let period = source("botserver/crates/botxrm/src/reporting_period.rs");
     let stats = source("botserver/crates/botxrm/src/ui/fragments/stats.rs");

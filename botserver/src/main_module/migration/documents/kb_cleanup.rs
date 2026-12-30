@@ -15,7 +15,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use botcore::shared::state::AppState;
-use botdocs::ingest::IngestManifest;
+use botdocs::ingest::{IndexEntry, IngestManifest};
 use diesel::prelude::*;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -62,6 +62,31 @@ fn metadata_document_id(metadata: Option<&Value>, file_path: &str) -> String {
         .filter(|value| !value.is_empty())
         .map(str::to_string)
         .unwrap_or_else(|| botdocs::ingest::document_id_for_path(file_path))
+}
+
+/// True when a manifest entry matches the same cleanup filter as the KB rows.
+/// `matched_paths` covers rows addressed by row UUID or legacy metadata;
+/// `prefix`, `import_id` and `document_ids` also drop manifest-only entries
+/// (for example blocked/archive destinations that never got a KB row) so a
+/// later re-import is not skipped.
+fn manifest_entry_matches(
+    path: &str,
+    entry: &IndexEntry,
+    prefix: Option<&str>,
+    import_id: Option<&str>,
+    document_ids: &HashSet<String>,
+    matched_paths: &HashSet<String>,
+) -> bool {
+    if matched_paths.contains(path) {
+        return true;
+    }
+    let prefix_ok = prefix.is_none_or(|prefix| path.starts_with(prefix));
+    let import_ok = import_id.is_none_or(|import_id| entry.import_id.as_str() == import_id);
+    let ids_ok = document_ids.is_empty()
+        || document_ids.contains(&entry.document_id)
+        || document_ids.contains(&entry.source_path)
+        || document_ids.contains(path);
+    prefix_ok && import_ok && ids_ok
 }
 
 /// `POST /api/migration/documents/kb/cleanup`
@@ -213,24 +238,26 @@ pub(super) async fn cleanup_kb(
         deleted_ids.push(document_id);
     }
 
-    let manifest_removed = if matched_paths.is_empty() {
-        0usize
-    } else {
-        let mut manifest = store::load_manifest(&state, &scope)
-            .await
-            .unwrap_or_else(|_| IngestManifest::empty());
-        let before = manifest.entries.len();
-        manifest
-            .entries
-            .retain(|path, _| !matched_paths.contains(path));
-        let removed = before.saturating_sub(manifest.entries.len());
-        if removed > 0 {
-            if let Err(error) = store::save_manifest(&state, &scope, &manifest).await {
-                log::warn!("document KB cleanup could not save manifest: {error}");
-            }
+    let mut manifest = store::load_manifest(&state, &scope)
+        .await
+        .unwrap_or_else(|_| IngestManifest::empty());
+    let before = manifest.entries.len();
+    manifest.entries.retain(|path, entry| {
+        !manifest_entry_matches(
+            path,
+            entry,
+            prefix.as_deref(),
+            import_id.as_deref(),
+            &document_ids,
+            &matched_paths,
+        )
+    });
+    let manifest_removed = before.saturating_sub(manifest.entries.len());
+    if manifest_removed > 0 {
+        if let Err(error) = store::save_manifest(&state, &scope, &manifest).await {
+            log::warn!("document KB cleanup could not save manifest: {error}");
         }
-        removed
-    };
+    }
 
     let deleted = deleted_ids.len();
     Json(json!({
@@ -247,6 +274,24 @@ pub(super) async fn cleanup_kb(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use botdocs::ingest::Destination;
+
+    fn entry(
+        document_id: &str,
+        source_path: &str,
+        import_id: &str,
+        destination: Destination,
+    ) -> IndexEntry {
+        IndexEntry {
+            source_path: source_path.to_string(),
+            sha256: "sha".to_string(),
+            version: 1,
+            destination,
+            document_id: document_id.to_string(),
+            import_id: import_id.to_string(),
+            applied_at: "2026-01-01T00:00:00Z".to_string(),
+        }
+    }
 
     #[test]
     fn cleanup_document_id_prefers_metadata_and_falls_back_to_path() {
@@ -259,5 +304,104 @@ mod tests {
             metadata_document_id(None, "legacy/FAQ.xlsx"),
             botdocs::ingest::document_id_for_path("legacy/FAQ.xlsx")
         );
+    }
+
+    #[test]
+    fn cleanup_manifest_drops_non_kb_entries_under_prefix_and_keeps_siblings() {
+        let kb = entry(
+            "ingest-faq",
+            "UAT4543V-N1/FAQ.xlsx",
+            "run-1",
+            Destination::Kb,
+        );
+        let blocked = entry(
+            "ingest-secret",
+            "UAT4543V-N1/credentials-uat4543V.md",
+            "run-1",
+            Destination::Vault,
+        );
+        let sibling = entry(
+            "ingest-sibling",
+            "UAT4543V-N10/FAQ.xlsx",
+            "run-2",
+            Destination::Kb,
+        );
+        let matched_paths = HashSet::from(["UAT4543V-N1/FAQ.xlsx".to_string()]);
+        let empty_ids = HashSet::new();
+        assert!(manifest_entry_matches(
+            "UAT4543V-N1/FAQ.xlsx",
+            &kb,
+            Some("UAT4543V-N1/"),
+            None,
+            &empty_ids,
+            &matched_paths,
+        ));
+        assert!(manifest_entry_matches(
+            "UAT4543V-N1/credentials-uat4543V.md",
+            &blocked,
+            Some("UAT4543V-N1/"),
+            None,
+            &empty_ids,
+            &matched_paths,
+        ));
+        assert!(!manifest_entry_matches(
+            "UAT4543V-N10/FAQ.xlsx",
+            &sibling,
+            Some("UAT4543V-N1/"),
+            None,
+            &empty_ids,
+            &matched_paths,
+        ));
+    }
+
+    #[test]
+    fn cleanup_manifest_matches_import_id_and_document_ids() {
+        let archive = entry(
+            "ingest-secret",
+            "UAT4543V-N1/handbook-secret-uat4543V.docx",
+            "run-secret",
+            Destination::Archive,
+        );
+        let guide = entry(
+            "ingest-guide",
+            "UAT4543V-N1/guide.md",
+            "run-guide",
+            Destination::Kb,
+        );
+        let no_paths = HashSet::new();
+        let empty_ids = HashSet::new();
+        assert!(manifest_entry_matches(
+            "UAT4543V-N1/handbook-secret-uat4543V.docx",
+            &archive,
+            None,
+            Some("run-secret"),
+            &empty_ids,
+            &no_paths,
+        ));
+        assert!(!manifest_entry_matches(
+            "UAT4543V-N1/guide.md",
+            &guide,
+            None,
+            Some("run-secret"),
+            &empty_ids,
+            &no_paths,
+        ));
+        let ids = HashSet::from(["ingest-guide".to_string()]);
+        assert!(manifest_entry_matches(
+            "UAT4543V-N1/guide.md",
+            &guide,
+            None,
+            None,
+            &ids,
+            &no_paths,
+        ));
+        assert!(!manifest_entry_matches(
+            "UAT4543V-N1/handbook-secret-uat4543V.docx",
+            &archive,
+            None,
+            None,
+            &ids,
+            &no_paths,
+        ));
     }
 }

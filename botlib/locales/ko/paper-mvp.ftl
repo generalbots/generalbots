@@ -31,3 +31,6 @@ paper-ai-error = AI 명령을 실행하지 못했습니다.
 paper-export-not-found = 문서를 찾을 수 없습니다.
 paper-history-loading = 버전 불러오는 중…
 paper-auth-required = 인증이 필요합니다
+paper-quota-unavailable = 지금은 요금제 사용 한도를 확인할 수 없습니다. 나중에 다시 시도하세요.
+paper-quota-exceeded = 요금제 사용 한도에 도달했습니다. 요금제를 업그레이드하거나 나중에 다시 시도하세요.
+paper-permission-denied = 이 작업을 수행할 권한이 없습니다.

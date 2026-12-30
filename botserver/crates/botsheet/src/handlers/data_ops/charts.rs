@@ -54,6 +54,12 @@ pub async fn handle_create_chart(
 
     let original = sheet.clone();
     let mut options = req.options.take().unwrap_or_else(default_create_options);
+    let chart_type_lower = req.chart_type.trim().to_ascii_lowercase();
+    if chart_type_lower.contains("stacked") {
+        options.stacked = true;
+    } else if chart_type_lower.contains("clustered") {
+        options.stacked = false;
+    }
     let series_config = req.series_config.take();
     if let Some(value) = &series_config {
         options
@@ -370,6 +376,14 @@ pub async fn handle_update_chart(
         }
         if let Some(definition) = chart.definition.as_mut() {
             definition.legend_position = legend_position_for_options(&chart.options);
+        }
+    }
+    if let Some(chart_type) = req_chart_type.as_deref() {
+        let lower = chart_type.trim().to_ascii_lowercase();
+        if lower.contains("stacked") {
+            chart.options.stacked = true;
+        } else if lower.contains("clustered") {
+            chart.options.stacked = false;
         }
     }
     if let Some(value) = incoming_series_config {

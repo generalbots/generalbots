@@ -140,3 +140,5 @@ slides-insert-apply-current-title = Layout auf aktuelle Folie anwenden?
 slides-insert-reflow-empty = Die Layout-Platzhalter werden zur aktuellen Folie hinzugefügt.
 slides-bullets = Aufzählungspunkte
 slides-rtl = Rechts nach links
+slides-insert-url-invalid = Geben Sie eine gültige Bild-URL ein (http:// oder https://).
+slides-insert-video-url-invalid = Geben Sie eine gültige Video-URL ein (http:// oder https://).

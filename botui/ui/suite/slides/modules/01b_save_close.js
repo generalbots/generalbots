@@ -37,6 +37,10 @@
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
   }
 
+  function defaultTitle() {
+    return t("slides-default-title", "Untitled Presentation");
+  }
+
   function validDeckId(id) {
     var value = String(id || "").trim();
     return value && value !== "current" && value !== "new" ? value : "";
@@ -301,7 +305,8 @@
     }).then(function (deck) {
       var newId = newConflictId();
       var baseName = (deck && deck.name) ||
-        (titleInput() && titleInput().value) || "Untitled Presentation";
+        (titleInput() && titleInput().value) || defaultTitle();
+      if (baseName === "Untitled Presentation") baseName = defaultTitle();
       var name = baseName + slidesTr("slides-conflict-copy-suffix", " (copy)");
       var slides = deck && deck.slides;
       if (!slides && typeof window.gbSlidesCaptureDeckPayload === "function") {
@@ -828,7 +833,7 @@
     var input = titleInput();
     return {
       id: id,
-      name: String((input && input.value) || "").trim() || "Untitled Presentation",
+      name: String((input && input.value) || "").trim() || defaultTitle(),
       slides: undefined
     };
   }
@@ -1042,7 +1047,7 @@
       body: JSON.stringify({
         id: id,
         action: "rename",
-        name: String(input.value || "").trim() || "Untitled Presentation"
+        name: String(input.value || "").trim() || defaultTitle()
       })
     }).then(function (response) {
       if (!response.ok) {

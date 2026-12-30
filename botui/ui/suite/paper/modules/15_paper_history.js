@@ -12,6 +12,28 @@
     return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
   }
 
+  function localizedError(data, status, fallbackKey, fallbackText) {
+    var key = data && data.error_key ? String(data.error_key) : "";
+    var code = data ? String(data.code || data.error || "").toLowerCase() : "";
+    if (!key) {
+      if (code === "quota_unavailable" || status === 402) key = "paper-quota-unavailable";
+      else if (code === "quota_exceeded" || status === 429) key = "paper-quota-exceeded";
+      else if (status === 401) key = "paper-auth-required";
+      else if (status === 403) key = "paper-permission-denied";
+    }
+    if (!key) return t(fallbackKey, fallbackText);
+    var fallback = data && data.error_key === key && data.error
+      ? data.error
+      : t(fallbackKey, fallbackText);
+    return t(key, fallback);
+  }
+
+  function errorFromResponse(resp, data, fallbackKey, fallbackText) {
+    var failure = new Error(localizedError(data, resp.status, fallbackKey, fallbackText));
+    failure.localized = true;
+    return failure;
+  }
+
   function q(id) {
     if (root && root !== document && root.querySelector) {
       if (root.id === id) return root;
@@ -111,8 +133,12 @@
       headers: { Accept: "application/json" },
       credentials: "same-origin",
     }).then(function (resp) {
-      if (!resp.ok) throw new Error("HTTP " + resp.status);
-      return resp.json();
+      return resp.json().catch(function () { return {}; }).then(function (data) {
+        if (!resp.ok) {
+          throw errorFromResponse(resp, data, "paper-history-load-failed", "Could not load version history.");
+        }
+        return data;
+      });
     }).then(function (data) {
       if (preview) {
         preview.removeAttribute("data-i18n");
@@ -123,11 +149,12 @@
     }).catch(function (error) {
       console.warn("[paper] version preview failed:", error);
       if (preview) preview.textContent = t("paper-history-preview-empty", "Select a version to preview it.");
-      setStatus(t("paper-history-load-failed", "Could not load version history."));
+      setStatus(error && error.localized ? error.message : t("paper-history-load-failed", "Could not load version history."));
     });
   }
 
-  function loadHistory() {
+  function loadHistory(options) {
+    var keepStatus = !!(options && options.keepStatus);
     currentId = noteId();
     selectedVersion = "";
     setRestoreEnabled(false);
@@ -138,7 +165,7 @@
     }
     var list = q("paper-history-list");
     if (list) list.textContent = "";
-    setStatus("");
+    if (!keepStatus) setStatus("");
     if (!currentId) {
       setStatus(t("paper-history-save-first", "Save the document before viewing its version history."));
       return;
@@ -148,20 +175,50 @@
       headers: { Accept: "application/json" },
       credentials: "same-origin",
     }).then(function (resp) {
-      if (!resp.ok) throw new Error("HTTP " + resp.status);
-      return resp.json();
+      return resp.json().catch(function () { return {}; }).then(function (data) {
+        if (!resp.ok) {
+          throw errorFromResponse(resp, data, "paper-history-load-failed", "Could not load version history.");
+        }
+        return data;
+      });
     }).then(function (versions) {
       currentVersions = Array.isArray(versions) ? versions : [];
       renderVersions(currentVersions);
     }).catch(function (error) {
       console.warn("[paper] history load failed:", error);
-      setStatus(t("paper-history-load-failed", "Could not load version history."));
+      if (list) list.textContent = "";
+      setStatus(error && error.localized ? error.message : t("paper-history-load-failed", "Could not load version history."));
     });
   }
 
   function openHistory() {
     var modal = q("history-modal");
-    if (modal) modal.classList.remove("hidden");
+    if (!modal) {
+      var host = (root && root !== document && root.appendChild) ? root : document.body;
+      if (!host) return;
+      fetch("/suite/paper/partials/08_history_modal.html", { credentials: "same-origin" })
+        .then(function (resp) {
+          if (!resp.ok) throw new Error("HTTP " + resp.status);
+          return resp.text();
+        })
+        .then(function (html) {
+          var wrapper = document.createElement("div");
+          wrapper.innerHTML = String(html || "").trim();
+          var loaded = wrapper.firstElementChild;
+          if (!loaded || loaded.id !== "history-modal") throw new Error("history modal missing");
+          host.appendChild(loaded);
+          if (window.gbTranslations && typeof window.gbTranslations.translatePage === "function") {
+            window.gbTranslations.translatePage();
+          }
+          openHistory();
+        })
+        .catch(function (error) {
+          console.warn("[paper] history modal load failed:", error);
+          setStatus(t("paper-history-load-failed", "Could not load version history."));
+        });
+      return;
+    }
+    modal.classList.remove("hidden");
     loadHistory();
   }
 
@@ -177,11 +234,7 @@
     }).then(function (resp) {
       return resp.json().catch(function () { return {}; }).then(function (data) {
         if (!resp.ok || !data.ok) {
-          var key = data && data.error_key ? data.error_key : "";
-          var failure = new Error(key ? t(key, data.error || t("paper-history-restore-failed", "Could not restore this version."))
-            : t("paper-history-restore-failed", "Could not restore this version."));
-          failure.localized = true;
-          throw failure;
+          throw errorFromResponse(resp, data, "paper-history-restore-failed", "Could not restore this version.");
         }
         return data;
       });
@@ -195,7 +248,7 @@
         window.__gbPaper.refreshList();
       }
       setStatus(t("paper-history-restored", "Version restored."));
-      loadHistory();
+      loadHistory({ keepStatus: true });
     }).catch(function (error) {
       console.warn("[paper] restore failed:", error);
       setStatus(error && error.localized ? error.message : t("paper-history-restore-failed", "Could not restore this version."));

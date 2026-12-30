@@ -203,6 +203,8 @@ function boot(options) {
   ctx.currentProjectId = "";
   vm.runInContext(read(FILES.mcp), ctx, { filename: FILES.mcp });
   vm.runInContext(read(FILES.form), ctx, { filename: FILES.form });
+  // Chromium exposes the existing host element as a named window property.
+  ctx.vibeMcpEditor = doc._ids.vibeMcpEditor;
   vm.runInContext(read(FILES.editor), ctx, { filename: FILES.editor });
   ctx.currentProjectId = opts.projectId || "proj-a";
   return { doc: doc, ctx: ctx, mcp: ctx.vibeMcp, editor: ctx.vibeMcpEditor, calls: calls, store: store };

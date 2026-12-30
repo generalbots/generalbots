@@ -140,3 +140,5 @@ slides-insert-apply-current-title = 将布局应用到当前幻灯片？
 slides-insert-reflow-empty = 布局占位符将添加到当前幻灯片。
 slides-bullets = 项目符号
 slides-rtl = 从右到左
+slides-insert-url-invalid = 请输入有效的图片 URL（http:// 或 https://）。
+slides-insert-video-url-invalid = 请输入有效的视频 URL（http:// 或 https://）。

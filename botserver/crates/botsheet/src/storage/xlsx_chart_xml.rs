@@ -300,6 +300,17 @@ pub(super) fn matches_model(
     if !has_type {
         return false;
     }
+    if xml.contains("<c:legend") != chart.options.show_legend {
+        return false;
+    }
+    if val_axis_has_gridlines(xml) != chart.options.show_grid {
+        return false;
+    }
+    let xml_stacked = xml.contains(r#"<c:grouping val="stacked"/>"#)
+        || xml.contains(r#"<c:grouping val="percentStacked"/>"#);
+    if super::xlsx_chart_series_emit::is_stacked(chart) != xml_stacked {
+        return false;
+    }
     let series = series_for(chart, worksheets, sheet_index, renames);
     let definition_count = chart
         .definition
@@ -341,6 +352,19 @@ pub(super) fn matches_model(
         }
     }
     true
+}
+
+fn val_axis_has_gridlines(xml: &str) -> bool {
+    let mut rest = xml;
+    while let Some(start) = rest.find("<c:valAx") {
+        let tail = &rest[start..];
+        let end = tail.find("</c:valAx>").unwrap_or(tail.len());
+        if tail[..end].contains("<c:majorGridlines") {
+            return true;
+        }
+        rest = &tail[end..];
+    }
+    false
 }
 
 fn find_reference(xml: &str, reference: &str, from: usize) -> Option<usize> {

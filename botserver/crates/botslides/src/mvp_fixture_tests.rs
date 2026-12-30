@@ -1,14 +1,20 @@
 //! #4776 — offline regressions for the deterministic Slides MVP fixture.
 
 use super::mvp_fixture::{
-    sample_deck_copy, sample_mvp_deck, sample_mvp_deck_id, seed_sample_deck, SeedSampleOutcome,
-    SAMPLE_IMAGE_DATA_URI, SAMPLE_LOCALE_CODES,
+    ensure_slides_fixture, sample_deck_copy, sample_mvp_deck, sample_mvp_deck_id, seed_sample_deck,
+    SeedSampleOutcome, FIXTURE_VERSION, SAMPLE_IMAGE_DATA_URI, SAMPLE_LOCALE_CODES,
 };
+use crate::auth::SlidesUser;
+use crate::routes::configure_slides_routes;
 use crate::storage::{
     list_presentations_from_drive, load_presentation_by_id, DriveOps, PRESENTATION_NOT_FOUND,
 };
+use crate::SlidesState;
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use tower::ServiceExt;
 
 #[derive(Clone, Default)]
 struct MemoryDrive {
@@ -243,6 +249,51 @@ async fn seeding_sample_deck_is_idempotent_and_owner_scoped() {
     }
 }
 
+#[tokio::test]
+async fn release_safe_fixture_seed_is_branch_scoped_idempotent_and_localized() {
+    let drive = MemoryDrive::default();
+    let first = ensure_slides_fixture(&drive, "sample-user", "sample-branch", "pt-BR")
+        .await
+        .expect("release-safe fixture seed");
+    assert_eq!(first.fixture, FIXTURE_VERSION);
+    assert!(first.created, "first live seed creates the deck");
+    assert_eq!(first.id, sample_mvp_deck_id("sample-user", "sample-branch"));
+    assert_eq!(first.name, sample_deck_copy("pt-BR").deck_name);
+    assert_eq!(first.branch_id, "sample-branch");
+    assert_eq!(first.locale, "pt-BR");
+    assert_eq!(first.slides, 4);
+    assert_eq!(first.notes, 4);
+
+    let json_key = format!("gbo/users/sample-user/presentations/{}.json", first.id);
+    let before = drive
+        .objects
+        .lock()
+        .expect("objects")
+        .get(&json_key)
+        .cloned()
+        .unwrap_or_default();
+    let second = ensure_slides_fixture(&drive, "sample-user", "sample-branch", "en")
+        .await
+        .expect("rerun keeps the existing deck");
+    assert!(!second.created, "rerun must not create another deck");
+    assert_eq!(second.id, first.id);
+    assert_eq!(second.name, first.name, "operator edits and locale are preserved");
+    let after = drive
+        .objects
+        .lock()
+        .expect("objects")
+        .get(&json_key)
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(before, after, "rerun leaves the stored bytes untouched");
+
+    let other_branch = ensure_slides_fixture(&drive, "sample-user", "other-branch", "en")
+        .await
+        .expect("branch scope gets its own deterministic deck");
+    assert!(other_branch.created);
+    assert_ne!(other_branch.id, first.id);
+}
+
 #[test]
 fn sample_deck_round_trips_pptx_with_notes_table_and_image() {
     let deck = sample_mvp_deck("sample-user", "sample-branch", "en");
@@ -289,4 +340,108 @@ fn botsampledocs_sample_pptx_imports_offline() {
     let bytes = include_bytes!("../../../../botsampledocs/cases/PPTX-BOARD-01.pptx");
     let deck = crate::pptx::load_pptx(bytes).expect("sample PPTX from botsampledocs imports");
     assert!(!deck.slides.is_empty(), "sample PPTX has slides");
+}
+
+async fn as_fixture_user(
+    mut request: Request<Body>,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    request
+        .extensions_mut()
+        .insert(SlidesUser::new("fixture-owner", "Fixture Owner"));
+    next.run(request).await
+}
+
+fn fixture_router(drive: MemoryDrive, identity: bool) -> axum::Router {
+    let manager =
+        diesel::r2d2::ConnectionManager::<diesel::PgConnection>::new("postgres://localhost/unused");
+    let conn = diesel::r2d2::Pool::builder()
+        .max_size(1)
+        .build_unchecked(manager);
+    let state = Arc::new(SlidesState {
+        drive: Some(drive),
+        conn: Arc::new(conn),
+        bucket_name: "gbo".to_string(),
+        get_default_bot: Arc::new(|_conn: &mut diesel::PgConnection| {
+            (uuid::Uuid::nil(), "fixture-bot".to_string())
+        }),
+        revoke_links: None,
+    });
+    let router = configure_slides_routes::<MemoryDrive>().with_state(state);
+    if identity {
+        router.layer(axum::middleware::from_fn(as_fixture_user))
+    } else {
+        router
+    }
+}
+
+#[tokio::test]
+async fn live_fixture_route_requires_identity_and_seeds_once_per_branch() {
+    let unauthenticated = fixture_router(MemoryDrive::default(), false)
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/slides/fixture?branch_id=branch-a&locale=en")
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(unauthenticated.status(), StatusCode::UNAUTHORIZED);
+
+    let drive = MemoryDrive::default();
+    let app = fixture_router(drive.clone(), true);
+    let first = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/slides/fixture?branch_id=branch-a&locale=pt-BR")
+                .header("accept-language", "en")
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(first.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(first.into_body(), 64 * 1024)
+        .await
+        .expect("body");
+    let outcome: serde_json::Value = serde_json::from_slice(&bytes).expect("outcome json");
+    assert_eq!(outcome["fixture"], FIXTURE_VERSION);
+    assert_eq!(outcome["created"], true);
+    assert_eq!(outcome["branch_id"], "branch-a");
+    assert_eq!(outcome["locale"], "pt-BR");
+    assert_eq!(outcome["name"], sample_deck_copy("pt-BR").deck_name);
+    assert_eq!(outcome["slides"], 4);
+    assert_eq!(outcome["notes"], 4);
+    let id = outcome["id"].as_str().expect("deck id").to_string();
+    assert_eq!(id, sample_mvp_deck_id("fixture-owner", "branch-a"));
+
+    let rerun = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/slides/fixture?branch_id=branch-a&locale=en")
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(rerun.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(rerun.into_body(), 64 * 1024)
+        .await
+        .expect("body");
+    let rerun_outcome: serde_json::Value =
+        serde_json::from_slice(&bytes).expect("outcome json");
+    assert_eq!(rerun_outcome["created"], false);
+    assert_eq!(rerun_outcome["id"], id);
+    assert_eq!(rerun_outcome["name"], sample_deck_copy("pt-BR").deck_name);
+    assert_eq!(rerun_outcome["locale"], "en");
+
+    let stored = load_presentation_by_id(&drive, "fixture-owner", &id)
+        .await
+        .expect("seed stored under verified owner");
+    assert_eq!(stored.owner_id, "fixture-owner");
+    assert_eq!(stored.slides.len(), 4);
 }

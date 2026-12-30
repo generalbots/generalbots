@@ -66,6 +66,22 @@
             return text;
         }
 
+        function localizedError(body, status) {
+            var fallback = t("paper-export-failed", "Could not export the document.");
+            var key = body && body.error_key ? String(body.error_key) : "";
+            if (key) return t(key, body.error || body.message || fallback);
+            var code = body ? String(body.code || body.error || "").toLowerCase() : "";
+            if (code === "quota_unavailable" || status === 402) {
+                return t("paper-quota-unavailable", "We could not verify your plan quota right now. Try again later.");
+            }
+            if (code === "quota_exceeded" || status === 429) {
+                return t("paper-quota-exceeded", "Your plan quota has been reached. Upgrade your plan or try again later.");
+            }
+            if (status === 401) return t("paper-auth-required", "Authentication required");
+            if (status === 403) return t("paper-permission-denied", "You do not have permission to do that.");
+            return fallback;
+        }
+
         function currentId() {
             var app = document.getElementById("paper-app");
             if (app && app.getAttribute("data-note-id")) return app.getAttribute("data-note-id");
@@ -125,13 +141,9 @@
             }).then(function (response) {
                 if (!response.ok) {
                     return response.text().then(function (text) {
-                        var message = text;
-                        try {
-                            var body = JSON.parse(text);
-                            message = body.error || body.message || message;
-                            if (body.error_key) message = t(body.error_key, message);
-                        } catch (error) { /* keep the raw text */ }
-                        throw new Error(message || ("HTTP " + response.status));
+                        var body = null;
+                        try { body = JSON.parse(text); } catch (error) { body = null; }
+                        throw new Error(localizedError(body, response.status));
                     });
                 }
                 var name = filenameFrom(response.headers, format);

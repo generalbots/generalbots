@@ -34,6 +34,11 @@
         return String(state.pollStaleFor) === String((run && run.run_id) || state.runId || "");
     }
 
+    function tokenUsageLabel(run) {
+        return Number.isSafeInteger(run.token_usage) && run.token_usage > 0
+            ? " · " + vibeT("usage-tokens", "Tokens") + " " + run.token_usage : "";
+    }
+
     function toolCallCountLabel(run) {
         var hasCount = run && typeof run.tool_call_count === "number" &&
             !isNaN(run.tool_call_count) && run.tool_call_count >= 0;
@@ -53,7 +58,7 @@
         if (run.retried_tool_call_count > 0) {
             label += " \u00B7 " + run.retried_tool_call_count + " " + vibeT("vibe-run-retried-calls", "retried");
         }
-        return label;
+        return label + tokenUsageLabel(run);
     }
 
     function waitingConditionLabel(condition) {
@@ -181,6 +186,7 @@
         setText("vibeRunId", "RUN " + shortRunId(state.runId));
         setText("vibeRunIntent", state.run.intent || "—");
         setText("vibeRunToolCalls", toolCallCountLabel(state.run));
+        if (typeof syncHistoryUsage === "function") syncHistoryUsage(state.run);
         setText("vibeRunOutcome", "");
         var staleReason = vibeStaleReason(state.run);
         var staleChip = vibeStaleChip(staleReason);
@@ -434,40 +440,4 @@
                 vibeRunEsc(st.name || st.id) + (entry.status === "failed" || entry.status === "timed_out" || cls === "skipped"
                     ? ' <span class="vibe-stage-outcome">' + vibeRunEsc(outcome) + "</span>" : "") + "</span>";
         }).join("");
-    }
-
-
-    function renderSources(runId, viewRevision) {
-        var requestedRunId = runId || state.runId;
-        api("/api/vibe/run/" + requestedRunId + "/grounding").then(function (data) {
-            if (runId && (state.runId !== runId || state.viewRevision !== viewRevision)) return;
-            var items = [];
-            if (data && data.success && Array.isArray(data.sources) && data.sources.length) {
-                items = data.sources;
-            } else {
-                items = fallbackSources();
-            }
-            if (!items.length) return;
-            q("vibeSourcesSection").style.display = "block";
-            var list = q("vibeSourcesList");
-            if (!list) return;
-            list.innerHTML = items.map(function (s) {
-                var label = typeof s === "string" ? s : (s.label || s.name || s.source || s.type || "source");
-                var detail = typeof s === "object" && s !== null ? (s.detail || s.url || s.path || "") : "";
-                return '<div class="vibe-src-item"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></span><span>' + vibeRunEsc(label) + (detail ? " · " + vibeRunEsc(detail) : "") + "</span></div>";
-            }).join("");
-        });
-    }
-
-    function fallbackSources() {
-        var items = [];
-        var named = state.events.filter(function (e) { return e && e.tool_name; })
-            .map(function (e) { return e.tool_name; });
-        Array.from(new Set(named)).slice(0, 6).forEach(function (t) {
-            items.push({ label: "tool: " + t });
-        });
-        if (state.run && state.run.intent) {
-            items.push({ label: "intent", detail: state.run.intent.substring(0, 80) });
-        }
-        return items;
     }

@@ -24,6 +24,9 @@
    TOOLBAR
    ============================================================================= */
 
+/* Toolbar fields never receive the field-wizard anchor over controls (#4282). */
+.sheet-toolbar .gb-field-wizard-anchor { display: none !important; }
+
 .sheet-toolbar {
     display: flex;
     flex-direction: column;

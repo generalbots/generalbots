@@ -213,3 +213,13 @@ fn tracked_diff_still_renders_and_untracked_states_are_distinct() {
     );
     assert_eq!(build_file_diff(&repo_path, "package.json").state, "unchanged");
 }
+
+#[test]
+fn status_branch_matches_the_selected_review_ref_exactly() {
+    let repo = make_repo();
+    run_git(&repo.path, &["checkout", "-qb", "review/website-4343"]);
+    assert_eq!(
+        crate::command::current_branch(&repo_string(&repo)).as_deref(),
+        Some("review/website-4343")
+    );
+}

@@ -229,7 +229,13 @@ function GBDocsExport(format, id, opts) {
                 document.querySelector("#doc-content");
             var html = article ? article.innerHTML : "";
             if (!html) {
-                if (window.GBToasts) GBToasts.show("Export", "Nothing to export yet.", "error");
+                if (window.GBToasts) {
+                    GBToasts.show(
+                        docsT("action-export", "Export"),
+                        docsT("docs-export-nothing", "Nothing to export yet."),
+                        "error",
+                    );
+                }
                 settle("error");
                 return;
             }

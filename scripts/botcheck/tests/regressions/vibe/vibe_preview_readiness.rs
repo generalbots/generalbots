@@ -303,7 +303,7 @@ fn failed_launch_cleanup_preserves_workspace_and_unrelated_services_and_allows_r
     contains(&ops_preview, "\"success\": false", "ops preview never reports a failed probe as success");
     contains(&shared_ui, "function runFailureText(projectName, error)", "shared Vibe run failure text");
     contains(&shared_ui, "error && error.phase", "Vibe failure text uses the failure phase");
-    contains(&status_ui, "error.phase = (data && data.phase) || \"provision\";", "Browser/Vibe share backend phase");
+    contains(&status_ui, "error.phase = (data && data.phase) || (data && data.success ? \"preview\" : \"provision\");", "Browser/Vibe distinguish missing success preview URLs from provision failures");
 }
 
 #[test]

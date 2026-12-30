@@ -140,3 +140,5 @@ slides-insert-apply-current-title = ¿Aplicar diseño a la diapositiva actual?
 slides-insert-reflow-empty = Se añadirán los marcadores de posición del diseño a la diapositiva actual.
 slides-bullets = Viñetas
 slides-rtl = De derecha a izquierda
+slides-insert-url-invalid = Introduce una URL de imagen válida (http:// o https://).
+slides-insert-video-url-invalid = Introduce una URL de vídeo válida (http:// o https://).

@@ -241,7 +241,7 @@
         if (!info || info.closed) return;
         closeCancelInfo(info, "error", message || vibeT("vibe-run-stop-failed", "Could not stop the run"));
         var selected = runMatchesSelection(info);
-        refreshCancelUi(null);
+        refreshCancelUi(info);
         if (!selected) return;
         updateRibbonStatus(vibeT("vibe-run-stop-failed", "Could not stop the run"), "error");
         var suffix = message ? ": " + message : "";

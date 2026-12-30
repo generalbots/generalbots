@@ -444,3 +444,6 @@ mod warning_code_tests;
 #[cfg(test)]
 #[path = "../docx_patch_story_tests.rs"]
 mod story_tests;
+#[cfg(test)]
+#[path = "../docx_patch_table_design_tests.rs"]
+mod table_design_tests;

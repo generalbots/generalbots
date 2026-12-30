@@ -207,7 +207,16 @@ fn relative_time_covers_every_bucket() {
 #[test]
 fn html_documents_are_preserved_and_rendered_plainly_for_export() {
     assert!(looks_like_html("<p>Hello <strong>world</strong></p>"));
+    assert!(looks_like_html("Heading<div>line with <b>bold</b></div>"));
+    assert!(looks_like_html("plain start <span>inline</span>"));
     assert!(!looks_like_html("## Markdown"));
+    assert!(!looks_like_html("2 < 3 and 4 > 1"));
+    assert!(!looks_like_html("a <not-a-tag"));
+    assert_eq!(
+        document_to_html("Heading<div>line with <b>bold</b></div>"),
+        "Heading<div>line with <b>bold</b></div>"
+    );
+    assert!(document_to_html("2 < 3").contains("2 &lt; 3"));
     let html = document_to_html("<p>kept</p>");
     assert_eq!(html, "<p>kept</p>");
     let text = strip_document_text("<p>Hello <strong>world</strong></p>");

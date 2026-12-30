@@ -72,6 +72,8 @@ async function runPollStaleScenario() {
   h.load("vibe/run/01_state.js", sb);
   h.load("vibe/run/02_render.js", sb);
   h.load("vibe/run/03_polling.js", sb);
+  h.load("vibe/run/04_transport.js", sb);
+  h.load("vibe/run/05_sessions.js", sb);
 
   // The other Run Logger modules are loaded by the browser; stub their
   // network entry points so this regression stays focused on pollRun().
@@ -135,6 +137,7 @@ async function runPollStaleScenario() {
       project_id: "proj-1",
       state: "running",
       tool_call_count: 4,
+      token_usage: 219330,
       last_tool_name: "file/read",
       last_tool_success: true,
       created_at: "2026-01-01T00:00:00Z",
@@ -146,7 +149,11 @@ async function runPollStaleScenario() {
   assert.strictEqual(ctx.state.pollStale, false, "successful poll clears stale");
   assert.strictEqual(ctx.state.pollStaleFor, "");
   assert.strictEqual(ctx.state.run.tool_call_count, 4);
-  assert.strictEqual(doc._ids.vibeRunToolCalls.textContent, "4 tool calls");
+  assert.strictEqual(doc._ids.vibeRunToolCalls.textContent, "4 tool calls · Tokens 219330");
+  assert.strictEqual(ctx.historyUsageLabel({ run_id: runId }), "4 calls · Tokens 219330");
+  assert.strictEqual(ctx.historyUsageLabel({ run_id: "other", tool_call_count: 1 }), "1 calls");
+  assert.strictEqual(ctx.vibeT("vibe-run-failed-chat", "Run failed: { $reason }",
+    { reason: "Timeout after file/read $&" }), "Run failed: Timeout after file/read $&");
 }
 
 function mcpBoot(options) {

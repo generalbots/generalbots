@@ -197,3 +197,7 @@ slides-present-notes-ready = Speaker notes included. Review them before adding t
 slides-present-notes-none = No speaker notes for this slide.
 slides-present-notes-empty-panel = No speaker notes for this slide. Continue without them.
 slides-present-staged-notes = Slide {n} is ready to discuss in Chat with its speaker notes. Review the draft before sending.
+slides-notes-modal-title = 演讲者备注
+slides-notes-label = 演讲者备注（不对外公开）
+slides-notes-placeholder = 编写演讲者备注…
+slides-notes-save = 保存备注

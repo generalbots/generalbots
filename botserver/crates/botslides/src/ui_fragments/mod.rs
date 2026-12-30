@@ -47,6 +47,9 @@ use toolbar::{
 pub use botuifragments::ui_fragments::htmx_escape as html_escape;
 
 pub fn err_fragment(msg: &str) -> String {
+    if msg == "Deck not found" || msg == "Presentation not found" {
+        return r##"<div class="sl-error" role="alert" data-i18n="slides-deck-not-found" style="padding:12px;border:1px solid #f87171;background:#7f1d1d;color:#fecaca;border-radius:6px;margin:8px 0;">Presentation not found</div>"##.to_string();
+    }
     botuifragments::ui_fragments::error_box("sl-error", "Erro:", msg)
 }
 

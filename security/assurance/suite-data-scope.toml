@@ -81,6 +81,7 @@ decided = [
   "minutes/template-gallery",
   "notepad/content-recovery-export",
   "notes/sticky-notes",
+  "paper/bot-bucket-ai-actions",
   "paper/documents-search-export",
   "people/records-directory-export",
   "photos/drive-photos-shares",
@@ -143,7 +144,6 @@ pending = [
   "minutes/parent-references-export",
   "monitoring/metrics-resources-alerts-exports",
   "o365/connectors-calendar-drives-sync",
-  "paper/bot-bucket-ai-actions",
   "people/hr-xrm-lookups-fragments",
   "player/playlists-playback-media",
   "plugins/fragments-management",
@@ -221,7 +221,6 @@ pending = [
   "notepad",
   "notes",
   "o365",
-  "paper",
   "people",
   "photos",
   "plan",
@@ -252,8 +251,8 @@ pending = [
   "workspace",
   "xrm",
 ]
-authored = ["events", "goals", "sheet", "slides"]
-source_checked = ["events", "goals", "sheet", "slides"]
+authored = ["events", "goals", "paper", "sheet", "slides"]
+source_checked = ["events", "goals", "paper", "sheet", "slides"]
 executed_pass = []
 executed_fail = []
 skipped = []
@@ -345,6 +344,13 @@ evidence_ref = "botserver/crates/botanalytics/src/goals/export_roundtrip_tests.r
 assertions = "The export predicate and assembler produce exact IDs and counts for the same user in two fixture scopes. A workspace-shared objective stays in its issuing branch and a foreign organization is excluded."
 browser_evidence = "pending"
 
+[fixture.evidence.paper]
+tracking_issue = 4761
+evidence_type = "test_source"
+evidence_ref = "botserver/crates/botpaper/src/seed_tests.rs"
+assertions = "The release-safe authenticated POST /api/ui/paper/fixture seeds two current documents plus one named copy with metadata and two history versions under the verified caller owner and branch, uses localized copy, lists and opens them, preserves history, isolates a foreign owner, refuses unauthenticated callers with 401, and a rerun creates no duplicate objects; boot sample seeding keeps the same tenant/branch/owner scope. Route, AI and export regressions cover the dynamic Paper endpoints and localized UI states."
+browser_evidence = "pending"
+
 [fixture.evidence.sheet]
 tracking_issue = 4774
 evidence_type = "test_source"
@@ -356,5 +362,5 @@ browser_evidence = "pending"
 tracking_issue = 4776
 evidence_type = "test_source"
 evidence_ref = "botserver/crates/botslides/src/mvp_fixture_tests.rs"
-assertions = "The deterministic four-slide localized sample deck seeds once per branch and owner, reruns leave stored bytes unchanged, a foreign owner cannot read it, and its title/bullets/image/table plus speaker notes round-trip through native PPTX export and import."
+assertions = "The release-safe authenticated POST /api/slides/fixture seeds the deterministic four-slide localized sample deck once per branch and owner, reruns leave stored bytes unchanged, a foreign owner cannot read it, its title/bullets/image/table plus speaker notes round-trip through native PPTX export and import, and the real PPTX-BOARD-01 fixture preserves presentation order with non-contiguous sections; offline UI tests cover boot-race cancellation, localized title/notes/media copy, media URL refusal and the rich safe shared reader."
 browser_evidence = "pending"

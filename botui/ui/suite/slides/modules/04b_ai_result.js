@@ -136,7 +136,12 @@
       }),
     }).then(function (response) {
       if (!response.ok) throw new Error("HTTP " + response.status);
-      return response.json().catch(function () { return {}; });
+      return response.json().catch(function () { return {}; }).then(function (body) {
+        if (typeof window.gbSlidesRememberSlideNotes === "function") {
+          window.gbSlidesRememberSlideNotes(proposal.deckId, proposal.slideIndex, text);
+        }
+        return body;
+      });
     });
   }
 

@@ -53,7 +53,7 @@
     var region = statusRegion();
     if (region) region.textContent = msg;
     if (window.GBToasts && typeof window.GBToasts.show === "function") {
-      window.GBToasts.show(typeof docsT === "function" ? docsT("docs-export-title", "Export") : "Export", msg, "warn");
+      window.GBToasts.show(docsT("docs-export-title", "Export"), msg, "warn");
     }
   }
   function progressControls() {
@@ -140,8 +140,14 @@
     var right = document.querySelector(".toolbar-right");
     if (!right) { setTimeout(wire, 100); return; }
     if (document.getElementById("docsExportBtn")) return;
+    function attr(value) {
+      return String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+    var exportTitle = attr(docsT("action-export", "Export"));
+    var exportLabel = attr(docsT("docs-export-document", "Export document"));
     var holder = document.createElement("div");
-    holder.innerHTML = '<button type="button" class="btn-icon" id="docsExportBtn" data-verb="docs.export" title="Export" aria-label="Export document" style="font-size: var(--id-text-sm);padding:4px 6px;">' + (window.GBIcons ? window.GBIcons.html("download", 15) : "") + '</button>';
+    holder.innerHTML = '<button type="button" class="btn-icon" id="docsExportBtn" data-verb="docs.export" title="' + exportTitle + '" aria-label="' + exportLabel + '" style="font-size: var(--id-text-sm);padding:4px 6px;">' + (window.GBIcons ? window.GBIcons.html("download", 15) : "") + '</button>';
     var button = holder.firstChild;
     button.addEventListener("click", function (event) {
       event.preventDefault(); event.stopPropagation(); open(button);

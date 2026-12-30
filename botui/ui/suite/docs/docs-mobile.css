@@ -1,15 +1,83 @@
-/* #2515 — Docs phone layout. Desktop rules are never modified: every rule
-   here is scoped to a narrow viewport (or a coarse pointer) so 1440x900 stays
-   byte-for-byte identical. Loaded after the injected editor styles. */
+/* #2515 — Docs responsive layout. #4282 adds the desktop command-sheet
+   toggle/popover; the phone/short-pane rules stay scoped to a narrow viewport
+   or container so 1440x900 keeps its ribbon geometry. Loaded after the
+   injected editor styles. */
 
 .gb-mobile-sidebar-toggle { display: none; }
 
 /* #3748 — a formatting sheet is just its summary on desktop. The body keeps
    the original toolbar flow there, so desktop markup and metrics do not move. */
 .docs-app { width: 100%; container: gb-office / size; }
+
+/* #4282 — at phone width the compact shell floats its window controls over the
+   top-right of the app (03_bbsia_mobile.css). Reserve that strip inside Docs so
+   the title/undo/redo row and the format/command row start below the controls
+   and stay hit-testable instead of sitting behind them. Scoped to the compact
+   shell and phone width so 1440x900 desktop and the 716px narrow desktop pane
+   keep their existing two-row ribbon geometry. */
+@media (max-width: 768px) {
+    html[data-shell-mode="compact"] #docs-app.docs-app {
+        box-sizing: border-box;
+        padding-top: calc(62px + env(safe-area-inset-top, 0px));
+    }
+}
 #docs-app .gb-command-sheet,
 #docs-app .gb-command-sheet > .gb-command-sheet-body { display: contents; }
-#docs-app .gb-command-sheet-toggle { display: none; }
+#docs-app .gb-command-sheet-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    cursor: pointer;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+}
+#docs-app .gb-command-sheet-toggle:focus-visible { box-shadow: var(--id-focus); outline: none; }
+#docs-app .docs-toolbar .gb-command-sheet:popover-open {
+    display: flex;
+    position: fixed;
+    inset: 96px 16px auto auto;
+    margin: 0;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    box-sizing: border-box;
+    min-width: 260px;
+    max-width: min(440px, calc(100vw - 32px));
+    max-height: min(70vh, 560px);
+    overflow-y: auto;
+    padding: var(--id-space-3);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    box-shadow: var(--id-shadow-float);
+    z-index: var(--z-popover);
+}
+#docs-app .docs-toolbar .gb-command-sheet:popover-open > .gb-command-sheet-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    min-width: 0;
+}
+#docs-app .docs-toolbar .gb-command-sheet:popover-open .toolbar-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--id-space-1);
+}
+#docs-app .docs-toolbar .gb-command-sheet:popover-open .toolbar-divider { display: none; }
+#docs-app .docs-toolbar .gb-command-sheet:popover-open .gb-command-sheet-title {
+    display: block;
+    margin: 0;
+    color: var(--id-muted);
+    font: 600 var(--id-text-sm)/1.4 var(--id-font-sans);
+}
+#docs-app .docs-toolbar .gb-command-sheet::backdrop { background: color-mix(in srgb, var(--id-overlay) 45%, transparent); }
 .gb-command-sheet .gb-command-sheet-title { display: none; }
 
 @media (max-width: 760px) {

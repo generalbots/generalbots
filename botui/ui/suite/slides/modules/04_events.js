@@ -8,11 +8,66 @@ function gbSlidesActiveCanvas() {
   return document.getElementById("slide-canvas");
 }
 
+function slidesClientLocale() {
+  try {
+    if (window.localStorage) {
+      var stored = window.localStorage.getItem("gb-locale");
+      if (stored) return String(stored);
+    }
+  } catch (_) { /* storage may be unavailable */ }
+  try {
+    if (window.i18n && typeof window.i18n.getCurrentLocale === "function") {
+      var live = window.i18n.getCurrentLocale();
+      if (live) return String(live);
+    }
+  } catch (_) { /* i18n is optional in harnesses */ }
+  if (document.documentElement && document.documentElement.lang) {
+    return String(document.documentElement.lang);
+  }
+  if (window.navigator && window.navigator.language) {
+    return String(window.navigator.language);
+  }
+  return "";
+}
+
+function slidesCurrentPresentation(deckId) {
+  var presentation = window.__SLIDES_PRESENTATION__ || null;
+  if (!presentation || !Array.isArray(presentation.slides)) return null;
+  if (deckId && presentation.id && String(presentation.id) !== String(deckId)) return null;
+  return presentation;
+}
+
+function slidesSlideNotes(deckId, slideIndex) {
+  var presentation = slidesCurrentPresentation(deckId);
+  if (!presentation) return null;
+  var index = parseInt(slideIndex, 10);
+  if (!isFinite(index) || index < 0) return null;
+  var slide = presentation.slides[index];
+  if (!slide) return null;
+  return typeof slide.notes === "string" ? slide.notes : "";
+}
+
+function slidesRememberSlideNotes(deckId, slideIndex, notes) {
+  var presentation = slidesCurrentPresentation(deckId);
+  if (!presentation) return;
+  var index = parseInt(slideIndex, 10);
+  if (!isFinite(index) || index < 0) return;
+  var slide = presentation.slides[index];
+  if (slide) slide.notes = String(notes == null ? "" : notes);
+}
+window.gbSlidesRememberSlideNotes = slidesRememberSlideNotes;
+
 document.addEventListener("htmx:configRequest", function (event) {
   var detail = event.detail || {};
   var path = detail.path ||
     (detail.pathInfo && detail.pathInfo.requestPath) || "";
   if (path.indexOf("/slides/") === -1) return;
+  var headers = detail.headers || {};
+  if (!headers["X-Locale"] && !headers["x-locale"]) {
+    var locale = slidesClientLocale();
+    if (locale) headers["X-Locale"] = locale;
+  }
+  detail.headers = headers;
   var parameters = detail.parameters || {};
   var canvas = gbSlidesActiveCanvas();
   var visibleSlide = canvas && canvas.dataset.slideId ? canvas.dataset.slideId : "0";
@@ -29,6 +84,29 @@ document.addEventListener("htmx:configRequest", function (event) {
   ["id", "presentation_id"].forEach(function (key) {
     if (parameters[key] === "current" || parameters[key] === "new") parameters[key] = real;
   });
+  if (path.indexOf("/forms/notes") !== -1 && parameters.notes === undefined) {
+    var notes = slidesSlideNotes(parameters.presentation_id, parameters.slide_index);
+    if (notes !== null) parameters.notes = notes;
+  }
+});
+
+document.addEventListener("htmx:afterRequest", function (event) {
+  var detail = event.detail || {};
+  var path = (detail.pathInfo && detail.pathInfo.requestPath) || detail.path || "";
+  if (path.indexOf("/api/slides/slide/notes") === -1 || !detail.successful) return;
+  var config = detail.requestConfig || {};
+  var parameters = config.parameters || {};
+  var notes = parameters.notes;
+  if (notes === undefined && detail.elt && typeof detail.elt.querySelector === "function") {
+    var field = detail.elt.querySelector('textarea[name="notes"]');
+    if (field) notes = field.value;
+  }
+  if (notes === undefined) return;
+  var deckId = parameters.presentation_id || parameters.id || getSlidesPresentationId();
+  var slideIndex = parameters.slide_index !== undefined
+    ? parameters.slide_index
+    : parameters.current_slide;
+  slidesRememberSlideNotes(deckId, slideIndex, notes);
 });
 
 document.addEventListener("htmx:afterSwap", function (event) {

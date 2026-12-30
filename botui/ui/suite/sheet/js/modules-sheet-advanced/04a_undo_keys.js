@@ -349,14 +349,12 @@
       return;
     }
   }
-
   /* --------------------------------------------- undo entry points (#3210) */
 
   function editOwner(ctx) {
     const api = window.SheetUndoOwner;
     return api && api.resolve ? api.resolve(ctx) : null;
   }
-
   /**
    * The user's edit reaches the grid through `SheetAPI.updateCell`. Capturing
    * it here keeps 04_undo the history/adapters module and this file the entry
@@ -412,7 +410,6 @@
       return res;
     };
   }
-
   /** Undo/redo buttons plus the edit wrap, once the sheet API is present. */
   function wireUndo() {
     if (!sheetApi()) {
@@ -420,8 +417,12 @@
       return;
     }
     wrapUpdateCell();
-    const ub = document.getElementById("undoBtn");
-    const rb = document.getElementById("redoBtn");
+    const buttonFor = (window.SheetUndo && window.SheetUndo.buttonFor) || function (direction) {
+      return document.getElementById(direction === "redo" ? "sheetRedoBtn" : "sheetUndoBtn") ||
+        document.getElementById(direction === "redo" ? "redoBtn" : "undoBtn");
+    };
+    const ub = buttonFor("undo");
+    const rb = buttonFor("redo");
     const undoTitle = window.gbT ? window.gbT("action-undo", "Undo (Ctrl+Z)") : "Undo (Ctrl+Z)";
     const redoTitle = window.gbT ? window.gbT("action-redo", "Redo (Ctrl+Y)") : "Redo (Ctrl+Y)";
     if (ub) {

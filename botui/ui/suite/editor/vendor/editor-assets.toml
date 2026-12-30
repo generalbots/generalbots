@@ -1,0 +1,37 @@
+# First-party General Bots editor, licensed under the repository MIT license.
+# Provenance only. The browser loads these assets from the local installation.
+
+[assets.editor-engine-highlight_js]
+path = "editor-engine-highlight.js"
+version = "73dd64736b"
+license = "MIT"
+url = "https://github.com/generalbots/generalbots/blob/73dd64736bd5cd779cc3aefd6fda7bb65c9988fa/botui/ui/suite/editor/vendor/editor-engine-highlight.js"
+sha256 = "bf1666e6d9b0e9533e2503792cc723738774f1e2766af0ce03f7473895e29c6b"
+
+[assets.editor-engine-loader_js]
+path = "editor-engine-loader.js"
+version = "73dd64736b"
+license = "MIT"
+url = "https://github.com/generalbots/generalbots/blob/73dd64736bd5cd779cc3aefd6fda7bb65c9988fa/botui/ui/suite/editor/vendor/editor-engine-loader.js"
+sha256 = "0b1a8aa2a66ca41439abf9fd0a2f27db36f7e330ded58e17656ef439b64421e8"
+
+[assets.editor-engine-model_js]
+path = "editor-engine-model.js"
+version = "73dd64736b"
+license = "MIT"
+url = "https://github.com/generalbots/generalbots/blob/73dd64736bd5cd779cc3aefd6fda7bb65c9988fa/botui/ui/suite/editor/vendor/editor-engine-model.js"
+sha256 = "b2a13e3cacaf6d45aaf5c6737ea920f4514cf6771977dea7fb33a70d6276142a"
+
+[assets.editor-engine_css]
+path = "editor-engine.css"
+version = "73dd64736b"
+license = "MIT"
+url = "https://github.com/generalbots/generalbots/blob/73dd64736bd5cd779cc3aefd6fda7bb65c9988fa/botui/ui/suite/editor/vendor/editor-engine.css"
+sha256 = "d9e207fb3f663e064678f3ec7de490ce9f9c9f536ea8b9ec78f742bcbdda5fc5"
+
+[assets.editor-engine_js]
+path = "editor-engine.js"
+version = "73dd64736b"
+license = "MIT"
+url = "https://github.com/generalbots/generalbots/blob/73dd64736bd5cd779cc3aefd6fda7bb65c9988fa/botui/ui/suite/editor/vendor/editor-engine.js"
+sha256 = "d93b44ea793ce81bb5a1746b8914817fea92b9638301b8a4662e7770ed08534d"

@@ -94,6 +94,11 @@
       candidates.push({ top: cellRect.top - height - gap, placement: "above" });
       candidates.push({ top: cellRect.bottom + gap, placement: "below" });
     }
+    // A long table can extend past both viewport edges. As a last resort pin
+    // the toolbar to the editor viewport edge that does not cover the active
+    // cell instead of dropping it on top of the focused cell (#4203/#4206).
+    candidates.push({ top: safeTop, placement: "above" });
+    candidates.push({ top: safeBottom - height, placement: "below" });
     for (var i = 0; i < candidates.length; i++) {
       var candidate = candidates[i];
       if (candidate.top < safeTop || candidate.top + height > safeBottom) continue;
@@ -116,6 +121,18 @@
       }
     }
     top = Math.max(safeTop, Math.min(top, Math.max(safeTop, safeBottom - height)));
+    if (cellRect) {
+      var finalBox = { left: left, right: left + width, top: top, bottom: top + height };
+      if (overlaps(finalBox, cellRect) && safeBottom - safeTop >= height) {
+        var edgeTop = (cellRect.top - safeTop) >= (safeBottom - cellRect.bottom);
+        var alternate = edgeTop ? safeTop : safeBottom - height;
+        var alternateBox = { left: left, right: left + width, top: alternate, bottom: alternate + height };
+        if (!overlaps(alternateBox, cellRect)) {
+          top = alternate;
+          placement = edgeTop ? "above" : "below";
+        }
+      }
+    }
     toolbar.style.left = Math.round(left) + "px";
     toolbar.style.top = Math.round(top) + "px";
     toolbar.setAttribute("data-docs-tbl-placement", placement);

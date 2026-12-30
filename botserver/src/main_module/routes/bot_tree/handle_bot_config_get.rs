@@ -366,20 +366,7 @@ pub async fn handle_bot_create(
     // bots (`WS access denied` / close 1006). Bots created by a signed-in
     // user must be chattable immediately, exactly like the drive-discovered
     // ones on dev.
-    #[cfg(feature = "billing")]
-    if let Err(error) = botbilling::entitlements::assert_org_entitlement_tx(
-        &mut conn,
-        org_id,
-        None,
-        botbilling::entitlements::EntitlementResource::Bots,
-    ) {
-        return (
-            StatusCode::PAYMENT_REQUIRED,
-            Json(serde_json::json!({ "error": "entitlement_exceeded", "message": error.to_string() })),
-        )
-            .into_response();
-    }
-    let result = diesel::sql_query(
+    let insert_bot = || diesel::sql_query(
         "INSERT INTO bots (id, name, description, parent_bot_id, org_id, branch_id, llm_provider, llm_config, \
                 context_provider, context_config, enabled_tabs_json, is_active, is_public, created_at, updated_at) \
          VALUES ($1, $2, $3, $4, $6, $5, 'openai', '{}', 'openai', '{}', '[\"chat\"]', true, true, NOW(), NOW())",
@@ -389,14 +376,51 @@ pub async fn handle_bot_create(
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(description)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(parent_bot_id)
     .bind::<diesel::sql_types::Uuid, _>(branch_id)
-    .bind::<diesel::sql_types::Uuid, _>(org_id)
-    .execute(&mut conn);
+    .bind::<diesel::sql_types::Uuid, _>(org_id);
 
-    if let Err(e) = result {
+    // Keep the entitlement lock through the insert. A standalone check drops
+    // its transaction-scoped advisory lock before this write, so concurrent
+    // requests could both consume the same last bot slot.
+    #[cfg(feature = "billing")]
+    let result = botbilling::entitlements::with_org_entitlement(
+        &mut conn,
+        org_id,
+        None,
+        botbilling::entitlements::EntitlementResource::Bots,
+        |tx| insert_bot().execute(tx).map_err(Into::into),
+    );
+    #[cfg(feature = "billing")]
+    if let Err(error) = result {
+        let limit_exceeded = matches!(
+            &error,
+            botbilling::entitlements::EntitlementError::LimitExceeded(_)
+        );
+        if limit_exceeded {
+            return (
+                StatusCode::PAYMENT_REQUIRED,
+                Json(serde_json::json!({
+                    "error": "entitlement_exceeded",
+                    "message": error.to_string()
+                })),
+            )
+                .into_response();
+        }
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(crate::security::error_sanitizer::log_and_sanitize_json(
-                &e,
+                &error,
+                "bot create",
+                None,
+            )),
+        )
+            .into_response();
+    }
+    #[cfg(not(feature = "billing"))]
+    if let Err(error) = insert_bot().execute(&mut conn) {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(crate::security::error_sanitizer::log_and_sanitize_json(
+                &error,
                 "bot create",
                 None,
             )),

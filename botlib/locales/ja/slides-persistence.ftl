@@ -52,3 +52,8 @@ slides-export-unavailable = プレゼンテーションのストレージが一�
 slides-export-offline = オフラインのようです。エクスポートを生成できませんでした — 再接続して再試行してください。
 slides-export-too-large = このプレゼンテーションは大きすぎてエクスポートできません。プレゼンテーションは変更されていません。
 slides-export-failed = エクスポートを完了できませんでした。プレゼンテーションは変更されていません — 再試行してください。
+
+# #4776 — new blank deck save confirmation before the first Drive write.
+slides-save-continue-title = プレゼンテーションを保存して続行
+slides-save-continue-body = このプレゼンテーションはこのデバイスにのみ保存されています。保存先: Drive のプレゼンテーション フォルダー。保存して続行しますか?
+slides-save-and-continue = 保存して続行

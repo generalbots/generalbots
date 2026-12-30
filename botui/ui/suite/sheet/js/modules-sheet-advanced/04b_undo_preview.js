@@ -80,8 +80,12 @@
   }
 
   function decorate() {
-    preview.decorate(document.getElementById("undoBtn"), previewFor("undo"), "undo");
-    preview.decorate(document.getElementById("redoBtn"), previewFor("redo"), "redo");
+    var button = typeof api.buttonFor === "function" ? api.buttonFor : function (direction) {
+      return document.getElementById(direction === "redo" ? "sheetRedoBtn" : "sheetUndoBtn") ||
+        document.getElementById(direction === "redo" ? "redoBtn" : "undoBtn");
+    };
+    preview.decorate(button("undo"), previewFor("undo"), "undo");
+    preview.decorate(button("redo"), previewFor("redo"), "redo");
   }
 
   function remoteAvailable() {

@@ -13,6 +13,7 @@ pub mod export;
 pub mod export_files;
 pub mod templates;
 pub mod seed;
+pub mod fixture;
 pub mod utils;
 
 pub use models::*;
@@ -46,6 +47,10 @@ pub use export::{
 pub use seed::{
     seed_paper_fixture, seed_paper_fixture_for_state, PaperSeedScope, PaperSeedSummary,
 };
+pub use fixture::{
+    handle_paper_fixture, normalized_locale, PaperFixtureQuery, PaperFixtureResponse,
+    PAPER_FIXTURE_VERSION,
+};
 pub use utils::{
     document_to_html, format_ai_response, format_document_content,
     format_document_content_with_id, format_document_list_item, format_error,
@@ -64,11 +69,12 @@ pub const PAPER_SEARCH: &str = "/api/ui/paper/search";
 pub const PAPER_SAVE: &str = "/api/ui/paper/save";
 pub const PAPER_AUTOSAVE: &str = "/api/ui/paper/autosave";
 pub const PAPER_IMPORT: &str = "/api/ui/paper/import";
-pub const PAPER_BY_ID: &str = "/api/ui/paper/{id}";
-pub const PAPER_DELETE: &str = "/api/ui/paper/delete/{id}";
-pub const PAPER_HISTORY: &str = "/api/ui/paper/history/{id}";
-pub const PAPER_VERSION: &str = "/api/ui/paper/version/{id}/{version}";
-pub const PAPER_RESTORE: &str = "/api/ui/paper/restore/{id}/{version}";
+pub const PAPER_FIXTURE: &str = "/api/ui/paper/fixture";
+pub const PAPER_BY_ID: &str = "/api/ui/paper/:id";
+pub const PAPER_DELETE: &str = "/api/ui/paper/delete/:id";
+pub const PAPER_HISTORY: &str = "/api/ui/paper/history/:id";
+pub const PAPER_VERSION: &str = "/api/ui/paper/version/:id/:version";
+pub const PAPER_RESTORE: &str = "/api/ui/paper/restore/:id/:version";
 pub const PAPER_TEMPLATE_BLANK: &str = "/api/ui/paper/template/blank";
 pub const PAPER_TEMPLATE_MEETING: &str = "/api/ui/paper/template/meeting";
 pub const PAPER_TEMPLATE_TODO: &str = "/api/ui/paper/template/todo";
@@ -96,6 +102,7 @@ pub fn configure_paper_routes() -> Router<Arc<PaperState>> {
         .route(PAPER_SAVE, post(handle_save_document))
         .route(PAPER_AUTOSAVE, post(handle_autosave))
         .route(PAPER_IMPORT, post(handle_paper_import))
+        .route(PAPER_FIXTURE, post(handle_paper_fixture))
         .route(PAPER_HISTORY, get(handle_list_versions))
         .route(PAPER_VERSION, get(handle_get_version))
         .route(PAPER_RESTORE, post(handle_restore_version))
@@ -124,3 +131,11 @@ pub fn configure_paper_routes() -> Router<Arc<PaperState>> {
 #[cfg(test)]
 #[path = "owner_isolation_tests.rs"]
 mod owner_isolation_tests;
+
+#[cfg(test)]
+#[path = "route_tests.rs"]
+mod route_tests;
+
+#[cfg(test)]
+#[path = "fixture_route_tests.rs"]
+mod fixture_route_tests;

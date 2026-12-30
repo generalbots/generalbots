@@ -284,6 +284,8 @@ pub(super) async fn boot(args: Vec<String>) -> std::io::Result<()> {
     if botlib::dev_env_present!("GB_ALLOW_SAMPLEDATA") {
         if let Some(drive) = app_state.drive.clone() {
             let seed_pool = app_state.conn.clone();
+            #[cfg(feature = "paper")]
+            let paper_bucket = app_state.bucket_name.clone();
             tokio::spawn(async move {
                 botsampledata::seed_drive_fiscal(&seed_pool, drive.as_ref()).await;
                 #[cfg(feature = "vision")]
@@ -328,6 +330,36 @@ pub(super) async fn boot(args: Vec<String>) -> std::io::Result<()> {
                         log::warn!(
                             "botsampledata: Sheet Q3 Sales sample seeding skipped: {error}"
                         );
+                    }
+                }
+                #[cfg(feature = "paper")]
+                {
+                    // #4761 — fresh sample tenants get deterministic Paper
+                    // documents and version history under the sample user's
+                    // owner prefix. Reruns are no-ops and preserve edits.
+                    let owner = botsampledata::sample::SAMPLE_USER_ID.to_string();
+                    let tenant = botsampledata::sample::SAMPLE_TENANT_ID.to_string();
+                    let branch = botsampledata::sample::SAMPLE_BRANCH_ID.to_string();
+                    let scope = crate::paper::PaperSeedScope {
+                        tenant_id: &tenant,
+                        branch_id: &branch,
+                        owner_id: &owner,
+                        locale: "en",
+                    };
+                    match crate::paper::seed_paper_fixture_drive(
+                        drive.clone(),
+                        &paper_bucket,
+                        &scope,
+                    )
+                    .await
+                    {
+                        Ok(summary) => log::info!(
+                            "botsampledata: Paper sample documents seeded ({} created)",
+                            summary.created
+                        ),
+                        Err(error) => log::warn!(
+                            "botsampledata: Paper sample documents seeding skipped: {error}"
+                        ),
                     }
                 }
             });

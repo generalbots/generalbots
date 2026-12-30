@@ -264,7 +264,7 @@ pub async fn handle_notes_modal(Json(payload): Json<serde_json::Value>) -> Html<
     Html(modal_shell_width(
         "sl",
         "notes-modal",
-        "📝 Notas do Apresentador",
+        "<span data-i18n=\"slides-notes-modal-title\">Presenter notes</span>",
         560,
         &body,
     ))

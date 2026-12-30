@@ -15,6 +15,7 @@ use crate::types::{
 };
 use crate::utils::{create_content_slide, create_default_theme, create_title_slide};
 use crate::layouts::create_image_slide;
+use serde::Serialize;
 
 pub use crate::mvp_fixture_locales::{
     normalized_locale, sample_deck_copy, SampleDeckCopy, SAMPLE_LOCALE_CODES,
@@ -23,8 +24,24 @@ pub use crate::mvp_fixture_locales::{
 const SAMPLE_SEED: u64 = 0x4776_0000_0000_0001;
 const SAMPLE_SALT: &str = "slides-mvp-sample-deck";
 
+/// Stable fixture version returned by the release-safe live seed endpoint.
+pub const FIXTURE_VERSION: &str = "slides-mvp-v1";
+
 /// A tiny synthetic 1x1 PNG used as the fixture image (data URI, offline).
 pub const SAMPLE_IMAGE_DATA_URI: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
+/// Serializable result of the idempotent sample-deck seed endpoint.
+#[derive(Debug, Clone, Serialize)]
+pub struct FixtureSeedOutcome {
+    pub fixture: String,
+    pub id: String,
+    pub name: String,
+    pub created: bool,
+    pub branch_id: String,
+    pub locale: String,
+    pub slides: usize,
+    pub notes: usize,
+}
 
 /// Result of seeding the sample deck into one verified owner namespace.
 #[derive(Debug)]
@@ -210,4 +227,39 @@ pub async fn seed_sample_deck<D: DriveOps>(
         }
         Err(error) => Err(error),
     }
+}
+
+/// Release-safe idempotent seed entry used by `POST /api/slides/fixture`.
+///
+/// Unlike the demo-boot hook in `botserver`, this path is always compiled and
+/// writes only into the verified caller's own `users/{owner}` namespace with a
+/// deterministic branch/owner-scoped id. A rerun returns `created: false` and
+/// leaves the stored JSON and PPTX untouched, so operator edits are preserved.
+pub async fn ensure_slides_fixture<D: DriveOps>(
+    drive: &D,
+    owner_id: &str,
+    branch_id: &str,
+    locale: &str,
+) -> Result<FixtureSeedOutcome, String> {
+    let locale = normalized_locale(locale);
+    let outcome = seed_sample_deck(drive, owner_id, branch_id, locale).await?;
+    let (created, deck) = match outcome {
+        SeedSampleOutcome::Created(deck) => (true, deck),
+        SeedSampleOutcome::Existing(deck) => (false, deck),
+    };
+    let notes = deck
+        .slides
+        .iter()
+        .filter(|slide| slide.notes.as_deref().is_some_and(|text| !text.trim().is_empty()))
+        .count();
+    Ok(FixtureSeedOutcome {
+        fixture: FIXTURE_VERSION.to_string(),
+        id: deck.id,
+        name: deck.name,
+        created,
+        branch_id: branch_id.to_string(),
+        locale: locale.to_string(),
+        slides: deck.slides.len(),
+        notes,
+    })
 }

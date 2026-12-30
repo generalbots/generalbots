@@ -365,11 +365,37 @@ routes = ["/api/o365", "/api/o365/calendar", "/api/o365/connect"]
 
 [app.paper]
 qa_owner = "office"
-qa_decision = "mixed"
-qa_fixture = "pending"
+qa_decision = "decided"
+qa_fixture = "authored"
 qa_issue = 4163
-qa_fixture_issue = 4163
-routes = ["/api/ui/paper/ai/expand", "/api/ui/paper/ai/improve", "/api/ui/paper/ai/custom"]
+qa_fixture_issue = 4761
+routes = [
+  "/api/ui/paper/new",
+  "/api/ui/paper/list",
+  "/api/ui/paper/search",
+  "/api/ui/paper/save",
+  "/api/ui/paper/autosave",
+  "/api/ui/paper/import",
+  "/api/ui/paper/fixture",
+  "/api/ui/paper/template/blank",
+  "/api/ui/paper/template/meeting",
+  "/api/ui/paper/template/todo",
+  "/api/ui/paper/template/research",
+  "/api/ui/paper/template/report",
+  "/api/ui/paper/template/letter",
+  "/api/ui/paper/ai/summarize",
+  "/api/ui/paper/ai/expand",
+  "/api/ui/paper/ai/improve",
+  "/api/ui/paper/ai/simplify",
+  "/api/ui/paper/ai/translate",
+  "/api/ui/paper/ai/tone",
+  "/api/ui/paper/ai/custom",
+  "/api/ui/paper/export/pdf",
+  "/api/ui/paper/export/docx",
+  "/api/ui/paper/export/md",
+  "/api/ui/paper/export/html",
+  "/api/ui/paper/export/txt",
+]
 
 [app.people]
 qa_owner = "business"
@@ -514,7 +540,7 @@ qa_decision = "decided"
 qa_fixture = "authored"
 qa_issue = 4163
 qa_fixture_issue = 4776
-routes = ["/api/slides", "/api/slides/ai", "/api/slides/cursor"]
+routes = ["/api/slides", "/api/slides/ai", "/api/slides/cursor", "/api/slides/fixture"]
 
 [app.social]
 qa_owner = "business"

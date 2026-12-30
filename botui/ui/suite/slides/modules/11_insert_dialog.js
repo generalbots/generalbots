@@ -362,7 +362,7 @@ SlidesInsertHub.renderPreview = function (item) {
   var stage = this.el("div", "sl-insert-preview-stage");
   if (item.kind === "image") {
     var src = this.stagedSrc(item);
-    if (src) {
+    if (src && this.validMediaUrl(src, "image")) {
       var img = this.el("img", "sl-insert-preview-image");
       img.src = src;
       img.alt = "";
@@ -372,7 +372,7 @@ SlidesInsertHub.renderPreview = function (item) {
     }
   } else if (item.kind === "video") {
     var videoSrc = this.stagedSrc(item);
-    if (videoSrc && this.supportedVideo(videoSrc)) {
+    if (videoSrc && this.supportedVideo(videoSrc) && this.validMediaUrl(videoSrc, "video")) {
       var video = this.el("video", "sl-insert-preview-video");
       video.src = videoSrc;
       video.controls = true;
@@ -382,9 +382,11 @@ SlidesInsertHub.renderPreview = function (item) {
       stage.appendChild(video);
     } else {
       stage.appendChild(this.previewGlyph(item, "sl-insert-preview-icon"));
-      if (videoSrc) {
+      if (videoSrc && (!this.supportedVideo(videoSrc) || !this.validMediaUrl(videoSrc, "video"))) {
         stage.appendChild(this.el("span", "sl-insert-preview-caption",
-          siT("slides-insert-video-unsupported", "This link is not a supported video. Use MP4, WebM or MOV.")));
+          this.validMediaUrl(videoSrc, "video")
+            ? siT("slides-insert-video-unsupported", "This link is not a supported video. Use MP4, WebM or MOV.")
+            : siT("slides-insert-video-url-invalid", "Enter a valid video URL (http:// or https://).")));
       }
     }
   } else if (item.kind === "layout") {

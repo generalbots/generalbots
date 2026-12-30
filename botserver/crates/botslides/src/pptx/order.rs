@@ -66,10 +66,13 @@ pub fn slide_order(bytes: &[u8]) -> Result<Vec<SlideRef>, String> {
 }
 
 /// Named sections (`p14:sectionLst`) resolved against the presentation order
-/// (#4851). Each section's start is its first slide's index in `slide_order`;
-/// `start_key` is that slide's stable identity, so Outline, Delivery and a
-/// reopened PPTX all agree on the same boundary. A section list that cannot be
-/// resolved completely is an error instead of a shorter or shifted list.
+/// (#4851, #4776). Each section's start is its first slide's index in
+/// `slide_order`; `start_key` is that slide's stable identity, so Outline,
+/// Delivery and a reopened PPTX all agree on the same boundary. Sections may
+/// be non-contiguous in PowerPoint (a slide inserted or moved into another
+/// section leaves a gap), so each section keeps its members in presentation
+/// order while the global order still comes from `p:sldIdLst`. A section list
+/// with unknown, repeated or uncovered slides is still an error.
 pub fn slide_sections(bytes: &[u8]) -> Result<Vec<PresentationSection>, String> {
     Ok(slide_manifest(bytes)?.1)
 }
@@ -272,7 +275,7 @@ fn parse_sections(
     let mut sections = Vec::new();
     let mut seen_ids = HashSet::new();
     let mut seen_slides = HashSet::new();
-    let mut expected_start = 0usize;
+    let mut previous_start: Option<usize> = None;
     for (section_index, section) in document.children(list_id) {
         if section.local != "section"
             || !section_namespace_ok(section.namespace.as_deref())
@@ -339,16 +342,18 @@ fn parse_sections(
         }
         positions.sort_unstable();
         let first = positions[0];
-        let last = positions[positions.len() - 1];
-        if last.saturating_sub(first).saturating_add(1) != positions.len() {
-            return Err(format!("section '{name}' slides are not contiguous"));
-        }
-        if first != expected_start {
+        // PowerPoint can keep a section list non-contiguous when a later
+        // authoring pass inserts or moves a slide into another section (the
+        // real PPTX-BOARD-01 fixture has Board [256, 258, 259] and Appendix
+        // [257] in presentation order). Keep each section's membership in
+        // presentation order while still rejecting duplicate/uncovered lists;
+        // slide order itself always comes from p:sldIdLst, never this list.
+        if previous_start.is_some_and(|previous| first <= previous) {
             return Err(format!(
-                "section '{name}' does not continue the slide order"
+                "section '{name}' is out of presentation order"
             ));
         }
-        expected_start = last + 1;
+        previous_start = Some(first);
         let slide_ids = positions
             .iter()
             .map(|position| order[*position].key())
@@ -364,7 +369,7 @@ fn parse_sections(
     if sections.is_empty() {
         return Ok(Vec::new());
     }
-    if expected_start != order.len() {
+    if seen_slides.len() != order.len() {
         return Err("presentation sections do not cover every slide".to_string());
     }
     Ok(sections)

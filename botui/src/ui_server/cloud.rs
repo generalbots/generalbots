@@ -48,6 +48,10 @@ const CLOUD_SHARED_ASSETS: &[(&str, &str)] = &[
     ("suite/js/gb-open.js", "text/javascript"),
     ("suite/js/cloud-plan-compare.js", "text/javascript"),
     ("suite/css/plan-compare.css", "text/css"),
+    // Cloud and Login shells can open Suite Assistant views in an iframe or
+    // embedded app. Keep this single stylesheet explicit rather than exposing
+    // the whole assistant asset tree on public origins.
+    ("suite/assistant/assistant-shell.css", "text/css"),
     ("manifest.webmanifest", "application/manifest+json"),
 ];
 
@@ -506,7 +510,7 @@ mod tests {
             cloud_shared_asset_mime("manifest.webmanifest"),
             Some("application/manifest+json")
         );
-        assert_eq!(CLOUD_SHARED_ASSETS.len(), 7);
+        assert_eq!(CLOUD_SHARED_ASSETS.len(), 8);
         assert_eq!(
             cloud_shared_asset_mime("suite/js/cloud-plan-compare.js"),
             Some("text/javascript")
@@ -515,9 +519,36 @@ mod tests {
             cloud_shared_asset_mime("suite/css/plan-compare.css"),
             Some("text/css")
         );
+        assert_eq!(
+            cloud_shared_asset_mime("suite/assistant/assistant-shell.css"),
+            Some("text/css")
+        );
         assert_eq!(cloud_shared_asset_mime("store.html"), None);
         assert_eq!(cloud_shared_asset_mime("suite/css/other.css"), None);
         assert_eq!(cloud_shared_asset_mime("../.env"), None);
+    }
+
+    #[test]
+    fn cloud_fragment_allowlist_and_offer_redirect_remain_scoped() {
+        assert_eq!(
+            cloud_fragment_policy("/cloud/partials/public/offers"),
+            Some(CloudFragmentPolicy::Public)
+        );
+        assert_eq!(
+            cloud_fragment_policy("/cloud/partials/home/bots"),
+            Some(CloudFragmentPolicy::Protected)
+        );
+        assert_eq!(cloud_fragment_policy("/cloud/partials/unknown"), None);
+        assert_eq!(cloud_fragment_policy("/cloud/partials/../secret"), None);
+
+        assert_eq!(
+            auth_redirect_url(
+                "https://login.example.test",
+                "/signup",
+                Some("provider=acme&offer=gold&template=retail&locale=en&token=secret")
+            ),
+            "https://login.example.test/signup?provider=acme&offer=gold&template=retail&locale=en"
+        );
     }
 
     #[test]

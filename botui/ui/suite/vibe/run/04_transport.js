@@ -28,6 +28,7 @@
         if (card) card.classList.add("visible");
         setText("vibeRunId", "RUN " + shortRunId(state.runId));
         setText("vibeRunState", vibeT("vibe-run-loading", "LOADING"));
+        updateRibbonStatus(vibeT("vibe-run-loading", "LOADING"), "running");
         var dock = q("vibeRunDockState");
         if (dock) {
             dock.textContent = vibeT("vibe-run-loading", "LOADING");
@@ -349,4 +350,74 @@
             updateRibbonStatus(vibeT("vibe-run-deploy-failed", "DEPLOY FAILED"), "error");
             return { ok: false, error: (error && error.message) || "deploy failed" };
         });
+    }
+
+    function clearRunCardDisplay() {
+        setText("vibeRunId", "—");
+        setText("vibeRunIntent", "—");
+        setText("vibeRunToolCalls", vibeT("vibe-run-tool-calls-unknown", "tool calls —"));
+        setText("vibeRunOutcome", "");
+        setText("vibeRunState", vibeT("vibe-run-state-idle", "IDLE"));
+        var stateEl = q("vibeRunState");
+        if (stateEl) stateEl.className = "vibe-chip state-pending";
+        setText("vibeRunPhase", "—");
+        setText("vibeRunElapsed", "0s");
+        setText("vibeRunCurrentOperation", "");
+        setText("vibeRunLastResult", "");
+        var fill = q("vibeRunProgress");
+        if (fill) fill.style.width = "0%";
+        var card = q("vibeRunCard");
+        if (card) card.classList.remove("visible");
+        var sources = q("vibeSourcesSection");
+        if (sources) sources.style.display = "none";
+        var log = q("vibeRunnerLogList");
+        if (log && log.dataset) log.dataset.eventsSignature = "";
+    }
+
+    function chipState(state) {
+        var s = String(state || "pending").toLowerCase();
+        var map = {
+            pending: "state-pending",
+            running: "state-running",
+            awaiting_approval: "state-awaiting_approval",
+            completed: "state-completed",
+            failed: "state-failed",
+            cancelled: "state-cancelled",
+        };
+        return map[s] || "state-pending";
+    }
+
+    function phaseForStep(step) {
+        var s = String(step || "").toLowerCase();
+        if (s.indexOf("pipeline:") === 0) return null;
+        if (s.indexOf("team:member:") === 0) return null;
+        if (s === "plan" || s === "planning" || s === "analyze") return "planning";
+        if (s === "act" || s === "acting" || s === "execute" || s === "executing") return "acting";
+        if (s === "verify" || s === "verifying" || s === "test" || s === "testing") return "verifying";
+        if (s === "reflect" || s === "reflecting" || s === "review" || s === "reviewing") return "reflecting";
+        if (s === "awaiting_approval" || s === "approval") return "waiting approval";
+        if (s.indexOf("build") === 0) return "building";
+        if (s.indexOf("deploy") === 0) return "deploying";
+        return null;
+    }
+
+    function defaultPhase(runState) {
+        var s = String(runState || "").toLowerCase();
+        switch (s) {
+            case "pending": return "planning";
+            case "running": return "acting";
+            case "awaiting_approval": return "waiting approval";
+            case "completed": return "verified";
+            case "failed": return "failed";
+            case "cancelled": return "cancelled";
+            default: return "planning";
+        }
+    }
+
+    function stageKindTool(kind) {
+        var k = String(kind || "").toLowerCase();
+        if (k.indexOf("classify") === 0) return "classify_intent";
+        if (k.indexOf("compile") === 0) return "compile_plan";
+        if (k.indexOf("execute") === 0) return "execute_plan";
+        return null;
     }

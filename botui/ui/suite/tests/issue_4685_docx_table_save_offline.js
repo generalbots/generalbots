@@ -335,20 +335,24 @@ check(
   actionButton && actionButton.parentNode && actionButton.parentNode.className === "gb-office-save-actions",
   "the rebuilt-copy control sits in the wrapping actions row"
 );
-check(clicks === 0, "rendering the rebuilt-copy offer never triggers a rebuild");
-if (actionButton) actionButton.click();
-check(clicks === 1, "clicking the rebuilt-copy button triggers exactly one rebuild request");
-const allControls = buttonsOf(host);
+const pendingControls = buttonsOf(host);
 check(
-  allControls.length === 2 && allControls.every(isReachableButton),
+  pendingControls.length === 2 && pendingControls.every(isReachableButton),
   "dismiss and rebuilt-copy choices are both reachable in the 360px notice"
 );
-const dismissButton = allControls.find(function (node) {
+const dismissButton = pendingControls.find(function (node) {
   return node.className === "gb-office-save-dismiss";
 });
 check(
   !!dismissButton && (dismissButton.getAttribute("aria-label") || "").length > 0,
   "the dismiss choice exposes an accessible label"
+);
+check(clicks === 0, "rendering the rebuilt-copy offer never triggers a rebuild");
+if (actionButton) actionButton.click();
+check(clicks === 1, "clicking the rebuilt-copy button triggers exactly one rebuild request");
+check(
+  host.hidden === true && buttonsOf(host).length === 0 && !(actionButton && actionButton.isConnected && !actionButton.disabled),
+  "clicking the rebuilt-copy action immediately retires the stale warning and button"
 );
 
 // --- 360px failure status actions (retry + save a copy) -------------------

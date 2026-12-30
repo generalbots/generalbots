@@ -140,3 +140,5 @@ slides-insert-apply-current-title = 現在のスライドにレイアウトを�
 slides-insert-reflow-empty = レイアウトのプレースホルダーが現在のスライドに追加されます。
 slides-bullets = 箇条書き
 slides-rtl = 右から左
+slides-insert-url-invalid = 有効な画像 URL（http:// または https://）を入力してください。
+slides-insert-video-url-invalid = 有効な動画 URL（http:// または https://）を入力してください。

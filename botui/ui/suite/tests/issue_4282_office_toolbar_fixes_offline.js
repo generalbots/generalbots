@@ -148,4 +148,71 @@ for (const token of [
     "bindCommandSheets()",
 ]) assert.ok(docsOverflow.includes(token), `docs command sheet: missing ${token}`);
 
+// 6. #4282 wave2 — localization, overlay, command sheet, unique IDs, Ctrl+Z,
+// retry body preservation and server-persisted Mail draft wording.
+const LOCALES = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
+const DOC_COMMAND_KEYS = [
+    "docs-command-page-break", "docs-command-font-colour", "docs-command-highlight",
+    "docs-command-alignment", "docs-command-align-justify", "docs-command-lists",
+    "docs-command-bulleted-list", "docs-command-numbered-list", "docs-command-insert",
+    "docs-command-insert-table", "docs-command-insert-image", "docs-command-insert-link",
+    "docs-command-ai-assistant", "docs-command-page-layout", "docs-command-font-placeholder",
+    "docs-command-superscript", "docs-command-subscript", "docs-command-increase-indent",
+    "docs-command-decrease-indent", "docs-command-citations", "docs-command-header-footer",
+    "docs-command-insert-footnote", "docs-command-insert-endnote", "docs-command-from-template",
+    "docs-command-track-changes", "docs-command-present", "docs-command-clear-formatting",
+];
+function ftlValue(locale, key) {
+    const source = read(`botlib/locales/${locale}/docs-nav.ftl`);
+    const match = new RegExp("^" + key + " = (.*)$", "m").exec(source);
+    return match ? match[1] : "";
+}
+for (const key of DOC_COMMAND_KEYS) {
+    const english = ftlValue("en", key);
+    assert.ok(english, `English catalog has ${key}`);
+    for (const locale of LOCALES) {
+        const value = ftlValue(locale, key);
+        assert.ok(value, `${locale} catalog has ${key}`);
+        if (locale === "pt-BR") assert.notStrictEqual(value, english, `pt-BR translates ${key}`);
+    }
+}
+const docsMarkup = read("botui/ui/suite/docs/docs.html");
+assert.ok(docsMarkup.includes("data-gb-ai=\"off\""), "docs toolbar disables field wizard anchors");
+assert.ok(docsMarkup.includes('id="docsUndoBtn"') && docsMarkup.includes('id="docsRedoBtn"'),
+    "docs undo/redo IDs are window-scoped");
+assert.ok(!/id="undoBtn"/.test(docsMarkup) && !/id="redoBtn"/.test(docsMarkup), "docs has no shared undo IDs");
+assert.ok(docsMarkup.includes('data-i18n-title="docs-command-font-colour"') &&
+    docsMarkup.includes('data-i18n-title="docs-command-align-justify"'), "docs toolbar commands use locale keys");
+assert.ok(read("botui/ui/suite/docs/docs-startup.css").includes(".docs-toolbar .gb-field-wizard-anchor { display: none"),
+    "docs toolbar anchor overlay is suppressed");
+const docsMobile = read("botui/ui/suite/docs/docs-mobile.css");
+assert.ok(!/#docs-app \.gb-command-sheet-toggle \{ display: none; \}/.test(docsMobile),
+    "docs command-sheet toggle is not hidden on desktop");
+assert.ok(docsMobile.includes("#docs-app .docs-toolbar .gb-command-sheet:popover-open"), "desktop command sheet opens");
+const sheetMarkup = read("botui/ui/suite/sheet/sheet.html");
+assert.ok(sheetMarkup.includes('id="sheetUndoBtn"') && sheetMarkup.includes('id="sheetRedoBtn"'),
+    "sheet undo/redo IDs are unique");
+assert.ok(!/id="undoBtn"/.test(sheetMarkup) && !/id="redoBtn"/.test(sheetMarkup), "sheet has no shared undo IDs");
+assert.ok(/id="boldBtn"[^>]*aria-pressed="false"/.test(sheetMarkup) &&
+    /id="alignCenterBtn"[^>]*aria-pressed="false"/.test(sheetMarkup), "sheet formatting toggles expose aria-pressed");
+assert.ok(read("botui/ui/suite/sheet/js/modules-sheet-advanced/04_undo.js").includes("buttonFor: undoButton"),
+    "sheet undo resolves window-scoped buttons");
+assert.ok(read("botui/ui/suite/sheet/js/constants/06_boot.js").includes("window.SheetFormatUndo.syncButtons"),
+    "sheet format clicks sync aria-pressed");
+
+const historySource = read("botui/ui/suite/docs/modules/11_history_server.js");
+assert.ok(historySource.includes("docsWriteRequest(\"/api/docs/history\"") &&
+    historySource.includes("localHistory(action)"), "Docs Ctrl+Z uses session request and local fallback");
+const saveSource = read("botui/ui/suite/docs/modules/02_save.js");
+const conflictSource = read("botui/ui/suite/docs/modules/02a_save_conflict.js");
+assert.ok(saveSource.includes("entry.failedBody = failedBody") &&
+    saveSource.includes("entry.failedBody !== undefined ? entry.failedBody : failedBody"),
+    "Docs retry pins the exact failed body");
+assert.ok(conflictSource.includes("docs_acl_denied") && conflictSource.includes("doc_save_read_only") &&
+    conflictSource.includes("keep the failed body recoverable"), "Docs classifies generic vs ACL 403");
+assert.ok(drafts.includes("serverSaved = true") && drafts.includes("mail-draft-saved"),
+    "Mail preserves server-saved status wording");
+assert.ok(drafts.includes("mail-draft-kept") && drafts.includes("mail-draft-offline"),
+    "Mail keeps device-only wording for local/failed saves");
+
 console.log("issue 4282 office toolbar fixes: PASS");

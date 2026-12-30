@@ -292,6 +292,18 @@ pub(super) async fn run_fixture(
     main_responses: Vec<String>,
     on_main: Option<MainHook>,
 ) -> FixtureOutcome {
+    run_fixture_with_state(
+        project, intent, main_responses, on_main, std::sync::Arc::new(TestState::new()),
+    ).await
+}
+
+pub(super) async fn run_fixture_with_state(
+    project: &str,
+    intent: &str,
+    main_responses: Vec<String>,
+    on_main: Option<MainHook>,
+    state: std::sync::Arc<TestState>,
+) -> FixtureOutcome {
     let server = FakeModelServer::start(main_responses, on_main);
     let config = VibeRunConfig {
         llm_url: Some(server.url()),
@@ -307,7 +319,6 @@ pub(super) async fn run_fixture(
     let registry = std::sync::Arc::new(crate::tool_executor::ToolRegistry::new());
     let executor = std::sync::Arc::new(crate::tool_executor::VibeToolExecutor::new(registry));
     let telemetry = std::sync::Arc::new(VibeTelemetry::new());
-    let state = std::sync::Arc::new(TestState::new());
     let state_dyn: std::sync::Arc<dyn VibeState> = state.clone();
     let agent = AgentLoop::new(
         std::sync::Arc::new(VibePromptManager::new()),

@@ -10,6 +10,22 @@
     return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
   }
 
+  function localizedError(data, status, fallbackKey, fallbackText) {
+    var key = data && data.error_key ? String(data.error_key) : "";
+    var code = data ? String(data.code || data.error || "").toLowerCase() : "";
+    if (!key) {
+      if (code === "quota_unavailable" || status === 402) key = "paper-quota-unavailable";
+      else if (code === "quota_exceeded" || status === 429) key = "paper-quota-exceeded";
+      else if (status === 401) key = "paper-auth-required";
+      else if (status === 403) key = "paper-permission-denied";
+    }
+    if (!key) return t(fallbackKey, fallbackText);
+    var fallback = data && data.error_key === key && data.error
+      ? data.error
+      : t(fallbackKey, fallbackText);
+    return t(key, fallback);
+  }
+
   function q(id) {
     if (root && root !== document && root.querySelector) {
       if (root.id === id) return root;
@@ -76,10 +92,12 @@
     }).then(function (resp) {
       return resp.json().catch(function () { return {}; }).then(function (data) {
         if (!resp.ok || !data.ok || typeof data.result !== "string") {
-          var key = data && data.error_key ? data.error_key : "";
-          var message = key ? t(key, data.error || t("paper-ai-error", "Could not run the AI command."))
-            : (data && data.error ? data.error : t("paper-ai-error", "Could not run the AI command."));
-          var failure = new Error(message);
+          var failure = new Error(localizedError(
+            data,
+            resp.status,
+            "paper-ai-error",
+            "Could not run the AI command."
+          ));
           failure.localized = true;
           throw failure;
         }

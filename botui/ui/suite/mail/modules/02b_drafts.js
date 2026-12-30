@@ -19,6 +19,8 @@
     var pendingOffer = null;
     var offerShown = false;
     var cachedAttachments = null;
+    var serverSaved = false;
+    var explicitSaving = false;
 
     function mailT(key, fallback, params) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -90,8 +92,15 @@
 
     function reportLocal(result) {
         if (!result) return;
+        // #4282 — an explicit server save owns the status while it is running,
+        // and a persisted server draft must not be described as device-only.
+        if (explicitSaving) return;
         if (result.stored) {
-            status(mailT("mail-draft-kept", "Draft kept on this device"), "saved");
+            if (serverSaved) {
+                status(mailT("mail-draft-saved", "Draft saved"), "success");
+            } else {
+                status(mailT("mail-draft-kept", "Draft kept on this device"), "saved");
+            }
         } else {
             showLocalFailure();
         }
@@ -275,6 +284,7 @@
         }
         var current = form();
         if (current && data.draftId) current.setAttribute("data-draft-id", data.draftId);
+        serverSaved = !!(data.draftId && form() && form().getAttribute("data-draft-id"));
         var missing = (data.attachments || []).filter(function (item) {
             return item && item.name && !item.dataUrl;
         });
@@ -427,6 +437,7 @@
             var localStored = writeLocal(data);
             var result = { localStored: localStored, serverSaved: false, durable: localStored };
             if (!data.accountId) {
+                serverSaved = false;
                 if (!localStored) {
                     showLocalFailure();
                 } else if (explicit) {
@@ -436,6 +447,7 @@
             }
             return saveServer(data).then(function (saved) {
                 result.serverSaved = true;
+                serverSaved = true;
                 // #3828 — the server row keeps committed recipients only, so a
                 // successful POST is not a durable copy of the address being
                 // typed. Without the device write the text lives nowhere but
@@ -451,6 +463,7 @@
                 }
                 return result;
             }).catch(function (error) {
+                serverSaved = false;
                 if (!localStored) {
                     // Neither the device nor the server has a durable copy.
                     showLocalFailure();
@@ -479,14 +492,17 @@
 
     function save(explicit) {
         if (explicit) {
+            explicitSaving = true;
             setSavingBusy(true);
             status(mailT("status-saving", "Saving..."), "saving");
         }
         return saveOutcome(explicit).then(function (result) {
             if (explicit) setSavingBusy(false);
+            if (explicit) explicitSaving = false;
             return !!(result && result.serverSaved);
         }, function (error) {
             if (explicit) setSavingBusy(false);
+            if (explicit) explicitSaving = false;
             throw error;
         });
     }
@@ -499,6 +515,7 @@
         }
         pendingOffer = null;
         offerShown = false;
+        serverSaved = false;
         status("");
     }
 
