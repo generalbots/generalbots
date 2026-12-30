@@ -87,6 +87,7 @@ struct TenantRuntime {
     /// Serializes replay detection and delivery so two simultaneous acks for
     /// the same key cannot both pass the ledger check (#4321).
     replay_guard: Mutex<()>,
+    sample: OnceLock<()>,
 }
 
 /// One scoped envelope in the append-only browser stream. The tenant scope is
@@ -263,7 +264,7 @@ impl OfficeEventsRuntime {
             sequence: AtomicU64::new(1),
         };
         // Unscoped compatibility surface (offline contract tests only).
-        runtime.ensure_tenant(&legacy_scope());
+        runtime.prepare_tenant(&legacy_scope());
         runtime
     }
 
@@ -273,9 +274,7 @@ impl OfficeEventsRuntime {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// Ensures a tenant runtime exists and has its deterministic fixture seeded
-    /// exactly once. Returns `None` for an invalid scope so no global fallback
-    /// can be created by mistake.
+    /// Ordinary tenants begin with an empty queue and stream.
     fn ensure_tenant(&self, scope: &EventTenantScope) -> Option<Arc<TenantRuntime>> {
         if !scope.is_valid() {
             return None;
@@ -285,20 +284,17 @@ impl OfficeEventsRuntime {
             return Some(Arc::clone(tenant));
         }
         let tenant = Arc::new(new_tenant_runtime(scope));
-        self.dispatch_to_tenant(
-            scope,
-            &tenant,
-            &fixture::sample_event(),
-            Some(fixture::SAMPLE_WEBHOOK_URL),
-        );
         tenants.insert(scope.clone(), Arc::clone(&tenant));
         Some(tenant)
     }
 
-    /// Seeds the tenant fixture if it has not been created yet. Called by the
-    /// admin stream handshake so the inspector opens on recent tenant history.
+    /// Explicit sample opt-in after the server verifies the workspace.
     pub fn prepare_tenant(&self, scope: &EventTenantScope) -> bool {
-        self.ensure_tenant(scope).is_some()
+        let Some(tenant) = self.ensure_tenant(scope) else { return false };
+        tenant.sample.get_or_init(|| {
+            self.dispatch_to_tenant(scope, &tenant, &fixture::sample_event(), Some(fixture::SAMPLE_WEBHOOK_URL));
+        });
+        true
     }
 
     #[must_use]
@@ -428,6 +424,7 @@ fn new_tenant_runtime(scope: &EventTenantScope) -> TenantRuntime {
         scope: scope.clone(),
         dispatcher,
         replay_guard: Mutex::new(()),
+        sample: OnceLock::new(),
     }
 }
 

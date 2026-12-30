@@ -41,5 +41,37 @@ pub(super) fn caller_scope(headers: &HeaderMap, state: &AppState) -> Option<Even
         .filter(|id| !id.is_nil())
         .or_else(|| org_for_branch(&mut conn, branch))
         .filter(|id| !id.is_nil())?;
-    EventTenantScope::new(org.to_string(), branch.to_string())
+    let scope = EventTenantScope::new(org.to_string(), branch.to_string())?;
+    // Seed before either the queue read or the stream backlog snapshot. Never
+    // infer demo eligibility from a request parameter or an administrator role.
+    if sample_workspace(&mut conn, org, branch) {
+        botevents::office::runtime::runtime().prepare_tenant(&scope);
+    }
+    Some(scope)
+}
+
+/// The built-in sample workspace and branches that enabled the common pack
+/// can run the replay walkthrough. Missing sample tables leave live data alone.
+fn sample_workspace(conn: &mut diesel::PgConnection, org: Uuid, branch: Uuid) -> bool {
+    #[cfg(feature = "sampledata")]
+    if org == botsampledata::sample::SAMPLE_ORG_ID
+        && branch == botsampledata::sample::SAMPLE_BRANCH_ID
+    {
+        return true;
+    }
+    #[derive(diesel::QueryableByName)]
+    struct Enabled {
+        #[diesel(sql_type = diesel::sql_types::Bool)]
+        enabled: bool,
+    }
+    diesel::sql_query(
+        "SELECT EXISTS (SELECT 1 FROM sample_data_runs r
+         JOIN branches b ON b.id = r.branch_id
+         WHERE b.org_id = $1 AND b.id = $2 AND r.marker = 'gb-sample'
+         AND r.status = 'enabled') AS enabled",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(org)
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .get_result::<Enabled>(conn)
+    .is_ok_and(|row| row.enabled)
 }

@@ -4,6 +4,8 @@ Open **Events** as an administrator to inspect deliveries in your current organi
 
 ## Replay a failed delivery
 
+The sample workspace and branches with the common sample pack enabled start with one failed delivery. An ordinary branch can start with an empty queue.
+
 In **Dead-letter replay**, check the event and subscription on the first row. Choose **Replay dead letter** to retry that row. A successful replay removes the entry from the queue. Replaying the same delivery key again returns the previous receipt without delivering it twice.
 
 If the list cannot refresh after a replay, retry the read before taking another action. An empty queue means there are no outstanding deliveries. A permission error means you need administrator access.
