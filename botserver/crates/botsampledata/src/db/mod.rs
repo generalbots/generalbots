@@ -51,3 +51,6 @@ use seed_social::*;
 
 #[cfg(test)]
 mod billing_pg;
+
+#[cfg(test)]
+mod scope_pg;

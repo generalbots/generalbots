@@ -87,21 +87,10 @@ pub(super) fn count(
         #[diesel(sql_type = diesel::sql_types::BigInt)]
         n: i64,
     }
-    let r = match binds.len() {
-        0 => sql_query(sql).get_result::<C>(conn),
-        1 => sql_query(sql)
-            .bind::<Text, _>(binds[0])
-            .get_result::<C>(conn),
-        2 => sql_query(sql)
-            .bind::<Text, _>(binds[0])
-            .bind::<Text, _>(binds[1])
-            .get_result::<C>(conn),
-        3 => sql_query(sql)
-            .bind::<Text, _>(binds[0])
-            .bind::<Text, _>(binds[1])
-            .bind::<Text, _>(binds[2])
-            .get_result::<C>(conn),
-        _ => return Err("count: too many binds".to_string()),
-    };
+    let mut query = sql_query(sql).into_boxed::<diesel::pg::Pg>();
+    for value in binds {
+        query = query.bind::<Text, _>(*value);
+    }
+    let r = query.get_result::<C>(conn);
     r.map(|r| r.n).map_err(|e| e.to_string())
 }
