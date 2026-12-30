@@ -2,7 +2,7 @@
 
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::Json,
     Extension,
 };
@@ -40,10 +40,11 @@ fn duplicate_group(current: Value) -> NoteError {
 pub async fn list_groups_handler(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
 ) -> Result<Json<Value>, NoteError> {
-    let who = caller(&user).ok_or_else(unauthorized)?;
     let mut conn = state.conn.get().map_err(db_error)?;
-    let groups = list_groups(&mut conn, &who.key)?;
+    let who = caller(&user, &headers, &mut conn)?;
+    let groups = list_groups(&mut conn, &who)?;
     Ok(Json(json!({ "groups": groups })))
 }
 
@@ -51,16 +52,20 @@ pub async fn list_groups_handler(
 pub async fn create_group(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Json(body): Json<CreateGroupBody>,
 ) -> Result<Json<Value>, NoteError> {
-    let who = caller(&user).ok_or_else(unauthorized)?;
     let name = clean_group_name(&body.name)?;
     let mut conn = state.conn.get().map_err(db_error)?;
+    let who = caller(&user, &headers, &mut conn)?;
     let existing = diesel::sql_query(
         "SELECT id::text AS id, name, version, updated_at FROM app_note_groups \
-         WHERE owner_id = $1 AND lower(name) = lower($2) LIMIT 1",
+         WHERE owner_user_id = $1 AND org_id = $2 AND branch_id = $3 \
+           AND lower(name) = lower($4) LIMIT 1",
     )
-    .bind::<Text, _>(&who.key)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .bind::<Text, _>(&name)
     .load::<GroupRow>(&mut conn)
     .map_err(db_error)?;
@@ -68,12 +73,16 @@ pub async fn create_group(
         return Err(duplicate_group(group_json(row)));
     }
     let inserted = diesel::sql_query(
-        "INSERT INTO app_note_groups (owner_id, name) VALUES ($1, $2) \
+        "INSERT INTO app_note_groups (owner_id, name, owner_user_id, org_id, branch_id) \
+         VALUES ($1, $2, $3, $4, $5) \
          ON CONFLICT DO NOTHING \
          RETURNING id::text AS id, name, version, updated_at",
     )
-    .bind::<Text, _>(&who.key)
+    .bind::<Text, _>(&who.scope_key)
     .bind::<Text, _>(&name)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .load::<GroupRow>(&mut conn)
     .map_err(db_error)?
     .into_iter()
@@ -94,14 +103,16 @@ pub struct UpdateGroupBody {
 fn group_for_owner(
     conn: &mut PgConnection,
     group_pk: Uuid,
-    owner: &str,
+    who: &Caller,
 ) -> Result<GroupRow, NoteError> {
     let rows = diesel::sql_query(
         "SELECT id::text AS id, name, version, updated_at FROM app_note_groups \
-         WHERE id = $1 AND owner_id = $2",
+         WHERE id = $1 AND owner_user_id = $2 AND org_id = $3 AND branch_id = $4",
     )
     .bind::<SqlUuid, _>(group_pk)
-    .bind::<Text, _>(owner)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .load::<GroupRow>(conn)
     .map_err(db_error)?;
     rows.into_iter().next().ok_or_else(not_found)
@@ -111,19 +122,23 @@ fn group_for_owner(
 pub async fn update_group(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(group_id): Path<String>,
     Json(body): Json<UpdateGroupBody>,
 ) -> Result<Json<Value>, NoteError> {
-    let who = caller(&user).ok_or_else(unauthorized)?;
     let name = clean_group_name(&body.name)?;
     let group_pk = Uuid::parse_str(&group_id).map_err(|_| not_found())?;
     let mut conn = state.conn.get().map_err(db_error)?;
-    group_for_owner(&mut conn, group_pk, &who.key)?;
+    let who = caller(&user, &headers, &mut conn)?;
+    group_for_owner(&mut conn, group_pk, &who)?;
     let duplicate = diesel::sql_query(
         "SELECT id::text AS id, name, version, updated_at FROM app_note_groups \
-         WHERE owner_id = $1 AND lower(name) = lower($2) AND id <> $3 LIMIT 1",
+         WHERE owner_user_id = $1 AND org_id = $2 AND branch_id = $3 \
+           AND lower(name) = lower($4) AND id <> $5 LIMIT 1",
     )
-    .bind::<Text, _>(&who.key)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .bind::<Text, _>(&name)
     .bind::<SqlUuid, _>(group_pk)
     .load::<GroupRow>(&mut conn)
@@ -132,13 +147,15 @@ pub async fn update_group(
         return Err(duplicate_group(group_json(row)));
     }
     let rows = diesel::sql_query(
-        "UPDATE app_note_groups SET name = $3, version = version + 1, updated_at = NOW() \
-         WHERE id = $1 AND owner_id = $2 \
+        "UPDATE app_note_groups SET name = $4, version = version + 1, updated_at = NOW() \
+         WHERE id = $1 AND owner_user_id = $2 AND org_id = $3 AND branch_id = $5 \
          RETURNING id::text AS id, name, version, updated_at",
     )
     .bind::<SqlUuid, _>(group_pk)
-    .bind::<Text, _>(&who.key)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
     .bind::<Text, _>(&name)
+    .bind::<SqlUuid, _>(who.branch_id)
     .load::<GroupRow>(&mut conn)
     .map_err(db_error)?;
     let row = rows.into_iter().next().ok_or_else(not_found)?;
@@ -149,16 +166,20 @@ pub async fn update_group(
 pub async fn delete_group(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(group_id): Path<String>,
 ) -> Result<Json<Value>, NoteError> {
-    let who = caller(&user).ok_or_else(unauthorized)?;
     let group_pk = Uuid::parse_str(&group_id).map_err(|_| not_found())?;
     let mut conn = state.conn.get().map_err(db_error)?;
+    let who = caller(&user, &headers, &mut conn)?;
     let deleted = diesel::sql_query(
-        "DELETE FROM app_note_groups WHERE id = $1 AND owner_id = $2 RETURNING id::text AS id",
+        "DELETE FROM app_note_groups WHERE id = $1 AND owner_user_id = $2 \
+         AND org_id = $3 AND branch_id = $4 RETURNING id::text AS id",
     )
     .bind::<SqlUuid, _>(group_pk)
-    .bind::<Text, _>(&who.key)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .load::<IdRow>(&mut conn)
     .map_err(db_error)?;
     if deleted.is_empty() {
@@ -167,9 +188,11 @@ pub async fn delete_group(
     diesel::sql_query(
         "UPDATE app_note_user_prefs SET selected_group_id = 'ungrouped', \
             version = version + 1, updated_at = NOW() \
-         WHERE owner_id = $1 AND selected_group_id = $2",
+         WHERE owner_user_id = $1 AND org_id = $2 AND branch_id = $3 AND selected_group_id = $4",
     )
-    .bind::<Text, _>(&who.key)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .bind::<Text, _>(&group_id)
     .execute(&mut conn)
     .map_err(db_error)?;
@@ -187,10 +210,11 @@ pub struct UpdatePreferencesBody {
 pub async fn get_preferences(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
 ) -> Result<Json<Value>, NoteError> {
-    let who = caller(&user).ok_or_else(unauthorized)?;
     let mut conn = state.conn.get().map_err(db_error)?;
-    let preferences = load_prefs(&mut conn, &who.key)?;
+    let who = caller(&user, &headers, &mut conn)?;
+    let preferences = load_prefs(&mut conn, &who)?;
     Ok(Json(json!({ "preferences": preferences })))
 }
 
@@ -198,11 +222,12 @@ pub async fn get_preferences(
 pub async fn update_preferences(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Json(body): Json<UpdatePreferencesBody>,
 ) -> Result<Json<Value>, NoteError> {
-    let who = caller(&user).ok_or_else(unauthorized)?;
     let mut conn = state.conn.get().map_err(db_error)?;
-    let current = load_prefs(&mut conn, &who.key)?;
+    let who = caller(&user, &headers, &mut conn)?;
+    let current = load_prefs(&mut conn, &who)?;
     let view_mode = match body.view_mode.as_deref() {
         None => current["view_mode"].as_str().unwrap_or("board").to_string(),
         Some(value @ ("board" | "list")) => value.to_string(),
@@ -227,10 +252,13 @@ pub async fn update_preferences(
                 bad_request("notes_invalid_group", "Selected group was not found")
             })?;
             let exists = diesel::sql_query(
-                "SELECT id::text AS id FROM app_note_groups WHERE id = $1 AND owner_id = $2",
+                "SELECT id::text AS id FROM app_note_groups WHERE id = $1 \
+                 AND owner_user_id = $2 AND org_id = $3 AND branch_id = $4",
             )
             .bind::<SqlUuid, _>(group_pk)
-            .bind::<Text, _>(&who.key)
+            .bind::<SqlUuid, _>(who.user_id)
+            .bind::<SqlUuid, _>(who.org_id)
+            .bind::<SqlUuid, _>(who.branch_id)
             .load::<IdRow>(&mut conn)
             .map_err(db_error)?;
             if exists.is_empty() {
@@ -244,18 +272,22 @@ pub async fn update_preferences(
     };
     let rows = diesel::sql_query(
         "INSERT INTO app_note_user_prefs \
-            (owner_id, view_mode, hidden, selected_group_id) \
-         VALUES ($1, $2, $3, $4) \
+            (owner_id, view_mode, hidden, selected_group_id, owner_user_id, org_id, branch_id) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7) \
          ON CONFLICT (owner_id) DO UPDATE SET \
             view_mode = EXCLUDED.view_mode, hidden = EXCLUDED.hidden, \
             selected_group_id = EXCLUDED.selected_group_id, \
+            owner_user_id = EXCLUDED.owner_user_id, org_id = EXCLUDED.org_id, branch_id = EXCLUDED.branch_id, \
             version = app_note_user_prefs.version + 1, updated_at = NOW() \
          RETURNING view_mode, hidden, selected_group_id, version, updated_at",
     )
-    .bind::<Text, _>(&who.key)
+    .bind::<Text, _>(&who.scope_key)
     .bind::<Text, _>(&view_mode)
     .bind::<Bool, _>(hidden)
     .bind::<Text, _>(&selected)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .load::<PrefsRow>(&mut conn)
     .map_err(db_error)?;
     let row = rows.into_iter().next().ok_or_else(|| db_error("prefs upsert returned no row"))?;
@@ -266,7 +298,8 @@ pub async fn update_preferences(
 pub async fn put_preferences(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     body: Json<UpdatePreferencesBody>,
 ) -> Result<Json<Value>, NoteError> {
-    update_preferences(State(state), Extension(user), body).await
+    update_preferences(State(state), Extension(user), headers, body).await
 }

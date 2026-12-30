@@ -3,6 +3,8 @@
 /* Execution console — streaming progress (#3135 "Streaming").
  *
  * Transport: `GET /api/migrations/:id/events` (server-sent events, #3131).
+ * The Migration backend sends an authorized initial snapshot and later durable
+ * job snapshots when `updated_at` changes, then closes after a terminal state.
  * Parsed with `fetch` + a stream reader instead of `EventSource` on purpose:
  * EventSource cannot send an Authorization header, and the token must never be
  * appended to a URL. With fetch we send the bearer header 02_api.js already

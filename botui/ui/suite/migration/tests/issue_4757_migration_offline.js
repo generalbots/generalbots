@@ -23,11 +23,22 @@ var handlers = read("botserver/src/main_module/migration/handlers.rs");
   '"/api/migration/import/:import_id/audit"',
   '"/api/migration/fixture"',
   '"/api/migrations/:job_id/pause"',
+  '"/api/migrations/:job_id/events"',
   '"/api/migrations/:job_id/resume"',
   '"/api/migrations/:job_id/resume-preview"',
   '"/api/migrations/:job_id/retry"'
 ].forEach(function (needle) {
   assert.ok(handlers.indexOf(needle) !== -1, "migration route missing: " + needle);
+});
+var events = read("botserver/src/main_module/migration/events.rs");
+[
+  "engine_routes::scope(&state, &headers, &user, &query)",
+  "MigrationStore::get_job(",
+  '"kind": "snapshot"',
+  "JobState::Done | JobState::Failed | JobState::RolledBack",
+  "KeepAlive::default()"
+].forEach(function (needle) {
+  assert.ok(events.indexOf(needle) !== -1, "migration event stream missing: " + needle);
 });
 
 var fixture = read("botserver/src/main_module/migration/fixture.rs");

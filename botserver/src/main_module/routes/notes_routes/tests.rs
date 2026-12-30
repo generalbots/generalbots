@@ -72,7 +72,6 @@ fn note_json_exposes_version_personal_state_and_owner_role() {
         .unwrap_or_else(Utc::now);
     let row = NoteRow {
         id: "11111111-1111-1111-1111-111111111111".to_string(),
-        owner_id: "alice@example.com".to_string(),
         body: "hello".to_string(),
         color: "#fef3c7".to_string(),
         pos_x: Some(16),
@@ -97,6 +96,7 @@ fn note_json_exposes_version_personal_state_and_owner_role() {
     assert_eq!(value["pinned"], json!(true));
     assert_eq!(value["role"], json!("owner"));
     assert_eq!(value["mine"], json!(true));
+    assert!(value.get("owner_id").is_none());
     assert_eq!(value["reminder_state"], json!("active"));
     assert_eq!(value["reminder_zone"], json!("UTC"));
 }
@@ -221,6 +221,51 @@ fn migration_is_idempotent_and_creates_state_tables() {
     assert!(down.contains("DROP INDEX IF EXISTS uq_app_notes_owner_client_key"));
     assert!(down.contains("DROP COLUMN IF EXISTS version"));
     assert!(down.contains("DROP COLUMN IF EXISTS client_key"));
+}
+
+#[test]
+fn scope_migration_preserves_legacy_rows_and_partitions_notes_state() {
+    let up = include_str!("../../../../migrations/7.0.7-app-notes-scope/up.sql");
+    let down = include_str!("../../../../migrations/7.0.7-app-notes-scope/down.sql");
+    for table in [
+        "app_notes",
+        "app_note_groups",
+        "app_note_preferences",
+        "app_note_user_prefs",
+        "app_note_migrations",
+    ] {
+        assert!(up.contains(&format!("ALTER TABLE {table}")));
+    }
+    for column in ["owner_user_id", "org_id", "branch_id"] {
+        assert!(up.contains(&format!("ADD COLUMN IF NOT EXISTS {column} UUID")));
+        assert!(down.contains(&format!("DROP COLUMN IF EXISTS {column}")));
+    }
+    assert!(up.contains("JOIN user_organizations"));
+    assert!(up.contains("JOIN branches branch ON branch.org_id = membership.org_id"));
+    assert!(up.contains("count(DISTINCT owner_user_id) = 1"));
+    assert!(up.contains("count(DISTINCT org_id) = 1"));
+    assert!(up.contains("count(DISTINCT branch_id) = 1"));
+    assert!(up.contains("CREATE TEMP TABLE notes_scope_owners"));
+    assert!(up.contains("at most 110 characters"));
+    assert!(up.contains("uq_app_notes_scoped_client_key"));
+    assert!(up.contains("CREATE INDEX IF NOT EXISTS idx_app_notes_scope"));
+    assert!(!up.contains("DELETE FROM app_notes"));
+    assert!(!up.contains("DELETE FROM app_note_groups"));
+}
+
+#[test]
+fn note_delete_removes_grants_inside_the_note_delete_transaction() {
+    let routes = include_str!("../notes_routes.rs");
+    let delete_start = routes.find("pub async fn delete_note").expect("delete route");
+    let delete_end = routes[delete_start..]
+        .find("fn validate_color")
+        .map(|offset| delete_start + offset)
+        .expect("route terminator");
+    let deletion = &routes[delete_start..delete_end];
+    assert!(deletion.contains("conn.transaction"));
+    assert!(deletion.contains("DELETE FROM app_notes"));
+    assert!(deletion.contains("DELETE FROM resource_permissions"));
+    assert!(deletion.find("DELETE FROM app_notes") < deletion.find("DELETE FROM resource_permissions"));
 }
 
 #[test]

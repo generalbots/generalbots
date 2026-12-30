@@ -3,6 +3,7 @@
 use axum::{
     extract::State, response::Json, Extension,
 };
+use axum::http::HeaderMap;
 use chrono::{TimeZone, Utc};
 use diesel::connection::Connection;
 use diesel::RunQueryDsl;
@@ -27,9 +28,9 @@ pub(crate) use super::legacy_support::{ImportBody, LegacyReminder};
 pub async fn import_legacy(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Json(body): Json<ImportBody>,
 ) -> Result<Json<Value>, NoteError> {
-    let who = caller(&user).ok_or_else(unauthorized)?;
     let client_id = clean_client_key(body.client_id.as_deref())?.ok_or_else(|| {
         bad_request("notes_invalid_client_id", "A browser client id is required")
     })?;
@@ -47,7 +48,8 @@ pub async fn import_legacy(
         }
     }
     let mut conn = state.conn.get().map_err(db_error)?;
-    let owner_key = who.key.clone();
+    let who = caller(&user, &headers, &mut conn)?;
+    let owner_key = who.scope_key.clone();
     let client_key = client_id.clone();
     let groups_body = body.groups.clone();
     let reminders = body.reminders.clone();
@@ -57,12 +59,15 @@ pub async fn import_legacy(
     let outcome = conn
         .transaction::<ImportResult, diesel::result::Error, _>(|conn| {
             let marker = diesel::sql_query(
-                "INSERT INTO app_note_migrations (owner_id, client_id) \
-                 VALUES ($1, $2) ON CONFLICT (owner_id, client_id) DO NOTHING \
+                "INSERT INTO app_note_migrations (owner_id, client_id, owner_user_id, org_id, branch_id) \
+                 VALUES ($1, $2, $3, $4, $5) ON CONFLICT (owner_id, client_id) DO NOTHING \
                  RETURNING owner_id",
             )
             .bind::<Text, _>(&owner_key)
             .bind::<Text, _>(&client_key)
+            .bind::<diesel::sql_types::Uuid, _>(who.user_id)
+            .bind::<diesel::sql_types::Uuid, _>(who.org_id)
+            .bind::<diesel::sql_types::Uuid, _>(who.branch_id)
             .load::<OwnerRow>(conn)?;
             if marker.is_empty() {
                 return Ok(ImportResult {
@@ -74,7 +79,7 @@ pub async fn import_legacy(
             let mut note_map: HashMap<String, Uuid> = HashMap::new();
             let mut notes_imported = 0usize;
             for note in &notes {
-                let (id, created) = insert_legacy_note(conn, &owner_key, note)?;
+                let (id, created) = insert_legacy_note(conn, &who, note)?;
                 if created {
                     notes_imported += 1;
                 }
@@ -84,7 +89,7 @@ pub async fn import_legacy(
             let mut group_map: HashMap<String, Uuid> = HashMap::new();
             let mut groups_imported = 0usize;
             for (legacy_id, name) in &groups_prepared {
-                let (id, created) = ensure_group(conn, &owner_key, name)?;
+                let (id, created) = ensure_group(conn, &who, name)?;
                 if created {
                     groups_imported += 1;
                 }
@@ -97,7 +102,7 @@ pub async fn import_legacy(
                     };
                     let group_id = group_map.get(legacy_group.trim()).copied();
                     if group_id.is_some() {
-                        upsert_group_pref(conn, &owner_key, note_id, group_id)?;
+                        upsert_group_pref(conn, &who, note_id, group_id)?;
                     }
                 }
             }
@@ -128,7 +133,7 @@ pub async fn import_legacy(
                 .unwrap_or_else(|_| "UTC".to_string());
                 upsert_reminder_pref(
                     conn,
-                    &owner_key,
+                    &who,
                     note_id,
                     due,
                     Some(&zone),
@@ -137,7 +142,7 @@ pub async fn import_legacy(
             }
             for key in &pinned {
                 if let Some(note_id) = resolve_note_id(&note_map, key) {
-                    upsert_pin_pref(conn, &owner_key, note_id)?;
+                    upsert_pin_pref(conn, &who, note_id)?;
                 }
             }
             if let Some(view) = &view {
@@ -162,7 +167,7 @@ pub async fn import_legacy(
                 };
                 upsert_view_prefs(
                     conn,
-                    &owner_key,
+                    &who,
                     view_mode,
                     view.hidden.unwrap_or(false),
                     &selected,

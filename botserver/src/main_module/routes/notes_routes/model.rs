@@ -1,6 +1,6 @@
 //! Shared row types, response mappers and validation for the notes routes.
 
-use axum::{http::StatusCode, response::Json};
+use axum::{http::{HeaderMap, StatusCode}, response::Json};
 use chrono::{DateTime, SecondsFormat, Utc};
 use diesel::prelude::*;
 use diesel::sql_types::{BigInt, Bool, Double, Integer, Nullable, Text, Timestamptz};
@@ -15,8 +15,6 @@ pub(crate) type NoteError = (StatusCode, Json<Value>);
 pub(crate) struct NoteRow {
     #[diesel(sql_type = Text)]
     pub(crate) id: String,
-    #[diesel(sql_type = Text)]
-    pub(crate) owner_id: String,
     #[diesel(sql_type = Text)]
     pub(crate) body: String,
     #[diesel(sql_type = Text)]
@@ -75,6 +73,10 @@ pub(crate) struct RoleRow {
 pub(crate) struct MetaRow {
     #[diesel(sql_type = Text)]
     pub(crate) owner_id: String,
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    pub(crate) org_id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    pub(crate) branch_id: Uuid,
     #[diesel(sql_type = BigInt)]
     pub(crate) version: i64,
     #[diesel(sql_type = Timestamptz)]
@@ -114,12 +116,26 @@ pub(crate) struct TimestampRow {
 }
 
 pub(crate) struct Caller {
+    pub(crate) user_id: Uuid,
+    pub(crate) org_id: Uuid,
+    pub(crate) branch_id: Uuid,
     pub(crate) key: String,
+    pub(crate) scope_key: String,
     pub(crate) email: String,
     pub(crate) uuid: String,
 }
 
-pub(crate) fn caller(user: &AuthenticatedUser) -> Option<Caller> {
+#[derive(QueryableByName)]
+struct BranchScopeRow {
+    #[diesel(sql_type = Bool)]
+    allowed: bool,
+}
+
+pub(crate) fn caller(
+    user: &AuthenticatedUser,
+    headers: &HeaderMap,
+    conn: &mut PgConnection,
+) -> Result<Caller, NoteError> {
     let email = user.email.clone().unwrap_or_default();
     let uuid = if user.user_id.is_nil() {
         String::new()
@@ -127,14 +143,41 @@ pub(crate) fn caller(user: &AuthenticatedUser) -> Option<Caller> {
         user.user_id.to_string()
     };
     if uuid.is_empty() && (email.trim().is_empty() || email == "session-user") {
-        return None;
+        return Err(unauthorized());
+    }
+    let user_id = Uuid::parse_str(&uuid).map_err(|_| unauthorized())?;
+    if let Some(subject) = botsecurity_core::tenant::user_id_from_request(headers) {
+        let request_user_id = Uuid::parse_str(subject.trim()).map_err(|_| unauthorized())?;
+        if request_user_id != user_id {
+            return Err(forbidden());
+        }
+    }
+    let org_id = botsecurity_core::tenant::org_from_request(headers)
+        .filter(|id| !id.is_nil())
+        .ok_or_else(scope_unavailable)?;
+    if user.organization_id.is_some_and(|auth_org| !auth_org.is_nil() && auth_org != org_id) {
+        return Err(forbidden());
+    }
+    let branch_id = botsecurity_core::tenant::branch_from_request(headers, conn)
+        .filter(|id| !id.is_nil())
+        .ok_or_else(scope_unavailable)?;
+    let branch_scope = diesel::sql_query(
+        "SELECT EXISTS (SELECT 1 FROM branches WHERE id = $1 AND org_id = $2 AND is_active = TRUE) AS allowed",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch_id)
+    .bind::<diesel::sql_types::Uuid, _>(org_id)
+    .get_result::<BranchScopeRow>(conn)
+    .map_err(db_error)?;
+    if !branch_scope.allowed {
+        return Err(forbidden());
     }
     let key = if email.trim().is_empty() || email == "session-user" {
         uuid.clone()
     } else {
         email.clone()
     };
-    Some(Caller { key, email, uuid })
+    let scope_key = format!("{}:{}:{}", user_id, org_id, branch_id);
+    Ok(Caller { user_id, org_id, branch_id, key, scope_key, email, uuid })
 }
 
 pub(crate) fn unauthorized() -> NoteError {
@@ -159,6 +202,16 @@ pub(crate) fn forbidden() -> NoteError {
             "error": "This note does not allow this action",
             "code": "notes_acl_denied",
             "reason": "insufficient-role",
+        })),
+    )
+}
+
+pub(crate) fn scope_unavailable() -> NoteError {
+    (
+        StatusCode::FORBIDDEN,
+        Json(json!({
+            "error": "A verified organization and branch are required",
+            "code": "notes_scope_unavailable",
         })),
     )
 }
@@ -258,7 +311,6 @@ pub(crate) fn note_json(row: NoteRow) -> Value {
     let mine = row.mine || role == "owner";
     json!({
         "id": row.id,
-        "owner_id": row.owner_id,
         "text": row.body,
         "color": row.color,
         "x": row.pos_x,

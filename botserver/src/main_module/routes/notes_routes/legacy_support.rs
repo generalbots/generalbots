@@ -161,23 +161,27 @@ pub(super) fn resolve_note_id(map: &HashMap<String, Uuid>, raw: &str) -> Option<
 
 pub(super) fn insert_legacy_note(
     conn: &mut PgConnection,
-    owner: &str,
+    who: &Caller,
     note: &PreparedNote,
 ) -> QueryResult<(Uuid, bool)> {
     let inserted = diesel::sql_query(
         "INSERT INTO app_notes \
-            (owner_id, owner_name, body, color, pos_x, pos_y, client_key) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7) \
-         ON CONFLICT (owner_id, client_key) WHERE client_key IS NOT NULL \
+            (owner_id, owner_name, body, color, pos_x, pos_y, client_key, owner_user_id, org_id, branch_id) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) \
+         ON CONFLICT (owner_user_id, org_id, branch_id, client_key) \
+             WHERE owner_user_id IS NOT NULL AND org_id IS NOT NULL AND branch_id IS NOT NULL AND client_key IS NOT NULL \
          DO NOTHING RETURNING id::text AS id",
     )
-    .bind::<Text, _>(owner)
-    .bind::<Text, _>(owner)
+    .bind::<Text, _>(&who.key)
+    .bind::<Text, _>(&who.email)
     .bind::<Text, _>(&note.text)
     .bind::<Text, _>(&note.color)
     .bind::<Nullable<Integer>, _>(note.x)
     .bind::<Nullable<Integer>, _>(note.y)
     .bind::<Text, _>(&note.client_key)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .load::<IdRow>(conn)?;
     if let Some(row) = inserted.into_iter().next() {
         if let Ok(id) = Uuid::parse_str(&row.id) {
@@ -186,9 +190,11 @@ pub(super) fn insert_legacy_note(
     }
     let existing = diesel::sql_query(
         "SELECT id::text AS id FROM app_notes \
-         WHERE owner_id = $1 AND client_key = $2 LIMIT 1",
+         WHERE owner_user_id = $1 AND org_id = $2 AND branch_id = $3 AND client_key = $4 LIMIT 1",
     )
-    .bind::<Text, _>(owner)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .bind::<Text, _>(&note.client_key)
     .load::<IdRow>(conn)?;
     let id = existing
@@ -199,12 +205,14 @@ pub(super) fn insert_legacy_note(
     Ok((id, false))
 }
 
-pub(super) fn ensure_group(conn: &mut PgConnection, owner: &str, name: &str) -> QueryResult<(Uuid, bool)> {
+pub(super) fn ensure_group(conn: &mut PgConnection, who: &Caller, name: &str) -> QueryResult<(Uuid, bool)> {
     let existing = diesel::sql_query(
         "SELECT id::text AS id FROM app_note_groups \
-         WHERE owner_id = $1 AND lower(name) = lower($2) LIMIT 1",
+         WHERE owner_user_id = $1 AND org_id = $2 AND branch_id = $3 AND lower(name) = lower($4) LIMIT 1",
     )
-    .bind::<Text, _>(owner)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .bind::<Text, _>(name)
     .load::<IdRow>(conn)?;
     if let Some(row) = existing.into_iter().next() {
@@ -213,11 +221,15 @@ pub(super) fn ensure_group(conn: &mut PgConnection, owner: &str, name: &str) -> 
         }
     }
     let inserted = diesel::sql_query(
-        "INSERT INTO app_note_groups (owner_id, name) VALUES ($1, $2) \
+        "INSERT INTO app_note_groups (owner_id, name, owner_user_id, org_id, branch_id) \
+         VALUES ($1, $2, $3, $4, $5) \
          RETURNING id::text AS id",
     )
-    .bind::<Text, _>(owner)
+    .bind::<Text, _>(&who.scope_key)
     .bind::<Text, _>(name)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .load::<IdRow>(conn)?;
     let id = inserted
         .into_iter()
@@ -229,26 +241,30 @@ pub(super) fn ensure_group(conn: &mut PgConnection, owner: &str, name: &str) -> 
 
 pub(super) fn upsert_group_pref(
     conn: &mut PgConnection,
-    owner: &str,
+    who: &Caller,
     note_id: Uuid,
     group_id: Option<Uuid>,
 ) -> QueryResult<()> {
     diesel::sql_query(
-        "INSERT INTO app_note_preferences (owner_id, note_id, group_id, updated_at) \
-         VALUES ($1, $2, $3, NOW()) \
+        "INSERT INTO app_note_preferences (owner_id, note_id, group_id, owner_user_id, org_id, branch_id, updated_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, NOW()) \
          ON CONFLICT (owner_id, note_id) DO UPDATE SET \
-            group_id = EXCLUDED.group_id, updated_at = NOW()",
+            group_id = EXCLUDED.group_id, owner_user_id = EXCLUDED.owner_user_id, \
+            org_id = EXCLUDED.org_id, branch_id = EXCLUDED.branch_id, updated_at = NOW()",
     )
-    .bind::<Text, _>(owner)
+    .bind::<Text, _>(&who.scope_key)
     .bind::<SqlUuid, _>(note_id)
     .bind::<Nullable<SqlUuid>, _>(group_id)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .execute(conn)?;
     Ok(())
 }
 
 pub(super) fn upsert_reminder_pref(
     conn: &mut PgConnection,
-    owner: &str,
+    who: &Caller,
     note_id: Uuid,
     due: Option<chrono::DateTime<Utc>>,
     zone: Option<&str>,
@@ -256,54 +272,67 @@ pub(super) fn upsert_reminder_pref(
 ) -> QueryResult<()> {
     diesel::sql_query(
         "INSERT INTO app_note_preferences \
-            (owner_id, note_id, reminder_at, reminder_zone, reminder_state, updated_at) \
-         VALUES ($1, $2, $3, $4, $5, NOW()) \
+            (owner_id, note_id, reminder_at, reminder_zone, reminder_state, owner_user_id, org_id, branch_id, updated_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW()) \
          ON CONFLICT (owner_id, note_id) DO UPDATE SET \
             reminder_at = EXCLUDED.reminder_at, \
             reminder_zone = EXCLUDED.reminder_zone, \
-            reminder_state = EXCLUDED.reminder_state, updated_at = NOW()",
+            reminder_state = EXCLUDED.reminder_state, owner_user_id = EXCLUDED.owner_user_id, \
+            org_id = EXCLUDED.org_id, branch_id = EXCLUDED.branch_id, updated_at = NOW()",
     )
-    .bind::<Text, _>(owner)
+    .bind::<Text, _>(&who.scope_key)
     .bind::<SqlUuid, _>(note_id)
     .bind::<Nullable<Timestamptz>, _>(due)
     .bind::<Nullable<Text>, _>(zone)
     .bind::<Nullable<Text>, _>(state)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .execute(conn)?;
     Ok(())
 }
 
-pub(super) fn upsert_pin_pref(conn: &mut PgConnection, owner: &str, note_id: Uuid) -> QueryResult<()> {
+pub(super) fn upsert_pin_pref(conn: &mut PgConnection, who: &Caller, note_id: Uuid) -> QueryResult<()> {
     diesel::sql_query(
-        "INSERT INTO app_note_preferences (owner_id, note_id, pinned, updated_at) \
-         VALUES ($1, $2, TRUE, NOW()) \
-         ON CONFLICT (owner_id, note_id) DO UPDATE SET pinned = TRUE, updated_at = NOW()",
+        "INSERT INTO app_note_preferences (owner_id, note_id, pinned, owner_user_id, org_id, branch_id, updated_at) \
+         VALUES ($1, $2, TRUE, $3, $4, $5, NOW()) \
+         ON CONFLICT (owner_id, note_id) DO UPDATE SET pinned = TRUE, \
+            owner_user_id = EXCLUDED.owner_user_id, org_id = EXCLUDED.org_id, \
+            branch_id = EXCLUDED.branch_id, updated_at = NOW()",
     )
-    .bind::<Text, _>(owner)
+    .bind::<Text, _>(&who.scope_key)
     .bind::<SqlUuid, _>(note_id)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .execute(conn)?;
     Ok(())
 }
 
 pub(super) fn upsert_view_prefs(
     conn: &mut PgConnection,
-    owner: &str,
+    who: &Caller,
     view_mode: &str,
     hidden: bool,
     selected: &str,
 ) -> QueryResult<()> {
     diesel::sql_query(
         "INSERT INTO app_note_user_prefs \
-            (owner_id, view_mode, hidden, selected_group_id, updated_at) \
-         VALUES ($1, $2, $3, $4, NOW()) \
+            (owner_id, view_mode, hidden, selected_group_id, owner_user_id, org_id, branch_id, updated_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, NOW()) \
          ON CONFLICT (owner_id) DO UPDATE SET \
             view_mode = EXCLUDED.view_mode, hidden = EXCLUDED.hidden, \
             selected_group_id = EXCLUDED.selected_group_id, \
+            owner_user_id = EXCLUDED.owner_user_id, org_id = EXCLUDED.org_id, branch_id = EXCLUDED.branch_id, \
             version = app_note_user_prefs.version + 1, updated_at = NOW()",
     )
-    .bind::<Text, _>(owner)
+    .bind::<Text, _>(&who.scope_key)
     .bind::<Text, _>(view_mode)
     .bind::<Bool, _>(hidden)
     .bind::<Text, _>(selected)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .execute(conn)?;
     Ok(())
 }

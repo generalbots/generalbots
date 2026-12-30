@@ -10,14 +10,16 @@ use super::model::*;
 
 pub(crate) struct NoteMeta {
     pub(crate) id: Uuid,
-    pub(crate) owner_id: String,
+    pub(crate) owner_user_id: Uuid,
+    pub(crate) org_id: Uuid,
+    pub(crate) branch_id: Uuid,
     pub(crate) version: i64,
     pub(crate) updated_at: DateTime<Utc>,
 }
 
-const NOTE_COLUMNS: &str = "n.id::text AS id, n.owner_id, n.body, n.color, n.pos_x, n.pos_y, \
+const NOTE_COLUMNS: &str = "n.id::text AS id, n.body, n.color, n.pos_x, n.pos_y, \
     (extract(epoch FROM n.created_at) * 1000)::double precision AS ts, \
-    (lower(n.owner_id) = lower($1) OR lower(n.owner_id) = lower($2)) AS mine, \
+    (n.owner_user_id = $3 AND n.org_id = $4 AND n.branch_id = $5) AS mine, \
     g.role AS role, n.version, n.updated_at, n.client_key, \
     COALESCE(p.pinned, FALSE) AS pinned, grp.id::text AS group_id, \
     p.reminder_at, p.reminder_zone, p.reminder_state, p.reminder_snoozed_from, \
@@ -34,12 +36,12 @@ const NOTE_JOINS: &str = "FROM app_notes n \
         LIMIT 1 \
     ) g ON TRUE \
     LEFT JOIN app_note_preferences p \
-      ON p.note_id = n.id AND p.owner_id = $1 \
+      ON p.note_id = n.id AND p.owner_user_id = $3 AND p.org_id = $4 AND p.branch_id = $5 \
     LEFT JOIN app_note_groups grp \
-      ON grp.id = p.group_id AND grp.owner_id = $1";
+      ON grp.id = p.group_id AND grp.owner_user_id = $3 AND grp.org_id = $4 AND grp.branch_id = $5";
 
-const ACCESS_WHERE: &str = "(lower(n.owner_id) = lower($1) OR lower(n.owner_id) = lower($2) \
-    OR g.role IS NOT NULL)";
+const ACCESS_WHERE: &str = "n.org_id = $4 AND n.branch_id = $5 AND \
+    (n.owner_user_id = $3 OR g.role IS NOT NULL)";
 
 pub(crate) fn grant_role(conn: &mut PgConnection, note_id: &str, who: &Caller) -> Option<String> {
     diesel::sql_query(
@@ -59,35 +61,43 @@ pub(crate) fn grant_role(conn: &mut PgConnection, note_id: &str, who: &Caller) -
     .map(|row| row.role.trim().to_ascii_lowercase())
 }
 
-pub(crate) fn is_owner(note_owner: &str, who: &Caller) -> bool {
-    note_owner.eq_ignore_ascii_case(&who.key)
-        || (!who.email.is_empty() && note_owner.eq_ignore_ascii_case(&who.email))
-        || (!who.uuid.is_empty() && note_owner.eq_ignore_ascii_case(&who.uuid))
+pub(crate) fn is_owner(note_owner: Uuid, who: &Caller) -> bool {
+    note_owner == who.user_id
 }
 
 pub(crate) fn load_note_meta(
     conn: &mut PgConnection,
     note_pk: Uuid,
+    who: &Caller,
 ) -> Result<Option<NoteMeta>, NoteError> {
     let rows = diesel::sql_query(
-        "SELECT owner_id, version, updated_at FROM app_notes WHERE id = $1",
+        "SELECT owner_user_id::text AS owner_id, org_id, branch_id, version, updated_at \
+         FROM app_notes WHERE id = $1 AND org_id = $2 AND branch_id = $3",
     )
     .bind::<SqlUuid, _>(note_pk)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .load::<MetaRow>(conn)
     .map_err(db_error)?;
-    Ok(rows.into_iter().next().map(|row| NoteMeta {
-        id: note_pk,
-        owner_id: row.owner_id,
-        version: row.version,
-        updated_at: row.updated_at,
-    }))
+    match rows.into_iter().next() {
+        Some(row) => Ok(Some(NoteMeta {
+            id: note_pk,
+            owner_user_id: Uuid::parse_str(&row.owner_id).map_err(db_error)?,
+            org_id: row.org_id,
+            branch_id: row.branch_id,
+            version: row.version,
+            updated_at: row.updated_at,
+        })),
+        None => Ok(None),
+    }
 }
 
 pub(crate) fn require_meta(
     conn: &mut PgConnection,
     note_pk: Uuid,
+    who: &Caller,
 ) -> Result<NoteMeta, NoteError> {
-    load_note_meta(conn, note_pk)?.ok_or_else(not_found)
+    load_note_meta(conn, note_pk, who)?.ok_or_else(not_found)
 }
 
 pub(crate) fn effective_role(
@@ -95,7 +105,7 @@ pub(crate) fn effective_role(
     meta: &NoteMeta,
     who: &Caller,
 ) -> Option<String> {
-    if is_owner(&meta.owner_id, who) {
+    if is_owner(meta.owner_user_id, who) {
         return Some("owner".to_string());
     }
     grant_role(conn, &meta.id.to_string(), who)
@@ -121,11 +131,14 @@ pub(crate) fn load_note_for_caller(
 ) -> Result<Option<Value>, NoteError> {
     let sql = format!(
         "SELECT {NOTE_COLUMNS} {NOTE_JOINS} \
-         WHERE {ACCESS_WHERE} AND n.id = $3 LIMIT 1"
+         WHERE {ACCESS_WHERE} AND n.id = $6 LIMIT 1"
     );
     let rows = diesel::sql_query(sql.as_str())
         .bind::<Text, _>(&who.key)
         .bind::<Text, _>(&who.uuid)
+        .bind::<SqlUuid, _>(who.user_id)
+        .bind::<SqlUuid, _>(who.org_id)
+        .bind::<SqlUuid, _>(who.branch_id)
         .bind::<SqlUuid, _>(note_pk)
         .load::<NoteRow>(conn)
         .map_err(db_error)?;
@@ -142,14 +155,16 @@ pub(crate) fn load_note_json(
 
 pub(crate) fn list_groups(
     conn: &mut PgConnection,
-    owner: &str,
+    who: &Caller,
 ) -> Result<Vec<Value>, NoteError> {
     let rows = diesel::sql_query(
         "SELECT id::text AS id, name, version, updated_at \
-         FROM app_note_groups WHERE owner_id = $1 \
+         FROM app_note_groups WHERE owner_user_id = $1 AND org_id = $2 AND branch_id = $3 \
          ORDER BY lower(name) ASC, created_at ASC",
     )
-    .bind::<Text, _>(owner)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .load::<GroupRow>(conn)
     .map_err(db_error)?;
     Ok(rows.into_iter().map(group_json).collect())
@@ -157,13 +172,15 @@ pub(crate) fn list_groups(
 
 pub(crate) fn load_prefs(
     conn: &mut PgConnection,
-    owner: &str,
+    who: &Caller,
 ) -> Result<Value, NoteError> {
     let rows = diesel::sql_query(
         "SELECT view_mode, hidden, selected_group_id, version, updated_at \
-         FROM app_note_user_prefs WHERE owner_id = $1",
+         FROM app_note_user_prefs WHERE owner_user_id = $1 AND org_id = $2 AND branch_id = $3",
     )
-    .bind::<Text, _>(owner)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .load::<PrefsRow>(conn)
     .map_err(db_error)?;
     if let Some(row) = rows.into_iter().next() {
@@ -196,11 +213,14 @@ pub(crate) fn notes_payload(
     let rows = diesel::sql_query(sql.as_str())
         .bind::<Text, _>(&who.key)
         .bind::<Text, _>(&who.uuid)
+        .bind::<SqlUuid, _>(who.user_id)
+        .bind::<SqlUuid, _>(who.org_id)
+        .bind::<SqlUuid, _>(who.branch_id)
         .load::<NoteRow>(conn)
         .map_err(db_error)?;
     let notes: Vec<Value> = rows.into_iter().map(note_json).collect();
-    let groups = list_groups(conn, &who.key)?;
-    let preferences = load_prefs(conn, &who.key)?;
+    let groups = list_groups(conn, who)?;
+    let preferences = load_prefs(conn, who)?;
     Ok(json!({
         "notes": notes,
         "groups": groups,

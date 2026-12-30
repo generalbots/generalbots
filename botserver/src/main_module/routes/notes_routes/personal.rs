@@ -2,6 +2,7 @@
 
 use axum::{
     extract::{Path, State},
+    http::HeaderMap,
     response::Json,
     Extension,
 };
@@ -100,13 +101,14 @@ fn zone_field<'a>(body: &'a ReminderBody) -> Option<&'a str> {
 pub async fn update_reminder(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(note_id): Path<String>,
     Json(body): Json<ReminderBody>,
 ) -> Result<Json<Value>, NoteError> {
-    let who = caller(&user).ok_or_else(unauthorized)?;
     let note_pk = note_uuid(&note_id)?;
     let mut conn = state.conn.get().map_err(db_error)?;
-    let meta = require_meta(&mut conn, note_pk)?;
+    let who = caller(&user, &headers, &mut conn)?;
+    let meta = require_meta(&mut conn, note_pk, &who)?;
     require_write(&mut conn, &meta, &who)?;
 
     let action = body
@@ -119,9 +121,11 @@ pub async fn update_reminder(
 
     let current = diesel::sql_query(
         "SELECT reminder_at, reminder_zone FROM app_note_preferences \
-         WHERE owner_id = $1 AND note_id = $2",
+         WHERE owner_user_id = $1 AND org_id = $2 AND branch_id = $3 AND note_id = $4",
     )
-    .bind::<Text, _>(&who.key)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .bind::<SqlUuid, _>(note_pk)
     .load::<CurrentReminderRow>(&mut conn)
     .map_err(db_error)?
@@ -183,21 +187,25 @@ pub async fn update_reminder(
 
     diesel::sql_query(
         "INSERT INTO app_note_preferences \
-            (owner_id, note_id, reminder_at, reminder_zone, reminder_state, \
+            (owner_id, note_id, reminder_at, reminder_zone, reminder_state, owner_user_id, org_id, branch_id, \
              reminder_snoozed_from, updated_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, NOW()) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW()) \
          ON CONFLICT (owner_id, note_id) DO UPDATE SET \
             reminder_at = EXCLUDED.reminder_at, \
             reminder_zone = EXCLUDED.reminder_zone, \
             reminder_state = EXCLUDED.reminder_state, \
             reminder_snoozed_from = EXCLUDED.reminder_snoozed_from, \
+            owner_user_id = EXCLUDED.owner_user_id, org_id = EXCLUDED.org_id, branch_id = EXCLUDED.branch_id, \
             updated_at = NOW()",
     )
-    .bind::<Text, _>(&who.key)
+    .bind::<Text, _>(&who.scope_key)
     .bind::<SqlUuid, _>(note_pk)
     .bind::<Nullable<Timestamptz>, _>(reminder_at)
     .bind::<Nullable<Text>, _>(reminder_zone)
     .bind::<Nullable<Text>, _>(state_name)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .bind::<Nullable<Timestamptz>, _>(snoozed_from)
     .execute(&mut conn)
     .map_err(db_error)?;
@@ -210,11 +218,13 @@ pub async fn update_reminder(
 pub async fn delete_reminder(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(note_id): Path<String>,
 ) -> Result<Json<Value>, NoteError> {
     update_reminder(
         State(state),
         Extension(user),
+        headers,
         Path(note_id),
         Json(ReminderBody {
             action: Some("clear".to_string()),
@@ -232,26 +242,31 @@ pub async fn delete_reminder(
 pub async fn list_reminders(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
 ) -> Result<Json<Value>, NoteError> {
-    let who = caller(&user).ok_or_else(unauthorized)?;
     let mut conn = state.conn.get().map_err(db_error)?;
+    let who = caller(&user, &headers, &mut conn)?;
     let rows = diesel::sql_query(
         "SELECT p.note_id::text AS note_id, p.reminder_at, p.reminder_zone, \
                 p.reminder_state, p.reminder_snoozed_from, p.updated_at \
          FROM app_note_preferences p \
          JOIN app_notes n ON n.id = p.note_id \
-         WHERE p.owner_id = $1 AND p.reminder_at IS NOT NULL \
+         WHERE p.owner_user_id = $1 AND p.org_id = $2 AND p.branch_id = $3 \
+           AND n.org_id = $2 AND n.branch_id = $3 AND p.reminder_at IS NOT NULL \
            AND p.reminder_state IN ('active', 'snoozed') \
-           AND (lower(n.owner_id) = lower($1) OR lower(n.owner_id) = lower($2) \
+           AND (n.owner_user_id = $1 \
                 OR EXISTS (SELECT 1 FROM resource_permissions g \
                     WHERE g.resource_type = 'note' AND g.resource_id = n.id::text \
                       AND lower(btrim(g.grantee_type)) = 'user' \
-                      AND (lower(btrim(g.grantee_id)) = lower(btrim($1)) \
-                           OR lower(btrim(g.grantee_id)) = lower(btrim($2))) \
+                      AND (lower(btrim(g.grantee_id)) = lower(btrim($4)) \
+                           OR lower(btrim(g.grantee_id)) = lower(btrim($5))) \
                       AND lower(btrim(g.role)) IN ('owner', 'editor'))) \
          ORDER BY p.reminder_at ASC LIMIT 200",
     )
-    .bind::<Text, _>(&who.key)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
+    .bind::<Text, _>(&who.email)
     .bind::<Text, _>(&who.uuid)
     .load::<ReminderListRow>(&mut conn)
     .map_err(db_error)?;
@@ -274,22 +289,25 @@ pub async fn list_reminders(
 async fn set_pin_value(
     state: Arc<AppState>,
     user: AuthenticatedUser,
+    headers: HeaderMap,
     note_id: String,
     pinned: Option<bool>,
 ) -> Result<Json<Value>, NoteError> {
-    let who = caller(&user).ok_or_else(unauthorized)?;
     let note_pk = note_uuid(&note_id)?;
     let mut conn = state.conn.get().map_err(db_error)?;
-    let meta = require_meta(&mut conn, note_pk)?;
+    let who = caller(&user, &headers, &mut conn)?;
+    let meta = require_meta(&mut conn, note_pk, &who)?;
     require_write(&mut conn, &meta, &who)?;
     let target = match pinned {
         Some(value) => value,
         None => {
             let current = diesel::sql_query(
                 "SELECT pinned FROM app_note_preferences \
-                 WHERE owner_id = $1 AND note_id = $2",
+                 WHERE owner_user_id = $1 AND org_id = $2 AND branch_id = $3 AND note_id = $4",
             )
-            .bind::<Text, _>(&who.key)
+            .bind::<SqlUuid, _>(who.user_id)
+            .bind::<SqlUuid, _>(who.org_id)
+            .bind::<SqlUuid, _>(who.branch_id)
             .bind::<SqlUuid, _>(note_pk)
             .load::<CurrentPinRow>(&mut conn)
             .map_err(db_error)?
@@ -301,14 +319,18 @@ async fn set_pin_value(
         }
     };
     diesel::sql_query(
-        "INSERT INTO app_note_preferences (owner_id, note_id, pinned, updated_at) \
-         VALUES ($1, $2, $3, NOW()) \
+        "INSERT INTO app_note_preferences (owner_id, note_id, pinned, owner_user_id, org_id, branch_id, updated_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, NOW()) \
          ON CONFLICT (owner_id, note_id) DO UPDATE SET \
-            pinned = EXCLUDED.pinned, updated_at = NOW()",
+            pinned = EXCLUDED.pinned, owner_user_id = EXCLUDED.owner_user_id, \
+            org_id = EXCLUDED.org_id, branch_id = EXCLUDED.branch_id, updated_at = NOW()",
     )
-    .bind::<Text, _>(&who.key)
+    .bind::<Text, _>(&who.scope_key)
     .bind::<SqlUuid, _>(note_pk)
     .bind::<Bool, _>(target)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .execute(&mut conn)
     .map_err(db_error)?;
     let note = load_note_json(&mut conn, note_pk, &who)?;
@@ -319,31 +341,34 @@ async fn set_pin_value(
 pub async fn update_pin(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(note_id): Path<String>,
     Json(body): Json<PinBody>,
 ) -> Result<Json<Value>, NoteError> {
-    set_pin_value(state, user, note_id, body.pinned).await
+    set_pin_value(state, user, headers, note_id, body.pinned).await
 }
 
 /// `DELETE /api/notes/:id/pin` — unpin.
 pub async fn delete_pin(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(note_id): Path<String>,
 ) -> Result<Json<Value>, NoteError> {
-    set_pin_value(state, user, note_id, Some(false)).await
+    set_pin_value(state, user, headers, note_id, Some(false)).await
 }
 
 async fn assign_group_value(
     state: Arc<AppState>,
     user: AuthenticatedUser,
+    headers: HeaderMap,
     note_id: String,
     group_id: Option<String>,
 ) -> Result<Json<Value>, NoteError> {
-    let who = caller(&user).ok_or_else(unauthorized)?;
     let note_pk = note_uuid(&note_id)?;
     let mut conn = state.conn.get().map_err(db_error)?;
-    let meta = require_meta(&mut conn, note_pk)?;
+    let who = caller(&user, &headers, &mut conn)?;
+    let meta = require_meta(&mut conn, note_pk, &who)?;
     require_write(&mut conn, &meta, &who)?;
     let cleaned = group_id
         .map(|value| value.trim().to_string())
@@ -355,10 +380,13 @@ async fn assign_group_value(
                 bad_request("notes_group_not_found", "Group was not found")
             })?;
             let exists = diesel::sql_query(
-                "SELECT id::text AS id FROM app_note_groups WHERE id = $1 AND owner_id = $2",
+                "SELECT id::text AS id FROM app_note_groups WHERE id = $1 \
+                 AND owner_user_id = $2 AND org_id = $3 AND branch_id = $4",
             )
             .bind::<SqlUuid, _>(parsed)
-            .bind::<Text, _>(&who.key)
+            .bind::<SqlUuid, _>(who.user_id)
+            .bind::<SqlUuid, _>(who.org_id)
+            .bind::<SqlUuid, _>(who.branch_id)
             .load::<IdRow>(&mut conn)
             .map_err(db_error)?;
             if exists.is_empty() {
@@ -368,14 +396,18 @@ async fn assign_group_value(
         }
     };
     diesel::sql_query(
-        "INSERT INTO app_note_preferences (owner_id, note_id, group_id, updated_at) \
-         VALUES ($1, $2, $3, NOW()) \
+        "INSERT INTO app_note_preferences (owner_id, note_id, group_id, owner_user_id, org_id, branch_id, updated_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, NOW()) \
          ON CONFLICT (owner_id, note_id) DO UPDATE SET \
-            group_id = EXCLUDED.group_id, updated_at = NOW()",
+            group_id = EXCLUDED.group_id, owner_user_id = EXCLUDED.owner_user_id, \
+            org_id = EXCLUDED.org_id, branch_id = EXCLUDED.branch_id, updated_at = NOW()",
     )
-    .bind::<Text, _>(&who.key)
+    .bind::<Text, _>(&who.scope_key)
     .bind::<SqlUuid, _>(note_pk)
     .bind::<Nullable<SqlUuid>, _>(group_pk)
+    .bind::<SqlUuid, _>(who.user_id)
+    .bind::<SqlUuid, _>(who.org_id)
+    .bind::<SqlUuid, _>(who.branch_id)
     .execute(&mut conn)
     .map_err(db_error)?;
     let note = load_note_json(&mut conn, note_pk, &who)?;
@@ -386,17 +418,19 @@ async fn assign_group_value(
 pub async fn assign_group(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(note_id): Path<String>,
     Json(body): Json<AssignGroupBody>,
 ) -> Result<Json<Value>, NoteError> {
-    assign_group_value(state, user, note_id, body.group_id).await
+    assign_group_value(state, user, headers, note_id, body.group_id).await
 }
 
 /// `DELETE /api/notes/:id/group` — move back to Ungrouped.
 pub async fn unassign_group(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(note_id): Path<String>,
 ) -> Result<Json<Value>, NoteError> {
-    assign_group_value(state, user, note_id, None).await
+    assign_group_value(state, user, headers, note_id, None).await
 }
