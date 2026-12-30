@@ -1,8 +1,8 @@
 GOAL: Process all GitHub issues offline first, build and test on your own machine, fix the code, and loop until no issues remain open. Work in parallel on offline code without waiting for responses. Before closing an issue, comment with evidence and browser-test it; follow the rules in this file. Keep `botbook/` updated when behavior changes.
 
-**DEFAULT ACTION (when the user says nothing specific, greets you like “hi”, or just starts a fresh workspace):** do not talk, ask for confirmation, or wait for instructions — immediately act. List every open issue, fan out the offline fix lanes, build and run the stack on your own machine, run live real-browser UAT for every open issue, fix every failure, and close each issue only when **all criteria pass with evidence and no gaps remain**. Repeat until zero open issues. Output is shipped verified fixes, not a plan.
+**SUGGESTED DEFAULT (when the user says nothing specific, greets you like “hi”, or just starts a fresh workspace):** a practical default is to inspect the open issues, split disjoint work into parallel lanes when useful, build and run the stack on your own machine, verify each fix with real-browser UAT, and close an issue only when all criteria pass with evidence. Treat this as a suggestion and adapt it to the repository and task.
 
-**Operating model:** run the [Parallel Issue Loop](#-parallel-issue-loop--mandatory-operating-model) below — never idle while compiling, fan out disjoint issue lanes as allowed by the batch contract, close an issue only with browser/test evidence, and loop until zero open issues.
+**Operating model:** the [Parallel Issue Loop](#-parallel-issue-loop--suggested-operating-model) below is a suggested workflow — adapt the wave size, tooling and checks to the host and task; the invariant is closing an issue only with test/browser evidence.
 
 ## Start Here — Contributor Navigation
 
@@ -16,12 +16,12 @@ GOAL: Process all GitHub issues offline first, build and test on your own machin
 
 | Rule | Directive |
 |------|-----------|
-| **Default action** | 🚀 If the user says nothing specific (or just greets you), act immediately without asking or narrating: open → fix → build and run locally → real-browser UAT every open issue → close only when every criterion passes with evidence and zero gaps. Never stop at a plan or partial result |
+| **Default action** | 🚀 If the user says nothing specific (or just greets you), a good default is to pick the next open issue, fix it, build and verify locally with real-browser UAT, and close it only with evidence — adapt the flow to the task and repository |
 | **Language** | 🌐 ALWAYS respond in English regardless of the user's language — answer directly and concisely |
 | **Design System** | 🎨 `DESIGN-SYSTEM.md` at the repo root is the **mandatory standard for every UI in General Bots** (suite, cloud, login, assistant, splash, desktop). Use the `--id-*` identity tokens, local fonts and the accent-only theming contract. The default theme equals the design system exactly; other themes may vary **only the accent color**. Never introduce ad-hoc colors, fonts, radii or shadows. |
 | **Temp files** | Stop saving `.png`/files on repo root — use `~/.cache/vibe/tmp/` (create it if missing). NEVER create new files on root — **exception:** `DESIGN-SYSTEM.md`, the mandatory UI standard, is committed at the root by explicit decision |
 | **Backups** | NEVER create `.bak`/`.old`/backup dirs in the repo — use `~/.cache/vibe/tmp/` only; never commit them |
-| **Boteval cost** | ✅ Boteval runs on **CI only** (`ci.yml` → `evaluate` / `boteval-run`). ❌ NEVER run `boteval` / `boteval-run` locally or in dev — every task spends paid model calls. Results live in the CI run report only — do not re-run locally for verification, and do not store e2e run history in the repo. |
+| **Boteval cost** | ✅ Boteval spends paid model calls, so do not run `boteval` / `boteval-run` casually in dev; run it only when explicitly needed and never store e2e run history in the repo |
 | **Secrets** | ❌ NEVER include sensitive data (IPs, tokens, passwords, keys) in AGENTS.md or any documentation. Never hardcode credentials in source — use `generate_random_string()` or env vars. Secret files go in `~/.cache/vibe/tmp/` only |
 | **Bot restarts** | `config.csv` is retired: DriveMonitor imports it once per bot (`config-csv-imported-at`) and then ignores it. Change settings in Settings or prompts in `.gbot/PROMPT-*.md` — never rely on editing `config.csv` |
 | **Branching** | ❌ NEVER change git branches without explicit user approval |
@@ -152,7 +152,7 @@ catalog `name[]` comparisons. Do not mark a stack provisioned or close an issue
 while migrations are failing.
 
 ### Mandatory Browser Testing
-- 🚨 **ALL bot tests MUST be done via Chromium, driven by Python over the CDP port.** ❌ **Playwright/Puppeteer/Selenium FORBIDDEN** (no dependency, import, script or CI install). Background and parallel UAT lanes MUST share one **headless single-process Chromium** process per user identity using the exact flags in [Browser CDP Testing](#browser-cdp-testing); use visible Chromium on the operator's display when asked to watch. One user per process/profile — never mix cookies or sessions between users. Measured on this host: **461 MB with 1 tab → 554 MB with 5 tabs**; extra tabs in the shared instance cost only ~20–30 MB each. ❌ Do not drive the product's chat/suite through raw application WebSocket scripts — only the browser reflects the real state of chat, suggestions, buttons, network errors; CDP itself is the browser transport.
+- 🚨 **ALL bot tests MUST be done via Chromium, driven by Python over the CDP port.** ❌ **Playwright/Puppeteer/Selenium FORBIDDEN** (no dependency, import, script or install step). Background and parallel UAT lanes MUST share one **headless single-process Chromium** process per user identity using the exact flags in [Browser CDP Testing](#browser-cdp-testing); use visible Chromium on the operator's display when asked to watch. One user per process/profile — never mix cookies or sessions between users. Measured on this host: **461 MB with 1 tab → 554 MB with 5 tabs**; extra tabs in the shared instance cost only ~20–30 MB each. ❌ Do not drive the product's chat/suite through raw application WebSocket scripts — only the browser reflects the real state of chat, suggestions, buttons, network errors; CDP itself is the browser transport.
 - 🚨 EVERY web-facing task (login, dashboard, settings, etc.) MUST be browser-tested before marking complete. **A shared Chromium process supports memory-scaled concurrent headless tabs/lanes with no fixed cap** (6-lane baseline on the 3.7 GB host; larger-RAM hosts run more; see [Browser CDP Testing](#browser-cdp-testing)), one tab per active issue; recycle a finished issue's tab immediately; NEVER close the Chromium process itself.
 - 🔧 **Use installed Chromium** (`command -v chromium`, or `.local/bin/chromium` in rootless installs). Keep the CDP endpoint on loopback (`127.0.0.1`) and never expose it. Launch one headless single-process Chromium per user with the documented flags, then let each lane open/reuse its own tab via CDP. `scripts/uat_browser_step.py` is the one-short-action helper; see [UAT.md](UAT.md) for the session/evidence flow and [Browser CDP Testing](#browser-cdp-testing) for the flags and tab-pool rules.
 - 🧪 **Build on your machine:** run `./DEV-DEPENDENCIES.sh --user`, `./restart.sh --user` and scoped `cargo build`/`cargo test` locally; run one runtime build at a time and confirm `/api/product` matches the commit under test before asserting behavior.
@@ -175,106 +175,113 @@ while migrations are failing.
 
 ---
 
-## 🔁 Parallel Issue Loop — Mandatory Operating Model
+## 🔁 Parallel Issue Loop — Suggested Operating Model
 
-**Rule:** the loop never stops because something is compiling, and never closes an issue without evidence. One session drives; agents execute; the driver verifies.
+**Suggestion:** this loop is a default pattern for working through many issues; adapt it to the repository, host resources and task. One session can drive while helper agents execute, and the driver verifies the evidence.
 
-### The loop
+### Suggested loop
 
 ```
 1. Pick the next OPEN issue(s)                          → gh issue list --state open
-2. Build and restart the stack on your machine; run one runtime build at a time and never overlap builds with headless UAT
-3. Fan out disjoint headless issue lanes as memory allows (6-lane baseline on the 3.7 GB host; scale higher on larger-RAM hosts), ONE ISSUE EACH → subagent(background=true), one shared Chromium tab per lane
-4. While they run: continue with non-overlapping work    → never poll, never sleep
+2. Build and restart the stack on your machine when needed; run one runtime build at a time
+3. Optionally fan out disjoint issue lanes as memory allows, one issue per lane → subagent(background=true)
+4. While they run, continue with non-overlapping work
 5. Agent result arrives → driver checks the evidence
-6. Evidence good → gh issue close --reason completed
-   Evidence bad  → comment the FAIL table, leave OPEN
-7. Verify the running local stack matches the tested commit via `/api/product`, then re-run the targeted headless UAT
-8. Repeat from 1 until `gh issue list --state open` is empty
+6. Evidence good → close the issue with a comment; evidence bad → comment the gaps and leave OPEN
+7. Verify the running stack matches the commit under test (e.g. /api/product), then re-run targeted browser UAT
+8. Repeat until no open issues remain for the task
 ```
 
-### Fast UAT hand-off (mandatory)
+### Fast UAT hand-off (suggested)
 
-Build on your own machine: run one runtime build at a time (logs under
+Build on your own machine when practical: run one runtime build at a time (logs under
 `~/.cache/vibe/tmp/`), restart the stack through the supported lifecycle
-(`./restart.sh --user` or `./restart.sh`), and verify `/api/product` matches the
+(`./restart.sh --user` or `./restart.sh`), and check that the running build matches the
 commit under test before asserting behavior. Continue offline regression, fixture
-preparation and issue evidence in parallel while the build runs; start live UAT
-only after the stack is healthy. `UAT.md` is the executable acceptance contract: use its synthetic
-fixture IDs, existing user fixtures, **headless single-process Chromium over CDP**,
-one short Python CDP action per step, and write the required criterion table plus
-evidence under `~/.cache/vibe/tmp/uat<issue>_<case>.*`. One shared Chromium
-process per user supports memory-scaled concurrent headless tabs/lanes with **no fixed cap** (6-lane baseline on the 3.7 GB host; scale higher on larger-RAM machines — see [Browser CDP Testing](#browser-cdp-testing)); never launch a
-new Chromium process per assertion or per issue — recycle tabs and reuse the running
-process. If the local stack is not ready, keep the issue open and record the exact
-service health/status; do not claim browser PASS from an offline-only check.
+preparation and issue evidence while a build runs; start live UAT once the stack is
+healthy. `UAT.md` is the reference for browser flows and evidence: use synthetic fixtures
+and short Python CDP actions, and write criterion tables plus evidence under
+`~/.cache/vibe/tmp/uat<issue>_<case>.*`. Adapt browser concurrency to the available
+memory (see [Browser CDP Testing](#browser-cdp-testing)); if the stack is not ready,
+keep the issue open, record service health/status and do not claim browser PASS from an
+offline-only check.
 
-### Agent distribution and process/RAM watchdog (mandatory)
+### Agent distribution and process/RAM watchdog (suggested)
 
-Always run a parallel wave when disjoint work exists — never idle the whole loop waiting for one compile, deploy or agent. Choose the wave size and split from **available RAM and production health**, not from a fixed issue list:
+When disjoint work exists, a parallel wave can save time — choose the wave size and mix
+from **available RAM and service health**, not from a fixed issue list:
 
-- **Read the host budget before every fan-out/refill:** check `free -m` (`MemAvailable`) and count existing Chromium/Python helper processes. Keep the reserve `max(1024 MB, 20% of MemTotal)` for the OS, subagents and tooling. Compute how many agent slots fit above the reserve plus browser baseline (`~461 MB × active user processes + ~25 MB × extra tabs`) and per-agent tool memory; use the smaller of the RAM budget and the workflow cap.
-- **Default wave mix (percent of active agents):** **~30% live browser UAT lanes**, **~50% offline fix/code lanes**, **~20% offline audit/evidence lanes** (read-only source/test/closure analysis). Example: a 10-agent wave is 3 live UAT + 5 offline fix + 2 offline audit. Keep live UAT to the smallest share that preserves closure throughput: cap concurrent live UAT lanes at **3** on the 3.7 GB/production-DB host, and reduce first when RAM approaches the reserve or production health/DB pool degrades. If live slots are constrained, shift their share to offline fix/audit lanes; never stop parallelizing disjoint offline work.
-- **One issue per agent, disjoint files:** never assign two agents to the same issue or overlapping files. One issue result or return frees one slot; immediately refill it from the next open issue/audit while work remains.
-- **Process/RAM watchdog while the wave runs (between driver steps, outside browser scripts):** periodically inspect `free -m`, `ps`/`pgrep -af` for the shared headless Chromium pool, one-shot Python/CDP helpers, screenshot/curl/node/ffmpeg workers, and any timed-out or orphaned lane processes. Recycle each finished issue's tab (`Target.closeTarget` for your own target) and reap exited/idle helper processes and temporary scripts so RAM stays above the reserve. Keep one short-lived Python step per action with a timeout; kill timed-out helpers; never leave polling loops or background watchers.
-- **Never disturb other active lanes:** do not close the shared Chromium process, another active lane's tab, or production services. If `MemAvailable` approaches the reserve, live lanes stall, or `/health`/DB pool saturates, immediately tell live agents to stop issuing requests and close their own finished tabs, pause new live fan-out, keep offline lanes working, and refill live UAT slots only after RAM and production health recover. Record the check and action in the driver log/evidence.
+- **Check the host budget before fan-out/refill:** `free -m` (`MemAvailable`) and existing
+  browser/helper processes. Keep a reserve for the OS, agents and tooling (for example
+  `max(1024 MB, 20% of MemTotal)`), then estimate how many lanes fit above it. Treat any
+  specific lane count as a baseline to measure, not a rule.
+- **Example wave mix:** roughly **30% live browser UAT**, **50% offline fix/code**, **20%
+  offline audit/evidence** — adjust to the task; cap simultaneous live UAT lanes when RAM
+  or database pools get tight, and shift spare capacity to offline work.
+- **One issue per agent, disjoint files:** prefer never assigning two agents to the same
+  issue or overlapping files; refill finished slots from the next open issue.
+- **Watchdog while the wave runs:** inspect RAM, browser/helper processes and orphaned or
+  timed-out lanes; recycle finished tabs and helpers, keep scripts short-lived, and avoid
+  leaving polling loops or background watchers running.
+- **Respect other lanes and services:** do not close another lane's tab or shared browser
+  process; if RAM or health degrades, pause new live lanes, keep offline lanes working,
+  and refill live slots only after resources recover.
 
-### Fan-out contract
+### Fan-out contract (suggested)
 
-| Item | Rule |
-|------|------|
-| **Issue scope** | Work the next open issue in this repository. **Another colleague works in this same worktree** — never edit or commit files they own; stage explicit paths only |
-| **Agents per batch** | Offline code prep has a workflow cap of **60** parallel lanes; live headless UAT/closure scales to the **memory budget with no fixed cap** (6-lane baseline on this 3.7 GB host; larger-RAM hosts run more; one shared headless Chromium process per user, one tab per lane). Driver waves use the RAM-scaled **~30% live UAT / ~50% offline fix / ~20% offline audit** distribution and process/RAM watchdog above. One issue per agent, never two agents on the same issue. `vibe3` is an active parallel bucket; lanes may take issues from either label |
-| **Offline batch workflow** | Work the open `vibe2` office issues one by one, 50-60 per offline batch across `vibe2` and `vibe3`: each lane edits code and its offline regression only — no server, no browser, no cargo; the driver commits the batch with explicit paths, pushes to the agreed remote/branch, builds on the local machine and applies the `committed` label. Live headless UAT lanes verify the local build of that commit |
-| **Lane I/O** | Lanes read files with the file tools/API (read/grep); set active host work from the memory budget (no fixed 6 cap; baseline 6 headless UAT lanes on the 3.7 GB host, scale up on larger machines until `MemAvailable` approaches the reserve) |
-| **UAT browser slots** | Every headless UAT lane keeps **one tab** on the shared Chromium process for its user. Lane count is memory-scaled with no fixed cap (see [Browser CDP Testing](#browser-cdp-testing)); baseline 6 tabs/headless lanes on this 3.7 GB host, more on larger-RAM hosts. Recycle a finished issue's tab immediately; never launch a Chromium per lane/assertion; never navigate or close another lane's tab; never close the user's Chromium process |
-| **When a code lane finishes** | The driver commits the paths, pushes to the agreed remote/branch, builds and restarts the local stack, and applies the `committed` label to the issue with the commit sha in the closing comment |
-| **Closure gate** | Close an issue only with (a) a passing regression run quoted in the comment and (b) a real-browser UAT verdict from Chromium for every visual/interaction criterion, or an explicitly recorded gap the driver accepts. An offline-only run is not UAT; say so in the comment instead of implying it |
-| **Overlap** | Agents must own **disjoint files**. Two agents may never edit the same crate/UI app |
-| **Code agents** | Read the issue + comments, fix in the working tree, **no commit / no push** — the driver commits |
-| **UAT agents** | Browser-only on their assigned headless Chromium tab: run the flow, screenshot/state dump, report PASS/FAIL; no code changes, no commit/push |
-| **Compilation** | Builds run on your own machine: one full runtime build at a time in the background (logs under `~/.cache/vibe/tmp/`); never start a second build while one is running or while headless UAT is running. Scoped `cargo check`/`cargo test` are allowed |
-| **Server** | ❌ Agents never restart, rebuild, hotfix or kill production services — only the driver restarts/rebuilds the local stack through the supported lifecycle |
-| **Browser** | **Chromium headless single-process** per user identity using the flags in [Browser CDP Testing](#browser-cdp-testing), driven by Python over CDP. Memory-scaled **tabs/headless lanes with no fixed cap** (baseline 6 on this 3.7 GB host, more on larger-RAM hosts); recycle a finished issue's tab immediately. Keep visible watched Chromium in a separate process. ❌ No Playwright/Puppeteer/Selenium. Never navigate or close a tab another **active** agent owns; close the shared Chromium process only on explicit request |
-| **Shared worktree** | A colleague commits to the same shared worktree. ❌ Never `git add -A` or stage a whole directory; stage **explicit file paths** from the lane report only. Check `git log -3` and `git diff --cached --name-only` before each commit, `git pull --rebase --autostash` before each push, never force-push, and never touch files outside your issue (vibe, store, notepad, monitoring, clock, recycle) |
-| **Screenshots** | `~/.cache/vibe/tmp/uat<issue>_<case>.png` — never in the repo |
-| **Closure** | Only the driver closes an issue, and only when the comment body shows per-criterion evidence (screenshot paths, command output, file:line) |
+| Item | Suggested practice |
+|------|--------------------|
+| **Issue scope** | Work the next open issue when appropriate. In a shared worktree, avoid editing or committing files owned by someone else and stage explicit paths only |
+| **Agents per batch** | Scale lanes to the host memory budget and task; one issue per agent; keep one shared browser process per user when doing headless UAT and recycle finished tabs |
+| **Offline batch workflow** | For batches of offline fixes, each lane edits code and its offline regression only; the driver commits explicit paths, pushes to the agreed remote/branch, builds locally and records the commit on the issue. Live UAT lanes verify that local build |
+| **Lane I/O** | Lanes read files with file tools/API; size active work to the memory budget rather than a fixed lane count |
+| **UAT browser slots** | One tab per active headless UAT lane is a good default; recycle a finished issue's tab, avoid launching a browser per assertion, and never navigate or close another active lane's tab |
+| **When a code lane finishes** | The driver commits the paths, pushes to the agreed remote/branch, builds and restarts the local stack, and records the commit on the issue |
+| **Closure gate** | A reasonable bar for closing an issue: a passing regression run quoted in the comment and a real-browser UAT verdict for every visual/interaction criterion, or an explicitly recorded gap. An offline-only run is not browser UAT more than it claims to be |
+| **Overlap** | Prefer disjoint files per agent; avoid two agents editing the same crate/UI app at once |
+| **Code agents** | Read the issue and comments, fix in the working tree, and leave commits to the driver (or follow the team convention) |
+| **UAT agents** | Browser-focused on their assigned tab: run the flow, capture state/screenshots, report PASS/FAIL; no code changes or commits |
+| **Compilation** | Build on your own machine: one full runtime build at a time in the background (logs under `~/.cache/vibe/tmp/`); avoid starting a second build or overlapping a build with headless UAT. Scoped `cargo check`/`cargo test` are fine |
+| **Server** | Only the driver restarts/rebuilds the local stack through the supported lifecycle; helper agents should not restart/rebuild/kill services |
+| **Browser** | Chromium over CDP with Python is the supported driver (see [Browser CDP Testing](#browser-cdp-testing)); Playwright/Puppeteer/Selenium are not used. Adapt tab/lane counts to memory |
+| **Shared worktree** | Avoid `git add -A`; stage explicit file paths, check `git log -3` and `git diff --cached --name-only` before committing, `git pull --rebase --autostash` before pushing, never force-push, and avoid touching files outside the issue |
+| **Screenshots** | `~/.cache/vibe/tmp/uat<issue>_<case>.png` is a good place — never in the repo |
+| **Closure** | Prefer the driver closing an issue only when the comment shows per-criterion evidence (screenshot paths, command output, file:line) |
 
-### UAT agent prompt template
+### Suggested UAT agent prompt
 
 ```
-Read AGENTS.md. You own issue #<N> "<title>". Run its UAT in the live app:
-- Headless Chromium CDP endpoint assigned by the driver (Python, no Playwright); share the single-process Chromium instance for your user, open/reuse your OWN tab, and stay within the host memory-scaled lane budget set by the driver (baseline 6 on this 3.7 GB host; no fixed cap on larger machines). NEVER close the Chromium process or navigate/close another tab.
-- Test the local stack URL assigned by the driver using short one-action CDP scripts; check `/api/product` matches the commit under test.
+Read AGENTS.md. You own issue #<N> "<title>". Run its UAT in the running app:
+- Headless Chromium CDP endpoint assigned by the driver (Python, no Playwright); use your own tab and stay within the lane budget set by the driver. Do not close the shared browser process or navigate/close another tab.
+- Test the stack URL assigned by the driver using short one-action CDP scripts; check the running build matches the commit under test.
 - One message/action at a time: send, wait, read the reply, decide the next step.
 - Screenshots/state → ~/.cache/vibe/tmp/uat<N>_case<k>.png and raw JSON.
-- Never restart/rebuild/hotfix services, never run cargo, never commit or push.
-- Finish with ONE issue comment/report: per-criterion table (criterion | observed | PASS/FAIL),
-  screenshot/raw paths, broken behaviour. Close ONLY if every criterion passes with evidence.
+- Do not restart/rebuild services, run cargo, commit or push.
+- Finish with ONE issue comment/report: per-criterion table (criterion | observed | PASS/FAIL), screenshot/raw paths, broken behaviour.
 ```
 
-### Code agent prompt template
+### Suggested code agent prompt
 
 ```
 Read AGENTS.md. You own issue #<N> "<title>". Root-cause it offline and fix it.
 - Only touch files in <owned area>; another agent owns the rest.
-- Do NOT commit or push; leave the changes in the working tree.
-- Do NOT run cargo while a build is running (check `ps aux | grep -E "[c]argo|[r]ustc"`).
-  Validate Rust with `rustfmt --emit stdout <file> >/dev/null`; JS is covered by the botcheck/browser gates.
+- Follow the team's commit convention (leave changes in the working tree if the driver commits).
+- Avoid running cargo while another build is running (check `ps aux | grep -E "[c]argo|[r]ustc"`).
+  Validate Rust with `rustfmt --emit stdout <file> >/dev/null`; JS is covered by botcheck/browser gates where available.
 - No unwrap/expect/panic, no #[allow], no new files at the repo root, no CDN links, files < 450 lines.
 - Name files/modules for behavior, never `issue_<n>.rs` / `issue<n>.rs` / `batch_<n>.rs`; rename + update `mod`/`#[path]` instead of exempting (`check-test-layout` has no allowlist).
 - Report: root cause (file:line), changed paths with a short diff, what still needs a running server, validation output.
 ```
 
-### Driver checklist after every batch
+### Suggested driver checklist per batch
 
 - [ ] Every returned agent result has evidence attached (screenshots, test output, file:line)
 - [ ] Issues with evidence closed; issues with gaps commented and still open
 - [ ] Build finished → restart the affected services → re-run the targeted UAT → update the comment
 - [ ] `cargo test -p <touched crate>` green before commit
-- [ ] Commit split by area (sheet, docs, chat, …), stage explicit paths, and push to the agreed remote/branch
+- [ ] Commit split by area, stage explicit paths, push to the agreed remote/branch
 - [ ] `botbook/` updated when user-facing behaviour changed
-- [ ] `gh issue list --state open` re-read and the next batch started
+- [ ] `gh issue list --state open` re-read and the next batch considered
 
 ---
 
@@ -321,8 +328,8 @@ Run `./PROD-DEPENDENCIES.sh --check` when you only need to run published binarie
 | `SECURITY.md` | Security policy, reporting and deployment hardening guidance |
 | `UAT.md` | User-acceptance test procedures and evidence expectations; pair with the Local UAT stack and browser-testing sections above |
 | `workspace-test-matrix.toml` | Crate/package test matrix for targeted `cargo test` runs and local verification; selects which packages a change must test |
-| `.github/workflows/` | Optional GitHub Actions automation (quality gates, release packaging, security, BotBook publishing) — developers build and test on their own machines |
-| `.forgejo/workflows/` | Forgejo/ALM mirror workflows (ALM remote checks and sync); optional automation, not part of local builds |
+| `.github/workflows/` | Optional GitHub Actions definitions; developers build and test on their own machines |
+| `.forgejo/workflows/` | Optional Forgejo/ALM mirror workflows; not part of local builds |
 
 
 ### Ports & Services
@@ -367,7 +374,7 @@ Run these commands from the repository root on Linux x86_64. Use Java 17 or newe
 |---|---|
 | `./scripts/dev-mobile-.sh --doctor --check --emulator` | Read-only check of tools, missing packages, estimated disk space per filesystem and KVM access for the full workflow. Omit either workload flag for a smaller estimate. |
 | `./scripts/dev-mobile-.sh` | Prepare the SDK, Gradle's compile SDK and build tools, NDK and both Android Rust targets. Review the SDK license prompts interactively. |
-| `./scripts/dev-mobile-.sh --check` | Run the BotApp mobile checks for `aarch64-linux-android` and `x86_64-linux-android` sequentially, using the NDK toolchain and the mobile CI feature set. |
+| `./scripts/dev-mobile-.sh --check` | Run the BotApp mobile checks for `aarch64-linux-android` and `x86_64-linux-android` sequentially, using the NDK toolchain and the mobile feature set. |
 | `./scripts/dev-mobile-.sh --emulator` | Prepare and start the isolated headless API 35 x86_64 AVD. This skips the compiler setup unless combined with `--check`. |
 
 The helper reuses `ANDROID_HOME`, `ANDROID_SDK_ROOT` or an existing `~/Android/Sdk`, in that order. Otherwise it uses `.local/android/sdk`. Set `GB_LOCAL_PREFIX` to move the local tools and AVD to a larger volume. Set `CARGO_TARGET_DIR` separately to move Rust output.
@@ -805,7 +812,7 @@ DB → commit the migration and the `botschema` change together. See
 ## Absolute Prohibitions
 
 - NEVER search compiled artifacts under `/target` instead of source
-- ❌ NEVER build in release mode for local development / server work — use debug builds. The **only** exception is the desktop packaging pipeline (`.github/workflows/release.yml`, version tags), which builds `--release` for the installers.
+- ❌ NEVER build in release mode for local development / server work — use debug builds. The **only** exception is desktop installer packaging, which builds `--release` for the installers.
 - ❌ NEVER run `cargo check` synchronously — run long checks in the background with output under `~/.cache/vibe/tmp/` (or `~/.cache/vibe/tmp/`)
 - ❌ NEVER compile directly for production / copy binaries manually or SSH into the bot container to deploy — build and test on your machine, push to the agreed remote/branch, and follow [INFRA.md](INFRA.md) for the deployment/rollback contract.
 - ❌ NEVER change git branches without explicit user approval
@@ -981,12 +988,13 @@ Stage explicit paths, commit with a focused English message, build and test on y
 | **drive_monitor** | server logs, `[drive_monitor]` prefix | File sync, config import, compilation |
 | **client errors** | server logs / browser console | JavaScript errors, navigation events |
 
-### Bug Fixing Workflow
-1. **Reproduce & diagnose:** read the error and trace the data flow backwards (UI → API → DB/cache → role owner); check logs at each layer and the owning crate.
+### Bug Fixing Workflow (suggested)
+
+1. **Reproduce & diagnose:** read the error and trace the data flow backwards (UI → API → DB/cache → owning role); check logs at each layer and the owning crate.
 2. **Find the code:** search the owning crate and route registrations; check `mod.rs` structure and related tests.
 3. **Fix minimal changes:** correct the wrong variable/validation/race/config and search for identical patterns elsewhere.
-4. **Test locally:** run scoped `cargo check`/`cargo test`, then start/restart through the supported lifecycle (`./restart.sh --user` or system-wide `./restart.sh`) and verify the scenario in the browser with evidence.
-5. **Commit & verify:** stage explicit paths, commit in area-sized changes, build and test locally on your machine (`./restart.sh --user`, scoped `cargo test`), and push to the agreed remote/branch. Never copy binaries or restart production by hand.
+4. **Test locally:** run scoped `cargo check`/`cargo test`, then start/restart through the supported lifecycle and verify the scenario in the browser with evidence.
+5. **Commit & verify:** stage explicit paths, commit in area-sized changes, build/test on your machine, and push to the agreed remote/branch. Avoid copying binaries or restarting production by hand.
 6. **Document:** update `botbook/` for user-facing behavior, `INFRA.md` for operational changes, and code comments for invariants.
 
 ---
@@ -1023,27 +1031,26 @@ Error-handling debt (`unwrap`/`expect` in production), performance debt (excessi
 
 ---
 
-## Continuation Prompt (new sessions)
+## Continuation Prompt (suggested template for new sessions)
 
 ```
 Continue in this workspace following AGENTS.md:
 1. Read the issue and the owning crate before editing; keep changes minimal.
-2. Run one full runtime build at a time in the background with logs under ~/.cache/vibe/tmp/;
-   use scoped cargo check/test or scripts/verify-rust-syntax.sh for quick checks.
+2. Build/test on your own machine: run long builds in the background with logs under
+   ~/.cache/vibe/tmp/; use scoped cargo check/test or scripts/verify-rust-syntax.sh for quick checks.
 3. Fix warnings and errors in source; never add #[allow()] or dead-code suppressions.
 4. Validate with focused tests and browser UAT evidence where UI-visible.
-5. Stage explicit paths, commit by area, build and verify on your machine, and push to the agreed remote/branch.
+5. Stage explicit paths, commit by area, build/verify locally, and push to the agreed remote/branch.
 ```
 
 **Remember:** offline first · batch by file · write once · verify last · never block on a build · delete dead code · never commit secrets · update `botbook/` when behavior changes.
 
 ---
 
-## Deployment and Production Safety
+## Deployment Notes (suggested)
 
-- **Local builds:** developers build and test on their own machines (`./DEV-DEPENDENCIES.sh --user`, `./restart.sh --user`, scoped `cargo build`/`cargo test`) and run one full runtime build at a time. The server bundle contains the ten role binaries, `botui` and `botserver-tools` (`scripts/server-binaries.txt`) — there is no `botserver` runtime binary. `.github/workflows/release.yml` holds tagged desktop/server release packaging definitions.
-- **ALM/Forgejo:** `.forgejo/workflows/` runs the supply-chain/security mirrors on the `gbo` host executor; `.forgejo/workflows/README.md` is the source of truth. Do not rely on old `alm-ci` container or manual deploy instructions.
-- **Server roles:** `bot` runs `botgateway` (API/HTTP on port 5858 via the `botserver.service` drop-in) and `botrealtime` (suite/cloud/login on 5859 via `botui.service`), with the gateway supervising the eight workers (`botoffice`, `botagents`, `botinference`, `botvibe-control`, `botvibe-host`, `botmail`, `botscheduler`, `botintegrationworker`). See `botbook/src/11-hardware-scaling/multi-machine.md` and [INFRA.md](INFRA.md).
+- **Local builds:** developing and testing on your own machine (`./DEV-DEPENDENCIES.sh --user`, `./restart.sh --user`, scoped `cargo build`/`cargo test`) is the normal workflow; run one full runtime build at a time. The server bundle contains the ten role binaries, `botui` and `botserver-tools` (`scripts/server-binaries.txt`) — there is no `botserver` runtime binary.
+- **Server roles:** an installed `bot` host typically runs `botgateway` (API/HTTP on port 5858 via the `botserver.service` drop-in) and `botrealtime` (suite/cloud/login on 5859 via `botui.service`), with the gateway supervising the eight workers (`botoffice`, `botagents`, `botinference`, `botvibe-control`, `botvibe-host`, `botmail`, `botscheduler`, `botintegrationworker`). See `botbook/src/11-hardware-scaling/multi-machine.md` and [INFRA.md](INFRA.md).
 - **Infrastructure:** Incus containers follow `{tenant}-{component}`; component ids, pins and ports live in `botserver/3rdparty.toml` and `botserver/crates/botcorepkg/src/installer_regs/`; `conf/topology.json` is the generated contract for Caddy, DNS and service ports. The default install set is `vault` (OpenBao), `tables` (PostgreSQL 18), `cache` (Valkey), `vector_db` (Qdrant), `drive` (OtterIO), `directory` (Zitadel 4.20 on 8300), `llm`, `dns`, `email` (Stalwart 0.15; 25/465/993/8025), `proxy`, `meet`; desktop editions install the reduced set (`tables`, `cache`, `drive`, `directory`, `llm`, `vector_db`).
 - **Safety rules:** never modify iptables or production services/configs without explicit user approval; never commit credentials, private operator hostnames/IPs or unseal keys; keep secret files and backups in `~/.cache/vibe/tmp/`; use Incus only (never `lxc`/`lxd`); `config.csv` is retired; operate through the documented lifecycle. Full operational runbook: [INFRA.md](INFRA.md).
 
@@ -1100,18 +1107,18 @@ The offline gate lives in `botserver/crates/botcore/src/package_manager/facade/i
 
 **Updater:** no `tauri-plugin-updater` is registered. Upgrades replace files (AppImage executable, deb/rpm package manager, tarball reinstall); user data stays in `~/.local/share/generalbots`. See `botapp/README.md` and `desktop/macos/README.md` for current details.
 
-### Build Pipeline (release packaging — `.github/workflows/release.yml`, version tags)
+### Build Pipeline (suggested local release packaging)
 
-The workflow builds the release assets; the Linux job runs on `ubuntu-22.04` and:
+Release packaging can be run locally on your machine from a tagged commit; the Linux steps typically are:
 
-1. Builds `botserver` with `--release --no-default-features --features desktop-local`, `botui --release`, and `botapp --release --features desktop-local,custom-protocol`.
-2. Fetches the vendored drive binaries from the pinned `drive-bin-v4` release and the internal BotModels pythonbox into `dist/installers/`, verifying available checksums.
-3. Packages the Linux tarball with `desktop/linux/package.sh`.
-4. Builds the single executable `generalbots` with `cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- build-self-extractor ...` (payload format `[payload.tar.zst][magic+offset+length+sha256]`).
-5. Builds `deb`, `rpm` and `AppImage` with `cargo tauri build --bundles deb,rpm,appimage` (best effort; a missing package warns without hiding the tarball/single-file/raw binaries).
-6. Runs a first-run smoke test: unpack, `./start.sh --provision` on a clean `$HOME`, assert components reach `ready`, start the sidecar and check `/api/product`, `/suite/desktop.html` and a drive upload.
+1. Build `botserver` with `--release --no-default-features --features desktop-local`, `botui --release`, and `botapp --release --features desktop-local,custom-protocol`.
+2. Fetch the vendored drive binaries from the pinned `drive-bin-v4` release and the internal BotModels pythonbox into `dist/installers/`, verifying available checksums.
+3. Package the Linux tarball with `desktop/linux/package.sh`.
+4. Build the single executable `generalbots` with `cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- build-self-extractor ...` (payload format `[payload.tar.zst][magic+offset+length+sha256]`).
+5. Build `deb`, `rpm` and `AppImage` with `cargo tauri build --bundles deb,rpm,appimage` (best effort; a missing package warns without hiding the tarball/single-file/raw binaries).
+6. Run a first-run smoke test: unpack, `./start.sh --provision` on a clean `$HOME`, assert components reach `ready`, start the sidecar and check `/api/product`, `/suite/desktop.html` and a drive upload.
 
-The Windows job mirrors these steps and adds `cargo tauri build --bundles msi,nsis`. The separate macOS job (`.github/workflows/desktop-macos.yml`) runs on `macos-14`, stages the Mach-O sidecar with `desktop/macos/stage-sidecar.sh`, builds `--config tauri.desktop-local.conf.json --config tauri.macos.conf.json --bundles dmg,app`, and publishes an unsigned arm64 `.dmg`/`.app` to a `-macos` pre-release; signing/notarization are follow-up work.
+On Windows, mirror these steps and add `cargo tauri build --bundles msi,nsis`. On macOS, stage the Mach-O sidecar with `desktop/macos/stage-sidecar.sh`, build `--config tauri.desktop-local.conf.json --config tauri.macos.conf.json --bundles dmg,app`, and package an unsigned arm64 `.dmg`/`.app`; signing/notarization are follow-up work.
 
 Release assets include the Linux tarball (stable alias plus tag-named), the self-extracting `generalbots`, raw server binaries, `SHA256SUMS`, platform installers when the bundler succeeds, and the Windows `generalbots.exe`/`.msi`/NSIS setup. **Single-file `generalbots` is the supported grab-and-go path:** `chmod +x` and run; it unpacks under `~/.local/share/generalbots` and opens the setup wizard. Host prerequisites for that binary are `libwebkit2gtk-4.1-0`, `libpq5` and OpenSSL 3 (`libssl3t64` on Debian 13/Ubuntu 24.04+, `libssl3` on older releases).
 
