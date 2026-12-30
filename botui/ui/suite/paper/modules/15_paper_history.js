@@ -153,7 +153,8 @@
     });
   }
 
-  function loadHistory() {
+  function loadHistory(options) {
+    var keepStatus = !!(options && options.keepStatus);
     currentId = noteId();
     selectedVersion = "";
     setRestoreEnabled(false);
@@ -164,7 +165,7 @@
     }
     var list = q("paper-history-list");
     if (list) list.textContent = "";
-    setStatus("");
+    if (!keepStatus) setStatus("");
     if (!currentId) {
       setStatus(t("paper-history-save-first", "Save the document before viewing its version history."));
       return;
@@ -247,7 +248,7 @@
         window.__gbPaper.refreshList();
       }
       setStatus(t("paper-history-restored", "Version restored."));
-      loadHistory();
+      loadHistory({ keepStatus: true });
     }).catch(function (error) {
       console.warn("[paper] restore failed:", error);
       setStatus(error && error.localized ? error.message : t("paper-history-restore-failed", "Could not restore this version."));

@@ -674,12 +674,66 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         }
 
         function contentLooksHtml(content) {
-            return /^\s*<[a-z][\s\S]*>/i.test(String(content || ""));
+            // #4761 — contenteditable can start with a bare text node followed
+            // by block/inline tags (for example `Heading<div>...</div>`). Any
+            // real tag sequence marks the payload as HTML; plain comparisons
+            // such as `2 < 3` stay escaped text.
+            return /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*?)?\/?>/i.test(String(content || ""));
+        }
+
+        function escapePaperHtml(value) {
+            return String(value || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function safePaperHtml(html) {
+            const value = String(html || "");
+            if (window.GBSanitize && typeof window.GBSanitize.html === "function") {
+                return window.GBSanitize.html(value);
+            }
+            // No shared sanitizer loaded: never inject raw stored markup.
+            return escapePaperHtml(value);
+        }
+
+        function normalizePaperHtml(html) {
+            const clean = safePaperHtml(html);
+            if (typeof document === "undefined" || !document ||
+                typeof document.createElement !== "function") return clean;
+            const holder = document.createElement("div");
+            holder.innerHTML = clean;
+            const children = Array.prototype.slice.call(holder.childNodes || []);
+            const hasElement = children.some(function (node) { return node.nodeType === 1; });
+            const hasBareText = children.some(function (node) {
+                return node.nodeType === 3 && String(node.nodeValue || "").trim().length > 0;
+            });
+            if (!hasElement || !hasBareText) return holder.innerHTML;
+            const normalized = document.createElement("div");
+            let paragraph = null;
+            children.forEach(function (node) {
+                if (node.nodeType === 1) {
+                    paragraph = null;
+                    normalized.appendChild(node.cloneNode(true));
+                    return;
+                }
+                if (node.nodeType !== 3) return;
+                const text = String(node.nodeValue || "");
+                if (!text.trim()) return;
+                if (!paragraph) {
+                    paragraph = document.createElement("p");
+                    normalized.appendChild(paragraph);
+                }
+                paragraph.appendChild(document.createTextNode(text));
+            });
+            return normalized.innerHTML;
         }
 
         function paperContentHtml(content) {
             const value = String(content || "");
-            if (contentLooksHtml(value)) return value;
+            if (contentLooksHtml(value)) return normalizePaperHtml(value);
             if (typeof window.__gbPaperMarkdown === "function") return window.__gbPaperMarkdown(value);
             const escaped = value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
             return "<p>" + escaped.split(/\r?\n/).join("<br>") + "</p>";

@@ -258,11 +258,18 @@ fn sample_boot_wires_the_paper_fixture_for_the_sample_tenant() {
 }
 
 #[tokio::test]
-async fn ids_are_branch_scoped() {
+async fn ids_are_branch_and_owner_scoped() {
     let a = scope("branch-a", "en");
     let b = scope("branch-b", "en");
+    let other_owner = PaperSeedScope {
+        tenant_id: a.tenant_id,
+        branch_id: a.branch_id,
+        owner_id: "70000000-0000-0000-0000-000000000011",
+        locale: a.locale,
+    };
     assert_eq!(fixture_id(&a, "welcome"), fixture_id(&a, "welcome"));
     assert_ne!(fixture_id(&a, "welcome"), fixture_id(&b, "welcome"));
+    assert_ne!(fixture_id(&a, "welcome"), fixture_id(&other_owner, "welcome"));
     assert!(fixture_id(&a, "welcome").starts_with("paper-"));
 }
 

@@ -301,42 +301,61 @@
     }
   }
 
-  function init() {
-    var root = editor();
-    if (root) {
-      root.addEventListener("mouseup", capture);
-      root.addEventListener("keyup", capture);
-    }
-    document.addEventListener("selectionchange", function () {
-      var sel = window.getSelection ? window.getSelection() : null;
-      if (sel && sel.rangeCount && editor() && editor().contains(sel.anchorNode)) capture();
-    });
-    var next = document.getElementById("paperNextStepsBtn");
-    if (next && !next.__paperBound) {
-      next.__paperBound = true;
-      next.addEventListener("click", openExcerptReview);
-    }
-    document.addEventListener("htmx:afterSwap", function (event) {
-      var target = event.detail && event.detail.target;
-      if (target && (target.id === "ai-response-content" || (target.closest && target.closest("#ai-response-content")))) {
-        target.removeAttribute("data-paper-reviewed");
-        decorate();
-      }
-    });
-    document.addEventListener("htmx:afterRequest", function (event) {
-      var path = (event.detail && event.detail.pathInfo && event.detail.pathInfo.requestPath) || "";
-      if (path.indexOf("/api/ui/paper/ai/") === 0) {
-        var content = document.getElementById("ai-response-content");
-        if (content) content.removeAttribute("data-paper-reviewed");
-        decorate();
-      }
-    });
+  var actionsBound = false;
+
+  function refreshStatus() {
     var status = document.getElementById("save-status");
-    if (status) {
+    if (status && typeof MutationObserver === "function" && !status.__paperStatusObserved) {
+      status.__paperStatusObserved = true;
       new MutationObserver(stampSaved).observe(status, { attributes: true, attributeFilter: ["data-state"], childList: true, characterData: true, subtree: true });
     }
     decorateStatus();
     stampSaved();
+  }
+
+  function init() {
+    if (!actionsBound) {
+      actionsBound = true;
+      // #4761 — the editor/toolbar partials can load after this module. Keep
+      // selection capture on the document and resolve the editor lazily so it
+      // works regardless of which partial settles first.
+      document.addEventListener("mouseup", function (event) {
+        var root = editor();
+        if (root && root.contains(event.target)) capture();
+      });
+      document.addEventListener("keyup", function (event) {
+        var root = editor();
+        if (root && root.contains(event.target)) capture();
+      });
+      document.addEventListener("selectionchange", function () {
+        var sel = window.getSelection ? window.getSelection() : null;
+        if (sel && sel.rangeCount && editor() && editor().contains(sel.anchorNode)) capture();
+      });
+      document.addEventListener("click", function (event) {
+        var next = event.target && event.target.closest
+          ? event.target.closest("#paperNextStepsBtn") : null;
+        if (!next) return;
+        event.preventDefault();
+        openExcerptReview();
+      });
+      document.addEventListener("htmx:afterSwap", function (event) {
+        var target = event.detail && event.detail.target;
+        if (target && (target.id === "ai-response-content" || (target.closest && target.closest("#ai-response-content")))) {
+          target.removeAttribute("data-paper-reviewed");
+          decorate();
+        }
+        refreshStatus();
+      });
+      document.addEventListener("htmx:afterRequest", function (event) {
+        var path = (event.detail && event.detail.pathInfo && event.detail.pathInfo.requestPath) || "";
+        if (path.indexOf("/api/ui/paper/ai/") === 0) {
+          var content = document.getElementById("ai-response-content");
+          if (content) content.removeAttribute("data-paper-reviewed");
+          decorate();
+        }
+      });
+    }
+    refreshStatus();
   }
 
   document.addEventListener("keydown", function (event) {

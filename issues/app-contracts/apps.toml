@@ -376,6 +376,7 @@ routes = [
   "/api/ui/paper/save",
   "/api/ui/paper/autosave",
   "/api/ui/paper/import",
+  "/api/ui/paper/fixture",
   "/api/ui/paper/template/blank",
   "/api/ui/paper/template/meeting",
   "/api/ui/paper/template/todo",

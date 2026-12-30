@@ -290,6 +290,7 @@ browser_pending = [
   "notepad",
   "notes",
   "o365",
+  "paper",
   "people",
   "photos",
   "plan",
@@ -341,7 +342,7 @@ browser_evidence = "pending"
 tracking_issue = 4761
 evidence_type = "test_source"
 evidence_ref = "botserver/crates/botpaper/src/seed_tests.rs"
-assertions = "The deterministic Paper fixture seeds two current documents plus one named copy with metadata and two history versions under the sample user's owner prefix, lists and opens them, preserves history, and a rerun creates no duplicate objects. Route, AI and export regressions cover the dynamic Paper endpoints and localized UI states."
+assertions = "The release-safe authenticated POST /api/ui/paper/fixture seeds two current documents plus one named copy with metadata and two history versions under the verified caller owner and branch, uses localized copy, lists and opens them, preserves history, isolates a foreign owner, refuses unauthenticated callers with 401, and a rerun creates no duplicate objects; boot sample seeding keeps the same tenant/branch/owner scope. Route, AI and export regressions cover the dynamic Paper endpoints and localized UI states."
 browser_evidence = "pending"
 
 [fixture.evidence.sheet]

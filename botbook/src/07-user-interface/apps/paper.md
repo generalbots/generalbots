@@ -33,15 +33,25 @@ Paper routes live in `botpaper` under `/api/ui/paper/`. Dynamic routes use Axum
 0.7 `:param` placeholders: `/api/ui/paper/:id` for document load,
 `/api/ui/paper/history/:id`, `/api/ui/paper/version/:id/:version`,
 `/api/ui/paper/restore/:id/:version` and `/api/ui/paper/delete/:id`. Static
-routes such as list, search, save, autosave, new, templates, AI and export share
-the same router. Unauthenticated API callers keep the honest `401` refusal.
+routes such as list, search, save, autosave, new, templates, AI, export and the
+authenticated fixture seed share the same router. Unauthenticated API callers
+keep the honest `401` refusal.
+
+The editor treats saved content as HTML when any real tag is present, including
+rich documents that begin with a bare text node followed by markup
+(`Heading<div>...</div>`); loaded markup is sanitized with the shared sanitizer
+and bare text is wrapped into paragraphs, while genuinely plain text stays
+escaped.
 
 ## Sample data
 
-When demo seeding is enabled (`GB_ALLOW_SAMPLEDATA=1`), the sample tenant boot
-calls the deterministic Paper fixture for the sample user. It writes two current
-documents, one named copy and their `metadata.json` sidecars plus two version
-history snapshots under `users/{sample-user}/papers/`. Ids are derived from the
-sample tenant, branch and key, reruns leave existing objects untouched, and the
-fixture contains only localized demo text with no PII, secrets, outbound calls
-or paid model calls.
+`POST /api/ui/paper/fixture` is the release-safe authenticated fixture path. It
+uses the verified caller owner, resolves the caller branch (or an optional
+sanitized `branch_id` query), and localizes copy from `locale` or
+`Accept-Language`. It writes two current documents, one named copy and their
+`metadata.json` sidecars plus two version history snapshots under
+`users/{owner}/papers/`; reruns leave existing objects untouched, do not
+duplicate documents, and foreign owners remain isolated. The same fixture also
+runs at boot for the sample tenant when demo seeding is enabled
+(`GB_ALLOW_SAMPLEDATA=1`). The fixture contains only localized demo text with
+no PII, secrets, outbound calls or paid model calls.

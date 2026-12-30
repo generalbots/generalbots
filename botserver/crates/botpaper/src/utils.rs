@@ -94,9 +94,46 @@ pub fn html_escape(s: &str) -> String {
         .replace('\'', "&#39;")
 }
 
+/// True when `content` contains a real HTML tag anywhere in the payload.
+/// Rich editor documents can start with a bare text node followed by markup
+/// (`Heading<div>...</div>`), while genuinely plain text such as `2 < 3`
+/// stays on the escaping/Markdown path.
 pub fn looks_like_html(content: &str) -> bool {
-    let trimmed = content.trim_start();
-    trimmed.starts_with('<') && trimmed.contains('>')
+    let bytes = content.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        let Some(offset) = bytes[index..].iter().position(|byte| *byte == b'<') else {
+            return false;
+        };
+        let start = index + offset;
+        let mut cursor = start + 1;
+        if cursor < bytes.len() && bytes[cursor] == b'/' {
+            cursor += 1;
+        }
+        if cursor >= bytes.len() || !bytes[cursor].is_ascii_alphabetic() {
+            index = start + 1;
+            continue;
+        }
+        cursor += 1;
+        while cursor < bytes.len()
+            && (bytes[cursor].is_ascii_alphanumeric() || matches!(bytes[cursor], b'-' | b':'))
+        {
+            cursor += 1;
+        }
+        if cursor >= bytes.len() {
+            return false;
+        }
+        let boundary = bytes[cursor];
+        if !matches!(boundary, b'>' | b'/' | b' ' | b'\t' | b'\n' | b'\r') {
+            index = start + 1;
+            continue;
+        }
+        if boundary == b'>' || bytes[cursor + 1..].contains(&b'>') {
+            return true;
+        }
+        index = start + 1;
+    }
+    false
 }
 
 pub fn document_to_html(content: &str) -> String {
