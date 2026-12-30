@@ -263,3 +263,8 @@
 .pos-order-meta{font-size:var(--text-2xs);color:var(--id-muted);overflow-wrap:anywhere;line-height:1.4}
 .pos-order-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 .pos-order-actions .pos-clear-btn{width:auto;flex:none;min-height:44px;padding:6px 12px}
+
+.pos-container :is(#posSearch, .pos-cat-btn) {
+    min-block-size: 50px;
+    min-inline-size: 50px;
+}

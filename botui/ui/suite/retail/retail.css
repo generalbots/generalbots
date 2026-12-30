@@ -184,3 +184,9 @@
         width: min(48cqi, 17rem);
     }
 }
+
+.retail-container :is(.retail-btn, [id^="retail-tab-"], .retail-scope-field select,
+    .retail-search input, .retail-replenish-controls input, .retail-replenish-controls button) {
+    min-block-size: 50px;
+    min-inline-size: 50px;
+}
