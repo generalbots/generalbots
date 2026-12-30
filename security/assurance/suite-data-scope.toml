@@ -212,7 +212,6 @@ pending = [
   "minutes",
   "monitoring",
   "notepad",
-  "notes",
   "o365",
   "people",
   "plan",
@@ -240,8 +239,8 @@ pending = [
   "xrm",
 ]
 authored = ["mail", "paper", "photos", "products", "retail", "sheet", "slides", "timeclock", "translation"]
-source_checked = ["events", "goals", "mail", "paper", "photos", "products", "retail", "sheet", "slides", "timeclock", "translation"]
-executed_pass = ["events", "goals"]
+source_checked = ["events", "goals", "mail", "notes", "paper", "photos", "products", "retail", "sheet", "slides", "timeclock", "translation"]
+executed_pass = ["events", "goals", "notes"]
 executed_fail = []
 skipped = []
 browser_pending = [
@@ -282,7 +281,6 @@ browser_pending = [
   "minutes",
   "monitoring",
   "notepad",
-  "notes",
   "o365",
   "paper",
   "people",
@@ -398,3 +396,12 @@ evidence_type = "source"
 evidence_ref = "botui/ui/suite/tests/issue_4785_translation_fixture_offline.js"
 assertions = "Checks the glossary and translation review seed without calling a provider."
 browser_evidence = "pending"
+
+[fixture.evidence.notes]
+revision = "408cf035ee61f0be91cf563dd8b14a37db8a6c36"
+fixture_ref = "scope_migration_preserves_legacy_rows_and_partitions_notes_state"
+tracking_issue = 4660
+evidence_type = "test_source"
+evidence_ref = "botserver/src/main_module/routes/notes_routes/tests.rs"
+assertions = "The migration scopes note state by user, organization and branch. Chromium UAT verified that moving a shared disposable note to another branch removes it from both lists and the owner's active reminders, rejects a direct edit and restores visibility only on return. Deletion removed grants and personal state."
+browser_evidence = "passed"
