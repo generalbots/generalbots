@@ -95,6 +95,11 @@ function element() {
   win.__GB_SESSION__ = { bot_id: "not-a-uuid" };
   assert.strictEqual(pub.resolveBotIdFromPage(win), null, "invalid bot ids are ignored");
 
+  win.__GB_SESSION__ = { bot_id: BOT, bot_name: "default" };
+  assert.strictEqual(pub.resolveBotIdFromPage(win), null, "gateway default must defer to workspace context");
+  win.__GB_SESSION__.active_bot_id = BOT;
+  assert.strictEqual(pub.resolveBotIdFromPage(win).id, BOT, "explicit active bot is preserved");
+
   // Shared destination rendering exposes capabilities, limits and disabled rows.
   var t = pub.makeTranslator("campaigns-publishing");
   var destHtml = pub.renderDestinations({

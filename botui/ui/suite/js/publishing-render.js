@@ -53,7 +53,10 @@
     var win = scope || window;
     var list = [];
     var session = win.__GB_SESSION__ || {};
-    list.push(session.bot_id, session.active_bot_id, session.botId);
+    // Standalone authentication can point at the gateway's default bot.
+    // Only Integrations can resolve the workspace for that session.
+    list.push(session.active_bot_id);
+    if (session.bot_name !== "default") list.push(session.bot_id, session.botId);
     list.push(win.currentProjectBotId, win.botId, win.activeBotId, win.GB_BOT_ID);
     try { list.push(win.sessionStorage && win.sessionStorage.getItem("gb-vibe-project-bot-id")); } catch (ignore) { /* storage */ }
     try { list.push(win.localStorage && win.localStorage.getItem("gb-vibe-project-bot-id")); } catch (ignore) { /* storage */ }
