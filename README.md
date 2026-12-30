@@ -57,6 +57,27 @@ Big Tech concentrates the AI stack, the data, the cloud and the customer relatio
 General Bots exists so that innovation is free: anyone — a student, a clinic, a law firm, a local government — should be able to own their AI company, their cloud, their stack, their brand and their customer relationship, without asking permission or paying rent to a Big Tech player. That means open source under MIT, open formats, local models, your own data center if you want one, and the same chance we give our contributors: build it, own it, sell it, give your customers the same independence.
 
 This is a break with Big Tech's model, not just another product.
+## Magazine & Blog
+
+We publish **General Bots Magazine**, an independent, ad-free publication about sovereign AI, self-hosting and building your own AI company — free to read online. Long-form articles and release notes live on the [General Bots blog](https://generalbots.org/blog/); every magazine edition is at [generalbots.org/magazine](https://generalbots.org/magazine/).
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <a href="https://generalbots.org/magazine/viewer.html?issue=2026-10"><img src="https://generalbots.org/magazine/cover-2026-10.jpg" alt="General Bots Magazine Nº 01, October 2026 — Preto &amp; Branco Véio" width="230"></a><br>
+      <sub><b>Nº 01 · Oct 2026</b><br><a href="https://generalbots.org/magazine/viewer.html?issue=2026-10">Preto &amp; Branco Véio</a> · <a href="https://generalbots.org/magazine/general-bots-magazine-2026-10-black-white-issue-1-pt.pdf">PDF</a></sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="https://generalbots.org/magazine/viewer.html?issue=2026-11"><img src="https://generalbots.org/magazine/cover-2026-11.jpg" alt="General Bots Magazine Nº 02, November 2026 — O Cavalo de General Bots" width="230"></a><br>
+      <sub><b>Nº 02 · Nov 2026</b><br><a href="https://generalbots.org/magazine/viewer.html?issue=2026-11">O Cavalo de General Bots</a> · <a href="https://generalbots.org/magazine/general-bots-magazine-2026-11-horse-issue-2-pt.pdf">PDF</a></sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="https://generalbots.org/magazine/viewer.html?issue=2026-12"><img src="https://generalbots.org/magazine/cover-2026-12.jpg" alt="General Bots Magazine Nº 03, December 2026 — GB Lite" width="230"></a><br>
+      <sub><b>Nº 03 · Dec 2026</b><br><a href="https://generalbots.org/magazine/viewer.html?issue=2026-12">GB Lite</a> · <a href="https://generalbots.org/magazine/general-bots-magazine-2026-12-gb-lite-issue-3-pt.pdf">PDF</a></sub>
+    </td>
+  </tr>
+</table>
+
 
 ## What it looks like
 
