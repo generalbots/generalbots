@@ -45,6 +45,7 @@ pub fn enable_module(
         .tables
         .iter()
         .copied()
+        .filter(|table| super::seed::table_required_before_seed(module, table))
         .filter(|table| !super::store::table_exists(conn, table))
         .collect();
     if !missing.is_empty() {
@@ -88,6 +89,13 @@ mod tests {
         assert_eq!(spec.planned_rows, 5);
         assert!(module_spec("missing-module").is_err());
         assert_eq!(super::super::MARKER, "gb-sample");
+    }
+
+    #[test]
+    fn kyc_fixture_may_create_its_lazy_certificate_table() {
+        assert!(!super::super::seed::table_required_before_seed("kyc", "identity_certificates"));
+        assert!(super::super::seed::table_required_before_seed("kyc", "identity_profiles"));
+        assert!(super::super::seed::table_required_before_seed("pos", "identity_certificates"));
     }
 
     #[test]

@@ -55,6 +55,8 @@ retrying to avoid creating a duplicate.
 
 ## Sample workspace
 
+The KYC sample pack can initialize its certificate table on first use. Other missing identity tables still prevent the pack from loading.
+
 The common branch sample pack includes two synthetic profiles, five document records covering valid, expired and missing evidence, two face scores and a rejection. It also includes a signed agreement, a pending signature request and a sample certificate. The previews are local sample files. The sample certificate has no external trust authority.
 
 Changes require Admin or SuperAdmin access.
