@@ -229,9 +229,60 @@ would need shared route registration in `botserver/src/main_module/routes/`
 | **Meet** | Common-pack `meet` module (`branch/common/platform.rs:seed_meet`) seeds room `SAMPLE-ROOM`, published minutes and open action with branch-bound UUIDv5 IDs and `ON CONFLICT`; meeting rooms are branch-scoped `meeting_rooms`. No live call is started by the fixture. | `botui/ui/suite/tests/issue_4620_mail_followup_handoff_offline.js`; `botmeet` tests (`secret_resolution_tests.rs`, signaling/room/store/webinar suites); branch fixture tests. | `meet.ftl`, `minutes.ftl`, `webinar.ftl`, `errors.ftl` (all ten locales). | `botbook/src/07-user-interface/apps/meet.md` | Day 6: Alice creates room, Bob joins from second browser, media controls, participant list, in-meeting chat, end session; live WebRTC/TURN requires two real browser sessions. |
 | **Photos** | Sample fixture owns three deterministic 64×64 PNG objects plus `drive_files` rows under the sample user's user-scoped bucket; the album membership fixture is browser-local and idempotent. The editor keeps crop/adjust/save-copy/wallpaper explicit and never changes the source until the user confirms. | `issue_4763_photos_fixture_offline.js`, `issue_4763_photos_editor_bridge_offline.js`, `issue_4763_photos_editor_crop_offline.js`, `issue_4763_photos_decode_state_offline.js`, existing `issue_4763_*offline.js`; `botsampledata` Photos fixture tests. | `photos.ftl` fixture/editor keys in all ten locales. | `botbook/src/07-user-interface/apps/photos.md` | Day 7: Alice browses the three Drive photos, opens lightbox, selects all three, saves/reopens an album, edits crop/adjustment, saves a copy, and explicitly applies that copy as wallpaper. Bob uses an isolated Obscura process; no album or private object crosses users. Obscura image decoding must be recorded as a limitation if it reports zero natural dimensions. |
 
+### Identity isolation checks (both browser sessions)
+
+These checks are part of every live day and are **not** satisfied by the
+offline source/fixture guards below. Alice (browser A) and Bob (browser B) must
+use two isolated browser profiles and debugging endpoints; never share cookies,
+localStorage or a browser profile between identities. Both identities resolve
+distinct `/api/auth` ids inside the same fixture-keyed `uat-<hash>` workspace.
+Record in the live evidence that both `/api/auth` ids are distinct and include
+the negative cross-user check for each day:
+
+- **Chat:** Alice and Bob see only their own sessions/history; a socket welcome
+  with a mismatched account/user identity is closed with 4008.
+- **Drive:** unshared private files stay hidden; explicit shares grant only the
+  shared bucket/path; write actions require a matching write grant and a read
+  grant or another path/bucket is refused.
+- **Goals:** private objectives, links, comments and activity stay owner-scoped;
+  Bob cannot see Alice's private objective in lists, search, links or activity
+  (closed #3037 fix must be verified live).
+- **Mail:** per-user fixture IDs never overlap between Alice and Bob and the
+  sample mailbox attaches only to sample-org members; account-scoped search and
+  folders stay isolated.
+- **Calendar:** private events and attendee/RSVP rows stay scoped to the
+  owner/invited users; the uninvited identity cannot list or edit them.
+- **Meet:** Alice and Bob join the same room from two isolated profiles; the
+  participant list shows distinct identities and in-meeting chat/room membership
+  stays scoped to that room/branch.
+
+### Day 7 regression sweep criteria (not yet run in this offline lane)
+
+The day-7 sweep is the closure gate for this matrix and is not waived by any
+offline check. It must:
+
+- re-run every defect case from days 1-6 with both identities
+- confirm each fix with browser evidence and issue links
+- leave remaining defects open and documented
+- re-verify closed issues #3031, #3033 and #3037 in the live two-browser sweep
+- re-verify live Docs collaboration defects from the 2026-12-24 slice without
+  waiving them
+- produce per-criterion PASS/FAIL table with screenshot and API/session evidence
+  for Alice and Bob
+- do not mark #2996 or the day-7 sweep PASS until every criterion has live
+  evidence
+
+Each defect/regression row uses the issue record format
+`app | day | user(s) | steps | expected | observed | PASS/FAIL | screenshot path`.
+
 ### Offline check commands (no browser, no server)
 
 ```bash
+# Readiness manifest/guard and day-flow contract tests
+node scripts/tests/issue_2996_two_user_readiness_offline.js
+node scripts/tests/issue_2996_two_user_day_flows_offline.js
+node scripts/tests/issue_2996_two_user_isolation_offline.js
+
 # Existing JS source/offline suites for the six apps
 node botui/ui/suite/tests/issue_4344_chat_ws_legacy_account_offline.js
 node botui/ui/suite/tests/issue_4554_chat_workshop_browser_plugin_offline.js
