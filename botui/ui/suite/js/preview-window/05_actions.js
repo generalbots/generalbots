@@ -27,7 +27,9 @@
     var text = window.gbT ? window.gbT(key, fallback, params) : fallback;
     text = text == null ? "" : String(text);
     Object.keys(params || {}).forEach(function (name) {
-      text = text.split("{" + name + "}").join(String(params[name]));
+      text = text.replace(/\{\s*\$?(\w+)\s*\}/g, function (match, key) {
+        return key === name ? String(params[name]) : match;
+      });
     });
     return text;
   }

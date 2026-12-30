@@ -44,6 +44,8 @@
     var fitBtn = byId("gbPreviewFit");
     if (zoomLabel) zoomLabel.textContent = Math.round(state.zoom * 100) + "%";
     if (fitBtn) fitBtn.setAttribute("aria-pressed", state.fit ? "true" : "false");
+    var pages = body.querySelector(".gb-preview-pages");
+    if (pages) pages.style.width = state.fit ? "100%" : (state.zoom * 100) + "%";
     if (!image) return;
     if (state.fit) {
       image.style.width = "";
@@ -132,6 +134,10 @@
   }
 
   function revoke() {
+    if (state.disposePdf) {
+      state.disposePdf();
+      state.disposePdf = null;
+    }
     if (state.objectUrl) {
       try {
         URL.revokeObjectURL(state.objectUrl);
@@ -171,8 +177,7 @@
     var failed = missingRecent
       ? unavailable
       : String(label("preview-failed", "Preview failed: {error}"))
-          .split("{error}").join(message)
-          .split("{$error}").join(message);
+          .replace(/\{\s*\$?error\s*\}/g, function () { return message; });
     status(failed, "error");
     var body = byId("gbPreviewBody");
     if (!body) return missingRecent;
@@ -213,10 +218,8 @@
       return;
     }
     if (mime === "application/pdf") {
-      var pdf = document.createElement("iframe");
-      pdf.className = "gb-preview-frame";
-      pdf.src = state.objectUrl;
-      body.appendChild(pdf);
+      state.disposePdf = N.pdfPreview(body, bytes, label);
+      applyView();
       return;
     }
     if (mime === "video/mp4") {

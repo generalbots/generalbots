@@ -455,8 +455,10 @@ qa_decision = "pending"
 qa_fixture = "pending"
 qa_issue = 4163
 qa_fixture_issue = 4163
-no_api = true
-reason = "renders the last generated local artifact; finalize-only client surface"
+routes = [
+  "/api/agent/vm/file", "/api/agent/vm/files", "/api/agent/drive/share",
+  "/api/files/buckets", "/api/files/write",
+]
 issue = 2119
 
 [app.products]

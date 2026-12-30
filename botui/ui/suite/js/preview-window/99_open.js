@@ -30,7 +30,9 @@
     var text = window.gbT ? window.gbT(key, fallback, params) : fallback;
     text = text == null ? "" : String(text);
     Object.keys(params || {}).forEach(function (name) {
-      text = text.split("{" + name + "}").join(String(params[name]));
+      text = text.replace(/\{\s*\$?(\w+)\s*\}/g, function (match, key) {
+        return key === name ? String(params[name]) : match;
+      });
     });
     return text;
   }
@@ -88,7 +90,10 @@
         var signature = signatureOf(data.bytes);
         if (signature === state.signature) {
           state.stable += 1;
-          if (state.stable >= STABLE_CYCLES) {
+          // An unchanged poll must not replace a save, share or download result.
+          var current = byId("gbPreviewStatus");
+          if (state.stable === STABLE_CYCLES && current &&
+              current.textContent === t("preview-updated-watching", "Updated · watching for changes")) {
             status(t("preview-up-to-date-watching", "Up to date · watching for changes"), "ok");
           }
           return;

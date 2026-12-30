@@ -81,6 +81,22 @@
     background: var(--id-surface);
 }
 
+.gb-preview-body:has(.gb-preview-pages) {
+    justify-content: flex-start;
+}
+
+.gb-preview-pages {
+    flex: none;
+    margin-inline: auto;
+}
+
+.gb-preview-pages canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-block-end: var(--id-space-3);
+}
+
 .gb-preview-frame {
     width: 100%;
     height: 100%;
