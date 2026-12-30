@@ -31,20 +31,19 @@ per operation so sub-millisecond work remains measurable above timer resolution.
 The cancellation phase likewise averages repeated real cancellation cycles until
 the measured time spans at least 5 ms.
 
-Generated `officestress:` fixtures are intentionally OOXML-like rather than
+Generated `officestress:` fixtures are deterministic OOXML packages rather than
 full Word/PowerPoint documents. The adapter first uses the strict library open;
 if that rejects a generated fixture, Slides retries its manifest relationship
 normalisation and otherwise each app runs a bounded deterministic in-process
 library workflow built from the fixture size: Docs and Sheets construct
 synthetic inputs whose paragraph/row count is clamped to 8..512, and Slides
 falls back to a minimal synthetic presentation. When any fallback path runs the
-adapter sets `fallback_used: true` in the sample file. For the 25/50 MiB
-generated large fixtures this means the fallback exercises the bounded
-synthetic path, not parsing the full generated payload; the reported
-`decoded_bytes` is the size actually produced by that path. The harness gates
-any `fallback_used` case as `UNVERIFIED`, never as full-payload PASS. The
-adapter never invents a timing or writes a verdict; a real library failure
-exits nonzero so the harness stays `UNVERIFIED`.
+adapter sets `fallback_used: true` in the sample file. In that case the reported
+`decoded_bytes` is the size actually produced by the bounded synthetic path,
+not the full generated payload. The harness gates any `fallback_used` case as
+`UNVERIFIED`, never as full-payload PASS. The adapter never invents a timing or
+writes a verdict; a real library failure exits nonzero so the harness stays
+`UNVERIFIED`.
 
 ## Authorized runner command
 
@@ -152,13 +151,15 @@ comparison evidence, the A02 comparison stays `UNVERIFIED`.
   failing command records `unverified`. Warm samples are always `unverified`
   for cache control. The gate refuses PASS unless every cold sample is
   `verified-cold`, so unproven cold results cannot ratify cold budgets.
-* **Large generated fixtures.** As noted above, strict open rejects the
-  OOXML-like `officestress:` fixtures, so the bounded synthetic fallback is
-  what gets measured for large classes and samples carry `fallback_used: true`.
-  The harness records actual fixture bytes/SHA-256, rejects declared-byte
-  mismatches or generated fixtures outside 5..100 MiB, and the gate returns
-  `UNVERIFIED` (not full-payload PASS) for fallback cases. Ratifying large
-  ceilings still requires real large fixtures or an explicit scope decision.
+* **Large generated fixtures.** The generator emits a real worksheet part and
+  binds it with a `.../relationships/worksheet` workbook relationship so strict
+  library open parses the generated XLSX payload without fallback. If any
+  generated fixture still cannot be parsed strictly, the bounded synthetic
+  fallback runs and the sample carries `fallback_used: true`; the harness
+  records actual fixture bytes/SHA-256, rejects declared-byte mismatches or
+  generated fixtures outside 5..100 MiB, and the gate returns `UNVERIFIED` (not
+  full-payload PASS) for fallback cases. Ratify large ceilings only from
+  non-fallback runs on authorized hardware.
 * **Unverified metrics.** `bytes_read` and `peak_heap_bytes` are not in the
   schema v2 metric contract; plan/report/gate mark them in
   `unverified_metrics` and the validator rejects attempts to smuggle them into

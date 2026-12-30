@@ -147,12 +147,17 @@ fn rels_type(name: &str) -> String {
     format!("http://schemas.openxmlformats.org/officeDocument/2006/relationships/{name}")
 }
 
-fn relationships(extra: &[(String, String)], target: &str) -> Vec<u8> {
+fn relationships_with_root(
+    extra: &[(String, String)],
+    target: &str,
+    root_type: &str,
+) -> Vec<u8> {
     let mut entries = Vec::new();
     entries.push("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>".to_string());
     entries.push("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">".to_string());
     entries.push(format!(
-        "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"{target}\"/>"
+        "<Relationship Id=\"rId1\" Type=\"{}\" Target=\"{target}\"/>",
+        rels_type(root_type)
     ));
     for (index, (rel_type, rel_target)) in extra.iter().enumerate() {
         let id = index + 2;
@@ -162,6 +167,10 @@ fn relationships(extra: &[(String, String)], target: &str) -> Vec<u8> {
     }
     entries.push("</Relationships>".to_string());
     entries.concat().into_bytes()
+}
+
+fn relationships(extra: &[(String, String)], target: &str) -> Vec<u8> {
+    relationships_with_root(extra, target, "officeDocument")
 }
 
 type Parts = Vec<(String, Vec<u8>)>;
@@ -370,7 +379,7 @@ fn xlsx(config: &Config) -> Parts {
     }
     parts.push((
         "xl/_rels/workbook.xml.rels".to_string(),
-        relationships(&[], "worksheets/sheet1.xml"),
+        relationships_with_root(&[], "worksheets/sheet1.xml", "worksheet"),
     ));
     parts
 }

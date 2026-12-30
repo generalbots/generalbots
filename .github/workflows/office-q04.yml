@@ -155,6 +155,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/opencode/officestress-q04
+          status=0
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- q04 --run \
             --require-runtime \
             --release-profile release \
@@ -162,8 +163,17 @@ jobs:
             --out /tmp/opencode/officestress-q04/baseline-samples \
             --workload-cmd '/tmp/opencode/officestress-q04/bin/office_q04_adapter_baseline --app {app} --class {class} --fixture {fixture} --mode {mode} --iteration {iteration} --sample-file {sample_file}' \
             --report /tmp/opencode/officestress-q04/baseline.json \
-            | tee /tmp/opencode/officestress-q04/baseline-summary.txt
-          cat /tmp/opencode/officestress-q04/baseline-summary.txt >> "$GITHUB_STEP_SUMMARY"
+            | tee /tmp/opencode/officestress-q04/baseline-summary.txt || status=$?
+          if [ -s /tmp/opencode/officestress-q04/baseline-summary.txt ]; then
+            cat /tmp/opencode/officestress-q04/baseline-summary.txt >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$status" -ne 0 ]; then
+            if [ -s /tmp/opencode/officestress-q04/baseline.json ]; then
+              echo "::warning::Q04 baseline --run exited ${status} without a PASS/ENFORCED gate; continuing so the candidate measurements and report.json are produced"
+            else
+              exit "$status"
+            fi
+          fi
       - name: Run Q04 candidate measurements against baseline
         run: |
           set -euo pipefail

@@ -437,3 +437,44 @@ fn q04_declaration_marks_cache_control_unverified_metrics_and_browser_long_task(
         );
     }
 }
+
+#[test]
+fn q04_generated_xlsx_workbook_relationships_and_baseline_continuation_are_pinned() {
+    let builders = read("../scripts/botcheck/src/bin/officestress_tools/builders.rs");
+    for marker in [
+        "fn relationships_with_root",
+        "rels_type(root_type)",
+        "relationships_with_root(&[], \"worksheets/sheet1.xml\", \"worksheet\")",
+    ] {
+        assert!(
+            builders.contains(marker),
+            "Q04 generated XLSX workbook relationship lost marker: {marker}"
+        );
+    }
+    assert!(
+        !builders.contains("relationships(&[], \"worksheets/sheet1.xml\")"),
+        "generated XLSX workbook must not reuse the officeDocument relationship type for its worksheet"
+    );
+    let generator = read("../scripts/botcheck/src/bin/officestress_tools/generator.rs");
+    for marker in [
+        "xlsx: workbook relationship binds worksheet part",
+        "xl/_rels/workbook.xml.rels",
+        "/relationships/worksheet",
+    ] {
+        assert!(
+            generator.contains(marker),
+            "Q04 generator self-test lost XLSX worksheet relationship check: {marker}"
+        );
+    }
+    let workflow = read("../.github/workflows/office-q04.yml");
+    for marker in [
+        "| tee /tmp/opencode/officestress-q04/baseline-summary.txt || status=$?",
+        "if [ -s /tmp/opencode/officestress-q04/baseline.json ]; then",
+        "continuing so the candidate measurements and report.json are produced",
+    ] {
+        assert!(
+            workflow.contains(marker),
+            "Q04 measurement workflow lost baseline continuation marker: {marker}"
+        );
+    }
+}
