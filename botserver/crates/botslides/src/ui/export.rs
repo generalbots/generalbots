@@ -1,20 +1,11 @@
-use crate::identity::{first_family, DEFAULT_INK, DEFAULT_SURFACE, DEFAULT_TEXT};
+use crate::identity::{DEFAULT_INK, DEFAULT_SURFACE, DEFAULT_TEXT};
 use crate::types::{Presentation, PresentationTheme, Slide, SlideElement, TableData};
 use crate::ui_fragments::sidebars::css_color;
 
-/// A single, CSS-safe font family for an inline style attribute.
+/// A CSS-safe font stack: keeps the authored family and adds local metric
+/// fallbacks such as `Arial → Liberation Sans` (#4186).
 fn css_font_family(value: &str) -> String {
-    let family = first_family(value);
-    let cleaned: String = family
-        .chars()
-        .filter(|ch| !matches!(ch, ';' | '{' | '}' | '<' | '>' | '"' | '\'') && !ch.is_control())
-        .collect();
-    let cleaned = cleaned.trim();
-    if cleaned.is_empty() {
-        crate::identity::DEFAULT_FONT.to_string()
-    } else {
-        cleaned.to_string()
-    }
+    crate::identity::css_font_stack(Some(value))
 }
 
 fn push_text_style(style: &mut String, element: &SlideElement, fallback_ink: &str) {
@@ -132,8 +123,21 @@ fn cell_style_css(
     border: &str,
 ) -> String {
     let fallback_ink = css_color(Some(&theme.colors.text), DEFAULT_INK);
+    let border_color = cell
+        .style
+        .as_ref()
+        .and_then(|style| style.stroke.as_deref())
+        .map(|stroke| css_color(Some(stroke), border))
+        .unwrap_or_else(|| border.to_string());
+    let border_width = cell
+        .style
+        .as_ref()
+        .and_then(|style| style.stroke_width)
+        .filter(|value| value.is_finite() && *value > 0.0)
+        .map(|value| value.clamp(0.5, 12.0))
+        .unwrap_or(1.0);
     let mut style = format!(
-        "border:1px solid {border};padding:3px 6px;text-align:left;color:{};",
+        "border:{border_width}px solid {border_color};padding:3px 6px;text-align:left;white-space:pre-wrap;overflow-wrap:break-word;color:{};",
         css_color(Some(text_color), &fallback_ink)
     );
     let Some(cell_style) = cell.style.as_ref() else {
@@ -207,7 +211,7 @@ pub fn export_to_html(presentation: &Presentation) -> String {
         r#"</title>
 <style>
 * {{ margin: 0; padding: 0; box-sizing: border-box; }}
-body {{ font-family: {}, sans-serif; background: {}; }}
+body {{ font-family: {}, background: {}; }}
 .slide {{ width: 960px; height: 540px; margin: 20px auto; position: relative; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }}
 .element {{ position: absolute; }}
 .element-text {{ white-space: pre-wrap; }}
@@ -450,7 +454,9 @@ pub fn export_to_svg(slide: &Slide, width: u32, height: u32) -> String {
                 let text = element.content.text.as_deref().unwrap_or("");
                 let font_size = element.style.font_size.unwrap_or(18.0);
                 let color = element.style.color.as_deref().unwrap_or(DEFAULT_INK);
-                let font_family = crate::identity::ppt_font(element.style.font_family.as_deref());
+                let font_family = xml_escape(&css_font_family(
+                    element.style.font_family.as_deref().unwrap_or(""),
+                ));
                 let font_weight = element.style.font_weight.as_deref().unwrap_or("normal");
 
                 svg.push_str(&format!(
@@ -528,7 +534,9 @@ pub fn export_to_svg(slide: &Slide, width: u32, height: u32) -> String {
 "##,
                             element.x,
                             line_y,
-                            crate::identity::ppt_font(element.style.font_family.as_deref()),
+                            xml_escape(&css_font_family(
+                                element.style.font_family.as_deref().unwrap_or(""),
+                            )),
                             element.style.color.as_deref().unwrap_or(DEFAULT_TEXT),
                             xml_escape(&line)
                         ));
@@ -544,7 +552,9 @@ pub fn export_to_svg(slide: &Slide, width: u32, height: u32) -> String {
 "##,
                         element.x,
                         element.y + 16.0,
-                        crate::identity::ppt_font(element.style.font_family.as_deref()),
+                        xml_escape(&css_font_family(
+                            element.style.font_family.as_deref().unwrap_or(""),
+                        )),
                         element.style.color.as_deref().unwrap_or(DEFAULT_INK),
                         xml_escape(title)
                     ));
@@ -565,7 +575,9 @@ pub fn export_to_svg(slide: &Slide, width: u32, height: u32) -> String {
 "##,
                                 element.x,
                                 line_y,
-                                crate::identity::ppt_font(element.style.font_family.as_deref()),
+                                xml_escape(&css_font_family(
+                                    element.style.font_family.as_deref().unwrap_or(""),
+                                )),
                                 element.style.color.as_deref().unwrap_or(DEFAULT_TEXT),
                                 xml_escape(&format!("{prefix}{label}")),
                                 value

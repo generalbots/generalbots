@@ -22,8 +22,77 @@ pub(super) struct TextBox<'a> {
     pub padding: f32,
 }
 
+fn is_combining_mark(character: char) -> bool {
+    matches!(
+        character as u32,
+        0x0300..=0x036F
+            | 0x1AB0..=0x1AFF
+            | 0x1DC0..=0x1DFF
+            | 0x20D0..=0x20FF
+            | 0xFE20..=0xFE2F
+    )
+}
+
+fn is_variation_selector(character: char) -> bool {
+    matches!(character as u32, 0xFE00..=0xFE0F | 0xE0100..=0xE01EF)
+}
+
+fn is_emoji_modifier(character: char) -> bool {
+    matches!(character as u32, 0x1F3FB..=0x1F3FF)
+}
+
+fn is_regional_indicator(character: char) -> bool {
+    matches!(character as u32, 0x1F1E6..=0x1F1FF)
+}
+
+/// Split text into user-perceived characters so wrapping never cuts a
+/// combining sequence, emoji cluster or flag pair in half (#4186).
+fn grapheme_clusters(text: &str) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = Vec::new();
+    let mut index = 0usize;
+    while index < chars.len() {
+        let mut cluster = String::new();
+        let first = chars[index];
+        cluster.push(first);
+        index += 1;
+        if is_regional_indicator(first)
+            && index < chars.len()
+            && is_regional_indicator(chars[index])
+        {
+            cluster.push(chars[index]);
+            index += 1;
+        }
+        let mut after_zwj = first == '\u{200D}';
+        while index < chars.len() {
+            let next = chars[index];
+            if is_combining_mark(next) || is_variation_selector(next) || is_emoji_modifier(next) {
+                cluster.push(next);
+                index += 1;
+                after_zwj = next == '\u{200D}';
+            } else if next == '\u{200D}' {
+                cluster.push(next);
+                index += 1;
+                after_zwj = true;
+            } else if after_zwj {
+                cluster.push(next);
+                index += 1;
+                after_zwj = false;
+            } else {
+                break;
+            }
+        }
+        out.push(cluster);
+    }
+    out
+}
+
+fn is_numeric_token(token: &str) -> bool {
+    token.chars().any(|character| character.is_ascii_digit())
+}
+
 fn estimate_width(text: &str, size: f32, bold: bool) -> f32 {
-    text.chars().count() as f32 * size * if bold { 0.56 } else { 0.52 }
+    grapheme_clusters(text).len() as f32 * size * if bold { 0.56 } else { 0.52 }
 }
 
 fn wrap_lines(text: &str, max_width: f32, size: f32, bold: bool) -> Vec<String> {
@@ -33,19 +102,65 @@ fn wrap_lines(text: &str, max_width: f32, size: f32, bold: bool) -> Vec<String> 
             lines.push(String::new());
             continue;
         }
-        let mut current = String::new();
-        for ch in paragraph.chars() {
-            let mut candidate = current.clone();
-            candidate.push(ch);
-            if !current.is_empty() && estimate_width(&candidate, size, bold) > max_width {
-                lines.push(current);
-                current = String::new();
-                current.push(ch);
+        let clusters = grapheme_clusters(paragraph);
+        let mut tokens: Vec<(String, bool)> = Vec::new();
+        let mut cursor = 0usize;
+        while cursor < clusters.len() {
+            let is_space = clusters[cursor]
+                .chars()
+                .all(|character| character == ' ' || character == '\t');
+            let start = cursor;
+            while cursor < clusters.len() {
+                let same = clusters[cursor]
+                    .chars()
+                    .all(|character| character == ' ' || character == '\t');
+                if same != is_space {
+                    break;
+                }
+                cursor += 1;
+            }
+            tokens.push((clusters[start..cursor].concat(), is_space));
+        }
+        let mut line = String::new();
+        let mut line_width = 0.0_f32;
+        for (token, is_space) in tokens {
+            let token_width = estimate_width(&token, size, bold);
+            if is_space {
+                if line.is_empty() {
+                    continue;
+                }
+                line.push_str(&token);
+                line_width += token_width;
+                continue;
+            }
+            if !line.is_empty()
+                && line_width + token_width > max_width
+                && !line.trim_end().is_empty()
+            {
+                lines.push(line.trim_end().to_string());
+                line.clear();
+                line_width = 0.0;
+            }
+            if line.is_empty() && token_width > max_width && !is_numeric_token(&token) {
+                let mut piece = String::new();
+                let mut piece_width = 0.0_f32;
+                for cluster in grapheme_clusters(&token) {
+                    let cluster_width = estimate_width(&cluster, size, bold);
+                    if !piece.is_empty() && piece_width + cluster_width > max_width {
+                        lines.push(std::mem::take(&mut piece));
+                        piece_width = 0.0;
+                    }
+                    piece.push_str(&cluster);
+                    piece_width += cluster_width;
+                }
+                line = piece;
+                line_width = piece_width;
             } else {
-                current = candidate;
+                line.push_str(&token);
+                line_width += token_width;
             }
         }
-        lines.push(current);
+        lines.push(line.trim_end().to_string());
     }
     lines
 }

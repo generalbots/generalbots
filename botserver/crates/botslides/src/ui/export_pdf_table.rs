@@ -111,6 +111,11 @@ pub(super) fn draw_table_commands(
                 .and_then(|style| style.stroke.as_deref())
                 .and_then(parse_pdf_color)
                 .unwrap_or((0.851, 0.851, 0.851));
+            let stroke_width = cell_style
+                .and_then(|style| style.stroke_width)
+                .filter(|value| value.is_finite() && *value > 0.0)
+                .map(|value| value.clamp(0.5, 12.0) as f32)
+                .unwrap_or(0.75);
             let bottom = page_height - (cell_y + cell_h);
             let path = format!(
                 "{} {} {} {} re ",
@@ -119,7 +124,7 @@ pub(super) fn draw_table_commands(
                 pdf_number(cell_w),
                 pdf_number(cell_h)
             );
-            paint_path(out, &path, fill, Some(stroke), 0.75);
+            paint_path(out, &path, fill, Some(stroke), stroke_width);
             let text = cell.map(|value| value.content.as_str()).unwrap_or("");
             if !text.trim().is_empty() {
                 let default_color = if row == 0 {

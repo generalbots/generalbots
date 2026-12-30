@@ -46,11 +46,29 @@
     return colors.length ? colors : S.fallbackPalette();
   };
 
+  // #4186 — keep an authored font family but add local metric fallbacks so
+  // Arial/Calibri charts do not drift to an unrelated UI font when absent.
+  S.FONT_FALLBACKS = {
+    arial: 'Arial, "Liberation Sans", "Helvetica Neue", Helvetica, sans-serif',
+    helvetica: 'Helvetica, Arial, "Liberation Sans", sans-serif',
+    calibri: 'Calibri, Carlito, "Segoe UI", Arial, "Liberation Sans", sans-serif',
+    cambria: 'Cambria, Caladea, Georgia, "Liberation Serif", serif',
+    "times new roman": '"Times New Roman", "Liberation Serif", Times, serif',
+    "courier new": '"Courier New", "Liberation Mono", Courier, monospace',
+    consolas: 'Consolas, "Liberation Mono", Menlo, monospace'
+  };
+  S.fontStack = function (value) {
+    var raw = String(value == null ? "" : value).trim();
+    if (!raw) return "";
+    var first = raw.split(",")[0].trim().replace(/^["']|["']$/g, "").toLowerCase();
+    if (S.FONT_FALLBACKS[first]) return S.FONT_FALLBACKS[first];
+    return raw;
+  };
   S.font = function (theme, role) {
     var flat = tokens(theme);
     var stored = flat["font." + (role === "title" ? "major" : "minor")];
-    if (stored) return stored;
-    return T.font ? T.font(role === "title" ? "major" : "minor") : "";
+    if (stored) return S.fontStack(stored);
+    return S.fontStack(T.font ? T.font(role === "title" ? "major" : "minor") : "");
   };
 
   S.seriesColor = function (chart, index, theme) {

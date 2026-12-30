@@ -224,6 +224,77 @@ pub fn ppt_font(stack: Option<&str>) -> String {
     }
 }
 
+/// CSS font stack that keeps an authored typeface but adds local metric
+/// fallbacks. A source deck naming `Arial` or `Calibri` must not drift to an
+/// unrelated UI font when the original face is absent (#4186).
+pub fn css_font_stack(value: Option<&str>) -> String {
+    let raw = value.map(str::trim).unwrap_or("");
+    if raw.is_empty() {
+        return DEFAULT_FONT.to_string();
+    }
+    if raw.contains("var(") {
+        let safe: String = raw
+            .chars()
+            .filter(|ch| !matches!(ch, ';' | '{' | '}' | '<' | '>' | '\\') && !ch.is_control())
+            .collect();
+        return safe.trim().to_string();
+    }
+    let mapped = match first_family(raw).to_ascii_lowercase().as_str() {
+        "arial" => Some("Arial, \"Liberation Sans\", \"Helvetica Neue\", Helvetica, sans-serif"),
+        "helvetica" => Some("Helvetica, Arial, \"Liberation Sans\", sans-serif"),
+        "calibri" => Some("Calibri, Carlito, \"Segoe UI\", Arial, \"Liberation Sans\", sans-serif"),
+        "aptos" => Some("Aptos, Carlito, Calibri, \"Segoe UI\", sans-serif"),
+        "aptos display" => Some("Aptos Display, Carlito, Calibri, \"Segoe UI\", sans-serif"),
+        "cambria" => Some("Cambria, Caladea, Georgia, \"Liberation Serif\", serif"),
+        "times new roman" => Some("\"Times New Roman\", \"Liberation Serif\", Times, serif"),
+        "georgia" => Some("Georgia, \"Liberation Serif\", Times, serif"),
+        "courier new" => Some("\"Courier New\", \"Liberation Mono\", Courier, monospace"),
+        "consolas" => Some("Consolas, \"Liberation Mono\", Menlo, monospace"),
+        "verdana" => Some("Verdana, \"DejaVu Sans\", \"Liberation Sans\", sans-serif"),
+        "tahoma" => Some("Tahoma, \"DejaVu Sans\", \"Liberation Sans\", sans-serif"),
+        "trebuchet ms" => Some("\"Trebuchet MS\", \"DejaVu Sans\", \"Liberation Sans\", sans-serif"),
+        "segoe ui" => Some("\"Segoe UI\", Carlito, Arial, \"Liberation Sans\", sans-serif"),
+        _ => None,
+    };
+    if let Some(stack) = mapped {
+        return stack.to_string();
+    }
+    let cleaned: Vec<String> = raw
+        .split(',')
+        .filter_map(|part| {
+            let family: String = part
+                .trim()
+                .trim_matches('"')
+                .trim_matches('\'')
+                .chars()
+                .filter(|ch| {
+                    !matches!(ch, ';' | '{' | '}' | '<' | '>' | '\\') && !ch.is_control()
+                })
+                .collect();
+            let family = family.trim();
+            if family.is_empty() {
+                None
+            } else if family.contains(' ') {
+                Some(format!("\"{family}\""))
+            } else {
+                Some(family.to_string())
+            }
+        })
+        .collect();
+    if cleaned.is_empty() {
+        return DEFAULT_FONT.to_string();
+    }
+    let mut stack = cleaned.join(", ");
+    let lower = stack.to_ascii_lowercase();
+    if !["sans-serif", "serif", "monospace", "system-ui", "cursive", "fantasy"]
+        .iter()
+        .any(|generic| lower.ends_with(generic))
+    {
+        stack.push_str(", sans-serif");
+    }
+    stack
+}
+
 /// WCAG relative luminance of a colour the identity can express.
 pub fn luminance(color: &str) -> Option<f64> {
     parse_rgb(color).map(|channels| {

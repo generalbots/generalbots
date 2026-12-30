@@ -252,3 +252,26 @@
 .sl-element table.stm-table.stm-tbl-align-right th,
 .sl-element table.stm-table.stm-tbl-align-right td { text-align: right; }
 .sl-element table.stm-table .stm-cell-selected { outline: 2px solid var(--id-accent); outline-offset: -2px; }
+
+/* #4186 — the desktop skin sets `p`/`th`/`td` colour globally; an authored
+   slide run must inherit its element ink instead (a black inherited title used
+   to render gray). Numeric tokens stay unbroken and page numbers 04/05 never
+   split vertically in a narrow authored box. */
+.sl-canvas .sl-element .sl-text,
+.sl-canvas .sl-element .sl-paragraph,
+.sl-canvas .sl-element .sl-run,
+.sl-canvas .sl-element th,
+.sl-canvas .sl-element td { color: inherit; }
+.sl-canvas .sl-element .sl-paragraph {
+  overflow-wrap: break-word;
+  word-break: normal;
+  line-break: auto;
+  hyphens: none;
+}
+.sl-canvas .sl-element .sl-nowrap { white-space: nowrap; }
+.sl-canvas .sl-element table th,
+.sl-canvas .sl-element table td {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  box-sizing: border-box;
+}

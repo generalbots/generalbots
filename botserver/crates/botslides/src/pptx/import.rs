@@ -564,7 +564,7 @@ fn parse_slide_xml(
                 element
             }),
             SlideBlock::Picture(pic_xml) => parse_pic_element(pic_xml, rels, archive),
-            SlideBlock::GraphicFrame(frame_xml) => parse_table_element(frame_xml)
+            SlideBlock::GraphicFrame(frame_xml) => parse_table_element(frame_xml, theme)
                 .or_else(|| parse_chart_element(frame_xml, rels, archive, theme))
                 .or_else(|| parse_unsupported_graphic(frame_xml)),
             SlideBlock::Connector(connector_xml) => {
@@ -1154,11 +1154,214 @@ fn drawing_paragraphs(xml: &str) -> Vec<String> {
     paragraphs
 }
 
-fn parse_table_element(block: &str) -> Option<SlideElement> {
+struct TableStyleSpec {
+    first_row: bool,
+    band_row: bool,
+    header_fill: Option<String>,
+    header_color: Option<String>,
+    band_fill: Option<String>,
+    border: Option<String>,
+}
+
+fn blend_hex(foreground: &str, background: &str, weight: f64) -> String {
+    fn rgb(value: &str) -> Option<(u8, u8, u8)> {
+        let hex = value.trim().trim_start_matches('#');
+        let expanded = if hex.len() == 3 {
+            hex.chars().flat_map(|ch| [ch, ch]).collect::<String>()
+        } else {
+            hex.to_string()
+        };
+        if expanded.len() != 6 || !expanded.chars().all(|ch| ch.is_ascii_hexdigit()) {
+            return None;
+        }
+        let channel = |range: std::ops::Range<usize>| {
+            u8::from_str_radix(&expanded[range], 16).ok()
+        };
+        Some((channel(0..2)?, channel(2..4)?, channel(4..6)?))
+    }
+    let (front, back) = (
+        rgb(foreground).unwrap_or((79, 129, 189)),
+        rgb(background).unwrap_or((255, 255, 255)),
+    );
+    let weight = weight.clamp(0.0, 1.0);
+    let mix = |a: u8, b: u8| -> u8 {
+        (f64::from(a) * weight + f64::from(b) * (1.0 - weight)).round() as u8
+    };
+    format!(
+        "#{:02x}{:02x}{:02x}",
+        mix(front.0, back.0),
+        mix(front.1, back.1),
+        mix(front.2, back.2)
+    )
+}
+
+/// Read `<a:tblPr firstRow bandRow><a:tableStyleId>` into the cell paints the
+/// model uses. Office's built-in table style GUIDs carry their intent in the
+/// flags and accent slot, even when the package has no styles.xml part (#4186).
+fn parse_table_style(block: &str, theme: &ThemeColors) -> TableStyleSpec {
+    let mut spec = TableStyleSpec {
+        first_row: false,
+        band_row: false,
+        header_fill: None,
+        header_color: None,
+        band_fill: None,
+        border: None,
+    };
+    let mut style_id = String::new();
+    if let Some(start) = find_tag(block, "<a:tblPr") {
+        let rest = &block[start..];
+        if let Some(open_end) = rest.find('>') {
+            let tag = &rest[..=open_end];
+            spec.first_row = attr_value(tag, "firstRow")
+                .and_then(|value| ooxml_flag(&value))
+                .unwrap_or(false);
+            spec.band_row = attr_value(tag, "bandRow")
+                .and_then(|value| ooxml_flag(&value))
+                .unwrap_or(false);
+            if !tag.trim_end().ends_with("/>") {
+                let body = &rest[open_end + 1..];
+                let end = body.find("</a:tblPr>").unwrap_or(body.len());
+                let body = &body[..end];
+                if let Some(id_start) = find_tag(body, "<a:tableStyleId") {
+                    let id_rest = &body[id_start..];
+                    if let Some(id_open_end) = id_rest.find('>') {
+                        let after = &id_rest[id_open_end + 1..];
+                        if let Some(close) = after.find("</a:tableStyleId>") {
+                            style_id = after[..close].trim().to_string();
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let no_style = style_id.eq_ignore_ascii_case("{2D5ABB26-0587-4C30-8999-92F81FD0307C}");
+    let grid_style = style_id.eq_ignore_ascii_case("{5940675A-B579-460E-94D1-54222C63F5DA}");
+    if no_style {
+        return spec;
+    }
+    if grid_style {
+        spec.border = Some(
+            theme
+                .resolve("tx1")
+                .or_else(|| theme.resolve("dk1"))
+                .unwrap_or_else(|| "#000000".to_string()),
+        );
+        return spec;
+    }
+    if !spec.first_row && !spec.band_row && style_id.is_empty() {
+        return spec;
+    }
+    let accent = theme
+        .resolve("accent1")
+        .unwrap_or_else(|| "#4f81bd".to_string());
+    let light = theme
+        .resolve("lt1")
+        .unwrap_or_else(|| "#ffffff".to_string());
+    if spec.first_row {
+        spec.header_fill = Some(accent.clone());
+        spec.header_color = Some(light.clone());
+    }
+    if spec.band_row {
+        spec.band_fill = Some(blend_hex(&accent, &light, 0.20));
+    }
+    spec.border = Some(blend_hex(&accent, &light, 0.55));
+    spec
+}
+
+fn table_cell_properties(cell: &str) -> Option<&str> {
+    let start = find_tag(cell, "<a:tcPr")?;
+    let rest = &cell[start..];
+    let open_end = rest.find('>')?;
+    if rest[..=open_end].trim_end().ends_with("/>") {
+        return None;
+    }
+    let body = &rest[open_end + 1..];
+    let end = body.find("</a:tcPr>")?;
+    Some(&body[..end])
+}
+
+fn table_cell_style(
+    cell: &str,
+    row_index: usize,
+    spec: &TableStyleSpec,
+    theme: &ThemeColors,
+) -> Option<ElementStyle> {
+    let mut style = ElementStyle::default();
+    let mut styled = false;
+    if spec.first_row && row_index == 0 {
+        if let Some(fill) = spec.header_fill.as_ref() {
+            style.fill = Some(fill.clone());
+            styled = true;
+        }
+        if let Some(color) = spec.header_color.as_ref() {
+            style.color = Some(color.clone());
+        }
+        style.font_weight = Some("bold".to_string());
+        styled = true;
+    } else if spec.band_row {
+        let data_row = if spec.first_row {
+            row_index.saturating_sub(1)
+        } else {
+            row_index
+        };
+        if data_row % 2 == 0 {
+            if let Some(fill) = spec.band_fill.as_ref() {
+                style.fill = Some(fill.clone());
+                styled = true;
+            }
+        }
+    }
+    if let Some(border) = spec.border.as_ref() {
+        style.stroke = Some(border.clone());
+        style.stroke_width = Some(1.0);
+        styled = true;
+    }
+    if let Some(tcpr) = table_cell_properties(cell) {
+        if let Some(start) = find_tag(tcpr, "<a:solidFill") {
+            let rest = &tcpr[start..];
+            let end = rest
+                .find("</a:solidFill>")
+                .map(|offset| offset + "</a:solidFill>".len())
+                .unwrap_or(rest.len());
+            if let Some(color) = fragment_color(&rest[..end], theme) {
+                style.fill = Some(color);
+                styled = true;
+            }
+        }
+        for tag in ["<a:lnB", "<a:lnT", "<a:lnL", "<a:lnR"] {
+            let Some(start) = find_tag(tcpr, tag) else {
+                continue;
+            };
+            let rest = &tcpr[start..];
+            let end = rest
+                .find('>')
+                .and_then(|open_end| {
+                    rest[open_end + 1..]
+                        .find("</a:ln")
+                        .map(|close| open_end + 1 + close)
+                })
+                .unwrap_or(rest.len());
+            if let Some(color) = fragment_color(&rest[..end], theme) {
+                style.stroke = Some(color);
+                style.stroke_width = Some(1.0);
+                styled = true;
+                break;
+            }
+        }
+    }
+    if styled {
+        Some(style)
+    } else {
+        None
+    }
+}
+
+fn parse_table_element(block: &str, theme: &ThemeColors) -> Option<SlideElement> {
     if !block.contains("<a:tbl") {
         return None;
     }
     let frame = graphic_frame_bounds(block);
+    let style_spec = parse_table_style(block, theme);
     let mut col_widths = Vec::new();
     if let Some(grid_start) = find_tag(block, "<a:tblGrid") {
         let grid = &block[grid_start..];
@@ -1192,6 +1395,7 @@ fn parse_table_element(block: &str) -> Option<SlideElement> {
             .and_then(|value| value.trim().parse::<f64>().ok())
             .filter(|value| value.is_finite() && *value > 0.0)
             .map(|value| value / EMU_PER_PX);
+        let row_index = rows.len();
         let mut cells = Vec::new();
         for cell in block_ranges(row, "<a:tc", "</a:tc>") {
             let cell_open_end = cell.find('>').unwrap_or(0);
@@ -1205,11 +1409,12 @@ fn parse_table_element(block: &str) -> Option<SlideElement> {
                 .unwrap_or(1)
                 .max(1);
             let text = drawing_paragraphs(cell).join("\n");
+            let style = table_cell_style(cell, row_index, &style_spec, theme);
             cells.push(crate::types::TableCell {
                 content: text,
                 colspan: if colspan > 1 { colspan } else { 0 },
                 rowspan: if rowspan > 1 { rowspan } else { 0 },
-                style: None,
+                style,
             });
         }
         if !cells.is_empty() {
@@ -1387,6 +1592,15 @@ fn chart_title(chart_xml: &str) -> String {
         .filter(|value| !value.is_empty())
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+fn chart_auto_title_enabled(chart_xml: &str) -> bool {
+    let Some(start) = find_tag(chart_xml, "<c:autoTitleDeleted") else {
+        return true;
+    };
+    !attr_value(color_open_attr(chart_xml, start), "val")
+        .and_then(|value| ooxml_flag(&value))
+        .unwrap_or(false)
 }
 
 fn color_open_attr<'a>(xml: &'a str, start: usize) -> &'a str {
@@ -1734,7 +1948,12 @@ fn parse_chart_element(
     if labels.is_empty() {
         labels = default_chart_labels(datasets[0].data.len());
     }
-    let title = chart_title(&chart_xml);
+    let mut title = chart_title(&chart_xml);
+    if title.trim().is_empty() && chart_auto_title_enabled(&chart_xml) {
+        if let Some(dataset) = datasets.iter().find(|dataset| !dataset.label.trim().is_empty()) {
+            title = dataset.label.trim().to_string();
+        }
+    }
     Some(SlideElement {
         id: uuid::Uuid::new_v4().to_string(),
         element_type: "chart".to_string(),
