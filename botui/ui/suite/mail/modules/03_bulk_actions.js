@@ -1,4 +1,23 @@
 
+  function bulkText(key, fallback, params) {
+    return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+  }
+  function bulkNotify(key, fallback, kind, params) {
+    if (typeof window.showNotification === "function") {
+      window.showNotification(bulkText(key, fallback, params), kind || "success");
+    }
+  }
+  function bulkReload(id, url) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var api = window.htmx || (typeof htmx !== "undefined" ? htmx : null);
+    if (api && typeof api.ajax === "function") {
+      api.ajax("GET", url, { target: "#" + id, swap: "innerHTML" });
+    } else if (api && typeof api.trigger === "function") {
+      api.trigger(el, "load");
+    }
+  }
+
   function archiveSelected() {
     if (selectedEmails.size === 0) return;
     var ids = Array.from(selectedEmails);
@@ -146,15 +165,11 @@
     .then(function(r) { return r.json(); })
     .then(function(res) {
       if (res && res.success) {
-        if (typeof window.showNotification === "function") {
-          window.showNotification("Label created successfully", "success");
-        }
+        bulkNotify("mail-label-created", "Label created", "success");
         document.getElementById("labels-modal").close();
         nameInput.value = "";
-        var labelsList = document.getElementById("labels-list");
-        if (labelsList && typeof htmx !== "undefined") {
-          htmx.trigger(labelsList, "load");
-        }
+        bulkReload("labels-list", "/api/ui/email/labels");
+        refreshMailList();
       }
     })
     .catch(function(e) {
@@ -177,17 +192,12 @@
     })
     .then(function(r) { return r.json(); })
     .then(function(res) {
-      if (res) {
-        if (typeof window.showNotification === "function") {
-          window.showNotification("Signature saved successfully", "success");
-        }
+      if (res && res.success !== false) {
+        bulkNotify("mail-signature-saved", "Signature saved", "success");
         document.getElementById("new-signature-modal").close();
         nameInput.value = "";
         contentInput.value = "";
-        var sigList = document.getElementById("signatures-list");
-        if (sigList && typeof htmx !== "undefined") {
-          htmx.trigger(sigList, "load");
-        }
+        bulkReload("signatures-list", "/api/ui/email/signatures");
       }
     })
     .catch(function(e) {
@@ -364,17 +374,12 @@
     .then(function(r) { return r.json(); })
     .then(function(res) {
       if (res && res.success) {
-        if (typeof window.showNotification === "function") {
-          window.showNotification("Template '" + name + "' saved successfully", "success");
-        }
+        bulkNotify("mail-template-saved", "Template saved", "success");
         document.getElementById("new-template-modal").close();
         nameInput.value = "";
         if (subjInput) subjInput.value = "";
         if (bodyInput) bodyInput.value = "";
-        var templatesList = document.getElementById("templates-list");
-        if (templatesList && typeof htmx !== "undefined") {
-          htmx.trigger(templatesList, "load");
-        }
+        bulkReload("templates-list", "/api/ui/email/templates");
       }
     })
     .catch(function(e) {

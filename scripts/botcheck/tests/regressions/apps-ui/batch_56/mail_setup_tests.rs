@@ -58,6 +58,14 @@ fn raw_server_field_names_are_mapped_and_never_echoed() {
             "DB connection error: password_encrypted could not be read",
             "load_failed",
         ),
+        (
+            "Could not reach the mail server mail.pragmatismo.com.br on port 587. Check your connection and retry.",
+            "server_unreachable",
+        ),
+        (
+            "Não foi possível contactar o servidor de e-mail. Nada foi enviado.",
+            "server_unreachable",
+        ),
     ];
     for (raw, expected) in samples {
         let info = describe(raw);

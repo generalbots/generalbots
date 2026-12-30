@@ -35,6 +35,7 @@ pub(crate) const ALL_ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint { method: "POST", path: "/api/ui/email/auto-responder", summary: "registered in crates/botemail/src/routes.rs" },
     ApiEndpoint { method: "GET", path: "/api/ui/email/compose", summary: "registered in crates/botemail/src/routes.rs" },
     ApiEndpoint { method: "GET", path: "/api/ui/email/content/:id", summary: "registered in crates/botemail/src/routes.rs" },
+    ApiEndpoint { method: "POST", path: "/api/ui/email/fixture", summary: "registered in crates/botemail/src/routes.rs" },
     ApiEndpoint { method: "GET", path: "/api/ui/email/folders", summary: "registered in crates/botemail/src/routes.rs" },
     ApiEndpoint { method: "GET", path: "/api/ui/email/labels", summary: "registered in crates/botemail/src/routes.rs" },
     ApiEndpoint { method: "GET", path: "/api/ui/email/list", summary: "registered in crates/botemail/src/routes.rs" },

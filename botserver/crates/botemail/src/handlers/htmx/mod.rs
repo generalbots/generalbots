@@ -6,18 +6,6 @@ pub(crate) use uuid::Uuid;
 pub(crate) use crate::models::{AppState, EmailError, extract_user_from_session};
 
 #[derive(Debug, QueryableByName, serde::Serialize)]
-pub struct SignatureRow {
-    #[diesel(sql_type = diesel::sql_types::Uuid)]
-    pub id: Uuid,
-    #[diesel(sql_type = diesel::sql_types::Varchar)]
-    pub name: String,
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    pub content_plain: String,
-    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Bool>)]
-    pub is_default: Option<bool>,
-}
-
-#[derive(Debug, QueryableByName, serde::Serialize)]
 pub struct TemplateRow {
     #[diesel(sql_type = diesel::sql_types::Uuid)]
     pub id: Uuid,
@@ -58,6 +46,7 @@ mod create_rule;
 mod list_emails_htmx;
 mod list_labels_htmx;
 mod list_templates_htmx;
+mod rule_delete;
 mod mail_list_render;
 mod search_emails_htmx;
 
@@ -67,4 +56,5 @@ pub use list_emails_htmx::*;
 pub(crate) use mail_list_render::render_mail_list;
 pub use list_labels_htmx::*;
 pub use list_templates_htmx::*;
+pub use rule_delete::*;
 pub use search_emails_htmx::*;

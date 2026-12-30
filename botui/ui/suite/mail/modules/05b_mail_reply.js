@@ -19,11 +19,21 @@
     return match ? match[1].trim() : value;
   }
 
+  function isMessageView(node) {
+    if (!node) return false;
+    if (node.classList && typeof node.classList.contains === "function") {
+      return node.classList.contains("mail-content-view") ||
+        node.classList.contains("thread-view");
+    }
+    var classes = " " + String(node.className || "") + " ";
+    return classes.indexOf(" mail-content-view ") !== -1 ||
+      classes.indexOf(" thread-view ") !== -1;
+  }
+
   function findView(node) {
     var current = node || null;
     while (current) {
-      var classes = " " + String(current.className || "") + " ";
-      if (classes.indexOf(" mail-content-view ") !== -1) return current;
+      if (isMessageView(current)) return current;
       current = current.parentNode || null;
     }
     return null;
@@ -31,7 +41,9 @@
 
   function currentView() {
     if (typeof document.querySelector !== "function") return null;
-    return document.querySelector("#mail-content .mail-content-view") ||
+    return document.querySelector("#mail-content .thread-view") ||
+      document.querySelector(".thread-view") ||
+      document.querySelector("#mail-content .mail-content-view") ||
       document.querySelector(".mail-content-view");
   }
 
@@ -97,9 +109,9 @@
     return chosen && chosen.id ? String(chosen.id) : "";
   }
 
-  function sourceFromView(view, emailId, container) {
+  function sourceFromView(view, emailId, container, pinnedButton) {
     if (!view) return null;
-    var button = replyButton(view);
+    var button = pinnedButton || replyButton(view);
     if (!button) return null;
     var attrs = attrsFromButton(button);
     return {
@@ -127,7 +139,12 @@
   function sourceFromButton(button) {
     if (!button) return null;
     var view = findView(button) || currentView();
-    return sourceFromView(view, view && view.getAttribute ? (view.getAttribute("data-email-id") || "") : "", null);
+    return sourceFromView(
+      view,
+      view && view.getAttribute ? (view.getAttribute("data-email-id") || "") : "",
+      null,
+      button
+    );
   }
 
   function isCurrent(source) {

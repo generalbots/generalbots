@@ -289,12 +289,71 @@ routes = ["/api/xrm/lists"]
 
 [app.mail]
 qa_owner = "office"
-qa_decision = "mixed"
-qa_fixture = "pending"
+qa_decision = "decided"
+qa_fixture = "authored"
 qa_issue = 4163
-qa_fixture_issue = 4163
-routes = ["/api/mail", "/api/mail/send"]
-
+qa_fixture_issue = 4752
+routes = [
+  "/api/ai/categorize-email",
+  "/api/email/accounts",
+  "/api/email/accounts/add",
+  "/api/email/bulk/add-label",
+  "/api/email/bulk/archive",
+  "/api/email/bulk/delete",
+  "/api/email/bulk/mark-read",
+  "/api/email/bulk/move",
+  "/api/email/bulk/remove-label",
+  "/api/email/bulk/restore",
+  "/api/email/compose/capabilities",
+  "/api/email/draft",
+  "/api/email/draft/auto",
+  "/api/email/flag",
+  "/api/email/flag/clear",
+  "/api/email/folders",
+  "/api/email/folders/delete",
+  "/api/email/folders/rename",
+  "/api/email/labels",
+  "/api/email/labels/delete",
+  "/api/email/labels/rename",
+  "/api/email/latest",
+  "/api/email/list",
+  "/api/email/meeting/resolve",
+  "/api/email/nudge/dismiss",
+  "/api/email/nudges",
+  "/api/email/oauth/callback",
+  "/api/email/oauth/start",
+  "/api/email/queue",
+  "/api/email/refine-draft",
+  "/api/email/rules",
+  "/api/email/schedule",
+  "/api/email/send",
+  "/api/email/signatures",
+  "/api/email/signatures/default",
+  "/api/email/signatures/render",
+  "/api/email/snooze",
+  "/api/email/snoozed",
+  "/api/email/templates",
+  "/api/email/tracking/list",
+  "/api/email/tracking/notifications",
+  "/api/email/tracking/preview",
+  "/api/email/tracking/stats",
+  "/api/email/xrm/link",
+  "/api/ui/email/accounts",
+  "/api/ui/email/auto-responder",
+  "/api/ui/email/compose",
+  "/api/ui/email/fixture",
+  "/api/ui/email/folders",
+  "/api/ui/email/labels",
+  "/api/ui/email/list",
+  "/api/ui/email/rules",
+  "/api/ui/email/search",
+  "/api/ui/email/search-all",
+  "/api/ui/email/signatures",
+  "/api/ui/email/templates",
+  "/api/ui/email/tracking",
+  "/api/ui/email/unified-list",
+  "/api/ui/email/unified-stats",
+]
 [app.meet]
 qa_owner = "office"
 qa_decision = "decided"

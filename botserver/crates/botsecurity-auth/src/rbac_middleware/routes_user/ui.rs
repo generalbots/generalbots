@@ -80,6 +80,7 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/ui/autotask/**", "POST", ""),
         RoutePermission::new("/api/ui/email/**", "GET", ""),
         RoutePermission::new("/api/ui/email/**", "POST", ""),
+        RoutePermission::new("/api/ui/email/**", "DELETE", ""),
         // Search (global FTS index) — any authenticated user
         RoutePermission::new("/api/search/**", "GET", ""),
         RoutePermission::new("/api/search/**", "POST", ""),
@@ -285,6 +286,35 @@ mod tests {
                 !anonymous_denied.is_allowed(),
                 "PUT {path} must stay closed to anonymous callers"
             );
+        }
+    }
+
+    /// #4752 — Mail cleanup uses `DELETE /api/ui/email/:id/delete`, and the
+    /// authenticated fixture endpoint uses `POST /api/ui/email/fixture`. Both
+    /// must reach the handler for a signed-in member and stay closed to
+    /// anonymous callers.
+    #[tokio::test]
+    async fn email_ui_fixture_and_delete_routes_match_member_and_deny_anonymous() {
+        let manager = RbacManager::with_defaults();
+        manager
+            .register_routes(build_default_route_permissions())
+            .await;
+        let user = AuthenticatedUser::new(Uuid::new_v4(), "member@example.com".to_string())
+            .with_role(Role::User);
+        let anonymous = AuthenticatedUser::anonymous();
+
+        for (method, path) in [
+            ("POST", "/api/ui/email/fixture"),
+            ("DELETE", "/api/ui/email/2d7f7642-29e1-44a6-995e-e329517cfa78/delete"),
+        ] {
+            let allowed = manager.check_route_access(path, method, &user).await;
+            assert!(
+                allowed.is_allowed(),
+                "{method} {path} must be allowed for a signed-in member: {}",
+                allowed.reason
+            );
+            let denied = manager.check_route_access(path, method, &anonymous).await;
+            assert!(!denied.is_allowed(), "{method} {path} must deny anonymous callers");
         }
     }
 

@@ -8,7 +8,7 @@ const FIELD_NAMES: &[&str] = &[
     "smtp_server", "use_ssl", "user_id", "username",
 ];
 const FAILURE_CODES: &[&str] = &[
-    "missing_sender", "auth_expired", "permission", "load_failed", "unknown",
+    "missing_sender", "auth_expired", "permission", "load_failed", "server_unreachable", "unknown",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -214,7 +214,13 @@ fn canonical_code(value: &str) -> String {
     }
     if matches(
         &key,
-        r"load|could not fetch|failed to fetch|network|offline|timeout|timed out|connection|unavailable|unreachable",
+        r"could not reach|can(?:not|'t) reach|unreachable|connection refused|econnrefused|smtp.*(?:failed|refused|timeout)|mail server.*(?:failed|refused|timeout)|contactar.*servidor|joindre.*serveur|raggiungere.*server|связаться с.*сервер|サーバーに接続できません|서버에 연결하지 못|无法连接.*服务器",
+    ) {
+        return "server_unreachable".to_string();
+    }
+    if matches(
+        &key,
+        r"load|could not fetch|failed to fetch|network|offline|timeout|timed out|connection|unavailable",
     ) {
         return "load_failed".to_string();
     }

@@ -217,7 +217,7 @@
    * here; the server remains the authority for what the mailbox contains). */
   function messageFrom(root) {
     var view = root && typeof root.closest === "function"
-      ? root.closest(".mail-content-view")
+      ? root.closest(".mail-content-view, .thread-view")
       : null;
     var subjectNode = view && typeof view.querySelector === "function"
       ? view.querySelector("h2")

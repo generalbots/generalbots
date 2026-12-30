@@ -206,7 +206,6 @@ pending = [
   "kyc",
   "learn",
   "lists",
-  "mail",
   "meet",
   "memory",
   "migration",
@@ -240,8 +239,8 @@ pending = [
   "workspace",
   "xrm",
 ]
-authored = ["paper", "photos", "products", "retail", "sheet", "slides", "timeclock", "translation"]
-source_checked = ["events", "goals", "paper", "photos", "products", "retail", "sheet", "slides", "timeclock", "translation"]
+authored = ["mail", "paper", "photos", "products", "retail", "sheet", "slides", "timeclock", "translation"]
+source_checked = ["events", "goals", "mail", "paper", "photos", "products", "retail", "sheet", "slides", "timeclock", "translation"]
 executed_pass = ["events", "goals"]
 executed_fail = []
 skipped = []
@@ -335,6 +334,13 @@ tracking_issue = 4162
 evidence_type = "test_source"
 evidence_ref = "botserver/crates/botanalytics/src/goals/export_tests.rs"
 assertions = "The export predicate and assembler produce exact IDs and counts for the same user in two fixture scopes. A private objective stays in its issuing branch and a foreign organization is excluded."
+browser_evidence = "pending"
+
+[fixture.evidence.mail]
+tracking_issue = 4752
+evidence_type = "test_source"
+evidence_ref = "botserver/crates/botemail/src/fixture_tests.rs"
+assertions = "The release-safe authenticated POST /api/ui/email/fixture seeds the deterministic local demo@generalbots.local mailbox for the verified caller and branch with four inbox messages and eight total messages across folders, categories, a draft, an archived newsletter rule and a default signature; rerunning is idempotent, a foreign owner is isolated, and unauthenticated callers receive 401. Offline tests cover localized copy, local Sent delivery without SMTP, signature JSON/HTMX parity, rule deletion and the DELETE /api/ui/email cleanup permission."
 browser_evidence = "pending"
 
 [fixture.evidence.paper]
