@@ -1,9 +1,10 @@
 "use strict";
 /*
- * #4828 — classic Web Worker for the bounded Project Gantt drag preview.
- * Loads project-gantt-wasm-codec.js and only accepts explicit init/preview
- * messages. The wasm module is required to export gb_alloc, gb_free,
- * gb_gantt_preview_drag and bounded memory; no imports or DOM access occur.
+ * #4828 — classic Web Worker for bounded Project Gantt drag preview and render
+ * geometry. Loads the shared codecs and only accepts explicit init/preview/
+ * render messages. The wasm module is required to export gb_alloc, gb_free,
+ * gb_gantt_preview_drag and bounded memory; render additionally requires
+ * gb_gantt_render. No imports or DOM access occur.
  */
 (function (scope) {
   "use strict";
@@ -13,8 +14,10 @@
   var MAX_ERROR_CHARS = 512;
   if (typeof importScripts === "function") {
     try { importScripts("project-gantt-wasm-codec.js"); } catch (_) {}
+    try { importScripts("project-gantt-wasm-render-codec.js"); } catch (_) {}
   }
   var codec = scope.ProjectGanttWasmCodec;
+  var renderCodec = scope.ProjectGanttWasmRenderCodec;
   var state = null;
   var initPending = false;
 
@@ -143,18 +146,21 @@
       throw error;
     });
   }
-  function preview(input) {
+  function invoke(input, exportName, outputCap, label) {
     if (!state || !state.exports) {
-      throw workerError("worker_unavailable", "preview worker is not initialized");
+      throw workerError("worker_unavailable", label + " worker is not initialized");
     }
     if (!input || input.length === 0) {
-      throw workerError("malformed_encoding", "empty preview request");
+      throw workerError("malformed_encoding", "empty " + label + " request");
     }
     if (input.length > codec.MAX_MESSAGE_BYTES) {
-      throw workerError("too_large", "preview request exceeds bound");
+      throw workerError("too_large", label + " request exceeds bound");
     }
     var exports = state.exports;
-    var outputCap = codec.MAX_WORKER_OUTPUT_BYTES;
+    var fn = exports[exportName];
+    if (typeof fn !== "function") {
+      throw workerError("worker_unavailable", "missing Gantt WASM export " + exportName);
+    }
     var inputPtr = 0;
     var outputPtr = 0;
     try {
@@ -170,16 +176,14 @@
         throw workerError("worker_unavailable", "alloc outside wasm memory");
       }
       new Uint8Array(buffer).set(input, inputPtr);
-      var written = exports.gb_gantt_preview_drag(
-        inputPtr, input.length, outputPtr, outputCap
-      );
+      var written = fn(inputPtr, input.length, outputPtr, outputCap);
       if (typeof written !== "number" || Math.floor(written) !== written) {
         throw workerError("worker_unavailable", "invalid wasm return");
       }
       if (written === -1) throw workerError("wasm_refused");
-      if (written < -1) throw workerError("too_large", "preview response exceeds cap");
+      if (written < -1) throw workerError("too_large", label + " response exceeds cap");
       if (written <= 0 || written > outputCap) {
-        throw workerError("worker_unavailable", "empty preview response");
+        throw workerError("worker_unavailable", "empty " + label + " response");
       }
       return new Uint8Array(
         exports.memory.buffer, outputPtr, written
@@ -191,6 +195,15 @@
       if (inputPtr > 0) exports.gb_free(inputPtr, input.length);
       if (outputPtr > 0) exports.gb_free(outputPtr, outputCap);
     }
+  }
+  function preview(input) {
+    return invoke(input, "gb_gantt_preview_drag", codec.MAX_WORKER_OUTPUT_BYTES, "preview");
+  }
+  function render(input) {
+    if (!renderCodec) {
+      throw workerError("worker_unavailable", "render codec unavailable");
+    }
+    return invoke(input, "gb_gantt_render", renderCodec.MAX_RENDER_RESPONSE_BYTES, "render");
   }
   function onMessage(event) {
     var data = event && event.data !== undefined ? event.data : event;
@@ -224,6 +237,20 @@
           requestId: requestId,
           output: buffer
         }, [buffer]);
+        return;
+      }
+      if (data.type === "project-gantt-render") {
+        if (requestId === null) throw workerError("malformed_encoding");
+        var renderInput = bytesOf(data.input, codec.MAX_MESSAGE_BYTES, "too_large");
+        var renderOutput = render(renderInput);
+        var renderBuffer = renderOutput.buffer.slice(
+          renderOutput.byteOffset, renderOutput.byteOffset + renderOutput.byteLength
+        );
+        post({
+          type: "project-gantt-render-response",
+          requestId: requestId,
+          output: renderBuffer
+        }, [renderBuffer]);
         return;
       }
       throw workerError("malformed_encoding");

@@ -1,14 +1,36 @@
 "use strict";
 /*
- * #4828 — bounded GBGP1 codec for the shared Project Gantt drag preview.
- * Mirrors botooxml::gantt (bridge_gantt.rs): strict input bounds, stable
- * refusal codes (unsupported_constraint, invalid_range, non_working_start)
- * and read-only preview responses that always keep applied=false.
+ * #4828 — bounded GBGP1/GBGR1 codecs for shared Project Gantt drag preview
+ * and render geometry. Mirrors botooxml::gantt (bridge_gantt.rs,
+ * gantt_render_codec.rs): strict bounds, stable refusal/error codes,
+ * fixed-point milli-CSS-px render units and read-only applied=false previews.
+ * Render codec methods delegate to project-gantt-wasm-render-codec.js so the
+ * preview file stays bounded; in Node the two modules attach automatically.
  */
 (function (root, factory) {
   "use strict";
-  if (typeof module === "object" && module.exports) module.exports = factory();
-  else root.ProjectGanttWasmCodec = factory();
+  var api = factory();
+  if (typeof module === "object" && module.exports) {
+    module.exports = api;
+    var renderApi = require("./project-gantt-wasm-render-codec.js");
+    api.MAX_RENDER_RESPONSE_BYTES = renderApi.MAX_RENDER_RESPONSE_BYTES;
+    api.MAX_RENDER_TASKS = renderApi.MAX_RENDER_TASKS;
+    api.MAX_RENDER_DEPENDENCIES = renderApi.MAX_RENDER_DEPENDENCIES;
+    api.encodeRenderRequest = renderApi.encodeRenderRequest;
+    api.decodeRenderResponse = renderApi.decodeRenderResponse;
+  } else {
+    api.encodeRenderRequest = function (schedule, view) {
+      var render = root.ProjectGanttWasmRenderCodec;
+      if (!render) throw new api.CodecError("worker_unavailable");
+      return render.encodeRenderRequest(schedule, view);
+    };
+    api.decodeRenderResponse = function (input) {
+      var render = root.ProjectGanttWasmRenderCodec;
+      if (!render) throw new api.CodecError("worker_unavailable");
+      return render.decodeRenderResponse(input);
+    };
+    root.ProjectGanttWasmCodec = api;
+  }
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
   var PROTOCOL_VERSION = 1;

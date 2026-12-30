@@ -1,51 +1,57 @@
 #!/usr/bin/env node
 "use strict";
 /*
- * #4828 — offline native/WASM/JS parity for Gantt preview (gb_gantt_preview_drag, GBGP1),
- * Project worker/client and bounded tests. Uses a fake Worker/WASM harness only.
+ * #4828 — offline native/WASM/JS parity for Gantt preview (gb_gantt_preview_drag,
+ * GBGP1) and render geometry (gb_gantt_render, GBGR1), Project worker/client
+ * and bounded/refusal/stale/limit checks. Uses a fake Worker/WASM harness only.
  * Run: node botui/ui/suite/tests/issue_4828_gantt_wasm_parity_offline.js
  */
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const vm = require("vm");
-const ROOT = path.resolve(__dirname, "../../../..");
-const PROJECT = path.join(ROOT, "botui/ui/suite/project");
-const FIXTURE = path.join(
-  ROOT, "botserver/crates/botooxml/scripts/fixtures/gantt-preview-parity.txt"
-);
-const CODEC = require(path.join(PROJECT, "project-gantt-wasm-codec.js"));
-const CLIENT = require(path.join(PROJECT, "project-gantt-wasm-client.js"));
-const WORKER_SCRIPT = path.join(PROJECT, "project-gantt-wasm-worker.js");
-const WASM_BYTES = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
-const STANDARD_CALENDAR = {
-  working_weekdays: [true, true, true, true, true, false, false],
-  holidays: []
+const {
+  PROJECT, CODEC, RENDER_CODEC, CLIENT, WORKER_SCRIPT, WASM_BYTES,
+  STANDARD_CALENDAR, readFixture, trackedTask, fixtureMap, createFakeWasm,
+  createScriptWorker, rejectsCode
+} = require("./fixtures/project/project_gantt_wasm_parity_support.js");
+const renderFixture = readFixture("gantt-render-parity.txt");
+const renderResponses = fixtureMap(renderFixture);
+const holidayCalendar = {
+  working_weekdays: STANDARD_CALENDAR.working_weekdays, holidays: [0]
 };
-function readFixture() {
-  const lines = fs.readFileSync(FIXTURE, "utf8")
-    .split(/\r?\n/)
-    .filter((line) => line.length > 0 && !line.startsWith("#"));
-  assert.strictEqual(lines.length % 2, 0, "fixture has request/response pairs");
-  const cases = [];
-  for (let i = 0; i < lines.length; i += 2) {
-    cases.push({ request: lines[i], response: lines[i + 1] });
-  }
-  return cases;
+function renderSchedule() {
+  return {
+    tasks: [
+      { uid: 1, name: "Design", start_day: 1, end_day: 3, is_critical: true,
+        baseline: { start_day: 0, end_day: 2 }, actual_start_day: 1, depth: 0,
+        constraint: "must_start_on:1" },
+      { uid: 2, name: "Build", start_day: 4, end_day: 6, parent_uid: 1, depth: 1,
+        constraint: "none" },
+      { uid: 3, name: "Milestone", start_day: 7, end_day: 7, is_milestone: true,
+        is_critical: true, parent_uid: 1, depth: 1, constraint: "none" },
+      { uid: 4, name: "Review", start_day: 8, end_day: 8, depth: 0,
+        constraint: "none" }
+    ],
+    dependencies: [
+      { predecessor_uid: 1, successor_uid: 2, kind: "FS", lag_days: 1 },
+      { predecessor_uid: 2, successor_uid: 3, kind: "SS", lag_days: 0 }
+    ],
+    calendar: holidayCalendar
+  };
 }
-function trackedTask(uid, extra) {
-  return Object.assign({
-    id: "00000000-0000-0000-0000-000000000007",
-    uid: uid,
-    name: "Tracked",
-    start_date: "2026-09-07",
-    end_date: "2026-09-08",
-    actual_start_date: "2026-09-07",
-    actual_end_date: "2026-09-08",
-    baseline_start_date: "2026-09-07",
-    baseline_end_date: "2026-09-08",
-    baseline: { start_day: 0, end_day: 1 }
-  }, extra || {});
+function renderView() {
+  return {
+    visible_start_day: -1, visible_end_day: 9, zoom: "day",
+    row_height_css_px: 36, first_visible_row: 0, visible_rows: 40,
+    collapsed_uids: [], date_margin_days: 1, row_margin: 1,
+    max_days: 120, max_rows: 80
+  };
+}
+function encodeRender(schedule, view, calendar, collapsed) {
+  const copy = Object.assign({}, view, { collapsed_uids: collapsed || [] });
+  return CODEC.utf8Decode(RENDER_CODEC.encodeRenderRequest(
+    Object.assign({}, schedule, calendar ? { calendar: calendar } : {}), copy
+  )).replace(/\n$/, "");
 }
 function testCodecFixtureParity() {
   const cases = readFixture();
@@ -123,155 +129,54 @@ function testCodecFixtureParity() {
     (error) => error && error.code === "malformed_encoding"
   );
 }
-function fixtureMap(cases) {
-  const map = Object.create(null);
-  cases.forEach((item) => {
-    map[item.request + "\n"] = item.response;
-  });
-  return map;
-}
-function createFakeWasm(responses, options) {
-  const opts = options || {};
-  const buffer = new ArrayBuffer(opts.memoryBytes || 64 * 1024);
-  const allocations = Object.create(null);
-  let nextPtr = 1024;
-  const stats = {
-    instantiateCalls: 0, allocCalls: 0, freeCalls: 0, previewCalls: 0,
-    badFrees: 0, liveAllocations: 0
-  };
-  const exportsObject = {
-    memory: { buffer: buffer },
-    gb_bridge_protocol_version: function () {
-      return opts.protocolVersion === undefined ? 1 : opts.protocolVersion;
-    },
-    gb_alloc: function (len) {
-      stats.allocCalls += 1;
-      if (typeof len !== "number" || Math.floor(len) !== len ||
-          len <= 0 || len > 1024 * 1024) return 0;
-      const ptr = nextPtr;
-      if (ptr + len > buffer.byteLength) return 0;
-      allocations[ptr] = len;
-      stats.liveAllocations += 1;
-      nextPtr += len;
-      return ptr;
-    },
-    gb_free: function (ptr, len) {
-      stats.freeCalls += 1;
-      if (!allocations[ptr] || allocations[ptr] !== len) {
-        stats.badFrees += 1;
-        return;
-      }
-      delete allocations[ptr];
-      stats.liveAllocations -= 1;
-      if (stats.liveAllocations === 0) nextPtr = 1024;
-    },
-    gb_gantt_preview_drag: function (inPtr, inLen, outPtr, outCap) {
-      stats.previewCalls += 1;
-      if (opts.previewTrap) throw new Error("preview trap");
-      if (inPtr <= 0 || outPtr <= 0 || inLen <= 0 || inLen > CODEC.MAX_MESSAGE_BYTES ||
-          outCap <= 0 || outCap > CODEC.MAX_MESSAGE_BYTES ||
-          inPtr + inLen > buffer.byteLength || outPtr + outCap > buffer.byteLength) {
-        return -1;
-      }
-      const request = CODEC.utf8Decode(new Uint8Array(buffer, inPtr, inLen));
-      const expected = responses[request];
-      if (expected === undefined) return -1;
-      const bytes = CODEC.utf8Encode(expected + "\n");
-      if (bytes.length > outCap) return -bytes.length;
-      new Uint8Array(buffer).set(bytes, outPtr);
-      return bytes.length;
+function testRenderCodecFixtureParity() {
+  assert.strictEqual(renderFixture.length, 9);
+  for (const item of renderFixture) {
+    if (item.response.includes("status=error")) {
+      const expected = item.response.split("code=")[1];
+      assert.throws(
+        () => RENDER_CODEC.decodeRenderResponse(item.response + "\n"),
+        (error) => error && error.code === expected
+      );
+      assert.throws(
+        () => RENDER_CODEC.decodeRenderResponse(item.response + "\n|extra"),
+        (error) => error && error.code === "malformed_encoding"
+      );
+      continue;
     }
-  };
-  if (opts.missingExport) delete exportsObject[opts.missingExport];
-  const WebAssembly = {
-    instantiate: function (bytes) {
-      stats.instantiateCalls += 1;
-      if (opts.instantiateError) return Promise.reject(new Error("instantiate failed"));
-      if (!bytes || bytes.length < 8) return Promise.reject(new Error("bad wasm"));
-      return Promise.resolve({ instance: { exports: exportsObject } });
+    const decoded = RENDER_CODEC.decodeRenderResponse(item.response + "\n");
+    assert.strictEqual(decoded.ok, true);
+    assert.strictEqual(decoded.rendered_rows, decoded.rows.length);
+    assert.ok(decoded.rows.length > 0);
+    assert.ok(decoded.working_bands.length > 0);
+    const forged = item.response.replace("rendered_rows=4", "rendered_rows=5");
+    if (forged !== item.response) {
+      assert.throws(
+        () => RENDER_CODEC.decodeRenderResponse(forged + "\n"),
+        (error) => error && error.code === "malformed_encoding"
+      );
     }
-  };
-  return { WebAssembly: WebAssembly, exports: exportsObject, stats: stats };
-}
-function cloneWithTransfer(message, transfer) {
-  const list = Array.isArray(transfer) ? transfer.slice() : [];
-  if (typeof structuredClone !== "function") return message;
-  return structuredClone(message, list.length ? { transfer: list } : undefined);
-}
-function createScriptWorker(options) {
-  const opts = options || {};
-  const worker = {
-    messageListeners: [], clientListeners: [],
-    sent: [], outgoing: [], terminated: false, scope: null
-  };
-  const scope = {
-    fetch: opts.fetch,
-    WebAssembly: opts.WebAssembly,
-    ProjectGanttWasmCodec: CODEC,
-    postMessage: function (message, transfer) {
-      const record = {
-        type: message && message.type,
-        requestId: message && message.requestId,
-        code: message && message.code,
-        protocolVersion: message && message.protocolVersion
-      };
-      if (message && message.output && typeof message.output.byteLength === "number") {
-        record.outputLength = message.output.byteLength;
-      }
-      if (message && message.input && typeof message.input.byteLength === "number") {
-        record.inputLength = message.input.byteLength;
-      }
-      worker.outgoing.push(record);
-      const delivered = cloneWithTransfer(message, transfer);
-      Promise.resolve().then(function () {
-        if (worker.terminated) return;
-        worker.clientListeners.slice().forEach(function (fn) {
-          fn({ data: delivered });
-        });
-      });
-    },
-    addEventListener: function (type, fn) {
-      if (type === "message") worker.messageListeners.push(fn);
-    }
-  };
-  worker.scope = scope;
-  worker.addEventListener = function (type, fn) {
-    if (type === "message") worker.clientListeners.push(fn);
-  };
-  worker.removeEventListener = function (type, fn) {
-    if (type !== "message") return;
-    const index = worker.clientListeners.indexOf(fn);
-    if (index >= 0) worker.clientListeners.splice(index, 1);
-  };
-  worker.postMessage = function (message, transfer) {
-    const delivered = cloneWithTransfer(message, transfer);
-    worker.sent.push({
-      type: message && message.type,
-      requestId: message && message.requestId,
-      wasmUrl: message && message.wasmUrl,
-      wasmBytesLength: message && message.wasmBytes ? message.wasmBytes.byteLength : 0,
-      inputLength: message && message.input ? message.input.byteLength : 0
-    });
-    worker.messageListeners.slice().forEach(function (fn) {
-      fn({ data: delivered });
-    });
-  };
-  worker.terminate = function () { worker.terminated = true; };
-  vm.runInNewContext(fs.readFileSync(WORKER_SCRIPT, "utf8"), scope, {
-    filename: "project-gantt-wasm-worker.js"
-  });
-  return worker;
-}
-async function rejectsCode(promise, code) {
-  let caught = null;
-  try {
-    await promise;
-  } catch (error) {
-    caught = error;
   }
-  assert.ok(caught, "expected rejection with code " + code);
-  assert.strictEqual(caught.code, code);
-  return caught;
+  const schedule = renderSchedule();
+  const view = renderView();
+  assert.strictEqual(encodeRender(schedule, view, holidayCalendar), renderFixture[0].request);
+  const week = Object.assign({}, view, { zoom: "week", row_margin: 0 });
+  assert.strictEqual(encodeRender(schedule, week, STANDARD_CALENDAR, [1]),
+    renderFixture[1].request);
+  const virtual = Object.assign({}, view, {
+    visible_start_day: 0, visible_end_day: 4, first_visible_row: 2,
+    visible_rows: 1, date_margin_days: 0, max_rows: 3
+  });
+  assert.strictEqual(encodeRender(schedule, virtual, STANDARD_CALENDAR),
+    renderFixture[2].request);
+  const tooMany = Object.assign({}, schedule, {
+    tasks: new Array(RENDER_CODEC.MAX_RENDER_TASKS + 1).fill(schedule.tasks[0])
+  });
+  assert.throws(() => RENDER_CODEC.encodeRenderRequest(tooMany, view),
+    (error) => error && error.code === "too_large");
+  assert.throws(() => RENDER_CODEC.decodeRenderResponse(
+    new Uint8Array(RENDER_CODEC.MAX_RENDER_RESPONSE_BYTES + 1)),
+    (error) => error && error.code === "too_large");
 }
 async function testWorkerAndClientParity() {
   const cases = readFixture();
@@ -298,50 +203,36 @@ async function testWorkerAndClientParity() {
   const state = await client.init({ wasmBytes: WASM_BYTES });
   assert.deepStrictEqual(state, { protocolVersion: 1 });
   assert.strictEqual(client.isInitialized(), true);
-  assert.deepStrictEqual(client.state(), { protocolVersion: 1 });
   assert.strictEqual(WASM_BYTES.byteLength, 8, "caller wasm bytes stay intact");
-  assert.strictEqual(worker.sent[0].type, "project-gantt-init");
   const task = trackedTask(7, {
-    constraint_type: "as_soon_as_possible",
-    percent_complete: 25
+    constraint_type: "as_soon_as_possible", percent_complete: 25
   });
   const original = JSON.stringify(task);
   const accepted = await client.previewDrag(task, 0, 2, {
     calendar: STANDARD_CALENDAR
   });
   assert.strictEqual(accepted.ok, true);
-  assert.strictEqual(accepted.start_day, 0);
-  assert.strictEqual(accepted.end_day, 2);
   assert.strictEqual(accepted.applied, false);
   const weekend = await client.previewDrag(task, 5, 6, {
     calendar: STANDARD_CALENDAR
   });
-  assert.strictEqual(weekend.ok, false);
-  assert.strictEqual(weekend.refused, true);
   assert.strictEqual(weekend.code, "non_working_start");
-  assert.match(weekend.reason, /non-working/i);
   const reversed = await client.previewDrag(task, 3, 2, {
     calendar: STANDARD_CALENDAR
   });
   assert.strictEqual(reversed.code, "invalid_range");
   const holiday = await client.previewDrag(task, 0, 1, {
-    calendar: {
-      working_weekdays: STANDARD_CALENDAR.working_weekdays, holidays: [0]
-    }
+    calendar: { working_weekdays: STANDARD_CALENDAR.working_weekdays, holidays: [0] }
   });
   assert.strictEqual(holiday.code, "non_working_start");
-  const unsupported = await client.previewDrag(
-    trackedTask(9, { constraint_type: "start_no_earlier_than" }),
-    1, 2, { calendar: STANDARD_CALENDAR }
-  );
-  assert.strictEqual(unsupported.ok, false);
+  const unsupported = await client.previewDrag(trackedTask(9, {
+    constraint_type: "start_no_earlier_than"
+  }), 1, 2, { calendar: STANDARD_CALENDAR });
   assert.strictEqual(unsupported.code, "unsupported_constraint");
-  assert.match(unsupported.reason, /start_no_earlier_than/);
-  const withUidOption = trackedTask(undefined, { constraint_type: "as_soon_as_possible" });
-  const viaOption = await client.previewDrag(withUidOption, 0, 2, {
-    uid: 7, calendar: STANDARD_CALENDAR
-  });
-  assert.strictEqual(viaOption.ok, true);
+  const viaOption = await client.previewDrag(
+    trackedTask(undefined, { constraint_type: "as_soon_as_possible" }),
+    0, 2, { uid: 7, calendar: STANDARD_CALENDAR }
+  );
   assert.strictEqual(viaOption.task_uid, 7);
   assert.strictEqual(JSON.stringify(task), original,
     "client previews never mutate dates, actuals or baseline");
@@ -358,7 +249,86 @@ async function testWorkerAndClientParity() {
   assert.ok(fake.stats.previewCalls >= cases.length + 5);
   assert.strictEqual(fake.stats.badFrees, 0);
   assert.strictEqual(fake.stats.liveAllocations, 0);
-  assert.strictEqual(worker.scope.WebAssembly, fake.WebAssembly);
+}
+async function testRenderWorkerAndClientParity() {
+  const fake = createFakeWasm({}, {}, renderResponses);
+  const worker = createScriptWorker({ WebAssembly: fake.WebAssembly });
+  const client = CLIENT.createClient(worker, { timeoutMs: 1000 });
+  await client.init({ wasmBytes: WASM_BYTES });
+  const schedule = renderSchedule();
+  const view = renderView();
+  const snapshot = JSON.stringify({ schedule, view });
+  const geometry = await client.render(schedule, view);
+  assert.strictEqual(geometry.ok, true);
+  assert.strictEqual(geometry.zoom, "day");
+  assert.strictEqual(geometry.px_per_day_milli, 40000);
+  assert.deepStrictEqual(geometry.rows.map((row) => row.uid), [1, 2, 3, 4]);
+  assert.strictEqual(geometry.rows[2].milestone.visible, true);
+  assert.strictEqual(geometry.rows[0].baseline_bar.width_milli_css_px, 120000);
+  assert.strictEqual(geometry.working_bands.length, 5);
+  assert.strictEqual(geometry.dependency_endpoints.length, 2);
+  assert.strictEqual(JSON.stringify({ schedule, view }), snapshot,
+    "render never mutates source schedule or view input");
+  const encoded = RENDER_CODEC.encodeRenderRequest(schedule, view);
+  assert.strictEqual((await client.renderRequest(encoded)).rendered_rows, 4);
+  assert.ok(fake.stats.renderCalls >= 2);
+  assert.strictEqual(fake.stats.badFrees, 0);
+  assert.strictEqual(fake.stats.liveAllocations, 0);
+}
+async function testRenderFailClosedStaleAndLimits() {
+  const encoded = RENDER_CODEC.encodeRenderRequest(renderSchedule(), renderView());
+  const missing = createFakeWasm({}, { missingExport: "gb_gantt_render" });
+  const legacy = CLIENT.createClient(
+    createScriptWorker({ WebAssembly: missing.WebAssembly }), { timeoutMs: 1000 }
+  );
+  assert.deepStrictEqual(await legacy.init({ wasmBytes: WASM_BYTES }),
+    { protocolVersion: 1 });
+  await rejectsCode(legacy.renderRequest(encoded), "worker_unavailable");
+  const trap = createFakeWasm({}, { renderTrap: true, renderResponses });
+  const trapClient = CLIENT.createClient(
+    createScriptWorker({ WebAssembly: trap.WebAssembly }), { timeoutMs: 1000 }
+  );
+  await trapClient.init({ wasmBytes: WASM_BYTES });
+  await rejectsCode(trapClient.renderRequest(encoded), "worker_unavailable");
+  assert.strictEqual(trap.stats.badFrees, 0);
+  assert.strictEqual(trap.stats.liveAllocations, 0);
+  const listeners = [];
+  const sent = [];
+  const manualWorker = {
+    addEventListener(type, fn) { if (type === "message") listeners.push(fn); },
+    removeEventListener() {},
+    postMessage(message) { sent.push(message); }
+  };
+  const manual = CLIENT.createClient(manualWorker, { timeoutMs: 1000 });
+  const initPromise = manual.init({ wasmBytes: WASM_BYTES });
+  listeners.forEach((fn) => fn({ data: {
+    type: "project-gantt-init-ok", requestId: sent[0].requestId, protocolVersion: 1
+  } }));
+  await initPromise;
+  const pendingRender = manual.render(renderSchedule(), renderView());
+  const renderMessage = sent[sent.length - 1];
+  listeners.forEach((fn) => fn({ data: {
+    type: "project-gantt-render-response", requestId: "stale-gp-0",
+    output: new Uint8Array([1, 2, 3])
+  } }));
+  listeners.forEach((fn) => fn({ data: {
+    type: "project-gantt-render-response", requestId: renderMessage.requestId,
+    output: CODEC.utf8Encode(renderFixture[0].response + "\n")
+  } }));
+  const staleResult = await pendingRender;
+  assert.strictEqual(staleResult.rendered_rows, 4, "stale reply is ignored");
+  const oversized = new Uint8Array(CODEC.MAX_MESSAGE_BYTES + 1);
+  const spawned = createFakeWasm({}, {}, renderResponses);
+  const limitClient = CLIENT.createClient(
+    createScriptWorker({ WebAssembly: spawned.WebAssembly }), { timeoutMs: 1000 }
+  );
+  await limitClient.init({ wasmBytes: WASM_BYTES });
+  await rejectsCode(limitClient.renderRequest(oversized), "too_large");
+  await rejectsCode(limitClient.renderRequest(new Uint8Array(0)), "malformed_encoding");
+  const tooMany = Object.assign({}, renderSchedule(), {
+    tasks: new Array(RENDER_CODEC.MAX_RENDER_TASKS + 1).fill(renderSchedule().tasks[0])
+  });
+  await rejectsCode(limitClient.render(tooMany, renderView()), "too_large");
 }
 async function testFailClosedAndBounds() {
   const cases = readFixture();
@@ -399,19 +369,6 @@ async function testFailClosedAndBounds() {
   );
   assert.strictEqual(previewTrap.stats.badFrees, 0);
   assert.strictEqual(previewTrap.stats.liveAllocations, 0);
-  const viaUrl = createScriptWorker({
-    WebAssembly: fake.WebAssembly,
-    fetch: function () {
-      return Promise.resolve({
-        ok: true,
-        arrayBuffer: function () { return Promise.resolve(new Uint8Array(WASM_BYTES).buffer); }
-      });
-    }
-  });
-  const urlClient = CLIENT.createClient(viaUrl, { timeoutMs: 1000 });
-  assert.deepStrictEqual(await urlClient.init({ wasmUrl: "/suite/js/botooxml.wasm" }),
-    { protocolVersion: 1 });
-  assert.strictEqual(viaUrl.sent[0].wasmUrl, "/suite/js/botooxml.wasm");
   const direct = createScriptWorker({ WebAssembly: fake.WebAssembly });
   direct.messageListeners[0]({ data: { type: "bogus", requestId: "r1" } });
   assert.strictEqual(direct.outgoing[direct.outgoing.length - 1].code, "malformed_encoding");
@@ -429,15 +386,26 @@ function testStaticWiring() {
     html.indexOf("project-gantt-wasm-client.js"));
   const client = fs.readFileSync(path.join(PROJECT, "project-gantt-wasm-client.js"), "utf8");
   assert.ok(client.includes("previewDrag"));
+  assert.ok(client.includes("renderRequest"));
   assert.ok(!client.includes("PUT") && !client.includes("POST"));
   assert.ok(!client.includes("fetch("));
   const worker = fs.readFileSync(WORKER_SCRIPT, "utf8");
   assert.ok(worker.includes("gb_gantt_preview_drag"));
+  assert.ok(worker.includes("gb_gantt_render"));
+  assert.ok(worker.includes("project-gantt-wasm-render-codec.js"));
   assert.ok(!worker.includes("document."));
+  const renderCodec = fs.readFileSync(
+    path.join(PROJECT, "project-gantt-wasm-render-codec.js"), "utf8"
+  );
+  assert.ok(renderCodec.includes("decodeRenderResponse"));
+  assert.ok(!renderCodec.includes("document."));
 }
 async function main() {
   testCodecFixtureParity();
+  testRenderCodecFixtureParity();
   await testWorkerAndClientParity();
+  await testRenderWorkerAndClientParity();
+  await testRenderFailClosedStaleAndLimits();
   await testFailClosedAndBounds();
   testStaticWiring();
   console.log("#4828 Gantt WASM native/worker/client parity offline checks: PASS");

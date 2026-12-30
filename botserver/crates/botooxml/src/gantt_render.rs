@@ -252,3 +252,22 @@ fn accessible_label(task: &GanttTask) -> String {
     }
     label
 }
+
+#[path = "gantt_render_codec.rs"]
+mod codec;
+#[cfg(test)]
+#[path = "gantt_render_tests.rs"]
+mod tests;
+
+impl GanttRenderRequest {
+    /// Maximum bounded request size for the `GBGR1` render codec.
+    pub const RENDER_MESSAGE_MAX_BYTES: usize = crate::gantt::MAX_GANTT_MESSAGE_BYTES;
+    /// Maximum bounded response size for the `GBGR1` render codec.
+    pub const RENDER_OUTPUT_MAX_BYTES: usize = codec::MAX_GANTT_RENDER_OUTPUT_BYTES;
+
+    /// Runs one bounded `GBGR1` render request and returns the normalized
+    /// render geometry (or a typed error response) as UTF-8 bytes.
+    pub fn run_render_request(input: &[u8]) -> Vec<u8> {
+        codec::run_render_request(input)
+    }
+}

@@ -1,20 +1,28 @@
 "use strict";
 /*
- * #4828 — bounded client transport for the Project Gantt preview worker.
- * Requests are explicit (init, then preview) and carry only GBGP1 bytes or a
- * bounded wasm source. Every response is decoded by ProjectGanttWasmCodec;
- * refusals keep applied=false and no task/date/actual/baseline mutation is
- * possible through this API. Timeouts, missing workers and malformed messages
- * fail closed with typed codes.
+ * #4828 — bounded client transport for the Project Gantt preview/render worker.
+ * Requests are explicit (init, then preview or render) and carry only GBGP1/
+ * GBGR1 bytes or a bounded wasm source. Every response is decoded by the
+ * matching codec; refusals keep applied=false and no task/date/actual/baseline
+ * mutation is possible through this API. Missing workers, stale replies and
+ * malformed messages fail closed with typed codes.
  */
 (function (root, factory) {
   "use strict";
   if (typeof module === "object" && module.exports) {
-    module.exports = factory(root, require("./project-gantt-wasm-codec.js"));
+    module.exports = factory(
+      root,
+      require("./project-gantt-wasm-codec.js"),
+      require("./project-gantt-wasm-render-codec.js")
+    );
   } else {
-    root.ProjectGanttWasmClient = factory(root, root.ProjectGanttWasmCodec);
+    root.ProjectGanttWasmClient = factory(
+      root, root.ProjectGanttWasmCodec, root.ProjectGanttWasmRenderCodec
+    );
   }
-})(typeof globalThis !== "undefined" ? globalThis : this, function (root, codec) {
+})(typeof globalThis !== "undefined" ? globalThis : this, function (
+  root, codec, renderCodec
+) {
   "use strict";
   if (!codec) throw new Error("project-gantt-wasm-client requires codec module");
   var MAX_WASM_BYTES = 8 * 1024 * 1024;
@@ -120,13 +128,20 @@
     }
     function handleResponse(data) {
       if (!validRequestId(data.requestId)) throw fail("malformed_encoding");
-      var output = bytesOf(data.output, codec.MAX_MESSAGE_BYTES, "too_large");
       var entry = pending[data.requestId];
       if (!entry) return;
-      if (entry.kind !== "preview") throw fail("malformed_encoding");
+      if (entry.kind !== "preview" && entry.kind !== "render") {
+        throw fail("malformed_encoding");
+      }
+      var isRender = entry.kind === "render";
+      if (isRender && !renderCodec) throw fail("worker_unavailable");
+      var limit = isRender ? renderCodec.MAX_RENDER_RESPONSE_BYTES : codec.MAX_MESSAGE_BYTES;
+      var output = bytesOf(data.output, limit, "too_large");
       removePending(data.requestId);
       try {
-        entry.resolve(codec.decodeResponse(output));
+        entry.resolve(isRender
+          ? renderCodec.decodeRenderResponse(output)
+          : codec.decodeResponse(output));
       } catch (error) {
         entry.reject(error && error.code ? error : fail("malformed_encoding"));
       }
@@ -154,7 +169,8 @@
           throw fail("malformed_encoding");
         }
         if (data.type === "project-gantt-init-ok") handleInitOk(data);
-        else if (data.type === "project-gantt-preview-response") handleResponse(data);
+        else if (data.type === "project-gantt-preview-response" ||
+                 data.type === "project-gantt-render-response") handleResponse(data);
         else if (data.type === "project-gantt-error") handleError(data);
         else throw fail("malformed_encoding");
       } catch (error) {
@@ -252,6 +268,38 @@
       }
       return previewRequest(requestBytes);
     }
+    function boundedBytes(input) {
+      if (disposed || faulted) throw faulted || fail("worker_unavailable");
+      if (!initialized) throw fail("worker_unavailable");
+      var view = bytesOf(input, codec.MAX_MESSAGE_BYTES, "too_large");
+      if (view.length === 0) throw fail("malformed_encoding");
+      return view;
+    }
+    function renderRequest(input) {
+      if (disposed || faulted) return Promise.reject(faulted || fail("worker_unavailable"));
+      if (!renderCodec) return Promise.reject(fail("worker_unavailable"));
+      var view;
+      try {
+        view = boundedBytes(input);
+      } catch (error) {
+        return Promise.reject(error);
+      }
+      var copy = new Uint8Array(view);
+      return request("render", "project-gantt-render", {
+        input: copy.buffer
+      }, [copy.buffer]);
+    }
+    function render(schedule, viewRequest) {
+      if (disposed || faulted) return Promise.reject(faulted || fail("worker_unavailable"));
+      if (!renderCodec) return Promise.reject(fail("worker_unavailable"));
+      var bytes;
+      try {
+        bytes = renderCodec.encodeRenderRequest(schedule, viewRequest || {});
+      } catch (error) {
+        return Promise.reject(error);
+      }
+      return renderRequest(bytes);
+    }
     function dispose() {
       if (disposed) return;
       disposed = true;
@@ -270,6 +318,8 @@
       init: init,
       previewRequest: previewRequest,
       previewDrag: previewDrag,
+      renderRequest: renderRequest,
+      render: render,
       dispose: dispose,
       isInitialized: function () { return initialized && !disposed && !faulted; },
       state: function () {

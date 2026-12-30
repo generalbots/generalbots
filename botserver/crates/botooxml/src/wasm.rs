@@ -365,3 +365,38 @@ pub extern "C" fn gb_gantt_preview_drag(
     }
     bytes.len() as i32
 }
+
+/// Read-only bounded Gantt render geometry (`GBGR1`). Returns written bytes,
+/// negative required capacity, or -1 for invalid pointers/bounds. The request
+/// bytes are never modified and no task, date, actual or baseline is written.
+#[no_mangle]
+pub extern "C" fn gb_gantt_render(
+    input_ptr: *const u8,
+    input_len: usize,
+    output_ptr: *mut u8,
+    output_cap: usize,
+) -> i32 {
+    use crate::gantt::GanttRenderRequest;
+    if input_ptr.is_null()
+        || output_ptr.is_null()
+        || input_len == 0
+        || input_len > GanttRenderRequest::RENDER_MESSAGE_MAX_BYTES
+        || output_cap == 0
+        || output_cap > GanttRenderRequest::RENDER_OUTPUT_MAX_BYTES
+    {
+        return -1;
+    }
+    // SAFETY: input_ptr/input_len were validated against the bounded message
+    // limit; the host owns the input buffer for the duration of the call.
+    let input = unsafe { slice::from_raw_parts(input_ptr, input_len) };
+    let bytes = GanttRenderRequest::run_render_request(input);
+    if bytes.len() > output_cap {
+        return -(bytes.len().min(i32::MAX as usize) as i32);
+    }
+    // SAFETY: output_ptr is valid for output_cap bytes per the host contract
+    // and bytes.len() <= output_cap was just checked.
+    unsafe {
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), output_ptr, bytes.len());
+    }
+    bytes.len() as i32
+}

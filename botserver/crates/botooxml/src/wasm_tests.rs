@@ -112,6 +112,7 @@ fn wasm_abi_exports_are_bounded_gated_and_free_of_host_apis() {
         "pub extern \"C\" fn gb_reset",
         "pub extern \"C\" fn gb_replace_formatted_range",
         "pub extern \"C\" fn gb_gantt_preview_drag",
+        "pub extern \"C\" fn gb_gantt_render",
     ] {
         assert!(wasm_source.contains(export), "missing WASM ABI export {export}");
     }
@@ -155,7 +156,7 @@ fn ci_workflow_runs_botooxml_wasm32_check_and_script_covers_exports() {
         );
         assert!(script.contains(export), "script does not cover {export}");
     }
-    for optional in ["gb_reset", "gb_display_list_digest", "gb_gantt_preview_drag"] {
+    for optional in ["gb_reset", "gb_display_list_digest", "gb_gantt_preview_drag", "gb_gantt_render"] {
         assert!(script.contains(optional), "script does not recognize {optional}");
     }
 }
