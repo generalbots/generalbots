@@ -34,6 +34,12 @@ If a check fails after an earlier success, the panel labels the previous discove
 
 Hover over **MCP** in the project toolbar to see the verified tool count. Chat shows the same count in its status bar when its active bot matches the project’s bot. Switching Chat to another bot hides the project’s tool count.
 
+## Reviewing a run in Chat
+
+Check the project and instruction on the permission card. If you switch projects before Chat receives your decision, Chat stops the request. Select the intended project and ask again.
+
+If Chat cannot confirm your decision within 15 seconds, it closes the card and ignores late replies. The server may have recorded the decision. Check Run Logger before retrying.
+
 ## Reading an active run
 
 Run Logger counts executed commands separately from skipped requests and model tokens. When the server reports token usage, the card, toolbar and selected history row show it beside the command count. A stale label means a status check failed. The next successful poll refreshes the count. If a run fails after writing a file, review the failure reason and last check before retrying.

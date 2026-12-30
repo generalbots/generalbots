@@ -235,7 +235,7 @@ function checkConsentAndRunStatusStaticContract() {
 
   assert.ok(consent.indexOf('var MARKER = "GB-VIBE-RUN:"') !== -1, "consent marker carries real run id");
   assert.ok(consent.indexOf('fetch("/api/vibe/run/" + encodeURIComponent(runId)') !== -1, "consent status polls the same run id");
-  assert.ok(consent.indexOf("data.run_id && String(data.run_id) !== String(runId)") !== -1, "consent status rejects a different run id");
+  assert.ok(consent.indexOf("data.success === false || !data.run_id || String(data.run_id) !== String(runId)") !== -1, "consent status rejects a different run id");
   assert.ok(consent.indexOf("httpError.status = r.status") !== -1, "consent status keeps HTTP status for 404");
   assert.ok(/status === 404 \|\| status === 410/.test(consent), "consent observer stops retrying missing/expired runs");
   assert.ok(consent.indexOf("VibeRun.focus(id)") !== -1, "Run Logger link focuses the real run id");

@@ -20,6 +20,7 @@
       (detail && (detail.confirm_required === true || detail.action_class === "delete"))));
   }
   var lastConsentRequest = null;
+  var CONSENT_RESOLVE_TIMEOUT_MS = 15000;
   function batchIdFrom(req) {
     if (!req || !isConfirmGate(req)) return "";
     var d = req.detail || {}, id = req.batch_id || (d.params || d).batch_id;
@@ -225,6 +226,28 @@
     var vibe = window.GBConsentVibe && typeof window.GBConsentVibe.detail === "function"
       ? window.GBConsentVibe : null;
     var vibeDetail = vibe ? vibe.detail(currentRequest) : null;
+    var declined = decision === "deny" || decision === "cancel";
+    var detail = currentRequest && currentRequest.detail;
+    if (!declined && detail && (detail.command === "vibe.run" || vibeDetail ||
+        (detail.resume && detail.resume.kind === "vibe_run"))) {
+      if (!vibeDetail || typeof vibe.canResume !== "function") {
+        card.dataset.resolving = "0";
+        swapToOutcome(card, decision, false);
+        return;
+      }
+      if (!vibe.canResume(card, currentRequest, decision)) {
+        card.dataset.resolving = "0";
+        return;
+      }
+    }
+    var timedOut = false;
+    var timeoutId = setTimeout(function () {
+      timedOut = true;
+      card.dataset.resolving = "0";
+      // The server may have processed the request even though its response
+      // stalled. Close the card without describing the decision as denied.
+      swapToOutcome(card, decision, false);
+    }, CONSENT_RESOLVE_TIMEOUT_MS);
     fetch("/api/consent/resolve", {
       method: "POST",
       credentials: "same-origin",
@@ -237,11 +260,12 @@
         });
       })
       .then(function (result) {
+        if (timedOut) return;
+        clearTimeout(timeoutId);
         if (!result.ok || result.data.status !== "resolved") {
           throw new Error(String(result.data.error || ("HTTP " + result.status)));
         }
         card.dataset.resolving = "0";
-        var declined = decision === "deny" || decision === "cancel";
         if (vibeDetail) {
           swapToOutcome(card, decision, true);
           if (declined) vibe.onDeclined(card);
@@ -262,6 +286,8 @@
         }
       })
       .catch(function (error) {
+        if (timedOut) return;
+        clearTimeout(timeoutId);
         card.dataset.resolving = "0";
         swapToOutcome(card, decision, false);
         if (vibeDetail) vibe.onFailed(card, error);

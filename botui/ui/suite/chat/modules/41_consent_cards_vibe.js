@@ -82,28 +82,40 @@
     appendNote(card, text);
     chatNotice(text);
   }
-  function onApproved(card, req, decision) {
-    if (!card || card.dataset.vibeRunDispatched === "1") return;
+  function canResume(card, req, decision) {
     var detail = vibeRunDetail(req);
-    if (!detail) return;
-    if (detail.projectId && currentVibeProjectId() !== detail.projectId) {
+    if (!detail) return false;
+    var params = req.detail.params || {};
+    if (!detail.projectId.trim() ||
+        (params.project_id != null && params.project_id !== detail.projectId) ||
+        (params.intent != null && params.intent !== detail.intent)) {
+      failReviewed(card, decision, t("chat-consent-vibe-not-approved",
+        "This request could not be approved (it may have expired). No run was started."));
+      return false;
+    }
+    if (currentVibeProjectId() !== detail.projectId) {
       var changed = t("chat-consent-vibe-project-changed",
         "The selected project changed after review, so no run was started.");
       failReviewed(card, decision, changed);
-      return;
+      return false;
     }
     if (!detail.intent.trim()) {
       var missing = t("chat-consent-vibe-missing-intent",
         "The reviewed request is missing its intent, so no run was started.");
       failReviewed(card, decision, missing);
-      return;
+      return false;
     }
     if (typeof window.sendMessage !== "function") {
       var unavailable = t("chat-consent-vibe-chat-unavailable",
         "Chat is not available to confirm the run, so no run was started.");
       failReviewed(card, decision, unavailable);
-      return;
+      return false;
     }
+    return true;
+  }
+  function onApproved(card, req, decision) {
+    if (!card || card.dataset.vibeRunDispatched === "1" || !canResume(card, req, decision)) return;
+    var detail = vibeRunDetail(req);
     card.dataset.vibeRunDispatched = "1";
     card.dataset.vibeProjectId = detail.projectId;
     card.dataset.vibeIntent = detail.intent;
@@ -198,7 +210,7 @@
         }
         return r.json();
       }).then(function (data) {
-        if (data && data.run_id && String(data.run_id) !== String(runId)) {
+        if (!data || data.success === false || !data.run_id || String(data.run_id) !== String(runId)) {
           var mismatch = new Error("run id mismatch");
           mismatch.status = 409;
           throw mismatch;
@@ -335,6 +347,7 @@
   });
   window.GBConsentVibe = {
     detail: vibeRunDetail,
+    canResume: canResume,
     onApproved: onApproved,
     onDeclined: onDeclined,
     onFailed: onFailed,
