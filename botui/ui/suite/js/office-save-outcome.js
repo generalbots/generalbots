@@ -229,7 +229,9 @@
     office_release_opt_in_missing: "release_tenant_not_opted_in", office_release_opt_in_required: "release_tenant_not_opted_in", office_release_tenant_required: "release_tenant_not_opted_in", office_release_tenant_not_opted_in: "release_tenant_not_opted_in",
     office_release_shadow_read_only: "release_shadow_read_only", office_release_write_not_allowed: "release_capability_unavailable", office_release_unsupported: "release_capability_unavailable",
     office_release_legacy_unsupported: "release_capability_unavailable", office_release_unknown_format: "release_capability_unavailable", office_release_unknown_operation: "release_capability_unavailable",
-    office_release_unknown_capability: "release_capability_unavailable", office_release_ambiguous_capability: "release_capability_unavailable", mpp_native_write_disabled: "mpp_native_write_disabled"
+    office_release_unknown_capability: "release_capability_unavailable", office_release_ambiguous_capability: "release_capability_unavailable",
+    office_release_unknown_output: "release_capability_unavailable", office_release_native_write_disabled: "release_capability_unavailable",
+    office_release_output_format_mismatch: "release_capability_unavailable", mpp_native_write_disabled: "mpp_native_write_disabled"
   };
 
   var NEXT_STEP_KEYS = {

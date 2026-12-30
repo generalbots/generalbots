@@ -3,8 +3,9 @@
 use std::collections::BTreeSet;
 
 use super::{
-    policy, CapabilityRow, LegacyStage, OfficeFormat, OfficeOperation, RustStage,
-    MPP_NATIVE_WRITE_CODE, OPT_IN_TENANTS_ENV,
+    policy, CapabilityRow, LegacyStage, NativeWriteCapability, OfficeFormat, OfficeOperation,
+    ReleasePolicy, RustStage, MPP_NATIVE_WRITE_CODE, NATIVE_WRITE_DISABLED_CODE,
+    OPT_IN_TENANTS_ENV, OUTPUT_FORMAT_MISMATCH_CODE, UNKNOWN_OUTPUT_CODE,
 };
 
 /// Which route family the caller selected explicitly.
@@ -98,6 +99,8 @@ impl ReleaseContext {
 pub struct ReleaseGrant {
     pub route: String,
     pub mode: &'static str,
+    /// False for contract-only rows that no runtime handler calls yet.
+    pub wired: bool,
     pub renderer: String,
     pub version: String,
     pub write_allowed: bool,
@@ -145,11 +148,59 @@ fn flag_value_enabled(value: &str) -> bool {
     matches!(value.trim(), "1") || value.trim().eq_ignore_ascii_case("true")
 }
 
-fn is_mpp_output(value: &str) -> bool {
-    let lower = value.trim().to_ascii_lowercase();
-    lower == "mpp"
-        || lower == "application/vnd.ms-project"
-        || lower.ends_with(".mpp")
+fn validate_requested_output(
+    table: &ReleasePolicy,
+    format: OfficeFormat,
+    requested_output: Option<&str>,
+) -> Option<ReleaseDecision> {
+    let raw = requested_output?.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    let normalized = raw.to_ascii_lowercase();
+    let Some((_, entry)) = table
+        .native_write
+        .iter()
+        .find(|(_, entry)| entry.matches_output(&normalized))
+    else {
+        return Some(refuse(
+            UNKNOWN_OUTPUT_CODE,
+            "native_write",
+            format!("requested output {raw:?} has no native-write capability entry"),
+        ));
+    };
+    if !entry.enabled || !entry.native_write {
+        let route = if entry.format == "mpp" {
+            "project.mpp_native".to_string()
+        } else {
+            format!("native_write.{}", entry.format)
+        };
+        let reason = entry
+            .reason
+            .clone()
+            .unwrap_or_else(|| format!("native write for {} is disabled", entry.format));
+        return Some(refuse(native_write_code(entry), &route, reason));
+    }
+    if entry.product_format != format {
+        return Some(refuse(
+            OUTPUT_FORMAT_MISMATCH_CODE,
+            "native_write",
+            format!(
+                "requested output {} belongs to {}, not {}",
+                entry.format,
+                entry.product_format.as_str(),
+                format.as_str()
+            ),
+        ));
+    }
+    None
+}
+
+fn native_write_code(entry: &NativeWriteCapability) -> &'static str {
+    match entry.code.as_deref() {
+        Some(MPP_NATIVE_WRITE_CODE) => MPP_NATIVE_WRITE_CODE,
+        _ => NATIVE_WRITE_DISABLED_CODE,
+    }
 }
 
 fn refuse(code: &'static str, route: &str, reason: String) -> ReleaseDecision {
@@ -172,6 +223,7 @@ fn grant(
     ReleaseGrant {
         route,
         mode,
+        wired: row.rust.wired,
         renderer: row.renderer.clone(),
         version: row.version.clone(),
         write_allowed: operation.is_write(),
@@ -187,6 +239,7 @@ fn decide_legacy(row: &CapabilityRow, operation: OfficeOperation) -> ReleaseDeci
             Some(route) if !route.is_empty() => ReleaseDecision::Allow(ReleaseGrant {
                 route: route.to_string(),
                 mode: "legacy_stable",
+                wired: true,
                 renderer: "legacy".to_string(),
                 version: "legacy".to_string(),
                 write_allowed: operation.is_write(),
@@ -238,6 +291,7 @@ fn decide_rust(
             Some(flag) if context.flag_enabled(flag) => ReleaseDecision::Shadow(ReleaseGrant {
                 route: route.to_string(),
                 mode: "shadow_read_only",
+                wired: row.rust.wired,
                 renderer: row.renderer.clone(),
                 version: row.version.clone(),
                 // Shadow mode compares read-only output and never writes.
@@ -325,16 +379,8 @@ pub fn decide(
             "release matrix is not marked fail-closed".to_string(),
         );
     }
-    if !table.mpp_native_write.enabled
-        && format == OfficeFormat::Project
-        && matches!(operation, OfficeOperation::Save | OfficeOperation::Export)
-        && requested_output.is_some_and(is_mpp_output)
-    {
-        return refuse(
-            MPP_NATIVE_WRITE_CODE,
-            "project.mpp_native",
-            table.mpp_native_write.reason.clone(),
-        );
+    if let Some(decision) = validate_requested_output(table, format, requested_output) {
+        return decision;
     }
     let mut matches = table
         .capabilities

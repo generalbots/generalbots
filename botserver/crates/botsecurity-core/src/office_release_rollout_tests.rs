@@ -319,6 +319,56 @@ fn mpp_native_write_stays_disabled_under_rollback_and_bad_config() {
 }
 
 #[test]
+fn unconfigured_rollout_fails_closed_for_new_writes_and_preserves_legacy() {
+    let rollout = ResolvedRolloutPolicy::default();
+    assert!(!rollout.configured);
+    assert!(rollout.config_valid);
+    let decision = enforce_rust_write(
+        OfficeFormat::Docs,
+        OfficeOperation::Save,
+        Some("docx"),
+        Some("tenant-test"),
+        &rollout,
+    );
+    let ReleaseDecision::Refuse(refusal) = decision else {
+        panic!("unconfigured rollout must refuse the new Rust writer");
+    };
+    assert_eq!(refusal.code, "office_release_feature_disabled");
+    assert!(!refusal.fallback_allowed);
+    let legacy = decide(
+        OfficeFormat::Docs,
+        OfficeOperation::Save,
+        ReleaseRoute::Legacy,
+        Some("docx"),
+        &rollout.context(Some("tenant-test")),
+    );
+    assert!(legacy.is_allowed() && legacy.write_allowed());
+    let value = rollout.to_json();
+    assert_eq!(value["configured"], json!(false));
+    assert_eq!(value["config_valid"], json!(true));
+    assert_eq!(value["live_proof"], json!("not-run"));
+}
+
+#[test]
+fn native_write_output_refusals_survive_rollback_and_bad_config() {
+    for pairs in [
+        vec![(ROLLBACK_ENV.to_string(), "1".to_string())],
+        vec![("GB_OFFICE_RELEASE_UNKNOWN".to_string(), "true".to_string())],
+    ] {
+        let rollout = ResolvedRolloutPolicy::from_pairs(pairs);
+        for (format, output, code) in [
+            (OfficeFormat::Docs, "doc", NATIVE_WRITE_DISABLED_CODE),
+            (OfficeFormat::Docs, "mpp", MPP_NATIVE_WRITE_CODE),
+            (OfficeFormat::Sheets, "pdf", UNKNOWN_OUTPUT_CODE),
+            (OfficeFormat::Slides, "xlsx", OUTPUT_FORMAT_MISMATCH_CODE),
+        ] {
+            let decision = enforce_rust_write(format, OfficeOperation::Save, Some(output), None, &rollout);
+            assert_eq!(refusal_code(decision), code, "{output}");
+        }
+    }
+}
+
+#[test]
 fn product_capabilities_expose_resolved_rollout_honestly() {
     let (feature, _, _) = row_flags(OfficeFormat::Docs, OfficeOperation::Open);
     let mut pairs = opted_in_pairs(OfficeFormat::Docs, OfficeOperation::Open);
@@ -337,6 +387,12 @@ fn product_capabilities_expose_resolved_rollout_honestly() {
     assert_eq!(value["rollout"]["tenant_allowlist_configured"], json!(true));
     assert_eq!(value["rollout"]["shadow_read_only"], json!(true));
     assert_eq!(value["rollout"]["mpp_native_write"]["enabled"], json!(false));
+    assert_eq!(value["native_write"]["docx"]["enabled"], json!(true));
+    assert_eq!(value["native_write"]["mpp"]["enabled"], json!(false));
+    assert!(!value["native_write"]["docx"]["format_versions"]
+        .as_array()
+        .expect("format versions")
+        .is_empty());
     assert!(value["rollout"]["enabled_flags"]
         .as_array()
         .expect("enabled flags")

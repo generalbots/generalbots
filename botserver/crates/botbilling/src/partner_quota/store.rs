@@ -89,6 +89,15 @@ fn pin_rows(
     .map_err(|error| PartnerQuotaError::Database(error.to_string()))
 }
 
+fn check_pin_owner(row: &PinRow, contract: &ContractQuotaScope) -> Result<(), PartnerQuotaError> {
+    if row.customer_org_id != Some(contract.customer_org_id)
+        || row.customer_branch_id != contract.customer_branch_id
+    {
+        return Err(PartnerQuotaError::ContractScopeMismatch);
+    }
+    Ok(())
+}
+
 fn parse_pin_row(row: &PinRow) -> Result<OfferRevisionQuotaSnapshot, PartnerQuotaError> {
     let snapshot: OfferRevisionQuotaSnapshot =
         serde_json::from_value(row.metadata.clone())?;
@@ -216,6 +225,7 @@ pub fn pin_contract_snapshot(
         )));
     }
     if let Some(row) = existing_rows.first() {
+        check_pin_owner(row, contract)?;
         let existing = parse_pin_row(row)?;
         if existing == *snapshot {
             return Ok(PinOutcome::AlreadyPinned);
@@ -253,6 +263,7 @@ pub fn pin_contract_snapshot(
     let existing = rows
         .first()
         .ok_or_else(|| PartnerQuotaError::Database("contract pin vanished".to_string()))?;
+    check_pin_owner(existing, contract)?;
     let existing = parse_pin_row(existing)?;
     if existing == *snapshot {
         Ok(PinOutcome::AlreadyPinned)
@@ -293,8 +304,8 @@ pub fn resolve_partner_contract_with_conn(
             contract_id: input.contract_id,
             provider_org_id: Some(row.provider_org_id),
             provider_branch_id: Some(row.provider_branch_id),
-            customer_org_id: input.org_id,
-            customer_branch_id: row.customer_branch_id.or(input.branch_id),
+            customer_org_id: row.customer_org_id.ok_or(PartnerQuotaError::ContractScopeMismatch)?,
+            customer_branch_id: row.customer_branch_id,
             plan_key: input.plan_key.clone(),
             pinned_snapshot: Some(snapshot),
             offer_reference: reference,

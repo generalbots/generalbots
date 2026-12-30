@@ -17,7 +17,8 @@ use serde_json::{json, Value};
 
 use crate::office_release_gates::{
     decide, policy, OfficeFormat, OfficeOperation, ReleaseContext, ReleaseDecision,
-    ReleaseRefusal, ReleaseRoute, FLAG_PREFIX, MPP_NATIVE_WRITE_CODE, OPT_IN_TENANTS_ENV,
+    ReleaseRefusal, ReleaseRoute, FLAG_PREFIX, MPP_NATIVE_WRITE_CODE, NATIVE_WRITE_DISABLED_CODE,
+    OPT_IN_TENANTS_ENV, OUTPUT_FORMAT_MISMATCH_CODE, UNKNOWN_OUTPUT_CODE,
 };
 
 /// Global kill switch for every new Rust Office path.
@@ -35,8 +36,8 @@ pub const SHADOW_READ_ONLY_CODE: &str = "office_release_shadow_read_only";
 pub struct ResolvedRolloutPolicy {
     pub config_valid: bool,
     /// True when at least one `GB_OFFICE_RELEASE_*` key was supplied. An
-    /// unconfigured process keeps the pre-Q05 route behavior for existing
-    /// handlers; once configured, enforcement is fail-closed.
+    /// unconfigured process still fails closed for every new Rust writer
+    /// (no feature/opt-in flag is enabled); this flag is honest reporting only.
     pub configured: bool,
     pub rollback_active: bool,
     pub enabled_flags: BTreeSet<String>,
@@ -246,6 +247,7 @@ impl ResolvedRolloutPolicy {
         json!({
             "status": "runtime-config-resolved",
             "live_proof": "not-run",
+            "configured": self.configured,
             "config_valid": self.config_valid,
             "rollback_active": self.rollback_active,
             "enabled_flags": self.enabled_flags.iter().cloned().collect::<Vec<_>>(),
@@ -298,8 +300,17 @@ pub fn enforce_rust_write(
         requested_output,
         &rollout.context(tenant_id),
     );
-    if matches!(&base, ReleaseDecision::Refuse(refusal) if refusal.code == MPP_NATIVE_WRITE_CODE)
-    {
+    if matches!(
+        &base,
+        ReleaseDecision::Refuse(refusal)
+            if matches!(
+                refusal.code,
+                MPP_NATIVE_WRITE_CODE
+                    | NATIVE_WRITE_DISABLED_CODE
+                    | UNKNOWN_OUTPUT_CODE
+                    | OUTPUT_FORMAT_MISMATCH_CODE
+            )
+    ) {
         return base;
     }
     let route = decision_route(&base);

@@ -77,12 +77,14 @@ fn all_flags_only_allow_the_docs_save_test_tenant_writer_and_refuse_shadow_write
                 };
                 assert!(grant.write_allowed);
                 assert_eq!(grant.mode, "opt_in_test_tenants");
+                assert!(grant.wired, "docs save is the only wired Rust writer");
                 assert!(!grant.silent_fallback);
                 allowed_writes += 1;
             }
             RustStage::ShadowReadOnly => {
                 assert!(row.operation.is_write());
                 assert_eq!(refusal_code(decision), SHADOW_READ_ONLY_CODE);
+                assert!(!row.rust.wired, "shadow rows stay contract-only/unwired");
                 shadow_write_refusals += 1;
             }
             RustStage::OptInTestTenants => {
@@ -91,6 +93,7 @@ fn all_flags_only_allow_the_docs_save_test_tenant_writer_and_refuse_shadow_write
                     panic!("opted-in open probe must be allowed read-only");
                 };
                 assert!(!grant.write_allowed);
+                assert!(!grant.wired, "open opt-in rows stay contract-only/unwired");
             }
             RustStage::Unsupported => {
                 assert_eq!(refusal_code(decision), "office_release_unsupported");
@@ -108,6 +111,42 @@ fn all_flags_only_allow_the_docs_save_test_tenant_writer_and_refuse_shadow_write
     }
     assert_eq!(allowed_writes, 1, "only docs save is a test-tenant writer");
     assert_eq!(shadow_write_refusals, 14, "every shadow row refuses writes");
+}
+
+#[test]
+fn unconfigured_rollout_refuses_new_routes_and_exposes_native_write_metadata() {
+    let rollout = ResolvedRolloutPolicy::default();
+    for row in &policy().capabilities {
+        let decision = enforce_rust_write(
+            row.format,
+            row.operation,
+            None,
+            Some("tenant-test"),
+            &rollout,
+        );
+        assert_eq!(
+            refusal_code(decision),
+            "office_release_feature_disabled",
+            "unconfigured failure for {}/{}",
+            row.format.as_str(),
+            row.operation.as_str()
+        );
+        let legacy = legacy_decision(row, &rollout);
+        if row.legacy.stage == LegacyStage::LegacyStable {
+            assert!(legacy.is_allowed(), "legacy stays available without release flags");
+        }
+    }
+    let value = capabilities_json_with_rollout(&rollout);
+    assert_eq!(value["rollout"]["configured"], json!(false));
+    assert_eq!(value["native_write"]["docx"]["enabled"], json!(true));
+    assert_eq!(value["native_write"]["xlsx"]["enabled"], json!(true));
+    assert_eq!(value["native_write"]["pptx"]["enabled"], json!(true));
+    assert_eq!(value["native_write"]["xml"]["enabled"], json!(true));
+    assert_eq!(value["native_write"]["mpp"]["enabled"], json!(false));
+    assert_eq!(value["native_write"]["mpp"]["code"], json!(MPP_NATIVE_WRITE_CODE));
+    assert_eq!(value["evidence"]["status"], json!("contract-only"));
+    assert_eq!(value["evidence"]["live_proof"], json!("not-run"));
+    assert!(value["evidence"]["tested_build"].is_null());
 }
 
 #[test]
@@ -132,14 +171,24 @@ fn rollback_switch_refuses_all_new_rust_routes_but_keeps_legacy_and_mpp_refusals
         }
     }
     for output in ["mpp", "PROJECT.MPP", "application/vnd.ms-project"] {
-        let decision = enforce_rust_write(
-            OfficeFormat::Project,
-            OfficeOperation::Export,
-            Some(output),
-            Some("tenant-test"),
-            &rollout,
-        );
-        assert_eq!(refusal_code(decision), MPP_NATIVE_WRITE_CODE);
+        for format in [OfficeFormat::Project, OfficeFormat::Docs] {
+            let decision = enforce_rust_write(
+                format,
+                OfficeOperation::Save,
+                Some(output),
+                Some("tenant-test"),
+                &rollout,
+            );
+            assert_eq!(refusal_code(decision), MPP_NATIVE_WRITE_CODE);
+        }
+    }
+    for (format, output, code) in [
+        (OfficeFormat::Docs, "doc", "office_release_native_write_disabled"),
+        (OfficeFormat::Sheets, "pdf", "office_release_unknown_output"),
+        (OfficeFormat::Slides, "xlsx", "office_release_output_format_mismatch"),
+    ] {
+        let decision = enforce_rust_write(format, OfficeOperation::Save, Some(output), None, &rollout);
+        assert_eq!(refusal_code(decision), code);
     }
     let value = capabilities_json_with_rollout(&rollout);
     assert_eq!(value["rollout"]["rollback_active"], json!(true));

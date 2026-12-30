@@ -64,7 +64,10 @@ async fn router_story_patch_success_projects_contract_and_preserves_package()
     let initial_html = convert_docx_to_html(&package)?;
     let doc_id = "router-doc";
     seed_story_document(&drive, doc_id, &package, &initial_html, 4);
-    let state = state_with_story_store(Arc::clone(&drive));
+    let state = state_with_story_store_and_rollout(
+        Arc::clone(&drive),
+        opted_in_release_rollout(BUCKET),
+    );
     let app = app(Arc::clone(&state));
 
     let response = app
@@ -249,7 +252,10 @@ async fn router_story_patch_projects_missing_ambiguous_and_missing_package_codes
         1,
     );
     seed_document(&drive, "router-no-package", None);
-    let state = state_with_story_store(Arc::clone(&drive));
+    let state = state_with_story_store_and_rollout(
+        Arc::clone(&drive),
+        opted_in_release_rollout(BUCKET),
+    );
     let app = app(Arc::clone(&state));
 
     let missing = app

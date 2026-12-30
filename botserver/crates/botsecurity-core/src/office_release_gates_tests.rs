@@ -51,6 +51,9 @@ fn matrix_covers_every_format_operation_pair_and_records_capability_metadata() {
         assert!(!row.version.trim().is_empty(), "version for {key:?}");
         assert!(row.rust.route.starts_with(row.format.as_str()));
         assert!(row.rust.feature_flag.starts_with(FLAG_PREFIX));
+        let wired = row.format == OfficeFormat::Docs && row.operation == OfficeOperation::Save;
+        assert_eq!(row.rust.wired, wired, "only docs/save is wired for {key:?}");
+        assert_eq!(row.rust.route_status, if wired { RouteWiring::Wired } else { RouteWiring::ContractOnlyUnwired }, "route wiring status for {key:?}");
         match row.rust.stage {
             RustStage::OptInTestTenants => {
                 let flag = row.rust.opt_in_flag.as_deref().unwrap_or("");
@@ -83,6 +86,11 @@ fn mpp_write_is_disabled_and_its_metadata_is_not_marked_live_tested() {
     assert_eq!(table.evidence.live_proof, "not-run");
     assert_eq!(table.evidence.tested_build, None);
     assert_eq!(table.evidence.status, "contract-only");
+    let mpp = table.native_write.get("mpp").expect("mpp native-write entry");
+    assert!(!mpp.native_write);
+    assert!(!mpp.enabled);
+    assert_eq!(mpp.code.as_deref(), Some(MPP_NATIVE_WRITE_CODE));
+    assert_eq!(table.mpp_native_write.enabled, mpp.enabled);
     assert!(table.legacy_policy.preserved);
     assert!(table.legacy_policy.more_capable);
     assert!(!table.legacy_policy.silent_fallback);
@@ -306,6 +314,70 @@ fn mpp_native_write_stays_disabled_even_with_every_gate_enabled() {
     );
     assert!(xml_export.is_allowed(), "Project XML export remains available");
     assert!(xml_export.write_allowed());
+}
+
+#[test]
+fn native_write_metadata_covers_formats_versions_corpus_and_refusals() {
+    let table = policy();
+    for (format, product_format) in [("docx", OfficeFormat::Docs), ("xlsx", OfficeFormat::Sheets), ("pptx", OfficeFormat::Slides), ("xml", OfficeFormat::Project)] {
+        let entry = table.native_write.get(format).expect("native-write entry");
+        assert_eq!(entry.format, format);
+        assert_eq!(entry.product_format, product_format);
+        assert!(entry.native_write && entry.enabled, "{format} enabled");
+        assert!(entry.code.is_none(), "{format} has no disabled code");
+        assert!(!entry.extension.trim().is_empty(), "{format} extension");
+        assert!(!entry.content_type.trim().is_empty(), "{format} content type");
+        assert!(!entry.format_versions.is_empty(), "{format} versions");
+        assert!(!entry.corpus_refs.is_empty(), "{format} corpus refs");
+    }
+    for disabled in ["mpp", "doc", "xls", "ppt"] {
+        let entry = table.native_write.get(disabled).expect("disabled entry");
+        assert!(!entry.native_write && !entry.enabled, "{disabled} disabled");
+        assert!(entry.code.as_deref().is_some_and(|code| !code.is_empty()));
+        assert!(!entry.format_versions.is_empty(), "{disabled} versions");
+    }
+    let capability = capabilities_json();
+    assert_eq!(capability["native_write"]["docx"]["native_write"], json!(true));
+    assert_eq!(capability["native_write"]["mpp"]["enabled"], json!(false));
+    assert_eq!(capability["native_write"]["mpp"]["code"], json!(MPP_NATIVE_WRITE_CODE));
+    assert!(capability["native_write"]["docx"]["corpus_refs"]
+        .as_array()
+        .is_some_and(|refs| !refs.is_empty()));
+    assert!(capability["evidence"]["tested_build"].is_null());
+    assert_eq!(capability["evidence"]["live_proof"], json!("not-run"));
+}
+
+#[test]
+fn requested_output_is_validated_against_native_write_for_all_formats() {
+    let all_flags: Vec<&str> = policy()
+        .capabilities
+        .iter()
+        .flat_map(flags_for_row)
+        .collect();
+    let context = context(&all_flags, &["tenant-test"], Some("tenant-test"));
+    let allowed = decide(
+        OfficeFormat::Docs,
+        OfficeOperation::Save,
+        ReleaseRoute::Rust,
+        Some("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+        &context,
+    );
+    assert!(allowed.write_allowed(), "declared docx output stays allowed");
+    for (format, operation, output, code) in [
+        (OfficeFormat::Docs, OfficeOperation::Save, "doc", NATIVE_WRITE_DISABLED_CODE),
+        (OfficeFormat::Docs, OfficeOperation::Save, "mpp", MPP_NATIVE_WRITE_CODE),
+        (OfficeFormat::Docs, OfficeOperation::Save, "xlsx", OUTPUT_FORMAT_MISMATCH_CODE),
+        (OfficeFormat::Sheets, OfficeOperation::Save, "pdf", UNKNOWN_OUTPUT_CODE),
+    ] {
+        for route in [ReleaseRoute::Rust, ReleaseRoute::Legacy] {
+            let decision = decide(format, operation, route, Some(output), &context);
+            let ReleaseDecision::Refuse(refusal) = decision else {
+                panic!("{output} must be refused");
+            };
+            assert_eq!(refusal.code, code, "{output}");
+            assert!(!refusal.fallback_allowed, "{output} must not fall back");
+        }
+    }
 }
 
 #[test]

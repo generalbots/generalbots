@@ -42,7 +42,10 @@ async fn authorized_owner_gets_typed_missing_and_ambiguous_refusals() -> Result<
     let drive = Arc::new(MemoryDrive::default());
     let package = story_package()?;
     seed_document(&drive, "doc-missing", Some(&package));
-    let state = state(Arc::clone(&drive));
+    let state = state_with_story_store_and_rollout(
+        Arc::clone(&drive),
+        opted_in_release_rollout(BUCKET),
+    );
     let missing = handle_patch_docx_story(
         State(Arc::clone(&state)),
         user(ALICE),
@@ -79,7 +82,10 @@ async fn authorized_owner_gets_typed_missing_and_ambiguous_refusals() -> Result<
 async fn authorized_owner_without_a_package_gets_missing_package_refusal() -> Result<(), String> {
     let drive = Arc::new(MemoryDrive::default());
     seed_document(&drive, "doc-no-package", None);
-    let state = state(Arc::clone(&drive));
+    let state = state_with_story_store_and_rollout(
+        Arc::clone(&drive),
+        opted_in_release_rollout(BUCKET),
+    );
     let outcome = handle_patch_docx_story(
         State(Arc::clone(&state)),
         user(ALICE),

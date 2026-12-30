@@ -218,7 +218,7 @@
     function beforeSwap(event) {
       var detail = event.detail;
       if (!detail || detail.target !== sheet() || !detail.xhr) return;
-      if ([400, 403, 404, 409, 422, 429].indexOf(detail.xhr.status) !== -1 &&
+      if ([400, 402, 403, 404, 409, 422, 429].indexOf(detail.xhr.status) !== -1 &&
           /bot-create-error|cloud-bot-not-found/.test(detail.xhr.responseText)) {
         detail.shouldSwap = true;
         detail.isError = false;

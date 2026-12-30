@@ -1,20 +1,20 @@
 //! Q05 (#4721) — runtime release enforcement for Docs Rust writers.
 //!
 //! The release matrix names `docs/save` (renderer `docs-docx-patch`) as the
-//! first opt-in test-tenant writer candidate. The story-patch handler calls
-//! this gate before admitting or writing anything. An unconfigured process
-//! keeps the pre-Q05 behavior for existing routes; once any
-//! `GB_OFFICE_RELEASE_*` switch is configured (or a test injects a policy),
-//! enforcement is fail-closed and refusals are typed JSON. Legacy routes are
-//! never called as a hidden fallback. The normal `/api/docs/save` route stays
-//! the `legacy_stable` path and is intentionally not blocked by rollback or
-//! invalid rollout config.
+//! first opt-in test-tenant writer candidate and the only wired Rust row. The
+//! story-patch handler calls this gate before admitting or writing anything.
+//! Enforcement is fail-closed by default: an unconfigured process has no
+//! feature/opt-in flag enabled, so it refuses with a typed JSON response
+//! instead of bypassing the gate. Legacy routes are never called as a hidden
+//! fallback. The normal `/api/docs/save` route stays the `legacy_stable` path
+//! and is intentionally not blocked by rollback or invalid rollout config.
 
 use axum::http::StatusCode;
 use axum::Json;
 use botsecurity_core::office_release_gates::{
     decide, OfficeFormat, OfficeOperation, ReleaseDecision, ReleaseRefusal, ReleaseRoute,
-    MPP_NATIVE_WRITE_CODE,
+    MPP_NATIVE_WRITE_CODE, NATIVE_WRITE_DISABLED_CODE, OUTPUT_FORMAT_MISMATCH_CODE,
+    UNKNOWN_OUTPUT_CODE,
 };
 use botsecurity_core::office_release_rollout::{
     enforce_rust_write, ResolvedRolloutPolicy, CONFIG_INVALID_CODE, ROLLBACK_CODE,
@@ -24,16 +24,11 @@ use serde_json::{json, Value};
 
 use crate::state::DocState;
 
-fn active_rollout(state: &DocState) -> Option<ResolvedRolloutPolicy> {
+fn active_rollout(state: &DocState) -> ResolvedRolloutPolicy {
     if let Some(rollout) = state.release_rollout_override.clone() {
-        return Some(rollout);
+        return rollout;
     }
-    let rollout = ResolvedRolloutPolicy::from_env();
-    if rollout.configured || rollout.rollback_active || !rollout.config_valid {
-        Some(rollout)
-    } else {
-        None
-    }
+    ResolvedRolloutPolicy::from_env()
 }
 
 fn refusal_status(code: &str) -> StatusCode {
@@ -81,6 +76,15 @@ fn refusal_message(code: &str) -> &'static str {
         }
         MPP_NATIVE_WRITE_CODE => {
             "Native Microsoft Project (.mpp) writing is disabled; export Project XML instead"
+        }
+        NATIVE_WRITE_DISABLED_CODE => {
+            "Native writing for this Office format is disabled; use the supported modern format"
+        }
+        UNKNOWN_OUTPUT_CODE => {
+            "The requested output format is not declared in the native-write capability table"
+        }
+        OUTPUT_FORMAT_MISMATCH_CODE => {
+            "The requested output format does not belong to this Office app"
         }
         _ => "The new Rust Office write was refused by the release policy",
     }
@@ -176,9 +180,7 @@ pub(super) fn enforce_rust_writer(
     requested_output: Option<&str>,
     tenant_id: Option<&str>,
 ) -> Result<(), (StatusCode, Json<Value>)> {
-    let Some(rollout) = active_rollout(state) else {
-        return Ok(());
-    };
+    let rollout = active_rollout(state);
     enforce_with_rollout(format, operation, requested_output, tenant_id, &rollout)
 }
 
@@ -366,5 +368,54 @@ mod tests {
         )
         .write_allowed());
         Ok(())
+    }
+
+    #[test]
+    fn unconfigured_default_rollout_refuses_new_docs_write_without_fallback() {
+        let rollout = ResolvedRolloutPolicy::default();
+        let (status, Json(body)) = enforce_with_rollout(
+            OfficeFormat::Docs,
+            OfficeOperation::Save,
+            Some("docx"),
+            Some("tenant-a"),
+            &rollout,
+        )
+        .expect_err("unconfigured rollout must fail closed for the new writer");
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert_eq!(body["code"], json!("office_release_feature_disabled"));
+        assert_eq!(body["fallback_allowed"], json!(false));
+        assert_eq!(body["legacy_route_available"], json!(true));
+        assert_eq!(body["legacy_route"], json!("/api/docs/save"));
+        assert!(decide(
+            OfficeFormat::Docs,
+            OfficeOperation::Save,
+            ReleaseRoute::Legacy,
+            Some("docx"),
+            &rollout.context(Some("tenant-a")),
+        )
+        .write_allowed());
+    }
+
+    #[test]
+    fn disabled_unknown_and_mismatched_outputs_are_typed_refusals() {
+        let rollout = ResolvedRolloutPolicy::default();
+        for (output, code) in [
+            ("doc", NATIVE_WRITE_DISABLED_CODE),
+            ("mpp", MPP_NATIVE_WRITE_CODE),
+            ("pdf", UNKNOWN_OUTPUT_CODE),
+            ("xlsx", OUTPUT_FORMAT_MISMATCH_CODE),
+        ] {
+            let (status, Json(body)) = enforce_with_rollout(
+                OfficeFormat::Docs,
+                OfficeOperation::Save,
+                Some(output),
+                Some("tenant-a"),
+                &rollout,
+            )
+            .expect_err("unsupported output must be refused");
+            assert_eq!(status, StatusCode::FORBIDDEN, "{output}");
+            assert_eq!(body["code"], json!(code), "{output}");
+            assert_eq!(body["fallback_allowed"], json!(false), "{output}");
+        }
     }
 }
