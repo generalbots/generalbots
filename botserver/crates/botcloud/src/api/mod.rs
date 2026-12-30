@@ -365,6 +365,7 @@ pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>
         .route("/api/cloud/ai/packs", post(crate::ai_subscription::api::handle_create_pack))
         .route("/api/cloud/ai/quotes", post(crate::ai_subscription::api::handle_create_quote))
         .route("/api/cloud/ai/subscriptions", post(crate::ai_subscription::api::handle_create_subscription))
+        .route("/api/cloud/ai/subscriptions/mine", get(crate::ai_subscription::api::handle_my_subscriptions))
         .route("/api/cloud/ai/subscriptions/:id/overage-consent", post(crate::ai_subscription::api::handle_set_overage_consent))
         .route("/api/cloud/ai/subscriptions/:id/usage", get(crate::ai_subscription::api::handle_usage_visibility))
         .route("/api/cloud/ai/usage/reserve", post(crate::ai_subscription::api::handle_reserve_usage))

@@ -7,7 +7,7 @@ use crate::ai_subscription::store_offers::{
 };
 use crate::ai_subscription::store_settlement::{release_usage, settle_usage};
 use crate::ai_subscription::store_subscriptions::{create_subscription, set_overage_consent};
-use crate::ai_subscription::store_summary::provider_usage_summary;
+use crate::ai_subscription::store_summary::{customer_subscription_ids, provider_usage_summary};
 use crate::ai_subscription::store_topup::{apply_credit_adjustment, apply_verified_topup};
 use crate::ai_subscription::store_ledger::reserve_usage;
 use crate::ai_subscription::types::{
@@ -194,6 +194,16 @@ pub async fn handle_set_overage_consent(
 #[derive(Debug, Deserialize)]
 pub struct UsageVisibilityQuery {
     pub provider: Option<String>,
+}
+
+
+pub async fn handle_my_subscriptions(
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<Uuid>>, AiApiError> {
+    let caller = require_caller(&service, &headers)?;
+    let ids = customer_subscription_ids(service.pool(), caller.org_id, caller.branch_id)?;
+    Ok(Json(ids))
 }
 
 pub async fn handle_usage_visibility(

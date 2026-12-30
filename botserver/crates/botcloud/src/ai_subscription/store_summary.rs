@@ -2,7 +2,7 @@ use crate::ai_subscription::errors::{AiAuthorizationError, AiSubscriptionError};
 use crate::ai_subscription::policy::{
     advertised_unlimited, allowance_meter, next_use_charge, parse_timezone,
 };
-use crate::ai_subscription::store_common::{decode_json, open_conn, JsonRow};
+use crate::ai_subscription::store_common::{decode_json, open_conn, IdRow, JsonRow};
 use crate::ai_subscription::store_subscriptions::{load_subscription, rollover_if_needed};
 use crate::ai_subscription::types::{
     AiAllowanceMode, AiNextUseCharge, AiSubscriptionStatus, AiUsageVisibility, BillableSourceType,
@@ -13,6 +13,29 @@ use diesel::prelude::*;
 use diesel::sql_types::{Timestamptz, Uuid as SqlUuid};
 use std::collections::BTreeMap;
 use uuid::Uuid;
+
+
+/// Return only subscription identifiers in the authenticated customer's exact organization and branch.
+/// Callers must use the existing per-subscription visibility endpoint for redacted usage fields.
+pub fn customer_subscription_ids(
+    pool: &botlib::db_pool::DbPool,
+    customer_org_id: Uuid,
+    customer_branch_id: Uuid,
+) -> Result<Vec<Uuid>, AiSubscriptionError> {
+    if customer_org_id.is_nil() || customer_branch_id.is_nil() {
+        return Err(AiAuthorizationError::Forbidden.into());
+    }
+    let mut conn = open_conn(pool)?;
+    let rows = diesel::sql_query(
+        "SELECT id FROM ai_subscriptions \
+         WHERE customer_org_id = $1 AND customer_branch_id = $2 \
+         ORDER BY created_at DESC, id",
+    )
+    .bind::<SqlUuid, _>(customer_org_id)
+    .bind::<SqlUuid, _>(customer_branch_id)
+    .load::<IdRow>(&mut conn)?;
+    Ok(rows.into_iter().map(|row| row.id).collect())
+}
 
 pub fn usage_visibility(
     pool: &botlib::db_pool::DbPool,
