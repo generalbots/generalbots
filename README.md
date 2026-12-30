@@ -2,9 +2,9 @@
 
 # General Bots
 
-**Multi-agent AI platform for autonomous agents, agentic AI orchestration and LLM workflow automation.**
+**Replacement for Microsoft 365 and Google Workspace - Multi-agent AI platform for autonomous agents, agentic AI orchestration and LLM workflow automation.**
 
-Self-hosted, open source, and built in Rust. General Bots gives you 80 sovereign applications — Chat, CRM, Mail, Drive, Calendar, Meetings, Documents and Advanced RAG — that run as one platform on your own infrastructure. Your cloud, your data, your rules.
+AI platorm self-hosted, open source, and built in Rust. General Bots gives you 80 sovereign applications — Chat, CRM, Mail, Docs, Sheets, Slides, Drive, Calendar, Meetings, Vibe and Advanced RAG — that run as one platform on your own infrastructure. Your cloud, your data, your rules.
 
 [Website](https://generalbots.org) · [Documentation](https://docs.generalbots.org) · [Features](https://generalbots.org/features/) · [Blog](https://generalbots.org/blog/) · [BotBook](https://github.com/generalbots/botbook)
 
