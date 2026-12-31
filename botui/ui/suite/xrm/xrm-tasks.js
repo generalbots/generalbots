@@ -3,7 +3,12 @@
    exact blocker list, the proposed field map and a visible Browser deep link. */
 (function() {
     var TASK_TYPES = ["human_review", "form"];
-    var state = { tasks: [] };
+    var states = new WeakMap();
+    function stateFor(root) {
+        var state = states.get(root);
+        if (!state) { state = { tasks: [], generation: 0 }; states.set(root, state); }
+        return state;
+    }
 
     function t(key, fallback) {
         return (typeof window.gbT === "function") ? window.gbT(key, fallback) : fallback;
@@ -29,9 +34,8 @@
         return fetch(url, Object.assign({ headers: headers, credentials: "same-origin" }, options || {}));
     }
 
-    function injectView() {
-        if (document.getElementById("xrm-tasks-view")) return;
-        var container = document.querySelector(".xrm-container");
+    function injectView(container) {
+        if (!container || container.querySelector("#xrm-tasks-view")) return;
         if (!container) return;
         container.insertAdjacentHTML("beforeend",
             '<div id="xrm-tasks-view" class="xrm-view gb-pane gb-pane-primary">' +
@@ -44,19 +48,20 @@
                 '<div id="xrm-tasks-list" class="xrm-tasks-list" role="status" aria-live="polite" aria-atomic="true"></div>' +
             "</div>"
         );
-        var refresh = document.getElementById("xrm-tasks-refresh");
-        if (refresh) refresh.addEventListener("click", function() { loadTasks(); });
-        var list = document.getElementById("xrm-tasks-list");
-        if (list) list.addEventListener("click", onAction);
+        var refresh = container.querySelector("#xrm-tasks-refresh");
+        if (refresh) refresh.addEventListener("click", function() { loadTasks(container); });
+        var list = container.querySelector("#xrm-tasks-list");
+        if (list) list.addEventListener("click", function(event) { onAction(event, container); });
     }
 
-    function result(text) {
-        var el = document.getElementById("xrm-tasks-result");
+    function result(root, text) {
+        var el = root.querySelector("#xrm-tasks-result");
         if (el) el.textContent = text || "";
     }
 
-    function render() {
-        var list = document.getElementById("xrm-tasks-list");
+    function render(root) {
+        var list = root.querySelector("#xrm-tasks-list");
+        var state = stateFor(root);
         if (!list) return;
         if (!state.tasks.length) {
             list.innerHTML = '<div class="gb-state gb-state-empty"><span class="gb-state-msg">' +
@@ -92,32 +97,35 @@
         }).join("");
     }
 
-    function loadTasks() {
-        injectView();
-        result(t("xrm-loading", "Loading…"));
+    function loadTasks(root) {
+        injectView(root);
+        var state = stateFor(root);
+        var generation = ++state.generation;
+        result(root, t("xrm-loading", "Loading…"));
         return api("/api/xrm/tasks").then(function(response) {
             if (!response.ok) throw new Error(t("xrm-load-failed", "Could not load records"));
             return response.json();
         }).then(function(rows) {
+            if (generation !== state.generation || !root.isConnected) return;
             state.tasks = (rows || []).filter(function(task) {
                 return TASK_TYPES.indexOf(task.task_type) !== -1 && task.status !== "done";
             });
-            result("");
-            render();
+            result(root, "");
+            render(root);
         }).catch(function() {
-            result(t("xrm-load-failed", "Could not load records"));
+            if (generation === state.generation && root.isConnected) result(root, t("xrm-load-failed", "Could not load records"));
         });
     }
 
-    function taskById(id) {
-        return state.tasks.find(function(task) { return task.id === id; });
+    function taskById(root, id) {
+        return stateFor(root).tasks.find(function(task) { return task.id === id; });
     }
 
-    function onAction(event) {
+    function onAction(event, root) {
         var button = event.target.closest("button[data-action]");
         if (!button) return;
         var card = button.closest("[data-task-id]");
-        var task = card ? taskById(card.getAttribute("data-task-id")) : null;
+        var task = card ? taskById(root, card.getAttribute("data-task-id")) : null;
         if (!task) return;
         var action = button.getAttribute("data-action");
         var pending;
@@ -134,19 +142,20 @@
         }
         if (pending && pending.catch) {
             pending.catch(function(error) {
-                result(error && error.message ? error.message : t("xrm-load-failed", "Could not load records"));
+                result(root, error && error.message ? error.message : t("xrm-load-failed", "Could not load records"));
             });
         }
     }
 
-    window.loadXrmTasks = function() {
-        injectView();
-        return loadTasks();
+    window.loadXrmTasks = function(root) {
+        root = root || document.querySelector(".xrm-container");
+        if (!root) return;
+        injectView(root);
+        return loadTasks(root);
     };
 
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", injectView);
-    } else {
-        injectView();
+    if (document.readyState !== "loading") {
+        var root = document.querySelector(".xrm-container");
+        if (root) injectView(root);
     }
 })();

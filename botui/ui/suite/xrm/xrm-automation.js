@@ -236,7 +236,7 @@
         return [...urls];
     }
 
-    function harvest(parent, t, reloadQueue) {
+    function harvest(root, parent, t, reloadQueue) {
         const card = add(parent, "section", "", "xa-card");
         add(card, "h2", t.heading);
         add(card, "p", t.summary);
@@ -343,11 +343,12 @@
             list.replaceChildren();
             clear.hidden = false;
             controller = new AbortController();
+            root.__xrmAutomationController = controller;
             busy();
             let count = 0;
             try {
                 for (const url of batch) {
-                    if (controller.signal.aborted) break;
+                    if (controller.signal.aborted || !root.isConnected) break;
                     progress.textContent = t.running + " · " + (list.children.length + 1) + " / " + batch.length;
                     const row = add(list, "article", "", "xa-task");
                     if (await scan(row, url, route.value, controller.signal)) count++;
@@ -355,6 +356,7 @@
                 progress.textContent = (controller.signal.aborted ? t.stopped : t.complete) +
                     " · " + count + " / " + batch.length;
             } finally {
+                if (root.__xrmAutomationController === controller) root.__xrmAutomationController = null;
                 controller = null;
                 busy();
             }
@@ -362,9 +364,18 @@
         reset();
     }
 
-    window.loadXrmAutomation = function () {
-        const root = document.getElementById("xrm-automation-view");
+    window.loadXrmAutomation = function (scopeRoot) {
+        const root = scopeRoot && scopeRoot.querySelector
+            ? scopeRoot.querySelector("#xrm-automation-view")
+            : document.getElementById("xrm-automation-view");
         if (!root) return;
+        if (!root.__xrmAutomationDisposeRegistered && scopeRoot) {
+            root.__xrmAutomationDisposeRegistered = true;
+            (scopeRoot.__xrmViewDisposers || (scopeRoot.__xrmViewDisposers = [])).push(function () {
+                if (root.__xrmAutomationController) root.__xrmAutomationController.abort();
+                root.reloadQueue = null;
+            });
+        }
         if (root.reloadQueue) return root.reloadQueue();
         const t = labels();
         const grid = add(root, "div", "", "xa-grid");
@@ -372,6 +383,6 @@
         const side = add(grid, "div", "", "xa-stack");
         prompts(side, t);
         root.reloadQueue = queue(side, t);
-        harvest(main, t, root.reloadQueue);
+        harvest(root, main, t, root.reloadQueue);
     };
 })();

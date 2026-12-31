@@ -58,13 +58,13 @@
         root.querySelectorAll('.xrm-view').forEach(el => el.classList.toggle('active', panel === el));
         mobile.value = view;
         if (view === 'relationships' && (category || !panel.firstElementChild)) window.loadXrmRelationships?.(category, root);
-        if (view === 'automation') window.loadXrmAutomation?.();
-        if (view === 'campaigns' && category) window.openXrmCampaign?.(category);
-        if (view === 'ideas') window.loadXrmIdeas?.();
-        if (view === 'programs') window.loadXrmProgrammes?.();
-        if (view === 'tasks') window.loadXrmTasks?.();
-        if (view === 'intel') window.loadXrmIntel?.();
-        if (view === 'historical') window.loadXrmHistorical?.();
+        if (view === 'automation') window.loadXrmAutomation?.(root);
+        if (view === 'campaigns' && category) window.openXrmCampaign?.(category, root);
+        if (view === 'ideas') window.loadXrmIdeas?.(root);
+        if (view === 'programs') window.loadXrmProgrammes?.(root);
+        if (view === 'tasks') window.loadXrmTasks?.(root);
+        if (view === 'intel') window.loadXrmIntel?.(root);
+        if (view === 'historical') window.loadXrmHistorical?.(root);
         if (['deals','opportunities','contacts','accounts'].includes(view)) window.reloadXrmGrid?.(view, root);
     }
     const openView = (view, category) => {
@@ -99,12 +99,14 @@
     const input = search.querySelector('input');
     const results = search.querySelector('#xrm-search-results');
     let pending, timer;
+    let disposed = false;
     function dismiss() {
         clearTimeout(timer);
         pending?.abort();
         results.replaceChildren();
     }
     function lookup() {
+        if (disposed || !root.isConnected) return;
         dismiss();
         const q = input.value.trim();
         if (!q) return;
@@ -116,9 +118,9 @@
                 const response = await (window.GBSession?.fetch ? window.GBSession.fetch(url, { signal }) : fetch(url, { signal }));
                 if (!response.ok || response.redirected) throw new Error();
                 const html = await response.text();
-                if (!signal.aborted) results.innerHTML = html;
+                if (!signal.aborted && !disposed && root.isConnected) results.innerHTML = html;
             } catch {
-                if (!signal.aborted) results.textContent = window.gbT?.('xrm-search-error', 'Could not search records. Try again.') || 'Could not search records. Try again.';
+                if (!signal.aborted && !disposed && root.isConnected) results.textContent = window.gbT?.('xrm-search-error', 'Could not search records. Try again.') || 'Could not search records. Try again.';
             }
         }, 250);
     }
@@ -126,7 +128,16 @@
     input.onfocus = lookup;
     search.addEventListener('focusout', e => { if (!search.contains(e.relatedTarget)) dismiss(); });
     search.addEventListener('click', e => { if (e.target.closest('.search-result')) dismiss(); });
-    root.addEventListener('keydown', event => {
+    root.__xrmDispose = () => {
+        if (disposed) return;
+        disposed = true;
+        dismiss();
+        root.removeEventListener('keydown', onRootKeydown);
+        if (root.__xrmViewDisposers) {
+            root.__xrmViewDisposers.splice(0).forEach(dispose => dispose());
+        }
+    };
+    function onRootKeydown(event) {
         if (event.key !== 'Escape') return;
         if (search.contains(event.target)) {
             input.focus();
@@ -142,7 +153,8 @@
                 if (button) { button.click(); button.focus(); }
             }
         }
-    });
+    }
+    root.addEventListener('keydown', onRootKeydown);
     function boot() {
         const host = root.closest('.window-element-glass, .window-element') || root.closest('.window-body');
         const params = (host && host.__gbWindowParams) || window.__gbAppParams__ || {};
@@ -150,6 +162,13 @@
         if (tabs.some(t => t.dataset.view === view)) openView(view, params.category);
         else if (mobile.value === 'relationships') activate('relationships', params.category);
     }
+    const lifecycle = new MutationObserver(() => {
+        if (!root.isConnected) {
+            lifecycle.disconnect();
+            root.__xrmDispose?.();
+        }
+    });
+    lifecycle.observe(document.documentElement, { childList: true, subtree: true });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, {once:true});
     else setTimeout(boot, 0);
 })();

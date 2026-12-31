@@ -176,9 +176,19 @@ pub fn apply_stage_transition(
     conn: &mut PgConnection,
     transition: StageTransition<'_>,
 ) -> Result<StageTransitionOutcome, diesel::result::Error> {
+    conn.transaction::<StageTransitionOutcome, diesel::result::Error, _>(|tx| {
+        apply_stage_transition_locked(tx, transition)
+    })
+}
+
+fn apply_stage_transition_locked(
+    conn: &mut PgConnection,
+    transition: StageTransition<'_>,
+) -> Result<StageTransitionOutcome, diesel::result::Error> {
     let before: XrmDeal = xrm_deals::table
         .filter(xrm_deals::id.eq(transition.deal_id))
         .filter(xrm_deals::branch_id.eq(transition.branch_id))
+        .for_update()
         .first(conn)?;
 
     let mut next = next_state(&before, &transition);
@@ -234,3 +244,7 @@ pub fn apply_stage_transition(
         changed: true,
     })
 }
+
+#[cfg(test)]
+#[path = "stage_transition_tests.rs"]
+mod tests;
