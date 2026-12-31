@@ -21,3 +21,24 @@ chart workbooks under `xl/embeddings/` or `ppt/embeddings/`; those embedded
 relationship rules without fetching external links. Valid embedded workbooks
 are accepted; macro-bearing, oversized, malformed or externally unsafe embedded
 objects are refused.
+
+## Create and open compressed files
+
+Select files or a folder, open the selection menu and choose **Compress to ZIP**.
+Enter the archive name and destination folder. Choose **Keep both** to preserve
+an existing file, **Stop and ask** to handle a collision yourself, or **Replace
+existing** to overwrite it. Choose **Compress**, then **Show in Drive** to find
+the ZIP. This creates a file in Drive and leaves the originals in place.
+
+Open a supported archive to browse its entries. Use **Extract selected** for
+individual entries or **Extract all** for the whole archive. **Extract here**
+uses the current folder. **Extract to…** lets you choose another destination.
+For an incomplete or password-protected archive, obtain a complete, unlocked
+copy before retrying. Open Office packages in their document apps.
+
+| File type | Information available | Action |
+| --- | --- | --- |
+| Supported compressed archive | Entry names and sizes where available | Browse or extract entries |
+| ZIP created in Drive | Name, destination and file size | Open the ZIP in Drive |
+| Unsupported or encrypted archive | File details and reason when detected | Download the original if authorized |
+| Unknown format | File name and available file details | Download or open with a compatible app |
