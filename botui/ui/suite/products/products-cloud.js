@@ -178,7 +178,7 @@
     async function ensureLoaded() {
         if (state.loaded || state.loading) return;
         state.loading = true;
-        const [products, lists] = await Promise.all([api("/api/products/items"), api("/api/products/price-lists")]);
+        const [products, lists] = await Promise.all([api("/api/products/items?seller_catalog=true&is_active=true"), api("/api/products/price-lists")]);
         state.loading = false;
         state.loaded = true;
         if (products.ok && Array.isArray(products.data)) state.products = products.data;

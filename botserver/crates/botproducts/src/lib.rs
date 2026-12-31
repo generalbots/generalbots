@@ -310,6 +310,8 @@ pub struct AdjustStockRequest {
 
 #[derive(Debug, Deserialize)]
 pub struct ListQuery {
+    /// Require the authenticated seller catalog, including cookie sessions.
+    pub seller_catalog: Option<bool>,
     pub search: Option<String>,
     pub category: Option<String>,
     pub is_active: Option<bool>,

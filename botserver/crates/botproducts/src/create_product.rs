@@ -180,6 +180,10 @@ pub async fn list_products(
             .map_err(|_| unauthorized(&locale))?;
         crate::commercial_scope::scoped_product_branch(&ctx)
             .map_err(|_| unauthorized(&locale))?
+    } else if query.seller_catalog == Some(true) {
+        verified_branch(&headers, &state.pool)
+            .filter(|id| !id.is_nil())
+            .ok_or_else(|| unauthorized(&locale))?
     } else if has_token {
         verified_branch(&headers, &state.pool).unwrap_or_else(Uuid::nil)
     } else {
@@ -192,7 +196,7 @@ pub async fn list_products(
         .filter(products::branch_id.eq(branch_id))
         .into_boxed();
 
-    if !has_token {
+    if branch_id.is_nil() {
         q = q.filter(products::is_public.eq(true))
             .filter(products::is_active.eq(true));
     }
