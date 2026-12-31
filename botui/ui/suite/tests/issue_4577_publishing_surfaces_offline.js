@@ -144,13 +144,14 @@ function element() {
   var calls = { capability: 0, connections: 0, outboxGet: 0, outboxPost: 0, process: 0, retry: 0 };
   var seq = 0;
   var mockWin = {
-    __GB_SESSION__: { bot_id: BOT },
+    __GB_SESSION__: { bot_id: SOURCE },
     document: { querySelector: function () { return null; } },
     location: { origin: "https://example.invalid" },
     fetch: async function (url, init) {
       var method = (init && init.method) || "GET";
       var body = init && init.body ? JSON.parse(init.body) : null;
       requests.push({ url: url, method: method, body: body });
+      if (url === "/api/apps/integrations/context") return response(200, { bot_id: BOT });
       if (url === "/api/apps/integrations/publishing/capabilities") {
         calls.capability += 1;
         return response(200, capabilities());
@@ -241,7 +242,7 @@ function element() {
   var noBotRequests = [];
   var errHost = element();
   var noBotWin = {
-    __GB_SESSION__: {},
+    __GB_SESSION__: { bot_id: BOT },
     document: { querySelector: function () { return null; } },
     fetch: async function (url) {
       noBotRequests.push(url);

@@ -49,8 +49,8 @@
       } else if (isUuid(opts.botId)) {
         return { id: String(opts.botId).trim(), source: "option" };
       }
-      var page = Render.resolveBotIdFromPage(window);
-      if (page) return page;
+      // The suite shell can retain the default bot after a workspace switch.
+      // Resolve implicit destinations through the authenticated Integrations API.
       try {
         var payload = await requestJson("/api/apps/integrations/context");
         if (isUuid(payload.bot_id)) return { id: String(payload.bot_id).trim(), source: "context" };
