@@ -7,7 +7,7 @@ use axum::http::HeaderMap;
 use diesel::prelude::*;
 use uuid::Uuid;
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub(super) struct Scope {
     pub seller: SellerSummary,
     pub org: OrganizationSummary,
@@ -15,6 +15,25 @@ pub(super) struct Scope {
     pub workspace: WorkspaceSummary,
     pub capability: CreationCapability,
     pub requested_by: Option<Uuid>,
+    actor_email: Option<String>,
+}
+
+impl Scope {
+    /// A request can wait on another job or a cleanup before it is admitted.
+    /// Read the current grant after the locks, including on the retry path.
+    pub(super) fn recheck_creation_grant(&self, conn: &mut PgConnection) -> Result<(), BotCreateError> {
+        let email = self.actor_email.as_deref();
+        let platform_admin = match email {
+            Some(email) => botsecurity_auth::platform_admin::is_platform_admin_for_email(conn, email)
+                .map_err(|error| maps_internal("platform admin", error))?,
+            None => false,
+        };
+        let current = resolve_capability(conn, email, self.org.id, self.branch.id, platform_admin)?;
+        if !current.can_create {
+            return Err(BotCreateError::OwnerRequired { role: current.role });
+        }
+        Ok(())
+    }
 }
 
 pub(super) fn maps_internal(message: &str, error: String) -> BotCreateError {
@@ -131,6 +150,7 @@ pub(super) async fn resolve_scope(
         workspace,
         capability,
         requested_by: Uuid::parse_str(&verified.sub).ok(),
+        actor_email: verified.email,
     })
 }
 

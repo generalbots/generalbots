@@ -134,6 +134,7 @@ fn accept_tx(
     let contract = find_contract(conn, scope.org.id, scope.branch.id)?;
     advisory_lock_contract(conn, contract.as_ref().map(|row| row.id), scope.branch.id)?;
 
+    scope.recheck_creation_grant(conn)?;
     if let Some(job) = load_job(conn, request.creation_id)? {
         if job.org_id != scope.org.id
             || job.branch_id != scope.branch.id

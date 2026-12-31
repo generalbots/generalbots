@@ -1,4 +1,4 @@
-use super::support::{read, require_text};
+use super::support::{find_index, read, require_text};
 
 fn normalize_candidate(candidate: &str) -> String {
     let lowered = candidate.to_lowercase();
@@ -334,6 +334,11 @@ fn issue_4232_server_naming_placement_quota_and_errors() {
     ] {
         require_text(&types, needle, "bot create error contract");
     }
+
+    let lock = find_index(&service, "advisory_lock_contract(conn,", "contract lock");
+    let grant = find_index(&service, "scope.recheck_creation_grant(conn)?", "fresh permission");
+    let replay = find_index(&service, "load_job(conn, request.creation_id)", "creation lookup");
+    assert!(lock < grant && grant < replay, "check permission after locking and before replay or insert");
 
     for needle in [
         "if request.creation_id.is_nil()",
