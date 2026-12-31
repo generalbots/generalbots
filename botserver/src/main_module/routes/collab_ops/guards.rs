@@ -116,3 +116,55 @@ fn snapshot_commit_is_conditional() {
     );
     assert!(versions.contains("lock_resource(tx"), "snapshot commit is unlocked");
 }
+
+/// `sync_ops` must read its revision and log bounds from one MVCC snapshot, so
+/// a concurrent submit cannot answer with a mixed page.
+#[test]
+fn sync_reads_state_in_one_repeatable_read_transaction() {
+    let sync = include_str!("sync.rs");
+    assert!(sync.contains("fn read_sync_snapshot("));
+    assert!(
+        sync.contains("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"),
+        "sync reads are no longer pinned to one snapshot"
+    );
+    let helper_start = sync.find("fn read_sync_snapshot(").unwrap_or(0);
+    let helper_end = sync.find("\n/// `GET /api/collab/ops?").unwrap_or(sync.len());
+    let helper = &sync[helper_start..helper_end];
+    for call in [
+        "read_current_version(",
+        "read_max_lamport(",
+        "read_oldest_lamport(",
+        "cursor_is_shared(",
+        "load_ops(",
+    ] {
+        assert!(
+            helper.contains(call),
+            "read_sync_snapshot no longer reads {call} inside the transaction"
+        );
+    }
+    let handler_start = sync.find("pub async fn sync_ops(").unwrap_or(0);
+    let handler = &sync[handler_start..];
+    assert!(
+        handler.contains("read_sync_snapshot("),
+        "sync_ops bypasses the single-snapshot reader"
+    );
+}
+
+/// Snapshot rows must persist the durable revision they were committed at.
+#[test]
+fn snapshots_record_the_durable_revision() {
+    let migration =
+        include_str!("../../../../migrations/7.0.9-collab-version-revision/up.sql");
+    assert!(migration.contains("ADD COLUMN IF NOT EXISTS revision BIGINT"));
+    assert!(migration.contains("idx_collab_versions_revision"));
+    let down = include_str!("../../../../migrations/7.0.9-collab-version-revision/down.sql");
+    assert!(down.contains("DROP COLUMN IF EXISTS revision"));
+    let snapshot = include_str!("../collab_routes/snapshot.rs");
+    assert!(snapshot.contains("content_hash, name, revision"));
+    assert!(snapshot.contains(".bind::<BigInt, _>(version)"));
+    let versions = include_str!("../collab_routes/versions.rs");
+    assert!(versions.contains("content_hash, name, revision, created_at"));
+    assert!(versions.contains("revision: Some(revision)"));
+    assert!(versions.contains("pub revision: Option<i64>"));
+    assert!(versions.contains("pub(crate) revision: Option<i64>"));
+}

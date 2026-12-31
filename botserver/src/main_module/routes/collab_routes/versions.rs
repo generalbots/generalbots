@@ -1,4 +1,86 @@
 use super::*;
+use crate::main_module::routes::collab_ops::read_current_version;
+
+#[derive(Debug, Serialize)]
+pub struct VersionItem {
+    pub id: String,
+    pub actor_id: String,
+    pub actor_name: String,
+    pub name: String,
+    pub content_hash: String,
+    pub size: i64,
+    /// Durable revision this snapshot was taken from (None for legacy rows).
+    pub revision: Option<i64>,
+    pub created_at: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct VersionDetail {
+    pub id: String,
+    pub actor_id: String,
+    pub actor_name: String,
+    pub name: String,
+    pub content: String,
+    pub content_hash: String,
+    pub size: i64,
+    /// Durable revision this snapshot was taken from (None for legacy rows).
+    pub revision: Option<i64>,
+    pub created_at: String,
+}
+
+#[derive(QueryableByName)]
+pub(crate) struct VersionListRow {
+    #[diesel(sql_type = Text)]
+    pub(crate) id: String,
+    #[diesel(sql_type = Text)]
+    pub(crate) actor_id: String,
+    #[diesel(sql_type = Text)]
+    pub(crate) actor_name: String,
+    #[diesel(sql_type = Text)]
+    pub(crate) content_hash: String,
+    #[diesel(sql_type = Text)]
+    pub(crate) name: String,
+    #[diesel(sql_type = BigInt)]
+    pub(crate) size: i64,
+    #[diesel(sql_type = Nullable<BigInt>)]
+    pub(crate) revision: Option<i64>,
+    #[diesel(sql_type = Timestamptz)]
+    pub(crate) created_at: chrono::DateTime<chrono::Utc>,
+}
+
+#[derive(QueryableByName)]
+pub(crate) struct VersionDetailRow {
+    #[diesel(sql_type = Text)]
+    pub(crate) id: String,
+    #[diesel(sql_type = Text)]
+    pub(crate) actor_id: String,
+    #[diesel(sql_type = Text)]
+    pub(crate) actor_name: String,
+    #[diesel(sql_type = Text)]
+    pub(crate) content: String,
+    #[diesel(sql_type = Text)]
+    pub(crate) content_hash: String,
+    #[diesel(sql_type = Text)]
+    pub(crate) name: String,
+    #[diesel(sql_type = Nullable<BigInt>)]
+    pub(crate) revision: Option<i64>,
+    #[diesel(sql_type = Timestamptz)]
+    pub(crate) created_at: chrono::DateTime<chrono::Utc>,
+}
+
+#[derive(QueryableByName)]
+pub(crate) struct RestoreRow {
+    #[diesel(sql_type = Text)]
+    pub(crate) resource_type: String,
+    #[diesel(sql_type = Text)]
+    pub(crate) resource_id: String,
+    #[diesel(sql_type = Text)]
+    pub(crate) content: String,
+    #[diesel(sql_type = Text)]
+    pub(crate) content_hash: String,
+    #[diesel(sql_type = Text)]
+    pub(crate) name: String,
+}
 
 /// `GET /api/collab/versions?resource_type=&resource_id=&limit=` — version
 /// metadata (no content), newest first.
@@ -32,7 +114,7 @@ pub async fn list_versions(
 
     let rows = diesel::sql_query(
         "SELECT id::text, actor_id, actor_name, content_hash, name, \
-                octet_length(content)::bigint AS size, created_at \
+                octet_length(content)::bigint AS size, revision, created_at \
          FROM collab_versions \
          WHERE resource_type = $1 AND resource_id = $2 \
          ORDER BY created_at DESC LIMIT $3",
@@ -52,6 +134,7 @@ pub async fn list_versions(
             name: r.name,
             content_hash: r.content_hash,
             size: r.size,
+            revision: r.revision,
             created_at: r.created_at.to_rfc3339(),
         })
         .collect();
@@ -91,7 +174,7 @@ pub async fn get_version(
     }
 
     let row = diesel::sql_query(
-        "SELECT id::text, actor_id, actor_name, content, content_hash, name, created_at \
+        "SELECT id::text, actor_id, actor_name, content, content_hash, name, revision, created_at \
          FROM collab_versions WHERE id = $1",
     )
     .bind::<SqlUuid, _>(id)
@@ -113,6 +196,7 @@ pub async fn get_version(
         size: row.content.len() as i64,
         content: row.content,
         content_hash: row.content_hash,
+        revision: row.revision,
         created_at: row.created_at.to_rfc3339(),
     }))
 }
@@ -158,6 +242,9 @@ pub async fn restore_version(
         ));
     }
 
+    let revision = read_current_version(&mut conn, &old.resource_type, &old.resource_id)
+        .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
     #[derive(QueryableByName)]
     struct CreatedVersion {
         #[diesel(sql_type = Text)]
@@ -168,8 +255,8 @@ pub async fn restore_version(
 
     let created = diesel::sql_query(
         "INSERT INTO collab_versions \
-         (resource_type, resource_id, actor_id, actor_name, content, content_hash, name) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id::text, created_at",
+         (resource_type, resource_id, actor_id, actor_name, content, content_hash, name, revision) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id::text, created_at",
     )
     .bind::<Text, _>(&old.resource_type)
     .bind::<Text, _>(&old.resource_id)
@@ -178,6 +265,7 @@ pub async fn restore_version(
     .bind::<Text, _>(&old.content)
     .bind::<Text, _>(&old.content_hash)
     .bind::<Text, _>(&old.name)
+    .bind::<BigInt, _>(revision)
     .get_result::<CreatedVersion>(&mut conn)
     .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
@@ -199,6 +287,7 @@ pub async fn restore_version(
         size: old.content.len() as i64,
         content: old.content,
         content_hash: old.content_hash,
+        revision: Some(revision),
         created_at: created.created_at.to_rfc3339(),
     }))
 }

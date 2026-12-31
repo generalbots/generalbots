@@ -173,7 +173,7 @@ pub(crate) struct ActivityRow {
 }
 
 // ---------------------------------------------------------------------------
-// Version history types (#860)
+// Version history request types (#860)
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Deserialize)]
@@ -211,79 +211,6 @@ pub struct SnapshotBody {
 #[derive(Debug, Deserialize)]
 pub struct NameBody {
     pub name: String,
-}
-
-#[derive(Debug, Serialize)]
-pub struct VersionItem {
-    pub id: String,
-    pub actor_id: String,
-    pub actor_name: String,
-    pub name: String,
-    pub content_hash: String,
-    pub size: i64,
-    pub created_at: String,
-}
-
-#[derive(Debug, Serialize)]
-pub struct VersionDetail {
-    pub id: String,
-    pub actor_id: String,
-    pub actor_name: String,
-    pub name: String,
-    pub content: String,
-    pub content_hash: String,
-    pub size: i64,
-    pub created_at: String,
-}
-
-#[derive(QueryableByName)]
-pub(crate) struct VersionListRow {
-    #[diesel(sql_type = Text)]
-    pub(crate) id: String,
-    #[diesel(sql_type = Text)]
-    pub(crate) actor_id: String,
-    #[diesel(sql_type = Text)]
-    pub(crate) actor_name: String,
-    #[diesel(sql_type = Text)]
-    pub(crate) content_hash: String,
-    #[diesel(sql_type = Text)]
-    pub(crate) name: String,
-    #[diesel(sql_type = BigInt)]
-    pub(crate) size: i64,
-    #[diesel(sql_type = Timestamptz)]
-    pub(crate) created_at: chrono::DateTime<chrono::Utc>,
-}
-
-#[derive(QueryableByName)]
-pub(crate) struct VersionDetailRow {
-    #[diesel(sql_type = Text)]
-    pub(crate) id: String,
-    #[diesel(sql_type = Text)]
-    pub(crate) actor_id: String,
-    #[diesel(sql_type = Text)]
-    pub(crate) actor_name: String,
-    #[diesel(sql_type = Text)]
-    pub(crate) content: String,
-    #[diesel(sql_type = Text)]
-    pub(crate) content_hash: String,
-    #[diesel(sql_type = Text)]
-    pub(crate) name: String,
-    #[diesel(sql_type = Timestamptz)]
-    pub(crate) created_at: chrono::DateTime<chrono::Utc>,
-}
-
-#[derive(QueryableByName)]
-pub(crate) struct RestoreRow {
-    #[diesel(sql_type = Text)]
-    pub(crate) resource_type: String,
-    #[diesel(sql_type = Text)]
-    pub(crate) resource_id: String,
-    #[diesel(sql_type = Text)]
-    pub(crate) content: String,
-    #[diesel(sql_type = Text)]
-    pub(crate) content_hash: String,
-    #[diesel(sql_type = Text)]
-    pub(crate) name: String,
 }
 
 // ---------------------------------------------------------------------------

@@ -171,6 +171,59 @@ fn load_ops(
         .load::<OpRow>(conn)
 }
 
+/// One repeatable-read cut of everything a sync response reports.
+struct SyncSnapshot {
+    current: i64,
+    newest: i64,
+    oldest: i64,
+    verdict: ReplayState,
+    ops: Vec<OpRow>,
+    has_more: bool,
+    next: i64,
+}
+
+/// Reads the converged revision, the retained log bounds and (when replaying)
+/// the page inside one transaction at `REPEATABLE READ`, so a concurrent
+/// submit cannot make `to`, `newest_retained` and `ops` come from different
+/// snapshots.
+fn read_sync_snapshot(
+    conn: &mut PgConnection,
+    ty: &str,
+    id: &str,
+    since: i64,
+    limit: i64,
+) -> Result<SyncSnapshot, diesel::result::Error> {
+    conn.transaction::<SyncSnapshot, diesel::result::Error, _>(|tx| {
+        diesel::sql_query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ").execute(tx)?;
+        let current = read_current_version(tx, ty, id)?;
+        let newest = read_max_lamport(tx, ty, id)?;
+        let oldest = read_oldest_lamport(tx, ty, id)?;
+        let shared = cursor_is_shared(tx, ty, id, since)?;
+        let verdict = replay_state(since, newest, oldest, shared);
+        let (ops, has_more, next) = if replays(verdict) {
+            // One extra row proves the page was cut without a second count query.
+            let mut rows = load_ops(tx, ty, id, since, limit.saturating_add(1))?;
+            let has_more = rows.len() as i64 > limit;
+            if has_more {
+                rows.truncate(usize::try_from(limit).unwrap_or(0));
+            }
+            let next = rows.last().map_or(since, |r| r.lamport_ts);
+            (rows, has_more, next)
+        } else {
+            (Vec::new(), false, current)
+        };
+        Ok(SyncSnapshot {
+            current,
+            newest,
+            oldest,
+            verdict,
+            ops,
+            has_more,
+            next,
+        })
+    })
+}
+
 /// `GET /api/collab/ops?resource_type=&resource_id=&since=&limit=` — one bounded
 /// page of the op-log since a Lamport timestamp (exclusive).
 ///
@@ -269,21 +322,23 @@ pub async fn sync_ops(
     }
 
     let limit = clamp_ops_limit(params.limit);
-    let current = read_current_version(&mut conn, &params.resource_type, &params.resource_id)
-        .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    let newest = read_max_lamport(&mut conn, &params.resource_type, &params.resource_id)
-        .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    let oldest = read_oldest_lamport(&mut conn, &params.resource_type, &params.resource_id)
-        .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    let shared = cursor_is_shared(
+    let snapshot = read_sync_snapshot(
         &mut conn,
         &params.resource_type,
         &params.resource_id,
         since,
+        limit,
     )
     .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
-
-    let state = replay_state(since, newest, oldest, shared);
+    let SyncSnapshot {
+        current,
+        newest,
+        oldest,
+        verdict,
+        ops,
+        has_more,
+        next,
+    } = snapshot;
     let base = serde_json::json!({
         "resource_type": &params.resource_type,
         "resource_id": &params.resource_id,
@@ -291,40 +346,15 @@ pub async fn sync_ops(
         "to": current,
         "newest_retained": newest,
         "oldest_retained": oldest,
-        "state": state.as_str(),
-        "resync_required": state == ReplayState::Resync,
+        "state": verdict.as_str(),
+        "resync_required": verdict == ReplayState::Resync,
         "page_limit": limit,
     });
 
     // A first sync and a resync reload the body instead of replaying: the
     // operations are already reflected there, so replaying them would apply
-    // them twice.
-    if !replays(state) {
-        let mut reply = base;
-        if let Some(object) = reply.as_object_mut() {
-            object.insert("next".to_string(), serde_json::json!(current));
-            object.insert("has_more".to_string(), serde_json::json!(false));
-            object.insert("ops".to_string(), serde_json::json!([]));
-        }
-        return Ok(Json(reply));
-    }
-
-    // One extra row proves the page was cut without a second count query.
-    let mut rows = load_ops(
-        &mut conn,
-        &params.resource_type,
-        &params.resource_id,
-        since,
-        limit.saturating_add(1),
-    )
-    .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    let has_more = rows.len() as i64 > limit;
-    if has_more {
-        rows.truncate(usize::try_from(limit).unwrap_or(0));
-    }
-    let next = rows.last().map_or(since, |r| r.lamport_ts);
-    let ops: Vec<serde_json::Value> = rows.iter().map(row_view).collect();
-
+    // them twice. `read_sync_snapshot` returns an empty page for both.
+    let ops: Vec<serde_json::Value> = ops.iter().map(row_view).collect();
     let mut reply = base;
     if let Some(object) = reply.as_object_mut() {
         object.insert("next".to_string(), serde_json::json!(next));
