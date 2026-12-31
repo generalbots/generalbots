@@ -15,6 +15,43 @@
 
   var NO_SESSION_PRIVATE = ["/api/i18n/preference"];
 
+  // A shared session can outlive its browser nonce. Only retry an explicit
+  // pre-handler CSRF rejection, never a permissions error or uncertain write.
+  var taskRefresh;
+  var taskWritePath = /^\/api\/(tasks|autotask|collab\/comments)(\/|$)/;
+  async function retryTaskWrite(send, url, init, response, auth, version) {
+    var session = window.GBSession;
+    var sent = init.headers.get("X-CSRF-Token");
+    if (!auth || !auth.user_id || !sent || response.redirected ||
+        init.credentials === "omit" || init.headers.has("Authorization") ||
+        !/^(POST|PATCH|DELETE|PUT)$/i.test(init.method || "") ||
+        (init.body != null && typeof init.body !== "string")) return response;
+    function unchanged() {
+      return version === S._credentialVersion && session === window.GBSession &&
+        session.auth === auth && !(init.signal && init.signal.aborted);
+    }
+    try {
+      var error = await response.clone().json();
+      if (error.error !== "csrf_validation_failed" || error.message !== "CSRF token invalid" ||
+          !unchanged()) return response;
+      if (!taskRefresh) {
+        if (GBSecurity.getCsrfToken() !== sent) return response;
+        document.cookie = "csrf_token=; Path=/; Max-Age=0; SameSite=Lax";
+        taskRefresh = send.call(window, "/api/auth/me", {
+          mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error"
+        }).then(function (r) { return r.ok ? r.json() : null; })
+          .finally(function () { taskRefresh = null; });
+      }
+      var me = await taskRefresh;
+      var fresh = GBSecurity.getCsrfToken();
+      if (!me || me.id !== auth.user_id || !fresh || fresh === sent || !unchanged() ||
+          (auth.organization_id && auth.organization_id !== me.organization_id)) return response;
+      var headers = new Headers(init.headers);
+      headers.set("X-CSRF-Token", fresh);
+    } catch (_) { return response; }
+    return send.call(window, url, Object.assign({}, init, { headers: headers, redirect: "error" }));
+  }
+
   function sessionToken() {
     try {
       return (
@@ -284,9 +321,14 @@
           }
         }
 
+        var auth = window.GBSession && window.GBSession.auth;
+        var version = S._credentialVersion;
         return originalFetch
           .call(window, input, init)
           .then(function (response) {
+            if (sameOrigin && !request && response.status === 403 && taskWritePath.test(new URL(url).pathname)) {
+              return retryTaskWrite(originalFetch, url, init, response, auth, version);
+            }
             if (sameOrigin && response.status === 401) {
               self.handleUnauthorized(url);
             } else if (!response.ok && window.ErrorReporter && window.ErrorReporter.reportNetworkError) {
