@@ -136,6 +136,8 @@ async fn scope_goals_request(
     use botsecurity_core::tenant;
     use diesel::prelude::*;
 
+    let session_org = request.extensions().get::<botanalytics::AuthenticatedUser>()
+        .and_then(|user| user.organization_id);
     let headers = request.headers().clone();
     let scope = tokio::task::spawn_blocking(move || {
         #[derive(diesel::QueryableByName)]
@@ -145,10 +147,6 @@ async fn scope_goals_request(
         }
         let mut conn = state.conn.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
         let branch = tenant::branch_from_request(&headers, &mut conn)
-            .or_else(|| {
-                let email = tenant::email_from_request(&headers)?;
-                tenant::branch_from_user_binding(&mut conn, &email)
-            })
             .filter(|id| !id.is_nil())
             .ok_or(StatusCode::FORBIDDEN)?;
         let owner = diesel::sql_query(
@@ -160,6 +158,7 @@ async fn scope_goals_request(
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
         .ok_or(StatusCode::FORBIDDEN)?;
         if owner.org_id.is_nil()
+            || session_org.is_some_and(|org| org != owner.org_id)
             || tenant::org_from_request(&headers).is_some_and(|org| org != owner.org_id)
         {
             return Err(StatusCode::FORBIDDEN);

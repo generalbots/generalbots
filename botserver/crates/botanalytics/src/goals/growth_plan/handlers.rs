@@ -1242,6 +1242,7 @@ pub async fn approve_growth_plan_draft(
             super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
             &draft,
         )?;
+        prepare_draft_view(&mut draft, &role, user_id);
         Ok(draft)
     })
     .await
@@ -1375,6 +1376,7 @@ pub async fn reject_growth_plan_branch(
             super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
             &draft,
         )?;
+        prepare_draft_view(&mut draft, &role, user_id);
         Ok(draft)
     })
     .await
@@ -1465,6 +1467,7 @@ pub async fn cancel_growth_plan_draft(
             super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
             &draft,
         )?;
+        prepare_draft_view(&mut draft, &role, user_id);
         Ok(draft)
     })
     .await
