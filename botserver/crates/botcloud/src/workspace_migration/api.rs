@@ -192,8 +192,9 @@ pub async fn plan_migration(
         Utc::now(),
     )
     .map_err(refusal_response)?;
-    store::save_job(service.pool(), &job)
-        .map_err(|error| internal("save plan", error))?;
+    if !store::save_job(service.pool(), &job, None).map_err(|error| internal("save plan", error))? {
+        return Err(error_response(StatusCode::CONFLICT, "migration_exists", "Reload the migration."));
+    }
     Ok(Json(json!({ "job": &job, "review": &job.review })))
 }
 
@@ -322,6 +323,7 @@ pub async fn migration_action(
         .map_err(|error| internal("load job", error))?
         .ok_or_else(|| refusal_response(MigrationRefusal::NotFound))?;
     let identity = verified_identity(&headers)?;
+    let before = serde_json::to_value(&job).map_err(|e| internal("encode job", e.to_string()))?;
     let actor = identity.actor;
     let role = effective_role(&service, &headers, org_id, &identity, &job);
     let now = Utc::now();
@@ -420,8 +422,11 @@ pub async fn migration_action(
             ))
         }
     };
-    store::save_job(service.pool(), &job)
-        .map_err(|error| internal("save job", error))?;
+    if !store::save_job(service.pool(), &job, Some(&before))
+        .map_err(|error| internal("save job", error))?
+    {
+        return Err(error_response(StatusCode::CONFLICT, "migration_changed", "Reload the migration."));
+    }
     let (ok, deferred_refusal) = action_result(result)?;
     if let Some(refusal) = deferred_refusal {
         return Ok(Json(json!({
