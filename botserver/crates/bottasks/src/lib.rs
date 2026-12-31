@@ -51,6 +51,7 @@ use task_api::ui_fragments::*;
 pub const TASKS_LIST: &str = "/api/tasks";
 pub const TASKS_CREATE: &str = "/api/tasks";
 pub const TASKS_STATS: &str = "/api/tasks/stats";
+pub const TASKS_ASSIGNEES: &str = "/api/tasks/assignees";
 pub const TASKS_BY_ID: &str = "/api/tasks/:id";
 pub const TASKS_DEPENDENCIES: &str = "/api/tasks/:id/blocked-by";
 pub const TASKS_EXECUTE: &str = "/api/tasks/:id/execute";
@@ -73,6 +74,7 @@ pub fn configure_tasks_routes() -> Router<Arc<TasksState>> {
         // Static route before the `:id` family so `/api/tasks/stats` is never
         // parsed as a task id.
         .route(TASKS_STATS, get(handle_tasks_stats))
+        .route(TASKS_ASSIGNEES, get(handle_list_task_assignees))
         .route("/api/tasks/deadlines/overdue", get(handle_deadline_overdue))
         .route("/api/tasks/deadlines/due-soon", get(handle_deadline_due_soon))
         .route("/api/tasks/deadlines/overview", get(handle_deadline_overview))

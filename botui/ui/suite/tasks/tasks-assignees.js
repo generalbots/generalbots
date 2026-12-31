@@ -3,14 +3,14 @@
 // The edit modal used to expose a free-text `<input id="task-edit-assignee"
 // placeholder="UUID of the assignee">`: the operator had to know a UUID. This
 // module turns both the edit and the create modal into a person picker backed
-// by the suite's existing user directory (`GET /api/directory/users`, which
-// returns `users.id` — the column `tasks.assignee_id` references) and adds the
-// missing "New task" flow.
+// by the Tasks member-scoped endpoint (`GET /api/tasks/assignees`, which
+// returns minimal `users.id` and `username` fields) and adds the missing
+// "New task" flow.
 
 (function () {
   "use strict";
 
-  var USERS_URL = "/api/directory/users";
+  var USERS_URL = "/api/tasks/assignees";
   var MAX_OPTIONS = 200;
   var state = { users: null, loading: null, error: null };
 
