@@ -58,6 +58,9 @@
         function api(path, options) {
             var opts = Object.assign({ credentials: "same-origin" }, options || {});
             if (typeof window.authFetch === "function") return window.authFetch(path, opts);
+            if (typeof window.gbEditorCsrfHeaders === "function") {
+                opts.headers = window.gbEditorCsrfHeaders(opts.headers);
+            }
             return fetch(path, opts);
         }
         async function readJson(response) {

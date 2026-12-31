@@ -70,6 +70,10 @@
     .llm-connect-panel.active { display:block; }
     .llm-connect-input { width:100%; box-sizing:border-box; padding:.72rem; border:1px solid var(--border); background:var(--bg3); color:var(--text); border-radius: var(--id-radius-sm); }
     .llm-connect-actions { display:flex; justify-content:flex-end; gap:.5rem; margin-top:1rem; }
+    .ai-usage-summary { display:grid; gap:var(--id-space-2); margin:0 0 1.5rem; padding:var(--id-space-4); border:1px solid var(--border); border-radius:var(--id-radius-card); background:var(--card); font-variant-numeric:tabular-nums; }
+    .ai-usage-summary p { margin:0; color:var(--text); overflow-wrap:anywhere; }
+    .ai-usage-summary meter { inline-size:100%; accent-color:var(--accent); }
+    .ai-usage-unavailable { color:var(--muted); }
     @media (prefers-color-scheme: dark) {
       .filter-btn.active { color: var(--palette-000000); }
     }
@@ -143,6 +147,27 @@
 <script>
 (async function() {
   const token = getToken();
+
+  async function loadSubscriptionUsage() {
+    const subscriptionId = new URLSearchParams(window.location.search).get('subscription_id');
+    if (!subscriptionId) return false;
+    const panel = document.getElementById('ai-usage-panel');
+    const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(subscriptionId);
+    if (!validId || !token || !window.CloudAiUsage) {
+      panel.innerHTML = window.CloudAiUsage ? window.CloudAiUsage.render(null, gbT) : '';
+      return true;
+    }
+    try {
+      const response = await fetch('/api/cloud/ai/subscriptions/' + encodeURIComponent(subscriptionId) + '/usage?provider=default', {
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      if (!response.ok) throw new Error('usage_unavailable');
+      panel.innerHTML = window.CloudAiUsage.render(await response.json(), gbT);
+    } catch (_) {
+      panel.innerHTML = window.CloudAiUsage.render(null, gbT);
+    }
+    return true;
+  }
 
   async function renderAiUsage() {
     const panel = document.getElementById('ai-usage-panel');
@@ -239,7 +264,7 @@
     });
   }
 
-  renderAiUsage();
+  if (!(await loadSubscriptionUsage())) renderAiUsage();
 
   const PROV_ICONS = {
     glm: { bg: 'var(--palette-2563eb)', label: 'GL' },

@@ -418,8 +418,18 @@
       archive.warning = "7z-header-out-of-range";
     }
     if (nextHeaderSize > 0 && nextHeaderOffset + 32 < bytes.length) {
-      var first = bytes[32 + nextHeaderOffset];
+      var headerStart = 32 + nextHeaderOffset;
+      var first = bytes[headerStart];
       if (first === 0x17) archive.headerEncoded = true;
+      var headerEnd = Math.min(bytes.length,
+        headerStart + Math.min(nextHeaderSize, 4096));
+      for (var i = headerStart; i + 3 < headerEnd; i++) {
+        if (bytes[i] === 0x06 && bytes[i + 1] === 0xf1 &&
+            bytes[i + 2] === 0x07 && bytes[i + 3] === 0x01) {
+          archive.encrypted = true;
+          break;
+        }
+      }
     }
     archive.compressedSize = bytes.length;
     return archive;

@@ -192,11 +192,28 @@ pub(super) fn resolve_archive(
     } else {
         None
     };
+    let bot_workspace_prefix = location_ref
+        .map(|loc| loc.bot_prefix.clone())
+        .unwrap_or_default();
+    let bot_drive_prefix = location_ref
+        .map(|loc| loc.key_prefix.clone())
+        .unwrap_or_default();
+    let path_in_workspace = |path: &str| {
+        !bot_workspace_prefix.is_empty()
+            && (path.starts_with(bot_workspace_prefix.as_str())
+                || path
+                    .split('/')
+                    .next()
+                    .is_some_and(|segment| segment.ends_with(".gbdrive")))
+    };
     let active_prefix = match scope {
         FileScope::User => crate::user_scope::resolve_key_prefix(&scope, &uid),
-        FileScope::Bot => location_ref
-            .map(|loc| loc.key_prefix.clone())
-            .unwrap_or_default(),
+        FileScope::Bot => match normalized_hint.as_deref() {
+            Some(path) if path_in_workspace(path) => bot_workspace_prefix.clone(),
+            Some(_) => bot_drive_prefix.clone(),
+            None if !bot_workspace_prefix.is_empty() => bot_workspace_prefix.clone(),
+            None => bot_drive_prefix.clone(),
+        },
     };
     let key_hint = normalized_hint.unwrap_or_default();
     let targets = build_targets(&active_bucket, &active_prefix, &key_hint, location_ref);

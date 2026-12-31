@@ -215,6 +215,50 @@ fn effect_keys_dedupe_same_document_across_notifications_and_isolation() {
 }
 
 #[test]
+fn financial_retries_without_stable_external_effect_identity_need_review() {
+    let mut paid = event(31, "invoice_paid", Some(11), "in_renewal", 1000, "USD");
+    paid.external_payment_id = None;
+    paid.external_invoice_id = None;
+    let open = invoice("open", 11, 0, "USD");
+    assert_eq!(
+        decide_retry(&paid, Some(&open)),
+        RetryOutcome::NeedsReview("missing_effect_identity")
+    );
+
+    let mut failed = event(34, "payment_failed", Some(11), "in_renewal", 1000, "USD");
+    failed.external_payment_id = None;
+    failed.external_invoice_id = None;
+    assert_eq!(
+        decide_retry(&failed, Some(&open)),
+        RetryOutcome::NeedsReview("missing_effect_identity")
+    );
+
+    let mut refund = event(32, "refund", Some(11), "in_renewal", 250, "USD");
+    refund.external_payment_id = None;
+    refund.external_invoice_id = None;
+    refund.external_refund_id = None;
+    let paid_invoice = invoice("paid", 11, 1000, "USD");
+    assert_eq!(
+        decide_retry(&refund, Some(&paid_invoice)),
+        RetryOutcome::NeedsReview("missing_effect_identity")
+    );
+
+    let mut renewal = event(33, "renewal_issued", Some(11), "", 0, "USD");
+    renewal.external_invoice_id = None;
+    assert_eq!(
+        decide_retry(&renewal, None),
+        RetryOutcome::NeedsReview("missing_effect_identity")
+    );
+
+    let mut credit = event(35, "credit", Some(11), "", 100, "USD");
+    credit.external_invoice_id = None;
+    assert_eq!(
+        decide_retry(&credit, Some(&open)),
+        RetryOutcome::NeedsReview("missing_effect_identity")
+    );
+}
+
+#[test]
 fn seller_currency_summary_is_balanced_and_never_bleeds_across_sellers_or_currencies() {
     let entries = vec![
         ledger_entry(1, "USD", SellerLedgerKind::Invoice, 2000, true),
@@ -251,8 +295,9 @@ fn seller_currency_summary_is_balanced_and_never_bleeds_across_sellers_or_curren
     let opening = opening_balance_minor(id(101), id(1), "USD", ts(10), &entries);
     assert_eq!(opening, 0);
     let after = opening_balance_minor(id(101), id(1), "USD", ts(11), &entries);
-    // Only the supplied entries contribute here, without the separate USD opening.
+    // The opening balance is synthetic, not a row in this ledger.
     assert_eq!(after, 2000 - 100 - 1500 + 200);
+    assert_eq!(usd.closing_minor, 1000 + after);
     let later = summarize_seller_currency(
         id(101),
         id(1),

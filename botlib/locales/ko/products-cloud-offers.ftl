@@ -67,3 +67,5 @@ products-cloud-preview-first = 게시하기 전에 저장된 이 리비전을 �
 products-cloud-publish-confirm = {offer}을(를) 리비전 {revision}(으)로 게시할까요? Cloud 고객이 이용할 수 있습니다.
 
 products-cloud-retire-confirm = {offer}을(를) 종료할까요? 신규 Cloud 고객은 더 이상 선택할 수 없습니다.
+
+products-cloud-none = None

@@ -25,7 +25,7 @@ pub(crate) fn determine_metric_from_request(request: &Request<Body>) -> UsageMet
     }
 
     // Publishing and connector operations reference an existing bot. Retries
-    // must remain available even when the bot creation allowance is exhausted.
+    // remain available even when the bot creation allowance is exhausted.
     if let Some((id, action)) = path.strip_prefix("/api/bots/").and_then(|p| p.split_once('/')) {
         if !id.is_empty() && matches!(
             action.split('/').next(),
@@ -34,6 +34,7 @@ pub(crate) fn determine_metric_from_request(request: &Request<Body>) -> UsageMet
         ) {
             return UsageMetric::ApiCalls;
         }
+    }
     }
 
     if path.contains("/bot") && method == "POST" {

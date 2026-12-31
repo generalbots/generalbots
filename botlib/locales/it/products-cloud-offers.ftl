@@ -67,3 +67,5 @@ products-cloud-preview-first = Visualizza l’anteprima di questa revisione salv
 products-cloud-publish-confirm = Pubblicare {offer} come revisione {revision}? Sarà disponibile ai clienti Cloud.
 
 products-cloud-retire-confirm = Ritirare {offer}? I nuovi clienti Cloud non potranno più selezionarlo.
+
+products-cloud-none = None

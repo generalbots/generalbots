@@ -40,6 +40,9 @@ async function check(options = {}) {
 }
 (async () => {
   assert.equal(await check(), 3);
+  assert.equal(await check({path:"/api/goals/growth-plan/draft"}), 3);
+  assert.equal(await check({path:"/api/goals/growth-plan/id/approve", error:"access_denied"}), 1);
+  assert.equal(await check({path:"/api/goals/growth-plan/id/publish", changed:true}), 2);
   assert.equal(await check({path:"/api/files/download-inline", delayed:true}), 3);
   assert.equal(await check({path:"/api/files/share", error:"access_denied"}), 1);
   assert.equal(await check({path:"/api/files/share/email"}), 1);

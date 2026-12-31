@@ -171,15 +171,17 @@ pub async fn preview_cloud_offer(
 ) -> Result<Json<serde_json::Value>, OfferApiError> {
     let seller_branch_id = verified_branch(&headers, &state.pool)
         .ok_or_else(|| offer_error(StatusCode::UNAUTHORIZED, "unauthorized", "verified seller branch required"))?;
+    let now = Utc::now();
     let store = reviewed_store(&state, &headers, seller_branch_id, &body)?;
     let preview = store
-        .preview(seller_branch_id, body.offer_id, Utc::now())
+        .preview(seller_branch_id, body.offer_id, now)
         .map_err(store_error)?;
     Ok(Json(serde_json::json!({
         "offer_code": preview.offer_code,
         "next_revision": preview.next_revision,
         "public_name": preview.public_name,
         "public_benefits": preview.public_benefits,
+        "period": preview.period.as_str(),
         "selling_branch_id": preview.selling_branch_id,
         "affected_customer_group": preview.affected_customer_group,
         "currency": preview.currency,
@@ -203,10 +205,11 @@ pub async fn publish_cloud_offer(
 ) -> Result<Json<serde_json::Value>, OfferApiError> {
     let seller_branch_id = verified_branch(&headers, &state.pool)
         .ok_or_else(|| offer_error(StatusCode::UNAUTHORIZED, "unauthorized", "verified seller branch required"))?;
+    let now = Utc::now();
     let outcome = {
         let mut store = reviewed_store(&state, &headers, seller_branch_id, &body)?;
         store
-            .publish(seller_branch_id, body.offer_id, body.expected_revision, Utc::now())
+            .publish(seller_branch_id, body.offer_id, body.expected_revision, now)
             .map_err(store_error)?
     };
     Ok(Json(serde_json::json!({

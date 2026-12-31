@@ -2136,6 +2136,8 @@ dependencies = [
  "botcore",
  "botcorepkg",
  "botlib",
+ "botsecurity-auth",
+ "botsecurity-core",
  "chrono",
  "diesel",
  "log",

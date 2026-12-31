@@ -17,7 +17,6 @@ use diesel::sql_types::{Text, Timestamptz, Uuid as SqlUuid};
 use serde::Serialize;
 use uuid::Uuid;
 
-use super::drive_location::resolve_default_drive_location;
 use super::fixture;
 use super::graph::{
     parse_basic_to_graph, parse_document, prepare_graph, validate_graph, DesignerGraph,
@@ -84,12 +83,14 @@ fn loaded_from_record(record: DialogRecord) -> LoadedGraph {
 pub fn list_dialogs(
     state: &DesignerState,
     conn: &mut PgConnection,
+    scope: &DesignerScope,
 ) -> StoreResult<Vec<DialogSummary>> {
-    ensure_sample_fixture(state, conn);
+    ensure_sample_fixture(state, conn, scope);
     let rows = diesel::sql_query(
         "SELECT id, name, content, updated_at FROM designer_dialogs \
-         ORDER BY updated_at DESC LIMIT 50",
+         WHERE bot_id = $1 ORDER BY updated_at DESC LIMIT 50",
     )
+    .bind::<Text, _>(bot_id_text(scope))
     .load::<DialogRow>(conn)
     .map_err(|error| StoreFailure::new("database_error", error.to_string()))?;
     Ok(rows
@@ -105,8 +106,10 @@ pub fn list_dialogs(
 pub fn list_scripts(
     state: &DesignerState,
     conn: &mut PgConnection,
+    scope: &DesignerScope,
 ) -> StoreResult<Vec<ScriptSummary>> {
-    let location = resolve_default_drive_location(state, conn);
+    let location = super::drive_location::resolve_drive_location_for_scope(state, conn, scope)
+        .map_err(|_| StoreFailure::code_only("scope_required"))?;
     if location.bucket.trim().is_empty() {
         return Ok(Vec::new());
     }
@@ -142,8 +145,9 @@ pub fn load_graph(
     path: Option<&str>,
     template: Option<&str>,
     _bucket: Option<&str>,
+    scope: &DesignerScope,
 ) -> StoreResult<LoadedGraph> {
-    ensure_sample_fixture(state, conn);
+    ensure_sample_fixture(state, conn, scope);
     if let Some(template_key) = template.map(str::trim).filter(|value| !value.is_empty()) {
         let document = fixture::template_document(template_key)
             .map_err(|_| StoreFailure::code_only("not_found"))?;
@@ -160,8 +164,8 @@ pub fn load_graph(
         });
     }
     if let Some(dialog_id) = id.map(str::trim).filter(|value| !value.is_empty()) {
-        let record =
-            load_dialog_record(conn, dialog_id)?.ok_or_else(|| StoreFailure::code_only("not_found"))?;
+        let record = load_dialog_record(conn, dialog_id, &bot_id_text(scope))?
+            .ok_or_else(|| StoreFailure::code_only("not_found"))?;
         return Ok(loaded_from_record(record));
     }
     let requested_path = path
@@ -173,11 +177,12 @@ pub fn load_graph(
         || requested_path.contains(".gbapp")
         || requested_path.contains(".gbdialog");
     if !looks_like_key {
-        let record = load_dialog_record(conn, requested_path)?
+        let record = load_dialog_record(conn, requested_path, &bot_id_text(scope))?
             .ok_or_else(|| StoreFailure::code_only("not_found"))?;
         return Ok(loaded_from_record(record));
     }
-    let location = resolve_default_drive_location(state, conn);
+    let location = super::drive_location::resolve_drive_location_for_scope(state, conn, scope)
+        .map_err(|_| StoreFailure::code_only("scope_required"))?;
     if !location.contains_key(requested_path) {
         return Err(StoreFailure::code_only("forbidden"));
     }
@@ -255,9 +260,9 @@ pub fn save_document(
     payload: &SaveRequest,
     deployed_path: Option<&str>,
     force_change: bool,
+    scope: &DesignerScope,
 ) -> StoreResult<SaveOutcome> {
-    ensure_sample_fixture(state, conn);
-    let scope = resolve_scope(state, conn);
+    ensure_sample_fixture(state, conn, scope);
     let id = match payload
         .id
         .as_deref()
@@ -272,7 +277,7 @@ pub fn save_document(
         }
         None => Uuid::new_v4().to_string(),
     };
-    let existing = load_dialog_record(conn, &id)?;
+    let existing = load_dialog_record(conn, &id, &bot_id_text(scope))?;
     let prepared = prepared_for_save(payload, existing.as_ref())?;
     let description = serde_json::to_string(&prepared.graph)
         .map_err(|error| StoreFailure::new("serialization_error", error.to_string()))?;
@@ -282,14 +287,15 @@ pub fn save_document(
             None => true,
         };
     let now = Utc::now();
-    let bot_text = bot_id_text(&scope);
-    diesel::sql_query(
+    let bot_text = bot_id_text(scope);
+    let affected = diesel::sql_query(
         "INSERT INTO designer_dialogs \
          (id, name, description, bot_id, content, is_active, created_at, updated_at) \
          VALUES ($1, $2, $3, $4, $5, false, $6, $6) \
          ON CONFLICT (id) DO UPDATE SET \
          name = EXCLUDED.name, description = EXCLUDED.description, \
-         content = EXCLUDED.content, updated_at = EXCLUDED.updated_at",
+         content = EXCLUDED.content, updated_at = EXCLUDED.updated_at \
+         WHERE designer_dialogs.bot_id = EXCLUDED.bot_id",
     )
     .bind::<Text, _>(&id)
     .bind::<Text, _>(&prepared.name)
@@ -299,10 +305,14 @@ pub fn save_document(
     .bind::<Timestamptz, _>(now)
     .execute(conn)
     .map_err(|error| StoreFailure::new("database_error", error.to_string()))?;
+    if affected == 0 {
+        return Err(StoreFailure::code_only("forbidden"));
+    }
 
     let mut history_id = None;
     if changed {
-        if let Some(bot_id) = scope.bot_id {
+        {
+            let bot_id = scope.bot_id;
             let change_uuid = Uuid::new_v4();
             let document = prepared.graph.document(&prepared.content, deployed_path);
             let new_content = serde_json::to_string(&document)
@@ -353,11 +363,11 @@ pub fn save_document(
 pub fn seed_fixture_route(
     state: &DesignerState,
     conn: &mut PgConnection,
+    scope: &DesignerScope,
 ) -> StoreResult<fixture::FixtureSeedReport> {
-    let scope = resolve_scope(state, conn);
     if scope.branch_id != fixture::SAMPLE_BRANCH_ID {
         return Err(StoreFailure::code_only("fixture_forbidden"));
     }
-    fixture::seed_fixture_for_state(state, conn, scope.branch_id, scope.bot_id)
+    fixture::seed_fixture_for_state(state, conn, scope)
         .map_err(|error| StoreFailure::new("fixture_failed", error))
 }

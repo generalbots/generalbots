@@ -115,6 +115,7 @@ assert.match(markup, /apply_failed/);
 const readonlyDraft = Object.assign({}, draft, { review: Object.assign({}, review, { can_edit: false }) });
 const readonlyMarkup = G.reviewHtml(readonlyDraft);
 assert.ok(!/data-review-approve/.test(readonlyMarkup), "read-only viewer must not see approve control");
+assert.ok(!/data-review-refresh/.test(readonlyMarkup), "read-only viewer must not invoke review refresh");
 assert.ok(!/data-review-publish/.test(readonlyMarkup), "read-only viewer must not see publish control");
 assert.ok(!/data-review-subset-key/.test(readonlyMarkup), "read-only viewer must not see subset controls");
 assert.match(readonlyMarkup, /Read-only role/);
@@ -166,6 +167,34 @@ assert.match(readonlyMarkup, /Read-only role/);
   const approveCall = calls.find(c => c.url.endsWith("/approve"));
   assert.strictEqual(approveCall.body.expected_revision, 4);
   assert.strictEqual(approveCall.body.note, "approved live");
+
+  // Review mutations share one in-flight guard; a slow approval cannot race a second approval.
+  calls.length = 0;
+  G.currentDraft = JSON.parse(JSON.stringify(draft));
+  let releaseApproval;
+  win.fetch = function (url, init) {
+    calls.push({ url, method: (init && init.method) || "GET", body: init && init.body ? JSON.parse(init.body) : null });
+    return new Promise(function (resolve) {
+      releaseApproval = function () {
+        resolve({ ok: true, status: 200, json: async () => responses["/approve"] });
+      };
+    });
+  };
+  const pendingApproval = G.approveReview();
+  await Promise.resolve();
+  await G.approveReview();
+  assert.strictEqual(calls.length, 1, "concurrent approval must not send a duplicate request");
+  releaseApproval();
+  await pendingApproval;
+
+  calls.length = 0;
+  G.currentDraft = Object.assign({}, draft, { review: Object.assign({}, review, { can_edit: false }) });
+  await G.approveReview();
+  await G.rejectReviewBranch();
+  await G.recomputeReviewSubset();
+  assert.strictEqual(calls.length, 0, "read-only role must not invoke review mutations");
+  calls.length = 0;
+  G.currentDraft = JSON.parse(JSON.stringify(draft));
   await G.rejectReviewBranch();
   const rejectCall = calls.find(c => c.url.endsWith("/reject"));
   assert.strictEqual(rejectCall.body.branch_key, "init:2");

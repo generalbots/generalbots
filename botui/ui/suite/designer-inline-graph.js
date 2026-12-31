@@ -276,6 +276,9 @@
     var opts = options || {};
     opts.credentials = "same-origin";
     opts.headers = Object.assign({ "Accept": "application/json" }, opts.headers || {});
+    if (typeof window.gbDesignerCsrfHeaders === "function") {
+      opts.headers = window.gbDesignerCsrfHeaders(opts.headers);
+    }
     return fetch(url, opts).then(function (response) {
       return response.json().catch(function () { return {}; }).then(function (body) {
         return { ok: response.ok, status: response.status, body: body };
@@ -299,7 +302,9 @@
       return fetch("/api/files/write", {
         method: "POST",
         credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
+        headers: (typeof window.gbDesignerCsrfHeaders === "function"
+          ? window.gbDesignerCsrfHeaders({ "Content-Type": "application/json" })
+          : { "Content-Type": "application/json" }),
         body: JSON.stringify({ bucket: S.driveSource.bucket, path: S.driveSource.path, content: content })
       }).then(function (response) {
         if (!response.ok) throw new Error("save");

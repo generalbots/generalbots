@@ -166,6 +166,25 @@
         if (root && entryFor(root)) activeRoot = root;
     }
 
+    function csrfToken() {
+        try {
+            if (window.GBSecurity && typeof window.GBSecurity.getCsrfToken === "function") {
+                var token = window.GBSecurity.getCsrfToken();
+                if (token) return String(token);
+            }
+        } catch (err) { /* fall back to cookie */ }
+        var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+        return match ? decodeURIComponent(match[1]) : "";
+    }
+
+    function csrfHeaders(headers) {
+        var out = Object.assign({}, headers || {});
+        var has = Object.keys(out).some(function (key) { return key.toLowerCase() === "x-csrf-token"; });
+        var token = csrfToken();
+        if (!has && token) out["X-CSRF-Token"] = token;
+        return out;
+    }
+
     document.addEventListener("gb-window-close", function (event) {
         var id = event && event.detail ? event.detail.id : "";
         if (id) cleanupWindow(id);
@@ -183,6 +202,7 @@
         if (body && entryFor(body)) activeRoot = body;
     }, true);
 
+    window.gbEditorCsrfHeaders = csrfHeaders;
     window.GBEditorRuntime = {
         scriptRoot: scriptRoot,
         resolveRoot: resolveRoot,
@@ -199,6 +219,7 @@
         isAlive: isAlive,
         setActiveRoot: setActiveRoot,
         activeRoot: function () { return activeRoot || resolveRoot(); },
+        csrfHeaders: csrfHeaders,
         list: function () { return entries.slice(); }
     };
 })(window, document);

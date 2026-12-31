@@ -8,9 +8,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use super::records::{graph_for_record, load_dialog_record};
-use super::scope::{
-    bot_id_text, ensure_sample_fixture, resolve_scope, StoreFailure, StoreResult,
-};
+use super::scope::{bot_id_text, ensure_sample_fixture, DesignerScope, StoreFailure, StoreResult};
 use super::LoadedGraph;
 use crate::designer_api::graph::{parse_basic_to_graph, parse_document};
 use crate::DesignerState;
@@ -47,17 +45,15 @@ pub fn list_history(
     conn: &mut PgConnection,
     id: Option<&str>,
     path: Option<&str>,
+    scope: &DesignerScope,
 ) -> StoreResult<Vec<HistoryItem>> {
-    ensure_sample_fixture(state, conn);
+    ensure_sample_fixture(state, conn, scope);
     let target = id
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .or_else(|| path.map(str::trim).filter(|value| !value.is_empty()))
         .ok_or_else(|| StoreFailure::code_only("missing_target"))?;
-    let scope = resolve_scope(state, conn);
-    let Some(bot_id) = scope.bot_id else {
-        return Ok(Vec::new());
-    };
+    let bot_id = scope.bot_id;
     let rows = diesel::sql_query(
         "SELECT id, change_type, description, file_path, new_content, created_at \
          FROM designer_changes \
@@ -100,12 +96,10 @@ pub fn restore_history(
     conn: &mut PgConnection,
     change_id: &str,
     dialog_id: Option<&str>,
+    scope: &DesignerScope,
 ) -> StoreResult<LoadedGraph> {
-    ensure_sample_fixture(state, conn);
-    let scope = resolve_scope(state, conn);
-    let Some(bot_id) = scope.bot_id else {
-        return Err(StoreFailure::code_only("not_found"));
-    };
+    ensure_sample_fixture(state, conn, scope);
+    let bot_id = scope.bot_id;
     let change_uuid = Uuid::parse_str(change_id.trim())
         .map_err(|_| StoreFailure::code_only("invalid_change_id"))?;
     let record = diesel::sql_query(
@@ -159,21 +153,23 @@ pub fn restore_history(
         .map_err(|error| StoreFailure::new("serialization_error", error.to_string()))?;
     let now = Utc::now();
     let bot_text = bot_id_text(&scope);
-    let previous_record = load_dialog_record(conn, &target_id)?;
+    let previous_record = load_dialog_record(conn, &target_id, &bot_id_text(scope))?;
     let original_content = previous_record
         .as_ref()
         .map(|current| {
             let current_graph = graph_for_record(current);
-            serde_json::to_string(&current_graph.document(&current.content, None)).unwrap_or_default()
+            serde_json::to_string(&current_graph.document(&current.content, None))
+                .unwrap_or_default()
         })
         .unwrap_or_default();
-    diesel::sql_query(
+    let affected = diesel::sql_query(
         "INSERT INTO designer_dialogs \
          (id, name, description, bot_id, content, is_active, created_at, updated_at) \
          VALUES ($1, $2, $3, $4, $5, false, $6, $6) \
          ON CONFLICT (id) DO UPDATE SET \
          name = EXCLUDED.name, description = EXCLUDED.description, \
-         content = EXCLUDED.content, updated_at = EXCLUDED.updated_at",
+         content = EXCLUDED.content, updated_at = EXCLUDED.updated_at \
+         WHERE designer_dialogs.bot_id = EXCLUDED.bot_id",
     )
     .bind::<Text, _>(&target_id)
     .bind::<Text, _>(&document.name)
@@ -183,6 +179,9 @@ pub fn restore_history(
     .bind::<Timestamptz, _>(now)
     .execute(conn)
     .map_err(|error| StoreFailure::new("database_error", error.to_string()))?;
+    if affected == 0 {
+        return Err(StoreFailure::code_only("forbidden"));
+    }
     let new_change_uuid = Uuid::new_v4();
     let new_content = serde_json::to_string(&document)
         .map_err(|error| StoreFailure::new("serialization_error", error.to_string()))?;

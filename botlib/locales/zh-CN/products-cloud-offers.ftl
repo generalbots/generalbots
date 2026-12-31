@@ -67,3 +67,5 @@ products-cloud-preview-first = 发布前请预览此已保存的修订版本。
 products-cloud-publish-confirm = 将 {offer} 作为修订版本 {revision} 发布？Cloud 客户将可以使用。
 
 products-cloud-retire-confirm = 要下架 {offer} 吗？新的 Cloud 客户将无法再选择它。
+
+products-cloud-none = None

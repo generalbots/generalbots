@@ -173,7 +173,7 @@
     async function ensureLoaded() {
         if (state.loaded || state.loading) return;
         state.loading = true;
-        const [products, lists] = await Promise.all([api("/api/products/items"), api("/api/products/price-lists")]);
+        const [products, lists] = await Promise.all([api("/api/products/items?seller_catalog=true&is_active=true"), api("/api/products/price-lists")]);
         state.loading = false;
         state.loaded = true;
         if (products.ok && Array.isArray(products.data)) state.products = products.data;
@@ -278,11 +278,13 @@
         const box = byId("products-cloud-preview");
         if (!box) return;
         const overlaps = Array.isArray(data.overlaps) ? data.overlaps : [];
+        const benefits = Array.isArray(data.public_benefits) ? data.public_benefits : [];
         box.innerHTML = '<output>' +
             '<strong>' + esc(t("products-cloud-preview-title", "Offer preview")) + '</strong>' +
             '<div>' + esc(data.offer_code) + ' · ' + esc(data.public_name) + '</div>' +
-            '<ul>' + (data.public_benefits || []).map(value => '<li>' + esc(value) + '</li>').join("") + '</ul>' +
+            '<div>' + esc(t("products-cloud-public-benefits", "Public benefits")) + ': ' + esc(benefits.join(" · ") || t("products-cloud-none", "None")) + '</div>' +
             '<div>' + esc(t("products-cloud-final-price", "Final price (minor units)")) + ': ' + esc(data.final_unit_amount_minor) + ' ' + esc(data.currency) + '</div>' +
+            '<div>' + esc(t("products-cloud-period", "Billing period")) + ': ' + esc(data.period || "") + '</div>' +
             '<div>' + esc(t("products-cloud-tax-basis", "Tax basis")) + ': ' + esc(data.tax_basis) + ' · ' + esc(t("products-cloud-next-revision", "Next revision")) + ': ' + esc(data.next_revision) + '</div>' +
             '<div>' + esc(t("products-cloud-selling-branch", "Selling branch")) + ': ' + esc(data.selling_branch_id) + ' · ' + esc(t("products-cloud-customer-group", "Affected customer group")) + ': ' + esc(data.affected_customer_group || t("products-cloud-public", "Public")) + '</div>' +
             '<div>' + esc(t("products-cloud-effective-from", "Effective from")) + ': ' + esc(data.effective_from || "") + ' · ' + esc(t("products-cloud-effective-until", "Effective until")) + ': ' + esc(data.effective_until || t("products-cloud-open-ended", "Open ended")) + '</div>' +
@@ -317,12 +319,13 @@
             await loadOffers();
             return;
         }
+        const publishedRevision = result.data.revision.revision;
         if (offerId === state.offerId && version === state.version) {
-            state.expected = result.data.revision.revision;
+            state.expected = publishedRevision;
             state.previewKey = "";
             const hidden = byId("cloud-expected-revision"); if (hidden) hidden.value = String(state.expected);
         }
-        status(t("products-cloud-published", "Published revision {revision}.", { revision: result.data.revision.revision }));
+        status(t("products-cloud-published", "Published revision {revision}.", { revision: publishedRevision }));
         await loadOffers();
     }
     async function retireOffer(offerId, expected) {

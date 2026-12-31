@@ -373,6 +373,8 @@ pub(super) fn parse_7z(data: &[u8]) -> serde_json::Value {
     let mut warning: Option<&str> = None;
     let mut version: Option<String> = None;
     let mut header_size: u64 = 0;
+    let mut header_encoded = false;
+    let mut encrypted: Option<bool> = None;
     if data.len() < 32 {
         truncated = true;
         warning = Some("7z-too-small");
@@ -384,6 +386,21 @@ pub(super) fn parse_7z(data: &[u8]) -> serde_json::Value {
             truncated = true;
             warning = Some("7z-header-out-of-range");
         }
+        if header_size > 0 {
+            if let Ok(start) = usize::try_from(next_offset.saturating_add(32)) {
+                if start < data.len() {
+                    if data[start] == 0x17 {
+                        header_encoded = true;
+                    }
+                    let scan_len = usize::try_from(header_size.min(4096)).unwrap_or(0);
+                    let end = start.saturating_add(scan_len).min(data.len());
+                    let header = &data[start..end];
+                    if header.windows(4).any(|w| w == &[0x06u8, 0xf1, 0x07, 0x01][..]) {
+                        encrypted = Some(true);
+                    }
+                }
+            }
+        }
     }
     serde_json::json!({
         "format": "7z",
@@ -392,7 +409,8 @@ pub(super) fn parse_7z(data: &[u8]) -> serde_json::Value {
         "totalUncompressed": null,
         "totalCompressed": data.len(),
         "ratio": null,
-        "encrypted": null,
+        "encrypted": encrypted,
+        "headerEncoded": header_encoded,
         "nextHeaderSize": header_size,
         "topLevelNames": [],
         "entries": [],

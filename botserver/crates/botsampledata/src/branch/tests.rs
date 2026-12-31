@@ -265,3 +265,38 @@ fn project_pack_writes_the_typed_durable_snapshot_fixture() {
     assert!(work.contains("record(\n            conn,\n            run,\n            branch,\n            \"projects\",\n            \"project_snapshots\""));
     assert!(store.contains("table == \"project_snapshots\""));
 }
+
+#[test]
+fn preview_declares_fixture_counts_and_excludes_account_spend() {
+    // Counts observed on a clean branch with all common fixtures enabled.
+    for (name, rows) in [
+        ("products", 28),
+        ("people", 27),
+        ("tax", 8),
+        ("hr", 38),
+        ("projects", 4),
+        ("translation", 11),
+    ] {
+        assert_eq!(
+            MODULES
+                .iter()
+                .find(|m| m.name == name)
+                .map(|m| m.planned_rows),
+            Some(rows),
+            "{name}"
+        );
+    }
+    for name in ["people", "hr"] {
+        assert_eq!(
+            MODULES
+                .iter()
+                .find(|m| m.name == name)
+                .map(|m| m.tables.len()),
+            Some(10)
+        );
+    }
+    assert!(!MODULES
+        .iter()
+        .any(|m| m.tables.contains(&"translation_spend")));
+    assert!(!include_str!("common/workplace.rs").contains("INSERT INTO translation_spend"));
+}

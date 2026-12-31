@@ -78,7 +78,7 @@
       files.push(
         "/suite/js/security-bootstrap/01_tokens.js?v=9",
         "/suite/js/security-bootstrap/01a_token_storage.js?v=1",
-        "/suite/js/security-bootstrap/02_interceptors.js?v=9",
+        "/suite/js/security-bootstrap/02_interceptors.js?v=11",
         "/suite/js/security-bootstrap/99_init.js?v=9"
       );
     }

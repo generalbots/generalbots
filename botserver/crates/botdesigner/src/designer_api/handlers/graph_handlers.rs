@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use axum::{
-    extract::{Query, State},
-    http::StatusCode,
+    extract::{Extension, Query, State},
+    http::{HeaderMap, StatusCode},
     Json,
 };
 use serde::Deserialize;
@@ -15,6 +15,7 @@ use super::super::fixture;
 use super::super::graph::{prepare_graph, safe_bas_file_name};
 use super::super::store;
 use crate::DesignerState;
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 
 #[derive(Debug, Deserialize)]
 pub struct HistoryRestoreRequest {
@@ -25,10 +26,16 @@ pub struct HistoryRestoreRequest {
 
 fn status_for(code: &str) -> StatusCode {
     match code {
-        "invalid_id" | "invalid_nodes" | "invalid_connections" | "invalid_graph"
-        | "invalid_change_id" | "missing_target" | "validation_failed" | "invalid_path" => {
-            StatusCode::BAD_REQUEST
-        }
+        "unauthorized" => StatusCode::UNAUTHORIZED,
+        "scope_required" => StatusCode::FORBIDDEN,
+        "invalid_id"
+        | "invalid_nodes"
+        | "invalid_connections"
+        | "invalid_graph"
+        | "invalid_change_id"
+        | "missing_target"
+        | "validation_failed"
+        | "invalid_path" => StatusCode::BAD_REQUEST,
         "forbidden" | "fixture_forbidden" => StatusCode::FORBIDDEN,
         "not_found" => StatusCode::NOT_FOUND,
         "drive_unavailable" => StatusCode::BAD_GATEWAY,
@@ -67,9 +74,10 @@ fn db_failure(error: impl ToString) -> super::super::store::StoreFailure {
 pub fn files_json(
     state: &DesignerState,
     conn: &mut diesel::PgConnection,
+    scope: &store::DesignerScope,
 ) -> Result<Value, super::super::store::StoreFailure> {
-    let dialogs = store::list_dialogs(state, conn)?;
-    let scripts = store::list_scripts(state, conn)?;
+    let dialogs = store::list_dialogs(state, conn, scope)?;
+    let scripts = store::list_scripts(state, conn, scope)?;
     let templates = fixture::template_summaries();
     Ok(json!({
         "templates": templates,
@@ -80,6 +88,8 @@ pub fn files_json(
 
 pub async fn handle_load_graph(
     State(state): State<Arc<DesignerState>>,
+    headers: HeaderMap,
+    Extension(user): Extension<AuthenticatedUser>,
     Query(params): Query<super::super::types::FileQuery>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     let state_for_task = state.clone();
@@ -88,6 +98,7 @@ pub async fn handle_load_graph(
             .conn
             .get()
             .map_err(|error| db_failure(error))?;
+        let scope = store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
         store::load_graph(
             &state_for_task,
             &mut conn,
@@ -95,6 +106,7 @@ pub async fn handle_load_graph(
             params.path.as_deref(),
             params.template.as_deref(),
             None,
+            &scope,
         )
     })
     .await;
@@ -112,6 +124,8 @@ pub async fn handle_load_graph(
 
 pub async fn handle_save_graph(
     State(state): State<Arc<DesignerState>>,
+    headers: HeaderMap,
+    Extension(user): Extension<AuthenticatedUser>,
     Json(payload): Json<super::super::types::SaveRequest>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     let state_for_task = state.clone();
@@ -120,7 +134,8 @@ pub async fn handle_save_graph(
             .conn
             .get()
             .map_err(|error| db_failure(error))?;
-        store::save_document(&state_for_task, &mut conn, &payload, None, false)
+        let scope = store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
+        store::save_document(&state_for_task, &mut conn, &payload, None, false, &scope)
     })
     .await;
     match joined {
@@ -137,6 +152,8 @@ pub async fn handle_save_graph(
 
 pub async fn handle_deploy(
     State(state): State<Arc<DesignerState>>,
+    headers: HeaderMap,
+    Extension(user): Extension<AuthenticatedUser>,
     Json(payload): Json<super::super::types::SaveRequest>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     let state_for_task = state.clone();
@@ -145,7 +162,8 @@ pub async fn handle_deploy(
             .conn
             .get()
             .map_err(|error| db_failure(error))?;
-        store::deploy_document(&state_for_task, &mut conn, &payload)
+        let scope = store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
+        store::deploy_document(&state_for_task, &mut conn, &payload, &scope)
     })
     .await;
     match joined {
@@ -188,6 +206,8 @@ pub async fn handle_export_graph(
 
 pub async fn handle_history(
     State(state): State<Arc<DesignerState>>,
+    headers: HeaderMap,
+    Extension(user): Extension<AuthenticatedUser>,
     Query(params): Query<super::super::types::FileQuery>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     let state_for_task = state.clone();
@@ -196,11 +216,13 @@ pub async fn handle_history(
             .conn
             .get()
             .map_err(|error| db_failure(error))?;
+        let scope = store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
         store::list_history(
             &state_for_task,
             &mut conn,
             params.id.as_deref(),
             params.path.as_deref(),
+            &scope,
         )
     })
     .await;
@@ -213,6 +235,8 @@ pub async fn handle_history(
 
 pub async fn handle_history_restore(
     State(state): State<Arc<DesignerState>>,
+    headers: HeaderMap,
+    Extension(user): Extension<AuthenticatedUser>,
     Json(request): Json<HistoryRestoreRequest>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     let state_for_task = state.clone();
@@ -221,11 +245,13 @@ pub async fn handle_history_restore(
             .conn
             .get()
             .map_err(|error| db_failure(error))?;
+        let scope = store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
         store::restore_history(
             &state_for_task,
             &mut conn,
             &request.change_id,
             request.dialog_id.as_deref(),
+            &scope,
         )
     })
     .await;
@@ -243,6 +269,8 @@ pub async fn handle_history_restore(
 
 pub async fn handle_seed_fixture(
     State(state): State<Arc<DesignerState>>,
+    headers: HeaderMap,
+    Extension(user): Extension<AuthenticatedUser>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     let state_for_task = state.clone();
     let joined = tokio::task::spawn_blocking(move || {
@@ -250,7 +278,8 @@ pub async fn handle_seed_fixture(
             .conn
             .get()
             .map_err(|error| db_failure(error))?;
-        store::seed_fixture_route(&state_for_task, &mut conn)
+        let scope = store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
+        store::seed_fixture_route(&state_for_task, &mut conn, &scope)
     })
     .await;
     match joined {

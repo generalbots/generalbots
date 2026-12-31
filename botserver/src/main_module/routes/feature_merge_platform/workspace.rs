@@ -35,10 +35,6 @@ pub(super) async fn merge_workspace(app_state: &Arc<AppState>, sub_router: &mut 
     {
         let goals_pool = Arc::new(app_state.conn.clone());
 
-        // Resolve the verified request before dispatch. The synchronous Goals
-        // handlers snapshot this pair before moving database work to a worker.
-        let goals_bot_context: crate::analytics::GetBotContextFn =
-            Arc::new(|| GOALS_TENANT.with(|tenant| *tenant));
         let goals_default_bot: crate::analytics::GetDefaultBotFn =
             Arc::new(|_c: &mut diesel::PgConnection| uuid::Uuid::nil());
         // #3216 — sheet and api_command metric sources read Drive and run a
@@ -54,12 +50,7 @@ pub(super) async fn merge_workspace(app_state: &Arc<AppState>, sub_router: &mut 
             crate::security::botsecurity_auth::auth_api::middleware::require_auth_middleware,
         );
         *sub_router = sub_router.clone().merge(
-            crate::analytics::goals::configure_goals_routes()
-                .with_state((goals_pool.clone(), goals_bot_context))
-                .layer(axum::middleware::from_fn_with_state(
-                    Arc::clone(app_state),
-                    scope_goals_request,
-                ))
+            botanalytics::goals::scoped_goals_router(goals_pool.clone())
                 .layer(require_auth.clone()),
         );
         // #3213 — the alert rows (#3217) had no chat consumer: deliver each
@@ -118,54 +109,4 @@ pub(super) async fn merge_workspace(app_state: &Arc<AppState>, sub_router: &mut 
             .clone()
             .merge(crate::main_module::routes::feature_routers::make_canvas_router(app_state));
     }
-}
-
-#[cfg(all(feature = "analytics", feature = "goals"))]
-tokio::task_local! {
-    static GOALS_TENANT: (uuid::Uuid, uuid::Uuid);
-}
-
-/// A shared router must never carry the default bot's tenant across sessions.
-#[cfg(all(feature = "analytics", feature = "goals"))]
-async fn scope_goals_request(
-    axum::extract::State(state): axum::extract::State<Arc<AppState>>,
-    request: axum::extract::Request,
-    next: axum::middleware::Next,
-) -> Result<axum::response::Response, axum::http::StatusCode> {
-    use axum::http::StatusCode;
-    use botsecurity_core::tenant;
-    use diesel::prelude::*;
-
-    let session_org = request.extensions().get::<botanalytics::AuthenticatedUser>()
-        .and_then(|user| user.organization_id);
-    let headers = request.headers().clone();
-    let scope = tokio::task::spawn_blocking(move || {
-        #[derive(diesel::QueryableByName)]
-        struct Owner {
-            #[diesel(sql_type = diesel::sql_types::Uuid)]
-            org_id: uuid::Uuid,
-        }
-        let mut conn = state.conn.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        let branch = tenant::branch_from_request(&headers, &mut conn)
-            .filter(|id| !id.is_nil())
-            .ok_or(StatusCode::FORBIDDEN)?;
-        let owner = diesel::sql_query(
-            "SELECT org_id FROM branches WHERE id = $1 AND is_active = true",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(branch)
-        .get_result::<Owner>(&mut conn)
-        .optional()
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
-        .ok_or(StatusCode::FORBIDDEN)?;
-        if owner.org_id.is_nil()
-            || session_org.is_some_and(|org| org != owner.org_id)
-            || tenant::org_from_request(&headers).is_some_and(|org| org != owner.org_id)
-        {
-            return Err(StatusCode::FORBIDDEN);
-        }
-        Ok((owner.org_id, branch))
-    })
-    .await
-    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)??;
-    Ok(GOALS_TENANT.scope(scope, next.run(request)).await)
 }

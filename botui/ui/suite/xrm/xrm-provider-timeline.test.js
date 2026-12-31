@@ -58,6 +58,8 @@ const mapped = model.timelineModel({
 });
 check("timeline model maps owner and status", mapped.ownerEmail === "sales@example.test" && mapped.status === "processed");
 check("timeline model maps customer and source", mapped.customerName === "Buyer Co" && mapped.source === "checkout");
+check("timeline renderer exposes offer revision and source", timeline.includes("entry.offerRevision") &&
+  timeline.includes("xrm-provider-offer-revision") && timeline.includes("xrm-provider-event-source"));
 check("timeline model maps deep links", mapped.quoteUrl.endsWith("quote=1") &&
   mapped.invoiceUrl.endsWith("invoice=2") && mapped.serviceUrl.endsWith("branch=3"));
 check("denied links are absent from safe rendering", timeline.includes('href.charAt(0) !== "/"') &&
@@ -73,7 +75,8 @@ const requiredKeys = [
   "xrm-provider-access-denied", "xrm-provider-load-error", "xrm-provider-empty",
   "xrm-provider-counts-label", "xrm-provider-count-total", "xrm-provider-count-signup",
   "xrm-provider-count-quote", "xrm-provider-count-invoice", "xrm-provider-count-renewal",
-  "xrm-provider-count-refund", "xrm-provider-offer-revision", "xrm-provider-owner-label", "xrm-provider-unassigned",
+  "xrm-provider-count-refund", "xrm-provider-owner-label", "xrm-provider-unassigned",
+  "xrm-provider-offer-revision", "xrm-provider-event-source",
   "xrm-provider-review-title", "xrm-provider-retry", "xrm-provider-retry-reason-label",
   "xrm-provider-retry-reason-required", "xrm-provider-retry-sent", "xrm-provider-retry-failed",
   "xrm-provider-audit-reason-placeholder", "xrm-provider-open-quote", "xrm-provider-open-invoice",

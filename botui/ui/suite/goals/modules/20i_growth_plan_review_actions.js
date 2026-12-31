@@ -139,13 +139,25 @@
     });
     const assignment = draft.assignment_preview || {};
     const people = Array.isArray(assignment.people) ? assignment.people : [];
-    const availabilityValid = !people.length || !Array.isArray(assignment.assignments) ||
-      assignment.assignments.every(function (row) {
-        const person = people.find(function (entry) {
-          return String(entry.user_id) === String(row && row.user_id);
-        });
-        return !!(person && person.eligible && person.active && person.in_scope);
+    const assignments = Array.isArray(assignment.assignments) ? assignment.assignments : [];
+    const hoursByPerson = new Map();
+    assignments.forEach(function (row) {
+      const id = String(row && row.user_id || "");
+      hoursByPerson.set(id, (hoursByPerson.get(id) || 0) + Number(row && row.hours || 0));
+    });
+    const availabilityValid = !people.length || assignments.every(function (row) {
+      const person = people.find(function (entry) {
+        return String(entry.user_id) === String(row && row.user_id);
       });
+      if (!person || !person.active || !person.in_scope || !person.role_eligible ||
+          person.availability_known === false ||
+          (!person.eligible && person.exclusion_reason !== "no_remaining_capacity") ||
+          !Number.isFinite(Number(row && row.hours)) || Number(row.hours) <= 0) return false;
+      const remaining = Number(person.weekly_hours || 0) - Number(person.booked_hours || 0) -
+        Number(person.leave_hours || 0);
+      return Number.isFinite(remaining) &&
+        (hoursByPerson.get(String(person.user_id)) || 0) <= remaining + 0.000001;
+    });
     return {
       role_valid: review.can_edit !== false,
       unit_membership_valid: membershipValid,

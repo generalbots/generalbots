@@ -113,6 +113,8 @@
     const preview = draft.assignment_preview || {};
     const assignments = Array.isArray(preview.assignments) ? preview.assignments : [];
     const unassigned = Array.isArray(preview.unassigned) ? preview.unassigned : [];
+    const units = new Map((draft.org_units || []).map(unit => [unit.id, unit.name]));
+    const effort = hours => escapeHtml(t("goals-plan-effort-hours", "Effort (hours)")) + " " + escapeHtml(String(hours));
     const people = Array.isArray(preview.people) ? preview.people : [];
     html += '<div class="growth-plan-list">';
     list.forEach(function (item, index) {
@@ -124,19 +126,22 @@
       }
       const recommendation = rows.length ? rows.map(function (row) {
         const person = people.find(function (entry) { return entry.user_id === row.user_id; });
-        return '<li data-assignment-recommendation="' + escapeHtml(String(row.user_id)) + '">' +
+        return '<li data-work-assignee data-assignment-recommendation="' + escapeHtml(String(row.user_id)) + '">' +
           escapeHtml(person && person.name || String(row.user_id)) + ' · ' +
-          (row.hours == null ? "" : escapeHtml(String(row.hours)) + "h") +
+          (row.hours == null ? "" : effort(row.hours)) +
           (row.reason ? " — " + escapeHtml(String(row.reason)) : "") + '</li>';
       }).join("") : '<li>' + escapeHtml(t("goals-plan-unassigned", "Unassigned")) + '</li>';
       const gapHtml = gaps.map(function (row) {
-        return '<li data-assignment-gap>' + escapeHtml(String(row.hours)) + 'h · ' +
+        return '<li data-work-unassigned data-assignment-gap>' + escapeHtml(t("goals-plan-unassigned", "Unassigned")) +
+          " · " + effort(row.hours) + " · " +
           escapeHtml(String(row.reason || "")) + '</li>';
       }).join("");
       html += '<div class="growth-plan-row" data-work-index="' + index + '">' +
         '<label>' + escapeHtml(t("goals-plan-work-title", "Work item")) +
           '<input type="text" data-work-field="title" value="' +
             escapeHtml(String(item.title || "")) + '" /></label>' +
+        (item.unit_id ? "<strong>" + escapeHtml(String(units.get(item.unit_id) || item.unit_id)) + "</strong> " : "") +
+        (item.due_date ? escapeHtml(t("goals-plan-deadline", "Deadline")) + " " + escapeHtml(String(item.due_date)) : "") +
         '<ul class="growth-plan-assignment-recommendations" aria-label="' +
           escapeHtml(t("goals-plan-assignment-recommendations", "Suggested assignments")) + '">' +
           recommendation + gapHtml + '</ul>' +
@@ -171,7 +176,7 @@
     }
     return html + "</section>";
   }
-  G.assignmentHtml = function (draft, canEdit) {
+  G.workItemsHtml = G.assignmentHtml = function (draft, canEdit) {
     return workItemsHtml(Array.isArray(draft.work_items) ? draft.work_items : [], draft, canEdit);
   };
 

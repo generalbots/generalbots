@@ -67,3 +67,5 @@ products-cloud-preview-first = Перед публикацией просмот�
 products-cloud-publish-confirm = Опубликовать {offer} как редакцию {revision}? Она станет доступна клиентам Cloud.
 
 products-cloud-retire-confirm = Снять с публикации {offer}? Новые клиенты Cloud больше не смогут его выбрать.
+
+products-cloud-none = None

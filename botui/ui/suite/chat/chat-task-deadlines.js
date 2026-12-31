@@ -339,8 +339,10 @@
       });
       var evaluation = result.evaluation || result;
       var eligible = Array.isArray(evaluation.eligible) ? evaluation.eligible : [];
+      var triggerReason = String(evaluation.trigger_reason || evaluation.trigger || "").toLowerCase();
+      var triggerLabel = triggerReason.indexOf("unanswered") >= 0 ? "unanswered" : "overdue";
       lines.push(T("tasks-chat-redistribute-rule", "Proposed rule: trigger {trigger}; grace {grace} business day(s); transfer mode {mode}.", {
-        trigger: (evaluation.policy_mode ? "propose" : "overdue"),
+        trigger: triggerLabel,
         grace: evaluation.grace_business_days != null ? evaluation.grace_business_days : 1,
         mode: "propose / follow-up only",
       }));

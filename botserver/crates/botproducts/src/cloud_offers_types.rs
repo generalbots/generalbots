@@ -1,7 +1,7 @@
 //! Types for Products-owned Cloud offer publication.
 
 use botbilling::commerce::{
-    CloudOfferDraft, OfferSourceSnapshot, OfferValidationError, PublishedOfferRevision,
+    BillingPeriod, CloudOfferDraft, OfferSourceSnapshot, OfferValidationError, PublishedOfferRevision,
 };
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
@@ -55,6 +55,7 @@ pub struct OfferPreview {
     pub next_revision: u64,
     pub public_name: String,
     pub public_benefits: Vec<String>,
+    pub period: BillingPeriod,
     pub selling_branch_id: Uuid,
     pub affected_customer_group: Option<String>,
     pub currency: String,

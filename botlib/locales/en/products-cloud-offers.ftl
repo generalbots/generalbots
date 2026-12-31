@@ -67,3 +67,5 @@ products-cloud-preview-first = Preview this saved revision before publishing.
 products-cloud-publish-confirm = Publish {offer} as revision {revision}? It will be available to Cloud customers.
 
 products-cloud-retire-confirm = Retire {offer}? New Cloud customers will no longer be able to select it.
+
+products-cloud-none = None

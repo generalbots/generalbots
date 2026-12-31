@@ -205,6 +205,12 @@
   function syncTaskFilters() {
     var tasksRoot = byId("window-tasks") || root();
     var active = tasksRoot && tasksRoot.querySelector ? tasksRoot.querySelector(".filter-pill.active") : null;
+    var owner = byId("task-filter-owner");
+    if (active && active.dataset.filter === "assigned-to-me" && owner && owner.value !== "me") {
+      active.classList.remove("active");
+      active = tasksRoot.querySelector('.filter-pill[data-filter="all"]');
+      if (active) active.classList.add("active");
+    }
     var url = active && active.getAttribute("hx-get")
       ? active.getAttribute("hx-get")
       : "/api/ui/tasks?filter=all";
@@ -234,6 +240,10 @@
       if (pill.dataset) pill.dataset.gbFilterBound = "1";
       pill.addEventListener("click", function () {
         if (!pill.getAttribute("hx-get")) return;
+        // The query builder reads the dropdown on every refresh, including polling.
+        var owner = byId("task-filter-owner");
+        if (owner && pill.dataset.filter === "assigned-to-me") owner.value = "me";
+        else if (owner && tasksRoot.querySelector('.filter-pill.active[data-filter="assigned-to-me"]')) owner.value = "";
         tasksRoot.querySelectorAll(".filter-pill").forEach(function (p) {
           p.classList.remove("active");
         });

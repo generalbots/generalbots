@@ -21,9 +21,21 @@
         return params;
     }
 
+    function archiveBucketFor(bucket) {
+        if (bucket) return bucket;
+        if (typeof getEffectiveBucket === "function") {
+            var effective = getEffectiveBucket();
+            if (effective) return effective;
+        }
+        if (typeof currentGborgBucket !== "undefined" && currentGborgBucket) return currentGborgBucket;
+        if (typeof currentBucket !== "undefined" && currentBucket) return currentBucket;
+        return "";
+    }
+
     function archiveBody(path, bucket, scope) {
         var body = { path: path, scope: scope || "user" };
-        if (bucket) body.bucket = bucket;
+        var resolvedBucket = archiveBucketFor(bucket);
+        if (resolvedBucket) body.bucket = resolvedBucket;
         var bot = window.__INITIAL_BOT_NAME__ ||
             (typeof currentGborgBranch !== "undefined" ? currentGborgBranch : "");
         if (bot) body.bot = bot;
@@ -104,8 +116,7 @@
     async function restoreFromArchive(path) {
         if (!path) return;
         var scope = typeof currentScope !== "undefined" ? currentScope : "user";
-        var bucket = (typeof currentGborgBucket !== "undefined" && currentGborgBucket) ||
-            (typeof currentBucket !== "undefined" ? currentBucket : "");
+        var bucket = archiveBucketFor("");
         try {
             var result = await apiRequest("/archive/restore", {
                 method: "POST",

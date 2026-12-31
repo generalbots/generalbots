@@ -67,3 +67,5 @@ products-cloud-preview-first = 公開する前に、この保存済みリビジ�
 products-cloud-publish-confirm = {offer} をリビジョン {revision} として公開しますか？Cloud の顧客が利用できるようになります。
 
 products-cloud-retire-confirm = {offer} を取り下げますか？新しい Cloud 顧客は選択できなくなります。
+
+products-cloud-none = None

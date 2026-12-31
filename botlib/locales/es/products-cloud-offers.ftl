@@ -67,3 +67,5 @@ products-cloud-preview-first = Previsualice esta revisión guardada antes de pub
 products-cloud-publish-confirm = ¿Publicar {offer} como revisión {revision}? Estará disponible para los clientes de Cloud.
 
 products-cloud-retire-confirm = ¿Retirar {offer}? Los nuevos clientes de Cloud ya no podrán seleccionarla.
+
+products-cloud-none = None

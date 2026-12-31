@@ -439,4 +439,6 @@
             window.i18n.translatePage();
         }
     }
+    // The desktop loader can execute inline bootstrap before external scripts.
+    if (document.currentScript && !registry.entryForRoot(localRoot())) mount();
 })();

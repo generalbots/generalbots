@@ -3,7 +3,7 @@
   "fixture": "database-mvp-v1",
   "sample_table": "database_sample_items",
   "columns": [
-    { "name": "id", "type": "UUID PRIMARY KEY" },
+    { "name": "id", "type": "UUID PRIMARY KEY DEFAULT gen_random_uuid()" },
     { "name": "name", "type": "TEXT NOT NULL" },
     { "name": "quantity", "type": "INTEGER NOT NULL" },
     { "name": "status", "type": "TEXT NOT NULL" },

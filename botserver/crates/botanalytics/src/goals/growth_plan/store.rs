@@ -234,3 +234,37 @@ pub(crate) fn load_existing_objectives(
         })
         .collect())
 }
+
+/// Project snapshots are organization-wide. Only offer work whose source
+/// initiative was recorded in this branch, with its original department IDs.
+pub(super) fn load_published_projects(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    branch_id: Uuid,
+) -> Result<Vec<ExistingProjectRef>, GoalsError> {
+    let rows = diesel::sql_query(r#"
+SELECT DISTINCT ON (p->>'id') jsonb_build_object(
+    'id', p->'id', 'name', p->'name', 'status', p->'status',
+    'start_date', p->'start_date', 'end_date', p->'end_date',
+    'unit_ids', i->'team_ids', 'supported_key_result_keys', i->'key_result_keys'
+) AS metadata
+FROM project_snapshots s
+CROSS JOIN LATERAL jsonb_array_elements(s.payload->'projects') p
+JOIN okr_activity_log a ON a.org_id = s.org_id
+    AND a.metadata->>'draft_id' = p->'settings'->>'source_plan_id'
+CROSS JOIN LATERAL jsonb_array_elements(a.metadata->'plan'->'initiatives') i
+WHERE s.org_id = $1 AND a.branch_id = $2 AND a.activity_type = 'growth_plan_draft'
+    AND p->>'organization_id' = s.org_id::text
+    AND p->>'id' = i->>'initiative_id'
+    AND jsonb_array_length(i->'team_ids') > 0
+ORDER BY p->>'id', a.created_at DESC
+"#)
+        .bind::<SqlUuid, _>(org_id)
+        .bind::<SqlUuid, _>(branch_id)
+        .load::<MetadataRow>(conn)
+        .map_err(|error| GoalsError::Database(error.to_string()))?;
+    rows.into_iter()
+        .map(|row| serde_json::from_value(row.metadata)
+            .map_err(|err| GoalsError::Database(err.to_string())))
+        .collect()
+}

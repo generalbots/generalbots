@@ -90,6 +90,10 @@ pub(super) fn load_existing_projects(
     let mut projects: Vec<_> = snapshots.into_iter()
         .flat_map(|snapshot| candidates_from_snapshot(&snapshot.payload, org_id, &unit_scopes, &branch_drafts))
         .collect();
+    // Prefer exact published team and key-result IDs over title matching.
+    let mut published = super::store::load_published_projects(conn, org_id, branch_id)?;
+    published.append(&mut projects);
+    let mut projects = published;
     projects.sort_by_key(|project| project.id);
     projects.dedup_by_key(|project| project.id);
     Ok(projects)

@@ -48,8 +48,8 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "people",
         apps: &["people", "xrm"],
-        tables: &["xrm_contacts", "xrm_leads", "xrm_activities"],
-        planned_rows: 5,
+        tables: super::layers::PEOPLE_TABLES,
+        planned_rows: 27,
     },
     ModuleSpec {
         name: "calendar",
@@ -136,8 +136,8 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "hr",
         apps: &["hr", "timeclock"],
-        tables: &["hr_holidays", "hr_clock_entries"],
-        planned_rows: 2,
+        tables: super::layers::HR_TABLES,
+        planned_rows: 38,
     },
     ModuleSpec {
         name: "learn",
@@ -174,7 +174,7 @@ pub const MODULES: &[ModuleSpec] = &[
         name: "translation",
         apps: &["translation"],
         tables: super::layers::TRANSLATION_TABLES,
-        planned_rows: 12,
+        planned_rows: 11,
     },
     ModuleSpec {
         name: "meet",

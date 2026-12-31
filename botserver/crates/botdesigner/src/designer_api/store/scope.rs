@@ -1,5 +1,7 @@
 //! Designer store scope resolution and shared failure type (#4737).
 
+use axum::http::HeaderMap;
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use diesel::prelude::*;
 use diesel::sql_types::Uuid as SqlUuid;
 use diesel::OptionalExtension;
@@ -46,7 +48,8 @@ pub type StoreResult<T> = Result<T, StoreFailure>;
 
 #[derive(Debug, Clone, Copy)]
 pub struct DesignerScope {
-    pub bot_id: Option<Uuid>,
+    pub bot_id: Uuid,
+    pub org_id: Uuid,
     pub branch_id: Uuid,
 }
 
@@ -58,44 +61,68 @@ struct BotScopeRow {
     branch_id: Uuid,
 }
 
-pub fn resolve_scope(state: &DesignerState, conn: &mut PgConnection) -> DesignerScope {
-    let primary = diesel::sql_query(
-        "SELECT id, branch_id FROM bots WHERE is_default_for_branch = TRUE \
-         ORDER BY created_at ASC LIMIT 1",
-    )
-    .get_result::<BotScopeRow>(conn)
-    .optional();
-    let row = match primary {
-        Ok(Some(row)) => Some(row),
-        _ => diesel::sql_query(
-            "SELECT id, branch_id FROM bots ORDER BY created_at ASC LIMIT 1",
-        )
-        .get_result::<BotScopeRow>(conn)
-        .optional()
-        .ok()
-        .flatten(),
-    };
-    match row {
-        Some(row) => DesignerScope {
-            bot_id: Some(row.id),
-            branch_id: row.branch_id,
-        },
-        None => {
-            let (branch_id, _) = (state.get_default_bot)(conn);
-            DesignerScope {
-                bot_id: None,
-                branch_id,
-            }
-        }
+pub fn resolve_scope(
+    _state: &DesignerState,
+    conn: &mut PgConnection,
+    headers: &HeaderMap,
+    user: &AuthenticatedUser,
+) -> StoreResult<DesignerScope> {
+    if !user.is_authenticated() {
+        return Err(StoreFailure::code_only("unauthorized"));
     }
+    let org_id = user
+        .organization_id
+        .filter(|id| !id.is_nil())
+        .ok_or_else(|| StoreFailure::code_only("scope_required"))?;
+    let branch_id = botsecurity_core::scope::branch_from_jwt(headers, conn)
+        .filter(|id| !id.is_nil())
+        .ok_or_else(|| StoreFailure::code_only("scope_required"))?;
+    #[derive(QueryableByName)]
+    struct OrgRow {
+        #[diesel(sql_type = SqlUuid)]
+        org_id: Uuid,
+    }
+    let branch_org =
+        diesel::sql_query("SELECT org_id FROM branches WHERE id = $1 AND is_active = TRUE")
+            .bind::<SqlUuid, _>(branch_id)
+            .get_result::<OrgRow>(conn)
+            .map_err(|_| StoreFailure::code_only("scope_required"))?
+            .org_id;
+    if branch_org != org_id {
+        return Err(StoreFailure::code_only("forbidden"));
+    }
+    let requested = user.current_bot_id.filter(|id| !id.is_nil());
+    let requested_row = if let Some(id) = requested {
+        diesel::sql_query("SELECT id, branch_id FROM bots WHERE id = $1 AND org_id = $2 AND branch_id = $3 AND is_active = TRUE")
+            .bind::<SqlUuid, _>(id).bind::<SqlUuid, _>(org_id).bind::<SqlUuid, _>(branch_id)
+            .get_result::<BotScopeRow>(conn).optional().ok().flatten()
+    } else {
+        None
+    };
+    let row = match requested_row {
+        Some(row) => row,
+        None => diesel::sql_query("SELECT id, branch_id FROM bots WHERE org_id = $1 AND branch_id = $2 AND is_active = TRUE AND is_default_for_branch = TRUE ORDER BY created_at LIMIT 1")
+            .bind::<SqlUuid, _>(org_id).bind::<SqlUuid, _>(branch_id)
+            .get_result::<BotScopeRow>(conn).optional()
+            .map_err(|_| StoreFailure::code_only("scope_required"))?
+            .ok_or_else(|| StoreFailure::code_only("scope_required"))?,
+    };
+    Ok(DesignerScope {
+        bot_id: row.id,
+        org_id,
+        branch_id,
+    })
 }
 
-pub fn ensure_sample_fixture(state: &DesignerState, conn: &mut PgConnection) {
-    let scope = resolve_scope(state, conn);
+pub fn ensure_sample_fixture(
+    state: &DesignerState,
+    conn: &mut PgConnection,
+    scope: &DesignerScope,
+) {
     if scope.branch_id != fixture::SAMPLE_BRANCH_ID {
         return;
     }
-    match fixture::seed_fixture_for_state(state, conn, scope.branch_id, scope.bot_id) {
+    match fixture::seed_fixture_for_state(state, conn, scope) {
         Ok(report) => log::debug!(
             "Designer sample fixture ready: {} dialogs inserted, {} changes inserted",
             report.dialogs_inserted,
@@ -106,9 +133,7 @@ pub fn ensure_sample_fixture(state: &DesignerState, conn: &mut PgConnection) {
 }
 
 pub fn bot_id_text(scope: &DesignerScope) -> String {
-    if scope.branch_id.is_nil() {
-        "default".to_string()
-    } else {
-        scope.branch_id.to_string()
-    }
+    // designer_dialogs.bot_id is a legacy TEXT workspace key; it stores the
+    // branch UUID (not the actual bots.id) for branch isolation.
+    scope.branch_id.to_string()
 }

@@ -157,6 +157,7 @@ impl CloudOfferStore {
             next_revision: record.current_revision + 1,
             public_name: record.draft.public_name.clone(),
             public_benefits: record.draft.public_benefits.clone(),
+            period: record.draft.period,
             selling_branch_id: seller_branch_id,
             affected_customer_group: record.source.price_list_customer_group.clone(),
             currency,
@@ -167,6 +168,39 @@ impl CloudOfferStore {
             trial_days: record.draft.trial.days,
             overlaps,
         })
+    }
+
+    /// Replace a draft's cached Products source snapshot with the latest
+    /// seller-scoped rows before preview or publication. A changed source is
+    /// draft state and never mutates an already-published revision.
+    pub fn refresh_source_snapshot(
+        &mut self,
+        seller_branch_id: Uuid,
+        offer_id: Uuid,
+        source: OfferSourceSnapshot,
+        now: DateTime<Utc>,
+    ) -> Result<bool, CloudOfferStoreError> {
+        let record = self.offers.get(&offer_id).ok_or(CloudOfferStoreError::NotFound)?;
+        if record.seller_branch_id != seller_branch_id {
+            return Err(CloudOfferStoreError::NotFound);
+        }
+        if record.state == OfferLifecycleState::Retired {
+            return Err(CloudOfferStoreError::AlreadyRetired);
+        }
+        botbilling::commerce::validate_offer_draft(
+            &record.draft,
+            seller_branch_id,
+            &source,
+            now,
+        )?;
+        let changed = record.source != source;
+        if changed {
+            let record = self.offers.get_mut(&offer_id).ok_or(CloudOfferStoreError::NotFound)?;
+            record.source = source;
+            record.has_unpublished_changes = true;
+            record.updated_at = now;
+        }
+        Ok(changed)
     }
 
     fn overlaps_for(&self, record: &OfferDraftRecord) -> Vec<OverlapFlag> {

@@ -105,10 +105,14 @@
         }
         if (entry.customerName) item.appendChild(element("span", "saas-activity-customer", entry.customerName));
         if (entry.occurredAt) item.appendChild(timeNode(entry.occurredAt));
-        if (entry.offerRevision) item.appendChild(element("span", "saas-activity-offer",
-            t("xrm-provider-offer-revision", "Offer revision") + ": " + entry.offerRevision));
-        if (entry.source) item.appendChild(element("span", "saas-activity-source",
-            t("xrm-source", "Source") + ": " + entry.source));
+        if (entry.offerRevision) {
+            item.appendChild(element("span", "saas-activity-offer",
+                t("xrm-provider-offer-revision", "Offer revision") + ": " + entry.offerRevision));
+        }
+        if (entry.source) {
+            item.appendChild(element("span", "saas-activity-source",
+                t("xrm-provider-event-source", "Source") + ": " + entry.source));
+        }
         if (entry.amount !== null) {
             item.appendChild(element("span", "saas-activity-amount", entry.amount + (entry.currency ? " " + entry.currency : "")));
         }

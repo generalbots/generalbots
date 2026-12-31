@@ -14,7 +14,11 @@ use super::*;
 use axum::Json;
 use std::collections::HashMap;
 
-pub fn server_actor_role(user: &AuthenticatedUser) -> String {
+pub fn server_actor_role(user: &AuthenticatedUser, membership: &str) -> String {
+    // A verified read-only membership takes precedence over broad login roles.
+    if is_observer_role(membership) {
+        return "read_only_observer".to_string();
+    }
     if user.is_admin() {
         return "admin".to_string();
     }
@@ -23,17 +27,21 @@ pub fn server_actor_role(user: &AuthenticatedUser) -> String {
             let lowered = value.trim().to_ascii_lowercase();
             if matches!(
                 lowered.as_str(),
-                "vp" | "department_head" | "manager" | "lead" | "read_only_observer" | "observer" | "viewer" | "restricted_viewer" | "restricted_manager"
+                "vp" | "department_head" | "manager" | "lead" | "read_only_observer" | "observer" | "viewer" | "guest" | "restricted_viewer" | "restricted_manager"
             ) {
                 return lowered;
             }
         }
     }
-    "manager".to_string()
+    // Cookie sessions can omit role claims. Only use the authenticated
+    // organization membership resolved on the server for the active branch.
+    match membership {
+        "vp" | "department_head" | "restricted_manager" => membership.to_owned(),
+        _ => "manager".to_string(),
+    }
 }
 
-/// Directory sessions retain the organization but flatten custom roles to
-/// "user". Membership may tighten access, never grant elevated privileges.
+/// Use only the authenticated user's membership in the active workspace.
 pub(super) async fn scoped_actor_role(
     pool: &Arc<DbPool>,
     context_org: Uuid,
@@ -45,29 +53,24 @@ pub(super) async fn scoped_actor_role(
         role: String,
     }
 
-    let fallback = server_actor_role(user);
-    let org = user.organization_id.unwrap_or(context_org);
     let id = user.user_id;
-    let email = user.email.clone();
     let pool = Arc::clone(pool);
-    tokio::task::spawn_blocking(move || {
+    let row = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(GrowthPlanError::database)?;
-        let rows = diesel::sql_query(
-            "SELECT m.role::text AS role FROM user_organizations m
-             JOIN users u ON u.id = m.user_id
-             WHERE m.org_id = $1 AND (u.id = $2 OR lower(u.email) = lower($3))",
+        diesel::sql_query(
+            "SELECT lower(trim(role::text)) AS role FROM user_organizations
+             WHERE org_id = $1 AND user_id = $2",
         )
-        .bind::<diesel::sql_types::Uuid, _>(org)
+        .bind::<diesel::sql_types::Uuid, _>(context_org)
         .bind::<diesel::sql_types::Uuid, _>(id)
-        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(email)
-        .load::<Membership>(&mut conn)
-        .map_err(GrowthPlanError::database)?;
-        Ok(rows.into_iter().fold(fallback, |role, row| {
-            restrict_actor_role(role, &row.role)
-        }))
+        .get_result::<Membership>(&mut conn)
+        .optional()
+        .map_err(GrowthPlanError::database)?
+        .ok_or_else(|| GrowthPlanError::forbidden("workspace_membership_required"))
     })
     .await
-    .map_err(GrowthPlanError::database)?
+    .map_err(GrowthPlanError::database)??;
+    Ok(restrict_actor_role(server_actor_role(user, &row.role), &row.role))
 }
 
 fn restrict_actor_role(current: String, membership: &str) -> String {
@@ -329,6 +332,36 @@ fn require_plan_scope(
     }
     if !scope_covers_draft(draft, &led) {
         return Err(GrowthPlanError::forbidden("outside_department_scope"));
+    }
+    Ok(())
+}
+
+// Approval and publication cannot rely on the department tree saved at preview time.
+fn verify_current_units(
+    conn: &mut PgConnection,
+    draft: &GrowthPlanDraft,
+) -> Result<(), GrowthPlanError> {
+    use okr_org_unit_members as members;
+
+    let units = org_unit_store::load_units(conn, draft.org_id, draft.branch_id)?;
+    let members = members::table
+        .filter(members::org_id.eq(draft.org_id))
+        .filter(members::branch_id.eq(draft.branch_id))
+        .load::<OrgUnitMemberRecord>(conn)?;
+    let current = super::cascade::build_org_units(&super::cascade::UnitBuildInput {
+        units,
+        members,
+        ..Default::default()
+    });
+    for saved in draft.org_units.iter().filter(|unit| unit.included) {
+        let unchanged = current.iter().any(|unit| {
+            unit.id == saved.id
+                && unit.parent_id == saved.parent_id
+                && unit.lead_user_id == saved.lead_user_id
+        });
+        if !unchanged {
+            return Err(GrowthPlanError::conflict("department_scope_changed", draft.draft_id));
+        }
     }
     Ok(())
 }
@@ -1161,6 +1194,7 @@ pub async fn approve_growth_plan_draft(
             }
         }
         let led = led_unit_ids(&draft, user_id);
+        verify_current_units(&mut conn, &draft)?;
         let (unit_scope, approver_unit) = if is_global_role(&role) {
             (None, None)
         } else {
@@ -1282,6 +1316,7 @@ pub async fn publish_growth_plan_draft(
             &role,
             "publisher_without_department_scope",
         )?;
+        verify_current_units(&mut conn, &draft)?;
         let response = publish_plan(
             &mut conn,
             super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
@@ -1479,4 +1514,32 @@ pub async fn cancel_growth_plan_draft(
     .await
     .map_err(GrowthPlanError::database)??;
     Ok(Json(draft))
+}
+
+#[cfg(test)]
+mod membership_tests {
+    use super::*;
+
+    #[test]
+    fn verified_membership_supplies_missing_session_role() {
+        let user = AuthenticatedUser::new(Uuid::nil(), "reviewer".into());
+        assert_eq!(server_actor_role(&user, "vp"), "vp");
+        assert_eq!(server_actor_role(&user, "department_head"), "department_head");
+        assert_eq!(server_actor_role(&user, "member"), "manager");
+        assert_eq!(server_actor_role(&user, "admin"), "manager");
+        let viewer = user.with_metadata("growth_role", "viewer");
+        assert_eq!(server_actor_role(&viewer, "vp"), "viewer");
+    }
+
+    #[test]
+    fn read_only_membership_overrides_session_role() {
+        let user = AuthenticatedUser::new(Uuid::nil(), "reviewer".into())
+            .with_metadata("growth_role", "vp");
+        for membership in ["viewer", "guest", "observer"] {
+            let role = server_actor_role(&user, membership);
+            assert!(finance_restricted_for_role(&role));
+            assert!(!super::super::review::can_edit_plan(&role));
+        }
+        assert_eq!(server_actor_role(&user, "member"), "vp");
+    }
 }

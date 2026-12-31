@@ -2,9 +2,11 @@
    retry with audit. Read-only reads; corrections require an explicit reason. */
 (function () {
     "use strict";
+    var guards = window.BillingReconciliationGuards;
     var state = {
         selectedId: null,
         selectedEvent: null,
+        detailGeneration: 0,
         busy: false,
         loaded: false,
         keys: {}
@@ -213,6 +215,10 @@
             label.textContent = t("billing-reconciliation-none-selected",
                 "Select an unmatched event from the queue.");
             if (retryButton) retryButton.disabled = true;
+            var emptyInvoice = byId("billing-recon-invoice");
+            var emptySubscription = byId("billing-recon-subscription");
+            if (emptyInvoice) emptyInvoice.value = "";
+            if (emptySubscription) emptySubscription.value = "";
             return;
         }
         label.textContent = (event.event_kind || "") + " · " + (event.event_id || event.id) +
@@ -230,7 +236,9 @@
         });
     }
     async function selectEvent(eventId) {
-        state.selectedId = eventId;
+        var reasonInput = byId("billing-recon-reason");
+        var generation = guards.beginSelection(state, eventId, reasonInput);
+        renderSelected(null, []);
         var host = byId("billing-recon-queue");
         if (host) {
             host.querySelectorAll("button[data-event-id]").forEach(function (button) {
@@ -239,9 +247,11 @@
         }
         try {
             var data = await fetchJson("/api/billing/reconciliation/queue/" + encodeURIComponent(eventId));
+            if (generation !== state.detailGeneration || state.selectedId !== eventId) return;
             state.selectedEvent = data && data.event ? data.event : null;
             renderSelected(state.selectedEvent, data && data.audit ? data.audit : []);
         } catch (error) {
+            if (generation !== state.detailGeneration || state.selectedId !== eventId) return;
             window.console.error("billing reconciliation detail failed", error);
             renderSelected(null, []);
             var label = byId("billing-recon-selected");
@@ -270,8 +280,18 @@
         var output = byId("billing-recon-output");
         if (output) output.prepend(statusNode(message, tone));
     }
+    function guardAction() {
+        var blocked = guards.actionBlockReason(state);
+        if (!blocked) return true;
+        setActionStatus(t(blocked === "busy" ? "billing-reconciliation-action-busy" :
+            "billing-reconciliation-event-not-ready",
+            blocked === "busy" ? "A reconciliation action is already in progress." :
+                "Load the selected event before changing it."), "warn");
+        return false;
+    }
     async function postAction(action, body) {
-        if (state.busy || !state.selectedId) return;
+        if (!guardAction()) throw new Error(t("billing-reconciliation-event-not-ready",
+            "Load the selected event before changing it."));
         state.busy = true;
         try {
             var url = "/api/billing/reconciliation/queue/" + encodeURIComponent(state.selectedId);
@@ -319,11 +339,7 @@
         if (!form) return;
         form.addEventListener("submit", async function (event) {
             event.preventDefault();
-            if (!state.selectedId) {
-                setActionStatus(t("billing-reconciliation-none-selected",
-                    "Select an unmatched event from the queue."), "warn");
-                return;
-            }
+            if (!guardAction()) return;
             var reason = reasonValue();
             if (!reason) {
                 setActionStatus(t("billing-reconciliation-reason-required",
@@ -348,7 +364,7 @@
         var retry = byId("billing-recon-retry");
         if (retry) {
             retry.addEventListener("click", async function () {
-                if (!state.selectedId) return;
+                if (!guardAction()) return;
                 var reason = reasonValue();
                 if (!reason) {
                     setActionStatus(t("billing-reconciliation-reason-required",
@@ -379,7 +395,7 @@
         var dismiss = byId("billing-recon-dismiss");
         if (dismiss) {
             dismiss.addEventListener("click", async function () {
-                if (!state.selectedId) return;
+                if (!guardAction()) return;
                 var reason = reasonValue();
                 if (!reason) {
                     setActionStatus(t("billing-reconciliation-reason-required",

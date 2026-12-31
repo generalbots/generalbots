@@ -171,6 +171,10 @@ pub async fn list_products(
             .map_err(|_| unauthorized(&locale))?;
         crate::commercial_scope::scoped_product_branch(&ctx)
             .map_err(|_| unauthorized(&locale))?
+    } else if query.seller_catalog == Some(true) {
+        verified_branch(&headers, &state.pool)
+            .filter(|id| !id.is_nil())
+            .ok_or_else(|| unauthorized(&locale))?
     } else {
         crate::scope::branch_from_jwt(&headers, &mut conn).unwrap_or_else(Uuid::nil)
     };
@@ -215,6 +219,17 @@ pub async fn list_products(
         .offset(offset)
         .load(&mut conn)
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
+    // The seller picker uses a verified branch even for cookie sessions.
+    // Supply its option values without exposing stock, costs or tenant IDs.
+    if query.seller_catalog == Some(true) && !explicit_commercial {
+        return Ok(Json(
+            prods
+                .iter()
+                .map(|p| serde_json::json!({"id": p.id, "name": p.name, "sku": p.sku}))
+                .collect(),
+        ));
+    }
 
     // Anonymous storefront callers get display fields only (issue #2128):
     // cost, stock and the internal scope ids never leave the server. The

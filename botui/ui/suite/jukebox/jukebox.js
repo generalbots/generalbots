@@ -240,7 +240,7 @@
             var result = await apiFetch(apiUrl("/api/jukebox/health"), controller ? { signal: controller.signal } : undefined);
             if (disposed || engineController !== controller) return;
             state.engineReady = Boolean(result && (result.ready || result.healthy));
-            state.fixture = Boolean(result && (result.fixture === true || result.engine === "fixture"));
+            state.fixture = fixtureMode || Boolean(result && (result.fixture === true || result.engine === "fixture"));
             state.engineState = state.engineReady ? "ready" : "unavailable";
             badge.dataset.state = state.engineReady ? "online" : "offline";
             var statusKey = state.fixture ? ["jukebox-status-fixture", "LOCAL FIXTURE"] : ["jukebox-status-online", "ACE READY"];
@@ -414,6 +414,8 @@
             toggleGenreMenu: toggleGenreMenu,
             closeGenreMenu: closeGenreMenu,
             applyVolume: applyVolume,
+            setControls: setControls,
+            renderQueue: renderQueue,
             togglePlayback: function () { if (playback) playback.togglePlayback(); },
             playNextReady: function () { if (playback) playback.playNextReady(); },
             stopStation: function () { if (playback) playback.stopStation(); },

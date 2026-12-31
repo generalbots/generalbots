@@ -115,6 +115,11 @@ function setProjectActionsEnabled(enabled) {
         preservedExportBtn.disabled = !enabled;
         if (!enabled) preservedExportBtn.hidden = true;
     }
+    const mppExportBtn = document.getElementById('project-export-mpp-menu-btn');
+    if (mppExportBtn && !enabled) {
+        mppExportBtn.disabled = true;
+        mppExportBtn.hidden = true;
+    }
     const fitBtn = document.getElementById('fit-gantt-btn');
     if (fitBtn) fitBtn.disabled = !enabled;
 }
@@ -441,6 +446,12 @@ async function loadProjectData(projectId, options) {
             window.ProjectGanttGeometryRender.applyTimeline(projectId, timelineView, tasks);
         }
         setProjectActionsEnabled(true);
+        // Refresh the capability gated native-save entry after the selected
+        // project has loaded. This also serves desktop; mobile refreshes it
+        // when opening the More menu, but desktop has no such menu lifecycle.
+        if (typeof window.refreshProjectExportMppAction === 'function') {
+            window.refreshProjectExportMppAction();
+        }
 
         renderProjectHeader(currentProjectData, tasks);
         renderGanttTable(tasks);

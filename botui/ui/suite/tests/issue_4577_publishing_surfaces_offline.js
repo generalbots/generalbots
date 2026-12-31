@@ -150,13 +150,14 @@ function element() {
   var calls = { capability: 0, connections: 0, outboxGet: 0, outboxPost: 0, process: 0, retry: 0 };
   var seq = 0;
   var mockWin = {
-    __GB_SESSION__: { bot_id: BOT },
+    __GB_SESSION__: { bot_id: SOURCE },
     document: { cookie: "theme=dark; csrf_token=local%2Bcsrf", querySelector: function () { return null; } },
     location: { origin: "https://example.invalid" },
     fetch: async function (url, init) {
       var method = (init && init.method) || "GET";
       var body = init && init.body ? JSON.parse(init.body) : null;
-      requests.push({ url: url, method: method, body: body, csrf: init.headers["X-CSRF-Token"] });
+      requests.push({ url: url, method: method, body: body, csrf: init && init.headers && init.headers["X-CSRF-Token"] });
+      if (url === "/api/apps/integrations/context") return response(200, { bot_id: BOT });
       if (url === "/api/apps/integrations/publishing/capabilities") {
         calls.capability += 1;
         return response(200, capabilities());
@@ -247,12 +248,21 @@ function element() {
   assert(requests.every(function (r) {
     return r.method === "POST" ? r.csrf === "local+csrf" : !r.csrf;
   }), "cookie-only sessions send the decoded CSRF token on publishing writes");
+  const previousFetch = mockWin.fetch;
+  mockWin.fetch = async function (url, options) {
+    if (url === "/api/apps/integrations/context") return response(200, { bot_id: null });
+    return previousFetch(url, options);
+  };
+  await controller.prepare(SOURCE);
+  assert.strictEqual(controller.state.botId, "", "no stale bot after workspace access changes");
+  assert.strictEqual(controller.state.receipts.length, 0, "clear receipts from previous workspace");
+  assert.strictEqual(controller.state.connections.length, 0, "clear previous connections");
 
   // No scoped bot id: honest error state, no /api/bots route.
   var noBotRequests = [];
   var errHost = element();
   var noBotWin = {
-    __GB_SESSION__: {},
+    __GB_SESSION__: { bot_id: BOT },
     document: { querySelector: function () { return null; } },
     fetch: async function (url) {
       noBotRequests.push(url);

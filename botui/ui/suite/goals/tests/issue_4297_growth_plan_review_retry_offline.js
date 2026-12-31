@@ -102,6 +102,19 @@ assert.strictEqual(G.errorMessage({ status: 409, code: "growth_plan_conflict", r
   assert.strictEqual(revalidation.project_dates_valid, false, "invalid project dates are reported honestly");
   assert.strictEqual(revalidation.financial_source_revision, "fin-7");
 
+  const full = { user_id: "alice", active: true, in_scope: true, role_eligible: true,
+    availability_known: true, eligible: false, exclusion_reason: "no_remaining_capacity",
+    weekly_hours: 40, booked_hours: 32, leave_hours: 4 };
+  G.currentDraft.assignment_preview = { people: [full],
+    assignments: [{ user_id: "alice", hours: 4 }] };
+  assert.equal(G.collectReviewRevalidation().availability_valid, true, "exactly filled week");
+  full.active = false;
+  assert.equal(G.collectReviewRevalidation().availability_valid, false, "inactive owner");
+  full.active = true;
+  G.currentDraft.assignment_preview.assignments.push({ user_id: "alice", hours: 1 });
+  assert.equal(G.collectReviewRevalidation().availability_valid, false, "combined work exceeds capacity");
+  delete G.currentDraft.assignment_preview;
+
   const calls = [];
   let mode = "ok";
   let release;

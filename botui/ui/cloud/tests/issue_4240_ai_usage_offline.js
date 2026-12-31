@@ -1,0 +1,62 @@
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const root = path.resolve(__dirname, "../../../..");
+const page = fs.readFileSync(path.join(root, "botui/ui/cloud/llm.html"), "utf8");
+const renderer = fs.readFileSync(path.join(root, "botui/ui/cloud/js/cloud-ai-usage.js"), "utf8");
+const sandbox = { window: {}, globalThis: {}, Number, String };
+vm.runInNewContext(renderer, sandbox);
+const render = sandbox.window.CloudAiUsage.render;
+const translate = (_key, fallback, values) => fallback.replace(/\{(\w+)\}/g, (_, name) => String(values && values[name]));
+
+const summary = (overrides = {}) => Object.assign({
+  allowance_mode: "limited", included_units: 100, used_included_units: 70,
+  total_remaining_units: 30, unlimited_advertised: false,
+  provider_org_id: "Seller A", as_of: "2026-05-01T12:00:00Z", period_end: "2026-06-01T00:00:00Z",
+  key_ownership: "provider_paid", next_use_charge: { kind: "prepaid" }, topup_review_pending_units: 0
+}, overrides);
+
+const limited = render(summary(), translate);
+assert.match(limited, /<meter/);
+assert.match(limited, /30 units remaining/);
+assert.match(limited, /Provider-funded inference/);
+assert.match(limited, /Next use: prepaid credits/);
+assert.match(limited, /2026-06-01/);
+assert.doesNotMatch(limited, /prompt|response|secret|attachment/i);
+
+for (const value of [
+  summary({ allowance_mode: "unlimited", unlimited_advertised: true, included_units: null }),
+  summary({ allowance_mode: "limited", included_units: 0 }),
+  summary({ allowance_mode: "unknown", included_units: null })
+]) assert.doesNotMatch(render(value, translate), /<meter/);
+assert.match(render(summary({ allowance_mode: "unlimited", unlimited_advertised: true }), translate), /Unlimited included usage/);
+assert.match(render(summary({ allowance_mode: "limited", included_units: 0 }), translate), /No included units/);
+assert.match(render(summary({ allowance_mode: "unknown", included_units: null }), translate), /Allowance not available/);
+assert.match(render(summary({ key_ownership: "byok", next_use_charge: { kind: "byok" } }), translate), /your provider key \(BYOK\)/i);
+assert.match(render(summary({ next_use_charge: { kind: "overage_requires_consent" } }), translate), /overage requires consent/);
+assert.match(render(summary({ provider_name: "<img src=x>", provider_org_id: null }), translate), /&lt;img src=x&gt;/);
+assert.match(render(null), /role="status"/);
+
+assert.match(page, /cloud-ai-usage\.js/);
+assert.match(page, /cloud\/ai\/subscriptions\//);
+assert.match(page, /subscription_id/);
+assert.match(page, /if \(!subscriptionId\) return/);
+assert.match(page, /Authorization.*Bearer.*token/);
+
+const keys = [
+  "cloud-ai-usage-title", "cloud-ai-usage-unavailable", "cloud-ai-allowance-meter", "cloud-ai-unlimited",
+  "cloud-ai-units-remaining", "cloud-ai-zero-allowance", "cloud-ai-allowance-unknown", "cloud-ai-next-included",
+  "cloud-ai-next-prepaid", "cloud-ai-next-overage", "cloud-ai-next-consent", "cloud-ai-next-blocked",
+  "cloud-ai-next-byok", "cloud-ai-key-byok", "cloud-ai-key-provider", "cloud-ai-key-platform",
+  "cloud-ai-provider-unknown", "cloud-ai-as-of-unknown", "cloud-ai-reset-unknown", "cloud-ai-allowance-label",
+  "cloud-ai-provider-label", "cloud-ai-key-label", "cloud-ai-charge-label", "cloud-ai-reset-label",
+  "cloud-ai-as-of-label", "cloud-ai-topup-review-label", "cloud-ai-charge-unknown"
+];
+for (const locale of ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"]) {
+  const catalog = fs.readFileSync(path.join(root, `botlib/locales/${locale}/cloud-pages.ftl`), "utf8");
+  for (const key of keys) assert.match(catalog, new RegExp(`^${key} =`, "m"), `${locale} missing ${key}`);
+}
+console.log("issue 4240 AI usage panel: PASS");

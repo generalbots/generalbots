@@ -260,3 +260,25 @@ fn existing_snapchat_client_and_catalog_stay_ads_only(
     );
     Ok(())
 }
+
+#[test]
+fn snapchat_is_not_a_hard_coded_organic_destination_on_publishing_surfaces(
+) -> Result<(), Box<dyn std::error::Error>> {
+    // The shared picker renders provider capabilities dynamically, but guard
+    // the surface adapters too: a future hard-coded Snapchat option must not
+    // bypass the ads-only publishing matrix.
+    for relative in [
+        "botui/ui/suite/campaigns/campaigns-publishing.js",
+        "botui/ui/suite/social/social-publishing.js",
+        "botui/ui/suite/video/modules/30_publishing.js",
+        "botui/ui/suite/js/publishing-client.js",
+        "botui/ui/suite/js/publishing-render.js",
+    ] {
+        let source = read(relative)?;
+        assert!(
+            !source.to_lowercase().contains("snapchat"),
+            "{relative} must use the shared capability contract and must not hard-code Snapchat"
+        );
+    }
+    Ok(())
+}

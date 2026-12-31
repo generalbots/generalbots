@@ -224,7 +224,7 @@
             try {
                 const response = await fetch('/api/designer/magic', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: window.gbDesignerCsrfHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify(dialogData)
                 });
 

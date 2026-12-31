@@ -1,0 +1,64 @@
+#!/usr/bin/env node
+"use strict";
+
+/* #4234 — guard the seller review form from out-of-order event details. */
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "../../../../");
+const source = fs.readFileSync(
+  path.join(root, "botui/ui/suite/billing/billing-reconciliation.js"),
+  "utf8"
+);
+const billingHtml = fs.readFileSync(path.join(root, "botui/ui/suite/billing/billing.html"), "utf8");
+const guards = require(path.join(root, "botui/ui/suite/billing/billing-reconciliation-guards.js"));
+
+const helperSource = fs.readFileSync(
+  path.join(root, "botui/ui/suite/billing/billing-reconciliation-guards.js"),
+  "utf8"
+);
+assert.ok(source.includes("detailGeneration: 0"));
+assert.ok(source.includes("var generation = guards.beginSelection(state, eventId, reasonInput)"));
+assert.ok(source.includes("generation !== state.detailGeneration || state.selectedId !== eventId"));
+assert.ok(source.includes("renderSelected(null, [])"));
+assert.ok(source.includes("function guardAction()"));
+assert.ok(source.includes("if (!guardAction()) throw new Error"));
+assert.ok(billingHtml.indexOf("billing-reconciliation-guards.js") < billingHtml.indexOf("billing-reconciliation.js"),
+  "action guards load before the reconciliation UI");
+assert.ok(helperSource.includes("state.selectedEvent = null"));
+assert.ok(helperSource.includes("reasonInput.value = \"\""));
+assert.equal((source.match(/if \(!guardAction\(\)\) return;/g) || []).length, 3,
+  "review, retry, and dismiss handlers all block unavailable or busy actions");
+
+const state = { selectedId: null, selectedEvent: null, detailGeneration: 0, busy: false };
+const reason = { value: "correct event A" };
+assert.equal(guards.actionBlockReason(state), "event-not-ready", "no selection cannot mutate");
+const firstGeneration = guards.beginSelection(state, "event-A", reason);
+assert.equal(reason.value, "", "switching to an event clears the previous audit reason");
+assert.equal(guards.actionBlockReason(state), "event-not-ready", "loading detail cannot mutate");
+state.selectedEvent = { id: "event-A" };
+assert.equal(guards.actionBlockReason(state), null, "loaded selected event can mutate");
+state.busy = true;
+assert.equal(guards.actionBlockReason(state), "busy", "busy action blocks duplicate mutation");
+state.busy = false;
+state.selectedEvent = { id: "event-A" };
+reason.value = "reason for A";
+const secondGeneration = guards.beginSelection(state, "event-B", reason);
+assert.equal(secondGeneration, firstGeneration + 1, "each event switch invalidates older detail responses");
+assert.equal(reason.value, "", "switching event IDs clears the audit reason");
+assert.equal(guards.actionBlockReason(state), "event-not-ready", "event B remains blocked while its detail loads");
+state.selectedEvent = { id: "event-A" };
+assert.equal(guards.actionBlockReason(state), "event-not-ready", "mismatched detail cannot mutate selected event B");
+state.selectedEvent = { id: "event-B" };
+assert.equal(guards.actionBlockReason(state), null, "event B can mutate after its own detail loads");
+
+["en", "pt-BR", "de", "es", "fr", "it", "ja", "ko", "ru", "zh-CN"].forEach((locale) => {
+  const catalog = fs.readFileSync(
+    path.join(root, "botlib/locales", locale, "billing-reconciliation.ftl"), "utf8"
+  );
+  assert.match(catalog, /^billing-reconciliation-event-not-ready = .+$/m, locale + " event guard copy");
+  assert.match(catalog, /^billing-reconciliation-action-busy = .+$/m, locale + " busy copy");
+});
+
+console.log("issue 4234 Billing reconciliation selection and action guards offline: PASS");

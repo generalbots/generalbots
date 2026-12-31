@@ -11,14 +11,12 @@ use diesel::sql_types::{Text, Timestamptz, Uuid as SqlUuid};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::drive_location::resolve_default_drive_location;
 use super::graph::{parse_document, safe_bas_file_name, DesignerGraph, GraphDocument};
 use crate::DesignerState;
 
 pub const FIXTURE_VERSION: &str = "designer-mvp-v1";
 pub const SAMPLE_BRANCH_ID: Uuid = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0003);
-pub const FIXTURE_DOCUMENT: &str =
-    include_str!("../../fixtures/designer_mvp_4737.json");
+pub const FIXTURE_DOCUMENT: &str = include_str!("../../fixtures/designer_mvp_4737.json");
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct DesignerFixture {
@@ -200,7 +198,9 @@ pub fn run_fixture_seed<B: FixtureBackend>(
             id: dialog_id.clone(),
             name: template.name.clone(),
             description: serde_json::to_string(&graph).map_err(|error| error.to_string())?,
-            bot_id: branch.to_string(),
+            bot_id: bot_id
+                .map(|id| id.to_string())
+                .unwrap_or_else(|| branch.to_string()),
             content: template.content.clone(),
         };
         if backend.insert_dialog(&row)? {
@@ -321,22 +321,21 @@ impl FixtureBackend for StateFixtureBackend<'_> {
 pub fn seed_fixture_for_state(
     state: &DesignerState,
     conn: &mut PgConnection,
-    branch_id: Uuid,
-    bot_id: Option<Uuid>,
+    scope: &super::store::DesignerScope,
 ) -> Result<FixtureSeedReport, String> {
-    if branch_id != SAMPLE_BRANCH_ID {
+    if scope.branch_id != SAMPLE_BRANCH_ID {
         return Err("sample_only".to_string());
     }
     let fixture = load_fixture()?;
-    let location = resolve_default_drive_location(state, conn);
+    let location = super::drive_location::resolve_drive_location_for_scope(state, conn, scope)?;
     if location.bucket.trim().is_empty() || location.key_prefix.trim().is_empty() {
         return Err("invalid_bucket".to_string());
     }
     let mut backend = StateFixtureBackend { state, conn };
     run_fixture_seed(
         &fixture,
-        branch_id,
-        bot_id,
+        scope.branch_id,
+        Some(scope.bot_id),
         &location.bucket,
         &location.key_prefix,
         &mut backend,
