@@ -17,6 +17,10 @@
     return esc(typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback);
   }
 
+  function textMessage(key, fallback) {
+    return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+  }
+
   function showState(target, status) {
     var text = status === 200
       ? message("tasks-auto-empty", "No AutoTask items yet — create one above.")
@@ -53,6 +57,42 @@
   function botQuery(bot) {
     return bot ? "?bot_id=" + encodeURIComponent(bot) : "";
   }
+
+  async function createAutoTaskForReview() {
+    var input = document.getElementById("quick-intent-input");
+    var result = document.getElementById("intent-result");
+    var button = document.getElementById("quick-intent-review-btn");
+    var intent = input ? String(input.value || "").trim() : "";
+    if (!intent) {
+      if (result) result.textContent = textMessage("tasks-create-review-empty", "Describe the automation to save for review.");
+      return;
+    }
+    if (button) button.disabled = true;
+    if (result) result.textContent = textMessage("tasks-create-review-saving", "Saving for manual review…");
+    try {
+      var response = await fetch("/api/autotask/tasks/review" + botQuery(resolveBotId()), {
+        method: "POST",
+        headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+        body: JSON.stringify({ intent: intent })
+      });
+      var body = await response.json();
+      if (!response.ok || !body || body.success !== true || !body.task || body.task.status !== "waiting_approval") {
+        throw response;
+      }
+      if (result) result.textContent = textMessage("tasks-create-review-success", "Saved and awaiting approval. Nothing was run.");
+      document.dispatchEvent(new CustomEvent("taskCreated"));
+      loadItems();
+      return body.task;
+    } catch (error) {
+      if (result) result.textContent = error && error.status === 403
+        ? textMessage("tasks-create-review-denied", "You do not have access to create this review request.")
+        : textMessage("tasks-create-review-failed", "Could not save the review request.");
+      return null;
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+  window.createAutoTaskForReview = createAutoTaskForReview;
 
   function loadStats(bot, request) {
     var target = document.getElementById("autotask-stats");

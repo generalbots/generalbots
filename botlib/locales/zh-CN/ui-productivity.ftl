@@ -1252,3 +1252,11 @@ calendar-review-scope = 更改应用范围
 calendar-review-scope-instance = 仅此次发生
 calendar-review-scope-series = 系列中的所有发生
 calendar-ask-chat-question = 帮我准备这个活动。
+
+tasks-create-review = 创建供审核
+tasks-create-review-help = 保存一项供人工审核的请求。不会运行自动化。
+tasks-create-review-empty = 描述要保存供审核的自动化。
+tasks-create-review-saving = 正在保存以供人工审核…
+tasks-create-review-success = 已保存并等待批准。未运行任何操作。
+tasks-create-review-denied = 你无权创建此审核请求。
+tasks-create-review-failed = 无法保存审核请求。

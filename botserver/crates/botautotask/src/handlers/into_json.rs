@@ -104,6 +104,59 @@ pub async fn list_tasks(
     }).await
 }
 
+/// Create a persisted AutoTask draft with a pending manual approval. This path
+/// intentionally performs no classification, compilation, Drive write or VM
+/// operation; approval is the only transition toward readiness.
+pub async fn create_review_task(
+    State(api): State<Arc<AutoTaskApi>>,
+    user: AuthenticatedUser,
+    headers: HeaderMap,
+    Query(query): Query<crate::api::ListTasksQuery>,
+    Json(request): Json<crate::api::CreateReviewTaskRequest>,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    let intent = request.intent.trim().to_string();
+    if intent.is_empty() || intent.len() > 20_000 {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let title = request.title.unwrap_or_else(|| intent.clone()).trim().to_string();
+    if title.is_empty() || title.chars().count() > 500 {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let pool = api.state().db_pool().clone();
+    tokio::task::spawn_blocking(move || {
+        let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        let binding = scope(&mut conn, &user, &headers, &query)?;
+        let created = conn.transaction::<_, diesel::result::Error, _>(|conn| {
+            let task_id: Uuid = sql_query(
+                "INSERT INTO auto_tasks \
+                 (bot_id, branch_id, title, intent, status, execution_mode, created_at, updated_at) \
+                 VALUES ($1, $2, $3, $4, 'waiting_approval', 'manual', NOW(), NOW()) RETURNING id",
+            )
+            .bind::<DieselUuid, _>(binding.bot)
+            .bind::<DieselUuid, _>(binding.branch)
+            .bind::<Text, _>(&title)
+            .bind::<Text, _>(&intent)
+            .get_result::<TaskIdRow>(conn)?
+            .id;
+            sql_query(
+                "INSERT INTO task_approvals \
+                 (bot_id, task_id, action_type, action_description, risk_level, status, created_at) \
+                 VALUES ($1, $2, 'manual_review', $3, 'low', 'pending', NOW())",
+            )
+            .bind::<DieselUuid, _>(binding.bot)
+            .bind::<DieselUuid, _>(task_id)
+            .bind::<Text, _>(&intent)
+            .execute(conn)?;
+            Ok(task_id)
+        }).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        Ok(Json(serde_json::json!({
+            "success": true,
+            "task": { "id": created, "bot_id": binding.bot, "title": title,
+                      "intent": intent, "status": "waiting_approval", "script_path": null }
+        })))
+    }).await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+}
+
 pub async fn get_stats(
     State(api): State<Arc<AutoTaskApi>>,
     user: AuthenticatedUser,

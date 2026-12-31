@@ -1252,3 +1252,11 @@ calendar-review-scope = 変更の適用範囲
 calendar-review-scope-instance = この回のみ
 calendar-review-scope-series = シリーズのすべての回
 calendar-ask-chat-question = この予定の準備を手伝ってください。
+
+tasks-create-review = レビュー用に作成
+tasks-create-review-help = 手動レビュー用のリクエストを保存します。自動化は実行されません。
+tasks-create-review-empty = レビュー用に保存する自動化を説明してください。
+tasks-create-review-saving = 手動レビュー用に保存中…
+tasks-create-review-success = 保存され、承認待ちです。実行はされていません。
+tasks-create-review-denied = このレビューリクエストを作成する権限がありません。
+tasks-create-review-failed = レビューリクエストを保存できませんでした。

@@ -140,7 +140,11 @@
 <span class="btn-text" data-i18n="tasks-create-run">Create & Run</span>
 <span class="spinner" id="intent-spinner"></span>
 </button>
+<button id="quick-intent-review-btn" class="btn-create-run" type="button" onclick="createAutoTaskForReview()">
+<span data-i18n="tasks-create-review">Create for review</span>
+</button>
 </div>
+<p class="gb-hint" data-i18n="tasks-create-review-help">Saves a manual-review request. It does not run the automation.</p>
 <div id="intent-result" class="intent-result" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="intent-result-hidden" style="display: none" aria-hidden="true"></div>
 </div>

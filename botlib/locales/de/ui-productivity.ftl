@@ -1252,3 +1252,11 @@ calendar-review-scope = Änderung anwenden auf
 calendar-review-scope-instance = Nur diesen Termin
 calendar-review-scope-series = Alle Termine der Serie
 calendar-ask-chat-question = Hilf mir, diesen Termin vorzubereiten.
+
+tasks-create-review = Zur Prüfung erstellen
+tasks-create-review-help = Speichert eine Anfrage zur manuellen Prüfung. Die Automatisierung wird nicht ausgeführt.
+tasks-create-review-empty = Beschreiben Sie die Automatisierung zur Prüfung.
+tasks-create-review-saving = Wird zur manuellen Prüfung gespeichert…
+tasks-create-review-success = Gespeichert und wartet auf Freigabe. Es wurde nichts ausgeführt.
+tasks-create-review-denied = Sie dürfen diese Prüfanfrage nicht erstellen.
+tasks-create-review-failed = Die Prüfanfrage konnte nicht gespeichert werden.
