@@ -202,6 +202,8 @@ To use a synced value, leave the amount blank and enter the **Synced key result 
 
 Open **Review** to check the calculation, department owners, missing capacity, costs and proposed changes in each app. Recompute the split after selecting a subset. Review its uncovered amount and dependent work before approving the new revision. Approval applies to that revision and its displayed changes.
 
+When redistributing one department, Goals subtracts existing bookings and leave before allocating hours. Other departments keep their shares and any uncovered hours. For example, 40 weekly hours minus 32 booked hours and four hours of leave gives four hours for new work. A second person with six free hours brings capacity to ten. A 12-hour request leaves two hours in the manager queue. Filling the last available hour does not invalidate the allocation.
+
 Previewing a notification sends nothing. Publication, notification delivery, outreach and executable automations have separate controls. If the publication response is lost, use **Retry publish** to check for the existing publication. Retry cannot start a new publication. If no publication was recorded, reload and review the current revision before explicitly authorizing it.
 
 If you switch drafts while publishing, reopen the original draft to check its result. An incomplete publication lists failed items. Check a failed parent project before its dependent tasks. **Resume missing work** keeps successful records and their IDs. If a retry finds the project already saved under the same ID, it reports the project as reused and preserves later edits. Partial publication indicates limited coverage even when the selected items succeeded.

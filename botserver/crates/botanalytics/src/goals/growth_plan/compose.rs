@@ -182,15 +182,10 @@ pub fn compose_draft(input: ComposeInput<'_>) -> Result<GrowthPlanDraft, GrowthP
         &input.existing_objectives,
         &period,
     )?;
-    let mut available_hours_by_unit = std::collections::BTreeMap::new();
-    for person in &input.request.people {
-        if let Some(hours) = person.working_hours {
-            let free = (hours - person.leave_hours.unwrap_or(0.0)).max(0.0);
-            for unit_id in &person.unit_ids {
-                *available_hours_by_unit.entry(*unit_id).or_insert(0.0) += free;
-            }
-        }
-    }
+    let available_hours_by_unit = super::assign::unit_capacity(
+        &input.request.people,
+        &input.request.bookings,
+    );
     let initiative_context = InitiativeContext {
         draft_id: input.draft_id,
         revision: input.revision,

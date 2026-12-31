@@ -104,3 +104,19 @@ fn localized_phase_targets_require_valid_money() -> Result<(), Box<dyn std::erro
     }
     Ok(())
 }
+
+#[test]
+fn revenue_question_rejects_invalid_amounts_even_with_a_valid_comparator() -> Result<(), Box<dyn std::error::Error>> {
+    use super::super::reconcile_read::read_only_revenue_answer;
+    let now = "2026-12-31T12:00:00Z".parse::<DateTime<Utc>>()?;
+    for (base, actual) in [("30%", "10"), ("10", "1,2,3")] {
+        let query: RevenueQuery = serde_json::from_value(json!({
+            "baseline_amount":base, "actual_amount":actual, "currency":"BRL"
+        }))?;
+        assert!(read_only_revenue_answer(&query, now).is_err());
+    }
+    let missing = read_only_revenue_answer(&serde_json::from_value(json!({}))?, now)?;
+    assert_eq!(missing.unresolved.len(), 1);
+    assert_eq!(missing.wrote_records, 0);
+    Ok(())
+}

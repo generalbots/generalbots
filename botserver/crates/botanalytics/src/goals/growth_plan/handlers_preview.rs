@@ -1,6 +1,6 @@
 //! Preview, initiative, assignment, reconciliation and read-only revenue routes.
 
-use super::assign::{apply_assignment_preview, assign_work};
+use super::assign::{apply_assignment_preview, reassign_work};
 use super::initiatives::{decompose_work_items, propose_initiatives, InitiativeContext};
 use super::reconcile::build_reconcile_report;
 use super::reconcile_draft::{apply_report_to_draft, enrich_request_from_draft};
@@ -41,7 +41,7 @@ pub async fn preview_growth_plan_assignment(
         if request.work_items.is_empty() {
             request.work_items = draft.work_items.clone();
         }
-        if request.people.is_empty() {
+        if request.people.is_empty() && (!request.bookings.is_empty() || request.week_key.is_some()) {
             request.people = draft
                 .assignment_preview
                 .people
@@ -68,7 +68,7 @@ pub async fn preview_growth_plan_assignment(
                 .cloned()
                 .collect();
         }
-        let preview = assign_work(&request);
+        let preview = reassign_work(&request, &draft.assignment_preview);
         if request.rerun_department_id.is_none() {
             let mut work_items = request.work_items.clone();
             apply_assignment_preview(&mut work_items, &preview);
@@ -214,33 +214,18 @@ pub async fn preview_growth_plan_initiatives(
         let initiatives = propose_initiatives(&context)?;
         draft.revision = draft.revision.saturating_add(1);
         let mut work_items = decompose_work_items(&context, &initiatives);
-        let assignment = assign_work(&AssignmentRequest {
+        let assignment = reassign_work(&AssignmentRequest {
             department_id: None,
             rerun_department_id: None,
             preserve_department_ids: Vec::new(),
             work_items: work_items.clone(),
-            people: draft
-                .assignment_preview
-                .people
-                .iter()
-                .map(|person| PersonInput {
-                    user_id: person.user_id,
-                    name: person.name.clone(),
-                    active: Some(person.active),
-                    in_scope: Some(person.in_scope),
-                    role_eligible: Some(person.role_eligible),
-                    working_hours: person.weekly_hours,
-                    leave_hours: Some(person.leave_hours),
-                    timezone: person.timezone.clone(),
-                    ..PersonInput::default()
-                })
-                .collect(),
+            people: Vec::new(),
             bookings: Vec::new(),
             pinned: Vec::new(),
             locked_task_ids: Vec::new(),
             week_key: None,
             due_date: None,
-        });
+        }, &draft.assignment_preview);
         apply_assignment_preview(&mut work_items, &assignment);
         draft.initiatives = initiatives.clone();
         draft.work_items = work_items.clone();
@@ -370,5 +355,5 @@ pub async fn query_growth_plan_revenue(
     if super::handlers::finance_restricted_for_role(&role) {
         return Err(GrowthPlanError::forbidden("financial_detail_restricted"));
     }
-    Ok(Json(read_only_revenue_answer(&query, Utc::now())))
+    Ok(Json(read_only_revenue_answer(&query, Utc::now())?))
 }

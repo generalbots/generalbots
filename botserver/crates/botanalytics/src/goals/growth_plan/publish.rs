@@ -397,22 +397,7 @@ fn project_dates_valid(draft: &GrowthPlanDraft) -> bool {
 }
 
 fn availability_still_valid(draft: &GrowthPlanDraft) -> bool {
-    if draft.assignment_preview.people.is_empty() {
-        return true;
-    }
-    draft
-        .assignment_preview
-        .assignments
-        .iter()
-        .all(|assignment| {
-            draft
-                .assignment_preview
-                .people
-                .iter()
-                .find(|person| person.user_id == assignment.user_id)
-                .map(|person| person.eligible && person.active && person.in_scope)
-                .unwrap_or(false)
-        })
+    super::assign::fits_capacity(&draft.assignment_preview)
 }
 
 fn validate_approval_for_publish(

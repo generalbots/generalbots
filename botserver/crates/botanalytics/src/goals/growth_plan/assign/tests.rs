@@ -131,3 +131,58 @@ fn equal_anonymous_bookings_are_independent() {
     assert_eq!(duplicates, 0);
     assert_eq!(rows[0].available_hours, Some(28.0));
 }
+
+#[test]
+fn departmental_retry_keeps_bookings_splits_and_shortfalls() {
+    let mut request = sales_request();
+    let mut previous = assign_work(&request);
+    request.people.clear();
+    request.bookings.clear();
+    request.week_key = None;
+    for department in [10, 11, 10] {
+        request.rerun_department_id = Some(Uuid::from_u128(department));
+        apply_assignment_preview(&mut request.work_items, &previous);
+        previous = reassign_work(&request, &previous);
+        let split: Vec<_> = previous.assignments.iter().map(|a| (a.user_id, a.hours)).collect();
+        assert_eq!(split, [(Uuid::from_u128(2), 6.0), (Uuid::from_u128(1), 4.0)]);
+        assert_eq!(previous.uncovered_hours, 2.0);
+        assert_eq!(previous.unknown_availability_user_ids, [Uuid::from_u128(5)]);
+        assert!(fits_capacity(&previous));
+    }
+    request.rerun_department_id = None;
+    let regenerated = reassign_work(&request, &previous);
+    assert_eq!(regenerated.uncovered_hours, 2.0);
+    assert!(fits_capacity(&regenerated));
+}
+
+#[test]
+fn full_utilization_allows_no_extra_hours_or_ineligible_people() {
+    let mut preview = assign_work(&sales_request());
+    assert!(fits_capacity(&preview));
+    let mut extra = preview.assignments[0].clone();
+    extra.hours = 0.1;
+    preview.assignments.push(extra);
+    assert!(!fits_capacity(&preview));
+    preview.assignments.pop();
+    let id = preview.assignments[0].user_id;
+    for row in &mut preview.people {
+        if row.user_id == id {
+            row.in_scope = false;
+        }
+    }
+    assert!(!fits_capacity(&preview));
+    preview.people.clear();
+    assert!(!fits_capacity(&preview));
+}
+
+#[test]
+fn initiative_capacity_deducts_existing_work_and_leave_once() {
+    let mut request = sales_request();
+    let sales = Uuid::from_u128(10);
+    for person in &mut request.people {
+        person.unit_ids = vec![sales, sales];
+    }
+    request.people.push(request.people[0].clone());
+    let totals = unit_capacity(&request.people, &request.bookings);
+    assert_eq!(totals.get(&sales), Some(&10.0));
+}
