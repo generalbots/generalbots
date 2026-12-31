@@ -155,23 +155,7 @@ pub async fn preview_growth_plan_initiatives(
         }
         super::handlers::require_plan_scope(&draft, user_id, &role, "editor_without_department_scope")?;
         let existing_projects = if request.existing_projects.is_empty() {
-            draft
-                .initiatives
-                .iter()
-                .filter_map(|initiative| {
-                    initiative.existing_project_id.map(|id| ExistingProjectRef {
-                        id,
-                        name: initiative.title.clone(),
-                        description: Some(initiative.scope.clone()),
-                        unit_ids: initiative.team_ids.clone(),
-                        start_date: initiative.start_date,
-                        end_date: initiative.finish_date,
-                        status: "active".to_string(),
-                        supported_key_result_keys: initiative.key_result_keys.clone(),
-                        tags: Vec::new(),
-                    })
-                })
-                .collect()
+            store::load_published_projects(&mut conn, org_id, branch_id)?
         } else {
             request.existing_projects.clone()
         };

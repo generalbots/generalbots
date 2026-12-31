@@ -33,7 +33,12 @@ pub fn server_actor_role(user: &AuthenticatedUser, membership: &str) -> String {
             }
         }
     }
-    "manager".to_string()
+    // Cookie sessions can omit role claims. Only use the authenticated
+    // organization membership resolved on the server for the active branch.
+    match membership {
+        "vp" | "department_head" | "restricted_manager" => membership.to_owned(),
+        _ => "manager".to_string(),
+    }
 }
 
 fn finance_restricted_for_role(role: &str) -> bool {
@@ -531,6 +536,7 @@ pub async fn create_growth_plan_draft(
     let user_id = user.user_id;
     let parsed = classify_prompt(&request.intent);
     let existing_plan_id = request.plan_id;
+    let mut request = request;
     let draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
             .get()
@@ -613,6 +619,9 @@ pub async fn create_growth_plan_draft(
             let existing_objectives =
                 store::load_existing_objectives(&mut conn, org_id, branch_id)?;
             let revision = existing.revision;
+            if request.existing_projects.is_empty() {
+                request.existing_projects = store::load_published_projects(&mut conn, org_id, branch_id)?;
+            }
             let mut updated = compose_draft(ComposeInput {
                 draft_id: existing.draft_id,
                 revision,
@@ -732,6 +741,9 @@ pub async fn create_growth_plan_draft(
         let (units, members, names, restricted) =
             load_org_context(&mut conn, org_id, branch_id, &user, user.is_admin())?;
         let existing_objectives = store::load_existing_objectives(&mut conn, org_id, branch_id)?;
+        if request.existing_projects.is_empty() {
+            request.existing_projects = store::load_published_projects(&mut conn, org_id, branch_id)?;
+        }
         let mut draft = compose_draft(ComposeInput {
             draft_id,
             revision: 1,
@@ -1392,6 +1404,17 @@ pub async fn cancel_growth_plan_draft(
 #[cfg(test)]
 mod membership_tests {
     use super::*;
+
+    #[test]
+    fn verified_membership_supplies_missing_session_role() {
+        let user = AuthenticatedUser::new(Uuid::nil(), "reviewer".into());
+        assert_eq!(server_actor_role(&user, "vp"), "vp");
+        assert_eq!(server_actor_role(&user, "department_head"), "department_head");
+        assert_eq!(server_actor_role(&user, "member"), "manager");
+        assert_eq!(server_actor_role(&user, "admin"), "manager");
+        let viewer = user.with_metadata("growth_role", "viewer");
+        assert_eq!(server_actor_role(&viewer, "vp"), "viewer");
+    }
 
     #[test]
     fn read_only_membership_overrides_session_role() {
