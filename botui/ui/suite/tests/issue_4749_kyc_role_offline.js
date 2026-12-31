@@ -9,7 +9,7 @@ let auth;
 const context = {
   window: {},
   document: { readyState: "loading", addEventListener() {} },
-  fetch: async () => ({ ok: true, json: async () => auth })
+  fetch: async url => ({ ok: url === "/api/auth/me", json: async () => auth })
 };
 for (const file of ["kyc-review-model.js", "kyc-review.js"]) {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../kyc", file), "utf8"), context);
@@ -28,12 +28,12 @@ assert.equal(model.reasonLabel("documents_pending_verification"), "xrm-kyc-reaso
     ["reviewer", true, false], ["auditor", true, false],
     ["user", false, false], ["admin", true, true], ["", false, false]
   ]) {
-    auth = { role, is_authenticated: true };
+    auth = { roles: ["user", role], is_anonymous: false };
     await review.recheckAccess(false);
     assert.equal(review.canViewEvidence(), view, role);
     assert.equal(review.canDecide(), decide, role);
   }
-  auth = { role: "admin", is_authenticated: false };
+  auth = { roles: ["admin"], is_anonymous: true };
   await review.recheckAccess(false);
   assert.equal(review.canDecide(), false);
   console.log("issue 4749 KYC role and risk labels: PASS");

@@ -33,7 +33,8 @@ for (const [name, endpoint, failure] of [
       "kyc-cert-subject": { value: "Synthetic" }
     };
     const window = {
-      document: { getElementById: key => fields[key], addEventListener() {} },
+      location: new URL("https://uat.example.test/suite/kyc/kyc.html"),
+      document: { cookie: "csrf_token=uat%2Dtest", getElementById: key => fields[key], addEventListener() {} },
       gbT: key => key,
       GBToasts: { show() {} },
       _kyc: {
@@ -45,8 +46,9 @@ for (const [name, endpoint, failure] of [
     };
     const requests = [];
     const context = vm.createContext({
-      window,
+      window, URL, document: window.document,
       async fetch(url, options) {
+        assert.equal(options.headers["X-CSRF-Token"], "uat-test");
         requests.push([url, options.method]);
         return { ok: status === 201, status, text: async () => '{"id":"created"}' };
       }

@@ -269,7 +269,14 @@ qa_decision = "decided"
 qa_fixture = "authored"
 qa_issue = 4163
 qa_fixture_issue = 4749
-routes = ["/api/kyc/verifications", "/api/kyc/certificates", "/api/kyc/signatures"]
+# Branch-scoped identity records. Signed-in account roles control review actions.
+routes = [
+  "/api/auth/me", "/api/kyc/verifications", "/api/kyc/verifications/:id/documents",
+  "/api/kyc/verifications/:id/flag", "/api/kyc/verifications/:id/verify",
+  "/api/kyc/verifications/:id/reject", "/api/kyc/verifications/:id/decisions",
+  "/api/kyc/certificates", "/api/kyc/certificates/:id/verify",
+  "/api/kyc/signatures", "/api/kyc/signatures/:id/sign",
+]
 
 [app.learn]
 qa_owner = "chat-ai"

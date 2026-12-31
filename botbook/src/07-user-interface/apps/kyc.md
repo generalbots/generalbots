@@ -3,7 +3,10 @@
 Open **KYC** at `/suite/kyc/kyc.html` to review identity checks, collect
 signatures and manage certificates. Use synthetic details and sample evidence
 when exploring the app. A user who can read the dashboard may still lack
-permission to create records or decide cases.
+permission to create records or decide cases. The review panel checks the roles
+on the signed-in account. Reviewers and auditors can inspect evidence. Only
+administrators and superadministrators can record decisions. Document expiry
+dates use the calendar day entered on the form, regardless of time zone.
 
 ## Create a verification
 

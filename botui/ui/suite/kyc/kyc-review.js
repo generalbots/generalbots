@@ -119,6 +119,10 @@
         if (!value) return '—';
         var date = new Date(value);
         if (isNaN(date.getTime())) return String(value);
+        // Calendar dates have no time zone. Keep an expiry on the entered day.
+        if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            return date.toLocaleDateString(undefined, { timeZone: 'UTC' });
+        }
         try { return date.toLocaleString(); }
         catch (error) { return date.toISOString().slice(0, 16).replace('T', ' '); }
     }
@@ -321,14 +325,16 @@
     async function recheckAccess(clearWhenDenied) {
         var hadEvidenceAccess = canViewEvidence();
         try {
-            var response = await fetch('/api/auth', { credentials: 'same-origin' });
+            var response = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
             if (!response.ok) {
                 accessAllowed = false;
             } else {
                 var data = await response.json();
-                var authRole = String((data && data.role) || '').toLowerCase();
-                accessAllowed = !!authRole && data.is_authenticated !== false;
-                currentRole = authRole;
+                var roles = Array.isArray(data.roles) ? data.roles.map(function (role) {
+                    return String(role).toLowerCase();
+                }) : [];
+                currentRole = VIEW_ROLES.find(function (role) { return roles.indexOf(role) !== -1; }) || '';
+                accessAllowed = !!currentRole && data.is_anonymous === false;
             }
         } catch (error) {
             accessAllowed = false;
