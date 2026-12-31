@@ -89,6 +89,8 @@
         node.setAttribute("data-vpage", String(block.page));
         node.__virtualSource = block.html;
         node.__virtualDirty = false;
+        node.__virtualSaveId = block.saveId || null;
+        node.__virtualAnchorId = block.anchorId || null;
         article.appendChild(node);
       }
       var tail = model.totalHeight - win.endY;

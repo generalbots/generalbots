@@ -167,6 +167,8 @@ Promise.resolve().then(() => {
   assert.strictEqual(worker.posted.length, before, "cancelled plan produces no response");
   return runClientChecks();
 }).then(() => {
+  return runSortRangeBehaviorChecks();
+}).then(() => {
   return runSourceChecks();
 }).then(() => {
   console.log("#4835 offline checks passed");
@@ -307,6 +309,104 @@ function runClientChecks() {
     else global.Worker = originalWorker;
   }
   return Promise.resolve();
+}
+
+function runSortRangeBehaviorChecks() {
+  const cells = new Map();
+  function put(row, col, value, extra) {
+    cells.set(row + "," + col, Object.assign({ value }, extra || {}));
+  }
+  // Live #4828 fixture: F4:H6 has a text header row and two data rows.
+  put(3, 5, "Code");
+  put(3, 6, "Amt");
+  put(3, 7, "Double");
+  put(4, 5, "Z");
+  put(4, 6, "10", { typed: { t: "number", v: 10 } });
+  put(4, 7, "20", { formula: "=G5*2" });
+  put(5, 5, "A");
+  put(5, 6, "30", { typed: { t: "number", v: 30 } });
+  put(5, 7, "60", { formula: "=G6*2" });
+  const requests = [];
+  const previews = [];
+  const context = {
+    console, Promise, JSON, Math, Number, String, Object, Array, Set, isFinite,
+    __LOADED_SHEET: {
+      id: "sheet-4828",
+      worksheets: [{ name: "Data", data: {}, tables: [] }],
+    },
+    SheetAdvanced: {
+      getSelection: () => ({ startRow: 4, startCol: 5, endRow: 4, endCol: 5 }),
+    },
+    SheetCore: {
+      wsIndex: () => 0,
+      currentSheetId: () => "sheet-4828",
+      colName: (col) => String.fromCharCode(65 + col),
+      getGrid: () => ({
+        cells,
+        totalRows: 100,
+        totalCols: 20,
+        headerRow: null,
+        bodyInner: {},
+        lastRenderedRange: null,
+        requestRange() {},
+      }),
+      filterColumns: () => new Set(),
+      rehydrateGrid() {},
+    },
+    SheetSortPreview: {
+      preview(range, col, ascending, follow) {
+        previews.push({ range: Object.assign({}, range), col, ascending, follow });
+      },
+      appendFollowControls: () => null,
+    },
+    fetch: (url, init) => {
+      requests.push({ url, body: JSON.parse(init.body) });
+      return Promise.resolve({
+        json: () => Promise.resolve({ success: true, message: "Range sorted" }),
+      });
+    },
+    setTimeout: () => 0,
+  };
+  context.window = context;
+  context.globalThis = context;
+  vm.createContext(context);
+  vm.runInContext(read("botui/ui/suite/sheet/js/modules-sheet-advanced/11a_sort_range.js"), context,
+    { filename: "11a_sort_range.js" });
+  vm.runInContext(read("botui/ui/suite/sheet/js/modules-sheet-advanced/11_sort.js"), context,
+    { filename: "11_sort.js" });
+  const range = context.SheetSortRange.resolve(5);
+  assert.ok(range, "the record range resolves");
+  assert.strictEqual(range.range.start_row, 4,
+    "the F4 header row is excluded from the sorted range");
+  assert.strictEqual(range.range.end_row, 5);
+  assert.strictEqual(range.range.start_col, 5);
+  assert.strictEqual(range.range.end_col, 7);
+
+  assert.strictEqual(context.SheetSort.buildRequest(range.range, 5, true).follow_references, false,
+    "follow mode defaults to off");
+  assert.strictEqual(
+    context.SheetSort.buildRequest(range.range, 5, true, { follow_references: true }).follow_references,
+    true, "an explicit follow_references option is honored");
+  assert.strictEqual(
+    context.SheetSort.buildRequest(range.range, 5, true, { follow_references: false }).follow_references,
+    false, "an explicit false option overrides the range toggle");
+  context.SheetSortRange.setFollowReferences(true);
+  assert.strictEqual(context.SheetSort.buildRequest(range.range, 5, true).follow_references, true,
+    "the range follow toggle still drives the default");
+  context.SheetSortRange.setFollowReferences(false);
+
+  return context.SheetSort.sortRange(5, true, { follow_references: true }).then(() => {
+    assert.strictEqual(requests.length, 1);
+    assert.strictEqual(requests[0].url, "/api/sheet/sort");
+    assert.strictEqual(requests[0].body.start_row, 4);
+    assert.strictEqual(requests[0].body.end_row, 5);
+    assert.strictEqual(requests[0].body.sort_col, 5);
+    assert.strictEqual(requests[0].body.follow_references, true,
+      "sortRange passes the requested follow_references to the server request");
+    assert.strictEqual(previews.length, 1);
+    assert.strictEqual(previews[0].follow, true);
+    assert.strictEqual(previews[0].range.start_row, 4);
+  });
 }
 
 function runSourceChecks() {

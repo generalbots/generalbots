@@ -95,7 +95,13 @@
       var tag = node.tagName ? String(node.tagName).toLowerCase() : "";
       html = tag ? "<" + tag + ">" + (node.textContent || "") + "</" + tag + ">" : (node.textContent || "");
     }
-    return html.replace(/\sdata-v(?:block|page|id|wrap)="[^"]*"/g, "");
+    // #4828 — strip virtual bookkeeping plus transient review/TOC attributes:
+    // review anchors are painted onto mounted nodes and TOC anchors are derived
+    // navigation state; neither belongs in a saved block diff.
+    return html.replace(
+      /\sdata-(?:v(?:block|page|id|wrap)|review-anchor|gb-toc-anchor)="[^"]*"/g,
+      ""
+    );
   }
   D.htmlForNode = htmlForNode;
 
@@ -253,25 +259,71 @@
   D.readMounted = readMounted;
 
   function replaceMounted(model, start, removeCount, entries, htmls) {
+    var count = Math.max(0, Number(removeCount) || 0);
+    var oldBlocks = (model.blocks || []).slice(start, start + count);
+    var oldBySave = Object.create(null);
+    var oldByAnchor = Object.create(null);
+    oldBlocks.forEach(function (block) {
+      if (!block) return;
+      if (block.saveId) oldBySave[block.saveId] = block;
+      if (block.anchorId) oldByAnchor[block.anchorId] = block;
+    });
+    // #4828 — a mounted-window sync must keep stable block identity. The old
+    // rebuild created fresh blocks without saveId/anchorId, so one paragraph
+    // edit made the whole ~65-block window look dirty and emitted a
+    // delete-window prefix patch.
+    var previousForOffset = new Array(htmls.length);
+    var claimed = typeof Set === "function" ? new Set() : null;
+    function claim(offset, previous) {
+      if (!previous) return;
+      if (claimed) {
+        if (claimed.has(previous)) return;
+        claimed.add(previous);
+      }
+      previousForOffset[offset] = previous;
+    }
+    htmls.forEach(function (_, offset) {
+      var entry = entries && entries[offset];
+      var node = entry && entry.node;
+      if (node && node.__virtualSaveId && oldBySave[node.__virtualSaveId]) {
+        claim(offset, oldBySave[node.__virtualSaveId]);
+      } else if (node && node.__virtualAnchorId && oldByAnchor[node.__virtualAnchorId]) {
+        claim(offset, oldByAnchor[node.__virtualAnchorId]);
+      }
+    });
+    htmls.forEach(function (_, offset) {
+      if (previousForOffset[offset]) return;
+      claim(offset, oldBlocks[offset]);
+    });
     var replacement = htmls.map(function (html, offset) {
       var block = M.build(html).blocks[0];
       block.id = "vb-" + (start + offset);
+      var previous = previousForOffset[offset];
+      if (previous) {
+        if (previous.saveId) block.saveId = previous.saveId;
+        if (previous.anchorId) block.anchorId = previous.anchorId;
+        if (previous.measuredHeight > 0) block.measuredHeight = previous.measuredHeight;
+      }
       return block;
     });
-    var count = Math.max(0, Number(removeCount) || 0);
     model.blocks.splice.apply(model.blocks, [start, count].concat(replacement));
     M.reindex(model);
     var cursor = start;
     entries.forEach(function (entry) {
       var block = model.blocks[cursor];
-      if (entry.node.setAttribute) {
+      if (entry.node && entry.node.setAttribute) {
         entry.node.setAttribute("data-vblock", String(cursor));
         if (block) {
           entry.node.setAttribute("data-vid", block.id);
           entry.node.setAttribute("data-vpage", String(block.page));
         }
       }
-      if (block) entry.node.__virtualSource = block.html;
+      if (block && entry.node) {
+        entry.node.__virtualSource = block.html;
+        entry.node.__virtualSaveId = block.saveId || null;
+        entry.node.__virtualAnchorId = block.anchorId || null;
+        entry.node.__virtualDirty = false;
+      }
       cursor += 1;
     });
     return cursor;
