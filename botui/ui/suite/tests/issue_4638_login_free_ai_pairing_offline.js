@@ -211,7 +211,9 @@ for (const key of ["settings-pair-device-title", "settings-pair-device-desc", "s
   assert.ok(securityPartial.includes(`data-i18n="${key}"`), `security partial uses ${key}`);
 }
 assert.ok(settingsIndex.includes('/suite/settings/settings-pairing.js?v=3'));
-assert.ok(settingsIndex.includes('/suite/settings/settings-pairing.css?v=1'));
+assert.ok(settingsIndex.includes('/suite/settings/settings-pairing.css?v=2'));
+assert.match(pairingSettingsCss, /\.settings-pair-device-result\[hidden\]\s*\{\s*display: none;/);
+assert.match(pairingSettingsCss, /#security-pairing-card :is\(button, a\)\s*\{[^}]*min-block-size: 44px;/);
 assert.ok(pairingSettingsJs.includes("/api/auth/pair/start"));
 assert.ok(pairingSettingsJs.includes("/api/auth/pair/status"));
 assert.ok(pairingSettingsJs.includes("window.GBSettingsPairing"));

@@ -24,6 +24,21 @@
   max-width: 100%;
 }
 
+#security-pairing-card :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.settings-pair-device-result[hidden] {
+  display: none;
+}
+
 .settings-pair-device-result {
   display: flex;
   flex-direction: column;
