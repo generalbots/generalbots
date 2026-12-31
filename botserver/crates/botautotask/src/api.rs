@@ -52,6 +52,12 @@ pub struct CreateAndExecuteRequest {
     pub bot_id: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct CreateReviewTaskRequest {
+    pub intent: String,
+    pub title: Option<String>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct CreateAndExecuteResponse {
     pub success: bool,
@@ -251,6 +257,7 @@ pub fn router(
         // Attach a generated database schema to the bot's `tables.bas`.
         .route("/api/autotask/tables", post(crate::source_edit::attach_tables))
         .route("/api/autotask/tasks", get(crate::handlers::list_tasks))
+        .route("/api/autotask/tasks/review", post(crate::handlers::create_review_task))
         // The Tasks app opens one "needs input" item by id.
         .route(
             "/api/pending-info/:id",

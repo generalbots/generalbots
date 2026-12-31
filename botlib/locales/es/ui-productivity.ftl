@@ -1252,3 +1252,11 @@ calendar-review-scope = Aplicar cambio a
 calendar-review-scope-instance = Solo esta ocurrencia
 calendar-review-scope-series = Todas las ocurrencias de la serie
 calendar-ask-chat-question = Ayúdame a preparar este evento.
+
+tasks-create-review = Crear para revisión
+tasks-create-review-help = Guarda una solicitud para revisión manual. No ejecuta la automatización.
+tasks-create-review-empty = Describe la automatización que quieres guardar para revisión.
+tasks-create-review-saving = Guardando para revisión manual…
+tasks-create-review-success = Guardada y pendiente de aprobación. No se ejecutó nada.
+tasks-create-review-denied = No tienes acceso para crear esta solicitud de revisión.
+tasks-create-review-failed = No se pudo guardar la solicitud de revisión.

@@ -10,7 +10,7 @@ use crate::security::auth_api::types::AuthenticatedUser;
 use axum::{
     Extension, Router,
     extract::{Path, Query, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::Json,
     routing::{delete, get, post},
 };

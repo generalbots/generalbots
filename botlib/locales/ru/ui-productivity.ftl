@@ -1254,3 +1254,11 @@ calendar-review-scope = Применить изменение к
 calendar-review-scope-instance = Только это повторение
 calendar-review-scope-series = Все повторения серии
 calendar-ask-chat-question = Помогите подготовиться к этому событию.
+
+tasks-create-review = Создать для проверки
+tasks-create-review-help = Сохраняет запрос для ручной проверки. Автоматизация не запускается.
+tasks-create-review-empty = Опишите автоматизацию для ручной проверки.
+tasks-create-review-saving = Сохранение для ручной проверки…
+tasks-create-review-success = Сохранено и ожидает утверждения. Запуск не выполнялся.
+tasks-create-review-denied = У вас нет доступа для создания запроса на проверку.
+tasks-create-review-failed = Не удалось сохранить запрос на проверку.

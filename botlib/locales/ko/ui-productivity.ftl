@@ -1250,3 +1250,11 @@ calendar-review-scope = 변경 적용 범위
 calendar-review-scope-instance = 이번 일정만
 calendar-review-scope-series = 시리즈의 모든 일정
 calendar-ask-chat-question = 이 일정을 준비하도록 도와주세요.
+
+tasks-create-review = 검토용으로 만들기
+tasks-create-review-help = 수동 검토 요청을 저장합니다. 자동화는 실행되지 않습니다.
+tasks-create-review-empty = 검토용으로 저장할 자동화를 설명하세요.
+tasks-create-review-saving = 수동 검토용으로 저장 중…
+tasks-create-review-success = 저장되어 승인 대기 중입니다. 실행되지 않았습니다.
+tasks-create-review-denied = 이 검토 요청을 만들 권한이 없습니다.
+tasks-create-review-failed = 검토 요청을 저장하지 못했습니다.

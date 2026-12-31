@@ -9,6 +9,7 @@ use super::super::*;
 pub async fn list_comments(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Query(params): Query<CommentQuery>,
     request_locale: botcore::i18n::RequestLocale,
 ) -> Result<Json<Vec<CommentItem>>, (StatusCode, Json<serde_json::Value>)> {
@@ -25,7 +26,18 @@ pub async fn list_comments(
         .get()
         .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
     // #2768 — scope from verified claims before exposing any comment content.
-    if !has_collab_access(&mut conn, &user, &params.resource_type, &params.resource_id) {
+    let has_access = if params.resource_type == "task" {
+        has_task_collab_access(
+            &mut conn,
+            &user,
+            &headers,
+            &params.resource_type,
+            &params.resource_id,
+        )
+    } else {
+        has_collab_access(&mut conn, &user, &params.resource_type, &params.resource_id)
+    };
+    if !has_access {
         return Err(err(
             locale,
             StatusCode::FORBIDDEN,
@@ -151,6 +163,7 @@ pub async fn list_comments(
 pub async fn create_comment(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     request_locale: botcore::i18n::RequestLocale,
     Json(req): Json<CreateCommentBody>,
 ) -> Result<Json<CommentItem>, (StatusCode, Json<serde_json::Value>)> {
@@ -239,7 +252,12 @@ pub async fn create_comment(
     // #2768 — identity is bound from verified claims (actor id above); a
     // writer must also have a grant on the target resource. #3059 — a viewer
     // grant (or any grant below commenter) may read but not write comments.
-    if !has_comment_access(&mut conn, &user, &req.resource_type, &req.resource_id) {
+    let has_access = if resource_type == "task" {
+        has_task_comment_access(&mut conn, &user, &headers, &resource_type, &resource_id)
+    } else {
+        has_comment_access(&mut conn, &user, &resource_type, &resource_id)
+    };
+    if !has_access {
         return Err(err(
             locale,
             StatusCode::FORBIDDEN,

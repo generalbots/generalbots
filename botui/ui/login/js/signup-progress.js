@@ -60,7 +60,7 @@
       row.hidden = !value;
       row.querySelector("strong").textContent = value || "";
     });
-    signIn.hidden = !(state.ready || state.verificationRequired || state.state === "quote_requested");
+    signIn.hidden = !(state.ready || state.verificationRequired);
     var allowed = {
       status: !state.ready && state.state !== "quote_requested",
       retry: state.canRetry && state.state !== "needs_template_choice",
