@@ -194,6 +194,14 @@ monitors and live external data) never write sample rows. Settings → Sample
 (#4244) keeps the ten industry/locale workday packs and their Drive files; see
 `botbook/src/07-user-interface/apps/sample.md` for the contract.
 
+On a clean, dedicated sample branch, compare preview with the ledger after
+two enables with all overlays. Expect 257 common entries in 34 modules and
+one entry per overlay (267 total). Disable only `documents` and verify that
+its count falls to zero while every other count stays unchanged. Re-enable
+it and compare all 44 counts with the first run. Check actual app visibility
+separately with both members. Translation fixtures must leave account
+spending untouched.
+
 ## Two-user offline readiness matrix (#2996)
 
 This matrix is the offline preparation for the day-by-day, two-identity UAT

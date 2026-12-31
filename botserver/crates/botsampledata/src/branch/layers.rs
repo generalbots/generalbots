@@ -60,7 +60,30 @@ pub(super) const PRODUCT_TABLES: &[&str] = &[
     "product_stock",
     "product_categories",
 ];
-const PEOPLE_TABLES: &[&str] = &["xrm_contacts", "xrm_leads", "xrm_activities"];
+pub(super) const PEOPLE_TABLES: &[&str] = &[
+    "xrm_contacts",
+    "xrm_leads",
+    "xrm_activities",
+    "xrm_accounts",
+    "xrm_attachments",
+    "xrm_deals",
+    "xrm_notes",
+    "xrm_pipeline_stages",
+    "xrm_pipelines",
+    "xrm_tasks",
+];
+pub(super) const HR_TABLES: &[&str] = &[
+    "hr_holidays",
+    "hr_clock_entries",
+    "hr_employees",
+    "hr_overtime_rules",
+    "hr_schedules",
+    "timeclock_employee_links",
+    "timeclock_events",
+    "timeclock_overtime",
+    "timeclock_records",
+    "timeclock_reports",
+];
 const CALENDAR_TABLES: &[&str] = &[
     "calendars",
     "calendar_events",
@@ -84,7 +107,6 @@ pub(super) const TRANSLATION_TABLES: &[&str] = &[
     "translation_segments",
     "translation_versions",
     "translation_version_segments",
-    "translation_spend",
 ];
 const PROJECT_TABLES: &[&str] = &[
     "projects",
@@ -131,7 +153,7 @@ pub const APP_LAYERS: &[AppClassification] = &[
     layer!("fraud", Common, "fraud", &["fraud_rules", "fraud_events"], "sample fraud rule and flagged event"),
     layer!("goals", Common, "goals", &["okr_objectives", "okr_key_results"], "sample objective and key result"),
     layer!("handoff", Common, "attendant", &["attendant_queues", "handoff_queue", "handoff_events"], "sample handoff queue item and event"),
-    layer!("hr", Common, "hr", &["hr_holidays", "hr_clock_entries"], "sample holiday and attendance rows"),
+    layer!("hr", Common, "hr", HR_TABLES, "sample holiday and attendance rows"),
     layer!("integrations", Common, "integrations", &["integration_connections"], "disabled sample connector without credentials"),
     layer!("jukebox", Common, "media", MEDIA_TABLES, "sample completed audio playlist item"),
     layer!("kyc", Common, "kyc", &["identity_profiles", "identity_kyc_workflows", "identity_kyc_decisions"], "synthetic KYC profile, workflow and decision; no real evidence"),
@@ -183,7 +205,7 @@ pub const APP_LAYERS: &[AppClassification] = &[
         ],
         "sample tickets, SLA, responses, tags, comments and KB articles"
     ),
-    layer!("timeclock", Common, "hr", &["hr_holidays", "hr_clock_entries"], "sample time clock entry"),
+    layer!("timeclock", Common, "hr", HR_TABLES, "sample time clock entry"),
     layer!("timer", ClientFixture, "", &[], "pure client-side timer"),
     layer!("translation", Common, "translation", TRANSLATION_TABLES, "sample glossary, job and segment"),
     layer!("vault", Blocked, "", &[], "secrets are never sample data"),

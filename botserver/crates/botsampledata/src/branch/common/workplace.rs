@@ -230,16 +230,9 @@ pub(super) fn seed_translation(
         )?;
     }
 
-    sql_query(
-        "INSERT INTO translation_spend (owner_id, day, spent_micro) \
-         VALUES ($1, CURRENT_DATE, 0) \
-         ON CONFLICT (owner_id, day) DO NOTHING",
-    )
-    .bind::<Text, _>(&scope.user_str)
-    .execute(conn)
-    .map_err(|error| format!("translation spend: {error}"))?;
-
-    Ok(12)
+    // Leave account spending untouched. The app treats a missing daily
+    // entry as zero.
+    Ok(11)
 }
 
 pub(super) fn seed_notes(
