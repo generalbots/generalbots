@@ -54,6 +54,23 @@ pub fn recalculate_workbook(worksheets: &mut [Worksheet]) -> usize {
                     continue;
                 };
                 let result = evaluate_typed_in(&formula, &snapshot, index);
+                // If the local engine cannot evaluate an authored formula
+                // (unsupported function, defined name, ...) keep the cached
+                // result the workbook shipped with instead of replacing a
+                // valid value with #ERROR!/#NAME? and dirtying a no-edit save.
+                if result.is_error()
+                    && unsupported_evaluation(&formula, &result)
+                    && cell
+                        .value
+                        .as_deref()
+                        .is_some_and(|value| !value.trim().is_empty())
+                    && !cell
+                        .typed
+                        .as_ref()
+                        .is_some_and(|typed| typed.is_error())
+                {
+                    continue;
+                }
                 let display = result.display();
                 let unchanged = cell.value.as_deref().unwrap_or("") == display
                     && cell.typed.as_ref() == Some(&result);
@@ -74,6 +91,39 @@ pub fn recalculate_workbook(worksheets: &mut [Worksheet]) -> usize {
     // the collector published at boot by state_builder, with an opaque scope.
     crate::state::record_recalc_duration(started.elapsed().as_secs_f64() * 1000.0);
     updated
+}
+
+/// True when an evaluation error signals an unsupported formula construct
+/// rather than a genuine spreadsheet error (like #DIV/0! or #VALUE!).
+fn unsupported_evaluation(formula: &str, result: &crate::engine::value::CellValue) -> bool {
+    let crate::engine::value::CellValue::Error(code) = result else {
+        return false;
+    };
+    if code == "#ERROR!" || code == "#NAME?" {
+        return true;
+    }
+    if code != "#VALUE!" {
+        return false;
+    }
+    let body = formula.strip_prefix('=').unwrap_or(formula);
+    match crate::engine::parse(body) {
+        Ok(expr) => expr_contains_name(&expr),
+        Err(_) => true,
+    }
+}
+
+fn expr_contains_name(expr: &crate::engine::Expr) -> bool {
+    use crate::engine::Expr;
+    match expr {
+        Expr::Name(_) => true,
+        Expr::Unary { expr, .. } => expr_contains_name(expr),
+        Expr::Binary { left, right, .. } => {
+            expr_contains_name(left) || expr_contains_name(right)
+        }
+        Expr::Call { args, .. } => args.iter().any(expr_contains_name),
+        Expr::Range(_, _) => false,
+        Expr::Literal(_) | Expr::Reference(_) => false,
+    }
 }
 
 /// Recalculates only when the workbook still has unresolved formulas.

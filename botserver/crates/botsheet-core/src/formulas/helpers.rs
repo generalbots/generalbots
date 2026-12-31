@@ -39,9 +39,9 @@ pub(crate) fn numeric_argument(raw: &str, worksheet: &Worksheet) -> Option<f64> 
     if let Ok(value) = direct.trim().parse::<f64>() {
         return Some(value);
     }
-    if !text.contains('(') {
-        return None;
-    }
+    // Evaluate any remaining expression form (`B7*4`, `SUM(...)`, a nested
+    // ROUND, ...) through the formula engine. The previous guard required a
+    // parenthesis, so `ROUND(B7*4,0)` fell through to #ERROR! (#4245).
     let nested = super::evaluate_formula(&format!("={text}"), worksheet);
     if nested.error.is_some() {
         return None;

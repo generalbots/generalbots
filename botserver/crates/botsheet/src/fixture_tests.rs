@@ -193,6 +193,97 @@ fn botsampledocs_xlsx_fixture_remains_importable() -> Result<(), String> {
     Ok(())
 }
 
+/// #4245 XLSX-CLOSE-01 — the pinned combined fixture imports ROUND/defined-name/
+/// VLOOKUP formulas, saves no-edit byte-identically, and a B7 +1 edit reconciles
+/// shared formula, cross-sheet total, chart cache and shared pivot cache records.
+#[cfg(feature = "xlsx")]
+#[test]
+fn xlsx_close_01_formula_and_pivot_round_trip_uses_the_preserve_path() -> Result<(), String> {
+    use botsheet_core::engine::value::CellValue;
+    const SOURCE: &[u8] = include_bytes!("../../../../botsampledocs/cases/XLSX-CLOSE-01.xlsx");
+    let mut sheet = crate::storage::import_spreadsheet_bytes(SOURCE, "XLSX-CLOSE-01.xlsx", "owner")?;
+
+    let sheet_cell = |sheet: &crate::types::Spreadsheet, name: &str, key: &str| {
+        sheet
+            .worksheets
+            .iter()
+            .find(|worksheet| worksheet.name == name)
+            .and_then(|worksheet| worksheet.data.get(key))
+            .cloned()
+            .unwrap_or_else(|| panic!("missing {name}!{key}"))
+    };
+    let c7 = sheet_cell(&sheet, "Transactions", "6,2");
+    assert_eq!(c7.formula.as_deref(), Some("=ROUND(B7*4,0)"));
+    assert_eq!(c7.value.as_deref(), Some("480"), "C7 must evaluate ROUND(B7*4,0)");
+    assert_eq!(c7.typed, Some(CellValue::Number(480.0)));
+    assert_eq!(
+        sheet_cell(&sheet, "Transactions", "7,2").value.as_deref(),
+        Some("520"),
+        "shared-formula follower C8 must evaluate its translated ROUND"
+    );
+    assert_eq!(sheet_cell(&sheet, "Summary", "4,1").value.as_deref(), Some("10"));
+    assert_eq!(
+        sheet_cell(&sheet, "Summary", "2,1").value.as_deref(),
+        Some("0.15"),
+        "an authored cache for an unsupported defined-name formula must survive import"
+    );
+
+    let no_edit = crate::storage::produce_xlsx(&sheet)?;
+    assert_eq!(no_edit.plan, crate::storage::XlsxPlan::Preserve);
+    assert_eq!(no_edit.bytes, SOURCE, "no-edit save must stay byte-identical");
+
+    let tx_index = sheet
+        .worksheets
+        .iter()
+        .position(|worksheet| worksheet.name == "Transactions")
+        .ok_or("missing Transactions sheet")?;
+    let b7 = sheet.worksheets[tx_index]
+        .data
+        .get_mut("6,1")
+        .ok_or("missing Transactions!B7")?;
+    b7.value = Some("121".to_string());
+    b7.typed = Some(CellValue::Number(121.0));
+    b7.formula = None;
+    botsheet_core::recalc::recalculate_workbook(&mut sheet.worksheets);
+    assert_eq!(
+        sheet_cell(&sheet, "Transactions", "6,2").value.as_deref(),
+        Some("484")
+    );
+    assert_eq!(sheet_cell(&sheet, "Summary", "3,1").value.as_deref(), Some("121"));
+
+    let produced = crate::storage::produce_xlsx(&sheet)?;
+    assert_eq!(produced.plan, crate::storage::XlsxPlan::Preserve);
+    let parts = crate::storage::xlsx_zip_preserve::read_entries(&produced.bytes)?;
+    let part = |name: &str| -> Result<String, String> {
+        parts
+            .iter()
+            .find(|(entry, _)| entry == name)
+            .map(|(_, data)| String::from_utf8_lossy(data).into_owned())
+            .ok_or_else(|| format!("missing part {name}"))
+    };
+    let sheet1 = part("xl/worksheets/sheet1.xml")?;
+    assert!(sheet1.contains(r#"<c r="B7"><v>121</v></c>"#), "{sheet1}");
+    assert!(
+        sheet1.contains(r#"<f t="shared" ref="C7:C10" si="0">ROUND(B7*4,0)</f><v>484</v>"#),
+        "{sheet1}"
+    );
+    let sheet3 = part("xl/worksheets/sheet3.xml")?;
+    assert!(sheet3.contains(r#"<c r="B4"><f>Transactions!B7</f><v>121</v></c>"#), "{sheet3}");
+    assert!(sheet3.contains(r#"<c r="B3"><f>TaxRate*1</f><v>0.15</v></c>"#), "{sheet3}");
+    let records = part("xl/pivotCache/pivotCacheRecords1.xml")?;
+    assert!(
+        records.contains(r#"<r><x v="5"/><n v="121"/><n v="484"/><n v="2024"/><x v="0"/></r>"#),
+        "{records}"
+    );
+    let chart = part("xl/charts/chart1.xml")?;
+    assert!(chart.contains(r#"<c:f>Transactions!$B$7:$B$8</c:f>"#), "{chart}");
+    assert!(chart.contains(r#"<c:pt idx="0"><c:v>121</c:v></c:pt>"#), "{chart}");
+    assert!(parts.iter().any(|(name, _)| name == "xl/embeddings/Microsoft_Excel_Worksheet1.xlsx"));
+    assert!(parts.iter().any(|(name, _)| name == "xl/chartsheets/sheet1.xml"));
+    assert!(parts.iter().any(|(name, _)| name == "xl/pivotTables/pivotTable2.xml"));
+    Ok(())
+}
+
 #[tokio::test]
 async fn ensure_fixture_is_idempotent_and_user_scoped() -> Result<(), String> {
     let drive = Arc::new(MemoryDrive::default());
