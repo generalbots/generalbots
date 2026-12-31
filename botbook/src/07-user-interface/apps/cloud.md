@@ -1,6 +1,6 @@
 # Cloud Home
 
-When you return to a cached Home page, Cloud refreshes your bot list and plan. Earlier replies cannot replace the new list. Wait for the current tiles before choosing **Open chat**.
+When you switch workspaces or return to a cached Home page, Cloud refreshes your bot list and plan. Earlier replies cannot replace the new list. Wait for the current tiles before choosing **Open chat**.
 
 A paused bot stays visible on Home with a **Paused** badge. Open chat and Copy link are unavailable until the bot is active again.
 
@@ -22,6 +22,16 @@ the comparison does not start a trial or change your subscription. If Cloud
 cannot identify one matching active or trial subscription, it leaves the
 plan unchanged. Check the workspace and ask your provider to confirm the
 subscription before trying again.
+
+Choose **Stay on Free** to dismiss the invitation. Cloud can remember that
+choice in this browser when it can identify your account, organization and
+the published offer revision. A different offer or a new revision can appear
+again. If Cloud cannot confirm a single monthly price, open **Compare Standard**
+to check the terms.
+
+The **Users** meter shows the number of users in the organization and the
+plan’s seat limit. A dash means Cloud has no confirmed figure to display.
+**Unlimited** means the plan explicitly has no cap for that resource.
 
 ## Follow an offer to your first bot
 
