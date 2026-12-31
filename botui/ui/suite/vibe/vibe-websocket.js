@@ -47,7 +47,7 @@ function vibeSafeTaskNode(title, description, meta) {
 }
 
 function vibeRouteEvent(eventData, raw) {
-    vibeReplayStore(eventData);
+    if (raw) vibeReplayStore(eventData);
     if (
         typeof window.VibeRun !== "undefined" &&
         window.VibeRun &&
@@ -86,27 +86,62 @@ function vibeReplayBuffered() {
 }
 
 function connectVibeWs() {
+    var owner = document.getElementById("vibeWindow");
+    if (!owner || owner.__vibeConnection) return;
+    var connection = { owner: owner, timer: null, socket: null, attempts: 0, opened: false };
+    owner.__vibeConnection = connection;
+    var lifecycle = window.GBAppLifecycle;
+    if (lifecycle && lifecycle.onDispose && lifecycle.instanceId) {
+        lifecycle.onDispose(lifecycle.instanceId(owner), function () {
+            delete owner.__vibeConnection;
+            clearTimeout(connection.timer);
+            if (connection.socket) connection.socket.close();
+        });
+    }
+    openVibeConnection(connection);
+}
+
+function openVibeConnection(connection) {
+    function active() {
+        return connection.owner.isConnected && connection.owner.__vibeConnection === connection;
+    }
+    function reconnect() {
+        if (!active() || connection.timer !== null) return;
+        vibeSafeStatus("disconnected");
+        var delay = Math.min(30000, 1000 * Math.pow(2, connection.attempts++));
+        connection.timer = setTimeout(function () {
+            connection.timer = null;
+            openVibeConnection(connection);
+        }, delay);
+    }
+    if (!active()) return;
     vibeSafeStatus("connecting");
 
     var botName = window.__INITIAL_BOT_NAME__ || "default";
 
     vibeAuthFetch("/api/auth?bot_name=" + encodeURIComponent(botName))
         .then(function (response) {
+            if (response.status === 401 || response.status === 403) {
+                if (active()) vibeSafeStatus("auth-required");
+                return null;
+            }
             if (!response.ok) throw new Error("Vibe session unavailable");
             return response.json();
         })
         .then(function (auth) {
+            if (!active() || !auth) return null;
             if (auth.is_authenticated === true) return auth;
             return vibeAuthFetch("/api/bot/public?bot_name=" + encodeURIComponent(botName))
                 .then(function (response) { return response.ok ? response.json() : {}; })
                 .then(function (info) {
+                    if (!active()) return null;
                     if (info.is_public === true || info.is_public === "true") return auth;
                     vibeSafeStatus("auth-required");
                     return null;
                 });
         })
         .then(function (auth) {
-            if (!auth) return;
+            if (!active() || !auth) return;
             vibeUserId = auth.user_id;
             vibeSessionId = auth.session_id;
             vibeBotId = auth.bot_id || "default";
@@ -123,11 +158,15 @@ function connectVibeWs() {
                 vibeUserId +
                 "&bot_name=" +
                 vibeBotName;
-            vibeWs = new WebSocket(url);
+            var socket = new WebSocket(url);
+            vibeWs = connection.socket = socket;
 
-            vibeWs.onopen = function () {
+            socket.onopen = function () {
+                if (!active() || connection.socket !== socket) return;
+                connection.attempts = 0;
                 vibeSafeStatus("connected");
-                vibeReplayBuffered();
+                if (!connection.opened) vibeReplayBuffered();
+                connection.opened = true;
                 // Reconnect or lost poll recovery (#4342): refresh the active
                 // run snapshot, history and sessions by run id.
                 try {
@@ -142,7 +181,8 @@ function connectVibeWs() {
                 }
             };
 
-            vibeWs.onmessage = function (event) {
+            socket.onmessage = function (event) {
+                if (!active() || connection.socket !== socket) return;
                 try {
                     var data = JSON.parse(event.data);
                     if (data.type === "connected") return;
@@ -192,16 +232,25 @@ function connectVibeWs() {
                 }
             };
 
-            vibeWs.onclose = function () {
-                vibeSafeStatus("disconnected");
+            socket.onclose = function (event) {
+                if (!active() || connection.socket !== socket) return;
+                connection.socket = null;
+                if (event.code === 1008 || event.code === 4401 || event.code === 4403) {
+                    vibeSafeStatus("auth-required");
+                    return;
+                }
+                if (event.code === 1000) {
+                    vibeSafeStatus("disconnected");
+                    return;
+                }
+                reconnect();
             };
-            vibeWs.onerror = function () {
-                vibeSafeStatus("disconnected");
+            socket.onerror = function () {
+                // Chromium follows an error with close. Only close schedules a retry.
+                if (active() && connection.socket === socket) vibeSafeStatus("disconnected");
             };
         })
-        .catch(function () {
-            vibeSafeStatus("disconnected");
-        });
+        .catch(reconnect);
 }
 
 function vibeSendWs(content) {
