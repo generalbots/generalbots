@@ -9,17 +9,32 @@ use uuid::Uuid;
 use crate::allocation::{AllocationUpsertRequest, TimeclockAllocation};
 use crate::allocation_store;
 use crate::employee_identity;
-use botcore::shared::tenant::{branch_from_claims, user_id_from_request};
+use botcore::shared::tenant::{
+    branch_from_claims, branch_from_request, org_from_request, user_id_from_request,
+};
 
 fn authenticated_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
-    branch_from_claims(headers)
-        .filter(|branch| !branch.is_nil())
-        .ok_or_else(|| {
-            (
-                StatusCode::FORBIDDEN,
-                "A validated workspace branch is required for task allocations.".to_string(),
-            )
-        })
+    if let Some(branch) = branch_from_claims(headers).filter(|branch| !branch.is_nil()) {
+        return Ok(branch);
+    }
+    // Browser suite logins carry an opaque cookie session rather than signed
+    // JWT branch claims. Resolve the verified organization to its active
+    // workspace branch, matching the Timeclock punch and Tasks handlers.
+    if org_from_request(headers).is_some() {
+        if let Ok(pool) = crate::db::pool() {
+            if let Ok(mut conn) = pool.get() {
+                if let Some(branch) = branch_from_request(headers, &mut conn)
+                    .filter(|branch| !branch.is_nil())
+                {
+                    return Ok(branch);
+                }
+            }
+        }
+    }
+    Err((
+        StatusCode::FORBIDDEN,
+        "A validated workspace branch is required for task allocations.".to_string(),
+    ))
 }
 
 #[derive(Debug, Deserialize, Default)]

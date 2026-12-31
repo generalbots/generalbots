@@ -7,7 +7,9 @@ use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
 
-use botcore::shared::tenant::{branch_from_claims, user_id_from_request};
+use botcore::shared::tenant::{
+    branch_from_claims, branch_from_request, org_from_request, user_id_from_request,
+};
 
 use crate::workday_service;
 use crate::workday_view::{AllocationError, TaskAllocationOutcome, TaskAllocationRequest, WorkdayView};
@@ -30,16 +32,29 @@ fn to_api_error(error: AllocationError) -> ApiError {
 }
 
 fn branch_or_error(headers: &HeaderMap) -> Result<Uuid, ApiError> {
-    branch_from_claims(headers)
-        .filter(|branch| !branch.is_nil())
-        .ok_or_else(|| {
-            json_error(
-                StatusCode::FORBIDDEN,
-                "missing_branch",
-                "timeclock-allocation-cross-branch",
-                "A validated workspace branch is required for task allocations.",
-            )
-        })
+    if let Some(branch) = branch_from_claims(headers).filter(|branch| !branch.is_nil()) {
+        return Ok(branch);
+    }
+    // Browser suite logins use an opaque cookie session. Resolve the verified
+    // session organization to its active workspace branch, matching the
+    // Timeclock punch handlers and the Tasks API.
+    if org_from_request(headers).is_some() {
+        if let Ok(pool) = crate::db::pool() {
+            if let Ok(mut conn) = pool.get() {
+                if let Some(branch) = branch_from_request(headers, &mut conn)
+                    .filter(|branch| !branch.is_nil())
+                {
+                    return Ok(branch);
+                }
+            }
+        }
+    }
+    Err(json_error(
+        StatusCode::FORBIDDEN,
+        "missing_branch",
+        "timeclock-allocation-cross-branch",
+        "A validated workspace branch is required for task allocations.",
+    ))
 }
 
 #[derive(Debug, Default, Deserialize)]
