@@ -342,6 +342,7 @@
   });
 
   window.openDesignerFiles = openFileDialog;
+  window.openSelectedFile = openSelectedFile;
   window.selectDesignerFile = function (node) {
     selectedEntry = {
       kind: node.dataset.template ? "template" : (node.dataset.path && node.dataset.path.indexOf(".gbdialog/") !== -1 ? "drive" : "dialog"),

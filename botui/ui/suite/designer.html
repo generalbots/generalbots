@@ -229,7 +229,7 @@ Edit Text </button>
 <div class="zoom-controls"> <button class="zoom-btn" id="zoom-out" title="Zoom Out" onclick="zoomOut()">−</button>
 <span class="zoom-value" id="zoom-value">100%</span> <button class="zoom-btn" id="zoom-in" title="Zoom In" onclick="zoomIn()">+</button>
 </div> </footer>
-</div> <!-- Context Menu -->
+<!-- Context Menu -->
 <div class="context-menu" id="context-menu"> <div class="context-menu-item" data-action="duplicate">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"> <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/> </svg>
@@ -263,6 +263,7 @@ Delete </div>
 <button class="toolbar-btn" type="button" id="btn-fixture" onclick="openDesignerFixture()" data-i18n="designer-fixture-load">Load sample data</button>
 <button class="toolbar-btn" type="button" onclick="hideModal('open-modal')" data-i18n="action-cancel">Cancel</button> <button class="toolbar-btn primary" type="button" id="btn-open-selected" onclick="openSelectedFile()" data-i18n="designer-action-open">Open</button>
 </div> </div>
+</div>
 </div> <!-- Hidden form for designer data -->
 <form id="designer-data" style="display: none;"> <input type="hidden" name="filename" id="current-filename" value="">
 <input type="hidden" id="dialog-id" name="id" value=""> <input type="hidden" id="dialog-name" name="name" value="">
