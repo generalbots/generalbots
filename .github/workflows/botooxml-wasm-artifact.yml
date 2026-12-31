@@ -8,6 +8,16 @@ on:
     branches: [ci-fast]
     paths:
       - .github/workflows/botooxml-wasm-artifact.yml
+      - scripts/build-ui-wasm.sh
+      - botserver/crates/botooxml/**
+      - botserver/crates/botsheet-core/src/engine/**
+      - botserver/crates/botsheet-core/*-wasm/**
+      - botserver/crates/botdocs/block-delta-wasm/**
+      - botserver/crates/botslides/*-wasm/**
+      - botui/ui/suite/js/botooxml.wasm
+      - botui/ui/suite/sheet/js/build-input.sh
+      - botui/ui/suite/sheet/js/sheet-input.wasm
+      - botui/ui/suite/sheet/tests/issue_4837_sheet_input_wasm_smoke.js
   workflow_dispatch:
 
 permissions:
@@ -89,8 +99,17 @@ jobs:
           cp target/wasm32-unknown-unknown/release/botslides_core.wasm dist/office-wasm/slides-core.wasm
           test -s dist/office-wasm/slides-core.wasm
           ls -l dist/office-wasm/slides-core.wasm
+      - name: Build sheet input WASM
+        run: |
+          set -euo pipefail
+          sh botui/ui/suite/sheet/js/build-input.sh "$RUNNER_TEMP/sheet-input.wasm"
+          cp "$RUNNER_TEMP/sheet-input.wasm" dist/office-wasm/sheet-input.wasm
+          test -s dist/office-wasm/sheet-input.wasm
+          ls -l dist/office-wasm/sheet-input.wasm
       - name: Smoke-test Docs block-delta WASM runtime parity
         run: node botserver/crates/botdocs/block-delta-wasm/scripts/wasm_runtime_smoke.js dist/office-wasm/docs-block-delta.wasm
+      - name: Smoke-test sheet input WASM runtime parity
+        run: node botui/ui/suite/sheet/tests/issue_4837_sheet_input_wasm_smoke.js dist/office-wasm/sheet-input.wasm
       - name: Smoke-test pivot WASM runtime parity
         run: node botserver/crates/botsheet-core/pivot-wasm/scripts/wasm_runtime_smoke.js dist/office-wasm/sheet-pivot.wasm
       - name: Smoke-test scenario WASM runtime parity

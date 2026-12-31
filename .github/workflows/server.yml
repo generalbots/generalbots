@@ -169,9 +169,32 @@ jobs:
           retention-days: 1
           compression-level: 0
 
+  ui-wasm:
+    name: Build fresh UI WASM modules
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Rust setup
+        uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: ui-wasm-server
+      - name: Install wasm32-unknown-unknown target
+        run: rustup target add wasm32-unknown-unknown
+      - name: Build and smoke-test fresh UI WASM
+        run: bash scripts/build-ui-wasm.sh "$RUNNER_TEMP/ui-wasm"
+      - name: Upload fresh UI WASM artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-wasm
+          path: ${{ runner.temp }}/ui-wasm/*.wasm
+          if-no-files-found: error
+          retention-days: 1
+
   build:
     name: Assemble, verify and boot the partitioned distribution
-    needs: build-role
+    needs: [build-role, ui-wasm]
     runs-on: ubuntu-latest
     timeout-minutes: 120
     services:
@@ -215,6 +238,22 @@ jobs:
             test -f "target/$PROFILE/$bin" || { echo "Missing partitioned binary: $bin" >&2; exit 1; }
             chmod 755 "target/$PROFILE/$bin"
           done < scripts/server-binaries.txt
+
+      - name: Download fresh UI WASM modules
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: ui-wasm
+          path: ui-wasm
+
+      - name: Overlay fresh UI WASM into the static UI tree
+        run: |
+          set -euo pipefail
+          test -s ui-wasm/botooxml.wasm
+          test -s ui-wasm/sheet-input.wasm
+          cp ui-wasm/botooxml.wasm botui/ui/suite/js/botooxml.wasm
+          cp ui-wasm/sheet-input.wasm botui/ui/suite/sheet/js/sheet-input.wasm
+          node botserver/crates/botooxml/scripts/wasm_runtime_smoke.js botui/ui/suite/js/botooxml.wasm
+          node botui/ui/suite/sheet/tests/issue_4837_sheet_input_wasm_smoke.js botui/ui/suite/sheet/js/sheet-input.wasm
 
       - name: Assemble and verify the deployable bundle
         run: |

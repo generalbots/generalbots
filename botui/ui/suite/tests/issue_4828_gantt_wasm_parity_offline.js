@@ -518,7 +518,8 @@ function testStaticWiring() {
   assert.deepStrictEqual(wasmScripts, [
     "project-gantt-wasm-codec.js",
     "project-gantt-wasm-render-codec.js",
-    "project-gantt-wasm-client.js"
+    "project-gantt-wasm-client.js",
+    "project-gantt-wasm-render.js"
   ]);
   assert.ok(html.includes("project-gantt-wasm-render-codec.js"));
   assert.ok(html.includes("project-gantt-wasm-client.js"));
@@ -526,6 +527,12 @@ function testStaticWiring() {
     html.indexOf("project-gantt-wasm-render-codec.js"));
   assert.ok(html.indexOf("project-gantt-wasm-render-codec.js") <
     html.indexOf("project-gantt-wasm-client.js"));
+  assert.ok(html.indexOf("project-gantt-wasm-client.js") <
+    html.indexOf("project-gantt-wasm-render.js"));
+  const wasmRender = fs.readFileSync(
+    path.join(PROJECT, "project-gantt-wasm-render.js"), "utf8");
+  assert.ok(wasmRender.includes("renderWithEngine"));
+  assert.ok(wasmRender.includes("decodedGeometry"));
   const client = fs.readFileSync(path.join(PROJECT, "project-gantt-wasm-client.js"), "utf8");
   assert.ok(client.includes("previewDrag"));
   assert.ok(client.includes("renderRequest"));

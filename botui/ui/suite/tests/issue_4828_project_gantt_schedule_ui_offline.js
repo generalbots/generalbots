@@ -165,7 +165,8 @@ function makeSandbox(options) {
     scripts.push("project-gantt-schedule-core.js", "project-gantt-schedule-ui.js",
       "project-gantt-schedule-review.js");
   }
-  scripts.push("project-gantt-geometry-render.js", "project-task-sheet-edit.js");
+  scripts.push("project-gantt-wasm-render.js", "project-gantt-geometry-render.js",
+    "project-task-sheet-edit.js");
   scripts.forEach((name) => {
     vm.runInContext(read(PROJECT, name), context, { filename: name });
   });

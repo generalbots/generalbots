@@ -287,6 +287,9 @@ jobs:
           node botui/ui/suite/tests/issue_4828_docs_block_patch_save_offline.js
           node botui/ui/suite/tests/issue_4828_gantt_wasm_parity_offline.js
           node botui/ui/suite/tests/issue_4828_project_paste_gantt_parity_offline.js
+          node botui/ui/suite/tests/issue_4828_project_gantt_schedule_confirm_offline.js
+          node botui/ui/suite/tests/issue_4828_project_gantt_schedule_ui_offline.js
+          node botui/ui/suite/tests/issue_4828_project_gantt_wasm_render_offline.js
           node botui/ui/suite/tests/issue_4833_docs_autosave_queue_offline.js
           node botui/ui/suite/tests/issue_4833_docs_block_delta_offline.js
           node botui/ui/suite/tests/issue_4833_docs_first_edit_offline.js
@@ -348,6 +351,18 @@ jobs:
         run: test -s target/wasm32-unknown-unknown/release/botooxml.wasm
       - name: Run botooxml WASM runtime smoke proof
         run: node botserver/crates/botooxml/scripts/wasm_runtime_smoke.js target/wasm32-unknown-unknown/release/botooxml.wasm
+      - name: Run sheet input WASM runtime smoke proof (#4837)
+        run: |
+          set -euo pipefail
+          sh botui/ui/suite/sheet/js/build-input.sh "$RUNNER_TEMP/sheet-input.wasm"
+          node botui/ui/suite/sheet/tests/issue_4837_sheet_input_wasm_smoke.js "$RUNNER_TEMP/sheet-input.wasm"
+      - name: Run sheet input offline regressions against built WASM (#4837)
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/sheet-input.wasm" botui/ui/suite/sheet/js/sheet-input.wasm
+          node botui/ui/suite/sheet/tests/issue_4837_sheet_input_fallback_offline.js
+          node --test botui/tests/issue_4837_sheet_input.test.js
+          rm -f botui/ui/suite/sheet/js/sheet-input.wasm
       - name: Run native botooxml bridge tests
         run: cargo test --locked -p botooxml --lib bridge
       - name: Run botooxml real-browser Worker and Docs app-shell smoke proof

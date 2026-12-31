@@ -349,6 +349,24 @@
       return { result: local, engine: "local" };
     });
   }
+  function renderWithEngine(schedule, viewRequest) {
+    var clientApi = root.ProjectGanttWasmClient;
+    if (!clientApi || typeof clientApi.createWorkerClient !== "function") {
+      return Promise.reject(errorWith("worker_unavailable"));
+    }
+    return bounded(wasmReady().then(function (client) {
+      if (!client || typeof client.render !== "function") {
+        throw errorWith("worker_unavailable");
+      }
+      return client.render(schedule, viewRequest);
+    })).then(function (result) {
+      if (!result || typeof result !== "object" || result.ok !== true ||
+          !Array.isArray(result.rows)) {
+        throw errorWith("malformed_encoding");
+      }
+      return result;
+    });
+  }
   function configure(options) {
     var opts = options || {};
     if (opts.timeoutMs != null && isFinite(Number(opts.timeoutMs)) &&
@@ -403,6 +421,7 @@
     codesText: codesText,
     shiftedDates: shiftedDates,
     previewWithEngine: previewWithEngine,
+    renderWithEngine: renderWithEngine,
     configure: configure,
     resetWasm: resetWasm,
     config: function () {
