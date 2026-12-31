@@ -112,7 +112,18 @@
 
         var seed = 0, out = [];
         var add = function (type, base) { base.id = "svg" + (++seed) + "_" + Date.now(); base.type = type; base.layer = app && app.activeLayerId ? app.activeLayerId : undefined; out.push(base); };
+        // The first full-size solid rectangle is the exported board background.
+        // Parsing "100%" as a pixel length creates an extra 100px square.
+        var background = null;
         root.querySelectorAll("rect").forEach(function (n) {
+            if (n === root.firstElementChild && n.getAttribute("width") === "100%" &&
+                n.getAttribute("height") === "100%" && !n.hasAttribute("stroke") &&
+                !n.hasAttribute("x") && !n.hasAttribute("y") &&
+                /^#[0-9a-f]{6}$/i.test(n.getAttribute("fill")) &&
+                app && typeof app.setCanvasBackground === "function") {
+                background = n.getAttribute("fill");
+                return;
+            }
             add("rectangle", { x: num(n.getAttribute("x")), y: num(n.getAttribute("y")),
                 width: num(n.getAttribute("width")), height: num(n.getAttribute("height")),
                 stroke: strokeOf(n), fill: fillOf(n), strokeWidth: swOf(n),
@@ -171,6 +182,7 @@
             keepBackground(t("canvas-svg-reason-empty", "no mappable shapes"));
             return;
         }
+        if (background) app.setCanvasBackground(background);
         if (app && typeof app.setCanvasElements === "function") app.setCanvasElements(out);
         if (bg) bg.innerHTML = "";
         setStatus(t("canvas-svg-imported", "Imported") + " " + out.length + " " + t("canvas-svg-imported-suffix", "SVG shape(s) — editable"));

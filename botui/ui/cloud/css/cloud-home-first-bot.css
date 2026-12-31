@@ -95,7 +95,7 @@
 
 .chfb-lead-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: var(--chfb-gap);
   align-items: stretch;
 }
@@ -175,6 +175,30 @@
   color: var(--accent);
   font-size: var(--id-text-sm, 0.88rem);
   font-weight: 700;
+}
+
+/* Use the existing accessible chat link for the full ready tile. */
+.chfb-first-bot,
+.chfb-tile {
+  position: relative;
+  isolation: isolate;
+}
+
+.chfb-open-chat::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--id-radius-sm, 0.5rem);
+}
+
+.chfb-open-chat:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.chfb-actions [data-chfb-action="copy"] {
+  position: relative;
+  z-index: 1;
 }
 
 .chfb-first-bot {

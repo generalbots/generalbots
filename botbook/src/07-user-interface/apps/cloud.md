@@ -80,3 +80,14 @@ Changing the profile keeps your package selection.
 Platform superadmins can open **Authentication → Identity providers** and choose Google or Microsoft. Save the configuration before saving a new client secret. The form never displays a stored secret.
 
 **Test connection** applies to the selected provider. If you switch providers while a test is running, run a new test for the selected provider. **Reload** reads the saved configuration again. If access is denied, Cloud hides the editor and clears the unsaved secret.
+
+## Navigate Cloud on a phone
+
+Open **Menu** to move focus into navigation. Tab moves through the links
+and wraps at the end. Shift+Tab moves in reverse. Press Escape to close
+navigation and return to **Menu**.
+
+On Machines, 3D Printing and Invoices, scroll inside the table to see the
+remaining columns. With a keyboard, focus the table region and use the
+arrow keys. On Plans, the billing period switch appears when a yearly
+offer is available.

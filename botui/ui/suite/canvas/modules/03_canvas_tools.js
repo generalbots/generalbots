@@ -283,8 +283,10 @@
     }
 
     C.addLayer = function addLayer() {
-        const newId = "layer_" + (C.layers.length + 1);
-        C.layers.push({ id: newId, name: "Layer " + C.layers.length, hidden: false });
+        let next = C.layers.length + 1;
+        while (C.layers.some(layer => layer.id === "layer_" + next)) next++;
+        const newId = "layer_" + next;
+        C.layers.push({ id: newId, name: "Layer " + next, hidden: false, locked: false });
         C.activeLayerId = newId;
         C.renderLayers();
     }

@@ -438,6 +438,7 @@
       "</p></div></header>";
 
     html += '<div class="chfb-lead-grid">';
+    if (identity.lead) html += renderFirstBot(identity.lead, leadUrl);
     html += '<a class="chfb-new-bot" href="' + escapeHtml(newBotHref) +
       '" data-chfb-action="new-bot" aria-label="' +
       escapeHtml(t("cloud-home-new-bot-aria", "Start a new bot")) + '">' +
@@ -450,9 +451,7 @@
       '<span class="chfb-new-bot-cta">' +
       escapeHtml(t("cloud-home-new-bot-cta", "Create bot →")) + "</span></a>";
 
-    if (identity.lead) {
-      html += renderFirstBot(identity.lead, leadUrl);
-    } else {
+    if (!identity.lead) {
       html += '<div class="chfb-empty" role="status" aria-live="polite">' +
         "<strong>" + escapeHtml(t("cloud-home-empty-title", "No bots yet")) + "</strong>" +
         "<span>" + escapeHtml(t("cloud-home-empty-body", "Create your first bot to start chatting.")) +

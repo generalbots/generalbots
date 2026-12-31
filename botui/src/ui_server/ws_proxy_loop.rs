@@ -14,8 +14,25 @@ use super::ws::{OptionalWsQuery, WsQuery};
 use crate::shared::AppState;
 
 /// Connect to an app-collaboration WS endpoint, preserving its full path.
-pub(crate) async fn handle_ws_passthrough(client_socket: WebSocket, backend_url: String) {
-    let backend_socket = match tokio_tungstenite::connect_async(&backend_url).await {
+pub(crate) async fn handle_ws_passthrough(
+    client_socket: WebSocket,
+    backend_url: String,
+    session: Option<String>,
+) {
+    use tungstenite::client::IntoClientRequest;
+    let Ok(mut request) = backend_url.as_str().into_client_request() else {
+        return;
+    };
+    if let Some(cookie) = session {
+        let Ok(mut value) = tungstenite::http::HeaderValue::from_str(&cookie) else {
+            return;
+        };
+        value.set_sensitive(true);
+        request
+            .headers_mut()
+            .insert(tungstenite::http::header::COOKIE, value);
+    }
+    let backend_socket = match tokio_tungstenite::connect_async(request).await {
         Ok((socket, _)) => socket,
         Err(_) => {
             // #3622 — app WS routes preserve the raw query (including a legacy

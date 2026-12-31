@@ -371,5 +371,5 @@ pub(super) async fn health<S: MonitoringState>(State(state): State<Arc<S>>) -> H
 
 #[cfg(feature = "monitoring")]
 pub(super) fn format_uptime(seconds: u64) -> String {
-    format_uptime_duration(seconds)
+    crate::format_uptime_duration(seconds)
 }
