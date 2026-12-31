@@ -107,6 +107,63 @@ pub fn split_html(html: &str) -> Vec<String> {
     blocks
 }
 
+fn setup_attr(markup: &str, name: &str) -> String {
+    let pattern = format!(r#"(?i)\b{}\s*=\s*["']([^"']*)["']"#, name);
+    match Regex::new(&pattern) {
+        Ok(re) => re
+            .captures(markup)
+            .and_then(|caps| caps.get(1))
+            .map(|value| value.as_str().trim().to_string())
+            .unwrap_or_default(),
+        Err(_) => String::new(),
+    }
+}
+
+pub fn canonical_page_setup(markup: &str) -> String {
+    if markup.is_empty() {
+        return String::new();
+    }
+    let size = setup_attr(markup, "data-page-size").to_lowercase();
+    let orient = setup_attr(markup, "data-page-orient").to_lowercase();
+    let margin = setup_attr(markup, "data-page-margin");
+    let valid_margin = !margin.is_empty()
+        && margin.len() <= 3
+        && margin.bytes().all(|byte| byte.is_ascii_digit());
+    if (size == "a4" || size == "letter")
+        && (orient == "portrait" || orient == "landscape")
+        && valid_margin
+    {
+        return format!(
+            "<div class=\"docs-page-setup\" contenteditable=\"false\" aria-hidden=\"true\" data-page-size=\"{}\" data-page-orient=\"{}\" data-page-margin=\"{}\" style=\"display:none\"></div>",
+            size, orient, margin
+        );
+    }
+    let spaced = match Regex::new(r"\s+") {
+        Ok(re) => re.replace_all(markup, " ").to_string(),
+        Err(_) => markup.to_string(),
+    };
+    let compact = match Regex::new(r">\s+<") {
+        Ok(re) => re.replace_all(&spaced, "><").to_string(),
+        Err(_) => spaced,
+    };
+    compact.trim().to_string()
+}
+
+pub fn take_page_setup(html: &str) -> (String, String) {
+    let pattern =
+        r#"(?i)<div\b[^>]*\bclass\s*=\s*["'][^"']*\bdocs-page-setup\b[^"']*["'][^>]*>\s*</div>"#;
+    let re = match Regex::new(pattern) {
+        Ok(re) => re,
+        Err(_) => return (html.to_string(), String::new()),
+    };
+    let setup = re
+        .find(html)
+        .map(|found| canonical_page_setup(found.as_str()))
+        .unwrap_or_default();
+    let body = re.replace_all(html, "").to_string();
+    (body, setup)
+}
+
 fn tag_name(token: &str) -> String {
     let bytes = token.as_bytes();
     let mut at = 1usize;

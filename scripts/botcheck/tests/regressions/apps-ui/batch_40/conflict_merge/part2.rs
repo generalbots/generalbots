@@ -6,34 +6,69 @@ pub fn merge(
     remote_html: &str,
     record: &mut dyn FnMut(&str, &str, &str, &str) -> Conflict,
 ) -> MergeResult {
-    if local_html == remote_html {
+    let (base_body, base_setup) = take_page_setup(base_html);
+    let (local_body, local_setup) = take_page_setup(local_html);
+    let (remote_body, remote_setup) = take_page_setup(remote_html);
+    let mut conflicts: Vec<Conflict> = Vec::new();
+    let mut setup = base_setup.clone();
+    if local_setup == remote_setup {
+        setup = local_setup.clone();
+    } else if local_setup == base_setup {
+        setup = remote_setup.clone();
+    } else if remote_setup == base_setup {
+        setup = local_setup.clone();
+    } else if base_setup.is_empty() {
+        setup = if local_setup.is_empty() {
+            remote_setup.clone()
+        } else {
+            local_setup.clone()
+        };
+    } else {
+        let conflict = record(
+            "page-setup",
+            &base_setup,
+            &local_setup,
+            &remote_setup,
+        );
+        conflicts.push(conflict);
+        setup = if !local_setup.is_empty() {
+            local_setup.clone()
+        } else if !remote_setup.is_empty() {
+            remote_setup.clone()
+        } else {
+            base_setup.clone()
+        };
+    }
+    fn with_setup(setup: &str, html: &str) -> String {
+        format!("{setup}{html}")
+    }
+    if local_body == remote_body {
         return MergeResult {
-            html: local_html.to_string(),
-            conflicts: Vec::new(),
+            html: with_setup(&setup, &local_body),
+            conflicts,
             merged: false,
         };
     }
-    if base_html == local_html {
+    if base_body == local_body {
         return MergeResult {
-            html: remote_html.to_string(),
-            conflicts: Vec::new(),
+            html: with_setup(&setup, &remote_body),
+            conflicts,
             merged: true,
         };
     }
-    if base_html == remote_html {
+    if base_body == remote_body {
         return MergeResult {
-            html: local_html.to_string(),
-            conflicts: Vec::new(),
+            html: with_setup(&setup, &local_body),
+            conflicts,
             merged: false,
         };
     }
-    let base = split_html(base_html);
-    let local = split_html(local_html);
-    let remote = split_html(remote_html);
+    let base = split_html(&base_body);
+    let local = split_html(&local_body);
+    let remote = split_html(&remote_body);
     let left = diff(&base, &local);
     let right = diff(&base, &remote);
     let mut out: Vec<String> = Vec::new();
-    let mut conflicts: Vec<Conflict> = Vec::new();
 
     fn push(out: &mut Vec<String>, html: &str) {
         if !html.is_empty() {
@@ -143,7 +178,7 @@ pub fn merge(
         &right.gaps[base.len()],
     );
     MergeResult {
-        html: out.join(""),
+        html: with_setup(&setup, &out.join("")),
         conflicts,
         merged: true,
     }

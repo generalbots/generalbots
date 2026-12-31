@@ -16,6 +16,41 @@
   }
 
   var VOID = { br: 1, hr: 1, img: 1, input: 1, meta: 1, link: 1, source: 1, wbr: 1 };
+  var PAGE_SETUP_ALL = /<div\b[^>]*\bclass\s*=\s*["'][^"']*\bdocs-page-setup\b[^"']*["'][^>]*>\s*<\/div>/gi;
+  var PAGE_SETUP_ONE = /<div\b[^>]*\bclass\s*=\s*["'][^"']*\bdocs-page-setup\b[^"']*["'][^>]*>\s*<\/div>/i;
+
+  function setupAttr(markup, name) {
+    var match = new RegExp("\\b" + name + "\\s*=\\s*[\"']([^\"']*)[\"']", "i").exec(markup);
+    return match ? match[1].trim() : "";
+  }
+
+  /* The page setup marker is hidden document metadata, not a paragraph. The
+     saved body adds it on every save even when the loaded fixture/import had
+     none, and DOM serialization differs from the save markup (`display: none;`
+     vs `display:none`). Treat all markers as one canonical prefix so the body
+     blocks align for three-way merge. */
+  function canonicalPageSetup(markup) {
+    if (!markup) return "";
+    var size = setupAttr(markup, "data-page-size").toLowerCase();
+    var orient = setupAttr(markup, "data-page-orient").toLowerCase();
+    var margin = setupAttr(markup, "data-page-margin");
+    if ((size === "a4" || size === "letter") &&
+        (orient === "portrait" || orient === "landscape") &&
+        /^\d{1,3}$/.test(margin)) {
+      return '<div class="docs-page-setup" contenteditable="false" aria-hidden="true"' +
+        ' data-page-size="' + size + '" data-page-orient="' + orient +
+        '" data-page-margin="' + margin + '" style="display:none"></div>';
+    }
+    return markup.replace(/\s+/g, " ").replace(/>\s+</g, "><").trim();
+  }
+
+  function takePageSetup(html) {
+    var text = String(html == null ? "" : html);
+    var match = PAGE_SETUP_ONE.exec(text);
+    var setup = match ? canonicalPageSetup(match[0]) : "";
+    return { body: text.replace(PAGE_SETUP_ALL, ""), setup: setup };
+  }
+  NS.takePageSetup = takePageSetup;
 
   /* Top-level blocks, in document order. Nested markup stays inside its block;
      a table, a paragraph and a comment are each one durable unit. */
@@ -198,23 +233,45 @@
   }
 
   function merge(baseHtml, localHtml, remoteHtml, record) {
-    var base = splitHtml(baseHtml);
-    var local = splitHtml(localHtml);
-    var remote = splitHtml(remoteHtml);
-    if (localHtml === remoteHtml) {
-      return { ok: true, html: localHtml, conflicts: [], merged: false };
-    }
-    if (baseHtml === localHtml) {
-      return { ok: true, html: remoteHtml, conflicts: [], merged: true };
-    }
-    if (baseHtml === remoteHtml) {
-      return { ok: true, html: localHtml, conflicts: [], merged: false };
+    var baseParts = takePageSetup(baseHtml);
+    var localParts = takePageSetup(localHtml);
+    var remoteParts = takePageSetup(remoteHtml);
+    var conflicts = [];
+
+    function addConflict(kind, baseBlock, localBlock, remoteBlock) {
+      var conflict = record(kind, baseBlock || "", localBlock || "", remoteBlock || "");
+      conflicts.push(conflict);
+      return conflict;
     }
 
+    var setup = baseParts.setup;
+    if (localParts.setup === remoteParts.setup) setup = localParts.setup;
+    else if (localParts.setup === baseParts.setup) setup = remoteParts.setup;
+    else if (remoteParts.setup === baseParts.setup) setup = localParts.setup;
+    else if (!baseParts.setup) setup = localParts.setup || remoteParts.setup;
+    else {
+      addConflict("page-setup", baseParts.setup, localParts.setup, remoteParts.setup);
+      setup = localParts.setup || remoteParts.setup || baseParts.setup;
+    }
+    function finish(html, merged) {
+      return {
+        ok: true,
+        html: setup ? setup + html : html,
+        conflicts: conflicts,
+        merged: merged
+      };
+    }
+
+    if (localParts.body === remoteParts.body) return finish(localParts.body, false);
+    if (baseParts.body === localParts.body) return finish(remoteParts.body, true);
+    if (baseParts.body === remoteParts.body) return finish(localParts.body, false);
+
+    var base = splitHtml(baseParts.body);
+    var local = splitHtml(localParts.body);
+    var remote = splitHtml(remoteParts.body);
     var L = diff(base, local);
     var R = diff(base, remote);
     var out = [];
-    var conflicts = [];
 
     function push(html) {
       if (html !== "" && html != null) out.push(html);
@@ -227,11 +284,6 @@
         seen[key] = true;
         push(item.html);
       });
-    }
-    function addConflict(kind, baseBlock, localBlock, remoteBlock) {
-      var conflict = record(kind, baseBlock || "", localBlock || "", remoteBlock || "");
-      conflicts.push(conflict);
-      return conflict;
     }
 
     for (var i = 0; i < base.length; i += 1) {
@@ -265,7 +317,7 @@
       push(conflictBlock(left.html, right.html, overlap));
     }
     pushGap(L.gaps[base.length], R.gaps[base.length]);
-    return { ok: true, html: out.join(""), conflicts: conflicts, merged: true };
+    return finish(out.join(""), true);
   }
   NS.merge = merge;
 })(typeof window !== "undefined" ? window : globalThis);

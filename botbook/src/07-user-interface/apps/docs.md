@@ -67,3 +67,13 @@ owning process (single-writer/sticky routing) or the room/presence/undo
 backend is moved to shared state. In the default single-process topology the
 in-memory transport state and the shared operation log live in the same
 process. See also [Sheet](sheet.md).
+
+## Concurrent paragraph saves
+
+Docs saves carry the base revision and three-way merge top-level blocks when a
+save is stale. Concurrent edits to distinct paragraphs converge without
+duplicating text; the hidden page-setup marker is treated as document metadata
+rather than a content block. Edits to the same paragraph keep an explicit
+`data-gb-conflict="both"` revision wrapper until the user resolves it. After a
+409 recovery the merged body is also folded back into the open editor so the
+canvas matches the stored revision without a reload.

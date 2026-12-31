@@ -232,3 +232,87 @@ fn docs_five_editors_shipped_wiring_and_server_gap() {
     assert!(conditional, "DocsSaveRequest carries a version precondition");
     require_match(request, r"expected_version", "conditional save request");
 }
+
+fn page_setup_marker(style: &str) -> String {
+    format!(
+        "<div class=\"docs-page-setup\" contenteditable=\"false\" aria-hidden=\"true\" data-page-size=\"a4\" data-page-orient=\"portrait\" data-page-margin=\"96\" style=\"{}\"></div>",
+        style
+    )
+}
+
+#[test]
+fn docs_different_paragraphs_merge_across_page_setup_marker_shapes() {
+    let marker = page_setup_marker("display:none");
+    let dom_marker = page_setup_marker("display: none;");
+    let base = "<p>UAT3060 paragraph 1</p><p>ALPHA BETA GAMMA baseline</p><p>Tail</p>";
+    let local = format!(
+        "{marker}<p>UAT3060 paragraph 1 OWNER1</p><p>ALPHA BETA GAMMA baseline</p><p>Tail</p>"
+    );
+    let remote = format!(
+        "{marker}<p>UAT3060 paragraph 1</p><p>ALPHA BETA GAMMA baseline XYZ</p><p>Tail</p>"
+    );
+    let mut guard = Guard::new();
+    let merged = guard.merge(DOC_ID, base, &local, &remote);
+    assert!(merged.conflicts.is_empty(), "distinct paragraphs must not conflict");
+    assert_eq!(occurrences(&merged.html, "data-gb-conflict=\"both\""), 0);
+    assert_eq!(occurrences(&merged.html, "docs-page-setup"), 1, "one canonical marker");
+    assert_eq!(occurrences(&merged.html, "paragraph 1 OWNER1"), 1);
+    assert_eq!(occurrences(&merged.html, "baseline XYZ"), 1);
+    let first = merged.html.find("paragraph 1 OWNER1").unwrap_or(usize::MAX);
+    let second = merged.html.find("baseline XYZ").unwrap_or(usize::MAX);
+    assert!(first < second, "document order is preserved");
+
+    // Live sync can give one client both edits while the server body only has
+    // the first; the second client's save must converge without duplication.
+    let live_local = format!(
+        "{dom_marker}<p>UAT3060 paragraph 1 OWNER1</p><p>ALPHA BETA GAMMA baseline XYZ</p><p>Tail</p>"
+    );
+    let server_remote = format!(
+        "{marker}<p>UAT3060 paragraph 1 OWNER1</p><p>ALPHA BETA GAMMA baseline</p><p>Tail</p>"
+    );
+    let mut guard = Guard::new();
+    let merged = guard.merge(
+        &format!("{dom_marker}{base}"),
+        &live_local,
+        &server_remote,
+    );
+    assert!(merged.conflicts.is_empty(), "live-synced distinct edits stay clean");
+    assert_eq!(occurrences(&merged.html, "paragraph 1 OWNER1"), 1);
+    assert_eq!(occurrences(&merged.html, "baseline XYZ"), 1);
+    assert_eq!(occurrences(&merged.html, "docs-page-setup"), 1);
+    assert_eq!(occurrences(&merged.html, "data-gb-conflict=\"both\""), 0);
+}
+
+#[test]
+fn docs_same_paragraph_conflict_stays_explicit_with_page_setup() {
+    let marker = page_setup_marker("display:none");
+    let base = "<p>First</p><p>Second</p>";
+    let local = format!("{marker}<p>First local</p><p>Second</p>");
+    let remote = format!("{marker}<p>First remote</p><p>Second</p>");
+    let mut guard = Guard::new();
+    let merged = guard.merge(DOC_ID, base, &local, &remote);
+    assert_eq!(merged.conflicts.len(), 1, "same paragraph conflict remains explicit");
+    assert_eq!(merged.conflicts[0].kind, "overlap");
+    assert_eq!(occurrences(&merged.html, "data-gb-conflict=\"both\""), 1);
+    assert_eq!(occurrences(&merged.html, "data-gb-conflict-side=\"local\""), 1);
+    assert_eq!(occurrences(&merged.html, "data-gb-conflict-side=\"remote\""), 1);
+    assert_eq!(occurrences(&merged.html, "First local"), 1);
+    assert_eq!(occurrences(&merged.html, "First remote"), 1);
+    assert_eq!(occurrences(&merged.html, "Second"), 1);
+    assert_eq!(occurrences(&merged.html, "docs-page-setup"), 1);
+}
+
+#[test]
+fn docs_merge_engine_and_recovery_wiring_normalize_page_setup() {
+    let merge_js = read("botui/ui/suite/docs/docs-conflict-merge.js");
+    require_text(&merge_js, "docs-page-setup", "merge engine strips the hidden page marker");
+    require_text(&merge_js, "NS.takePageSetup = takePageSetup", "merge engine exposes marker normalization");
+    require_text(&merge_js, "page-setup", "merge engine records a real setup conflict");
+    let sender = read("botui/ui/suite/docs/modules/02a_save_conflict.js");
+    require_text(&sender, "if (recovered && recovered.merged) mergedRecovery = true", "409 recovery reports merged body");
+    let save = read("botui/ui/suite/docs/modules/02_save.js");
+    require_text(&save, "docsSyncEditorAfterMerge", "merged recovery syncs the editor canvas");
+    require_text(&save, "takePageSetup", "editor sync strips the hidden page marker");
+    let guard = read("botui/ui/suite/docs/docs-conflict-guard.js");
+    require_text(&guard, "DocsConflictMerge", "guard continues to use the merge engine");
+}
