@@ -1,4 +1,4 @@
-//! Exercise actual module and ledger writes against an empty disposable database.
+//! Exercise actual module and ledger writes in connection-local temporary tables.
 use super::{preview_scope, seed::seed_module, SAMPLE_BRANCH_ID};
 use diesel::{connection::SimpleConnection, prelude::*, sql_types::BigInt};
 
@@ -21,18 +21,18 @@ fn counts(conn: &mut PgConnection) -> (i64, i64) {
 }
 
 #[test]
-#[ignore = "requires an empty disposable SAMPLE_TEST_DATABASE_URL"]
+#[ignore = "requires SAMPLE_TEST_DATABASE_URL for temporary PostgreSQL tables"]
 fn failed_order_rolls_back_products_and_ledger_then_retry_converges() {
     let url = std::env::var("SAMPLE_TEST_DATABASE_URL").expect("disposable PostgreSQL URL");
     let mut conn = PgConnection::establish(&url).expect("connect to test database");
     conn.batch_execute(
-        "BEGIN;
-         CREATE TABLE public.pos_products(id uuid PRIMARY KEY, sku text, name text, price float8,
+        "BEGIN; SET search_path TO pg_temp;
+         CREATE TEMP TABLE pos_products(id uuid PRIMARY KEY, sku text, name text, price float8,
              stock bigint, category text, active boolean, created_at timestamp, branch_id uuid);
-         CREATE TABLE public.pos_orders(id uuid PRIMARY KEY, items jsonb, total numeric,
+         CREATE TEMP TABLE pos_orders(id uuid PRIMARY KEY, items jsonb, total numeric,
              status text, payment_method text, created_at timestamp, branch_id uuid,
              CONSTRAINT interrupt_return CHECK (total > 0));
-         CREATE TABLE public.sample_data_objects(marker text, seed_run uuid, branch_id uuid,
+         CREATE TEMP TABLE sample_data_objects(marker text, seed_run uuid, branch_id uuid,
              module text, table_name text, row_id uuid, row_hash text, UNIQUE(table_name,row_id));
          COMMIT;",
     )
