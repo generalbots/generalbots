@@ -31,8 +31,9 @@ function fixture() {
       assert.equal(url, "/api/cloud/auth/signup");
       assert.equal(options.credentials, "same-origin");
       assert.equal(options.method, "POST");
-      return new Promise(resolve => calls.push({
+      return new Promise((resolve, reject) => calls.push({
         body: JSON.parse(options.body), signal: options.signal,
+        fail(error = new Error("offline")) { reject(error); },
         async reply(data, status = 200) {
           resolve({ status, json: async () => data });
           await new Promise(setImmediate);
@@ -63,6 +64,22 @@ test("reopening checks status only, restores the form on 401, and blocks duplica
   assert.deepEqual(h.calls[1].body, { action: "resend" });
   await h.calls[1].reply({ ...pending, resend_after_seconds: 45 }, 429);
   assert.equal(h.button.resend.hidden, true);
+});
+
+test("failed automatic status poll retries within the cap", async () => {
+  const h = fixture();
+  await h.calls[0].reply(pending);
+  const poll = [...h.timers.keys()][0];
+  poll();
+  assert.equal(h.calls.length, 2);
+  h.calls[1].fail();
+  await new Promise(setImmediate);
+  assert.equal(h.timers.size, 1);
+  const retry = [...h.timers.keys()][0];
+  retry();
+  assert.equal(h.calls.length, 3);
+  await h.calls[2].reply(pending);
+  assert.equal(h.timers.size, 1);
 });
 
 test("template substitution needs an explicit choice and ready uses the returned bot", async () => {

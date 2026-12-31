@@ -109,6 +109,9 @@
     } catch (_) {
       if (request !== controller) return;
       if (current) message(_t("signup-resume-error", "We couldn’t check your setup. Try again."));
+      if (action === "status" && automatic && current && polls < 60 && !document.hidden && !leaving) {
+        timer = setTimeout(function () { check("status", true); }, 5000);
+      }
     } finally {
       clearTimeout(timeout);
       if (request === controller) request = null;

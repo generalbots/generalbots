@@ -14,7 +14,8 @@
     busy: false,
     testBusy: false,
     testResult: null,
-    retriedAuth: false
+    retriedAuth: false,
+    busyFields: null
   };
   var client = Data.createClient();
 
@@ -61,8 +62,25 @@
     });
     var form = el("provider-form");
     if (form) {
-      if (state.busy) form.setAttribute("aria-busy", "true");
-      else form.removeAttribute("aria-busy");
+      if (state.busy) {
+        form.setAttribute("aria-busy", "true");
+        if (!state.busyFields && typeof form.querySelectorAll === "function") {
+          state.busyFields = Array.prototype.map.call(
+            form.querySelectorAll("input:not([type='hidden']), select, textarea"),
+            function (field) {
+              var wasDisabled = field.disabled;
+              field.disabled = true;
+              return { field: field, disabled: wasDisabled };
+            }
+          );
+        }
+      } else {
+        form.removeAttribute("aria-busy");
+        if (state.busyFields) {
+          state.busyFields.forEach(function (entry) { entry.field.disabled = entry.disabled; });
+          state.busyFields = null;
+        }
+      }
     }
     if (!state.busy) refreshActionAvailability();
   }
