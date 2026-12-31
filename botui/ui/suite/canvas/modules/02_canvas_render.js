@@ -179,12 +179,14 @@
             ? security.buildAuthHeaders({}) : {};
         var send = session && typeof session.fetch === "function"
             ? session.fetch.bind(session) : fetch;
-        send("/api/canvas/collaborators", { headers: headers })
+        var board = C._serverCanvasId;
+        send(board ? "/api/canvas/" + encodeURIComponent(board) + "/collaborators" : "/api/canvas/collaborators", { headers: headers })
             .then(function (r) {
                 if (!r.ok) throw new Error("fetch failed");
                 return r.json();
             })
             .then(function (data) {
+                if (board !== C._serverCanvasId) return;
                 var people = Array.isArray(data)
                     ? data
                     : (data && (data.collaborators || data.users)) || [];
@@ -192,14 +194,18 @@
                     list.innerHTML = '<div class="collaborator-empty">No collaborators</div>';
                     return;
                 }
-                list.innerHTML = people
-                    .map(function (p) {
-                        var name = p.name || p.email || p.username || "User";
-                        return '<div class="collaborator" title="' + name + '">' + name.charAt(0).toUpperCase() + "</div>";
-                    })
-                    .join("");
+                list.replaceChildren();
+                people.forEach(function (p) {
+                    var name = String(p.name || p.email || p.username || p.permission || "User");
+                    var badge = document.createElement("div");
+                    badge.className = "collaborator";
+                    badge.title = name;
+                    badge.textContent = name.charAt(0).toUpperCase();
+                    list.appendChild(badge);
+                });
             })
             .catch(function () {
+                if (board !== C._serverCanvasId) return;
                 list.innerHTML = '<div class="collaborator-empty">No collaborators</div>';
             });
     }

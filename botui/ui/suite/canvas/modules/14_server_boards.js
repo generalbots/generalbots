@@ -50,14 +50,19 @@
         }
         async function open(id) {
             if (!id || C._openingBoard || io.busy()) return;
-            if (C.elements.length && !window.confirm(io.t("canvas-board-replace", "Replace the current drawing?"))) return;
             var request = {};
             C._openingBoard = request;
             var before = C.historyIndex;
             var original = C.elements;
             picker.disabled = true;
-            io.status(io.t("canvas-loading", "Loading canvas…"));
             try {
+                if (C.elements.length) {
+                    var message = io.t("canvas-board-replace", "Replace the current drawing?");
+                    var accepted = window.GBModal && typeof window.GBModal.confirm === "function"
+                        ? await window.GBModal.confirm(message) : window.confirm(message);
+                    if (accepted !== true || C._openingBoard !== request || (C.signal && C.signal.aborted)) return;
+                }
+                io.status(io.t("canvas-loading", "Loading canvas…"));
                 var url = "/api/canvas/" + encodeURIComponent(id);
                 var [board, versions] = await Promise.all([io.api(url), io.api(url + "/versions")]);
                 if (C._openingBoard !== request || (C.signal && C.signal.aborted)) return;

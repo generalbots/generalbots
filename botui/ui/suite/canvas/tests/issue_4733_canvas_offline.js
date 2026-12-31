@@ -58,6 +58,14 @@ async function test() {
     assert.equal(picker.options[0].textContent, board.name);
     await open();
     assert.equal(C.elements[0].text, "Roadmap");
+    window.GBModal = { confirm: async () => false };
+    C.elements[0].text = "Uncommitted";
+    await open();
+    assert.equal(C.elements[0].text, "Uncommitted");
+    assert.equal(picker.disabled, false);
+    window.GBModal.confirm = async () => true;
+    await open();
+    assert.equal(C.elements[0].text, "Roadmap");
     C.layers = [{ id: "review", name: "Review", locked: true }];
     C.elements.push({ type: "connector", x1: 50, y1: 25, x2: 10, y2: 70,
         group: "g", layer: "review", locked: true });

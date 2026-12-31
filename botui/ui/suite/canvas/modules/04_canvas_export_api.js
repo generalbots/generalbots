@@ -244,8 +244,9 @@
 
     function canvasShareLink() {
         var fc = __canvasCtx();
-        if (!fc.path && !fc.project) return "";
+        if (!fc.path && !fc.project && !C._serverCanvasId) return "";
         var params = new URLSearchParams({ app: "canvas" });
+        if (!fc.path && !fc.project) params.set("canvasId", C._serverCanvasId);
         if (fc.path) params.set("path", fc.path);
         if (fc.bucket) params.set("bucket", fc.bucket);
         if (fc.project) params.set("project", fc.project);
@@ -257,7 +258,7 @@
         var security = window.GBSecurity;
         headers = security && typeof security.buildAuthHeaders === "function"
             ? security.buildAuthHeaders(headers) : headers;
-        fetch("/api/canvas/collaborators", { headers: headers })
+        fetch(C._serverCanvasId ? "/api/canvas/" + encodeURIComponent(C._serverCanvasId) + "/collaborators" : "/api/canvas/collaborators", { headers: headers })
             .then(function (r) { return r.ok ? r.json() : []; })
             .then(function (data) {
                 var people = Array.isArray(data) ? data

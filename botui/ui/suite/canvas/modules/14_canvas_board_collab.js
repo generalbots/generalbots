@@ -71,6 +71,7 @@
 
     function rememberCanvasId(id) {
         C._serverCanvasId = id;
+        if (C.loadCollaborators) C.loadCollaborators();
         var root = boardRoot();
         if (root && root.dataset) root.dataset.canvasId = id;
         if (!window.GBCollab || C.projectId || (C._fileCtx && C._fileCtx.path)) return;
