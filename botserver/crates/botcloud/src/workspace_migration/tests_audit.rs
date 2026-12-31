@@ -18,7 +18,11 @@ fn manifest_digest_and_drift_ignore_generation_time() {
 
     let mut job = make_job(scope.seller_id);
     approve(&mut job, owner(), "customer_owner", ApprovalKind::CustomerOwner);
-    job.revise_manifest(later, owner(), t0() + Duration::hours(2))
+    // The job also excludes a regenerable cache. Keep that exclusion intact
+    // so generation time is the only difference being tested.
+    let mut regenerated = job.manifest.clone();
+    regenerated.generated_at = later.generated_at;
+    job.revise_manifest(regenerated, owner(), later.generated_at)
         .expect("same content at a later timestamp is not drift");
     assert_eq!(job.phase, MigrationPhase::Approved);
 }
@@ -236,3 +240,16 @@ fn approvals_require_exact_roles_actor_and_valid_phases() {
     assert_eq!(err, MigrationRefusal::Unauthorized);
 }
 
+
+#[test]
+fn typed_bindings_accept_references_but_never_raw_credentials() {
+    let review = options();
+    assert_eq!(super::planning::options_secret(&review), None);
+    let mut value = serde_json::to_value(&review).expect("review");
+    value["credential_bindings"][0]["secret"] = json!("raw");
+    assert!(serde_json::from_value::<ReviewOptions>(value).is_err());
+    assert_eq!(
+        scan_for_secret(&json!({"credential_bindings": ["raw"]})),
+        Some("credential_bindings".to_string())
+    );
+}

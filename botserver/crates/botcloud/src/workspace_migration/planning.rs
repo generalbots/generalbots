@@ -113,9 +113,16 @@ fn ownership_check(customer: &CustomerAuthorization, destination: &DestinationTa
 }
 
 pub(super) fn options_secret(options: &ReviewOptions) -> Option<String> {
-    serde_json::to_value(options)
-        .ok()
-        .and_then(|value| scan_for_secret(&value))
+    // The typed list contains approved references. Scan the records and
+    // all other options, without mistaking the list name for a raw secret.
+    let mut value = match serde_json::to_value(options) {
+        Ok(value) => value,
+        Err(_) => return Some("review_options".to_string()),
+    };
+    let Some(bindings) = value.as_object_mut().and_then(|map| map.remove("credential_bindings")) else {
+        return Some("credential_bindings".to_string());
+    };
+    scan_for_secret(&bindings).or_else(|| scan_for_secret(&value))
 }
 
 pub(super) fn binding_error(options: &ReviewOptions) -> Option<String> {
