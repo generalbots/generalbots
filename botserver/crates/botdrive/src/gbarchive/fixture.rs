@@ -19,7 +19,7 @@ struct FakeInner {
 }
 
 #[derive(Debug, Default, Clone)]
-pub(super) struct FakeDrive {
+pub(crate) struct FakeDrive {
     inner: Arc<Mutex<FakeInner>>,
 }
 
@@ -69,7 +69,7 @@ impl FakeDrive {
         lock_inner(&self.inner).buckets.contains(bucket)
     }
 
-    pub(super) fn keys(&self, bucket: &str, prefix: &str) -> Vec<String> {
+    pub(crate) fn keys(&self, bucket: &str, prefix: &str) -> Vec<String> {
         let bucket_prefix = format!("{bucket}/");
         let full_prefix = full(bucket, prefix);
         lock_inner(&self.inner)

@@ -17,9 +17,9 @@
 
   // A shared session can outlive its browser nonce. Only retry an explicit
   // pre-handler CSRF rejection, never a permissions error or uncertain write.
-  var taskRefresh;
-  var taskWritePath = /^\/api\/(tasks|autotask|collab\/comments)(\/|$)/;
-  async function retryTaskWrite(send, url, init, response, auth, version) {
+  var sessionRefresh;
+  var sessionWritePath = /^\/api\/(files\/(download-inline|download-binary|open|write|share)$|tasks|autotask|collab\/comments)(\/|$)/;
+  async function retrySessionWrite(send, url, init, response, auth, version) {
     var session = window.GBSession;
     var sent = init.headers.get("X-CSRF-Token");
     if (!auth || !auth.user_id || !sent || response.redirected ||
@@ -34,15 +34,15 @@
       var error = await response.clone().json();
       if (error.error !== "csrf_validation_failed" || error.message !== "CSRF token invalid" ||
           !unchanged()) return response;
-      if (!taskRefresh) {
+      if (!sessionRefresh) {
         if (GBSecurity.getCsrfToken() !== sent) return response;
         document.cookie = "csrf_token=; Path=/; Max-Age=0; SameSite=Lax";
-        taskRefresh = send.call(window, "/api/auth/me", {
+        sessionRefresh = send.call(window, "/api/auth/me", {
           mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error"
         }).then(function (r) { return r.ok ? r.json() : null; })
-          .finally(function () { taskRefresh = null; });
+          .finally(function () { sessionRefresh = null; });
       }
-      var me = await taskRefresh;
+      var me = await sessionRefresh;
       // Chromium can resolve the response before exposing its Set-Cookie
       // through document.cookie. Wait for the replacement before one retry.
       var fresh = GBSecurity.getCsrfToken();
@@ -332,8 +332,8 @@
         return originalFetch
           .call(window, input, init)
           .then(function (response) {
-            if (sameOrigin && !request && response.status === 403 && taskWritePath.test(new URL(url).pathname)) {
-              return retryTaskWrite(originalFetch, url, init, response, auth, version);
+            if (sameOrigin && !request && response.status === 403 && sessionWritePath.test(new URL(url).pathname)) {
+              return retrySessionWrite(originalFetch, url, init, response, auth, version);
             }
             if (sameOrigin && response.status === 401) {
               self.handleUnauthorized(url);

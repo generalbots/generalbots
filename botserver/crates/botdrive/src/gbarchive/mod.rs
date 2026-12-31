@@ -17,7 +17,7 @@ mod service_restore;
 mod types;
 
 #[cfg(test)]
-mod fixture;
+pub(crate) mod fixture;
 #[cfg(test)]
 mod tests;
 
