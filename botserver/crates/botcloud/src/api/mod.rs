@@ -250,6 +250,7 @@ pub(crate) use signup::*;
 pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>> {
     let jwt_secret = config.jwt_secret.clone();
     Router::new()
+        .merge(crate::cloud_ui::bot_creation_fragments())
         // Auth
         .route("/api/cloud/auth/login", post(handle_login))
         .route("/api/cloud/auth/signup", post(handle_signup))

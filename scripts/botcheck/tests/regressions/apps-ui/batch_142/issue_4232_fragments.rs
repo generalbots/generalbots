@@ -145,6 +145,11 @@ fn issue_4232_html_fragments_routes_css_and_locales() {
     ] {
         require_text(&api_mod, needle, "Cloud bots API route");
     }
+    require_text(
+        &api_mod,
+        ".merge(crate::cloud_ui::bot_creation_fragments())",
+        "creation fragments share the authenticated Cloud API router",
+    );
     for needle in [
         "#4232",
         "\"/cloud/partials/bots/new\"",

@@ -307,10 +307,21 @@ fn issue_4232_bot_create_scrubs_drafts_and_wires_sheet() {
     require_text(&js, "target.matches(\"[data-bot-create-name]\")", "input listener scopes to name field");
     require_text(&js, "previousFocus = doc.activeElement || previousFocus;", "remember opener before request");
     require_text(&js, "focusFirstAutofocus(scope);", "focus new ready tile after swap");
-    assert_eq!(count_matches(&js, "doc.addEventListener("), 5);
-    assert_eq!(count_matches(&js, "doc.removeEventListener("), 5);
-    for event in ["\"keydown\"", "\"click\"", "\"input\"", "\"htmx:beforeRequest\"", "\"htmx:afterSwap\""] {
-        require_text(&js, event, "init event listener");
+    let bindings = [
+        ("keydown", "onKeydown"),
+        ("click", "onClick"),
+        ("input", "onInput"),
+        ("htmx:beforeRequest", "onBeforeRequest"),
+        ("htmx:configRequest", "configureRequest"),
+        ("htmx:beforeSwap", "beforeSwap"),
+        ("htmx:afterSwap", "onAfterSwap"),
+    ];
+    for method in ["addEventListener", "removeEventListener"] {
+        assert_eq!(count_matches(&js, &format!("doc.{method}(")), bindings.len());
+        for (event, handler) in bindings {
+            require_text(&js, &format!(r#"doc.{method}("{event}", {handler})"#), "paired sheet listener");
+        }
+        require_text(&js, &format!(r#"events.{method}("gb:cloud-new-bot", openSheet)"#), "sheet opener");
     }
     let autofocus = find_index(&js, "container.querySelector(\"[data-autofocus]\")", "primary autofocus target");
     let open_id = find_index(&js, "container.querySelector(\"[data-bot-open-id]\")", "ready-tile fallback target");

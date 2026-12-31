@@ -70,7 +70,7 @@ pub fn render_sheet(context: &CreationContext) -> String {
     let org_name = escape_html(&context.organization.name);
     let seller_name = escape_html(&context.seller.name);
     let allowance = escape_html(&allowance_sentence(context));
-    let disabled = if context.capability.can_create {
+    let disabled = if context.capability.can_create && !context.allowance.at_limit {
         ""
     } else {
         " disabled"
@@ -332,6 +332,33 @@ fn initial(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn creation_context(at_limit: bool) -> CreationContext {
+        let branch_id = Uuid::new_v4();
+        CreationContext {
+            seller: SellerSummary { id: None, name: "Seller".into() },
+            organization: OrganizationSummary { id: Uuid::new_v4(), name: "Org".into(), slug: "org".into() },
+            branch: BranchSummary { id: branch_id, name: "main".into(), slug: "main".into() },
+            workspace: WorkspaceSummary { id: Some(Uuid::new_v4()), name: "Workspace".into(), branch_id },
+            capability: CreationCapability { can_create: true, role: "owner".into(), owner_action: None },
+            plan: PlanSummary { id: "free".into(), display_name: "Free".into() },
+            allowance: BotAllowance { plan_id: "free".into(), limit: Some(1), used: u64::from(at_limit), pending: 0, remaining: Some(u64::from(!at_limit)), at_limit },
+            recommended_template: "core/default.gbai".into(),
+            templates: vec![TemplateOption { id: "core/default.gbai".into(), label: "Default".into(), recommended: true }],
+            comparison: None,
+            creation_id: Uuid::new_v4(),
+        }
+    }
+
+    #[test]
+    fn sheet_disables_create_when_bot_quota_is_exhausted() {
+        let exhausted = render_sheet(&creation_context(true));
+        assert!(exhausted.contains("<button type=\"submit\" disabled data-i18n=\"cloud-create-bot\">"));
+
+        let available = render_sheet(&creation_context(false));
+        assert!(available.contains("<button type=\"submit\" data-i18n=\"cloud-create-bot\">"));
+        assert!(!available.contains("<button type=\"submit\" disabled"));
+    }
 
     #[test]
     fn html_escaping_covers_markup_and_attributes() {

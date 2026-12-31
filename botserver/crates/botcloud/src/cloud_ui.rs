@@ -43,6 +43,17 @@ pub fn configure_cloud_ui_routes() -> Router<Arc<SaasService>> {
         // #4241 — browser-bound signup status; the HttpOnly resume cookie is
         // verified before any status is returned.
         .route("/cloud/partials/signup/status", get(signup_status_partial))
+        // #4225 — redacted ownership summary / reconciliation report fragment.
+        .route(
+            "/cloud/partials/admin/ownership-summary",
+            get(crate::ownership_summary::ownership_summary_partial),
+        )
+}
+
+// Mount only these fragments inside the Cloud JWT middleware. The other
+// shell and storefront routes above have independent public access policies.
+pub(crate) fn bot_creation_fragments() -> Router<Arc<SaasService>> {
+    Router::new()
         // #4232 — Create bot sheet, HTMX adapter and status tile fragments.
         .route(
             "/cloud/partials/bots/new",
@@ -55,11 +66,6 @@ pub fn configure_cloud_ui_routes() -> Router<Arc<SaasService>> {
         .route(
             "/cloud/partials/bots/status/:creation_id",
             get(crate::bot_create::fragment::bot_status_partial),
-        )
-        // #4225 — redacted ownership summary / reconciliation report fragment.
-        .route(
-            "/cloud/partials/admin/ownership-summary",
-            get(crate::ownership_summary::ownership_summary_partial),
         )
 }
 
