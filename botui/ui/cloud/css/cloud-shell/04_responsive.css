@@ -149,3 +149,38 @@
     margin: 0 auto;
   }
 }
+
+/* The scrollable table belongs inside its card. Its intrinsic width must
+   never determine the width of a sibling form or an entire grid track. */
+@media (max-width: 48rem) {
+  .cloud-shell :is(.domains-grid, .bindings-grid, .appstores-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cloud-shell :is(.domains-grid, .bindings-grid, .appstores-grid) > *,
+  .cloud-shell .form-group,
+  .cloud-shell .appstore-step-text,
+  .cloud-shell .provider-info {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cloud-shell .appstore-cta .btn {
+    white-space: normal;
+    max-inline-size: 100%;
+  }
+
+  .cloud-shell .provider-header,
+  .cloud-shell .provider-connect,
+  .cloud-shell .appstore-price-row {
+    flex-wrap: wrap;
+  }
+
+  .cloud-shell .provider-info {
+    flex-basis: 9rem;
+  }
+
+  .cloud-shell .models-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  }
+}

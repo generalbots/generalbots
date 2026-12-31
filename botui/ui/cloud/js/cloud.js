@@ -88,6 +88,9 @@ async function initCloudShell() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  document.querySelectorAll("a[data-cloud-contact]").forEach(link => {
+    link.href = CLOUD_CONFIG.contactUrl;
+  });
   const token = requireAuth();
   const authenticated = !!token;
 

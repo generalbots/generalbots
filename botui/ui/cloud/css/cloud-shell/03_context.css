@@ -54,7 +54,8 @@
 .cloud-breadcrumb a {
   display: inline-flex;
   align-items: center;
-  min-height: 24px;
+  min-width: 44px;
+  min-height: 44px;
   color: var(--id-muted);
   text-decoration: none;
 }
@@ -223,3 +224,29 @@
   display: none;
 }
 
+
+/* Keep short links and compact controls reachable with touch. */
+.cloud-shell .mgmt-empty a,
+.cloud-shell #stat-org a,
+.cloud-shell .mkt-footer a,
+.cloud-shell a.provider-badge,
+.cloud-shell .service-plan-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.cloud-shell .plan-cta,
+.cloud-shell .filter-btn,
+.cloud-shell #voucher-code-input,
+.cloud-shell .byok-input input,
+.cloud-shell #period-control {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.cloud-shell #period-control:not([hidden]) {
+  display: flex;
+}

@@ -1,0 +1,40 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const read = file => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+
+test("machine and printing quotes use the configured contact destination", () => {
+  const js = read("js/cloud.js");
+  const destination = js.match(/contactUrl: '([^']+)'/)[1];
+  assert.equal(new URL(destination).protocol, "https:");
+  assert.match(js, /link\.href = CLOUD_CONFIG\.contactUrl/);
+  for (const file of ["machines.html", "print3d.html"]) {
+    const html = read(file);
+    assert.doesNotMatch(html, /href="https:\/\/\//);
+    const links = Array.from(html.matchAll(/data-cloud-contact href="([^"]+)"/g));
+    assert.ok(links.length > 0);
+    assert.ok(links.every(match => match[1] === destination));
+  }
+});
+
+test("short navigation links retain full targets and an unavailable yearly control stays hidden", () => {
+  const css = read("css/cloud-shell/03_context.css");
+  const breadcrumb = css.split(".cloud-breadcrumb a {")[1].split("}")[0];
+  assert.match(breadcrumb, /min-height: 44px/);
+  assert.match(breadcrumb, /min-width: 44px/);
+  const control = read("plans.html").match(/<label id="period-control"[^>]*>/)[0];
+  assert.match(control, /hidden/);
+  assert.doesNotMatch(control, /display:/);
+  assert.match(css, /#period-control:not\(\[hidden\]\)/);
+});
+
+test("small-screen cards shrink independently of their tables and provider actions wrap", () => {
+  const css = read("css/cloud-shell/04_responsive.css");
+  assert.match(css, /:is\(\.domains-grid, \.bindings-grid, \.appstores-grid\)\s*\{\s*grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(css, /\.provider-header,[^{}]+\{\s*flex-wrap: wrap/);
+  for (const page of ["llm.html", "appstores.html", "marketplace.html"]) {
+    assert.doesNotMatch(read(page), /<h1\b/, "the shared shell provides the page title");
+  }
+});
