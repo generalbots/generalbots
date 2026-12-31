@@ -101,7 +101,8 @@
   display: flex;
   align-items: center;
   gap: var(--id-space-2);
-  min-width: 0;
+  min-width: 44px;
+  min-height: 44px;
   color: var(--id-ink);
   text-decoration: none;
   font-family: var(--id-font-heading);

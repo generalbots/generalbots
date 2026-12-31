@@ -38,4 +38,14 @@ test("mobile drawer announces modal state and restores the navigation landmark",
     "focus returns to the menu button even after pointer activation");
 });
 
+test("brand and short footer labels preserve a 44px target on both axes", function () {
+  [["01_base.css", ".cloud-rail-brand"], ["02_nav.css", ".cloud-shell .cloud-footer-links a"]]
+    .forEach(function (entry) {
+      var source = fs.readFileSync(path.resolve(__dirname, "../css/cloud-shell", entry[0]), "utf8");
+      var rule = source.split(entry[1] + " {")[1].split("}")[0];
+      assert(rule.includes("min-width: 44px") && rule.includes("min-height: 44px"),
+        entry[1] + " retains the full touch area");
+    });
+});
+
 h.finish();
