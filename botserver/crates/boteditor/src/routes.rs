@@ -10,6 +10,7 @@ pub fn configure() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/editor", get(handlers::workspace_info))
         .route("/api/editor/workspace", get(handlers::workspace_info))
+        .route("/api/editor/workspace/init", post(handlers::init_workspace))
         .route("/api/editor/files", get(handlers::list_files))
         .route(
             "/api/editor/file/*path",

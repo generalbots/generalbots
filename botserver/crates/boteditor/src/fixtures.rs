@@ -93,23 +93,54 @@ pub fn ensure_sample_workspace(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Initialize an empty branch workspace with a git repository and the two
+/// starter files. Only missing files are written, so existing tenant files are
+/// never overwritten. Returns true when this call initialized the workspace.
+pub fn ensure_branch_workspace(root: &Path) -> Result<bool, String> {
+    fs::create_dir_all(root)
+        .map_err(|e| format!("create workspace root {}: {e}", root.display()))?;
+    let marker = root.join(".git").join("gb-editor-workspace-v1");
+    if marker.is_file() {
+        return Ok(false);
+    }
+    if !root.join(".git").exists() {
+        git::run_git(root, &["init"])?;
+        git::run_git(root, &["symbolic-ref", "HEAD", "refs/heads/main"])?;
+    }
+    if !root.join(SAMPLE_README_PATH).exists() {
+        write_file(root, SAMPLE_README_PATH, SAMPLE_README)?;
+    }
+    if !root.join(SAMPLE_CONFIG_PATH).exists() {
+        write_file(root, SAMPLE_CONFIG_PATH, SAMPLE_CONFIG_BASE)?;
+    }
+    let has_head = git::run_git(root, &["rev-parse", "--verify", "--quiet", "HEAD"]).is_ok();
+    if !has_head {
+        git::commit(root, "Initialize workspace", &[])?;
+    }
+    let config_path = root.join(SAMPLE_CONFIG_PATH);
+    let config_current = fs::read_to_string(&config_path).unwrap_or_default();
+    if config_current == SAMPLE_CONFIG_BASE || config_current.is_empty() {
+        write_file(root, SAMPLE_CONFIG_PATH, SAMPLE_CONFIG_WORKING)?;
+    }
+    fs::write(&marker, "workspace v1\n")
+        .map_err(|e| format!("write workspace marker: {e}"))?;
+    Ok(true)
+}
+
 /// Seed the branch-scoped `editor_files` rows with deterministic ids and the
 /// path -> Drive mapping. Existing rows (including user-saved content) are left
 /// untouched on rerun.
-pub fn seed_sample_records(
+pub fn seed_branch_records(
     pool: &DbPool,
     org_id: Uuid,
     branch_id: Uuid,
 ) -> Result<(), String> {
-    if branch_id != SAMPLE_BRANCH_ID {
-        return Ok(());
-    }
     if let Err(e) = storage::ensure_schema_for_pool(pool) {
         return Err(format!("editor schema unavailable: {}", e.1));
     }
     for file in SAMPLE_FILES {
         let (bucket, key) = storage::branch_mapping(pool, branch_id, file.path)
-            .ok_or_else(|| "sample workspace Drive mapping unavailable".to_string())?;
+            .ok_or_else(|| "workspace Drive mapping unavailable".to_string())?;
         storage::insert_fixture_file(
             pool,
             org_id,
@@ -122,6 +153,32 @@ pub fn seed_sample_records(
         )?;
     }
     Ok(())
+}
+
+/// Seed the sample-only workspace mapping rows. Other branches are untouched.
+pub fn seed_sample_records(
+    pool: &DbPool,
+    org_id: Uuid,
+    branch_id: Uuid,
+) -> Result<(), String> {
+    if branch_id != SAMPLE_BRANCH_ID {
+        return Ok(());
+    }
+    seed_branch_records(pool, org_id, branch_id)
+}
+
+/// Explicit idempotent initialization for a signed-in tenant branch. Callers
+/// must verify the branch/org scope first and should only invoke this on an
+/// empty workspace.
+pub fn ensure_branch_fixture(
+    pool: &DbPool,
+    org_id: Uuid,
+    branch_id: Uuid,
+    root: &Path,
+) -> Result<bool, String> {
+    let created = ensure_branch_workspace(root)?;
+    seed_branch_records(pool, org_id, branch_id)?;
+    Ok(created)
 }
 
 /// Ensure both the filesystem sample project and its DB mapping rows exist.
@@ -194,6 +251,27 @@ mod tests {
         assert!(outcome.hash.is_some());
         let status = git::status(&root)?;
         assert!(status.files.is_empty());
+        if let Err(e) = fs::remove_dir_all(&root) {
+            log::warn!("fixture test cleanup failed: {e}");
+        }
+        Ok(())
+    }
+    #[test]
+    fn branch_workspace_init_is_idempotent_and_preserves_existing_files() -> Result<(), String> {
+        let root = temp_root("branch");
+        write_file(&root, SAMPLE_README_PATH, "# Existing tenant README\n")?;
+        let created = ensure_branch_workspace(&root)?;
+        assert!(created);
+        let readme = fs::read_to_string(root.join(SAMPLE_README_PATH))
+            .map_err(|e| format!("read README: {e}"))?;
+        assert_eq!(readme, "# Existing tenant README\n");
+        let config = fs::read_to_string(root.join(SAMPLE_CONFIG_PATH))
+            .map_err(|e| format!("read config: {e}"))?;
+        assert_eq!(config, SAMPLE_CONFIG_WORKING);
+        let again = ensure_branch_workspace(&root)?;
+        assert!(!again, "second init must be a no-op");
+        let commits = git::run_git(&root, &["rev-list", "--count", "HEAD"])?;
+        assert_eq!(commits.trim(), "1");
         if let Err(e) = fs::remove_dir_all(&root) {
             log::warn!("fixture test cleanup failed: {e}");
         }

@@ -2,6 +2,8 @@
 
 The Editor workspace exposes file editing, search, formatting, and source-control status. When users select changed files quickly, the most recent changed-file selection owns the rendered Git diff while its request is pending; stale responses and errors are ignored.
 
+The sample project is seeded only for the dedicated sample branch. For another signed-in branch, `POST /api/editor/workspace/init` initializes an empty workspace with starter files and a local Git repository without overwriting existing files; a non-empty workspace is returned unchanged.
+
 ## Local code editor
 
 Editor and Vibe share the General Bots editor engine. It highlights code based on the file extension and uses an editable text area if the engine fails to load. Save with **Ctrl+S** or **Command+S**. In a project buffer, use **Alt+Down** and **Alt+Up** to move between changes and **Alt+Shift+C** to toggle comparison.

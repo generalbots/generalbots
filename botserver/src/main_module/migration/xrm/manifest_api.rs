@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
-use axum::http::header;
+use axum::http::{header, HeaderMap};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use botcore::shared::state::AppState;
@@ -24,8 +24,9 @@ pub async fn get_manifest(
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
     Query(params): Query<std::collections::HashMap<String, String>>,
+    headers: HeaderMap,
 ) -> Result<Response, ApiError> {
-    let ctx = authorize(&state, &user, job_id)?;
+    let ctx = authorize(&state, &headers, &user, job_id)?;
     let mut conn = state
         .conn
         .get()

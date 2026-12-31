@@ -43,6 +43,7 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/ui/goals/**", "GET", ""),
         RoutePermission::new("/api/ui/designer/**", "GET", ""),
         RoutePermission::new("/api/ui/designer/**", "POST", ""),
+        RoutePermission::new("/api/ui/designer/**", "DELETE", ""),
         // #2963 — Plugins app (`botdesigner::plugin_manifest::handlers`) mounts
         // GET /api/ui/plugins, POST .../upload, POST .../:id/toggle and
         // DELETE /api/ui/plugins/:id. The prefix was missing from the

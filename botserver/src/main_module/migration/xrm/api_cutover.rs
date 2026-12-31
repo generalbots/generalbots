@@ -8,7 +8,8 @@
 use std::sync::Arc;
 
 use axum::extract::{Path, State};
-use axum::{Extension, Json, http::header::CACHE_CONTROL, response::IntoResponse};
+use axum::http::{header::CACHE_CONTROL, HeaderMap};
+use axum::{Extension, Json, response::IntoResponse};
 use botcore::shared::state::AppState;
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -59,8 +60,9 @@ pub async fn get_cutover(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
+    headers: HeaderMap,
 ) -> Result<impl IntoResponse, ApiError> {
-    let ctx = authorize(&state, &user, job_id)?;
+    let ctx = authorize(&state, &headers, &user, job_id)?;
     let mut document = {
         let mut conn = state.conn.get()
             .map_err(|error| super::api_error_internal("xrm pool", error))?;
@@ -116,9 +118,10 @@ pub async fn post_freeze(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
+    headers: HeaderMap,
     body: Body,
 ) -> Result<Json<CutoverDocument>, ApiError> {
-    let ctx = authorize(&state, &user, job_id)?;
+    let ctx = authorize(&state, &headers, &user, job_id)?;
     let cutoff_at = body
         .0
         .get("cutoff_at")
@@ -148,8 +151,9 @@ pub async fn post_final_delta(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
+    headers: HeaderMap,
 ) -> Result<Json<CutoverDocument>, ApiError> {
-    let ctx = authorize(&state, &user, job_id)?;
+    let ctx = authorize(&state, &headers, &user, job_id)?;
     source::require_frozen(&state, ctx.job_id)
         .await
         .map_err(xrm_error)?;
@@ -195,9 +199,10 @@ pub async fn post_approve(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
+    headers: HeaderMap,
     body: Body,
 ) -> Result<Json<CutoverDocument>, ApiError> {
-    let ctx = authorize(&state, &user, job_id)?;
+    let ctx = authorize(&state, &headers, &user, job_id)?;
     let decision = body
         .0
         .get("decision")
@@ -254,9 +259,10 @@ pub async fn post_switch(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
+    headers: HeaderMap,
     body: Body,
 ) -> Result<Json<CutoverDocument>, ApiError> {
-    let ctx = authorize(&state, &user, job_id)?;
+    let ctx = authorize(&state, &headers, &user, job_id)?;
     source::require_frozen(&state, ctx.job_id)
         .await
         .map_err(xrm_error)?;
@@ -297,9 +303,10 @@ pub async fn post_verify(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
+    headers: HeaderMap,
     body: Body,
 ) -> Result<Json<CutoverDocument>, ApiError> {
-    let ctx = authorize(&state, &user, job_id)?;
+    let ctx = authorize(&state, &headers, &user, job_id)?;
     let mut conn = state
         .conn
         .get()
@@ -390,9 +397,10 @@ pub async fn post_decommission(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
+    headers: HeaderMap,
     body: Body,
 ) -> Result<Json<CutoverDocument>, ApiError> {
-    let ctx = authorize(&state, &user, job_id)?;
+    let ctx = authorize(&state, &headers, &user, job_id)?;
     if body.0.get("confirm").and_then(Value::as_str) != Some("ARCHIVE") {
         return Err(bad_request("xrm_decommission_confirm_required"));
     }

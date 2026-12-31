@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use axum::extract::{Path, State};
+use axum::http::HeaderMap;
 use axum::{Extension, Json};
 use botcore::shared::state::AppState;
 use serde_json::{json, Value};
@@ -19,9 +20,10 @@ pub async fn post_rollback(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
+    headers: HeaderMap,
     body: Body,
 ) -> Result<Json<CutoverDocument>, ApiError> {
-    let ctx = authorize(&state, &user, job_id)?;
+    let ctx = authorize(&state, &headers, &user, job_id)?;
     let raw_reason = body.0.get("reason").and_then(Value::as_str).unwrap_or("");
     if raw_reason.trim().is_empty() {
         return Err(bad_request("xrm_rollback_reason_required"));

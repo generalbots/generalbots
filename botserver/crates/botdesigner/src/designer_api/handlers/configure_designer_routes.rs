@@ -19,7 +19,10 @@ pub fn configure_designer_routes() -> Router<Arc<DesignerState>> {
             ROUTE_DIALOGS,
             get(handle_list_dialogs).post(handle_create_dialog),
         )
-        .route(ROUTE_DIALOG_BY_ID, get(handle_get_dialog))
+        .route(
+            ROUTE_DIALOG_BY_ID,
+            get(handle_get_dialog).delete(handle_delete_dialog),
+        )
         .route(
             ROUTE_MODIFY,
             post(crate::designer_api::llm_integration::handle_designer_modify),
