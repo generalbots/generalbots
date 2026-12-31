@@ -80,3 +80,15 @@ fn translated_labels_leave_destination_slots_and_price_intact() {
     assert!(sheet.contains("data-bot-address-preview hidden"));
     assert!(!sheet.contains("id=\"bot-allowance\" data-i18n"));
 }
+
+#[test]
+fn workspace_fallback_scopes_drafts_by_branch_without_submitting_a_branch_as_workspace() {
+    let mut context = creation_context(false);
+    context.workspace.id = None;
+    let sheet = render_sheet(&context);
+    assert!(sheet.contains(&format!(
+        "data-bot-draft-scope=\"branch-{}\"",
+        context.branch.id
+    )));
+    assert!(sheet.contains("name=\"workspace_id\" value=\"\""));
+}

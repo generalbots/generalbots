@@ -120,7 +120,7 @@ pub fn render_sheet(context: &CreationContext) -> String {
         .map(comparison_html)
         .unwrap_or_default();
     format!(
-        "<form class=\"bot-create\" id=\"bot-create-form\" hx-post=\"/cloud/partials/bots/create\" \
+        "<form class=\"bot-create\" id=\"bot-create-form\" data-bot-draft-scope=\"branch-{branch_id}\" hx-post=\"/cloud/partials/bots/create\" \
            hx-target=\"#bot-sheet\" hx-swap=\"innerHTML\" hx-disabled-elt=\"find button[type=submit]\" hx-sync=\"this:drop\">\
            <h2 data-i18n=\"cloud-bot-create-title\">Create a bot in {workspace}</h2>\
            <p class=\"bot-create-dest\"><span data-i18n=\"cloud-bot-destination\">Destination workspace</span> \
@@ -146,6 +146,7 @@ pub fn render_sheet(context: &CreationContext) -> String {
         workspace = workspace_name,
         org = org_name,
         branch = branch_name,
+        branch_id = context.branch.id,
         seller = seller_name,
         creation_id = creation_id,
         workspace_id = workspace_id,

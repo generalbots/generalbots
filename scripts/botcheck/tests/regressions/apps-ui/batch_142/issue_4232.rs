@@ -294,7 +294,9 @@ fn issue_4232_bot_create_scrubs_drafts_and_wires_sheet() {
     require_text(&js, "if (el) el.innerHTML = \"\";", "sheet close clears markup");
     require_text(&js, "if (!event || event.key !== \"Escape\") return;", "Escape handler");
     require_text(&js, "if (!el || !el.innerHTML) return;", "Escape only closes an open sheet");
-    require_text(&js, "store.save(readField(form, \"workspace_id\"), collectDraft(form));", "draft saved before close");
+    require_text(&js, "if (form && store) saveFormDraft(store, form);", "draft saved before close");
+    require_text(&js, "if (scope) store.save(scope, collectDraft(form));", "only scoped form drafts are stored");
+    require_text(&js, "delete draft.workspace_id;", "draft cannot redirect a server-selected workspace");
     require_text(&js, "target.closest(\"[data-bot-create-cancel]\") || target.closest(\"[data-bot-create-back]\")", "cancel/back handling");
     require_text(&js, "target.closest(\"[data-bot-create-suggestion]\")", "suggestion handling");
     require_text(&js, "suggestion.getAttribute(\"data-bot-create-suggestion\")", "suggestion value");
