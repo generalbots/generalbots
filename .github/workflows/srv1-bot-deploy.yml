@@ -147,18 +147,42 @@ jobs:
     with:
       profile: debug
 
+  ui-wasm:
+    name: Build fresh UI WASM modules
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Rust setup
+        uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: ui-wasm-srv1
+      - name: Install wasm32-unknown-unknown target
+        run: rustup target add wasm32-unknown-unknown
+      - name: Build and smoke-test fresh UI WASM
+        run: bash scripts/build-ui-wasm.sh "$RUNNER_TEMP/ui-wasm"
+      - name: Upload fresh UI WASM artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-wasm
+          path: ${{ runner.temp }}/ui-wasm/*.wasm
+          if-no-files-found: error
+          retention-days: 1
+
   deploy:
     runs-on: ubuntu-latest
     name: Deploy to srv1 bot container
-    needs: [changes, guards, platform]
+    needs: [changes, guards, platform, ui-wasm]
     if: >-
       always() && !cancelled() &&
       (github.event_name != 'workflow_dispatch' || inputs.deploy == true) &&
       needs.changes.result == 'success' && needs.guards.result == 'success' &&
+      needs.ui-wasm.result == 'success' &&
       (needs.platform.result == 'success' ||
        (needs.platform.result == 'skipped' && needs.changes.outputs.ui == 'true' &&
         needs.changes.outputs.botserver == 'false' && needs.changes.outputs.botui == 'false'))
-    timeout-minutes: 40
+    timeout-minutes: 20
     # Optional protection (required reviewers / branch rules) can be configured
     # on this environment in the repository settings.
     environment: srv1-bot
@@ -179,6 +203,19 @@ jobs:
         with:
           name: server-debug-${{ github.sha }}
           path: dist
+      - name: Download fresh UI WASM modules
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: ui-wasm
+          path: fresh-wasm
+      - name: Overlay fresh UI WASM for static UI deploy
+        if: needs.platform.result == 'skipped'
+        run: |
+          set -euo pipefail
+          test -s fresh-wasm/botooxml.wasm
+          test -s fresh-wasm/sheet-input.wasm
+          cp fresh-wasm/botooxml.wasm botui/ui/suite/js/botooxml.wasm
+          cp fresh-wasm/sheet-input.wasm botui/ui/suite/sheet/js/sheet-input.wasm
       - name: Package static UI tree
         if: needs.platform.result == 'skipped'
         run: tar -C botui/ui -czf "$RUNNER_TEMP/ui.tar.gz" .

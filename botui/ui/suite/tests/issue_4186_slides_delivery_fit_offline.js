@@ -88,10 +88,19 @@ function makeHost(rect, padding) {
     paddingBottom: (padding || 0) + "px"
   };
   host.getBoundingClientRect = function () { return this._rect; };
+  Object.defineProperty(host, "textContent", {
+    get: function () { return host._text || ""; },
+    set: function (value) {
+      host._text = String(value);
+      host.children.length = 0;
+      host.childNodes = host.children;
+    }
+  });
   return host;
 }
 
-function boot(pageWidth, pageHeight) {
+function boot(pageWidth, pageHeight, options) {
+  const opts = options || {};
   const scene = new FakeNode("div");
   scene.className = "sl-scene";
   scene.setAttribute("data-slide-key", "slide-1");
@@ -108,8 +117,14 @@ function boot(pageWidth, pageHeight) {
     key: "slide-1", index: 0, deck: "deck", revision: "rev",
     pageWidth: pageWidth, pageHeight: pageHeight
   };
+  const resizeObservers = [];
+  const resizeHandlers = [];
   const window = {
     document: doc,
+    _resizeHandlers: resizeHandlers,
+    addEventListener: function (type, handler) {
+      if (type === "resize") resizeHandlers.push(handler);
+    },
     getComputedStyle: function (node) { return node && node._computed ? node._computed : {}; },
     GBSlidesDelivery: {
       deck: function () { return "deck"; },
@@ -123,10 +138,22 @@ function boot(pageWidth, pageHeight) {
       }
     }
   };
+  if (!opts.noObserver) {
+    window.ResizeObserver = function (callback) {
+      this.callback = callback;
+      this.targets = [];
+      this.observe = function (target) { this.targets.push(target); };
+      this.disconnect = function () { this.targets = []; };
+      resizeObservers.push(this);
+    };
+  }
   window.window = window;
   const sandbox = vm.createContext(window);
   vm.runInContext(fs.readFileSync(SHOWS, "utf8"), sandbox, { filename: "53_delivery_shows.js" });
-  return { window: window, D: window.GBSlidesDelivery, info: info };
+  return {
+    window: window, D: window.GBSlidesDelivery, info: info,
+    resizeObservers: resizeObservers, resizeHandlers: resizeHandlers
+  };
 }
 
 function assertFit(label, pageWidth, pageHeight, rect, padding, expectedW, expectedH) {
@@ -171,12 +198,62 @@ function main() {
   assertFit("audience popup", 960, 540, { width: 960, height: 540 }, 0, 960, 540);
   // Square deck in a landscape phone/narrow stage fits by height/width.
   assertFit("square narrow", 400, 400, { width: 320, height: 500 }, 8, 304, 304);
+  assertRefitOnResize();
 
   if (failures.length) {
     console.error("#4186 delivery fit checks failed: " + failures.length + " (passed " + passed + ")");
     process.exit(1);
   }
   console.log("#4186 delivery fit checks passed: " + passed);
+}
+
+function viewportSize(host) {
+  const viewport = host.children[0];
+  return {
+    count: host.children.length,
+    width: parseFloat(viewport && viewport.style.width),
+    height: parseFloat(viewport && viewport.style.height)
+  };
+}
+
+function assertRefitOnResize() {
+  const env = boot(960, 540);
+  const host = makeHost({ width: 1440, height: 900 }, 16);
+  env.D.renderScene(host, env.info, { info: env.info });
+  check(env.resizeObservers.length === 1 &&
+    env.resizeObservers[0].targets[0] === host,
+    "rendering a delivery scene observes its host for automatic refit");
+  check(env.resizeHandlers.length === 1,
+    "rendering a delivery scene binds one window resize refit handler");
+  const before = viewportSize(host);
+  check(Math.abs(before.width - 1408) < 0.05 && Math.abs(before.height - 792) < 0.05,
+    "initial 16:9 audience scene fits its host: " + before.width + "x" + before.height);
+  host._rect = { left: 0, top: 0, width: 700, height: 400 };
+  env.resizeObservers[0].callback();
+  const after = viewportSize(host);
+  check(after.count === 1, "ResizeObserver refit keeps a single fitted viewport");
+  check(Math.abs(after.width - (400 - 32) * 960 / 540) < 0.05 &&
+    Math.abs(after.height - (400 - 32)) < 0.05,
+    "ResizeObserver refit recomputes the fitted scene size: " +
+    after.width.toFixed(2) + "x" + after.height.toFixed(2));
+  host._rect = { left: 0, top: 0, width: 500, height: 300 };
+  env.resizeHandlers.forEach(function (handler) { handler(); });
+  const windowRefit = viewportSize(host);
+  check(Math.abs(windowRefit.width - (500 - 32)) < 0.05 &&
+    Math.abs(windowRefit.height - (500 - 32) * 540 / 960) < 0.05,
+    "window resize refit recomputes the fitted scene size: " +
+    windowRefit.width.toFixed(2) + "x" + windowRefit.height.toFixed(2));
+
+  const fallback = boot(960, 540, { noObserver: true });
+  const fallbackHost = makeHost({ width: 1440, height: 900 }, 16);
+  fallback.D.renderScene(fallbackHost, fallback.info, { info: fallback.info });
+  fallbackHost._rect = { left: 0, top: 0, width: 640, height: 360 };
+  fallback.resizeHandlers.forEach(function (handler) { handler(); });
+  const fallbackAfter = viewportSize(fallbackHost);
+  check(Math.abs(fallbackAfter.width - (360 - 32) * 960 / 540) < 0.05 &&
+    Math.abs(fallbackAfter.height - (360 - 32)) < 0.05,
+    "window resize handler refits without ResizeObserver support: " +
+    fallbackAfter.width.toFixed(2) + "x" + fallbackAfter.height.toFixed(2));
 }
 
 main();

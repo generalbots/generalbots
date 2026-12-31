@@ -189,6 +189,31 @@ function docsResolveContent(value) {
   try { return value(); } catch (error) { return null; }
 }
 
+// #3014 — a 409 recovery retries with the merged body, but the editor DOM
+// still holds the pre-merge local draft. Fold the merged body back into the
+// editor (only when no newer keystroke changed it) so the visible document
+// converges without waiting for reload and a conflict wrapper stays explicit.
+function docsSyncEditorAfterMerge(docId, localBody, mergedBody) {
+  var article = typeof getActiveArticle === "function" ? getActiveArticle() : null;
+  if (!article || !article.dataset || String(article.dataset.docId || "") !== String(docId)) return false;
+  if (typeof localBody !== "string" || typeof mergedBody !== "string") return false;
+  var merge = window.DocsConflictMerge;
+  function stripSetup(html) {
+    if (merge && typeof merge.takePageSetup === "function") return merge.takePageSetup(html).body;
+    return String(html == null ? "" : html).replace(
+      /<div[^>]*\bdocs-page-setup\b[^>]*>\s*<\/div>/gi, ""
+    );
+  }
+  var currentBody = stripSetup(String(article.innerHTML == null ? "" : article.innerHTML));
+  if (currentBody !== stripSetup(localBody)) return false;
+  var nextBody = stripSetup(mergedBody);
+  if (nextBody === currentBody) return false;
+  var resync = window.DocsCollabResync;
+  if (resync && typeof resync.applyBody === "function") return resync.applyBody(article, nextBody);
+  article.innerHTML = nextBody;
+  return true;
+}
+
 // The conflict sender is a separate module so this queue stays focused. A
 // cached page or a Node harness that only loads this file keeps the historical
 // single-request behaviour instead of crashing on a missing global.
@@ -338,6 +363,9 @@ function scheduleSave(id, content) {
         if (guard) guard.accept(docId, entry, saved, body);
         else if (saved.new_version != null && isFinite(Number(saved.new_version))) {
           entry.baseVersion = Number(saved.new_version);
+        }
+        if (result.prepared && result.prepared.merged && !entry.next) {
+          docsSyncEditorAfterMerge(docId, localBody, body);
         }
         var savedArticle = typeof getActiveArticle === "function" ? getActiveArticle() : null;
         if (savedArticle && savedArticle.dataset &&

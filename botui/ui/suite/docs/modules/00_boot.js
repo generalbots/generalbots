@@ -98,13 +98,15 @@
         }
         if (typeof attachEditorHandlers === "function") attachEditorHandlers(host);
         if (typeof ensureDocArticle === "function") ensureDocArticle();
-        if (typeof docsAssignHeadingIds === "function") docsAssignHeadingIds(activeArticle());
         var loaded = activeArticle();
         var virtual = window.DocsLarge && window.DocsLarge.Virtual && window.DocsLarge.Virtual.Editor;
         if (loaded && virtual && virtual.afterLoad) {
           virtual.afterLoad(loaded);
           if (typeof updatePageCount === "function") updatePageCount();
         }
+        // #4828 — assign derived TOC anchors after the virtual model is built
+        // from the stored body, so open never mutates the save baseline.
+        if (typeof docsAssignHeadingIds === "function") docsAssignHeadingIds(loaded);
         setTitle(doc.title || "Untitled Document");
         // #3710 — remember the body/version this editor loaded. The save path
         // merges against this base when another editor moved on.

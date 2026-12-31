@@ -241,6 +241,8 @@ mod tests {
             row: Some(0),
             col: Some(0),
             value: Some(content.to_string()),
+            formula: None,
+            display_value: None,
             content: Some(content.to_string()),
             worksheet_index: Some(0),
             seq: None,

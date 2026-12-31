@@ -62,10 +62,22 @@
     return DRAFT_PREFIX + (key || STATE.key || sessionKey());
   }
 
+  // The first Chat mount can receive a Vibe mention before the server
+  // assigns a conversation. Never persist that prefill as a bot-wide draft.
+  function launchMention(input) {
+    if (!input || STATE.gen !== 0 || STATE.key.indexOf("bot:") !== 0) return "";
+    var host = document.getElementById("window-body-chat");
+    var params = host && host.__gbWindowParams;
+    var message = params && params.message;
+    return typeof message === "string" && message.charAt(0) === "@" &&
+      input.value === message && !input.__gbDraftEdited ? message : "";
+  }
+
   function save(key) {
     var input = composer();
     var store = storage("localStorage");
     if (!input || !store || !STATE.bootstrapped) return;
+    if (launchMention(input)) return;
     var target = draftKey(key);
     try {
       if (String(input.value || "").trim()) store.setItem(target, input.value);
@@ -210,6 +222,7 @@
     STATE.restoreTimer = 0;
 
     var input = composer();
+    var initialMention = key.indexOf("bot:") !== 0 ? launchMention(input) : "";
     var keepFocus = !!input && document.activeElement === input;
 
     /* Only a composer still showing the departing conversation is its draft.
@@ -235,7 +248,12 @@
     STATE.restoreTimer = window.setTimeout(function () {
       STATE.restoreTimer = 0;
       if (generation !== STATE.gen || STATE.key !== key) return;
+      var untouched = !STATE.shown;
       restore(key, generation);
+      if (initialMention && untouched && input && !input.value && input === composer()) {
+        input.value = initialMention;
+        dispatchInput(input);
+      }
       restoreAnchor();
       focusIfRetained(input, keepFocus);
       announceActive(key);
@@ -249,6 +267,7 @@
       input.dataset.gbDraftBound = "1";
       input.addEventListener("input", function () {
         if (STATE.restoring) return;
+        input.__gbDraftEdited = true;
         STATE.shown = true;
         var key = STATE.key || sessionKey();
         window.clearTimeout(STATE.timer);

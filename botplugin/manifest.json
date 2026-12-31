@@ -10,7 +10,7 @@
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "permissions": ["storage", "tabs", "activeTab", "notifications", "identity", "contextMenus"],
+  "permissions": ["storage", "tabs", "activeTab", "notifications", "identity", "contextMenus", "scripting", "webNavigation"],
   "host_permissions": [
     "https://web.whatsapp.com/*",
     "https://docs.google.com/document/*",
@@ -92,6 +92,7 @@
         "office/00_shortcuts_i18n.js",
         "office/00_core.js",
         "office/00_selection.js",
+        "office/00_suite_transport.js",
         "office/01_ui.js",
         "office/02_context.js",
         "office/02_shortcuts.js",
@@ -118,7 +119,7 @@
         "office/00_selection.js",
         "office/00_suite_provider.js"
       ],
-      "run_at": "document_end",
+      "run_at": "document_start",
       "world": "MAIN"
     }
   ],

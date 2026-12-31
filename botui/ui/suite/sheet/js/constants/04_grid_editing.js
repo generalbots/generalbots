@@ -134,20 +134,68 @@
     cell.focus();
   };
 
+  D.updateFormulaBar = updateFormulaBar;
+
   function cellKeyOf(ref) {
     var p = parseCellRef(ref);
     return p ? p.row + "," + p.col : null;
   }
 
-  function applyResolvedValue(grid, cell, ref, value) {
-    var key = cellKeyOf(ref);
-    if (!key) return;
-    var existing = grid.cells.get(key) || {};
-    grid.cells.set(key, Object.assign({}, existing, { value: value }));
-    if (cell) cell.textContent = value;
-    D.syncCellLines?.(cell, value);
+  function cellNodeFor(grid, row, col) {
+    if (!grid || !grid.bodyInner || typeof grid.bodyInner.querySelector !== "function") return null;
+    return grid.bodyInner.querySelector('[data-row="' + row + '"][data-col="' + col + '"]');
+  }
+
+  // #3705 — after a conflict resolution or remote op lands, repaint the live
+  // cell/row and formula bar immediately and force an authoritative range read.
+  // A plain requestRange() deduped against lastSuccessRange and left the old
+  // DOM node on screen until reload.
+  function redrawResolved(grid, cell, pos, next) {
+    var display = next.value === null || next.value === undefined ? "" : String(next.value);
+    var formula = next.formula ? String(next.formula) : "";
+    var node = cellNodeFor(grid, pos.row, pos.col) || cell;
+    if (node) {
+      node.textContent = display;
+      if (node.dataset) node.dataset.formula = formula;
+      D.syncCellLines?.(node, display);
+    }
+    if (typeof grid.render === "function") grid.render();
+    else if (typeof grid.renderRow === "function") grid.renderRow(pos.row);
+    if (grid.selectedRow === pos.row && grid.selectedCol === pos.col) {
+      updateFormulaBar(grid);
+    }
     grid.lastRenderedRange = null;
-    if (grid.requestRange) grid.requestRange(typeof D.markSheetRecalc === "function" ? D.markSheetRecalc : undefined);
+    grid.lastSuccessRange = null;
+    if (grid.requestRange) {
+      grid.requestRange(typeof D.markSheetRecalc === "function" ? D.markSheetRecalc : undefined, { force: true });
+    }
+  }
+
+  function applyResolvedValue(grid, cell, ref, value, meta) {
+    var pos = parseCellRef(ref);
+    var key = cellKeyOf(ref);
+    if (!key || !pos) return;
+    var existing = grid.cells.get(key) || {};
+    var next = Object.assign({}, existing);
+    var text = value === null || value === undefined ? "" : String(value);
+    var formula = meta && meta.formula !== undefined ? meta.formula : null;
+    var display = meta && meta.display_value !== undefined ? meta.display_value : null;
+    if (display !== null) {
+      next.value = display === null || display === undefined ? "" : String(display);
+      if (formula) next.formula = String(formula);
+      else delete next.formula;
+    } else if (formula) {
+      next.formula = String(formula);
+    } else if (text.charAt(0) === "=") {
+      next.formula = text;
+      if (next.value === undefined || next.value === null || String(next.value) === text) next.value = "";
+    } else {
+      next.value = text;
+      delete next.formula;
+    }
+    if (grid.cells && typeof grid.cells.applyServer === "function") grid.cells.applyServer(key, next);
+    else grid.cells.set(key, next);
+    redrawResolved(grid, cell, pos, next);
   }
 
   // #3208 — a rejected (stale) write keeps the user's text on screen and offers
@@ -192,7 +240,10 @@
               return;
             }
             if (res && res.success !== false) {
-              applyResolvedValue(grid, cell, ref, value);
+              applyResolvedValue(grid, cell, ref, value, {
+                formula: res.formula !== undefined ? res.formula : (String(value || "").charAt(0) === "=" ? String(value) : null),
+                display_value: res.display_value !== undefined ? res.display_value : null
+              });
               SV.announce(tr("sheet-conflict-resolved", "Resolved — your edit was saved."));
               return;
             }

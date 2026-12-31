@@ -175,8 +175,18 @@ pub async fn move_file(
             if !same_org {
                 moved_bytes = moved_bytes.saturating_add(child_size);
             }
-            sync_share_paths(&state, &src_bucket, &dest_bucket, &object.key, &destination);
         }
+        // #2996 — carry folder/descendant share rows with the renamed tree,
+        // whatever shape (full key or UI-relative path) the row stored.
+        sync_share_paths(
+            &state,
+            &src_bucket,
+            &dest_bucket,
+            &from_key,
+            &to_key,
+            &prefix,
+            true,
+        );
         for object in &objects {
             // #2799 — links bound to a moved-away source key must not survive.
             revoke_links_for_key(&state, &src_bucket, &object.key)?;
@@ -257,7 +267,15 @@ pub async fn move_file(
             warn!("Move: source storage release failed: {error}");
         }
     }
-    sync_share_paths(&state, &src_bucket, &dest_bucket, &from_key, &to_key);
+    sync_share_paths(
+        &state,
+        &src_bucket,
+        &dest_bucket,
+        &from_key,
+        &to_key,
+        &prefix,
+        false,
+    );
     invalidate_quota();
 
     botlog::safe_info!("Moved {from_key} -> {to_key}");

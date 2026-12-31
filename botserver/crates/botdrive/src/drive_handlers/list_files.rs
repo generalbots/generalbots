@@ -3,6 +3,7 @@ use super::list_page::{
     page_limit, wants_page,
 };
 use super::*;
+use super::folder_delete::delete_folder_entry;
 
 /// Reserved sample mirror namespace (`.sample/<owner>/<run>/...`) stays hidden.
 pub(super) fn is_sample_key(key: &str) -> bool {
@@ -191,6 +192,25 @@ pub async fn delete_file(
     let prefix = resolve_scope_prefix(&scope, &uid);
     let key = scoped_key(&prefix, &req.path);
 
+    // #2996 — `createFolder` stores a zero-byte `<key>/` marker while the
+    // delete path normalizes the trailing slash away. Resolve the marker (or
+    // any children) before treating the request as a plain object delete so an
+    // empty folder can actually be removed through the public API.
+    let is_file = drive
+        .object_exists(&bucket, &key)
+        .await
+        .unwrap_or_else(|error| {
+            warn!("drive delete: object check failed for {bucket}/{key}: {error}");
+            false
+        });
+    if !is_file
+        && delete_folder_entry(&state, drive, &bucket, &key, &prefix, &user).await?
+    {
+        invalidate_quota();
+        botlog::safe_info!("Folder deleted: {key} from bucket {bucket}");
+        return Ok(Json(SuccessResponse { success: true }));
+    }
+
     // #2799 — revoke before the delete: a DB failure leaves the object intact
     // instead of leaving a live link whose key no longer holds this content.
     revoke_links_for_key(&state, &bucket, &key)?;
@@ -219,7 +239,7 @@ pub async fn delete_file(
     ) {
         warn!("drive storage release after delete failed: {error}");
     }
-    remove_shares_for_key(&state, &bucket, &key);
+    remove_shares_for_path(&state, &bucket, &key, &prefix, false);
     invalidate_quota();
 
     botlog::safe_info!("File deleted: {key} from bucket {bucket}");

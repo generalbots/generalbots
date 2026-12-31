@@ -47,5 +47,6 @@ for (const locale of locales) {
 }
 const book = read("botbook/src/07-user-interface/apps/monitoring.md");
 assert.match(book, /deterministic examples, not live measurements/);
-assert.match(book, /does\s+not provide a seeded firing\/resolved alert timeline/);
+assert.match(book, /firing and resolved timeline\s+entries/);
+assert.match(book, /snapshot metadata without an image/);
 console.log("issue 4756 Monitoring markers offline: PASS");

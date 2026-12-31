@@ -1,6 +1,6 @@
 //! `officestress` generator CLI, manifest, verify and offline self-test (#2531).
 
-use crate::builders::{build_csv, build_parts, verify_feature_counts};
+use crate::builders::{build_csv, build_parts, verify_feature_counts, XLSX_SHEET_NAME};
 use crate::matrix::{
     resolve_config, resolve_simple, split_features, Config, Raw, DEFAULT_SEED, KINDS, MIN_SIZE_MB,
     MAX_SIZE_MB,
@@ -256,20 +256,99 @@ pub fn self_test() -> i32 {
                 &mut failures,
             );
             if kind == "xlsx" {
-                let (_, parts) =
-                    crate::zip::zip_names_and_payloads(&root.join("a").join(first_file), true)?;
-                let rels_ok = parts
-                    .iter()
-                    .find(|(name, _)| name.as_str() == "xl/_rels/workbook.xml.rels")
-                    .map(|(_, payload)| {
-                        let text = String::from_utf8_lossy(payload);
-                        text.contains("/relationships/worksheet")
-                            && text.contains("Target=\"worksheets/sheet1.xml\"")
-                    })
-                    .unwrap_or(false);
+                let (names, parts) = crate::zip::zip_names_and_payloads(
+                    &root.join("a").join(first_file),
+                    true,
+                )?;
+                let part_text = |name: &str| -> String {
+                    parts
+                        .iter()
+                        .find(|(part, _)| part == name)
+                        .map(|(_, payload)| String::from_utf8_lossy(payload).into_owned())
+                        .unwrap_or_default()
+                };
+                let workbook = part_text("xl/workbook.xml");
+                let sheet_name = workbook
+                    .split("name=\"")
+                    .nth(1)
+                    .and_then(|rest| rest.split('"').next())
+                    .unwrap_or("");
+                let valid_sheet_name = !sheet_name.is_empty()
+                    && sheet_name == XLSX_SHEET_NAME
+                    && sheet_name.chars().count() <= 31
+                    && !sheet_name
+                        .chars()
+                        .any(|ch| matches!(ch, '[' | ']' | ':' | '*' | '?' | '/' | '\\'))
+                    && !sheet_name.starts_with('\'')
+                    && !sheet_name.ends_with('\'');
+                check(
+                    valid_sheet_name,
+                    "xlsx: sheet name follows Excel 31-char rules".to_string(),
+                    &mut checks,
+                    &mut failures,
+                );
+                let rels = part_text("xl/_rels/workbook.xml.rels");
+                let rel_pairs = [
+                    ("/relationships/worksheet", "worksheets/sheet1.xml"),
+                    ("/relationships/sharedStrings", "sharedStrings.xml"),
+                    ("/relationships/table", "tables/table0.xml"),
+                    ("/relationships/comments", "comments1.xml"),
+                    ("/relationships/drawing", "drawings/drawing0.xml"),
+                    ("/relationships/chart", "charts/chart0.xml"),
+                ];
+                let rels_ok = rel_pairs.iter().all(|&(kind, target)| {
+                    rels.contains(kind) && rels.contains(&format!("Target=\"{target}\""))
+                }) && !rels.contains("/relationships/officeDocument");
                 check(
                     rels_ok,
-                    "xlsx: workbook relationship binds worksheet part".to_string(),
+                    "xlsx: workbook relationships bind every generated part".to_string(),
+                    &mut checks,
+                    &mut failures,
+                );
+                let mut rel_targets_resolve = true;
+                for chunk in rels.split("Target=\"").skip(1) {
+                    let target = chunk.split('"').next().unwrap_or("");
+                    if target.is_empty() || target.contains("://") {
+                        continue;
+                    }
+                    let path = match target.strip_prefix('/') {
+                        Some(rest) => rest.to_string(),
+                        None => format!("xl/{target}"),
+                    };
+                    if !names.iter().any(|name| name.as_str() == path.as_str()) {
+                        rel_targets_resolve = false;
+                    }
+                }
+                check(
+                    rel_targets_resolve,
+                    "xlsx: workbook relationship targets exist in package".to_string(),
+                    &mut checks,
+                    &mut failures,
+                );
+                let content_types = part_text("[Content_Types].xml");
+                let content_types_ok = [
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml",
+                    "application/vnd.openxmlformats-officedocument.drawing+xml",
+                    "application/vnd.openxmlformats-officedocument.drawingml.chart+xml",
+                ]
+                .iter()
+                .all(|needle| content_types.contains(needle))
+                    && content_types.contains("PartName=\"/xl/workbook.xml\"")
+                    && content_types
+                        .contains("<Default Extension=\"bin\" ContentType=\"application/octet-stream\"/>");
+                check(
+                    content_types_ok,
+                    "xlsx: content types declare generated parts and filler".to_string(),
+                    &mut checks,
+                    &mut failures,
+                );
+                check(
+                    names.iter().any(|name| name.as_str() == crate::zip::FILLER_MEMBER),
+                    "xlsx: filler member retained for exact target size".to_string(),
                     &mut checks,
                     &mut failures,
                 );

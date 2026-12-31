@@ -1241,6 +1241,9 @@ window.GBSlidesPresent = function (options) {
 
 /// #4197 — capture the current scene as a save payload so a local deck can be
 /// persisted only after the explicit Save-and-continue destination choice.
+/// #4186 — the DOM capture is merged over the loaded deck model so native
+/// data (`chart_data`, `table_data`, rich paragraphs/runs, notes, font styles)
+/// and off-screen slides survive a full-deck UI save instead of being dropped.
 window.gbSlidesCaptureDeckPayload = function (id, titleText) {
   var scope = slidesScope();
   var canvas = (window.SlideCanvas && typeof window.SlideCanvas.activeCanvas === 'function' &&
@@ -1251,11 +1254,13 @@ window.gbSlidesCaptureDeckPayload = function (id, titleText) {
   if ((name === 'Untitled Presentation' || name === slidesDefaultTitle()) && deckDisplayName(null, metaFileName())) {
     name = deckDisplayName(null, metaFileName());
   }
-  function elementsIn(root) {
+  var modelDeck = window.__SLIDES_PRESENTATION__ || window.__SLIDES_CURRENT_DECK__ || null;
+  if (!modelDeck || !Array.isArray(modelDeck.slides)) modelDeck = null;
+  function elementsIn(root, modelSlide) {
     var out = [];
     if (!root || typeof root.querySelectorAll !== 'function') return out;
     var list = root.querySelectorAll('.sl-element');
-    for (var i = 0; i < list.length; i += 1) out.push(slideElementFromDom(list[i], i));
+    for (var i = 0; i < list.length; i += 1) out.push(slideElementFromDom(list[i], i, modelSlide));
     return out;
   }
   var currentIndex = canvas && canvas.dataset ? parseInt(canvas.dataset.slideId, 10) || 0 : 0;
@@ -1285,7 +1290,8 @@ window.gbSlidesCaptureDeckPayload = function (id, titleText) {
   if (!totalRaw && thumbs.length && thumbs[0].getAttribute) {
     totalRaw = parseInt(thumbs[0].getAttribute('data-thumb-total') || '', 10) || 0;
   }
-  var count = Math.max(1, totalRaw || 0, maxThumbIndex + 1, currentIndex + 1);
+  var modelCount = modelDeck ? modelDeck.slides.length : 0;
+  var count = Math.max(1, totalRaw || 0, maxThumbIndex + 1, currentIndex + 1, modelCount);
   var currentBg = canvas && canvas.dataset && canvas.dataset.bg ? canvas.dataset.bg : '#ffffff';
   function slideBackground(thumb) {
     if (!thumb || typeof thumb.querySelector !== 'function') return currentBg;
@@ -1320,66 +1326,332 @@ window.gbSlidesCaptureDeckPayload = function (id, titleText) {
     } else if (index === currentIndex) {
       source = canvas;
     }
-    var elements = elementsIn(source);
-    slides.push({
+    var modelSlide = modelDeck && modelDeck.slides ? modelDeck.slides[index] : null;
+    var elements;
+    if (source || !modelSlide) {
+      elements = elementsIn(source, modelSlide);
+    } else {
+      elements = [];
+    }
+    var slide = modelSlide ? slidesCaptureClone(modelSlide) : {
       id: slideIdFor(index, thumb),
       layout: 'blank',
       elements: elements,
       background: { bg_type: 'solid', color: slideBackground(thumb) }
-    });
+    };
+    if (!slide.id) slide.id = slideIdFor(index, thumb);
+    if (!slide.layout) slide.layout = 'blank';
+    if (!slide.background) slide.background = { bg_type: 'solid', color: slideBackground(thumb) };
+    slide.elements = elements;
+    if (modelSlide && !source) slide.elements = slidesCaptureClone(modelSlide.elements || []);
+    slides.push(slide);
   }
   return { id: id, name: name, slides: slides };
 };
+
+function slidesCaptureClone(value) {
+  if (value === undefined || value === null) return value;
+  try { return JSON.parse(JSON.stringify(value)); } catch (_) { return value; }
+}
+
+function slidesCaptureTransparent(value) {
+  var text = String(value === null || value === undefined ? '' : value).trim().toLowerCase();
+  return !text || text === 'transparent' || text === 'none' ||
+    /^rgba\([^)]*,\s*0(?:\.0+)?%?\s*\)$/.test(text) ||
+    /^rgba?\([^)]*\/\s*0(?:\.0+)?%?\s*\)$/.test(text);
+}
+
+function slidesCaptureHexColor(value) {
+  var text = String(value === null || value === undefined ? '' : value).trim();
+  if (!text || text === 'transparent' || text === 'none') return '';
+  var hex = text.replace(/^#/, '');
+  if (/^[0-9a-fA-F]{3}$/.test(hex)) {
+    hex = hex.charAt(0) + hex.charAt(0) + hex.charAt(1) + hex.charAt(1) +
+      hex.charAt(2) + hex.charAt(2);
+  }
+  if (/^[0-9a-fA-F]{6}$/.test(hex)) return hex.toLowerCase();
+  var match = /^rgba?\(\s*([0-9.]+)\s*(?:,|\s)\s*([0-9.]+)\s*(?:,|\s)\s*([0-9.]+)(?:\s*(?:,|\/)\s*([0-9.]+%?))?\s*\)$/i.exec(text);
+  if (!match) return '';
+  if (match[4] !== undefined) {
+    var alpha = String(match[4]).slice(-1) === '%'
+      ? parseFloat(match[4]) / 100
+      : parseFloat(match[4]);
+    if (!isFinite(alpha) || alpha <= 0) return '';
+  }
+  var channels = [match[1], match[2], match[3]].map(function (channel) {
+    var number = Math.max(0, Math.min(255, Math.round(parseFloat(channel) || 0)));
+    return ('0' + number.toString(16)).slice(-2);
+  });
+  return channels.join('');
+}
+
+function slidesCaptureSameColor(left, right) {
+  var a = slidesCaptureHexColor(left) || String(left === null || left === undefined ? '' : left).trim().replace(/^#/, '').toLowerCase();
+  var b = slidesCaptureHexColor(right) || String(right === null || right === undefined ? '' : right).trim().replace(/^#/, '').toLowerCase();
+  return a !== '' && a === b;
+}
+
+function slidesCaptureFallbackColor(value) {
+  var hex = slidesCaptureHexColor(value);
+  return hex === '0f172a' || hex === 'f8fafc';
+}
+
+function slidesCaptureStyle(el, modelStyle, type) {
+  var style = slidesCaptureClone(modelStyle || {}) || {};
+  if (!el || !el.style) return style;
+  // Image/media/table/chart style is not authored by the DOM renderer: the
+  // inherited typography/colour defaults it writes inline must not become
+  // model edits (#4186).
+  if (type === 'image' || type === 'media' || type === 'table' || type === 'chart') return style;
+  var domColor = slidesCaptureHexColor(el.style.color);
+  if (domColor) {
+    if (style.color) {
+      if (!slidesCaptureSameColor(style.color, domColor)) style.color = '#' + domColor;
+    } else if (!slidesCaptureFallbackColor(domColor)) {
+      // The renderer paints absent colours with its default ink (#0f172a on a
+      // light page, #f8fafc on a dark one); only an authored edit adds colour.
+      style.color = '#' + domColor;
+    }
+  }
+  var bg = el.style.backgroundColor || el.style.background || '';
+  if (!slidesCaptureTransparent(bg)) {
+    var domFill = slidesCaptureHexColor(bg);
+    if (domFill) {
+      if (!style.fill || !slidesCaptureSameColor(style.fill, domFill)) {
+        style.fill = '#' + domFill;
+      }
+    } else {
+      style.fill = bg;
+    }
+  }
+  var fontSize = parseFloat(el.style.fontSize);
+  if (isFinite(fontSize)) {
+    var modelSize = parseFloat(style.font_size);
+    if (isFinite(modelSize)) {
+      if (Math.abs(modelSize - fontSize) > 0.01) style.font_size = fontSize;
+    } else if (Math.abs(fontSize - 16) > 0.01) {
+      style.font_size = fontSize;
+    }
+  }
+  if (el.style.fontFamily) {
+    var domFamily = String(el.style.fontFamily).replace(/["']/g, '');
+    var domFirst = domFamily.split(',')[0].trim();
+    var modelFamily = style.font_family ? String(style.font_family) : '';
+    var modelFirst = modelFamily.split(',')[0].trim().replace(/^["']|["']$/g, '').toLowerCase();
+    if (modelFamily) {
+      if (domFirst.toLowerCase() !== modelFirst) {
+        style.font_family = domFirst || domFamily;
+      }
+    } else if (domFirst && domFirst.toLowerCase() !== 'geist') {
+      style.font_family = domFirst || domFamily;
+    }
+  }
+  if (el.style.fontWeight) {
+    if (!style.font_weight || String(style.font_weight).toLowerCase() !== String(el.style.fontWeight).toLowerCase()) {
+      style.font_weight = el.style.fontWeight;
+    }
+  }
+  if (el.style.fontStyle) {
+    if (!style.font_style || String(style.font_style).toLowerCase() !== String(el.style.fontStyle).toLowerCase()) {
+      style.font_style = el.style.fontStyle;
+    }
+  }
+  if (el.style.textAlign) {
+    var domAlign = String(el.style.textAlign).toLowerCase();
+    if (style.text_align) {
+      if (String(style.text_align).toLowerCase() !== domAlign) style.text_align = el.style.textAlign;
+    } else if (domAlign !== 'left') {
+      style.text_align = el.style.textAlign;
+    }
+  }
+  var lineHeight = parseFloat(el.style.lineHeight);
+  if (isFinite(lineHeight) && lineHeight > 0) style.line_height = lineHeight;
+  var radius = parseFloat(el.style.borderRadius);
+  if (isFinite(radius) && radius >= 0) {
+    var modelRadius = parseFloat(style.border_radius);
+    if (isFinite(modelRadius)) {
+      if (Math.abs(modelRadius - radius) > 0.01) style.border_radius = radius;
+    } else if (Math.abs(radius - 12) > 0.01) {
+      style.border_radius = radius;
+    }
+  }
+  var opacity = parseFloat(el.style.opacity);
+  if (isFinite(opacity)) {
+    var modelOpacity = parseFloat(style.opacity);
+    if (isFinite(modelOpacity)) {
+      if (Math.abs(modelOpacity - opacity) > 0.001) {
+        style.opacity = Math.max(0, Math.min(1, opacity));
+      }
+    } else if (opacity < 1) {
+      style.opacity = Math.max(0, Math.min(1, opacity));
+    }
+  }
+  if (el.style.alignItems) {
+    var align = String(el.style.alignItems).toLowerCase();
+    var domVertical = align === 'center' ? 'middle' :
+      (align === 'flex-end' || align === 'end' ? 'bottom' : 'top');
+    if (style.vertical_align) {
+      var modelVertical = String(style.vertical_align).toLowerCase();
+      if (modelVertical === 'center') modelVertical = 'middle';
+      if (modelVertical === 'end') modelVertical = 'bottom';
+      if (modelVertical !== domVertical) style.vertical_align = domVertical;
+    } else if (domVertical !== 'middle') {
+      style.vertical_align = domVertical;
+    }
+  }
+  if ((el.getAttribute && el.getAttribute('dir') === 'rtl') || el.style.direction === 'rtl') {
+    style.rtl = true;
+  } else if (el.style.direction === 'ltr') {
+    style.rtl = false;
+  }
+  var bullet = (el.dataset && el.dataset.bullet) || '';
+  if (!bullet && el.querySelector) {
+    var marker = el.querySelector('[data-bullet]');
+    if (marker && marker.getAttribute) bullet = marker.getAttribute('data-bullet') || '';
+  }
+  if (bullet) style.bullet = bullet;
+  return style;
+}
+
+function slidesCaptureContent(el, type, modelContent) {
+  var model = slidesCaptureClone(modelContent || {}) || {};
+  if (type === 'text' || type === 'title' || type === 'shape') {
+    var host = el.querySelector ? el.querySelector('.sl-text') : null;
+    var payload = window.SlidesUndoPayload;
+    var captured = null;
+    if (payload && typeof payload.contentFromElement === 'function') {
+      try { captured = payload.contentFromElement(el); } catch (_) { captured = null; }
+    }
+    if (!captured || typeof captured !== 'object') {
+      var textHost = host || (el.querySelector ? el.querySelector('p, h1, h2, h3, span') : null);
+      captured = {
+        text: (textHost ? textHost.textContent : el.textContent) || '',
+        html: textHost && textHost.innerHTML ? textHost.innerHTML : ''
+      };
+    }
+    var capturedText = typeof captured.text === 'string' ? captured.text : '';
+    var next = Object.assign({}, model);
+    next.text = capturedText;
+    var modelParagraphs = Array.isArray(model.paragraphs) ? model.paragraphs : [];
+    var capturedParagraphs = Array.isArray(captured.paragraphs) ? captured.paragraphs : [];
+    if (modelParagraphs.length && (model.text === undefined || model.text === capturedText)) {
+      next.paragraphs = slidesCaptureClone(modelParagraphs);
+    } else if (capturedParagraphs.length) {
+      next.paragraphs = slidesCaptureClone(capturedParagraphs);
+    }
+    if (captured.text_run && typeof captured.text_run === 'object') {
+      next.text_run = slidesCaptureClone(captured.text_run);
+    }
+    if (captured.html && !next.paragraphs.length) next.html = captured.html;
+    else if (next.paragraphs.length) delete next.html;
+    if (type === 'shape' && !next.shape_type) {
+      next.shape_type = (el.getAttribute && (el.getAttribute('data-shape-type') || el.getAttribute('data-shape'))) || 'rectangle';
+    }
+    return next;
+  }
+  // chart/table/image/media: keep the native model payload (chart_data,
+  // table_data, src/crop/alt/shape_type). Only fill fields the model lacks.
+  var rich = Object.assign({}, model);
+  if (type === 'image') {
+    if (!rich.src) {
+      var img = el.querySelector ? el.querySelector('img') : null;
+      rich.src = img && img.getAttribute ? (img.getAttribute('src') || '') : '';
+    }
+    // Never synthesize text="" for an image: PPTX import leaves it absent and
+    // adding an empty label changes the picture signature on round-trip.
+  } else if (type === 'media') {
+    if (!rich.shape_type) {
+      rich.shape_type = (el.getAttribute && (el.getAttribute('data-shape-type') || el.getAttribute('data-shape'))) || '';
+    }
+    if (!rich.text) {
+      var mediaHost = el.querySelector ? el.querySelector('.sl-text') : null;
+      rich.text = (mediaHost ? mediaHost.textContent : el.textContent) || '';
+    }
+  } else if (!Object.keys(rich).length) {
+    var fallbackHost = el.querySelector ? el.querySelector('.sl-text') : null;
+    rich.text = (fallbackHost ? fallbackHost.textContent : el.textContent) || '';
+    if (type === 'shape') {
+      rich.shape_type = (el.getAttribute && (el.getAttribute('data-shape-type') || el.getAttribute('data-shape'))) || 'rectangle';
+    }
+  }
+  return rich;
+}
 
 function metaFileName() {
   var meta = slidesDeckMeta();
   return (meta.source && (meta.source.file || meta.source.path)) || '';
 }
 
-function slideElementFromDom(el, index) {
+function slidesCaptureModelElement(modelSlide, id) {
+  if (!modelSlide || !Array.isArray(modelSlide.elements) || !id) return null;
+  for (var i = 0; i < modelSlide.elements.length; i += 1) {
+    if (modelSlide.elements[i] && String(modelSlide.elements[i].id) === String(id)) {
+      return modelSlide.elements[i];
+    }
+  }
+  return null;
+}
+
+function slideElementFromDom(el, index, modelSlide) {
   if (!el) return null;
-  var type = (el.dataset && el.dataset.type) || 'text';
-  if (type === 'title') type = 'text';
-  var host = el.querySelector ? el.querySelector('p, h1, h2, h3, span') : null;
-  var text = (host ? host.textContent : el.textContent) || '';
-  var content = { text: text };
-  if (host && type === 'text') content.html = host.innerHTML || host.textContent || '';
-  if (type === 'shape') {
-    content.shape_type = (el.getAttribute && (el.getAttribute('data-shape-type') || el.getAttribute('data-shape'))) ||
-      'rectangle';
-  }
-  if (type === 'image') {
-    var img = el.querySelector ? el.querySelector('img') : null;
-    content.src = img && img.getAttribute ? (img.getAttribute('src') || '') : '';
-  }
-  var style = {};
-  if (el.style) {
-    if (el.style.color) style.color = el.style.color;
-    if (el.style.backgroundColor) style.fill = el.style.backgroundColor;
-    else if (el.style.background) style.fill = el.style.background;
-    var fontSize = parseFloat(el.style.fontSize);
-    if (isFinite(fontSize)) style.font_size = fontSize;
-    if (el.style.fontFamily) style.font_family = String(el.style.fontFamily).replace(/["']/g, '');
-    if (el.style.fontWeight) style.font_weight = el.style.fontWeight;
-    if (el.style.fontStyle) style.font_style = el.style.fontStyle;
-    if (el.style.textAlign) style.text_align = el.style.textAlign;
-  }
+  var domType = (el.dataset && el.dataset.type) || 'text';
+  if (domType === 'title') domType = 'text';
   var id = (el.dataset && (el.dataset.id || el.dataset.previewId)) ||
     (el.getAttribute && (el.getAttribute('data-id') || el.getAttribute('data-preview-id'))) ||
     ('el-' + index);
+  var modelElement = slidesCaptureModelElement(modelSlide, id);
+  if (el.__gbTableLastElement && el.__gbTableLastElement.content &&
+      (domType === 'table' || el.__gbTableLastElement.element_type === 'table')) {
+    modelElement = slidesCaptureClone(el.__gbTableLastElement);
+  }
+  var base = modelElement ? slidesCaptureClone(modelElement) : {};
+  var type = base.element_type || domType;
+  if (type === 'title') type = 'text';
+  var content = slidesCaptureContent(el, type, base.content);
+  var style = slidesCaptureStyle(el, base.style, type);
+  var width = parseFloat(el.style && el.style.width) || parseFloat(el.offsetWidth);
+  if (!isFinite(width) || width <= 0) width = parseFloat(base.width) || 120;
+  var height = parseFloat(el.style && el.style.height) || parseFloat(el.offsetHeight);
+  if (!isFinite(height) || height <= 0) height = parseFloat(base.height) || 80;
+  var x = parseFloat(el.style && el.style.left);
+  if (!isFinite(x)) x = parseFloat(base.x) || 0;
+  var y = parseFloat(el.style && el.style.top);
+  if (!isFinite(y)) y = parseFloat(base.y) || 0;
+  var rotation = parseFloat(el.dataset && el.dataset.rotation);
+  if (!isFinite(rotation)) rotation = parseFloat(base.rotation) || 0;
+  var zIndex = NaN;
+  var domZ = parseInt(el.style && el.style.zIndex, 10);
+  var baseZ = parseInt(base.z_index, 10);
+  if (isFinite(baseZ)) {
+    if (!isFinite(domZ)) {
+      zIndex = baseZ;
+    } else {
+      // Server fragments render editable elements at model z_index +
+      // inherited elements + 1; undo that display offset on capture.
+      var inherited = modelSlide && modelSlide.background &&
+        Array.isArray(modelSlide.background.inherited_elements)
+        ? modelSlide.background.inherited_elements.length : 0;
+      var offset = inherited + 1;
+      if (domZ === baseZ) zIndex = baseZ;
+      else if (domZ === baseZ + offset) zIndex = baseZ;
+      else zIndex = domZ - offset;
+    }
+  } else {
+    zIndex = isFinite(domZ) ? domZ : 0;
+  }
   return {
     id: id,
     element_type: type,
-    x: parseFloat(el.style && el.style.left) || 0,
-    y: parseFloat(el.style && el.style.top) || 0,
-    width: parseFloat(el.style && el.style.width) || parseFloat(el.offsetWidth) || 120,
-    height: parseFloat(el.style && el.style.height) || parseFloat(el.offsetHeight) || 80,
-    rotation: parseFloat(el.dataset && el.dataset.rotation) || 0,
+    x: x,
+    y: y,
+    width: width,
+    height: height,
+    rotation: rotation,
     content: content,
     style: style,
-    animations: [],
-    z_index: parseInt(el.style && el.style.zIndex, 10) || 0,
-    locked: false
+    animations: Array.isArray(base.animations) ? base.animations : [],
+    z_index: zIndex,
+    locked: typeof base.locked === 'boolean' ? base.locked : false
   };
 }
 

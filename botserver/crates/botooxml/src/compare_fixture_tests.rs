@@ -26,15 +26,11 @@ fn fixture_map() -> BTreeMap<String, String> {
 }
 
 fn fixture_f64(map: &BTreeMap<String, String>, key: &str) -> f64 {
-    map.get(key)
-        .and_then(|value| value.parse::<f64>().ok())
-        .unwrap_or(f64::NAN)
+    map.get(key).and_then(|value| value.parse::<f64>().ok()).unwrap_or(f64::NAN)
 }
 
 fn fixture_u8(map: &BTreeMap<String, String>, key: &str) -> u8 {
-    map.get(key)
-        .and_then(|value| value.parse::<u8>().ok())
-        .unwrap_or(255)
+    map.get(key).and_then(|value| value.parse::<u8>().ok()).unwrap_or(255)
 }
 
 fn pinned_environment() -> RenderEnvironment {
@@ -136,11 +132,12 @@ fn pinned_fixture_environment_and_tolerance_are_explicit_and_valid() {
     assert!(APPROVED_INERT_REFERENCES.contains("app=docs"));
     assert!(APPROVED_INERT_REFERENCES.contains("app=sheet"));
     assert!(APPROVED_INERT_REFERENCES.contains("app=slides"));
-    assert!(APPROVED_INERT_REFERENCES.contains("app=project status=none-approved-render-baseline"));
+    assert!(APPROVED_INERT_REFERENCES.contains("app=project case=PROJECT-XML-01"));
+    assert!(APPROVED_INERT_REFERENCES.contains("app=project status=approved-inert-render-baseline"));
     assert!(APPROVED_INERT_REFERENCES.contains("native_browser=unverified"));
     let hashes: Vec<&str> = APPROVED_INERT_REFERENCES
         .lines().filter_map(|line| line.split("sha256=").nth(1)).collect();
-    assert_eq!(hashes.len(), 6);
+    assert_eq!(hashes.len(), 7);
     assert!(hashes.iter().all(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit())));
 }
 

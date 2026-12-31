@@ -2,9 +2,9 @@
 //!
 //! Unrelated edits leave every pivot definition, cache definition and cache
 //! records part byte-identical. When an edited cell intersects a pivot cache's
-//! local source range, the offline preserve path cannot refresh the cache
-//! exactly, so it refuses the save instead of writing a stale cache with only
-//! a refresh marker.
+//! local worksheet source range, the records cells are refreshed in place when
+//! the source range, fields and records match (#4245); otherwise the save is
+//! refused instead of writing a stale cache.
 
 use std::collections::HashSet;
 
@@ -16,25 +16,11 @@ use super::xlsx_xml::{is_spreadsheet_ns, plain_attr, XmlScanner};
 pub(crate) type ChangedCells = HashSet<(String, u32, u32)>;
 
 pub(crate) fn reconcile_pivot_caches(
-    entries: &[(String, Vec<u8>)],
+    entries: &mut [(String, Vec<u8>)],
     sheet: &Spreadsheet,
     changed: &ChangedCells,
 ) -> Result<(), String> {
-    if changed.is_empty() {
-        return Ok(());
-    }
-    for (name, data) in entries {
-        let Some(file) = name.strip_prefix("xl/pivotCache/") else {
-            continue;
-        };
-        if !(file.starts_with("pivotCacheDefinition") && file.ends_with(".xml")) {
-            continue;
-        }
-        let text = String::from_utf8_lossy(data).to_string();
-        reconcile_definition(&text, sheet, changed)
-            .map_err(|reason| format!("{name}: {reason}"))?;
-    }
-    Ok(())
+    super::xlsx_pivot_source_refresh::refresh_pivot_caches(entries, sheet, changed)
 }
 
 pub(super) fn reconcile_definition(
@@ -156,7 +142,7 @@ pub(super) fn reconcile_definition(
     ))
 }
 
-fn parse_range(reference: &str) -> Option<(u32, u32, u32, u32)> {
+pub(super) fn parse_range(reference: &str) -> Option<(u32, u32, u32, u32)> {
     let parse_cell = |text: &str| -> Option<(u32, u32)> {
         let cell = text.rsplit('!').next()?.trim().replace('$', "");
         parse_reference(&cell)

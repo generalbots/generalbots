@@ -32,7 +32,6 @@
     var list = headingsOf(article);
     if (!list.length) return list;
     var used = Object.create(null);
-    var added = false;
     list.forEach(function (heading) {
       var id = (heading.getAttribute("id") || "").trim();
       if (!id) {
@@ -45,12 +44,12 @@
         }
         heading.setAttribute("id", candidate);
         id = candidate;
-        added = true;
       }
       used[id] = true;
       heading.setAttribute("data-gb-toc-anchor", id);
     });
-    if (added) persist(article);
+    // #4828 — TOC anchor ids are derived navigation state. Mutating them on
+    // open must not schedule a save (it used to send the whole body on load).
     return list;
   }
 

@@ -13,29 +13,44 @@ results that were not measured.
   binary is loaded and no OpenType table is read.
 - Shaping covers:
   - grapheme-safe clusters for combining marks (including CJK kana voicing and
-    ideographic tone marks U+302A..U+302F, U+3099..U+309A), variation
-    selectors, skin tones, ZWJ emoji sequences, emoji tag sequences
-    (U+E0020..U+E007F), regional-indicator pairs and CRLF;
+    ideographic tone marks U+302A..U+302F, U+3099..U+309A), variation selectors,
+    skin tones, keycap sequences (digit/#/* + variation selector + U+20E3, one
+    atomic emoji glyph/cluster), ZWJ emoji sequences, emoji tag sequences
+    (U+E0020..U+E007F), regional-indicator pairs, Hangul Jamo composition and
+    CRLF;
   - script/direction classification (Latin, Arabic, Hebrew, CJK, Emoji,
     Common) and mixed-direction run ordering; Arabic/Hebrew clusters emit an
     `UnsupportedShaping` warning even when embedded in a Latin-based run, and
     embedded RTL clusters keep `is_rtl` for selection/caret geometry;
-  - synthetic Latin ligature records (`ff`, `fi`, `fl`, `ffi`, `ffl`);
+  - ASCII and Arabic-Indic/Extended Arabic-Indic decimal digits with numeric
+    separators, signs and percent/currency joiners form contiguous LTR numeric
+    runs inside RTL text; pure numbers stay LTR and mixed RTL numbers emit the
+    explicit `DirectionalApproximation { mixed_rtl_numbers: true }` warning;
+    bidi controls and unmirrored RTL brackets also emit the directional warning;
+  - synthetic Latin ligature records (`ff`, `fi`, `fl`, `ffi`, `ffl`), atomic
+    with respect to clusters, selection, cursor stops and wrapping;
   - glyph-to-cluster, cursor-stop and selection-range maps;
-  - cluster-boundary line-break opportunities for spaces, hyphens and CJK;
+  - cluster-boundary line-break opportunities for spaces, hyphens and CJK
+    characters with guards against line-start closing punctuation and line-end
+    opening punctuation;
   - explicit `ShapingWarning` records for missing fonts, unknown glyphs
     (including unsupported scripts mapped to `Common`), approximated
-    Arabic/Hebrew shaping and mixed-direction runs;
+    Arabic/Hebrew shaping, approximated CJK glyph/line-break behavior, atomic
+    emoji/keycap metrics, approximated combining-mark attachment offsets and
+    mixed-direction/numeric/bidi-control/bracket-mirroring approximations;
   - zero-width combining marks, variation selectors, skin tones and ZWJ stay
     zero-width under bold/italic metrics.
-- Unit tests in `src/text_tests.rs`, `src/text_shape_closure_tests.rs` and
-  `src/text_fixture_tests.rs` define cases for English ligatures, Arabic
-  approximation, mixed RTL digits, combining accents, CJK and emoji clusters,
-  missing-font/unknown-glyph and unsupported-script warnings, grapheme-safe
-  line breaks and CRLF, pinned metrics, deterministic widths/selection/cursor
-  snapshots (including RTL and mixed-script geometry), visual glyph-to-text
-  map lookup, oversized-input and selection-range refusals, bold/italic
-  zero-width marks and the pinned font source-hash manifest.
+- Unit tests in `src/text_tests.rs`, `src/text_shape_closure_tests.rs`,
+  `src/text_fixture_tests.rs` and `src/text_deterministic_tests.rs` plus
+  `src/pagination_shaping_wrapping_tests.rs` define cases for English
+  ligatures, Arabic approximation, mixed RTL digits/separators and Arabic-Indic
+  digits, combining accents, keycap/emoji/ZWJ/Hangul atomic clusters, CJK
+  punctuation-safe breaks, missing-font/unknown-glyph and unsupported-script
+  warnings, grapheme-safe line breaks and CRLF, pinned metrics, deterministic
+  widths/selection/cursor snapshots (including RTL and mixed-script geometry),
+  visual glyph-to-text map lookup, oversized-input and selection-range
+  refusals, bold/italic zero-width marks and the pinned font source-hash
+  manifest.
 - `src/pagination_layout.rs` now wraps paragraphs through `shape_text` and
   `line_break_opportunities` cluster-safe boundaries instead of
   `split_whitespace`/raw char sums. Explicit newlines (LF/CRLF), blank lines
@@ -144,7 +159,8 @@ and browser/OS font rendering are not proven here.
 R02 has a deterministic pure-Rust approximation with explicit warnings,
 unit-test fixtures, and a committed real-font metrics oracle generated offline
 with Python standard-library parsing. Static checks
-(`python3 tools/r02_font_metrics_oracle.py --check --selftest`,
+(`python3 tools/r02_font_metrics_oracle.py --check`,
+`python3 tools/r02_font_metrics_oracle.py --selftest`,
 `node botserver/crates/botooxml/scripts/check_wasm_readiness.js`,
 `git diff --check`) run without Rust. In this lane `cargo`/`rustc` were not
 run, so the new and existing Rust tests are statically written but unexecuted

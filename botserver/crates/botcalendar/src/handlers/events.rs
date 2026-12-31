@@ -8,6 +8,7 @@ pub async fn list_events(
     Query(query): Query<EventQuery>,
 ) -> Result<Json<Vec<CalendarEvent>>, StatusCode> {
     let pool = state.clone();
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
     let (org_id, bot_id) = match state.get() {
         Ok(mut conn) => resolve_scope(&headers, &mut conn),
         Err(_) => (Uuid::nil(), Uuid::nil()),
@@ -48,7 +49,11 @@ pub async fn list_events(
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     let records = result?;
-    let events: Vec<CalendarEvent> = records.into_iter().map(record_to_event).collect();
+    let events: Vec<CalendarEvent> = records
+        .into_iter()
+        .filter(|record| crate::access::event_visible_to(record, &caller))
+        .map(record_to_event)
+        .collect();
     Ok(Json(events))
 }
 
@@ -58,6 +63,7 @@ pub async fn get_event(
     Path(id): Path<Uuid>,
 ) -> Result<Json<CalendarEvent>, StatusCode> {
     let pool = state.clone();
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
     let (org_id, bot_id) = scope_from_headers(&state, &headers);
 
     let result = tokio::task::spawn_blocking(move || {
@@ -74,6 +80,7 @@ pub async fn get_event(
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     result?
+        .filter(|record| crate::access::event_visible_to(record, &caller))
         .map(record_to_event)
         .ok_or(StatusCode::NOT_FOUND)
         .map(Json)
@@ -90,7 +97,9 @@ pub async fn create_event(
     let pool = state.clone();
     let scope = write_scope_from_headers(&state, &headers);
     let (org_id, bot_id) = (scope.org_id, scope.bot_id);
-    let owner_id = Uuid::nil();
+    let visibility = crate::access::normalize_event_visibility(input.visibility.as_deref())?;
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
+    let owner_id = crate::access::resolve_caller_user_id(&state, &caller).await;
     let now = Utc::now();
     let organizer = organizer_for_input(&input.organizer, &headers);
     let organizer_email = organizer.as_ref().map(|value| value.email.clone());
@@ -116,6 +125,7 @@ pub async fn create_event(
     let caller_email = botsecurity_core::tenant::email_from_request(&headers);
     let mut metadata = serde_json::json!({});
     stamp_metadata(&mut metadata, 0, organizer_email.as_deref());
+    crate::access::stamp_owner_metadata(&mut metadata, &caller);
     crate::recurrence::stamp_timezone(&mut metadata, timezone.as_deref());
 
     let new_event = CalendarEventRecord {
@@ -135,7 +145,7 @@ pub async fn create_event(
         recurrence_id: None,
         color: None,
         status: "confirmed".to_string(),
-        visibility: "default".to_string(),
+        visibility,
         busy_status: "busy".to_string(),
         reminders,
         attendees: serde_json::to_value(&attendees).unwrap_or(serde_json::json!([])),
@@ -246,6 +256,13 @@ pub async fn update_event(
     let pool = state.clone();
     let scope = write_scope_from_headers(&state, &headers);
     let (org_id, bot_id) = (scope.org_id, scope.bot_id);
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
+    let visibility_update = match input.visibility.as_deref() {
+        Some(_) => Some(crate::access::normalize_event_visibility(
+            input.visibility.as_deref(),
+        )?),
+        None => None,
+    };
     let organizer = organizer_for_input(&input.organizer, &headers);
     let organizer_for_update = organizer.clone();
     let notify = input.notify.clone();
@@ -262,16 +279,36 @@ pub async fn update_event(
     // writable for this caller; a read-only share answers a typed 403.
     let existing_calendar_id = {
         let pool = state.clone();
-        tokio::task::spawn_blocking(move || {
+        let headers = headers.clone();
+        let caller = caller.clone();
+        tokio::task::spawn_blocking(move || -> Result<Option<Uuid>, crate::sharing::CalendarWriteError> {
             let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-            calendar_events::table
+            let record = calendar_events::table
                 .filter(calendar_events::org_id.eq(org_id))
                 .filter(calendar_events::bot_id.eq(bot_id))
                 .find(id)
                 .first::<CalendarEventRecord>(&mut conn)
                 .optional()
-                .map(|row| row.map(|event| event.calendar_id))
-                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            let Some(record) = record else {
+                return Ok(None);
+            };
+            if !crate::access::event_visible_to(&record, &caller) {
+                return Err(StatusCode::NOT_FOUND.into());
+            }
+            let permission = crate::sharing::permission_for_caller(
+                &mut conn,
+                record.calendar_id,
+                &headers,
+            )
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            if permission.as_deref() == Some("read") {
+                return Err(crate::sharing::CalendarWriteError::read_only());
+            }
+            if !crate::access::event_writable(&record, &caller, permission.as_deref()) {
+                return Err(StatusCode::FORBIDDEN.into());
+            }
+            Ok(Some(record.calendar_id))
         })
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)??
@@ -313,6 +350,7 @@ pub async fn update_event(
                     .map(|value| value.email.clone()),
                 target_calendar_id,
                 timezone,
+                visibility: visibility_update,
                 requested_resource,
                 caller_subject,
                 caller_email,

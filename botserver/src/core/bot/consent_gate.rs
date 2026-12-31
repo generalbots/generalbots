@@ -78,9 +78,28 @@ pub async fn check_with_context(
     // An "Allow once" click is a one-shot handoff: consume it before the
     // grant lookup, otherwise the model's retry raised a fresh prompt and the
     // approved call never ran (#2203).
-    if let Some(approved) =
+    let approved_once = if app_id == "vibe" && action_class == "create" {
+        let project_id = detail.get("project_id").and_then(serde_json::Value::as_str);
+        let intent = detail.get("intent").and_then(serde_json::Value::as_str);
+        match (thread_id.as_deref(), project_id, intent) {
+            (Some(thread), Some(project), Some(intent)) => {
+                botconsent::enforce::take_approved_match_scoped(
+                    service,
+                    user_id,
+                    app_id,
+                    action_class,
+                    thread,
+                    project,
+                    intent,
+                )
+                .await
+            }
+            _ => None,
+        }
+    } else {
         botconsent::enforce::take_approved_match(service, user_id, app_id, action_class).await
-    {
+    };
+    if let Some(approved) = approved_once {
         return GateOutcome {
             allowed: true,
             request_id: None,

@@ -33,3 +33,6 @@ pub(crate) use store_create::*;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod capacity_tests;

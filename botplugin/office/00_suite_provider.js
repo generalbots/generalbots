@@ -7,6 +7,10 @@
 (function (global) {
   "use strict";
 
+  // Manifest-declared MAIN scripts and the background chrome.scripting fallback
+  // can both run on the same document. Register the listener once.
+  if (global.__gbOfficeSuiteProviderInstalled === true) return;
+
   var core = global.GBOffice;
   if (!core) return;
 
@@ -74,4 +78,12 @@
     validRequest: validRequest,
     buildContext: buildContext
   };
+  global.__gbOfficeSuiteProviderInstalled = true;
+  try {
+    global.postMessage({
+      type: "GB_OFFICE_PROVIDER_READY",
+      version: 1,
+      app: core.detectApp(global.location ? global.location.href : "")
+    }, global.location.origin);
+  } catch (error) { /* ignore */ }
 })(globalThis);

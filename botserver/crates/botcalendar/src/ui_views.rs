@@ -24,6 +24,7 @@ pub async fn ui_today_events_count(
     State(state): State<Arc<DbPool>>,
 ) -> Html<String> {
     let pool = state.clone();
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
     let (org_id, bot_id) = scope_from_headers(&state, &headers);
 
     let result = tokio::task::spawn_blocking(move || {
@@ -33,14 +34,30 @@ pub async fn ui_today_events_count(
         let today_start = today.and_hms_opt(0, 0, 0)?;
         let today_end = today.and_hms_opt(23, 59, 59)?;
 
-        calendar_events::table
+        let rows = calendar_events::table
             .filter(calendar_events::org_id.eq(org_id))
             .filter(calendar_events::bot_id.eq(bot_id))
             .filter(calendar_events::start_time.ge(today_start))
             .filter(calendar_events::start_time.le(today_end))
-            .count()
-            .get_result::<i64>(&mut conn)
-            .ok()
+            .select((
+                calendar_events::visibility,
+                calendar_events::owner_id,
+                calendar_events::metadata,
+            ))
+            .load::<(String, Uuid, serde_json::Value)>(&mut conn)
+            .ok()?;
+        Some(
+            rows.into_iter()
+                .filter(|(visibility, owner_id, metadata)| {
+                    crate::access::event_parts_visible_to(
+                        visibility,
+                        *owner_id,
+                        metadata,
+                        &caller,
+                    )
+                })
+                .count() as i64,
+        )
     })
     .await
     .ok()
@@ -61,6 +78,7 @@ pub async fn ui_month_view(
     Query(query): Query<MonthQuery>,
 ) -> Html<String> {
     let pool = state.clone();
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
     let (org_id, bot_id) = scope_from_headers(&state, &headers);
     let now = Utc::now();
     let year = query.year.unwrap_or(now.year());
@@ -90,8 +108,19 @@ pub async fn ui_month_view(
                 calendar_events::title,
                 calendar_events::start_time,
                 calendar_events::color,
+                calendar_events::visibility,
+                calendar_events::owner_id,
+                calendar_events::metadata,
             ))
-            .load::<(Uuid, String, DateTime<Utc>, Option<String>)>(&mut conn)
+            .load::<(
+                Uuid,
+                String,
+                DateTime<Utc>,
+                Option<String>,
+                String,
+                Uuid,
+                serde_json::Value,
+            )>(&mut conn)
             .ok()?;
 
         Some((first_day, last_day, events))
@@ -102,6 +131,17 @@ pub async fn ui_month_view(
 
     match result {
         Some((first_day, last_day, events)) => {
+            let events: Vec<_> = events
+                .into_iter()
+                .filter(|(_, _, _, _, visibility, owner_id, metadata)| {
+                    crate::access::event_parts_visible_to(
+                        visibility,
+                        *owner_id,
+                        metadata,
+                        &caller,
+                    )
+                })
+                .collect();
             let month_name = first_day.format("%B %Y").to_string();
             let start_weekday = first_day.weekday().num_days_from_sunday();
 
@@ -116,13 +156,13 @@ pub async fn ui_month_view(
                 let day_num = current.day();
                 let day_events: Vec<_> = events
                     .iter()
-                    .filter(|(_, _, start, _)| start.date_naive() == current)
+                    .filter(|(_, _, start, _, ..)| start.date_naive() == current)
                     .collect();
 
                 let events_dots: String = day_events
                     .iter()
                     .take(3)
-                    .map(|(_, _, _, color)| {
+                    .map(|(_, _, _, color, ..)| {
                         let c = color.clone().unwrap_or_else(|| "#3b82f6".to_string());
                         format!(
                             r##"<span class="event-dot" style="background: {};"></span>"##,
@@ -186,6 +226,7 @@ pub async fn ui_day_events(
     Query(query): Query<DayQuery>,
 ) -> Html<String> {
     let pool = state.clone();
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
     let (org_id, bot_id) = scope_from_headers(&state, &headers);
     let date = query.date;
 
@@ -208,6 +249,9 @@ pub async fn ui_day_events(
                 calendar_events::end_time,
                 calendar_events::color,
                 calendar_events::all_day,
+                calendar_events::visibility,
+                calendar_events::owner_id,
+                calendar_events::metadata,
             ))
             .load::<(
                 Uuid,
@@ -216,6 +260,9 @@ pub async fn ui_day_events(
                 DateTime<Utc>,
                 Option<String>,
                 bool,
+                String,
+                Uuid,
+                serde_json::Value,
             )>(&mut conn)
             .ok()
     })
@@ -229,7 +276,17 @@ pub async fn ui_day_events(
         Some(events) if !events.is_empty() => {
             let items: String = events
                 .iter()
-                .map(|(id, title, start, end, color, all_day)| {
+                .filter(
+                    |(_, _, _, _, _, _, visibility, owner_id, metadata)| {
+                        crate::access::event_parts_visible_to(
+                            visibility,
+                            *owner_id,
+                            metadata,
+                            &caller,
+                        )
+                    },
+                )
+                .map(|(id, title, start, end, color, all_day, ..)| {
                     let event_color = color.clone().unwrap_or_else(|| "#3b82f6".to_string());
                     let time_str = if *all_day {
                         "All day".to_string()

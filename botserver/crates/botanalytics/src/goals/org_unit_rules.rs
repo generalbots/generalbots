@@ -410,8 +410,9 @@ pub(crate) fn can_edit_objective(
 
 /// The unit visibility rule. `private` stays with the owner, `team` is the
 /// members of the objective's unit subtree, `organization` is the whole
-/// workspace. An admin keeps oversight; a unit-less `team` objective keeps the
-/// branch-readable rule that predates the hierarchy.
+/// workspace. Private is owner-only even for admins (#3037); admin oversight
+/// applies only to non-private objectives. A unit-less `team` objective keeps
+/// the branch-readable rule that predates the hierarchy.
 pub(crate) fn objective_visible_in_scope(
     scope: &ActorScope,
     visibility: &str,
@@ -420,14 +421,14 @@ pub(crate) fn objective_visible_in_scope(
     team_id: Option<Uuid>,
     viewer_ids: &[Uuid],
 ) -> bool {
-    if scope.is_admin || viewer_ids.contains(&owner_id) {
-        return true;
-    }
-    if visibility.eq_ignore_ascii_case("organization") {
+    if viewer_ids.contains(&owner_id) {
         return true;
     }
     if visibility.eq_ignore_ascii_case("private") {
         return false;
+    }
+    if scope.is_admin || visibility.eq_ignore_ascii_case("organization") {
+        return true;
     }
     match team_id.or(department_id) {
         None => true,

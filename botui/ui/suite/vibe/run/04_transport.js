@@ -110,15 +110,14 @@
     retry.count = {};
 
 
-    function runWorkspaceServeUrl(projectId) {
-        if (!projectId) return Promise.resolve(null);
+    function runWorkspaceServeUrl(projectId, project) {
+        // A VM-backed app can contain index.html even when its server failed.
+        // Only an explicit Website may skip runtime preview readiness.
+        if (!projectId || !project || project.project_type !== "website") return Promise.resolve(null);
         return api("/api/vibe/projects/" + encodeURIComponent(projectId) + "/files")
             .then(function (data) {
-                var files = (data && data.files) || [];
-                var hasIndex = files.some(function (f) { return f === "index.html"; });
-                if (!hasIndex) return null;
-                /* #3622 — same-origin serve route: the HttpOnly session cookie
-                 * authenticates the iframe, so the JWT never goes in the URL. */
+                if (!data || data.success === false || !Array.isArray(data.files) ||
+                    !data.files.includes("index.html")) return null;
                 return window.location.origin + "/api/vibe/projects/" + encodeURIComponent(projectId) + "/serve/index.html";
             })
             .catch(function () { return null; });
@@ -170,14 +169,16 @@
         function isCurrent() {
             return previewTab === tab && request === previewRequest && !tab.window.closed;
         }
-        runWorkspaceServeUrl(projectId).then(function (url) {
-            if (url) return url;
-            return api("/api/vibe/projects/" + encodeURIComponent(projectId)).then(function (projectData) {
-                var project = projectData && projectData.project;
+        api("/api/vibe/projects/" + encodeURIComponent(projectId)).then(function (projectData) {
+            if (projectData && projectData.success === false) throw new Error(projectData.error || vibeT("vibe-browser-project-lookup-failed", "Project lookup failed"));
+            var project = projectData && projectData.project;
+            return runWorkspaceServeUrl(projectId, project).then(function (url) {
+                if (url) return url;
                 var env = (project && project.environment) || "development";
                 return api("/api/vibe/projects/" + encodeURIComponent(projectId) + "/preview?env=" + encodeURIComponent(env));
             }).then(function (data) {
                 if (typeof data === "string") return data;
+                if (data && data.success === false) throw new Error(data.error || vibeT("vibe-browser-no-preview", "No preview is available"));
                 var payload = data && data.data ? data.data : data;
                 var url = payload && payload.preview_url;
                 if (!url || (String(url).indexOf("http://") !== 0 && String(url).indexOf("https://") !== 0)) {

@@ -2,9 +2,11 @@
 """Deterministic offline R08 baseline manifest validator (#4715).
 
 Checks the inert reference manifest without network, cargo, browser or native
-Office. It verifies the six pinned PNG digests, keeps the project/native/browser
-approval state honest, and rejects false ``native_browser=verified`` claims
-unless a complete approved capture manifest with the required metadata exists.
+Office. It verifies the seven pinned PNG digests (six LibreOffice oracles plus
+the inert project Gantt fixture oracle and its metadata), keeps the
+project/native/browser approval state honest, and rejects false
+``native_browser=verified`` claims unless a complete approved capture manifest
+with the required metadata exists.
 
 Usage:
   python3 botserver/crates/botooxml/scripts/validate_r08_baseline_manifest.py
@@ -19,7 +21,15 @@ import json
 import sys
 from pathlib import Path
 
-from r08_baseline_capture import validate_capture_manifest
+from r08_baseline_capture import (
+    PNG_SIGNATURE,
+    validate_capture_manifest,
+    validate_changed_regions,
+    validate_fonts,
+    validate_png_reference,
+    validate_tolerance,
+    validate_viewport,
+)
 from r08_baseline_common import (
     APPROVED_PROJECT_STATUS,
     CAPTURE_APPS,
@@ -28,6 +38,9 @@ from r08_baseline_common import (
     DEFAULT_MANIFEST,
     EXPECTED_REFERENCE_KEYS,
     EXPECTED_REFERENCES,
+    INERT_PROJECT_STATUS,
+    PROJECT_ORACLE_METADATA,
+    REFERENCE_PATH_PREFIXES,
     ROOT,
     UNVERIFIED_NATIVE_BROWSER,
     UNVERIFIED_PROJECT_STATUS,
@@ -63,12 +76,7 @@ def parse_manifest(manifest_path: Path) -> dict:
                     f"manifest line {line_no} repeats field {key!r}"
                 )
             fields[key] = value
-        if line.startswith("app=project"):
-            if set(fields) != {"app", "status"}:
-                raise ValidationError(
-                    f"manifest line {line_no} project status must contain only "
-                    "app and status"
-                )
+        if set(fields) == {"app", "status"} and fields["app"] == "project":
             project_statuses.append(fields["status"])
         elif "native_browser" in fields:
             if set(fields) != {"native_browser"}:
@@ -129,9 +137,9 @@ def validate_reference_files(references: list[dict], root: Path) -> list[dict]:
     verified: list[dict] = []
     for entry in references:
         rel = entry["path"]
-        if not rel.startswith("botsampledocs/cases/renders/") or not rel.endswith(".png"):
+        if not any(rel.startswith(prefix) for prefix in REFERENCE_PATH_PREFIXES) or not rel.endswith(".png"):
             raise ValidationError(
-                f"reference path must be an approved botsampledocs render PNG: {rel}"
+                f"reference path must be an approved R08 render PNG: {rel}"
             )
         expected = require_hex64(entry["sha256"], f"sha256 for {rel}")
         path = resolve_under_root(root, rel, f"reference {rel}")
@@ -146,6 +154,99 @@ def validate_reference_files(references: list[dict], root: Path) -> list[dict]:
     return verified
 
 
+PROJECT_ORACLE_RELATIVE = (
+    "botserver/crates/botooxml/tests/fixtures/4715/project_gantt_render_oracle.json"
+)
+PROJECT_REFERENCE_RELATIVE = (
+    "botsampledocs/project/renders/PROJECT-XML-01/gantt-no-edit.png"
+)
+
+
+def validate_project_oracle_metadata(root: Path) -> dict:
+    path = root / PROJECT_ORACLE_RELATIVE
+    if not path.is_file():
+        raise ValidationError(
+            f"project inert render oracle metadata is missing: {PROJECT_ORACLE_RELATIVE}"
+        )
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValidationError(f"cannot parse project oracle metadata: {error}") from error
+    if not isinstance(document, dict):
+        raise ValidationError("project oracle metadata must be a JSON object")
+    if document.get("schema_version") != 1:
+        raise ValidationError("project oracle metadata schema_version must be 1")
+    if document.get("issue") != 4715:
+        raise ValidationError("project oracle metadata issue must be 4715")
+    if document.get("status") != "inert-project-gantt-fixture-oracle":
+        raise ValidationError(
+            "project oracle metadata must declare status=inert-project-gantt-fixture-oracle"
+        )
+    for flag in (
+        "native_office_evidence",
+        "native_microsoft_project_evidence",
+        "product_preview_evidence",
+    ):
+        if document.get(flag) is not False:
+            raise ValidationError(
+                f"project oracle metadata must keep {flag}=false"
+            )
+    source = document.get("source_fixture")
+    if not isinstance(source, dict):
+        raise ValidationError("project oracle metadata source_fixture must be an object")
+    if source.get("path") != "botsampledocs/project/PROJECT-XML-01.xml":
+        raise ValidationError("project oracle metadata source_fixture.path is not pinned")
+    source_path = resolve_under_root(root, source.get("path"), "project source_fixture")
+    source_sha = require_hex64(
+        source.get("sha256"), "project oracle metadata source_fixture.sha256"
+    )
+    if sha256_file(source_path) != source_sha:
+        raise ValidationError("project oracle source fixture digest mismatch")
+    for field in ("renderer", "build", "locale", "timezone"):
+        if not isinstance(document.get(field), str) or not document[field].strip():
+            raise ValidationError(f"project oracle metadata missing {field}")
+    if not isinstance(document.get("scale"), (int, float)) or isinstance(
+        document.get("scale"), bool
+    ) or document["scale"] <= 0:
+        raise ValidationError("project oracle metadata scale must be positive")
+    validate_fonts(document.get("fonts"), "project oracle")
+    validate_viewport(document.get("viewport"), "project oracle")
+    validate_tolerance(document.get("tolerance"), "project oracle")
+    reference = validate_png_reference(
+        root, document.get("reference_png"), "project oracle reference_png"
+    )
+    if reference["path"] != PROJECT_REFERENCE_RELATIVE:
+        raise ValidationError(
+            "project oracle reference_png.path must be the approved project render PNG"
+        )
+    damaged = document.get("damaged_comparison")
+    if not isinstance(damaged, dict):
+        raise ValidationError("project oracle damaged_comparison must be an object")
+    if not isinstance(damaged.get("mutation"), dict):
+        raise ValidationError("project oracle damaged_comparison.mutation must be an object")
+    candidate = validate_png_reference(
+        root,
+        damaged.get("damaged_candidate_png"),
+        "project oracle damaged_candidate_png",
+    )
+    validate_changed_regions(
+        damaged.get("changed_regions"), "project oracle damaged_comparison"
+    )
+    regions = damaged.get("changed_regions")
+    if not regions:
+        raise ValidationError(
+            "project oracle damaged comparison must record a changed region"
+        )
+    if damaged.get("changed_pixels", 0) <= 0:
+        raise ValidationError(
+            "project oracle damaged comparison must record changed pixels"
+        )
+    return {
+        "reference_sha256": reference["sha256"],
+        "damaged_sha256": candidate["sha256"],
+    }
+
+
 def validate(
     manifest_path: Path,
     root: Path,
@@ -155,7 +256,11 @@ def validate(
     references = validate_reference_files(manifest["references"], root)
     project_status = manifest["project_status"]
     native_browser = manifest["native_browser"]
-    if project_status not in (UNVERIFIED_PROJECT_STATUS, APPROVED_PROJECT_STATUS):
+    if project_status not in (
+        UNVERIFIED_PROJECT_STATUS,
+        INERT_PROJECT_STATUS,
+        APPROVED_PROJECT_STATUS,
+    ):
         raise ValidationError(f"unknown project status: {project_status}")
     if native_browser not in (UNVERIFIED_NATIVE_BROWSER, VERIFIED_NATIVE_BROWSER):
         raise ValidationError(f"unknown native_browser state: {native_browser}")
@@ -166,18 +271,29 @@ def validate(
     )
     capture_summary: dict | None = None
     if native_browser == UNVERIFIED_NATIVE_BROWSER:
-        if project_status != UNVERIFIED_PROJECT_STATUS:
+        if project_status != INERT_PROJECT_STATUS:
             raise ValidationError(
                 f"{UNVERIFIED_NATIVE_BROWSER} requires "
-                f"app=project status={UNVERIFIED_PROJECT_STATUS}"
+                f"app=project status={INERT_PROJECT_STATUS} with an inert project "
+                "render reference (none-approved-render-baseline is stale because "
+                "the manifest records a project reference)"
             )
         if "NOT Microsoft Office native renders" not in manifest["text"]:
             raise ValidationError(
                 "unverified manifest must state it is NOT Microsoft Office native renders"
             )
-        if "NOT browser captures" not in manifest["text"]:
+        if "NOT browser product-preview captures" not in manifest["text"]:
             raise ValidationError(
-                "unverified manifest must state it is NOT browser captures"
+                "unverified manifest must state it is NOT browser product-preview captures"
+            )
+        oracle = validate_project_oracle_metadata(root)
+        if oracle["reference_sha256"] != next(
+            entry["sha256"]
+            for entry in references
+            if entry["app"] == "project" and entry["case"] == "PROJECT-XML-01"
+        ):
+            raise ValidationError(
+                "project oracle metadata reference digest does not match manifest"
             )
         if capture_path.is_file():
             try:

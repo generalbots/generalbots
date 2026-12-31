@@ -3,13 +3,12 @@
 
 use crate::auth::SlidesUser;
 use crate::storage::{
-    create_new_presentation, get_user_presentations_path, load_presentation_by_id,
-    load_presentation_pptx_checked, load_source_binding, save_presentation_to_drive,
-    save_source_binding, storage_failure_kind, DriveOps, StorageFailureKind,
-    PRESENTATION_NOT_FOUND,
+    create_new_presentation, get_user_presentations_path, load_presentation_for_save,
+    load_presentation_pptx_checked, load_source_binding, save_source_binding,
+    storage_failure_kind, DeckLoad, DriveOps, StorageFailureKind, PRESENTATION_NOT_FOUND,
 };
 use crate::types::{
-    presentation_revision, PptxPatchReport, Presentation, PresentationSaveResponse,
+    presentation_revision, PptxPatchReport, PresentationSaveResponse,
     SavePresentationRequest, SaveTargetInfo, SourceBinding, SourceConflict,
 };
 use crate::SlidesState;
@@ -56,18 +55,14 @@ pub async fn handle_rename_presentation<D: DriveOps>(
     .await
 }
 
-/// Loads the deck a save must update (#3734): only a real not-found may
-/// become a fresh deck; a read/parse failure propagates.
+/// Loads the deck a save must update (#3734): the versioned read also carries
+/// the storage validator the conditional deck write requires (#3716).
 async fn load_stored_for_save<D: DriveOps>(
     drive: &D,
     owner_id: &str,
     presentation_id: &str,
-) -> Result<Option<Presentation>, String> {
-    match load_presentation_by_id(drive, owner_id, presentation_id).await {
-        Ok(presentation) => Ok(Some(presentation)),
-        Err(error) if error == PRESENTATION_NOT_FOUND => Ok(None),
-        Err(error) => Err(error),
-    }
+) -> Result<DeckLoad, String> {
+    load_presentation_for_save(drive, owner_id, presentation_id).await
 }
 
 pub async fn handle_save_presentation<D: DriveOps>(
@@ -98,6 +93,7 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
         .id
         .filter(|id| !id.trim().is_empty())
         .unwrap_or_else(|| Uuid::new_v4().to_string());
+    let client_revision = req.revision;
 
     // Only the owner and an editor grant may write; a viewer/commenter save is
     // refused with a typed code instead of being persisted (#3059).
@@ -127,17 +123,31 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
     // #3734 — never fabricate a blank deck for a failed read. The caller keeps
     // the edited deck and retries; nothing is written.
     let mut loaded_revision: Option<u64> = None;
-    let mut presentation = match load_stored_for_save(drive, &storage_owner, &presentation_id).await {
-        Ok(Some(presentation)) => {
+    let loaded = match load_stored_for_save(drive, &storage_owner, &presentation_id).await {
+        Ok(loaded) => loaded,
+        Err(error) => {
+            log::warn!(
+                "slides save: refusing to replace deck {presentation_id}: read failed: {error}"
+            );
+            return Err(super::save_target::save_read_rejection(error));
+        }
+    };
+    let DeckLoad {
+        presentation: loaded_presentation,
+        version: loaded_version,
+        conditional_write,
+    } = loaded;
+    let mut presentation = match loaded_presentation {
+        Some(presentation) => {
             loaded_revision = Some(presentation_revision(&presentation));
             presentation
         }
-        Ok(None) if allow_create => {
+        None if allow_create => {
             let mut fresh = create_new_presentation(&storage_owner);
             fresh.id = presentation_id.clone();
             fresh
         }
-        Ok(None) => {
+        None => {
             // #3734 — a rename never creates. Without this, a deck deleted (or
             // hidden by a failed lookup) between the open and the rename would
             // be resurrected as a fresh blank deck under the same id.
@@ -146,16 +156,8 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
             );
             return Err(super::deck_read_failure(PRESENTATION_NOT_FOUND.to_string()));
         }
-        Err(error) => {
-            // #3734 — never fabricate a blank deck for a failed read. The
-            // caller keeps the edited deck and retries; nothing is written.
-            log::warn!(
-                "slides save: refusing to replace deck {presentation_id}: read failed: {error}"
-            );
-            return Err(super::save_target::save_read_rejection(error));
-        }
     };
-    if let (Some(expected), Some(current)) = (req.revision, loaded_revision) {
+    if let (Some(expected), Some(current)) = (client_revision, loaded_revision) {
         if expected != current {
             log::warn!(
                 "slides save: stale revision for {presentation_id}: client {expected}, stored {current}"
@@ -171,6 +173,7 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
     if let Some(theme) = req.theme {
         presentation.theme = theme;
     }
+    let order_before = crate::sections::slide_order_ids(&presentation.slides);
     super::diagram_save::apply_save_payload(&mut presentation, req.slides, req.diagram_updates)?;
     if let Err(code) = crate::timing_validate::validate_slides(&presentation.slides) {
         log::warn!("slides save: refusing invalid slide timing for {presentation_id}: {code}");
@@ -185,7 +188,8 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
     }
     let sections_result = match req.sections {
         Some(sections) => crate::sections::normalize_requested(&presentation.slides, &sections),
-        None => crate::sections::sync_after_structural_change(
+        None => crate::sections::sync_after_save(
+            &order_before,
             &presentation.slides,
             &presentation.sections,
         ),
@@ -259,13 +263,19 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
     let mut conflict: Option<SourceConflict> = None;
     // #3268 — what the PPTX patch preserved, re-emitted or refused.
     let mut patch: Option<PptxPatchReport> = None;
-    if let Err(e) = save_presentation_to_drive(drive, &storage_owner, &presentation).await {
-        return Err((
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(
-                serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botslides::handlers::presentations", None)}),
-            ),
-        ));
+    if let Err(response) = save_revision::persist_deck(
+        drive,
+        &storage_owner,
+        &presentation_id,
+        &presentation,
+        conditional_write,
+        loaded_version.as_ref(),
+        client_revision,
+        loaded_revision,
+    )
+    .await
+    {
+        return Err(response);
     }
     let model_identity = SaveTargetInfo {
         bucket: "gbo".to_string(),
@@ -477,3 +487,8 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
 #[cfg(test)]
 #[path = "save_tests.rs"]
 mod save_tests;
+#[cfg(test)]
+#[path = "save_revision_cas_tests.rs"]
+mod revision_cas_tests;
+#[path = "save_revision.rs"]
+mod save_revision;

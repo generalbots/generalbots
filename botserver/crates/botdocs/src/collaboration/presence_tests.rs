@@ -86,6 +86,23 @@ async fn docs_presence_rest_requires_auth_and_isolates_documents() {
 }
 
 #[test]
+fn docs_connection_aborts_and_awaits_both_socket_tasks() {
+    let source = include_str!("handle_docs_connection.rs");
+    for marker in [
+        "let mut receive_task = tokio::spawn",
+        "let mut send_task = tokio::spawn",
+        "_ = &mut receive_task => {}",
+        "_ = &mut send_task => {}",
+        "receive_task.abort();",
+        "send_task.abort();",
+        "let _ = receive_task.await;",
+        "let _ = send_task.await;",
+    ] {
+        assert!(source.contains(marker), "docs teardown is missing: {marker}");
+    }
+}
+
+#[test]
 fn stale_docs_socket_teardown_keeps_the_reconnected_presence_row() {
     let mut presence: HashMap<String, Vec<UserPresence>> = HashMap::new();
     let mut owners: HashMap<String, HashMap<String, u64>> = HashMap::new();

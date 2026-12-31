@@ -250,7 +250,11 @@ fn wrap_shaped_line(shaped: &ShapedText, line: &str, max_width_css_px: f64) -> V
     const EPSILON: f64 = 1e-9;
     let mut cuts = vec![0usize];
     for &offset in &shaped.break_opportunities {
-        if offset > 0 && offset < line.len() && cuts.last().copied().unwrap_or(0) < offset {
+        if offset > 0
+            && offset < line.len()
+            && shaped.is_cluster_boundary(offset)
+            && cuts.last().copied().unwrap_or(0) < offset
+        {
             cuts.push(offset);
         }
     }

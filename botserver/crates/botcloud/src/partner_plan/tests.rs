@@ -157,7 +157,16 @@ fn activation_pins_revision_without_allowing_cross_provider_or_retroactive_chang
             }),
         }),
     };
-    let resolved = registry.resolve(&request).expect("pinned revision resolves");
+    assert!(matches!(
+        registry.resolve(&request),
+        Err(botbilling::partner_quota::PartnerQuotaError::AmbiguousPolicy(_))
+    ));
+
+    // The contract's pinned snapshot wins when no conflicting offer reference
+    // is supplied, even after a newer revision has been published.
+    let mut pinned_request = request;
+    pinned_request.contract.as_mut().expect("contract").offer_reference = None;
+    let resolved = registry.resolve(&pinned_request).expect("pinned revision resolves");
     assert_eq!(resolved.offer_revision, Some(1));
     assert_eq!(resolved.limits().bots, botbilling::LimitValue::Limited(5));
 }

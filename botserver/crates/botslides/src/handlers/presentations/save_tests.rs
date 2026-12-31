@@ -304,3 +304,67 @@ async fn a_matching_revision_save_is_applied_and_publishes_the_new_revision() {
     assert_eq!(stored.name, "Updated");
     assert_eq!(crate::types::presentation_revision(&stored), new_revision);
 }
+
+#[tokio::test]
+async fn an_ordinary_save_keeps_non_contiguous_sections_byte_for_byte() {
+    let drive = MemoryDrive::default();
+    let mut deck = create_new_presentation("user-a");
+    let theme = deck.theme.clone();
+    deck.slides = ["s10", "s2", "s1", "s3"]
+        .iter()
+        .map(|id| {
+            let mut slide = crate::utils::create_blank_slide(&theme);
+            slide.id = (*id).to_string();
+            slide
+        })
+        .collect();
+    deck.sections = vec![
+        crate::types::PresentationSection {
+            id: "{11111111-1111-1111-1111-111111111111}".to_string(),
+            name: "Board".to_string(),
+            start: 0,
+            start_key: Some("s10".to_string()),
+            slide_ids: vec!["s10".to_string(), "s2".to_string(), "s3".to_string()],
+        },
+        crate::types::PresentationSection {
+            id: "{22222222-2222-2222-2222-222222222222}".to_string(),
+            name: "Appendix".to_string(),
+            start: 2,
+            start_key: Some("s1".to_string()),
+            slide_ids: vec!["s1".to_string()],
+        },
+    ];
+    let expected_sections = deck.sections.clone();
+    save_presentation_to_drive(&drive, "user-a", &deck)
+        .await
+        .expect("seed deck");
+    let key = format!(
+        "gbo/{}/{}.json",
+        crate::storage::get_user_presentations_path("user-a"),
+        deck.id
+    );
+
+    let Json(body) = handle_save_presentation(
+        State(state(drive.clone())),
+        SlidesUser::new("user-a", "Alice"),
+        Json(SavePresentationRequest {
+            id: Some(deck.id.clone()),
+            name: Some("Renamed".to_string()),
+            slides: None,
+            theme: None,
+            revision: None,
+            new_blank: None,
+            diagram_updates: None,
+            sections: None,
+        }),
+    )
+    .await
+    .expect("ordinary save succeeds");
+    assert!(body.success);
+    let stored: Presentation =
+        serde_json::from_slice(&drive.get(&key).expect("stored deck")).expect("deck JSON");
+    assert_eq!(
+        stored.sections, expected_sections,
+        "an ordinary save must not move slides between non-contiguous sections"
+    );
+}

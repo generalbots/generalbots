@@ -150,12 +150,7 @@ impl DraftStore {
 }
 
 fn address_preview(raw: &str) -> String {
-    let normalized = normalize_name(raw);
-    if normalized.is_empty() {
-        String::new()
-    } else {
-        format!("Address: {normalized}")
-    }
+    normalize_name(raw)
 }
 
 #[test]
@@ -231,7 +226,7 @@ fn issue_4232_bot_create_normalizes_names_and_contracts() {
     assert_eq!(message, "The bot address must be 63 characters or fewer.");
     let boundary = "a".repeat(63);
     assert!(validate_name(&boundary).0);
-    assert_eq!(address_preview("  My Assistant  "), "Address: my-assistant");
+    assert_eq!(address_preview("  My Assistant  "), "my-assistant");
     assert_eq!(address_preview("!!!"), "");
 }
 
@@ -299,7 +294,9 @@ fn issue_4232_bot_create_scrubs_drafts_and_wires_sheet() {
     require_text(&js, "if (el) el.innerHTML = \"\";", "sheet close clears markup");
     require_text(&js, "if (!event || event.key !== \"Escape\") return;", "Escape handler");
     require_text(&js, "if (!el || !el.innerHTML) return;", "Escape only closes an open sheet");
-    require_text(&js, "store.save(readField(form, \"workspace_id\"), collectDraft(form));", "draft saved before close");
+    require_text(&js, "if (form && store) saveFormDraft(store, form);", "draft saved before close");
+    require_text(&js, "if (scope) store.save(scope, collectDraft(form));", "only scoped form drafts are stored");
+    require_text(&js, "delete draft.workspace_id;", "draft cannot redirect a server-selected workspace");
     require_text(&js, "target.closest(\"[data-bot-create-cancel]\") || target.closest(\"[data-bot-create-back]\")", "cancel/back handling");
     require_text(&js, "target.closest(\"[data-bot-create-suggestion]\")", "suggestion handling");
     require_text(&js, "suggestion.getAttribute(\"data-bot-create-suggestion\")", "suggestion value");
@@ -307,17 +304,31 @@ fn issue_4232_bot_create_scrubs_drafts_and_wires_sheet() {
     require_text(&js, "target.matches(\"[data-bot-create-name]\")", "input listener scopes to name field");
     require_text(&js, "previousFocus = doc.activeElement || previousFocus;", "remember opener before request");
     require_text(&js, "focusFirstAutofocus(scope);", "focus new ready tile after swap");
-    assert_eq!(count_matches(&js, "doc.addEventListener("), 5);
-    assert_eq!(count_matches(&js, "doc.removeEventListener("), 5);
-    for event in ["\"keydown\"", "\"click\"", "\"input\"", "\"htmx:beforeRequest\"", "\"htmx:afterSwap\""] {
-        require_text(&js, event, "init event listener");
+    let bindings = [
+        ("keydown", "onKeydown"),
+        ("click", "onClick"),
+        ("input", "onInput"),
+        ("htmx:beforeRequest", "onBeforeRequest"),
+        ("htmx:configRequest", "configureRequest"),
+        ("htmx:beforeSwap", "beforeSwap"),
+        ("htmx:afterSwap", "onAfterSwap"),
+    ];
+    for method in ["addEventListener", "removeEventListener"] {
+        assert_eq!(count_matches(&js, &format!("doc.{method}(")), bindings.len());
+        for (event, handler) in bindings {
+            require_text(&js, &format!(r#"doc.{method}("{event}", {handler})"#), "paired sheet listener");
+        }
+        require_text(&js, &format!(r#"events.{method}("gb:cloud-new-bot", openSheet)"#), "sheet opener");
     }
     let autofocus = find_index(&js, "container.querySelector(\"[data-autofocus]\")", "primary autofocus target");
     let open_id = find_index(&js, "container.querySelector(\"[data-bot-open-id]\")", "ready-tile fallback target");
     assert!(autofocus < open_id, "data-autofocus is preferred before data-bot-open-id");
     require_text(&js, "form.querySelector(\"[data-bot-create-name]\") || form.querySelector('[name=\"bot_name\"]')", "name field fallback");
-    require_text(&js, "var preview = form.querySelector(\"#new-bot-address\");", "address preview element");
-    require_text(&js, "preview.textContent = normalized ? (\"Address: \" + normalized) : \"\";", "address preview text");
+    require_text(&js, "var preview = form.querySelector(\"[data-bot-address-preview]\");", "address preview element");
+    require_text(&js, "var value = form.querySelector(\"[data-bot-address-value]\");", "address preview value element");
+    require_text(&js, "value.textContent = normalized;", "address preview uses text content");
+    require_text(&js, "preview.hidden = !normalized;", "address preview visibility toggle");
+    forbid_text(&js, "preview.textContent = normalized", "localized address preview markup is preserved");
     require_text(&js, "if (typeof input.focus === \"function\") input.focus();", "suggestion focuses name input");
     require_text(&js, "destroy: function ()", "destroy removes listeners");
     require_text(&js, "return {", "init returns helper state");

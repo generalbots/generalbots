@@ -143,8 +143,19 @@
     return decorated.map(function (entry) { return entry.row; });
   }
 
-  function buildRequest(range, sortCol, ascending) {
+  function followReferencesFor(options) {
+    if (typeof options === "boolean") return options;
+    if (options && Object.prototype.hasOwnProperty.call(options, "follow_references")) {
+      return !!options.follow_references;
+    }
+    if (options && Object.prototype.hasOwnProperty.call(options, "followReferences")) {
+      return !!options.followReferences;
+    }
     const ranges = sortRangeModule();
+    return !!(ranges && ranges.followReferences && ranges.followReferences());
+  }
+
+  function buildRequest(range, sortCol, ascending, options) {
     return {
       sheet_id: currentSheetId(),
       worksheet_index: wsIndex(),
@@ -154,7 +165,7 @@
       end_col: range.end_col,
       sort_col: sortCol,
       ascending: ascending,
-      follow_references: !!(ranges && ranges.followReferences && ranges.followReferences()),
+      follow_references: followReferencesFor(options),
     };
   }
 
@@ -166,7 +177,8 @@
       range = resolved.selection;
     }
     if (col < range.start_col || col > range.end_col) return Promise.resolve(null);
-    const payload = buildRequest(range, col, ascending);
+    const followReferences = followReferencesFor(options);
+    const payload = buildRequest(range, col, ascending, followReferences);
     if (window.SheetSortPreview && typeof window.SheetSortPreview.preview === "function") {
       window.SheetSortPreview.preview(range, col, ascending, payload.follow_references);
     }

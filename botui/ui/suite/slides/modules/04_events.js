@@ -984,24 +984,31 @@ function initCollab() {
           el = document.querySelector('#slide-canvas [data-id="' + escapedId + '"]');
         }
         if (!el) return;
-        if (update.x !== undefined) el.style.left = update.x + "px";
-        if (update.y !== undefined) el.style.top = update.y + "px";
-        if (update.width !== undefined) el.style.width = update.width + "px";
-        if (update.height !== undefined) el.style.height = update.height + "px";
-        if (update.rotation !== undefined) {
-          el.dataset.rotation = update.rotation;
-          el.style.transform = "rotate(" + update.rotation + "deg)";
-          if (window.SlideCanvas && typeof window.SlideCanvas.updateRotationInput === "function") {
-            window.SlideCanvas.updateRotationInput(el);
+        if (window.SlidesCollabResync && typeof window.SlidesCollabResync.applyElementUpdate === "function") {
+          window.SlidesCollabResync.applyElementUpdate(el, update);
+        } else {
+          if (update.x !== undefined) el.style.left = update.x + "px";
+          if (update.y !== undefined) el.style.top = update.y + "px";
+          if (update.width !== undefined) el.style.width = update.width + "px";
+          if (update.height !== undefined) el.style.height = update.height + "px";
+          if (update.rotation !== undefined) {
+            el.dataset.rotation = update.rotation;
+            el.style.transform = "rotate(" + update.rotation + "deg)";
+            if (window.SlideCanvas && typeof window.SlideCanvas.updateRotationInput === "function") {
+              window.SlideCanvas.updateRotationInput(el);
+            }
           }
-        }
-        if (typeof update.text === "string") {
-          var textHost = el.querySelector(".sl-text, p, span");
-          if (textHost) textHost.textContent = update.text;
-          else el.textContent = update.text;
-        }
-        if (window.SlideCanvas && typeof window.SlideCanvas.syncHandles === "function") {
-          window.SlideCanvas.syncHandles(el);
+          var deltaType = (el.dataset && el.dataset.type) || update.element_type || "text";
+          deltaType = String(deltaType).toLowerCase();
+          if ((deltaType === "text" || deltaType === "title" || deltaType === "shape") &&
+              typeof update.text === "string") {
+            var textHost = el.querySelector ? el.querySelector(".sl-text") : null;
+            if (textHost) textHost.textContent = update.text;
+            else if (deltaType !== "shape") el.textContent = update.text;
+          }
+          if (window.SlideCanvas && typeof window.SlideCanvas.syncHandles === "function") {
+            window.SlideCanvas.syncHandles(el);
+          }
         }
       } catch (_) { window.gbLogError ? gbLogError(_, "onEdit") : console.error("onEdit", _); }
     }

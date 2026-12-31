@@ -260,6 +260,10 @@ const providerContent = manifest.content_scripts.find((entry) =>
   Array.isArray(entry.js) && entry.js.includes("office/00_suite_provider.js"));
 assert.ok(providerContent, "manifest injects a MAIN-world suite context provider");
 assert.strictEqual(providerContent.world, "MAIN");
+assert.strictEqual(providerContent.run_at, "document_start");
+for (const permission of ["scripting", "webNavigation"]) {
+  assert.ok(manifest.permissions.includes(permission), `manifest permission ${permission}`);
+}
 assert.ok(providerContent.matches.some((m) => m.includes("/suite/sheet/*")));
 assert.ok(providerContent.matches.some((m) => m.includes("/suite/slides/*")));
 assert.ok(!providerContent.matches.some((m) => m.includes("docs.google.com")),
@@ -662,6 +666,10 @@ const listeners = {};
 const fetchCalls = [];
 const sentTabs = [];
 const notifications = [];
+const csrfRequests = [];
+const scriptingCalls = [];
+let defaultCsrfToken = "csrf-suite-token";
+const csrfTokenQueue = [];
 let nextFetch = async () => ({
   ok: true,
   status: 200,
@@ -676,7 +684,27 @@ const chromeStub = {
   tabs: {
     onUpdated: { addListener() {} },
     query: async () => [],
-    sendMessage: async (id, msg) => { sentTabs.push({ id, msg }); return { success: true }; }
+    sendMessage: async (id, msg) => {
+      if (msg && msg.action === "gbOfficeGetCsrfToken") {
+        csrfRequests.push({ id, msg });
+        const token = csrfTokenQueue.length ? csrfTokenQueue.shift() : defaultCsrfToken;
+        return token === null ? { success: false } : { success: true, token };
+      }
+      sentTabs.push({ id, msg });
+      return { success: true };
+    }
+  },
+  webNavigation: {
+    onCommitted: { addListener(fn) { listeners.webNavigationCommitted = fn; } }
+  },
+  scripting: {
+    executeScript: async (options) => {
+      scriptingCalls.push(options);
+      if (options && typeof options.func === "function") {
+        return [{ result: "csrf-script-token" }];
+      }
+      return [];
+    }
   },
   contextMenus: {
     create() {},
@@ -778,6 +806,7 @@ function dispatchToBackground(message, sender) {
       "botplugin/office/00_office_i18n.js",
       "botplugin/office/00_core.js",
       "botplugin/office/00_selection.js",
+      "botplugin/office/00_suite_transport.js",
       "botplugin/office/02_context.js"
     ]) {
       vm.runInContext(read(file), context);
@@ -835,6 +864,55 @@ function dispatchToBackground(message, sender) {
   assert.notStrictEqual(bridgedSheet.context.selectionUnavailable, true);
   assert.strictEqual(bridgedSheet.target, null);
   const capturedSheet = bridgedSheet;
+
+  // Provider injection is idempotent when both the manifest MAIN script and
+  // the background scripting fallback reach the same document.
+  const idempotentWorld = makeSuitePageWorld(sheetUrl);
+  let providerMessageListeners = 0;
+  const providerReadyMessages = [];
+  idempotentWorld.pageWindow.addEventListener = (type) => {
+    if (type === "message") providerMessageListeners += 1;
+  };
+  idempotentWorld.pageWindow.postMessage = (data, targetOrigin) => {
+    providerReadyMessages.push({ data, targetOrigin });
+  };
+  loadSuiteProvider(idempotentWorld);
+  loadSuiteProvider(idempotentWorld);
+  assert.strictEqual(providerMessageListeners, 1,
+    "duplicate MAIN-world injection registers one message listener");
+  assert.ok(idempotentWorld.context.GBOfficeSuiteProvider,
+    "MAIN-world provider global is installed");
+  const readyMessages = providerReadyMessages.filter((entry) =>
+    entry.data && entry.data.type === "GB_OFFICE_PROVIDER_READY");
+  assert.strictEqual(readyMessages.length, 1, "provider announces readiness once");
+  assert.strictEqual(readyMessages[0].targetOrigin, idempotentWorld.origin,
+    "provider handshake uses exact page origin");
+
+  // Content transport reads the JS-readable CSRF token from cookie or meta.
+  const csrfCookieWorld = makeSuiteContentWorld(sheetUrl, {
+    cookie: "foo=1; csrf_token=csrf%2Fcookie; bar=2",
+    querySelector: () => null,
+    getElementById: () => null,
+    querySelectorAll: () => []
+  });
+  assert.strictEqual(csrfCookieWorld.context.GBOfficeTransport.readCsrfToken(),
+    "csrf/cookie");
+  const csrfMetaWorld = makeSuiteContentWorld(sheetUrl, {
+    cookie: "",
+    querySelector: (selector) =>
+      String(selector).includes("csrf") ? { content: "meta-token-1" } : null,
+    getElementById: () => null,
+    querySelectorAll: () => []
+  });
+  assert.strictEqual(csrfMetaWorld.context.GBOfficeTransport.readCsrfToken(),
+    "meta-token-1");
+  const csrfInvalidWorld = makeSuiteContentWorld(sheetUrl, {
+    cookie: "csrf_token=bad%0Avalue",
+    querySelector: () => null,
+    getElementById: () => null,
+    querySelectorAll: () => []
+  });
+  assert.strictEqual(csrfInvalidWorld.context.GBOfficeTransport.readCsrfToken(), "");
 
   // Provider request validation rejects wrong origin/source/shape.
   const providerValid = sheetPage.context.GBOfficeSuiteProvider.validRequest;
@@ -909,6 +987,7 @@ function dispatchToBackground(message, sender) {
   let sent = fetchCalls[fetchCalls.length - 1].options;
   assert.strictEqual(sent.method, "POST");
   assert.strictEqual(sent.headers.Authorization, "Bearer test-token-4798");
+  assert.ok(!sent.headers["X-CSRF-Token"], "non-suite requests never read/send CSRF token");
   assert.strictEqual(sent.credentials, "omit");
   assert.strictEqual(JSON.parse(sent.body).selected_text, "Hello office");
   assert.ok(!JSON.stringify(response).includes("test-token-4798"));
@@ -919,13 +998,18 @@ function dispatchToBackground(message, sender) {
     app: "sheets",
     actionId: "formulaExplain",
     context: capturedSheet.context
-  }, { tab: { url: "http://localhost:3000/suite/sheet/sheet.html" } });
+  }, { tab: { id: 21, url: "http://localhost:3000/suite/sheet/sheet.html" } });
   assert.deepStrictEqual(plain(response), { success: true, text: "AI result" });
   const sheetCall = fetchCalls[fetchCalls.length - 1];
   assert.strictEqual(sheetCall.url, "http://localhost:3000/api/sheet/ai");
   assert.strictEqual(sheetCall.options.credentials, "include");
   assert.ok(!sheetCall.options.headers.Authorization,
     "suite requests use same-origin session cookies, not the stored Bearer token");
+  assert.strictEqual(sheetCall.options.headers["X-CSRF-Token"], "csrf-suite-token",
+    "suite POST forwards the page CSRF token");
+  assert.ok(csrfRequests.some((entry) =>
+    entry.id === 21 && entry.msg.action === "gbOfficeGetCsrfToken"),
+  "background asks the suite tab content script for the CSRF token");
   const sheetBody = JSON.parse(sheetCall.options.body);
   assert.match(sheetBody.command, /formula/i);
   assert.strictEqual(sheetBody.sheet_id, "sheet-id-1");
@@ -940,6 +1024,8 @@ function dispatchToBackground(message, sender) {
   assert.deepStrictEqual(plain(response), { success: true, text: "AI result" });
   const slideCall = fetchCalls[fetchCalls.length - 1];
   assert.strictEqual(slideCall.url, "https://api.example.test/api/slides/ai");
+  assert.ok(!slideCall.options.headers["X-CSRF-Token"],
+    "Google Slides requests do not send a page CSRF token");
   const slideBody = JSON.parse(slideCall.options.body);
   assert.strictEqual(slideBody.slide_index, 2);
   assert.strictEqual(slideBody.slide_title, "Deck Title");
@@ -999,8 +1085,117 @@ function dispatchToBackground(message, sender) {
   response = await dispatchToBackground({
     action: "officeTransform", app: "sheets", actionId: "formulaExplain",
     context: capturedSheet.context
-  }, { tab: { url: "http://localhost:3000/suite/sheet/sheet.html" } });
+  }, { tab: { id: 22, url: "http://localhost:3000/suite/sheet/sheet.html" } });
   assert.deepStrictEqual(plain(response), { success: false, error: "auth_required" });
+
+  // Suite 403 csrf_validation_failed is reported honestly, never mislabeled as
+  // auth_required, and the token never leaks into the envelope.
+  nextFetch = async () => ({
+    ok: false,
+    status: 403,
+    json: async () => ({
+      error: "csrf_validation_failed",
+      message: "CSRF token missing"
+    })
+  });
+  response = await dispatchToBackground({
+    action: "officeTransform", app: "sheets", actionId: "formulaExplain",
+    context: capturedSheet.context
+  }, { tab: { id: 23, url: "http://localhost:3000/suite/sheet/sheet.html" } });
+  assert.deepStrictEqual(plain(response), { success: false, error: "csrf_required" });
+  assert.strictEqual(GBOffice.statusKeyForError("csrf_required"),
+    "office-status-csrf-required");
+  assert.ok(GBOfficeI18n.t("en", "office-status-csrf-required").trim().length > 0);
+  assert.ok(!JSON.stringify(response).includes("csrf-suite-token"));
+
+  // A stale CSRF token triggers one refresh retry with the new header.
+  csrfTokenQueue.push("csrf-old", "csrf-new");
+  let csrfAttempts = 0;
+  nextFetch = async (url, options) => {
+    csrfAttempts += 1;
+    if (csrfAttempts === 1) {
+      return {
+        ok: false,
+        status: 403,
+        json: async () => ({ error: "csrf_validation_failed", message: "token invalid" })
+      };
+    }
+    assert.strictEqual(options.headers["X-CSRF-Token"], "csrf-new");
+    return { ok: true, status: 200, json: async () => ({ response: "retried result" }) };
+  };
+  response = await dispatchToBackground({
+    action: "officeTransform", app: "sheets", actionId: "formulaExplain",
+    context: capturedSheet.context
+  }, { tab: { id: 24, url: "http://localhost:3000/suite/sheet/sheet.html" } });
+  assert.deepStrictEqual(plain(response), { success: true, text: "retried result" });
+  assert.strictEqual(csrfAttempts, 2, "CSRF refresh retries exactly once");
+  assert.strictEqual(fetchCalls[fetchCalls.length - 1].options.headers["X-CSRF-Token"],
+    "csrf-new");
+
+  // If the content-script token response is unavailable, the background uses
+  // the isolated scripting fallback on the same tab.
+  defaultCsrfToken = null;
+  nextFetch = async () => ({
+    ok: true, status: 200, json: async () => ({ response: "fallback token result" })
+  });
+  response = await dispatchToBackground({
+    action: "officeTransform", app: "sheets", actionId: "formulaExplain",
+    context: capturedSheet.context
+  }, { tab: { id: 25, url: "http://localhost:3000/suite/sheet/sheet.html" } });
+  assert.deepStrictEqual(plain(response), { success: true, text: "fallback token result" });
+  assert.strictEqual(fetchCalls[fetchCalls.length - 1].options.headers["X-CSRF-Token"],
+    "csrf-script-token");
+  assert.ok(scriptingCalls.some((call) =>
+    typeof call.func === "function" && call.target && call.target.tabId === 25),
+  "isolated scripting fallback reads token from the suite tab");
+  defaultCsrfToken = "csrf-suite-token";
+
+  // Background navigation hook injects the MAIN provider only on suite
+  // Sheets/Slides URLs, with the exact file order and world.
+  assert.ok(listeners.webNavigationCommitted,
+    "background registers webNavigation.onCommitted");
+  await listeners.webNavigationCommitted({
+    frameId: 0, tabId: 71, url: "http://localhost:3000/suite/sheet/sheet.html"
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const providerCall = scriptingCalls.find((call) =>
+    Array.isArray(call.files) && call.target && call.target.tabId === 71);
+  assert.ok(providerCall, "committed suite Sheet navigation injects provider");
+  assert.strictEqual(providerCall.world, "MAIN");
+  assert.deepStrictEqual(plain(providerCall.files), [
+    "office/00_core.js",
+    "office/00_selection.js",
+    "office/00_suite_provider.js"
+  ]);
+  const injectionCount = scriptingCalls.length;
+  await listeners.webNavigationCommitted({
+    frameId: 1, tabId: 72, url: "http://localhost:3000/suite/sheet/sheet.html"
+  });
+  await listeners.webNavigationCommitted({
+    frameId: 0, tabId: 73, url: "https://docs.google.com/spreadsheets/d/s1/edit"
+  });
+  await listeners.webNavigationCommitted({
+    frameId: 0, tabId: 74, url: "http://localhost:3000/suite/docs/docs.html"
+  });
+  await listeners.webNavigationCommitted({
+    frameId: 0, tabId: 75, url: "https://web.whatsapp.com/"
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.strictEqual(scriptingCalls.length, injectionCount,
+    "subframes, Google, suite Docs and WhatsApp never get the suite provider");
+
+  response = await dispatchToBackground({
+    action: "officeEnsureProvider", app: "slides"
+  }, { tab: { id: 76, url: "http://localhost:3000/suite/slides/slides.html" } });
+  assert.deepStrictEqual(plain(response), { success: true });
+  assert.ok(scriptingCalls.some((call) =>
+    Array.isArray(call.files) && call.target && call.target.tabId === 76),
+  "on-demand provider handshake injects into MAIN world");
+  response = await dispatchToBackground({
+    action: "officeEnsureProvider", app: "docs"
+  }, { tab: { id: 77, url: "http://localhost:3000/suite/slides/slides.html" } });
+  assert.deepStrictEqual(plain(response), { success: false },
+    "provider handshake rejects an app/URL mismatch");
 
   // Network failures never leak tokens or document text.
   nextFetch = async () => {
@@ -1084,6 +1279,7 @@ function dispatchToBackground(message, sender) {
     "botplugin/office/00_shortcuts_i18n.js",
     "botplugin/office/00_core.js",
     "botplugin/office/00_selection.js",
+    "botplugin/office/00_suite_transport.js",
     "botplugin/office/00_suite_provider.js",
     "botplugin/office/01_ui.js",
     "botplugin/office/02_context.js",

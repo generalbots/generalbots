@@ -1,4 +1,4 @@
-use super::{FontFace, FontRegistry, PINNED_FONT_METRICS_VERSION};
+use super::{shape_text, FontFace, FontRegistry, TextStyle, PINNED_FONT_METRICS_VERSION};
 use std::path::PathBuf;
 
 #[path = "sha256.rs"]
@@ -131,4 +131,37 @@ fn pinned_metrics_reference_records_real_font_oracle_without_claiming_approximat
     let registry = FontRegistry::pinned_defaults();
     assert!(registry.resolve("Liberation Sans").warning.is_none());
     assert!(METRICS_REFERENCE.contains("\"family\": \"Liberation Sans\""));
+}
+
+#[test]
+fn pinned_oracle_deltas_match_all_approx_metric_styles_without_claiming_parity() {
+    let face = FontFace::pinned("Liberation Sans");
+    let cases = [
+        (' ', true, false, 0.308, "\"approxAdvanceEm\": 0.308", "\"deltaEm\": 0.030168"),
+        ('a', false, true, 0.505, "\"approxAdvanceEm\": 0.505", "\"deltaEm\": -0.051152"),
+        ('?', true, true, 0.42319, "\"approxAdvanceEm\": 0.42319", "\"deltaEm\": -0.18765"),
+    ];
+    for (ch, bold, italic, expected_em, approx_token, delta_token) in cases {
+        let actual = face.advance_em(ch, bold, italic);
+        assert!((actual - expected_em).abs() < 1.0e-9, "{ch:?} bold={bold} italic={italic}");
+        assert!(METRICS_REFERENCE.contains(approx_token), "{approx_token}");
+        assert!(METRICS_REFERENCE.contains(delta_token), "{delta_token}");
+    }
+    assert_eq!(METRICS_REFERENCE.matches("\"ascentEm\": 0.905").count(), 4);
+    assert_eq!(METRICS_REFERENCE.matches("\"lineHeightEm\": 1.2").count(), 4);
+
+    // The shaping advance stays on gb-pinned-metrics-1; the real Liberation
+    // Sans oracle total is committed separately and is deliberately not equal.
+    let shaped = shape_text(
+        "General Bots",
+        &TextStyle::new("Liberation Sans", 16.0),
+        &FontRegistry::pinned_defaults(),
+    );
+    assert!(shaped.is_ok());
+    if let Ok(shaped) = shaped {
+        assert!((shaped.advance_css_px - 5.556 * 16.0).abs() < 1.0e-9);
+        assert!((shaped.advance_css_px - 5.836426 * 16.0).abs() > 0.1);
+        assert_eq!(shaped.glyphs.len(), "General Bots".chars().count());
+    }
+    assert!(METRICS_REFERENCE.contains("\"totalAdvanceEm\": 5.836426"));
 }

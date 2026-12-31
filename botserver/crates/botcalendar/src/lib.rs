@@ -39,6 +39,7 @@ use botschema::{calendar_event_attendees, calendar_events, calendar_shares, cale
 // sharing, ui_list/ui_events/ui_views (HTMX fragments), conflicts,
 // caldav_api (CalDAV HTTP surface) and tests. The public surface is kept by
 // the glob re-exports below.
+mod access;
 mod caldav_api;
 mod conflicts;
 mod convert;
@@ -64,6 +65,7 @@ mod ui_views;
 mod tests;
 
 pub(crate) use caldav_api::*;
+pub(crate) use access::*;
 pub use conflicts::*;
 pub use convert::*;
 pub use free_slots::*;

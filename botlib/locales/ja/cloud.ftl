@@ -539,3 +539,5 @@ cloud-plan-review-no-annual = 年払い期間は公開されていません
 cloud-plan-review-unavailable = この期間は公開されていません
 cloud-plan-review-close = プラン比較を閉じる
 cloud-plans-trust-annual-num = 年払い
+cloud-home-bot-preparing = ボットを準備しています…
+cloud-home-bot-failed = ボットのセットアップに失敗しました。

@@ -50,6 +50,7 @@ fn slide(elements: Vec<SlideElement>) -> Slide {
         layout: "blank".to_string(),
         elements,
         background: SlideBackground::default(),
+        hidden: false,
         notes: None,
         transition: None,
         transition_config: None,
@@ -1059,6 +1060,23 @@ fn pdf_export_paints_positioned_text_shapes_table_and_chart_series_colors() {
     assert!(
         text.contains("(Sales grew)") && text.contains("(Jan)") && text.contains("(Feb)"),
         "shape and chart label text must remain in the PDF"
+    );
+}
+
+#[test]
+fn html_export_defines_nowrap_css_for_numeric_token_spans() {
+    let deck = presentation(
+        "Nowrap",
+        vec![slide(vec![text("Revenue 125", Some(20.0))])],
+    );
+    let html = export_to_html(&deck);
+    assert!(
+        html.contains(r#"<span class="sl-nowrap">125</span>"#),
+        "numeric tokens are emitted as nowrap spans: {html}"
+    );
+    assert!(
+        html.contains(".sl-nowrap { white-space: nowrap; }"),
+        "exported HTML defines the matching .sl-nowrap rule: {html}"
     );
 }
 

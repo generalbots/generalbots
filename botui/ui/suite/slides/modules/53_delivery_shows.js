@@ -169,11 +169,54 @@
     return { width: bw, height: bh };
   }
 
-  D.renderScene = function (host, target, options) {
-    if (!host) return false;
+  var fitHosts = [];
+  var fitWindowBound = false;
+  function refitHost(host) {
+    var state = host && host.__gbFit;
+    if (!state || !state.info) return;
+    if (host.isConnected === false) {
+      if (state.observer) {
+        try { state.observer.disconnect(); } catch (_) { /* already gone */ }
+        state.observer = null;
+      }
+      return;
+    }
+    var box = hostContentSize(host);
+    if (Math.abs(box.width - state.width) < 0.5 &&
+        Math.abs(box.height - state.height) < 0.5) return;
+    state.width = box.width;
+    state.height = box.height;
+    paintScene(host, state.info, state.options);
+  }
+  function watchHostFit(host, info, options) {
+    var state = host.__gbFit || (host.__gbFit = {});
+    state.info = info;
+    state.options = options;
+    var box = hostContentSize(host);
+    state.width = box.width;
+    state.height = box.height;
+    if (!state.observed) {
+      state.observed = true;
+      fitHosts.push(host);
+      if (typeof window.ResizeObserver === "function") {
+        try {
+          state.observer = new window.ResizeObserver(function () { refitHost(host); });
+          state.observer.observe(host);
+        } catch (_) { state.observer = null; }
+      }
+    }
+    if (!fitWindowBound && typeof window.addEventListener === "function") {
+      fitWindowBound = true;
+      window.addEventListener("resize", function () {
+        fitHosts = fitHosts.filter(function (node) {
+          return node && node.isConnected !== false;
+        });
+        for (var i = 0; i < fitHosts.length; i += 1) refitHost(fitHosts[i]);
+      });
+    }
+  }
+  function paintScene(host, info, options) {
     options = options || {};
-    var info = options.info || D.resolveSlide(target);
-    if (!info) return false;
     var source = D.sceneFor(info);
     if (!source) return false;
     var doc = document;
@@ -241,6 +284,15 @@
       host.setAttribute("data-page-height", String(pageH));
       host.setAttribute("data-scene-revision", info.revision);
     }
+    return true;
+  }
+  D.renderScene = function (host, target, options) {
+    if (!host) return false;
+    options = options || {};
+    var info = options.info || D.resolveSlide(target);
+    if (!info) return false;
+    if (!paintScene(host, info, options)) return false;
+    watchHostFit(host, info, options);
     return true;
   };
 

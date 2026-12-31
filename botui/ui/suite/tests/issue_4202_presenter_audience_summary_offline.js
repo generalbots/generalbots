@@ -123,6 +123,7 @@ function makeSandbox(options) {
   };
 
   const notes = opts.notes || { 0: "Notes alpha", 1: "Notes beta", 2: "Notes gamma" };
+  const summaryMedia = Array.isArray(opts.summaryMedia) ? opts.summaryMedia : [];
   const requests = [];
   window.fetch = function (url) {
     const parsed = new URL(String(url), "https://example.test");
@@ -133,7 +134,7 @@ function makeSandbox(options) {
       json: function () {
         return Promise.resolve(slideIndex === null ? {
           presentation_id: "deck-4202", slides: 3, builds: [], animations: [],
-          transitions: [], media: [], timing: [], static_fallback: false
+          transitions: [], media: summaryMedia, timing: [], static_fallback: summaryMedia.length > 0
         } : { slide_index: slideIndex, notes: notes[slideIndex] || "" });
       }
     };
@@ -337,10 +338,80 @@ async function staleNotesAndBackendContract() {
     "presenter view refreshes the pre-show summary from the server");
 }
 
+async function mediaSummaryCountsEachElementOnce() {
+  const env = makeSandbox({
+    summaryMedia: [
+      { slide: 0, type: "video", element: "pptx-picture-3", reasons: ["static-fallback"], preserved: true },
+      { slide: 0, type: "video", reasons: ["preserved"], preserved: true },
+      { slide: 0, type: "media", reasons: ["preserved"], preserved: true }
+    ]
+  });
+  const D = env.D;
+  env.window.__SLIDES_CURRENT_DECK__ = {
+    id: "deck-4186",
+    slides: [{
+      id: "s1",
+      elements: [{
+        id: "pptx-picture-3",
+        element_type: "media",
+        content: { shape_type: "video", alt: "media1.mp4", text: "Video (preserved, read-only)" }
+      }]
+    }]
+  };
+  env.window.__SLIDES_PRESENTATION__ = env.window.__SLIDES_CURRENT_DECK__;
+  D.presenter.start({ from: "current", presenter: true });
+  await delay(10);
+  const summary = env.doc.getElementById("sd-presenter-summary");
+  const counts = summary && JSON.parse(summary.getAttribute("data-unsupported-counts"));
+  check(counts && counts.media === 1,
+    "one preserved video element is counted once after server summary merge: " +
+    JSON.stringify(counts));
+  check(summary && summary.textContent.indexOf("Unsupported media: 1") >= 0 &&
+    summary.textContent.indexOf("slide 1: video") >= 0,
+    "merged media disclosure names the video once: " +
+    (summary && summary.textContent));
+  check(summary && summary.textContent.indexOf("slide 1: preserved") < 0 &&
+    summary.textContent.indexOf("slide 1: media") < 0,
+    "package/media markers do not replace the video kind or add duplicate slides");
+  D.presenter.exit();
+
+  const many = makeSandbox({
+    summaryMedia: [
+      { slide: 0, type: "video", element: "vid", reasons: ["static-fallback"], preserved: true },
+      { slide: 0, type: "video", reasons: ["preserved"], preserved: true },
+      { slide: 1, type: "audio", element: "aud", reasons: ["static-fallback"], preserved: true },
+      { slide: 1, type: "audio", reasons: ["preserved"], preserved: true },
+      { slide: 2, type: "iframe", element: "frame", reasons: ["static-fallback"], preserved: true },
+      { slide: 2, type: "media", reasons: ["preserved"], preserved: true },
+      { slide: 3, type: "embedded_object", element: "ole", reasons: ["static-fallback"], preserved: true },
+      { slide: 3, type: "media", reasons: ["preserved"], preserved: true }
+    ]
+  });
+  many.window.__SLIDES_CURRENT_DECK__ = {
+    id: "deck-4186",
+    slides: [
+      { id: "s1", elements: [{ id: "vid", element_type: "video", content: { src: "v.mp4" } }] },
+      { id: "s2", elements: [{ id: "aud", element_type: "audio", content: { src: "a.mp3" } }] },
+      { id: "s3", elements: [{ id: "frame", element_type: "iframe", content: { src: "https://example.test" } }] },
+      { id: "s4", elements: [{ id: "ole", element_type: "unsupported", content: { shape_type: "embedded_object", text: "Embedded object (preserved)" } }] }
+    ]
+  };
+  many.window.__SLIDES_PRESENTATION__ = many.window.__SLIDES_CURRENT_DECK__;
+  many.D.presenter.start({ from: "current", presenter: true });
+  await delay(10);
+  const manySummary = many.doc.getElementById("sd-presenter-summary");
+  const manyCounts = manySummary && JSON.parse(manySummary.getAttribute("data-unsupported-counts"));
+  check(manyCounts && manyCounts.media === 4,
+    "video/audio/iframe/embedded_object each count once per element: " +
+    JSON.stringify(manyCounts));
+  many.D.presenter.exit();
+}
+
 async function main() {
   await multiWindowAndNotes();
   await blockedPopupFallback();
   await staleNotesAndBackendContract();
+  await mediaSummaryCountsEachElementOnce();
   if (failures.length) {
     console.error("#4202 presenter audience/summary checks failed: " + failures.length +
       " (passed " + passed + ")");

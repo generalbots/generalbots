@@ -674,34 +674,42 @@ mod tests {
 
     #[test]
     fn import_and_github_materialize_committed_head_not_worktree() {
-        let base = std::env::temp_dir().join(format!(
-            "vibe-deploy-source-{}",
-            uuid::Uuid::new_v4()
-        ));
-        std::fs::create_dir_all(&base).expect("create temp repo");
-        run_git(&base, &["init", "-b", "main"]);
-        std::fs::write(base.join("index.html"), "committed-head").expect("write committed file");
-        run_git(&base, &["add", "-A"]);
-        run_git(
-            &base,
-            &[
-                "-c",
-                "user.name=Vibe Test",
-                "-c",
-                "user.email=vibe@test.local",
-                "commit",
-                "-m",
-                "initial",
-            ],
-        );
-        // Uncommitted workspace edits must never be materialized.
-        std::fs::write(base.join("index.html"), "uncommitted-edit").expect("dirty edit");
-        std::fs::write(base.join("dirty-only.txt"), "secret").expect("dirty file");
-
+        // Use unique project workspace directories so this exercises the full
+        // materialize_files -> git_checkout -> deploy_revision path without
+        // changing the process-wide workspace root or relying on network.
+        let root = std::env::temp_dir().join(format!("vibe-4516-{}", uuid::Uuid::new_v4()));
+        let previous = crate::harness::set_workspace_root(&root);
         for mode in ["import", "github"] {
-            let project = test_project("Imported Website", mode);
-            let files = materialize_git_archive(&base, "HEAD", &project, None)
-                .expect("materialize committed archive");
+            let project_name = format!("vibe-4516-{mode}-{}", uuid::Uuid::new_v4());
+            let project = test_project(&project_name, mode);
+            let workspace = crate::harness::ensure_workspace(
+                &crate::vm_lifecycle::VmLifecycle::project_slug(&project.name),
+            )
+            .expect("create isolated project workspace");
+            run_git(&workspace, &["init", "-b", "main"]);
+            std::fs::write(workspace.join("index.html"), "committed-head")
+                .expect("write committed file");
+            run_git(&workspace, &["add", "-A"]);
+            run_git(
+                &workspace,
+                &[
+                    "-c",
+                    "user.name=Vibe Test",
+                    "-c",
+                    "user.email=vibe@test.local",
+                    "commit",
+                    "-m",
+                    "initial",
+                ],
+            );
+            // Uncommitted workspace edits must never be materialized.
+            std::fs::write(workspace.join("index.html"), "uncommitted-edit")
+                .expect("dirty edit");
+            std::fs::write(workspace.join("dirty-only.txt"), "secret")
+                .expect("dirty file");
+
+            let files = materialize_files(&project, None)
+                .unwrap_or_else(|error| panic!("{mode}: outer materialize_files failed: {error}"));
             let index = files
                 .iter()
                 .find(|file| file.path == "index.html")
@@ -712,7 +720,8 @@ mod tests {
                 "{mode}: uncommitted file leaked into deploy payload"
             );
         }
-        let _ = std::fs::remove_dir_all(&base);
+        crate::harness::restore_workspace_root(previous);
+        std::fs::remove_dir_all(root).expect("remove test workspaces");
     }
 
     #[test]

@@ -60,7 +60,7 @@ fn retry_released_job(
     job: &JobRow,
     contract: Option<&super::quota_db::ContractRow>,
 ) -> Result<TxOutcome, BotCreateError> {
-    let snapshot = quota_snapshot(conn, scope.org.id, contract, Some(job.id))?;
+    let snapshot = quota_snapshot(conn, scope.org.id, scope.branch.id, contract, Some(job.id))?;
     if snapshot.allowance.at_limit {
         return Err(BotCreateError::QuotaExceeded {
             allowance: snapshot.allowance,
@@ -134,6 +134,7 @@ fn accept_tx(
     let contract = find_contract(conn, scope.org.id, scope.branch.id)?;
     advisory_lock_contract(conn, contract.as_ref().map(|row| row.id), scope.branch.id)?;
 
+    scope.recheck_creation_grant(conn)?;
     if let Some(job) = load_job(conn, request.creation_id)? {
         if job.org_id != scope.org.id
             || job.branch_id != scope.branch.id
@@ -153,7 +154,7 @@ fn accept_tx(
         return retry_released_job(conn, scope, &job, contract.as_ref());
     }
 
-    let snapshot = quota_snapshot(conn, scope.org.id, contract.as_ref(), Some(request.creation_id))?;
+    let snapshot = quota_snapshot(conn, scope.org.id, scope.branch.id, contract.as_ref(), Some(request.creation_id))?;
     if snapshot.allowance.at_limit {
         return Err(BotCreateError::QuotaExceeded {
             allowance: snapshot.allowance,

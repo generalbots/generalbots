@@ -13,6 +13,8 @@ page approves it with `POST /api/auth/pair/claim`; expiry, cancellation and
 replay are rejected. The existing text pairing code remains available for
 older browser extensions.
 
+If Settings reports that a code is no longer active, check the other device to confirm whether sign-in finished. Leaving Security clears the displayed code.
+
 ### Free AI browser pairing
 
 Pairing is scoped to the Free AI relay and is retained by the server for the

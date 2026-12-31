@@ -63,7 +63,10 @@
 
     function openSharedApp(appId, params) {
         var mgr = wm();
-        if (mgr && mgr.getApp && mgr.getApp(appId) && typeof mgr.openDeepLink === "function") {
+        // Editor may be absent from the visible registry until the user
+        // accepts Preview mode. Deep links handle that prompt and access checks.
+        if (mgr && typeof mgr.openDeepLink === "function" &&
+            (appId === "editor" || (mgr.getApp && mgr.getApp(appId)))) {
             mgr.openDeepLink(appId, params || {}, { ownerId: "vibe" });
             return;
         }

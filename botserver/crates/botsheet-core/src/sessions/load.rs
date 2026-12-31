@@ -3,8 +3,8 @@
 use super::{key_targets_sheet, session_key, SheetSession, SessionStore};
 use crate::collab_log::load_oplog_mirror;
 use crate::state::{
-    can_read_sheet, load_sheet_by_id_versioned, resolve_shared_sheet_access_async,
-    SheetObjectVersion, SheetState,
+    apply_shared_access_to_cached, can_read_sheet, load_sheet_by_id_versioned,
+    resolve_shared_sheet_access_async, SheetObjectVersion, SheetState,
 };
 use std::sync::Arc;
 
@@ -117,11 +117,7 @@ impl SessionStore {
             Some(access) => {
                 {
                     let mut sheet = session.sheet.write().await;
-                    sheet.owner_id = access.owner_id.clone();
-                    sheet.acl.remove(user_id);
-                    for (key, role) in access.acl {
-                        sheet.acl.insert(key, role);
-                    }
+                    apply_shared_access_to_cached(&mut sheet, user_id, &access);
                 }
                 Ok(session)
             }

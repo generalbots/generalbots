@@ -1382,6 +1382,7 @@ settings-pair-device-code-label = Codice di abbinamento
 settings-pair-device-open = Apri pagina di abbinamento
 settings-pair-device-expires = Il codice scade tra { $minutes } minuti.
 settings-pair-device-expired = Questo codice è scaduto. Generane uno nuovo.
+settings-pair-device-inactive = Questo codice non è più attivo. Controlla l’altro dispositivo.
 settings-pair-device-claimed = Dispositivo abbinato. L’altro dispositivo ora è connesso.
 settings-pair-device-error = Impossibile generare un codice di abbinamento: { $error }
 settings-pair-device-unavailable = L’abbinamento non è disponibile in questo momento.

@@ -218,3 +218,5 @@ fn first_uuid(conn: &mut PgConnection, sql: &str, branch_id: Uuid) -> Result<Opt
 
 #[cfg(test)]
 mod kyc_pg;
+#[cfg(test)]
+mod recovery_tests;

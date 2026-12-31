@@ -8,7 +8,7 @@
 //! the undo and offline-replay frames, which produce a batch of writes instead
 //! of one.
 
-use super::{commit_cell_write, CellKey, CommitSource, WriteOutcome};
+use super::{commit_cell_write, CellDisplay, CellKey, CommitSource, WriteOutcome};
 use crate::state::SheetState;
 use crate::types::{CellData, CollabMessage};
 use botsheet_core::sessions::SheetSession;
@@ -37,6 +37,13 @@ pub(super) struct CommittedWrite {
     pub cell: CellKey,
     pub value: Option<String>,
     pub seq: u64,
+}
+
+/// The evaluated display text and raw formula a committed write resolved to.
+#[derive(Debug, Clone, Default)]
+pub(super) struct EvaluatedCell {
+    pub display_value: Option<String>,
+    pub formula: Option<String>,
 }
 
 /// Applies an edit and returns the frame to broadcast: a stamped `cell_update`
@@ -120,6 +127,19 @@ pub(super) async fn apply_socket_edit(
         return Some(refusal_frame(&edit, worksheet, last_value, body));
     }
 
+    let content_formula = edit
+        .content
+        .starts_with('=')
+        .then(|| edit.content.to_string());
+    let content_display = if content_formula.is_some() {
+        proposed.display()
+    } else {
+        edit.content.to_string()
+    };
+    let display_meta = CellDisplay {
+        display_value: Some(content_display),
+        formula: content_formula,
+    };
     let outcome = commit_cell_write(
         state,
         &session,
@@ -129,6 +149,7 @@ pub(super) async fn apply_socket_edit(
         Some(edit.content.to_string()),
         edit.cursor,
         CommitSource::UserEdit,
+        Some(&display_meta),
     )
     .await;
     drop(sheet);
@@ -156,7 +177,15 @@ pub(super) async fn apply_socket_edit(
         value: Some(edit.content.to_string()),
         seq: stamp.seq,
     }];
-    patch_workbook(&session, &writes).await;
+    let evaluated = patch_workbook(&session, &writes).await;
+    let cell_key = CellKey::new(worksheet, edit.row, edit.col);
+    let resolved = evaluated.get(&cell_key);
+    let formula = resolved
+        .and_then(|cell| cell.formula.clone())
+        .or_else(|| edit.content.starts_with('=').then(|| edit.content.to_string()));
+    let display_value = resolved
+        .and_then(|cell| cell.display_value.clone())
+        .or_else(|| Some(edit.content.to_string()));
 
     Some(CollabMessage {
         msg_type: "cell_update".to_string(),
@@ -167,6 +196,8 @@ pub(super) async fn apply_socket_edit(
         row: Some(edit.row),
         col: Some(edit.col),
         value: Some(edit.content.to_string()),
+        formula,
+        display_value,
         content: None,
         worksheet_index: Some(worksheet),
         seq: Some(stamp.seq),
@@ -179,9 +210,13 @@ pub(super) async fn apply_socket_edit(
 /// their dependents, once per worksheet (#784, #3203). Used by the single-edit
 /// path and by the undo / offline-replay batches, which would otherwise repeat
 /// the same cell-and-cascade logic per write.
-pub(super) async fn patch_workbook(session: &Arc<SheetSession>, writes: &[CommittedWrite]) {
+pub(super) async fn patch_workbook(
+    session: &Arc<SheetSession>,
+    writes: &[CommittedWrite],
+) -> HashMap<CellKey, EvaluatedCell> {
+    let mut evaluated = HashMap::with_capacity(writes.len());
     if writes.is_empty() {
-        return;
+        return evaluated;
     }
     let mut per_sheet: HashMap<usize, Vec<(u32, u32)>> = HashMap::new();
     {
@@ -206,6 +241,13 @@ pub(super) async fn patch_workbook(session: &Arc<SheetSession>, writes: &[Commit
                 .data
                 .entry(key)
                 .or_insert_with(new_cell);
+            evaluated.insert(
+                write.cell,
+                EvaluatedCell {
+                    display_value: Some(value.clone()),
+                    formula: formula.clone(),
+                },
+            );
             entry.value = Some(value);
             entry.formula = formula;
             entry.typed = typed;
@@ -248,6 +290,7 @@ pub(super) async fn patch_workbook(session: &Arc<SheetSession>, writes: &[Commit
         );
         log_partial_recalc(&outcome);
     }
+    evaluated
 }
 
 /// A cascade that hit the cap or a cycle leaves cells stale; peers have no
@@ -323,6 +366,8 @@ fn refusal_frame(
         row: Some(edit.row),
         col: Some(edit.col),
         value: last_value,
+        formula: None,
+        display_value: None,
         content: Some(content.to_string()),
         worksheet_index: Some(worksheet),
         seq: None,
@@ -345,6 +390,8 @@ fn conflict_frame(
         row: Some(edit.row),
         col: Some(edit.col),
         value: stale.current_value.clone(),
+        formula: None,
+        display_value: None,
         content: None,
         worksheet_index: Some(worksheet),
         seq: Some(stale.current_seq),

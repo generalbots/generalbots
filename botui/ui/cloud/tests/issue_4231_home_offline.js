@@ -23,6 +23,24 @@ test("home keeps a visible create tile and useful invitation", function () {
   assert(/cloud-home-shortcuts|class="chfb-shortcuts-wrap"/.test(rendered), "home includes shortcuts");
 });
 
+test("Standard invitation requires exactly one organization with an explicit Free plan", function () {
+  var fromOrganizations = home.planFromOrganizations;
+  assert(fromOrganizations({ organizations: [{ plan: "free" }] }) === "free",
+    "a single explicitly Free organization is recognized");
+  assert(fromOrganizations({ organizations: [] }) === "",
+    "an empty organization list is not treated as Free");
+  assert(fromOrganizations({}) === "",
+    "a missing organization list is not treated as Free");
+  assert(fromOrganizations({ organizations: [{}] }) === "",
+    "an organization with a missing plan is unknown");
+  assert(fromOrganizations({ organizations: [{ plan: "" }] }) === "",
+    "an organization with an empty plan is unknown");
+  assert(fromOrganizations({ organizations: [{ plan: "free" }, { plan: "standard" }] }) === "",
+    "multiple organizations are ambiguous even when the first is Free");
+  assert(!home.standardInvitation(fromOrganizations({ organizations: [{}, { plan: "free" }] })),
+    "ambiguous organizations do not produce a Standard invitation");
+});
+
 test("default bot leads regardless of response order", function () {
   var identity = home.identifyBots([
     { id: "z", name: "Later", slug: "later", created_at: "2025-01-02T00:00:00Z" },
@@ -40,6 +58,7 @@ test("paused bots have an explicit state and no launch or copy actions", functio
   assert(/cannot be opened right now/.test(rendered), "paused state explains why launch is unavailable");
   assert(!/data-chfb-action="open-first"/.test(rendered), "paused lead has no launch action");
   assert(!/data-chfb-action="copy"/.test(rendered), "paused lead has no copy action");
+  assert(!/data-chfb-shortcut="chat"/.test(rendered), "paused lead has no chat shortcut");
 });
 
 test("narrow layouts stack lead cards and preserve readable actions", function () {
@@ -47,6 +66,33 @@ test("narrow layouts stack lead cards and preserve readable actions", function (
     "lead cards stack on narrow screens");
   assert(/@media \(max-width: 420px\)[\s\S]*?\.chfb-standard-actions[\s\S]*?flex-direction:\s*column/.test(css),
     "invitation actions stack on small screens");
+});
+
+test("only explicitly public active bots can be copied", function () {
+  var bots = [
+    { id: "private", name: "Private", slug: "private", is_public: false, is_default_for_branch: true },
+    { id: "unspecified", name: "Unspecified", slug: "unspecified" },
+    { id: "public", name: "Public", slug: "public", is_public: true }
+  ];
+  var rendered = home.renderHome({ bots: bots });
+  assert((rendered.match(/data-chfb-action="copy"/g) || []).length === 1, "only one share control");
+  assert(rendered.includes('data-chfb-action="copy" data-chfb-bot-id="public"'), "public bot owns it");
+  assert(rendered.includes('data-chfb-action="open-first"'), "private owner launch remains available");
+  assert(!home.planFromOrganizations({ is_admin: true, organizations: [{ plan: "free" }] }),
+    "platform overview does not offer a customer upgrade");
+});
+
+test("unready bots cannot be opened or shared even when marked active", function () {
+  ["pending", "failed"].forEach(function (status) {
+    var rendered = home.renderHome({ bots: [
+      { id: "a", slug: "fixture", is_public: true, is_active: true, provisioning_status: status },
+      { id: "b", slug: "second", is_public: true, is_active: false, provisioning_status: status }
+    ] });
+    assert(rendered.includes(status === "pending" ? "Preparing your bot" : "Bot setup failed"), "real status shown");
+    assert(!/data-chfb-action="(open-first|open-bot|copy)"/.test(rendered), "no launch or copy");
+    assert(!rendered.includes("Open chat"), "no chat shortcut");
+    assert(!rendered.includes("Paused"), "provisioning takes precedence over paused");
+  });
 });
 
 h.finish();

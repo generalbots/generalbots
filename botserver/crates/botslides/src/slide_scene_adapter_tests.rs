@@ -166,6 +166,7 @@ fn presentation_fixture() -> Presentation {
             inherited_elements: vec![master_art.clone(), layout_art.clone()],
             ..SlideBackground::default()
         },
+        hidden: false,
         notes: None,
         transition: None,
         transition_config: None,
@@ -189,6 +190,7 @@ fn presentation_fixture() -> Presentation {
             inherited_elements: vec![master_art, layout_art],
             ..SlideBackground::default()
         },
+        hidden: false,
         notes: None,
         transition: None,
         transition_config: None,

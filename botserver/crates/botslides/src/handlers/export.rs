@@ -5,7 +5,7 @@ use crate::storage::{
 };
 use botsecurity_core::artifact_classification::{
     evaluate, read_ooxml_classification, stamp_ooxml_classification, ArtifactDecision,
-    ArtifactGrant, ArtifactKind, ArtifactMetadata, Classification,
+    ArtifactGrant, ArtifactKind, ArtifactMetadata, Classification, ClassificationError,
 };
 use crate::types::ExportRequest;
 use crate::ui::{
@@ -354,8 +354,10 @@ fn check_export_revision(
     ))
 }
 
-/// #3718 — prefer the label stored with the model; fall back to the source
-/// package when a legacy JSON deck predates the field. No implicit level.
+/// #3718/#4245 — prefer the label stored with the model; fall back to the
+/// source package when a legacy JSON deck predates the field. A readable
+/// package with no metadata uses the same explicit Internal default as new and
+/// imported decks instead of failing Drive-opened exports.
 async fn resolve_classification<D: DriveOps>(
     drive: &D,
     presentation: &crate::types::Presentation,
@@ -368,8 +370,19 @@ async fn resolve_classification<D: DriveOps>(
         (presentation.source_bucket.as_ref(), presentation.source_path.as_ref())
     {
         if let Ok(bytes) = drive.get_object(bucket, path).await {
-            if let Ok(classification) = read_ooxml_classification(&bytes) {
-                return Ok(classification);
+            match read_ooxml_classification(&bytes) {
+                Ok(classification) => return Ok(classification),
+                Err(ClassificationError::Missing) => {
+                    let fallback = serde_json::json!({
+                        "level": "internal",
+                        "label": "Internal",
+                        "exportAuthorized": true,
+                        "shareable": false
+                    });
+                    return Classification::from_metadata(&fallback)
+                        .map_err(|_| (StatusCode::UNPROCESSABLE_ENTITY, "classification_invalid"));
+                }
+                Err(_) => {}
             }
         }
     }

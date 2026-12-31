@@ -376,6 +376,96 @@
       return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token;
     }) : text;
   }
+  function mediaFamily(value) {
+    var kind = String(value || "").toLowerCase();
+    if (!kind) return "media";
+    if (kind.indexOf("video") >= 0 || kind.indexOf("quicktime") >= 0 ||
+        kind.indexOf("movie") >= 0) return "video";
+    if (kind.indexOf("audio") >= 0 || kind.indexOf("sound") >= 0 || kind === "wav") return "audio";
+    if (kind.indexOf("iframe") >= 0) return "iframe";
+    if (kind.indexOf("embedded") >= 0 || kind.indexOf("ole") >= 0 || kind === "object") {
+      return "embedded_object";
+    }
+    if (kind === "media" || kind === "preserved" || kind === "unknown") return "media";
+    return kind;
+  }
+  function mergeMediaList(target, incoming) {
+    var out = [];
+    var byElement = {};
+    var bySlideFamily = {};
+    var bySlideGeneric = {};
+    var slideHas = {};
+    function clone(item) {
+      var copy = {};
+      Object.keys(item).forEach(function (key) {
+        if (key !== "__key") copy[key] = item[key];
+      });
+      return copy;
+    }
+    function add(item) {
+      if (!item || typeof item !== "object") return;
+      var copy = clone(item);
+      var slide = Number(copy.slide || 0) || 0;
+      copy.slide = slide;
+      var family = mediaFamily(copy.type || copy.kind || "");
+      copy.type = copy.type || copy.kind || family;
+      var element = copy.element ? String(copy.element) : "";
+      if (element) copy.element = element;
+      else if (Object.prototype.hasOwnProperty.call(copy, "element")) delete copy.element;
+      if (element) {
+        var idKey = slide + "|" + element;
+        if (Object.prototype.hasOwnProperty.call(byElement, idKey)) {
+          var existingIndex = byElement[idKey];
+          var existingFamily = mediaFamily(out[existingIndex].type || out[existingIndex].kind || "");
+          if (existingFamily === "media" && family !== "media") {
+            out[existingIndex].type = copy.type;
+            bySlideFamily[slide + "|" + family] = existingIndex;
+            delete bySlideGeneric[slide];
+          }
+          return;
+        }
+        var index = out.length;
+        out.push(copy);
+        byElement[idKey] = index;
+        bySlideFamily[slide + "|" + family] = index;
+        if (family === "media") bySlideGeneric[slide] = index;
+        slideHas[slide] = true;
+        return;
+      }
+      if (family === "media") {
+        if (slideHas[slide]) return;
+        var genericKey = slide + "|media";
+        if (Object.prototype.hasOwnProperty.call(bySlideFamily, genericKey)) return;
+        var genericIndex = out.length;
+        out.push(copy);
+        bySlideFamily[genericKey] = genericIndex;
+        bySlideGeneric[slide] = genericIndex;
+        slideHas[slide] = true;
+        return;
+      }
+      var familyKey = slide + "|" + family;
+      if (Object.prototype.hasOwnProperty.call(bySlideFamily, familyKey)) return;
+      if (Object.prototype.hasOwnProperty.call(bySlideGeneric, slide) &&
+          !out[bySlideGeneric[slide]].element) {
+        var upgradeIndex = bySlideGeneric[slide];
+        out[upgradeIndex].type = copy.type;
+        bySlideFamily[familyKey] = upgradeIndex;
+        delete bySlideGeneric[slide];
+        return;
+      }
+      var added = out.length;
+      out.push(copy);
+      bySlideFamily[familyKey] = added;
+      slideHas[slide] = true;
+    }
+    (Array.isArray(target) ? target : []).forEach(add);
+    var incomingList = (Array.isArray(incoming) ? incoming : []).slice();
+    incomingList.sort(function (a, b) {
+      return (b && b.element ? 1 : 0) - (a && a.element ? 1 : 0);
+    });
+    incomingList.forEach(add);
+    return out;
+  }
   function pModel() {
     var model = window.__SLIDES_PRESENTATION__ || window.__SLIDES_DECK__ ||
       window.__SLIDES_CURRENT_DECK__ || window.SlidesDeckModel;
@@ -446,7 +536,7 @@
           addTiming(slideIndex, "auto-advance");
         }
       }
-      (Array.isArray(slide.elements) ? slide.elements : []).forEach(function (el) {
+      (Array.isArray(slide.elements) ? slide.elements : []).forEach(function (el, elIndex) {
         if (!el || typeof el !== "object") return;
         if (el.builds && el.builds.length) {
           add(out.builds, slideIndex + "|" + (el.id || "") + "|builds",
@@ -485,24 +575,30 @@
           mediaKind = mediaType || kindEl || "media";
         }
         if (mediaKind) {
-          add(out.media, slideIndex + "|" + (el.id || "") + "|" + mediaKind,
+          var mediaId = el.id || ("#" + elIndex);
+          add(out.media, slideIndex + "|" + mediaId + "|" + mediaFamily(mediaKind),
             { slide: slideIndex, element: el.id || "", type: mediaKind });
         }
       });
       var mediaList = Array.isArray(slide.media) ? slide.media
         : (slide.media && typeof slide.media === "object" ? [slide.media] : []);
-      mediaList.forEach(function (item) {
+      mediaList.forEach(function (item, mediaIndex) {
         var mediaType = String((item && (item.media_type || item.type)) || "media").toLowerCase();
         if (mediaType === "image") return;
-        add(out.media, slideIndex + "|media|" + mediaType,
-          { slide: slideIndex, type: mediaType });
+        var mediaId = (item && item.id) || ("#" + mediaIndex);
+        add(out.media, slideIndex + "|" + mediaId + "|" + mediaFamily(mediaType),
+          { slide: slideIndex, element: (item && item.id) || "", type: mediaType });
       });
     });
     if (!out.media.length && document.querySelectorAll) {
       Array.prototype.slice.call(document.querySelectorAll("#slide-canvas video, #slide-canvas audio, #slide-canvas iframe"))
         .forEach(function (node) {
           var tag = String((node && node.tagName) || "media").toLowerCase();
-          add(out.media, D.currentSlide() + "|" + tag, { slide: D.currentSlide(), type: tag });
+          var holder = node && node.closest ? node.closest(".sl-element") : null;
+          var nodeId = holder && holder.getAttribute
+            ? (holder.getAttribute("data-id") || holder.getAttribute("data-preview-id") || "") : "";
+          add(out.media, D.currentSlide() + "|" + nodeId + "|" + mediaFamily(tag),
+            { slide: D.currentSlide(), element: nodeId, type: tag });
         });
     }
     var A = window.SlidesAnimation;
@@ -525,7 +621,13 @@
     var items = [];
     list.slice(0, 3).forEach(function (item) {
       var type = item.type || item.kind || "";
-      if (item.reasons && item.reasons.length) type = item.reasons.join("+");
+      var reasons = Array.isArray(item.reasons) ? item.reasons.filter(Boolean) : [];
+      if (reasons.length) {
+        var onlyPreserved = reasons.every(function (reason) {
+          return reason === "preserved" || reason === "static-fallback";
+        });
+        if (!type || !onlyPreserved) type = reasons.join("+");
+      }
       items.push(type ? pText("slides-presenter-summary-detail", "slide {n}: {type}",
         { n: Number(item.slide || 0) + 1, type: type }) : String(Number(item.slide || 0) + 1));
     });
@@ -578,13 +680,14 @@
   }
   function pMergeSummary(target, data) {
     var merged = target || { builds: [], animations: [], transitions: [], media: [], timing: [] };
-    ["builds", "animations", "transitions", "media", "timing"].forEach(function (field) {
+    ["builds", "animations", "transitions", "timing"].forEach(function (field) {
       if (!Array.isArray(merged[field])) merged[field] = [];
       pMergeList(merged[field], data && data[field], function (item) {
         return String(item.slide) + "|" + String(item.type || item.kind || "") + "|" +
           String(item.element || "");
       });
     });
+    merged.media = mergeMediaList(merged.media, data && data.media);
     merged.unsupported = merged.builds.length + merged.animations.length +
       merged.transitions.length + merged.media.length + merged.timing.length > 0;
     merged.staticFallback = merged.unsupported || D.reducedMotion();

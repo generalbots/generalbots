@@ -12,7 +12,15 @@ mod xlsx_cell_scan;
 #[path = "../../../../../botserver/crates/botsheet/src/storage/xlsx_pivot_refresh.rs"]
 mod xlsx_pivot_refresh;
 
+#[path = "../../../../../botserver/crates/botsheet/src/storage/xlsx_pivot_records.rs"]
+mod xlsx_pivot_records;
+
+#[path = "../../../../../botserver/crates/botsheet/src/storage/xlsx_pivot_source_refresh.rs"]
+mod xlsx_pivot_source_refresh;
+
 pub mod types {
+    use std::collections::HashMap;
+
     #[derive(Default)]
     pub struct Spreadsheet {
         pub worksheets: Vec<Worksheet>,
@@ -22,6 +30,12 @@ pub mod types {
     pub struct Worksheet {
         pub name: String,
         pub tables: Option<Vec<TableConfig>>,
+        pub data: HashMap<String, CellData>,
+    }
+
+    #[derive(Default)]
+    pub struct CellData {
+        pub value: Option<String>,
     }
 
     pub struct TableConfig {

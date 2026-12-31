@@ -1382,6 +1382,7 @@ settings-pair-device-code-label = 페어링 코드
 settings-pair-device-open = 페어링 페이지 열기
 settings-pair-device-expires = 코드는 { $minutes }분 후에 만료됩니다.
 settings-pair-device-expired = 이 코드가 만료되었습니다. 새 코드를 생성하세요.
+settings-pair-device-inactive = 이 코드는 더 이상 유효하지 않습니다. 다른 기기를 확인하세요.
 settings-pair-device-claimed = 기기가 페어링되었습니다. 다른 기기가 이제 로그인되었습니다.
 settings-pair-device-error = 페어링 코드를 생성하지 못했습니다: { $error }
 settings-pair-device-unavailable = 지금은 페어링을 사용할 수 없습니다.

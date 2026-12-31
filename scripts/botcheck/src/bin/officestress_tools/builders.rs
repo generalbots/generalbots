@@ -9,6 +9,7 @@ pub const VOCABULARY: [&str; 8] = [
 ];
 pub const MARKER: &str = "SYNTHETIC-OFFICESTRESS-GENERALBOTS-NOT-REAL-DATA";
 pub const MARKER_PREFIX: &str = "OSF-";
+pub const XLSX_SHEET_NAME: &str = "OFFICESTRESS";
 
 pub fn marker(feature: &str) -> String {
     format!("{MARKER_PREFIX}{}-", feature.to_uppercase())
@@ -126,7 +127,7 @@ fn png(rng: &mut PythonRandom) -> Vec<u8> {
     out
 }
 
-fn content_types(overrides: &[&str]) -> Vec<u8> {
+fn content_types_typed(overrides: &[(String, String)]) -> Vec<u8> {
     let mut parts = vec![
         "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">".to_string(),
         "<Default Extension=\"xml\" ContentType=\"application/xml\"/>".to_string(),
@@ -134,13 +135,21 @@ fn content_types(overrides: &[&str]) -> Vec<u8> {
         "<Default Extension=\"png\" ContentType=\"image/png\"/>".to_string(),
         "<Default Extension=\"bin\" ContentType=\"application/octet-stream\"/>".to_string(),
     ];
-    for target in overrides {
+    for (target, kind) in overrides {
         parts.push(format!(
-            "<Override PartName=\"/{target}\" ContentType=\"application/xml\"/>"
+            "<Override PartName=\"/{target}\" ContentType=\"{kind}\"/>"
         ));
     }
     parts.push("</Types>".to_string());
     xml(&parts.concat())
+}
+
+fn content_types(overrides: &[&str]) -> Vec<u8> {
+    let typed: Vec<(String, String)> = overrides
+        .iter()
+        .map(|target| ((*target).to_string(), "application/xml".to_string()))
+        .collect();
+    content_types_typed(&typed)
 }
 
 fn rels_type(name: &str) -> String {
@@ -273,9 +282,28 @@ fn docx(config: &Config) -> Parts {
 }
 
 fn xlsx(config: &Config) -> Parts {
+    const CT_WORKBOOK: &str =
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";
+    const CT_WORKSHEET: &str =
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml";
+    const CT_SHARED_STRINGS: &str =
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml";
+    const CT_TABLE: &str =
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml";
+    const CT_COMMENTS: &str =
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml";
+    const CT_DRAWING: &str =
+        "application/vnd.openxmlformats-officedocument.drawing+xml";
+    const CT_CHART: &str =
+        "application/vnd.openxmlformats-officedocument.drawingml.chart+xml";
+
     let mut rng = PythonRandom::new(config.seed);
     let formulas = config.count("formulas");
     let shared = config.count("shared_strings");
+    let tables = config.count("tables");
+    let comments = config.count("comments");
+    let charts = config.count("charts");
+    let images = config.count("images");
     let mut rows: Vec<String> = Vec::new();
     for row in 1..=config.units {
         let n = num(&mut rng);
@@ -303,12 +331,20 @@ fn xlsx(config: &Config) -> Parts {
         rows.concat()
     ));
     let workbook = xml(&format!(
-        "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"{MARKER}\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
+        "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"{XLSX_SHEET_NAME}\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
     ));
+    let mut overrides: Vec<(String, String)> = vec![
+        ("xl/workbook.xml".to_string(), CT_WORKBOOK.to_string()),
+        (
+            "xl/worksheets/sheet1.xml".to_string(),
+            CT_WORKSHEET.to_string(),
+        ),
+    ];
+    let mut extras: Vec<(String, String)> = Vec::new();
     let mut parts: Parts = vec![
         (
             "[Content_Types].xml".to_string(),
-            content_types(&["xl/workbook.xml", "xl/worksheets/sheet1.xml"]),
+            Vec::new(),
         ),
         ("_rels/.rels".to_string(), relationships(&[], "xl/workbook.xml")),
         ("xl/workbook.xml".to_string(), workbook),
@@ -329,24 +365,39 @@ fn xlsx(config: &Config) -> Parts {
                 "<sst xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" count=\"{shared}\" uniqueCount=\"{shared}\">{items}</sst>"
             )),
         ));
-    }
-    for index in 0..config.count("tables") {
-        parts.push((
-            format!("xl/tables/table{index}.xml"),
-            xml(&format!(
-                "<table id=\"{}\" name=\"T{index}\" ref=\"A1:D{}\">{}</table>",
-                index + 1,
-                config.units,
-                tag("tables", index)
-            )),
+        extras.push((
+            rels_type("sharedStrings"),
+            "sharedStrings.xml".to_string(),
+        ));
+        overrides.push((
+            "xl/sharedStrings.xml".to_string(),
+            CT_SHARED_STRINGS.to_string(),
         ));
     }
-    if config.count("comments") > 0 {
+    for index in 0..tables {
+        let target = format!("xl/tables/table{index}.xml");
+        parts.push((
+            target.clone(),
+            xml(&format!(
+                "<table xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" id=\"{}\" name=\"T{index}\" displayName=\"T{index}\" ref=\"A1:D{}\">{}<autoFilter ref=\"A1:D{}\"/><tableColumns count=\"4\"><tableColumn id=\"1\" name=\"A\"/><tableColumn id=\"2\" name=\"B\"/><tableColumn id=\"3\" name=\"C\"/><tableColumn id=\"4\" name=\"D\"/></tableColumns></table>",
+                index + 1,
+                config.units,
+                tag("tables", index),
+                config.units
+            )),
+        ));
+        extras.push((
+            rels_type("table"),
+            format!("tables/table{index}.xml"),
+        ));
+        overrides.push((target, CT_TABLE.to_string()));
+    }
+    if comments > 0 {
         let mut notes = String::new();
-        for index in 0..config.count("comments") {
+        for index in 0..comments {
             let w = word(&mut rng);
             notes.push_str(&format!(
-                "<comment ref=\"A{}\" authorId=\"1\">{}<text>{w}</text></comment>",
+                "<comment ref=\"A{}\" authorId=\"0\">{}<text><t>{w}</t></text></comment>",
                 index + 1,
                 tag("comments", index)
             ));
@@ -354,32 +405,51 @@ fn xlsx(config: &Config) -> Parts {
         parts.push((
             "xl/comments1.xml".to_string(),
             xml(&format!(
-                "<comments xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">{notes}</comments>"
+                "<comments xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><authors><author>officestress</author></authors><commentList>{notes}</commentList></comments>"
             )),
         ));
+        extras.push((rels_type("comments"), "comments1.xml".to_string()));
+        overrides.push(("xl/comments1.xml".to_string(), CT_COMMENTS.to_string()));
     }
-    for index in 0..config.count("charts") {
+    for index in 0..charts {
+        let target = format!("xl/charts/chart{index}.xml");
         parts.push((
-            format!("xl/charts/chart{index}.xml"),
+            target.clone(),
             xml(&format!(
                 "<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\">{}<c:chart/></c:chartSpace>",
                 tag("charts", index)
             )),
         ));
+        extras.push((
+            rels_type("chart"),
+            format!("charts/chart{index}.xml"),
+        ));
+        overrides.push((target, CT_CHART.to_string()));
     }
-    for index in 0..config.count("images") {
+    for index in 0..images {
+        let drawing_target = format!("xl/drawings/drawing{index}.xml");
         parts.push((
-            format!("xl/drawings/drawing{index}.xml"),
+            drawing_target.clone(),
             xml(&format!(
                 "<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\">{}</xdr:wsDr>",
                 tag("images", index)
             )),
         ));
         parts.push((format!("xl/media/image{index}.png"), png(&mut rng)));
+        extras.push((
+            rels_type("drawing"),
+            format!("drawings/drawing{index}.xml"),
+        ));
+        extras.push((
+            rels_type("image"),
+            format!("media/image{index}.png"),
+        ));
+        overrides.push((drawing_target, CT_DRAWING.to_string()));
     }
+    parts[0].1 = content_types_typed(&overrides);
     parts.push((
         "xl/_rels/workbook.xml.rels".to_string(),
-        relationships_with_root(&[], "worksheets/sheet1.xml", "worksheet"),
+        relationships_with_root(&extras, "worksheets/sheet1.xml", "worksheet"),
     ));
     parts
 }

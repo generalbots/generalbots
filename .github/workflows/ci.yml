@@ -251,17 +251,23 @@ jobs:
           node botui/ui/suite/tests/issue_4685_refused_draft_reopen_offline.js
       - name: Run Q05 release refusal response adapter offline test (#4721)
         run: node botui/ui/suite/tests/issue_4721_q05_release_response_offline.js
+      - name: Run slides save/close root offline test (#4700)
+        run: node --test botui/tests/slides_save_close.test.js
       - name: Run Office collaboration offline readiness tests (#3060, #3705, #3716)
         run: |
           node botui/ui/suite/tests/issue_3060_office_collab_offline.js
+          node botui/ui/suite/docs/docs-conflict-merge-offline.test.js
           node botui/ui/suite/tests/issue_3705_sheet_collab_ui_offline.js
           node botui/ui/suite/tests/issue_3716_collab_reconnect_resync_offline.js
-          node scripts/tests/issue_3705_office_collab_fixture_offline.js
+          node scripts/tests/issue_3716_offline_hardening_offline.js
           node scripts/tests/issue_3716_two_replica_harness_offline.js
+          node scripts/tests/issue_3716_cross_replica_write_safety_offline.js
       - name: Run Office, Slides, Docs and Project offline regression tests (#2996, #3680, #4186, #4245, #4680, #4684, #4717, #4752, #4776, #4798-#4800, #4828, #4833-#4858)
         run: |
           node scripts/tests/issue_2996_two_user_day_flows_offline.js
           node scripts/tests/issue_2996_two_user_isolation_offline.js
+          node scripts/tests/issue_2996_drive_cleanup_offline.js
+          node botui/ui/suite/tests/issue_2996_chat_suggestions_auth_offline.js
           node botui/ui/suite/tests/issue_3680_calendar_review_permissions_offline.js
           node botui/ui/suite/tests/issue_3680_chat_search_container_offline.js
           node botui/ui/suite/tests/issue_3680_locale_parity_offline.js
@@ -278,6 +284,8 @@ jobs:
           node botui/ui/suite/tests/issue_4186_slides_delivery_fit_offline.js
           node botui/ui/suite/tests/issue_4186_slides_presenter_a11y_offline.js
           node botui/ui/suite/tests/issue_4186_slides_render_fidelity_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_resync_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_save_undo_offline.js
           node botui/ui/suite/tests/issue_4245_slides_save_offline.js
           node botui/ui/suite/tests/issue_4680_docs_patch_boundary_offline.js
           node botui/ui/suite/tests/issue_4684_docs_history_offline.js
@@ -285,8 +293,12 @@ jobs:
           node botui/ui/suite/tests/issue_4776_slides_generated_deck_response_offline.js
           node botui/ui/suite/tests/issue_4776_slides_mvp_offline.js
           node botui/ui/suite/tests/issue_4828_docs_block_patch_save_offline.js
+          node botui/ui/suite/tests/issue_4828_docs_dirty_tracking_offline.js
           node botui/ui/suite/tests/issue_4828_gantt_wasm_parity_offline.js
           node botui/ui/suite/tests/issue_4828_project_paste_gantt_parity_offline.js
+          node botui/ui/suite/tests/issue_4828_project_gantt_schedule_confirm_offline.js
+          node botui/ui/suite/tests/issue_4828_project_gantt_schedule_ui_offline.js
+          node botui/ui/suite/tests/issue_4828_project_gantt_wasm_render_offline.js
           node botui/ui/suite/tests/issue_4833_docs_autosave_queue_offline.js
           node botui/ui/suite/tests/issue_4833_docs_block_delta_offline.js
           node botui/ui/suite/tests/issue_4833_docs_first_edit_offline.js
@@ -297,7 +309,6 @@ jobs:
           node botui/ui/suite/sheet/tests/issue_4835_sheet_sort_offline.js
           node botui/ui/suite/sheet/tests/issue_4836_paste_special_lifecycle_offline.js
           node botui/ui/suite/sheet/tests/issue_4836_paste_special_offline.js
-          node botui/ui/suite/sheet/tests/issue_4837_sheet_input_fallback_offline.js
           node botui/ui/suite/sheet/tests/issue_4838_pivot_cache_offline.js
           node botui/ui/suite/sheet/tests/issue_4838_pivot_preview_offline.js
           node botui/ui/suite/tests/issue_4840_sheet_scenario_planner_offline.js
@@ -324,16 +335,21 @@ jobs:
           node botui/ui/suite/tests/issue_4858_office_fragment_i18n_offline.js
           node scripts/tests/issue_4752_mail_wave4_offline.js
           node scripts/tests/issue_4798_4800_botplugin_packaging_offline.js
+          node botui/ui/suite/tests/issue_4800_botplugin_cut_paste_contenteditable_offline.js
           node scripts/tests/issue_4858_suite_i18n_parity_offline.js
           node scripts/tests/office_corpus_preflight_offline.js
-      - name: Run scripts offline Python tests (#2996, #3705, #3716, #4715, #4752, #4792)
+      - name: Run scripts offline Python tests (#2996, #3705, #3716, #4710, #4715, #4721, #4752, #4792)
         run: |
           python3 scripts/tests/test_uat_mail_wave4.py
           python3 scripts/tests/test_uat_office_realtime_two_user.py
           python3 scripts/tests/test_uat_collab_two_replica.py
           python3 scripts/tests/test_uat_two_user_days_live.py
           python3 scripts/tests/issue_3705_office_collab_fixture_offline.py
+          python3 scripts/tests/issue_4710_r02_oracle_invocation_offline.py
+          python3 scripts/tests/issue_4710_r02_deterministic_shaping_offline.py
+          python3 scripts/tests/issue_4721_q05_release_gates_contract_offline.py
           python3 scripts/tests/issue_4792_sample_tenant_fixture_offline.py
+          python3 scripts/tests/issue_4792_xlsx_close_preservation_offline.py
           python3 scripts/tests/office_corpus_certify_offline.py
           python3 scripts/tests/issue_4715_r08_baseline_contract_offline.py
           python3 scripts/tests/issue_4792_schedule_oracle.py
@@ -348,6 +364,18 @@ jobs:
         run: test -s target/wasm32-unknown-unknown/release/botooxml.wasm
       - name: Run botooxml WASM runtime smoke proof
         run: node botserver/crates/botooxml/scripts/wasm_runtime_smoke.js target/wasm32-unknown-unknown/release/botooxml.wasm
+      - name: Run sheet input WASM runtime smoke proof (#4837)
+        run: |
+          set -euo pipefail
+          sh botui/ui/suite/sheet/js/build-input.sh "$RUNNER_TEMP/sheet-input.wasm"
+          node botui/ui/suite/sheet/tests/issue_4837_sheet_input_wasm_smoke.js "$RUNNER_TEMP/sheet-input.wasm"
+      - name: Run sheet input offline regressions against built WASM (#4837)
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/sheet-input.wasm" botui/ui/suite/sheet/js/sheet-input.wasm
+          node botui/ui/suite/sheet/tests/issue_4837_sheet_input_fallback_offline.js
+          node --test botui/tests/issue_4837_sheet_input.test.js
+          rm -f botui/ui/suite/sheet/js/sheet-input.wasm
       - name: Run native botooxml bridge tests
         run: cargo test --locked -p botooxml --lib bridge
       - name: Run botooxml real-browser Worker and Docs app-shell smoke proof

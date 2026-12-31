@@ -16,6 +16,7 @@ pub async fn ui_events_list(
     Query(query): Query<EventsQuery>,
 ) -> Html<String> {
     let pool = state.clone();
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
     let (org_id, bot_id) = scope_from_headers(&state, &headers);
 
     let result = tokio::task::spawn_blocking(move || {
@@ -49,6 +50,9 @@ pub async fn ui_events_list(
                 calendar_events::all_day,
                 calendar_events::color,
                 calendar_events::status,
+                calendar_events::visibility,
+                calendar_events::owner_id,
+                calendar_events::metadata,
             ))
             .load::<(
                 Uuid,
@@ -60,6 +64,9 @@ pub async fn ui_events_list(
                 bool,
                 Option<String>,
                 String,
+                String,
+                Uuid,
+                serde_json::Value,
             )>(&mut conn)
             .ok()
     })
@@ -71,7 +78,17 @@ pub async fn ui_events_list(
         Some(events) if !events.is_empty() => {
             let items: String = events
                 .iter()
-                .map(|(id, title, _desc, location, start, end, all_day, color, _status)| {
+                .filter(
+                    |(_, _, _, _, _, _, _, _, _, visibility, owner_id, metadata)| {
+                        crate::access::event_parts_visible_to(
+                            visibility,
+                            *owner_id,
+                            metadata,
+                            &caller,
+                        )
+                    },
+                )
+                .map(|(id, title, _desc, location, start, end, all_day, color, _status, ..)| {
                     let event_color = color.clone().unwrap_or_else(|| "#3b82f6".to_string());
                     let location_text = location.clone().unwrap_or_else(String::new);
                     let time_str = if *all_day {
@@ -125,6 +142,7 @@ pub async fn ui_event_detail(
     Path(id): Path<Uuid>,
 ) -> Html<String> {
     let pool = state.clone();
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
     let (org_id, bot_id) = scope_from_headers(&state, &headers);
 
     let result = tokio::task::spawn_blocking(move || {
@@ -145,6 +163,9 @@ pub async fn ui_event_detail(
                 calendar_events::color,
                 calendar_events::status,
                 calendar_events::attendees,
+                calendar_events::visibility,
+                calendar_events::owner_id,
+                calendar_events::metadata,
             ))
             .first::<(
                 Uuid,
@@ -157,6 +178,9 @@ pub async fn ui_event_detail(
                 Option<String>,
                 String,
                 serde_json::Value,
+                String,
+                Uuid,
+                serde_json::Value,
             )>(&mut conn)
             .ok()
     })
@@ -165,7 +189,26 @@ pub async fn ui_event_detail(
     .flatten();
 
     match result {
-        Some((id, title, desc, location, start, end, all_day, color, status, attendees)) => {
+        Some((
+            id,
+            title,
+            desc,
+            location,
+            start,
+            end,
+            all_day,
+            color,
+            status,
+            attendees,
+            visibility,
+            owner_id,
+            metadata,
+        )) if crate::access::event_parts_visible_to(
+            &visibility,
+            owner_id,
+            &metadata,
+            &caller,
+        ) => {
             let description = desc.unwrap_or_else(|| "No description".to_string());
             let location_text = location.unwrap_or_else(|| "No location".to_string());
             let event_color = color.unwrap_or_else(|| "#3b82f6".to_string());
@@ -241,7 +284,7 @@ pub async fn ui_event_detail(
                 id
             ))
         }
-        None => Html(
+        _ => Html(
             r##"<div class="empty-state">
 <p>Event not found</p>
 </div>"##
@@ -382,6 +425,7 @@ pub async fn ui_upcoming_events(
     State(state): State<Arc<DbPool>>,
 ) -> Html<String> {
     let pool = state.clone();
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
     let (org_id, bot_id) = scope_from_headers(&state, &headers);
 
     let result = tokio::task::spawn_blocking(move || {
@@ -404,8 +448,21 @@ pub async fn ui_upcoming_events(
                 calendar_events::title,
                 calendar_events::start_time,
                 calendar_events::color,
+                calendar_events::visibility,
+                calendar_events::owner_id,
+                calendar_events::metadata,
             ))
-            .load::<(Uuid, Uuid, Uuid, String, DateTime<Utc>, Option<String>)>(&mut conn)
+            .load::<(
+                Uuid,
+                Uuid,
+                Uuid,
+                String,
+                DateTime<Utc>,
+                Option<String>,
+                String,
+                Uuid,
+                serde_json::Value,
+            )>(&mut conn)
             .ok()
     })
     .await
@@ -419,7 +476,17 @@ pub async fn ui_upcoming_events(
                 .filter(|(_, row_org, row_bot, ..)| {
                     fragment_row_in_scope(*row_org, *row_bot, org_id, bot_id)
                 })
-                .map(|(id, _, _, title, start, color)| {
+                .filter(
+                    |(_, _, _, _, _, _, visibility, owner_id, metadata)| {
+                        crate::access::event_parts_visible_to(
+                            visibility,
+                            *owner_id,
+                            metadata,
+                            &caller,
+                        )
+                    },
+                )
+                .map(|(id, _, _, title, start, color, ..)| {
                     let event_color = color.clone().unwrap_or_else(|| "#3b82f6".to_string());
                     let time_str = start.format("%b %d, %H:%M").to_string();
 
@@ -456,17 +523,34 @@ pub async fn ui_events_count(
     State(state): State<Arc<DbPool>>,
 ) -> Html<String> {
     let pool = state.clone();
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
     let (org_id, bot_id) = scope_from_headers(&state, &headers);
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().ok()?;
 
-        calendar_events::table
+        let rows = calendar_events::table
             .filter(calendar_events::org_id.eq(org_id))
             .filter(calendar_events::bot_id.eq(bot_id))
-            .count()
-            .get_result::<i64>(&mut conn)
-            .ok()
+            .select((
+                calendar_events::visibility,
+                calendar_events::owner_id,
+                calendar_events::metadata,
+            ))
+            .load::<(String, Uuid, serde_json::Value)>(&mut conn)
+            .ok()?;
+        Some(
+            rows.into_iter()
+                .filter(|(visibility, owner_id, metadata)| {
+                    crate::access::event_parts_visible_to(
+                        visibility,
+                        *owner_id,
+                        metadata,
+                        &caller,
+                    )
+                })
+                .count() as i64,
+        )
     })
     .await
     .ok()

@@ -1,0 +1,150 @@
+#!/usr/bin/env node
+"use strict";
+/*
+ * #4828 — offline static/CSS regression for the Project shell layout.
+ *
+ * `mindfulness.css` gives every `.gb-app` root `flex-direction: column`. The
+ * project shell is a sidebar + main + details row; if that generic rule wins
+ * (as it did in production), the sidebar consumes the height and collapses
+ * `.project-main` / the Gantt chart to 0px, leaving bars unreachable without
+ * an inline DOM workaround. This test locks the production CSS override and
+ * the height chain down to `.gantt-chart` / bars.
+ *
+ * Run: node botui/ui/suite/tests/issue_4828_project_layout_offline.js
+ */
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+
+const ROOT = path.resolve(__dirname, "../../../..");
+const SUITE = path.join(ROOT, "botui/ui/suite");
+const read = (rel) => fs.readFileSync(path.join(SUITE, rel), "utf8");
+const stripComments = (source) => source.replace(/\/\*[\s\S]*?\*\//g, "");
+
+function block(source, selector) {
+  const start = source.indexOf(selector);
+  assert.ok(start >= 0, `missing CSS block ${selector}`);
+  const open = source.indexOf("{", start + selector.length - 1);
+  assert.ok(open >= 0, `missing opening brace for ${selector}`);
+  let depth = 0;
+  for (let i = open; i < source.length; i += 1) {
+    if (source[i] === "{") depth += 1;
+    if (source[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(open + 1, i);
+    }
+  }
+  throw new Error(`unterminated CSS block ${selector}`);
+}
+
+function declaration(body, prop) {
+  const match = body.match(new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`, "i"));
+  return match ? match[1].trim() : "";
+}
+
+function assertDecl(body, prop, pattern, label) {
+  const value = declaration(body, prop);
+  assert.ok(pattern.test(value), `${label}: ${prop} is ${JSON.stringify(value)}`);
+}
+
+function classSpecificity(selector) {
+  return (selector.match(/\./g) || []).length;
+}
+
+function testRootOverrideBeatsGenericShell() {
+  const layoutProject = stripComments(read("project/project-layout-project.css"));
+  const mindfulness = stripComments(read("css/mindfulness.css"));
+  const html = read("project/project.html");
+
+  const rootMatch = html.match(/<div\b[^>]*class="[^"]*\bgb-app\b[^"]*\bproject-app\b[^"]*"[^>]*>/);
+  assert.ok(rootMatch, "project root carries both gb-app and project-app classes");
+  assert.ok(!/\bstyle\s*=/.test(rootMatch[0]), "project root has no inline layout workaround");
+  assert.ok(
+    html.includes('<link rel="stylesheet" href="/suite/project/project-layout.css?v=3" />'),
+    "project.html loads the cache-busted project layout stylesheet"
+  );
+  assert.ok(
+    read("project/project-layout.css").includes(
+      '@import url("/suite/project/project-layout-project.css?v=3");'
+    ),
+    "project-layout.css imports the cache-busted project shell stylesheet"
+  );
+
+  const generic = block(mindfulness, ".gb-app {");
+  assertDecl(generic, "flex-direction", /^column$/i, "mindfulness generic app shell");
+  assert.ok(
+    !/(?:^|\n)\s*\.gb-app\s*\{/.test(layoutProject),
+    "project CSS must not globally override every .gb-app shell"
+  );
+
+  const projectRoot = block(layoutProject, ".gb-app.project-app {");
+  assertDecl(projectRoot, "display", /^flex$/i, "project shell");
+  assertDecl(projectRoot, "flex-direction", /^row$/i, "project shell is a row");
+  assertDecl(projectRoot, "height", /^100%$/i, "project shell fills the window");
+  assertDecl(projectRoot, "min-height", /^0(?:px)?$/i, "project shell can shrink");
+  assertDecl(projectRoot, "overflow", /^hidden$/i, "project shell clips overflow");
+  assert.ok(
+    classSpecificity(".gb-app.project-app") > classSpecificity(".gb-app"),
+    "project override outranks the generic .gb-app column rule regardless of load order"
+  );
+}
+
+function testMainAndGanttHeightChain() {
+  const layoutProject = stripComments(read("project/project-layout-project.css"));
+  const layout = stripComments(read("project/project-layout.css"));
+
+  const sidebar = block(layoutProject, ".project-sidebar {");
+  assertDecl(sidebar, "display", /^flex$/i, "project sidebar");
+  assertDecl(sidebar, "flex-direction", /^column$/i, "project sidebar");
+  assertDecl(sidebar, "width", /^260px$/i, "project sidebar width");
+
+  const main = block(layoutProject, ".project-main {");
+  assertDecl(main, "flex", /^1(?:\s+1\s+0%)?$/i, "project main grows");
+  assertDecl(main, "display", /^flex$/i, "project main");
+  assertDecl(main, "flex-direction", /^column$/i, "project main stacks header + views");
+  assertDecl(main, "min-width", /^0(?:px)?$/i, "project main can shrink horizontally");
+  assertDecl(main, "min-height", /^0(?:px)?$/i, "project main can shrink vertically");
+  assertDecl(main, "overflow", /^hidden$/i, "project main clips overflow");
+
+  const views = block(layoutProject, ".project-views {");
+  assertDecl(views, "flex", /^1(?:\s+1\s+0%)?$/i, "project views fill remaining height");
+  assertDecl(views, "min-height", /^0(?:px)?$/i, "project views can shrink vertically");
+  assertDecl(views, "overflow", /^hidden$/i, "project views clips overflow");
+
+  const view = block(layoutProject, ".view-container.active {");
+  assertDecl(view, "display", /^flex$/i, "active view");
+  assertDecl(view, "flex-direction", /^column$/i, "active view stacks toolbar + content");
+  assertDecl(block(layoutProject, ".view-container {"), "height", /^100%$/i, "view fills project views");
+
+  const ganttContainer = block(layout, ".gantt-container {");
+  assertDecl(ganttContainer, "flex", /^1(?:\s+1\s+0%)?$/i, "gantt container fills active view");
+  assertDecl(ganttContainer, "display", /^flex$/i, "gantt container is a row");
+  assertDecl(ganttContainer, "min-height", /^0(?:px)?$/i, "gantt container can shrink");
+  assertDecl(ganttContainer, "overflow", /^hidden$/i, "gantt container clips overflow");
+
+  const ganttChart = block(layout, ".gantt-chart {");
+  assertDecl(ganttChart, "flex", /^1(?:\s+1\s+0%)?$/i, "gantt chart fills available width");
+  assertDecl(ganttChart, "min-width", /^0(?:px)?$/i, "gantt chart can shrink horizontally");
+  assertDecl(ganttChart, "overflow", /^auto$/i, "gantt chart scrolls to bars");
+
+  const ganttBody = block(layout, ".gantt-chart-body {");
+  assertDecl(ganttBody, "position", /^relative$/i, "gantt bar positioning context");
+  assert.ok(/^[1-9]\d*px$/i.test(declaration(ganttBody, "min-height")), "gantt body has usable min-height");
+
+  const ganttBar = block(layout, ".gantt-bar {");
+  assertDecl(ganttBar, "position", /^absolute$/i, "gantt bar");
+  assert.ok(/^[1-9]\d*px$/i.test(declaration(ganttBar, "height")), "gantt bars have a visible height");
+}
+
+function testProjectJsDoesNotInstallLayoutWorkaround() {
+  const dir = path.join(SUITE, "project");
+  const offending = fs.readdirSync(dir)
+    .filter((name) => name.endsWith(".js"))
+    .filter((name) => /\bstyle\.flexDirection\s*=/.test(fs.readFileSync(path.join(dir, name), "utf8")));
+  assert.deepStrictEqual(offending, [], "project JS must not depend on an inline flexDirection workaround");
+}
+
+testRootOverrideBeatsGenericShell();
+testMainAndGanttHeightChain();
+testProjectJsDoesNotInstallLayoutWorkaround();
+console.log("PASS #4828 project layout CSS regression");

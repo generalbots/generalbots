@@ -256,25 +256,25 @@ fn repair_poisoned_identity(
     }
 }
 
-/// The caller's credential: `Authorization: Bearer` first, then the
-/// `gb-access-token` cookie the login domain sets `HttpOnly`.
+/// The caller's credential from HTTP headers: `Authorization: Bearer` first,
+/// then the `gb-access-token` cookie the login domain sets `HttpOnly`.
 ///
-/// The cookie transport exists because page JavaScript can neither read it nor
-/// copy it into a header. `/api/auth` must therefore read it server-side, or a
-/// cookie-only browser session looks signed in on public routes and anonymous
-/// here — exactly the half-accepted state #3313 removed from the suite gate.
-fn request_credential(request: &axum::extract::Request) -> Option<String> {
-    let header_token = request
-        .headers()
+/// Shared by route handlers (workspace tabs, conversation autotasks) so a
+/// cookie-only browser session is not rejected as unauthenticated just because
+/// JavaScript cannot read the HttpOnly cookie into an Authorization header.
+pub(crate) fn credential_from_headers(headers: &axum::http::HeaderMap) -> Option<String> {
+    let header_token = headers
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
-        .and_then(|s| s.strip_prefix("Bearer "))
+        .and_then(|s| {
+            s.strip_prefix("Bearer ")
+                .or_else(|| s.strip_prefix("bearer "))
+        })
         .map(str::to_string);
     if header_token.is_some() {
         return header_token;
     }
-    request
-        .headers()
+    headers
         .get(axum::http::header::COOKIE)
         .and_then(|v| v.to_str().ok())
         .and_then(|cookies| {
@@ -285,17 +285,33 @@ fn request_credential(request: &axum::extract::Request) -> Option<String> {
         })
 }
 
-pub(crate) fn resolve_session_user(
-    request: &axum::extract::Request,
+/// The caller's credential: `Authorization: Bearer` first, then the
+/// `gb-access-token` cookie the login domain sets `HttpOnly`.
+///
+/// The cookie transport exists because page JavaScript can neither read it nor
+/// copy it into a header. `/api/auth` must therefore read it server-side, or a
+/// cookie-only browser session looks signed in on public routes and anonymous
+/// here — exactly the half-accepted state #3313 removed from the suite gate.
+fn request_credential(request: &axum::extract::Request) -> Option<String> {
+    credential_from_headers(request.headers())
+}
+
+pub(crate) fn resolve_session_user_from_headers(
+    headers: &axum::http::HeaderMap,
 ) -> (String, Vec<String>, bool) {
-    let Some(token) = request_credential(request) else {
+    let Some(token) = credential_from_headers(headers) else {
         return (String::new(), Vec::new(), false);
     };
-
     match resolve_token_user(&token) {
         Some((user_id, roles)) => (user_id, roles, true),
         None => (String::new(), Vec::new(), false),
     }
+}
+
+pub(crate) fn resolve_session_user(
+    request: &axum::extract::Request,
+) -> (String, Vec<String>, bool) {
+    resolve_session_user_from_headers(request.headers())
 }
 
 /// Resolves a raw suite/cloud token to `(user_id, roles)`. Shared by HTTP

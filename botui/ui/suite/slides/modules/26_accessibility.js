@@ -9,6 +9,17 @@
   function refKey(item) {
     return [item.slideIndex, item.elementId, item.elementIndex, item.type, item.mediaIndex || 0].join("|");
   }
+  function elementIdOf(element) {
+    if (!element || !element.getAttribute) return "";
+    return element.getAttribute("data-id") || element.getAttribute("data-preview-id") || "";
+  }
+  function localNode(tag, cls, key, fallback, params) {
+    var node = O.el(tag, cls, O.t(key, fallback, params), key);
+    if (params && node && node.setAttribute) {
+      node.setAttribute("data-i18n-params", JSON.stringify(params));
+    }
+    return node;
+  }
 
   function semanticNode(item) {
     var node = item && item.node;
@@ -83,12 +94,13 @@
     O.slides().forEach(function (slide) {
       slide.canvasElements.concat(slide.elements).forEach(function (element, position) {
         var type = element.getAttribute("data-type") || "";
+        var elementId = elementIdOf(element);
         var images = O.$$("img", element);
         if (type === "image" || images.length) {
           images.forEach(function (image, imageIndex) {
             pushItem({
               kind: "image", type: type, slideIndex: slide.index,
-              elementId: element.getAttribute("data-id") || "",
+              elementId: elementId,
               elementIndex: position, mediaIndex: imageIndex,
               node: image, missing: true, labelKey: "slides-outline-a11y-image"
             });
@@ -96,14 +108,14 @@
           if (type === "image" && !images.length) {
             pushItem({
               kind: "image", type: type, slideIndex: slide.index,
-              elementId: element.getAttribute("data-id") || "", elementIndex: position,
+              elementId: elementId, elementIndex: position,
               node: element, missing: true, labelKey: "slides-outline-a11y-image"
             });
           }
         } else if (type === "chart" || type === "table") {
           pushItem({
             kind: type, type: type, slideIndex: slide.index,
-            elementId: element.getAttribute("data-id") || "", elementIndex: position,
+            elementId: elementId, elementIndex: position,
             node: element, missing: true,
             labelKey: type === "chart" ? "slides-outline-a11y-chart" : "slides-outline-a11y-table"
           });
@@ -172,7 +184,7 @@
       slide.canvasElements.concat(slide.elements).forEach(function (element, position) {
         var type = element.getAttribute("data-type") || "";
         if (type !== "text" && type !== "title") return;
-        var elementId = element.getAttribute("data-id") || ("position:" + position);
+        var elementId = elementIdOf(element) || ("position:" + position);
         var dedupe = slide.index + "|" + elementId + "|" + type;
         if (seen[dedupe]) return;
         seen[dedupe] = true;
@@ -263,8 +275,8 @@
     var title = O.el("span", "slides-a11y-title",
       O.t(item.labelKey, "Item without a text alternative"), item.labelKey);
     row.appendChild(title);
-    row.appendChild(O.el("span", "slides-a11y-slide",
-      O.t("slides-outline-untitled", "Slide {n}", { n: item.slideIndex + 1 }), "slides-outline-untitled"));
+    row.appendChild(localNode("span", "slides-a11y-slide",
+      "slides-outline-untitled", "Slide {n}", { n: item.slideIndex + 1 }));
     var inline = document.createElement("input");
     inline.type = "text";
     inline.className = "slides-a11y-inline";
@@ -327,9 +339,9 @@
       close.type = "button"; close.addEventListener("click", O.closePanels);
       head.appendChild(close);
       root.appendChild(head);
-      var summary = O.el("p", "slides-a11y-summary",
-        O.t("slides-outline-a11y-summary", "{n} item(s) need a text alternative", { n: items.length }),
-        "slides-outline-a11y-summary");
+      var summary = localNode("p", "slides-a11y-summary",
+        "slides-outline-a11y-summary", "{n} item(s) need a text alternative",
+        { n: items.length });
       summaryNode = summary;
       root.appendChild(summary);
       var list = O.el("div", "slides-a11y-list");
@@ -352,8 +364,12 @@
       if (!shown) list.appendChild(O.el("p", "slides-tools-empty",
         O.t("slides-outline-a11y-clear", "No missing text alternatives"), "slides-outline-a11y-clear"));
       if (summaryNode) {
+        var summaryParams = { n: shown };
         summaryNode.textContent = O.t("slides-outline-a11y-summary",
-          "{n} item(s) need a text alternative", { n: shown });
+          "{n} item(s) need a text alternative", summaryParams);
+        if (summaryNode.setAttribute) {
+          summaryNode.setAttribute("data-i18n-params", JSON.stringify(summaryParams));
+        }
       }
       O.status(O.t("slides-outline-a11y-status", "{n} item(s) need review", { n: shown + warnings.length }));
     }
@@ -365,10 +381,10 @@
     } else {
       warnings.forEach(function (warning) {
         var row = O.el("div", "slides-a11y-row");
-        row.appendChild(O.el("span", "slides-a11y-contrast-ratio",
-          O.t("slides-outline-a11y-ratio", "{ratio}:1", { ratio: warning.ratio }), "slides-outline-a11y-ratio"));
-        row.appendChild(O.el("span", "slides-a11y-slide",
-          O.t("slides-outline-untitled", "Slide {n}", { n: warning.slideIndex + 1 }), "slides-outline-untitled"));
+        row.appendChild(localNode("span", "slides-a11y-contrast-ratio",
+          "slides-outline-a11y-ratio", "{ratio}:1", { ratio: warning.ratio }));
+        row.appendChild(localNode("span", "slides-a11y-slide",
+          "slides-outline-untitled", "Slide {n}", { n: warning.slideIndex + 1 }));
         row.appendChild(O.el("span", "slides-a11y-sample", warning.sample));
         var jump = O.el("button", "slides-tools-btn", O.t("slides-outline-jump", "Go to slide"), "slides-outline-jump");
         jump.type = "button";

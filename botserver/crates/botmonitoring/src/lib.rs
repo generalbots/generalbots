@@ -1,6 +1,7 @@
 pub mod alert_routes;
 pub mod alerts_panel;
 pub mod fixture;
+mod fixture_activity;
 pub mod governance;
 pub mod handlers;
 pub mod health_panel;
@@ -38,6 +39,15 @@ pub struct DependencyStatus {
 }
 
 pub trait MonitoringState: Send + Sync + 'static {
+    /// Only a host with a verified workspace binding can expose scoped samples.
+    fn fixture_branch(
+        &self,
+        _headers: &axum::http::HeaderMap,
+        _org_id: uuid::Uuid,
+    ) -> Option<uuid::Uuid> {
+        None
+    }
+
     fn active_session_count(&self) -> usize;
     /// #3385 — the dashboard must not report a failed session query as zero.
     /// Implementations that cannot distinguish keep the legacy behaviour.
@@ -219,6 +229,7 @@ pub fn configure<S: MonitoringState, U: MonitoringUrls>() -> Router<Arc<S>> {
             get(tile_drilldown::tile::<S>),
         )
         .merge(fixture::routes::<S>())
+        .merge(fixture_activity::routes::<S>())
         .route(
             "/api/monitoring/health/status",
             get(health_panel::health_status::<S, U>),

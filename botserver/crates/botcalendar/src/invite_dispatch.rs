@@ -207,6 +207,7 @@ mod invite_dispatch_tests {
             recurrence_scope: None,
             recurrence_original_start: None,
             timezone: None,
+            visibility: None,
         }
     }
 

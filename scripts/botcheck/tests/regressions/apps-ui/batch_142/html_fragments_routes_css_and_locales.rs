@@ -7,6 +7,10 @@ const KEYS: &[&str] = &[
     "cloud-bot-name",
     "cloud-bot-address",
     "cloud-bot-allowance",
+    "cloud-bot-slots-used",
+    "cloud-bot-slots-pending",
+    "cloud-bot-slot-limit",
+    "cloud-bot-address-label",
     "cloud-bot-template",
     "cloud-create-bot",
     "cloud-bot-back",
@@ -145,6 +149,11 @@ fn issue_4232_html_fragments_routes_css_and_locales() {
     ] {
         require_text(&api_mod, needle, "Cloud bots API route");
     }
+    require_text(
+        &api_mod,
+        ".merge(crate::cloud_ui::bot_creation_fragments())",
+        "creation fragments share the authenticated Cloud API router",
+    );
     for needle in [
         "#4232",
         "\"/cloud/partials/bots/new\"",

@@ -6,13 +6,17 @@ const fs = require("fs");
 const seed = fs.readFileSync(
   "botserver/crates/botsampledata/src/branch/common/workplace.rs", "utf8"
 );
-const inventory = fs.readFileSync(
-  "botserver/crates/botsampledata/src/branch/inventory.rs", "utf8"
-);
 
 function includes(source, needle, message) {
   if (!source.includes(needle)) throw new Error(message + ": missing " + needle);
 }
+
+const branch = "botserver/crates/botsampledata/src/branch";
+const inventory = fs.readFileSync(branch + "/inventory.rs", "utf8");
+const layers = fs.readFileSync(branch + "/layers.rs", "utf8");
+includes(inventory, "tables: super::layers::TRANSLATION_TABLES", "pack uses shared table list");
+const owned = layers.match(/const TRANSLATION_TABLES:[^=]*=\s*&\[([^\]]*)\]/);
+if (!owned) throw new Error("Translation pack table list missing");
 
 for (const table of [
   "translation_glossaries",
@@ -23,8 +27,8 @@ for (const table of [
   "translation_version_segments",
   "translation_spend",
 ]) {
+  includes(owned[1], `"${table}"`, `inventory owns ${table}`);
   includes(seed, `INSERT INTO ${table}`, `seed writes ${table}`);
-  includes(inventory, `"${table}"`, `inventory owns ${table}`);
 }
 
 includes(seed, "(\"term-invoice\", \"invoice\", \"fatura\")", "invoice term id is deterministic");

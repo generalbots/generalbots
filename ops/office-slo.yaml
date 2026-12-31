@@ -187,7 +187,7 @@ office_q04:
   baseline_task: A02
   status: declared-pending-measurement
   blocked_scope: "project app is blocked pending an A04/Q03 standalone MSPDI baseline fixture; no project measurements are invented here"
-  notes: "Budgets are provisional and not ratified; run q04 --self-test and --plan offline and --run only on an authorized runner with the release adapter and --cache-control-cmd. Cold samples stay unverified unless the cache-control command succeeds; reports record git SHA, release profile, cgroup memory and runner identity semantics. Any app fallback uses a bounded synthetic path marked fallback_used; the gate returns UNVERIFIED instead of certifying unproven cold or fallback as full-payload parsing. No measured values are committed by this file."
+  notes: "Budgets are provisional and not ratified; run q04 --self-test and --plan offline and --run only on an authorized runner with the release adapter and --cache-control-cmd. Cold samples stay unverified unless the cache-control command succeeds; reports record git SHA, release profile, cgroup memory and runner identity semantics. Generated large fixtures use a structurally valid XLSX builder (safe sheet name, declared relationships/content types, filler member) and a bounded synthetic fallback marked fallback_used only if strict parsing rejects them; the gate returns UNVERIFIED instead of certifying unproven cold or fallback as full-payload parsing. Workload stderr tails are captured bounded in observed.stderr_tail and included in exit-code UNVERIFIED reasons/errors with control characters normalised. No measured values are committed by this file."
   unverified_metrics: [bytes_read, peak_heap_bytes]
   cache_control:
     option: "--cache-control-cmd"

@@ -1,7 +1,8 @@
 use super::{
-    base_direction, char_direction, grapheme_clusters, is_combining, is_latin_extended,
+    base_direction, bidi, char_direction, cluster_is_emoji_presentation, grapheme_clusters,
+    is_combining, is_decimal_digit, is_emoji_base, is_latin_extended,
     line_break_opportunities, ligature_for, script_of_char, script_of_text,
-    validate_size, FontMetrics, FontRegistry, Grapheme, Script, ShapingError, ShapingWarning,
+    validate_size, FontMetrics, FontRegistry, Script, ShapingError, ShapingWarning,
     TextDirection, TextStyle, MAX_FONT_SIZE_CSS_PX, MAX_TEXT_BYTES,
 };
 
@@ -155,7 +156,6 @@ pub fn shape_text(
     let face = resolved.face;
     let metrics = face.metrics(style.font_size_css_px, style.bold)?;
     let base = base_direction(text);
-    let script = script_of_text(text);
     let mut warnings = Vec::new();
     if let Some(warning) = resolved.warning {
         warnings.push(warning);
@@ -210,13 +210,27 @@ pub fn shape_text(
                 }
             }
         }
-        let script_here = script_of_char(first);
-        let direction = char_direction(first, base);
-        let advance_em = face.advance_em(first, style.bold, style.italic);
-        let known = is_known_base(first);
+        let emoji_cluster = cluster_is_emoji_presentation(first, slice);
+        let script_here = if emoji_cluster {
+            Script::Emoji
+        } else {
+            script_of_char(first)
+        };
+        let direction = if emoji_cluster {
+            TextDirection::Ltr
+        } else {
+            char_direction(first, base)
+        };
+        let glyph_base = if emoji_cluster && !is_emoji_base(first) {
+            '\u{1F600}'
+        } else {
+            first
+        };
+        let advance_em = face.advance_em(glyph_base, style.bold, style.italic);
+        let known = emoji_cluster || is_known_base(first) || is_decimal_digit(first);
         let (glyph_index, advance, unknown) = if known {
             (
-                glyph_index_for(first, style.bold, style.italic),
+                glyph_index_for(glyph_base, style.bold, style.italic),
                 advance_em * style.font_size_css_px,
                 None,
             )
@@ -224,11 +238,15 @@ pub fn shape_text(
             let replacement = face.advance_em('?', style.bold, style.italic) * style.font_size_css_px;
             (0xFFFD, replacement, Some((start, replacement)))
         };
-        let mark_count = slice
-            .chars()
-            .skip(1)
-            .filter(|ch| is_combining(*ch))
-            .count();
+        let mark_count = if emoji_cluster {
+            0
+        } else {
+            slice
+                .chars()
+                .skip(1)
+                .filter(|ch| is_combining(*ch))
+                .count()
+        };
         logical.push(LogicalCluster {
             start_byte: start,
             end_byte: end,
@@ -242,8 +260,33 @@ pub fn shape_text(
         grapheme_index += 1;
     }
     logical.sort_by_key(|cluster| cluster.start_byte);
+    let spans: Vec<(usize, usize)> = logical
+        .iter()
+        .map(|cluster| (cluster.start_byte, cluster.end_byte))
+        .collect();
+    let numeric_flags = bidi::numeric_run_flags(text, &spans);
+    let has_numbers = numeric_flags.iter().any(|flag| *flag);
+    for (cluster, is_numeric) in logical.iter_mut().zip(numeric_flags) {
+        if is_numeric {
+            cluster.direction = TextDirection::Ltr;
+        }
+    }
+    let script = logical
+        .iter()
+        .map(|cluster| cluster.script)
+        .find(|script| *script != Script::Common)
+        .unwrap_or_else(|| script_of_text(text));
     let has_arabic = logical.iter().any(|cluster| cluster.script == Script::Arabic);
     let has_hebrew = logical.iter().any(|cluster| cluster.script == Script::Hebrew);
+    let has_cjk = logical.iter().any(|cluster| cluster.script == Script::Cjk);
+    let has_emoji = logical.iter().any(|cluster| cluster.script == Script::Emoji);
+    let mark_script = logical
+        .iter()
+        .find(|cluster| {
+            cluster.combining_glyph_count > 0
+                && !matches!(cluster.script, Script::Arabic | Script::Hebrew)
+        })
+        .map(|cluster| cluster.script);
     if has_arabic {
         warnings.push(ShapingWarning::UnsupportedShaping {
             script: Script::Arabic,
@@ -256,39 +299,30 @@ pub fn shape_text(
             approximation: "contextual joining and mark positioning are approximated with pinned metrics",
         });
     }
-    let mut runs: Vec<(TextDirection, Vec<usize>)> = Vec::new();
-    for (index, cluster) in logical.iter().enumerate() {
-        match runs.last_mut() {
-            Some((direction, indices)) if *direction == cluster.direction => indices.push(index),
-            _ => runs.push((cluster.direction, vec![index])),
-        }
-    }
-    let mixed_directions = runs.len() > 1 && runs.iter().any(|(direction, _)| *direction != base);
-    if mixed_directions {
-        warnings.push(ShapingWarning::DirectionalApproximation {
-            mixed_rtl_numbers: base == TextDirection::Rtl
-                && logical
-                    .iter()
-                    .any(|cluster| cluster.script == Script::Common && cluster.direction == TextDirection::Ltr),
+    if has_cjk {
+        warnings.push(ShapingWarning::UnsupportedShaping {
+            script: Script::Cjk,
+            approximation: "CJK glyph selection, punctuation and ideographic line breaking are approximated with pinned full-width metrics",
         });
     }
-    let mut visual_order: Vec<usize> = Vec::new();
-    if base == TextDirection::Rtl {
-        for (direction, indices) in runs.iter().rev() {
-            if *direction == TextDirection::Rtl {
-                visual_order.extend(indices.iter().rev().copied());
-            } else {
-                visual_order.extend(indices.iter().copied());
-            }
-        }
-    } else {
-        for (direction, indices) in runs.iter() {
-            if *direction == TextDirection::Rtl {
-                visual_order.extend(indices.iter().rev().copied());
-            } else {
-                visual_order.extend(indices.iter().copied());
-            }
-        }
+    if has_emoji {
+        warnings.push(ShapingWarning::UnsupportedShaping {
+            script: Script::Emoji,
+            approximation: "emoji are atomic pinned full-width clusters without color, bitmap or OpenType glyph metrics",
+        });
+    }
+    if let Some(script) = mark_script {
+        warnings.push(ShapingWarning::UnsupportedShaping {
+            script,
+            approximation: "combining-mark glyph ids and attachment offsets are approximated",
+        });
+    }
+    let directions: Vec<TextDirection> = logical.iter().map(|cluster| cluster.direction).collect();
+    let (visual_order, mixed_directions) = bidi::visual_order(&directions, base);
+    if bidi::needs_directional_warning(text, base, mixed_directions) {
+        warnings.push(ShapingWarning::DirectionalApproximation {
+            mixed_rtl_numbers: (has_arabic || has_hebrew) && has_numbers,
+        });
     }
     let mut glyphs = Vec::new();
     let mut cluster_maps: Vec<Option<ClusterMap>> = vec![None; logical.len()];

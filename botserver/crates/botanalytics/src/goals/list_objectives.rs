@@ -87,7 +87,15 @@ pub async fn list_objectives(
             &viewer_ids,
             is_admin,
         )?;
-        if !is_admin {
+        if is_admin {
+            // #3037 — admin oversight never widens a private objective: an
+            // admin sees every non-private row plus only their own private ones.
+            db_query = db_query.filter(
+                okr_objectives::owner_id
+                    .eq_any(viewer_ids.clone())
+                    .or(okr_objectives::visibility.ne("private")),
+            );
+        } else {
             let allowed = actor.readable_units();
             db_query = db_query.filter(
                 okr_objectives::owner_id

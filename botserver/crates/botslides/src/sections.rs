@@ -246,3 +246,95 @@ pub fn sync_after_structural_change(
     }
     normalize_after_reorder(slides, sections)
 }
+
+/// Save-time section reconciliation: preserve explicit membership when the
+/// slide order did not change (including PowerPoint's non-contiguous sections,
+/// so `presentation.xml` stays byte-identical); only a structural change
+/// re-derives boundaries.
+pub fn slide_order_ids(slides: &[Slide]) -> Vec<String> {
+    order_from_slides(slides)
+}
+
+pub fn sync_after_save(
+    order_before: &[String],
+    slides_after: &[Slide],
+    sections: &[PresentationSection],
+) -> Result<Vec<PresentationSection>, String> {
+    if sections.is_empty() {
+        return Ok(Vec::new());
+    }
+    if order_before == order_from_slides(slides_after) {
+        return Ok(sections.to_vec());
+    }
+    sync_after_structural_change(slides_after, sections)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::utils::{create_blank_slide, create_default_theme};
+
+    fn board_slides() -> Vec<Slide> {
+        let theme = create_default_theme();
+        ["s10", "s2", "s1", "s3"]
+            .iter()
+            .map(|id| {
+                let mut slide = create_blank_slide(&theme);
+                slide.id = (*id).to_string();
+                slide
+            })
+            .collect()
+    }
+
+    fn board_sections() -> Vec<PresentationSection> {
+        vec![
+            PresentationSection {
+                id: "{11111111-1111-1111-1111-111111111111}".to_string(),
+                name: "Board".to_string(),
+                start: 0,
+                start_key: Some("s10".to_string()),
+                slide_ids: vec!["s10".to_string(), "s2".to_string(), "s3".to_string()],
+            },
+            PresentationSection {
+                id: "{22222222-2222-2222-2222-222222222222}".to_string(),
+                name: "Appendix".to_string(),
+                start: 2,
+                start_key: Some("s1".to_string()),
+                slide_ids: vec!["s1".to_string()],
+            },
+        ]
+    }
+
+    #[test]
+    fn an_ordinary_save_preserves_non_contiguous_section_membership() {
+        let slides = board_slides();
+        let sections = board_sections();
+        let order = slide_order_ids(&slides);
+        let synced = sync_after_save(&order, &slides, &sections).expect("sections preserved");
+        assert_eq!(synced, sections);
+        assert_eq!(
+            synced[0].slide_ids,
+            vec![
+                "s10".to_string(),
+                "s2".to_string(),
+                "s3".to_string()
+            ],
+            "s3 must stay in Board instead of moving to Appendix"
+        );
+    }
+
+    #[test]
+    fn a_reorder_still_resyncs_sections_from_their_boundaries() {
+        let slides = board_slides();
+        let sections = board_sections();
+        let before = slide_order_ids(&slides);
+        let mut reordered = slides;
+        reordered.swap(1, 2);
+        let synced = sync_after_save(&before, &reordered, &sections).expect("reorder sync");
+        assert_eq!(synced[0].slide_ids, vec!["s10".to_string()]);
+        assert_eq!(
+            synced[1].slide_ids,
+            vec!["s1".to_string(), "s2".to_string(), "s3".to_string()]
+        );
+    }
+}

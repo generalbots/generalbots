@@ -184,6 +184,58 @@ pub async fn take_approved_match(
     key.and_then(|key| appr.remove(&key).map(|(req, _)| req))
 }
 
+/// Vibe's chat-resumed one-shot approval is bound to the exact conversation,
+/// project and intent the person reviewed. Keep the older unscoped matcher
+/// above for callers whose approval contract is still `(user, app, action)`.
+pub async fn take_approved_match_scoped(
+    state: &Arc<ConsentService>,
+    user_id: Uuid,
+    app_id: &str,
+    action_class: &str,
+    thread_id: &str,
+    project_id: &str,
+    intent: &str,
+) -> Option<PendingRequest> {
+    let mut appr = state.approved_once.lock().await;
+    sweep_maps(&mut HashMap::new(), &mut appr, Instant::now());
+    take_approved_match_scoped_from(
+        &mut appr, user_id, app_id, action_class, thread_id, project_id, intent,
+    )
+}
+
+pub(crate) fn take_approved_match_scoped_from(
+    approved_once: &mut PendingMap,
+    user_id: Uuid,
+    app_id: &str,
+    action_class: &str,
+    thread_id: &str,
+    project_id: &str,
+    intent: &str,
+) -> Option<PendingRequest> {
+    if thread_id.is_empty() || project_id.is_empty() || intent.trim().is_empty() {
+        return None;
+    }
+    let key = approved_once
+        .iter()
+        .find(|(_, (req, _))| {
+            req.user_id == user_id
+                && req.app_id == app_id
+                && req.action_class == action_class
+                && req.thread_id.as_deref() == Some(thread_id)
+                && detail_scope_value(&req.detail, "project_id") == Some(project_id)
+                && detail_scope_value(&req.detail, "intent").map(str::trim) == Some(intent.trim())
+        })
+        .map(|(key, _)| key.clone());
+    key.and_then(|key| approved_once.remove(&key).map(|(req, _)| req))
+}
+
+fn detail_scope_value<'a>(detail: &'a serde_json::Value, key: &str) -> Option<&'a str> {
+    detail
+        .get(key)
+        .and_then(serde_json::Value::as_str)
+        .or_else(|| detail.pointer(&format!("/params/{key}")).and_then(serde_json::Value::as_str))
+}
+
 /// Executor handoff for `allow_once`: removes and returns the approved
 /// payload so the gated operation can run exactly one time.
 pub async fn take_pending_approved(

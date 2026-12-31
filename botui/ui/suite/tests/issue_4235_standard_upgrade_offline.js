@@ -193,6 +193,16 @@ assert.match(usedHtml, /data-plan-review-due-today>[^<]*\$3\.99/);
 assert.ok(usedHtml.includes("Payment method required."));
 assert.ok(usedHtml.includes("Trial not available"));
 
+// A missing offer cannot establish payment requirements or a used trial.
+const unavailable = C.renderCompareHtml(model({ offers: [] }));
+assert.ok(!unavailable.includes("a trial was already used"));
+assert.ok(!unavailable.includes("Payment method required."));
+assert.ok(unavailable.includes("data-plan-review-trial>Unknown"));
+assert.ok(unavailable.includes("data-plan-review-payment>Unknown"));
+const noTrial = C.renderCompareHtml(model({ offers: [{ ...offer, trial_days: 0 }] }));
+assert.ok(noTrial.includes("data-plan-review-trial>None"));
+assert.ok(!noTrial.includes("a trial was already used"));
+
 // Yearly pricing appears only when the seller publishes an annual offer.
 const monthlyOnly = model({ period: "yearly", offers: [offer] });
 assert.strictEqual(monthlyOnly.period, "monthly");

@@ -22,6 +22,10 @@ pub(crate) async fn list_bots(
         id: Uuid,
         #[diesel(sql_type = diesel::sql_types::Text)]
         name: String,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+        org_id: Option<Uuid>,
+        #[diesel(sql_type = diesel::sql_types::Timestamptz)]
+        created_at: chrono::DateTime<chrono::Utc>,
         #[diesel(sql_type = diesel::sql_types::Text)]
         slug: String,
         #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
@@ -41,9 +45,9 @@ pub(crate) async fn list_bots(
     // #4232 — include the latest additional-bot provisioning state without
     // changing the existing list contract. Pending tiles can be recovered by
     // creation ID after a refresh; failed tiles offer the same-ID retry.
-    const BOT_LIST_SELECT: &str = "SELECT b.id, b.name, b.slug, b.description, b.is_active, \
+    const BOT_LIST_SELECT: &str = "SELECT b.id, b.name, branch.org_id, b.created_at, COALESCE(b.slug, '') AS slug, b.description, COALESCE(b.is_active, false) AS is_active, \
         b.is_public, b.is_default_for_branch, p.id AS creation_id, p.status AS provisioning_status \
-        FROM bots b LEFT JOIN LATERAL ( \
+        FROM bots b LEFT JOIN branches branch ON branch.id = b.branch_id LEFT JOIN LATERAL ( \
             SELECT id, status FROM cloud_bot_provisions WHERE bot_id = b.id \
             ORDER BY created_at DESC LIMIT 1 \
         ) p ON true";
@@ -64,6 +68,8 @@ pub(crate) async fn list_bots(
         serde_json::json!({
             "id": r.id,
             "name": r.name,
+            "org_id": r.org_id,
+            "created_at": r.created_at,
             "slug": r.slug,
             "description": r.description,
             "is_active": r.is_active,
@@ -150,16 +156,16 @@ pub(crate) async fn list_services(
             desc.as_deref(),
             amount_minor,
         )
-        .unwrap_or_else(|_| "free".to_string());
+        .unwrap_or_else(|_| "unknown".to_string());
         let display_name = botbilling::plans::display_label_for_plan(&plan_id)
-            .unwrap_or("Free")
+            .unwrap_or("Unknown")
             .to_string();
         let friendly_label = if display_name == "Standard" {
             "Standard"
         } else {
             plan_label
         };
-        let friendly_desc = if stat == "active" && amount_f == 0.0 {
+        let friendly_desc = if stat == "active" && plan_id == "free" {
             "GBO Free Service".to_string()
         } else if stat == "trialing" {
             format!("GBO {} Service (Trial)", friendly_label)

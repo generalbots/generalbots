@@ -50,6 +50,19 @@ pub fn eval_expr_in(expr: &Expr, worksheets: &[Worksheet], current: usize) -> Ce
                 let code = eval_expr_in(&args[1], worksheets, current).display();
                 return CellValue::Text(super::formats::apply_format(&value, &code));
             }
+            // ROUND/ROUNDUP/ROUNDDOWN accept real expressions such as
+            // ROUND(B7*4,0). The legacy dispatcher only understands a bare
+            // cell/number or a parenthesised call, so an inline arithmetic
+            // argument degraded to #ERROR! (#4245 XLSX-CLOSE-01).
+            if let Some(value) = evaluate_round_family(name, args, worksheets, current) {
+                return value;
+            }
+            // VLOOKUP needs its range resolved against the named worksheet;
+            // the legacy single-sheet dispatcher flattened `Lookup!A2:B5`
+            // into comma-separated cell text and returned #ERROR! (#4245).
+            if name.eq_ignore_ascii_case("VLOOKUP") && args.len() >= 3 {
+                return evaluate_vlookup(args, worksheets, current);
+            }
             // Logical wrappers must evaluate their nested arguments through
             // the typed evaluator. Passing the raw condition to the legacy
             // string condition parser left nested COUNT/ISNUMBER/AND calls
@@ -362,6 +375,128 @@ fn text_of(v: &CellValue) -> String {
     }
 }
 
+fn evaluate_round_family(
+    name: &str,
+    args: &[Expr],
+    worksheets: &[Worksheet],
+    current: usize,
+) -> Option<CellValue> {
+    let mode = if name.eq_ignore_ascii_case("ROUND") {
+        0i8
+    } else if name.eq_ignore_ascii_case("ROUNDUP") {
+        1i8
+    } else if name.eq_ignore_ascii_case("ROUNDDOWN") {
+        -1i8
+    } else {
+        return None;
+    };
+    if args.is_empty() || args.len() > 2 {
+        return Some(CellValue::Error("#VALUE!".to_string()));
+    }
+    let value = eval_expr_in(&args[0], worksheets, current);
+    if let CellValue::Error(code) = value {
+        return Some(CellValue::Error(code));
+    }
+    let Some(number) = (match value {
+        CellValue::Empty => Some(0.0),
+        other => other.as_number(),
+    }) else {
+        return Some(CellValue::Error("#VALUE!".to_string()));
+    };
+    let digits = match args.get(1) {
+        Some(expr) => match eval_expr_in(expr, worksheets, current) {
+            CellValue::Error(code) => return Some(CellValue::Error(code)),
+            other => match other.as_number() {
+                Some(number) => number.trunc() as i32,
+                None => return Some(CellValue::Error("#VALUE!".to_string())),
+            },
+        },
+        None => 0,
+    };
+    let factor = 10_f64.powi(digits);
+    if !factor.is_finite() || factor == 0.0 {
+        return Some(CellValue::Error("#NUM!".to_string()));
+    }
+    let scaled = number * factor;
+    let rounded = match mode {
+        1 => {
+            if scaled >= 0.0 {
+                scaled.ceil()
+            } else {
+                scaled.floor()
+            }
+        }
+        -1 => {
+            if scaled >= 0.0 {
+                scaled.floor()
+            } else {
+                scaled.ceil()
+            }
+        }
+        _ => scaled.round(),
+    };
+    let result = rounded / factor;
+    if result.is_finite() {
+        Some(CellValue::Number(result))
+    } else {
+        Some(CellValue::Error("#NUM!".to_string()))
+    }
+}
+
+fn evaluate_vlookup(args: &[Expr], worksheets: &[Worksheet], current: usize) -> CellValue {
+    let needle = eval_expr_in(&args[0], worksheets, current);
+    if let CellValue::Error(code) = needle {
+        return CellValue::Error(code);
+    }
+    let column = match eval_expr_in(&args[2], worksheets, current) {
+        CellValue::Error(code) => return CellValue::Error(code),
+        value => match value.as_number() {
+            Some(number) if number >= 1.0 && number.fract() == 0.0 => number as u32 - 1,
+            _ => return CellValue::Error("#VALUE!".to_string()),
+        },
+    };
+    let Expr::Range(first, second) = &args[1] else {
+        return CellValue::Error("#VALUE!".to_string());
+    };
+    let sheet_name = first.sheet.as_deref().or(second.sheet.as_deref());
+    let target = match sheet_name {
+        Some(name) => match worksheets
+            .iter()
+            .find(|worksheet| worksheet.name.eq_ignore_ascii_case(name))
+        {
+            Some(worksheet) => worksheet,
+            None => return CellValue::Error("#REF!".to_string()),
+        },
+        None => match worksheets.get(current) {
+            Some(worksheet) => worksheet,
+            None => return CellValue::Error("#REF!".to_string()),
+        },
+    };
+    let start_row = first.row.min(second.row);
+    let end_row = first.row.max(second.row);
+    let start_col = first.col.min(second.col);
+    let end_col = first.col.max(second.col);
+    if start_col.saturating_add(column) > end_col {
+        return CellValue::Error("#REF!".to_string());
+    }
+    for row in start_row..=end_row {
+        let key = format!("{row},{start_col}");
+        let value = cell_value_at(target, &key);
+        let matches = match (&needle, &value) {
+            (CellValue::Text(a), CellValue::Text(b)) => a.eq_ignore_ascii_case(b),
+            (CellValue::Number(a), CellValue::Number(b)) => a == b,
+            (CellValue::Bool(a), CellValue::Bool(b)) => a == b,
+            (CellValue::Empty, CellValue::Empty) => true,
+            _ => false,
+        };
+        if matches {
+            let result_key = format!("{row},{}", start_col + column);
+            return cell_value_at(target, &result_key);
+        }
+    }
+    CellValue::Error("#N/A".to_string())
+}
+
 /// Top-level typed evaluation of a formula (including the leading `=`).
 pub fn evaluate_typed(formula: &str, worksheet: &Worksheet) -> CellValue {
     evaluate_typed_in(formula, std::slice::from_ref(worksheet), 0)
@@ -514,6 +649,19 @@ mod tests {
             ev("=1/0*2", &Worksheet::default()),
             CellValue::Error("#DIV/0!".to_string())
         );
+    }
+
+    #[test]
+    fn round_accepts_inline_arithmetic_and_reference_arguments() {
+        let ws = ws_with(&[("6,1", "120")]);
+        assert_eq!(
+            ev("=ROUND(B7*4,0)", &ws),
+            CellValue::Number(480.0),
+            "XLSX-CLOSE-01 C7 must evaluate ROUND(B7*4,0)"
+        );
+        assert_eq!(ev("=ROUND(2.5,0)", &Worksheet::default()), CellValue::Number(3.0));
+        assert_eq!(ev("=ROUNDUP(-2.1,0)", &Worksheet::default()), CellValue::Number(-3.0));
+        assert_eq!(ev("=ROUNDDOWN(-2.9,0)", &Worksheet::default()), CellValue::Number(-2.0));
     }
 
     #[test]

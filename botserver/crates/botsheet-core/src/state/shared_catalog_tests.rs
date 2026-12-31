@@ -84,6 +84,7 @@ async fn a_shared_workbook_is_listed_from_the_owners_namespace() {
 
     let targets = [SharedSheetTarget {
         owner_id: "owner".to_string(),
+        owner_candidates: vec!["owner".to_string()],
         sheet_id: owner.id.clone(),
         role: "edit".to_string(),
     }];
@@ -103,5 +104,28 @@ async fn a_shared_workbook_is_listed_from_the_owners_namespace() {
     let mut own = vec![listed[0].clone()];
     super::drive_catalog_shared::append_shared_targets(&state, "bob", &targets, &mut own).await;
     assert_eq!(own.len(), 1);
+}
+
+#[tokio::test]
+async fn a_shared_workbook_is_found_through_the_canonical_owner_candidate() {
+    let drive = Arc::new(MemDrive::default());
+    let state = state_with(drive);
+    let canonical = "50f36b7a-a15f-5c1a-a34e-85258af4d548";
+    let sheet = workbook(canonical);
+    save_sheet_to_drive(&state, canonical, &sheet).await.unwrap();
+
+    let targets = [SharedSheetTarget {
+        owner_id: "6b8fb250-cd9b-57c2-8d30-cb7939ba04a5".to_string(),
+        owner_candidates: vec![
+            "6b8fb250-cd9b-57c2-8d30-cb7939ba04a5".to_string(),
+            canonical.to_string(),
+        ],
+        sheet_id: sheet.id.clone(),
+        role: "edit".to_string(),
+    }];
+    let mut listed = Vec::new();
+    super::drive_catalog_shared::append_shared_targets(&state, "bob", &targets, &mut listed).await;
+    assert_eq!(listed.len(), 1, "the canonical namespace candidate is probed");
+    assert_eq!(listed[0].owner_id, canonical);
 }
 

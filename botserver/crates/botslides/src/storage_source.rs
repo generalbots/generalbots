@@ -5,8 +5,11 @@
 //! stays unchanged while the original storage file stays inside the size
 //! limit.
 
-use super::{get_presentation_pptx_path, get_user_presentations_path, DriveOps};
-use crate::types::{SourceBinding, SourceVersion};
+use super::{
+    get_presentation_pptx_path, get_user_presentations_path, DriveOps, PRESENTATION_NOT_FOUND,
+    STORAGE_INACCESSIBLE,
+};
+use crate::types::{Presentation, SourceBinding, SourceVersion};
 use chrono::{DateTime, Utc};
 use std::collections::HashMap;
 use tokio::sync::RwLock;
@@ -153,6 +156,179 @@ pub async fn save_source_binding<D: DriveOps>(
         .await
 }
 
+/// #3716 — a deck read for saving, together with the storage validator that
+/// proves the JSON object has not changed since this read. `conditional_write`
+/// is false only for adapters without versioned storage; those keep the
+/// historical unconditional path.
+#[derive(Debug)]
+pub struct DeckLoad {
+    pub presentation: Option<Presentation>,
+    pub version: Option<SourceVersion>,
+    pub conditional_write: bool,
+}
+
+/// Why a conditional deck JSON write did not happen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DeckSaveError {
+    /// The stored object no longer matches the version this save read.
+    Conflict { current: SourceVersion },
+    /// Any other storage failure, already a human-readable message.
+    Failed(String),
+}
+
+fn versioned_read_unsupported(error: &str) -> bool {
+    let lower = error.to_ascii_lowercase();
+    lower.contains("unsupported")
+        || lower.contains("validator_unavailable")
+        || lower.contains("http_405")
+        || lower.contains("http_501")
+}
+
+async fn load_unversioned_for_save<D: DriveOps>(
+    drive: &D,
+    user_id: &str,
+    presentation_id: &str,
+) -> Result<DeckLoad, String> {
+    match super::load_presentation_by_id(drive, user_id, presentation_id).await {
+        Ok(presentation) => Ok(DeckLoad {
+            presentation: Some(presentation),
+            version: None,
+            conditional_write: false,
+        }),
+        Err(error) if error == PRESENTATION_NOT_FOUND => Ok(DeckLoad {
+            presentation: None,
+            version: None,
+            conditional_write: false,
+        }),
+        Err(error) => Err(error),
+    }
+}
+
+/// Read a deck for `POST /api/slides/save` using the storage's versioned GET so
+/// the following write can carry `If-Match`. A missing deck is returned as an
+/// empty load with `conditional_write` still true, letting creation use
+/// `If-None-Match: *` instead of clobbering a concurrently created deck.
+pub async fn load_presentation_for_save<D: DriveOps>(
+    drive: &D,
+    user_id: &str,
+    presentation_id: &str,
+) -> Result<DeckLoad, String> {
+    if presentation_id.trim().is_empty() {
+        return Err("Presentation ID is required".to_string());
+    }
+    let path = format!(
+        "{}/{}.json",
+        get_user_presentations_path(user_id),
+        presentation_id
+    );
+    match drive.get_object_versioned("gbo", &path).await {
+        Ok(stored) => {
+            let presentation: Presentation = serde_json::from_slice(&stored.bytes)
+                .map_err(|error| format!("Failed to parse presentation: {error}"))?;
+            if presentation.owner_id != user_id {
+                log::warn!(
+                    "slides: deck {presentation_id} is owned by '{}', refusing read for '{user_id}'",
+                    presentation.owner_id
+                );
+                return Ok(DeckLoad {
+                    presentation: None,
+                    version: None,
+                    conditional_write: true,
+                });
+            }
+            let version = SourceVersion {
+                version: stored.version.version.clone(),
+                etag: stored.version.etag.clone(),
+                digest: Some(content_digest(&stored.bytes)),
+            };
+            Ok(DeckLoad {
+                presentation: Some(presentation),
+                version: Some(version),
+                conditional_write: true,
+            })
+        }
+        Err(error) if versioned_read_unsupported(&error) => {
+            load_unversioned_for_save(drive, user_id, presentation_id).await
+        }
+        Err(error) => match storage_failure_kind(&error) {
+            StorageFailureKind::Missing => Ok(DeckLoad {
+                presentation: None,
+                version: None,
+                conditional_write: true,
+            }),
+            StorageFailureKind::Inaccessible => {
+                log::warn!("presentation load inaccessible: {error}");
+                Err(STORAGE_INACCESSIBLE.to_string())
+            }
+            StorageFailureKind::Temporary => {
+                log::error!("presentation load failed: {error}");
+                Err("Failed to load presentation".to_string())
+            }
+        },
+    }
+}
+
+/// #3716 — replace the deck JSON only if it still carries `expected`. Only an
+/// exact match on the validator read with the deck lets the write through, so
+/// two replicas saving from the same base cannot both win. Adapters that
+/// refuse conditional writes fall back to the historical unconditional write.
+pub async fn save_presentation_to_drive_conditional<D: DriveOps>(
+    drive: &D,
+    user_id: &str,
+    presentation: &Presentation,
+    expected: Option<&SourceVersion>,
+) -> Result<(), DeckSaveError> {
+    let path = format!(
+        "{}/{}.json",
+        get_user_presentations_path(user_id),
+        presentation.id
+    );
+    let content = serde_json::to_string_pretty(presentation)
+        .map_err(|error| DeckSaveError::Failed(format!("Serialization error: {error}")))?;
+    let body = content.into_bytes();
+    match drive
+        .put_object_if_match(
+            "gbo",
+            &path,
+            body.clone(),
+            "application/json",
+            expected,
+        )
+        .await
+    {
+        Ok(_) => Ok(()),
+        Err(ConditionalWriteError::Conflict { current }) => {
+            Err(DeckSaveError::Conflict { current })
+        }
+        Err(ConditionalWriteError::MissingPrecondition) => Err(DeckSaveError::Conflict {
+            current: SourceVersion::default(),
+        }),
+        Err(ConditionalWriteError::Failed(error))
+            if expected.is_none() && storage_failure_kind(&error) == StorageFailureKind::Missing =>
+        {
+            // Fresh environments may not have created the deck bucket yet; an
+            // unconditional create retries through the adapter's bucket setup.
+            log::warn!(
+                "slides save: conditional create for {path} could not find the bucket ({error}); retrying unconditional create"
+            );
+            drive
+                .put_object("gbo", &path, body, "application/json")
+                .await
+                .map_err(DeckSaveError::Failed)
+        }
+        Err(ConditionalWriteError::Failed(error)) => Err(DeckSaveError::Failed(error)),
+        Err(ConditionalWriteError::Unsupported) => {
+            log::warn!(
+                "slides save: conditional deck write unsupported for {path}; using unconditional write"
+            );
+            drive
+                .put_object("gbo", &path, body, "application/json")
+                .await
+                .map_err(DeckSaveError::Failed)
+        }
+    }
+}
+
 /// Checked package read: only a real not-found is `Ok(None)`. An inaccessible
 /// or temporary read failure is an error and must not be treated as absence.
 pub async fn load_presentation_pptx_checked<D: DriveOps>(
@@ -186,6 +362,7 @@ pub async fn write_source_object<D: DriveOps>(
             return Err(ConditionalWriteError::MissingPrecondition);
         }
     }
+    let mut effective = expected.cloned();
     // Preflight the current object before revoking its public links: a stale
     // or create-only conflict must not strip the sharing of an object this
     // save is not replacing.
@@ -202,6 +379,22 @@ pub async fn write_source_object<D: DriveOps>(
                 return Err(ConditionalWriteError::Conflict {
                     current: current.version,
                 });
+            }
+            // A digest-only binding (legacy or uploaded with source
+            // coordinates) proved the content matches; carry the current
+            // adapter version markers into the conditional PUT so the
+            // storage-enforced If-Match can still replace the opened object
+            // in place instead of degrading to a unique copy.
+            if let Some(precondition) = effective.as_mut() {
+                if precondition.etag.is_none() {
+                    precondition.etag = current.version.etag.clone();
+                }
+                if precondition.version.is_none() {
+                    precondition.version = current.version.version.clone();
+                }
+                if precondition.digest.is_none() {
+                    precondition.digest = current.version.digest.clone();
+                }
             }
         }
         Err(error) if is_not_found_error(&error) => {
@@ -220,7 +413,7 @@ pub async fn write_source_object<D: DriveOps>(
             key,
             bytes,
             "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            expected,
+            effective.as_ref(),
         )
         .await
 }

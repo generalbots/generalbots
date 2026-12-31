@@ -162,6 +162,8 @@ async fn socket_edit_refusal_is_targeted_to_writer_and_not_broadcast() {
             row: Some(1),
             col: Some(1),
             value: Some("Pending".to_string()),
+            formula: None,
+            display_value: None,
             content: None,
             worksheet_index: Some(0),
             seq: None,
@@ -311,4 +313,42 @@ async fn offline_replay_refuses_the_whole_batch_before_history_or_register_mutat
         }
         other => panic!("expected formula refusal, got {other:?}"),
     }
+}
+
+#[tokio::test]
+async fn socket_formula_edit_carries_cached_display_and_formula() {
+    let (state, _drive, sheet_id) = fixture().await;
+    let frame = apply_socket_edit(
+        &state,
+        SocketEdit {
+            sheet_id: &sheet_id,
+            user_id: "u-alice",
+            user_name: "Alice",
+            user_color: "#000000",
+            row: 1,
+            col: 2,
+            worksheet_index: Some(0),
+            content: "=1+2",
+            cursor: None,
+        },
+    )
+    .await
+    .expect("formula cell update frame");
+    assert_eq!(frame.msg_type, "cell_update");
+    assert_eq!(frame.value.as_deref(), Some("=1+2"));
+    assert_eq!(frame.formula.as_deref(), Some("=1+2"));
+    assert_eq!(frame.display_value.as_deref(), Some("3"));
+
+    let session = state
+        .sessions
+        .get_or_load(&state, "u-alice", &sheet_id)
+        .await
+        .expect("session");
+    let sheet = session.sheet.read().await;
+    let cell = sheet.worksheets[0]
+        .data
+        .get("1,2")
+        .expect("formula cell stored");
+    assert_eq!(cell.value.as_deref(), Some("3"));
+    assert_eq!(cell.formula.as_deref(), Some("=1+2"));
 }

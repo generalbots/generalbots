@@ -16,12 +16,16 @@ real OpenType font shaping.
   warning. Unknown code points emit `UnknownGlyph` with a positive fallback
   advance instead of clipping.
 - Grapheme clusters stay intact for combining marks, variation selectors, skin
-  tones, ZWJ emoji sequences, emoji tags, regional-indicator flag pairs and
-  CRLF. Line-break opportunities occur only at cluster boundaries after spaces,
-  hyphens and between CJK characters.
-- Script/direction classification, visual run ordering, cursor stops,
+  tones, keycap sequences (`digit/#/* + variation selector + U+20E3`), ZWJ emoji
+  sequences, emoji tags, regional-indicator flag pairs, Hangul Jamo/LV/LVT
+  composition and CRLF. Line-break opportunities occur only at cluster
+  boundaries after spaces, hyphens and between CJK characters, excluding
+  forbidden line-start closing punctuation and line-end opening punctuation.
+- Script/direction classification, simplified bidi run ordering, cursor stops,
   cluster-safe selection ranges and a visual glyph-to-cluster map are
-  deterministic across native and `wasm32-unknown-unknown` builds.
+  deterministic across native and `wasm32-unknown-unknown` builds. ASCII and
+  Arabic-Indic/Extended Arabic-Indic digits plus numeric separators/signs form
+  contiguous LTR numeric runs inside RTL text; pure numbers stay LTR.
 - Synthetic Latin ligatures (`ff`, `fi`, `fl`, `ffi`, `ffl`) merge into one
   cluster/glyph while keeping logical byte ranges searchable.
 
@@ -45,9 +49,9 @@ Warnings are part of the shaping result, never silently dropped:
 | Warning | Meaning |
 | --- | --- |
 | `missing-font` | Requested family was not registered; pinned Helvetica fallback used. |
-| `unsupported-shaping` | Arabic/Hebrew contextual joining and mark positioning are approximated. |
+| `unsupported-shaping` | Arabic/Hebrew joining and mark positioning, CJK glyph/line-break approximations, atomic emoji/keycap metrics or combining-mark attachment offsets are approximated. |
 | `unknown-glyph` | Code point has no known glyph; replacement advance is positive. |
-| `directional-approximation` | Mixed LTR/RTL runs use simplified bidi ordering. |
+| `directional-approximation` | Mixed LTR/RTL runs, numeric runs in RTL text, bidi controls or RTL bracket mirroring use simplified bidi ordering. |
 
 Approximations remain explicit in bridge reports, CLI JSON and pagination
 diagnostics.
@@ -58,9 +62,9 @@ diagnostics.
 | --- | --- |
 | OpenType | No `GSUB`/`GPOS`/`kern`/`cmap`/`hmtx` tables; pinned advance widths only. |
 | Arabic/Hebrew | No contextual joining forms or mark positioning; RTL run ordering is simplified. |
-| Bidi | Simplified run ordering, not full UAX #9 (isolate/embedding controls unmodeled). |
-| Line breaking | Cluster-safe spaces/hyphens/CJK breaks, not full UAX #14. |
-| Grapheme segmentation | Custom cluster rules covering combining/emoji/CJK marks/CRLF, not full UAX #29. |
+| Bidi | Simplified run ordering with contiguous LTR numeric runs (ASCII/Arabic-Indic digits and separators/signs), not full UAX #9 (isolate/embedding controls unmodeled, RTL brackets not mirrored). |
+| Line breaking | Cluster-safe spaces/hyphens/CJK breaks with CJK closing/opening punctuation guards, not full UAX #14. |
+| Grapheme segmentation | Custom cluster rules covering combining/emoji/keycap/CJK marks, Hangul Jamo, CRLF, not full UAX #29. |
 | Font substitution | Family aliases share one synthetic table; no per-family metrics. |
 | Fonts | Repository Liberation Sans TTFs are fingerprinted and their metrics are committed as an offline JSON oracle; `botooxml` never loads font binaries. |
 

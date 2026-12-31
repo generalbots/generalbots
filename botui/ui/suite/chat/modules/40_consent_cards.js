@@ -20,6 +20,7 @@
       (detail && (detail.confirm_required === true || detail.action_class === "delete"))));
   }
   var lastConsentRequest = null;
+  var CONSENT_RESOLVE_TIMEOUT_MS = 15000;
   function batchIdFrom(req) {
     if (!req || !isConfirmGate(req)) return "";
     var d = req.detail || {}, id = req.batch_id || (d.params || d).batch_id;
@@ -225,6 +226,28 @@
     var vibe = window.GBConsentVibe && typeof window.GBConsentVibe.detail === "function"
       ? window.GBConsentVibe : null;
     var vibeDetail = vibe ? vibe.detail(currentRequest) : null;
+    var declined = decision === "deny" || decision === "cancel";
+    var detail = currentRequest && currentRequest.detail;
+    if (!declined && detail && (detail.command === "vibe.run" || vibeDetail ||
+        (detail.resume && detail.resume.kind === "vibe_run"))) {
+      if (!vibeDetail || typeof vibe.canResume !== "function") {
+        card.dataset.resolving = "0";
+        swapToOutcome(card, decision, false);
+        return;
+      }
+      if (!vibe.canResume(card, currentRequest, decision)) {
+        card.dataset.resolving = "0";
+        return;
+      }
+    }
+    var timedOut = false;
+    var timeoutId = setTimeout(function () {
+      timedOut = true;
+      card.dataset.resolving = "0";
+      // The server may have processed the request even though its response
+      // stalled. Close the card without describing the decision as denied.
+      swapToOutcome(card, decision, false);
+    }, CONSENT_RESOLVE_TIMEOUT_MS);
     fetch("/api/consent/resolve", {
       method: "POST",
       credentials: "same-origin",
@@ -237,11 +260,12 @@
         });
       })
       .then(function (result) {
+        if (timedOut) return;
+        clearTimeout(timeoutId);
         if (!result.ok || result.data.status !== "resolved") {
           throw new Error(String(result.data.error || ("HTTP " + result.status)));
         }
         card.dataset.resolving = "0";
-        var declined = decision === "deny" || decision === "cancel";
         if (vibeDetail) {
           swapToOutcome(card, decision, true);
           if (declined) vibe.onDeclined(card);
@@ -262,6 +286,8 @@
         }
       })
       .catch(function (error) {
+        if (timedOut) return;
+        clearTimeout(timeoutId);
         card.dataset.resolving = "0";
         swapToOutcome(card, decision, false);
         if (vibeDetail) vibe.onFailed(card, error);
@@ -355,30 +381,14 @@
     var wrapped = function (sender) {
       var result = orig.apply(this, arguments);
       try {
-        var req = sender === "bot" ? lastConsentRequest : null;
-        if (!req && arguments.length > 1) {
-          req = decodeMarker(arguments[1]);
-        }
-        if (sender === "bot" && !req && typeof arguments[1] === "string") {
-          var cleaned = window.GBConsentStrip(arguments[1]);
-          if (cleaned !== arguments[1]) arguments[1] = cleaned;
-        }
-        if (sender === "bot" && req) {
+        var req = sender === "bot" && (lastConsentRequest || decodeMarker(arguments[1]));
+        if (req) {
           var pane = (window.ChatState && ChatState.appendTarget) || document.getElementById("messages");
-          var lastMsgEl = pane ? pane.lastElementChild : null;
-          if (lastMsgEl && lastMsgEl.classList && lastMsgEl.classList.contains("bot")) {
+          var lastMsgEl = pane && pane.lastElementChild;
+          if (lastMsgEl && lastMsgEl.classList.contains("bot")) {
             var body = lastMsgEl.querySelector(".message-content");
-            if (body) {
-              var lead = typeof arguments[1] === "string"
-                ? window.GBConsentStrip(arguments[1])
-                : "";
-              body.innerHTML = lead
-                ? '<div class="gb-message-text">' + escapeHtml(lead) + "</div>"
-                : "";
-              body.appendChild(buildCard(req));
-            } else {
-              window.GBRenderConsentCard(lastMsgEl, req);
-            }
+            if (body) renderCardBody(body, arguments[1], req);
+            else window.GBRenderConsentCard(lastMsgEl, req);
           }
           lastConsentRequest = null;
         }
@@ -389,29 +399,20 @@
     window.addMessage = wrapped;
   }
   function installHookWhenReady(attempt) {
-    var tries = attempt || 0;
-    if (typeof window.addMessage === "function") {
-      installHook();
-      return;
-    }
-    if (tries >= 60) {
-      return;
-    }
-    setTimeout(function () { installHookWhenReady(tries + 1); }, 250);
+    if (typeof window.addMessage === "function") return installHook();
+    if (attempt < 60) setTimeout(function () { installHookWhenReady(attempt + 1); }, 250);
   }
-  installHook();
   installHookWhenReady(0);
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { installHookWhenReady(0); });
-  }
   function renderMessageMarker(msgEl) {
     if (!msgEl || msgEl.dataset.gbConsentDone === "1") return;
     var body = msgEl.querySelector(".message-content") || msgEl;
     var text = body.textContent || "";
     if (text.indexOf(MARKER) === -1) return;
     msgEl.dataset.gbConsentDone = "1";
-    var req = decodeMarker(text);
-    var lead = window.GBConsentStrip(text);
+    renderCardBody(body, text, decodeMarker(text));
+  }
+  function renderCardBody(body, text, req) {
+    var lead = typeof text === "string" ? window.GBConsentStrip(text) : "";
     body.innerHTML = lead ? '<div class="gb-message-text">' + escapeHtml(lead) + "</div>" : "";
     if (req) body.appendChild(buildCard(req));
   }
@@ -434,6 +435,7 @@
   }
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () {
+      installHookWhenReady(0);
       observeConsentMarkers();
       setTimeout(revivePending, 600);
     });

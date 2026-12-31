@@ -14,6 +14,7 @@
 const support = require("./issue_4853_slides_verified_analytics_support.js");
 const { summarizerChecks } = require("./issue_4853_slides_verified_analytics_summarizer.js");
 const { sourceChecks } = require("./issue_4853_slides_verified_analytics_sources.js");
+const { activityPanelChecks } = require("./issue_4853_slides_activity_panel.js");
 const check = support.check;
 const read = support.read;
 const FakeNode = support.FakeNode;
@@ -206,6 +207,7 @@ async function main() {
     calls[1].indexOf("before=2026-12-27T11%3A00%3A00Z") >= 0,
     "legacy activity pages remain supported and cursor-paginated");
 
+  await activityPanelChecks();
   await summarizerChecks(env);
   await sourceChecks();
 

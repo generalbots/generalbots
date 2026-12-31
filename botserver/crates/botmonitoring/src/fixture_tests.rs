@@ -73,25 +73,51 @@ fn tenants_and_branches_are_isolated() {
 }
 
 #[test]
-fn headers_resolve_scope_and_blank_values_fall_back_to_default() {
+fn scope_headers_cannot_create_a_fixture_scope() {
+    struct Unscoped;
+    impl crate::MonitoringState for Unscoped {
+        fn active_session_count(&self) -> usize { 0 }
+        fn is_db_healthy(&self) -> bool { false }
+    }
     let mut headers = HeaderMap::new();
-    headers.insert(
-        "x-tenant-id",
-        axum::http::HeaderValue::from_static("acme"),
-    );
-    headers.insert(
-        "x-branch-id",
-        axum::http::HeaderValue::from_static("  south  "),
-    );
-    let scoped = MonitoringScope::from_headers(&headers);
-    assert_eq!(scoped.tenant_id, "acme");
-    assert_eq!(scoped.branch_id, "south");
+    headers.insert("x-tenant-id", axum::http::HeaderValue::from_static("acme"));
+    headers.insert("x-branch-id", axum::http::HeaderValue::from_static("south"));
+    let user = AuthenticatedUser::new(Uuid::new_v4(), "test".into())
+        .with_organization(Uuid::new_v4());
+    assert_eq!(MonitoringScope::verified(None, &headers, &Unscoped), Err(StatusCode::UNAUTHORIZED));
+    assert_eq!(MonitoringScope::verified(Some(&AuthenticatedUser::anonymous()), &headers, &Unscoped),
+               Err(StatusCode::UNAUTHORIZED));
+    assert_eq!(MonitoringScope::verified(Some(&user), &headers, &Unscoped), Err(StatusCode::FORBIDDEN));
+}
 
-    let empty = HeaderMap::new();
-    let fallback = MonitoringScope::from_headers(&empty);
-    assert_eq!(fallback.tenant_id, "default");
-    assert_eq!(fallback.branch_id, "default");
+#[test]
+fn verified_scope_rejects_conflicts_and_missing_claims() {
+    let org = Uuid::new_v4();
+    let branch = Uuid::new_v4();
+    let user = AuthenticatedUser::new(Uuid::new_v4(), "test".into()).with_organization(org);
+    let subject = user.user_id.to_string();
+    let fallback = MonitoringScope::for_principal(&user, &subject, Some(org), |requested| {
+        assert_eq!(requested, org);
+        Some(branch)
+    });
+    assert_eq!(fallback, Ok(MonitoringScope::new(org.to_string(), branch.to_string())));
+    let conflict = MonitoringScope::for_principal(&user, &subject, Some(Uuid::new_v4()), |_| {
+        panic!("conflicting organization must not trigger a branch lookup")
+    });
+    assert_eq!(conflict, Err(StatusCode::FORBIDDEN));
+    let resolve = |sub: &str, o, b| MonitoringScope::for_principal(&user, sub, o, |_| b);
+    assert_eq!(resolve(&subject, Some(org), Some(branch)),
+               Ok(MonitoringScope::new(org.to_string(), branch.to_string())));
+    assert!(resolve(&Uuid::new_v4().to_string(), Some(org), Some(branch)).is_err());
+    assert!(resolve(&subject, Some(Uuid::new_v4()), Some(branch)).is_err());
+    for missing in [None, Some(Uuid::nil())] {
+        assert!(resolve(&subject, missing, Some(branch)).is_err());
+        assert!(resolve(&subject, Some(org), missing).is_err());
+    }
+}
 
+#[test]
+fn scope_length_is_bounded() {
     let long = "x".repeat(MAX_SCOPE_COMPONENT_LEN + 20);
     let capped = MonitoringScope::new(long.as_str(), " ");
     assert_eq!(capped.tenant_id.len(), MAX_SCOPE_COMPONENT_LEN);

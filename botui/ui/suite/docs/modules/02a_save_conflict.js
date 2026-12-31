@@ -223,6 +223,7 @@ function docsSyncVirtualAfterWholeSave(docId, body, saved, expectedVersion) {
 function docsSendSave(docId, entry, localBody, url) {
   var guard = docsConflictGuard();
   var body = localBody;
+  var mergedRecovery = false;
   var lastExpectedVersion = entry ? entry.baseVersion : undefined;
   function send(attempt, expectedVersion, allowPatch) {
     lastExpectedVersion = expectedVersion;
@@ -298,6 +299,7 @@ function docsSendSave(docId, entry, localBody, url) {
             return guard.recover(docId, entry, localBody, refusal, docsLoadRemoteDoc)
               .then(function (recovered) {
                 body = recovered.body;
+                if (recovered && recovered.merged) mergedRecovery = true;
                 return send(attempt + 1, recovered.expectedVersion, false);
               });
           });
@@ -346,6 +348,7 @@ function docsSendSave(docId, entry, localBody, url) {
         // base, or a successful merge looks like an overwritten save.
         var finalPrepared = prepared || {};
         finalPrepared.expectedVersion = lastExpectedVersion;
+        if (mergedRecovery) finalPrepared.merged = true;
         return { saved: saved, body: body, prepared: finalPrepared };
       });
   });

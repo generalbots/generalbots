@@ -1,8 +1,9 @@
 //! Contract and quota database operations for bot creation.
 
-use super::quota::{allowance_for, plan_id_from_contract, standard_comparison_for};
+use super::quota::{allowance_for, allowance_with_limit, plan_id_from_contract, standard_comparison_for};
 use super::service_db::{db_error, CountRow};
 use super::types::*;
+use botbilling::partner_quota::{resolve_partner_contract_with_conn, ContractResolutionInput};
 use diesel::deserialize::QueryableByName;
 use diesel::prelude::*;
 use diesel::sql_types::{Nullable, Text, Uuid as SqlUuid};
@@ -68,16 +69,33 @@ pub(super) fn advisory_lock_contract(
 pub(super) fn quota_snapshot(
     conn: &mut PgConnection,
     org_id: Uuid,
+    branch_id: Uuid,
     contract: Option<&ContractRow>,
     exclude_job: Option<Uuid>,
 ) -> Result<QuotaSnapshot, BotCreateError> {
-    let plan_id = match contract {
-        Some(row) => plan_id_from_contract(row.plan_key.as_deref(), None, 0).map_err(|error| {
+    // Use the requested branch, even if find_contract fell back to another
+    // branch in the same organization. A branch-specific pin must not leak.
+    let policy = match contract {
+        Some(row) => resolve_partner_contract_with_conn(
+            conn,
+            &ContractResolutionInput {
+                contract_id: row.id,
+                plan_key: row.plan_key.clone(),
+                org_id,
+                branch_id: Some(branch_id),
+            },
+        )
+        .map_err(|error| super::scope::maps_internal("partner bot quota", error.to_string()))?,
+        None => None,
+    };
+    let plan_id = match (&policy, contract) {
+        (Some(pin), _) => pin.plan_id.clone(),
+        (None, Some(row)) => plan_id_from_contract(row.plan_key.as_deref(), None, 0).map_err(|error| {
             BotCreateError::InvalidContract {
                 message: error.to_string(),
             }
         })?,
-        None => "free".to_string(),
+        (None, None) => "free".to_string(),
     };
     let used = diesel::sql_query(
         "SELECT COUNT(*) AS count FROM bots b \
@@ -104,8 +122,11 @@ pub(super) fn quota_snapshot(
     .map_err(|error| db_error("count pending bots", error))?
     .count
     .max(0) as u64;
-    let allowance = allowance_for(&plan_id, used, pending);
-    let comparison = if allowance.at_limit {
+    let allowance = match &policy {
+        Some(pin) => allowance_with_limit(&plan_id, pin.policy.bots, used, pending),
+        None => allowance_for(&plan_id, used, pending),
+    };
+    let comparison = if allowance.at_limit && policy.is_none() {
         standard_comparison_for(&plan_id)
     } else {
         None

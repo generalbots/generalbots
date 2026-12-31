@@ -65,6 +65,7 @@
     if (!element || !element.id) return null;
     var update = {
       element_id: element.id,
+      element_type: element.element_type,
       x: element.x,
       y: element.y,
       width: element.width,
@@ -84,14 +85,140 @@
     }
     return update;
   }
-
   function normalizeColor(value) {
     var raw = String(value === null || value === undefined ? "" : value).trim();
     if (!raw) return "";
     if (/^[0-9a-fA-F]{3}$/.test(raw) || /^[0-9a-fA-F]{6}$/.test(raw)) return "#" + raw;
     return raw;
   }
-
+  // #4186 — keep the authored family but restore the server's local fallback
+  // stack; applying the raw model family overwrote Arial/Calibri stacks.
+  var FONT_FALLBACKS = {
+    arial: 'Arial, "Liberation Sans", "Helvetica Neue", Helvetica, sans-serif',
+    helvetica: 'Helvetica, Arial, "Liberation Sans", sans-serif',
+    calibri: 'Calibri, Carlito, "Segoe UI", Arial, "Liberation Sans", sans-serif',
+    aptos: 'Aptos, Carlito, Calibri, "Segoe UI", sans-serif',
+    "aptos display": 'Aptos Display, Carlito, Calibri, "Segoe UI", sans-serif',
+    cambria: 'Cambria, Caladea, Georgia, "Liberation Serif", serif',
+    "times new roman": '"Times New Roman", "Liberation Serif", Times, serif',
+    georgia: 'Georgia, "Liberation Serif", Times, serif',
+    "courier new": '"Courier New", "Liberation Mono", Courier, monospace',
+    consolas: 'Consolas, "Liberation Mono", Menlo, monospace',
+    verdana: 'Verdana, "DejaVu Sans", "Liberation Sans", sans-serif',
+    tahoma: 'Tahoma, "DejaVu Sans", "Liberation Sans", sans-serif',
+    "trebuchet ms": '"Trebuchet MS", "DejaVu Sans", "Liberation Sans", sans-serif',
+    "segoe ui": '"Segoe UI", Carlito, Arial, "Liberation Sans", sans-serif'
+  };
+  function fontStack(value) {
+    var raw = String(value === null || value === undefined ? "" : value).trim();
+    if (!raw) return "";
+    if (raw.indexOf("var(") >= 0) return raw.replace(/[;{}<>\\]/g, "").trim();
+    var first = raw.split(",")[0].trim().replace(/^["']|["']$/g, "").toLowerCase();
+    if (FONT_FALLBACKS[first]) return FONT_FALLBACKS[first];
+    var cleaned = raw.replace(/["']/g, "");
+    return /(sans-serif|serif|monospace|system-ui|cursive|fantasy)\s*$/i.test(cleaned)
+      ? cleaned : cleaned + ", sans-serif";
+  }
+  function escapeHtml(value) {
+    return String(value === null || value === undefined ? "" : value)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function tokenizedText(text) {
+    var parts = String(text === null || text === undefined ? "" : text).match(/\s+|\S+/g) || [];
+    var out = "";
+    for (var i = 0; i < parts.length; i += 1) {
+      var part = parts[i];
+      out += /^\s+$/.test(part) ? escapeHtml(part)
+        : (/[0-9]/.test(part) ? '<span class="sl-nowrap">' + escapeHtml(part) + "</span>" : escapeHtml(part));
+    }
+    return out;
+  }
+  function runHtml(run) {
+    var style = "", dataBold = "", dataItalic = "";
+    if (run.bold === true) { style += "font-weight:700;"; dataBold = ' data-bold="true"'; }
+    else if (run.bold === false) { style += "font-weight:400;"; dataBold = ' data-bold="false"'; }
+    if (run.italic === true) { style += "font-style:italic;"; dataItalic = ' data-italic="true"'; }
+    else if (run.italic === false) { style += "font-style:normal;"; dataItalic = ' data-italic="false"'; }
+    if (run.underline === true) style += "text-decoration:underline;";
+    if (run.color) style += "color:" + escapeHtml(normalizeColor(run.color)) + ";";
+    if (run.highlight) style += "background-color:" + escapeHtml(normalizeColor(run.highlight)) + ";";
+    if (run.font_size) style += "font-size:" + Number(run.font_size) + "px;";
+    if (run.font_family) style += "font-family:" + escapeHtml(fontStack(run.font_family)) + ";";
+    var segments = String(run.text || "").split("\n"), out = "";
+    for (var i = 0; i < segments.length; i += 1) {
+      if (i > 0) out += "<br>";
+      if (segments[i]) {
+        out += '<span class="sl-run"' + dataBold + dataItalic + ' style="' + style + '">' +
+          tokenizedText(segments[i]) + "</span>";
+      }
+    }
+    return out;
+  }
+  function paragraphsFor(content) {
+    if (content && Array.isArray(content.paragraphs) && content.paragraphs.length) return content.paragraphs;
+    var text = content && typeof content.text === "string" ? content.text : "";
+    if (!text) return [];
+    return text.split("\n").map(function (line) {
+      return { runs: line ? [{ text: line }] : [] };
+    });
+  }
+  function renderRichTextInto(el, content, style) {
+    if (!el || !content) return false;
+    var host = el.querySelector ? el.querySelector(".sl-text") : null;
+    var paragraphs = paragraphsFor(content);
+    if (paragraphs.length) {
+      var baseAlign = (style && style.text_align) || "left";
+      var baseRtl = !!(style && style.rtl);
+      var baseBullet = style && style.bullet;
+      var baseLineHeight = style && style.line_height;
+      var html = "";
+      paragraphs.forEach(function (paragraph) {
+        var align = paragraph.align || baseAlign;
+        var safeAlign = /^(center|centre|middle)$/i.test(align) ? "center" :
+          (/^(right|end)$/i.test(align) ? "right" : (/^(justify|just)$/i.test(align) ? "justify" : "left"));
+        var rtl = paragraph.rtl !== undefined && paragraph.rtl !== null ? !!paragraph.rtl : baseRtl;
+        var lineHeight = paragraph.line_height || baseLineHeight;
+        var bullet = paragraph.bullet || (baseBullet && baseBullet !== "none" ? baseBullet : "");
+        var css = "margin:0;padding:0;width:100%;text-align:" + safeAlign +
+          ";overflow-wrap:break-word;word-break:normal;line-break:auto;hyphens:none;white-space:pre-wrap;";
+        if (rtl) css += "direction:rtl;unicode-bidi:isolate;";
+        if (lineHeight) css += "line-height:" + Number(lineHeight) + ";";
+        var attrs = "", marker = "";
+        if (bullet) {
+          var glyph = bullet === "auto" ? "•" : bullet;
+          css += "position:relative;" + (rtl ? "padding-right:1.2em;" : "padding-left:1.2em;");
+          marker = '<span class="sl-bullet" aria-hidden="true" style="position:absolute;' +
+            (rtl ? "right" : "left") + ':0;">' + escapeHtml(glyph) + "</span>";
+          attrs += ' data-bullet="' + escapeHtml(glyph) + '"' +
+            (bullet === "auto" ? ' data-list="numbered"' : ' data-list="bullet"');
+        }
+        if (rtl) attrs += ' dir="rtl"';
+        var runs = (paragraph.runs || []).map(runHtml).join("");
+        html += '<p class="sl-paragraph"' + attrs + ' style="' + css + '">' + marker + runs + "</p>";
+      });
+      if (host) { host.innerHTML = html; return true; }
+      if (Array.isArray(content.paragraphs) && content.paragraphs.length) {
+        el.innerHTML = '<div class="sl-text">' + html + "</div>";
+        return true;
+      }
+    }
+    if (typeof content.text === "string") {
+      var target = host || (el.querySelector ? el.querySelector("p, h1, h2, h3") : null) || el;
+      if (target.textContent !== content.text) target.textContent = content.text;
+      return true;
+    }
+    return false;
+  }
+  function isTextElement(el, update) {
+    var type = (el && el.dataset && el.dataset.type) || (update && update.element_type) || "text";
+    type = String(type).toLowerCase();
+    if (type === "chart" || type === "table" || type === "image" || type === "media") return false;
+    if (el && typeof el.querySelector === "function" &&
+        (el.querySelector(".gbch-chart") || el.querySelector("table") ||
+         el.querySelector(".picture-crop") || el.querySelector("img"))) return false;
+    return type === "text" || type === "title" || type === "shape";
+  }
   function applyStyle(el, style) {
     if (!el || !style || typeof style !== "object") return false;
     var changed = false;
@@ -109,7 +236,21 @@
     set("color", style.color ? normalizeColor(style.color) : style.color);
     set("background", style.fill ? normalizeColor(style.fill) : style.fill);
     set("fontSize", style.font_size, "px");
-    set("fontFamily", style.font_family);
+    if (style.font_family !== undefined && style.font_family !== null && style.font_family !== "") {
+      set("fontFamily", fontStack(style.font_family));
+    }
+    var lineHeight = Number(style.line_height);
+    if (style.line_height !== undefined && style.line_height !== null && style.line_height !== "" &&
+        isFinite(lineHeight) && lineHeight > 0) set("lineHeight", lineHeight);
+    var radius = Number(style.border_radius);
+    if (style.border_radius !== undefined && style.border_radius !== null && style.border_radius !== "" &&
+        isFinite(radius) && radius >= 0) set("borderRadius", radius, "px");
+    if (style.vertical_align) {
+      var vertical = String(style.vertical_align).toLowerCase();
+      var alignItems = vertical === "middle" || vertical === "center" ? "center" :
+        (vertical === "bottom" || vertical === "end" ? "flex-end" : "flex-start");
+      set("alignItems", alignItems);
+    }
     if (style.rtl !== undefined && style.rtl !== null) {
       var direction = style.rtl ? "rtl" : "ltr";
       if (el.style && el.style.direction !== direction) {
@@ -134,7 +275,6 @@
     }
     return changed;
   }
-
   function applyElementUpdate(el, update) {
     if (!el || !update) return false;
     var changed = false;
@@ -167,24 +307,21 @@
         window.SlideCanvas.updateRotationInput(el);
       }
     }
-    if (typeof update.text === "string" || (update.content && typeof update.content === "object")) {
-      var host = el.querySelector ? el.querySelector(".sl-text, p, span") : null;
-      var payload = window.SlidesUndoPayload;
-      var rich = !!(update.content && Array.isArray(update.content.paragraphs) &&
-        update.content.paragraphs.length);
-      var rendered = false;
-      if (update.content && payload && typeof payload.renderTextInto === "function" && (rich || host)) {
-        rendered = payload.renderTextInto(el, update.content);
-      }
-      if (rendered) {
-        changed = true;
-      } else if (typeof update.text === "string") {
+    var textLike = isTextElement(el, update);
+    if (textLike && (typeof update.text === "string" || (update.content && typeof update.content === "object"))) {
+      var content = update.content && typeof update.content === "object"
+        ? update.content
+        : { text: typeof update.text === "string" ? update.text : "" };
+      var rendered = renderRichTextInto(el, content, update.style || {});
+      if (!rendered && typeof update.text === "string") {
+        var host = el.querySelector ? el.querySelector(".sl-text, p, h1, h2, h3, span") : null;
         var target = host || el;
         if (target.textContent !== update.text) {
           target.textContent = update.text;
-          changed = true;
+          rendered = true;
         }
       }
+      if (rendered) changed = true;
     }
     if (update.style && applyStyle(el, update.style)) changed = true;
     if (changed && window.SlideCanvas && typeof window.SlideCanvas.syncHandles === "function") {
@@ -192,7 +329,6 @@
     }
     return changed;
   }
-
   function findElement(canvas, id) {
     if (!id) return null;
     if (window.SlideCanvas && typeof window.SlideCanvas.elementById === "function") {
@@ -295,15 +431,9 @@
     inFlight = promise;
     inFlightId = id;
     promise.then(function () {
-      if (inFlight === promise) {
-        inFlight = null;
-        inFlightId = "";
-      }
+      if (inFlight === promise) { inFlight = null; inFlightId = ""; }
     }, function () {
-      if (inFlight === promise) {
-        inFlight = null;
-        inFlightId = "";
-      }
+      if (inFlight === promise) { inFlight = null; inFlightId = ""; }
     });
     return promise;
   }

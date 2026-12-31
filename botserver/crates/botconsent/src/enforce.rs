@@ -25,7 +25,10 @@ pub use blocking::{
     audit_view, has_blocking_request, is_blocking, raise_blocking, turn_superseded, withdraw,
     withdraw_thread, AUDIT_KEY,
 };
-pub use resolve::{resolve, take_approved_match, take_pending_approved, Resolver, NOT_OWNER};
+pub use resolve::{
+    resolve, take_approved_match, take_approved_match_scoped, take_pending_approved, Resolver,
+    NOT_OWNER,
+};
 pub use service::{
     ConsentContext, ConsentDecision, ConsentService, PendingMap, PendingRequest, ResolvedOutcome,
     PENDING_TTL_SECS,

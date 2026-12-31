@@ -255,7 +255,6 @@ function watchPageGuides() {
 
 function docsAfterContentLoad(article) {
   if (!article) return;
-  if (typeof docsAssignHeadingIds === "function") docsAssignHeadingIds(article);
   // #3897 — a body saved with a page setup restores it here, before the guides
   // are measured. The marker never stays in the editable content. The harnesses
   // that load this file alone simply keep the defaults.
@@ -280,6 +279,9 @@ function docsAfterContentLoad(article) {
     virtual.afterLoad(article);
     if (typeof updatePageCount === "function") updatePageCount();
   }
+  // #4828 — derived TOC anchors are assigned after the virtual model is built
+  // from the stored body, so opening the document changes no saved block.
+  if (typeof docsAssignHeadingIds === "function") docsAssignHeadingIds(article);
 }
 window.docsAfterContentLoad = docsAfterContentLoad;
 

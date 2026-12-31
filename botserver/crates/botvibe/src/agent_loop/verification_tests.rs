@@ -116,6 +116,66 @@ fn verification_prioritizes_executed_checks_over_model_prose() {
     );
 }
 
+#[test]
+fn repeated_provider_sequence_uses_production_review_and_snapshot_decisions() {
+    use super::verification::{review_action, ModelReviewOutcome, ReviewAction};
+
+    // These are the outcomes produced by the provider parser/error mapper.
+    // Keep this sequence deterministic and pass each through the same report
+    // and retry decisions used by the agent loop.
+    let sequence = [
+        ModelReviewOutcome::Rejected,
+        ModelReviewOutcome::Timeout,
+        ModelReviewOutcome::ProviderError,
+    ];
+    assert_eq!(
+        ModelReviewOutcome::from_error("request timed out"),
+        ModelReviewOutcome::Timeout
+    );
+    assert_eq!(
+        ModelReviewOutcome::from_error("LLM returned status 503"),
+        ModelReviewOutcome::ProviderError
+    );
+
+    for (index, model) in sequence.into_iter().enumerate() {
+        let report = evaluate_verification(
+            VerificationCheck::passed("entry", "index.js is present"),
+            false,
+            None,
+            VerificationCheck::unavailable(
+                "readiness",
+                "The project VM instance is missing or unavailable.",
+            ),
+            model,
+        );
+        assert!(!report.verified(), "provider result {model:?} cannot verify");
+        assert_eq!(
+            report.check("model_review").map(|check| check.outcome),
+            Some(model.outcome())
+        );
+        assert_eq!(
+            report.check("readiness").map(|check| check.outcome),
+            Some(CheckOutcome::Unavailable)
+        );
+        assert!(report.failure_reason().contains("runtime readiness"));
+
+        let failures = (index + 1) as u32;
+        let action = review_action(failures, false);
+        assert_eq!(
+            action,
+            if failures >= super::verification::MAX_VERIFY_FAILURES {
+                ReviewAction::StopLimit
+            } else {
+                ReviewAction::Retry
+            },
+            "provider sequence step {index}"
+        );
+        // The agent loop compares workspace fingerprints before another
+        // review. A repeated snapshot is stopped even before the failure cap.
+        assert_eq!(review_action(failures, true), ReviewAction::StopUnchanged);
+    }
+}
+
 #[tokio::test]
 async fn repeated_identical_writes_do_not_buy_another_failed_review() {
     use super::model_fixture::{run_fixture_with_review, tool_call_response};

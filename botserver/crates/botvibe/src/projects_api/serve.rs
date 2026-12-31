@@ -33,6 +33,7 @@ pub(crate) fn default_gateway_ip() -> Option<String> {
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct ServeQuery {
+    pub(crate) preview: Option<String>,
     pub(crate) token: Option<String>,
 }
 

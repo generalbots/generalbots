@@ -75,6 +75,13 @@
     if (row === undefined || row === null || col === undefined || col === null) return null;
     var value = msg.content !== undefined && msg.content !== null ? msg.content : msg.value;
     if (value === undefined || value === null) value = payload.value;
+    var formula = msg.formula !== undefined ? msg.formula : payload.formula;
+    var hasDisplay =
+      (Object.prototype.hasOwnProperty.call(msg, "display_value") && msg.display_value !== undefined) ||
+      (Object.prototype.hasOwnProperty.call(payload, "display_value") && payload.display_value !== undefined);
+    var display = hasDisplay
+      ? (msg.display_value !== undefined ? msg.display_value : payload.display_value)
+      : null;
     var worksheet = msg.worksheet_index !== undefined && msg.worksheet_index !== null
       ? msg.worksheet_index : payload.worksheet_index;
     return {
@@ -82,6 +89,9 @@
       row: row,
       col: col,
       value: value === undefined || value === null ? "" : String(value),
+      formula: formula === undefined || formula === null || formula === "" ? null : String(formula),
+      hasDisplay: hasDisplay,
+      displayValue: display === undefined || display === null ? "" : String(display),
       seq: typeof msg.seq === "number" ? msg.seq : 0
     };
   }
@@ -93,15 +103,36 @@
     return null;
   }
 
-  function paint(grid, row, col, value) {
-    if (!grid || !grid.bodyInner) return;
-    var rendered = String(grid.lastRenderedRange || "").split("|")[0].split(":");
-    var start = parseInt(rendered[0], 10);
-    var end = parseInt(rendered[1], 10);
-    if (isNaN(start) || isNaN(end) || row < start || row >= end) return;
-    var el = grid.bodyInner.querySelector('[data-row="' + row + '"][data-col="' + col + '"]');
-    if (el) el.textContent = value;
-    window.SheetDefaults?.syncCellLines?.(el, value);
+  function refreshFormulaBar(grid) {
+    if (!grid) return;
+    if (window.SheetDefaults && typeof window.SheetDefaults.updateFormulaBar === "function") {
+      window.SheetDefaults.updateFormulaBar(grid);
+      return;
+    }
+    if (grid.selectedRow == null || grid.selectedCol == null) return;
+    var body = grid.windowBody || (typeof document !== "undefined" ? document : null);
+    var input = body && typeof body.querySelector === "function" ? body.querySelector("#formulaInput") : null;
+    if (!input) return;
+    var data = grid.cells && typeof grid.cells.get === "function"
+      ? grid.cells.get(grid.selectedRow + "," + grid.selectedCol) : null;
+    var formula = data && data.formula ? String(data.formula) : "";
+    var value = data && data.value !== null && data.value !== undefined ? String(data.value) : "";
+    input.value = formula || value;
+  }
+
+  function paint(grid, row, col, value, formula) {
+    if (!grid) return false;
+    var display = value === null || value === undefined ? "" : String(value);
+    var formulaText = formula ? String(formula) : "";
+    var el = grid.bodyInner && typeof grid.bodyInner.querySelector === "function"
+      ? grid.bodyInner.querySelector('[data-row="' + row + '"][data-col="' + col + '"]') : null;
+    if (el) {
+      el.textContent = display;
+      if (el.dataset) el.dataset.formula = formulaText;
+      window.SheetDefaults?.syncCellLines?.(el, display);
+    }
+    if (grid.selectedRow === row && grid.selectedCol === col) refreshFormulaBar(grid);
+    return !!el;
   }
 
   /** Applies one server op at most once. Returns true when the grid changed. */
@@ -123,7 +154,32 @@
       return false;
     }
     var existing = grid.cells.get(key) || {};
-    var merged = Object.assign({}, existing, { value: cell.value });
+    var merged = Object.assign({}, existing);
+    var displayValue;
+    var needsRefresh = false;
+    if (cell.hasDisplay) {
+      merged.value = cell.displayValue;
+      if (cell.formula) merged.formula = cell.formula;
+      else delete merged.formula;
+      displayValue = merged.value;
+    } else if (cell.value.charAt(0) === "=") {
+      // #3705 — older frames only carried the raw formula. Keep it for the
+      // editor/formula bar, never paint it as the grid value, and ask for the
+      // authoritative evaluated tile.
+      merged.formula = cell.value;
+      if (existing.formula && existing.value !== undefined && existing.value !== null &&
+          String(existing.value) !== cell.value) {
+        merged.value = existing.value;
+      } else if (merged.value === undefined || merged.value === null || String(merged.value) === cell.value) {
+        merged.value = "";
+      }
+      displayValue = merged.value;
+      needsRefresh = true;
+    } else {
+      merged.value = cell.value;
+      delete merged.formula;
+      displayValue = merged.value;
+    }
     if (cell.seq) merged.__seq = cell.seq;
     if (grid.cells && typeof grid.cells.applyServer === "function") {
       grid.cells.applyServer(key, merged);
@@ -132,7 +188,12 @@
     }
     if (cell.seq) markApplied(docId, key, cell.seq);
     observe(docId, cell.seq);
-    paint(grid, cell.row, cell.col, cell.value);
+    paint(grid, cell.row, cell.col, displayValue, merged.formula || "");
+    if (needsRefresh) {
+      grid.lastRenderedRange = null;
+      grid.lastSuccessRange = null;
+      if (typeof grid.requestRange === "function") grid.requestRange(null, { force: true });
+    }
     window.SheetDefaults?.notifyChartDataChanged?.(docId);
     if (window.GBUndoEngine && typeof window.GBUndoEngine.observeRemote === "function") {
       // #3210 — the register is keyed by cell anchor, so a peer's win must land
@@ -218,6 +279,8 @@
                 col: batchCell.col,
                 worksheet_index: batchCell.worksheet_index,
                 value: batchCell.value,
+                formula: batchCell.formula,
+                display_value: batchCell.display_value,
                 seq: op.seq,
                 user_id: op.user_id
               })) touched += 1;
@@ -231,6 +294,8 @@
             col: payload.col,
             worksheet_index: payload.worksheet_index,
             value: payload.value,
+            formula: payload.formula,
+            display_value: payload.display_value,
             seq: op.seq,
             user_id: op.user_id
           })) touched += 1;

@@ -11,7 +11,14 @@
 //! The seed is a fixture, not a measurement: every marker says
 //! `source: "monitoring fixture"` and carries no fabricated live status.
 
-use axum::http::HeaderMap;
+use axum::{
+    extract::State,
+    http::{HeaderMap, StatusCode},
+    Extension,
+};
+use botcore::shared::tenant;
+use botsecurity_auth::auth_api::AuthenticatedUser;
+use uuid::Uuid;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -49,12 +56,41 @@ impl MonitoringScope {
         }
     }
 
-    /// Resolves the scope from proxy/app headers; missing or blank values fall
-    /// back to the default scope instead of mixing tenants.
-    pub fn from_headers(headers: &HeaderMap) -> Self {
-        let tenant = header_value(headers, &["x-tenant-id", "x-tenant"]);
-        let branch = header_value(headers, &["x-branch-id", "x-branch"]);
-        Self::new(tenant, branch)
+    /// Bind the verified branch to the same principal that passed middleware.
+    pub(crate) fn verified(
+        user: Option<&AuthenticatedUser>,
+        headers: &HeaderMap,
+        state: &impl crate::MonitoringState,
+    ) -> Result<Self, StatusCode> {
+        let user = user.filter(|u| u.is_authenticated()).ok_or(StatusCode::UNAUTHORIZED)?;
+        let subject = tenant::user_id_from_request(headers).ok_or(StatusCode::FORBIDDEN)?;
+        Self::for_principal(user, &subject, tenant::org_from_request(headers), |org| {
+            state.fixture_branch(headers, org)
+        })
+    }
+
+    fn for_principal(
+        user: &AuthenticatedUser,
+        subject: &str,
+        org: Option<Uuid>,
+        resolve_branch: impl FnOnce(Uuid) -> Option<Uuid>,
+    ) -> Result<Self, StatusCode> {
+        let subject = subject.trim();
+        if subject.is_empty() || !user.is_authenticated() {
+            return Err(StatusCode::UNAUTHORIZED);
+        }
+        // Match the SaaS provider's canonical_identity mapping for directory IDs.
+        let id = Uuid::parse_str(subject).unwrap_or_else(|_| {
+            Uuid::new_v5(&Uuid::NAMESPACE_DNS, format!("zitadel:{subject}").as_bytes())
+        });
+        let org = org.filter(|id| !id.is_nil()).ok_or(StatusCode::FORBIDDEN)?;
+        if id != user.user_id || user.organization_id.is_some_and(|value| value != org) {
+            return Err(StatusCode::FORBIDDEN);
+        }
+        let branch = resolve_branch(org)
+            .filter(|id| !id.is_nil())
+            .ok_or(StatusCode::FORBIDDEN)?;
+        Ok(Self::new(org.to_string(), branch.to_string()))
     }
 
     pub fn key(&self) -> String {
@@ -147,16 +183,20 @@ pub fn forget(scope: &MonitoringScope) {
 
 /// `GET /api/monitoring/live/fixture` — returns the scope-seeded fixture so a
 /// client or test can inspect the markers without opening a tile.
-pub async fn fixture_snapshot(headers: HeaderMap) -> axum::Json<MonitoringFixture> {
-    let scope = MonitoringScope::from_headers(&headers);
-    axum::Json(seed(&scope))
+pub async fn fixture_snapshot<S: crate::MonitoringState>(
+    State(state): State<Arc<S>>,
+    headers: HeaderMap,
+    user: Option<Extension<AuthenticatedUser>>,
+) -> Result<axum::Json<MonitoringFixture>, StatusCode> {
+    let scope = MonitoringScope::verified(user.as_deref(), &headers, state.as_ref())?;
+    Ok(axum::Json(seed(&scope)))
 }
 
 /// Route fragment mounted by `botmonitoring::configure`.
 pub fn routes<S: super::MonitoringState>() -> axum::Router<Arc<S>> {
     axum::Router::new().route(
         "/api/monitoring/live/fixture",
-        axum::routing::get(fixture_snapshot),
+        axum::routing::get(fixture_snapshot::<S>),
     )
 }
 
@@ -247,18 +287,6 @@ fn deploy_marker(scope: &MonitoringScope, tile_id: &str) -> TileMarker {
 fn marker_id(scope: &MonitoringScope, tile_id: &str, kind: &str) -> String {
     let hash = stable_hash(&format!("{}:{}:{}", scope.key(), tile_id, kind));
     format!("marker-{hash:016x}")
-}
-
-fn header_value(headers: &HeaderMap, names: &[&str]) -> String {
-    for name in names {
-        if let Some(value) = headers.get(*name).and_then(|raw| raw.to_str().ok()) {
-            let trimmed = value.trim();
-            if !trimmed.is_empty() {
-                return trimmed.to_string();
-            }
-        }
-    }
-    "default".to_string()
 }
 
 fn component(raw: &str, fallback: &str) -> String {

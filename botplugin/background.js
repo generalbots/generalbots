@@ -134,6 +134,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ success: false, error: "unsupported_app" });
         return false;
       }
+      const tabId = Number.isInteger(sender?.tab?.id) ? sender.tab.id : undefined;
       globalThis.GBOfficeBackground.handleOfficeTransform(
         message.app,
         message.actionId,
@@ -141,9 +142,28 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         { targetLanguage: message.targetLanguage },
         tabUrl,
         DEFAULT_CONFIG,
+        tabId,
       )
         .then(sendResponse)
         .catch(() => sendResponse({ success: false, error: "network_error" }));
+      return true;
+    }
+
+    case "officeEnsureProvider": {
+      if (!globalThis.GBOfficeBackground ||
+          !globalThis.GBOfficeBackground.injectSuiteProvider) {
+        sendResponse({ success: false });
+        return false;
+      }
+      const tabId = Number.isInteger(sender?.tab?.id) ? sender.tab.id : -1;
+      const tabUrl = sender?.tab?.url || "";
+      globalThis.GBOfficeBackground.injectSuiteProvider(
+        tabId,
+        tabUrl,
+        typeof message.app === "string" ? message.app : null,
+      )
+        .then((success) => sendResponse({ success: Boolean(success) }))
+        .catch(() => sendResponse({ success: false }));
       return true;
     }
   }
@@ -385,4 +405,8 @@ chrome.alarms?.onAlarm.addListener(async (alarm) => {
 });
 
 console.log("General Bots: Background service worker initialized");
+if (globalThis.GBOfficeBackground &&
+    typeof globalThis.GBOfficeBackground.installSuiteProviderInjection === "function") {
+  globalThis.GBOfficeBackground.installSuiteProviderInjection();
+}
 if (globalThis.LLMRouter) globalThis.LLMRouter.init();

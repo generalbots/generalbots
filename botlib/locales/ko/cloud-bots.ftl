@@ -35,3 +35,7 @@ cloud-ownership-disabled = 사용 안 함
 cloud-ownership-refreshed = 소유권 요약이 업데이트되었습니다.
 cloud-ownership-error = 소유권 요약을 불러오지 못했습니다.
 cloud-ownership-forbidden = 소유권 확인은 플랫폼 관리자만 사용할 수 있습니다.
+cloud-bot-slots-used = 사용됨
+cloud-bot-slots-pending = 대기 중
+cloud-bot-address-label = 주소
+cloud-bot-slot-limit = 봇 한도

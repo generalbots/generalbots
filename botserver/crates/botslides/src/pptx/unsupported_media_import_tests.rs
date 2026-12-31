@@ -2,8 +2,12 @@
 //! as an honest read-only placeholder with metadata/poster, emit a
 //! compatibility warning, and never let raw MP4 bytes masquerade as an image.
 
+use super::model::model_slides;
+use super::preserve::{preserve_pptx, PreservedPptx};
+use super::test_support::{full_deck, part, source_of, text_box};
 use super::{export_pptx_with_original, load_pptx};
 use crate::ooxml::package::read_part_bytes;
+use crate::types::{ImageCrop, Presentation, PptxPatchWarning};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use std::io::{Cursor, Write};
 
@@ -240,4 +244,213 @@ fn mp4_bytes_named_png_are_never_encoded_as_image_png() {
             .any(|element| element.element_type == "image"),
         "mp4 bytes must never become an image element"
     );
+}
+
+fn picture_package() -> Vec<u8> {
+    let body = "<p:pic><p:nvPicPr><p:cNvPr id=\"3\" name=\"Picture\" descr=\"rgb_blocks.png\"/>\
+        <p:cNvPicPr/><p:nvPr/></p:nvPicPr>\
+        <p:blipFill><a:blip r:embed=\"rId2\"/>\
+        <a:srcRect l=\"12000\" t=\"5000\" r=\"18000\" b=\"10000\"/></p:blipFill>\
+        <p:spPr><a:xfrm><a:off x=\"457200\" y=\"1188720\"/>\
+        <a:ext cx=\"2743200\" cy=\"1828800\"/></a:xfrm>\
+        <a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>";
+    let rels = "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
+        <Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"../media/image1.png\"/>\
+        </Relationships>";
+    media_package(
+        body,
+        rels,
+        &[("ppt/media/image1.png", png_bytes())],
+    )
+}
+
+fn assert_picture_refused(package: &[u8], presentation: &Presentation, expected: &str) {
+    match preserve_pptx(package, &source_of(package), &model_slides(presentation))
+        .expect("preserve")
+    {
+        PreservedPptx::Refused(report) => {
+            assert_eq!(report.warning_codes(), expected);
+            assert_eq!(report.slides_patched, 0);
+        }
+        other => panic!("expected refusal {expected}, got {other:?}"),
+    }
+}
+
+fn picture_element(presentation: &mut Presentation) -> &mut crate::types::SlideElement {
+    presentation.slides[0]
+        .elements
+        .iter_mut()
+        .find(|element| element.element_type == "image")
+        .expect("picture fixture element")
+}
+
+#[test]
+fn ui_dom_capture_noise_round_trips_unchanged_picture_export() {
+    let package = picture_package();
+    let imported = load_pptx(&package).expect("picture package must parse");
+    let baseline = model_slides(&imported);
+    let mut captured = imported.clone();
+    {
+        let image = picture_element(&mut captured);
+        image.content.text = Some(String::new());
+        image.style.font_family = Some("Geist".to_string());
+        image.style.font_size = Some(16.0);
+        image.style.text_align = Some("left".to_string());
+        image.style.vertical_align = Some("middle".to_string());
+        image.style.color = Some("rgb(15, 23, 42)".to_string());
+        image.z_index = image.z_index.saturating_add(1);
+    }
+    let model = model_slides(&captured);
+    assert_eq!(
+        model[0].picture_signatures, baseline[0].picture_signatures,
+        "empty text, DOM typography and a renderer z-index shift are not picture edits"
+    );
+    match preserve_pptx(&package, &source_of(&package), &model).expect("preserve") {
+        PreservedPptx::Unchanged(bytes, report) => {
+            assert_eq!(bytes, package, "unchanged picture package stays byte-identical");
+            assert!(report.warnings.is_empty(), "{report:?}");
+        }
+        other => panic!("UI capture noise must not refuse the package: {other:?}"),
+    }
+    let exported = export_pptx_with_original(&captured, Some(&package)).expect("export wrapper");
+    assert!(!exported.refused, "PPTX export must not return 409 patch_refused");
+    assert!(exported.in_place, "unchanged picture source must stay in place");
+    assert!(exported.reason.is_none(), "{:?}", exported.reason);
+    assert!(exported.patch.warnings.is_empty(), "{:?}", exported.patch.warnings);
+}
+
+#[test]
+fn real_picture_edits_still_refuse_preserve_after_ui_normalisation() {
+    let package = picture_package();
+    let imported = load_pptx(&package).expect("picture package must parse");
+
+    let mut cropped = imported.clone();
+    picture_element(&mut cropped).content.crop = Some(ImageCrop {
+        left: 0.2,
+        top: 0.0,
+        right: 0.0,
+        bottom: 0.0,
+    });
+    assert_picture_refused(&package, &cropped, "picture_transform_unsupported");
+
+    let mut replaced = imported.clone();
+    picture_element(&mut replaced).content.src =
+        Some("data:image/png;base64,AAAA".to_string());
+    assert_picture_refused(&package, &replaced, "picture_transform_unsupported");
+
+    let mut relabelled = imported.clone();
+    picture_element(&mut relabelled).content.alt = Some("Edited alt text".to_string());
+    assert_picture_refused(&package, &relabelled, "picture_transform_unsupported");
+
+    let mut restyled = imported.clone();
+    picture_element(&mut restyled).style.opacity = Some(0.5);
+    assert_picture_refused(&package, &restyled, "picture_transform_unsupported");
+
+    let mut labelled = imported.clone();
+    picture_element(&mut labelled).content.text = Some("Visible label".to_string());
+    assert_picture_refused(&package, &labelled, "picture_transform_unsupported");
+
+    let mut moved = imported.clone();
+    picture_element(&mut moved).x += 25.0;
+    assert_picture_refused(&package, &moved, "picture_transform_unsupported");
+
+    let mut rotated = imported.clone();
+    picture_element(&mut rotated).rotation = 20.0;
+    assert_picture_refused(&package, &rotated, "picture_transform_unsupported");
+}
+
+fn colored_text_package(first_color: Option<&str>, second_color: Option<&str>) -> Vec<u8> {
+    let run = |color: Option<&str>| match color {
+        Some(color) => format!(
+            "<a:rPr sz=\"1600\"><a:solidFill><a:srgbClr val=\"{color}\"/></a:solidFill>\
+             <a:latin typeface=\"Liberation Serif\"/></a:rPr>"
+        ),
+        None => "<a:rPr sz=\"1600\"><a:latin typeface=\"Liberation Serif\"/></a:rPr>".to_string(),
+    };
+    let body = text_box(10, 20, 400, 100, &["First", "Second"], true)
+        .replace(
+            "<a:p><a:r><a:t>First</a:t></a:r></a:p>",
+            &format!("<a:p><a:r>{}<a:t>First</a:t></a:r></a:p>", run(first_color)),
+        )
+        .replace(
+            "<a:p><a:r><a:t>Second</a:t></a:r></a:p>",
+            &format!("<a:p><a:r>{}<a:t>Second</a:t></a:r></a:p>", run(second_color)),
+        );
+    full_deck(&[&body], &[None])
+}
+
+#[test]
+fn ui_capture_css_rgb_colors_round_trip_unchanged_mixed_run_text_export() {
+    let package = colored_text_package(Some("0B3D91"), Some("B71C1C"));
+    let imported = load_pptx(&package).expect("text package must parse");
+    let mut captured = imported.clone();
+    let text = &mut captured.slides[0].elements[0];
+    text.style.color = Some("rgb(11, 61, 145)".to_string());
+    text.style.font_size = Some(21.3333);
+    let model = model_slides(&captured);
+    match preserve_pptx(&package, &source_of(&package), &model).expect("preserve") {
+        PreservedPptx::Unchanged(bytes, report) => {
+            assert_eq!(bytes, package, "CSS rgb text colour is not a model edit");
+            assert!(report.warnings.is_empty(), "{report:?}");
+        }
+        other => panic!("CSS rgb colours must not refuse unchanged text: {other:?}"),
+    }
+    let exported = export_pptx_with_original(&captured, Some(&package)).expect("export wrapper");
+    assert!(!exported.refused, "PPTX export must not return 409 patch_refused");
+    assert!(exported.in_place, "unchanged text source must stay in place");
+    assert!(exported.reason.is_none(), "{:?}", exported.reason);
+    assert!(exported.patch.warnings.is_empty(), "{:?}", exported.patch.warnings);
+}
+
+#[test]
+fn ui_renderer_default_color_does_not_refuse_inherited_mixed_run_text() {
+    let package = colored_text_package(None, Some("B71C1C"));
+    let imported = load_pptx(&package).expect("text package must parse");
+    let mut captured = imported.clone();
+    captured.slides[0].elements[0].style.color = Some("rgb(15, 23, 42)".to_string());
+    let model = model_slides(&captured);
+    match preserve_pptx(&package, &source_of(&package), &model).expect("preserve") {
+        PreservedPptx::Unchanged(bytes, report) => {
+            assert_eq!(bytes, package);
+            assert!(report.warnings.is_empty(), "{report:?}");
+        }
+        other => panic!("renderer default ink is not a user colour edit: {other:?}"),
+    }
+}
+
+#[test]
+fn real_css_rgb_color_edits_still_patch_or_refuse_mixed_runs() {
+    let package = colored_text_package(Some("0B3D91"), Some("0B3D91"));
+    let imported = load_pptx(&package).expect("text package must parse");
+    let mut edited = imported.clone();
+    edited.slides[0].elements[0].style.color = Some("rgb(0, 128, 0)".to_string());
+    let model = model_slides(&edited);
+    match preserve_pptx(&package, &source_of(&package), &model).expect("preserve") {
+        PreservedPptx::Patched(bytes, report) => {
+            assert!(report.warnings.is_empty(), "{report:?}");
+            let xml = part(&bytes, "ppt/slides/slide1.xml");
+            assert!(xml.contains("<a:srgbClr val=\"008000\"/>"), "{xml}");
+            assert!(xml.contains("<a:t>First</a:t>"), "{xml}");
+            assert!(xml.contains("<a:t>Second</a:t>"), "{xml}");
+        }
+        other => panic!("a real uniform colour edit must patch: {other:?}"),
+    }
+
+    let mixed = colored_text_package(Some("0B3D91"), Some("B71C1C"));
+    let imported = load_pptx(&mixed).expect("mixed package must parse");
+    let mut refused = imported.clone();
+    refused.slides[0].elements[0].style.color = Some("rgb(0, 128, 0)".to_string());
+    let model = model_slides(&refused);
+    match preserve_pptx(&mixed, &source_of(&mixed), &model).expect("preserve") {
+        PreservedPptx::Refused(report) => {
+            assert_eq!(report.warning_codes(), "formatting_unsupported");
+            assert_eq!(report.slides_patched, 0);
+            assert!(report.warnings.iter().any(|warning| matches!(
+                warning,
+                PptxPatchWarning::FormattingUnsupported { attribute, .. }
+                    if attribute == "color"
+            )));
+        }
+        other => panic!("a real mixed-run colour edit must still refuse: {other:?}"),
+    }
 }

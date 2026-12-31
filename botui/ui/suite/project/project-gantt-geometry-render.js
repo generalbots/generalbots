@@ -17,15 +17,12 @@
     geometry: null,
     signature: "",
     tasks: [],
-    guardInstalled: false
+    guardInstalled: false,
+    renderSeq: 0
   };
 
-  function api() {
-    return root.ProjectGanttGeometry || null;
-  }
-  function doc() {
-    return root.document || (typeof document !== "undefined" ? document : null);
-  }
+  function api() { return root.ProjectGanttGeometry || null; }
+  function doc() { return root.document || (typeof document !== "undefined" ? document : null); }
   function esc(value) {
     return String(value == null ? "" : value)
       .replace(/&/g, "&amp;")
@@ -47,27 +44,21 @@
     }
     return text;
   }
-  function round3(value) {
-    return Math.round(value * 1000) / 1000;
-  }
+  function round3(value) { return Math.round(value * 1000) / 1000; }
   function numberOr(value, fallback) {
     var number = Number(value);
     return isFinite(number) ? number : fallback;
   }
-  function taskIdOf(task) {
-    return String(task && task.id != null ? task.id : "");
-  }
+  function taskIdOf(task) { return String(task && task.id != null ? task.id : ""); }
   function colorCss(fill) {
     if (!fill) return "";
     return "rgba(" + fill.r + "," + fill.g + "," + fill.b + "," + (fill.a / 255) + ")";
   }
-
   function clear() {
-    state.geometry = null;
-    state.signature = "";
-    state.tasks = [];
-    state.projectId = null;
+    state.renderSeq += 1;
+    state.geometry = null; state.signature = ""; state.tasks = []; state.projectId = null;
   }
+  function currentGeometry() { return state.geometry; }
 
   function fetchTimeline(projectId) {
     if (!projectId || typeof root.fetch !== "function") return Promise.resolve(null);
@@ -103,10 +94,6 @@
     state.signature = geometryApi.tasksSignature(tasks);
     state.tasks = tasks;
     return geometry;
-  }
-
-  function currentGeometry() {
-    return state.geometry;
   }
 
   function headerHtml(view, zoom) {
@@ -259,19 +246,7 @@
       esc(title) + '" aria-label="' + esc(title) + '" role="img"></div>';
   }
 
-  function consume(tasks, zoom, options) {
-    var geometryApi = api();
-    if (!geometryApi || !state.geometry || !state.projectId) return false;
-    if (root.currentProjectId != null && String(root.currentProjectId) !== state.projectId) return false;
-    if (geometryApi.tasksSignature(tasks) !== state.signature) return false;
-    options = options || {};
-    var zoomName = typeof zoom === "string" && geometryApi.PX_PER_DAY[zoom] ? zoom : "week";
-    var view = geometryApi.buildView(state.geometry, tasks, {
-      zoom: zoomName,
-      pxPerDay: geometryApi.PX_PER_DAY[zoomName],
-      visibleTaskIds: options.visibleTaskIds
-    });
-    if (!view || !view.rows.length) return false;
+  function paintView(view, zoomName, options, source) {
     var document = doc();
     if (!document || typeof document.getElementById !== "function") return false;
     var headerEl = document.getElementById("gantt-timeline-header");
@@ -290,8 +265,8 @@
     bodyEl.style.width = round3(view.total_width_css_px) + "px";
     var showCritical = document.getElementById("show-critical");
     bodyEl.setAttribute("data-show-critical", !showCritical || showCritical.checked ? "true" : "false");
-    bodyEl.setAttribute("data-gantt-source", "geometry");
-    headerEl.setAttribute("data-gantt-source", "geometry");
+    bodyEl.setAttribute("data-gantt-source", source || "geometry");
+    headerEl.setAttribute("data-gantt-source", source || "geometry");
     if (typeof root.applyGanttFilters === "function") root.applyGanttFilters();
     if (typeof root.syncGanttScroll === "function") root.syncGanttScroll();
     if (bodyEl.parentElement) bodyEl.parentElement.scrollTop = chartScroll;
@@ -300,6 +275,50 @@
     if (root.ProjectTaskSheet && typeof root.ProjectTaskSheet.syncGanttSelection === "function") {
       root.ProjectTaskSheet.syncGanttSelection();
     }
+    return true;
+  }
+  function renderWithWasm(tasks, zoomName, options, geometry, token) {
+    var bridge = root.ProjectGanttWasmRender;
+    if (!bridge || typeof bridge.request !== "function") return;
+    var projectId = state.projectId;
+    var signature = state.signature;
+    bridge.request(tasks, geometry, zoomName, options).then(function (view) {
+      if (!view || token !== state.renderSeq || state.projectId !== projectId ||
+          state.signature !== signature) return;
+      if (root.currentProjectId != null && String(root.currentProjectId) !== projectId) return;
+      var currentTasks = Array.isArray(root.currentTasks) ? root.currentTasks : tasks;
+      var geometryApi = api();
+      if (!geometryApi || geometryApi.tasksSignature(currentTasks) !== signature) return;
+      if (paintView(view, zoomName, options, "wasm-render")) {
+        var document = doc();
+        var bodyEl = document && typeof document.getElementById === "function"
+          ? document.getElementById("gantt-chart-body") : null;
+        if (bodyEl) bodyEl.setAttribute("data-gantt-wasm", "ok");
+      }
+    }).catch(function () { /* native geometry already painted */ });
+  }
+
+  function consume(tasks, zoom, options) {
+    var geometryApi = api();
+    if (!geometryApi || !state.geometry || !state.projectId) return false;
+    if (root.currentProjectId != null && String(root.currentProjectId) !== state.projectId) return false;
+    if (geometryApi.tasksSignature(tasks) !== state.signature) return false;
+    options = options || {};
+    var zoomName = typeof zoom === "string" && geometryApi.PX_PER_DAY[zoom] ? zoom : "week";
+    var view = geometryApi.buildView(state.geometry, tasks, {
+      zoom: zoomName,
+      pxPerDay: geometryApi.PX_PER_DAY[zoomName],
+      visibleTaskIds: options.visibleTaskIds
+    });
+    if (!view || !view.rows.length) return false;
+    var document = doc();
+    if (!document || typeof document.getElementById !== "function") return false;
+    var headerEl = document.getElementById("gantt-timeline-header");
+    var bodyEl = document.getElementById("gantt-chart-body");
+    if (!headerEl || !bodyEl) return false;
+    var token = state.renderSeq = state.renderSeq + 1;
+    if (!paintView(view, zoomName, options, "geometry")) return false;
+    renderWithWasm(tasks, zoomName, options, state.geometry, token);
     return true;
   }
 

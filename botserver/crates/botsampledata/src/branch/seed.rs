@@ -68,14 +68,16 @@ pub(super) fn seed_module(
     run: Uuid,
     module: &str,
 ) -> Result<usize, String> {
-    match module {
+    // A module includes its base rows, extras and ledger. Settings and the CLI
+    // can call this without an outer transaction. Overlays use a savepoint.
+    super::common::atomic(conn, |conn| match module {
         "pos" => seed_pos(conn, scope, run),
         "products" => {
             let base = seed_products(conn, scope, run)?;
             let extra = super::common::seed_products_extra(conn, scope, run)?;
             Ok(base + extra)
         }
-        "hr" => super::common::atomic(conn, |conn| {
+        "hr" => {
             let base = super::common::seed(conn, scope, run, "hr")?;
             let fixture = bottimeclock::seed_timeclock_fixture(
                 conn,
@@ -86,7 +88,7 @@ pub(super) fn seed_module(
                 super::store::record_object(conn, run, scope.branch_id, "hr", row.table, row.id)?;
             }
             Ok(base + fixture.rows.len())
-        }),
+        }
         "people" => {
             let base = seed_people(conn, scope, run)?;
             let extra = super::common::seed_people_extra(conn, scope, run)?;
@@ -104,7 +106,7 @@ pub(super) fn seed_module(
             Ok(base + extra)
         }
         other => super::common::seed(conn, scope, run, other),
-    }
+    })
 }
 
 fn seed_pos(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Result<usize, String> {

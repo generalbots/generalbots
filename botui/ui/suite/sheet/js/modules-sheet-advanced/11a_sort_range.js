@@ -178,11 +178,43 @@
     return false;
   }
 
-  function looksLikeHeader(g, row, col) {
+  function cellIsNumericOrFormula(g, row, col) {
+    const cell = g && g.cells ? g.cells.get(row + "," + col) : null;
+    if (!cell) return false;
+    if (cell.formula != null && String(cell.formula) !== "") return true;
+    if (cell.typed && typeof cell.typed === "object" && cell.typed.t === "number") return true;
+    return isNumeric(cellText(g, row, col));
+  }
+
+  function rowHasNumericOrFormula(g, row, startCol, endCol) {
+    for (let col = startCol; col <= endCol; col++) {
+      if (cellIsNumericOrFormula(g, row, col)) return true;
+    }
+    return false;
+  }
+
+  function looksLikeHeaderRow(g, row, startCol, endCol) {
+    if (row === null || row === undefined || row < 0) return false;
+    let labels = 0;
+    for (let col = startCol; col <= endCol; col++) {
+      const cell = g && g.cells ? g.cells.get(row + "," + col) : null;
+      if (!hasData(cell)) continue;
+      if (cellIsNumericOrFormula(g, row, col)) return false;
+      labels += 1;
+    }
+    if (!labels) return false;
+    return rowHasNumericOrFormula(g, row + 1, startCol, endCol);
+  }
+
+  function looksLikeHeader(g, row, col, startCol, endCol) {
     const top = cellText(g, row, col);
     const next = cellText(g, row + 1, col);
     if (top === "" || next === "") return false;
-    return !isNumeric(top) && isNumeric(next);
+    if (!isNumeric(top) && isNumeric(next)) return true;
+    return looksLikeHeaderRow(g,
+      row,
+      startCol === undefined ? col : startCol,
+      endCol === undefined ? col : endCol);
   }
 
   function contiguousBlock(row, col) {
@@ -202,7 +234,7 @@
       !inBlockedRange(blocked, startRow - 1, col)) startRow--;
     while (endRow + 1 < g.totalRows && rowHasData(g, endRow + 1, startCol, endCol) &&
       !inBlockedRange(blocked, endRow + 1, col)) endRow++;
-    if (endRow > startRow && looksLikeHeader(g, startRow, col)) startRow++;
+    if (endRow > startRow && looksLikeHeader(g, startRow, col, startCol, endCol)) startRow++;
     const lastFirst = cellText(g, endRow, startCol);
     if (endRow > row && /^(total|totals|subtotal)\b/i.test(lastFirst)) endRow--;
     if (startRow > endRow) return null;

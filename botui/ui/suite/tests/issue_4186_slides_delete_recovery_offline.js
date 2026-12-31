@@ -68,7 +68,15 @@ function makeEnv(responseFactory) {
   const sandbox = H.makeSandbox(doc);
   const raw = sandbox.raw;
   raw.getSlidesPresentationId = function () { return "deck-4186"; };
-  raw.siT = function (key, fallback) { return fallback || key; };
+  raw.siT = function (key, fallback, params) {
+    const catalog = { "slides-delete-failed": "Delete failed: {error}" };
+    let text = Object.prototype.hasOwnProperty.call(catalog, key)
+      ? catalog[key] : (fallback || key);
+    if (params) Object.keys(params).forEach(function (name) {
+      text = text.split("{" + name + "}").join(String(params[name]));
+    });
+    return text;
+  };
   raw.GBToasts = {
     show: function (title, body, kind) { calls.toasts.push({ title: title, body: body, kind: kind }); }
   };
@@ -168,6 +176,11 @@ async function genericFailure() {
   check(env.calls.toasts.length === 1 &&
     env.calls.toasts[0].title === "Delete failed",
     "500 delete keeps the generic failure toast: " + JSON.stringify(env.calls.toasts));
+  check(env.calls.toasts.length === 1 &&
+    env.calls.toasts[0].body.indexOf("{error}") < 0 &&
+    env.calls.toasts[0].body.indexOf("HTTP 500") >= 0,
+    "500 delete toast interpolates the actual error instead of literal {error}: " +
+    JSON.stringify(env.calls.toasts));
 }
 
 async function successDelete() {

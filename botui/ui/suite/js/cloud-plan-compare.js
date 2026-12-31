@@ -164,21 +164,22 @@
     return periods;
   }
 
-  function primarySubscription(services, planId) {
+  function primarySubscription(services, planId, org) {
     var list = [];
     if (Array.isArray(services)) list = services;
     else if (services && Array.isArray(services.services)) list = services.services;
     if (!list.length) return null;
     var canonical = canonicalPlanId(planId);
+    if (!org || !org.plan || ["free", "shared", "private-cloud"].indexOf(canonical) < 0) return null;
     var matching = list.filter(function (item) {
-      return item && item.id && canonicalPlanId(item.plan_id) === canonical;
+      return item && item.id && (!item.org_id || item.org_id === org.id) &&
+        canonicalPlanId(item.plan_id) === canonical;
     });
-    var pool = matching.length ? matching : list.filter(function (item) { return item && item.id; });
-    var active = pool.filter(function (item) {
-      return !/cancelled|canceled/i.test(String(item.status || ""));
+    // A branch can have unrelated services. Never pick one by list order.
+    var active = matching.filter(function (item) {
+      return /^(active|trialing)$/i.test(String(item.status || ""));
     });
-    if (active.length) return active[0];
-    return pool.length ? pool[0] : null;
+    return active.length === 1 ? active[0] : null;
   }
 
   function deriveStatus(input) {
@@ -224,9 +225,9 @@
       services = input.services.services;
     }
     var signedIn = input.signedIn !== false;
-    var org = organizations[0] || null;
+    var org = organizations.length === 1 ? organizations[0] : null;
     var currentPlan = canonicalPlanId(org && org.plan) || "free";
-    var subscription = primarySubscription(services, currentPlan);
+    var subscription = primarySubscription(services, currentPlan, org);
     if (subscription && canonicalPlanId(subscription.plan_id)) {
       currentPlan = canonicalPlanId(subscription.plan_id);
     }
@@ -237,6 +238,13 @@
       subscription: subscription,
       now: input.now
     });
+    // Retain cancellation history for display, never as a mutation target.
+    if (signedIn && org && !subscription && services.length === 1 && services[0] &&
+        (!services[0].org_id || services[0].org_id === org.id) &&
+        /^(free|shared)$/.test(canonicalPlanId(services[0].plan_id)) &&
+        /^(cancelled|canceled)$/i.test(String(services[0].status))) {
+      status = "cancelled";
+    }
     var periods = availablePeriods(offers, "shared");
     var period = normalizePeriod(input.period);
     if (periods.length && periods.indexOf(period) < 0) {
@@ -302,7 +310,9 @@
             { days: model.trialDays }
           );
         }
-        return t("cloud-plan-review-trial-used", "Trial not available — a trial was already used.");
+        return model.offer
+          ? t("cloud-quote-recurring-none", "None")
+          : t("cloud-plan-review-unknown", "Unknown");
     }
   }
 
@@ -357,7 +367,7 @@
       : String(model.taxBasis || "unknown").toLowerCase() === "exclusive"
         ? t("cloud-quote-tax-excluded", "Tax excluded")
         : t("cloud-plan-review-unknown", "Unknown");
-    var payment = model.paymentRequired
+    var payment = !offer ? t("cloud-plan-review-unknown", "Unknown") : model.paymentRequired
       ? t("cloud-plan-review-payment-required", "Payment method required.")
       : t("cloud-plan-review-no-payment", "No payment required today.");
     var trialEnd = model.trialEnd
@@ -743,6 +753,7 @@
   function closePanel(mount) {
     if (!mount) return;
     var state = mount.__gbPlanCompareState;
+    if (state) state.closed = true;
     mount.hidden = true;
     mount.innerHTML = "";
     if (state && typeof state.options.onClose === "function") {
@@ -816,6 +827,7 @@
       randomFn: state.options.randomFn
     }).then(function (result) {
       state.busy = false;
+      if (state.closed || mount.__gbPlanCompareState !== state) return;
       if (result.ok) {
         var message = result.alreadyStandard
           ? "Subscription already uses Standard; no charge or trial was created."
@@ -838,6 +850,7 @@
       if (error.reload) {
         state.notice = { kind: "error", text: error.message };
         loadIntoMount(mount, state).then(function () {
+          if (state.closed || mount.__gbPlanCompareState !== state) return;
           setPanelNotice(mount, "error", error.message);
         });
         return;
@@ -849,6 +862,7 @@
       }
     }).catch(function (err) {
       state.busy = false;
+      if (state.closed || mount.__gbPlanCompareState !== state) return;
       setPanelNotice(mount, "error", "Network error: " + (err && err.message ? err.message : "request failed"));
       if (button) {
         button.disabled = false;
@@ -877,6 +891,7 @@
 
   function loadIntoMount(mount, state) {
     return fetchPanelData(state.options).then(function (data) {
+      if (state.closed || mount.__gbPlanCompareState !== state) return null;
       state.data = data;
       state.model = buildModel({
         plans: data.plans,
@@ -908,6 +923,7 @@
     }
     if (!mount) return Promise.resolve(null);
     var previous = mount.__gbPlanCompareState;
+    if (previous && previous.busy) return Promise.resolve(previous.model);
     var state = {
       options: options,
       lastFocus: options.trigger || (doc && doc.activeElement) || null,
@@ -919,13 +935,13 @@
       data: null,
       model: null
     };
-    if (previous && previous.busy) state.busy = false;
     mount.__gbPlanCompareState = state;
     mount.hidden = false;
     mount.innerHTML = "<div class=\"plan-review-panel\" role=\"status\" aria-live=\"polite\">" +
       escapeHtml(translator(options)("cloud-quote-loading", "Loading…")) + "</div>";
     bindPanel(mount);
     return loadIntoMount(mount, state).catch(function (err) {
+      if (state.closed || mount.__gbPlanCompareState !== state) return null;
       mount.innerHTML = "<div class=\"plan-review-panel\" role=\"alert\">" +
         escapeHtml("Could not load the plan comparison: " + (err && err.message ? err.message : "error")) + "</div>";
       return null;

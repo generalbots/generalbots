@@ -136,6 +136,7 @@ pub struct InventoryManifest {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CredentialBinding {
     pub name: String,
     pub source_secret_ref: String,

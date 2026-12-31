@@ -1382,6 +1382,7 @@ settings-pair-device-code-label = Pairing-Code
 settings-pair-device-open = Pairing-Seite öffnen
 settings-pair-device-expires = Code läuft in { $minutes } Minuten ab.
 settings-pair-device-expired = Dieser Code ist abgelaufen. Erzeuge einen neuen.
+settings-pair-device-inactive = Dieser Code ist nicht mehr aktiv. Prüfen Sie das andere Gerät.
 settings-pair-device-claimed = Gerät gekoppelt. Das andere Gerät ist jetzt angemeldet.
 settings-pair-device-error = Pairing-Code konnte nicht erzeugt werden: { $error }
 settings-pair-device-unavailable = Die Kopplung ist derzeit nicht verfügbar.

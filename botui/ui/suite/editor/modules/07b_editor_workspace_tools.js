@@ -218,6 +218,15 @@
         var branchEl = q("#editor-git-branch");
         var list = q("#editor-git-list");
         var commitButton = q("#editor-git-commit");
+        function clearGitState() {
+            state.gitDiffSeq += 1;
+            state.gitFiles = [];
+            state.gitSelected = "";
+            if (branchEl) branchEl.textContent = "";
+            if (list) list.innerHTML = "";
+            if (commitButton) commitButton.disabled = true;
+            renderDiff("");
+        }
         if (summary) summary.textContent = t("editor-git-loading", "Loading changes…");
         try {
             var response = await api("/api/editor/git/status");
@@ -226,8 +235,7 @@
                     summary.textContent = C.statusFailure(response, "editor-git-failed");
                     summary.dataset.state = "error";
                 }
-                if (list) list.innerHTML = "";
-                if (commitButton) commitButton.disabled = true;
+                clearGitState();
                 return;
             }
             var payload = await readJson(response);
@@ -236,9 +244,7 @@
                     summary.textContent = t("editor-git-no-repo", "Git repository unavailable for this workspace.");
                     summary.dataset.state = "error";
                 }
-                if (branchEl) branchEl.textContent = "";
-                if (list) list.innerHTML = "";
-                if (commitButton) commitButton.disabled = true;
+                clearGitState();
                 return;
             }
             if (payload.success === false) {
@@ -246,7 +252,7 @@
                     summary.textContent = t("editor-git-failed", "Could not load git status.");
                     summary.dataset.state = "error";
                 }
-                if (list) list.innerHTML = "";
+                clearGitState();
                 return;
             }
             if (summary) summary.dataset.state = "";
@@ -293,6 +299,7 @@
                 summary.textContent = t("editor-git-failed", "Could not load git status.");
                 summary.dataset.state = "error";
             }
+            clearGitState();
         }
     }
     function wireGitCommit() {

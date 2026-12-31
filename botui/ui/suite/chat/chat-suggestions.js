@@ -96,3 +96,20 @@ window.sendMessage(actionData.context);
     suggestionsEl.appendChild(chip);
   });
 }
+
+function renderNoSuggestions(targetEl) {
+  var suggestionsEl = targetEl || document.getElementById("suggestions");
+  if (!suggestionsEl) return;
+  suggestionsEl.innerHTML = "";
+  suggestionsEl.classList.remove("has-bot-suggestions");
+  var empty = document.createElement("span");
+  empty.className = "suggestions-empty-state";
+  empty.setAttribute("role", "status");
+  empty.setAttribute("aria-live", "polite");
+  var label = "No suggestions available";
+  if (typeof window !== "undefined" && typeof window.gbT === "function") {
+    label = window.gbT("chat-no-suggestions-available", label);
+  }
+  empty.textContent = label;
+  suggestionsEl.appendChild(empty);
+}

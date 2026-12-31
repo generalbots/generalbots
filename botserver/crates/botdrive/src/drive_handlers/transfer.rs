@@ -96,23 +96,29 @@ pub async fn upload_file_to_drive(
     }
     let drive = get_drive(&state)?;
     let scope = req.scope.unwrap_or_else(FileScope::default);
+    let caller_id = get_user_id(&user);
     let mut uid = effective_uid(&state, &user, req.user_id.as_deref());
+    let mut shared_bucket = None;
     // #3033 — drop-box: the write handler must honour `drive_shares` like the
     // move/trash handlers do. A caller naming another owner's tree needs an
     // explicit `write` grant covering the path; with one, the file lands in
     // the owner's bucket instead of silently falling back to the caller's own
     // tree. Without the grant the request is refused, fail closed.
     if let Some(requested) = req.user_id.as_deref() {
-        if !requested.eq_ignore_ascii_case(&get_user_id(&user)) && !is_platform_admin(&state, &user)
-        {
-            let owner_bucket = resolve_bucket(
-                &state,
-                req.bucket.as_deref(),
+        if !requested.eq_ignore_ascii_case(&caller_id) && !is_platform_admin(&state, &user) {
+            // #2996 — an explicit owner bucket is not in the caller's tenant
+            // allow-list, so resolve it as a grant candidate instead of going
+            // through `resolve_bucket` (which used to answer 403 before the
+            // write grant was even consulted). The grant lookup below remains
+            // the authority for the exact bucket and path.
+            let owner_bucket = share_guard::shared_write_bucket(
                 &scope,
-                Some(requested),
-                None,
-                &user,
-            )?;
+                requested,
+                &caller_id,
+                req.bucket.as_deref(),
+                &state.bucket_name,
+            )
+            .ok_or_else(|| err(StatusCode::BAD_REQUEST, "No bucket specified"))?;
             let mut conn = state
                 .conn
                 .get()
@@ -130,16 +136,20 @@ pub async fn upload_file_to_drive(
                 ));
             }
             uid = requested.to_string();
+            shared_bucket = Some(owner_bucket);
         }
     }
-    let bucket = resolve_bucket(
-        &state,
-        req.bucket.as_deref(),
-        &scope,
-        Some(uid.as_str()),
-        None,
-        &user,
-    )?;
+    let bucket = match shared_bucket {
+        Some(bucket) => bucket,
+        None => resolve_bucket(
+            &state,
+            req.bucket.as_deref(),
+            &scope,
+            Some(uid.as_str()),
+            None,
+            &user,
+        )?,
+    };
     let prefix = resolve_scope_prefix(&scope, &uid);
 
     // Accept both raw text (designer/editor send the file content verbatim)

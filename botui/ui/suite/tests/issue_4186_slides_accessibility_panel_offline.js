@@ -150,22 +150,26 @@ function makeEnv() {
   canvas.setAttribute("data-slide-id", "0");
   doc.body.appendChild(canvas);
 
-  function buildImageElement(id) {
+  function previewIdAttr(el, id, preview) {
+    el.setAttribute(preview ? "data-preview-id" : "data-id", id);
+    if (preview) el.className = "sl-element sl-preview-element";
+  }
+  function buildImageElement(id, preview) {
     const el = doc.createElement("div");
     el.className = "sl-element";
     el.setAttribute("data-type", "image");
-    el.setAttribute("data-id", id);
+    previewIdAttr(el, id, preview);
     const img = doc.createElement("img");
     img.setAttribute("alt", "");
     img.setAttribute("src", "data:image/png;base64,AA==");
     el.appendChild(img);
     return { el: el, img: img };
   }
-  function buildChartElement(id) {
+  function buildChartElement(id, preview) {
     const el = doc.createElement("div");
     el.className = "sl-element";
     el.setAttribute("data-type", "chart");
-    el.setAttribute("data-id", id);
+    previewIdAttr(el, id, preview);
     const svg = doc.createElement("svg");
     svg.setAttribute("aria-label", "");
     el.appendChild(svg);
@@ -174,6 +178,20 @@ function makeEnv() {
       return null;
     };
     return { el: el, svg: svg };
+  }
+  function buildTableElement(id, preview) {
+    const el = doc.createElement("div");
+    el.className = "sl-element";
+    el.setAttribute("data-type", "table");
+    previewIdAttr(el, id, preview);
+    const table = doc.createElement("table");
+    table.setAttribute("aria-label", "");
+    el.appendChild(table);
+    el.querySelector = function (selector) {
+      if (String(selector).indexOf("table") >= 0) return table;
+      return null;
+    };
+    return { el: el, table: table };
   }
   function buildTextElement(id, color, background, text) {
     const el = doc.createElement("div");
@@ -205,16 +223,17 @@ function makeEnv() {
   thumb1.setAttribute("data-bg", "#ffffff");
   thumb1.appendChild(mediaImg);
 
-  function installSlides(images, charts) {
-    const thumbImg = buildImageElement("img1");
-    const thumbChart = buildChartElement("chart1");
+  function installSlides(images, charts, tables) {
+    const thumbImg = buildImageElement("img1", true);
+    const thumbChart = buildChartElement("chart1", true);
+    const thumbTable = buildTableElement("table1", true);
     const t1 = buildTextElement("t1", "#ffffff", "#ffffff", "Low contrast");
     const t2 = buildTextElement("t2", "#111111", "rgba(0, 0, 0, 0)", "Readable dark text");
     slides = [
       {
         index: 0, thumb: thumb0,
-        elements: [thumbImg.el, thumbChart.el],
-        canvasElements: [images.el, charts.el, t1, t2]
+        elements: [thumbImg.el, thumbChart.el, thumbTable.el],
+        canvasElements: [images.el, charts.el, tables.el, t1, t2]
       },
       { index: 1, thumb: thumb1, elements: [], canvasElements: [] }
     ];
@@ -227,31 +246,75 @@ function makeEnv() {
     doc: doc, raw: raw, O: O, state: state, store: store,
     canvas: canvas, mediaImg: mediaImg, thumb0: thumb0,
     buildImageElement: buildImageElement, buildChartElement: buildChartElement,
+    buildTableElement: buildTableElement,
     installSlides: installSlides
   };
+}
+
+function translateCatalog(root) {
+  const catalog = {
+    "slides-outline-a11y-summary": "{n} item(s) need a text alternative",
+    "slides-outline-untitled": "Slide {n}",
+    "slides-outline-a11y-ratio": "{ratio}:1"
+  };
+  function translate(node) {
+    if (!node) return;
+    const key = node.getAttribute && node.getAttribute("data-i18n");
+    if (key && catalog[key]) {
+      let text = catalog[key];
+      const raw = node.getAttribute("data-i18n-params");
+      const params = raw ? JSON.parse(raw) : null;
+      if (params) {
+        Object.keys(params).forEach(function (name) {
+          text = text.split("{" + name + "}").join(String(params[name]));
+          text = text.split("{$" + name + "}").join(String(params[name]));
+        });
+      }
+      node.textContent = text;
+    }
+    (node.children || []).forEach(translate);
+  }
+  translate(root);
 }
 
 function main() {
   const env = makeEnv();
   const firstImage = env.buildImageElement("img1");
   const firstChart = env.buildChartElement("chart1");
-  env.installSlides(firstImage, firstChart);
+  const firstTable = env.buildTableElement("table1");
+  env.installSlides(firstImage, firstChart, firstTable);
 
   let panel = env.raw.GBSlidesAccessibility.open();
   let list = findByClass(panel, "slides-a11y-list");
   let summary = findByClass(panel, "slides-a11y-summary");
   let warningHost = findByClass(panel, "slides-a11y-warnings");
 
-  check(!!list && list.children.length === 3,
-    "current-slide rail/canvas duplicates collapse to one image and one chart row: " +
+  check(!!list && list.children.length === 4,
+    "current-slide data-preview-id rail elements dedupe against data-id canvas elements: " +
     (list && list.children.length));
-  check(summary && summary.textContent.indexOf("3 item(s)") === 0,
+  check((list.children || []).filter(function (row) {
+    return row.children && row.children[0] && row.children[0].textContent === "Chart";
+  }).length === 1 && (list.children || []).filter(function (row) {
+    return row.children && row.children[0] && row.children[0].textContent === "Table";
+  }).length === 1,
+  "chart and table rows appear once each instead of thumb+canvas duplicates");
+  check(summary && summary.textContent.indexOf("4 item(s)") === 0,
     "summary counts unique missing alternatives: " + (summary && summary.textContent));
-  check(env.state.status.indexOf("4 item(s) need review") === 0,
+  check(env.state.status.indexOf("5 item(s) need review") === 0,
     "status counts missing items plus contrast warnings: " + env.state.status);
   check(!!rowByTitle(list, "Image") && !!rowByTitle(list, "Chart") &&
-    !!rowByTitle(list, "Slide media"),
-    "missing alternatives list image, chart and media rows");
+    !!rowByTitle(list, "Table") && !!rowByTitle(list, "Slide media"),
+    "missing alternatives list image, chart, table and media rows");
+
+  translateCatalog(panel);
+  check(summary && summary.textContent.indexOf("4 item(s)") === 0 &&
+    summary.textContent.indexOf("{n}") < 0,
+    "translated summary keeps the interpolated count instead of literal {n}: " +
+    (summary && summary.textContent));
+  const chartSlideLabel = rowByTitle(list, "Chart") && rowByTitle(list, "Chart").children[1];
+  check(chartSlideLabel && chartSlideLabel.textContent === "Slide 1",
+    "translated slide label keeps its number instead of literal {n}: " +
+    (chartSlideLabel && chartSlideLabel.textContent));
 
   check(!!warningHost && warningHost.children.length === 1,
     "transparent rgba background is not parsed as black: " + (warningHost && warningHost.children.length));
@@ -273,10 +336,15 @@ function main() {
     "chart description is written to the inner SVG aria-label");
   check(firstChart.el.getAttribute("alt") === null,
     "chart wrapper never gets an inert alt attribute");
-  check(summary && summary.textContent.indexOf("2 item(s)") === 0,
+  check(summary && summary.textContent.indexOf("3 item(s)") === 0,
     "saving a chart description updates the summary count");
-  check(list && list.children.length === 2,
+  check(list && list.children.length === 3,
     "saved chart row leaves the missing-alternatives list");
+  translateCatalog(panel);
+  check(summary && summary.textContent.indexOf("3 item(s)") === 0 &&
+    summary.textContent.indexOf("{n}") < 0,
+    "re-rendered summary keeps the updated count after locale translation: " +
+    (summary && summary.textContent));
 
   const imageRow = rowByTitle(list, "Image");
   const decorate = imageRow && findByText(imageRow, "Mark decorative");
@@ -284,13 +352,14 @@ function main() {
   if (decorate) decorate.click();
   check(firstImage.img.getAttribute("aria-hidden") === "true",
     "decorative flag hides the image from assistive technology");
-  check(summary && summary.textContent.indexOf("1 item(s)") === 0,
+  check(summary && summary.textContent.indexOf("2 item(s)") === 0,
     "marking the image decorative updates the summary count");
 
   // Fresh DOM nodes (as after a slide re-render) must inherit stored flags.
   const secondImage = env.buildImageElement("img1");
   const secondChart = env.buildChartElement("chart1");
-  env.installSlides(secondImage, secondChart);
+  const secondTable = env.buildTableElement("table1");
+  env.installSlides(secondImage, secondChart, secondTable);
   panel = env.raw.GBSlidesAccessibility.open();
   list = findByClass(panel, "slides-a11y-list");
   summary = findByClass(panel, "slides-a11y-summary");
@@ -298,9 +367,10 @@ function main() {
     "stored decorative flag is re-applied to freshly rendered image nodes");
   check(secondChart.svg.getAttribute("aria-label") === "Quarterly chart",
     "stored chart description is re-applied to freshly rendered SVG nodes");
-  check(list && list.children.length === 1 && !!rowByTitle(list, "Slide media"),
-    "only the genuinely missing slide media item remains after re-render");
-  check(summary && summary.textContent.indexOf("1 item(s)") === 0,
+  check(list && list.children.length === 2 && !!rowByTitle(list, "Table") &&
+    !!rowByTitle(list, "Slide media"),
+    "only the genuinely missing table and slide media rows remain after re-render");
+  check(summary && summary.textContent.indexOf("2 item(s)") === 0,
     "reopened panel summary reflects stored alternatives");
   check(env.state.undos.length === 2,
     "description and decorative changes remain undoable");

@@ -299,6 +299,12 @@ pub struct WireCellValue {
     pub col: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
+    /// Raw formula text when the restored/committed cell is a formula (#3705).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub formula: Option<String>,
+    /// Cached evaluated display text paired with `formula` (#3705).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_value: Option<String>,
     pub seq: u64,
 }
 
@@ -309,8 +315,20 @@ impl WireCellValue {
             row: cell.row,
             col: cell.col,
             value,
+            formula: None,
+            display_value: None,
             seq,
         }
+    }
+
+    pub fn with_evaluated(
+        mut self,
+        formula: Option<String>,
+        display_value: Option<String>,
+    ) -> Self {
+        self.formula = formula;
+        self.display_value = display_value;
+        self
     }
 }
 

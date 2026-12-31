@@ -14,6 +14,7 @@ pub async fn notify_event(
     Path(id): Path<Uuid>,
 ) -> Result<Json<NotifyResult>, StatusCode> {
     let pool = state.clone();
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
     let (org_id, bot_id) = scope_from_headers(&state, &headers);
 
     let record = tokio::task::spawn_blocking(move || {
@@ -29,6 +30,9 @@ pub async fn notify_event(
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)??
     .ok_or(StatusCode::NOT_FOUND)?;
+    if !crate::access::event_visible_to(&record, &caller) {
+        return Err(StatusCode::NOT_FOUND);
+    }
 
     let event = record_to_event(record);
     let sequence = event.sequence;

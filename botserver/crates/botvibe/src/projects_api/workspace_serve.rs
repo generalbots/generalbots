@@ -83,7 +83,7 @@ pub(crate) async fn serve_project_file(
     } else {
         bytes.into()
     };
-    (
+    let mut response = (
         StatusCode::OK,
         [
             (axum::http::header::CONTENT_TYPE, mime),
@@ -91,7 +91,23 @@ pub(crate) async fn serve_project_file(
         ],
         body,
     )
-        .into_response()
+        .into_response();
+    // An explicit static Website preview is confined to the Suite and has
+    // an opaque origin. Never embed a token-bearing document.
+    if query.preview.as_deref() == Some("static")
+        && query.token.is_none()
+        && project.project_type == "website"
+        && rel == "index.html"
+    {
+        use axum::http::{header, HeaderValue};
+        let headers = response.headers_mut();
+        headers.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("SAMEORIGIN"));
+        headers.insert(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static("frame-ancestors 'self'; sandbox allow-scripts; form-action 'none'"),
+        );
+    }
+    response
 }
 
 pub(crate) async fn write_project_file(

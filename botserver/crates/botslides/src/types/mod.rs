@@ -335,6 +335,10 @@ pub struct Slide {
     pub layout: String,
     pub elements: Vec<SlideElement>,
     pub background: SlideBackground,
+    /// PowerPoint hidden slide (`p:sld/@show="0"`). Omitted from JSON when
+    /// false so existing decks keep their wire shape; true round-trips.
+    #[serde(default, skip_serializing_if = "hidden_is_false")]
+    pub hidden: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -353,6 +357,10 @@ pub struct Slide {
     /// #4847 — imported `p:cxnSp` connectors preserved as editable links.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub connectors: Vec<SlideConnector>,
+}
+
+fn hidden_is_false(hidden: &bool) -> bool {
+    !*hidden
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

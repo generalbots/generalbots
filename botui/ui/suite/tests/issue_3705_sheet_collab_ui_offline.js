@@ -779,6 +779,208 @@ async function testUpdateCellCoalescingAndFlush() {
   assert.strictEqual(flushed, true, "flush completes after both tracked writes settle");
 }
 
+async function testKeepMineConflictRerendersDom() {
+  const doc = makeDoc();
+  const cells = new Map([["1,3", { value: "A-second", formula: "" }]]);
+  const editCell = doc.createElement("div");
+  editCell.dataset.ref = "D2";
+  editCell.dataset.row = "1";
+  editCell.dataset.col = "3";
+  editCell.dataset.origVal = "A-second";
+  editCell.textContent = "B-second";
+  const currentCell = doc.createElement("div");
+  currentCell.dataset.row = "1";
+  currentCell.dataset.col = "3";
+  currentCell.textContent = "A-second";
+  const formulaInput = doc.createElement("input");
+  formulaInput.id = "formulaInput";
+  formulaInput.value = "A-second";
+  const cellAddress = doc.createElement("input");
+  cellAddress.id = "cellAddress";
+  let renders = 0;
+  const rangeCalls = [];
+  const grid = {
+    instance: { worksheetIndex: 0 },
+    cells: {
+      get(k) { return cells.get(k); },
+      set(k, v) { cells.set(k, v); },
+      delete(k) { cells.delete(k); },
+      applyServer(k, v) { cells.set(k, v); },
+    },
+    bodyInner: {
+      querySelector(selector) {
+        return selector.indexOf('data-row="1"') >= 0 && selector.indexOf('data-col="3"') >= 0
+          ? currentCell : null;
+      },
+    },
+    windowBody: {
+      querySelector(selector) {
+        if (selector === "#formulaInput") return formulaInput;
+        if (selector === "#cellAddress") return cellAddress;
+        return null;
+      },
+    },
+    selectedRow: 1, selectedCol: 3,
+    render() {
+      renders += 1;
+      currentCell.textContent = String((cells.get("1,3") || {}).value || "");
+    },
+    lastRenderedRange: "0:50|0:26",
+    lastSuccessRange: "0:50|0:26",
+    requestRange(afterApply, options) {
+      rangeCalls.push({ afterApply, options });
+    },
+    announce() {},
+  };
+  const inst = { grid, worksheetIndex: 0, sheetId: "sheet-1", loadedSheet: { id: "sheet-1" } };
+  const writes = [];
+  const D = {
+    COL_WIDTH: 96, HEADER_WIDTH: 48, WORKSHEET_INDEX: 0,
+    colName: (c) => String.fromCharCode(65 + c),
+    rTop: (r) => r * 24, rH: () => 24,
+    parseCellRef(ref) {
+      const m = /^([A-Z]+)(\d+)$/.exec(String(ref || ""));
+      if (!m) return null;
+      return { col: m[1].charCodeAt(0) - 65, row: parseInt(m[2], 10) - 1 };
+    },
+    virtualGrid: grid, GridProto: {}, markSheetRecalc() {},
+    syncCellLines() {},
+    getActiveSheetInstance: () => inst,
+    currentSheetId: () => "sheet-1",
+    SheetAPI: {
+      updateCell(ref, value) {
+        writes.push({ ref, value });
+        if (writes.length === 1) {
+          return Promise.resolve({
+            ok: false, stale: true,
+            conflict: { current_seq: 29, current_value: "A-second", current_actor: "alice" },
+          });
+        }
+        return Promise.resolve({ success: true, seq: 31, display_value: value });
+      },
+    },
+  };
+  const win = {
+    document: doc,
+    setTimeout, clearTimeout, console, Promise, Map, Date,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    SheetDefaults: D,
+    SheetVirtualGrid: grid,
+    addEventListener() {},
+    gbT: (key, fallback) => fallback || key,
+  };
+  win.window = win;
+  win.globalThis = win;
+  const env = { window: win, document: doc, Map, Promise, Date, console, setTimeout, clearTimeout };
+  load(win, "sheet/js/constants/04b_collab_version.js", env);
+  load(win, "sheet/js/constants/04_grid_editing.js", env);
+  grid.editingCell = editCell;
+  grid.onCellBlur({ target: editCell });
+  await settle();
+  const bar = doc.getElementById("sheet-conflict-bar");
+  assert(bar, "keep-mine conflict bar is mounted");
+  bar.children[2].children[0].click();
+  await settle();
+  assert.strictEqual(writes.length, 2, "keep mine resends on the conflict version");
+  assert.strictEqual(writes[1].value, "B-second", "keep mine sends the local value");
+  assert.strictEqual(cells.get("1,3").value, "B-second", "model holds the resolved value");
+  assert.strictEqual(currentCell.textContent, "B-second",
+    "keep-mine resolution repaints the live grid cell without reload");
+  assert.strictEqual(formulaInput.value, "B-second",
+    "keep-mine resolution updates the formula bar immediately");
+  assert(renders >= 1, "keep-mine resolution re-renders the affected visible row");
+  assert(rangeCalls.length >= 1 && rangeCalls[rangeCalls.length - 1].options &&
+    rangeCalls[rangeCalls.length - 1].options.force === true,
+    "keep-mine resolution forces an authoritative range refresh past the cached range");
+}
+
+function testRemoteFormulaOpShowsCachedValue() {
+  const doc = makeDoc();
+  const cells = new Map([
+    ["1,1", { value: "15", formula: "" }],
+    ["1,2", { value: "", formula: "" }],
+  ]);
+  const nodes = { "1,2": { textContent: "", dataset: {} } };
+  const formulaInput = doc.createElement("input");
+  formulaInput.id = "formulaInput";
+  formulaInput.value = "";
+  const rangeCalls = [];
+  const grid = {
+    instance: { worksheetIndex: 0 },
+    cells: {
+      get(k) { return cells.get(k); },
+      set(k, v) { cells.set(k, v); },
+      delete(k) { cells.delete(k); },
+      applyServer(k, v) { cells.set(k, v); },
+    },
+    bodyInner: {
+      querySelector(selector) {
+        const match = /data-row="(\d+)"\]\[data-col="(\d+)"/.exec(selector);
+        if (!match) return null;
+        return nodes[match[1] + "," + match[2]] || null;
+      },
+    },
+    windowBody: {
+      querySelector(selector) {
+        return selector === "#formulaInput" ? formulaInput : null;
+      },
+    },
+    selectedRow: 1, selectedCol: 2,
+    lastRenderedRange: "0:50|0:26",
+    lastSuccessRange: "0:50|0:26",
+    requestRange(afterApply, options) { rangeCalls.push(options || null); },
+    announce() {},
+  };
+  const win = {
+    document: doc,
+    setTimeout, clearTimeout, console, Promise, Map, Date,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    SheetDefaults: {
+      WORKSHEET_INDEX: 0, notifyChartDataChanged() {}, syncCellLines() {},
+      colName: (c) => String.fromCharCode(65 + c),
+    },
+    addEventListener() {},
+  };
+  win.window = win;
+  win.globalThis = win;
+  load(win, "sheet/js/constants/04b_collab_version.js",
+    { window: win, document: doc, Map, Promise, Date, console, setTimeout, clearTimeout });
+  const SV = win.SheetVersion;
+  SV.applyRemote("sheet-1", grid, {
+    msg_type: "cell_update", row: 1, col: 2, worksheet_index: 0, seq: 7,
+    value: "=B2*2+1", formula: "=B2*2+1", display_value: "31",
+  });
+  const formulaCell = cells.get("1,2");
+  assert.strictEqual(formulaCell.value, "31", "peer grid model stores the cached evaluated value");
+  assert.strictEqual(formulaCell.formula, "=B2*2+1", "peer grid model preserves the formula text");
+  assert.strictEqual(nodes["1,2"].textContent, "31", "peer grid paints the evaluated value, not raw formula");
+  assert.strictEqual(nodes["1,2"].dataset.formula, "=B2*2+1", "cell keeps its formula for editing");
+  assert.strictEqual(formulaInput.value, "=B2*2+1", "formula bar shows the formula for the selected peer cell");
+
+  SV.applyRemote("sheet-1", grid, {
+    msg_type: "cell_update", row: 1, col: 2, worksheet_index: 0, seq: 8,
+    value: "42", display_value: "42",
+  });
+  const textCell = cells.get("1,2");
+  assert.strictEqual(textCell.value, "42", "remote text update replaces the cached value");
+  assert.strictEqual(textCell.formula, undefined, "remote text update clears the old formula");
+  assert.strictEqual(nodes["1,2"].textContent, "42", "peer grid paints the new text");
+  assert.strictEqual(nodes["1,2"].dataset.formula, "", "cell formula metadata is cleared");
+  assert.strictEqual(formulaInput.value, "42", "formula bar falls back to the displayed text");
+
+  // Reconnect/reconcile op payloads carry the same formula + cached value pair.
+  SV.applyRemote("sheet-1", grid, {
+    seq: 9, user_id: "peer",
+    payload: { row: 1, col: 2, worksheet_index: 0, value: "=B2*3", formula: "=B2*3", display_value: "45" },
+  });
+  assert.strictEqual(cells.get("1,2").value, "45", "reconciled op stores the cached value");
+  assert.strictEqual(cells.get("1,2").formula, "=B2*3", "reconciled op preserves the formula");
+  assert.strictEqual(nodes["1,2"].textContent, "45", "reconciled op paints the evaluated value");
+  assert.strictEqual(formulaInput.value, "=B2*3", "reconciled op updates the formula bar");
+}
+
 (async function main() {
   testConflictInterpolation();
   await testUndoUiWiring();
@@ -787,6 +989,8 @@ async function testUpdateCellCoalescingAndFlush() {
   await testUpdateCellCoalescingAndFlush();
   await testRowOpsAndActorUndo();
   await testRowDeletePreviewRefusalAndRemoteRebase();
+  await testKeepMineConflictRerendersDom();
+  testRemoteFormulaOpShowsCachedValue();
   console.log("#3705 sheet collaboration UI offline checks: PASS");
 })().catch((error) => {
   console.error(error);

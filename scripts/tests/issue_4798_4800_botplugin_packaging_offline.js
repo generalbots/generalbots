@@ -90,11 +90,14 @@ assert.strictEqual(manifest.default_locale, "en", "manifest declares default_loc
 assert.ok(!manifest.permissions.includes("clipboardRead"), "no clipboardRead permission");
 assert.ok(!manifest.permissions.includes("clipboardWrite"), "no clipboardWrite permission");
 const allowedPermissions = new Set([
-  "storage", "tabs", "activeTab", "notifications", "identity", "contextMenus"
+  "storage", "tabs", "activeTab", "notifications", "identity", "contextMenus",
+  "scripting", "webNavigation"
 ]);
 for (const permission of manifest.permissions) {
   assert.ok(allowedPermissions.has(permission), "manifest permission is allowlisted: " + permission);
 }
+assert.ok(manifest.permissions.includes("scripting"), "scripting permission for MAIN-world injection");
+assert.ok(manifest.permissions.includes("webNavigation"), "webNavigation permission for suite navigation injection");
 assert.ok(Array.isArray(manifest.host_permissions) && manifest.host_permissions.length > 0);
 const broad = ["<all_urls>", "*://*/*", "http://*/*", "https://*/*"];
 for (const pattern of manifest.host_permissions) {
@@ -195,6 +198,7 @@ const officeOrder = [
   "office/00_shortcuts_i18n.js",
   "office/00_core.js",
   "office/00_selection.js",
+  "office/00_suite_transport.js",
   "office/01_ui.js",
   "office/02_context.js",
   "office/02_shortcuts.js",
@@ -225,6 +229,8 @@ for (const target of [
 
 const mainEntry = contentScripts.find((entry) => entry.world === "MAIN");
 assert.ok(mainEntry, "MAIN-world suite provider content script present");
+assert.strictEqual(mainEntry.run_at, "document_start",
+  "MAIN-world provider is declared at document_start");
 assert.deepStrictEqual(mainEntry.js, [
   "office/00_core.js",
   "office/00_selection.js",
@@ -233,9 +239,33 @@ assert.deepStrictEqual(mainEntry.js, [
 const mainProvider = readExt("office/00_suite_provider.js");
 for (const pattern of [/GB_OFFICE_CONTEXT_REQUEST/, /GB_OFFICE_CONTEXT_RESPONSE/,
   /event\.origin !== location\.origin/, /event\.source !== global/,
-  /core\.isSuiteUrl\(location\.href\)/, /core\.sanitizeSuiteContext/]) {
-  assert.match(mainProvider, pattern, "MAIN-world provider validates requests/context");
+  /core\.isSuiteUrl\(location\.href\)/, /core\.sanitizeSuiteContext/,
+  /__gbOfficeSuiteProviderInstalled/, /GB_OFFICE_PROVIDER_READY/]) {
+  assert.match(mainProvider, pattern, "MAIN-world provider validates requests/context and is idempotent");
 }
+const officeBackgroundSource = readExt("office/background.js");
+for (const pattern of [
+  /chrome\.scripting\.executeScript/,
+  /world:\s*"MAIN"/,
+  /SUITE_PROVIDER_FILES/,
+  /webNavigation\.onCommitted/,
+  /installSuiteProviderInjection/,
+  /X-CSRF-Token/,
+  /gbOfficeGetCsrfToken/,
+  /csrf_validation_failed/
+]) {
+  assert.match(officeBackgroundSource, pattern,
+    "background injects MAIN provider and forwards CSRF for suite requests");
+}
+assert.ok(exists("botplugin/office/00_suite_transport.js"),
+  "suite transport helper exists for CSRF and on-demand provider injection");
+for (const pattern of [/chrome\.runtime\.sendMessage/, /readCsrfToken/,
+  /csrf_token=/, /officeEnsureProvider/]) {
+  assert.match(readExt("office/00_suite_transport.js"), pattern,
+    "content transport reads CSRF token and requests provider injection");
+}
+assert.match(readExt("office/03_boot.js"), /gbOfficeGetCsrfToken/,
+  "content script answers background CSRF token requests");
 for (const pattern of mainEntry.matches) {
   assert.ok(/suite\/(sheet|slides)\//.test(pattern), "MAIN provider is scoped to suite Sheets/Slides: " + pattern);
   assert.ok(manifest.host_permissions.some((permission) => permissionCovers(pattern, permission)),

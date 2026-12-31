@@ -61,6 +61,8 @@ owner-scoped; the two-browser Chat UAT checklist is in `UAT.md`.
 Chat sends and receives messages over a WebSocket. A link with a `q` parameter
 can fill an empty composer. Review the draft and press **Send** to submit it.
 Opening the link preserves existing drafts and leaves attachments unsent.
+When you open Chat from Vibe, the selected project mention stays in the empty
+composer while the conversation loads. An existing conversation draft takes priority.
 
 Chat waits for the server to confirm the conversation before sending queued
 messages. Signing out or losing the session clears pending sends. Restoring a

@@ -233,7 +233,7 @@ pub(super) async fn handle_docs_connection(
     let user_name_clone = user_name.clone();
     let user_color_clone = user_color.clone();
 
-    let receive_task = tokio::spawn(async move {
+    let mut receive_task = tokio::spawn(async move {
         while let Some(msg) = receiver.next().await {
             match msg {
                 Ok(Message::Text(text)) => {
@@ -414,7 +414,7 @@ pub(super) async fn handle_docs_connection(
     });
 
     let doc_id_for_send = doc_id.clone();
-    let send_task = tokio::spawn(async move {
+    let mut send_task = tokio::spawn(async move {
         loop {
             let first = match broadcast_rx.recv().await {
                 Ok(message) => message,
@@ -479,9 +479,16 @@ pub(super) async fn handle_docs_connection(
     };
 
     tokio::select! {
-        _ = receive_task => {}
-        _ = send_task => {}
+        _ = &mut receive_task => {}
+        _ = &mut send_task => {}
     }
+
+    // #3716 — stop the sibling task and await it, like Sheet and Slides, so
+    // neither socket half outlives the connection or races presence teardown.
+    receive_task.abort();
+    send_task.abort();
+    let _ = receive_task.await;
+    let _ = send_task.await;
 
     let released = {
         let mut owners = get_presence_owners().write().await;

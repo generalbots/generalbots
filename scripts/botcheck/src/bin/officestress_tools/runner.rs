@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 pub const TIME_BINARY: &str = "/usr/bin/time";
 pub const DEFAULT_TIMEOUT_S: i64 = 300;
 pub const KB_PER_MB: f64 = 1024.0;
+pub const STDERR_TAIL_MAX_BYTES: usize = 8 * 1024;
 
 #[derive(Debug, Clone)]
 pub struct WorkloadError(pub String);
@@ -135,6 +136,61 @@ pub fn parse_time_stderr(text: &str) -> Option<f64> {
     let group = captures.get(1)?;
     let kb = group.as_str().parse::<u64>().ok()?;
     Some(kb as f64 / KB_PER_MB)
+}
+
+/// Reads a child's stderr pipe while keeping only a bounded tail.
+fn read_bounded_tail<R: Read>(mut reader: R, limit: usize) -> Vec<u8> {
+    let limit = limit.max(1);
+    let mut tail: Vec<u8> = Vec::new();
+    let mut buffer = [0u8; 4096];
+    loop {
+        match reader.read(&mut buffer) {
+            Ok(0) | Err(_) => break,
+            Ok(read) => {
+                tail.extend_from_slice(&buffer[..read]);
+                if tail.len() > limit {
+                    let excess = tail.len() - limit;
+                    tail.drain(..excess);
+                }
+            }
+        }
+    }
+    tail
+}
+
+/// Makes a captured stderr tail safe to put in a JSON report: valid UTF-8,
+/// control characters normalised, bounded byte length. Fixture workload
+/// diagnostics are intentionally not redacted.
+pub fn format_stderr_tail(bytes: &[u8]) -> String {
+    let text: String = String::from_utf8_lossy(bytes)
+        .chars()
+        .map(|ch| {
+            if ch.is_control() && !matches!(ch, '\n' | '\r' | '\t') {
+                ' '
+            } else {
+                ch
+            }
+        })
+        .collect();
+    let bounded = if text.len() > STDERR_TAIL_MAX_BYTES {
+        let mut start = text.len() - STDERR_TAIL_MAX_BYTES;
+        while start < text.len() && !text.is_char_boundary(start) {
+            start += 1;
+        }
+        text[start..].to_string()
+    } else {
+        text
+    };
+    bounded.trim().to_string()
+}
+
+fn stderr_suffix(bytes: &[u8]) -> String {
+    let tail = format_stderr_tail(bytes);
+    if tail.is_empty() {
+        String::new()
+    } else {
+        format!("; stderr tail: {tail}")
+    }
 }
 
 fn format_template(template: &str, fields: &BTreeMap<String, String>) -> Result<String, String> {
@@ -356,18 +412,26 @@ fn exitcode(status: i32) -> i32 {
     }
 }
 
-fn run_process(command: &[String], timeout: i64) -> Result<(i32, f64, String), WorkloadError> {
+fn run_process(
+    command: &[String],
+    timeout: i64,
+) -> Result<(i32, f64, String, String), WorkloadError> {
     let program = command.first().cloned().unwrap_or_default();
-    let child = Command::new(&program)
+    let mut child = Command::new(&program)
         .args(&command[1..])
         .stdin(Stdio::inherit())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
         .map_err(|error| {
             WorkloadError(format!("cannot execute '{program}': {error}"))
         })?;
     let pid = child.id() as i32;
+    let stderr_pipe = child.stderr.take();
+    let reader = std::thread::spawn(move || match stderr_pipe {
+        Some(pipe) => read_bounded_tail(pipe, STDERR_TAIL_MAX_BYTES),
+        None => Vec::new(),
+    });
     let deadline = if timeout > 0 {
         Some(Instant::now() + Duration::from_secs(timeout as u64))
     } else {
@@ -399,9 +463,13 @@ fn run_process(command: &[String], timeout: i64) -> Result<(i32, f64, String), W
         }
         if waited < 0 {
             let error = std::io::Error::last_os_error();
+            let _ = unsafe { sys::kill(pid, 9) };
+            let _ = unsafe { sys::wait4(pid, &mut status, 0, &mut usage) };
+            let stderr_bytes = reader.join().unwrap_or_default();
             drop(child);
             return Err(WorkloadError(format!(
-                "lost child process for '{program}': {error}"
+                "lost child process for '{program}': {error}{}",
+                stderr_suffix(&stderr_bytes)
             )));
         }
         if let Some(limit) = deadline {
@@ -410,25 +478,29 @@ fn run_process(command: &[String], timeout: i64) -> Result<(i32, f64, String), W
                     sys::kill(pid, 9);
                     sys::wait4(pid, &mut status, 0, &mut usage);
                 }
+                let stderr_bytes = reader.join().unwrap_or_default();
                 drop(child);
                 return Err(WorkloadError(format!(
-                    "workload '{program}' exceeded {timeout}s"
+                    "workload '{program}' exceeded {timeout}s{}",
+                    stderr_suffix(&stderr_bytes)
                 )));
             }
         }
         std::thread::sleep(Duration::from_millis(2));
     }
+    let stderr_bytes = reader.join().unwrap_or_default();
+    let stderr_tail = format_stderr_tail(&stderr_bytes);
     drop(child);
     let code = exitcode(status);
     let peak = usage.ru_maxrss as f64 / KB_PER_MB;
-    Ok((code, peak, "os.wait4(ru_maxrss)".to_string()))
+    Ok((code, peak, "os.wait4(ru_maxrss)".to_string(), stderr_tail))
 }
 
 fn run_timed(
     time_binary: &str,
     command: &[String],
     timeout: i64,
-) -> Result<(i32, Option<f64>, String), WorkloadError> {
+) -> Result<(i32, Option<f64>, String, String), WorkloadError> {
     let mut child = Command::new(time_binary)
         .arg("-v")
         .args(command)
@@ -438,12 +510,9 @@ fn run_timed(
         .spawn()
         .map_err(|error| WorkloadError(format!("cannot execute '{time_binary}': {error}")))?;
     let stderr_pipe = child.stderr.take();
-    let reader = std::thread::spawn(move || {
-        let mut bytes: Vec<u8> = Vec::new();
-        if let Some(mut pipe) = stderr_pipe {
-            let _ = pipe.read_to_end(&mut bytes);
-        }
-        bytes
+    let reader = std::thread::spawn(move || match stderr_pipe {
+        Some(pipe) => read_bounded_tail(pipe, STDERR_TAIL_MAX_BYTES),
+        None => Vec::new(),
     });
     let deadline = Instant::now() + Duration::from_secs(timeout.max(0) as u64);
     let mut timed_out = false;
@@ -467,18 +536,20 @@ fn run_timed(
         }
     };
     let stderr_bytes = reader.join().unwrap_or_default();
-    let stderr = String::from_utf8_lossy(&stderr_bytes).into_owned();
+    let stderr_text = String::from_utf8_lossy(&stderr_bytes);
+    let stderr_tail = format_stderr_tail(&stderr_bytes);
     if timed_out {
         return Err(WorkloadError(format!(
-            "timed workload exceeded {timeout}s: timed out"
+            "timed workload exceeded {timeout}s: timed out{}",
+            stderr_suffix(&stderr_bytes)
         )));
     }
     let code = match status {
         Some(status) => status.code().unwrap_or(-1),
         None => -1,
     };
-    let peak = parse_time_stderr(&stderr);
-    Ok((code, peak, "/usr/bin/time -v".to_string()))
+    let peak = parse_time_stderr(&stderr_text);
+    Ok((code, peak, "/usr/bin/time -v".to_string(), stderr_tail))
 }
 
 pub fn run_once(
@@ -495,9 +566,11 @@ pub fn run_once(
     let peak: f64;
     let baseline: f64;
     let returned: f64;
+    let mut stderr_tail = String::new();
     if let Some(pid) = env.server_pid {
-        let (code, _, _) = run_process(&command, timeout)?;
+        let (code, _, _, tail) = run_process(&command, timeout)?;
         exit_code = code as i64;
+        stderr_tail = tail;
         let after = read_proc_rss(pid).ok_or_else(|| {
             WorkloadError(format!("server PID {pid} vanished during the workload"))
         })?;
@@ -508,21 +581,26 @@ pub fn run_once(
         let process_peak: Option<f64>;
         if prefer_time {
             if let Some(time_binary) = &env.time_binary {
-                let (code, timed_peak, timed_source) = run_timed(time_binary, &command, timeout)?;
+                let (code, timed_peak, timed_source, tail) =
+                    run_timed(time_binary, &command, timeout)?;
                 exit_code = code as i64;
                 process_peak = timed_peak;
                 source = timed_source;
+                stderr_tail = tail;
             } else {
-                let (code, waited_peak, waited_source) = run_process(&command, timeout)?;
+                let (code, waited_peak, waited_source, tail) =
+                    run_process(&command, timeout)?;
                 exit_code = code as i64;
                 process_peak = Some(waited_peak);
                 source = waited_source;
+                stderr_tail = tail;
             }
         } else {
-            let (code, waited_peak, waited_source) = run_process(&command, timeout)?;
+            let (code, waited_peak, waited_source, tail) = run_process(&command, timeout)?;
             exit_code = code as i64;
             process_peak = Some(waited_peak);
             source = waited_source;
+            stderr_tail = tail;
         }
         let Some(process_peak) = process_peak else {
             let label = command.first().cloned().unwrap_or_default();
@@ -540,6 +618,7 @@ pub fn run_once(
         "baseline_rss_mb": Value::from(round_digits(baseline, 2)),
         "return_rss_mb": Value::from(round_digits(returned, 2)),
         "rss_source": source,
+        "stderr_tail": stderr_tail,
     }))
 }
 

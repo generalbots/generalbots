@@ -33,6 +33,17 @@
   if (typeof rootScope.addEventListener === "function") {
     rootScope.addEventListener("gb:cloud-fragment-loaded", start);
     rootScope.addEventListener("htmx:afterSwap", start);
+    rootScope.addEventListener("gb:cloud-context-change", function () {
+      rootScope.document.querySelectorAll("[data-cloud-home-first-bot]").forEach(function (node) {
+        if (node.__chfbController) node.__chfbController.reload();
+      });
+    });
+    rootScope.addEventListener("pageshow", function (event) {
+      if (!event.persisted) return;
+      rootScope.document.querySelectorAll("[data-cloud-home-first-bot]").forEach(function (node) {
+        if (node.__chfbController) node.__chfbController.reload();
+      });
+    });
   }
 })(typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : null), function (rootScope) {
   "use strict";
@@ -248,8 +259,13 @@
     var platform = opts.platformDomain
       ? String(opts.platformDomain).replace(/^https?:\/\//i, "").replace(/\/+$/, "").trim()
       : "";
-    if (platform) return "https://" + slug + "." + platform;
     var base = opts.chatBase ? String(opts.chatBase).replace(/\/+$/, "") : "http://localhost:3000";
+    // The local Cloud server also injects a default public platform domain.
+    // Keep local workspace links on the paired local Suite instead.
+    var localCloud = rootScope && rootScope.location &&
+      /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(rootScope.location.hostname);
+    var localSuite = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$/i.test(base);
+    if (platform && !(localCloud && localSuite)) return "https://" + slug + "." + platform;
     return base + "/" + slug;
   }
 
@@ -306,9 +322,18 @@
     };
   }
 
+  function canOpenBot(bot) {
+    return bot.is_active !== false && (!bot.provisioning_status || bot.provisioning_status === "ready");
+  }
+
   function botBadges(bot) {
     var html = "";
-    if (bot.is_active === false) {
+    if (bot.provisioning_status && bot.provisioning_status !== "ready") {
+      var label = bot.provisioning_status === "failed"
+        ? t("cloud-home-bot-failed", "Bot setup failed.")
+        : t("cloud-home-bot-preparing", "Preparing your bot…");
+      html += '<span class="chfb-badge" role="status">' + escapeHtml(label) + "</span>";
+    } else if (bot.is_active === false) {
       html += '<span class="chfb-badge chfb-badge-paused">' +
         escapeHtml(t("cloud-home-badge-paused", "Paused")) + "</span>";
     }
@@ -328,14 +353,14 @@
     var name = text(bot.name, bot.slug || bot.id || "Bot");
     var slug = text(bot.slug);
     var description = text(bot.description);
-    var active = bot.is_active !== false;
+    var active = canOpenBot(bot);
     return '<article class="chfb-first-bot" data-chfb-bot-id="' + escapeHtml(bot.id) +
       '" data-chfb-role="first" aria-current="true">' +
       botBadges(bot) +
       "<div><h3>" + escapeHtml(name) + "</h3>" +
       (slug ? '<p class="chfb-slug">' + escapeHtml(slug) + "</p>" : "") +
       (description ? '<p class="chfb-description">' + escapeHtml(description) + "</p>" : "") +
-      (!active ? '<p class="chfb-paused-note">' + escapeHtml(t("cloud-home-paused-explanation", "This bot is paused and cannot be opened right now.")) + "</p>" : "") +
+      (!active && (!bot.provisioning_status || bot.provisioning_status === "ready") ? '<p class="chfb-paused-note">' + escapeHtml(t("cloud-home-paused-explanation", "This bot is paused and cannot be opened right now.")) + "</p>" : "") +
       "</div>" +
       '<div class="chfb-actions">' +
       (active && chatUrl
@@ -344,7 +369,7 @@
           escapeHtml(t("cloud-home-open-chat-with", "Open chat with {name}", { name: name })) +
           '">' + escapeHtml(t("cloud-home-open-chat", "Open chat")) + "</a>"
         : "") +
-      (active ? '<button type="button" class="chfb-btn chfb-btn-ghost" data-chfb-action="copy" data-chfb-bot-id="' +
+      (active && bot.is_public === true && chatUrl ? '<button type="button" class="chfb-btn chfb-btn-ghost" data-chfb-action="copy" data-chfb-bot-id="' +
       escapeHtml(bot.id) + '" aria-label="' +
       escapeHtml(t("cloud-home-copy-link", "Copy link") + ": " + name) + '">' +
       escapeHtml(t("cloud-home-copy-link", "Copy link")) + "</button>" +
@@ -357,14 +382,14 @@
     var slug = text(bot.slug);
     var description = text(bot.description);
     var role = bot.is_newest_bot ? "new" : "bot";
-    var active = bot.is_active !== false;
+    var active = canOpenBot(bot);
     return '<li><article class="chfb-tile" data-chfb-bot-id="' + escapeHtml(bot.id) +
       '" data-chfb-role="' + escapeHtml(role) + '">' +
       botBadges(bot) +
       "<div><h3>" + escapeHtml(name) + "</h3>" +
       (slug ? '<p class="chfb-slug">' + escapeHtml(slug) + "</p>" : "") +
       (description ? '<p class="chfb-description">' + escapeHtml(description) + "</p>" : "") +
-      (!active ? '<p class="chfb-paused-note">' + escapeHtml(t("cloud-home-paused-explanation", "This bot is paused and cannot be opened right now.")) + "</p>" : "") +
+      (!active && (!bot.provisioning_status || bot.provisioning_status === "ready") ? '<p class="chfb-paused-note">' + escapeHtml(t("cloud-home-paused-explanation", "This bot is paused and cannot be opened right now.")) + "</p>" : "") +
       "</div>" +
       '<div class="chfb-actions">' +
       (active && chatUrl
@@ -373,7 +398,7 @@
           escapeHtml(t("cloud-home-open-chat-with", "Open chat with {name}", { name: name })) +
           '">' + escapeHtml(t("cloud-home-open", "Open")) + "</a>"
         : "") +
-      (active ? '<button type="button" class="chfb-btn chfb-btn-ghost" data-chfb-action="copy" data-chfb-bot-id="' +
+      (active && bot.is_public === true && chatUrl ? '<button type="button" class="chfb-btn chfb-btn-ghost" data-chfb-action="copy" data-chfb-bot-id="' +
       escapeHtml(bot.id) + '" aria-label="' +
       escapeHtml(t("cloud-home-copy-link", "Copy link") + ": " + name) + '">' +
       escapeHtml(t("cloud-home-copy-link", "Copy link")) + "</button>" +
@@ -402,7 +427,11 @@
 
     var identity = opts.identity || identifyBots(opts.bots || []);
     var urlOptions = resolveUrlOptions(opts);
-    var leadUrl = identity.lead ? buildChatUrl(identity.lead, urlOptions) : "";
+    // A paused lead has no supported launch action. Keep its URL out of the
+    // shortcut model as well as hiding the card's Open and Copy controls.
+    var leadUrl = identity.lead && canOpenBot(identity.lead)
+      ? buildChatUrl(identity.lead, urlOptions)
+      : "";
     var newBotHref = text(opts.newBotHref, "/dashboard?new=bot");
     var html = '<header class="chfb-head"><div>' +
       '<h2 class="chfb-title">' + escapeHtml(t("cloud-your-bots", "Your Bots")) + "</h2>" +
@@ -500,8 +529,12 @@
 
   function planFromOrganizations(data) {
     var list = Array.isArray(data) ? data : (data && Array.isArray(data.organizations) ? data.organizations : []);
-    if (!list.length) return "free";
-    return text(list[0] && list[0].plan, "free").toLowerCase() || "free";
+    // The Standard invitation is only safe when the account has one known
+    // Free organization. Missing, ambiguous, and incomplete responses must
+    // not be interpreted as Free.
+    if ((data && data.is_admin === true) || list.length !== 1 || !list[0] || typeof list[0].plan !== "string") return "";
+    var plan = list[0].plan.trim().toLowerCase();
+    return plan === "free" ? plan : "";
   }
 
   function announce(target, message) {
@@ -572,7 +605,8 @@
             if (text(state.identity.bots[i].id) === id) { bot = state.identity.bots[i]; break; }
           }
         }
-        var url = bot ? buildChatUrl(bot, state.urlOptions || resolveUrlOptions(state.options)) : "";
+        if (!bot || bot.is_public !== true || !canOpenBot(bot)) return;
+        var url = buildChatUrl(bot, state.urlOptions || resolveUrlOptions(state.options));
         if (!url) return;
         writeClipboard(url, target).then(function () {
           announce(target, t("cloud-home-link-copied", "Link copied"));
@@ -609,27 +643,50 @@
     });
   }
 
+  function workspaceResult(bots, orgs, workspace) {
+    if (!workspace || workspace === "default") {
+      return { payload: bots, plan: planFromOrganizations(orgs) };
+    }
+    var allowed = orgs && Array.isArray(orgs.organizations) &&
+      orgs.organizations.some(function (org) { return org && org.id === workspace; });
+    if (!allowed || !bots || !Array.isArray(bots.bots)) throw new Error("Workspace unavailable");
+    var selected = bots.bots.filter(function (bot) { return bot && bot.org_id === workspace; });
+    return { payload: { bots: selected }, plan: planFromOrganizations(orgs) };
+  }
+
   function loadAndRender(state) {
-    if (state.loading) return state.loading;
+    // A refresh may follow a change of workspace. Never reuse an earlier
+    // request or let a late result restore its bot links or plan.
+    var generation = ++state.generation;
+    state.identity = null;
+    state.plan = null;
     state.root.setAttribute("aria-busy", "true");
     state.root.setAttribute("data-chfb-state", "loading");
     state.root.innerHTML = renderHome({ status: "loading" });
 
-    var botsRequest = requestJson(state, "/api/cloud/bots");
-    var orgsRequest = state.options.plan
-      ? Promise.resolve(null)
-      : requestJson(state, "/api/cloud/organizations").catch(function () { return null; });
-
-    state.loading = Promise.all([botsRequest, orgsRequest]).then(function (results) {
-      var botsData = results[0];
-      var orgsData = results[1];
+    var request;
+    if (typeof state.options.load === "function") {
+      request = Promise.resolve().then(function () { return state.options.load(); });
+    } else {
+      var shell = rootScope && rootScope.GBCloudShell;
+      var workspace = shell && shell.getContext && shell.getContext().workspace;
+      var bots = requestJson(state, "/api/cloud/bots");
+      var orgs = state.options.plan && (!workspace || workspace === "default")
+        ? Promise.resolve(null)
+        : requestJson(state, "/api/cloud/organizations").catch(function () { return null; });
+      request = Promise.all([bots, orgs]).then(function (results) {
+        return workspaceResult(results[0], results[1], workspace);
+      });
+    }
+    return request.then(function (data) {
+      if (generation !== state.generation) return null;
       var plan = state.options.plan;
-      if (plan === undefined || plan === null) {
-        plan = orgsData ? planFromOrganizations(orgsData) : "";
-      }
-      applyResult(state, botsData, plan);
+      if (plan == null) plan = data && data.plan;
+      var payload = typeof state.options.load === "function" ? data : data.payload;
+      applyResult(state, payload, plan);
       return state.identity;
     }).catch(function (error) {
+      if (generation !== state.generation) return null;
       state.root.setAttribute("aria-busy", "false");
       state.root.setAttribute("data-chfb-state", "error");
       state.root.innerHTML = renderHome({
@@ -644,16 +701,13 @@
         } catch (_) {}
       }
       return null;
-    }).finally(function () {
-      state.loading = null;
     });
-    return state.loading;
   }
 
   function mount(root, options) {
     if (!root || root.nodeType !== 1) return null;
     if (root.__chfbController) return root.__chfbController;
-    var state = { root: root, options: options || {}, identity: null, plan: null, loading: null, bound: false };
+    var state = { root: root, options: options || {}, identity: null, plan: null, generation: 0, bound: false };
     var controller = {
       reload: function () { return loadAndRender(state); },
       getIdentity: function () { return state.identity; }
@@ -666,30 +720,6 @@
       applyResult(state, initial.bots || initial, state.options.plan !== undefined
         ? state.options.plan
         : (initial && initial.plan ? initial.plan : ""));
-    } else if (typeof state.options.load === "function") {
-      state.root.setAttribute("aria-busy", "true");
-      state.root.setAttribute("data-chfb-state", "loading");
-      state.root.innerHTML = renderHome({ status: "loading" });
-      state.loading = Promise.resolve().then(function () {
-        return state.options.load();
-      }).then(function (data) {
-        var bots = data && data.bots ? data.bots : data;
-        var plan = state.options.plan !== undefined ? state.options.plan : (data && data.plan);
-        applyResult(state, bots, plan);
-        return state.identity;
-      }).catch(function (error) {
-        state.root.setAttribute("aria-busy", "false");
-        state.root.setAttribute("data-chfb-state", "error");
-        state.root.innerHTML = renderHome({
-          status: "error",
-          errorMessage: error && error.status === 401
-            ? t("cloud-home-sign-in-required", "Sign in to load your bots.")
-            : undefined
-        });
-        return null;
-      }).finally(function () {
-        state.loading = null;
-      });
     } else {
       loadAndRender(state);
     }
@@ -715,6 +745,8 @@
     identifyBots: identifyBots,
     buildChatUrl: buildChatUrl,
     standardInvitation: standardInvitation,
+    planFromOrganizations: planFromOrganizations,
+    workspaceResult: workspaceResult,
     shortcutItems: shortcutItems,
     renderHome: renderHome,
     mount: mount,

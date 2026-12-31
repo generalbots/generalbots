@@ -21,39 +21,45 @@ pub fn escape_html(value: &str) -> String {
     out
 }
 
-fn allowance_sentence(context: &CreationContext) -> String {
-    let allowance = &context.allowance;
-    let plan = &context.plan.display_name;
-    let workspace = &context.workspace.name;
-    match allowance.limit {
-        Some(limit) => format!(
-            "{plan} plan in {workspace}: {} of {limit} bot{} used, {} pending, {} remaining.",
-            allowance.used,
-            if limit == 1 { "" } else { "s" },
-            allowance.pending,
-            allowance.remaining.unwrap_or(0)
-        ),
-        None => format!(
-            "{plan} plan in {workspace}: {} bots used, {} pending, unlimited allowance.",
-            allowance.used, allowance.pending
-        ),
-    }
+fn slot_count(value: Option<u64>) -> String {
+    value.map(|n| n.to_string()).unwrap_or_else(|| {
+        r#"<span data-i18n="cloud-unlimited">Unlimited</span>"#.to_string()
+    })
+}
+
+// Only static labels are translation targets. The browser replaces their
+// textContent after each HTMX swap, so keep live contract values outside.
+fn allowance_html(context: &CreationContext) -> String {
+    let slots = &context.allowance;
+    format!(
+        r#"<bdi>{}</bdi> · <span data-i18n="cloud-bot-slots-used">Used</span> {} / {} · <span data-i18n="cloud-bot-slots-pending">Pending</span> {} · <span data-i18n="cloud-bot-allowance">Remaining bot allowance</span> {}"#,
+        escape_html(&context.plan.display_name),
+        slots.used,
+        slot_count(slots.limit),
+        slots.pending,
+        slot_count(slots.remaining),
+    )
 }
 
 fn comparison_html(comparison: &StandardComparison) -> String {
     format!(
         "<section class=\"bot-create-compare\" aria-labelledby=\"bot-compare-title\">\
          <h3 id=\"bot-compare-title\" data-i18n=\"cloud-bot-limit-reached\">Bot limit reached</h3>\
-         <p data-i18n=\"cloud-bot-compare-copy\">Compare {name}: {benefit} for ${price:.2}/{period}.</p>\
+         <p><span data-i18n=\"cloud-bot-compare-copy\">Compare Standard for more bots in the same workspace.</span> \
+         <span data-i18n=\"cloud-bot-slot-limit\">Bot limit</span> {limit} · {currency} {price:.2}{period}</p>\
          <div class=\"bot-create-actions\">\
            <a class=\"btn btn-primary\" href=\"{compare}\" data-i18n=\"cloud-bot-compare-standard\">Compare {name}</a>\
            <button type=\"button\" data-bot-create-cancel data-i18n=\"cloud-bot-stay-free\">Stay on Free</button>\
          </div>\
          </section>",
         name = escape_html(&comparison.display_name),
-        benefit = escape_html(&comparison.benefit),
+        limit = slot_count(comparison.bots_limit),
+        currency = escape_html(&comparison.currency.to_ascii_uppercase()),
         price = comparison.price_cents as f64 / 100.0,
-        period = escape_html(&comparison.period),
+        period = match comparison.period.as_str() {
+            "yearly" => r#"<span data-i18n="cloud-plans-period-year">/yr</span>"#,
+            _ => r#"<span data-i18n="cloud-plans-period-month">/mo</span>"#,
+        },
         compare = escape_html(&comparison.compare_url),
     )
 }
@@ -69,8 +75,8 @@ pub fn render_sheet(context: &CreationContext) -> String {
     let branch_name = escape_html(&context.branch.name);
     let org_name = escape_html(&context.organization.name);
     let seller_name = escape_html(&context.seller.name);
-    let allowance = escape_html(&allowance_sentence(context));
-    let disabled = if context.capability.can_create {
+    let allowance = allowance_html(context);
+    let disabled = if context.capability.can_create && !context.allowance.at_limit {
         ""
     } else {
         " disabled"
@@ -114,16 +120,19 @@ pub fn render_sheet(context: &CreationContext) -> String {
         .map(comparison_html)
         .unwrap_or_default();
     format!(
-        "<form class=\"bot-create\" id=\"bot-create-form\" hx-post=\"/cloud/partials/bots/create\" \
+        "<form class=\"bot-create\" id=\"bot-create-form\" data-bot-draft-scope=\"branch-{branch_id}\" hx-post=\"/cloud/partials/bots/create\" \
            hx-target=\"#bot-sheet\" hx-swap=\"innerHTML\" hx-disabled-elt=\"find button[type=submit]\" hx-sync=\"this:drop\">\
            <h2 data-i18n=\"cloud-bot-create-title\">Create a bot in {workspace}</h2>\
-           <p class=\"bot-create-dest\" data-i18n=\"cloud-bot-destination\">Destination: {org} / {branch} · {workspace} · Hosted by {seller}</p>\
+           <p class=\"bot-create-dest\"><span data-i18n=\"cloud-bot-destination\">Destination workspace</span> \
+           <bdi>{org}</bdi> / <bdi>{branch}</bdi> · <bdi>{workspace}</bdi> · <span data-i18n=\"cloud-plan-review-provider\">Provider</span> <bdi>{seller}</bdi></p>\
            <input type=\"hidden\" name=\"creation_id\" value=\"{creation_id}\">\
            <input type=\"hidden\" name=\"workspace_id\" value=\"{workspace_id}\">\
            <label for=\"new-bot\" data-i18n=\"cloud-bot-name\">Bot name</label>\
            <input id=\"new-bot\" name=\"bot_name\" required autocomplete=\"off\" aria-describedby=\"new-bot-address bot-allowance\" value=\"\" data-bot-create-name>\
-           <p id=\"new-bot-address\" class=\"bot-create-address\" data-i18n=\"cloud-bot-address\">Address: your bot name in lowercase with hyphens.</p>\
-           <p id=\"bot-allowance\" data-i18n=\"cloud-bot-allowance\">{allowance}</p>\
+           <p id=\"new-bot-address\" class=\"bot-create-address\">\
+           <span data-bot-address-hint data-i18n=\"cloud-bot-address\">Address: lowercase letters, numbers and hyphens</span>\
+           <span data-bot-address-preview hidden><span data-i18n=\"cloud-bot-address-label\">Address</span> <bdi data-bot-address-value></bdi></span></p>\
+           <p id=\"bot-allowance\">{allowance}</p>\
            <label for=\"bot-template\" data-i18n=\"cloud-bot-template\">Template</label>\
            <select id=\"bot-template\" name=\"template\">{options}</select>\
            {permission_html}{compare_html}\
@@ -137,6 +146,7 @@ pub fn render_sheet(context: &CreationContext) -> String {
         workspace = workspace_name,
         org = org_name,
         branch = branch_name,
+        branch_id = context.branch.id,
         seller = seller_name,
         creation_id = creation_id,
         workspace_id = workspace_id,
@@ -418,3 +428,7 @@ mod tests {
         assert!(!html.contains("token"));
     }
 }
+
+#[cfg(test)]
+#[path = "render_sheet_tests.rs"]
+mod sheet_tests;

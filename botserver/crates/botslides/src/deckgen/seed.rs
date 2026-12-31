@@ -121,6 +121,7 @@ mod tests {
             layout: "poster".to_string(),
             elements: element_ids.iter().map(|id| element(id)).collect(),
             background: SlideBackground::default(),
+            hidden: false,
             notes: None,
             transition: None,
             transition_config: None,

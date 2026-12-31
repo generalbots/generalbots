@@ -92,23 +92,29 @@ pub fn membership_role(
     })
 }
 
-/// Saves the full job payload and appends any new audit events idempotently.
-pub fn save_job(pool: &crate::DbPool, job: &WorkspaceMigrationJob) -> Result<(), String> {
+/// Create a new job, or apply an action only to the exact document read by
+/// the caller. A plan revision alone does not capture pauses or approvals.
+pub fn save_job(
+    pool: &crate::DbPool,
+    job: &WorkspaceMigrationJob,
+    expected: Option<&Value>,
+) -> Result<bool, String> {
     let mut conn = pool.get().map_err(|error| format!("DB: {error}"))?;
     let payload = serde_json::to_value(job).map_err(|error| format!("encode job: {error}"))?;
     let phase = phase_name(job.phase).to_string();
-    conn.transaction::<(), SaveError, _>(|conn| {
-        let changed = diesel::sql_query(
-            "INSERT INTO cloud_workspace_migrations \
-             (id, org_id, branch_id, workspace_id, plan_revision, phase, paused, payload, created_at, updated_at) \
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) \
-             ON CONFLICT (id) DO UPDATE SET plan_revision = EXCLUDED.plan_revision, \
-               phase = EXCLUDED.phase, paused = EXCLUDED.paused, payload = EXCLUDED.payload, \
-               updated_at = EXCLUDED.updated_at \
-             WHERE cloud_workspace_migrations.org_id = EXCLUDED.org_id \
-               AND cloud_workspace_migrations.branch_id = EXCLUDED.branch_id \
-               AND cloud_workspace_migrations.workspace_id = EXCLUDED.workspace_id",
-        )
+    conn.transaction::<bool, SaveError, _>(|conn| {
+        let sql = if expected.is_some() {
+            "UPDATE cloud_workspace_migrations
+             SET plan_revision = $5, phase = $6, paused = $7, payload = $8, updated_at = $10
+             WHERE id = $1 AND org_id = $2 AND branch_id = $3 AND workspace_id = $4
+               AND created_at = $9 AND payload = $11"
+        } else {
+            "INSERT INTO cloud_workspace_migrations
+             (id, org_id, branch_id, workspace_id, plan_revision, phase, paused, payload, created_at, updated_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+             ON CONFLICT DO NOTHING"
+        };
+        let query = diesel::sql_query(sql)
         .bind::<diesel::sql_types::Uuid, _>(job.id)
         .bind::<diesel::sql_types::Uuid, _>(job.source.org_id)
         .bind::<diesel::sql_types::Uuid, _>(job.source.branch_id)
@@ -118,17 +124,19 @@ pub fn save_job(pool: &crate::DbPool, job: &WorkspaceMigrationJob) -> Result<(),
         .bind::<diesel::sql_types::Bool, _>(job.paused)
         .bind::<diesel::sql_types::Jsonb, _>(&payload)
         .bind::<diesel::sql_types::Timestamptz, _>(job.created_at)
-        .bind::<diesel::sql_types::Timestamptz, _>(job.updated_at)
-        .execute(conn)
-        .map_err(|error| SaveError::Db(format!("save migration job: {error}")))?;
-        if changed != 1 {
-            return Err(SaveError::Encode(
-                "save migration job: id belongs to another workspace scope".to_string(),
-            ));
+        .bind::<diesel::sql_types::Timestamptz, _>(job.updated_at);
+        let changed = match expected {
+            Some(previous) => query.bind::<diesel::sql_types::Jsonb, _>(previous).execute(conn),
+            None => query.execute(conn),
+        };
+        match changed {
+            Ok(0) => return Ok(false),
+            Err(error) => return Err(error.into()),
+            Ok(_) => {}
         }
         persist_audit(conn, job)?;
         persist_manifest_snapshots(conn, job)?;
-        Ok(())
+        Ok(true)
     })
     .map_err(SaveError::into_message)
 }

@@ -128,6 +128,19 @@
     return el && el.value != null ? String(el.value) : "";
   }
 
+  function draftScope(form) {
+    var workspaceId = readField(form, "workspace_id");
+    if (workspaceId) return workspaceId;
+    if (!form || typeof form.getAttribute !== "function") return "";
+    return form.getAttribute("data-bot-draft-scope") || "";
+  }
+
+  function saveFormDraft(store, form) {
+    var scope = draftScope(form);
+    if (scope) store.save(scope, collectDraft(form));
+    return scope;
+  }
+
   function collectDraft(form) {
     var draft = {};
     DRAFT_FIELDS.forEach(function (key) { draft[key] = readField(form, key); });
@@ -144,9 +157,15 @@
   function updateAddressPreview(form) {
     if (!form || typeof form.querySelector !== "function") return "";
     var input = form.querySelector("[data-bot-create-name]") || form.querySelector('[name="bot_name"]');
-    var preview = form.querySelector("#new-bot-address");
+    var hint = form.querySelector("[data-bot-address-hint]");
+    var preview = form.querySelector("[data-bot-address-preview]");
+    var value = form.querySelector("[data-bot-address-value]");
     var normalized = normalizeName(input ? input.value : "");
-    if (preview) preview.textContent = normalized ? ("Address: " + normalized) : "";
+    if (preview && value) {
+      value.textContent = normalized;
+      preview.hidden = !normalized;
+      if (hint) hint.hidden = !!normalized;
+    }
     return normalized;
   }
 
@@ -211,8 +230,7 @@
       if (!el || !detail || detail.target !== el) return;
       var form = el.querySelector("#bot-create-form");
       if (!form) return;
-      submittedWorkspace = readField(form, "workspace_id");
-      store.save(submittedWorkspace, collectDraft(form));
+      submittedWorkspace = saveFormDraft(store, form);
     }
 
     function beforeSwap(event) {
@@ -238,7 +256,7 @@
       if (!el || !el.innerHTML) return;
       if (typeof event.preventDefault === "function") event.preventDefault();
       var form = el.querySelector ? el.querySelector("form") : null;
-      if (form && store) store.save(readField(form, "workspace_id"), collectDraft(form));
+      if (form && store) saveFormDraft(store, form);
       closeSheet();
     }
     function onClick(event) {
@@ -246,7 +264,7 @@
       if (!target) return;
       if (target.closest && (target.closest("[data-bot-create-cancel]") || target.closest("[data-bot-create-back]"))) {
         var form = target.closest("form");
-        if (form && store) store.save(readField(form, "workspace_id"), collectDraft(form));
+        if (form && store) saveFormDraft(store, form);
         closeSheet();
         return;
       }
@@ -258,7 +276,7 @@
       var compare = target.closest ? target.closest(".bot-create-compare a") : null;
       if (compare && store) {
         var activeForm = compare.closest("form") || (sheet() && sheet().querySelector ? sheet().querySelector("form") : null);
-        if (activeForm) store.save(readField(activeForm, "workspace_id"), collectDraft(activeForm));
+        if (activeForm) saveFormDraft(store, activeForm);
       }
     }
     function onInput(event) {
@@ -276,8 +294,12 @@
       }
       var form = el.querySelector("#bot-create-form");
       if (form) {
-        var draft = store.load(readField(form, "workspace_id"));
-        if (draft.creation_id) applyDraft(form, draft);
+        var scopeKey = draftScope(form);
+        var draft = scopeKey ? store.load(scopeKey) : {};
+        if (draft.creation_id) {
+          delete draft.workspace_id;
+          applyDraft(form, draft);
+        }
       }
       if (!el.open && el.showModal) el.showModal();
       var scope = el;

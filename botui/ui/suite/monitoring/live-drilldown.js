@@ -223,6 +223,9 @@
         renderReadings(data.readings || [], panel);
         renderTransitions(data.transitions || [], panel);
         renderMarkers(panel, data);
+        if (window.GBMonitoringFixtureActivity) {
+            window.GBMonitoringFixtureActivity.render(panel, data.fixture_activity);
+        }
         renderTrace(data.trace || [], panel);
         renderActions(state, data.actions, panel, data);
     }
@@ -231,6 +234,7 @@
         if (!panel) return;
         setPanelState(panel, "unknown", t("monitoring-tile-load-failed", "Could not load the reading history"));
         renderReadings([], panel); renderTransitions([], panel); renderMarkers(panel, {}); renderTrace([], panel);
+        if (window.GBMonitoringFixtureActivity) window.GBMonitoringFixtureActivity.render(panel, null);
         renderActions(state, [], panel, { id: state.current });
     }
     function abortTile(state) {

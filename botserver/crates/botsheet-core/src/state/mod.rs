@@ -375,9 +375,11 @@ pub use persistence::{
 };
 
 mod shared_access;
+pub(crate) use shared_access::apply_shared_access_to_cached;
 pub use shared_access::{
     persist_share_grant, resolve_shared_sheet_access, resolve_shared_sheet_access_async,
-    shared_sheet_targets, SharedSheetAccess, SharedSheetTarget,
+    resolve_shared_sheet_access_for_state, shared_sheet_targets, SharedSheetAccess,
+    SharedSheetTarget,
 };
 
 #[cfg(test)]

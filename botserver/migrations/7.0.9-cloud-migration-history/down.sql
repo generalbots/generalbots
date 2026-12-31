@@ -1,0 +1,3 @@
+DROP TRIGGER IF EXISTS trg_cloud_migration_event_delete ON cloud_workspace_migration_events;
+DROP TRIGGER IF EXISTS trg_cloud_migration_manifest_delete ON cloud_workspace_migration_manifests;
+DROP FUNCTION IF EXISTS cloud_workspace_migration_protect_history();

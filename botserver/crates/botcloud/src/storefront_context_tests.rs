@@ -650,9 +650,10 @@ fn selection_tokens_reject_noncanonical_encodings_and_empty_secret_sources() {
     );
     assert!(signing_secret_from_sources(None, "").is_empty());
     assert!(signing_secret_from_sources(Some(""), "   ").is_empty());
+    // Hold the fallback constant so the assertion tests override selection.
     assert_ne!(
-        signing_secret_from_sources(Some("a"), "jwt"),
-        signing_secret_from_sources(None, "a")
+        signing_secret_from_sources(Some("override"), "jwt"),
+        signing_secret_from_sources(None, "jwt")
     );
 }
 

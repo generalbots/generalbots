@@ -91,6 +91,7 @@ pub(crate) struct EventUpdateInput<'a> {
     pub organizer_email: Option<String>,
     pub target_calendar_id: Option<Uuid>,
     pub timezone: Option<String>,
+    pub visibility: Option<String>,
     pub requested_resource: Option<Uuid>,
     pub caller_subject: Option<String>,
     pub caller_email: Option<String>,
@@ -224,6 +225,9 @@ pub(crate) fn apply_event_update(
     event.reminders = update.reminders_json.clone();
     if update.timezone.is_some() {
         event.timezone = update.timezone.clone();
+    }
+    if let Some(visibility) = update.visibility.clone() {
+        event.visibility = visibility;
     }
     event.updated_at = now;
     stamp_metadata(&mut event.metadata, sequence, organizer_email.as_deref());
@@ -375,9 +379,15 @@ fn upsert_instance_override(
     if update.timezone.is_some() {
         record.timezone = update.timezone.clone();
     }
+    if let Some(visibility) = update.visibility.clone() {
+        record.visibility = visibility;
+    }
     record.updated_at = now;
     if let Some(calendar_id) = update.target_calendar_id {
         record.calendar_id = calendar_id;
+    }
+    if !existing {
+        crate::access::inherit_owner_metadata(&mut record.metadata, &previous.metadata);
     }
     stamp_metadata(&mut record.metadata, sequence, organizer_email);
     stamp_timezone(&mut record.metadata, record.timezone.as_deref());

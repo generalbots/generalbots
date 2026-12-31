@@ -338,14 +338,16 @@ pub(crate) fn active_plan_accounts(conn: &mut PgConnection) -> Result<(u32, u32)
                AND NOT EXISTS ( \
                  SELECT 1 FROM billing_recurring br \
                   WHERE (br.org_id = o.org_id \
-                         OR br.branch_id IN (SELECT b.id FROM branches b WHERE b.org_id = o.org_id)) \
+                         OR (br.org_id IS NULL AND br.branch_id IN (SELECT b.id FROM branches b WHERE b.org_id = o.org_id))) \
                     AND br.status IN ('active', 'trialing') \
                     AND LOWER(TRIM(COALESCE(br.plan_key, ''))) IN ( \
                       'shared', 'shared-trial', 'standard', 'standard-plan', 'standard-trial', \
                       'private-cloud', 'private_cloud', 'private', 'private-server')))::bigint \
              AS free_accounts, \
-           (SELECT COUNT(DISTINCT br.org_id) FROM billing_recurring br \
-             WHERE br.org_id IS NOT NULL \
+           (SELECT COUNT(DISTINCT o.org_id) FROM billing_recurring br \
+             LEFT JOIN branches b ON b.id = br.branch_id AND br.org_id IS NULL \
+             JOIN organizations o ON o.org_id = COALESCE(br.org_id, b.org_id) \
+             WHERE o.org_id <> '00000000-0000-0000-0000-000000000000'::uuid \
                AND br.status IN ('active', 'trialing') \
                AND LOWER(TRIM(COALESCE(br.plan_key, ''))) IN ( \
                  'shared', 'shared-trial', 'standard', 'standard-plan', 'standard-trial'))::bigint \

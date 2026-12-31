@@ -32,6 +32,15 @@ fn stable_source_id(bucket: &str, path: &str) -> String {
     format!("source-{hash:016x}")
 }
 
+fn default_internal_classification() -> serde_json::Value {
+    serde_json::json!({
+        "level": "internal",
+        "label": "Internal",
+        "exportAuthorized": true,
+        "shareable": false
+    })
+}
+
 pub async fn handle_import_presentation<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
@@ -329,25 +338,23 @@ pub async fn handle_import_presentation<D: DriveOps>(
             .and_then(crate::pptx::read_pptx_slide_size)
             .map(|(width, height)| crate::types::SlideSize::new(width, height)),
         // #3718 — the imported package keeps its own label.
-        // #4261 — a device-uploaded package without classification metadata
-        // (for example Apache POI chart/SmartArt fixtures) gets the explicit
-        // app default (Internal, export allowed) instead of failing every
-        // export with `classification_missing`.
-        classification: pptx_bytes
-            .and_then(|bytes| {
-                botsecurity_core::artifact_classification::read_ooxml_classification(bytes).ok()
-            })
-            .and_then(|classification| serde_json::to_value(classification).ok())
-            .or_else(|| {
-                source_id.is_none().then(|| {
-                    serde_json::json!({
-                        "level": "internal",
-                        "label": "Internal",
-                        "exportAuthorized": true,
-                        "shareable": false
-                    })
-                })
-            }),
+        // #4261/#4245 — a package with no classification metadata (for example
+        // Apache POI or Drive-opened synthetic fixtures) gets the explicit app
+        // default (Internal, export allowed) instead of failing every export
+        // with `classification_missing`. Invalid authored metadata is not
+        // silently replaced with the default.
+        classification: match pptx_bytes {
+            Some(bytes) => match botsecurity_core::artifact_classification::read_ooxml_classification(
+                bytes,
+            ) {
+                Ok(classification) => serde_json::to_value(classification).ok(),
+                Err(botsecurity_core::artifact_classification::ClassificationError::Missing) => {
+                    Some(default_internal_classification())
+                }
+                Err(_) => None,
+            },
+            None => source_id.is_none().then(default_internal_classification),
+        },
         sections: imported_sections,
     };
 

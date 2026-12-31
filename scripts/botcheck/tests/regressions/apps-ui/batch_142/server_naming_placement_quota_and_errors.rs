@@ -1,4 +1,4 @@
-use super::support::{read, require_text};
+use super::support::{find_index, read, require_text};
 
 fn normalize_candidate(candidate: &str) -> String {
     let lowered = candidate.to_lowercase();
@@ -292,7 +292,8 @@ fn issue_4232_server_naming_placement_quota_and_errors() {
         "pub fn allowance_for",
         "pub fn standard_comparison_for",
         "if plan_id != FREE_PLAN_ID {",
-        "evaluate_bot_slots(bot_limit_for_plan(plan_id), used, pending)",
+        "allowance_with_limit(plan_id, bot_limit_for_plan(plan_id), used, pending)",
+        "evaluate_bot_slots(limit, used, pending)",
         "display_name: \"Standard\".to_string()",
         "\"/cloud/plans?plan=shared\"",
         "\"/cloud/checkout?plan=shared\"",
@@ -334,6 +335,11 @@ fn issue_4232_server_naming_placement_quota_and_errors() {
         require_text(&types, needle, "bot create error contract");
     }
 
+    let lock = find_index(&service, "advisory_lock_contract(conn,", "contract lock");
+    let grant = find_index(&service, "scope.recheck_creation_grant(conn)?", "fresh permission");
+    let replay = find_index(&service, "load_job(conn, request.creation_id)", "creation lookup");
+    assert!(lock < grant && grant < replay, "check permission after locking and before replay or insert");
+
     for needle in [
         "if request.creation_id.is_nil()",
         "if !scope.capability.can_create",
@@ -364,6 +370,10 @@ fn issue_4232_server_naming_placement_quota_and_errors() {
     for needle in [
         "status IN ('active', 'trialing')",
         "status IN ('pending', 'failed') AND p.reserved_slot = true",
+        "resolve_partner_contract_with_conn(",
+        "branch_id: Some(branch_id)",
+        "allowance_with_limit(&plan_id, pin.policy.bots, used, pending)",
+        "allowance.at_limit && policy.is_none()",
         "bot-create:",
         "pg_advisory_xact_lock(hashtext($1))",
         "collision_taken_near",

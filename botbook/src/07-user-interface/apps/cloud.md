@@ -1,8 +1,27 @@
 # Cloud Home
 
+When you return to a cached Home page, Cloud refreshes your bot list and plan. Earlier replies cannot replace the new list. Wait for the current tiles before choosing **Open chat**.
+
 A paused bot stays visible on Home with a **Paused** badge. Open chat and Copy link are unavailable until the bot is active again.
 
-Choose **New bot** on the Home page to open the creation dialog. Check the destination workspace, name, template and allowance before submitting. Press **Escape** or choose **Cancel** to return to the tile without creating a bot. When session storage is available, reopening the dialog in the same tab restores the draft for that workspace.
+Choose **New bot** on the Home page to open the creation dialog. Cloud uses your signed-in organization to find the destination. Owners and administrators can create bots when the plan has room. If you lack permission, ask a workspace owner or administrator. Pending bots count toward the limit. For a partner contract, Cloud uses the bot allowance saved with your offer revision. If the plan is full, compare plans when that option is available or contact your provider. Check the destination workspace, name, template and allowance before submitting. Press **Escape** or choose **Cancel** to return to the tile without creating a bot. When session storage is available, reopening the dialog in the same tab restores the draft for that workspace.
+
+Home shows the setup status while a bot is being prepared or if setup fails.
+Open chat becomes available when the bot is ready and active. Only a public
+bot offers **Copy link**. If setup fails, read the recovery message before
+retrying. A dashboard return link opens Home. Press Enter on **New bot** to
+open the dialog without leaving Home.
+
+Members need a workspace branch to list organizations. Only platform
+administrators can list every organization. The Standard invitation appears
+for a single verified Free workspace and stays hidden on the administrator
+overview.
+
+**Compare Standard** shows the terms your provider has published. Opening
+the comparison does not start a trial or change your subscription. If Cloud
+cannot identify one matching active or trial subscription, it leaves the
+plan unchanged. Check the workspace and ask your provider to confirm the
+subscription before trying again.
 
 ## Provider support access
 
@@ -46,6 +65,8 @@ Use Tab to move between choices and Enter to select a profile or package.
 The selected button reports its pressed state to assistive technology.
 Changing the profile keeps your package selection.
 
-If bot creation fails, read the recovery message in the same dialog before retrying.
+## Managing sign-in providers
 
-After signing in with a dashboard return link, Cloud opens Home. Press Enter on **New bot** to open the dialog without leaving Home.
+Platform superadmins can open **Authentication → Identity providers** and choose Google or Microsoft. Save the configuration before saving a new client secret. The form never displays a stored secret.
+
+**Test connection** applies to the selected provider. If you switch providers while a test is running, run a new test for the selected provider. **Reload** reads the saved configuration again. If access is denied, Cloud hides the editor and clears the unsaved secret.

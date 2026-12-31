@@ -121,8 +121,8 @@ pub async fn snapshot_version(
             }
             let created = diesel::sql_query(
                 "INSERT INTO collab_versions \
-                 (resource_type, resource_id, actor_id, actor_name, content, content_hash, name) \
-                 VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id::text, created_at",
+                 (resource_type, resource_id, actor_id, actor_name, content, content_hash, name, revision) \
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id::text, created_at",
             )
             .bind::<Text, _>(&req.resource_type)
             .bind::<Text, _>(&req.resource_id)
@@ -131,6 +131,7 @@ pub async fn snapshot_version(
             .bind::<Text, _>(&req.content)
             .bind::<Text, _>(&content_hash)
             .bind::<Text, _>(&name)
+            .bind::<BigInt, _>(version)
             .get_result::<CreatedVersion>(tx)?;
 
             Ok(SnapshotOutcome::Created {
@@ -172,6 +173,7 @@ pub async fn snapshot_version(
             "content_hash": content_hash,
             "size": req.content.len(),
             "version": version,
+            "revision": version,
             "created_at": created_at.to_rfc3339(),
         }))),
     }

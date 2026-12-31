@@ -8,6 +8,7 @@ pub async fn delete_event(
     Query(query): Query<DeleteQuery>,
 ) -> Response {
     let pool = state.clone();
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
     let (org_id, bot_id) = scope_from_headers(&state, &headers);
     let permission_headers = headers.clone();
 
@@ -23,13 +24,18 @@ pub async fn delete_event(
         let Some(record) = found else {
             return Ok::<_, StatusCode>((StatusCode::NOT_FOUND, None));
         };
+        if !crate::access::event_visible_to(&record, &caller) {
+            return Ok((StatusCode::NOT_FOUND, None));
+        }
         let permission = crate::sharing::permission_for_caller(
             &mut conn,
             record.calendar_id,
             &permission_headers,
         )
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        if permission.as_deref() == Some("read") {
+        if permission.as_deref() == Some("read")
+            || !crate::access::event_writable(&record, &caller, permission.as_deref())
+        {
             return Err(StatusCode::FORBIDDEN);
         }
         let sequence = sequence_from_metadata(&record.metadata).saturating_add(1);

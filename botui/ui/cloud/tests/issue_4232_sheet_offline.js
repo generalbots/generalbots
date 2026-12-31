@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const create = require("../js/cloud-bot-create.js");
 
-function fixture() {
+function fixture(storage) {
   const handlers = new Map();
   const attributes = new Map();
   const requests = [];
@@ -32,7 +32,7 @@ function fixture() {
     getToken: () => "test-session",
     htmx: { ajax(...args) { requests.push(args); return Promise.resolve(); } }
   };
-  const app = create.init(root);
+  const app = create.init(root, storage);
   return { handlers, requests, root, sheet, app, focus: () => focus };
 }
 
@@ -95,4 +95,76 @@ test("500 bot creation error fragment is swapped so its recovery action is visib
   f.handlers.get("htmx:beforeSwap")({ detail });
   assert.equal(detail.shouldSwap, true);
   assert.equal(detail.isError, false);
+});
+
+test("address preview updates only its value and keeps the localized hint on empty input", () => {
+  const hint = { textContent: "Localized address hint" };
+  const preview = { hidden: true };
+  const value = { textContent: "" };
+  const input = { value: "My Bot" };
+  const form = { querySelector(selector) {
+    if (selector === "[data-bot-create-name]") return input;
+    if (selector === "[data-bot-address-hint]") return hint;
+    if (selector === "[data-bot-address-preview]") return preview;
+    if (selector === "[data-bot-address-value]") return value;
+    return null;
+  } };
+
+  assert.equal(create.updateAddressPreview(form), "my-bot");
+  assert.equal(preview.hidden, false);
+  assert.equal(hint.hidden, true);
+  assert.equal(value.textContent, "my-bot");
+  input.value = "   ";
+  assert.equal(create.updateAddressPreview(form), "");
+  assert.equal(preview.hidden, true);
+  assert.equal(hint.hidden, false);
+  assert.equal(value.textContent, "");
+  assert.equal(hint.textContent, "Localized address hint");
+});
+
+test("branch drafts cannot cross workspaces or replace a server destination", () => {
+  const rows = new Map();
+  const f = fixture({
+    getItem: key => rows.get(key),
+    setItem: (key, value) => rows.set(key, value),
+    removeItem: key => rows.delete(key)
+  });
+  let branch = "branch-a";
+  const fields = {
+    creation_id: { value: "first" },
+    workspace_id: { value: "" },
+    bot_name: { value: "zephyr" }
+  };
+  const form = {
+    getAttribute: key => key === "data-bot-draft-scope" ? branch : null,
+    querySelector: selector => fields[selector.match(/name="(\w+)"/)?.[1]] || null
+  };
+  let pending = false;
+  f.sheet.querySelector = selector => {
+    if (selector === "#bot-create-form") return pending ? null : form;
+    if (selector.includes(".bot-tile-pending") && pending) return {};
+    return null;
+  };
+  const event = { detail: { target: f.sheet } };
+  const before = f.handlers.get("htmx:beforeRequest");
+  const after = f.handlers.get("htmx:afterSwap");
+  before(event);
+  assert.equal(f.app.loadDraft(branch).bot_name, "zephyr");
+  branch = "branch-b";
+  fields.bot_name.value = "";
+  after(event);
+  assert.equal(fields.bot_name.value, "");
+  branch = "";
+  before(event);
+  assert.equal(rows.size, 1);
+  fields.workspace_id.value = "selected";
+  f.app.saveDraft("selected", { creation_id: "new", bot_name: "restored", workspace_id: "other" });
+  after(event);
+  assert.equal(fields.bot_name.value, "restored");
+  assert.equal(fields.workspace_id.value, "selected");
+  before(event);
+  pending = true;
+  after(event);
+  assert.deepEqual(f.app.loadDraft("selected"), {});
+  assert.equal(f.app.loadDraft("branch-a").bot_name, "zephyr");
 });

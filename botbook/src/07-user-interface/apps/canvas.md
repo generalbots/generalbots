@@ -41,3 +41,21 @@ Choose **Import SVG** on a blank drawing. The two shapes, two quarter labels
 and line are editable. Use **Export** and select SVG to download the drawing.
 Unsupported SVG features can appear as a background image instead of editable
 objects. Save a version before replacing a drawing with an import.
+
+## Designer
+
+Open **Designer** from the office app switcher to edit a BASIC dialog as a
+node graph. Use **Open Dialog** to choose a built-in template, a saved dialog,
+or a `.gbdialog` script in the active bot folder. **Save** stores the graph and
+generated BASIC source. **Validate** reports source errors and warnings.
+**Export** downloads a `.bas` file. **Deploy** validates and writes the dialog
+under the active bot's `.gbdialog/` folder. **History** lists saved and deployed
+versions and restores a selected snapshot.
+
+The **Load sample data** action is available only in a sample workspace. It
+seeds the Designer's deterministic dialog, templates and change snapshots for
+the active sample branch. Repeating it does not duplicate the fixture. Saved
+dialogs and history are scoped by the active bot and branch. Bot-folder scripts
+use the authenticated Drive bucket and `.gbdialog/` path. Validation and
+deployment failures are shown in the Designer status area, including denied
+deployment and unavailable storage.

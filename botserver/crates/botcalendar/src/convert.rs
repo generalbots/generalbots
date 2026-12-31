@@ -84,6 +84,7 @@ impl CalendarEvent {
             all_day: false,
             status: "confirmed".to_string(),
             color: None,
+            visibility: default_event_visibility(),
             created_at: Utc::now(),
             updated_at: Utc::now(),
             recurrence_id: None,
@@ -174,6 +175,11 @@ pub(crate) fn record_to_event(record: CalendarEventRecord) -> CalendarEvent {
         all_day: record.all_day,
         status: record.status,
         color: record.color,
+        visibility: if record.visibility.trim().is_empty() {
+            default_event_visibility()
+        } else {
+            record.visibility
+        },
         created_at: record.created_at,
         updated_at: record.updated_at,
         recurrence_id: record.recurrence_id,

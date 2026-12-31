@@ -35,3 +35,7 @@ cloud-ownership-disabled = 已禁用
 cloud-ownership-refreshed = 所有权摘要已更新。
 cloud-ownership-error = 无法加载所有权摘要。
 cloud-ownership-forbidden = 所有权检查仅限平台管理员使用。
+cloud-bot-slots-used = 已使用
+cloud-bot-slots-pending = 待处理
+cloud-bot-address-label = 地址
+cloud-bot-slot-limit = 机器人上限

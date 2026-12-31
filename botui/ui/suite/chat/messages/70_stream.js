@@ -180,6 +180,18 @@ function gbFinishTurn(data, completed) {
   }
   if (typeof window.clearChatPending === "function") window.clearChatPending();
 }
+function gbApplySuggestionFrame(data, allowEmptyState) {
+  if (!data) return;
+  if (data.suggestions && Array.isArray(data.suggestions) && data.suggestions.length > 0) {
+    renderSuggestions(data.suggestions);
+  } else if (allowEmptyState && Array.isArray(data.suggestions) &&
+      typeof renderNoSuggestions === "function") {
+    renderNoSuggestions();
+  }
+  if (data.switchers && Array.isArray(data.switchers) && data.switchers.length > 0) {
+    renderBotSwitchers(data.switchers, "tab-default");
+  }
+}
 function processMessage(data) {
   if (data.thinking) {
     if (window.GBTurn) GBTurn.thinking();
@@ -207,6 +219,7 @@ function processMessage(data) {
       ChatState.currentReasoning = "";
       ChatState.streamingBuffer = "";
       if (window.GBTurn) GBTurn.touch();
+      gbApplySuggestionFrame(data, true);
       return;
     }
     if (ChatState.isStreaming) {
@@ -226,6 +239,7 @@ function processMessage(data) {
       if (actionFocus && typeof gbChatRestoreActionFocus === "function") {
         gbChatRestoreActionFocus(actionFocus);
       }
+      gbApplySuggestionFrame(data, false);
       return;
     }
     var retryable = !!(data.error || data.is_error || data.failed || data.retryable ||
@@ -280,12 +294,7 @@ function processMessage(data) {
         detail: { content: finalContent || finalReasoning || "" },
       }));
     } catch (e) {   }
-    if (data.suggestions && Array.isArray(data.suggestions) && data.suggestions.length > 0) {
-      renderSuggestions(data.suggestions);
-    }
-    if (data.switchers && Array.isArray(data.switchers) && data.switchers.length > 0) {
-      renderBotSwitchers(data.switchers, "tab-default");
-    }
+    gbApplySuggestionFrame(data, false);
   } else if (gbAccumulateStream(data)) {
     var visibleContent = (ChatState.currentStreamingContent || "").trim() !== "";
     var visibleReasoning = (ChatState.currentReasoning || "").trim() !== "";

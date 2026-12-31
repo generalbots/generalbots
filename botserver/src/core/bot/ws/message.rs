@@ -107,6 +107,7 @@ pub async fn run_start_bas_on_connect(
     };
 
     if ast_content.is_empty() {
+        send_start_suggestions(state, ws_sender, bot_uuid, session_id, user_id, bot_name).await;
         return false;
     }
 

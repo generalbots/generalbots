@@ -59,7 +59,16 @@ pub fn bot_limit_for_plan(plan_id: &str) -> LimitValue {
 
 /// Computes the allowance from committed bots plus pending reservations.
 pub fn allowance_for(plan_id: &str, used: u64, pending: u64) -> BotAllowance {
-    let slots = evaluate_bot_slots(bot_limit_for_plan(plan_id), used, pending);
+    allowance_with_limit(plan_id, bot_limit_for_plan(plan_id), used, pending)
+}
+
+pub(super) fn allowance_with_limit(
+    plan_id: &str,
+    limit: LimitValue,
+    used: u64,
+    pending: u64,
+) -> BotAllowance {
+    let slots = evaluate_bot_slots(limit, used, pending);
     BotAllowance {
         plan_id: plan_id.to_string(),
         limit: slots.limit,
@@ -149,6 +158,18 @@ mod tests {
         assert!(plan_id_from_subscription(Some("  ")).is_err());
         assert!(plan_id_from_subscription(Some("mystery-plan")).is_err());
         assert!(plan_id_from_subscription(Some("shared - 14 Day Trial")).is_err());
+    }
+
+    #[test]
+    fn same_tier_uses_each_contracts_pinned_bot_limit() {
+        use botbilling::partner_quota::{fixture_policy_a, fixture_policy_b};
+
+        let full = allowance_with_limit("growth", fixture_policy_a().bots, 4, 1);
+        let larger = allowance_with_limit("growth", fixture_policy_b().bots, 4, 1);
+        assert!(full.at_limit);
+        assert_eq!(full.remaining, Some(0));
+        assert_eq!(larger.remaining, Some(3));
+        assert!(!larger.at_limit);
     }
 
     #[test]

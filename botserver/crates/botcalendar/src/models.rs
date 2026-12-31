@@ -10,6 +10,10 @@ pub(crate) const API_CALENDAR_EVENTS: &str = "/api/calendar/events";
 pub(crate) const API_CALENDAR_EVENT_BY_ID: &str = "/api/calendar/events/:id";
 pub(crate) const API_CALENDAR_UPCOMING_JSON: &str = "/api/calendar/events/upcoming";
 
+pub fn default_event_visibility() -> String {
+    "default".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Insertable, AsChangeset)]
 #[diesel(table_name = calendars)]
 pub struct CalendarRecord {
@@ -109,6 +113,9 @@ pub struct CalendarEvent {
     pub all_day: bool,
     pub status: String,
     pub color: Option<String>,
+    /// `private` events are visible and writable only by their owner (#3037).
+    #[serde(default = "default_event_visibility")]
+    pub visibility: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     /// Series this row overrides, when it is a per-instance exception.
@@ -161,6 +168,11 @@ pub struct CalendarEventInput {
     /// event as the timezone record used by the review inspector (#3680).
     #[serde(default)]
     pub timezone: Option<String>,
+    /// `private` restricts the event to its owner; absent keeps `default`
+    /// workspace visibility (#3037). On update, absent preserves the current
+    /// visibility unless explicitly supplied.
+    #[serde(default)]
+    pub visibility: Option<String>,
 }
 
 /// Result of `POST /api/calendar/events/:id/notify` — what the Calendar app

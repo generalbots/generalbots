@@ -208,7 +208,7 @@
 
     MM.loadNotifications = function () {
         var active = MM.sessionKey();
-        return MM.request("/api/meet/notifications?unread=true")
+        return MM.request("/api/meet/mentions?unread=true")
             .then(function (response) {
                 return response.ok ? response.json() : [];
             })

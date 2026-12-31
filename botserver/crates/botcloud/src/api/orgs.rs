@@ -1,4 +1,7 @@
 use super::*;
+#[path = "org_list_scope.rs"]
+mod org_list_scope;
+use org_list_scope::ListScope;
 
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -33,7 +36,7 @@ pub(crate) async fn list_organizations(
 
     let base_query = r#"
         SELECT o.org_id AS id, o.name, o.domain,
-            (SELECT br.plan_key FROM billing_recurring br
+            (SELECT COALESCE(br.plan_key, '') FROM billing_recurring br
              JOIN branches b2 ON b2.id = br.branch_id
              WHERE b2.org_id = o.org_id AND br.status IN ('active', 'trialing')
              ORDER BY br.updated_at DESC, br.created_at DESC LIMIT 1) AS plan_key,
@@ -44,35 +47,28 @@ pub(crate) async fn list_organizations(
         LEFT JOIN bots bt ON bt.branch_id = b.id
     "#;
 
-    let orgs: Vec<OrgWithCounts> = if admin {
-        diesel::sql_query(format!(
+    let orgs: Vec<OrgWithCounts> = match org_list_scope::resolve(admin, user_branch_id) {
+        ListScope::Platform => diesel::sql_query(format!(
             "{base_query} WHERE o.org_id <> '00000000-0000-0000-0000-000000000000' GROUP BY o.org_id, o.name ORDER BY o.name"
         ))
         .load(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query: {e}")))?
-    } else if let Some(bid) = user_branch_id {
-        diesel::sql_query(format!("{base_query} WHERE o.org_id = (SELECT org_id FROM branches WHERE id = $1) GROUP BY o.org_id, o.name"))
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query: {e}")))?,
+        ListScope::Branch(bid) => diesel::sql_query(format!(
+            "{base_query} WHERE o.org_id = (SELECT org_id FROM branches WHERE id = $1) GROUP BY o.org_id, o.name"
+        ))
         .bind::<diesel::sql_types::Uuid, _>(bid)
         .load(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query: {e}")))?
-    } else {
-        diesel::sql_query(format!(
-            "{base_query} WHERE o.org_id <> '00000000-0000-0000-0000-000000000000' GROUP BY o.org_id, o.name ORDER BY o.name"
-        ))
-        .load(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query: {e}")))?
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query: {e}")))?,
+        ListScope::Denied => return Err((StatusCode::FORBIDDEN, "Workspace scope required".into())),
     };
 
     let result: Vec<serde_json::Value> = orgs.into_iter().map(|r| {
-        let plan = if admin {
-            "private-cloud".to_string()
-        } else {
-            r.plan_key
-                .as_deref()
-                .and_then(|key| {
-                    botbilling::entitlements::resolve_plan_key_for_contract(Some(key), None, 0).ok()
-                })
-                .unwrap_or_else(|| "free".to_string())
+        // Only an absent contract defaults to Free. A contract without a
+        // recognized platform key cannot establish eligibility for an upgrade.
+        let plan = match r.plan_key.as_deref() {
+            None => "free".to_string(),
+            Some(key) => botbilling::entitlements::resolve_plan_key_for_contract(Some(key), None, 0)
+                .unwrap_or_else(|_| "unknown".to_string()),
         };
         serde_json::json!({
             "id": r.id,

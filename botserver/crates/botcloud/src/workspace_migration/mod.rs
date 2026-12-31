@@ -37,3 +37,6 @@ mod tests_audit_rollback;
 
 pub use engine::WorkspaceMigrationJob;
 pub use model::*;
+
+#[cfg(test)]
+mod store_tests;

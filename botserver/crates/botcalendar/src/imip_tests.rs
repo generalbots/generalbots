@@ -26,6 +26,7 @@ fn event(title: &str) -> CalendarEvent {
         all_day: false,
         status: "confirmed".to_string(),
         color: None,
+        visibility: default_event_visibility(),
         created_at: Utc::now(),
         updated_at: Utc::now(),
         recurrence_id: None,

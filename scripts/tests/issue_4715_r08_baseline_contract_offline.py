@@ -54,6 +54,14 @@ def write_real_reference_tree(root: Path, mutate_path: str | None = None) -> Non
         target = root / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / rel, target)
+    for rel in (
+        "botsampledocs/project/PROJECT-XML-01.xml",
+        "botserver/crates/botooxml/tests/fixtures/4715/project_gantt_render_oracle.json",
+        "botserver/crates/botooxml/tests/fixtures/4715/project_gantt_damaged.png",
+    ):
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / rel, target)
     if mutate_path is not None:
         target = root / mutate_path
         data = target.read_bytes()
@@ -71,7 +79,7 @@ def write_manifest(directory: Path, transform=None) -> Path:
 
 def claim_verified(text: str) -> str:
     updated = text.replace(
-        "app=project status=none-approved-render-baseline",
+        "app=project status=approved-inert-render-baseline",
         "app=project status=approved-render-baseline",
         1,
     )
@@ -163,11 +171,88 @@ class R08BaselineContractTests(unittest.TestCase):
 
     def test_real_fixture_is_valid_and_honestly_unverified(self) -> None:
         result = VALIDATOR.validate(MANIFEST, ROOT)
-        self.assertEqual(result["references_verified"], 6)
-        self.assertEqual(result["project_status"], "none-approved-render-baseline")
+        self.assertEqual(result["references_verified"], 7)
+        self.assertEqual(result["project_status"], "approved-inert-render-baseline")
         self.assertEqual(result["native_browser"], "unverified-no-approved-capture")
         self.assertIsNone(result["capture_manifest"])
-        self.assertEqual(len(result["reference_paths"]), 6)
+        self.assertEqual(len(result["reference_paths"]), 7)
+        self.assertIn(
+            "botsampledocs/project/renders/PROJECT-XML-01/gantt-no-edit.png",
+            result["reference_paths"],
+        )
+
+    def test_project_oracle_metadata_is_inert_and_consistent(self) -> None:
+        metadata = json.loads(
+            (
+                ROOT
+                / "botserver/crates/botooxml/tests/fixtures/4715/project_gantt_render_oracle.json"
+            ).read_text(encoding="utf-8")
+        )
+        self.assertEqual(metadata["status"], "inert-project-gantt-fixture-oracle")
+        self.assertFalse(metadata["native_office_evidence"])
+        self.assertFalse(metadata["native_microsoft_project_evidence"])
+        self.assertFalse(metadata["product_preview_evidence"])
+        self.assertEqual(metadata["reference_png"]["path"], VALIDATOR.PROJECT_REFERENCE_RELATIVE)
+        self.assertTrue(
+            metadata["damaged_comparison"]["changed_regions"],
+            "damaged comparison records a changed region",
+        )
+        self.assertEqual(metadata["positive_comparison"]["changed_pixels"], 0)
+        self.assertGreater(metadata["damaged_comparison"]["changed_pixels"], 0)
+        self.assertGreater(metadata["damaged_comparison"]["above_tolerance"], 0)
+        self.assertGreater(
+            metadata["damaged_comparison"]["max_delta"],
+            metadata["tolerance"]["allowed_antialias_delta"],
+        )
+
+    def test_project_reference_and_oracle_tampering_are_rejected(self) -> None:
+        write_real_reference_tree(self.tmp)
+        manifest = write_manifest(self.tmp)
+        self.assertEqual(VALIDATOR.validate(manifest, self.tmp)["references_verified"], 7)
+
+        oracle_path = (
+            self.tmp
+            / "botserver/crates/botooxml/tests/fixtures/4715/project_gantt_render_oracle.json"
+        )
+        original_oracle = oracle_path.read_text(encoding="utf-8")
+        mutated_oracle = json.loads(original_oracle)
+        mutated_oracle["native_microsoft_project_evidence"] = True
+        oracle_path.write_text(json.dumps(mutated_oracle, indent=2) + "\n", encoding="utf-8")
+        with self.assertRaises(VALIDATOR.ValidationError) as ctx:
+            VALIDATOR.validate(manifest, self.tmp)
+        self.assertIn("native_microsoft_project_evidence=false", str(ctx.exception))
+        oracle_path.write_text(original_oracle, encoding="utf-8")
+
+        empty_regions = json.loads(original_oracle)
+        empty_regions["damaged_comparison"]["changed_regions"] = []
+        oracle_path.write_text(json.dumps(empty_regions, indent=2) + "\n", encoding="utf-8")
+        with self.assertRaises(VALIDATOR.ValidationError) as ctx:
+            VALIDATOR.validate(manifest, self.tmp)
+        self.assertIn("must record a changed region", str(ctx.exception))
+        oracle_path.write_text(original_oracle, encoding="utf-8")
+
+        damaged_png = (
+            self.tmp
+            / "botserver/crates/botooxml/tests/fixtures/4715/project_gantt_damaged.png"
+        )
+        data = damaged_png.read_bytes()
+        damaged_png.write_bytes(data[:-1] + bytes([data[-1] ^ 0x01]))
+        with self.assertRaises(VALIDATOR.ValidationError) as ctx:
+            VALIDATOR.validate(manifest, self.tmp)
+        self.assertIn("digest mismatch", str(ctx.exception))
+        damaged_png.write_bytes(data)
+
+        stale = write_manifest(
+            self.tmp,
+            lambda text: text.replace(
+                "app=project status=approved-inert-render-baseline",
+                "app=project status=none-approved-render-baseline",
+                1,
+            ),
+        )
+        with self.assertRaises(VALIDATOR.ValidationError) as ctx:
+            VALIDATOR.validate(stale, self.tmp)
+        self.assertIn("none-approved-render-baseline is stale", str(ctx.exception))
 
     def test_cli_reports_ok_and_fails_on_mutated_manifest(self) -> None:
         ok = subprocess.run(
@@ -179,8 +264,8 @@ class R08BaselineContractTests(unittest.TestCase):
         )
         self.assertEqual(ok.returncode, 0, ok.stderr)
         self.assertIn("r08-baseline: OK", ok.stdout)
-        self.assertIn("references: 6/6", ok.stdout)
-        self.assertIn("none-approved-render-baseline", ok.stdout)
+        self.assertIn("references: 7/7", ok.stdout)
+        self.assertIn("approved-inert-render-baseline", ok.stdout)
         self.assertIn("unverified-no-approved-capture", ok.stdout)
 
         mutated = write_manifest(

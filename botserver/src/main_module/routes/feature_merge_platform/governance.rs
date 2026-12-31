@@ -41,6 +41,36 @@ pub(super) async fn merge_governance(app_state: &Arc<AppState>, sub_router: &mut
         }
 
         impl crate::monitoring::MonitoringState for MonitoringAppState {
+            fn fixture_branch(
+                &self,
+                headers: &axum::http::HeaderMap,
+                org_id: uuid::Uuid,
+            ) -> Option<uuid::Uuid> {
+                use botsecurity_core::tenant;
+                use diesel::prelude::*;
+                use diesel::sql_types::{Bool, Uuid as SqlUuid};
+
+                #[derive(diesel::QueryableByName)]
+                struct BranchScope {
+                    #[diesel(sql_type = Bool)]
+                    allowed: bool,
+                }
+
+                let mut conn = self.app_state.conn.get().ok()?;
+                // Signed branch first, otherwise the verified session org's
+                // first active branch. Validate both paths against the same org.
+                let branch_id = tenant::branch_from_request(headers, &mut conn)
+                    .filter(|id| !id.is_nil())?;
+                let scope = diesel::sql_query(
+                    "SELECT EXISTS (SELECT 1 FROM branches WHERE id = $1 AND org_id = $2 AND is_active = TRUE) AS allowed",
+                )
+                .bind::<SqlUuid, _>(branch_id)
+                .bind::<SqlUuid, _>(org_id)
+                .get_result::<BranchScope>(&mut conn)
+                .ok()?;
+                scope.allowed.then_some(branch_id)
+            }
+
             fn active_session_count(&self) -> usize {
                 self.active_session_sample().unwrap_or(0)
             }

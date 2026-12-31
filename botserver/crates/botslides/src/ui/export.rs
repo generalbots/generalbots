@@ -215,6 +215,7 @@ body {{ font-family: {}, background: {}; }}
 .slide {{ width: 960px; height: 540px; margin: 20px auto; position: relative; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }}
 .element {{ position: absolute; }}
 .element-text {{ white-space: pre-wrap; }}
+.sl-nowrap {{ white-space: nowrap; }}
 </style>
 </head>
 <body>

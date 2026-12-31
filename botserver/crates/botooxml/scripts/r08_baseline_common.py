@@ -51,14 +51,30 @@ EXPECTED_REFERENCES = (
         "botsampledocs/cases/renders/PPTX-BOARD-01/no-edit-page-1.png",
         "ab09110e2a471bfe7b60755cc158084b30107dd5833902fd2e469149bb9241ad",
     ),
+    (
+        "project",
+        "PROJECT-XML-01",
+        "botsampledocs/project/renders/PROJECT-XML-01/gantt-no-edit.png",
+        "6354ab6cb7f31e93a8d36a87a2c91ac1b1c148eb1ae8d1bcc00022c4bb4a07bb",
+    ),
 )
 EXPECTED_REFERENCE_KEYS = {
     (app, case, path, digest) for app, case, path, digest in EXPECTED_REFERENCES
 }
 UNVERIFIED_PROJECT_STATUS = "none-approved-render-baseline"
+INERT_PROJECT_STATUS = "approved-inert-render-baseline"
 APPROVED_PROJECT_STATUS = "approved-render-baseline"
 UNVERIFIED_NATIVE_BROWSER = "unverified-no-approved-capture"
 VERIFIED_NATIVE_BROWSER = "verified"
+PROJECT_ORACLE_METADATA = (
+    ROOT
+    / "botserver/crates/botooxml/tests/fixtures/4715/project_gantt_render_oracle.json"
+)
+REFERENCE_PATH_PREFIXES = (
+    "botsampledocs/cases/renders/",
+    "botsampledocs/project/renders/",
+)
+
 CAPTURE_APPS = ("docs", "sheet", "slides", "project")
 CAPTURE_KINDS = ("native", "browser")
 CAPTURE_ENTRY_FIELDS = (

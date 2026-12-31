@@ -541,3 +541,5 @@ cloud-plan-review-no-annual = Годовой срок не опубликова�
 cloud-plan-review-unavailable = Не опубликовано для этого срока
 cloud-plan-review-close = Закрыть сравнение планов
 cloud-plans-trust-annual-num = Годовой
+cloud-home-bot-preparing = Подготовка бота…
+cloud-home-bot-failed = Не удалось настроить бота.

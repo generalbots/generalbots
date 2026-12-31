@@ -160,6 +160,7 @@ pub async fn trash_file(
         ) {
             log::warn!("Failed to release storage after trash move: {error}");
         }
+        remove_shares_for_path(&state, &bucket, &key, &prefix, false);
         botlog::safe_info!("File moved to trash: {key} -> {trash_key}");
         return Ok(trash_changed());
     }
@@ -230,6 +231,7 @@ pub async fn trash_file(
         )
     })?;
 
+    remove_shares_for_path(&state, &bucket, &key, &prefix, true);
     botlog::safe_info!("Folder moved to trash: {key} -> {trash_base}/{relative}");
     let (identity_user, identity_email) = crate::storage_ledger::user_identity(Some(&user));
     if let Err(error) = crate::storage_ledger::release_bytes_for_key(
@@ -483,14 +485,18 @@ pub async fn purge_expired_trash(state: &Arc<AppState>) -> Result<usize, String>
         #[diesel(sql_type = Text)]
         id: String,
         #[diesel(sql_type = Text)]
+        user_id: String,
+        #[diesel(sql_type = Text)]
         bucket: String,
         #[diesel(sql_type = Text)]
         path: String,
+        #[diesel(sql_type = Text)]
+        original_path: String,
         #[diesel(sql_type = Bool)]
         is_dir: bool,
     }
     let rows = match diesel::sql_query(
-        "SELECT id::text, bucket, path, is_dir FROM drive_trash WHERE expires_at <= NOW()",
+        "SELECT id::text, user_id, bucket, path, original_path, is_dir FROM drive_trash WHERE expires_at <= NOW()",
     )
     .load::<Row>(&mut conn)
     {
@@ -534,6 +540,14 @@ pub async fn purge_expired_trash(state: &Arc<AppState>) -> Result<usize, String>
                 );
             }
         }
+        let scope_prefix = format!("users/{}/", row.user_id);
+        remove_shares_for_path(
+            state,
+            &row.bucket,
+            &row.original_path,
+            &scope_prefix,
+            row.is_dir,
+        );
         let deleted = diesel::sql_query("DELETE FROM drive_trash WHERE id::text = $1")
             .bind::<Text, _>(&row.id)
             .execute(&mut conn)

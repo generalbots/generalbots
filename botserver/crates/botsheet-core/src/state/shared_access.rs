@@ -12,10 +12,18 @@
 //! widen access. The collab REST API already refuses callers with no explicit
 //! grant, and this module keeps that rule for the Drive load path.
 
-use std::collections::{HashMap, HashSet};
+use super::SheetState;
+use std::collections::HashMap;
 
 use diesel::prelude::*;
 use diesel::sql_types::Text;
+
+#[path = "shared_access_owner.rs"]
+mod shared_access_owner;
+use shared_access_owner::{
+    caller_aliases, owner_namespace_candidates, project_shared_targets,
+    resolve_shared_owner_namespace, PermissionRow, SharedTargetRow,
+};
 
 /// Resource type used by `/api/collab/permissions` for Sheet objects.
 const SHEET_RESOURCE: &str = "sheet";
@@ -52,26 +60,13 @@ impl SharedRole {
     }
 }
 
-/// One grant joined with the directory user id behind an email grantee.
-#[derive(Clone, QueryableByName)]
-#[diesel(check_for_backend(diesel::pg::Pg))]
-struct PermissionRow {
-    #[diesel(sql_type = Text)]
-    grantee_type: String,
-    #[diesel(sql_type = Text)]
-    grantee_id: String,
-    #[diesel(sql_type = Text)]
-    role: String,
-    #[diesel(sql_type = Text)]
-    principal_id: String,
-}
-
 /// The pieces a shared load needs: whose folder to read and what the caller
-/// may do there. The ACL map is keyed by the caller id the rest of the sheet
-/// stack already uses.
+/// may do there. `owner_candidates` preserves every id/email alias so a
+/// legacy `users.id` and the canonical directory id can both be probed.
 #[derive(Debug, Clone)]
 pub struct SharedSheetAccess {
     pub owner_id: String,
+    pub owner_candidates: Vec<String>,
     pub acl: HashMap<String, String>,
 }
 
@@ -81,60 +76,57 @@ pub struct SharedSheetAccess {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SharedSheetTarget {
     pub owner_id: String,
+    pub owner_candidates: Vec<String>,
     pub sheet_id: String,
     pub role: String,
 }
 
-fn matches_caller(row: &PermissionRow, user_id: &str) -> bool {
-    row.grantee_id.eq_ignore_ascii_case(user_id)
-        || (!row.principal_id.is_empty() && row.principal_id.eq_ignore_ascii_case(user_id))
+fn matches_caller(row: &PermissionRow, aliases: &[String]) -> bool {
+    let grantee = row.grantee_id.trim();
+    !grantee.is_empty()
+        && aliases
+            .iter()
+            .any(|alias| alias.eq_ignore_ascii_case(grantee))
 }
 
-/// Storage namespace behind an owner grant: the directory user id when the
-/// e-mail resolved, otherwise the grantee itself when it is already a UUID.
-/// An unresolved e-mail is never a storage key — inventing one would probe a
-/// folder no save ever wrote.
-fn storage_owner(principal_id: &str, grantee_id: &str) -> Option<String> {
-    let principal = principal_id.trim();
-    if !principal.is_empty() {
-        return Some(principal.to_string());
-    }
-    let grantee = grantee_id.trim();
-    if grantee.is_empty() {
-        return None;
-    }
-    uuid::Uuid::parse_str(grantee)
-        .ok()
-        .map(|id| id.to_string())
-}
-
-fn owner_from_rows(rows: &[PermissionRow]) -> Option<String> {
+fn owner_grantee_from_rows(rows: &[PermissionRow]) -> Option<String> {
     rows.iter().find_map(|row| {
-        if !row.grantee_type.eq_ignore_ascii_case("user")
+        if !row.grantee_type.trim().eq_ignore_ascii_case("user")
             || !row.role.trim().eq_ignore_ascii_case("owner")
         {
             return None;
         }
-        storage_owner(&row.principal_id, &row.grantee_id)
+        let grantee = row.grantee_id.trim();
+        if grantee.is_empty() {
+            None
+        } else {
+            Some(grantee.to_string())
+        }
     })
 }
 
 /// Pure projection used by both the live resolver and the unit tests. `None`
-/// means deny: no caller grant, an unparseable role, an unresolvable owner or
-/// an empty identity.
-fn project_access(rows: &[PermissionRow], user_id: &str) -> Option<SharedSheetAccess> {
-    let user_id = user_id.trim();
-    if user_id.is_empty() {
-        return None;
-    }
+/// means deny: no caller grant, an unparseable role or an unresolvable owner.
+fn project_access(rows: &[PermissionRow], caller_aliases: &[String]) -> Option<SharedSheetAccess> {
+    let caller = caller_aliases
+        .iter()
+        .map(|value| value.trim())
+        .find(|value| !value.is_empty())?;
     let role = rows
         .iter()
-        .filter(|row| row.grantee_type.eq_ignore_ascii_case("user") && matches_caller(row, user_id))
+        .filter(|row| {
+            row.grantee_type.trim().eq_ignore_ascii_case("user")
+                && matches_caller(row, caller_aliases)
+        })
         .find_map(|row| SharedRole::from_stored(&row.role))?;
-    let owner_id = owner_from_rows(rows)?;
+    let owner_id = owner_grantee_from_rows(rows)?;
     let mut acl = HashMap::new();
-    acl.insert(user_id.to_string(), role.acl_value().to_string());
-    Some(SharedSheetAccess { owner_id, acl })
+    acl.insert(caller.to_string(), role.acl_value().to_string());
+    Some(SharedSheetAccess {
+        owner_id: owner_id.clone(),
+        owner_candidates: vec![owner_id],
+        acl,
+    })
 }
 
 /// Resolves a shared workbook from the process-wide permission store.
@@ -159,13 +151,9 @@ pub fn resolve_shared_sheet_access(sheet_id: &str, user_id: &str) -> Option<Shar
         }
     };
     let rows = diesel::sql_query(
-        "SELECT p.grantee_type, p.grantee_id, p.role, \
-         COALESCE(u.id::text, '') AS principal_id \
-         FROM resource_permissions p \
-         LEFT JOIN users u ON lower(btrim(p.grantee_type)) = 'user' \
-           AND lower(btrim(u.email)) = lower(btrim(p.grantee_id)) \
-           AND u.is_active = true \
-         WHERE p.resource_type = $1 AND p.resource_id = $2",
+        "SELECT grantee_type, grantee_id, role \
+         FROM resource_permissions \
+         WHERE resource_type = $1 AND resource_id = $2",
     )
     .bind::<Text, _>(SHEET_RESOURCE)
     .bind::<Text, _>(sheet_id)
@@ -177,62 +165,16 @@ pub fn resolve_shared_sheet_access(sheet_id: &str, user_id: &str) -> Option<Shar
             return None;
         }
     };
-    project_access(&rows, user_id)
-}
-
-/// One caller grant joined with the owner grant of the same resource, so the
-/// library can name the storage namespace to read the sidecar from.
-#[derive(Clone, QueryableByName)]
-#[diesel(check_for_backend(diesel::pg::Pg))]
-struct SharedTargetRow {
-    #[diesel(sql_type = Text)]
-    sheet_id: String,
-    #[diesel(sql_type = Text)]
-    role: String,
-    #[diesel(sql_type = Text)]
-    owner_grantee: String,
-    #[diesel(sql_type = Text)]
-    owner_principal: String,
-}
-
-/// Pure projection for the shared library: readable roles only, one entry per
-/// workbook, never a workbook the caller owns (that one is already in the
-/// own-namespace list).
-fn project_shared_targets(rows: &[SharedTargetRow], caller_id: &str) -> Vec<SharedSheetTarget> {
-    let caller = caller_id.trim();
-    if caller.is_empty() {
-        return Vec::new();
+    let aliases = caller_aliases(&mut conn, user_id);
+    let mut access = project_access(&rows, &aliases)?;
+    let candidates = owner_namespace_candidates(&mut conn, &access.owner_id);
+    if candidates.is_empty() {
+        log::warn!("sheet shared load: owner namespace unresolved; denying");
+        return None;
     }
-    let mut seen = HashSet::new();
-    let mut targets = Vec::new();
-    for row in rows {
-        let sheet_id = row.sheet_id.trim();
-        if sheet_id.is_empty()
-            || sheet_id == "current"
-            || sheet_id.contains('/')
-            || sheet_id.contains("..")
-        {
-            continue;
-        }
-        let Some(role) = SharedRole::from_stored(&row.role) else {
-            continue;
-        };
-        if role == SharedRole::Owner {
-            continue;
-        }
-        let Some(owner_id) = storage_owner(&row.owner_principal, &row.owner_grantee) else {
-            continue;
-        };
-        if owner_id.eq_ignore_ascii_case(caller) || !seen.insert(sheet_id.to_string()) {
-            continue;
-        }
-        targets.push(SharedSheetTarget {
-            owner_id,
-            sheet_id: sheet_id.to_string(),
-            role: role.acl_value().to_string(),
-        });
-    }
-    targets
+    access.owner_id = candidates[0].clone();
+    access.owner_candidates = candidates;
+    Some(access)
 }
 
 /// Every workbook explicitly shared with `user_id`, paired with the storage
@@ -259,7 +201,11 @@ pub fn shared_sheet_targets(user_id: &str, user_name: &str) -> Vec<SharedSheetTa
     let rows = diesel::sql_query(
         "SELECT m.resource_id AS sheet_id, m.role AS role, \
          o.grantee_id AS owner_grantee, \
-         COALESCE(ou.id::text, '') AS owner_principal \
+         COALESCE(ou.id::text, '') AS owner_principal, \
+         COALESCE((SELECT uea.user_id::text FROM user_email_accounts uea \
+                   WHERE lower(btrim(uea.email)) = lower(btrim(o.grantee_id)) \
+                     AND COALESCE(uea.is_active, true) = true \
+                   LIMIT 1), '') AS owner_account \
          FROM resource_permissions m \
          JOIN resource_permissions o \
            ON o.resource_type = m.resource_type \
@@ -268,7 +214,7 @@ pub fn shared_sheet_targets(user_id: &str, user_name: &str) -> Vec<SharedSheetTa
           AND lower(btrim(o.role)) = 'owner' \
          LEFT JOIN users ou \
            ON lower(btrim(ou.email)) = lower(btrim(o.grantee_id)) \
-          AND ou.is_active = true \
+          AND COALESCE(ou.is_active, true) = true \
          WHERE m.resource_type = $1 \
            AND lower(btrim(m.grantee_type)) = 'user' \
            AND lower(btrim(m.role)) IN \
@@ -306,8 +252,19 @@ fn caller_email(
         email: String,
     }
     diesel::sql_query(
-        "SELECT COALESCE(email, '') AS email FROM users \
-         WHERE id::text = $1 AND is_active = true LIMIT 1",
+        "SELECT email FROM ( \
+            SELECT COALESCE(email, '') AS email FROM users \
+            WHERE id::text = $1 AND COALESCE(is_active, true) = true \
+            UNION ALL \
+            SELECT COALESCE(email, '') AS email FROM user_email_accounts \
+            WHERE user_id::text = $1 AND COALESCE(is_active, true) = true \
+            UNION ALL \
+            SELECT COALESCE(u.email, '') AS email FROM users u \
+            WHERE lower(btrim(u.email)) IN ( \
+                SELECT lower(btrim(uea.email)) FROM user_email_accounts uea \
+                WHERE uea.user_id::text = $1) \
+              AND COALESCE(u.is_active, true) = true \
+         ) emails WHERE btrim(email) <> '' LIMIT 1",
     )
     .bind::<Text, _>(user_id)
     .load::<EmailRow>(conn)
@@ -340,6 +297,32 @@ pub async fn resolve_shared_sheet_access_async(
             log::warn!("sheet shared load: resolver task failed: {e}");
             None
         }
+    }
+}
+
+/// Resolves the shared grant and then selects the candidate storage namespace
+/// that actually holds the workbook. This keeps the sheet owner's canonical
+/// directory id instead of a legacy `users.id` alias (#3060).
+pub async fn resolve_shared_sheet_access_for_state(
+    state: &SheetState,
+    sheet_id: &str,
+    user_id: &str,
+) -> Option<SharedSheetAccess> {
+    let access = resolve_shared_sheet_access_async(sheet_id, user_id).await?;
+    Some(resolve_shared_owner_namespace(state.drive.as_deref(), sheet_id, access).await)
+}
+
+/// Updates a cached session's caller ACL from a fresh grant check without
+/// replacing the workbook's real `owner_id`. Mutating that field on every
+/// cache hit made the owner's next load look like a foreign share (#3060).
+pub(crate) fn apply_shared_access_to_cached(
+    sheet: &mut crate::types::Spreadsheet,
+    user_id: &str,
+    access: &SharedSheetAccess,
+) {
+    sheet.acl.remove(user_id);
+    for (key, role) in &access.acl {
+        sheet.acl.insert(key.clone(), role.clone());
     }
 }
 

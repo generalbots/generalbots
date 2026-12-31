@@ -358,7 +358,11 @@ fn approved_inert_reference_files_match_recorded_sha256_and_native_stays_unverif
             expected_hash.bytes().all(|byte| byte.is_ascii_hexdigit()),
             "{path}"
         );
-        assert!(path.starts_with("botsampledocs/cases/renders/"), "{path}");
+        assert!(
+            path.starts_with("botsampledocs/cases/renders/")
+                || path.starts_with("botsampledocs/project/renders/"),
+            "{path}"
+        );
         let full_path = format!("{}/../../../{path}", env!("CARGO_MANIFEST_DIR"));
         let bytes_result = std::fs::read(&full_path);
         assert!(
@@ -375,10 +379,20 @@ fn approved_inert_reference_files_match_recorded_sha256_and_native_stays_unverif
             verified_files += 1;
         }
     }
-    assert_eq!(verified_files, 6);
+    assert_eq!(verified_files, 7);
     assert!(metadata.contains("NOT Microsoft Office native renders"));
-    assert!(metadata.contains("NOT browser captures"));
-    assert!(metadata.contains("app=project status=none-approved-render-baseline"));
+    assert!(metadata.contains("NOT browser product-preview captures"));
+    assert!(metadata.contains("app=project case=PROJECT-XML-01 path=botsampledocs/project/renders/PROJECT-XML-01/gantt-no-edit.png"));
+    assert!(metadata.contains("app=project status=approved-inert-render-baseline"));
     assert!(metadata.contains("native_browser=unverified-no-approved-capture"));
     assert!(!metadata.contains("native_browser=verified"));
+
+    let project_oracle = include_str!("../tests/fixtures/4715/project_gantt_render_oracle.json");
+    assert!(project_oracle.contains("\"status\": \"inert-project-gantt-fixture-oracle\""));
+    assert!(project_oracle.contains("\"native_office_evidence\": false"));
+    assert!(project_oracle.contains("\"native_microsoft_project_evidence\": false"));
+    assert!(project_oracle.contains("\"product_preview_evidence\": false"));
+    assert!(project_oracle.contains("botsampledocs/project/renders/PROJECT-XML-01/gantt-no-edit.png"));
+    assert!(project_oracle.contains("botserver/crates/botooxml/tests/fixtures/4715/project_gantt_damaged.png"));
+    assert!(project_oracle.contains("\"changed_regions\""));
 }

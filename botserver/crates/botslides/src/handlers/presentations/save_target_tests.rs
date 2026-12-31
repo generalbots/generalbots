@@ -220,3 +220,179 @@
             b"rebuilt deck"
         );
     }
+
+    #[derive(Clone)]
+    struct EtagDrive {
+        inner: MemoryDrive,
+    }
+
+    impl DriveOps for EtagDrive {
+        async fn put_object(
+            &self,
+            bucket: &str,
+            key: &str,
+            body: Vec<u8>,
+            content_type: &str,
+        ) -> Result<(), String> {
+            self.inner.put_object(bucket, key, body, content_type).await
+        }
+
+        async fn get_object(&self, bucket: &str, key: &str) -> Result<Vec<u8>, String> {
+            self.inner.get_object(bucket, key).await
+        }
+
+        async fn list_objects(&self, bucket: &str, prefix: &str) -> Result<Vec<String>, String> {
+            self.inner.list_objects(bucket, prefix).await
+        }
+
+        async fn delete_object(&self, bucket: &str, key: &str) -> Result<(), String> {
+            self.inner.delete_object(bucket, key).await
+        }
+
+        async fn get_object_versioned(
+            &self,
+            bucket: &str,
+            key: &str,
+        ) -> Result<crate::storage::StoredObject, String> {
+            let bytes = self.inner.get_object(bucket, key).await?;
+            Ok(crate::storage::StoredObject {
+                version: SourceVersion {
+                    version: Some("v1".to_string()),
+                    etag: Some("\"opened-etag\"".to_string()),
+                    digest: Some(content_digest(&bytes)),
+                },
+                bytes,
+            })
+        }
+
+        async fn put_object_if_match(
+            &self,
+            bucket: &str,
+            key: &str,
+            body: Vec<u8>,
+            _content_type: &str,
+            expected: Option<&SourceVersion>,
+        ) -> Result<SourceVersion, ConditionalWriteError> {
+            let etag = expected.and_then(|version| version.etag.as_deref());
+            if etag != Some("\"opened-etag\"") {
+                return Err(ConditionalWriteError::MissingPrecondition);
+            }
+            self.inner
+                .put_object(bucket, key, body.clone(), "application/pptx")
+                .await
+                .map_err(ConditionalWriteError::Failed)?;
+            Ok(SourceVersion {
+                version: Some("v2".to_string()),
+                etag: Some("\"written-etag\"".to_string()),
+                digest: Some(content_digest(&body)),
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn digest_only_binding_upgrades_to_current_etag_and_saves_in_place() {
+        let inner = MemoryDrive::default();
+        let drive = EtagDrive { inner: inner.clone() };
+        let source = "users/user-1/deck.pptx";
+        drive
+            .put_object(BUCKET, source, b"opened".to_vec(), "application/pptx")
+            .await
+            .expect("seed source");
+        let mut binding = Some(crate::types::SourceBinding {
+            bucket: BUCKET.to_string(),
+            path: source.to_string(),
+            digest: Some(content_digest(b"opened")),
+            ..crate::types::SourceBinding::default()
+        });
+        let outcome = write_source_back(
+            &drive,
+            BUCKET,
+            source,
+            OWNER,
+            "deck-1",
+            Some(BUCKET),
+            true,
+            b"patched".to_vec(),
+            &mut binding,
+            |_, _| Ok(()),
+        )
+        .await
+        .expect("digest-only binding must upgrade to the current ETag");
+        assert!(outcome.in_place, "preserved save writes the opened object");
+        assert!(!outcome.used_unique_copy);
+        assert_eq!(outcome.target.path, source);
+        assert_eq!(inner.get(source), b"patched");
+        assert!(inner.get("users/user-1/deck.gbslides.pptx").is_empty());
+        let stored = binding.expect("binding updated");
+        assert_eq!(stored.etag.as_deref(), Some("\"written-etag\""));
+        assert_eq!(stored.version.as_deref(), Some("v2"));
+    }
+
+    fn part(bytes: &[u8], name: &str) -> String {
+        let data = crate::ooxml::package::read_part_bytes(bytes, name)
+            .expect("read part")
+            .expect("part present");
+        String::from_utf8(data).expect("utf8 part")
+    }
+
+    #[test]
+    fn board_fixture_keeps_hidden_state_and_presentation_xml_byte_identical() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../botsampledocs/cases");
+        let original =
+            std::fs::read(root.join("PPTX-BOARD-01.pptx")).expect("PPTX-BOARD-01 fixture");
+        let mut deck = crate::pptx::load_pptx(&original).expect("import board fixture");
+        let hidden: Vec<bool> = deck.slides.iter().map(|slide| slide.hidden).collect();
+        assert_eq!(hidden, vec![false, false, true, false]);
+        assert_eq!(
+            deck.sections
+                .iter()
+                .map(|section| section.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["Board", "Appendix"]
+        );
+        assert_eq!(deck.sections[0].slide_ids.len(), 3);
+        assert_eq!(deck.sections[1].slide_ids.len(), 1);
+        let summary = serde_json::to_value(&deck).expect("deck JSON");
+        assert_eq!(summary["slides"][2]["hidden"], true);
+        assert!(summary["slides"][0].get("hidden").is_none());
+        let before_presentation = part(&original, "ppt/presentation.xml");
+
+        let unchanged = crate::pptx::export_pptx_with_original(&deck, Some(&original))
+            .expect("preserved export");
+        assert_eq!(unchanged.fidelity, "preserved");
+        assert_eq!(unchanged.bytes, original, "no-edit export stays byte-identical");
+
+        let target = deck.slides[1]
+            .elements
+            .iter_mut()
+            .find(|element| {
+                element
+                    .content
+                    .text
+                    .as_deref()
+                    .is_some_and(|text| text.contains("Q3 review"))
+            })
+            .expect("Q3 review text element");
+        target.content.text = Some("Q4 review".to_string());
+        if let Some(html) = target.content.html.as_mut() {
+            *html = html.replace("Q3 review", "Q4 review");
+        }
+        let edited = crate::pptx::export_pptx_with_original(&deck, Some(&original))
+            .expect("preserved text edit");
+        assert_eq!(edited.fidelity, "preserved");
+        assert!(edited.in_place);
+        assert_eq!(
+            part(&edited.bytes, "ppt/presentation.xml"),
+            before_presentation,
+            "an ordinary text edit must not rewrite section membership"
+        );
+        assert!(part(&edited.bytes, "ppt/slides/slide2.xml").contains("Q4 review"));
+
+        let rebuilt = crate::pptx::export_to_pptx(&deck).expect("rebuilt export");
+        let hidden_slide = part(&rebuilt, "ppt/slides/slide3.xml");
+        assert!(
+            hidden_slide.contains("show=\"0\""),
+            "rebuilt export must keep the hidden slide flag: {hidden_slide}"
+        );
+    }
