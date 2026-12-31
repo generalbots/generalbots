@@ -358,6 +358,15 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     event.preventDefault();
     openCompare(target.getAttribute('data-plan-compare'), target, currentPeriod);
   });
+  // The interactive controller owns the panel when available. Its fallback
+  // fragment must not replace a live review or reopen a dismissed dialog.
+  document.addEventListener('htmx:beforeRequest', function (event) {
+    const element = event.detail && event.detail.elt;
+    if (window.GBPlanCompare && element && element.matches &&
+        element.matches('[data-plan-compare]') && event.detail.target === document.getElementById('plan-review')) {
+      event.preventDefault();
+    }
+  });
   document.addEventListener('htmx:afterSwap', function (event) {
     const target = event && event.target;
     if (!target || !target.querySelector) return;

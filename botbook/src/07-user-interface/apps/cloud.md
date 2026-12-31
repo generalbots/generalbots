@@ -17,6 +17,12 @@ administrators can list every organization. The Standard invitation appears
 for a single verified Free workspace and stays hidden on the administrator
 overview.
 
+**Compare Standard** shows the terms your provider has published. Opening
+the comparison does not start a trial or change your subscription. If Cloud
+cannot identify one matching active or trial subscription, it leaves the
+plan unchanged. Check the workspace and ask your provider to confirm the
+subscription before trying again.
+
 ## Follow an offer to your first bot
 
 Open the Cloud Store or the link supplied by your hosting provider. Check the

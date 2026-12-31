@@ -153,16 +153,16 @@ pub(crate) async fn list_services(
             desc.as_deref(),
             amount_minor,
         )
-        .unwrap_or_else(|_| "free".to_string());
+        .unwrap_or_else(|_| "unknown".to_string());
         let display_name = botbilling::plans::display_label_for_plan(&plan_id)
-            .unwrap_or("Free")
+            .unwrap_or("Unknown")
             .to_string();
         let friendly_label = if display_name == "Standard" {
             "Standard"
         } else {
             plan_label
         };
-        let friendly_desc = if stat == "active" && amount_f == 0.0 {
+        let friendly_desc = if stat == "active" && plan_id == "free" {
             "GBO Free Service".to_string()
         } else if stat == "trialing" {
             format!("GBO {} Service (Trial)", friendly_label)
