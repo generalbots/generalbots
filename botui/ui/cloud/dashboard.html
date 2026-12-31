@@ -81,29 +81,25 @@
       </div>
       <div class="usage-grid" id="usage-grid">
         <div class="usage-card">
-          <div class="usage-label"><span data-i18n="cloud-usage-messages">Messages Today</span><span id="usage-msgs-label">0 / —</span></div>
+          <div class="usage-label"><span data-i18n="cloud-usage-messages">Messages Today</span><span id="usage-msgs-label">—</span></div>
           <div class="usage-bar"><div class="usage-bar-fill" id="usage-msgs-bar" style="width:0%"></div></div>
-          <div class="usage-value" id="usage-msgs-note">Free: 10 msg/day · Shared: unlimited</div>
         </div>
         <div class="usage-card">
-          <div class="usage-label"><span data-i18n="cloud-usage-llm">LLM Tokens Today</span><span id="usage-llm-label">0 / —</span></div>
+          <div class="usage-label"><span data-i18n="cloud-usage-llm">LLM Tokens Today</span><span id="usage-llm-label">—</span></div>
           <div class="usage-bar"><div class="usage-bar-fill" id="usage-llm-bar" style="width:0%"></div></div>
           <div class="usage-value" id="usage-llm-note">Plan LLM token and spend allowance</div>
         </div>
         <div class="usage-card">
-          <div class="usage-label"><span data-i18n="cloud-usage-storage">Storage</span><span id="usage-storage-label">0 GB / 50 GB</span></div>
+          <div class="usage-label"><span data-i18n="cloud-usage-storage">Storage</span><span id="usage-storage-label">—</span></div>
           <div class="usage-bar"><div class="usage-bar-fill" id="usage-storage-bar" style="width:0%"></div></div>
-          <div class="usage-value" id="usage-storage-note">Pool storage across all workspaces</div>
         </div>
         <div class="usage-card">
-          <div class="usage-label"><span data-i18n="cloud-usage-workspaces">Workspaces</span><span id="usage-ws-label">0 / 5</span></div>
+          <div class="usage-label"><span data-i18n="cloud-usage-workspaces">Workspaces</span><span id="usage-ws-label">—</span></div>
           <div class="usage-bar"><div class="usage-bar-fill" id="usage-ws-bar" style="width:0%"></div></div>
-          <div class="usage-value" id="usage-ws-note">Shared max: 5 · Private Cloud: unlimited</div>
         </div>
         <div class="usage-card">
-          <div class="usage-label"><span data-i18n="cloud-usage-organizations">Organizations</span><span id="usage-org-label">0 / 5</span></div>
+          <div class="usage-label"><span data-i18n="cloud-plan-review-users">Users</span><span id="usage-org-label">—</span></div>
           <div class="usage-bar"><div class="usage-bar-fill" id="usage-org-bar" style="width:0%"></div></div>
-          <div class="usage-value" id="usage-org-note">Shared max: 5 · Private Cloud: unlimited</div>
         </div>
       </div>
 
@@ -118,12 +114,8 @@
           aria-label="Commercial ownership counts"></div>
       </section>
 
-      <div id="bots-grid" style="margin-bottom:1.5rem;font-size:.82rem" hidden>
-        <span style="color:var(--muted)" data-i18n="cloud-loading">Loading...</span>
-      </div>
-
       <!-- UPGRADE PATH -->
-      <div class="upgrade-card" id="upgrade-card">
+      <div class="upgrade-card" id="upgrade-card" style="display:none">
         <div style="flex-shrink:0">
           <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="var(--accent)" stroke-width="1.5">
             <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
@@ -131,8 +123,8 @@
           </svg>
         </div>
         <div class="upgrade-info">
-          <div class="upgrade-title" id="upgrade-title">Go Shared or Private Cloud</div>
-          <div class="upgrade-desc" id="upgrade-desc">Upgrade to unlock dedicated VPS, unlimited workspaces, GPU access, phone numbers, domains, and more. Starting at $3.99/mo.</div>
+          <div class="upgrade-title" id="upgrade-title"></div>
+          <div class="upgrade-desc" id="upgrade-desc"></div>
           <div class="upgrade-features" id="upgrade-features">
             <span class="upgrade-feature" data-i18n="cloud-upgrade-feature-messages">More Messages</span>
             <span class="upgrade-feature" data-i18n="cloud-upgrade-feature-workspaces">Unlimited Workspaces</span>
@@ -271,7 +263,7 @@
         const statsRes = await cloudFetch('/api/organizations/current/stats');
         if (statsRes.ok) stats = await statsRes.json();
       } catch (_) {}
-      const currentPlan = (stats && stats.plan_id) || (orgs.length ? (orgs[0].plan || 'free') : 'free');
+      const currentPlan = (stats && stats.plan_id) || (orgs.length === 1 && orgs[0].plan) || 'unknown';
       const badge = document.getElementById('stat-plan-badge');
       const planLabels = {
         free: window.gbT ? gbT('cloud-plan-free', 'Free Plan') : 'Free Plan',
@@ -285,28 +277,12 @@
       const upgradeCard = document.getElementById('upgrade-card');
       const quickLaunchHeader = document.getElementById('quick-launch-header');
       const quickLaunchGrid = document.getElementById('quick-launch-grid');
-      if (currentPlan === 'private-cloud' || currentPlan === 'private') {
-        if (upgradeCard) upgradeCard.style.display = 'none';
-      } else if (currentPlan === 'free') {
-        // Free: hide Quick Launch (all items are paid)
+      if (!['shared', 'private-cloud', 'private'].includes(currentPlan)) {
         if (quickLaunchHeader) quickLaunchHeader.style.display = 'none';
         if (quickLaunchGrid) quickLaunchGrid.style.display = 'none';
-        // Upgrade card points to Shared as next step
-        const ut = document.getElementById('upgrade-title');
-        const ud = document.getElementById('upgrade-desc');
-        const uf = document.getElementById('upgrade-features');
-        const ub = document.getElementById('upgrade-btn');
-        if (ut) ut.textContent = t('cloud-plan-upgrade-shared-title', 'Go Standard');
-        if (ud) ud.textContent = t('cloud-plan-upgrade-shared-desc', 'Upgrade to Standard for more messages, phone numbers, domains, and LLM access. Review the current price in Plans.');
-        if (uf) uf.innerHTML = [
-          t('cloud-upgrade-feature-messages', 'More Messages'),
-          t('cloud-upgrade-feature-phone', 'Phone Numbers'),
-          t('cloud-upgrade-feature-domains', 'Domains'),
-          t('cloud-upgrade-feature-byok-only', 'BYOK'),
-          t('cloud-upgrade-feature-llm', 'LLM Models'),
-        ].map(function (label) { return '<span class="upgrade-feature">' + label + '</span>'; }).join('');
-        if (ub) ub.textContent = t('cloud-plan-see-plans', 'See Plans');
-      } else {
+      }
+      if (currentPlan === 'shared') {
+        if (upgradeCard) upgradeCard.style.display = '';
         // Shared: upgrade card points to Private Cloud, Quick Launch stays
         const ut = document.getElementById('upgrade-title');
         const ud = document.getElementById('upgrade-desc');
@@ -322,28 +298,6 @@
         ].map(function (label) { return '<span class="upgrade-feature">' + label + '</span>'; }).join('');
       }
 
-      // Update plan note on usage bars
-      const msgsNote = document.getElementById('usage-msgs-note');
-      const storageNote = document.getElementById('usage-storage-note');
-      const wsNote = document.getElementById('usage-ws-note');
-      const orgNote = document.getElementById('usage-org-note');
-      if (currentPlan === 'free') {
-        if (msgsNote) msgsNote.textContent = t('cloud-usage-free-messages', 'Free: 10 msg/day. Upgrade for more.');
-        if (storageNote) storageNote.textContent = t('cloud-usage-free-storage', 'Free: 50 MB. Upgrade for more.');
-        if (wsNote) wsNote.textContent = t('cloud-usage-free-workspaces', 'Free: 1 workspace. Upgrade for more.');
-        if (orgNote) orgNote.textContent = t('cloud-usage-free-orgs', 'Single organization on Free plan.');
-      } else if (currentPlan === 'shared') {
-        if (msgsNote) msgsNote.textContent = t('cloud-usage-shared-messages', 'Shared: 100 msg/day. Private Cloud: unlimited.');
-        if (storageNote) storageNote.textContent = t('cloud-usage-shared-storage', 'Pool storage across all workspaces.');
-        if (wsNote) wsNote.textContent = t('cloud-usage-shared-workspaces', 'Shared max: 5. Private Cloud: unlimited.');
-        if (orgNote) orgNote.textContent = t('cloud-usage-shared-orgs', 'Shared max: 5 orgs. Private Cloud: unlimited.');
-      } else if (currentPlan === 'private-cloud') {
-        if (msgsNote) msgsNote.textContent = t('cloud-usage-tenant-unlimited', 'Tenant admin: unlimited.');
-        if (storageNote) storageNote.textContent = t('cloud-usage-tenant-storage', 'Tenant admin: unlimited storage.');
-        if (wsNote) wsNote.textContent = t('cloud-usage-tenant-workspaces', 'Tenant admin: unlimited workspaces.');
-        if (orgNote) orgNote.textContent = t('cloud-usage-tenant-orgs', 'Tenant admin: unlimited organizations.');
-      }
-
       // Usage bars from the same persisted counters and plan limits enforced (#4645).
       const unlimitedLabel = t('cloud-unlimited', 'Unlimited');
       const limitValue = function (value) { return value === null || value === undefined ? unlimitedLabel : String(value); };
@@ -354,30 +308,17 @@
         bar.style.width = pct + '%';
         bar.className = 'usage-bar-fill' + (pct >= 100 ? ' danger' : (pct > 80 ? ' warning' : ''));
       };
-      const statsValue = function (section, key) {
-        return stats && stats[section] && stats[section][key] !== null && stats[section][key] !== undefined ? stats[section][key] : 0;
-      };
-      const statsLimit = function (section) {
-        return stats && stats[section] ? stats[section].limit : null;
-      };
-      const msgUsed = statsValue('messages', 'used');
-      const msgLimit = statsLimit('messages');
-      document.getElementById('usage-msgs-label').textContent = msgUsed + ' / ' + limitValue(msgLimit);
-      paintBar('usage-msgs-bar', pctValue(msgUsed, msgLimit));
-      const storageUsedMb = statsValue('storage_mb', 'used');
-      const storageLimitMb = statsLimit('storage_mb');
-      const storageLimitLabel = storageLimitMb === null || storageLimitMb === undefined
-        ? unlimitedLabel : Number((Number(storageLimitMb) / 1024).toFixed(2)) + ' GB';
-      document.getElementById('usage-storage-label').textContent = Number((storageUsedMb / 1024).toFixed(2)) + ' GB / ' + storageLimitLabel;
-      paintBar('usage-storage-bar', pctValue(storageUsedMb, storageLimitMb));
-      const wsUsed = statsValue('workspaces', 'used');
-      const wsLimit = statsLimit('workspaces');
-      document.getElementById('usage-ws-label').textContent = wsUsed + ' / ' + limitValue(wsLimit);
-      paintBar('usage-ws-bar', pctValue(wsUsed, wsLimit));
-      const orgCount = orgs.length;
-      const orgLimit = statsLimit('users');
-      document.getElementById('usage-org-label').textContent = orgCount + ' / ' + limitValue(orgLimit);
-      paintBar('usage-org-bar', pctValue(orgCount, orgLimit));
+      if (stats && Object.hasOwn(planLabels, stats.plan_id)) {
+        for (const [section, suffix] of [['messages', 'msgs'], ['storage_mb', 'storage'], ['workspaces', 'ws'], ['users', 'org']]) {
+          const row = stats[section];
+          if (!row || !Number.isFinite(row.used) || row.used < 0 ||
+              !(row.limit === null || (Number.isFinite(row.limit) && row.limit >= 0))) continue;
+          const format = value => section === 'storage_mb' && value !== null
+            ? Number((value / 1024).toFixed(2)) + ' GB' : limitValue(value);
+          document.getElementById('usage-' + suffix + '-label').textContent = format(row.used) + ' / ' + format(row.limit);
+          paintBar('usage-' + suffix + '-bar', pctValue(row.used, row.limit));
+        }
+      }
       try {
         const llmRes = await cloudFetch('/api/cloud/llm/usage');
         if (llmRes.ok) {
@@ -423,37 +364,6 @@
   }
 
   await loadDashboard();
-
-  // Load user's bots with chat links
-  async function loadBots() {
-    try {
-      const res = await cloudFetch('/api/cloud/bots');
-      if (!res.ok) { document.getElementById('bots-grid').textContent = t('cloud-error-load-bots', 'Could not load bots'); return; }
-      const data = await res.json();
-      const bots = data.bots || [];
-      const grid = document.getElementById('bots-grid');
-      if (!grid) return;
-      if (bots.length === 0) { grid.innerHTML = '<span style="color:var(--muted)">' + t('cloud-no-bots', 'No bots yet.') + '</span>'; return; }
-      const platform = window.GB_PLATFORM_DOMAIN;
-      const chatBase = window.GB_CHAT_URL || 'http://localhost:3000';
-      grid.innerHTML = bots.map(b => {
-        const slug = encodeURIComponent(b.slug);
-        // The HttpOnly `gb-access-token` cookie authenticates the workspace;
-        // never copy the session token into a workspace link or clipboard.
-        const chatUrl = platform
-          ? 'https://' + slug + '.' + platform
-          : chatBase + '/' + slug;
-        return '<span style="display:inline-flex;align-items:center;gap:.4rem;background:var(--card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:.25rem .5rem;margin:0 .35rem .35rem 0;white-space:nowrap;font-size:.75rem">' +
-          '<span style="font-weight:600;color:var(--text)">' + escapeHtml(b.name) + '</span>' +
-          '<span style="color:var(--accent3);font-family:monospace">' + escapeHtml(b.slug) + '</span>' +
-          '<a href="' + chatUrl + '" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none" title="Open chat">\u2197</a>' +
-          '<span onclick="navigator.clipboard.writeText(\'' + chatUrl + '\').then(()=>{this.textContent=\'Copied\';setTimeout(()=>this.textContent=\'\uD83D\uDCCB\',1200)}).catch(()=>{})" style="cursor:pointer;color:var(--muted)" title="Copy link">\uD83D\uDCCB</span>' +
-          '</span>';
-      }).join('');
-    } catch(e) { document.getElementById('bots-grid').textContent = t('cloud-error-loading-bots', 'Error loading bots'); }
-  }
-
-  await loadBots();
 
   // Load catalog products (from DB seeded data)
   async function loadCatalogProducts() {
