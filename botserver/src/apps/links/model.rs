@@ -51,12 +51,12 @@ impl Caller {
 ///
 /// Private goals are the one entity with an explicit visibility column: a
 /// colleague in the same organization must not learn its title through the
-/// Related panel. Admins keep their existing oversight.
+/// Related panel, including when the colleague is an administrator.
 pub fn can_read_goal(caller: &Caller, owner_id: Uuid, visibility: &str) -> bool {
-    if caller.is_admin {
-        return true;
-    }
-    visibility != "private" || caller.user_id == Some(owner_id)
+    caller.user_id == Some(owner_id)
+        || ["team", "organization", "public"]
+            .iter()
+            .any(|scope| visibility.eq_ignore_ascii_case(scope))
 }
 
 /// True when `caller` may read a row of `org_id`.

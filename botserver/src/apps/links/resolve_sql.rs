@@ -169,12 +169,12 @@ pub fn relation_queries(kind: LinkKind) -> &'static [(LinkKind, &'static str, &'
 ///
 /// `$1` = subject kind, `$2` = subject id.
 pub const EXPLICIT_GOAL_LINKS_SQL: &str =
-    "SELECT l.target_id AS goal_id, l.target_title AS goal_title, o.owner_id, o.visibility \
-       FROM entity_links l JOIN okr_objectives o ON o.id::text = l.target_id \
+    "SELECT l.target_id AS goal_id, o.title AS goal_title, o.owner_id, o.visibility \
+       FROM entity_links l JOIN okr_objectives o ON o.id::text = l.target_id AND o.org_id = l.org_id \
       WHERE l.source_kind = $1 AND l.source_id = $2 AND l.target_kind = 'goal' \
      UNION ALL \
-     SELECT l.source_id AS goal_id, l.source_title AS goal_title, o.owner_id, o.visibility \
-       FROM entity_links l JOIN okr_objectives o ON o.id::text = l.source_id \
+     SELECT l.source_id AS goal_id, o.title AS goal_title, o.owner_id, o.visibility \
+       FROM entity_links l JOIN okr_objectives o ON o.id::text = l.source_id AND o.org_id = l.org_id \
       WHERE l.target_kind = $1 AND l.target_id = $2 AND l.source_kind = 'goal' \
      LIMIT 12";
 

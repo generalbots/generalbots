@@ -19,7 +19,9 @@ fn private_goal_is_only_readable_by_its_owner() {
 
     assert!(can_read_goal(&owner_caller, owner, visibility));
     assert!(!can_read_goal(&other_caller, owner, visibility));
-    assert!(can_read_goal(&admin_caller, owner, visibility));
+    assert!(!can_read_goal(&admin_caller, owner, visibility));
+    assert!(!can_read_goal(&admin_caller, owner, "Private"));
+    assert!(!can_read_goal(&other_caller, owner, "unknown"));
     assert!(!can_read_goal(&anonymous, owner, visibility));
 }
 

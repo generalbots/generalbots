@@ -239,7 +239,7 @@ fn load_goals(
     // Private objectives are never widened for admins (#3037).
     goal_query = goal_query.filter(
         okr_objectives::visibility
-            .ne("private")
+            .not_ilike("private")
             .or(okr_objectives::owner_id.eq_any(caller_ids)),
     );
     let visible: Vec<(Uuid, String)> = goal_query

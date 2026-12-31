@@ -93,7 +93,7 @@ pub async fn list_objectives(
             db_query = db_query.filter(
                 okr_objectives::owner_id
                     .eq_any(viewer_ids.clone())
-                    .or(okr_objectives::visibility.ne("private")),
+                    .or(okr_objectives::visibility.not_ilike("private")),
             );
         } else {
             let allowed = actor.readable_units();
@@ -102,7 +102,7 @@ pub async fn list_objectives(
                     .eq_any(viewer_ids.clone())
                     .or(okr_objectives::visibility.eq("organization"))
                     .or(okr_objectives::visibility
-                        .ne("private")
+                        .not_ilike("private")
                         .and(okr_objectives::visibility.ne("organization"))
                         .and(
                             okr_objectives::department_id

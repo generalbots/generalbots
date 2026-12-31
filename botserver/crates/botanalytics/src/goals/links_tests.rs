@@ -82,8 +82,9 @@ fn a_private_goal_is_never_offered_to_a_colleague() {
 
     assert!(!goal_visible_to(owner, "private", &colleague_ids, false));
     assert!(goal_visible_to(owner, "private", &owner_ids, false));
-    // Admins keep their existing oversight (#3037).
-    assert!(goal_visible_to(owner, "private", &colleague_ids, true));
+    // Admin status never grants access to another owner’s private goal.
+    assert!(!goal_visible_to(owner, "private", &colleague_ids, true));
+    assert!(goal_visible_to(owner, "private", &owner_ids, true));
 }
 
 #[test]
@@ -171,6 +172,19 @@ fn cached_link_titles_cannot_reveal_private_missing_or_sibling_goals() {
         .expect("scope");
     let bob = Uuid::new_v4();
     let subject = parse_subject("task:T-42").expect("subject");
+    for visibility in ["private", "Private"] {
+        diesel::update(okr_objectives::table)
+            .set(okr_objectives::visibility.eq(visibility))
+            .execute(&mut db)
+            .expect("visibility");
+        assert!(load_goals(&mut db, &[bob], org, branch, true, &subject)
+            .expect("non-owner admin")
+            .is_empty());
+        assert!(matches!(
+            visible_objective_title(&mut db, org, branch, id, &[bob], true),
+            Err(GoalsError::NotFound(_))
+        ));
+    }
     let visible = load_goals(&mut db, &[alice], org, branch, false, &subject).expect("owner");
     assert_eq!(visible.len(), 1);
     assert_eq!(visible[0].title, "Current title");

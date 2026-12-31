@@ -8,7 +8,7 @@
 use super::grammar::{parse_subject, EntityRef};
 use super::html::{render_panel, render_placeholder};
 use super::model::{Caller, RelatedPanel};
-use super::resolve::resolve;
+use super::resolve::{goal_endpoints_visible, resolve};
 use axum::extract::{Extension, Query, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
@@ -176,9 +176,12 @@ pub async fn handle_link_create(
     let pool = state.conn.clone();
     let created = tokio::task::spawn_blocking(move || {
         let Ok(mut conn) = pool.get() else {
-            return false;
+            return Some(false);
         };
-        diesel::sql_query(
+        if !goal_endpoints_visible(&mut conn, &caller, &source, &target) {
+            return None;
+        }
+        let stored = diesel::sql_query(
             "INSERT INTO entity_links \
              (org_id, source_kind, source_id, source_title, target_kind, target_id, target_title, created_by) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8) \
@@ -193,10 +196,14 @@ pub async fn handle_link_create(
         .bind::<Text, _>(target_title)
         .bind::<Nullable<SqlUuid>, _>(caller.user_id)
         .execute(&mut conn)
-        .is_ok()
+        .is_ok();
+        Some(stored)
     })
     .await
-    .unwrap_or(false);
+    .unwrap_or(Some(false));
+    let Some(created) = created else {
+        return (StatusCode::NOT_FOUND, Json(json!({ "error": "endpoint_not_found" }))).into_response();
+    };
     if created {
         (
             StatusCode::OK,
@@ -228,9 +235,12 @@ pub async fn handle_link_delete(
     let pool = state.conn.clone();
     let removed = tokio::task::spawn_blocking(move || {
         let Ok(mut conn) = pool.get() else {
-            return false;
+            return Some(false);
         };
-        diesel::sql_query(
+        if !goal_endpoints_visible(&mut conn, &caller, &source, &target) {
+            return None;
+        }
+        let stored = diesel::sql_query(
             "DELETE FROM entity_links WHERE org_id = $1 AND \
              ((source_kind = $2 AND source_id = $3 AND target_kind = $4 AND target_id = $5) \
               OR (source_kind = $4 AND source_id = $5 AND target_kind = $2 AND target_id = $3))",
@@ -241,10 +251,14 @@ pub async fn handle_link_delete(
         .bind::<Text, _>(target.kind().as_str())
         .bind::<Text, _>(target.id())
         .execute(&mut conn)
-        .is_ok()
+        .is_ok();
+        Some(stored)
     })
     .await
-    .unwrap_or(false);
+    .unwrap_or(Some(false));
+    let Some(removed) = removed else {
+        return (StatusCode::NOT_FOUND, Json(json!({ "error": "endpoint_not_found" }))).into_response();
+    };
     if removed {
         (
             StatusCode::OK,
