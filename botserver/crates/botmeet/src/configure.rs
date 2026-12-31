@@ -89,6 +89,18 @@ pub fn configure() -> Router<Arc<AppState>> {
             "/api/meet/mentions/:id/read",
             post(conversation_message_handlers::read_mention),
         )
+        // #2996 — aggregate notification aliases. The suite notifications
+        // panel and API probes use `/api/meet/notifications`; both paths share
+        // the caller-scoped handlers above, so the recipient filter is
+        // identical and no room list can leak into another user's feed.
+        .route(
+            "/api/meet/notifications",
+            get(conversation_message_handlers::list_mentions),
+        )
+        .route(
+            "/api/meet/notifications/:id/read",
+            post(conversation_message_handlers::read_mention),
+        )
         .route("/api/voice/toggle", post(handle_voice_toggle))
         .merge(trunks::trunks_routes())
         .merge(conversation_routes())
