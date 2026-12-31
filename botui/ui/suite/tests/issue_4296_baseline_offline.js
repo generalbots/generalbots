@@ -21,10 +21,20 @@ const draft = {
     annual_forecast: "14000000", seasonality_assumption: "seasonal", partial_period: true,
     incremental_delta: { amount: "3000000.00", currency: "BRL" } },
 };
+Object.assign(draft.revenue, {
+  branch_filter: "synthetic-branch", entity_scope: "Sample Retailer",
+  includes_cancellations: true, includes_taxes: false, gross_or_net: "net",
+  comparison_period: "q1-2025", baseline_window_start: "2025-01-01", baseline_window_end: "2025-03-31",
+});
 const edit = {};
 assert.ok(G.confirmRevenueEdit(root, draft, edit));
 assert.equal(edit.revenue.comparison_period, "q1-2025");
 assert.equal(edit.revenue.baseline.amount, "10000000");
+for (const key of ["branch_filter", "entity_scope", "includes_cancellations", "includes_taxes",
+    "includes_returns", "gross_or_net"]) {
+  assert.equal(edit.revenue.baseline[key], draft.revenue[key], key);
+}
+assert.equal(edit.revenue.baseline.as_of_period_end, "2025-03-31");
 doc.documentElement = { lang: "pt-BR" };
 const html = G.revenueSummary(draft);
 for (const label of ["30,0%", "Net invoiced revenue", "BRL 3000000.00", "14000000",

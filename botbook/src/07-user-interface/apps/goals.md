@@ -192,7 +192,7 @@ Enter the amount and currency, then expand **Manual baseline**. Choose net invoi
 
 Check both date ranges, the branch filter and the treatment of returns, cancellations and taxes. A missing filter does not establish a branch-specific total. A BRL 10 million base with 30% growth gives a BRL 13 million target. The department split covers the BRL 3 million increase. An actual BRL 11.5 million over the same full period means 15% growth and 50% of that increase achieved.
 
-Company editors can confirm a manual source on the draft and choose **Save changes**. Refresh the verification time and review the resulting allocation and approval before publication. A partial-period comparison keeps the annual forecast separate.
+Company editors can confirm a manual source on the draft and choose **Save changes**. Saving keeps the existing entity and branch filters. For the same metric it also preserves the treatment of returns, cancellations and taxes. Refresh the verification time and review the resulting allocation and approval before publication. A partial-period comparison keeps the annual forecast separate.
 
 Enter monetary values as decimals such as `10.000.000,00` or `10,000,000.00`. Use `30,0%` in the growth field. A percent sign in a money amount or inconsistent thousands grouping makes the value invalid.
 

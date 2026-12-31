@@ -225,7 +225,26 @@
     const amount = root.querySelector("#base-amount").value.trim();
     if (!G.addManualBaseline(root, patch, amount)) return false;
     payload.revenue = patch.revenue;
-    if (patch.baseline) payload.revenue.baseline = patch.baseline;
+    if (patch.baseline) {
+      const previous = draft.revenue;
+      // A confirmation edits provenance and amount, not the scope of the report.
+      // Never carry a connected source into a manual entry.
+      if (previous?.source_kind === "manual") {
+        patch.baseline.entity_scope = previous.entity_scope;
+        patch.baseline.branch_filter = previous.branch_filter;
+        if (previous.metric === patch.revenue.metric) {
+          patch.baseline.gross_or_net = previous.gross_or_net;
+          patch.baseline.includes_cancellations = previous.includes_cancellations;
+          patch.baseline.includes_returns = previous.includes_returns;
+          patch.baseline.includes_taxes = previous.includes_taxes;
+        }
+        if (previous.comparison_period && previous.comparison_period === patch.revenue.comparison_period) {
+          patch.baseline.as_of_period_start = previous.baseline_window_start;
+          patch.baseline.as_of_period_end = previous.baseline_window_end;
+        }
+      }
+      payload.revenue.baseline = patch.baseline;
+    }
     return true;
   };
 
