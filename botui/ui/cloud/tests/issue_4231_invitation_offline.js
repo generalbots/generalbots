@@ -45,7 +45,7 @@ test("Stay before price resolution restores focus and remembers only that offer"
       parentNode: { querySelector: () => ({ focus: () => { focused = true; } }) },
       remove: () => { removed = true; }
     };
-    enhance(node, "o", async url => url.endsWith("/me") ? { user_id: "a" } : data);
+    enhance(node, "o", async url => url.endsWith("/me") ? { id: "a", organization_id: "o", is_anonymous: false } : data);
     click();
     await new Promise(setImmediate);
     assert.ok(removed && focused);
@@ -53,5 +53,35 @@ test("Stay before price resolution restores focus and remembers only that offer"
   } finally {
     delete global.GBCloudQuote;
     delete global.localStorage;
+  }
+});
+
+test("unknown, anonymous or mismatched identities never persist a dismissal", async t => {
+  global.GBCloudQuote = quote;
+  t.after(() => {
+    delete global.GBCloudQuote;
+    delete global.localStorage;
+  });
+  for (const identity of [null, {}, { id: "a", organization_id: "o" },
+    { id: "a", organization_id: "o", is_anonymous: true },
+    { id: "a", organization_id: "other", is_anonymous: false }]) {
+    const saved = new Map();
+    let click, removed = false;
+    global.localStorage = { setItem: (key, value) => saved.set(key, value) };
+    const node = {
+      isConnected: true,
+      querySelector: () => ({ addEventListener: (_, fn) => { click = fn; } }),
+      parentNode: { querySelector: () => ({ focus() {} }) },
+      remove() { removed = true; }
+    };
+    enhance(node, "o", async url => {
+      if (!url.endsWith("/me")) return data;
+      if (!identity) throw new Error("offline");
+      return identity;
+    });
+    click();
+    await new Promise(setImmediate);
+    assert.ok(removed);
+    assert.equal(saved.size, 0);
   }
 });
