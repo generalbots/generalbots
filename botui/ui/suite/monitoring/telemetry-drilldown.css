@@ -216,7 +216,7 @@
     gap: var(--id-space-2);
 }
 
-.telemetry-drilldown-actions button {
+:is(.telemetry-drilldown-actions button, .monitoring-fixture-action) {
     min-height: 44px;
     padding: var(--id-space-1) var(--id-space-3);
     border: 1px solid var(--id-line);
@@ -228,11 +228,36 @@
     cursor: pointer;
 }
 
-.telemetry-drilldown-actions button:hover {
+:is(.telemetry-drilldown-actions button, .monitoring-fixture-action):hover {
     border-color: var(--id-accent);
     color: var(--id-accent-text);
 }
 
-.telemetry-drilldown-actions button:focus-visible {
+:is(.telemetry-drilldown-actions button, .monitoring-fixture-action):focus-visible {
     box-shadow: var(--id-focus);
+}
+
+[data-drilldown-fixture-activity] {
+    grid-column: 1 / -1;
+}
+
+[data-fixture-activity-content] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: var(--id-space-3);
+}
+
+.monitoring-fixture-list,
+.monitoring-fixture-alert {
+    display: grid;
+    gap: var(--id-space-2);
+    list-style: none;
+    padding: 0;
+    overflow-wrap: anywhere;
+}
+
+.monitoring-fixture-alert {
+    padding: var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
 }
