@@ -15,6 +15,9 @@ assert.match(source, /esc\(benefits\.join\(" · "\)/,
 assert.match(source, /products-cloud-period.*data\.period/,
   "preview identifies the billing interval");
 assert.match(source, /products-cloud-final-price/);
+assert.ok(source.includes("const publishedRevision = result.data.revision.revision;"));
+assert.ok(source.includes("state.expected = publishedRevision;"));
+assert.ok(source.includes("{ revision: publishedRevision }"));
 assert.ok(source.includes("/api/products/items?seller_catalog=true&is_active=true"));
 assert.ok(html.indexOf('GBAppLifecycle.begin("products")') < html.indexOf('window.GBProductsApp.mount()'));
 assert.match(html, /id="products-cloud-preview"[^>]*role="status"[^>]*aria-live="polite"/);

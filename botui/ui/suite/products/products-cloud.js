@@ -313,11 +313,12 @@
             await loadOffers();
             return;
         }
+        const publishedRevision = result.data.revision.revision;
         if (offerId === state.offerId) {
-            state.expected = Number(result.data.revision || state.expected);
+            state.expected = publishedRevision;
             const hidden = byId("cloud-expected-revision"); if (hidden) hidden.value = String(state.expected);
         }
-        status(t("products-cloud-published", "Published revision {revision}.", { revision: result.data.revision }));
+        status(t("products-cloud-published", "Published revision {revision}.", { revision: publishedRevision }));
         await loadOffers();
     }
     async function retireOffer(offerId, expected) {
