@@ -10,7 +10,7 @@ function fixture() {
   const window = {};
   const document = {
     addEventListener() {},
-    getElementById(id) { return elements[id] ||= { style: {}, setAttribute() {} }; },
+    getElementById(id) { return elements[id] ||= { style: {}, setAttribute(k, v) { this[k] = v; }, getAttribute(k) { return this[k]; } }; },
   };
   const sandbox = {
     window, document,
@@ -58,4 +58,41 @@ test("late poll and start replies cannot restore codes after regeneration or nav
   await pending.shift()({ code: "third", expires_in: 120 });
   assert.equal(result.hidden, true);
   assert.equal(result.innerHTML, "");
+});
+
+test("unchanged status preserves keyboard focus and does not repeat announcements", async () => {
+  const { pairing, pending, result, status } = fixture();
+  pairing.start();
+  await pending.shift()({ code: "first", expires_in: 115 });
+  let writes = 0;
+  for (const [node, key] of [[result, "innerHTML"], [status, "textContent"]]) {
+    const initial = node[key];
+    Object.defineProperty(node, key, { get: () => initial, set: () => { writes++; } });
+  }
+  pairing.poll();
+  await pending.shift()({ active: true, pairing: { code: "first" } });
+  assert.equal(writes, 0);
+});
+
+test("a code created by another tab does not replace this tab's code", async () => {
+  const { pairing, pending, result, status } = fixture();
+  pairing.start();
+  await pending.shift()({ code: "first", expires_in: 115 });
+  pairing.poll();
+  await pending.shift()({ active: true, pairing: { code: "other-tab" } });
+  assert.equal(result.hidden, true);
+  assert.equal(result.innerHTML, "");
+  assert.match(status.textContent, /no longer active/);
+  pairing.poll();
+  assert.equal(pending.length, 0);
+});
+
+test("an expired generation response never starts polling", async () => {
+  const { pairing, pending, result, status } = fixture();
+  pairing.start();
+  await pending.shift()({ code: "expired", expires_in: 0 });
+  assert.equal(result.hidden, true);
+  assert.match(status.textContent, /expired/);
+  pairing.poll();
+  assert.equal(pending.length, 0);
 });
