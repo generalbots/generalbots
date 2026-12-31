@@ -2481,7 +2481,7 @@ fn read_part_bytes(archive: &mut ZipArchive<Cursor<&[u8]>>, path: &str) -> Optio
     Some(bytes)
 }
 
-fn open_tag_at(xml: &str, tag: &str) -> Option<&str> {
+fn open_tag_at<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
     let start = find_tag(xml, tag)?;
     let rest = &xml[start..];
     let end = rest.find('>')?;
