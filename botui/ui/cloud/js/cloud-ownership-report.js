@@ -54,23 +54,35 @@
     if (button && !button.hasAttribute("aria-controls")) {
       button.setAttribute("aria-controls", "scope-counts");
     }
+    var manualRefresh = false;
+    function finishFocus() {
+      // An automatic load or a delayed response must not steal keyboard focus.
+      if (manualRefresh && !report.hidden &&
+          (documentRef.activeElement === button || documentRef.activeElement === documentRef.body)) {
+        restoreFocus(button);
+      }
+      manualRefresh = false;
+    }
     if (typeof documentRef.addEventListener === "function") {
       documentRef.addEventListener("htmx:beforeRequest", function (event) {
-        if (event && event.target === button) setBusy(report, true);
+        if (event && event.target === button) {
+          manualRefresh = documentRef.activeElement === button;
+          setBusy(report, true);
+        }
       });
       documentRef.addEventListener("htmx:afterSwap", function (event) {
         var target = event && event.target;
         if (target && (target.id === "scope-counts" || target === report)) {
           setBusy(report, false);
           announce(documentRef.querySelector("#scope-counts") || report);
-          restoreFocus(button);
+          finishFocus();
         }
       });
       documentRef.addEventListener("htmx:responseError", function (event) {
         if (event && event.target === button) {
           setBusy(report, false);
           announce(report, t("cloud-ownership-error", "Could not load ownership summary."));
-          restoreFocus(button);
+          finishFocus();
         }
       });
     }
