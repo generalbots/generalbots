@@ -180,6 +180,36 @@ pub fn lookup_mapping(
     }
 }
 
+/// Derive the mapping from the verified workspace, even when the desktop
+/// was launched with a different default bot.
+pub(crate) fn branch_mapping(pool: &DbPool, branch: Uuid, path: &str) -> Option<(String, String)> {
+    #[derive(QueryableByName)]
+    struct Location {
+        #[diesel(sql_type = Text)]
+        name: String,
+        #[diesel(sql_type = Text)]
+        branch_slug: String,
+        #[diesel(sql_type = Text)]
+        org_slug: String,
+    }
+    let mut conn = pool.get().ok()?;
+    let row = sql_query(
+        "SELECT b.name, br.slug AS branch_slug, o.slug AS org_slug FROM bots b \
+         JOIN branches br ON br.id = b.branch_id AND br.org_id = b.org_id \
+         JOIN organizations o ON o.org_id = br.org_id \
+         WHERE br.id = $1 AND b.is_active AND br.is_active \
+         ORDER BY b.is_default_for_branch DESC NULLS LAST, b.id LIMIT 1",
+    )
+    .bind::<SqlUuid, _>(branch)
+    .get_result::<Location>(&mut conn)
+    .ok()?;
+    let location = botbasic_core::utils::resolve_bot_drive_location(
+        &row.name, Some(&row.branch_slug), Some(&row.org_slug),
+    );
+    let key = location.key_for(&format!("editor/{path}"));
+    Some((location.bucket, key))
+}
+
 /// Deterministic fallback mapping used when a file was created outside the
 /// seed: the workspace path maps to `editor/{path}` in the branch bucket.
 pub fn mapping_or_default(
@@ -189,15 +219,13 @@ pub fn mapping_or_default(
     path: &str,
 ) -> (String, String) {
     if let Some(branch) = branch_id {
-        if let Some(found) = lookup_mapping(pool, branch, path) {
-            return found;
+        if let Some((bucket, key)) = lookup_mapping(pool, branch, path) {
+            // Preserve explicit mappings. Re-resolve legacy implicit editor keys.
+            if key != format!("editor/{path}") || (bucket != state_bucket && bucket != "sample.gbai") {
+                return (bucket, key);
+            }
         }
-        let bucket = if state_bucket.is_empty() {
-            format!("{}.gbai", branch.simple())
-        } else {
-            state_bucket.to_string()
-        };
-        return (bucket, format!("editor/{path}"));
+        return branch_mapping(pool, branch, path).unwrap_or_default();
     }
     (state_bucket.to_string(), format!("editor/{path}"))
 }

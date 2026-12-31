@@ -202,10 +202,10 @@ routes = ["/api/drive/files", "/api/drive/sync/status", "/api/agent/drive/save",
 [app.editor]
 qa_owner = "platform"
 qa_decision = "pending"
-qa_fixture = "pending"
+qa_fixture = "authored"
 qa_issue = 4163
-qa_fixture_issue = 4163
-routes = ["/api/editor", "/api/editor/files", "/api/editor/format"]
+qa_fixture_issue = 4741
+routes = ["/api/editor", "/api/editor/files", "/api/editor/format", "/api/editor/search", "/api/editor/git/status", "/api/editor/git/diff", "/api/editor/git/commit"]
 
 [app.events]
 qa_owner = "office"
