@@ -379,3 +379,13 @@ meet-msg-no-reports = No reports
 # CI i18n remediation
 meet-msg-send-unconfirmed = The message may not have been delivered. Check before resending.
 meet-create-and-join = 创建并加入
+
+meet-poll-title = 投票
+meet-poll-question = 问题
+meet-poll-first = 选项 A
+meet-poll-second = 选项 B
+meet-poll-create = 创建投票
+meet-poll-refresh = 刷新
+meet-poll-empty = 暂无投票。
+meet-poll-denied = 你没有执行此操作的权限。
+meet-poll-error = 无法更新投票，请刷新后重试。

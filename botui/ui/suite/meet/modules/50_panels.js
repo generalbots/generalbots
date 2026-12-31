@@ -17,7 +17,7 @@
 
     window.togglePanel = function(name) {
         // #3377 — the panel list includes the meeting's Minutes.
-        var panels = ['participants', 'chat', 'transcription', 'minutes'];
+        var panels = ['participants', 'chat', 'transcription', 'minutes', 'polls'];
         panels.forEach(function(p) {
             var panel = document.getElementById(p + '-panel');
             if (panel) {
@@ -29,6 +29,7 @@
             }
         });
         if (name === 'minutes' && window.loadMeetMinutes) window.loadMeetMinutes();
+        if (name === 'polls' && window.refreshMeetPolls) window.refreshMeetPolls();
         var room = document.getElementById('meeting-room');
         if (room) {
             var anyOpen = panels.some(function(p) {

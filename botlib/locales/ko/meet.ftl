@@ -379,3 +379,13 @@ meet-msg-no-reports = No reports
 # CI i18n remediation
 meet-msg-send-unconfirmed = The message may not have been delivered. Check before resending.
 meet-create-and-join = 만들고 참여
+
+meet-poll-title = 투표
+meet-poll-question = 질문
+meet-poll-first = 선택지 A
+meet-poll-second = 선택지 B
+meet-poll-create = 투표 만들기
+meet-poll-refresh = 새로 고침
+meet-poll-empty = 아직 투표가 없습니다.
+meet-poll-denied = 이 작업을 수행할 권한이 없습니다.
+meet-poll-error = 투표를 업데이트하지 못했습니다. 새로 고침 후 다시 시도하세요.

@@ -58,7 +58,13 @@ for name in alice bob; do
   profile="$run/$name"
   mkdir "$profile"
   if [[ $driver == chromium ]]; then
-    "$browser" --headless=new --no-sandbox --single-process --no-zygote --in-process-gpu \
+    # Opt in to synthetic capture for the isolated Meet UAT profiles.
+    # Media permissions still require an origin-specific grant.
+    media_args=()
+    if [[ ${GB_UAT_SYNTHETIC_MEDIA:-0} == 1 ]]; then
+      media_args+=(--use-fake-device-for-media-stream)
+    fi
+    "$browser" "${media_args[@]}" --headless=new --no-sandbox --single-process --no-zygote --in-process-gpu \
       --disable-gpu-compositing --renderer-process-limit=1 --disable-site-isolation-trials \
       --disable-extensions --disable-sync --disable-background-networking \
       --disable-component-update --disable-default-apps --disable-translate \

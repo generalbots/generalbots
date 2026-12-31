@@ -2,8 +2,10 @@ use super::*;
 
 use axum::body::Bytes;
 use axum::extract::Query;
+use axum::extract::Extension;
 use axum::http::HeaderMap;
 use service::shared_meeting_service;
+use botsecurity::auth::AuthenticatedUser;
 
 pub async fn voice_start(
     State(data): State<Arc<AppState>>,
@@ -202,9 +204,13 @@ fn render_room_fragment(room: &service::MeetingRoom) -> String {
 
 pub async fn create_meeting(
     State(state): State<Arc<AppState>>,
+    user: Option<Extension<AuthenticatedUser>>,
     headers: HeaderMap,
     body: Bytes,
 ) -> axum::response::Response {
+    let Some(Extension(user)) = user.filter(|Extension(user)| user.is_authenticated()) else {
+        return (StatusCode::UNAUTHORIZED, Json(serde_json::json!({"error":"authenticated user required"}))).into_response();
+    };
     let payload = match parse_create_request(&headers, &body) {
         Ok(payload) => payload,
         Err(message) => {
@@ -224,15 +230,17 @@ pub async fn create_meeting(
             info!("Created meeting room: {}", room.id);
             // #3049 — the room only lived in the process map, so the recording
             // start answered 404 and the first joiner owned the persisted row.
-            let creator = botsecurity_core::tenant::user_id_from_claims(&headers)
-                .and_then(|id| uuid::Uuid::parse_str(&id).ok())
-                .unwrap_or_default();
             if let Err(e) = crate::room_persistence::remember_created_room(
-                &state, &room.id, &room.name, creator,
+                &state, &room.id, &room.name, &user, &headers,
             )
             .await
             {
                 log::warn!("meeting room {} not persisted: {e}", room.id);
+                return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error":"meeting room could not be persisted"}))).into_response();
+            }
+            if let Err(e) = crate::join_membership::record_join_membership(&state, &room.id, &user, &user.username, &headers).await {
+                log::warn!("meeting creator membership for {} not persisted: {e}", room.id);
+                return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error":"meeting creator membership could not be persisted"}))).into_response();
             }
             if wants_html(&headers) {
                 // #3048 — tell the client the created room id (HX-Trigger) and

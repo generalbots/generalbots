@@ -182,3 +182,26 @@
         padding: var(--id-space-2);
     }
 }
+
+#polls-panel .meet-poll-body {
+    overflow: auto;
+    padding: 1rem;
+    overflow-wrap: anywhere;
+}
+#polls-panel :is(section, form) {
+    display: grid;
+    gap: .6rem;
+    margin-block: 1rem;
+}
+#polls-panel :is(input, button) {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+#polls-panel input {
+    padding: .55rem;
+    border-radius: var(--id-radius-sm);
+    border: 1px solid var(--id-line);
+    color: inherit;
+    background: var(--id-paper);
+}

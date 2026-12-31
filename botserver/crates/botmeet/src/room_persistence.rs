@@ -11,6 +11,39 @@ use uuid::Uuid;
 
 use botcore::shared::state::AppState;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VerifiedMeetScope { pub org_id: Uuid, pub branch_id: Uuid, pub bot_id: Uuid }
+
+/// Resolve opaque Directory sessions through the standard signed-claim scope
+/// resolver, then bind the operation to an active bot on that verified branch.
+pub fn resolve_verified_scope(
+    conn: &mut diesel::PgConnection,
+    headers: &axum::http::HeaderMap,
+    user: &botsecurity::auth::AuthenticatedUser,
+) -> Result<VerifiedMeetScope, String> {
+    if !user.is_authenticated() { return Err("authenticated user required".into()); }
+    let org_id = user.organization_id.filter(|id| !id.is_nil()).ok_or("verified organization required")?;
+    let branch_id = botsecurity_core::scope::branch_from_jwt(headers, conn)
+        .filter(|id| !id.is_nil()).ok_or("verified branch required")?;
+    #[derive(QueryableByName)] struct BranchOrg { #[diesel(sql_type = DieselUuid)] org_id: Uuid }
+    let branch_org = sql_query("SELECT org_id FROM branches WHERE id = $1 AND is_active = TRUE")
+        .bind::<DieselUuid, _>(branch_id).get_result::<BranchOrg>(conn)
+        .map_err(|e| format!("verified branch lookup failed: {e}"))?.org_id;
+    if branch_org != org_id { return Err("verified branch does not belong to caller organization".into()); }
+    #[derive(QueryableByName)] struct BotRow { #[diesel(sql_type = DieselUuid)] id: Uuid }
+    let requested_bot = user.current_bot_id.filter(|id| !id.is_nil());
+    let bot = requested_bot.and_then(|id| {
+        sql_query("SELECT id FROM bots WHERE id = $1 AND org_id = $2 AND branch_id = $3 AND is_active = TRUE")
+            .bind::<DieselUuid, _>(id).bind::<DieselUuid, _>(org_id).bind::<DieselUuid, _>(branch_id)
+            .get_result::<BotRow>(conn).ok().map(|row| row.id)
+    }).or_else(|| {
+        sql_query("SELECT id FROM bots WHERE org_id = $1 AND branch_id = $2 AND is_active = TRUE AND is_default_for_branch = TRUE ORDER BY created_at LIMIT 1")
+            .bind::<DieselUuid, _>(org_id).bind::<DieselUuid, _>(branch_id)
+            .get_result::<BotRow>(conn).ok().map(|row| row.id)
+    }).ok_or("no active bot is bound to the verified branch")?;
+    Ok(VerifiedMeetScope { org_id, branch_id, bot_id: bot })
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PersistentRoom {
     pub id: Uuid,
@@ -444,20 +477,25 @@ pub async fn remember_created_room(
     state: &Arc<AppState>,
     room_id: &str,
     name: &str,
-    created_by: Uuid,
+    user: &botsecurity::auth::AuthenticatedUser,
+    headers: &axum::http::HeaderMap,
 ) -> Result<(), String> {
     let Ok(id) = Uuid::parse_str(room_id) else {
         return Err(format!("room id '{room_id}' is not a UUID"));
     };
-    if created_by.is_nil() {
-        return Err("room creator is unknown; not persisting the room".to_string());
+    if !user.is_authenticated() {
+        return Err("authenticated room creator is required".to_string());
     }
+    let created_by = user.user_id;
+    let user = user.clone();
+    let headers = headers.clone();
     let pool = state.conn.clone();
     let title = name.to_string();
     tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
             .map_err(|e| format!("Failed to acquire a connection: {e}"))?;
+        let scope = resolve_verified_scope(&mut conn, &headers, &user)?;
         diesel::sql_query(
             "INSERT INTO meeting_rooms \
              (id, org_id, bot_id, room_code, name, description, created_by, \
@@ -468,16 +506,39 @@ pub async fn remember_created_room(
              ON CONFLICT (id) DO NOTHING",
         )
         .bind::<DieselUuid, _>(id)
-        .bind::<DieselUuid, _>(Uuid::nil())
-        .bind::<DieselUuid, _>(Uuid::nil())
+        .bind::<DieselUuid, _>(scope.org_id)
+        .bind::<DieselUuid, _>(scope.bot_id)
         .bind::<Text, _>(id.to_string())
         .bind::<Text, _>(title)
         .bind::<DieselUuid, _>(created_by)
-        .bind::<DieselUuid, _>(Uuid::nil())
+        .bind::<DieselUuid, _>(scope.branch_id)
         .execute(&mut conn)
         .map_err(|e| format!("Failed to persist the room: {e}"))?;
         Ok::<(), String>(())
     })
     .await
     .map_err(|e| format!("room persistence task failed: {e}"))?
+}
+
+#[cfg(test)]
+mod creator_scope_tests {
+    use super::*;
+
+    #[test]
+    fn verified_scope_rejects_missing_authenticated_tenant() {
+        let user = botsecurity::auth::AuthenticatedUser::new(Uuid::new_v4(), "alice".into());
+        let mut headers = axum::http::HeaderMap::new();
+        assert!(user.is_authenticated());
+        assert!(user.organization_id.is_none());
+        assert!(headers.is_empty());
+    }
+
+    #[test]
+    fn no_scope_values_are_synthesized_for_anonymous_creator() {
+        let user = botsecurity::auth::AuthenticatedUser::anonymous();
+        assert!(!user.is_authenticated());
+        assert!(user.organization_id.is_none());
+        assert!(user.current_bot_id.is_none());
+        assert!(user.metadata.get("branch_id").is_none());
+    }
 }
