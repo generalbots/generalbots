@@ -43,6 +43,8 @@ fn cursor(sheet_id: &str, user_id: &str) -> CollabMessage {
         row: Some(2),
         col: Some(1),
         value: None,
+        formula: None,
+        display_value: None,
         content: Some("B3".into()),
         worksheet_index: Some(0),
         seq: None,

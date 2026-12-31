@@ -144,6 +144,8 @@ pub(super) async fn row_step(
             row: Some(at),
             col: None,
             value: None,
+            formula: None,
+            display_value: None,
             content: Some(content),
             worksheet_index: Some(worksheet_index),
             seq: Some(seq),
