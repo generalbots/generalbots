@@ -118,6 +118,90 @@ pub(crate) fn has_comment_access(
     }
 }
 
+/// A task reporter or assignee may collaborate on that task without a
+/// separate `resource_permissions` row. The task relationship is honored
+/// only when the authenticated user, verified request org and verified branch
+/// all match an active task membership; this never grants global task access.
+pub(crate) fn has_task_actor_access(
+    conn: &mut PgConnection,
+    user: &AuthenticatedUser,
+    headers: &HeaderMap,
+    resource_type: &str,
+    resource_id: &str,
+) -> bool {
+    if resource_type != "task" || user.user_id.is_nil() {
+        return false;
+    }
+    let Some(org_id) = botsecurity_core::tenant::org_from_request(headers)
+        .filter(|id| user.organization_id == Some(*id))
+    else {
+        return false;
+    };
+    let Some(branch_id) = botsecurity_core::tenant::branch_from_request(headers, conn) else {
+        return false;
+    };
+    let Ok(task_id) = uuid::Uuid::parse_str(resource_id) else {
+        return false;
+    };
+
+    #[derive(QueryableByName)]
+    struct TaskAccessRow {
+        #[diesel(sql_type = SqlUuid)]
+        org_id: uuid::Uuid,
+        #[diesel(sql_type = SqlUuid)]
+        branch_id: uuid::Uuid,
+        #[diesel(sql_type = Nullable<SqlUuid>)]
+        reporter_id: Option<uuid::Uuid>,
+        #[diesel(sql_type = Nullable<SqlUuid>)]
+        assignee_id: Option<uuid::Uuid>,
+    }
+
+    let task = diesel::sql_query(
+        "SELECT b.org_id, t.branch_id, t.reporter_id, t.assignee_id \
+         FROM tasks t \
+         JOIN branches b ON b.id = t.branch_id AND b.is_active IS TRUE \
+         JOIN users u ON u.id = $4 AND u.is_active IS TRUE \
+         JOIN user_organizations membership ON membership.user_id = u.id \
+           AND membership.org_id = b.org_id \
+         WHERE t.id = $1 AND t.branch_id = $2 AND b.org_id = $3",
+    )
+    .bind::<SqlUuid, _>(task_id)
+    .bind::<SqlUuid, _>(branch_id)
+    .bind::<SqlUuid, _>(org_id)
+    .bind::<SqlUuid, _>(user.user_id)
+    .get_result::<TaskAccessRow>(conn)
+    .optional()
+    .ok()
+    .flatten();
+
+    task.is_some_and(|task| {
+        task_actor_scope_matches(
+            user.user_id,
+            org_id,
+            branch_id,
+            task.org_id,
+            task.branch_id,
+            task.reporter_id,
+            task.assignee_id,
+        )
+    })
+}
+
+fn task_actor_scope_matches(
+    actor_id: uuid::Uuid,
+    request_org_id: uuid::Uuid,
+    request_branch_id: uuid::Uuid,
+    task_org_id: uuid::Uuid,
+    task_branch_id: uuid::Uuid,
+    reporter_id: Option<uuid::Uuid>,
+    assignee_id: Option<uuid::Uuid>,
+) -> bool {
+    !actor_id.is_nil()
+        && request_org_id == task_org_id
+        && request_branch_id == task_branch_id
+        && (reporter_id == Some(actor_id) || assignee_id == Some(actor_id))
+}
+
 /// Gate every collab REST handler on the caller's relationship to the target
 /// resource. Scope is derived from verified claims only: the `AuthenticatedUser`
 /// extracted by the auth middleware (admin flags, user id, email, domain). The
@@ -193,5 +277,25 @@ pub(crate) fn ensure_owner(
             warn!("owner bootstrap failed: {e}");
             false
         }
+    }
+}
+
+#[cfg(test)]
+mod task_access_tests {
+    use super::task_actor_scope_matches;
+    use uuid::Uuid;
+
+    #[test]
+    fn task_reporter_and_assignee_require_matching_org_and_branch() {
+        let user = Uuid::new_v4();
+        let other = Uuid::new_v4();
+        let org = Uuid::new_v4();
+        let branch = Uuid::new_v4();
+        assert!(task_actor_scope_matches(user, org, branch, org, branch, Some(user), None));
+        assert!(task_actor_scope_matches(user, org, branch, org, branch, None, Some(user)));
+        assert!(!task_actor_scope_matches(user, org, branch, org, branch, Some(other), None));
+        assert!(!task_actor_scope_matches(user, Uuid::new_v4(), branch, org, branch, Some(user), None));
+        assert!(!task_actor_scope_matches(user, org, Uuid::new_v4(), org, branch, None, Some(user)));
+        assert!(!task_actor_scope_matches(Uuid::nil(), org, branch, org, branch, None, Some(Uuid::nil())));
     }
 }

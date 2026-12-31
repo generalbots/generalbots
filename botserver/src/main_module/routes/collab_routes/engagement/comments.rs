@@ -298,6 +298,7 @@ pub(crate) fn unread_should_count(
 pub async fn unread_count(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Query(params): Query<UnreadQuery>,
     request_locale: botcore::i18n::RequestLocale,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
@@ -322,7 +323,8 @@ pub async fn unread_count(
     if !unread_should_count(
         Some(ty),
         Some(id),
-        has_collab_access(&mut conn, &user, ty, id),
+        has_collab_access(&mut conn, &user, ty, id)
+            || has_task_actor_access(&mut conn, &user, &headers, ty, id),
     ) {
         return Ok(Json(serde_json::json!({ "count": 0 })));
     }
