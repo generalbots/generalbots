@@ -59,47 +59,7 @@ pub fn currency_exponent(currency: &str) -> Option<u32> {
     }
 }
 
-/// Normalizes a localized decimal string: `30,0%` → `30.0`, `1.234,56` →
-/// `1234.56`, `1,234.56` → `1234.56`, strips `%`, spaces and thousands
-/// separators.
-pub fn normalize_decimal_text(raw: &str) -> String {
-    let trimmed = raw
-        .trim()
-        .trim_end_matches('%')
-        .trim()
-        .replace('\u{00a0}', "")
-        .replace(' ', "");
-    if trimmed.is_empty() {
-        return trimmed;
-    }
-    let last_comma = trimmed.rfind(',');
-    let last_dot = trimmed.rfind('.');
-    match (last_comma, last_dot) {
-        (Some(comma), Some(dot)) if comma > dot => {
-            // pt-BR / de style: 1.234,56
-            trimmed.replace('.', "").replace(',', ".")
-        }
-        (Some(_), Some(_)) => {
-            // en style: 1,234.56
-            trimmed.replace(',', "")
-        }
-        (Some(_), None) => normalize_single_separator(&trimmed, ','),
-        (None, Some(_)) => normalize_single_separator(&trimmed, '.'),
-        (None, None) => trimmed,
-    }
-}
-
-fn normalize_single_separator(text: &str, separator: char) -> String {
-    if text.matches(separator).count() > 1 {
-        // Repeated separators are grouping separators: 10,000,000 / 10.000.000.
-        return text.replace(separator, "");
-    }
-    if separator == ',' {
-        // A single comma is the decimal separator in pt-BR input: 30,0.
-        return text.replace(',', ".");
-    }
-    text.to_string()
-}
+use super::localized_decimal::normalize_decimal_text;
 
 fn pow10(power: u32) -> Result<i128, MoneyRuleError> {
     if power > 30 {
@@ -237,6 +197,7 @@ pub fn money_value(amount_minor: i64, currency: &str) -> MoneyValue {
 }
 
 pub fn parse_percent(raw: &str) -> Result<BigDecimal, MoneyRuleError> {
+    let raw = raw.trim().strip_suffix('%').unwrap_or(raw);
     let normalized = normalize_decimal_text(raw);
     let value = BigDecimal::from_str(&normalized)
         .map_err(|_| MoneyRuleError::InvalidPercent(raw.to_string()))?;

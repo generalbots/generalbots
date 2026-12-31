@@ -17,6 +17,7 @@ mod handlers;
 mod handlers_preview;
 mod initiatives;
 mod intent;
+mod localized_decimal;
 mod money;
 mod publish;
 mod reconcile;

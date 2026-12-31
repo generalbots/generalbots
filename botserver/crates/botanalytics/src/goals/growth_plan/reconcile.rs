@@ -3,7 +3,7 @@
 //! completion never credits revenue.
 
 use super::money::{
-    format_minor, format_percent, growth_rate_percent, normalize_currency, parse_money_minor,
+    format_minor, format_percent, growth_rate_percent, normalize_currency,
     percent_reached, reconcile_revenue_events, round_decimal_places, source_freshness, EventTotals,
     MoneyRuleError,
 };
@@ -115,9 +115,11 @@ pub fn build_reconcile_report(
         &request.phased_plan,
         request.elapsed_fraction.as_deref().or(if partial { None } else { Some("1") }),
     );
-    let progress_vs_phased = phase_expected_raw
-        .as_deref()
-        .and_then(|raw| parse_money_minor(raw, &currency).ok())
+    let progress_vs_phased = optional_minor(
+        phase_expected_raw.as_deref(),
+        &currency,
+        "phased_plan.expected_target",
+    )?
         .map(|expected| {
             if expected <= 0 {
                 "0".to_string()

@@ -194,6 +194,8 @@ Check both date ranges, the branch filter and the treatment of returns, cancella
 
 Company editors can confirm a manual source on the draft and choose **Save changes**. Refresh the verification time and review the resulting allocation and approval before publication. A partial-period comparison keeps the annual forecast separate.
 
+Enter monetary values as decimals such as `10.000.000,00` or `10,000,000.00`. Use `30,0%` in the growth field. A percent sign in a money amount or inconsistent thousands grouping makes the value invalid.
+
 To use a synced value, leave the amount blank and enter the **Synced key result ID**. Choose a company-wide currency metric shared with the organization for the same branch and comparison period. Goals reads the latest successful sync for the selected source. A failed sync or a change to the source configuration requires a fresh sync. Review the baseline again if its revision changes before publication.
 
 #### Review and recover a growth plan

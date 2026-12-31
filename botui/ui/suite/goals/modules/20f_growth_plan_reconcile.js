@@ -133,12 +133,26 @@
       ": " + escapeHtml(currency) + "</span></div></form>";
   }
 
-  function summaryHtml(draft, report) {
-    const currency = report.currency || draft.currency || "";
-    const money = function (value) {
-      return value == null || value === "" ? t("goals-plan-not-provided", "Not provided")
-        : String(value) + " " + currency;
+  function moneyFormatter(currency) {
+    let formatter;
+    if (/^[A-Z]{3}$/.test(currency)) {
+      try {
+        formatter = new Intl.NumberFormat(document.documentElement.lang || undefined,
+          { style: "currency", currency: currency });
+      } catch (_) {
+        // Keep the exact amount when the page locale is unsupported.
+      }
+    }
+    return function (value) {
+      if (value == null || value === "") return t("goals-plan-not-provided", "Not provided");
+      const text = String(value);
+      if (!/^-?\d+(?:\.\d+)?$/.test(text)) return text;
+      return formatter ? formatter.format(text) : (text + " " + currency).trim();
     };
+  }
+
+  function summaryHtml(draft, report) {
+    const money = moneyFormatter(report.currency || draft.currency || "");
     const freshness = report.source_fresh
       ? t("goals-plan-source-fresh", "Source fresh")
       : t("goals-plan-source-stale", "Stale source warning");
@@ -180,7 +194,8 @@
         escapeHtml(String(report.stale_warning)) + "</p>" : "") + "</section>";
   }
 
-  function componentsHtml(report) {
+  function componentsHtml(report, draft) {
+    const money = moneyFormatter(report.currency || draft.currency || "");
     const comp = report.component_reconciliation || {};
     let html = '<section class="growth-plan-section" data-component-reconciliation><h3>' +
       escapeHtml(t("goals-plan-component-reconciliation", "Component reconciliation")) + "</h3>" +
@@ -192,18 +207,18 @@
     (comp.components || []).forEach(function (row) {
       html += "<tr><td>" + escapeHtml(String(row.unit_name || row.component_key || "")) + "</td><td>" +
         escapeHtml(G.contributionKindLabel(row.kind)) + "</td><td>" +
-        escapeHtml(String(row.amount || "")) + "</td><td>" +
+        escapeHtml(money(row.amount)) + "</td><td>" +
         escapeHtml((row.evidence_ids || []).join(", ") || t("goals-plan-none", "None")) +
         "</td></tr>";
     });
     html += "</tbody></table></div><dl class=\"growth-plan-summary\">" +
-      G.summaryRow(t("goals-plan-component-total", "Component total"), escapeHtml(String(comp.component_total || ""))) +
-      G.summaryRow(t("goals-plan-finance-total", "Finance total"), escapeHtml(String(comp.finance_total || ""))) +
+      G.summaryRow(t("goals-plan-component-total", "Component total"), money(comp.component_total)) +
+      G.summaryRow(t("goals-plan-finance-total", "Finance total"), money(comp.finance_total)) +
       G.summaryRow(t("goals-plan-unattributed", "Unattributed difference"),
-        escapeHtml(String(comp.unattributed_difference || "")) +
+        money(comp.unattributed_difference) +
         (comp.unattributed_explanation ? " — " + escapeHtml(String(comp.unattributed_explanation)) : "")) +
-      G.summaryRow(t("goals-plan-refunds", "Refunds"), escapeHtml(String(comp.refunds || ""))) +
-      G.summaryRow(t("goals-plan-reversals", "Reversals"), escapeHtml(String(comp.reversals || ""))) +
+      G.summaryRow(t("goals-plan-refunds", "Refunds"), money(comp.refunds)) +
+      G.summaryRow(t("goals-plan-reversals", "Reversals"), money(comp.reversals)) +
       G.summaryRow(t("goals-plan-duplicate-events", "Duplicate events ignored"),
         escapeHtml(String(comp.duplicate_events_count || 0)) + " (" +
         escapeHtml((comp.duplicate_events_ignored || []).join(", ") || t("goals-plan-none", "None")) + ")") +
@@ -395,7 +410,7 @@
         "</p></div>";
       return html;
     }
-    html += summaryHtml(draft, report) + componentsHtml(report) +
+    html += summaryHtml(draft, report) + componentsHtml(report, draft) +
       blockersHtml(draft, report) + proposalsHtml(report, draft) +
       scenarioHtml(draft, report) + drillDownsHtml(draft, report);
     return html + "</div>";

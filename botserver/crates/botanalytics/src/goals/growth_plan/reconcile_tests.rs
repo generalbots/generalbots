@@ -84,3 +84,23 @@ fn decision_preserves_snapshot_after_reload() -> Result<(), Box<dyn std::error::
     assert!(decide_proposal(Some(&loaded), &decision).is_err());
     Ok(())
 }
+
+#[test]
+fn localized_phase_targets_require_valid_money() -> Result<(), Box<dyn std::error::Error>> {
+    let now = "2026-12-31T12:00:00Z".parse::<DateTime<Utc>>()?;
+    let mut request: ReconcileRequest = serde_json::from_value(json!({
+        "currency":"BRL", "baseline":"10.000.000,00", "target":"13,000,000.00",
+        "actual":"11.500.000,00",
+        "phased_plan":[{"label":"Annual","elapsed_fraction":"1","expected_target":"11.500.000,00"}]
+    }))?;
+    let report = build_reconcile_report(&request, None, now)?;
+    assert_eq!(report.progress_vs_phased_plan.as_deref(), Some("100"));
+    assert_eq!(report.growth_rate_percent, "15");
+    assert_eq!(report.incremental_reached_percent, "50");
+    assert_eq!(report.remaining_gap, "1500000.00");
+    for bad in ["1,2,3", "30%", "invalid"] {
+        request.phased_plan[0].expected_target = bad.into();
+        assert!(build_reconcile_report(&request, None, now).is_err());
+    }
+    Ok(())
+}
