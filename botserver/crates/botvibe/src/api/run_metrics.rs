@@ -345,18 +345,20 @@ pub(crate) async fn unpublish_project_site(
         }
         _ => crate::proxy_sites::unpublish_site(&slug, purge).await,
     };
-    match result {
-        Ok(()) => Json(serde_json::json!({
-            "success": true,
-            "message": format!("site '{slug}' unpublished (purge={purge})"),
-            "site": slug,
-        }))
-        .into_response(),
-        Err(e) => {
-            error!("Vibe site unpublish failed for {slug}: {e}");
-            site_error_response(e)
-        }
+    if let Err(e) = result {
+        error!("Vibe site unpublish failed for {slug}: {e}");
+        return site_error_response(e);
     }
+    let target = env.unwrap_or(crate::site_env::SiteEnv::Production);
+    if let Err(e) = api.project_registry.retire_launcher(project_id, &project.payload, target) {
+        error!("Vibe site unpublished but launcher cleanup failed: {e}");
+        return site_error_response("Site unpublished, but the Store listing could not be removed.".into());
+    }
+    Json(serde_json::json!({
+        "success": true,
+        "message": format!("site '{slug}' unpublished (purge={purge})"),
+        "site": slug,
+    })).into_response()
 }
 
 /// POST /api/vibe/projects/:project_id/site/rollback — reactivate the
