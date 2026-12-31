@@ -139,13 +139,17 @@
     });
     const assignment = draft.assignment_preview || {};
     const people = Array.isArray(assignment.people) ? assignment.people : [];
-    const availabilityValid = !people.length || !Array.isArray(assignment.assignments) ||
-      assignment.assignments.every(function (row) {
-        const person = people.find(function (entry) {
-          return String(entry.user_id) === String(row && row.user_id);
-        });
-        return !!(person && person.eligible && person.active && person.in_scope);
-      });
+    const totals = new Map();
+    const availabilityValid = (assignment.assignments || []).every(function (row) {
+      const person = people.find(entry => entry.user_id === row.user_id);
+      if (!person || !person.active || !person.in_scope || !person.role_eligible ||
+          !person.availability_known || !Number.isFinite(person.weekly_hours) ||
+          (!person.eligible && person.exclusion_reason !== "no_remaining_capacity") ||
+          !Number.isFinite(row.hours) || row.hours <= 0) return false;
+      const total = (totals.get(row.user_id) || 0) + row.hours;
+      totals.set(row.user_id, total);
+      return total <= person.weekly_hours - person.booked_hours - person.leave_hours + 0.000001;
+    });
     return {
       role_valid: review.can_edit !== false,
       unit_membership_valid: membershipValid,

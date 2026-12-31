@@ -371,22 +371,25 @@ fn project_dates_valid(draft: &GrowthPlanDraft) -> bool {
 }
 
 fn availability_still_valid(draft: &GrowthPlanDraft) -> bool {
-    if draft.assignment_preview.people.is_empty() {
-        return true;
+    // Eligibility describes the *next* allocation. A person who just filled
+    // their week can still own the hours already allocated to them.
+    let preview = &draft.assignment_preview;
+    let mut totals = std::collections::HashMap::<Uuid, f64>::new();
+    for assignment in &preview.assignments {
+        if !assignment.hours.is_finite() || assignment.hours <= 0.0 {
+            return false;
+        }
+        *totals.entry(assignment.user_id).or_default() += assignment.hours;
     }
-    draft
-        .assignment_preview
-        .assignments
-        .iter()
-        .all(|assignment| {
-            draft
-                .assignment_preview
-                .people
-                .iter()
-                .find(|person| person.user_id == assignment.user_id)
-                .map(|person| person.eligible && person.active && person.in_scope)
-                .unwrap_or(false)
+    totals.into_iter().all(|(id, hours)| {
+        preview.people.iter().find(|p| p.user_id == id).is_some_and(|p| {
+            p.active && p.in_scope && p.role_eligible && p.availability_known
+                && (p.eligible || p.exclusion_reason.as_deref() == Some("no_remaining_capacity"))
+                && p.weekly_hours.is_some_and(|week| {
+                    hours <= week - p.booked_hours - p.leave_hours + 0.000001
+                })
         })
+    })
 }
 
 fn validate_approval_for_publish(
