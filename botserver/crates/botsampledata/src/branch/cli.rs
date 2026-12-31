@@ -16,6 +16,13 @@ struct Options {
 }
 
 fn parse(args: &[String]) -> Result<Options, String> {
+    // The split gateway appends its runtime flags to every subcommand.
+    // Remove only that suffix before parsing values such as --actor.
+    let args = match args {
+        [rest @ .., console, role] if console == "--noconsole" && role == "--role=gateway" => rest,
+        [rest @ .., role] if role == "--role=gateway" => rest,
+        _ => args,
+    };
     let mut options = Options {
         command: "status".to_string(),
         branch_id: SAMPLE_BRANCH_ID,
@@ -344,4 +351,32 @@ fn requested_overlays(options: &Options) -> Vec<String> {
         }
     }
     names
+}
+
+#[cfg(test)]
+mod gateway_cli_tests {
+    use super::parse;
+
+    fn args(values: &[&str]) -> Vec<String> {
+        values.iter().map(|value| value.to_string()).collect()
+    }
+
+    #[test]
+    fn gateway_preview_keeps_the_requested_branch_and_stays_read_only() -> Result<(), String> {
+        let branch = "11111111-1111-4111-8111-111111111111";
+        let options = parse(&args(&[
+            "preview", "--branch", branch, "--noconsole", "--role=gateway",
+        ]))?;
+        assert_eq!(options.command, "preview");
+        assert_eq!(options.branch_id.to_string(), branch);
+        assert!(!options.yes && !options.force);
+        Ok(())
+    }
+
+    #[test]
+    fn gateway_suffix_cannot_supply_a_missing_value_or_mask_an_unknown_option() {
+        assert!(parse(&args(&["enable", "--actor", "--noconsole", "--role=gateway"])).is_err());
+        assert!(parse(&args(&["preview", "--unknown", "--noconsole", "--role=gateway"])).is_err());
+        assert!(parse(&args(&["preview", "--role=other"])).is_err());
+    }
 }
