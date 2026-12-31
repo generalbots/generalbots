@@ -44,3 +44,7 @@ The product picker lists active items from the signed-in branch. Choose an
 item to use its catalog price and currency. Review any conflicting manual
 edits before submitting. Public storefront entries cannot be linked to a
 quote or order without an identified branch product.
+
+If you enter a manual price and then switch products, XRM keeps the price
+and asks you to review it. Selecting the original product clears the price
+warning. A separate customer warning stays visible until you resolve it.
