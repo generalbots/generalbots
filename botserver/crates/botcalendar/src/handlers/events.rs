@@ -9,10 +9,8 @@ pub async fn list_events(
 ) -> Result<Json<Vec<CalendarEvent>>, StatusCode> {
     let pool = state.clone();
     let caller = crate::access::CallerIdentity::from_headers(&headers);
-    let (org_id, bot_id) = match state.get() {
-        Ok(mut conn) => resolve_scope(&headers, &mut conn),
-        Err(_) => (Uuid::nil(), Uuid::nil()),
-    };
+    let scope = write_scope_from_headers(&state, &headers).require_workspace()?;
+    let (org_id, bot_id) = (scope.org_id, scope.bot_id);
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
@@ -64,7 +62,8 @@ pub async fn get_event(
 ) -> Result<Json<CalendarEvent>, StatusCode> {
     let pool = state.clone();
     let caller = crate::access::CallerIdentity::from_headers(&headers);
-    let (org_id, bot_id) = scope_from_headers(&state, &headers);
+    let scope = write_scope_from_headers(&state, &headers).require_workspace()?;
+    let (org_id, bot_id) = (scope.org_id, scope.bot_id);
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
@@ -95,7 +94,7 @@ pub async fn create_event(
     let timezone = crate::recurrence::validate_timezone(input.timezone.as_deref())?;
     crate::recurrence::parse_recurrence_scope(input.recurrence_scope.as_deref())?;
     let pool = state.clone();
-    let scope = write_scope_from_headers(&state, &headers);
+    let scope = write_scope_from_headers(&state, &headers).require_workspace()?;
     let (org_id, bot_id) = (scope.org_id, scope.bot_id);
     let visibility = crate::access::normalize_event_visibility(input.visibility.as_deref())?;
     let caller = crate::access::CallerIdentity::from_headers(&headers);
@@ -254,7 +253,7 @@ pub async fn update_event(
         crate::recurrence::parse_recurrence_scope(input.recurrence_scope.as_deref())?;
     let timezone = crate::recurrence::validate_timezone(input.timezone.as_deref())?;
     let pool = state.clone();
-    let scope = write_scope_from_headers(&state, &headers);
+    let scope = write_scope_from_headers(&state, &headers).require_workspace()?;
     let (org_id, bot_id) = (scope.org_id, scope.bot_id);
     let caller = crate::access::CallerIdentity::from_headers(&headers);
     let visibility_update = match input.visibility.as_deref() {

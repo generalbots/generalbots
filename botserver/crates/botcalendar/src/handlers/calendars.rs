@@ -7,9 +7,10 @@ pub async fn create_calendar(
     Json(input): Json<CreateCalendarRequest>,
 ) -> Result<Json<CalendarRecord>, StatusCode> {
     let pool = state.clone();
-    let scope = write_scope_from_headers(&state, &headers);
+    let scope = write_scope_from_headers(&state, &headers).require_workspace()?;
     let (org_id, bot_id) = (scope.org_id, scope.bot_id);
-    let owner_id = Uuid::nil();
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
+    let owner_id = crate::access::resolve_caller_user_id(&state, &caller).await;
     let now = Utc::now();
 
     let new_calendar = CalendarRecord {
@@ -52,8 +53,10 @@ pub async fn list_calendars_db(
     headers: axum::http::HeaderMap,
 ) -> Result<Json<Vec<serde_json::Value>>, StatusCode> {
     let pool = state.clone();
-    let scope = write_scope_from_headers(&state, &headers);
+    let scope = write_scope_from_headers(&state, &headers).require_workspace()?;
     let (org_id, bot_id, branch_id) = (scope.org_id, scope.bot_id, scope.branch_id);
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
+    let owner_id = crate::access::resolve_caller_user_id(&state, &caller).await;
     let permission_headers = headers.clone();
 
     let result = tokio::task::spawn_blocking(move || -> Result<Vec<serde_json::Value>, StatusCode> {
@@ -61,6 +64,7 @@ pub async fn list_calendars_db(
         let mut calendars = calendars::table
             .filter(calendars::org_id.eq(org_id))
             .filter(calendars::bot_id.eq(bot_id))
+            .filter(calendars::branch_id.eq(branch_id))
             .order(calendars::created_at.desc())
             .load::<CalendarRecord>(&mut conn)
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
@@ -75,7 +79,7 @@ pub async fn list_calendars_db(
                 org_id,
                 bot_id,
                 branch_id,
-                owner_id: Uuid::nil(),
+                owner_id,
                 name: "Default".to_string(),
                 description: Some("Your default calendar".to_string()),
                 color: Some("#3b82f6".to_string()),
@@ -131,13 +135,15 @@ pub async fn get_calendar(
     Path(id): Path<Uuid>,
 ) -> Result<Json<CalendarRecord>, StatusCode> {
     let pool = state.clone();
-    let (org_id, bot_id) = scope_from_headers(&state, &headers);
+    let scope = write_scope_from_headers(&state, &headers).require_workspace()?;
+    let (org_id, bot_id, branch_id) = (scope.org_id, scope.bot_id, scope.branch_id);
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
         calendars::table
             .filter(calendars::org_id.eq(org_id))
             .filter(calendars::bot_id.eq(bot_id))
+            .filter(calendars::branch_id.eq(branch_id))
             .find(id)
             .first::<CalendarRecord>(&mut conn)
             .optional()
@@ -156,7 +162,8 @@ pub async fn update_calendar(
     Json(input): Json<UpdateCalendarRequest>,
 ) -> Result<Json<CalendarRecord>, StatusCode> {
     let pool = state.clone();
-    let (org_id, bot_id) = scope_from_headers(&state, &headers);
+    let scope = write_scope_from_headers(&state, &headers).require_workspace()?;
+    let (org_id, bot_id, branch_id) = (scope.org_id, scope.bot_id, scope.branch_id);
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
@@ -164,6 +171,7 @@ pub async fn update_calendar(
         let mut calendar = calendars::table
             .filter(calendars::org_id.eq(org_id))
             .filter(calendars::bot_id.eq(bot_id))
+            .filter(calendars::branch_id.eq(branch_id))
             .find(id)
             .first::<CalendarRecord>(&mut conn)
             .optional()
@@ -191,6 +199,7 @@ pub async fn update_calendar(
             calendars::table
                 .filter(calendars::org_id.eq(org_id))
                 .filter(calendars::bot_id.eq(bot_id))
+            .filter(calendars::branch_id.eq(branch_id))
                 .find(id),
         )
         .set(&calendar)
@@ -211,7 +220,10 @@ pub async fn delete_calendar(
     Path(id): Path<Uuid>,
 ) -> StatusCode {
     let pool = state.clone();
-    let (org_id, bot_id) = scope_from_headers(&state, &headers);
+    let Ok(scope) = write_scope_from_headers(&state, &headers).require_workspace() else {
+        return StatusCode::FORBIDDEN;
+    };
+    let (org_id, bot_id, branch_id) = (scope.org_id, scope.bot_id, scope.branch_id);
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
@@ -219,6 +231,7 @@ pub async fn delete_calendar(
             calendars::table
                 .filter(calendars::org_id.eq(org_id))
                 .filter(calendars::bot_id.eq(bot_id))
+            .filter(calendars::branch_id.eq(branch_id))
                 .find(id),
         )
         .execute(&mut conn)

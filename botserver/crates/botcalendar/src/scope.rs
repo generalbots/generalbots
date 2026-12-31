@@ -11,7 +11,14 @@ pub(crate) struct CalendarScope {
 }
 
 impl CalendarScope {
-    /// The global scope, used when no branch can be resolved (anonymous caller
+    pub(crate) fn require_workspace(self) -> Result<Self, StatusCode> {
+        if self.org_id.is_nil() || self.branch_id.is_nil() || self.bot_id.is_nil() {
+            return Err(StatusCode::FORBIDDEN);
+        }
+        Ok(self)
+    }
+
+    /// The unresolved scope, used when no branch can be resolved (anonymous caller
     /// or unreachable database). The read paths have always fallen back to it,
     /// and the write paths still need concrete values for the `NOT NULL`
     /// columns rather than a failed insert.
@@ -33,11 +40,15 @@ pub(crate) fn resolve_calendar_scope(
     conn: &mut diesel::PgConnection,
 ) -> CalendarScope {
     use diesel::sql_query;
-    let Some(branch_id) = botsecurity_core::tenant::branch_from_claims(headers).or_else(|| {
-        botsecurity_core::tenant::email_from_claims(headers)
-            .or_else(|| session_email(headers))
-            .and_then(|email| botsecurity_core::tenant::branch_from_user_binding(conn, &email))
-    }) else {
+    use botsecurity_core::tenant;
+    let org = tenant::org_from_request(headers);
+    let branch = tenant::branch_from_request(headers, conn).or_else(|| {
+        // Legacy sessions without an organization can use their verified binding.
+        if org.is_some() { return None; }
+        let email = tenant::email_from_request(headers)?;
+        tenant::branch_from_user_binding(conn, &email)
+    });
+    let Some(branch_id) = branch.filter(|id| !id.is_nil()) else {
         return CalendarScope::NIL;
     };
 
@@ -49,11 +60,14 @@ pub(crate) fn resolve_calendar_scope(
         bot_id: Uuid,
     }
     let row = sql_query(
-        "SELECT b.org_id, COALESCE((SELECT id FROM bots WHERE branch_id = b.id \
-         ORDER BY is_default_for_branch DESC, created_at ASC LIMIT 1), '00000000-0000-0000-0000-000000000000') AS bot_id \
-         FROM branches b WHERE b.id = $1 LIMIT 1",
+        "SELECT b.org_id, bot.id AS bot_id FROM branches b
+         JOIN bots bot ON bot.branch_id = b.id AND bot.org_id = b.org_id
+         WHERE b.id = $1 AND b.is_active AND bot.is_active
+           AND ($2::uuid IS NULL OR b.org_id = $2)
+         ORDER BY bot.is_default_for_branch DESC, bot.created_at ASC LIMIT 1",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch_id)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(org)
     .get_result::<ScopeRow>(conn)
     .optional()
     .ok()
@@ -218,3 +232,12 @@ pub trait DefaultBotProvider: Send + Sync + 'static {
 }
 
 pub trait CalendarEngineProvider: Send + Sync + 'static {}
+
+
+#[test]
+fn workspace_calendars_reject_unbound_sessions() {
+    assert_eq!(CalendarScope::NIL.require_workspace().err(), Some(StatusCode::FORBIDDEN));
+    let scoped = CalendarScope { org_id: Uuid::new_v4(), branch_id: Uuid::new_v4(), bot_id: Uuid::new_v4() };
+    assert!(scoped.require_workspace().is_ok());
+    assert!(CalendarScope { branch_id: Uuid::nil(), ..scoped }.require_workspace().is_err());
+}
