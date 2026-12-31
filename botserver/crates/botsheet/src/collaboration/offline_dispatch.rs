@@ -98,13 +98,13 @@ pub(super) async fn offline_step(
         session.touch();
         session.schedule_save(state);
     }
-    patch_workbook(session, &writes).await;
-    let broadcasts = frames(sheet_id, requester, &writes);
+    let evaluated = patch_workbook(session, &writes).await;
+    let broadcasts = frames(sheet_id, requester, &writes, &evaluated);
 
     ControlResult {
         reply: SheetCollabReply::OfflineMerged {
             actor: requester.id.to_string(),
-            applied: cells(&writes),
+            applied: cells(&writes, &evaluated),
             superseded,
             lost: merged.lost,
             version: session.latest_seq(),

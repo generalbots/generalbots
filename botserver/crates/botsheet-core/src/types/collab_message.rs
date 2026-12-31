@@ -32,6 +32,16 @@ pub struct CollabMessage {
     /// let the server fold it into `value` after parsing (#2447).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
+    /// Raw formula text when this edit writes a formula (#3705). Kept apart
+    /// from `display_value` so the peer grid paints the evaluated result while
+    /// the editor/formula bar retains the formula.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub formula: Option<String>,
+    /// Cached evaluated display text for a cell update (#3705). Present on
+    /// every server-emitted cell update so peers can distinguish a text edit
+    /// that clears a formula from a legacy frame.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_value: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

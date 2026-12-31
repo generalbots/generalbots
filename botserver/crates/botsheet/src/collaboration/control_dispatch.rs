@@ -14,13 +14,14 @@
 use super::control::{SheetCollabFrame, SheetCollabReply, WireCell, WireCellValue};
 use super::merge::CellKey;
 use super::register::{collab_states, ensure_loaded};
-use super::socket_edit::{patch_workbook, CommittedWrite};
+use super::socket_edit::{patch_workbook, CommittedWrite, EvaluatedCell};
 use super::undo::{UndoOutcome, UndoRefusal};
 use super::{commit_cell_write, CommitSource, ControlError, SheetCollab, WriteOutcome};
 use crate::state::SheetState;
 use crate::types::CollabMessage;
 use botsheet_core::sessions::SheetSession;
 use chrono::Utc;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 #[path = "row_ops.rs"]
@@ -251,6 +252,7 @@ async fn undo_step(
             op.value.clone(),
             None,
             CommitSource::Inverse,
+            None,
         )
         .await;
         match outcome {
@@ -262,8 +264,8 @@ async fn undo_step(
             WriteOutcome::Stale(_) => blocked += 1,
         }
     }
-    patch_workbook(session, &writes).await;
-    let broadcasts = frames(sheet_id, requester, &writes);
+    let evaluated = patch_workbook(session, &writes).await;
+    let broadcasts = frames(sheet_id, requester, &writes, &evaluated);
 
     if writes.is_empty() {
         return refused_step(requester.id, "overwritten", step.skipped.first());
@@ -272,7 +274,7 @@ async fn undo_step(
         reply: SheetCollabReply::UndoAck {
             ok: true,
             actor: requester.id.to_string(),
-            applied: cells(&writes),
+            applied: cells(&writes, &evaluated),
             skipped: step.skipped.len() + blocked,
             remaining,
             version: session.latest_seq(),
@@ -294,10 +296,21 @@ fn refused_step(actor: &str, reason: &'static str, cell: Option<&CellKey>) -> Co
     })
 }
 
-pub(super) fn cells(writes: &[CommittedWrite]) -> Vec<WireCellValue> {
+pub(super) fn cells(
+    writes: &[CommittedWrite],
+    evaluated: &HashMap<CellKey, EvaluatedCell>,
+) -> Vec<WireCellValue> {
     writes
         .iter()
-        .map(|write| WireCellValue::of(write.cell, write.value.clone(), write.seq))
+        .map(|write| {
+            let resolved = evaluated.get(&write.cell);
+            WireCellValue::of(write.cell, write.value.clone(), write.seq).with_evaluated(
+                resolved.and_then(|cell| cell.formula.clone()),
+                resolved
+                    .and_then(|cell| cell.display_value.clone())
+                    .or_else(|| write.value.clone()),
+            )
+        })
         .collect()
 }
 
@@ -305,23 +318,31 @@ pub(super) fn frames(
     sheet_id: &str,
     requester: Requester<'_>,
     writes: &[CommittedWrite],
+    evaluated: &HashMap<CellKey, EvaluatedCell>,
 ) -> Vec<CollabMessage> {
     writes
         .iter()
-        .map(|write| CollabMessage {
-            msg_type: "cell_update".to_string(),
-            sheet_id: sheet_id.to_string(),
-            user_id: requester.id.to_string(),
-            user_name: requester.name.to_string(),
-            user_color: requester.color.to_string(),
-            row: Some(write.cell.row),
-            col: Some(write.cell.col),
-            value: write.value.clone(),
-            content: None,
-            worksheet_index: Some(write.cell.worksheet),
-            seq: Some(write.seq),
-            target_user_id: None,
-            timestamp: Utc::now(),
+        .map(|write| {
+            let resolved = evaluated.get(&write.cell);
+            CollabMessage {
+                msg_type: "cell_update".to_string(),
+                sheet_id: sheet_id.to_string(),
+                user_id: requester.id.to_string(),
+                user_name: requester.name.to_string(),
+                user_color: requester.color.to_string(),
+                row: Some(write.cell.row),
+                col: Some(write.cell.col),
+                value: write.value.clone(),
+                formula: resolved.and_then(|cell| cell.formula.clone()),
+                display_value: resolved
+                    .and_then(|cell| cell.display_value.clone())
+                    .or_else(|| write.value.clone()),
+                content: None,
+                worksheet_index: Some(write.cell.worksheet),
+                seq: Some(write.seq),
+                target_user_id: None,
+                timestamp: Utc::now(),
+            }
         })
         .collect()
 }

@@ -50,6 +50,15 @@ pub enum CommitSource {
     Inverse,
 }
 
+/// Evaluated display text and raw formula attached to an accepted write so
+/// reconnect replay can paint the cached value without losing the formula
+/// (#3705).
+#[derive(Debug, Clone, Default)]
+pub struct CellDisplay {
+    pub display_value: Option<String>,
+    pub formula: Option<String>,
+}
+
 /// Commits one cell write: reserves the sheet-wide `seq`, stages it against the
 /// convergent register and logs the accepted operation.
 ///
@@ -65,6 +74,7 @@ pub async fn commit_cell_write(
     value: Option<String>,
     base_seq: Option<u64>,
     source: CommitSource,
+    display: Option<&CellDisplay>,
 ) -> WriteOutcome {
     let seq = session.reserve_seq();
     let outcome = {
@@ -91,7 +101,7 @@ pub async fn commit_cell_write(
         }
         outcome
     };
-    log_committed(session, state, actor, cell, value, &outcome);
+    log_committed(session, state, actor, cell, value, &outcome, display);
     outcome
 }
 
@@ -217,21 +227,26 @@ fn log_committed(
     cell: CellKey,
     value: Option<String>,
     outcome: &WriteOutcome,
+    display: Option<&CellDisplay>,
 ) {
     let WriteOutcome::Applied(stamp) = outcome else {
         return;
     };
-    session.log_op(
-        stamp.seq,
-        actor,
-        "cell_update",
-        serde_json::json!({
-            "row": cell.row,
-            "col": cell.col,
-            "worksheet_index": cell.worksheet,
-            "value": value,
-        }),
-    );
+    let mut payload = serde_json::json!({
+        "row": cell.row,
+        "col": cell.col,
+        "worksheet_index": cell.worksheet,
+        "value": value,
+    });
+    if let Some(display) = display {
+        if let Some(formula) = &display.formula {
+            payload["formula"] = serde_json::json!(formula);
+        }
+        if let Some(display_value) = &display.display_value {
+            payload["display_value"] = serde_json::json!(display_value);
+        }
+    }
+    session.log_op(stamp.seq, actor, "cell_update", payload);
     session.touch();
     session.schedule_save(state);
 }

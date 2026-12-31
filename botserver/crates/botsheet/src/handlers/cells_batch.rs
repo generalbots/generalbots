@@ -340,7 +340,27 @@ pub async fn handle_update_cells_batch(
         .persist_now(&state)
         .await
         .map_err(|error| internal(&error))?;
-    for (row, col, input, _, _) in &planned {
+    for (index, (row, col, input, formula_text, force_text)) in planned.iter().enumerate() {
+        let is_formula = formula_text.is_some() || (!*force_text && input.starts_with('='));
+        let formula = if is_formula {
+            Some(
+                formula_text
+                    .clone()
+                    .unwrap_or_else(|| input.clone()),
+            )
+        } else {
+            None
+        };
+        let display = if *force_text {
+            input.clone()
+        } else if is_formula {
+            proposed
+                .get(index)
+                .map(|value| value.display())
+                .unwrap_or_else(|| input.clone())
+        } else {
+            input.clone()
+        };
         broadcast_sheet_change(
             &req.sheet_id,
             &user_id,
@@ -348,6 +368,8 @@ pub async fn handle_update_cells_batch(
             *row,
             *col,
             input,
+            Some(&display),
+            formula.as_deref(),
             req.worksheet_index,
             seq,
         )

@@ -88,7 +88,8 @@ use tokio::sync::broadcast;
 /// commit path every write goes through. Values are re-exported here so callers
 /// keep using `collaboration::…` paths.
 pub use register::{
-    commit_cell_batch, commit_cell_write, commit_sort_changes, forget_merge_state, CommitSource,
+    commit_cell_batch, commit_cell_write, commit_sort_changes, forget_merge_state, CellDisplay,
+    CommitSource,
 };
 
 /// Everything the collaboration path keeps for one workbook: the convergent
@@ -393,6 +394,8 @@ pub async fn broadcast_sheet_change(
     row: u32,
     col: u32,
     value: &str,
+    display_value: Option<&str>,
+    formula: Option<&str>,
     worksheet_index: usize,
     seq: u64,
 ) {
@@ -407,6 +410,8 @@ pub async fn broadcast_sheet_change(
             row: Some(row),
             col: Some(col),
             value: Some(value.to_string()),
+            formula: formula.map(str::to_string),
+            display_value: Some(display_value.unwrap_or(value).to_string()),
             content: None,
             worksheet_index: Some(worksheet_index),
             seq: Some(seq),

@@ -105,6 +105,8 @@
           col: cell.col,
           worksheet_index: cell.worksheet_index,
           value: cell.value,
+          formula: cell.formula,
+          display_value: cell.display_value,
           seq: cell.seq,
         });
       },

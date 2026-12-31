@@ -258,6 +258,10 @@ pub async fn handle_update_cell(
     // #3208 — decide the write against the authoritative version before the
     // cell is touched. A stale cursor returns the version the client missed and
     // leaves the sheet (and the register) as they were.
+    let display_meta = crate::collaboration::CellDisplay {
+        display_value: value.clone(),
+        formula: formula.clone(),
+    };
     let stamp = match commit_cell_write(
         &state,
         &session,
@@ -267,6 +271,7 @@ pub async fn handle_update_cell(
         Some(input.clone()),
         req.since,
         crate::collaboration::CommitSource::UserEdit,
+        Some(&display_meta),
     )
     .await
     {
@@ -353,6 +358,8 @@ pub async fn handle_update_cell(
         req.row,
         req.col,
         &input,
+        display_meta.display_value.as_deref(),
+        display_meta.formula.as_deref(),
         req.worksheet_index,
         stamp.seq,
     )
