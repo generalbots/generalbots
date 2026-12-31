@@ -102,6 +102,18 @@
         if (!C._resizeHooked) {
             C._resizeHooked = true;
             window.addEventListener("resize", C.resizeCanvas, { signal: C.signal });
+            // Maximizing a desktop window changes the board without resizing the browser.
+            const container = C.byId("canvas-container");
+            if (container && typeof ResizeObserver === "function") {
+                const observer = new ResizeObserver(() => {
+                    if (!container.clientWidth || !container.clientHeight) return;
+                    if (el.width !== container.clientWidth || el.height !== container.clientHeight) {
+                        C.resizeCanvas();
+                    }
+                });
+                observer.observe(container);
+                C.signal.addEventListener("abort", () => observer.disconnect(), { once: true });
+            }
         }
         if (!el.__gbCanvasBound) {
             el.__gbCanvasBound = true;
