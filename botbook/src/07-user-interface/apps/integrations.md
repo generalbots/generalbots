@@ -38,9 +38,13 @@ to inspect them. To reload, a sample administrator can choose **Load sample data
 `/suite/integrations/integrations.html?fixture=1`. Repeating the load preserves
 existing rows. The fixture creates no usable credentials.
 
-The sample REST source and CSV destination are disabled for external work.
-Sync the sample source or run **Sample ETL sync** to copy one example row
-between those records locally. Inspect the job's last run and run count.
+The sample REST source and CSV destination are disabled and use manual
+schedules. Syncing the sample source or running **Sample ETL sync** only
+updates local status and copies the fixed example row from the source record
+to the destination record. No provider request or external file write occurs.
+The initial job row is seeded with a completed status and one run; later local
+runs update its last-run status and increment its run count. These previews do
+not validate external credentials or delivery.
 The disabled sample webhook has two example deliveries, with HTTP 200 and
 502 responses. Its history remains available without a send action.
 

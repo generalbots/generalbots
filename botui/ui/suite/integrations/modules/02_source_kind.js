@@ -4,7 +4,13 @@
     namespace.providersUrl = "/api/apps/integrations/providers";
 
     function tr(key, fallback, params) {
-        return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+        var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+        if (params && typeof params === "object" && typeof text === "string") {
+            return text.replace(/\{\s*\$?\s*([^{}]+?)\s*\}/g, function (token, name) {
+                return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token;
+            });
+        }
+        return text;
     }
 
     namespace.categoryKey = function (value) {
@@ -30,7 +36,7 @@
     namespace.availability = function (provider) {
         var actions = provider && Array.isArray(provider.actions) ? provider.actions : [];
         var implemented = actions.filter(function (action) { return action && action.implemented === true; }).length;
-        var total = actions.length || (provider && provider.action_count) || 0;
+        var total = Math.max(actions.length, Number(provider && provider.action_count) || 0);
         var status = String(provider && provider.status || "").toLowerCase();
         var method = String(provider && provider.auth && provider.auth.method || "").toLowerCase();
         if (status === "unsupported" || method === "unsupported") {
