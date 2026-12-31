@@ -92,6 +92,8 @@ pub fn platform_public_routes() -> Vec<PublicRoute> {
     routes.read("/cloud/partials/offers");
     routes.read("/cloud/partials/templates");
     routes.read("/cloud/partials/signup/status");
+    // #4235 — read-only catalog comparison, no account or checkout data.
+    routes.read("/cloud/partials/plans/standard/compare");
     // #2538 — published site pages and their public form endpoint. Only the
     // immutable published snapshot is rendered; drafts stay authenticated.
     routes.read("/render/:slug/*");

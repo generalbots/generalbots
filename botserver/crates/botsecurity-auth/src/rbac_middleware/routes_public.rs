@@ -94,6 +94,7 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/cloud/partials/templates", "GET", "").with_anonymous(true),
         RoutePermission::new("/cloud/partials/templates/**", "GET", "").with_anonymous(true),
         RoutePermission::new("/cloud/partials/public/**", "GET", "").with_anonymous(true),
+        RoutePermission::new("/cloud/partials/plans/standard/compare", "GET", "").with_anonymous(true),
         RoutePermission::new("/cloud/partials/signup/status", "GET", "").with_anonymous(true),
         RoutePermission::new("/cloud/partials/signup/status/**", "GET", "").with_anonymous(true),
         // #4232 — Create bot in the current workspace; the handler resolves
@@ -292,6 +293,7 @@ mod tests {
             "/cloud/partials/offers",
             "/cloud/partials/templates",
             "/cloud/partials/signup/status",
+            "/cloud/partials/plans/standard/compare",
         ] {
             assert!(
                 manager

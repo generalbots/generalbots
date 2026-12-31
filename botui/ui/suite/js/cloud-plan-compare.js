@@ -302,7 +302,9 @@
             { days: model.trialDays }
           );
         }
-        return t("cloud-plan-review-trial-used", "Trial not available — a trial was already used.");
+        return model.offer
+          ? t("cloud-quote-recurring-none", "None")
+          : t("cloud-plan-review-unknown", "Unknown");
     }
   }
 
@@ -357,7 +359,7 @@
       : String(model.taxBasis || "unknown").toLowerCase() === "exclusive"
         ? t("cloud-quote-tax-excluded", "Tax excluded")
         : t("cloud-plan-review-unknown", "Unknown");
-    var payment = model.paymentRequired
+    var payment = !offer ? t("cloud-plan-review-unknown", "Unknown") : model.paymentRequired
       ? t("cloud-plan-review-payment-required", "Payment method required.")
       : t("cloud-plan-review-no-payment", "No payment required today.");
     var trialEnd = model.trialEnd

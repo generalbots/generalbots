@@ -476,3 +476,14 @@ fn every_licence_notice_is_public_read() {
     assert!(!config.is_public_route(&Method::GET, "/suite/about/licenses/other"));
     assert!(!config.is_public_route(&Method::POST, "/suite/about/licenses/NOTICE"));
 }
+
+#[test]
+fn standard_comparison_is_public_only_for_the_exact_catalog_read() {
+    let config = AuthConfig::default()
+        .with_public_routes(super::platform_public_routes())
+        .with_private_routes(super::platform_private_routes());
+    let path = "/cloud/partials/plans/standard/compare";
+    assert!(config.is_public_route(&Method::GET, path));
+    assert!(!config.is_public_route(&Method::POST, path));
+    assert!(!config.is_public_route(&Method::GET, "/cloud/partials/plans/standard/checkout"));
+}
