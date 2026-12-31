@@ -141,7 +141,10 @@ async fn serve_login_file(file_path: std::path::PathBuf) -> Response {
             if let Some(safe_fallback) = resolve_static_path(&ui_root, &fallback) {
                 if let Ok(bytes) = tokio::fs::read(&safe_fallback).await {
                     let mime = mime_guess::from_path(&safe_fallback).first_or_octet_stream();
-                    return login_response(mime.as_ref(), bytes);
+                    return login_response(
+                        &crate::ui_server::embedded_content_type(mime.as_ref()),
+                        bytes,
+                    );
                 }
             }
         }
@@ -410,10 +413,21 @@ mod tests {
         )
         .await;
         assert_eq!(shell.status(), StatusCode::OK);
-        assert_eq!(
-            shell.headers().get(axum::http::header::CONTENT_TYPE),
-            Some(&axum::http::HeaderValue::from_static("text/css"))
-        );
+        for response in [suite, tokens, fonts, shell] {
+            assert_eq!(
+                response.headers()[axum::http::header::CONTENT_TYPE],
+                "text/css; charset=utf-8"
+            );
+        }
+        let shared = serve_login_js(Path("cloud-hx.js".to_string())).await;
+        let progress = serve_login_js(Path("signup-progress.js".to_string())).await;
+        for response in [js, cloud, shared, progress] {
+            assert_eq!(response.status(), StatusCode::OK);
+            assert_eq!(
+                response.headers()[axum::http::header::CONTENT_TYPE],
+                "text/javascript; charset=utf-8"
+            );
+        }
     }
 
     #[cfg(unix)]

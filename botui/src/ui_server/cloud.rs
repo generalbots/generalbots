@@ -160,6 +160,9 @@ fn safe_public_query_value(key: &str, value: &str) -> bool {
     }
 }
 
+#[path = "cloud_return.rs"]
+mod cloud_return;
+
 /// Filter a raw query string down to the validated public handoff state.
 /// Returns a query without the leading `?`, or `None` when nothing survives.
 pub fn filtered_public_query(raw: Option<&str>) -> Option<String> {
@@ -175,7 +178,16 @@ pub fn filtered_public_query(raw: Option<&str>) -> Option<String> {
             continue;
         }
         if !pairs.iter().any(|(k, _)| k == key) {
-            pairs.push((key.to_string(), value.to_string()));
+            let clean = match key {
+                "redirect" | "return_to" => {
+                    let Some(path) = cloud_return::public_return_path(value) else {
+                        continue;
+                    };
+                    path
+                }
+                _ => value.to_owned(),
+            };
+            pairs.push((key.to_string(), clean));
         }
     }
     if pairs.is_empty() {

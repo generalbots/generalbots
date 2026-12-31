@@ -357,3 +357,24 @@ async fn chat_upgrade_root_never_falls_back_to_the_desktop() {
     // An ordinary HTTP request must reach the WebSocket extractor.
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
+
+#[tokio::test]
+async fn cloud_auth_redirects_keep_the_public_offer_and_clean_the_return_path() {
+    for path in ["/login", "/signup"] {
+        let target = format!(
+            "{path}?provider=demo&offer=std&plan=shared&redirect=%2Fdashboard%3Fnew%3Dbot%26token%3Dprivate"
+        );
+        let (status, headers) = send_plain(configure_cloud_router(), &target).await;
+        assert!(status.is_redirection());
+        let location = headers["location"].to_str().expect("valid redirect");
+        let url = url::Url::parse(location).expect("absolute login URL");
+        assert_eq!(url.path(), path);
+        assert_eq!(
+            url.query(),
+            Some("provider=demo&offer=std&plan=shared&redirect=%2Fdashboard%3Fnew%3Dbot")
+        );
+        let clean = &url[url::Position::BeforePath..];
+        let (login_status, _) = send_plain(configure_login_router(), clean).await;
+        assert_eq!(login_status, StatusCode::OK);
+    }
+}

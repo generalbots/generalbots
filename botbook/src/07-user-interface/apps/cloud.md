@@ -54,6 +54,11 @@ tile. If this is a new workspace, finish verification and wait for setup to
 complete before creating another bot. If a list fails to load, retry the list
 and check the workspace before submitting a creation request again.
 
+When your session expires, sign in again to return to Cloud. A return link
+from **Create bot** reopens the dialog on Dashboard. Confirm the selected
+workspace and offer before submitting. Return links keep the public selection
+and omit credentials and contact details.
+
 See [Cloud and Login components](../../12-ecosystem-reference/component-reference.md)
 for details about the services involved.
 
