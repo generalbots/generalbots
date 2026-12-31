@@ -348,6 +348,7 @@
         } else if (id) {
             return;
         }
+        if (window.ProjectGrowthPreview) window.ProjectGrowthPreview.dispose();
         if (view && typeof view.saveCurrentProjectView === "function") view.saveCurrentProjectView();
         cancelNavigation();
     }
@@ -359,6 +360,8 @@
     function boot() {
         if (booted) return;
         booted = true;
+        if (window.__gbAppParams__?.preview === "wbs" ||
+            new URLSearchParams(window.location?.search || "").get("preview") === "wbs") return;
         var params = bootParams();
         if (hasTarget(params)) {
             startNavigation(params, "boot");

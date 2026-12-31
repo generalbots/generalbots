@@ -13,7 +13,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 const html = read("botui/ui/suite/goals/goals.html");
 assert.match(html, /20_growth_plan\.js\?v=3/);
 assert.match(html, /20c_growth_plan_draft\.js\?v=4/);
-assert.match(html, /20j_growth_plan_initiatives\.js\?v=1/);
+assert.match(html, /20j_growth_plan_initiatives\.js\?v=2/);
 assert.match(html, /goals-growth-plan\.css\?v=4/);
 
 const ui = read("botui/ui/suite/goals/modules/20_growth_plan.js");
@@ -211,6 +211,13 @@ const scoped = { ...baseDraft(), revision: 2, initiative_preview: {
   project_preview_link: "//outside.invalid", goals_return_link: returnLink + "&plan_id=other",
 } };
 assert.strictEqual(G.initiativeLinks(scoped).goals_return_link, returnLink);
+const shellLocation = win.location;
+win.location = { pathname: "/suite/goals/goals.html" };
+assert.equal(G.initiativeLinks(scoped).project_preview_link,
+  "/suite/project/project.html?growth_plan_id=draft-1&revision=2&preview=wbs");
+assert.equal(G.initiativeLinks(scoped).goals_return_link,
+  "/suite/goals/goals.html?tab=growth-plan&plan_id=draft-1&revision=2");
+win.location = shellLocation;
 assert.strictEqual(G.initiativeLinks(scoped).project_preview_link, previewLink);
 for (const link of ["//outside.invalid", "app://other", "app://project?project_id=other", previewLink]) {
   assert.strictEqual(G.initiativeProjectLink({ ...renewal, project_deep_link: link }, scoped), "");

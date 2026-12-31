@@ -51,6 +51,12 @@
       return typeof link === "string" && link.startsWith(base) &&
         /^&period=[^&#\s]*&branch_id=[a-f0-9-]+(&detail_unit=[^&#\s]*)?$/i.test(link.slice(base.length));
     }) || base;
+    if (window.location?.pathname === "/suite/goals/goals.html") {
+      return {
+        project_preview_link: project.replace("app://project?", "/suite/project/project.html?"),
+        goals_return_link: goals.replace("app://goals?", "/suite/goals/goals.html?")
+      };
+    }
     return { project_preview_link: project, goals_return_link: goals };
   };
 

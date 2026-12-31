@@ -3,6 +3,23 @@
 The Project app plans tasks, dependencies, calendars and Gantt timelines through
 the project routes registered by `botserver/crates/botproject/src/lib.rs`.
 
+## Preview a Goals revision
+
+In **Goals → Growth plan**, open the work breakdown and Gantt preview in
+Project. The preview uses the selected draft revision and included initiatives.
+If the revision has changed, reopen the latest one in Goals. Access is checked
+when the preview opens.
+
+Change a work item's earliest start, deadline or effort to compare dates.
+The preview assumes eight hours per weekday and starts successors on the next
+weekday after their predecessors finish. Uncovered hours are effort beyond the
+hours assigned in this revision. A warning appears when the calculated finish
+exceeds the deadline or the plan period.
+
+**Reset preview** restores the draft values. **Return to this Goals draft**
+opens the source plan. Changes in this preview are temporary. They create no
+projects, tasks or messages.
+
 ## Gantt date/drag preview and confirm
 
 Moving a Gantt bar or editing a task date goes through the authenticated,
