@@ -10,6 +10,8 @@ package, so it does not require another industry selection.
 Run `botserver sampledata preview` to see the common modules, their tables,
 the overlays, and any unavailable features. The default target is the
 dedicated sample branch. Preview leaves the database unchanged.
+On a split installation built with sample data support, use
+`botgateway sampledata preview --branch <uuid>` to inspect a specific demo branch.
 
 Run `botserver sampledata enable --yes --overlay all` to prepare that branch.
 To try a single overlay, replace `all` with a name from preview. Run
