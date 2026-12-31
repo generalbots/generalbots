@@ -144,7 +144,7 @@ channel-bindings = ["dep:botchannelbindings", "botcore/channel-bindings"]
 # Analytics
 analytics = ["automation", "drive", "cache", "dep:botanalytics"]
 dashboards = ["automation", "drive", "cache", "dep:botdashboards"]
-monitoring = ["automation", "drive", "cache", "dep:sysinfo", "dep:botmonitoring"]
+monitoring = ["automation", "drive", "cache", "dep:sysinfo", "dep:botmonitoring", "botmonitoring/monitoring"]
 
 # Development
 designer = ["automation", "drive", "cache", "dep:botdesigner"]
