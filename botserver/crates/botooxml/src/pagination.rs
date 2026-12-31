@@ -439,3 +439,7 @@ pub fn paginate_document(document: &ConstrainedDocument) -> Result<PaginatedPrev
 #[cfg(test)]
 #[path = "pagination_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "pagination_shaping_wrapping_tests.rs"]
+mod shaping_wrapping_tests;
