@@ -3,6 +3,7 @@ use super::list_page::{
     page_limit, wants_page,
 };
 use super::*;
+use super::folder_delete::delete_folder_entry;
 
 /// Reserved sample mirror namespace (`.sample/<owner>/<run>/...`) stays hidden.
 pub(super) fn is_sample_key(key: &str) -> bool {
