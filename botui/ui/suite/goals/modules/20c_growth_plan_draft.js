@@ -332,6 +332,7 @@
       (G.reconcileHtml ? G.reconcileHtml(draft) : "") + "</div>";
     html += "</div>";
     root.innerHTML = html;
+    if (G.loadInitiativeStrategy) G.loadInitiativeStrategy(root, draft);
     if (manualEdit) {
       const synced = revenue.source_kind === "key_result";
       root.querySelector("#base-sync").value = synced ? revenue.source_ref || "" : "";

@@ -12,8 +12,8 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
 const html = read("botui/ui/suite/goals/goals.html");
 assert.match(html, /20_growth_plan\.js\?v=3/);
-assert.match(html, /20c_growth_plan_draft\.js\?v=5/);
-assert.match(html, /20j_growth_plan_initiatives\.js\?v=2/);
+assert.match(html, /20c_growth_plan_draft\.js\?v=6/);
+assert.match(html, /20j_growth_plan_initiatives\.js\?v=3/);
 assert.match(html, /goals-growth-plan\.css\?v=4/);
 
 const ui = read("botui/ui/suite/goals/modules/20_growth_plan.js");
@@ -372,6 +372,31 @@ assert.strictEqual(nested.project_preview_link, "app://project?preview=wbs");
     assert.strictEqual(renderCount, beforeRenders, "errors never re-render stale UI");
     assert.ok(!G.initiativePreviewBusy, "busy flag resets after errors");
   }
+
+  const strategy = { org_id: "org", branch_id: "branch", language: "en", is_current: true,
+    version: 2, title: "Renewals", body: "<b>Price review</b>" };
+  const view = loadGrowthPlanUi({ fetch: async () => ({ ok: true, json: async () => ({ current: strategy }) }) });
+  const plan = { org_id: "org", branch_id: "branch", review: { can_edit: true } };
+  const fields = { summary: {}, p: {} };
+  const panel = { hidden: true, isConnected: true, querySelector: key => fields[key] };
+  const strategyRoot = { querySelector: () => panel };
+  view.G.currentDraft = plan;
+  await view.G.loadInitiativeStrategy(strategyRoot, plan);
+  assert.equal(panel.hidden, false);
+  assert.match(fields.summary.textContent, /Renewals · v2/);
+  assert.equal(fields.p.textContent, strategy.body);
+  panel.hidden = true;
+  strategy.branch_id = "other";
+  await view.G.loadInitiativeStrategy(strategyRoot, plan);
+  assert.equal(panel.hidden, true);
+  strategy.branch_id = "branch";
+  view.G.currentDraft = { ...plan };
+  await view.G.loadInitiativeStrategy(strategyRoot, plan);
+  assert.equal(panel.hidden, true);
+  view.G.currentDraft = plan;
+  plan.review.restricted_finance = true;
+  await view.G.loadInitiativeStrategy(strategyRoot, plan);
+  assert.equal(panel.hidden, true);
 
   console.log("issue 4299 Goals initiatives preview UI offline: PASS");
 })().catch(function (error) {

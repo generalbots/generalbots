@@ -60,10 +60,38 @@
     return { project_preview_link: project, goals_return_link: goals };
   };
 
+  // Read the current strategy under the same workspace session as the draft.
+  // A response from a replaced draft must never populate the next workspace.
+  G.loadInitiativeStrategy = async function (root, draft) {
+    const panel = root.querySelector("[data-initiative-strategy]");
+    if (!panel || !draft.review?.can_edit || draft.review.restricted_finance) return;
+    const language = document.getElementById("business-plan-language")?.value || "en";
+    try {
+      const response = await fetch("/api/goals/business-plan?language=" + encodeURIComponent(language), {
+        credentials: "same-origin", headers: G.headers(), cache: "no-store"
+      });
+      if (!response.ok) return;
+      const plan = (await response.json()).current;
+      if (!panel.isConnected || G.currentDraft !== draft || !plan?.is_current ||
+          !draft.org_id || !draft.branch_id || plan.org_id !== draft.org_id ||
+          plan.branch_id !== draft.branch_id || plan.language !== language ||
+          !Number.isInteger(plan.version)) return;
+      panel.querySelector("summary").textContent = t("goals-business-plan", "Business Plan") +
+        " · " + plan.title + " · v" + plan.version;
+      panel.querySelector("p").textContent = plan.body;
+      panel.hidden = false;
+    } catch (_) {
+      // The optional strategy must not block a local schedule preview.
+    }
+  };
+
   G.initiativePreviewNavHtml = function (draft) {
     const links = G.initiativeLinks(draft);
     const preview = (draft && draft.initiative_preview) || {};
     let html = '<div class="growth-plan-initiative-preview" data-initiative-preview-nav>';
+    if (draft?.review?.can_edit && !draft.review.restricted_finance) {
+      html += '<details hidden data-initiative-strategy><summary></summary><p></p></details>';
+    }
     if (preview.zero_live_records !== false) {
       html += '<p class="growth-plan-notice" data-initiative-preview-notice>' +
         escapeHtml(t("goals-plan-preview-no-live",

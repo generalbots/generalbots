@@ -10,6 +10,11 @@ Project. The preview uses the selected draft revision and included initiatives.
 If the revision has changed, reopen the latest one in Goals. Access is checked
 when the preview opens.
 
+Editors can expand **Business Plan** above the initiative list to compare
+the proposal with the current strategy in the selected language. The title
+and version come from the active workspace. This reference updates when
+you reopen the draft. It does not change the approved schedule.
+
 Change a work item's earliest start, deadline or effort to compare dates.
 The preview assumes eight hours per weekday and starts successors on the next
 weekday after their predecessors finish. Uncovered hours are effort beyond the
