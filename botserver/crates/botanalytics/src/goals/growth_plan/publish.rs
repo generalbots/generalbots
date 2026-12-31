@@ -295,7 +295,14 @@ fn recompute_contributions_for_included(draft: &mut GrowthPlanDraft) {
         .iter()
         .filter(|component| {
             if contributions_match_links {
+                // Sales owns the financial attribution of a shared pipeline.
+                // Keep Marketing's indicator visible while the work is selected.
                 linked_keys.contains(component.item_key.as_str())
+                    || (!component.kind.counts_toward_revenue()
+                        && included.iter().any(|initiative| {
+                            component.shared_initiative_key.as_ref() == Some(&initiative.item_key)
+                                && initiative.team_ids.contains(&component.unit_id)
+                        }))
             } else {
                 included
                     .iter()

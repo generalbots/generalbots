@@ -250,3 +250,22 @@ fn generic_revenue_requests_need_a_measure() {
         }
     }
 }
+
+#[test]
+fn selected_shared_pipeline_keeps_its_indicator_without_double_credit() -> Result<(), GrowthPlanError> {
+    let mut draft = sample(9, None)?;
+    for component in &mut draft.contributions {
+        if component.unit_name == "Marketing" {
+            component.amount = Some("400000".into());
+        }
+    }
+    let mut keys: Vec<_> = draft.initiatives.iter().map(|i| i.item_key.clone()).collect();
+    super::publish::apply_subset_selection(&mut draft, &keys);
+    assert_eq!(draft.contribution_reconciliation.supporting_total, "400000.00");
+    assert_eq!(draft.contribution_reconciliation.allocated_incremental, "3000000.00");
+    keys.retain(|key| key != "initiative:qualified-pipeline");
+    super::publish::apply_subset_selection(&mut draft, &keys);
+    assert_eq!(draft.contribution_reconciliation.supporting_total, "0.00");
+    assert_eq!(draft.contribution_reconciliation.uncovered, "1800000.00");
+    Ok(())
+}

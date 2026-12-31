@@ -180,7 +180,7 @@ Open **Goals → Growth plan** to turn a revenue goal into a draft. Enter a peri
 
 Review the department tree beside the contributions. A repeated team name has a badge with its slug or ID. Check the manager and the attribution rule for each contribution. Missing managers need an accountable owner. A reuse badge identifies an existing objective proposed for the same period and unit.
 
-Changing an amount shows an **unsaved allocation** above the table. Only incremental revenue closes the gap. Pipeline, bookings, avoided losses and completed work are separate indicators. Sales of BRL 1.5 million, expansion of BRL 900,000 and pricing of BRL 300,000 leave BRL 300,000 uncovered. Increasing pipeline alone leaves that gap unchanged.
+Changing an amount shows an **unsaved allocation** above the table. Only incremental revenue closes the gap. Selecting a shared Sales and Marketing initiative keeps the pipeline indicator visible while counting only the Sales contribution as revenue. Pipeline, bookings, avoided losses and completed work are separate indicators. Sales of BRL 1.5 million, expansion of BRL 900,000 and pricing of BRL 300,000 leave BRL 300,000 uncovered. Increasing pipeline alone leaves that gap unchanged.
 
 Choose **Save changes** to record an edit and review the server’s duplicate coverage, gap and over-allocation checks. Save before refining a draft. Approval and publication are separate actions. A preview does not create live OKRs, assign work or send messages.
 
