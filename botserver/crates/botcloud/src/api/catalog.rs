@@ -373,23 +373,13 @@ fn read_cloud_pref(conn: &mut diesel::PgConnection, user_id: Uuid, key: &str) ->
     .unwrap_or_default()
 }
 
-fn write_cloud_pref(conn: &mut diesel::PgConnection, user_id: Uuid, key: &str, value: &str) {
-    let json = serde_json::json!(value).to_string();
-    if let Err(err) = diesel::sql_query(
-        "INSERT INTO user_preferences (id, user_id, preference_key, preference_value, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4::jsonb, NOW(), NOW()) \
-         ON CONFLICT (user_id, preference_key) \
-         DO UPDATE SET preference_value = EXCLUDED.preference_value, updated_at = NOW()",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
-    .bind::<diesel::sql_types::Uuid, _>(user_id)
-    .bind::<diesel::sql_types::Text, _>(key)
-    .bind::<diesel::sql_types::Text, _>(&json)
-    .execute(conn)
-    {
-        tracing::warn!("cloud profile pref {key} write failed: {err}");
-    }
-}
+// One statement prevents a partially saved profile when either write fails.
+const SAVE_PROFILE: &str = "
+    INSERT INTO user_preferences (id, user_id, preference_key, preference_value, created_at, updated_at)
+    VALUES ($1, $3, 'display_name', to_jsonb($4::text), NOW(), NOW()),
+           ($2, $3, 'organization', to_jsonb($5::text), NOW(), NOW())
+    ON CONFLICT (user_id, preference_key)
+    DO UPDATE SET preference_value = EXCLUDED.preference_value, updated_at = NOW()";
 
 /// `GET /api/cloud/profile`
 pub(crate) async fn get_profile(
@@ -433,8 +423,14 @@ pub(crate) async fn update_profile(
     };
     let name = body.name.unwrap_or_default().trim().chars().take(120).collect::<String>();
     let organization = body.organization.unwrap_or_default().trim().chars().take(160).collect::<String>();
-    write_cloud_pref(&mut conn, user.user_id, "display_name", &name);
-    write_cloud_pref(&mut conn, user.user_id, "organization", &organization);
+    diesel::sql_query(SAVE_PROFILE)
+        .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
+        .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
+        .bind::<diesel::sql_types::Uuid, _>(user.user_id)
+        .bind::<diesel::sql_types::Text, _>(&name)
+        .bind::<diesel::sql_types::Text, _>(&organization)
+        .execute(&mut conn)
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Profile save failed".to_string()))?;
     Ok(Json(serde_json::json!({
         "status": "ok",
         "name": if name.is_empty() { user.username } else { name },
