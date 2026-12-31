@@ -110,3 +110,20 @@
   .theme-btn svg{pointer-events:none}
   @media (max-width:560px){.card{padding:var(--id-space-4);border-radius:var(--id-radius-panel)}}
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}
+
+#signup-progress {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--id-ink);
+}
+#signup-progress p { margin-block: var(--id-space-3); }
+#signup-progress .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+  box-sizing: border-box;
+}
+#signup-progress-title:focus-visible { box-shadow: var(--id-focus); }

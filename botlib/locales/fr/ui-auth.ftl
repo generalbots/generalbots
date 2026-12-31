@@ -116,3 +116,19 @@ auth-invalid-token-desc = Ce lien de réinitialisation de mot de passe n'est pas
 auth-request-new-link = Demander un nouveau lien
 auth-session-expired = Your session has expired. Please log in again.
 auth-logout-confirm = Se déconnecter de cette session ?
+
+# Signup resume flow
+signup-resume-title = Configuration du compte
+signup-resume-pending = Nous configurons votre espace de travail.
+signup-resume-ready = Votre espace de travail est prêt. Connectez-vous pour continuer.
+signup-resume-paused = La configuration est en pause. Vérifiez son état avant de réessayer.
+signup-resume-status = Vérifier l’état
+signup-resume-retry = Relancer la configuration
+signup-resume-reset = Recommencer
+signup-resume-reference = Référence d’assistance
+signup-resume-bot = Premier bot
+signup-resume-error = Impossible de vérifier votre configuration. Réessayez.
+signup-resume-expired = Cette session de configuration a pris fin.
+signup-resume-template = Utiliser le modèle par défaut
+signup-resume-confirm = Annuler cette configuration et recommencer ?
+signup-resume-quote = Votre demande de Private Cloud a été reçue. Utilisez votre référence d’assistance pour en suivre l’avancement.

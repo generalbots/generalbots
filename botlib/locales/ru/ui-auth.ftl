@@ -116,3 +116,19 @@ auth-invalid-token = Неверное или просроченное ссылк
 auth-invalid-token-desc = Этот пароль перезагрузить неверен или истек. Закажите новый.
 auth-request-new-link = Запрашивать новую ссылку
 auth-logout-confirm = Подписаться на этом сеансе?
+
+# Signup resume flow
+signup-resume-title = Настройка аккаунта
+signup-resume-pending = Мы настраиваем ваше рабочее пространство.
+signup-resume-ready = Рабочее пространство готово. Войдите, чтобы продолжить.
+signup-resume-paused = Настройка приостановлена. Проверьте статус перед повторной попыткой.
+signup-resume-status = Проверить статус
+signup-resume-retry = Повторить настройку
+signup-resume-reset = Начать заново
+signup-resume-reference = Номер обращения в поддержку
+signup-resume-bot = Первый бот
+signup-resume-error = Не удалось проверить настройку. Попробуйте ещё раз.
+signup-resume-expired = Сеанс настройки завершён.
+signup-resume-template = Использовать шаблон по умолчанию
+signup-resume-confirm = Отменить эту настройку и начать заново?
+signup-resume-quote = Запрос на Private Cloud получен. Используйте номер обращения в поддержку, чтобы узнать его статус.

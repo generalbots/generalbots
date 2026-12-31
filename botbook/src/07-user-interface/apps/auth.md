@@ -1,5 +1,20 @@
 # Authentication
 
+## Signup progress and recovery (#4230)
+
+Reopen `/signup` in the same browser to check an unfinished signup. The
+login service uses a browser cookie to find the attempt. You do not need to
+submit your registration again.
+
+* **Check status** refreshes the current step. If verification is pending,
+  check your inbox. **Resend verification email** appears when the service
+  allows another message.
+* **Retry setup** continues a verified attempt. If the selected template is
+  unavailable, choose **Use the default template** to accept a replacement.
+* **Start over** asks for confirmation before cancelling an eligible attempt.
+* Once the workspace is ready, use **Sign in** to continue. A Private Cloud
+  quote has its own receipt. Keep the support reference for follow-up.
+
 ## Device pairing (#4638)
 
 The signed-in General Bots suite can start a short-lived device-pairing
