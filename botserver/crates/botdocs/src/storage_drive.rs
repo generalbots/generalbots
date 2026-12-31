@@ -31,6 +31,8 @@ pub(crate) const DOC_META_EXTRAS: [&str; 9] = [
 #[path = "storage_drive_noop.rs"]
 mod drive_noop;
 use drive_noop::{meta_field, read_doc_meta, revoke_public_links, RevokeLinks};
+#[path = "storage_save_lock.rs"]
+mod save_lock;
 
 /// What a Docs save wrote, for the response payload (#3267).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -152,9 +154,12 @@ async fn save_document_with_extras(
     let doc_path = format!("{base_path}/{doc_id}.html");
     let meta_path = format!("{base_path}/{doc_id}.meta.json");
 
-    // #3710 — version read, precondition and writes are one critical section
-    // per document in this process; a store-level CAS is the remaining gap.
+    // #3716 — serialize the revision check and both writes across replicas.
     let save_guard = state.lock_document_save(&doc_path).await;
+    let durable_guard = match save_lock::DurableSaveLock::acquire(state, &doc_path).await {
+        Ok(guard) => guard,
+        Err(message) => return Err(DocsSaveError::Failed(message)),
+    };
 
     // #3710 — a body without a sidecar is the legacy case load reports as
     // revision 1, so the body's existence is part of the revision.
@@ -308,8 +313,9 @@ async fn save_document_with_extras(
     )
     .await;
 
-    // #3710 — release the per-document lock only after the package refresh, so
-    // the next save reads the version this one just wrote.
+    // #3710/#3716 — release the durable lock then the process lock after the
+    // package refresh so the next save reads the version this one wrote.
+    durable_guard.commit();
     drop(save_guard);
 
     Ok(DriveSaveReport {
