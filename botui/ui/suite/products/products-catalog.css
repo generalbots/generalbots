@@ -369,3 +369,17 @@
 .products-toast[data-tone="success"]{background:var(--id-success-text);color:var(--id-surface-solid)}
 .products-toast[data-tone="info"]{background:var(--id-accent);color:var(--id-on-accent)}
 .products-toast[data-tone="error"]{background:var(--id-danger-text);color:var(--id-surface-solid)}
+
+.products-container[data-catalog-access="read"] :is(
+    [id="products-new-btn"], [id="products-new-service-btn"],
+    [id="products-new-pricelist-btn"], [id="products-new-category-btn"],
+    [data-gb-empty-action-target^="products-new-"] [data-gb-states-block="empty"] .empty-state-action
+) {
+    display: none;
+}
+
+.products-container [data-catalog-notice] {
+    margin: 0;
+    padding: 0.5rem 1rem;
+    overflow-wrap: anywhere;
+}

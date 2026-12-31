@@ -432,6 +432,7 @@
             }
         };
         registry.entries.push(entry);
+        if (window.GBProductsCatalogAccess) window.GBProductsCatalogAccess(root, isLive);
         unsubscribe = registry.registerDispose(root, entry.dispose);
 
         if (window.i18n && window.i18n.translatePage) {

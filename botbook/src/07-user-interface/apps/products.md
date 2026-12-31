@@ -4,6 +4,8 @@ Products provides a branch-scoped catalog for products and services, category
 and price-list management, search/filtering and stock-aware updates through the
 Suite Products app.
 
+Only administrators can add products, services, price lists and categories. Other members can browse and search the catalog.
+
 The sample-data boot path uses the app-owned deterministic catalog fixture. It
 creates two categories, four products (including active, inactive, low-stock,
 out-of-stock and unlimited-stock states), three services, two price lists and

@@ -299,6 +299,7 @@ products-image = Product Image
 products-max-hours = Max. Hours (estimate)
 products-min-hours = Min. Hours
 products-name = Product Name *
+products-create-admin-required = Only administrators can add products, services, price lists and categories.
 products-new = New Product
 products-pricelist-create = Create Price List
 products-pricelist-currency = Currency
