@@ -16,7 +16,7 @@
   var scripts = [
     "/suite/js/security-bootstrap/01_tokens.js",
     "/suite/js/security-bootstrap/01a_token_storage.js?v=1",
-    "/suite/js/security-bootstrap/02_interceptors.js?v=10",
+    "/suite/js/security-bootstrap/02_interceptors.js?v=11",
     "/suite/js/security-bootstrap/99_init.js?v=10"
   ];
   for (var i = 0; i < scripts.length; i++) {
