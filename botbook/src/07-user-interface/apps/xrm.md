@@ -37,3 +37,10 @@ single order for the issuing seller. Replaying the same payment leaves one
 settlement. A renewal or refund appears as a separate event. If an expected
 event is missing, check the invoice status and the seller’s branch before
 retrying.
+
+## Selecting a product in a quote or order
+
+The product picker lists active items from the signed-in branch. Choose an
+item to use its catalog price and currency. Review any conflicting manual
+edits before submitting. Public storefront entries cannot be linked to a
+quote or order without an identified branch product.

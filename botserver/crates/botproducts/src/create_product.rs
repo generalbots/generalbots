@@ -143,27 +143,18 @@ pub async fn list_products(
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let has_token = headers
-        .get("authorization")
-        .and_then(|v| v.to_str().ok())
-        .map(|v| v.starts_with("Bearer ") && v.len() > 7)
-        .unwrap_or(false);
-
-    // Anonymous storefront callers (no token) may only see the public global
-    // catalog (branch nil, `is_public` rows); authenticated callers get their
-    // own tenant branch. A token that resolves to no branch reads the same
-    // global catalog: a suite session (opaque token, no SaaS `branch_id`
-    // claim, no XRM contact row) used to get `401` here while
-    // `/api/products/stats` answered `200` for the very same token, so the
-    // Products app grid rendered "No products yet" against a seeded catalogue
-    // (#2204). Reads stay scoped — never another tenant's branch — and writes
-    // still fail closed in `create_product` (issue #2128).
+    // Suite browsers send their HttpOnly cookie. Only a verified branch
+    // permits an internal catalog projection. A credential alone cannot.
     let explicit_commercial = query.provider_id.is_some()
         || query.customer_account_id.is_some()
         || query.customer_branch_id.is_some()
         || query.service_scope.is_some();
     let branch_id = if explicit_commercial {
-        if !has_token {
+        if !headers
+            .get("authorization")
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|v| v.starts_with("Bearer ") && v.len() > 7)
+        {
             return Err(unauthorized(&locale));
         }
         let request = crate::commercial_scope::ProductScopeRequest {
@@ -180,11 +171,10 @@ pub async fn list_products(
             .map_err(|_| unauthorized(&locale))?;
         crate::commercial_scope::scoped_product_branch(&ctx)
             .map_err(|_| unauthorized(&locale))?
-    } else if has_token {
-        verified_branch(&headers, &state.pool).unwrap_or_else(Uuid::nil)
     } else {
-        Uuid::nil()
+        crate::scope::branch_from_jwt(&headers, &mut conn).unwrap_or_else(Uuid::nil)
     };
+    let public_only = !explicit_commercial && branch_id.is_nil();
     let limit = query.limit.unwrap_or(50);
     let offset = query.offset.unwrap_or(0);
 
@@ -192,7 +182,7 @@ pub async fn list_products(
         .filter(products::branch_id.eq(branch_id))
         .into_boxed();
 
-    if !has_token {
+    if public_only {
         q = q.filter(products::is_public.eq(true))
             .filter(products::is_active.eq(true));
     }
@@ -229,7 +219,7 @@ pub async fn list_products(
     // Anonymous storefront callers get display fields only (issue #2128):
     // cost, stock and the internal scope ids never leave the server. The
     // authenticated products app keeps the full row.
-    if !has_token {
+    if public_only {
         return Ok(Json(prods.iter().map(public_product).collect()));
     }
 
