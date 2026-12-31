@@ -13,8 +13,8 @@ async fn resolve(
     request: Request,
     next: Next,
 ) -> Result<Response, GrowthPlanError> {
-    let scope = growth_plan::scope::workspace(&pool, request.headers().clone(), &user).await?;
-    Ok(WORKSPACE.scope(scope, next.run(request)).await)
+    let (org, branch, _) = growth_plan::scope::workspace(&pool, request.headers().clone(), &user).await?;
+    Ok(WORKSPACE.scope((org, branch), next.run(request)).await)
 }
 
 pub fn scoped_goals_router(pool: Arc<DbPool>) -> Router {

@@ -14,7 +14,11 @@ use super::*;
 use axum::Json;
 use std::collections::HashMap;
 
-pub fn server_actor_role(user: &AuthenticatedUser) -> String {
+pub fn server_actor_role(user: &AuthenticatedUser, membership: &str) -> String {
+    // A verified read-only membership takes precedence over broad login roles.
+    if is_observer_role(membership) {
+        return "read_only_observer".to_string();
+    }
     if user.is_admin() {
         return "admin".to_string();
     }
@@ -23,7 +27,7 @@ pub fn server_actor_role(user: &AuthenticatedUser) -> String {
             let lowered = value.trim().to_ascii_lowercase();
             if matches!(
                 lowered.as_str(),
-                "vp" | "department_head" | "manager" | "lead" | "read_only_observer" | "observer" | "viewer" | "restricted_viewer" | "restricted_manager"
+                "vp" | "department_head" | "manager" | "lead" | "read_only_observer" | "observer" | "viewer" | "guest" | "restricted_viewer" | "restricted_manager"
             ) {
                 return lowered;
             }
@@ -35,7 +39,7 @@ pub fn server_actor_role(user: &AuthenticatedUser) -> String {
 fn finance_restricted_for_role(role: &str) -> bool {
     matches!(
         role.trim().to_ascii_lowercase().as_str(),
-        "read_only_observer" | "observer" | "viewer" | "restricted_viewer" | "restricted_manager"
+        "read_only_observer" | "observer" | "viewer" | "guest" | "restricted_viewer" | "restricted_manager"
     )
 }
 
@@ -468,9 +472,9 @@ pub async fn create_growth_plan_draft(
     Json(request): Json<GrowthPlanDraftRequest>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
     let (pool, _) = state;
-    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
+    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
     let bot_id = bot_for_branch(&pool, branch_id);
-    let actor_role = server_actor_role(&user);
+    let actor_role = server_actor_role(&user, &membership);
     let user_id = user.user_id;
     let parsed = classify_prompt(&request.intent);
     let existing_plan_id = request.plan_id;
@@ -669,6 +673,9 @@ pub async fn create_growth_plan_draft(
             }
             return Ok(existing);
         }
+        if is_observer_role(&actor_role) {
+            return Err(GrowthPlanError::forbidden("read_only_observer"));
+        }
         let (units, members, names, restricted) =
             load_org_context(&mut conn, org_id, branch_id, &user, user.is_admin())?;
         let existing_objectives = store::load_existing_objectives(&mut conn, org_id, branch_id)?;
@@ -720,8 +727,8 @@ pub async fn get_growth_plan_draft(
     Query(query): Query<DraftQuery>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
     let (pool, _) = state;
-    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
-    let role = server_actor_role(&user);
+    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
+    let role = server_actor_role(&user, &membership);
     let mut draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
             .get()
@@ -748,9 +755,9 @@ pub async fn update_growth_plan_draft(
     Json(edit): Json<PlanEditRequest>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
     let (pool, _) = state;
-    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
+    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
     let bot_id = bot_for_branch(&pool, branch_id);
-    let role = server_actor_role(&user);
+    let role = server_actor_role(&user, &membership);
     let user_id = user.user_id;
     let draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
@@ -930,8 +937,8 @@ pub async fn review_growth_plan_draft(
     Path(draft_id): Path<Uuid>,
 ) -> Result<Json<ReviewResponse>, GrowthPlanError> {
     let (pool, _) = state;
-    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
-    let role = server_actor_role(&user);
+    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
+    let role = server_actor_role(&user, &membership);
     let draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
             .get()
@@ -982,9 +989,9 @@ pub async fn approve_growth_plan_draft(
     Json(request): Json<ApproveDraftRequest>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
     let (pool, _) = state;
-    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
+    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
     let bot_id = bot_for_branch(&pool, branch_id);
-    let role = server_actor_role(&user);
+    let role = server_actor_role(&user, &membership);
     let user_id = user.user_id;
     let draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
@@ -1108,9 +1115,9 @@ pub async fn publish_growth_plan_draft(
     Json(request): Json<PublishRequest>,
 ) -> Result<Json<PublishResponse>, GrowthPlanError> {
     let (pool, _) = state;
-    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
+    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
     let bot_id = bot_for_branch(&pool, branch_id);
-    let role = server_actor_role(&user);
+    let role = server_actor_role(&user, &membership);
     let user_id = user.user_id;
     let result = tokio::task::spawn_blocking(move || -> Result<PublishResponse, GrowthPlanError> {
         let mut conn = pool
@@ -1151,9 +1158,9 @@ pub async fn reject_growth_plan_branch(
     Json(request): Json<RejectDraftRequest>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
     let (pool, _) = state;
-    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
+    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
     let bot_id = bot_for_branch(&pool, branch_id);
-    let role = server_actor_role(&user);
+    let role = server_actor_role(&user, &membership);
     let user_id = user.user_id;
     let draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
@@ -1243,9 +1250,9 @@ pub async fn cancel_growth_plan_draft(
     Json(request): Json<CancelDraftRequest>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
     let (pool, _) = state;
-    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
+    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
     let bot_id = bot_for_branch(&pool, branch_id);
-    let role = server_actor_role(&user);
+    let role = server_actor_role(&user, &membership);
     let user_id = user.user_id;
     let draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
@@ -1324,4 +1331,21 @@ pub async fn cancel_growth_plan_draft(
     .await
     .map_err(GrowthPlanError::database)??;
     Ok(Json(draft))
+}
+
+#[cfg(test)]
+mod membership_tests {
+    use super::*;
+
+    #[test]
+    fn read_only_membership_overrides_session_role() {
+        let user = AuthenticatedUser::new(Uuid::nil(), "reviewer".into())
+            .with_metadata("growth_role", "vp");
+        for membership in ["viewer", "guest", "observer"] {
+            let role = server_actor_role(&user, membership);
+            assert!(finance_restricted_for_role(&role));
+            assert!(!super::super::review::can_edit_plan(&role));
+        }
+        assert_eq!(server_actor_role(&user, "member"), "vp");
+    }
 }

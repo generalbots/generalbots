@@ -26,10 +26,10 @@ pub async fn preview_growth_plan_assignment(
     Json(mut request): Json<AssignmentRequest>,
 ) -> Result<Json<AssignmentPreview>, GrowthPlanError> {
     let (pool, _) = state;
-    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
+    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
     let bot_id = bot_for_branch(&pool, branch_id);
     let user_id = user.user_id;
-    let role = super::handlers::server_actor_role(&user);
+    let role = super::handlers::server_actor_role(&user, &membership);
     let preview = tokio::task::spawn_blocking(move || -> Result<AssignmentPreview, GrowthPlanError> {
         let mut conn = pool
             .get()
@@ -140,10 +140,10 @@ pub async fn preview_growth_plan_initiatives(
     Json(request): Json<InitiativePreviewRequest>,
 ) -> Result<Json<InitiativePreviewResponse>, GrowthPlanError> {
     let (pool, _) = state;
-    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
+    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
     let bot_id = bot_for_branch(&pool, branch_id);
     let user_id = user.user_id;
-    let role = super::handlers::server_actor_role(&user);
+    let role = super::handlers::server_actor_role(&user, &membership);
     let response = tokio::task::spawn_blocking(move || -> Result<InitiativePreviewResponse, GrowthPlanError> {
         let mut conn = pool
             .get()
@@ -312,9 +312,9 @@ pub async fn reconcile_growth_plan_draft(
     Json(mut request): Json<ReconcileRequest>,
 ) -> Result<Json<ReconcileReport>, GrowthPlanError> {
     let (pool, _) = state;
-    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
+    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
     let bot_id = bot_for_branch(&pool, branch_id);
-    let role = super::handlers::server_actor_role(&user);
+    let role = super::handlers::server_actor_role(&user, &membership);
     let user_id = user.user_id;
     let report = tokio::task::spawn_blocking(move || -> Result<ReconcileReport, GrowthPlanError> {
         let mut conn = pool
