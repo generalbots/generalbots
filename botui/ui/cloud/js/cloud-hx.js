@@ -44,12 +44,38 @@
     return false;
   }
 
+  // Return destinations must not carry private query data, nested redirects
+  // or browser fragments into a sign-in link.
+  function publicReturnPath(value) {
+    if (!safePublicValue("redirect", value)) return "";
+    var path = new URL(value, window.location.origin);
+    if (path.origin !== window.location.origin || path.pathname.startsWith("//")) return "";
+    var query = new URLSearchParams();
+    ["provider", "offer", "plan", "template", "locale", "embedded", "ref", "campaign", "source"]
+      .forEach(function (key) {
+        var field = path.searchParams.get(key);
+        if (safePublicValue(key, field)) query.set(key, field);
+      });
+    if (path.pathname === "/suite/desktop.html") {
+      ["app", "project", "bot", "run_id", "vibe"].forEach(function (key) {
+        var field = path.searchParams.get(key);
+        if (field && /^[A-Za-z0-9._:-]{1,160}$/.test(field)) query.set(key, field);
+      });
+    }
+    if (path.pathname === "/dashboard" && path.searchParams.get("new") === "bot") {
+      query.set("new", "bot");
+    }
+    var text = query.toString();
+    return path.pathname + (text ? "?" + text : "");
+  }
+
   function publicAuthSearch(search) {
     var source = new URLSearchParams(search || "");
     var out = new URLSearchParams();
     PUBLIC_KEYS.forEach(function (key) {
       if (!source.has(key)) return;
       var value = source.get(key);
+      if (key === "redirect" || key === "return_to") value = publicReturnPath(value);
       if (safePublicValue(key, value)) out.set(key, value);
     });
     TOKEN_KEYS.forEach(function (key) { out.delete(key); });
@@ -135,7 +161,8 @@
     try { url = new URL(base, window.location.origin); } catch (_) { return base; }
     if (!/\/login\/?$/.test(url.pathname)) url.pathname = url.pathname.replace(/\/$/, "") + "/login";
     if (window.location && window.location.href) {
-      url.searchParams.set("redirect", window.location.pathname + window.location.search);
+      var destination = publicReturnPath(window.location.pathname + window.location.search);
+      url.searchParams.set("redirect", destination || "/dashboard");
     }
     var publicSearch = publicAuthSearch(window.location ? window.location.search : "");
     if (publicSearch) {
@@ -345,6 +372,7 @@
   window.GBCloudHx = {
     init: init,
     publicAuthSearch: publicAuthSearch,
+    publicReturnPath: publicReturnPath,
     carryPublicAuth: carryPublicAuth,
     authLinkHref: authLinkHref,
     sessionSignInUrl: sessionSignInUrl,

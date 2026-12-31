@@ -130,6 +130,12 @@ function buildAuthDestination(dest, identity, handoff, originOverride, preferCoo
 
 var PUBLIC_AUTH_KEYS = ["provider", "offer", "plan", "template", "locale", "embedded",
   "authRequestID", "authRequest", "redirect", "return_to", "ref", "campaign", "source", "app"];
+function publicAuthReturn(value) {
+  if (typeof window !== "undefined" && window.GBCloudHx && window.GBCloudHx.publicReturnPath) {
+    return window.GBCloudHx.publicReturnPath(value);
+  }
+  return value.split(/[?#]/)[0];
+}
 function publicAuthQuery(search) {
   var source;
   try { source = new URLSearchParams(String(search || "")); } catch (_) { return ""; }
@@ -141,6 +147,8 @@ function publicAuthQuery(search) {
     if (/[\u0000-\u001f\u007f\\]/.test(value)) return;
     if (key === "redirect" || key === "return_to") {
       if (value.charAt(0) !== "/" || value.charAt(1) === "/") return;
+      value = publicAuthReturn(value);
+      if (!value) return;
     }
     out.set(key, value);
   });
@@ -156,6 +164,8 @@ function carryPublicQuery(target, sourceSearch) {
     if (/[\u0000-\u001f\u007f\\]/.test(value)) return;
     if (key === "redirect" || key === "return_to") {
       if (value.charAt(0) !== "/" || value.charAt(1) === "/") return;
+      value = publicAuthReturn(value);
+      if (!value) return;
     }
     u.searchParams.set(key, value);
   });
