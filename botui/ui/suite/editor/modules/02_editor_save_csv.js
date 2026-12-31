@@ -11,6 +11,9 @@
         var init = Object.assign({}, options, {
             mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error"
         });
+        if (typeof window.gbEditorCsrfHeaders === "function") {
+            init.headers = window.gbEditorCsrfHeaders(init.headers);
+        }
         return window.GBSession?.fetch ? window.GBSession.fetch(url, init) : fetch(url, init);
     }
 

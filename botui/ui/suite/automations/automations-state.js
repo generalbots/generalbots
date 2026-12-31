@@ -13,11 +13,28 @@ const AutoState = {
     toggleInFlight: {}
 };
 
+function autoCsrfToken() {
+    try {
+        if (window.GBSecurity && typeof window.GBSecurity.getCsrfToken === "function") {
+            const token = window.GBSecurity.getCsrfToken();
+            if (token) return String(token);
+        }
+    } catch (error) { /* fall back to cookie */ }
+    const match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : "";
+}
+
 async function autoApi(endpoint, options = {}) {
     const raw = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
     const headers = window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function"
         ? window.GBSecurity.buildAuthHeaders(raw)
         : raw;
+    const method = String(options.method || "GET").toUpperCase();
+    if (method !== "GET" && method !== "HEAD" &&
+        !Object.keys(headers).some(function (key) { return key.toLowerCase() === "x-csrf-token"; })) {
+        const token = autoCsrfToken();
+        if (token) headers["X-CSRF-Token"] = token;
+    }
     const send = window.GBSession && typeof window.GBSession.fetch === "function" ? window.GBSession.fetch.bind(window.GBSession) : fetch;
     const response = await send(endpoint, Object.assign({}, options, { headers }));
     if (!response.ok) {

@@ -142,7 +142,9 @@
             var init = {
                 method: "POST", signal: active.controller.signal,
                 mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error",
-                headers: { "Content-Type": "application/json" },
+                headers: typeof window.gbEditorCsrfHeaders === "function"
+                    ? window.gbEditorCsrfHeaders({ "Content-Type": "application/json" })
+                    : { "Content-Type": "application/json" },
                 body: JSON.stringify({ code: code })
             };
             var url = "/api/editor/magic";

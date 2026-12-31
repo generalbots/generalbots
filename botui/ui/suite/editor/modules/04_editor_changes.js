@@ -163,6 +163,9 @@
             var opts = Object.assign({ headers: { "Content-Type": "application/json" } }, options, {
                 mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error"
             });
+            if (typeof window.gbEditorCsrfHeaders === "function") {
+                opts.headers = window.gbEditorCsrfHeaders(opts.headers);
+            }
             return window.GBSession?.fetch ? window.GBSession.fetch(path, opts) : fetch(path, opts);
         }
 

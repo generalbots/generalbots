@@ -1,4 +1,11 @@
 if (!window.gbLog) window.gbLog = { debug: function () {} };
+        window.gbDesignerCsrfHeaders = window.gbDesignerCsrfHeaders || function (headers) {
+            var out = Object.assign({}, headers || {});
+            var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+            var token = match ? decodeURIComponent(match[1]) : "";
+            if (token && !out["X-CSRF-Token"] && !out["x-csrf-token"]) out["X-CSRF-Token"] = token;
+            return out;
+        };
 (function(){var root=(document.currentScript&&document.currentScript.closest('[id^="window-body-"]'))||null,b=root?root.querySelector('#btn-edit-text'):document.getElementById('btn-edit-text'),ds=(root&&root.dataset)||{},wid=ds.windowId||(root&&root.id?root.id.replace('window-body-',''):''),m=(window.__GB_WINDOW_FILE_CTX&&wid&&window.__GB_WINDOW_FILE_CTX[wid])||{};if(b&&(ds.gbFilePath||m.path||window.__EDITOR_FILE_PATH))b.style.display='';})();
         if (!window.GBDesignerState) {
             window.GBDesignerState = {
@@ -136,7 +143,7 @@ if (!window.gbLog) window.gbLog = { debug: function () {} };
                 try {
                     const response = await fetch('/api/files/read', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: window.gbDesignerCsrfHeaders({ 'Content-Type': 'application/json' }),
                         body: JSON.stringify({ bucket, path })
                     });
 
