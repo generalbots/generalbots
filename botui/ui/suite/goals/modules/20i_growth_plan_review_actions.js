@@ -202,108 +202,123 @@
   };
 
   G.approveReview = async function () {
-    if (!G.currentDraft || !G.currentDraft.draft_id) return;
-    const stillCurrent = reviewGuard(G.currentDraft);
-    const response = await fetch(
-      "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id) + "/approve",
-      {
-        method: "POST",
-        headers: headers({ "Content-Type": "application/json" }),
-        credentials: "same-origin",
-        body: JSON.stringify({
-          expected_revision: G.currentDraft.revision,
-          note: inputValue("review-approval-note") || undefined,
-        }),
+    if (G.reviewBusy || !G.currentDraft || !G.currentDraft.draft_id) return;
+    G.reviewBusy = true;
+    try {
+      const stillCurrent = reviewGuard(G.currentDraft);
+      const response = await fetch(
+        "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id) + "/approve",
+        {
+          method: "POST",
+          headers: headers({ "Content-Type": "application/json" }),
+          credentials: "same-origin",
+          body: JSON.stringify({
+            expected_revision: G.currentDraft.revision,
+            note: inputValue("review-approval-note") || undefined,
+          }),
+        }
+      );
+      if (!response.ok) {
+        const refusal = await G.readError(response);
+        if (!stillCurrent()) return;
+        setReviewStatus(G.errorMessage(refusal));
+        if (refusal.code === "growth_plan_conflict") await G.reloadDraft();
+        return;
       }
-    );
-    if (!response.ok) {
-      const refusal = await G.readError(response);
+      const updated = await response.json();
       if (!stillCurrent()) return;
-      setReviewStatus(G.errorMessage(refusal));
-      if (refusal.code === "growth_plan_conflict") await G.reloadDraft();
-      return;
+      G.currentDraft = updated;
+      clearRetry();
+      G.activeTab = "review";
+      G.renderDraft(G.currentDraft);
+      setReviewStatus(t("goals-plan-approved", "Approval bound to this revision and diff."));
+    } finally {
+      G.reviewBusy = false;
     }
-    const updated = await response.json();
-    if (!stillCurrent()) return;
-    G.currentDraft = updated;
-    clearRetry();
-    G.activeTab = "review";
-    G.renderDraft(G.currentDraft);
-    setReviewStatus(t("goals-plan-approved", "Approval bound to this revision and diff."));
   };
 
   G.rejectReviewBranch = async function () {
-    if (!G.currentDraft || !G.currentDraft.draft_id) return;
-    const stillCurrent = reviewGuard(G.currentDraft);
-    const branch = inputValue("review-reject-branch");
-    if (!branch) {
-      setReviewStatus(t("goals-plan-reject-required", "Select a branch to reject."));
-      return;
-    }
-    const response = await fetch(
-      "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id) + "/reject",
-      {
-        method: "POST",
-        headers: headers({ "Content-Type": "application/json" }),
-        credentials: "same-origin",
-        body: JSON.stringify({
-          expected_revision: G.currentDraft.revision,
-          branch_key: branch,
-          reason: inputValue("review-reject-reason") || undefined,
-        }),
+    if (G.reviewBusy || !G.currentDraft || !G.currentDraft.draft_id) return;
+    G.reviewBusy = true;
+    try {
+      const stillCurrent = reviewGuard(G.currentDraft);
+      const branch = inputValue("review-reject-branch");
+      if (!branch) {
+        setReviewStatus(t("goals-plan-reject-required", "Select a branch to reject."));
+        return;
       }
-    );
-    if (!response.ok) {
-      const refusal = await G.readError(response);
+      const response = await fetch(
+        "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id) + "/reject",
+        {
+          method: "POST",
+          headers: headers({ "Content-Type": "application/json" }),
+          credentials: "same-origin",
+          body: JSON.stringify({
+            expected_revision: G.currentDraft.revision,
+            branch_key: branch,
+            reason: inputValue("review-reject-reason") || undefined,
+          }),
+        }
+      );
+      if (!response.ok) {
+        const refusal = await G.readError(response);
+        if (!stillCurrent()) return;
+        setReviewStatus(G.errorMessage(refusal));
+        if (refusal.code === "growth_plan_conflict") await G.reloadDraft();
+        return;
+      }
+      const updated = await response.json();
       if (!stillCurrent()) return;
-      setReviewStatus(G.errorMessage(refusal));
-      if (refusal.code === "growth_plan_conflict") await G.reloadDraft();
-      return;
+      G.currentDraft = updated;
+      clearRetry();
+      G.activeTab = "review";
+      G.renderDraft(G.currentDraft);
+      setReviewStatus(t("goals-plan-branch-rejected", "Branch rejected and gaps recomputed."));
+    } finally {
+      G.reviewBusy = false;
     }
-    const updated = await response.json();
-    if (!stillCurrent()) return;
-    G.currentDraft = updated;
-    clearRetry();
-    G.activeTab = "review";
-    G.renderDraft(G.currentDraft);
-    setReviewStatus(t("goals-plan-branch-rejected", "Branch rejected and gaps recomputed."));
   };
 
   G.recomputeReviewSubset = async function () {
-    if (!G.currentDraft || !G.currentDraft.draft_id) return;
-    const stillCurrent = reviewGuard(G.currentDraft);
-    const subset = G.collectReviewSubsetKeys();
-    const payload = {
-      expected_revision: G.currentDraft.revision,
-      contributions: G.collectContributions ? G.collectContributions() : undefined,
-      work_items: G.collectWorkItems ? G.collectWorkItems() : undefined,
-      included_initiative_keys: subset === null ? [] : subset,
-      note: "subset recomputed in Goals review",
-    };
-    const response = await fetch(
-      "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id),
-      {
-        method: "PUT",
-        headers: headers({ "Content-Type": "application/json" }),
-        credentials: "same-origin",
-        body: JSON.stringify(payload),
+    if (G.reviewBusy || !G.currentDraft || !G.currentDraft.draft_id) return;
+    G.reviewBusy = true;
+    try {
+      const stillCurrent = reviewGuard(G.currentDraft);
+      const subset = G.collectReviewSubsetKeys();
+      const payload = {
+        expected_revision: G.currentDraft.revision,
+        contributions: G.collectContributions ? G.collectContributions() : undefined,
+        work_items: G.collectWorkItems ? G.collectWorkItems() : undefined,
+        included_initiative_keys: subset === null ? [] : subset,
+        note: "subset recomputed in Goals review",
+      };
+      const response = await fetch(
+        "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id),
+        {
+          method: "PUT",
+          headers: headers({ "Content-Type": "application/json" }),
+          credentials: "same-origin",
+          body: JSON.stringify(payload),
+        }
+      );
+      if (!response.ok) {
+        const refusal = await G.readError(response);
+        if (!stillCurrent()) return;
+        setReviewStatus(G.errorMessage(refusal));
+        if (refusal.code === "growth_plan_conflict") await G.reloadDraft();
+        return;
       }
-    );
-    if (!response.ok) {
-      const refusal = await G.readError(response);
+      const updated = await response.json();
       if (!stillCurrent()) return;
-      setReviewStatus(G.errorMessage(refusal));
-      if (refusal.code === "growth_plan_conflict") await G.reloadDraft();
-      return;
+      G.currentDraft = updated;
+      clearRetry();
+      G.activeTab = "review";
+      G.renderDraft(G.currentDraft);
+      setReviewStatus(t("goals-plan-subset-recomputed",
+        "Subset selection saved and uncovered gaps recomputed."));
+    } finally {
+      G.reviewBusy = false;
     }
-    const updated = await response.json();
-    if (!stillCurrent()) return;
-    G.currentDraft = updated;
-    clearRetry();
-    G.activeTab = "review";
-    G.renderDraft(G.currentDraft);
-    setReviewStatus(t("goals-plan-subset-recomputed",
-      "Subset selection saved and uncovered gaps recomputed."));
   };
 
   G.reloadDraft = async function () {

@@ -12,7 +12,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
 const html = read("botui/ui/suite/goals/goals.html");
 assert.match(html, /20_growth_plan\.js\?v=3/);
-assert.match(html, /20c_growth_plan_draft\.js\?v=4/);
+assert.match(html, /20c_growth_plan_draft\.js\?v=5/);
 assert.match(html, /20j_growth_plan_initiatives\.js\?v=2/);
 assert.match(html, /goals-growth-plan\.css\?v=4/);
 

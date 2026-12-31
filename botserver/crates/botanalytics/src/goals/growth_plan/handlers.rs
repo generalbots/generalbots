@@ -239,6 +239,7 @@ fn redact_financial_detail(draft: &mut GrowthPlanDraft) {
                 "How should the contribution split be reconciled between departments?".to_string();
         }
     }
+    let mut financial_keys = std::collections::HashSet::new();
     for objective in draft.objectives.iter_mut() {
         for key_result in objective.key_results.iter_mut() {
             if key_result.metric_type != "currency" {
@@ -253,29 +254,28 @@ fn redact_financial_detail(draft: &mut GrowthPlanDraft) {
             if key_result.baseline.is_some() {
                 key_result.baseline = Some("restricted".to_string());
             }
-            let hide_title = |row: &mut ReviewDiffRow| {
-                if row.item_key == key_result.item_key {
-                    row.title.clone_from(&key_result.title);
-                    row.detail.clone_from(&key_result.rationale);
-                }
-            };
-            for row in &mut draft.review.diff {
-                hide_title(row);
-            }
-            for row in &mut draft.review.reused_work {
-                hide_title(row);
-            }
-            for rows in draft.review.diff_by_app.values_mut() {
-                for row in rows {
-                    hide_title(row);
-                }
-            }
-            for approval in [&mut draft.approval, &mut draft.review.approval].into_iter().flatten() {
-                for row in &mut approval.visible_diff {
-                    hide_title(row);
-                }
+            financial_keys.insert(key_result.item_key.as_str());
+        }
+    }
+    // Older approved revisions can reference a key result since removed
+    // from the current draft. The stored drill-down still identifies it.
+    let redact_rows = |rows: &mut [ReviewDiffRow]| {
+        for row in rows {
+            if financial_keys.contains(row.item_key.as_str())
+                || (row.app == "goals" && row.drill_down.starts_with("goals:key_result:"))
+            {
+                row.title = "Restricted key result".to_string();
+                row.detail = "restricted".to_string();
             }
         }
+    };
+    redact_rows(&mut draft.review.diff);
+    redact_rows(&mut draft.review.reused_work);
+    for rows in draft.review.diff_by_app.values_mut() {
+        redact_rows(rows);
+    }
+    for approval in draft.approval.iter_mut().chain(&mut draft.review.approval) {
+        redact_rows(&mut approval.visible_diff);
     }
     draft.review.estimated_costs.clear();
     for initiative in draft.initiatives.iter_mut().chain(&mut draft.review.planned_projects) {

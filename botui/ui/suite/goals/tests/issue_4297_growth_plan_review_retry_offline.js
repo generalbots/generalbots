@@ -222,6 +222,34 @@ assert.strictEqual(G.errorMessage({ status: 409, code: "growth_plan_conflict", r
   assert.strictEqual(G.reviewBusy, false);
 
   doc._ids["review-reject-branch"] = { value: "init:1" };
+  const fetchBeforeBusyChecks = win.fetch;
+  for (const [name, action] of [["approve", G.approveReview], ["reject", G.rejectReviewBranch],
+    ["recompute", G.recomputeReviewSubset]]) {
+    G.currentDraft = JSON.parse(JSON.stringify(baseDraft));
+    G.reviewBusy = false;
+    let finishAction;
+    let actionCalls = 0;
+    win.fetch = () => {
+      actionCalls += 1;
+      return new Promise(resolve => { finishAction = resolve; });
+    };
+    const firstAction = action();
+    const duplicateAction = action();
+    assert.strictEqual(actionCalls, 1, name + " blocks a concurrent duplicate request");
+    assert.strictEqual(G.reviewBusy, true, name + " marks review busy during request");
+    finishAction({ ok: true, json: async () => JSON.parse(JSON.stringify(baseDraft)) });
+    await Promise.all([firstAction, duplicateAction]);
+    assert.strictEqual(G.reviewBusy, false, name + " clears busy after success");
+
+    G.currentDraft = JSON.parse(JSON.stringify(baseDraft));
+    G.reviewBusy = false;
+    win.fetch = () => Promise.reject(new Error(name + " network failure"));
+    await assert.rejects(action(), /network failure/);
+    assert.strictEqual(G.reviewBusy, false, name + " clears busy after thrown failure");
+  }
+  win.fetch = fetchBeforeBusyChecks;
+
+  doc._ids["review-reject-branch"] = { value: "init:1" };
   for (const action of [G.refreshReview, G.approveReview, G.rejectReviewBranch,
     G.recomputeReviewSubset, G.cancelDraft]) {
     G.currentDraft = JSON.parse(JSON.stringify(baseDraft));

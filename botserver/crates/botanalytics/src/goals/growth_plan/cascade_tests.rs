@@ -291,3 +291,31 @@ fn leading_one_unit_does_not_grant_company_wide_preview_writes() -> Result<(), G
     assert_eq!(denied.expect_err("outside Sales").status, axum::http::StatusCode::FORBIDDEN);
     super::handlers::require_plan_scope(&draft, draft.created_by, "admin", "missing_scope")
 }
+
+#[test]
+fn removed_key_result_is_private_in_historical_approval_rows() -> Result<(), GrowthPlanError> {
+    let mut draft = sample(2, None)?;
+    let historical = ReviewDiffRow {
+        app: "goals".into(),
+        item_key: "old-key-result".into(),
+        action: "remove".into(),
+        title: "sensitive-baseline".into(),
+        detail: "sensitive-target".into(),
+        linked_id: None,
+        drill_down: "goals:key_result:old-key-result".into(),
+        included: true,
+    };
+    draft.review.diff.push(historical.clone());
+    draft.review.reused_work.push(historical.clone());
+    draft.review.diff_by_app.entry("goals".into()).or_default().push(historical);
+    let approval = super::review::bind_approval_scoped(
+        draft.draft_id, draft.revision, draft.created_by, "admin", None, draft.revision,
+        &draft.review.plan_hash, &draft.review.diff, None, None, None,
+    )?;
+    draft.approval = Some(approval.clone());
+    draft.review.approval = Some(approval);
+    prepare_draft_view(&mut draft, "restricted_viewer", Uuid::from_u128(600));
+    let rendered = serde_json::to_string(&draft).expect("serialized draft");
+    assert!(!rendered.contains("sensitive-"));
+    Ok(())
+}
