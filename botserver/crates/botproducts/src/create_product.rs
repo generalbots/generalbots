@@ -230,6 +230,17 @@ pub async fn list_products(
         .load(&mut conn)
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
+    // The seller picker uses a verified branch even for cookie sessions.
+    // Supply its option values without exposing stock, costs or tenant IDs.
+    if query.seller_catalog == Some(true) && !explicit_commercial {
+        return Ok(Json(
+            prods
+                .iter()
+                .map(|p| serde_json::json!({"id": p.id, "name": p.name, "sku": p.sku}))
+                .collect(),
+        ));
+    }
+
     // Anonymous storefront callers get display fields only (issue #2128):
     // cost, stock and the internal scope ids never leave the server. The
     // authenticated products app keeps the full row.
