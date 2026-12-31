@@ -38,3 +38,11 @@ test("missing and unknown quotas remain unavailable while explicit unlimited is 
   assert.equal(nodes["usage-org-label"].textContent, "2 / Unlimited");
   assert.equal(nodes["upgrade-card"].style.display, "none");
 });
+
+test("the current bot is the first keyboard destination before Create", () => {
+  const home = require("../js/cloud-home-first-bot.js");
+  const html = home.renderHome({ bots: [{ id: "a", name: "Current", slug: "current", is_active: true }] });
+  const open = html.indexOf('data-chfb-action="open-first"');
+  assert.ok(open >= 0 && open < html.indexOf('data-chfb-action="new-bot"'));
+  assert.equal(html.match(/data-chfb-action="open-first"/g).length, 1);
+});
