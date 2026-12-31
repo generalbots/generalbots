@@ -28,7 +28,7 @@ pub async fn preview_growth_plan_assignment(
     let (org_id, branch_id) = get_bot_context();
     let bot_id = bot_for_branch(&pool, branch_id);
     let user_id = user.user_id;
-    let role = super::handlers::server_actor_role(&user);
+    let role = super::handlers::scoped_actor_role(&pool, org_id, &user).await?;
     let preview = tokio::task::spawn_blocking(move || -> Result<AssignmentPreview, GrowthPlanError> {
         let mut conn = pool
             .get()
@@ -140,7 +140,7 @@ pub async fn preview_growth_plan_initiatives(
     let (org_id, branch_id) = get_bot_context();
     let bot_id = bot_for_branch(&pool, branch_id);
     let user_id = user.user_id;
-    let role = super::handlers::server_actor_role(&user);
+    let role = super::handlers::scoped_actor_role(&pool, org_id, &user).await?;
     let response = tokio::task::spawn_blocking(move || -> Result<InitiativePreviewResponse, GrowthPlanError> {
         let mut conn = pool
             .get()
@@ -270,7 +270,7 @@ pub async fn reconcile_growth_plan_draft(
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
     let bot_id = bot_for_branch(&pool, branch_id);
-    let role = super::handlers::server_actor_role(&user);
+    let role = super::handlers::scoped_actor_role(&pool, org_id, &user).await?;
     let user_id = user.user_id;
     let report = tokio::task::spawn_blocking(move || -> Result<ReconcileReport, GrowthPlanError> {
         let mut conn = pool
@@ -305,10 +305,13 @@ pub async fn reconcile_growth_plan_draft(
 }
 
 pub async fn reconcile_growth_plan(
+    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
     Json(request): Json<ReconcileRequest>,
 ) -> Result<Json<ReconcileReport>, GrowthPlanError> {
-    let role = super::handlers::server_actor_role(&user);
+    let (pool, get_bot_context) = state;
+    let (org_id, _) = get_bot_context();
+    let role = super::handlers::scoped_actor_role(&pool, org_id, &user).await?;
     if super::handlers::finance_restricted_for_role(&role) {
         return Err(GrowthPlanError::forbidden("financial_detail_restricted"));
     }
@@ -317,17 +320,21 @@ pub async fn reconcile_growth_plan(
 }
 
 pub async fn read_growth_plan_revenue(
+    state: State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
     Query(query): Query<RevenueQuery>,
 ) -> Result<Json<RevenueReadResponse>, GrowthPlanError> {
-    query_growth_plan_revenue(user, Json(query)).await
+    query_growth_plan_revenue(state, user, Json(query)).await
 }
 
 pub async fn query_growth_plan_revenue(
+    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
     Json(query): Json<RevenueQuery>,
 ) -> Result<Json<RevenueReadResponse>, GrowthPlanError> {
-    let role = super::handlers::server_actor_role(&user);
+    let (pool, get_bot_context) = state;
+    let (org_id, _) = get_bot_context();
+    let role = super::handlers::scoped_actor_role(&pool, org_id, &user).await?;
     if super::handlers::finance_restricted_for_role(&role) {
         return Err(GrowthPlanError::forbidden("financial_detail_restricted"));
     }

@@ -32,6 +32,71 @@ pub fn server_actor_role(user: &AuthenticatedUser) -> String {
     "manager".to_string()
 }
 
+/// Directory sessions retain the organization but flatten custom roles to
+/// "user". Membership may tighten access, never grant elevated privileges.
+pub(super) async fn scoped_actor_role(
+    pool: &Arc<DbPool>,
+    context_org: Uuid,
+    user: &AuthenticatedUser,
+) -> Result<String, GrowthPlanError> {
+    #[derive(diesel::QueryableByName)]
+    struct Membership {
+        #[diesel(sql_type = diesel::sql_types::Text)]
+        role: String,
+    }
+
+    let fallback = server_actor_role(user);
+    let org = user.organization_id.unwrap_or(context_org);
+    let id = user.user_id;
+    let email = user.email.clone();
+    let pool = Arc::clone(pool);
+    tokio::task::spawn_blocking(move || {
+        let mut conn = pool.get().map_err(GrowthPlanError::database)?;
+        let rows = diesel::sql_query(
+            "SELECT m.role::text AS role FROM user_organizations m
+             JOIN users u ON u.id = m.user_id
+             WHERE m.org_id = $1 AND (u.id = $2 OR lower(u.email) = lower($3))",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(org)
+        .bind::<diesel::sql_types::Uuid, _>(id)
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(email)
+        .load::<Membership>(&mut conn)
+        .map_err(GrowthPlanError::database)?;
+        Ok(rows.into_iter().fold(fallback, |role, row| {
+            restrict_actor_role(role, &row.role)
+        }))
+    })
+    .await
+    .map_err(GrowthPlanError::database)?
+}
+
+fn restrict_actor_role(current: String, membership: &str) -> String {
+    let role = membership.trim().to_ascii_lowercase();
+    if !is_observer_role(&current) && finance_restricted_for_role(&role) {
+        return role;
+    }
+    current
+}
+
+#[cfg(test)]
+mod role_tests {
+    use super::restrict_actor_role;
+
+    #[test]
+    fn membership_only_tightens_growth_plan_access() {
+        for (current, membership, expected) in [
+            ("manager", " Restricted_Viewer ", "restricted_viewer"),
+            ("manager", "restricted_manager", "restricted_manager"),
+            ("observer", "restricted_manager", "observer"),
+            ("restricted_manager", "viewer", "viewer"),
+            ("manager", "admin", "manager"),
+            ("viewer", "vp", "viewer"),
+        ] {
+            assert_eq!(restrict_actor_role(current.to_owned(), membership), expected);
+        }
+    }
+}
+
 pub(super) fn finance_restricted_for_role(role: &str) -> bool {
     matches!(
         role.trim().to_ascii_lowercase().as_str(),
@@ -505,7 +570,7 @@ pub async fn create_growth_plan_draft(
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
     let bot_id = bot_for_branch(&pool, branch_id);
-    let actor_role = server_actor_role(&user);
+    let actor_role = scoped_actor_role(&pool, org_id, &user).await?;
     let user_id = user.user_id;
     if finance_restricted_for_role(&actor_role)
         && (request.baseline.is_some() || request.revenue.is_some())
@@ -766,7 +831,7 @@ pub async fn get_growth_plan_draft(
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
-    let role = server_actor_role(&user);
+    let role = scoped_actor_role(&pool, org_id, &user).await?;
     let mut draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
             .get()
@@ -794,7 +859,7 @@ pub async fn update_growth_plan_draft(
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
     let bot_id = bot_for_branch(&pool, branch_id);
-    let role = server_actor_role(&user);
+    let role = scoped_actor_role(&pool, org_id, &user).await?;
     let user_id = user.user_id;
     let draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
@@ -1010,7 +1075,7 @@ pub async fn review_growth_plan_draft(
 ) -> Result<Json<ReviewResponse>, GrowthPlanError> {
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
-    let role = server_actor_role(&user);
+    let role = scoped_actor_role(&pool, org_id, &user).await?;
     let draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
             .get()
@@ -1067,7 +1132,7 @@ pub async fn approve_growth_plan_draft(
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
     let bot_id = bot_for_branch(&pool, branch_id);
-    let role = server_actor_role(&user);
+    let role = scoped_actor_role(&pool, org_id, &user).await?;
     let user_id = user.user_id;
     let draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
@@ -1193,7 +1258,7 @@ pub async fn publish_growth_plan_draft(
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
     let bot_id = bot_for_branch(&pool, branch_id);
-    let role = server_actor_role(&user);
+    let role = scoped_actor_role(&pool, org_id, &user).await?;
     let user_id = user.user_id;
     let result = tokio::task::spawn_blocking(move || -> Result<PublishResponse, GrowthPlanError> {
         let mut conn = pool
@@ -1235,7 +1300,7 @@ pub async fn reject_growth_plan_branch(
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
     let bot_id = bot_for_branch(&pool, branch_id);
-    let role = server_actor_role(&user);
+    let role = scoped_actor_role(&pool, org_id, &user).await?;
     let user_id = user.user_id;
     let draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
@@ -1326,7 +1391,7 @@ pub async fn cancel_growth_plan_draft(
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
     let bot_id = bot_for_branch(&pool, branch_id);
-    let role = server_actor_role(&user);
+    let role = scoped_actor_role(&pool, org_id, &user).await?;
     let user_id = user.user_id;
     let draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
