@@ -251,6 +251,8 @@ jobs:
           node botui/ui/suite/tests/issue_4685_refused_draft_reopen_offline.js
       - name: Run Q05 release refusal response adapter offline test (#4721)
         run: node botui/ui/suite/tests/issue_4721_q05_release_response_offline.js
+      - name: Run slides save/close root offline test (#4700)
+        run: node --test botui/tests/slides_save_close.test.js
       - name: Run Office collaboration offline readiness tests (#3060, #3705, #3716)
         run: |
           node botui/ui/suite/tests/issue_3060_office_collab_offline.js
@@ -263,6 +265,7 @@ jobs:
         run: |
           node scripts/tests/issue_2996_two_user_day_flows_offline.js
           node scripts/tests/issue_2996_two_user_isolation_offline.js
+          node botui/ui/suite/tests/issue_2996_chat_suggestions_auth_offline.js
           node botui/ui/suite/tests/issue_3680_calendar_review_permissions_offline.js
           node botui/ui/suite/tests/issue_3680_chat_search_container_offline.js
           node botui/ui/suite/tests/issue_3680_locale_parity_offline.js
@@ -329,6 +332,7 @@ jobs:
           node botui/ui/suite/tests/issue_4858_office_fragment_i18n_offline.js
           node scripts/tests/issue_4752_mail_wave4_offline.js
           node scripts/tests/issue_4798_4800_botplugin_packaging_offline.js
+          node botui/ui/suite/tests/issue_4800_botplugin_cut_paste_contenteditable_offline.js
           node scripts/tests/issue_4858_suite_i18n_parity_offline.js
           node scripts/tests/office_corpus_preflight_offline.js
       - name: Run scripts offline Python tests (#2996, #3705, #3716, #4710, #4715, #4721, #4752, #4792)

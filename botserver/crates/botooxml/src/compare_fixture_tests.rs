@@ -26,15 +26,11 @@ fn fixture_map() -> BTreeMap<String, String> {
 }
 
 fn fixture_f64(map: &BTreeMap<String, String>, key: &str) -> f64 {
-    map.get(key)
-        .and_then(|value| value.parse::<f64>().ok())
-        .unwrap_or(f64::NAN)
+    map.get(key).and_then(|value| value.parse::<f64>().ok()).unwrap_or(f64::NAN)
 }
 
 fn fixture_u8(map: &BTreeMap<String, String>, key: &str) -> u8 {
-    map.get(key)
-        .and_then(|value| value.parse::<u8>().ok())
-        .unwrap_or(255)
+    map.get(key).and_then(|value| value.parse::<u8>().ok()).unwrap_or(255)
 }
 
 fn pinned_environment() -> RenderEnvironment {
