@@ -37,8 +37,16 @@
       return res.text();
     }).then(function (html) {
       if (!html || !html.trim()) throw new Error('empty navigation fragment');
+      if (/<(?:!doctype|html|head|body)(?:\s|>)/i.test(html)) {
+        throw new Error('expected a navigation fragment, received a document');
+      }
       var temp = document.createElement('div');
       temp.innerHTML = html;
+      if (temp.querySelectorAll('.mgmt-nav.cloud-nav').length !== 1 ||
+          !temp.querySelector('.mgmt-nav.cloud-nav a.mgmt-nav-link[href]') ||
+          temp.querySelector('main, .cloud-shell')) {
+        throw new Error('invalid navigation fragment');
+      }
       Array.prototype.forEach.call(temp.querySelectorAll('script'), function (script) { script.remove(); });
       region.textContent = '';
       while (temp.firstChild) region.appendChild(temp.firstChild);

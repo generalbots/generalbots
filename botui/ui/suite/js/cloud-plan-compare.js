@@ -142,26 +142,26 @@
     return "monthly";
   }
 
+  // Generic plan links carry no seller or revision. Never choose one by array order.
   function selectPublishedOffer(offers, planId, period) {
     if (!Array.isArray(offers)) return null;
-    var wanted = normalizePeriod(period);
-    for (var i = 0; i < offers.length; i += 1) {
-      var offer = offers[i];
-      if (!offerMatchesPlan(offer, planId)) continue;
-      if (normalizePeriod(offer.interval || offer.period) === wanted) return offer;
+    function term(value) {
+      var raw = String(value || "monthly").trim().toLowerCase();
+      if (/^(annual|annually|year|yearly)$/.test(raw)) return "yearly";
+      return /^(month|monthly)$/.test(raw) ? "monthly" : null;
     }
-    return null;
+    var wanted = term(period);
+    if (!wanted) return null;
+    var matches = offers.filter(function (offer) {
+      return offerMatchesPlan(offer, planId) && term(offer.interval || offer.period) === wanted;
+    });
+    return matches.length === 1 ? matches[0] : null;
   }
 
   function availablePeriods(offers, planId) {
-    var periods = [];
-    if (!Array.isArray(offers)) return periods;
-    offers.forEach(function (offer) {
-      if (!offerMatchesPlan(offer, planId)) return;
-      var period = normalizePeriod(offer.interval || offer.period);
-      if (periods.indexOf(period) < 0) periods.push(period);
+    return ["monthly", "yearly"].filter(function (period) {
+      return !!selectPublishedOffer(offers, planId, period);
     });
-    return periods;
   }
 
   function primarySubscription(services, planId, org) {
@@ -247,7 +247,10 @@
     }
     var periods = availablePeriods(offers, "shared");
     var period = normalizePeriod(input.period);
-    if (periods.length && periods.indexOf(period) < 0) {
+    var requestedTermListed = offers.some(function (item) {
+      return offerMatchesPlan(item, "shared") && normalizePeriod(item.interval || item.period) === period;
+    });
+    if (!requestedTermListed && periods.length && periods.indexOf(period) < 0) {
       period = periods.indexOf("monthly") >= 0 ? "monthly" : periods[0];
     }
     var offer = selectPublishedOffer(offers, "shared", period);

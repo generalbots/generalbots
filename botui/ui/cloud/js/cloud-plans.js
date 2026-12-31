@@ -99,10 +99,12 @@ function planKey(planId) {
 }
 
 function hasPublishedYearlyOffer() {
-  return publishedOffers.some(function (offer) {
-    const period = String(offer.interval || offer.period || '').toLowerCase();
-    return (period === 'yearly' || period === 'annual') && canonicalPlanId(offer.sku || offer.entitlement_plan || offer.offer_code) === 'shared';
-  });
+  return !!selectPlanOffer('shared', 'yearly');
+}
+
+function selectPlanOffer(planId, period) {
+  const quote = window.GBCloudQuote;
+  return quote ? quote.selectPublishedOffer(publishedOffers, planId, period) : null;
 }
 
 function setupPeriodControl() {
@@ -136,7 +138,7 @@ function renderPlans(period) {
     const periodLabel = period === 'yearly' ? gbT('cloud-plans-period-year', '/yr') : gbT('cloud-plans-period-month', '/mo');
     // Paid plans can only start checkout from a published server offer; the
     // price shown is the offer revision price, never local arithmetic (#4233).
-    const offer = isFree || isCustom || !Q ? null : Q.selectPublishedOffer(publishedOffers, id, period);
+    const offer = isFree || isCustom || !Q ? null : selectPlanOffer(id, period);
     let priceHtml;
     if (isFree) {
       priceHtml = gbT('cloud-price-free', 'Free');
@@ -188,7 +190,7 @@ function updatePlanInvite() {
   const plan = allPlans.shared;
   if (!summary || !plan) return;
   const Q = window.GBCloudQuote;
-  const offer = Q ? Q.selectPublishedOffer(publishedOffers, 'shared', currentPeriod) : null;
+  const offer = Q ? selectPlanOffer('shared', currentPeriod) : null;
   const snippets = [];
   if (offer && Q) {
     snippets.push(Q.formatMoney(offer.unit_amount_minor, offer.currency) +
@@ -255,7 +257,7 @@ function selectPlan(planId) {
   }
   const Q = window.GBCloudQuote;
   const canonical = canonicalPlanId(planId);
-  const offer = Q ? Q.selectPublishedOffer(publishedOffers, canonical, currentPeriod) : null;
+  const offer = Q ? selectPlanOffer(canonical, currentPeriod) : null;
   const status = document.getElementById('plans-status');
   if (!offer) {
     if (status) {

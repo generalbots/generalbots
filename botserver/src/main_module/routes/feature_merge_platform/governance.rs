@@ -193,7 +193,22 @@ pub(super) async fn merge_governance(app_state: &Arc<AppState>, sub_router: &mut
             }
         }
 
-        let collector = Arc::new(crate::monitoring::MetricsCollector::new());
+        let database = app_state.conn.clone();
+        let cache = app_state.cache.clone();
+        let timeout = std::time::Duration::from_millis(750);
+        let collector = Arc::new(crate::monitoring::MetricsCollector::new().with_pool_probes(
+            move || {
+                use diesel::RunQueryDsl;
+                database.get_timeout(timeout).is_ok_and(|mut conn| {
+                    diesel::sql_query("SELECT 1").execute(&mut conn).is_ok()
+                })
+            },
+            move || cache.as_ref().is_some_and(|pool| {
+                pool.get_connection_with_timeout(timeout)
+                    .and_then(|mut conn| redis::cmd("PING").query::<String>(&mut conn))
+                    .is_ok_and(|reply| reply.eq_ignore_ascii_case("PONG"))
+            }),
+        ));
         {
             let c = collector.clone();
             tokio::spawn(async move {

@@ -19,6 +19,8 @@ impl MetricsCollector {
         };
 
         Self {
+            database_probe: Arc::new(crate::check_postgres),
+            cache_probe: Arc::new(crate::check_redis),
             metrics: Arc::new(RwLock::new(HashMap::new())),
             alerts: Arc::new(RwLock::new(HashMap::new())),
             alert_rules: Arc::new(RwLock::new(Vec::new())),
@@ -29,6 +31,17 @@ impl MetricsCollector {
             total_latency_ms: AtomicU64::new(0),
             start_time: Utc::now(),
         }
+    }
+
+    /// Use the gateway's configured pools even when no service URLs are exported.
+    pub fn with_pool_probes(
+        mut self,
+        database: impl Fn() -> bool + Send + Sync + 'static,
+        cache: impl Fn() -> bool + Send + Sync + 'static,
+    ) -> Self {
+        self.database_probe = Arc::new(database);
+        self.cache_probe = Arc::new(cache);
+        self
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<MonitoringMessage> {

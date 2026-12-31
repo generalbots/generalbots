@@ -394,7 +394,7 @@ qa_decision = "pending"
 qa_fixture = "pending"
 qa_issue = 4163
 qa_fixture_issue = 4163
-routes = ["/api/monitoring", "/api/monitoring/alerts", "/api/monitoring/activity/latest"]
+routes = ["/api/monitoring", "/api/monitoring/alerts", "/api/monitoring/activity/latest", "/api/monitoring/live/fixture", "/api/monitoring/live/fixture/activity", "/api/monitoring/live/fixture/alerts/{event_id}/action"]
 
 [app.notepad]
 qa_owner = "office"

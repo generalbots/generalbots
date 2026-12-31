@@ -171,7 +171,11 @@ pub struct DashboardResponse {
     pub recent_alerts: Vec<Alert>,
 }
 
+type HealthProbe = Arc<dyn Fn() -> bool + Send + Sync>;
+
 pub struct MetricsCollector {
+    database_probe: HealthProbe,
+    cache_probe: HealthProbe,
     metrics: Arc<RwLock<HashMap<String, Metric>>>,
     alerts: Arc<RwLock<HashMap<Uuid, Alert>>>,
     alert_rules: Arc<RwLock<Vec<AlertRule>>>,
