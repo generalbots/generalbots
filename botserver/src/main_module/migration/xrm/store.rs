@@ -267,7 +267,17 @@ pub fn load_map(conn: &mut PgConnection, job_id: Uuid) -> QueryResult<Option<Mig
 
 /// The tenant of a job, refused when the job does not exist.
 pub fn job_tenant(conn: &mut PgConnection, job_id: Uuid) -> QueryResult<Option<(Uuid, Uuid)>> {
-    use diesel::sql_types::Uuid as DieselUuid;
+    Ok(job_scope(conn, job_id)?.map(|(org_id, branch_id, _)| (org_id, branch_id)))
+}
+
+/// The tenant of a job plus the bundle worker bot bound to its payload, when
+/// the job carries one. The bot lets XRM authorization prove the caller's
+/// tenant/branch scope through `TenantScope::resolve`.
+pub fn job_scope(
+    conn: &mut PgConnection,
+    job_id: Uuid,
+) -> QueryResult<Option<(Uuid, Uuid, Option<Uuid>)>> {
+    use diesel::sql_types::{Nullable, Text, Uuid as DieselUuid};
     use diesel::OptionalExtension;
 
     #[derive(diesel::QueryableByName)]
@@ -276,12 +286,27 @@ pub fn job_tenant(conn: &mut PgConnection, job_id: Uuid) -> QueryResult<Option<(
         org_id: Uuid,
         #[diesel(sql_type = diesel::sql_types::Uuid)]
         branch_id: Uuid,
+        #[diesel(sql_type = Nullable<Text>)]
+        bot_id: Option<String>,
     }
-    diesel::sql_query("SELECT org_id, branch_id FROM migration_jobs WHERE id = $1")
-        .bind::<DieselUuid, _>(job_id)
-        .get_result::<Row>(conn)
-        .optional()
-        .map(|row| row.map(|row| (row.org_id, row.branch_id)))
+    diesel::sql_query(
+        "SELECT org_id, branch_id, payload #>> '{bundle_run,bot_id}' AS bot_id \
+         FROM migration_jobs WHERE id = $1",
+    )
+    .bind::<DieselUuid, _>(job_id)
+    .get_result::<Row>(conn)
+    .optional()
+    .map(|row| {
+        row.map(|row| {
+            (
+                row.org_id,
+                row.branch_id,
+                row.bot_id
+                    .as_deref()
+                    .and_then(|value| Uuid::parse_str(value).ok()),
+            )
+        })
+    })
 }
 
 pub use super::cutover_store::{

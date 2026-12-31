@@ -53,6 +53,13 @@ pub struct SaveOutcome {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct DeleteOutcome {
+    pub id: String,
+    pub name: String,
+    pub deleted_history: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct LoadedGraph {
     pub source: &'static str,
     pub id: Option<String>,
@@ -357,6 +364,49 @@ pub fn save_document(
         updated_at: now,
         history_id,
         created: existing.is_none(),
+    })
+}
+
+pub fn delete_dialog(
+    conn: &mut PgConnection,
+    raw_id: &str,
+    scope: &DesignerScope,
+) -> StoreResult<DeleteOutcome> {
+    let id = raw_id.trim();
+    if id.is_empty() || !is_safe_slug(id) {
+        return Err(StoreFailure::code_only("invalid_id"));
+    }
+    let bot_text = bot_id_text(scope);
+    let record = load_dialog_record(conn, id, &bot_text)?
+        .ok_or_else(|| StoreFailure::code_only("not_found"))?;
+    let branch_id = scope.branch_id;
+    let (deleted_dialogs, deleted_history) =
+        conn.transaction::<(usize, usize), diesel::result::Error, _>(|conn| {
+            let dialogs = diesel::sql_query(
+                "DELETE FROM designer_dialogs WHERE id = $1 AND bot_id = $2",
+            )
+            .bind::<Text, _>(id)
+            .bind::<Text, _>(&bot_text)
+            .execute(conn)?;
+            if dialogs == 0 {
+                return Ok((0, 0));
+            }
+            let history = diesel::sql_query(
+                "DELETE FROM designer_changes WHERE file_path = $1 AND branch_id = $2",
+            )
+            .bind::<Text, _>(id)
+            .bind::<SqlUuid, _>(branch_id)
+            .execute(conn)?;
+            Ok((dialogs, history))
+        })
+        .map_err(|error| StoreFailure::new("database_error", error.to_string()))?;
+    if deleted_dialogs == 0 {
+        return Err(StoreFailure::code_only("not_found"));
+    }
+    Ok(DeleteOutcome {
+        id: record.id,
+        name: record.name,
+        deleted_history,
     })
 }
 

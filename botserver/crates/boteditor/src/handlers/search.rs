@@ -110,3 +110,73 @@ pub async fn search_files(
         truncated: outcome.truncated,
     }))
 }
+
+
+/// Explicitly initialize a signed-in branch workspace that is still empty.
+/// Existing tenant files are never overwritten; a non-empty workspace is
+/// returned unchanged so shared data cannot be replaced or committed.
+pub async fn init_workspace(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let (root, scope) = request_workspace(&state, &headers)?;
+    let (Some(org_id), Some(branch_id)) = (scope.org_id, scope.branch_id) else {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "workspace_scope_required".to_string(),
+        ));
+    };
+    let workspace_name = if scope.sample {
+        Some(fixtures::SAMPLE_PROJECT_NAME.to_string())
+    } else {
+        None
+    };
+    let existing = workspace::list_files(&root)
+        .map_err(|error| sanitized_internal("boteditor::init_workspace", error))?;
+    if !existing.is_empty() {
+        return Ok(Json(serde_json::json!({
+            "success": true,
+            "initialized": false,
+            "reason": "workspace_not_empty",
+            "workspace": {
+                "sample": scope.sample,
+                "name": workspace_name,
+                "org_id": scope.org_id.map(|id| id.to_string()),
+                "branch_id": scope.branch_id.map(|id| id.to_string()),
+            },
+            "files": existing,
+        })));
+    }
+    fixtures::ensure_branch_fixture(&state.conn, org_id, branch_id, &root)
+        .map_err(|error| sanitized_internal("boteditor::init_workspace", error))?;
+    let files = workspace::list_files(&root)
+        .map_err(|error| sanitized_internal("boteditor::init_workspace", error))?;
+    let entries: Vec<serde_json::Value> = files
+        .iter()
+        .map(|path| {
+            let (drive_bucket, drive_path) = storage::mapping_or_default(
+                &state.conn,
+                scope.branch_id,
+                &state.bucket_name,
+                path,
+            );
+            serde_json::json!({
+                "path": path,
+                "drive_bucket": drive_bucket,
+                "drive_path": drive_path,
+            })
+        })
+        .collect();
+    Ok(Json(serde_json::json!({
+        "success": true,
+        "initialized": true,
+        "workspace": {
+            "sample": scope.sample,
+            "name": workspace_name,
+            "org_id": scope.org_id.map(|id| id.to_string()),
+            "branch_id": scope.branch_id.map(|id| id.to_string()),
+        },
+        "files": files,
+        "entries": entries,
+    })))
+}

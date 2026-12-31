@@ -187,7 +187,7 @@ pub use edits::{handle_format, handle_redo, handle_undo};
 pub use files::{handle_save_as, list_files, read_file, save_file, save_file_alt};
 pub use git::{git_commit, git_diff_path, git_diff_query, git_status};
 pub use magic::handle_magic;
-pub use search::{search_files, workspace_info};
+pub use search::{init_workspace, search_files, workspace_info};
 
 #[cfg(test)]
 mod path_guard_tests {

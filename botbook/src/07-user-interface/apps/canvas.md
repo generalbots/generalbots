@@ -59,3 +59,6 @@ dialogs and history are scoped by the active bot and branch. Bot-folder scripts
 use the authenticated Drive bucket and `.gbdialog/` path. Validation and
 deployment failures are shown in the Designer status area, including denied
 deployment and unavailable storage.
+
+`DELETE /api/ui/designer/dialogs/:id` removes a saved dialog and its
+branch-scoped history for the authenticated caller's verified workspace.

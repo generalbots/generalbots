@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::{Extension, Json};
 use botcore::shared::state::AppState;
 use serde_json::{json, Value};
@@ -22,6 +22,7 @@ use super::map::{MapEntry, MigrationMap};
 use super::source::{XrmConnector, XrmError};
 use super::store::{self, RunRecord};
 use super::{api_error_internal, ApiError};
+use crate::main_module::migration::TenantScope;
 
 pub(super) type Body = Json<Value>;
 
@@ -96,20 +97,43 @@ pub(super) struct JobCtx {
 
 pub(super) fn authorize(
     state: &Arc<AppState>,
+    headers: &HeaderMap,
     user: &AuthenticatedUser,
     job_id: Uuid,
 ) -> Result<JobCtx, ApiError> {
-    if user.user_id.is_nil() || !(user.is_admin() || user.is_super_admin()) {
+    let denied = || {
+        (
+            StatusCode::FORBIDDEN,
+            Json(json!({ "code": "error-permission-denied", "error": "error-permission-denied" })),
+        )
+    };
+    let db_admin = crate::security::user_role::resolve_user_role(&state.conn, user.user_id)
+        == crate::security::user_role::ROLE_ADMIN;
+    let is_admin = user.is_admin() || user.is_super_admin() || db_admin;
+    if user.user_id.is_nil() || !is_admin {
         return Err(denied());
     }
-    let mut conn = state
-        .conn
-        .get()
-        .map_err(|error| api_error_internal("migration xrm pool", error))?;
-    let (org_id, branch_id) = store::job_tenant(&mut conn, job_id)
-        .map_err(|error| api_error_internal("migration xrm job", error))?
-        .ok_or_else(not_found)?;
-    if user.organization_id != Some(org_id) {
+    let (org_id, branch_id, bot_id) = {
+        let mut conn = state
+            .conn
+            .get()
+            .map_err(|error| api_error_internal("migration xrm pool", error))?;
+        store::job_scope(&mut conn, job_id)
+            .map_err(|error| api_error_internal("migration xrm job", error))?
+            .ok_or_else(not_found)?
+    };
+    // Mirror engine_routes::scope: the resolved bot proves tenant/scope
+    // authority through TenantScope::resolve, and the job must belong to that
+    // same org and branch. An admin's login organization may be the platform
+    // org rather than the selected bot's org, so it must not reject a valid
+    // scoped admin. Cross-tenant jobs still fail the org/branch comparison.
+    let resolved = TenantScope::resolve(state, headers, bot_id)?;
+    if resolved.user_id != user.user_id
+        || resolved.org_id.is_nil()
+        || resolved.branch_id.is_nil()
+        || resolved.org_id != org_id
+        || resolved.branch_id != branch_id
+    {
         return Err(denied());
     }
     Ok(JobCtx {
@@ -215,8 +239,9 @@ pub async fn get_inventory(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
+    headers: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
-    let ctx = authorize(&state, &user, job_id)?;
+    let ctx = authorize(&state, &headers, &user, job_id)?;
     let mut conn = state
         .conn
         .get()
@@ -244,9 +269,10 @@ pub(super) async fn post_inventory(
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
     Query(query): Query<XrmQuery>,
+    headers: HeaderMap,
     _body: Body,
 ) -> Result<Json<Value>, ApiError> {
-    let ctx = authorize(&state, &user, job_id)?;
+    let ctx = authorize(&state, &headers, &user, job_id)?;
     let connector = connector_for(&state, ctx.job_id, &query)
         .await
         .map_err(xrm_error)?;
@@ -301,8 +327,9 @@ pub async fn get_map(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
+    headers: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
-    let ctx = authorize(&state, &user, job_id)?;
+    let ctx = authorize(&state, &headers, &user, job_id)?;
     let mut conn = state
         .conn
         .get()
@@ -330,9 +357,10 @@ pub async fn put_map(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
+    headers: HeaderMap,
     body: Body,
 ) -> Result<Json<Value>, ApiError> {
-    let ctx = authorize(&state, &user, job_id)?;
+    let ctx = authorize(&state, &headers, &user, job_id)?;
     let mut conn = state
         .conn
         .get()
@@ -401,9 +429,10 @@ pub(super) async fn post_dry_run(
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
     Query(query): Query<XrmQuery>,
+    headers: HeaderMap,
     body: Body,
 ) -> Result<Json<Value>, ApiError> {
-    let ctx = authorize(&state, &user, job_id)?;
+    let ctx = authorize(&state, &headers, &user, job_id)?;
     let connector = connector_for(&state, ctx.job_id, &query)
         .await
         .map_err(xrm_error)?;
@@ -460,8 +489,9 @@ pub async fn get_report(
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
     Query(params): Query<std::collections::HashMap<String, String>>,
+    headers: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
-    let ctx = authorize(&state, &user, job_id)?;
+    let ctx = authorize(&state, &headers, &user, job_id)?;
     let kind = params.get("kind").map(String::as_str).unwrap_or("dry-run");
     let mut conn = state
         .conn

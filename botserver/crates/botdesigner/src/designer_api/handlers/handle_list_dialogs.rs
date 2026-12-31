@@ -185,3 +185,34 @@ pub async fn handle_magic_suggestions(
 
     Json(suggestions)
 }
+
+pub async fn handle_delete_dialog(
+    State(state): State<Arc<DesignerState>>,
+    headers: HeaderMap,
+    Extension(user): Extension<AuthenticatedUser>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    let state_for_task = state.clone();
+    let joined = tokio::task::spawn_blocking(move || {
+        let mut conn = state_for_task.conn.get().map_err(|error| {
+            crate::designer_api::store::StoreFailure::new("database_error", error.to_string())
+        })?;
+        let scope =
+            crate::designer_api::store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
+        crate::designer_api::store::delete_dialog(&mut conn, &id, &scope)
+    })
+    .await;
+    match joined {
+        Ok(Ok(outcome)) => Ok(Json(serde_json::json!({
+            "ok": true,
+            "id": outcome.id,
+            "name": outcome.name,
+            "deleted_history": outcome.deleted_history,
+        }))),
+        Ok(Err(failure)) => Err(store_error(failure)),
+        Err(error) => Err(store_error(crate::designer_api::store::StoreFailure::new(
+            "database_error",
+            error.to_string(),
+        ))),
+    }
+}

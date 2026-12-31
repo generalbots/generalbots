@@ -76,8 +76,10 @@ function testFixtureAndBackendContracts() {
     const deploy = read("botserver/crates/botdesigner/src/designer_api/store/deploy.rs");
     const driveLocation = read("botserver/crates/botdesigner/src/designer_api/drive_location.rs");
     const handlers = read("botserver/crates/botdesigner/src/designer_api/handlers/graph_handlers.rs");
+    const dialogHandlers = read("botserver/crates/botdesigner/src/designer_api/handlers/handle_list_dialogs.rs");
     const routes = read("botserver/crates/botdesigner/src/designer_api/handlers/mod.rs");
     const configure = read("botserver/crates/botdesigner/src/designer_api/handlers/configure_designer_routes.rs");
+    const authUiRoutes = read("botserver/crates/botsecurity-auth/src/rbac_middleware/routes_user/ui.rs");
     const types = read("botserver/crates/botdesigner/src/designer_api/types.rs");
     const validators = read("botserver/crates/botdesigner/src/designer_api/validators.rs");
 
@@ -97,7 +99,16 @@ function testFixtureAndBackendContracts() {
     assert.ok(store.includes("ON CONFLICT (id) DO NOTHING") && history.includes("designer_changes"),
         "history snapshots persist in designer_changes");
     assert.ok(deploy.includes("location.dialog_key") && deploy.includes("location.contains_key") &&
-        deploy.includes("resolve_default_drive_location"), "deploy is confined to the bot dialog folder");
+        deploy.includes("resolve_drive_location_for_scope") &&
+        !deploy.includes("resolve_default_drive_location"),
+        "deploy is confined to the authenticated bot dialog folder");
+    assert.ok(store.includes("fn delete_dialog") &&
+        store.includes("DELETE FROM designer_dialogs") &&
+        store.includes("DELETE FROM designer_changes"),
+        "dialog delete removes caller-owned dialog and branch history transactionally");
+    assert.ok(dialogHandlers.includes("handle_delete_dialog") &&
+        dialogHandlers.includes("resolve_scope"),
+        "dialog delete handler is authenticated and scoped");
     assert.ok(driveLocation.includes(".gbdialog/") && driveLocation.includes("org_drive_bucket") &&
         driveLocation.includes("contains_key"), "Drive location follows org/branch layout");
     assert.ok(types.includes("designer_bot_slug") && types.includes(".gbdialog/"));
@@ -110,7 +121,11 @@ function testFixtureAndBackendContracts() {
         assert.ok(routes.includes(route), `route constant present: ${route}`);
     }
     assert.ok(configure.includes("handle_export_graph") && configure.includes("handle_load_graph") &&
-        configure.includes("handle_deploy") && configure.includes("handle_seed_fixture"));
+        configure.includes("handle_deploy") && configure.includes("handle_seed_fixture") &&
+        configure.includes("handle_get_dialog).delete(handle_delete_dialog)"));
+    assert.ok(authUiRoutes.includes(
+        'RoutePermission::new("/api/ui/designer/**", "DELETE", "")'),
+        "designer DELETE is permitted by the default-deny RBAC matrix");
     for (const source of [graph, generator, validate, fixtureSource, store, history, deploy, handlers]) {
         assert.ok(!/\.unwrap\(\)|\.expect\(|panic!\(|todo!\(|unimplemented!\(|#\[allow/.test(source),
             "no unwrap/expect/panic/allow in new Rust sources");
