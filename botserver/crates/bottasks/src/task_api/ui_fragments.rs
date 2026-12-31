@@ -308,15 +308,24 @@ pub async fn handle_ui_tasks_list(
 
         Ok((rows, total))
     })
-    .await
-    .ok()
-    .and_then(Result::ok)
-    .unwrap_or_else(|| (Vec::new(), 0));
+    .await;
 
-    let (rows, total) = result;
+    let (rows, total) = match result {
+        Ok(Ok(page)) => page,
+        failure => {
+            let status = match failure {
+                Ok(Err(ref reason)) if reason == "Invalid assignee filter" => axum::http::StatusCode::BAD_REQUEST,
+                _ => axum::http::StatusCode::SERVICE_UNAVAILABLE,
+            };
+            return (
+                status,
+                Html(r#"<div role="alert" data-i18n="tasks-load-error">Could not load tasks.</div>"#),
+            ).into_response();
+        }
+    };
     if total == 0 {
         return Html(
-            r#"<div class="tw-task-list-empty">No tasks yet. Type an intent above and press RUN to create one.</div>"#
+            r#"<div class="tw-task-list-empty" data-i18n="tasks-state-empty-title">No tasks yet</div>"#
                 .to_string(),
         )
         .into_response();

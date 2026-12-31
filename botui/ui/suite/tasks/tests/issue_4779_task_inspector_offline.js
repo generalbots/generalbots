@@ -9,3 +9,7 @@ assert.match(detail, /height:\s*auto;/);
 assert.match(detail, /overflow:\s*visible;/);
 assert.match(css, /\.task-detail-panel\s*\{[^}]*overflow-y:\s*auto;/);
 console.log("Tasks #4779 inspector and follow-up share one scrolling panel: PASS");
+const fragments = fs.readFileSync(path.join(__dirname, "../../../../../botserver/crates/bottasks/src/task_api/ui_fragments.rs"), "utf8");
+assert.match(fragments, /data-i18n="tasks-state-empty-title"/);
+assert.match(fragments, /SERVICE_UNAVAILABLE[\s\S]*data-i18n="tasks-load-error"/);
+assert.doesNotMatch(fragments, /press RUN to create one/);
