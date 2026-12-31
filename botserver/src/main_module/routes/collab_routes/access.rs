@@ -187,6 +187,41 @@ pub(crate) fn has_task_actor_access(
     })
 }
 
+/// Task comments keep explicit resource grants, and add the task's own
+/// reporter/assignee relationship. Unlike the generic collaboration ACL this
+/// deliberately has no global admin bypass for task resources.
+pub(crate) fn has_task_collab_access(
+    conn: &mut PgConnection,
+    user: &AuthenticatedUser,
+    headers: &HeaderMap,
+    resource_type: &str,
+    resource_id: &str,
+) -> bool {
+    resource_type == "task"
+        && (grants_collab_access(effective_role(conn, user, resource_type, resource_id).as_deref())
+            || has_task_actor_access(conn, user, headers, resource_type, resource_id))
+}
+
+/// Task comment writes honor commenter-or-higher grants and the same
+/// branch-scoped reporter/assignee relationship. An explicit viewer grant
+/// continues to deny writing.
+pub(crate) fn has_task_comment_access(
+    conn: &mut PgConnection,
+    user: &AuthenticatedUser,
+    headers: &HeaderMap,
+    resource_type: &str,
+    resource_id: &str,
+) -> bool {
+    if resource_type != "task" {
+        return false;
+    }
+    match effective_role(conn, user, resource_type, resource_id).as_deref() {
+        Some("viewer") => false,
+        Some("commenter" | "editor" | "owner") => true,
+        _ => has_task_actor_access(conn, user, headers, resource_type, resource_id),
+    }
+}
+
 fn task_actor_scope_matches(
     actor_id: uuid::Uuid,
     request_org_id: uuid::Uuid,

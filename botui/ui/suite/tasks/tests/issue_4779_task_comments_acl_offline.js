@@ -29,12 +29,21 @@ assert.match(helper, /t\.branch_id = \$2 AND b\.org_id = \$3/,
   "task must match both verified branch and org");
 assert.match(access, /reporter_id == Some\(actor_id\) \|\| assignee_id == Some\(actor_id\)/,
   "only the task reporter or assignee gets relationship access");
+const taskReadStart = access.indexOf("pub(crate) fn has_task_collab_access(");
+const taskWriteStart = access.indexOf("pub(crate) fn has_task_comment_access(");
+const taskHelpersEnd = access.indexOf("\nfn task_actor_scope_matches(", taskWriteStart);
+const taskHelpers = access.slice(taskReadStart, taskHelpersEnd);
+assert.ok(taskReadStart >= 0 && taskWriteStart > taskReadStart && taskHelpersEnd > taskWriteStart);
+assert.doesNotMatch(taskHelpers, /user\.is_admin\(\)|user\.is_super_admin\(\)/,
+  "task relationship access does not add a global admin bypass");
+assert.match(taskHelpers, /Some\("viewer"\) => false/,
+  "an explicit viewer grant cannot write comments");
 
-assert.match(comments, /has_task_actor_access\([\s\S]*?params\.resource_type[\s\S]*?params\.resource_id/,
-  "comment reads include the scoped task relationship check");
-assert.match(comments, /has_task_actor_access\(&mut conn, &user, &headers, &resource_type, &resource_id\)/,
+assert.match(comments, /has_task_collab_access\([\s\S]*?params\.resource_type[\s\S]*?params\.resource_id/,
+  "comment reads include the scoped task collaboration check");
+assert.match(comments, /has_task_comment_access\(&mut conn, &user, &headers, &resource_type, &resource_id\)/,
   "comment writes authorize the resolved parent resource");
-assert.match(engagement, /has_task_actor_access\(&mut conn, &user, &headers, ty, id\)/,
+assert.match(engagement, /has_task_collab_access\(&mut conn, &user, &headers, ty, id\)/,
   "unread counts use the same scoped task relationship check");
 
 console.log("issue 4779 task comments ACL: PASS");

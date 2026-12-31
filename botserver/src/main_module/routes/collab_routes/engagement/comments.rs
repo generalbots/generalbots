@@ -323,8 +323,11 @@ pub async fn unread_count(
     if !unread_should_count(
         Some(ty),
         Some(id),
-        has_collab_access(&mut conn, &user, ty, id)
-            || has_task_actor_access(&mut conn, &user, &headers, ty, id),
+        if ty == "task" {
+            has_task_collab_access(&mut conn, &user, &headers, ty, id)
+        } else {
+            has_collab_access(&mut conn, &user, ty, id)
+        },
     ) {
         return Ok(Json(serde_json::json!({ "count": 0 })));
     }

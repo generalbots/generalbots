@@ -26,15 +26,18 @@ pub async fn list_comments(
         .get()
         .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
     // #2768 — scope from verified claims before exposing any comment content.
-    if !has_collab_access(&mut conn, &user, &params.resource_type, &params.resource_id)
-        && !has_task_actor_access(
+    let has_access = if params.resource_type == "task" {
+        has_task_collab_access(
             &mut conn,
             &user,
             &headers,
             &params.resource_type,
             &params.resource_id,
         )
-    {
+    } else {
+        has_collab_access(&mut conn, &user, &params.resource_type, &params.resource_id)
+    };
+    if !has_access {
         return Err(err(
             locale,
             StatusCode::FORBIDDEN,
@@ -249,9 +252,12 @@ pub async fn create_comment(
     // #2768 — identity is bound from verified claims (actor id above); a
     // writer must also have a grant on the target resource. #3059 — a viewer
     // grant (or any grant below commenter) may read but not write comments.
-    if !has_comment_access(&mut conn, &user, &resource_type, &resource_id)
-        && !has_task_actor_access(&mut conn, &user, &headers, &resource_type, &resource_id)
-    {
+    let has_access = if resource_type == "task" {
+        has_task_comment_access(&mut conn, &user, &headers, &resource_type, &resource_id)
+    } else {
+        has_comment_access(&mut conn, &user, &resource_type, &resource_id)
+    };
+    if !has_access {
         return Err(err(
             locale,
             StatusCode::FORBIDDEN,
