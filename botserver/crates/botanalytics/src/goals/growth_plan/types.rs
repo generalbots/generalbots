@@ -730,6 +730,9 @@ pub struct UnassignedWork {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AssignmentPreview {
+    /// Hours after bookings and leave, before proposals. Older drafts lack this ledger.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub available_hours_by_unit: BTreeMap<Uuid, f64>,
     pub department_id: Option<Uuid>,
     pub rerun_department_id: Option<Uuid>,
     pub preserved_department_ids: Vec<Uuid>,

@@ -7,6 +7,8 @@
 //! work goes to an explicit unassigned manager queue.
 
 mod availability;
+mod capacity;
+pub(super) use capacity::{fits_capacity, unit_capacity};
 #[cfg(test)]
 mod tests;
 
@@ -44,48 +46,6 @@ fn add_preserved_department(departments: &mut Vec<Uuid>, unit_id: Option<Uuid>) 
             departments.push(unit_id);
         }
     }
-}
-
-/// Size initiatives from the same deduplicated weekly ledger as task allocation.
-pub(super) fn unit_capacity(
-    people: &[PersonInput],
-    bookings: &[BookingInput],
-) -> std::collections::BTreeMap<Uuid, f64> {
-    let (rows, _) = resolve_availability(people, bookings, "current", &[]);
-    let mut totals = std::collections::BTreeMap::new();
-    for row in rows {
-        let Some(free) = row.available_hours else { continue };
-        if !row.active || !row.in_scope || !row.role_eligible {
-            continue;
-        }
-        if let Some(person) = people.iter().find(|p| p.user_id == row.user_id) {
-            for unit in person.unit_ids.iter().copied().collect::<HashSet<_>>() {
-                *totals.entry(unit).or_insert(0.0) += free;
-            }
-        }
-    }
-    totals
-}
-
-/// Full utilization prevents additional assignments, but does not invalidate
-/// the work that consumed the last free hour.
-pub(super) fn fits_capacity(preview: &AssignmentPreview) -> bool {
-    let mut totals = std::collections::HashMap::new();
-    for split in &preview.assignments {
-        if !split.hours.is_finite() || split.hours <= 0.0 {
-            return false;
-        }
-        *totals.entry(split.user_id).or_insert(0.0) += split.hours;
-    }
-    totals.into_iter().all(|(id, total)| {
-        preview.people.iter().find(|row| row.user_id == id).is_some_and(|row| {
-            row.active && row.in_scope && row.role_eligible && row.availability_known
-                && (row.eligible || row.exclusion_reason.as_deref() == Some("no_remaining_capacity"))
-                && row.weekly_hours.is_some_and(|weekly| {
-                    round_hours(total) <= round_hours(weekly - row.booked_hours - row.leave_hours)
-                })
-        })
-    })
 }
 
 /// Assigns divisible hours across eligible people, respecting pinned work,
@@ -127,6 +87,13 @@ fn allocate(request: &AssignmentRequest, previous: Option<&AssignmentPreview>) -
         rows
     } else {
         resolve_availability(&request.people, &request.bookings, &week, &request.locked_task_ids).0
+    };
+    // A saved preview's available_hours already excludes proposed work.
+    // Keep the original per-unit totals across retries and initiative previews.
+    let available_hours_by_unit = if request.people.is_empty() {
+        previous.map(|p| p.available_hours_by_unit.clone()).unwrap_or_default()
+    } else {
+        capacity::aggregate_capacity(&request.people, &people)
     };
     let mut assignments: Vec<WorkAssignment> = Vec::new();
     let mut unassigned: Vec<UnassignedWork> = Vec::new();
@@ -410,6 +377,7 @@ fn allocate(request: &AssignmentRequest, previous: Option<&AssignmentPreview>) -
         ),
     );
     AssignmentPreview {
+        available_hours_by_unit,
         department_id: request.department_id,
         rerun_department_id: rerun,
         preserved_department_ids: preserved_departments,

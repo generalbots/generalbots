@@ -185,31 +185,7 @@ pub async fn preview_growth_plan_initiatives(
             pinned_item_keys: request.pinned_item_keys.clone(),
             excluded_item_keys: request.excluded_item_keys.clone(),
             previous: draft.initiatives.clone(),
-            available_hours_by_unit: draft
-                .assignment_preview
-                .people
-                .iter()
-                .filter_map(|person| {
-                    person
-                        .available_hours
-                        .map(|hours| (person.user_id, hours))
-                })
-                .fold(std::collections::BTreeMap::new(), |mut map, (user_id, hours)| {
-                    let unit_ids: Vec<Uuid> = draft
-                        .work_items
-                        .iter()
-                        .filter_map(|item| {
-                            item.assignment
-                                .as_ref()
-                                .filter(|assignment| assignment.user_id == user_id)
-                                .and_then(|_| item.unit_id)
-                        })
-                        .collect();
-                    for unit_id in unit_ids {
-                        *map.entry(unit_id).or_insert(0.0) += hours;
-                    }
-                    map
-                }),
+            available_hours_by_unit: draft.assignment_preview.available_hours_by_unit.clone(),
         };
         let initiatives = propose_initiatives(&context)?;
         draft.revision = draft.revision.saturating_add(1);

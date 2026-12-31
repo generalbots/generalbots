@@ -186,3 +186,31 @@ fn initiative_capacity_deducts_existing_work_and_leave_once() {
     let totals = unit_capacity(&request.people, &request.bookings);
     assert_eq!(totals.get(&sales), Some(&10.0));
 }
+
+#[test]
+fn regenerated_initiatives_reuse_capacity_before_the_draft_allocations() -> Result<(), serde_json::Error> {
+    let mut request = sales_request();
+    let sales = Uuid::from_u128(10);
+    for person in &mut request.people {
+        person.unit_ids = vec![sales];
+    }
+    let mut other = request.work_items[0].clone();
+    other.item_key = "second".into();
+    request.work_items[0].effort_hours = 1.0;
+    other.effort_hours = 1.0;
+    request.work_items.push(other);
+    let mut stored = serde_json::to_value(assign_work(&request))?;
+    let loaded: AssignmentPreview = serde_json::from_value(stored.clone())?;
+    request.people.clear();
+    request.bookings.clear();
+    request.week_key = None;
+    let replay = reassign_work(&request, &loaded);
+    assert_eq!(replay.available_hours_by_unit.get(&sales), Some(&10.0));
+    assert_eq!(replay.assignments.len(), 2);
+    if let Some(fields) = stored.as_object_mut() {
+        fields.remove("available_hours_by_unit");
+    }
+    let legacy: AssignmentPreview = serde_json::from_value(stored)?;
+    assert!(legacy.available_hours_by_unit.is_empty());
+    Ok(())
+}
