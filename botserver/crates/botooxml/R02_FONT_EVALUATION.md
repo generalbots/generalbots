@@ -144,7 +144,8 @@ and browser/OS font rendering are not proven here.
 R02 has a deterministic pure-Rust approximation with explicit warnings,
 unit-test fixtures, and a committed real-font metrics oracle generated offline
 with Python standard-library parsing. Static checks
-(`python3 tools/r02_font_metrics_oracle.py --check --selftest`,
+(`python3 tools/r02_font_metrics_oracle.py --check`,
+`python3 tools/r02_font_metrics_oracle.py --selftest`,
 `node botserver/crates/botooxml/scripts/check_wasm_readiness.js`,
 `git diff --check`) run without Rust. In this lane `cargo`/`rustc` were not
 run, so the new and existing Rust tests are statically written but unexecuted

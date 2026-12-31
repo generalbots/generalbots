@@ -372,6 +372,39 @@ fn wrapped_lines_preserve_all_characters_at_break_opportunities() {
 }
 
 #[test]
+fn wrapping_warns_and_preserves_rtl_mixed_numbers_ligatures_and_unknown_glyphs() {
+    let rtl = "مرحبا 123";
+    let preview = paginate_lines(rtl, 10.0);
+    assert_eq!(
+        line_texts(&preview),
+        vec!["م", "ر", "ح", "ب", "ا ", "1", "2", "3"]
+    );
+    assert_eq!(line_texts(&preview).join(""), rtl);
+    assert_eq!(preview, paginate_lines(rtl, 10.0));
+    assert!(preview
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "shaping-approximation"
+            && diagnostic.label == "arabic"));
+    assert!(preview
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "directional-approximation"
+            && diagnostic.label == "true"));
+
+    let ligature = paginate_lines("office", 15.0);
+    assert_eq!(line_texts(&ligature), vec!["o", "ffi", "ce"]);
+    assert_eq!(line_texts(&ligature).join(""), "office");
+
+    let unknown = paginate_lines("\u{E000}", 1.0);
+    assert_eq!(line_texts(&unknown), vec!["\u{E000}"]);
+    assert!(unknown
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "unknown-glyph" && diagnostic.approximate));
+}
+
+#[test]
 fn shaping_warnings_remain_explicit_pagination_diagnostics() {
     let preview = paginate_lines("مرحبا", 300.0);
     assert_eq!(preview.quality, PreviewQuality::Approximate);
