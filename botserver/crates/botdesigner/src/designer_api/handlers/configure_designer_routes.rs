@@ -85,7 +85,7 @@ pub async fn handle_list_files(
         };
         let scope =
             crate::designer_api::store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
-        let dialogs = crate::designer_api::store::list_dialogs(&state_for_task, &mut conn, &scope)?
+        let dialogs: Vec<_> = crate::designer_api::store::list_dialogs(&state_for_task, &mut conn, &scope)?
             .into_iter()
             .map(|row| (row.id, row.name, row.updated_at.unwrap_or_else(Utc::now)))
             .collect();
