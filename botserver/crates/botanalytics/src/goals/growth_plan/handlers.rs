@@ -182,24 +182,47 @@ fn redact_financial_detail(draft: &mut GrowthPlanDraft) {
             if key_result.metric_type != "currency" {
                 continue;
             }
-            if let Some(old_target) = key_result.target.clone() {
+            // Both fields embed the original baseline and calculated delta.
+            key_result.title = "Restricted financial key result".to_string();
+            key_result.rationale = "restricted".to_string();
+            if key_result.target.is_some() {
                 key_result.target = Some("restricted".to_string());
-                if !old_target.is_empty() {
-                    key_result.title = key_result.title.replace(&old_target, "restricted");
-                }
             }
             if key_result.baseline.is_some() {
                 key_result.baseline = Some("restricted".to_string());
             }
         }
     }
-    for initiative in draft.initiatives.iter_mut() {
+    // Persisted reviews and approval snapshots contain independent copies.
+    // Keep stable links and actions while hiding historical financial text.
+    draft.review.restricted_finance = true;
+    draft.review.estimated_costs.clear();
+    for initiative in draft.initiatives.iter_mut().chain(&mut draft.review.planned_projects) {
+        if initiative.budget.is_some() {
+            initiative.budget = Some("restricted".to_string());
+        }
         if initiative.expected_impact_low.is_some() {
             initiative.expected_impact_low = Some("restricted".to_string());
         }
         if initiative.expected_impact_high.is_some() {
             initiative.expected_impact_high = Some("restricted".to_string());
         }
+    }
+    let redact_rows = |rows: &mut [ReviewDiffRow]| {
+        for row in rows {
+            if row.app == "goals" && row.drill_down.starts_with("goals:key_result:") {
+                row.title = "Restricted key result".to_string();
+                row.detail = "restricted".to_string();
+            }
+        }
+    };
+    redact_rows(&mut draft.review.diff);
+    redact_rows(&mut draft.review.reused_work);
+    for rows in draft.review.diff_by_app.values_mut() {
+        redact_rows(rows);
+    }
+    for approval in draft.approval.iter_mut().chain(&mut draft.review.approval) {
+        redact_rows(&mut approval.visible_diff);
     }
 }
 
@@ -738,6 +761,7 @@ pub async fn get_growth_plan_draft(
     })
     .await
     .map_err(GrowthPlanError::database)??;
+    draft.review.can_edit = super::review::can_edit_plan(&role);
     if let Some(detail) = query.detail_unit.as_deref() {
         apply_detail_filter(&mut draft, detail);
     }
