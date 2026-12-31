@@ -19,6 +19,7 @@
   // pre-handler CSRF rejection, never a permissions error or uncertain write.
   var sessionRefresh;
   var sessionWritePath = /^\/api\/(files\/(download-inline|download-binary|open|write|share|archive\/compress|archive\/extract|archive\/extract-entry|archive\/move|archive\/restore)$|goals\/growth-plan|tasks|autotask|collab\/comments)(\/|$)/;
+  var publishingWritePath = /^\/api\/bots\/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}\/publishing\/outbox(?:\/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}\/retry)?$/;
   async function retrySessionWrite(send, url, init, response, auth, version) {
     var session = window.GBSession;
     var sent = init.headers.get("X-CSRF-Token");
@@ -332,7 +333,8 @@
         return originalFetch
           .call(window, input, init)
           .then(function (response) {
-            if (sameOrigin && !request && response.status === 403 && sessionWritePath.test(new URL(url).pathname)) {
+            if (sameOrigin && !request && response.status === 403 &&
+                (sessionWritePath.test(new URL(url).pathname) || publishingWritePath.test(new URL(url).pathname))) {
               return retrySessionWrite(originalFetch, url, init, response, auth, version);
             }
             if (sameOrigin && response.status === 401) {
