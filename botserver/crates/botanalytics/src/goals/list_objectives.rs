@@ -223,9 +223,10 @@ pub async fn list_objectives(
     let objectives: Vec<Objective> = records
         .into_iter()
         .map(|record| {
+            let owner_id = record.owner_id;
             let mut obj = record_to_objective(record);
+            obj.owner_name = owner_names.get(&owner_id).cloned();
             let id = obj.id;
-            obj.owner_name = owner_names.get(&id).cloned();
             if let Some(view) = views.get(&id) {
                 obj.score = view.score;
                 obj.progress = view.score * 100.0;
