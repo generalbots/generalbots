@@ -303,6 +303,12 @@
                 <h4 data-i18n="monitoring-tile-markers">Markers</h4>
                 <ol class="telemetry-drilldown-list telemetry-drilldown-markers" data-drilldown-markers></ol>
             </section>
+            <section data-drilldown-fixture-activity hidden>
+                <h4 data-i18n="monitoring-fixture-activity-title">Sample activity</h4>
+                <p class="telemetry-drilldown-empty" data-i18n="monitoring-fixture-activity-note">Synthetic sample timeline, snapshots, logs and baselines; not live telemetry.</p>
+                <div data-fixture-activity-content></div>
+                <p data-fixture-activity-status role="status" aria-live="polite"></p>
+            </section>
             <section>
                 <h4 data-i18n="monitoring-tile-trace">Source trace</h4>
                 <ol class="telemetry-drilldown-list" data-drilldown-trace></ol>
@@ -315,5 +321,6 @@
 <script src="/suite/monitoring/telemetry-compare.js?v=1"></script>
 <script src="/suite/monitoring/live-telemetry.js?v=2"></script>
 <script src="/suite/monitoring/live-drilldown-markers.js?v=1"></script>
+<script src="/suite/monitoring/live-drilldown-fixture.js?v=1"></script>
 <script src="/suite/monitoring/live-drilldown.js"></script>
 <div hx-get="/suite/monitoring/partials/02_grid_view.html" hx-trigger="load" hx-swap="outerHTML"></div>

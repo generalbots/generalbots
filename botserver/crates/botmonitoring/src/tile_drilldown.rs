@@ -9,13 +9,15 @@
 use axum::{
     extract::{Path, State},
     http::{HeaderMap, StatusCode},
-    response::Json,
+    response::Json, Extension,
 };
+use botsecurity_auth::auth_api::AuthenticatedUser;
 use chrono::Utc;
 use serde::Serialize;
 use std::sync::Arc;
 
 use super::fixture::{self, MonitoringScope, TileMarker};
+use super::fixture_activity::FixtureActivity;
 use super::live_snapshot::{self, LiveSample, FRESHNESS_THRESHOLD_SECONDS};
 use super::tile_history::{self, Reading, Transition};
 use super::MonitoringState;
@@ -35,6 +37,8 @@ pub struct TileDrilldown {
     pub transitions: Vec<Transition>,
     /// Tenant/branch-scoped SLO, cost and deploy markers for this tile (#4756).
     pub markers: Vec<TileMarker>,
+    /// Scoped synthetic sample activity; it never comes from the live collector.
+    pub fixture_activity: Option<FixtureActivity>,
     pub trace: Vec<TraceStep>,
     pub actions: Vec<TileAction>,
 }
@@ -74,6 +78,7 @@ pub(super) async fn tile<S: MonitoringState>(
     Path(id): Path<String>,
     State(state): State<Arc<S>>,
     headers: HeaderMap,
+    user: Option<Extension<AuthenticatedUser>>,
 ) -> Result<Json<TileDrilldown>, StatusCode> {
     if !is_known_tile(&id) {
         return Err(StatusCode::NOT_FOUND);
@@ -106,7 +111,10 @@ pub(super) async fn tile<S: MonitoringState>(
 
     let summary = summary_of(&readings);
     let transitions = tile_history::transitions(&readings);
-    let markers = fixture::markers_for(&MonitoringScope::from_headers(&headers), &id);
+    let (markers, fixture_activity) = match MonitoringScope::verified(user.as_deref(), &headers, state.as_ref()) {
+        Ok(scope) => (fixture::markers_for(&scope, &id), Some(super::fixture_activity::seed(&scope))),
+        Err(_) => (Vec::new(), None),
+    };
     let trace = trace_for(&id, &snapshot.generated_at, sample.as_ref(), &summary);
     let actions = actions_for(sample.as_ref());
     let label = match sample.as_ref() {
@@ -126,6 +134,7 @@ pub(super) async fn tile<S: MonitoringState>(
         readings,
         transitions,
         markers,
+        fixture_activity,
         trace,
         actions,
     }))
