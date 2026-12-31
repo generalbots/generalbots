@@ -37,7 +37,14 @@ img, video, canvas, svg { max-width: 100%; }
   }
 }
 
+.profile-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--id-space-3);
+}
+
 @media (max-width: 560px) {
+  .profile-form-grid { grid-template-columns: minmax(0, 1fr); }
   .mgmt-split-right { padding: 16px 12px; }
   .mgmt-main > div[style*="padding:2rem"] { padding: 1rem !important; }
   .plans-grid, .store-plans-grid, .machine-tiers-grid, .machines-hero-stats { grid-template-columns: 1fr !important; }
