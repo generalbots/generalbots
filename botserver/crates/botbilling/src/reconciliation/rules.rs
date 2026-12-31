@@ -69,6 +69,25 @@ pub fn effect_key(event: &ReconEvent, posting_kind: &str) -> String {
     )
 }
 
+fn has_effect_identity(event: &ReconEvent, posting_kind: &str) -> bool {
+    let present = |value: Option<&str>| {
+        value
+            .map(str::trim)
+            .map(|value| !value.is_empty())
+            .unwrap_or(false)
+    };
+    match posting_kind {
+        // A refund ID is required because one payment can have multiple partial refunds.
+        "refund" => present(event.external_refund_id.as_deref()),
+        "payment" | "payment_failed" => {
+            present(event.external_payment_id.as_deref())
+                || present(event.external_invoice_id.as_deref())
+        }
+        "renewal_invoice" | "credit" => present(event.external_invoice_id.as_deref()),
+        _ => false,
+    }
+}
+
 fn check_invoice_scope(
     event: &ReconEvent,
     invoice: &TargetInvoiceState,
@@ -153,6 +172,9 @@ pub fn decide_retry(event: &ReconEvent, invoice: Option<&TargetInvoiceState>) ->
         } else {
             "renewal_invoice"
         };
+        if !has_effect_identity(event, posting_kind) {
+            return RetryOutcome::NeedsReview("missing_effect_identity");
+        }
         return RetryOutcome::Applied {
             posting_kind,
             amount_minor: event.amount_minor,
@@ -178,6 +200,9 @@ pub fn decide_retry(event: &ReconEvent, invoice: Option<&TargetInvoiceState>) ->
         {
             return RetryOutcome::IgnoredStale;
         }
+        if !has_effect_identity(event, "payment_failed") {
+            return RetryOutcome::NeedsReview("missing_effect_identity");
+        }
         return RetryOutcome::Applied {
             posting_kind: "payment_failed",
             amount_minor: event.amount_minor,
@@ -186,6 +211,9 @@ pub fn decide_retry(event: &ReconEvent, invoice: Option<&TargetInvoiceState>) ->
     }
 
     if is_refund {
+        if !has_effect_identity(event, "refund") {
+            return RetryOutcome::NeedsReview("missing_effect_identity");
+        }
         if invoice.net_paid_minor <= 0 || invoice.status.eq_ignore_ascii_case("refunded") {
             return RetryOutcome::AlreadyApplied;
         }
@@ -203,6 +231,9 @@ pub fn decide_retry(event: &ReconEvent, invoice: Option<&TargetInvoiceState>) ->
     }
 
     if is_paid {
+        if !has_effect_identity(event, "payment") {
+            return RetryOutcome::NeedsReview("missing_effect_identity");
+        }
         if status_is_void(&invoice.status) {
             return RetryOutcome::IgnoredStale;
         }
