@@ -238,6 +238,16 @@ function element() {
   assert(requests.some(function (r) { return r.url.endsWith("/outbox/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/retry"); }), "retry targets receipt id");
   assert(controller.state.receipts.some(function (r) { return r.id === "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" && r.status === "published"; }), "failed destination recovered after retry");
 
+  const previousFetch = mockWin.fetch;
+  mockWin.fetch = async function (url, options) {
+    if (url === "/api/apps/integrations/context") return response(200, { bot_id: null });
+    return previousFetch(url, options);
+  };
+  await controller.prepare(SOURCE);
+  assert.strictEqual(controller.state.botId, "", "no stale bot after workspace access changes");
+  assert.strictEqual(controller.state.receipts.length, 0, "clear receipts from previous workspace");
+  assert.strictEqual(controller.state.connections.length, 0, "clear previous connections");
+
   // No scoped bot id: honest error state, no /api/bots route.
   var noBotRequests = [];
   var errHost = element();

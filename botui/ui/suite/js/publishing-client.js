@@ -60,12 +60,15 @@
       }
     }
 
+    var generation = 0;
     async function loadReceipts() {
+      var current = generation;
       if (!state.botId) return;
       if (!isUuid(state.sourceId)) { state.receipts = []; return; }
       var query = "?source_kind=" + encodeURIComponent(opts.sourceKind || "") +
         "&source_id=" + encodeURIComponent(state.sourceId);
       var payload = await requestJson(botUrl("outbox" + query));
+      if (current !== generation) return;
       state.receipts = Array.isArray(payload.items) ? payload.items : [];
     }
 
@@ -109,21 +112,16 @@
     }
 
     async function prepare(sourceId) {
+      var current = ++generation;
       var nextSource = String(sourceId == null ? "" : sourceId).trim();
       state.sourceId = nextSource;
-      if (state.loaded && state.botId && state.capabilities && !state.botError) {
-        try {
-          if (isUuid(state.sourceId)) await loadReceipts();
-          else state.receipts = [];
-          state.localErrors = [];
-          render();
-        } catch (error) {
-          state.error = error.message || tr("load-error", "Could not load publishing destinations.");
-          setStatus(state.error, "error");
-          render();
-        }
-        return;
-      }
+      // Recheck the authenticated workspace when a mounted picker is reused.
+      state.loaded = false;
+      state.capabilities = null;
+      state.connections = [];
+      state.selection = {};
+      state.botId = "";
+      state.botError = "";
       state.loading = true;
       state.error = "";
       state.localErrors = [];
@@ -131,6 +129,7 @@
       render();
       try {
         var resolved = await resolveBotId();
+        if (current !== generation) return;
         state.botId = resolved.id || "";
         state.botSource = resolved.source || "";
         state.botError = resolved.id ? "" : (resolved.error || tr("no-workspace", "No active workspace for publishing destinations."));
@@ -143,22 +142,27 @@
           requestJson("/api/apps/integrations/publishing/capabilities"),
           requestJson(botUrl("connections"))
         ]);
+        if (current !== generation) return;
         state.capabilities = results[0];
         state.connections = Array.isArray(results[1].items) ? results[1].items : [];
         state.loaded = true;
         if (isUuid(state.sourceId)) await loadReceipts();
+        if (current !== generation) return;
         setStatus(tr("ready", "Pick destinations; each gets its own receipt."));
       } catch (error) {
+          if (current !== generation) return;
         state.error = error.message || tr("load-error", "Could not load publishing destinations.");
         setStatus(state.error, "error");
       } finally {
-        state.loading = false;
-        render();
+        if (current === generation) {
+          state.loading = false;
+          render();
+        }
       }
     }
 
     function keyFor(destination, sourceId, content) {
-      var cacheKey = [destination, sourceId, content.media_kind, content.asset_url || "",
+      var cacheKey = [state.botId, destination, sourceId, content.media_kind, content.asset_url || "",
         content.caption || "", content.link || "", JSON.stringify(content.metadata || {})].join("|");
       if (!state.keys[cacheKey]) state.keys[cacheKey] = "publish-" + Render.randomUuid();
       return state.keys[cacheKey];
@@ -170,6 +174,7 @@
     }
 
     async function publishTo(destinations, contentOverride) {
+      var current = generation;
       if (state.loading) return null;
       if (!state.botId || state.botError) {
         setStatus(state.botError || tr("no-workspace", "No active workspace for publishing destinations."), "error");
@@ -189,6 +194,7 @@
       }
       var rawContent = contentOverride !== undefined ? contentOverride
         : (typeof opts.getContent === "function" ? await opts.getContent() : {});
+      if (current !== generation || state.loading) return null;
       var content = Render.normalizeContent(rawContent);
       state.loading = true;
       state.localErrors = [];
@@ -231,11 +237,13 @@
         };
         try {
           var result = await requestJson(botUrl("outbox"), { method: "POST", body: JSON.stringify(body) });
+          if (current !== generation) return null;
           if (result && result.receipt) {
             state.receipts = state.receipts.filter(function (row) { return row.id !== result.receipt.id; });
             state.receipts.unshift(result.receipt);
           }
         } catch (error) {
+          if (current !== generation) return null;
           state.localErrors.push({ destination: destination, status: "failed", attempts: 0,
             error: error.message || tr("failed", "Publishing failed."), idempotency_key: key });
         }
@@ -243,15 +251,20 @@
       var processError = "";
       try {
         await loadReceipts();
+        if (current !== generation) return null;
         if (state.receipts.some(function (row) { return row && row.status === "queued"; })) {
           try {
             await processQueuedRequest();
+            if (current !== generation) return null;
             await loadReceipts();
+            if (current !== generation) return null;
           } catch (error) {
+            if (current !== generation) return null;
             processError = error.message || tr("failed", "Publishing failed.");
           }
         }
       } catch (error) {
+        if (current !== generation) return null;
         processError = error.message || tr("load-error", "Could not load publishing destinations.");
       }
       state.loading = false;
@@ -262,6 +275,7 @@
     }
 
     async function retry(receiptId) {
+      var current = generation;
       if (!receiptId || !state.botId || state.loading) return null;
       state.loading = true;
       setStatus(tr("retrying", "Retrying failed destination…"));
@@ -269,6 +283,7 @@
       var processError = "";
       try {
         var payload = await requestJson(botUrl("outbox/" + encodeURIComponent(receiptId) + "/retry"), { method: "POST", body: "{}" });
+        if (current !== generation) return null;
         var destination = payload && payload.receipt ? payload.receipt.destination : "";
         if (destination) {
           state.localErrors = state.localErrors.filter(function (row) { return row.destination !== destination; });
@@ -278,15 +293,20 @@
           state.receipts.unshift(payload.receipt);
         }
         await loadReceipts();
+        if (current !== generation) return null;
         if (state.receipts.some(function (row) { return row && row.status === "queued"; })) {
           try {
             await processQueuedRequest();
+            if (current !== generation) return null;
             await loadReceipts();
+            if (current !== generation) return null;
           } catch (error) {
+            if (current !== generation) return null;
             processError = error.message || tr("failed", "Publishing failed.");
           }
         }
       } catch (error) {
+        if (current !== generation) return null;
         state.loading = false;
         setStatus(error.message || tr("retry-error", "Could not retry this receipt."), "error");
         render();
@@ -300,35 +320,46 @@
     }
 
     async function processQueued() {
+      var current = generation;
       if (!state.botId || state.loading) return null;
       state.loading = true;
       setStatus(tr("processing", "Processing queued receipts…"));
       render();
       try {
         await processQueuedRequest();
+        if (current !== generation) return null;
         await loadReceipts();
+        if (current !== generation) return null;
         setStatus(tr("processed", "Queued receipts processed."));
       } catch (error) {
+        if (current !== generation) return null;
         setStatus(tr("process-failed", "Could not process queued receipts: {error}", { error: error.message || tr("failed", "Publishing failed.") }), "error");
       } finally {
-        state.loading = false;
-        render();
+        if (current === generation) {
+          state.loading = false;
+          render();
+        }
       }
       return state.receipts.slice();
     }
 
     async function refresh() {
+      var current = generation;
       if (!state.botId || state.loading) return null;
       state.loading = true;
       render();
       try {
         await loadReceipts();
+        if (current !== generation) return null;
         setStatus(tr("ready", "Pick destinations; each gets its own receipt."));
       } catch (error) {
+        if (current !== generation) return null;
         setStatus(error.message || tr("load-error", "Could not load publishing destinations."), "error");
       } finally {
-        state.loading = false;
-        render();
+        if (current === generation) {
+          state.loading = false;
+          render();
+        }
       }
       return state.receipts.slice();
     }
