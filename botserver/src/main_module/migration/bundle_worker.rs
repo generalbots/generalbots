@@ -147,9 +147,15 @@ async fn run(
 ) -> Result<(), WorkerError> {
     let items: HashMap<_, _> = current.items.into_iter()
         .map(|item| (item.source_key.clone(), item)).collect();
+    let sample_job = id == super::fixture::sample_job_id(scope);
     for work in apply::bundle_work(parsed) {
         let key = work.key();
         let item = items.get(&key).ok_or(WorkerError::Conflict)?;
+        // Give the operator a pause window in the tiny training job. No lock or
+        // database connection is held, and real imports run at their normal rate.
+        if sample_job && item.status == ItemStatus::New {
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        }
         let claim = {
             let mut conn = state.conn.get().map_err(|_| WorkerError::Conflict)?;
             journal::update(&mut conn, scope, id, |conn, job| {

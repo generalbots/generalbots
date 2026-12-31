@@ -102,3 +102,16 @@ fn sample_bundle_carries_no_real_pii_or_secret_markers() {
         assert!(!value.contains("password") && !value.contains("secret"));
     }
 }
+
+#[test]
+fn zip_job_has_pending_work_and_a_review_item_after_direct_import() -> Result<(), String> {
+    let bytes = super::build_sample_bundle(super::ZIP_JOB_MEMORIES)?;
+    let parsed = parse_bundle(&bytes).map_err(|error| format!("{error:?}"))?;
+    assert_eq!(parsed.bundle.memories.len(), 2);
+    assert_eq!(parsed.defects.len(), 1);
+    assert!(parsed.defects[0].source_key.contains("zip-review"));
+    for memory in parsed.bundle.memories {
+        assert!(!super::SAMPLE_MEMORIES.contains(&memory.key));
+    }
+    Ok(())
+}

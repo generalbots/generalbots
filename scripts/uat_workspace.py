@@ -4,8 +4,31 @@ from pathlib import Path
 import subprocess
 import sys
 import uuid
+from tempfile import TemporaryDirectory
+from urllib.parse import quote
 
 from uat_browser_step import fixture
+
+
+def ensure_workspace_drive(stack, slug):
+    """Create only the verified local UAT organization's Drive bucket."""
+    ca = stack / "conf/system/certificates/ca/ca.crt"
+    token = (stack / "conf/vault/credentials/vault-token").read_text().strip()
+
+    def credential(field):
+        value = subprocess.check_output(
+            [stack / "bin/vault/bao", "kv", "get", "-field=" + field, "secret/gbo/drive"],
+            env={"VAULT_ADDR": "https://localhost:8200", "VAULT_CACERT": str(ca), "VAULT_TOKEN": token},
+            text=True, timeout=15).strip()
+        return quote(value, safe="")
+
+    # Use an ephemeral alias so credentials never enter argv or the user's config.
+    endpoint = f"http://{credential('accesskey')}:{credential('secret')}@127.0.0.1:9100"
+    with TemporaryDirectory() as config:
+        subprocess.run([stack / "bin/drive/oc", "--config-dir", config,
+                        "mb", "--ignore-existing", f"uat/{slug}.gborg"],
+                       env={"HOME": config, "OC_HOST_uat": endpoint, "MC_HOST_uat": endpoint},
+                       capture_output=True, check=True, timeout=20)
 
 
 def provision(run):
@@ -95,6 +118,7 @@ def provision(run):
                    env={"PGPASSWORD": password, "PGSSLMODE": "disable",
                         "LD_LIBRARY_PATH": str(stack / "bin/tables/lib")},
                    input=sql, text=True, check=True, timeout=20, stdout=subprocess.PIPE)
+    ensure_workspace_drive(stack, slug)
     if "renew" in created.stdout.splitlines():
         (run / "renew").touch()
     (run / "organization").write_text(str(org))
