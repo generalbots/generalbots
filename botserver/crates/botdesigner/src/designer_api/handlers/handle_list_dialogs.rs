@@ -1,6 +1,9 @@
 use super::*;
-use axum::{extract::Extension, http::{HeaderMap, StatusCode}};
-use botsecurity::auth::AuthenticatedUser;
+use axum::{
+    extract::Extension,
+    http::{HeaderMap, StatusCode},
+};
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 
 pub async fn handle_list_dialogs(
     State(state): State<Arc<DesignerState>>,
@@ -9,14 +12,11 @@ pub async fn handle_list_dialogs(
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let state_for_task = state.clone();
     let joined = tokio::task::spawn_blocking(move || {
-        let mut conn = state_for_task
-            .conn
-            .get()
-            .map_err(|error| crate::designer_api::store::StoreFailure::new(
-                "database_error",
-                error.to_string(),
-            ))?;
-        let scope = crate::designer_api::store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
+        let mut conn = state_for_task.conn.get().map_err(|error| {
+            crate::designer_api::store::StoreFailure::new("database_error", error.to_string())
+        })?;
+        let scope =
+            crate::designer_api::store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
         crate::designer_api::store::list_dialogs(&state_for_task, &mut conn, &scope)
     })
     .await;
@@ -41,14 +41,11 @@ pub async fn handle_create_dialog(
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let state_for_task = state.clone();
     let joined = tokio::task::spawn_blocking(move || {
-        let mut conn = state_for_task
-            .conn
-            .get()
-            .map_err(|error| crate::designer_api::store::StoreFailure::new(
-                "database_error",
-                error.to_string(),
-            ))?;
-        let scope = crate::designer_api::store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
+        let mut conn = state_for_task.conn.get().map_err(|error| {
+            crate::designer_api::store::StoreFailure::new("database_error", error.to_string())
+        })?;
+        let scope =
+            crate::designer_api::store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
         crate::designer_api::store::save_document(
             &state_for_task,
             &mut conn,
@@ -82,14 +79,11 @@ pub async fn handle_get_dialog(
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let state_for_task = state.clone();
     let joined = tokio::task::spawn_blocking(move || {
-        let mut conn = state_for_task
-            .conn
-            .get()
-            .map_err(|error| crate::designer_api::store::StoreFailure::new(
-                "database_error",
-                error.to_string(),
-            ))?;
-        let scope = crate::designer_api::store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
+        let mut conn = state_for_task.conn.get().map_err(|error| {
+            crate::designer_api::store::StoreFailure::new("database_error", error.to_string())
+        })?;
+        let scope =
+            crate::designer_api::store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
         crate::designer_api::store::load_graph(
             &state_for_task,
             &mut conn,
@@ -140,8 +134,9 @@ pub async fn handle_magic_suggestions(
         suggestions.push(MagicSuggestion {
             suggestion_type: "ux".to_string(),
             title: "Add User Input".to_string(),
-            description: "Your dialog has no HEAR nodes. Consider adding user input to make it interactive."
-                .to_string(),
+            description:
+                "Your dialog has no HEAR nodes. Consider adding user input to make it interactive."
+                    .to_string(),
         });
     }
 
@@ -149,8 +144,9 @@ pub async fn handle_magic_suggestions(
         suggestions.push(MagicSuggestion {
             suggestion_type: "ux".to_string(),
             title: "Break Up Long Responses".to_string(),
-            description: "You have many TALK nodes. Consider grouping related messages or using a menu."
-                .to_string(),
+            description:
+                "You have many TALK nodes. Consider grouping related messages or using a menu."
+                    .to_string(),
         });
     }
 

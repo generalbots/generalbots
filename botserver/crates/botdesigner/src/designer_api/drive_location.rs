@@ -5,9 +5,9 @@ use diesel::sql_types::{Nullable, Text};
 use diesel::OptionalExtension;
 
 use super::graph::safe_bas_file_name;
+use super::store::DesignerScope;
 use super::types::{designer_bot_slug, is_safe_file_name};
 use crate::DesignerState;
-use super::store::DesignerScope;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BotDriveLocation {
@@ -44,11 +44,7 @@ impl BotDriveLocation {
 }
 
 fn contains_key(prefix: &str, key: &str) -> bool {
-    if key.contains('\0')
-        || key.contains('\\')
-        || key.starts_with('/')
-        || key.contains("..")
-    {
+    if key.contains('\0') || key.contains('\\') || key.starts_with('/') || key.contains("..") {
         return false;
     }
     match key.strip_prefix(prefix) {
@@ -157,7 +153,11 @@ pub fn resolve_drive_location_for_scope(
     .optional()
     .map_err(|error| error.to_string())?
     .ok_or_else(|| "no active bot in verified Designer scope".to_string())?;
-    Ok(location_for_parts(&row.name, row.branch_slug.as_deref(), row.org_slug.as_deref()))
+    Ok(location_for_parts(
+        &row.name,
+        row.branch_slug.as_deref(),
+        row.org_slug.as_deref(),
+    ))
 }
 
 #[cfg(test)]

@@ -16,8 +16,7 @@ use crate::DesignerState;
 
 pub const FIXTURE_VERSION: &str = "designer-mvp-v1";
 pub const SAMPLE_BRANCH_ID: Uuid = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0003);
-pub const FIXTURE_DOCUMENT: &str =
-    include_str!("../../fixtures/designer_mvp_4737.json");
+pub const FIXTURE_DOCUMENT: &str = include_str!("../../fixtures/designer_mvp_4737.json");
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct DesignerFixture {
@@ -199,7 +198,9 @@ pub fn run_fixture_seed<B: FixtureBackend>(
             id: dialog_id.clone(),
             name: template.name.clone(),
             description: serde_json::to_string(&graph).map_err(|error| error.to_string())?,
-            bot_id: bot_id.map(|id| id.to_string()).unwrap_or_else(|| branch.to_string()),
+            bot_id: bot_id
+                .map(|id| id.to_string())
+                .unwrap_or_else(|| branch.to_string()),
             content: template.content.clone(),
         };
         if backend.insert_dialog(&row)? {

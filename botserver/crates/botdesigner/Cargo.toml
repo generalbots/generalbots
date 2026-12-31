@@ -11,6 +11,8 @@ diesel = { workspace = true, features = ["postgres", "uuid", "chrono", "serde_js
 r2d2 = { workspace = true }
 botcore = { workspace = true }
 botcorepkg = { workspace = true }
+botsecurity-auth = { workspace = true }
+botsecurity-core = { workspace = true }
 botlib = { workspace = true, features = ["database"] }
 axum = { workspace = true }
 serde = { workspace = true, features = ["derive", "std"] }

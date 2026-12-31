@@ -15,7 +15,7 @@ use super::super::fixture;
 use super::super::graph::{prepare_graph, safe_bas_file_name};
 use super::super::store;
 use crate::DesignerState;
-use botsecurity::auth::AuthenticatedUser;
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 
 #[derive(Debug, Deserialize)]
 pub struct HistoryRestoreRequest {
@@ -28,10 +28,14 @@ fn status_for(code: &str) -> StatusCode {
     match code {
         "unauthorized" => StatusCode::UNAUTHORIZED,
         "scope_required" => StatusCode::FORBIDDEN,
-        "invalid_id" | "invalid_nodes" | "invalid_connections" | "invalid_graph"
-        | "invalid_change_id" | "missing_target" | "validation_failed" | "invalid_path" => {
-            StatusCode::BAD_REQUEST
-        }
+        "invalid_id"
+        | "invalid_nodes"
+        | "invalid_connections"
+        | "invalid_graph"
+        | "invalid_change_id"
+        | "missing_target"
+        | "validation_failed"
+        | "invalid_path" => StatusCode::BAD_REQUEST,
         "forbidden" | "fixture_forbidden" => StatusCode::FORBIDDEN,
         "not_found" => StatusCode::NOT_FOUND,
         "drive_unavailable" => StatusCode::BAD_GATEWAY,

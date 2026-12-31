@@ -4,8 +4,8 @@ use diesel::prelude::*;
 use serde::Serialize;
 
 use super::records::load_dialog_record;
-use super::scope::{bot_id_text, ensure_sample_fixture, DesignerScope, StoreFailure, StoreResult};
 use super::save_document;
+use super::scope::{bot_id_text, ensure_sample_fixture, DesignerScope, StoreFailure, StoreResult};
 use crate::designer_api::drive_location::{resolve_drive_location_for_scope, BotDriveLocation};
 use crate::designer_api::graph::{prepare_graph, safe_bas_file_name, DesignerGraph};
 use crate::designer_api::types::{is_confined_drive_key, SaveRequest, ValidationResult};
@@ -28,7 +28,10 @@ fn deploy_target_key(
     requested_path: Option<&str>,
     name: &str,
 ) -> StoreResult<String> {
-    let candidate = match requested_path.map(str::trim).filter(|value| !value.is_empty()) {
+    let candidate = match requested_path
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
         Some(raw) => {
             let trimmed = raw.trim_start_matches('/');
             let looks_like_key = trimmed.contains('/')
@@ -154,12 +157,19 @@ mod tests {
     #[test]
     fn explicit_keys_must_be_confined_bas_dialog_targets() -> Result<(), String> {
         let location = location_for_parts("sample", Some("sample"), Some("sample"));
-        let dialog =
-            key_or_code(deploy_target_key(&location, Some("sample.gbai/sample.gbdialog/start.bas"), "x"))?;
+        let dialog = key_or_code(deploy_target_key(
+            &location,
+            Some("sample.gbai/sample.gbdialog/start.bas"),
+            "x",
+        ))?;
         if dialog != "sample.gbai/sample.gbdialog/start.bas" {
             return Err(format!("unexpected dialog key: {dialog}"));
         }
-        let app = key_or_code(deploy_target_key(&location, Some("sample.gbai/sample.gbapp/app.bas"), "x"))?;
+        let app = key_or_code(deploy_target_key(
+            &location,
+            Some("sample.gbai/sample.gbapp/app.bas"),
+            "x",
+        ))?;
         if app != "sample.gbai/sample.gbapp/app.bas" {
             return Err(format!("unexpected app key: {app}"));
         }

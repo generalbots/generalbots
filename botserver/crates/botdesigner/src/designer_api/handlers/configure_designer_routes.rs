@@ -1,7 +1,7 @@
 use super::*;
-use axum::http::{header, StatusCode};
 use axum::extract::Extension;
-use botsecurity::auth::AuthenticatedUser;
+use axum::http::{header, StatusCode};
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 
 pub fn configure_designer_routes() -> Router<Arc<DesignerState>> {
     Router::new()
@@ -15,11 +15,20 @@ pub fn configure_designer_routes() -> Router<Arc<DesignerState>> {
         .route(ROUTE_HISTORY, get(handle_history))
         .route(ROUTE_HISTORY_RESTORE, post(handle_history_restore))
         .route(ROUTE_FIXTURE, post(handle_seed_fixture))
-        .route(ROUTE_DIALOGS, get(handle_list_dialogs).post(handle_create_dialog))
+        .route(
+            ROUTE_DIALOGS,
+            get(handle_list_dialogs).post(handle_create_dialog),
+        )
         .route(ROUTE_DIALOG_BY_ID, get(handle_get_dialog))
-        .route(ROUTE_MODIFY, post(crate::designer_api::llm_integration::handle_designer_modify))
+        .route(
+            ROUTE_MODIFY,
+            post(crate::designer_api::llm_integration::handle_designer_modify),
+        )
         .route(ROUTE_MAGIC, post(handle_magic_suggestions))
-        .route(ROUTE_EDITOR_MAGIC, post(crate::designer_api::llm_integration::handle_editor_magic))
+        .route(
+            ROUTE_EDITOR_MAGIC,
+            post(crate::designer_api::llm_integration::handle_editor_magic),
+        )
 }
 
 fn is_json_format(params: &FileQuery) -> bool {
@@ -39,14 +48,15 @@ pub async fn handle_list_files(
     if is_json_format(&params) {
         let state_for_task = state.clone();
         let joined = tokio::task::spawn_blocking(move || {
-            let mut conn = state_for_task
-                .conn
-                .get()
-                .map_err(|error| crate::designer_api::store::StoreFailure::new(
-                    "database_error",
-                    error.to_string(),
-                ))?;
-            let scope = crate::designer_api::store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
+            let mut conn = state_for_task.conn.get().map_err(|error| {
+                crate::designer_api::store::StoreFailure::new("database_error", error.to_string())
+            })?;
+            let scope = crate::designer_api::store::resolve_scope(
+                &state_for_task,
+                &mut conn,
+                &headers,
+                &user,
+            )?;
             crate::designer_api::handlers::files_json(&state_for_task, &mut conn, &scope)
         })
         .await;
@@ -67,14 +77,18 @@ pub async fn handle_list_files(
             Ok(conn) => conn,
             Err(error) => {
                 log::error!("DB connection error: {}", error);
-                return Err(crate::designer_api::store::StoreFailure::new("database_error", error.to_string()));
+                return Err(crate::designer_api::store::StoreFailure::new(
+                    "database_error",
+                    error.to_string(),
+                ));
             }
         };
-        let scope = crate::designer_api::store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
+        let scope =
+            crate::designer_api::store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
         let dialogs = crate::designer_api::store::list_dialogs(&state_for_task, &mut conn, &scope)?
-                .into_iter()
-                .map(|row| (row.id, row.name, row.updated_at.unwrap_or_else(Utc::now)))
-                .collect();
+            .into_iter()
+            .map(|row| (row.id, row.name, row.updated_at.unwrap_or_else(Utc::now)))
+            .collect();
         let scripts = crate::designer_api::store::list_scripts(&state_for_task, &mut conn, &scope)?;
         let templates = crate::designer_api::fixture::template_summaries();
         Ok((dialogs, scripts, templates))
@@ -85,7 +99,11 @@ pub async fn handle_list_files(
         Ok(Err(failure)) => return store_error(failure).into_response(),
         Err(error) => {
             log::error!("Designer file list task failed: {}", error);
-            return store_error(crate::designer_api::store::StoreFailure::new("database_error", error.to_string())).into_response();
+            return store_error(crate::designer_api::store::StoreFailure::new(
+                "database_error",
+                error.to_string(),
+            ))
+            .into_response();
         }
     };
 
@@ -162,10 +180,18 @@ pub async fn handle_load_file(
             Ok(conn) => conn,
             Err(error) => {
                 log::error!("DB connection error: {}", error);
-                return Err(crate::designer_api::store::StoreFailure::new("database_error", error.to_string()));
+                return Err(crate::designer_api::store::StoreFailure::new(
+                    "database_error",
+                    error.to_string(),
+                ));
             }
         };
-        let scope = crate::designer_api::store::resolve_scope(&state_for_task, &mut db_conn, &headers, &user)?;
+        let scope = crate::designer_api::store::resolve_scope(
+            &state_for_task,
+            &mut db_conn,
+            &headers,
+            &user,
+        )?;
         match crate::designer_api::store::load_graph(
             &state_for_task,
             &mut db_conn,
@@ -183,7 +209,13 @@ pub async fn handle_load_file(
     let content = match joined {
         Ok(Ok(content)) => content,
         Ok(Err(error)) => return store_error(error).into_response(),
-        Err(error) => return store_error(crate::designer_api::store::StoreFailure::new("database_error", error.to_string())).into_response(),
+        Err(error) => {
+            return store_error(crate::designer_api::store::StoreFailure::new(
+                "database_error",
+                error.to_string(),
+            ))
+            .into_response()
+        }
     };
 
     let mut html = String::new();
@@ -208,14 +240,11 @@ pub async fn handle_save(
 ) -> impl IntoResponse {
     let state_for_task = state.clone();
     let joined = tokio::task::spawn_blocking(move || {
-        let mut conn = state_for_task
-            .conn
-            .get()
-            .map_err(|error| crate::designer_api::store::StoreFailure::new(
-                "database_error",
-                error.to_string(),
-            ))?;
-        let scope = crate::designer_api::store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
+        let mut conn = state_for_task.conn.get().map_err(|error| {
+            crate::designer_api::store::StoreFailure::new("database_error", error.to_string())
+        })?;
+        let scope =
+            crate::designer_api::store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
         crate::designer_api::store::save_document(
             &state_for_task,
             &mut conn,
@@ -318,7 +347,9 @@ pub async fn handle_validate(
         if !validation.errors.is_empty() {
             html.push_str("<div class=\"validation-errors\">");
             html.push_str("<div class=\"validation-header\">");
-            html.push_str("<span class=\"validation-icon\">✗</span><span class=\"validation-text\">");
+            html.push_str(
+                "<span class=\"validation-icon\">✗</span><span class=\"validation-text\">",
+            );
             html.push_str(&validation.errors.len().to_string());
             html.push_str(" error(s) found</span></div><ul class=\"error-list\">");
             for error in &validation.errors {
@@ -335,7 +366,9 @@ pub async fn handle_validate(
         if !validation.warnings.is_empty() {
             html.push_str("<div class=\"validation-warnings\">");
             html.push_str("<div class=\"validation-header\">");
-            html.push_str("<span class=\"validation-icon\">!</span><span class=\"validation-text\">");
+            html.push_str(
+                "<span class=\"validation-icon\">!</span><span class=\"validation-text\">",
+            );
             html.push_str(&validation.warnings.len().to_string());
             html.push_str(" warning(s)</span></div><ul class=\"warning-list\">");
             for warning in &validation.warnings {
@@ -360,14 +393,11 @@ pub async fn handle_export(
 ) -> impl IntoResponse {
     let state_for_task = state.clone();
     let joined = tokio::task::spawn_blocking(move || {
-        let mut conn = state_for_task
-            .conn
-            .get()
-            .map_err(|error| crate::designer_api::store::StoreFailure::new(
-                "database_error",
-                error.to_string(),
-            ))?;
-        let scope = crate::designer_api::store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
+        let mut conn = state_for_task.conn.get().map_err(|error| {
+            crate::designer_api::store::StoreFailure::new("database_error", error.to_string())
+        })?;
+        let scope =
+            crate::designer_api::store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
         crate::designer_api::store::load_graph(
             &state_for_task,
             &mut conn,

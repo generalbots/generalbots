@@ -158,7 +158,8 @@ pub fn restore_history(
         .as_ref()
         .map(|current| {
             let current_graph = graph_for_record(current);
-            serde_json::to_string(&current_graph.document(&current.content, None)).unwrap_or_default()
+            serde_json::to_string(&current_graph.document(&current.content, None))
+                .unwrap_or_default()
         })
         .unwrap_or_default();
     let affected = diesel::sql_query(

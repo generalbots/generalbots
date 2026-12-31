@@ -164,7 +164,8 @@ pub fn load_graph(
         });
     }
     if let Some(dialog_id) = id.map(str::trim).filter(|value| !value.is_empty()) {
-        let record = load_dialog_record(conn, dialog_id, &bot_id_text(scope))?.ok_or_else(|| StoreFailure::code_only("not_found"))?;
+        let record = load_dialog_record(conn, dialog_id, &bot_id_text(scope))?
+            .ok_or_else(|| StoreFailure::code_only("not_found"))?;
         return Ok(loaded_from_record(record));
     }
     let requested_path = path
