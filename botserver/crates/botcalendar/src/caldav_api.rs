@@ -206,6 +206,7 @@ pub(crate) async fn caldav_event(
     Path((_calendar_id_str, event_id_str)): Path<(String, String)>,
 ) -> impl IntoResponse {
     let pool = state.clone();
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
     let (org_id, bot_id) = scope_from_headers(&state, &headers);
     let event_uuid = Uuid::parse_str(&event_id_str).unwrap_or_else(|_| Uuid::nil());
 
@@ -224,7 +225,7 @@ pub(crate) async fn caldav_event(
     .flatten();
 
     match result {
-        Some(record) => {
+        Some(record) if crate::access::event_visible_to(&record, &caller) => {
             let event = record_to_event(record);
             let ical_str = export_to_ical(&[event], "Calendar");
             Response::builder()
@@ -237,7 +238,7 @@ pub(crate) async fn caldav_event(
                 })
                 .into_response()
         }
-        None => StatusCode::NOT_FOUND.into_response(),
+        _ => StatusCode::NOT_FOUND.into_response(),
     }
 }
 
@@ -255,27 +256,45 @@ fn existing_event_is_writable(
 async fn ensure_event_writable(
     state: &Arc<DbPool>,
     scope: &CalendarScope,
+    headers: &axum::http::HeaderMap,
     event_id: Uuid,
     calendar_id: Uuid,
-) -> Result<(), StatusCode> {
+) -> Result<Option<CalendarEventRecord>, StatusCode> {
     let pool = state.clone();
     let target = *scope;
+    let caller = crate::access::CallerIdentity::from_headers(headers);
+    let permission_headers = headers.clone();
     let existing = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        calendar_events::table
+        let record = calendar_events::table
             .find(event_id)
             .first::<CalendarEventRecord>(&mut conn)
             .optional()
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        let Some(record) = record else {
+            return Ok::<_, StatusCode>(None);
+        };
+        if !existing_event_is_writable(&record, &target, calendar_id)
+            || !crate::access::event_visible_to(&record, &caller)
+        {
+            return Err(StatusCode::NOT_FOUND);
+        }
+        let permission = crate::sharing::permission_for_caller(
+            &mut conn,
+            record.calendar_id,
+            &permission_headers,
+        )
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        if permission.as_deref() == Some("read")
+            || !crate::access::event_writable(&record, &caller, permission.as_deref())
+        {
+            return Err(StatusCode::FORBIDDEN);
+        }
+        Ok(Some(record))
     })
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)??;
-
-    match existing {
-        None => Ok(()), // a genuinely new event id is allowed
-        Some(record) if existing_event_is_writable(&record, &target, calendar_id) => Ok(()),
-        Some(_) => Err(StatusCode::NOT_FOUND), // hide existence of a foreign event
-    }
+    Ok(existing)
 }
 
 pub(crate) async fn caldav_put_event(
@@ -302,9 +321,12 @@ pub(crate) async fn caldav_put_event(
         return code.into_response();
     }
     // An existing event may never be re-scoped by a client-supplied id.
-    if let Err(code) = ensure_event_writable(&state, &scope, event_id, calendar_id).await {
-        return code.into_response();
-    }
+    let existing = match ensure_event_writable(&state, &scope, &headers, event_id, calendar_id)
+        .await
+    {
+        Ok(record) => record,
+        Err(code) => return code.into_response(),
+    };
 
     let parsed_events = import_from_ical(&body, "caldav-client", calendar_id);
     if parsed_events.is_empty() {
@@ -313,7 +335,26 @@ pub(crate) async fn caldav_put_event(
 
     let event = parsed_events[0].clone();
     let (org_id, bot_id) = (scope.org_id, scope.bot_id);
-    let owner_id = Uuid::nil();
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
+    let caller_owner_id = crate::access::resolve_caller_user_id(&state, &caller).await;
+    let owner_id = existing
+        .as_ref()
+        .map(|record| record.owner_id)
+        .filter(|owner_id| *owner_id != Uuid::nil())
+        .unwrap_or(caller_owner_id);
+    let visibility = existing
+        .as_ref()
+        .map(|record| record.visibility.clone())
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(default_event_visibility);
+    let metadata = match existing.as_ref() {
+        Some(record) => record.metadata.clone(),
+        None => {
+            let mut metadata = serde_json::json!({});
+            crate::access::stamp_owner_metadata(&mut metadata, &caller);
+            metadata
+        }
+    };
     let now = Utc::now();
 
     let record = CalendarEventRecord {
@@ -333,12 +374,12 @@ pub(crate) async fn caldav_put_event(
         recurrence_id: None,
         color: None,
         status: event.status.clone(),
-        visibility: "default".to_string(),
+        visibility,
         busy_status: "busy".to_string(),
         reminders: serde_json::json!([]),
         attendees: serde_json::json!([]),
         conference_data: None,
-        metadata: serde_json::json!({}),
+        metadata,
         created_at: now,
         updated_at: now,
         timezone: None,

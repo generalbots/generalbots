@@ -63,15 +63,20 @@ pub(crate) fn viewer_ids(pool: &DbPool, user: &AuthenticatedUser) -> Vec<Uuid> {
 
 /// Whether `owner_id`'s objective with `visibility` may be offered to a viewer.
 ///
-/// A private objective stays with its owner; team and organization objectives
-/// are visible inside the branch. Admins keep their existing oversight.
+/// A private objective stays with its owner, even when the viewer is an admin
+/// (#3037). Team and organization objectives are visible inside the branch;
+/// the `is_admin` argument is kept so callers stay explicit about the role they
+/// evaluated, but it never widens a private objective.
 pub(crate) fn goal_visible_to(
     owner_id: Uuid,
     visibility: &str,
     viewer_ids: &[Uuid],
-    is_admin: bool,
+    _is_admin: bool,
 ) -> bool {
-    is_admin || visibility != "private" || viewer_ids.contains(&owner_id)
+    if visibility.eq_ignore_ascii_case("private") {
+        return viewer_ids.contains(&owner_id);
+    }
+    true
 }
 
 #[cfg(test)]
@@ -165,6 +170,18 @@ mod tests {
 
         assert_eq!(check_in.new_value, BigDecimal::from(50));
         assert_eq!(check_in.confidence, Some("high".to_string()));
+    }
+
+    #[test]
+    fn goal_visible_to_is_owner_only_for_private_even_for_admins() {
+        let owner = Uuid::from_u128(1);
+        let peer = Uuid::from_u128(2);
+        assert!(goal_visible_to(owner, "private", &[owner], false));
+        assert!(goal_visible_to(owner, "private", &[owner], true));
+        assert!(!goal_visible_to(owner, "private", &[peer], false));
+        assert!(!goal_visible_to(owner, "private", &[peer], true));
+        assert!(goal_visible_to(owner, "team", &[peer], false));
+        assert!(goal_visible_to(owner, "organization", &[peer], true));
     }
 
     #[test]

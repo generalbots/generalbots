@@ -26,6 +26,7 @@ fn sample_event(calendar_id: Uuid) -> CalendarEvent {
         all_day: false,
         status: "confirmed".to_string(),
         color: None,
+        visibility: default_event_visibility(),
         created_at: Utc::now(),
         updated_at: Utc::now(),
         recurrence_id: None,
@@ -230,4 +231,12 @@ fn a_date_only_value_maps_to_midnight_utc() {
             .single()
             .expect("midnight")
     );
+}
+
+#[test]
+fn record_to_event_preserves_private_visibility() {
+    let mut record = sample_record(Uuid::new_v4());
+    record.visibility = "private".to_string();
+    let event = record_to_event(record);
+    assert_eq!(event.visibility, "private");
 }

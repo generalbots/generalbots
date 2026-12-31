@@ -89,6 +89,7 @@ pub(crate) async fn load_events(
     wanted: Vec<Uuid>,
 ) -> Result<Vec<CalendarEventRecord>, ResponseError> {
     let (org_id, bot_id) = super::scope_from_headers(pool, headers);
+    let caller = crate::access::CallerIdentity::from_headers(headers);
     let pool = pool.clone();
 
     let result = tokio::task::spawn_blocking(move || {
@@ -115,7 +116,14 @@ pub(crate) async fn load_events(
     })
     .await
     .map_err(|e| store_error(format!("Task join error: {e}")))?;
-    result.map_err(store_error)
+    result
+        .map(|records| {
+            records
+                .into_iter()
+                .filter(|record| crate::access::event_visible_to(record, &caller))
+                .collect()
+        })
+        .map_err(store_error)
 }
 
 /// Removes an event from the caller's scope.
@@ -127,9 +135,32 @@ pub(crate) async fn delete_event(
     use axum::response::IntoResponse;
 
     let (org_id, bot_id) = super::scope_from_headers(pool, headers);
+    let caller = crate::access::CallerIdentity::from_headers(headers);
+    let permission_headers = headers.clone();
     let pool = pool.clone();
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| format!("DB pool error: {e}"))?;
+        let record = calendar_events::table
+            .filter(calendar_events::org_id.eq(org_id))
+            .filter(calendar_events::bot_id.eq(bot_id))
+            .filter(calendar_events::id.eq(event_id))
+            .first::<CalendarEventRecord>(&mut conn)
+            .optional()
+            .map_err(|e| format!("Failed to load the event: {e}"))?;
+        let Some(record) = record else {
+            return Ok(0);
+        };
+        if !crate::access::event_visible_to(&record, &caller) {
+            return Ok(0);
+        }
+        let permission =
+            crate::sharing::permission_for_caller(&mut conn, record.calendar_id, &permission_headers)
+                .map_err(|e| format!("Failed to check calendar permission: {e}"))?;
+        if permission.as_deref() == Some("read")
+            || !crate::access::event_writable(&record, &caller, permission.as_deref())
+        {
+            return Ok(0);
+        }
         diesel::delete(
             calendar_events::table
                 .filter(calendar_events::org_id.eq(org_id))

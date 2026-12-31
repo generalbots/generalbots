@@ -381,7 +381,7 @@ fn a_department_tree_is_visible_to_its_subtree_members() {
 }
 
 #[test]
-fn private_is_owner_only_and_admin_keeps_oversight() {
+fn private_is_owner_only_even_for_admins() {
     let member = actor(10, false, &[], &[3]);
     let viewer = [Uuid::from_u128(10)];
     let colleague_objective = objective(11, HierarchyLevel::Team, Some(2), Some(3));
@@ -403,9 +403,27 @@ fn private_is_owner_only_and_admin_keeps_oversight() {
         &viewer,
     ));
     let admin = actor(12, true, &[], &[]);
+    assert!(!objective_visible_in_scope(
+        &admin,
+        "private",
+        colleague_objective.owner_id,
+        colleague_objective.department_id,
+        colleague_objective.team_id,
+        &[Uuid::from_u128(12)],
+    ));
+    let admin_own = objective(12, HierarchyLevel::Team, Some(2), Some(3));
     assert!(objective_visible_in_scope(
         &admin,
         "private",
+        admin_own.owner_id,
+        admin_own.department_id,
+        admin_own.team_id,
+        &[Uuid::from_u128(12)],
+    ));
+    // An admin still keeps oversight of non-private rows.
+    assert!(objective_visible_in_scope(
+        &admin,
+        "team",
         colleague_objective.owner_id,
         colleague_objective.department_id,
         colleague_objective.team_id,

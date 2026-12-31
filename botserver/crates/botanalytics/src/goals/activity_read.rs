@@ -77,8 +77,9 @@ pub(crate) fn scoped_activity_query(
 }
 
 /// Whether a viewer may read a target's feed/thread. Private objectives are
-/// visible only to their owner (and admins), matching the rule #3037 applied to
-/// the objective list; a key result inherits its parent objective's visibility.
+/// visible only to their owner, including when the viewer is an admin,
+/// matching the rule #3037 applied to the objective list; a key result inherits
+/// its parent objective's visibility.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ActivityTarget {
     Objective(Uuid),
@@ -87,16 +88,17 @@ pub(crate) enum ActivityTarget {
 
 /// Visibility rule shared by the objective list (#3037) and both collaboration
 /// reads: a private objective belongs to its owner, everything else is
-/// branch-readable. Admins see everything. Kept for the legacy rule tests; the
-/// unit-aware gate is [`super::objective_visible_in_scope`] (#3251).
+/// branch-readable. Private remains owner-only even for admins. Kept for the
+/// legacy rule tests; the unit-aware gate is
+/// [`super::objective_visible_in_scope`] (#3251).
 #[cfg(test)]
 pub(crate) fn visible_to(
     visibility: &str,
     owner_id: Uuid,
     viewer_id: Uuid,
-    is_admin: bool,
+    _is_admin: bool,
 ) -> bool {
-    is_admin || !visibility.eq_ignore_ascii_case("private") || owner_id == viewer_id
+    !visibility.eq_ignore_ascii_case("private") || owner_id == viewer_id
 }
 
 fn objective_visible(

@@ -181,7 +181,7 @@ fn load_goals(
     caller_ids: &[Uuid],
     org_id: Uuid,
     branch_id: Uuid,
-    is_admin: bool,
+    _is_admin: bool,
     subject: &SubjectRef,
 ) -> Result<Vec<GoalChip>, GoalsError> {
     let rows = diesel::sql_query(LINKS_FOR_SUBJECT_SQL)
@@ -207,13 +207,12 @@ fn load_goals(
         .filter(okr_objectives::org_id.eq(org_id))
         .filter(okr_objectives::branch_id.eq(branch_id))
         .into_boxed();
-    if !is_admin {
-        goal_query = goal_query.filter(
-            okr_objectives::visibility
-                .ne("private")
-                .or(okr_objectives::owner_id.eq_any(caller_ids)),
-        );
-    }
+    // Private objectives are never widened for admins (#3037).
+    goal_query = goal_query.filter(
+        okr_objectives::visibility
+            .ne("private")
+            .or(okr_objectives::owner_id.eq_any(caller_ids)),
+    );
     let visible: Vec<(Uuid, String)> = goal_query
         .select((okr_objectives::id, okr_objectives::title))
         .load(conn)?;

@@ -140,6 +140,7 @@ pub async fn upcoming_events_api(
     headers: axum::http::HeaderMap,
 ) -> Json<serde_json::Value> {
     let pool = state.clone();
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
     let (org_id, bot_id) = match state.get() {
         Ok(mut conn) => resolve_scope(&headers, &mut conn),
         Err(_) => (Uuid::nil(), Uuid::nil()),
@@ -165,6 +166,7 @@ pub async fn upcoming_events_api(
         Ok(Some(events)) => {
             let event_list: Vec<serde_json::Value> = events
                 .iter()
+                .filter(|e| crate::access::event_visible_to(e, &caller))
                 .map(|e| {
                     serde_json::json!({
                         "id": e.id,
@@ -189,6 +191,7 @@ pub async fn upcoming_events_html(
     headers: axum::http::HeaderMap,
 ) -> Html<String> {
     let pool = state.clone();
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
     let (org_id, bot_id) = match state.get() {
         Ok(mut conn) => resolve_scope(&headers, &mut conn),
         Err(_) => (Uuid::nil(), Uuid::nil()),
@@ -214,6 +217,7 @@ pub async fn upcoming_events_html(
         Ok(Some(events)) if !events.is_empty() => {
             let html: String = events
                 .iter()
+                .filter(|e| crate::access::event_visible_to(e, &caller))
                 .map(|e| {
                     let color = e.color.as_deref().unwrap_or("#3b82f6");
                     let time = e.start_time.format("%b %d, %H:%M").to_string();

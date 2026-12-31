@@ -133,6 +133,7 @@ pub async fn rsvp_event(
         return Err(StatusCode::BAD_REQUEST);
     }
     let pool = state.clone();
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
     let (org_id, bot_id) = scope_from_headers(&state, &headers);
     let reply_email = email.clone();
     let reply_status = status.to_string();
@@ -142,12 +143,17 @@ pub async fn rsvp_event(
             .filter(calendar_events::org_id.eq(org_id))
             .filter(calendar_events::bot_id.eq(bot_id))
             .find(event_id)
-            .select(calendar_events::id)
-            .first::<Uuid>(&mut conn)
+            .first::<CalendarEventRecord>(&mut conn)
             .optional()
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        if known.is_none() {
+        let Some(known) = known else {
             return Err(StatusCode::NOT_FOUND);
+        };
+        if !crate::access::event_visible_to(&known, &caller) {
+            return Err(StatusCode::NOT_FOUND);
+        }
+        if !crate::access::event_rsvp_allowed(&known, &caller, &reply_email) {
+            return Err(StatusCode::FORBIDDEN);
         }
         let updated = diesel::update(
             calendar_event_attendees::table
@@ -206,6 +212,7 @@ pub async fn list_attendees(
     Path(event_id): Path<Uuid>,
 ) -> Result<Json<Vec<AttendeeStatus>>, StatusCode> {
     let pool = state.clone();
+    let caller = crate::access::CallerIdentity::from_headers(&headers);
     let (org_id, bot_id) = scope_from_headers(&state, &headers);
     let rows = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
@@ -213,11 +220,13 @@ pub async fn list_attendees(
             .filter(calendar_events::org_id.eq(org_id))
             .filter(calendar_events::bot_id.eq(bot_id))
             .find(event_id)
-            .select(calendar_events::id)
-            .first::<Uuid>(&mut conn)
+            .first::<CalendarEventRecord>(&mut conn)
             .optional()
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        if known.is_none() {
+        let Some(known) = known else {
+            return Err(StatusCode::NOT_FOUND);
+        };
+        if !crate::access::event_visible_to(&known, &caller) {
             return Err(StatusCode::NOT_FOUND);
         }
         calendar_event_attendees::table

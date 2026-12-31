@@ -147,8 +147,8 @@ fn a_private_objective_hides_its_feed_from_colleagues() {
 
     assert!(visible_to("private", owner, owner, false));
     assert!(
-        visible_to("private", owner, colleague, true),
-        "admin override"
+        !visible_to("private", owner, colleague, true),
+        "private stays owner-only even for an admin"
     );
     assert!(!visible_to("private", owner, colleague, false));
     assert!(visible_to("team", owner, colleague, false));
