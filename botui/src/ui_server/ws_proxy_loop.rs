@@ -13,25 +13,29 @@ use super::proxy::redacted_proxy_target;
 use super::ws::{OptionalWsQuery, WsQuery};
 use crate::shared::AppState;
 
+fn session_request(
+    url: &str,
+    session: Option<&str>,
+) -> Option<tungstenite::handshake::client::Request> {
+    use tungstenite::{client::IntoClientRequest, http::header};
+    let mut request = url.into_client_request().ok()?;
+    if let Some(cookie) = session {
+        let mut value = header::HeaderValue::from_str(cookie).ok()?;
+        value.set_sensitive(true);
+        request.headers_mut().insert(header::COOKIE, value);
+    }
+    Some(request)
+}
+
 /// Connect to an app-collaboration WS endpoint, preserving its full path.
 pub(crate) async fn handle_ws_passthrough(
     client_socket: WebSocket,
     backend_url: String,
     session: Option<String>,
 ) {
-    use tungstenite::client::IntoClientRequest;
-    let Ok(mut request) = backend_url.as_str().into_client_request() else {
+    let Some(request) = session_request(&backend_url, session.as_deref()) else {
         return;
     };
-    if let Some(cookie) = session {
-        let Ok(mut value) = tungstenite::http::HeaderValue::from_str(&cookie) else {
-            return;
-        };
-        value.set_sensitive(true);
-        request
-            .headers_mut()
-            .insert(tungstenite::http::header::COOKIE, value);
-    }
     let backend_socket = match tokio_tungstenite::connect_async(request).await {
         Ok((socket, _)) => socket,
         Err(_) => {
@@ -83,9 +87,17 @@ fn chat_backend_url(base: &str, params: &WsQuery) -> String {
     )
 }
 
-pub(crate) async fn handle_ws_proxy(client_socket: WebSocket, state: AppState, params: WsQuery) {
+pub(crate) async fn handle_ws_proxy(
+    client_socket: WebSocket,
+    state: AppState,
+    params: WsQuery,
+    session: Option<String>,
+) {
     let backend_url = chat_backend_url(state.client.base_url(), &params);
 
+    let Some(request) = session_request(&backend_url, session.as_deref()) else {
+        return;
+    };
     info!("Proxying chat WebSocket");
 
     let backend_socket = if backend_url.starts_with("wss://") {
@@ -104,7 +116,7 @@ pub(crate) async fn handle_ws_proxy(client_socket: WebSocket, state: AppState, p
             return;
         };
         let connector = tokio_tungstenite::Connector::NativeTls(tls_connector);
-        match connect_async_tls_with_config(&backend_url, None, false, Some(connector)).await {
+        match connect_async_tls_with_config(request, None, false, Some(connector)).await {
             Ok((socket, _)) => socket,
             Err(_) => {
                 error!("Failed to connect to backend WebSocket");
@@ -112,7 +124,7 @@ pub(crate) async fn handle_ws_proxy(client_socket: WebSocket, state: AppState, p
             }
         }
     } else {
-        match tokio_tungstenite::connect_async(&backend_url).await {
+        match tokio_tungstenite::connect_async(request).await {
             Ok((socket, _)) => socket,
             Err(_) => {
                 error!("Failed to connect to backend WebSocket");
@@ -411,4 +423,15 @@ mod tests {
             "ws://backend/ws?bot_name=default&session_id=&user_id="
         );
     }
+}
+
+#[test]
+fn chat_upgrade_keeps_session_out_of_the_url() {
+    let url = "ws://localhost/ws?bot_name=demo";
+    let request = session_request(url, Some("gb-access-token=sample")).expect("valid request");
+    assert_eq!(request.uri().to_string(), url);
+    assert!(request.headers()["cookie"].is_sensitive());
+    assert_eq!(request.headers()["cookie"], "gb-access-token=sample");
+    let public = session_request(url, None).expect("public request");
+    assert!(!public.headers().contains_key("cookie"));
 }

@@ -350,3 +350,10 @@ async fn csp_ingestion_limits_bad_requests_per_peer() {
         StatusCode::BAD_REQUEST
     );
 }
+
+#[tokio::test]
+async fn chat_upgrade_root_never_falls_back_to_the_desktop() {
+    let (status, _) = send_plain(configure_router(), "/ws?bot_name=demo").await;
+    // An ordinary HTTP request must reach the WebSocket extractor.
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
