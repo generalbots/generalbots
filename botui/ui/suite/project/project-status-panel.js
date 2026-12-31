@@ -335,9 +335,10 @@
     panel.className = "project-status-panel";
     panel.setAttribute("role", "region");
     panel.setAttribute("aria-live", "polite");
-    var views = main.querySelector(".project-views");
-    if (views && views.parentNode) views.parentNode.insertBefore(panel, views);
-    else main.appendChild(panel);
+    // #4828 — keep the Gantt view ahead of the status panels in the main
+    // scroll column; panels below it scroll with the page instead of
+    // consuming the views' height.
+    main.appendChild(panel);
     return panel;
   }
 

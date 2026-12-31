@@ -60,12 +60,12 @@ function testRootOverrideBeatsGenericShell() {
   assert.ok(rootMatch, "project root carries both gb-app and project-app classes");
   assert.ok(!/\bstyle\s*=/.test(rootMatch[0]), "project root has no inline layout workaround");
   assert.ok(
-    html.includes('<link rel="stylesheet" href="/suite/project/project-layout.css?v=3" />'),
+    html.includes('<link rel="stylesheet" href="/suite/project/project-layout.css?v=4" />'),
     "project.html loads the cache-busted project layout stylesheet"
   );
   assert.ok(
     read("project/project-layout.css").includes(
-      '@import url("/suite/project/project-layout-project.css?v=3");'
+      '@import url("/suite/project/project-layout-project.css?v=4");'
     ),
     "project-layout.css imports the cache-busted project shell stylesheet"
   );
@@ -104,12 +104,41 @@ function testMainAndGanttHeightChain() {
   assertDecl(main, "flex-direction", /^column$/i, "project main stacks header + views");
   assertDecl(main, "min-width", /^0(?:px)?$/i, "project main can shrink horizontally");
   assertDecl(main, "min-height", /^0(?:px)?$/i, "project main can shrink vertically");
-  assertDecl(main, "overflow", /^hidden$/i, "project main clips overflow");
+  assertDecl(main, "overflow-x", /^hidden$/i, "project main clips horizontal overflow");
+  assertDecl(main, "overflow-y", /^auto$/i, "project main scrolls to secondary panels and short-window views");
+
+  const header = block(layoutProject, ".project-header {");
+  assertDecl(header, "flex-shrink", /^0$/i, "header keeps its natural height");
+  assertDecl(header, "flex-wrap", /^wrap$/i, "header actions wrap in narrow windows");
+  assertDecl(header, "min-width", /^0(?:px)?$/i, "header can shrink horizontally");
+
+  const actions = block(layoutProject, ".project-actions {");
+  assertDecl(actions, "flex", /^1\s+1\s+100%$/i, "actions take a full wrapped row");
+  assertDecl(actions, "flex-wrap", /^wrap$/i, "actions wrap instead of squeezing view tabs");
+  assertDecl(actions, "min-width", /^0(?:px)?$/i, "actions can shrink horizontally");
+
+  const viewToggle = block(layoutProject, ".view-toggle {");
+  assertDecl(viewToggle, "flex-wrap", /^wrap$/i, "view tabs wrap within narrow main columns");
+  assertDecl(viewToggle, "max-width", /^100%$/i, "view tabs never overflow their column");
 
   const views = block(layoutProject, ".project-views {");
-  assertDecl(views, "flex", /^1(?:\s+1\s+0%)?$/i, "project views fill remaining height");
-  assertDecl(views, "min-height", /^0(?:px)?$/i, "project views can shrink vertically");
+  assertDecl(views, "flex", /^1\s+0\s+360px$/i, "project views fill height with a usable minimum");
+  assertDecl(views, "min-height", /^360px$/i, "project views never collapse to 0px");
   assertDecl(views, "overflow", /^hidden$/i, "project views clips overflow");
+
+  for (const selector of [
+    ".project-status-panel,",
+    ".project-milestone-acceptance,",
+    ".project-planning-review,",
+    ".project-import-notice",
+  ]) {
+    assert.ok(layoutProject.includes(selector), `secondary block ${selector} is declared`);
+  }
+  const secondaryRule = block(
+    layoutProject,
+    ".project-planning-review,\n.project-status-panel,\n.project-milestone-acceptance,\n.project-import-notice {"
+  );
+  assertDecl(secondaryRule, "flex-shrink", /^0$/i, "secondary panels keep their natural height");
 
   const view = block(layoutProject, ".view-container.active {");
   assertDecl(view, "display", /^flex$/i, "active view");
@@ -142,6 +171,26 @@ function testProjectJsDoesNotInstallLayoutWorkaround() {
     .filter((name) => name.endsWith(".js"))
     .filter((name) => /\bstyle\.flexDirection\s*=/.test(fs.readFileSync(path.join(dir, name), "utf8")));
   assert.deepStrictEqual(offending, [], "project JS must not depend on an inline flexDirection workaround");
+
+  const statusPanel = read("project/project-status-panel.js");
+  assert.ok(
+    statusPanel.includes("main.appendChild(panel)"),
+    "status panel is mounted after the primary project-views canvas"
+  );
+  assert.ok(
+    !/insertBefore\(\s*panel\s*,\s*views\s*\)/.test(statusPanel),
+    "status panel must not be inserted above .project-views"
+  );
+
+  const milestones = read("project/project-milestones.js");
+  assert.ok(
+    milestones.includes("main.appendChild(section)"),
+    "milestone acceptance panel is mounted after the primary project-views canvas"
+  );
+  assert.ok(
+    !/insertBefore\(\s*section\s*,\s*views\s*\)/.test(milestones),
+    "milestone acceptance panel must not be inserted above .project-views"
+  );
 }
 
 testRootOverrideBeatsGenericShell();
