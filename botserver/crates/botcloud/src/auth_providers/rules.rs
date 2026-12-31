@@ -7,6 +7,12 @@ use super::model::{
 };
 
 pub fn normalize_client_id(raw: &str) -> Result<String, AuthProviderError> {
+    if raw.chars().any(char::is_control) {
+        return Err(AuthProviderError::invalid_code(
+            "invalid_client_id",
+            "The OAuth client id contains unsupported characters.",
+        ));
+    }
     let value = raw.trim();
     if value.is_empty() {
         return Err(AuthProviderError::invalid_code(
