@@ -13,6 +13,12 @@ const path = require("path");
 const vm = require("vm");
 
 const SUITE = path.resolve(__dirname, "..");
+const ROOT = path.resolve(__dirname, "../../../..");
+const modelSource = fs.readFileSync(
+  path.join(ROOT, "botserver", "crates", "botslides", "src", "pptx", "model.rs"), "utf8");
+const pictureRustTests = fs.readFileSync(
+  path.join(ROOT, "botserver", "crates", "botslides", "src", "pptx", "issue_4186_tests.rs"),
+  "utf8");
 let passed = 0;
 const failures = [];
 function check(condition, label) {
@@ -102,6 +108,17 @@ function makeCaptureSandbox() {
     },
     animations: []
   };
+  const imageModel = {
+    id: "image1", element_type: "image", x: 40, y: 30, width: 200, height: 120,
+    rotation: 0, z_index: 1, locked: false,
+    content: {
+      src: "data:image/png;base64,AAAA",
+      alt: "rgb_blocks.png",
+      crop: { left: 0.12, top: 0.05, right: 0.18, bottom: 0.1 }
+    },
+    style: {},
+    animations: []
+  };
   const deck = {
     id: "deck-4186",
     name: "Original",
@@ -112,7 +129,7 @@ function makeCaptureSandbox() {
         layout: "title",
         notes: "Speaker note preserved",
         background: { bg_type: "solid", color: "#ffffff" },
-        elements: [chartModel, tableModel, textModel]
+        elements: [chartModel, tableModel, textModel, imageModel]
       },
       {
         id: "slide-2",
@@ -172,7 +189,22 @@ function makeCaptureSandbox() {
     selector === "p, h1, h2, h3, span") ? textHost : null;
   textEl.querySelectorAll = textHost.querySelectorAll;
 
-  const elements = [chartEl, tableEl, textEl];
+  const imageNode = node("img", {
+    attributes: { src: imageModel.content.src, alt: imageModel.content.alt }
+  });
+  const imageEl = node("div", {
+    className: "sl-element",
+    dataset: { type: "image", id: "image1" },
+    style: {
+      left: "40px", top: "30px", width: "200px", height: "120px",
+      zIndex: "2", fontFamily: '"Geist", system-ui, sans-serif', fontSize: "16px",
+      color: "rgb(15, 23, 42)", textAlign: "left", alignItems: "center",
+      background: "rgba(0, 0, 0, 0)"
+    }
+  });
+  imageEl.querySelector = selector => selector === "img" ? imageNode : null;
+
+  const elements = [chartEl, tableEl, textEl, imageEl];
   const canvas = node("div", {
     className: "sl-canvas", id: "slide-canvas", dataset: { slideId: "0", bg: "#ffffff" }
   });
@@ -211,7 +243,7 @@ function makeCaptureSandbox() {
   vm.runInContext(readModule("98_open_guard.js"), sandbox, { filename: "98_open_guard.js" });
   vm.runInContext(readModule("09b_undo_payload.js"), sandbox, { filename: "09b_undo_payload.js" });
   vm.runInContext(readModule("99_init.js"), sandbox, { filename: "99_init.js" });
-  return { sandbox, models: { chartModel, tableModel, textModel } };
+  return { sandbox, models: { chartModel, tableModel, textModel, imageModel }, imageEl };
 }
 
 function testSaveCapturePreservesRichModel() {
@@ -227,6 +259,32 @@ function testSaveCapturePreservesRichModel() {
   const chart = slide.elements.filter(e => e.id === "chart1")[0];
   const table = slide.elements.filter(e => e.id === "table1")[0];
   const text = slide.elements.filter(e => e.id === "text1")[0];
+  const image = slide.elements.filter(e => e.id === "image1")[0];
+  check(image && !Object.prototype.hasOwnProperty.call(image.content, "text"),
+    "capture does not add empty content.text to an unchanged image");
+  check(image && Object.keys(image.style || {}).length === 0,
+    "capture keeps the image model style without DOM typography: " +
+      JSON.stringify(image && image.style));
+  check(image && image.z_index === env.models.imageModel.z_index,
+    "capture removes the renderer z-index offset from the image: " +
+      (image && image.z_index));
+  check(image && image.content.src === env.models.imageModel.content.src &&
+    image.content.alt === env.models.imageModel.content.alt &&
+    JSON.stringify(image.content.crop) === JSON.stringify(env.models.imageModel.content.crop),
+    "capture preserves image src/crop/alt payload");
+  env.imageEl.style.left = "70px";
+  env.imageEl.style.top = "55px";
+  env.imageEl.style.width = "240px";
+  env.imageEl.style.height = "150px";
+  env.imageEl.dataset.rotation = "15";
+  const movedCapture = env.sandbox.gbSlidesCaptureDeckPayload("deck-4186");
+  const movedImage = movedCapture.slides[0].elements.filter(e => e.id === "image1")[0];
+  check(movedImage && movedImage.x === 70 && movedImage.y === 55 &&
+    movedImage.width === 240 && movedImage.height === 150 && movedImage.rotation === 15,
+    "real image geometry and rotation edits still round-trip from the DOM");
+  check(movedImage && !Object.prototype.hasOwnProperty.call(movedImage.content, "text") &&
+    Object.keys(movedImage.style || {}).length === 0 && movedImage.z_index === 1,
+    "moving an image does not reintroduce DOM serialization noise");
   check(chart && JSON.stringify(chart.content.chart_data) ===
     JSON.stringify(env.models.chartModel.content.chart_data),
     "capture preserves native chart_data unchanged");
@@ -248,6 +306,27 @@ function testSaveCapturePreservesRichModel() {
     capture.slides[1].elements.length === 1 &&
     capture.slides[1].elements[0].content.chart_data.chart_type === "line",
     "capture preserves off-screen slide elements and native data");
+}
+
+function testPictureSignatureNormalizationContract() {
+  check(modelSource.includes("fn picture_style_token("),
+    "Rust picture signature normalizes DOM-only typography separately");
+  check(modelSource.includes('filter(|text| !text.is_empty())'),
+    "Rust picture signature treats empty captured text as absent");
+  check(modelSource.includes("style.fill.as_deref()") &&
+    modelSource.includes("style.stroke.as_deref()") &&
+    modelSource.includes("style\n        .opacity") &&
+    modelSource.includes("filter(|value| value.is_finite()"),
+    "Rust picture signature still tracks real picture paint/opacity edits");
+  check(modelSource.includes("element.content.src.as_deref()") &&
+    modelSource.includes("element.content.alt.as_deref()") &&
+    modelSource.includes("element.content.crop"),
+    "Rust picture signature still tracks source, label and crop edits");
+  check(pictureRustTests.includes(
+    "fn ui_dom_capture_noise_round_trips_unchanged_picture_export()") &&
+    pictureRustTests.includes(
+    "fn real_picture_edits_still_refuse_preserve_after_ui_normalisation()"),
+    "Rust regression covers UI image round-trip and real picture edit refusals");
 }
 
 function makeUndoSandbox() {
@@ -346,6 +425,7 @@ async function testDeleteUndoRefreshOrderAndErrorToast() {
 
 (async function main() {
   testSaveCapturePreservesRichModel();
+  testPictureSignatureNormalizationContract();
   await testDeleteUndoRefreshOrderAndErrorToast();
   if (failures.length) {
     console.error("#4186 slides save/undo checks failed: " + failures.length +

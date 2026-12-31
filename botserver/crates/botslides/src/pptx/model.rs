@@ -273,15 +273,43 @@ fn hash_f64(seed: u64, value: f64) -> u64 {
 }
 
 /// Fingerprint of an image's unmodelled attributes (crop, source, label and
-/// style). Frame and rotation changes stay on their own typed checks.
+/// picture-relevant paint). Frame and rotation changes stay on their own typed
+/// checks. DOM-only typography is ignored because the renderer writes CSS font
+/// defaults onto every element, including pictures (#4186).
+fn picture_style_token(element: &SlideElement) -> String {
+    let style = &element.style;
+    let opacity = style
+        .opacity
+        .filter(|value| value.is_finite() && (*value - 1.0).abs() > f64::EPSILON);
+    format!(
+        "{:?}",
+        (
+            style.fill.as_deref(),
+            style.stroke.as_deref(),
+            style.stroke_width.filter(|value| value.is_finite()),
+            opacity,
+            style
+                .shadow
+                .as_ref()
+                .map(|shadow| (&shadow.color, shadow.blur, shadow.offset_x, shadow.offset_y)),
+        )
+    )
+}
+
 fn picture_signature(element: &SlideElement) -> String {
     let mut hash = 0xcbf29ce484222325u64;
-    hash = hash_optional_text(hash, element.content.text.as_deref());
-    hash = hash_optional_text(hash, element.content.html.as_deref());
+    hash = hash_optional_text(
+        hash,
+        element.content.text.as_deref().filter(|text| !text.is_empty()),
+    );
+    hash = hash_optional_text(
+        hash,
+        element.content.html.as_deref().filter(|text| !text.is_empty()),
+    );
     hash = hash_optional_text(hash, element.content.src.as_deref());
     hash = hash_optional_text(hash, element.content.shape_type.as_deref());
     hash = hash_optional_text(hash, element.content.alt.as_deref());
-    hash = hash_text(hash, &format!("{:?}", element.style));
+    hash = hash_text(hash, &picture_style_token(element));
     hash = match element.content.crop {
         Some(crop) => {
             let hash = hash_bytes(hash, &[1]);

@@ -1360,9 +1360,12 @@ function slidesCaptureTransparent(value) {
     /^rgba\([^)]*,\s*0(?:\.0+)?\s*\)$/.test(text);
 }
 
-function slidesCaptureStyle(el, modelStyle) {
+function slidesCaptureStyle(el, modelStyle, type) {
   var style = slidesCaptureClone(modelStyle || {}) || {};
   if (!el || !el.style) return style;
+  // Image/media style is not authored by the DOM renderer: its inherited
+  // font/color/alignment defaults must not become picture model edits.
+  if (type === 'image' || type === 'media') return style;
   if (el.style.color) style.color = el.style.color;
   var bg = el.style.backgroundColor || el.style.background || '';
   if (!slidesCaptureTransparent(bg)) style.fill = bg;
@@ -1449,7 +1452,8 @@ function slidesCaptureContent(el, type, modelContent) {
       var img = el.querySelector ? el.querySelector('img') : null;
       rich.src = img && img.getAttribute ? (img.getAttribute('src') || '') : '';
     }
-    if (rich.text === undefined) rich.text = '';
+    // Never synthesize text="" for an image: PPTX import leaves it absent and
+    // adding an empty label changes the picture signature on round-trip.
   } else if (type === 'media') {
     if (!rich.shape_type) {
       rich.shape_type = (el.getAttribute && (el.getAttribute('data-shape-type') || el.getAttribute('data-shape'))) || '';
@@ -1499,7 +1503,7 @@ function slideElementFromDom(el, index, modelSlide) {
   var type = base.element_type || domType;
   if (type === 'title') type = 'text';
   var content = slidesCaptureContent(el, type, base.content);
-  var style = slidesCaptureStyle(el, base.style);
+  var style = slidesCaptureStyle(el, base.style, type);
   var width = parseFloat(el.style && el.style.width) || parseFloat(el.offsetWidth);
   if (!isFinite(width) || width <= 0) width = parseFloat(base.width) || 120;
   var height = parseFloat(el.style && el.style.height) || parseFloat(el.offsetHeight);
@@ -1510,8 +1514,26 @@ function slideElementFromDom(el, index, modelSlide) {
   if (!isFinite(y)) y = parseFloat(base.y) || 0;
   var rotation = parseFloat(el.dataset && el.dataset.rotation);
   if (!isFinite(rotation)) rotation = parseFloat(base.rotation) || 0;
-  var zIndex = parseInt(el.style && el.style.zIndex, 10);
-  if (!isFinite(zIndex)) zIndex = parseInt(base.z_index, 10) || 0;
+  var zIndex = NaN;
+  var domZ = parseInt(el.style && el.style.zIndex, 10);
+  var baseZ = parseInt(base.z_index, 10);
+  if (isFinite(baseZ)) {
+    if (!isFinite(domZ)) {
+      zIndex = baseZ;
+    } else {
+      // Server fragments render editable elements at model z_index +
+      // inherited elements + 1; undo that display offset on capture.
+      var inherited = modelSlide && modelSlide.background &&
+        Array.isArray(modelSlide.background.inherited_elements)
+        ? modelSlide.background.inherited_elements.length : 0;
+      var offset = inherited + 1;
+      if (domZ === baseZ) zIndex = baseZ;
+      else if (domZ === baseZ + offset) zIndex = baseZ;
+      else zIndex = domZ - offset;
+    }
+  } else {
+    zIndex = isFinite(domZ) ? domZ : 0;
+  }
   return {
     id: id,
     element_type: type,
