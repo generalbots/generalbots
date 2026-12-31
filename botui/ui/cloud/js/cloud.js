@@ -196,12 +196,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (main && !main.querySelector('.anon-cta-banner')) {
         const banner = document.createElement('div');
         banner.className = 'anon-cta-banner';
-        const loginBase = window.GB_LOGIN_URL || '/login';
+        const loginBase = (window.GB_LOGIN_URL || '').replace(/\/login\/?$/, '').replace(/\/$/, '');
         const authSearch = window.GBCloudHx ? window.GBCloudHx.publicAuthSearch(location.search) : '';
-        const redirectSep = authSearch ? '&' : '?';
+        const signInUrl = window.GBCloudHx ? window.GBCloudHx.sessionSignInUrl() : loginBase + '/login';
         banner.innerHTML = '<div class="anon-cta-content">' +
           '<span>' + escapeHtml(gbT('cloud-anon-banner', 'Browse freely — <strong>create a free account</strong> to manage bots, domains and services.')) + '</span>' +
-          '<a href="' + loginBase + '/login' + authSearch + redirectSep + 'redirect=' + encodeURIComponent(location.href) + '" class="anon-cta-btn">' + escapeHtml(gbT('cloud-signin', 'Sign In')) + '</a>' +
+          '<a href="' + escapeHtml(signInUrl) + '" class="anon-cta-btn">' + escapeHtml(gbT('cloud-signin', 'Sign In')) + '</a>' +
           '<a href="' + loginBase + '/signup' + authSearch + '" class="anon-cta-btn" style="background:var(--accent2, var(--palette-00d4aa));color:var(--palette-052e1c)">' + escapeHtml(gbT('cloud-create-free-account', 'Create Free Account')) + '</a>' +
           '</div>';
         main.insertBefore(banner, main.firstChild);
@@ -391,7 +391,7 @@ async function cloudFetch(url, options) {
         token = getToken();
         if (token) return attempt(false);
       } else if (hadToken) {
-        const loginUrl = (window.GB_LOGIN_URL || '/login') + '?return=' + encodeURIComponent(location.pathname + location.search);
+        const loginUrl = window.GBCloudHx ? window.GBCloudHx.sessionSignInUrl() : (window.GB_LOGIN_URL || '/login');
         window.location.href = loginUrl;
         return res;
       }

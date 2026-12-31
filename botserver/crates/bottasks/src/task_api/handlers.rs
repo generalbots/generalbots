@@ -20,13 +20,15 @@ pub use crate::task_api::handlers_read::{
     handle_list_tasks, ListQuery,
 };
 
-/// Resolves the tenant branch. The server-minted `branch_id` JWT claim wins
-/// (issue #734); unknown/unauthenticated callers fall back to the configured
-/// default branch so legacy calls still work — every mutation is additionally
-/// constrained by the branch, so a tenant can never touch another tenant's
-/// task.
+/// Resolves the tenant branch. A verified JWT branch wins; opaque cookie
+/// sessions use their verified organization binding before the legacy
+/// verified-email and configured-default fallbacks.
 pub(crate) fn resolve_branch(state: &Arc<TasksState>, headers: &HeaderMap) -> Uuid {
     botsecurity_core::tenant::branch_from_claims(headers)
+        .or_else(|| {
+            let mut conn = state.pool.get().ok()?;
+            botsecurity_core::tenant::branch_from_request(headers, &mut conn)
+        })
         .or_else(|| botsecurity_core::scope::branch_from_jwt_pool(headers, &state.pool))
         .or_else(|| {
             (state.get_config)("default_branch_id")
@@ -34,6 +36,62 @@ pub(crate) fn resolve_branch(state: &Arc<TasksState>, headers: &HeaderMap) -> Uu
                 .and_then(|id| id.parse::<Uuid>().ok())
         })
         .unwrap_or_else(Uuid::nil)
+}
+
+/// Minimal assignable people for the Tasks picker. Both tenant identifiers
+/// come from verified request context; the membership join and branch/org
+/// check prevent global directory access or cross-tenant enumeration.
+pub async fn handle_list_task_assignees(
+    State(state): State<Arc<TasksState>>,
+    headers: HeaderMap,
+) -> Response {
+    use diesel::prelude::*;
+    use diesel::sql_types::{Text, Uuid as SqlUuid};
+
+    #[derive(diesel::QueryableByName)]
+    struct AssigneeRow {
+        #[diesel(sql_type = Text)]
+        id: String,
+        #[diesel(sql_type = Text)]
+        username: String,
+    }
+
+    let Some(org_id) = botsecurity_core::tenant::org_from_request(&headers)
+        .filter(|id| !id.is_nil())
+    else {
+        return json_error_response(StatusCode::FORBIDDEN, "Organization scope required".into());
+    };
+    let Ok(mut conn) = state.pool.get() else {
+        return internal_error_response("Assignee list unavailable".into());
+    };
+    let Some(branch_id) = botsecurity_core::tenant::branch_from_request(&headers, &mut conn)
+        .filter(|id| !id.is_nil())
+    else {
+        return json_error_response(StatusCode::FORBIDDEN, "Branch scope required".into());
+    };
+
+    let rows = match diesel::sql_query(
+        "SELECT u.id::text AS id, u.username \
+         FROM users u \
+         JOIN user_organizations membership ON membership.user_id = u.id \
+         JOIN branches b ON b.id = $2 AND b.org_id = membership.org_id \
+         WHERE membership.org_id = $1 AND b.is_active IS TRUE \
+           AND u.is_active IS TRUE \
+         ORDER BY lower(u.username), u.id \
+         LIMIT 200",
+    )
+    .bind::<SqlUuid, _>(org_id)
+    .bind::<SqlUuid, _>(branch_id)
+    .load::<AssigneeRow>(&mut conn)
+    {
+        Ok(rows) => rows,
+        Err(error) => {
+            log::warn!("Tasks assignee lookup failed for verified org {org_id}: {error}");
+            return internal_error_response("Assignee list unavailable".into());
+        }
+    };
+
+    Json(serde_json::json!({ "users": rows })).into_response()
 }
 
 /// Renders a JSON error with a real HTTP status. Every REST error path uses
