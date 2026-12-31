@@ -6,10 +6,6 @@ use uuid::Uuid;
 use crate::db;
 use crate::storage::ensure_schema_sync;
 
-fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
-}
-
 /// `POST /api/minutes/documents/:id/approve` — approve one minutes document
 /// in the caller's branch and bump its review version.
 pub async fn approve_document(
@@ -19,11 +15,11 @@ pub async fn approve_document(
     let parsed = Uuid::parse_str(&id)
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id: {e}")))?;
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let branch = crate::request_branch(&headers, &mut conn)?;
     #[derive(diesel::QueryableByName)]
     struct VersionRow {
         #[diesel(sql_type = diesel::sql_types::BigInt)]

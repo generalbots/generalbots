@@ -7,10 +7,6 @@ use uuid::Uuid;
 use crate::db;
 use crate::storage::ensure_schema_sync;
 
-fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
-}
-
 /// `GET /api/minutes/actions` — branch-scoped action items.
 ///
 /// The legacy UI fragment decoded `due` as a `Date` even though the table keeps
@@ -20,11 +16,11 @@ pub async fn list_actions(
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let branch = crate::request_branch(&headers, &mut conn)?;
     #[derive(diesel::QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Uuid)]
@@ -87,11 +83,11 @@ pub async fn complete_action(
     let parsed = Uuid::parse_str(&id)
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id: {e}")))?;
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let branch = crate::request_branch(&headers, &mut conn)?;
     let updated = diesel::sql_query(
         "UPDATE minutes_actions SET status = 'done' \
          WHERE id = $1 AND branch_id = $2",
