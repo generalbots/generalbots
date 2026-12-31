@@ -389,4 +389,43 @@ fn task_failure_resumes_from_durable_project_checkpoint() {
     let replay = publish_plan(&mut db, ctx, &mut restored, &request, "admin").expect("lost response");
     assert_eq!(replay.created_ids, done.created_ids);
     assert_eq!(replay.publication.notifications_sent, 0);
+
+    // Verify both sources independently before introducing the mirror.
+    use serde_json::json;
+    let person = Uuid::new_v4();
+    let mirror = Uuid::new_v4();
+    let monday = chrono::NaiveDate::from_ymd_opt(2026, 12, 28).unwrap();
+    let mut activity = tasks[0].clone();
+    activity["id"] = json!(mirror);
+    activity["assigned_to"] = json!([person]);
+    activity["start_date"] = json!(monday);
+    activity["end_date"] = json!(monday);
+    activity["estimated_hours"] = json!(4);
+    activity["remaining_work_hours"] = json!(null);
+    activity["notes"] = json!(null);
+    activity["description"] = json!(null);
+    activity["is_summary"] = json!(false);
+    activity["is_milestone"] = json!(false);
+    diesel::sql_query("UPDATE project_snapshots SET payload = $1")
+        .bind::<diesel::sql_types::Jsonb, _>(json!({"tasks": [activity]}))
+        .execute(&mut db).expect("project booking");
+    db.batch_execute(&format!(
+        "CREATE TEMP TABLE branches AS SELECT '{}'::uuid AS id, '{}'::uuid AS org_id, true AS is_active;",
+        ctx.branch_id, ctx.org_id
+    )).expect("active branch");
+    for (id, hours) in [(Uuid::new_v4(), 28), (mirror, 4)] {
+        diesel::sql_query("INSERT INTO tasks
+            (id,title,branch_id,assignee_id,estimated_hours,due_date,status,priority,stage)
+            VALUES ($1,'Booked',$2,$3,$4,'2026-12-28','todo','medium','plan')")
+            .bind::<diesel::sql_types::Uuid, _>(id)
+            .bind::<diesel::sql_types::Uuid, _>(ctx.branch_id)
+            .bind::<diesel::sql_types::Uuid, _>(person)
+            .bind::<diesel::sql_types::Integer, _>(hours)
+            .execute(&mut db).expect("tasks booking");
+        let bookings = super::live_bookings::load(&mut db, &draft, monday).expect("calendar");
+        let mine: Vec<_> = bookings.iter().filter(|b| b.user_id == person).collect();
+        assert_eq!(mine.len(), 2);
+        assert_eq!(mine.iter().map(|b| b.hours).sum::<f64>(), 32.0);
+        assert_eq!(mine.iter().any(|b| b.project_task_id == Some(mirror)), id != mirror);
+    }
 }
