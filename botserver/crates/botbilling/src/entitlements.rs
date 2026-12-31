@@ -17,3 +17,6 @@ mod tests;
 pub use policy::*;
 pub use reconcile::*;
 pub use store::*;
+
+#[cfg(test)]
+mod partner_reconcile_tests;

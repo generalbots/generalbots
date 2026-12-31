@@ -9,7 +9,7 @@
 
 use super::{
     count_org_resource, limit_for_resource, overage_excess, resolve_plan_key_for_contract,
-    EntitlementError, EntitlementResource, PlanIdentityError,
+    EntitlementError, EntitlementResource,
 };
 use crate::LimitValue;
 use diesel::deserialize::QueryableByName;
@@ -124,7 +124,7 @@ fn record_plan_review(
     org_id: Uuid,
     branch_id: Option<Uuid>,
     contract: &ContractIdentityRow,
-    error: &PlanIdentityError,
+    reason: &str,
 ) -> Result<(), EntitlementError> {
     diesel::sql_query(
         "INSERT INTO entitlement_plan_review \
@@ -139,7 +139,7 @@ fn record_plan_review(
     .bind::<SqlUuid, _>(org_id)
     .bind::<Nullable<SqlUuid>, _>(branch_id)
     .bind::<SqlUuid, _>(contract.subscription_id)
-    .bind::<Text, _>(error.reason_key())
+    .bind::<Text, _>(reason)
     .bind::<Nullable<Text>, _>(contract.description.as_deref())
     .bind::<Nullable<Text>, _>(Some(contract.amount_text.as_str()))
     .execute(conn)?;
@@ -210,9 +210,28 @@ pub fn reconcile_entitlements(
         let org_id = org.org_id;
         let branch_id = org.branch_id;
 
+        let mut pinned = None;
         let plan_id = match find_active_contract(conn, org_id, branch_id)? {
             Some(contract) => {
-                match resolve_plan_key_for_contract(contract.plan_key.as_deref(), None, 0) {
+                let input = crate::partner_quota::ContractResolutionInput {
+                    contract_id: contract.subscription_id,
+                    org_id,
+                    branch_id,
+                    plan_key: contract.plan_key.clone(),
+                };
+                let identity = match crate::partner_quota::resolve_partner_contract_with_conn(conn, &input) {
+                    Ok(Some(pin)) => {
+                        pinned = Some(pin.policy);
+                        Ok(pin.plan_id)
+                    }
+                    Ok(None) => resolve_plan_key_for_contract(contract.plan_key.as_deref(), None, 0)
+                        .map_err(|error| error.reason_key()),
+                    Err(crate::partner_quota::PartnerQuotaError::Database(message)) => {
+                        return Err(EntitlementError::Database(message));
+                    }
+                    Err(_) => Err("unverified_partner_quota"),
+                };
+                match identity {
                     Ok(plan_id) => {
                         let cleared = diesel::sql_query(
                             "DELETE FROM entitlement_plan_review WHERE subscription_id = $1",
@@ -222,13 +241,13 @@ pub fn reconcile_entitlements(
                         report.cleared_plan_reviews += cleared;
                         plan_id
                     }
-                    Err(error) => {
-                        record_plan_review(conn, org_id, branch_id, &contract, &error)?;
+                    Err(reason) => {
+                        record_plan_review(conn, org_id, branch_id, &contract, reason)?;
                         report.plan_reviews.push(PlanReviewIssue {
                             org_id,
                             branch_id,
                             subscription_id: Some(contract.subscription_id),
-                            reason: error.reason_key().to_string(),
+                            reason: reason.to_string(),
                             description: contract.description,
                         });
                         continue;
@@ -240,7 +259,10 @@ pub fn reconcile_entitlements(
 
         for resource in EntitlementResource::ALL {
             let used = count_org_resource(conn, org_id, resource)?;
-            let limit = limit_for_resource(&plan_id, resource)?;
+            let limit = match &pinned {
+                Some(policy) => super::store::partner_resource_limit(policy, resource),
+                None => limit_for_resource(&plan_id, resource)?,
+            };
             if overage_excess(limit, used).is_some() {
                 let plan_limit = match limit {
                     LimitValue::Limited(max) => Some(max),

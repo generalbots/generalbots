@@ -163,12 +163,7 @@ pub fn assert_org_entitlement_with_pending_tx(
                 if row.org_id != org_id || branch_id.is_some_and(|branch| branch != row.branch_id) {
                     return Err(EntitlementError::Conflict("Contract quota scope mismatch".into()));
                 }
-                let limit = match resource {
-                    EntitlementResource::Bots | EntitlementResource::Workspaces => pin.policy.bots,
-                    EntitlementResource::Users => pin.policy.users,
-                    EntitlementResource::Apps => pin.policy.apps,
-                    EntitlementResource::KbDocuments => pin.policy.kb_documents,
-                };
+                let limit = partner_resource_limit(&pin.policy, resource);
                 super::evaluate_entitlement_with_limit(pin.plan_id, resource, current, pending, limit)
             } else {
                 let key = resolve_plan_key_for_contract(row.plan_key.as_deref(), None, 0)?;
@@ -220,4 +215,16 @@ pub fn org_plan_limits(
     let resolved = resolve_org_plan(conn, org_id, branch_id)?;
     let limits = plan_limits(&resolved.plan_id)?;
     Ok((resolved.plan_id, limits))
+}
+
+pub(super) fn partner_resource_limit(
+    policy: &crate::partner_quota::QuotaPolicy,
+    resource: EntitlementResource,
+) -> crate::LimitValue {
+    match resource {
+        EntitlementResource::Bots | EntitlementResource::Workspaces => policy.bots,
+        EntitlementResource::Users => policy.users,
+        EntitlementResource::Apps => policy.apps,
+        EntitlementResource::KbDocuments => policy.kb_documents,
+    }
 }
