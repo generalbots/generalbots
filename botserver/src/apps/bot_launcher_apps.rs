@@ -108,13 +108,11 @@ pub(super) fn bot_launcher_apps(scope: StoreScope) -> Vec<serde_json::Value> {
 }
 /// #1291 — vibe-published apps as launcher tiles. Every `apps`/`website`
 /// project whose publish recorded a launcher entry (`payload.launcher.enabled`)
-/// surfaces with id `vibeapp-{slug}`; the tile opens the shared Browser
+/// surfaces with id `vibeapp-{project UUID}`; the tile opens the shared Browser
 /// window deep-linked to the app URL (workspace serve route, which proxies
 /// through the platform with auth). Query is best-effort: a DB hiccup
 /// degrades to the static catalog only.
 pub(super) fn published_app_launcher_apps(scope: StoreScope) -> Vec<serde_json::Value> {
-    use diesel::prelude::*;
-    use uuid::Uuid;
     let pool = match botcore::shared::utils::create_conn() {
         Ok(p) => p,
         Err(e) => {
@@ -122,6 +120,19 @@ pub(super) fn published_app_launcher_apps(scope: StoreScope) -> Vec<serde_json::
             return Vec::new();
         }
     };
+    let mut conn = match pool.get() {
+        Ok(c) => c,
+        Err(e) => {
+            log::warn!("apps catalog: published apps listing skipped (pool: {e})");
+            return Vec::new();
+        }
+    };
+    published_rows(&mut conn, scope)
+}
+
+fn published_rows(conn: &mut diesel::PgConnection, scope: StoreScope) -> Vec<serde_json::Value> {
+    use diesel::prelude::*;
+    use uuid::Uuid;
     #[derive(diesel::QueryableByName)]
     #[diesel(check_for_backend(diesel::pg::Pg))]
     struct AppRow {
@@ -136,13 +147,6 @@ pub(super) fn published_app_launcher_apps(scope: StoreScope) -> Vec<serde_json::
         #[diesel(sql_type = diesel::sql_types::Jsonb)]
         launcher: serde_json::Value,
     }
-    let mut conn = match pool.get() {
-        Ok(c) => c,
-        Err(e) => {
-            log::warn!("apps catalog: published apps listing skipped (pool: {e})");
-            return Vec::new();
-        }
-    };
     // Never widen a missing branch to all published projects in the org.
     let rows: Vec<AppRow> = diesel::sql_query(
         // The launcher flag is the explicit publish-time opt-in (payload.
@@ -153,11 +157,11 @@ pub(super) fn published_app_launcher_apps(scope: StoreScope) -> Vec<serde_json::
          FROM vibe_projects \
          WHERE payload->'launcher'->>'enabled' = 'true' \
            AND org_id = $1 AND branch_id = $2 \
-         ORDER BY updated_at DESC LIMIT 40",
+         ORDER BY updated_at DESC, id LIMIT 40",
     )
     .bind::<diesel::sql_types::Uuid, _>(scope.tenant_id)
     .bind::<diesel::sql_types::Uuid, _>(scope.branch_id)
-    .load(&mut conn)
+    .load(conn)
     .map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v);
     rows.into_iter()
         .map(|a| {
@@ -173,7 +177,8 @@ pub(super) fn published_app_launcher_apps(scope: StoreScope) -> Vec<serde_json::
             // the auth token for same-origin /serve/ paths.
             let app_url = format!("/api/vibe/projects/{}/serve/index.html", a.id);
             json!({
-                "id": format!("vibeapp-{slug}"),
+                // A display slug can collide or change after a rename.
+                "id": format!("vibeapp-{}", a.id),
                 "title": a.name,
                 "category": "dev",
                 "color": "#7c3aed",
@@ -213,4 +218,51 @@ pub(super) fn normalize_email_app_alias(
         ids.insert("mail".to_string());
     }
     ids
+}
+
+#[cfg(test)]
+mod publication_tests {
+    use super::*;
+    use diesel::{connection::SimpleConnection, Connection, PgConnection};
+    use uuid::Uuid;
+
+    #[test]
+    #[ignore = "requires a disposable STORE_TEST_DATABASE_URL"]
+    fn published_tiles_are_stable_unique_and_scoped() {
+        let url = std::env::var("STORE_TEST_DATABASE_URL").expect("disposable PostgreSQL URL");
+        let mut conn = PgConnection::establish(&url).expect("connect to test database");
+        let scope = StoreScope::new(Uuid::from_u128(1), Uuid::from_u128(2));
+        conn.batch_execute(
+            r#"CREATE TEMP TABLE vibe_projects(
+                id uuid PRIMARY KEY, name text, project_type text, framework text,
+                payload jsonb, org_id uuid, branch_id uuid, updated_at int);
+            INSERT INTO vibe_projects SELECT lpad(i::text,32,'0')::uuid,
+                CASE WHEN i = 1 THEN 'Demo App' ELSE 'Demo_App' END,
+                CASE WHEN i = 1 THEN 'website' ELSE 'apps' END, NULL,
+                jsonb_build_object('launcher', jsonb_build_object('enabled', i <> 3)),
+                lpad((CASE WHEN i = 4 THEN '9' ELSE '1' END),32,'0')::uuid,
+                lpad((CASE WHEN i = 5 THEN '9' ELSE '2' END),32,'0')::uuid, i
+                FROM generate_series(1,5) i;"#,
+        )
+        .expect("create temporary scoped fixtures");
+        let before = published_rows(&mut conn, scope);
+        assert_eq!(before.len(), 2);
+        assert_ne!(before[0]["id"], before[1]["id"]);
+        for (row, n) in before.iter().zip([2, 1]) {
+            let project = Uuid::from_u128(n);
+            assert_eq!(row["id"], format!("vibeapp-{project}"));
+            assert_eq!(
+                row["deep_link_params"]["url"],
+                format!("/api/vibe/projects/{project}/serve/index.html")
+            );
+        }
+        conn.batch_execute(
+            "UPDATE vibe_projects SET name = 'Renamed' WHERE updated_at = 2;
+             DELETE FROM vibe_projects WHERE updated_at = 1;",
+        )
+        .expect("rename one project and remove the other");
+        let after = published_rows(&mut conn, scope);
+        assert_eq!(after.len(), 1);
+        assert_eq!(after[0]["id"], before[0]["id"]);
+    }
 }
