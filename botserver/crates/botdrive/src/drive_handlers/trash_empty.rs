@@ -13,6 +13,8 @@ struct TrashRow {
     #[diesel(sql_type = Text)]
     id: String,
     #[diesel(sql_type = Text)]
+    user_id: String,
+    #[diesel(sql_type = Text)]
     bucket: String,
     #[diesel(sql_type = Text)]
     path: String,
@@ -80,6 +82,16 @@ async fn purge_row_objects(
         );
         return Err("Could not delete the stored object.");
     }
+    // #2996 — purge happens after the share row could have been missed by an
+    // older trash row; remove both full-key and UI-relative shares here too.
+    let scope_prefix = format!("users/{}/", row.user_id);
+    remove_shares_for_path(
+        state,
+        &row.bucket,
+        &row.original_path,
+        &scope_prefix,
+        row.is_dir,
+    );
     Ok(())
 }
 
@@ -98,7 +110,7 @@ pub async fn empty_trash(
         .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, &format!("db pool: {e}")))?;
 
     let rows = match diesel::sql_query(
-        "SELECT id::text AS id, bucket, path, original_path, is_dir FROM drive_trash \
+        "SELECT id::text AS id, user_id, bucket, path, original_path, is_dir FROM drive_trash \
          WHERE user_id = $1 ORDER BY deleted_at DESC",
     )
     .bind::<Text, _>(&uid)
