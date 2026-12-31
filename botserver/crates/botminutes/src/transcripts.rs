@@ -7,10 +7,6 @@ use uuid::Uuid;
 use crate::db;
 use crate::storage::ensure_schema_sync;
 
-fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
-}
-
 #[derive(Debug, Deserialize)]
 pub struct TranscriptForm {
     pub meeting_id: String,
@@ -89,11 +85,11 @@ pub async fn create_transcript(
     let (meeting_id, content, language, word_count) =
         validate_transcript(&req.meeting_id, &req.content, req.language.as_deref())?;
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let branch = crate::request_branch(&headers, &mut conn)?;
 
     #[derive(diesel::QueryableByName)]
     struct IdRow {

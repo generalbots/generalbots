@@ -8,10 +8,6 @@ use uuid::Uuid;
 use crate::db;
 use crate::storage::ensure_schema_sync;
 
-fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
-}
-
 /// A form field that arrives as a number in JSON but as a string from an
 /// `<input type="number">` (#3042). Both shapes mean minutes.
 #[derive(Debug, Deserialize)]
@@ -124,11 +120,11 @@ pub async fn create_meeting(
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
     let title = required_text("Title", &req.title)?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let branch = crate::request_branch(&headers, &mut conn)?;
     let id = Uuid::new_v4();
     let meeting_date = parse_dt(&req.date, &req.time)
         .unwrap_or_else(Utc::now);
@@ -157,11 +153,11 @@ pub async fn create_action(
     ensure_schema_sync()?;
     let title = required_text("Title", &req.title)?;
     let owner = required_text("Owner", &req.owner)?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let branch = crate::request_branch(&headers, &mut conn)?;
     let id = Uuid::new_v4();
     let meeting_id = match req.meeting_id.as_deref().map(str::trim) {
         None | Some("") => None,
@@ -222,11 +218,11 @@ pub async fn create_document(
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
     let title = required_text("Title", &req.title)?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let branch = crate::request_branch(&headers, &mut conn)?;
     let id = Uuid::new_v4();
     // A blank meeting is allowed (standalone ata), but a non-empty id that is
     // not a UUID must not be silently dropped into an orphan document.
@@ -289,11 +285,11 @@ pub async fn sign_document(
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id: {e}")))?;
     let signer = required_text("Signer", &req.signer)?;
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let branch = crate::request_branch(&headers, &mut conn)?;
     #[derive(diesel::QueryableByName)]
     struct IdRow {
         #[diesel(sql_type = diesel::sql_types::Uuid)]
@@ -358,11 +354,11 @@ pub async fn record_attendance(
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id: {e}")))?;
     let attendee = required_text("Attendee", &req.attendee)?;
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let branch = crate::request_branch(&headers, &mut conn)?;
     let status = req.status.clone().unwrap_or_else(|| "confirmed".to_string());
     // #3042 — a repeat confirmation used to append another row, so the same
     // attendee showed up twice with different statuses. Update the existing

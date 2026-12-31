@@ -1,0 +1,11 @@
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const css = fs.readFileSync(path.join(__dirname, "../tasks-scoped-detail-detail.css"), "utf8");
+const detail = css.match(/#task-detail-content\s*\{([^}]+)\}/)[1];
+assert.match(detail, /flex:\s*0 0 auto;/);
+assert.match(detail, /height:\s*auto;/);
+assert.match(detail, /overflow:\s*visible;/);
+assert.match(css, /\.task-detail-panel\s*\{[^}]*overflow-y:\s*auto;/);
+console.log("Tasks #4779 inspector and follow-up share one scrolling panel: PASS");

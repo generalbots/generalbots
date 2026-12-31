@@ -330,21 +330,17 @@ pub fn seed_for_branch(
     }))
 }
 
-fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
-}
-
 /// `POST /api/minutes/forms/sample` — seed the deterministic fixture for the
 /// caller's branch; rerunning creates nothing new.
 pub async fn seed_sample(
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let locale = locale_from_headers(&headers);
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let branch = crate::request_branch(&headers, &mut conn)?;
     let result = seed_for_branch(&mut conn, branch, &locale)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     Ok(Json(result))

@@ -60,6 +60,7 @@ pub struct NewTask {
     pub status: String,
     pub priority: String,
     pub assignee_id: Option<Uuid>,
+    pub reporter_id: Option<Uuid>,
     pub due_date: Option<DateTime<Utc>>,
     pub completed_at: Option<DateTime<Utc>>,
     pub parent_id: Option<Uuid>,

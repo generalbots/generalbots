@@ -34,10 +34,6 @@ fn response_with_file(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Export response: {e}")))
 }
 
-fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
-}
-
 /// `GET /api/minutes/documents/:id/export?format=txt|md|csv|docx|pdf`
 pub async fn export_document(
     headers: HeaderMap,
@@ -53,11 +49,11 @@ pub async fn export_document(
         ));
     };
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let branch = crate::request_branch(&headers, &mut conn)?;
     #[derive(diesel::QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Text)]

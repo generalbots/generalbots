@@ -161,6 +161,77 @@ fn validate_task_title(title: &str) -> Result<(), &'static str> {
     }
 }
 
+/// Resolve the task creator only from verified request identity and tenant
+/// scope. A reporter is never accepted from the task JSON payload.
+fn verified_creator_scope(
+    state: &Arc<TasksState>,
+    headers: &HeaderMap,
+) -> Result<(Uuid, Uuid, Uuid), Response> {
+    use diesel::prelude::*;
+    use diesel::sql_types::Uuid as SqlUuid;
+
+    #[derive(diesel::QueryableByName)]
+    struct ActiveMember {
+        #[diesel(sql_type = SqlUuid)]
+        id: Uuid,
+    }
+
+    let Some(org_id) = botsecurity_core::tenant::org_from_request(headers)
+        .filter(|id| !id.is_nil())
+    else {
+        return Err(json_error_response(
+            StatusCode::FORBIDDEN,
+            "Verified organization scope required".into(),
+        ));
+    };
+    let Some(user_id) = botsecurity_core::tenant::user_id_from_request(headers)
+        .and_then(|subject| botsecurity_core::canonical_identity::canonical_user_id(&subject))
+        .filter(|id| !id.is_nil())
+    else {
+        return Err(json_error_response(
+            StatusCode::FORBIDDEN,
+            "Verified user identity required".into(),
+        ));
+    };
+    let Ok(mut conn) = state.pool.get() else {
+        return Err(internal_error_response("Task creator scope unavailable".into()));
+    };
+    let Some(branch_id) = botsecurity_core::tenant::branch_from_request(headers, &mut conn)
+        .filter(|id| !id.is_nil())
+    else {
+        return Err(json_error_response(
+            StatusCode::FORBIDDEN,
+            "Verified branch scope required".into(),
+        ));
+    };
+
+    let member = diesel::sql_query(
+        "SELECT u.id \
+         FROM users u \
+         JOIN user_organizations membership ON membership.user_id = u.id \
+         JOIN branches b ON b.id = $2 AND b.org_id = membership.org_id \
+         WHERE membership.org_id = $1 AND u.id = $3 \
+           AND u.is_active IS TRUE AND b.is_active IS TRUE",
+    )
+    .bind::<SqlUuid, _>(org_id)
+    .bind::<SqlUuid, _>(branch_id)
+    .bind::<SqlUuid, _>(user_id)
+    .get_result::<ActiveMember>(&mut conn)
+    .optional();
+
+    match member {
+        Ok(Some(member)) => Ok((org_id, branch_id, member.id)),
+        Ok(None) => Err(json_error_response(
+            StatusCode::FORBIDDEN,
+            "Task reporter must be an active member of this branch".into(),
+        )),
+        Err(error) => {
+            log::warn!("Task creator membership lookup failed for org {org_id}: {error}");
+            Err(internal_error_response("Task creator scope unavailable".into()))
+        }
+    }
+}
+
 fn deadline_error(error: String) -> Option<Response> {
     if matches!(
         error.as_str(),
@@ -191,7 +262,10 @@ pub async fn handle_create_task(
     if let Err(error) = validate_task_title(&payload.title) {
         return field_error_response("title", error.to_string());
     }
-    let branch_id = resolve_branch(&state, &headers);
+    let (_org_id, branch_id, reporter_id) = match verified_creator_scope(&state, &headers) {
+        Ok(scope) => scope,
+        Err(response) => return response,
+    };
 
     let bot_id = match (state.get_config)("default_bot_id") {
         Ok(id) => id.parse::<Uuid>().unwrap_or_else(|_| Uuid::nil()),
@@ -221,6 +295,7 @@ pub async fn handle_create_task(
 
     match engine.create_task(
         branch_id,
+        reporter_id,
         &payload.title,
         payload.description.as_deref(),
         assignee_id,
