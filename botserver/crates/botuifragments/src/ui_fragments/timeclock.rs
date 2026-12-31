@@ -13,7 +13,7 @@ use crate::db;
 
 /// Branch resolved from the same tenant claims the punch handlers use, so
 /// dashboard/today/records/overtime reads and form writes share one scope.
-fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
+pub(super) fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
     if let Some(branch) = botcore::shared::tenant::branch_from_claims(headers)
         .filter(|id| !id.is_nil())
     {

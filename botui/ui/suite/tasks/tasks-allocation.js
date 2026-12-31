@@ -190,9 +190,12 @@
       html += '<button type="button" class="gb-alloc-btn gb-alloc-danger" data-gb-alloc-stop="1"' +
         (busy ? " disabled" : "") + ' aria-busy="' + (busy ? "true" : "false") + '">' +
         esc(t("timeclock-allocation-stop", "Stop task")) + "</button></div>";
-    } else if (view) {
+    } else if (view && view.can_allocate) {
       html += '<p class="gb-alloc-empty">' +
         esc(t("timeclock-allocation-none", "No task selected; time stays unallocated until you pick a task.")) + "</p>";
+    }
+    if (view && !view.employee_id && reason) {
+      html += '<p class="gb-alloc-reason" role="status" aria-live="polite">' + esc(reason) + "</p>";
     }
     if (view && view.employee_id) {
       var minutes = taskMinutes(view, taskId);

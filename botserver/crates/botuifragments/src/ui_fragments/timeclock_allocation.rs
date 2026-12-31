@@ -5,9 +5,9 @@
 //! explicit start/switch/stop controls.
 
 use axum::extract::{Form, Query};
-use axum::http::HeaderMap;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::Html;
-use botcore::shared::tenant::{branch_from_claims, user_id_from_request};
+use botcore::shared::tenant::user_id_from_request;
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -19,11 +19,8 @@ use bottimeclock::workday_view::{
     AllocationError, TaskAllocationRequest, TaskOption, WorkdayView,
 };
 
+use super::timeclock::resolve_branch;
 use super::{htmx_escape, timeclock_workday::PunchQuery};
-
-fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    branch_from_claims(headers).unwrap_or_else(Uuid::nil)
-}
 
 fn parse_employee(q: &PunchQuery) -> Option<Uuid> {
     q.employee_id
@@ -284,14 +281,14 @@ pub(super) fn workday_markup(headers: &HeaderMap, branch: Uuid, q: &PunchQuery) 
 pub(super) async fn workday_fragment(
     headers: HeaderMap,
     Query(q): Query<PunchQuery>,
-) -> Html<String> {
-    let branch = resolve_branch(&headers);
-    Html(render_fragment(FragmentInput {
+) -> Result<Html<String>, (StatusCode, String)> {
+    let branch = resolve_branch(&headers)?;
+    Ok(Html(render_fragment(FragmentInput {
         headers: &headers,
         branch,
         q: &q,
         notice: None,
-    }))
+    })))
 }
 
 #[derive(Debug, Deserialize)]
@@ -348,8 +345,8 @@ fn form_query(employee_id: Uuid) -> PunchQuery {
 pub(super) async fn task_allocation_form(
     headers: HeaderMap,
     Form(form): Form<TaskAllocationForm>,
-) -> Html<String> {
-    let branch = resolve_branch(&headers);
+) -> Result<Html<String>, (StatusCode, String)> {
+    let branch = resolve_branch(&headers)?;
     let task_id = form
         .task_id
         .as_deref()
@@ -374,20 +371,20 @@ pub(super) async fn task_allocation_form(
             Err(error) => Some((error.message_key, error.message)),
         }
     };
-    Html(render_fragment(FragmentInput {
+    Ok(Html(render_fragment(FragmentInput {
         headers: &headers,
         branch,
         q: &query,
         notice,
-    }))
+    })))
 }
 
 /// `POST /api/timeclock/forms/task-stop` — stop the active task only.
 pub(super) async fn task_stop_form(
     headers: HeaderMap,
     Form(form): Form<TaskStopForm>,
-) -> Html<String> {
-    let branch = resolve_branch(&headers);
+) -> Result<Html<String>, (StatusCode, String)> {
+    let branch = resolve_branch(&headers)?;
     let request = form_request(
         form.employee_id,
         None,
@@ -403,20 +400,20 @@ pub(super) async fn task_stop_form(
         Err(error) => Some((error.message_key, error.message)),
     };
     let query = form_query(form.employee_id);
-    Html(render_fragment(FragmentInput {
+    Ok(Html(render_fragment(FragmentInput {
         headers: &headers,
         branch,
         q: &query,
         notice,
-    }))
+    })))
 }
 
 /// `POST /api/timeclock/forms/reconcile` — retry a pending downstream sync.
 pub(super) async fn reconcile_form(
     headers: HeaderMap,
     Form(form): Form<ReconcileForm>,
-) -> Html<String> {
-    let branch = resolve_branch(&headers);
+) -> Result<Html<String>, (StatusCode, String)> {
+    let branch = resolve_branch(&headers)?;
     let employee_id = form
         .employee_id
         .as_deref()
@@ -435,10 +432,10 @@ pub(super) async fn reconcile_form(
         Ok(_) => None,
         Err(error) => Some((error.message_key, error.message)),
     };
-    Html(render_fragment(FragmentInput {
+    Ok(Html(render_fragment(FragmentInput {
         headers: &headers,
         branch,
         q: &query,
         notice,
-    }))
+    })))
 }
