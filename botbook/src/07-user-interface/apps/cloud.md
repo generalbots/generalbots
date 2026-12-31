@@ -53,6 +53,14 @@ workspace. Each available subscription shows its allowance, prepaid balance,
 reset time and next charge type. Usage and hard caps are separate. A failed
 lookup leaves the affected subscription unavailable. Only the subscribed customer's branch can view its balance and key ownership. Sellers see their own usage summary.
 
+## Private Cloud requests
+
+Choose the workspace you want to review before checking requests. In the
+**Private Cloud requests** section on Home, press **Check requests** to view requests
+for that selected workspace. Each result shows its provider, reference and
+status. Checking requests leaves billing, compute resources and checkout
+unchanged.
+
 ## Follow an offer to your first bot
 
 Open the Cloud Store or the link supplied by your hosting provider. Check the

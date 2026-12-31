@@ -103,6 +103,12 @@
         </div>
       </div>
 
+      <section class="scope-report" aria-labelledby="home-quotes-title" id="home-quotes">
+        <h2 id="home-quotes-title" data-i18n="cloud-home-quotes">Private Cloud requests</h2>
+        <button type="button" aria-controls="home-quotes-result" data-i18n="cloud-home-quotes-check">Check requests</button>
+        <div id="home-quotes-result" role="status" aria-live="polite" aria-atomic="true"></div>
+      </section>
+
       <!-- OWNERSHIP CHECK (#4225) -->
       <section class="scope-report" aria-labelledby="scope-title" data-cloud-ownership-report>
         <h2 id="scope-title" data-i18n="cloud-ownership-check">Ownership check</h2>
@@ -209,6 +215,7 @@
 <script src="/cloud/js/cloud.js"></script>
 <script src="/cloud/js/storefront-context.js"></script>
 <script src="/cloud/js/cloud-ownership-report.js"></script>
+<script src="/cloud/js/cloud-home-requests.js"></script>
 <script>
 (async function() {
   // #2090 — dynamic dashboard copy resolves through the catalogue.
