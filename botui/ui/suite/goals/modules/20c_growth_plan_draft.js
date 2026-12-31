@@ -103,7 +103,13 @@
     return html + "</div></section>";
   }
 
-  function workItemsHtml(list) {
+  G.workItemsHtml = function (draft) {
+    const list = draft.work_items || [];
+    const preview = draft.assignment_preview || {};
+    const names = new Map((preview.people || []).map(person => [person.user_id, person.name]));
+    const units = new Map((draft.org_units || []).map(unit => [unit.id, unit.name]));
+    const text = value => escapeHtml(String(value ?? ""));
+    const effort = hours => text(t("goals-plan-effort-hours", "Effort (hours)")) + " " + text(hours);
     let html = '<section class="growth-plan-section"><h3>' +
       escapeHtml(t("goals-plan-work-items", "Work items and assignments")) + "</h3>";
     if (!list.length) {
@@ -112,18 +118,31 @@
     }
     html += '<div class="growth-plan-list">';
     list.forEach(function (item, index) {
-      const assigned = item.assignment && item.assignment.user_id
-        ? String(item.assignment.user_id)
-        : t("goals-plan-unassigned", "Unassigned");
+      const rows = (preview.assignments || []).filter(row => row.work_item_key === item.item_key);
+      if (!rows.length && item.assignment?.user_id) rows.push(item.assignment);
+      const pending = (preview.unassigned || []).filter(row => row.work_item_key === item.item_key);
+      let detail = "";
+      if (item.unit_id) detail += "<strong>" + text(units.get(item.unit_id) || item.unit_id) + "</strong> ";
+      if (item.due_date) detail += text(t("goals-plan-deadline", "Deadline")) + " " + text(item.due_date);
+      for (const row of rows) {
+        detail += '<details data-work-assignee><summary>' + text(names.get(row.user_id) || row.user_id) +
+          (row.hours == null ? "" : " · " + effort(row.hours)) + "</summary>" + text(row.reason) + "</details>";
+      }
+      const unassigned = text(t("goals-plan-unassigned", "Unassigned"));
+      for (const row of pending) {
+        detail += '<p class="growth-plan-warning" data-work-unassigned>' + unassigned + " · " +
+          effort(row.hours) + "</p>";
+      }
+      if (!rows.length && !pending.length) detail += "<p>" + unassigned + "</p>";
       html += '<div class="growth-plan-row" data-work-index="' + index + '">' +
         '<label>' + escapeHtml(t("goals-plan-work-title", "Work item")) +
           '<input type="text" data-work-field="title" value="' +
             escapeHtml(String(item.title || "")) + '" /></label>' +
-        '<span class="form-help">' + escapeHtml(assigned) + "</span>" +
+        '<div class="form-help">' + detail + "</div>" +
         "</div>";
     });
     return html + "</div></section>";
-  }
+  };
 
   G.renderDraft = function (draft) {
     const root = G.rootBody();
@@ -255,7 +274,7 @@
     html += typeof G.initiativesSectionHtml === "function"
       ? G.initiativesSectionHtml(draft, visibleObjectives)
       : initiativesHtml(draft.initiatives || [], visibleObjectives);
-    html += workItemsHtml(draft.work_items || []);
+    html += G.workItemsHtml(draft);
     html += '<div class="growth-plan-refine">' +
       '<label for="growth-plan-refine-input">' +
         escapeHtml(t("goals-plan-refine-placeholder",
