@@ -8,6 +8,14 @@ use chrono::Utc;
 use uuid::Uuid;
 
 fn sample(count: usize, prior: Option<&RevenueResolution>) -> Result<GrowthPlanDraft, GrowthPlanError> {
+    sample_with_request(count, prior, None)
+}
+
+pub(super) fn sample_with_request(
+    count: usize,
+    prior: Option<&RevenueResolution>,
+    custom: Option<GrowthPlanDraftRequest>,
+) -> Result<GrowthPlanDraft, GrowthPlanError> {
     let now = Utc::now();
     let org_id = Uuid::from_u128(100);
     let branch_id = Uuid::from_u128(101);
@@ -55,14 +63,16 @@ fn sample(count: usize, prior: Option<&RevenueResolution>) -> Result<GrowthPlanD
         }),
         ..Default::default()
     };
+    let use_existing = custom.is_none();
+    let request = custom.unwrap_or(request);
     compose_draft(ComposeInput {
         draft_id: Uuid::from_u128(102), org_id, branch_id, revision: 1,
         created_by: Uuid::from_u128(200), request: &request, prior_revenue: prior,
         units, members, member_names: Default::default(),
-        existing_objectives: vec![ExistingObjectiveRef {
+        existing_objectives: if use_existing { vec![ExistingObjectiveRef {
             id: Uuid::from_u128(500), title: "Sales contribution to revenue growth".to_string(),
             period: "annual-2026".to_string(), unit_id: Some(Uuid::from_u128(2)), parent_id: None,
-        }],
+        }] } else { Vec::new() },
         restricted_unit_ids: Vec::new(), actor_role: "admin", restricted_finance: false, now,
     })
 }

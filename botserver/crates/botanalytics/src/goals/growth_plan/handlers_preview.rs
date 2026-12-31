@@ -150,27 +150,11 @@ pub async fn preview_growth_plan_initiatives(
         if !super::handlers::may_edit_draft(&draft, user_id, &role) {
             return Err(GrowthPlanError::forbidden("read_only_observer"));
         }
-        let existing_projects = if request.existing_projects.is_empty() {
-            draft
-                .initiatives
-                .iter()
-                .filter_map(|initiative| {
-                    initiative.existing_project_id.map(|id| ExistingProjectRef {
-                        id,
-                        name: initiative.title.clone(),
-                        description: Some(initiative.scope.clone()),
-                        unit_ids: initiative.team_ids.clone(),
-                        start_date: initiative.start_date,
-                        end_date: initiative.finish_date,
-                        status: "active".to_string(),
-                        supported_key_result_keys: initiative.key_result_keys.clone(),
-                        tags: Vec::new(),
-                    })
-                })
-                .collect()
-        } else {
-            request.existing_projects.clone()
-        };
+        // Candidates come from the current tenant snapshot, with scope matched
+        // against this branch's department records; request data is untrusted.
+        let existing_projects = super::project_lookup::load_existing_projects(
+            &mut conn, org_id, branch_id,
+        )?;
         let context = InitiativeContext {
             draft_id,
             revision: draft.revision.saturating_add(1),

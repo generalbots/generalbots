@@ -669,6 +669,9 @@ pub async fn create_growth_plan_draft(
                 load_org_context(&mut conn, org_id, branch_id, &user, user.is_admin())?;
             let existing_objectives =
                 store::load_existing_objectives(&mut conn, org_id, branch_id)?;
+            request.existing_projects = super::project_lookup::load_existing_projects(
+                &mut conn, org_id, branch_id,
+            )?;
             let revision = existing.revision;
             let mut updated = compose_draft(ComposeInput {
                 draft_id: existing.draft_id,
@@ -783,6 +786,9 @@ pub async fn create_growth_plan_draft(
         let (units, members, names, restricted) =
             load_org_context(&mut conn, org_id, branch_id, &user, user.is_admin())?;
         let existing_objectives = store::load_existing_objectives(&mut conn, org_id, branch_id)?;
+        request.existing_projects = super::project_lookup::load_existing_projects(
+            &mut conn, org_id, branch_id,
+        )?;
         let mut draft = compose_draft(ComposeInput {
             draft_id,
             revision: 1,

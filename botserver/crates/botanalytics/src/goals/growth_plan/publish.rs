@@ -408,6 +408,7 @@ fn availability_still_valid(draft: &GrowthPlanDraft) -> bool {
 }
 
 fn validate_approval_for_publish(
+    conn: &mut PgConnection,
     draft: &mut GrowthPlanDraft,
     request: &PublishRequest,
     actor_role: &str,
@@ -458,7 +459,7 @@ fn validate_approval_for_publish(
     let (roles_ok, membership_ok, dates_ok, availability_ok) = resolve_revalidation_flags(
         input,
         actor_role,
-        membership_still_valid(draft),
+        membership_still_valid(draft) && super::live_membership::valid(conn, draft)?,
         project_dates_valid(draft),
         availability_still_valid(draft),
     );
@@ -725,6 +726,41 @@ fn insert_entity_link(
     Ok(())
 }
 
+pub(super) fn publication_dependencies(
+    draft: &GrowthPlanDraft,
+    work: &WorkItemProposal,
+    selected: &[PublishedItem],
+) -> (Vec<Uuid>, Vec<botproject::TaskDependency>) {
+    let mut tasks = Vec::new();
+    let mut activities = Vec::new();
+    for key in &work.predecessor_keys {
+        let Some(parent) = draft.work_items.iter().find(|p| &p.item_key == key) else {
+            continue;
+        };
+        let Some(item) = selected.iter().find(|item| {
+            !item.skipped && item.app == "tasks" && item.stable_id == parent.stable_task_id
+        }) else {
+            continue;
+        };
+        let id = item.created_id.unwrap_or(item.stable_id);
+        if id == work.stable_task_id || tasks.contains(&id) {
+            continue;
+        }
+        tasks.push(id);
+        if work.initiative_key.is_some() && work.initiative_key == parent.initiative_key {
+            if let Some(predecessor_id) = parent.linked_project_task_id {
+                activities.push(botproject::TaskDependency {
+                    predecessor_id,
+                    dependency_type: botproject::DependencyType::FinishToStart,
+                    lag_days: 0,
+                    lag_working_ticks: None,
+                });
+            }
+        }
+    }
+    (tasks, activities)
+}
+
 fn apply_task_item(
     conn: &mut PgConnection,
     context: ActivityContext,
@@ -732,6 +768,7 @@ fn apply_task_item(
     item: &PublishedItem,
     created_ids: &std::collections::BTreeMap<String, Uuid>,
     approver_id: Option<Uuid>,
+    selected: &[PublishedItem],
 ) -> Result<(Uuid, bool), GoalsError> {
     let key = item
         .item_key
@@ -775,6 +812,9 @@ fn apply_task_item(
         .assignment
         .as_ref()
         .map(|assignment| assignment.user_id);
+    // Resolve only selected predecessors from the approved work graph. Tasks
+    // supports cross-project links. Project uses its own local activity IDs.
+    let (dependencies, project_dependencies) = publication_dependencies(draft, work, selected);
     let reporter_id = approver_id.or(Some(draft.created_by));
     let due_date = clone.due_date.and_then(date_to_utc);
     let description = format!(
@@ -792,7 +832,7 @@ fn apply_task_item(
     );
     let sql = "INSERT INTO tasks \
          (id, title, description, status, priority, assignee_id, reporter_id, project_id, due_date, estimated_hours, progress, created_at, updated_at, branch_id, stage, tags, dependencies) \
-         VALUES ($1, $2, $3, 'todo', 'medium', $4, $5, $6, $7, $8, 0, NOW(), NOW(), $9, 'plan', '{}'::text[], '{}'::uuid[]) \
+         VALUES ($1, $2, $3, 'todo', 'medium', $4, $5, $6, $7, $8, 0, NOW(), NOW(), $9, 'plan', '{}'::text[], $10) \
          ON CONFLICT (id) DO NOTHING";
     diesel::sql_query(sql)
         .bind::<SqlUuid, _>(clone.stable_task_id)
@@ -804,6 +844,7 @@ fn apply_task_item(
         .bind::<Nullable<Timestamptz>, _>(&due_date)
         .bind::<diesel::sql_types::Double, _>(clone.effort_hours)
         .bind::<SqlUuid, _>(context.branch_id)
+        .bind::<diesel::sql_types::Array<SqlUuid>, _>(&dependencies)
         .execute(conn)?;
     if let (Some(project_id), Some(project_task_id)) = (project_id, clone.linked_project_task_id) {
         let fallback_end = clone
@@ -842,7 +883,7 @@ fn apply_task_item(
             status: botproject::TaskStatus::NotStarted,
             priority: botproject::TaskPriority::Normal,
             assigned_to,
-            dependencies: Vec::new(),
+            dependencies: project_dependencies,
             estimated_hours: Some(clone.effort_hours as f32),
             actual_hours: None,
             cost: None,
@@ -941,9 +982,10 @@ fn apply_item(
     context: ActivityContext,
     draft: &GrowthPlanDraft,
     item: &mut PublishedItem,
-    created_ids: &std::collections::BTreeMap<String, Uuid>,
+    record: &PublicationRecord,
     approver_id: Option<Uuid>,
 ) -> Result<(), GrowthPlanError> {
+    let created_ids = &record.created_ids;
     if item.status == "created" || item.status == "reused" || item.skipped {
         return Ok(());
     }
@@ -956,7 +998,7 @@ fn apply_item(
     let outcome = match item.app.as_str() {
         "goals" => apply_goal_item(conn, context, draft, item, created_ids),
         "project" => apply_project_item(conn, context, draft, item),
-        "tasks" => apply_task_item(conn, context, draft, item, created_ids, approver_id),
+        "tasks" => apply_task_item(conn, context, draft, item, created_ids, approver_id, &record.items),
         _ => Err(GoalsError::NotFound("unknown_publication_app".to_string())),
     };
     match outcome {
@@ -1126,7 +1168,7 @@ pub fn publish_plan(
             }
         }
     }
-    if let Err(error) = validate_approval_for_publish(draft, request, actor_role) {
+    if let Err(error) = validate_approval_for_publish(conn, draft, request, actor_role) {
         if draft
             .approval
             .as_ref()
@@ -1295,7 +1337,7 @@ fn finish_publication(
                 // resulting ID or failure and its checkpoint together.
                 item.error = None;
                 let result = conn.transaction::<(), GrowthPlanError, _>(|conn| {
-                    apply_item(conn, context, draft, &mut item, &record.created_ids, approver_id)
+                    apply_item(conn, context, draft, &mut item, &record, approver_id)
                 });
                 if let Err(error) = result {
                     item.status = "failed".to_string();
