@@ -162,10 +162,10 @@ routes = ["/api/xrm/contacts", "/api/xrm/accounts", "/api/xrm/accounts/search"]
 [app.database]
 qa_owner = "platform"
 qa_decision = "pending"
-qa_fixture = "pending"
+qa_fixture = "authored"
 qa_issue = 4163
-qa_fixture_issue = 4163
-routes = ["/api/database", "/api/database/query", "/api/database/schema"]
+qa_fixture_issue = 4736
+routes = ["/api/database", "/api/database/query", "/api/database/schema", "/api/database/fixture", "/api/database/saved-queries", "/api/database/query-history"]
 
 [app.designer]
 qa_owner = "office"
@@ -194,10 +194,10 @@ routes = ["/api/docs", "/api/docs/ai", "/api/docs/export/pdf"]
 [app.drive]
 qa_owner = "desktop"
 qa_decision = "mixed"
-qa_fixture = "pending"
+qa_fixture = "authored"
 qa_issue = 4163
-qa_fixture_issue = 4163
-routes = ["/api/drive/files", "/api/drive/sync/status", "/api/agent/drive/save"]
+qa_fixture_issue = 4740
+routes = ["/api/drive/files", "/api/drive/sync/status", "/api/agent/drive/save", "/api/files/share", "/api/files/download-inline"]
 
 [app.editor]
 qa_owner = "platform"
@@ -373,12 +373,10 @@ routes = ["/api/memory/items", "/api/memory/export", "/api/memory/import"]
 [app.migration]
 qa_owner = "platform"
 qa_decision = "pending"
-qa_fixture = "pending"
+qa_fixture = "authored"
 qa_issue = 4163
-qa_fixture_issue = 4163
-no_api = true
-reason = "the console renders the engine-missing state honestly; no /api/migrations route exists yet"
-issue = 3124
+qa_fixture_issue = 4757
+routes = ["/api/migrations", "/api/migration/import", "/api/migration/fixture"]
 
 [app.minutes]
 qa_owner = "office"
