@@ -20,9 +20,9 @@
       ? window.gbT("goals-milestone-title", "Acceptance milestones")
       : "Acceptance milestones");
     section.innerHTML = '<div class="project-milestone-picker-host"></div>';
-    var views = main.querySelector(".project-views");
-    if (views && views.parentNode) views.parentNode.insertBefore(section, views);
-    else main.appendChild(section);
+    // #4828 — after the Gantt view like the status panel, so the primary
+    // canvas keeps its height and secondary panels scroll below it.
+    main.appendChild(section);
     return section;
   }
 
