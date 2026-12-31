@@ -279,3 +279,15 @@ fn selected_shared_pipeline_keeps_its_indicator_without_double_credit() -> Resul
     assert_eq!(draft.contribution_reconciliation.uncovered, "1800000.00");
     Ok(())
 }
+
+#[test]
+fn leading_one_unit_does_not_grant_company_wide_preview_writes() -> Result<(), GrowthPlanError> {
+    let draft = sample(7, None)?;
+    let sales_lead = Uuid::from_u128(201);
+    assert!(super::handlers::may_edit_draft(&draft, sales_lead, "manager"));
+    let denied = super::handlers::require_plan_scope(
+        &draft, sales_lead, "manager", "editor_without_department_scope",
+    );
+    assert_eq!(denied.expect_err("outside Sales").status, axum::http::StatusCode::FORBIDDEN);
+    super::handlers::require_plan_scope(&draft, draft.created_by, "admin", "missing_scope")
+}

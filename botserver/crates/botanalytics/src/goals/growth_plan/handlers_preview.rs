@@ -38,6 +38,9 @@ pub async fn preview_growth_plan_assignment(
         if !super::handlers::may_edit_draft(&draft, user_id, &role) {
             return Err(GrowthPlanError::forbidden("read_only_observer"));
         }
+        super::handlers::require_plan_scope(
+            &draft, user_id, &role, "editor_without_department_scope",
+        )?;
         if request.work_items.is_empty() {
             request.work_items = draft.work_items.clone();
         }
@@ -150,6 +153,9 @@ pub async fn preview_growth_plan_initiatives(
         if !super::handlers::may_edit_draft(&draft, user_id, &role) {
             return Err(GrowthPlanError::forbidden("read_only_observer"));
         }
+        super::handlers::require_plan_scope(
+            &draft, user_id, &role, "editor_without_department_scope",
+        )?;
         // Candidates come from the current tenant snapshot, with scope matched
         // against this branch's department records; request data is untrusted.
         let existing_projects = super::project_lookup::load_existing_projects(
@@ -265,6 +271,9 @@ pub async fn reconcile_growth_plan_draft(
         if !super::handlers::may_edit_draft(&draft, user_id, &role) {
             return Err(GrowthPlanError::forbidden("read_only_observer"));
         }
+        super::handlers::require_plan_scope(
+            &draft, user_id, &role, "editor_without_department_scope",
+        )?;
         let now = Utc::now();
         let report = if let Some(decision) = &request.proposal_decision {
             if draft.revenue.finance_detail_restricted {
