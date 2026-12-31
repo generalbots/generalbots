@@ -443,9 +443,10 @@ SlideCanvas.deleteElement = function (el) {
       return;
     }
     if (window.GBToasts && window.GBToasts.show) {
+      var detail = err && err.message ? String(err.message) : "HTTP error";
       window.GBToasts.show(
         siT("slides-delete-failed-title", "Delete failed"),
-        siT("slides-delete-failed", "Could not delete the element — try again."),
+        siT("slides-delete-failed", "Could not delete the element — try again.", { error: detail }),
         "error"
       );
     }

@@ -477,7 +477,16 @@
     return true;
   }
 
+  function refreshRestoredSlide(action, slide) {
+    if (window.htmx && action.deck === getDeckId()) {
+      window.htmx.ajax('GET', '/suite/slides/fragments/presentation-view?id=' + encodeURIComponent(getDeckId()) + '&slide=' + encodeURIComponent(slide),
+        { target: '#slides-content', swap: 'innerHTML' });
+    }
+  }
+
   // Undo of a delete: restore the payload on the anchor's slide, never twice.
+  // #4186 — refresh only after POST /element/add succeeds so the GET cannot
+  // race the restore and paint a canvas still missing the element.
   function applyRestoreAction(action) {
     if (findElement(action.elementId)) return true;
     var slide = targetSlide(action);
@@ -489,14 +498,18 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
+    }).then(function (response) {
+      if (!response || response.ok === false) {
+        throw new Error("HTTP " + (response && response.status || "error"));
+      }
+      return response.json ? response.json().catch(function () { return null; }) : null;
+    }).then(function (body) {
+      if (body && body.success === false) throw new Error(body.message || "Restore refused");
+      refreshRestoredSlide(action, slide);
     }).catch(function (err) {
       console.warn("[slides-undo] failed to restore element", err);
       toast(t("slides-undo-restore-failed", "Could not restore element"));
     });
-    if (window.htmx && action.deck === getDeckId()) {
-      htmx.ajax('GET', '/suite/slides/fragments/presentation-view?id=' + encodeURIComponent(getDeckId()) + '&slide=' + encodeURIComponent(slide),
-        { target: '#slides-content', swap: 'innerHTML' });
-    }
     return true;
   }
 

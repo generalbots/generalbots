@@ -188,4 +188,55 @@ h.test("a source-version conflict keeps the editor open and stays not persisted"
   h.assert(closed === false, "the editor stays open on conflict");
 });
 
+h.test("ordinary Save posts the captured deck payload with rich native data intact", async () => {
+  const calls = [];
+  const richDeck = {
+    id: "deck1",
+    name: "Deck",
+    slides: [{
+      id: "slide-1",
+      layout: "blank",
+      notes: "Speaker note",
+      elements: [{
+        id: "chart1",
+        element_type: "chart",
+        x: 10, y: 20, width: 320, height: 180, rotation: 0,
+        content: {
+          text: "Sales",
+          chart_data: { chart_type: "bar", labels: ["Jan"], datasets: [{ label: "Sales", data: [4] }] }
+        },
+        style: { font_family: "Calibri", font_size: 18 },
+        animations: [], z_index: 0, locked: false
+      }, {
+        id: "table1",
+        element_type: "table",
+        x: 30, y: 220, width: 280, height: 120, rotation: 0,
+        content: {
+          text: "MetricValueRevenue125",
+          table_data: { rows: 1, cols: 1, cells: [[{ content: "Revenue 125" }]] }
+        },
+        style: { font_family: "Arial" },
+        animations: [], z_index: 0, locked: false
+      }],
+      background: { bg_type: "solid", color: "#ffffff" }
+    }]
+  };
+  const app = fixture((url, options) => {
+    calls.push({ url, body: options && options.body ? JSON.parse(options.body) : null });
+    return response({
+      success: true,
+      id: "deck1",
+      target: { bucket: "gbo", path: "users/u/presentations/deck1.json" },
+    });
+  });
+  app.meta.persisted = true;
+  app.window.gbSlidesCaptureDeckPayload = () => richDeck;
+  const saved = await app.window.GBSlidesClose.saveNow();
+  h.assert(saved === true, "ordinary Save completes");
+  const post = calls.find(call => call.url === "/api/slides/save");
+  h.assert(!!post, "ordinary Save posts to /api/slides/save");
+  h.assert(JSON.stringify(post.body.slides) === JSON.stringify(richDeck.slides),
+    "01b save posts captured rich slides without dropping chart/table/notes data");
+});
+
 h.finish();

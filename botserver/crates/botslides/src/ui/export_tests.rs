@@ -1063,6 +1063,23 @@ fn pdf_export_paints_positioned_text_shapes_table_and_chart_series_colors() {
 }
 
 #[test]
+fn html_export_defines_nowrap_css_for_numeric_token_spans() {
+    let deck = presentation(
+        "Nowrap",
+        vec![slide(vec![text("Revenue 125", Some(20.0))])],
+    );
+    let html = export_to_html(&deck);
+    assert!(
+        html.contains(r#"<span class="sl-nowrap">125</span>"#),
+        "numeric tokens are emitted as nowrap spans: {html}"
+    );
+    assert!(
+        html.contains(".sl-nowrap { white-space: nowrap; }"),
+        "exported HTML defines the matching .sl-nowrap rule: {html}"
+    );
+}
+
+#[test]
 fn html_export_theme_ink_text_fill_and_line_strokes() {
     let mut body = text("Body", Some(20.0));
     body.style.color = Some("#zzzzzz".to_string());
