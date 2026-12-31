@@ -29,7 +29,7 @@
             var result = await window.DriveArchiveApi.extract(payload);
             var message = u.t("drive-archive-extract-success", "Archive extracted");
             if (result && typeof result.created === "number") {
-                message += " (" + result.created + " / " + result.skipped + ")";
+                message += " (" + result.created + " / " + (result.created + (result.skipped || 0)) + ")";
             }
             u.notify(message, "success");
             u.reloadFolder(destination, payload.bucket);
