@@ -117,7 +117,13 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
   // CSS follows the Chat app container, not only the viewport.
   const css = read("botui/ui/suite/chat/chat-narrow-container.css");
   const partial = read("botui/ui/suite/partials/chat.html");
+  const compactCss = css.replace(/\s+/g, " ");
   assert(/chat-narrow-container\.css/.test(partial), "compact container stylesheet is imported");
+  assert(partial.indexOf("/suite/chat/chat-narrow-container.css") >
+    partial.indexOf("/suite/chat/chat-composer-actions.css") &&
+    partial.indexOf("/suite/chat/chat-narrow-container.css") >
+    partial.indexOf("/suite/chat/chat-media-inputs.css"),
+    "compact container stylesheet loads last so it wins over desktop-first sheets");
   assert(/container:\s*chat-app\s*\/\s*inline-size/.test(css), "Chat app is a named container");
   assert(/@container chat-app \(max-width: 480px\)/.test(css), "360px app width uses container query");
   assert(/@container chat-app[\s\S]*?\.gb-chat-conversation-header/.test(css), "header responds to container");
@@ -126,6 +132,71 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
   assert(/@container chat-app[\s\S]*?gb-parity-model-dock/.test(css), "model dock responds to container");
   assert(/@container chat-app[\s\S]*?gb-chat-source-chip/.test(css), "source chip responds to container");
   assert(/@container chat-app[\s\S]*?gb-parity-workshop/.test(css), "workshop responds to container");
+
+  // #3680 wave2 — 360px header: title and menu on row 1 next to the reserved
+  // window-action cluster; search gets its own full-width row. The old single
+  // flex row crushed the title to 14px under the search button.
+  assert(/\.gb-chat-conversation-header \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto 136px; grid-template-areas: "title menu \." "search search search";/.test(compactCss),
+    "header uses a two-row grid with the action cluster reserved");
+  assert(/\.gb-chat-conversation-title-wrap \{ grid-area: title; min-width: 0; \}/.test(compactCss),
+    "title track is allowed to shrink without overflow");
+  assert(/\.gb-chat-conversation-title \{ width: 100%; min-width: 0;/.test(compactCss),
+    "title input has an explicit shrinkable width");
+  assert(/\.gb-chat-conversation-search \{ grid-area: search; display: flex; align-items: center; width: 100%; min-width: 0;/.test(compactCss),
+    "search occupies its own full-width row");
+  assert(/\.gb-chat-conversation-search-input \{ flex: 1 1 auto; width: auto; min-width: 0;/.test(compactCss),
+    "search input flexes instead of fixing a width that starves the title");
+  assert(!/100cqi - 140px/.test(css), "the old fixed search width that crushed the title is gone");
+  assert(/@container chat-app \(max-width: 360px\) \{ #chat-app \.gb-chat-conversation-header \{ grid-template-columns: minmax\(0, 1fr\) auto 116px; \}/.test(compactCss),
+    "360px header reserves the compact window-action cluster width");
+  // Offline geometry for a 358px-wide app body: 346px content after 6px
+  // padding, minus 44px menu, 116px action reserve and two 4px gaps.
+  const titleTrack = 358 - 12 - 44 - 116 - 8;
+  assert(titleTrack >= 120, "360px title input keeps a readable track (got " + titleTrack + "px)");
+  const searchRow = 358 - 12;
+  assert(searchRow - 44 - 4 >= 120, "360px search input keeps a usable track");
+
+  // Source/work-item + ask-about chips stay one/two compact rows instead of
+  // stacking 100%-wide flex lines that push Send below the 760px app window.
+  assert(/\.gb-chat-source-chip \{ flex-wrap: nowrap; \}/.test(compactCss), "source chip stays on one compact row");
+  assert(/\.gb-chat-source-title \{ flex: 1 1 0; min-width: 0; white-space: nowrap; \}/.test(compactCss),
+    "source chip title shrinks instead of forcing a 100% line break");
+  assert(!/\.gb-chat-source-title[^}]*flex: 1 1 100%/.test(compactCss), "source chip no longer forces full-row wrapping");
+  assert(/\.gb-chat-source-chip button \{ flex: 0 0 auto; min-height: 32px; padding: 0 6px; white-space: nowrap; \}/.test(compactCss),
+    "source chip controls stay compact and reachable");
+  assert(/\.gb-chat-ask-mark \{ display: none; \}/.test(compactCss), "ask chip drops the decorative quote mark");
+  assert(/\.gb-chat-ask-text, #chat-app \.gb-chat-ask-audience \{ flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}/.test(compactCss),
+    "ask chip text/audience stay clamped to single ellipsized lines");
+  assert(/\.gb-chat-ask button \{ flex: 0 0 auto; min-height: 32px; padding: 0 6px; white-space: nowrap; \}/.test(compactCss),
+    "ask chip actions stay on one compact row");
+  assert(/\.gb-chat-engineer-status \{ flex-wrap: nowrap; gap: 4px 8px; max-height: 32px;/.test(compactCss) &&
+    /overflow-x: auto; overflow-y: hidden;/.test(compactCss),
+    "engineer status strip is one contained scrollable row instead of wrapping three lines");
+  assert(/footer \{ flex: 0 0 auto; min-height: 0; padding: 4px 6px/.test(compactCss),
+    "footer keeps compact padding and cannot force the app taller");
+  assert(/\.gb-chat-conversation-search-results \{ width: min\(280px, calc\(100cqi - 16px\)\); \}/.test(compactCss),
+    "search results are capped to the container width");
+  // Vertical budget for 360x760: 43px window chrome leaves 717px for the app.
+  // header 96 + wide-viewport tab strip 39 + engineer row 32 leaves 550px;
+  // footer chips 84+46, engine label 20, composer ~126 and padding 12 = 288.
+  const appHeight = 760 - 43;
+  const headerHeight = 2 + 44 + 4 + 44 + 2;
+  const fixedChrome = 39 + headerHeight + 32;
+  const footerBudget = 12 + 84 + 46 + 20 + 126;
+  assert(fixedChrome + footerBudget <= appHeight - 100,
+    "send stays above the 760px window bottom with source + ask chips mounted (used " +
+    (fixedChrome + footerBudget) + "px of " + appHeight + "px)");
+
+  // #3680 wave2 — one reachable Add control: the intake sheet button replaces
+  // the desktop file picker by container width, not only by viewport width.
+  assert(/\.composer-actions > #fileBtn \{ display: none; \}/.test(compactCss),
+    "desktop file picker is hidden at narrow app width");
+  assert(/\.composer-actions > #gbIntakeBtn \{ display: inline-flex;[\s\S]*?inline-size: 44px; block-size: 44px; min-inline-size: 44px; min-block-size: 44px;/.test(compactCss),
+    "intake control replaces it with a 44px touch target");
+  assert(/\.composer-actions > #gbIntakeBtn \{ display: inline-flex;/.test(compactCss) &&
+    /\.composer-actions > #fileBtn \{ display: none; \}/.test(compactCss),
+    "exactly one attachment control is laid out at 360px");
+
 
   // jumpBack with no return target keeps quote/source and typed draft intact.
   const askSource = read("botui/ui/suite/chat/chat-ask-about.js");

@@ -26,7 +26,6 @@
 <link rel="stylesheet" href="/suite/chat/chat-assistant-look.css?v=1" />
 <link rel="stylesheet" href="/suite/chat/chat-assistant-controls.css?v=1" />
 <link rel="stylesheet" href="/suite/chat/chat-conversation-header.css?v=1" />
-<link rel="stylesheet" href="/suite/chat/chat-narrow-container.css?v=1" />
 <link rel="stylesheet" href="/suite/chat/chat-model-accounts.css?v=1" />
 <!-- Assistant parity: additive surface, chat's own CSS is untouched. -->
 <link rel="stylesheet" href="/suite/chat/assistant-parity/assistant-parity.css?v=6" />
@@ -38,6 +37,9 @@
 <link rel="stylesheet" href="/suite/chat/chat-composer-actions.css?v=1" />
 <link rel="stylesheet" href="/suite/chat/chat-response-options.css?v=1" />
 <link rel="stylesheet" href="/suite/chat/chat-media-inputs.css?v=1" />
+<!-- #3680 — container-width responsive layer loads last so its 360px header,
+     footer chips and composer rules win over the desktop-first sheets. -->
+<link rel="stylesheet" href="/suite/chat/chat-narrow-container.css?v=2" />
 <div class="chat-layout gb-app" id="chat-app" data-gb-app="chat" style="opacity: 1; visibility: visible;">
     <div class="chat-content-wrapper" id="chatContentWrapper">
         <div id="chatHeaderActions" class="gb-chat-header-actions" role="toolbar"
@@ -310,7 +312,7 @@
 <script src="/suite/js/entity-chat.js?v=3"></script>
 <script src="/suite/js/entity-chat-goal.js?v=1"></script>
 <script src="/suite/chat/chat-goal-plan.js?v=1"></script>
-<script src="/suite/chat/chat-ask-drafts.js?v=3"></script>
+<script src="/suite/chat/chat-ask-drafts.js?v=2"></script>
 <script src="/suite/chat/chat-ask-notes.js?v=1"></script>
 <script src="/suite/chat/chat-ask-about.js?v=1"></script>
 <script defer src="/suite/chat/chat-feedback.js?v=1"></script>
@@ -334,8 +336,8 @@
 <script defer src="/suite/chat/chat-bot-env-tabs.js?v=1"></script>
 <script defer src="/suite/chat/modules/23_autotasks.js?v=1"></script>
 <script defer src="/suite/chat/modules/50_memory.js?v=1"></script>
-<script defer src="/suite/chat/modules/40_consent_cards.js?v=15"></script>
-<script defer src="/suite/chat/modules/41_consent_cards_vibe.js?v=2"></script>
+<script defer src="/suite/chat/modules/40_consent_cards.js?v=13"></script>
+<script defer src="/suite/chat/modules/41_consent_cards_vibe.js?v=1"></script>
 <script src="/suite/chat/modules/45_web_search_toggle.js?v=5"></script>
 <script src="/suite/chat/modules/46_chat_controls_core.js?v=1"></script>
 <script src="/suite/chat/modules/46_chat_controls.js?v=3"></script>

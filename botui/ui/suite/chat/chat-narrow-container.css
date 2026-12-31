@@ -1,25 +1,107 @@
 /* #3680 — Chat compact rules follow the Chat app container width, not the
  * browser viewport, so a 360px app window in a wide desktop stays usable:
- * header/search, composer, model dock, source chip and workshop. */
+ * header/search, composer, model dock, source chip and workshop.
+ * This sheet is loaded last from partials/chat.html so the compact rules
+ * win over the desktop-first chat sheets regardless of their specificity. */
 #window-body-chat #chat-app,
 #chat-app {
     container: chat-app / inline-size;
 }
 
 @container chat-app (max-width: 480px) {
-    #chat-app .gb-chat-conversation-header {
-        gap: 4px;
-        padding: 2px 66px 2px 6px;
+    #chat-app.chat-layout {
+        height: 100%;
+        max-height: 100%;
+        min-height: 0;
+        overflow: hidden;
     }
 
-    #chat-app .gb-chat-conversation-title {
-        min-height: 44px;
-        font-size: var(--id-text-sm);
+    #chat-app .chat-content-wrapper {
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    #chat-app #messages {
+        flex: 1 1 0;
+        min-height: 0;
+        padding: 12px 10px 8px;
+    }
+
+    #chat-app .gb-tab-strip {
+        padding: 4px 6px 3px;
+        gap: 4px;
+    }
+
+    /* Keep the engineer status strip to one contained, scrollable line: as a
+       wrapped block it took three rows away from the 360px transcript. */
+    #chat-app .gb-chat-engineer-status {
+        flex-wrap: nowrap;
+        gap: 4px 8px;
+        max-height: 32px;
+        margin: 2px 6px 0;
+        padding: 4px 8px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+    }
+
+    #chat-app .gb-chat-engineer-status::-webkit-scrollbar {
+        display: none;
+    }
+
+    #chat-app .gb-chat-engineer-status .gb-chat-es-item {
+        flex: 0 0 auto;
+    }
+
+    #chat-app .gb-chat-engineer-status .gb-chat-es-sep {
+        display: none;
+    }
+
+    #chat-app .gb-chat-engineer-status .gb-chat-es-value {
+        max-width: 112px;
+    }
+
+    /* Two-row header: title + menu on row 1 with the action cluster reserved,
+       search on its own full-width row. The old single flex row let the
+       search field take the whole track and crushed the title to 14px under
+       the search button. */
+    #chat-app .gb-chat-conversation-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto 136px;
+        grid-template-areas:
+            "title menu ."
+            "search search search";
+        align-items: center;
+        gap: 4px;
         padding: 2px 6px;
     }
 
-    #chat-app .gb-chat-conversation-menu-btn,
+    #chat-app .gb-chat-conversation-title-wrap {
+        grid-area: title;
+        min-width: 0;
+    }
+
+    #chat-app .gb-chat-conversation-title {
+        width: 100%;
+        min-width: 0;
+        min-height: 44px;
+        padding: 2px 6px;
+        overflow: hidden;
+        font-size: var(--id-text-sm);
+        text-overflow: ellipsis;
+    }
+
+    #chat-app .gb-chat-conversation-search {
+        grid-area: search;
+        display: flex;
+        align-items: center;
+        width: 100%;
+        min-width: 0;
+        gap: 4px;
+    }
+
     #chat-app .gb-chat-conversation-search-btn {
+        flex: 0 0 44px;
         width: 44px;
         height: 44px;
         min-width: 44px;
@@ -27,7 +109,20 @@
     }
 
     #chat-app .gb-chat-conversation-search-input {
-        width: min(180px, 48cqi);
+        flex: 1 1 auto;
+        width: auto;
+        min-width: 0;
+        min-height: 44px;
+    }
+
+    #chat-app .gb-chat-conversation-menu-wrap {
+        grid-area: menu;
+    }
+
+    #chat-app .gb-chat-conversation-menu-btn {
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
         min-height: 44px;
     }
 
@@ -53,6 +148,7 @@
         width: 40px;
         min-width: 40px;
         height: 40px;
+        min-height: 40px;
         padding: 0;
     }
 
@@ -60,22 +156,127 @@
         display: none;
     }
 
+    /* Footer: compact chrome so the composer stays inside 360x760 even when
+       a source/work-item chip and ask-about context are both mounted. */
     #chat-app footer {
-        padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+        flex: 0 0 auto;
+        min-height: 0;
+        padding: 4px 6px calc(6px + env(safe-area-inset-bottom, 0px));
     }
 
-    #chat-app #chatForm,
+    #chat-app .chat-footer-content {
+        margin-bottom: 2px;
+        gap: 4px;
+    }
+
+    #chat-app .suggestions-container {
+        padding-bottom: 2px;
+    }
+
+    #chat-app .gb-chat-ask,
+    #chat-app .gb-chat-source-chip {
+        margin: 0 4px 4px;
+        padding: 4px 6px;
+        gap: 4px;
+        font-size: var(--id-text-xs);
+    }
+
+    #chat-app .gb-chat-source-chip {
+        flex-wrap: nowrap;
+    }
+
+    #chat-app .gb-chat-source-kind {
+        flex: 0 0 auto;
+    }
+
+    #chat-app .gb-chat-source-title {
+        flex: 1 1 0;
+        min-width: 0;
+        white-space: nowrap;
+    }
+
+    #chat-app .gb-chat-source-chip button {
+        flex: 0 0 auto;
+        min-height: 32px;
+        padding: 0 6px;
+        white-space: nowrap;
+    }
+
+    #chat-app .gb-chat-source-chip .gb-chat-source-return {
+        max-width: 45%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    #chat-app .gb-chat-source-chip .gb-chat-source-remove {
+        min-width: 32px;
+        padding: 0;
+    }
+
+    #chat-app .gb-chat-ask {
+        flex-wrap: wrap;
+    }
+
+    #chat-app .gb-chat-ask-mark {
+        display: none;
+    }
+
+    #chat-app .gb-chat-ask-text,
+    #chat-app .gb-chat-ask-audience {
+        flex: 1 1 100%;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    #chat-app .gb-chat-ask-audience:empty {
+        display: none;
+    }
+
+    #chat-app .gb-chat-ask button {
+        flex: 0 0 auto;
+        min-height: 32px;
+        padding: 0 6px;
+        white-space: nowrap;
+    }
+
+    #chat-app .gb-chat-ask .gb-chat-ask-remove {
+        min-width: 32px;
+        margin-left: auto;
+        padding: 0;
+    }
+
+    #chat-app .gb-parity-engine-status {
+        margin: 0 4px 2px;
+        padding: 0;
+        font-size: var(--id-text-xs);
+    }
+
+    #chat-app .gb-parity-vm-status {
+        margin: 0 4px 2px;
+        font-size: var(--id-text-xs);
+    }
+
+    #chat-app .chat-selection-context {
+        margin: 0 4px 4px;
+        padding: 2px 4px 2px 8px;
+    }
+
+    /* Composer: keep the field and Send together and inside the window. */
+    #chat-app #chatForm.chat-composer,
     #chat-app form.input-container {
         gap: 2px;
         min-height: 0;
-        padding: 5px 5px 5px 6px;
-        border-radius: var(--id-radius-hero);
+        padding: 4px 6px;
+        border-radius: var(--id-radius-panel);
     }
 
-    #chat-app .composer-writing-head {
+    #chat-app #chatForm.chat-composer .composer-writing-head {
         flex-wrap: wrap;
         gap: 4px;
         min-width: 0;
+        min-height: 20px;
     }
 
     #chat-app .gb-model-picker,
@@ -90,9 +291,12 @@
         flex: 1 1 auto;
     }
 
-    #chat-app #messageInput,
-    #chat-app textarea#messageInput {
+    #chat-app #chatForm.chat-composer #messageInput,
+    #chat-app #chatForm.chat-composer textarea#messageInput {
         min-height: 44px;
+        height: 44px;
+        max-height: 96px;
+        padding: 2px 6px;
         font-size: var(--id-text-md);
     }
 
@@ -103,41 +307,49 @@
         min-width: 40px;
     }
 
-    #chat-app .gb-chat-ask,
-    #chat-app .gb-chat-source-chip {
-        margin: 0 4px 6px;
-        padding: 6px 8px;
-        gap: 4px;
+    #chat-app #chatForm.chat-composer #sendBtn,
+    #chat-app #chatForm.chat-composer #stopBtn {
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        min-height: 44px;
     }
 
-    #chat-app .gb-chat-source-title,
-    #chat-app .gb-chat-ask-text {
-        flex: 1 1 100%;
-        min-width: 0;
+    /* #3680 — one visible Add control: the intake sheet replaces the desktop
+       file picker at the narrow app width too, so attaching never disappears
+       just because the browser viewport itself is wide. */
+    #chat-app #chatForm.chat-composer .composer-actions > #fileBtn {
+        display: none;
     }
 
-    #chat-app .gb-chat-source-chip button,
-    #chat-app .gb-chat-ask button {
-        min-height: 36px;
-    }
-
-    #chat-app #messages {
-        padding: 12px 10px 8px;
+    #chat-app #chatForm.chat-composer .composer-actions > #gbIntakeBtn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        inline-size: 44px;
+        block-size: 44px;
+        min-inline-size: 44px;
+        min-block-size: 44px;
+        padding: 0;
     }
 }
 
 @container chat-app (max-width: 360px) {
     #chat-app .gb-chat-conversation-header {
-        padding-right: 50px;
+        grid-template-columns: minmax(0, 1fr) auto 116px;
     }
 
-    #chat-app .gb-chat-conversation-search-input {
-        width: calc(100cqi - 140px);
-        min-width: 96px;
+    #chat-app .gb-chat-conversation-search-btn,
+    #chat-app .gb-chat-conversation-search-input,
+    #chat-app .gb-chat-conversation-menu-btn {
+        min-height: 44px;
     }
 
     #chat-app #chatHeaderActions .gb-chat-header-btn:not(.gb-parity-workshop-btn) {
         width: 36px;
         min-width: 36px;
+        height: 36px;
+        min-height: 36px;
     }
 }
