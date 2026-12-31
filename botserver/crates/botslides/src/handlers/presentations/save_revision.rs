@@ -50,7 +50,7 @@ pub(super) async fn persist_deck<D: DriveOps>(
             let expected = client_revision
                 .or(loaded_revision)
                 .unwrap_or(current_revision);
-            Err(super::save_target::stale_revision_rejection(
+            Err(crate::handlers::presentations::save_target::stale_revision_rejection(
                 expected,
                 current_revision,
             ))

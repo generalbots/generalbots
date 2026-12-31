@@ -237,8 +237,8 @@ pub async fn load_presentation_for_save<D: DriveOps>(
                 });
             }
             let version = SourceVersion {
-                version: stored.version_id,
-                etag: Some(stored.etag),
+                version: stored.version.version.clone(),
+                etag: stored.version.etag.clone(),
                 digest: Some(content_digest(&stored.bytes)),
             };
             Ok(DeckLoad {
@@ -362,6 +362,7 @@ pub async fn write_source_object<D: DriveOps>(
             return Err(ConditionalWriteError::MissingPrecondition);
         }
     }
+    let mut effective = expected.cloned();
     // Preflight the current object before revoking its public links: a stale
     // or create-only conflict must not strip the sharing of an object this
     // save is not replacing.
@@ -378,6 +379,22 @@ pub async fn write_source_object<D: DriveOps>(
                 return Err(ConditionalWriteError::Conflict {
                     current: current.version,
                 });
+            }
+            // A digest-only binding (legacy or uploaded with source
+            // coordinates) proved the content matches; carry the current
+            // adapter version markers into the conditional PUT so the
+            // storage-enforced If-Match can still replace the opened object
+            // in place instead of degrading to a unique copy.
+            if let Some(precondition) = effective.as_mut() {
+                if precondition.etag.is_none() {
+                    precondition.etag = current.version.etag.clone();
+                }
+                if precondition.version.is_none() {
+                    precondition.version = current.version.version.clone();
+                }
+                if precondition.digest.is_none() {
+                    precondition.digest = current.version.digest.clone();
+                }
             }
         }
         Err(error) if is_not_found_error(&error) => {
@@ -396,7 +413,7 @@ pub async fn write_source_object<D: DriveOps>(
             key,
             bytes,
             "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            expected,
+            effective.as_ref(),
         )
         .await
 }
