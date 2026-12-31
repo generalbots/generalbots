@@ -22,7 +22,7 @@ pub fn resolve_verified_scope(
     user: &botsecurity::auth::AuthenticatedUser,
 ) -> Result<VerifiedMeetScope, String> {
     if !user.is_authenticated() { return Err("authenticated user required".into()); }
-    let org_id = user.organization_id.filter(|id| !id.is_nil()).ok_or("verified organization required")?;
+    let org_id = verified_org_id(user)?;
     let branch_id = botsecurity_core::scope::branch_from_jwt(headers, conn)
         .filter(|id| !id.is_nil()).ok_or("verified branch required")?;
     #[derive(QueryableByName)] struct BranchOrg { #[diesel(sql_type = DieselUuid)] org_id: Uuid }
@@ -42,6 +42,11 @@ pub fn resolve_verified_scope(
             .get_result::<BotRow>(conn).ok().map(|row| row.id)
     }).ok_or("no active bot is bound to the verified branch")?;
     Ok(VerifiedMeetScope { org_id, branch_id, bot_id: bot })
+}
+
+pub fn verified_org_id(user: &botsecurity::auth::AuthenticatedUser) -> Result<Uuid, String> {
+    if !user.is_authenticated() { return Err("authenticated user required".into()); }
+    user.organization_id.filter(|id| !id.is_nil()).ok_or_else(|| "verified organization required".into())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -296,7 +301,7 @@ pub async fn get_dashboard_stats(
         let org = if org_id.is_nil() { None } else { Some(org_id) };
 
         let total: i64 = sql_query(
-            "SELECT COUNT(*)::bigint AS count FROM meeting_rooms WHERE organization_id = $1",
+            "SELECT COUNT(*)::bigint AS count FROM meeting_rooms WHERE org_id = $1",
         )
         .bind::<DieselUuid, _>(org_id)
         .get_result::<CountRow>(&mut conn)
@@ -304,7 +309,7 @@ pub async fn get_dashboard_stats(
         .unwrap_or(0);
 
         let live: i64 = sql_query(
-            "SELECT COUNT(*)::bigint AS count FROM meeting_rooms WHERE status = 'live' AND organization_id = $1",
+            "SELECT COUNT(*)::bigint AS count FROM meeting_rooms WHERE status IN ('active','live') AND org_id = $1",
         )
         .bind::<DieselUuid, _>(org_id)
         .get_result::<CountRow>(&mut conn)
@@ -312,7 +317,7 @@ pub async fn get_dashboard_stats(
         .unwrap_or(0);
 
         let scheduled: i64 = sql_query(
-            "SELECT COUNT(*)::bigint AS count FROM meeting_rooms WHERE status = 'scheduled' AND organization_id = $1",
+            "SELECT COUNT(*)::bigint AS count FROM meeting_rooms WHERE status = 'scheduled' AND org_id = $1",
         )
         .bind::<DieselUuid, _>(org_id)
         .get_result::<CountRow>(&mut conn)
@@ -320,7 +325,7 @@ pub async fn get_dashboard_stats(
         .unwrap_or(0);
 
         let completed: i64 = sql_query(
-            "SELECT COUNT(*)::bigint AS count FROM meeting_rooms WHERE status = 'ended' AND organization_id = $1",
+            "SELECT COUNT(*)::bigint AS count FROM meeting_rooms WHERE status = 'ended' AND org_id = $1",
         )
         .bind::<DieselUuid, _>(org_id)
         .get_result::<CountRow>(&mut conn)
@@ -328,7 +333,7 @@ pub async fn get_dashboard_stats(
         .unwrap_or(0);
 
         let participants: i64 = sql_query(
-            "SELECT COUNT(*)::bigint AS count FROM meeting_participants WHERE left_at IS NULL AND room_id IN (SELECT id FROM meeting_rooms WHERE organization_id = $1)",
+            "SELECT COUNT(*)::bigint AS count FROM meeting_participants WHERE left_at IS NULL AND room_id IN (SELECT id FROM meeting_rooms WHERE org_id = $1)",
         )
         .bind::<DieselUuid, _>(org_id)
         .get_result::<CountRow>(&mut conn)
@@ -336,7 +341,7 @@ pub async fn get_dashboard_stats(
         .unwrap_or(0);
 
         let recording_hours: f64 = sql_query(
-            "SELECT COALESCE(SUM(duration_seconds)::float8 / 3600.0, 0.0) AS count FROM meeting_recordings WHERE status IN ('ready', 'recording') AND room_id IN (SELECT id FROM meeting_rooms WHERE organization_id = $1)",
+            "SELECT COALESCE(SUM(duration_seconds)::float8 / 3600.0, 0.0) AS count FROM meeting_recordings WHERE status IN ('ready', 'recording') AND room_id IN (SELECT id FROM meeting_rooms WHERE org_id = $1)",
         )
         .bind::<DieselUuid, _>(org_id)
         .get_result::<HoursRow>(&mut conn)
@@ -416,11 +421,21 @@ pub async fn list_meetings(
             .map_err(|e| format!("Failed to get DB connection: {e}"))?;
 
         let rows: Vec<MeetingRow> = sql_query(
-            "SELECT id, title, description, status, scheduled_at, duration_minutes, created_at, ended_at, is_recording FROM meeting_rooms WHERE organization_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"
+            "SELECT r.id, r.name AS title, r.description, \
+                    CASE WHEN r.status = 'active' THEN 'live' ELSE r.status END AS status, \
+                    s.scheduled_start AS scheduled_at, \
+                    COALESCE(EXTRACT(EPOCH FROM (s.scheduled_end - s.scheduled_start)) / 60, 60)::int AS duration_minutes, \
+                    r.created_at, r.ended_at, r.is_recording FROM meeting_rooms r \
+             LEFT JOIN LATERAL (SELECT scheduled_start, scheduled_end FROM scheduled_meetings \
+                 WHERE room_id = r.id AND org_id = r.org_id AND branch_id = r.branch_id \
+                 ORDER BY scheduled_start DESC LIMIT 1) s ON TRUE \
+             WHERE r.org_id = $1 AND ($4 IS NULL OR r.status = $4 OR ($4 = 'live' AND r.status = 'active')) \
+             ORDER BY r.created_at DESC LIMIT $2 OFFSET $3"
         )
         .bind::<DieselUuid, _>(org)
         .bind::<Int8, _>(limit)
         .bind::<Int8, _>(offset)
+        .bind::<Nullable<Text>, _>(query.status)
         .get_results(&mut conn)
         .map_err(|e| format!("Failed to list meetings: {e}"))?;
 
@@ -525,12 +540,12 @@ mod creator_scope_tests {
     use super::*;
 
     #[test]
-    fn verified_scope_rejects_missing_authenticated_tenant() {
+    fn verified_org_helper_rejects_missing_authenticated_tenant() {
         let user = botsecurity::auth::AuthenticatedUser::new(Uuid::new_v4(), "alice".into());
-        let mut headers = axum::http::HeaderMap::new();
-        assert!(user.is_authenticated());
-        assert!(user.organization_id.is_none());
-        assert!(headers.is_empty());
+        assert!(verified_org_id(&user).is_err());
+        let scoped = user.with_organization(Uuid::new_v4());
+        assert_eq!(verified_org_id(&scoped).unwrap(), scoped.organization_id.unwrap());
+        assert!(verified_org_id(&botsecurity::auth::AuthenticatedUser::anonymous()).is_err());
     }
 
     #[test]

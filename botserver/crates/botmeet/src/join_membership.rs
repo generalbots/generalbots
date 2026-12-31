@@ -9,6 +9,10 @@ use uuid::Uuid;
 use botcore::shared::state::AppState;
 use botsecurity::auth::AuthenticatedUser;
 
+fn role_for_new_membership(room_creator: Uuid, user_id: Uuid) -> &'static str {
+    if room_creator == user_id { "host" } else { "participant" }
+}
+
 /// Records the caller as an active participant in an existing scoped room.
 pub async fn record_join_membership(
     state: &std::sync::Arc<AppState>,
@@ -49,7 +53,7 @@ pub async fn record_join_membership(
             return Err("meeting room is outside the caller's verified tenant or branch".into());
         }
 
-        let role = if room_scope.created_by == user.user_id { "host" } else { "participant" };
+        let role = role_for_new_membership(room_scope.created_by, user.user_id);
         let updated = diesel::sql_query("UPDATE meeting_participants SET participant_name = $3, email = $4, is_active = TRUE, has_video = FALSE, has_audio = TRUE, joined_at = $5, left_at = NULL WHERE room_id = $1 AND user_id = $2 AND left_at IS NULL")
             .bind::<DieselUuid, _>(room).bind::<DieselUuid, _>(user.user_id).bind::<Text, _>(&participant_name)
             .bind::<diesel::sql_types::Nullable<Text>, _>(email.clone()).bind::<Timestamptz, _>(now)
@@ -64,4 +68,17 @@ pub async fn record_join_membership(
         }
         Ok::<(), String>(())
     }).await.map_err(|e| format!("Meet membership task failed: {e}"))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::role_for_new_membership;
+    use uuid::Uuid;
+
+    #[test]
+    fn creator_gets_host_and_other_member_does_not() {
+        let creator = Uuid::new_v4();
+        assert_eq!(role_for_new_membership(creator, creator), "host");
+        assert_eq!(role_for_new_membership(creator, Uuid::new_v4()), "participant");
+    }
 }

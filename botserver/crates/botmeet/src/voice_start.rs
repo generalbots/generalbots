@@ -223,7 +223,7 @@ pub async fn create_meeting(
     };
 
     match shared_meeting_service(&state)
-        .create_room(payload.name, payload.created_by, payload.settings)
+        .create_room(payload.name, user.user_id.to_string(), payload.settings)
         .await
     {
         Ok(room) => {

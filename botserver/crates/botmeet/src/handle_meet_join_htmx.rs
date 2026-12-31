@@ -10,13 +10,21 @@ use std::sync::Arc;
 use crate::join_membership::record_join_membership;
 use axum::response::IntoResponse;
 
-/// A typed meeting code maps to one stable room UUID, so both participants of
-/// "UAT3048C" resolve to the same row the guarded socket checks (#3048).
-fn room_id_for(code: &str) -> String {
-    match uuid::Uuid::parse_str(code) {
-        Ok(id) => id.to_string(),
-        Err(_) => uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_OID, code.as_bytes()).to_string(),
+/// Resolve a published meeting code to the same room as signaling. The
+/// membership write still checks the authenticated organization and branch.
+async fn room_id_for(state: &Arc<AppState>, code: &str) -> Option<String> {
+    if let Ok(parsed) = uuid::Uuid::parse_str(code) {
+        return Some(parsed.to_string());
     }
+    use diesel::prelude::*;
+    use botschema::meeting_rooms::dsl::{meeting_rooms, id, room_code};
+    let pool = state.conn.clone();
+    let code = code.to_owned();
+    tokio::task::spawn_blocking(move || {
+        let mut conn = pool.get().ok()?;
+        meeting_rooms.filter(room_code.eq(code)).select(id)
+            .first::<uuid::Uuid>(&mut conn).ok().map(|value| value.to_string())
+    }).await.ok().flatten()
 }
 
 pub async fn handle_meet_join_htmx(
@@ -43,7 +51,9 @@ pub async fn handle_meet_join_htmx(
         .unwrap_or_else(|| "default".to_string());
     let participant_id = Some(authenticated.user_id.to_string());
     let code = room.clone();
-    let room = room_id_for(&room);
+    let Some(room) = room_id_for(&state, room.trim()).await else {
+        return (StatusCode::FORBIDDEN, Html("Meeting room unavailable or access denied".to_string())).into_response();
+    };
 
     if let Err(error) = record_join_membership(&state, &room, &authenticated, &name, &headers).await {
         log::warn!("meet join membership for room {room} rejected: {error}");
@@ -77,7 +87,7 @@ pub async fn handle_meet_join_htmx(
                         .unwrap_or_else(|_| axum::http::HeaderValue::from_static("{}")),
                 )],
                 render_meeting_room(&code, &display_name),
-            )
+            ).into_response()
         }
         Err(error) => {
             log::warn!("meet join for room {room} failed: {error}");

@@ -122,7 +122,7 @@ pub async fn create_room_htmx(
         .title
         .filter(|t| !t.is_empty())
         .unwrap_or_else(|| format!("Meeting {}", chrono::Utc::now().format("%H:%M")));
-    let created_by = payload.created_by.unwrap_or_else(|| "user".into());
+    let created_by = user.user_id.to_string();
 
     // The room must outlive this request: the rooms list and the join call
     // read it back from the same process-wide service (#3045).
