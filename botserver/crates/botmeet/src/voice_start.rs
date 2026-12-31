@@ -110,6 +110,26 @@ fn wants_html(headers: &HeaderMap) -> bool {
     !is_json(headers)
 }
 
+/// htmx requests carry `HX-Request: true`; keep the JSON contract for every
+/// other caller while letting the room-card Join open the room in place.
+fn is_htmx_request(headers: &HeaderMap) -> bool {
+    headers
+        .get("hx-request")
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.eq_ignore_ascii_case("true"))
+}
+
+fn participant_display_name(user: &AuthenticatedUser) -> String {
+    if !user.username.trim().is_empty() && user.username != "anonymous" {
+        user.username.clone()
+    } else {
+        user.email
+            .clone()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| "Guest".to_string())
+    }
+}
+
 struct ParsedCreate {
     name: String,
     created_by: String,
@@ -298,7 +318,7 @@ pub async fn list_rooms(State(state): State<Arc<AppState>>) -> Html<String> {
                     <h3 class="room-name">{name}</h3>
                     <span class="room-participants">{count} participant(s)</span>
                 </div>
-                <button class="btn-join" hx-post="/api/meet/rooms/{id}/join" hx-target="#meeting-room" hx-swap="outerHTML">Join</button>
+                <button class="btn-join" hx-post="/api/meet/rooms/{id}/join" hx-swap="none">Join</button>
             </div>"##,
             id = escape(&room.id),
             name = escape(&room.name),
@@ -348,10 +368,17 @@ fn parse_join_request(headers: &HeaderMap, body: &[u8]) -> (String, Option<Strin
 pub async fn join_room(
     State(state): State<Arc<AppState>>,
     Path(room_id): Path<String>,
+    user: Option<Extension<AuthenticatedUser>>,
     headers: HeaderMap,
     body: Bytes,
 ) -> impl IntoResponse {
-    let (participant_name, participant_id) = parse_join_request(&headers, &body);
+    let htmx = is_htmx_request(&headers);
+    let (mut participant_name, participant_id) = parse_join_request(&headers, &body);
+    if htmx && participant_name == "Guest" {
+        if let Some(Extension(user)) = user.filter(|Extension(user)| user.is_authenticated()) {
+            participant_name = participant_display_name(&user);
+        }
+    }
 
     match shared_meeting_service(&state)
         .join_room(&room_id, participant_name, participant_id)
@@ -359,7 +386,32 @@ pub async fn join_room(
     {
         Ok(participant) => {
             info!("Participant {} joined room {room_id}", participant.id);
-            (StatusCode::OK, Json(serde_json::json!(participant)))
+            if htmx {
+                // The /meet shell already owns the full #meeting-room markup
+                // (sidebar, polls, participants). Do not swap the JSON/fragment
+                // into it: fire the same join event that room creation uses so
+                // the UI reveals and binds the existing room in place.
+                let trigger = serde_json::json!({
+                    "gb-meet-joined": { "room_id": room_id.as_str() }
+                })
+                .to_string();
+                let header = axum::http::HeaderValue::from_str(&trigger)
+                    .unwrap_or_else(|_| axum::http::HeaderValue::from_static("{}"));
+                let fragment = match shared_meeting_service(&state).get_room(&room_id).await {
+                    Some(room) => render_room_fragment(&room),
+                    None => String::new(),
+                };
+                (
+                    [(
+                        axum::http::header::HeaderName::from_static("hx-trigger"),
+                        header,
+                    )],
+                    Html(fragment),
+                )
+                    .into_response()
+            } else {
+                (StatusCode::OK, Json(serde_json::json!(participant))).into_response()
+            }
         }
         Err(e) => {
             error!("Failed to join room {room_id}: {e}");
@@ -369,6 +421,7 @@ pub async fn join_room(
                     serde_json::json!({"error": botsecurity::error_sanitizer::log_and_sanitize_json(&e.to_string(), "botmeet::voice_start", None)}),
                 ),
             )
+                .into_response()
         }
     }
 }
