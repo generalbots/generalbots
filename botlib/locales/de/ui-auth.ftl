@@ -116,3 +116,19 @@ auth-invalid-token-desc = Dieser Link zum Zurücksetzen des Passworts ist ungül
 auth-request-new-link = Fordern Sie einen neuen Link an
 auth-session-expired = Your session has expired. Please log in again.
 auth-logout-confirm = Von dieser Sitzung abmelden?
+
+# Signup resume flow
+signup-resume-title = Kontoeinrichtung
+signup-resume-pending = Wir richten Ihren Arbeitsbereich ein.
+signup-resume-ready = Ihr Arbeitsbereich ist bereit. Melden Sie sich an, um fortzufahren.
+signup-resume-paused = Die Einrichtung ist pausiert. Prüfen Sie den Status, bevor Sie es erneut versuchen.
+signup-resume-status = Status prüfen
+signup-resume-retry = Einrichtung erneut versuchen
+signup-resume-reset = Neu beginnen
+signup-resume-reference = Support-Referenz
+signup-resume-bot = Erster Bot
+signup-resume-error = Der Status Ihrer Einrichtung konnte nicht abgerufen werden. Versuchen Sie es erneut.
+signup-resume-expired = Diese Einrichtungssitzung ist abgelaufen.
+signup-resume-template = Standardvorlage verwenden
+signup-resume-confirm = Diese Einrichtung abbrechen und neu beginnen?
+signup-resume-quote = Ihre Anfrage für eine Private Cloud ist eingegangen. Nutzen Sie Ihre Support-Referenz für Rückfragen.

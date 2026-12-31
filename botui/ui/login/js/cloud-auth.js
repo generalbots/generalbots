@@ -446,7 +446,7 @@ function signupSubmitLabel() {
 
 async function handleSignup(e) {
   if (e && typeof e.preventDefault === 'function') e.preventDefault();
-  if (signupBusy) return;
+  if (signupBusy || (window.GBSignupProgress && !window.GBSignupProgress.beginCreate())) return;
   signupBusy = true;
   const btn    = document.getElementById('signup-btn');
   const errEl  = document.getElementById('signup-error');
@@ -477,19 +477,17 @@ async function handleSignup(e) {
     const text = await res.text();
     let data = {};
     try { data = JSON.parse(text); } catch (_) { data = { detail: text }; }
+    const signupState = window.GBSignupResume && typeof window.GBSignupResume.classify === 'function'
+      ? window.GBSignupResume.classify(data) : null;
+    const canCompleteSignup = res.ok && signupState && signupState.ready &&
+      typeof data.token === 'string' && data.token.length > 0;
+    // Only a verified session can use the handoff. A quote stays on its receipt.
+    if (!canCompleteSignup && window.GBSignupProgress && window.GBSignupProgress.render(data)) return;
     if (!res.ok) {
       showFormError(errEl, liveEl, authErrorMessage(
         res.status, data, 'signup-error-failed', 'Signup failed.'));
       return;
     }
-    const signupState = window.GBSignupResume && typeof window.GBSignupResume.classify === 'function'
-      ? window.GBSignupResume.classify(data) : null;
-    // HTTP 200 means the request was accepted, not that a session exists.
-    // Awaiting verification and resumable setup must stay on this form until
-    // the server reports a ready account with a real session token.
-    const canCompleteSignup = signupState
-      ? (signupState.quoteOnly || (signupState.ready && typeof data.token === 'string' && data.token.length > 0))
-      : (data.ready === true && typeof data.token === 'string' && data.token.length > 0);
     if (!canCompleteSignup) {
       if (signupState && signupState.verificationRequired) {
         showFormError(errEl, liveEl, _t(
@@ -539,6 +537,10 @@ async function handleSignup(e) {
     }
     succeeded = true;
   } catch (err) {
+    if (window.GBSignupProgress) {
+      await window.GBSignupProgress.recover();
+      if (document.getElementById("signup-form").hidden) return;
+    }
     showFormError(errEl, liveEl, isAbort(err)
       ? _t('login-error-timeout', 'The sign-in request timed out. Try again.')
       : _t('login-error-network', 'Network error: {error}', { error: err && err.message ? err.message : String(err) }));
@@ -547,7 +549,7 @@ async function handleSignup(e) {
     if (btn) btn.disabled = false;
     if (!succeeded) {
       clearBusy(btn, signupSubmitLabel());
-      if (btn && typeof btn.focus === 'function') btn.focus();
+      if (btn && !document.getElementById("signup-form").hidden && typeof btn.focus === 'function') btn.focus();
     }
   }
 }

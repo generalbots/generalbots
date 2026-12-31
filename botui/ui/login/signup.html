@@ -43,6 +43,19 @@
     <div id="signup-error" class="error-box" role="status" aria-live="polite"></div>
     <div id="signup-live" class="sr-only" role="status" aria-live="polite"></div>
 
+    <section id="signup-progress" aria-labelledby="signup-progress-title" hidden>
+      <h2 id="signup-progress-title" tabindex="-1" data-i18n="signup-resume-title">Account setup</h2>
+      <p id="signup-progress-message" role="status" aria-live="polite" aria-atomic="true"></p>
+      <p id="signup-progress-reference" hidden><span data-i18n="signup-resume-reference">Support reference</span> <strong></strong></p>
+      <p id="signup-progress-bot" hidden><span data-i18n="signup-resume-bot">First bot</span> <strong></strong></p>
+      <a class="btn" id="signup-progress-login" href="/login?redirect=%2Fdashboard" data-i18n="signup-signin-link" hidden>Sign in</a>
+      <button class="btn" type="button" data-action="status" data-i18n="signup-resume-status" hidden>Check status</button>
+      <button class="btn" type="button" data-action="resend" data-i18n="auth-resend-verification" hidden>Resend verification email</button>
+      <button class="btn" type="button" data-action="retry" data-i18n="signup-resume-retry" hidden>Retry setup</button>
+      <button class="btn" type="button" data-action="template" data-i18n="signup-resume-template" hidden>Use the default template</button>
+      <button class="btn" type="button" data-action="start_over" data-i18n="signup-resume-reset" hidden>Start over</button>
+    </section>
+
     <form id="signup-form" method="post" action="/signup" onsubmit="return onSignupSubmit(event)" style="width:100%">
       <div class="form-row">
         <div class="form-group">
@@ -227,6 +240,7 @@ window.CLOUD_CONFIG = {
 <script src="/js/sso-handoff.js"></script>
 <script src="/js/signup-resume.js"></script>
 <script src="/js/cloud-auth.js"></script>
+<script src="/js/signup-progress.js"></script>
 <script src="/cloud/js/storefront-context.js"></script>
 <script src="/js/signup-review.js"></script>
 <script src="/js/signup-storefront.js"></script>

@@ -210,7 +210,7 @@ assert.ok(securityPartial.includes('role="status" aria-live="polite"'));
 for (const key of ["settings-pair-device-title", "settings-pair-device-desc", "settings-pair-device-start"]) {
   assert.ok(securityPartial.includes(`data-i18n="${key}"`), `security partial uses ${key}`);
 }
-assert.ok(settingsIndex.includes('/suite/settings/settings-pairing.js?v=2'));
+assert.ok(settingsIndex.includes('/suite/settings/settings-pairing.js?v=3'));
 assert.ok(settingsIndex.includes('/suite/settings/settings-pairing.css?v=1'));
 assert.ok(pairingSettingsJs.includes("/api/auth/pair/start"));
 assert.ok(pairingSettingsJs.includes("/api/auth/pair/status"));

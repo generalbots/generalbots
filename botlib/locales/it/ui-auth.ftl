@@ -116,3 +116,19 @@ auth-invalid-token = Collegamento non valido o scaduto
 auth-invalid-token-desc = Questo link di reset della password non è valido o è scaduto. Richiedine uno nuovo.
 auth-request-new-link = Richiesta nuovo collegamento
 auth-logout-confirm = - Esci da questa sessione?
+
+# Signup resume flow
+signup-resume-title = Configurazione dell’account
+signup-resume-pending = Stiamo configurando il tuo spazio di lavoro.
+signup-resume-ready = Il tuo spazio di lavoro è pronto. Accedi per continuare.
+signup-resume-paused = La configurazione è in pausa. Controlla lo stato prima di riprovare.
+signup-resume-status = Controlla lo stato
+signup-resume-retry = Riprova la configurazione
+signup-resume-reset = Ricomincia
+signup-resume-reference = Riferimento per l’assistenza
+signup-resume-bot = Primo bot
+signup-resume-error = Non è stato possibile controllare la configurazione. Riprova.
+signup-resume-expired = Questa sessione di configurazione è terminata.
+signup-resume-template = Usa il modello predefinito
+signup-resume-confirm = Annullare questa configurazione e ricominciare?
+signup-resume-quote = La richiesta di Private Cloud è stata ricevuta. Usa il riferimento per l’assistenza per seguirne l’avanzamento.

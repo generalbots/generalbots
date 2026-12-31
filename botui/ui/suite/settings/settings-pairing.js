@@ -11,6 +11,7 @@
   var state = {
     active: false,
     generation: 0,
+    code: "",
     expiresAt: 0,
     pollTimer: null,
     tickTimer: null,
@@ -102,6 +103,7 @@
   function say(kind, text) {
     var node = byId("settings-pair-device-status");
     if (!node) return;
+    if (node.textContent === text && node.getAttribute("data-kind") === kind) return;
     node.setAttribute("data-kind", kind || "info");
     node.setAttribute("role", kind === "error" ? "alert" : "status");
     node.setAttribute("aria-live", kind === "error" ? "assertive" : "polite");
@@ -161,9 +163,7 @@
   }
 
   function expire() {
-    state.active = false;
-    stopTimers();
-    render({});
+    stop();
     say("info", t("settings-pair-device-expired", "This code expired. Generate a new one."));
   }
 
@@ -182,9 +182,16 @@
     json("/api/auth/pair/status", { cache: "no-store" }).then(function (data) {
       if (!state.active || generation !== state.generation) return;
       if (data && data.active && data.pairing && data.pairing.code) {
+        // Status describes the most recent code for this account. Another
+        // tab can generate one without consent to display it in this tab.
+        if (data.pairing.code !== state.code) {
+          stop();
+          say("info", t("settings-pair-device-inactive", "This code is no longer active. Check the other device."));
+          return;
+        }
         var parsed = Date.parse(data.pairing.expires_at || "");
         state.expiresAt = isFinite(parsed) ? parsed : state.expiresAt;
-        render(data.pairing);
+        // Keep the current link and refresh button mounted while focused.
         tick();
         return;
       }
@@ -201,6 +208,7 @@
 
   function stop() {
     state.generation += 1;
+    state.code = "";
     state.active = false;
     state.busy = false;
     stopTimers();
@@ -220,10 +228,12 @@
       if (generation !== state.generation) return;
       var pairing = data && data.pairing ? data.pairing : data;
       if (!pairing || !pairing.code) throw new Error("invalid pairing response");
-      render(pairing);
       var parsed = Date.parse(pairing.expires_at || "");
       var expiresIn = Number(pairing.expires_in || 0);
       state.expiresAt = isFinite(parsed) ? parsed : Date.now() + Math.max(0, expiresIn) * 1000;
+      if (!isFinite(state.expiresAt) || state.expiresAt <= Date.now()) return expire();
+      state.code = pairing.code;
+      render(pairing);
       state.active = true;
       say("info", expiresText(state.expiresAt));
       state.pollTimer = setInterval(poll, POLL_MS);

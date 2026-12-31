@@ -116,3 +116,19 @@ auth-invalid-token-desc = 此密码重置链接无效或已过期。请索取一
 auth-request-new-link = 请求新链接
 auth-session-expired = Your session has expired. Please log in again.
 auth-logout-confirm = 要退出此会话吗?
+
+# Signup resume flow
+signup-resume-title = 账户设置
+signup-resume-pending = 我们正在设置您的工作区。
+signup-resume-ready = 您的工作区已就绪。请登录以继续。
+signup-resume-paused = 设置已暂停。请先查看状态，再重试。
+signup-resume-status = 查看状态
+signup-resume-retry = 重试设置
+signup-resume-reset = 重新开始
+signup-resume-reference = 支持查询编号
+signup-resume-bot = 第一个机器人
+signup-resume-error = 无法检查设置状态。请重试。
+signup-resume-expired = 此设置会话已结束。
+signup-resume-template = 使用默认模板
+signup-resume-confirm = 取消此设置并重新开始？
+signup-resume-quote = 已收到您的私有云申请。请使用支持查询编号跟进。

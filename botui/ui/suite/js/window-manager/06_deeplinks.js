@@ -54,7 +54,12 @@
       this.offerPreviewApp(appId, params, opts);
       return;
     }
-    const app = (window.APPS_REGISTRY || APPS_REGISTRY).find((a) => a.id === appId);
+    // Product catalog visibility controls launcher tiles. Deep links resolve
+    // installed routes through the full embedded registry so an omitted
+    // product tile cannot turn a valid app link into a partial fallback.
+    const app = WM.resolveLaunchApp
+      ? WM.resolveLaunchApp(appId)
+      : (window.APPS_REGISTRY || APPS_REGISTRY).find((a) => a.id === appId);
     const title = app
       ? window.gbAppTitle
         ? window.gbAppTitle(app)

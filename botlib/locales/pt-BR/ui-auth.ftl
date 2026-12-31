@@ -116,3 +116,19 @@ auth-invalid-token = Link Inválido ou Expirado
 auth-invalid-token-desc = Este link de redefinição de senha é inválido ou expirou. Por favor, solicite um novo.
 auth-request-new-link = Solicitar Novo Link
 auth-logout-confirm = Sair desta sessão?
+
+# Signup resume flow
+signup-resume-title = Configuração da conta
+signup-resume-pending = Estamos configurando seu espaço de trabalho.
+signup-resume-ready = Seu espaço de trabalho está pronto. Entre para continuar.
+signup-resume-paused = A configuração está pausada. Verifique o status antes de tentar novamente.
+signup-resume-status = Verificar status
+signup-resume-retry = Tentar configurar novamente
+signup-resume-reset = Recomeçar
+signup-resume-reference = Referência de suporte
+signup-resume-bot = Primeiro bot
+signup-resume-error = Não foi possível verificar sua configuração. Tente novamente.
+signup-resume-expired = Esta sessão de configuração terminou.
+signup-resume-template = Usar o modelo padrão
+signup-resume-confirm = Cancelar esta configuração e recomeçar?
+signup-resume-quote = Recebemos sua solicitação de Private Cloud. Use a referência de suporte para acompanhar.

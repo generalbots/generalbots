@@ -48,7 +48,7 @@ pub async fn handle_list_task_assignees(
     use diesel::prelude::*;
     use diesel::sql_types::{Text, Uuid as SqlUuid};
 
-    #[derive(diesel::QueryableByName)]
+    #[derive(diesel::QueryableByName, serde::Serialize)]
     struct AssigneeRow {
         #[diesel(sql_type = Text)]
         id: String,

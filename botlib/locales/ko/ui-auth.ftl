@@ -116,3 +116,19 @@ auth-invalid-token-desc = 이 비밀번호 재설정 링크는 유효하지 않�
 auth-request-new-link = 새 링크 요청
 auth-session-expired = Your session has expired. Please log in again.
 auth-logout-confirm = 이 세션에서 로그아웃할까요?
+
+# Signup resume flow
+signup-resume-title = 계정 설정
+signup-resume-pending = 워크스페이스를 설정하고 있습니다.
+signup-resume-ready = 워크스페이스가 준비되었습니다. 계속하려면 로그인하세요.
+signup-resume-paused = 설정이 일시 중지되었습니다. 다시 시도하기 전에 상태를 확인하세요.
+signup-resume-status = 상태 확인
+signup-resume-retry = 설정 다시 시도
+signup-resume-reset = 처음부터 다시 시작
+signup-resume-reference = 지원 참조 번호
+signup-resume-bot = 첫 번째 봇
+signup-resume-error = 설정 상태를 확인할 수 없습니다. 다시 시도하세요.
+signup-resume-expired = 이 설정 세션이 종료되었습니다.
+signup-resume-template = 기본 템플릿 사용
+signup-resume-confirm = 이 설정을 취소하고 처음부터 다시 시작할까요?
+signup-resume-quote = 프라이빗 클라우드 요청이 접수되었습니다. 지원 참조 번호를 사용해 진행 상황을 확인하세요.

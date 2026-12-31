@@ -115,3 +115,19 @@ auth-invalid-token = Enlace no válido o caducado
 auth-invalid-token-desc = Este enlace para restablecer contraseña no es válido o ha caducado. Por favor solicite uno nuevo.
 auth-request-new-link = Solicitar nuevo enlace
 auth-logout-confirm = ¿Cerrar esta sesión?
+
+# Signup resume flow
+signup-resume-title = Configuración de la cuenta
+signup-resume-pending = Estamos configurando tu espacio de trabajo.
+signup-resume-ready = Tu espacio de trabajo está listo. Inicia sesión para continuar.
+signup-resume-paused = La configuración está pausada. Comprueba el estado antes de volver a intentarlo.
+signup-resume-status = Comprobar estado
+signup-resume-retry = Reintentar configuración
+signup-resume-reset = Empezar de nuevo
+signup-resume-reference = Referencia de soporte
+signup-resume-bot = Primer bot
+signup-resume-error = No pudimos comprobar la configuración. Inténtalo de nuevo.
+signup-resume-expired = Esta sesión de configuración ha finalizado.
+signup-resume-template = Usar la plantilla predeterminada
+signup-resume-confirm = ¿Cancelar esta configuración y empezar de nuevo?
+signup-resume-quote = Hemos recibido tu solicitud de Private Cloud. Usa la referencia de soporte para hacer seguimiento.

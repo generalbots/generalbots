@@ -116,3 +116,19 @@ auth-invalid-token = Invalid or Expired Link
 auth-invalid-token-desc = This password reset link is invalid or has expired. Please request a new one.
 auth-request-new-link = Request New Link
 auth-logout-confirm = Sign out of this session?
+
+# Signup resume flow
+signup-resume-title = Account setup
+signup-resume-pending = We’re setting up your workspace.
+signup-resume-ready = Your workspace is ready. Sign in to continue.
+signup-resume-paused = Setup is paused. Check the status before trying again.
+signup-resume-status = Check status
+signup-resume-retry = Retry setup
+signup-resume-reset = Start over
+signup-resume-reference = Support reference
+signup-resume-bot = First bot
+signup-resume-error = We couldn’t check your setup. Try again.
+signup-resume-expired = This setup session has ended.
+signup-resume-template = Use the default template
+signup-resume-confirm = Cancel this setup and start over?
+signup-resume-quote = Your Private Cloud request was received. Use your support reference to follow up.

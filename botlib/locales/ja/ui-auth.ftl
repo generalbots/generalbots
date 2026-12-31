@@ -116,3 +116,19 @@ auth-invalid-token-desc = このパスワード リセット リンクは無効�
 auth-request-new-link = 新しいリンクをリクエスト
 auth-session-expired = Your session has expired. Please log in again.
 auth-logout-confirm = このセッションからサインアウトしますか?
+
+# Signup resume flow
+signup-resume-title = アカウントの設定
+signup-resume-pending = ワークスペースを設定しています。
+signup-resume-ready = ワークスペースの準備ができました。続行するにはサインインしてください。
+signup-resume-paused = 設定は一時停止中です。再試行する前に状態を確認してください。
+signup-resume-status = 状態を確認
+signup-resume-retry = 設定を再試行
+signup-resume-reset = 最初からやり直す
+signup-resume-reference = サポート参照番号
+signup-resume-bot = 最初のボット
+signup-resume-error = 設定の状態を確認できませんでした。もう一度お試しください。
+signup-resume-expired = この設定セッションは終了しました。
+signup-resume-template = デフォルトのテンプレートを使用
+signup-resume-confirm = この設定をキャンセルして最初からやり直しますか？
+signup-resume-quote = プライベートクラウドのリクエストを受け付けました。サポート参照番号を使って進捗を確認してください。
