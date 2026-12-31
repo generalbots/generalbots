@@ -7,6 +7,7 @@ use diesel::OptionalExtension;
 use super::graph::safe_bas_file_name;
 use super::types::{designer_bot_slug, is_safe_file_name};
 use crate::DesignerState;
+use super::store::DesignerScope;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BotDriveLocation {
@@ -133,6 +134,30 @@ pub fn resolve_default_drive_location(
         ),
         _ => fallback_location(state),
     }
+}
+
+/// Resolve the Drive location only from the bot and tenant selected for the
+/// verified request scope. A missing scoped row is an error, never a global
+/// first-bot or configured-bucket fallback.
+pub fn resolve_drive_location_for_scope(
+    _state: &DesignerState,
+    conn: &mut PgConnection,
+    scope: &DesignerScope,
+) -> Result<BotDriveLocation, String> {
+    let row = diesel::sql_query(
+        "SELECT b.name, br.slug AS branch_slug, o.slug AS org_slug \
+         FROM bots b JOIN branches br ON br.id = b.branch_id AND br.org_id = b.org_id \
+         JOIN organizations o ON o.org_id = b.org_id \
+         WHERE b.id = $1 AND b.org_id = $2 AND b.branch_id = $3 AND b.is_active = TRUE",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(scope.bot_id)
+    .bind::<diesel::sql_types::Uuid, _>(scope.org_id)
+    .bind::<diesel::sql_types::Uuid, _>(scope.branch_id)
+    .get_result::<BotDriveRow>(conn)
+    .optional()
+    .map_err(|error| error.to_string())?
+    .ok_or_else(|| "no active bot in verified Designer scope".to_string())?;
+    Ok(location_for_parts(&row.name, row.branch_slug.as_deref(), row.org_slug.as_deref()))
 }
 
 #[cfg(test)]

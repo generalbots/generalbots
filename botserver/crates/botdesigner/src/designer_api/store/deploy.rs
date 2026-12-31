@@ -4,11 +4,9 @@ use diesel::prelude::*;
 use serde::Serialize;
 
 use super::records::load_dialog_record;
-use super::scope::{ensure_sample_fixture, StoreFailure, StoreResult};
+use super::scope::{bot_id_text, ensure_sample_fixture, DesignerScope, StoreFailure, StoreResult};
 use super::save_document;
-use crate::designer_api::drive_location::{
-    resolve_default_drive_location, BotDriveLocation,
-};
+use crate::designer_api::drive_location::{resolve_drive_location_for_scope, BotDriveLocation};
 use crate::designer_api::graph::{prepare_graph, safe_bas_file_name, DesignerGraph};
 use crate::designer_api::types::{is_confined_drive_key, SaveRequest, ValidationResult};
 use crate::DesignerState;
@@ -72,15 +70,16 @@ pub fn deploy_document(
     state: &DesignerState,
     conn: &mut PgConnection,
     payload: &SaveRequest,
+    scope: &DesignerScope,
 ) -> StoreResult<DeployOutcome> {
-    ensure_sample_fixture(state, conn);
+    ensure_sample_fixture(state, conn, scope);
     let existing_name = match payload
         .id
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty())
     {
-        Some(id) => load_dialog_record(conn, id)?.map(|record| record.name),
+        Some(id) => load_dialog_record(conn, id, &bot_id_text(scope))?.map(|record| record.name),
         None => None,
     };
     let prepared = prepare_graph(
@@ -94,7 +93,8 @@ pub fn deploy_document(
     if !prepared.validation.valid {
         return Err(StoreFailure::with_validation(prepared.validation));
     }
-    let location = resolve_default_drive_location(state, conn);
+    let location = resolve_drive_location_for_scope(state, conn, scope)
+        .map_err(|_| StoreFailure::code_only("scope_required"))?;
     if location.bucket.trim().is_empty() {
         return Err(StoreFailure::code_only("forbidden"));
     }
@@ -106,7 +106,7 @@ pub fn deploy_document(
         "text/plain",
     )
     .map_err(|error| StoreFailure::new("drive_unavailable", error))?;
-    let saved = save_document(state, conn, payload, Some(&deployed_path), true)?;
+    let saved = save_document(state, conn, payload, Some(&deployed_path), true, scope)?;
     log::info!(
         "Designer deployed {} to {}/{}",
         saved.id,

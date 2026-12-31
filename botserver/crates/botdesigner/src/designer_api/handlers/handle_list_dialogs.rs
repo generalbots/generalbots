@@ -1,8 +1,11 @@
 use super::*;
-use axum::http::StatusCode;
+use axum::{extract::Extension, http::{HeaderMap, StatusCode}};
+use botsecurity::auth::AuthenticatedUser;
 
 pub async fn handle_list_dialogs(
     State(state): State<Arc<DesignerState>>,
+    headers: HeaderMap,
+    Extension(user): Extension<AuthenticatedUser>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let state_for_task = state.clone();
     let joined = tokio::task::spawn_blocking(move || {
@@ -13,7 +16,8 @@ pub async fn handle_list_dialogs(
                 "database_error",
                 error.to_string(),
             ))?;
-        crate::designer_api::store::list_dialogs(&state_for_task, &mut conn)
+        let scope = crate::designer_api::store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
+        crate::designer_api::store::list_dialogs(&state_for_task, &mut conn, &scope)
     })
     .await;
     match joined {
@@ -31,6 +35,8 @@ pub async fn handle_list_dialogs(
 
 pub async fn handle_create_dialog(
     State(state): State<Arc<DesignerState>>,
+    headers: HeaderMap,
+    Extension(user): Extension<AuthenticatedUser>,
     Json(payload): Json<SaveRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let state_for_task = state.clone();
@@ -42,12 +48,14 @@ pub async fn handle_create_dialog(
                 "database_error",
                 error.to_string(),
             ))?;
+        let scope = crate::designer_api::store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
         crate::designer_api::store::save_document(
             &state_for_task,
             &mut conn,
             &payload,
             None,
             false,
+            &scope,
         )
     })
     .await;
@@ -68,6 +76,8 @@ pub async fn handle_create_dialog(
 
 pub async fn handle_get_dialog(
     State(state): State<Arc<DesignerState>>,
+    headers: HeaderMap,
+    Extension(user): Extension<AuthenticatedUser>,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let state_for_task = state.clone();
@@ -79,11 +89,13 @@ pub async fn handle_get_dialog(
                 "database_error",
                 error.to_string(),
             ))?;
+        let scope = crate::designer_api::store::resolve_scope(&state_for_task, &mut conn, &headers, &user)?;
         crate::designer_api::store::load_graph(
             &state_for_task,
             &mut conn,
             Some(&id),
             None,
+            &scope,
             None,
             None,
         )

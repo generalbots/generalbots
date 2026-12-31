@@ -25,12 +25,14 @@ pub(super) struct DialogRecord {
 pub(super) fn load_dialog_record(
     conn: &mut PgConnection,
     id: &str,
+    bot_id: &str,
 ) -> StoreResult<Option<DialogRecord>> {
     diesel::sql_query(
         "SELECT id, name, description, content, updated_at \
-         FROM designer_dialogs WHERE id = $1",
+         FROM designer_dialogs WHERE id = $1 AND bot_id = $2",
     )
     .bind::<Text, _>(id)
+    .bind::<Text, _>(bot_id)
     .get_result::<DialogRecord>(conn)
     .optional()
     .map_err(|error| StoreFailure::new("database_error", error.to_string()))
