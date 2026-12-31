@@ -140,27 +140,30 @@ pub async fn send_start_suggestions(
             suggestions.len(),
             switchers.len()
         );
-        if let Err(e) = ws_sender
-            .send(Message::Text(
-                serde_json::json!({
-                    "bot_id": bot_id,
-                    "user_id": user_id.to_string(),
-                    "session_id": session,
-                    "channel": "web",
-                    "content": "",
-                    "message_type": 2,
-                    "is_complete": true,
-                    "suggestions": suggestions,
-                    "switchers": switchers,
-                    "context_length": 0,
-                    "context_max_length": 0,
-                })
-                .to_string(),
-            ))
-            .await
-        {
-            log::warn!("suggestions/switchers frame send failed: {e}");
-        }
+    }
+    // Always send the start frame (even empty) so the chat can render the
+    // honest "No suggestions available" state instead of an unexplained blank
+    // #suggestions container.
+    if let Err(e) = ws_sender
+        .send(Message::Text(
+            serde_json::json!({
+                "bot_id": bot_id,
+                "user_id": user_id.to_string(),
+                "session_id": session,
+                "channel": "web",
+                "content": "",
+                "message_type": 2,
+                "is_complete": true,
+                "suggestions": suggestions,
+                "switchers": switchers,
+                "context_length": 0,
+                "context_max_length": 0,
+            })
+            .to_string(),
+        ))
+        .await
+    {
+        log::warn!("suggestions/switchers frame send failed: {e}");
     }
     sent
 }

@@ -13,7 +13,9 @@ use uuid::Uuid;
 
 use botcore::shared::state::AppState;
 
-use super::anonymous_auth::{resolve_chat_user_uuid, resolve_token_user};
+use super::anonymous_auth::{
+    credential_from_headers, resolve_chat_user_uuid, resolve_token_user,
+};
 
 /// Sanitised JSON error envelope shared by both tab handlers. Internal
 /// messages are logged and replaced with the canonical `SafeErrorResponse`
@@ -57,16 +59,18 @@ pub struct TabsBody {
 }
 
 /// Resolves the tab owner the same way chat history does: the chat sends its
-/// `gb_` suite session token, not a JWT, so a JWT-only parser rejected every
-/// restore/save with 401. `resolve_token_user` validates both the cached
-/// suite session token and the signed cloud JWT.
+/// `gb_` suite session token or relies on the HttpOnly `gb-access-token`
+/// cookie, not a JWT. `resolve_token_user` validates both the cached suite
+/// session token and the signed cloud JWT.
 fn requester(headers: &HeaderMap) -> Result<Uuid, HandlerError> {
-    let token = headers
-        .get(axum::http::header::AUTHORIZATION)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.strip_prefix("Bearer "))
-        .map_or_else(Default::default, |v| v);
-    let (user_raw, _roles) = resolve_token_user(token).ok_or_else(|| {
+    let token = credential_from_headers(headers).ok_or_else(|| {
+        client_error(
+            StatusCode::UNAUTHORIZED,
+            "unauthorized",
+            "Authentication required",
+        )
+    })?;
+    let (user_raw, _roles) = resolve_token_user(&token).ok_or_else(|| {
         client_error(
             StatusCode::UNAUTHORIZED,
             "unauthorized",

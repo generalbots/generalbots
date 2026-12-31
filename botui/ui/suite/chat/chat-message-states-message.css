@@ -287,6 +287,18 @@
     display: inline-flex !important;
 }
 
+/* Honest empty state when the bot has no suggestions configured. */
+.suggestions-empty-state {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border: 1px solid var(--border, var(--border-color, var(--id-line)));
+    border-radius: var(--id-radius-panel);
+    background: var(--surface, var(--id-surface-solid));
+    color: var(--text-secondary, var(--id-muted));
+    font-size: var(--text-2xs);
+}
+
 /* Thinking indicator - shown while LLM is reasoning */
 .thinking-text {
   display: inline-flex;

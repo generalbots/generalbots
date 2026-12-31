@@ -240,8 +240,12 @@
         ? t.pane.querySelector(".suggestions-container")
         : null;
       if (tabSugg && data.suggestions && Array.isArray(data.suggestions) &&
-          data.suggestions.length && typeof renderSuggestions === "function") {
-        renderSuggestions(data.suggestions, tabSugg);
+          typeof renderSuggestions === "function") {
+        if (data.suggestions.length) renderSuggestions(data.suggestions, tabSugg);
+        else if (!String(data.content || "").trim() &&
+            typeof renderNoSuggestions === "function") {
+          renderNoSuggestions(tabSugg);
+        }
       }
       if (data.switchers && Array.isArray(data.switchers) &&
           data.switchers.length && typeof renderBotSwitchers === "function") {

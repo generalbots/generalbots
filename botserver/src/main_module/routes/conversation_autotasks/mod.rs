@@ -65,10 +65,7 @@ pub(super) fn api_error_db<E: std::fmt::Display>(
 
 fn resolve_user(headers: &axum::http::HeaderMap) -> Result<Uuid, ApiError> {
     let locale = botcore::i18n::locale_from_headers(headers);
-    let token = headers
-        .get(axum::http::header::AUTHORIZATION)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.strip_prefix("Bearer "))
+    let token = crate::main_module::routes::anonymous_auth::credential_from_headers(headers)
         .ok_or_else(|| {
             api_error(
                 &locale,
@@ -77,16 +74,14 @@ fn resolve_user(headers: &axum::http::HeaderMap) -> Result<Uuid, ApiError> {
             )
         })?;
     let (claims_user, _roles) =
-        crate::main_module::routes::anonymous_auth::resolve_token_user(token).ok_or_else(|| {
+        crate::main_module::routes::anonymous_auth::resolve_token_user(&token).ok_or_else(|| {
             api_error(
                 &locale,
                 StatusCode::UNAUTHORIZED,
                 "error-auth-token-invalid",
             )
         })?;
-    Ok(crate::security::user_role::derive_stable_user_uuid(
-        &claims_user,
-    ))
+    Ok(crate::main_module::routes::anonymous_auth::resolve_chat_user_uuid(&claims_user))
 }
 
 /// Routes are merged into the API router whose state is `Arc<AppState>`.
