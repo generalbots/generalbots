@@ -35,55 +35,6 @@ pub(super) async fn merge_workspace(app_state: &Arc<AppState>, sub_router: &mut 
     {
         let goals_pool = Arc::new(app_state.conn.clone());
 
-        // The previous closure returned (nil, nil). `okr_objectives.org_id`
-        // has an FK to `organizations`, so every create failed with a
-        // foreign-key violation. Resolve the default bot's real tenant once;
-        // the goals API has no request-scoped context to read it from.
-        let goals_context = (|| {
-            #[derive(diesel::QueryableByName)]
-            struct DefaultBotContext {
-                #[diesel(sql_type = diesel::sql_types::Text)]
-                org_id: String,
-                #[diesel(sql_type = diesel::sql_types::Text)]
-                branch_id: String,
-            }
-            use diesel::RunQueryDsl;
-            let mut conn = match goals_pool.get() {
-                Ok(conn) => conn,
-                Err(error) => {
-                    log::warn!("goals: no DB connection for tenant context: {error}");
-                    return (uuid::Uuid::nil(), uuid::Uuid::nil());
-                }
-            };
-            let row: Result<DefaultBotContext, _> = diesel::sql_query(
-                "SELECT org_id::text AS org_id, branch_id::text AS branch_id \
-                 FROM bots WHERE name = 'default' ORDER BY created_at LIMIT 1",
-            )
-            .get_result(&mut conn);
-            match row {
-                Ok(row) => (
-                    uuid::Uuid::parse_str(&row.org_id).map_or_else(
-                        |_| {
-                            log::warn!("defaulting after error at {}:{}", file!(), line!());
-                            Default::default()
-                        },
-                        |v| v,
-                    ),
-                    uuid::Uuid::parse_str(&row.branch_id).map_or_else(
-                        |_| {
-                            log::warn!("defaulting after error at {}:{}", file!(), line!());
-                            Default::default()
-                        },
-                        |v| v,
-                    ),
-                ),
-                Err(error) => {
-                    log::warn!("goals: default bot tenant context unavailable: {error}");
-                    (uuid::Uuid::nil(), uuid::Uuid::nil())
-                }
-            }
-        })();
-        let goals_bot_context: crate::analytics::GetBotContextFn = Arc::new(move || goals_context);
         let goals_default_bot: crate::analytics::GetDefaultBotFn =
             Arc::new(|_c: &mut diesel::PgConnection| uuid::Uuid::nil());
         // #3216 — sheet and api_command metric sources read Drive and run a
@@ -99,8 +50,7 @@ pub(super) async fn merge_workspace(app_state: &Arc<AppState>, sub_router: &mut 
             crate::security::botsecurity_auth::auth_api::middleware::require_auth_middleware,
         );
         *sub_router = sub_router.clone().merge(
-            crate::analytics::goals::configure_goals_routes()
-                .with_state((goals_pool.clone(), goals_bot_context))
+            botanalytics::goals::scoped_goals_router(goals_pool.clone())
                 .layer(require_auth.clone()),
         );
         // #3213 — the alert rows (#3217) had no chat consumer: deliver each

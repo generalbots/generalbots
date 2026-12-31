@@ -36,6 +36,10 @@ pub async fn preview_growth_plan_assignment(
             .map_err(|error| GoalsError::Database(error.to_string()))?;
         let mut draft = store::load_draft(&mut conn, org_id, branch_id, draft_id)?
             .ok_or_else(|| GrowthPlanError::not_found(draft_id))?;
+        if !super::review::can_edit_plan(&role) {
+            return Err(GrowthPlanError::forbidden("read_only_observer"));
+        }
+        super::handlers::require_plan_scope(&draft, user_id, &role, "editor_without_department_scope")?;
         if request.work_items.is_empty() {
             request.work_items = draft.work_items.clone();
         }
@@ -146,6 +150,10 @@ pub async fn preview_growth_plan_initiatives(
             .map_err(|error| GoalsError::Database(error.to_string()))?;
         let mut draft = store::load_draft(&mut conn, org_id, branch_id, draft_id)?
             .ok_or_else(|| GrowthPlanError::not_found(draft_id))?;
+        if !super::review::can_edit_plan(&role) {
+            return Err(GrowthPlanError::forbidden("read_only_observer"));
+        }
+        super::handlers::require_plan_scope(&draft, user_id, &role, "editor_without_department_scope")?;
         let existing_projects = if request.existing_projects.is_empty() {
             draft
                 .initiatives
@@ -314,6 +322,10 @@ pub async fn reconcile_growth_plan_draft(
             .map_err(|error| GoalsError::Database(error.to_string()))?;
         let mut draft = store::load_draft(&mut conn, org_id, branch_id, draft_id)?
             .ok_or_else(|| GrowthPlanError::not_found(draft_id))?;
+        if !super::review::can_edit_plan(&role) {
+            return Err(GrowthPlanError::forbidden("read_only_observer"));
+        }
+        super::handlers::require_plan_scope(&draft, user_id, &role, "editor_without_department_scope")?;
         let now = Utc::now();
         enrich_request_from_draft(&mut request, &draft, Some(&role), now);
         let report = build_reconcile_report(&request, Some(draft_id), now)?;

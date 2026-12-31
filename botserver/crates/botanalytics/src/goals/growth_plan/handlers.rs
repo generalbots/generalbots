@@ -215,7 +215,7 @@ fn is_global_role(role: &str) -> bool {
 /// Department-scoped roles must own at least one org unit and their scope
 /// must cover the whole draft for plan-wide approve/publish/reject/cancel
 /// actions. Missing led units are denied rather than treated as global.
-fn require_plan_scope(
+pub(super) fn require_plan_scope(
     draft: &GrowthPlanDraft,
     user_id: Uuid,
     role: &str,

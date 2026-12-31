@@ -233,6 +233,8 @@ mod followups;
 mod goal_schedule;
 // #4294-#4300 — growth-plan draft/review/publish/reconcile flow.
 mod growth_plan;
+mod request_scope;
+pub use request_scope::scoped_goals_router;
 mod grade_handlers;
 mod grade_status;
 mod grade_store;

@@ -10,7 +10,7 @@ struct Membership {
     allowed: bool,
 }
 
-pub(super) async fn workspace(
+pub(in crate::goals) async fn workspace(
     pool: &Arc<DbPool>,
     headers: HeaderMap,
     user: &AuthenticatedUser,
