@@ -70,11 +70,38 @@ pub(super) fn check_draft(
     Ok(record)
 }
 
+fn reconcile_source_snapshot(
+    store: &mut CloudOfferStore,
+    seller: Uuid,
+    body: &OfferActionBody,
+    source: OfferSourceSnapshot,
+    now: DateTime<Utc>,
+    refresh_changed_source: bool,
+) -> Result<(), OfferApiError> {
+    let (current_revision, changed) = {
+        let record = check_draft(store, seller, body.offer_id, body.draft_version, body.expected_revision)?;
+        (record.current_revision, source != record.source)
+    };
+    if !changed {
+        return Ok(());
+    }
+    if refresh_changed_source {
+        store.refresh_source_snapshot(seller, body.offer_id, source, now).map_err(store_error)?;
+        return Ok(());
+    }
+    Err(store_error(CloudOfferStoreError::Conflict {
+        expected: body.expected_revision,
+        current: current_revision,
+    }))
+}
+
 pub(super) fn reviewed_store(
     state: &ProductsState,
     headers: &HeaderMap,
     seller: Uuid,
     body: &OfferActionBody,
+    now: DateTime<Utc>,
+    refresh_changed_source: bool,
 ) -> Result<MutexGuard<'static, CloudOfferStore>, OfferApiError> {
     let lock = || global_cloud_offer_store().lock().map_err(|_| {
         offer_error(StatusCode::INTERNAL_SERVER_ERROR, "offer_store_unavailable", "offer store unavailable")
@@ -87,13 +114,82 @@ pub(super) fn reviewed_store(
     let mut conn = state.pool.get()
         .map_err(|e| api_error_db(&locale_from_headers(headers), StatusCode::INTERNAL_SERVER_ERROR, e))?;
     let source = load_source(&mut conn, headers, seller, &draft)?;
-    let store = lock()?;
-    let record = check_draft(&store, seller, body.offer_id, body.draft_version, body.expected_revision)?;
-    if source != record.source {
-        return Err(store_error(CloudOfferStoreError::Conflict {
-            expected: body.expected_revision,
-            current: record.current_revision,
-        }));
-    }
+    let mut store = lock()?;
+    reconcile_source_snapshot(&mut store, seller, body, source, now, refresh_changed_source)?;
     Ok(store)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bigdecimal::BigDecimal;
+    use botbilling::commerce::{BillingPeriod, FulfillmentMode, TrialPolicy};
+    use chrono::TimeZone;
+
+    #[test]
+    fn rotated_source_version_is_rejected_by_draft_review() {
+        let seller = Uuid::new_v4();
+        let now = Utc.with_ymd_and_hms(2026, 12, 16, 12, 0, 0).unwrap();
+        let product = Uuid::new_v4();
+        let list = Uuid::new_v4();
+        let item = Uuid::new_v4();
+        let draft = CloudOfferDraft {
+            offer_code: "review-version".into(),
+            public_name: "Review version".into(),
+            public_benefits: vec![],
+            sku: "review-version".into(),
+            product_id: product,
+            price_list_id: list,
+            price_list_item_id: item,
+            entitlement_plan: "review-version".into(),
+            period: BillingPeriod::Monthly,
+            currency: "USD".into(),
+            effective_from: now - chrono::Duration::days(1),
+            effective_until: Some(now + chrono::Duration::days(30)),
+            trial: TrialPolicy { days: 0, requires_payment_method: false },
+            included_allowances: vec![],
+            allowed_addons: vec![],
+            fulfillment_mode: FulfillmentMode::Provisioned,
+            tax_basis: "exclusive".into(),
+        };
+        let source = OfferSourceSnapshot {
+            product_id: product,
+            product_branch_id: seller,
+            product_active: true,
+            product_sku: "review-version".into(),
+            tax_rate: BigDecimal::from(0),
+            price_list_id: list,
+            price_list_branch_id: seller,
+            price_list_active: true,
+            price_list_currency: "USD".into(),
+            price_list_customer_group: None,
+            price_list_priority: 0,
+            price_list_valid_from: Some((now - chrono::Duration::days(1)).date_naive()),
+            price_list_valid_until: Some((now + chrono::Duration::days(30)).date_naive()),
+            price_list_item_id: item,
+            price_list_item_list_id: list,
+            price_list_item_product_id: Some(product),
+            unit_price: BigDecimal::from(699),
+            min_quantity: 1,
+        };
+        let mut store = CloudOfferStore::new();
+        let id = store.create_draft(seller, draft, source.clone(), now).unwrap();
+        let old_version = store.record(id).unwrap().draft_version;
+        let mut changed_source = source;
+        changed_source.unit_price = BigDecimal::from(799);
+        let body = OfferActionBody { offer_id: id, draft_version: Some(old_version), expected_revision: 0 };
+        reconcile_source_snapshot(&mut store, seller, &body, changed_source, now, true).unwrap();
+
+        assert!(check_draft(&store, seller, id, Some(old_version), 0).is_err());
+        let new_version = store.record(id).unwrap().draft_version;
+        assert!(check_draft(&store, seller, id, Some(new_version), 0).is_ok());
+
+        let mut changed_again = store.record(id).unwrap().source.clone();
+        changed_again.unit_price = BigDecimal::from(899);
+        let current_body = OfferActionBody { draft_version: Some(new_version), ..body };
+        assert!(reconcile_source_snapshot(&mut store, seller, &current_body, changed_again, now, false).is_err());
+        let unchanged = store.record(id).unwrap();
+        assert_eq!(unchanged.draft_version, new_version);
+        assert_eq!(unchanged.source.unit_price, BigDecimal::from(799));
+    }
 }

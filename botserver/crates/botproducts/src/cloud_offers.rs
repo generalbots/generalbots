@@ -196,6 +196,7 @@ impl CloudOfferStore {
         let changed = record.source != source;
         if changed {
             let record = self.offers.get_mut(&offer_id).ok_or(CloudOfferStoreError::NotFound)?;
+            record.draft_version = Uuid::new_v4();
             record.source = source;
             record.has_unpublished_changes = true;
             record.updated_at = now;

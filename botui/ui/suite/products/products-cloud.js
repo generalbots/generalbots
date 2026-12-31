@@ -296,8 +296,20 @@
         const result = await api("/api/products/cloud-offers/preview", { method: "POST", body: { offer_id: offerId, expected_revision: Number(expected), draft_version: version } });
         if (!result.ok) { status(messageOf(result)); return; }
         if (!isLive() || (offerId === state.offerId && (state.dirty || version !== state.version))) return;
+        const refreshedVersion = result.data && result.data.draft_version;
+        if (typeof refreshedVersion !== "string" || !refreshedVersion) {
+            status(sourceConflict());
+            await loadOffers();
+            return;
+        }
+        const listedOffer = state.offers.find(entry => entry.offer_id === offerId);
+        if (listedOffer && listedOffer.draft_version === version) listedOffer.draft_version = refreshedVersion;
+        if (offerId === state.offerId && !state.dirty && state.version === version) {
+            state.version = refreshedVersion;
+        }
         renderPreview(result.data || {});
-        state.previewKey = revisionKey(offerId, expected, version);
+        state.previewKey = revisionKey(offerId, expected, refreshedVersion);
+        renderOffers();
         reveal("products-cloud-preview");
         status(t("products-cloud-preview-ready", "Offer preview updated."));
     }

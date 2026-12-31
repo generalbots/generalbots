@@ -39,10 +39,19 @@ async function fetchMock(path, options) {
     const init = options || { method: "GET" };
     requests.push({ path, options: init });
     let data = {};
-    if (path === "/api/products/items") data = [];
+    if (path.startsWith("/api/products/items")) data = [];
     else if (path === "/api/products/price-lists") data = [];
     else if (path === "/api/products/cloud-offers") data = { offers: [offer] };
-    else if (path.endsWith("/preview")) data = { offer_code: "standard", public_name: "Standard", next_revision: 4, final_unit_amount_minor: 399, currency: "USD" };
+    else if (path === "/api/products/cloud-offers/offer-a") data = {
+        offer_id: "offer-a", current_revision: 3, draft_version: "version-3",
+        draft: { offer_code: "standard", public_name: "Standard", sku: "sku-a", product_id: "product-a",
+            price_list_id: "list-a", price_list_item_id: "item-a", entitlement_plan: "standard", period: "monthly", currency: "USD" }
+    };
+    else if (path.endsWith("/preview")) {
+        offer.draft_version = "version-4";
+        data = { offer_code: "standard", public_name: "Standard", next_revision: 4,
+            final_unit_amount_minor: 399, currency: "USD", draft_version: "version-4" };
+    }
     else if (path.endsWith("/publish")) data = { revision: { revision: 4 } };
     return { ok: true, status: 200, text: async () => JSON.stringify(data) };
 }
@@ -63,8 +72,13 @@ const actionButton = action => {
     assert.equal(requests.filter(request => request.path.endsWith("/publish")).length, 0, "publish requires preview");
     assert.match(ids["products-cloud-status"].textContent, /Preview this saved revision/);
 
+    await click(actionButton("edit"));
     await click(actionButton("preview"));
     assert.equal(requests.filter(request => request.path.endsWith("/preview")).length, 1);
+    assert.equal(JSON.parse(requests.find(request => request.path.endsWith("/preview")).options.body).draft_version, "version-3");
+    await click(targetFor("#cloud-preview-btn"));
+    const selectedPreview = requests.filter(request => request.path.endsWith("/preview"))[1];
+    assert.equal(JSON.parse(selectedPreview.options.body).draft_version, "version-4", "selected offer adopts preview's rotated version");
     await click(actionButton("publish"));
     assert.equal(requests.filter(request => request.path.endsWith("/publish")).length, 0, "cancelled publication sends no write");
     assert.match(confirmations.at(-1), /Standard as revision 4/);
@@ -75,7 +89,7 @@ const actionButton = action => {
     assert.ok(published, "confirmed publication sends write");
     assert.equal(published.options.credentials, "include");
     assert.equal(published.options.headers["X-CSRF-Token"], "offline-test-token");
-    assert.deepEqual(JSON.parse(published.options.body), { offer_id: "offer-a", expected_revision: 3, draft_version: "version-3" });
+    assert.deepEqual(JSON.parse(published.options.body), { offer_id: "offer-a", expected_revision: 3, draft_version: "version-4" });
     assert.equal(JSON.stringify(published.options.body).includes("branch"), false, "seller scope is server-derived");
 
     confirmResult = false;
