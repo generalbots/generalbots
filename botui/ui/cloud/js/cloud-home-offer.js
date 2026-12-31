@@ -40,7 +40,9 @@
         var offer = offerForHome(root.GBCloudQuote, results[0]);
         if (!offer || (!node.isConnected && !dismissed)) return;
         var me = results[1] || {};
-        key = dismissalKey(me.user_id || me.id, organization, offer);
+        if (me.is_anonymous === false && me.organization_id === organization) {
+          key = dismissalKey(me.user_id || me.id, organization, offer);
+        }
         if (dismissed) { remember(); return; }
         try {
           if (key && root.localStorage.getItem(key) === "1") { node.remove(); return; }
