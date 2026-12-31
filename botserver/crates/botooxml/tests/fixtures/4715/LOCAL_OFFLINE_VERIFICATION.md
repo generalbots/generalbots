@@ -1,12 +1,16 @@
 # R08 local offline verification record
 
-Date: 2026-12-30. Scope: offline lane, no production API, no browser, no cargo.
+Date: 2026-12-30. Scope: offline lane, no production API, no cargo.
 Host tools: LibreOffice `26.8.3.1 680(Build:1)`, `pdftoppm` 96 dpi PNG,
-`pdftotext`, `LC_ALL=C.UTF-8`, `TZ=UTC`.
+`pdftotext`, `LC_ALL=C.UTF-8`, `TZ=UTC`; project Gantt inert oracle additionally
+used the shared loopback headless Chromium `156.0.8078.149`, Node `v22.24.0`,
+repository `project-gantt-geometry-render.js`/`project-schedule.js`, and the
+prebuilt pure-Rust `botooxml.wasm` `gb_gantt_render` export.
 
-This record supplements `R08_ACCEPTANCE.md` with executed local LibreOffice
-evidence for the approved inert render baselines. It does **not** claim native
-Microsoft Office or browser raster baselines.
+This record supplements `R08_ACCEPTANCE.md` with executed local render-oracle
+evidence for the approved inert baselines. It does **not** claim native
+Microsoft Office/Microsoft Project or server-product browser preview capture
+approval.
 
 ## Positive renders
 
@@ -41,16 +45,40 @@ comparison misses later-page damage, so semantic all-page/text comparison must
 run first. The extra Sheet mutation confirms page-1 changed-region detection
 works for Sheet as well.
 
+## Project Gantt inert render oracle (separate from native Microsoft Project)
+
+The project fixture `botsampledocs/project/PROJECT-XML-01.xml` was rendered in a
+minimal fixture shell using the repository browser Gantt renderer
+(`project-gantt-geometry-render.js`) after obtaining geometry from the real
+`ProjectGanttScheduleCore` schedule arithmetic and `GBGR1` codec with the
+prebuilt `botooxml.wasm` `gb_gantt_render` export. Environment: Chromium
+`156.0.8078.149` headless, `1280x720`, scale `1.0`, `en-US`, `UTC`, pinned
+Helvetica→NimbusSans and Arial→LiberationSans font hashes. This is an **inert
+offline fixture render oracle**, not Microsoft Project native, not a server
+product-preview capture, and not an approved native/browser capture.
+
+| Variant | Source | Result |
+| --- | --- | --- |
+| Positive | `PROJECT-XML-01.xml` (SHA-256 `b24eb189…e6e1`) rendered to `botsampledocs/project/renders/PROJECT-XML-01/gantt-no-edit.png` (SHA-256 `6354ab6c…a07bb`) | 2 rows, 2 critical bars, 1 FS dependency arrow (Design days 20693-20694, Build days 20695-20696); positive self-compare 0 changed pixels |
+| Intentionally damaged | In-memory disposable copy of the fixture: Build start/finish moved to 2026-09-01/2026-09-02 and Build→Design PredecessorLink removed (overlapping Design, dependency lost); rendered to `project_gantt_damaged.png` (SHA-256 `0536d1e3…11d73`) | Geometry delta `project:bar:2 dx=-80px` (start day 20695→20693); effect `dependencies=1→0`; changed region bbox `[517,118,644,236]`, 15598 changed pixels (15590 above tolerance 2), fraction `0.016925`, max delta 217 |
+
+Pinned metadata is `project_gantt_render_oracle.json`; it keeps
+`native_office_evidence=false`, `native_microsoft_project_evidence=false` and
+`product_preview_evidence=false`. The original Project fixture, all approved
+sources and approved LibreOffice PNGs were unchanged.
+
 ## Approved reference digest mutation
 
-All six `path=`/`sha256=` entries in `approved_inert_references.txt` match the
-actual in-tree PNG files. Mutating pixel `(0,0)` in a disposable copy of
+All seven `path=`/`sha256=` entries in `approved_inert_references.txt` match the
+actual in-tree PNG files (six LibreOffice oracles plus the project Gantt fixture
+oracle). Mutating pixel `(0,0)` in a disposable copy of
 `botsampledocs/cases/renders/DOCX-RESUME-01/no-edit-page-1.png` changed its
 SHA-256 from `0712ad21...8732dc` to `41190f74...69f296`; the digest no longer
 matched the recorded value and the image comparison reported 1 changed pixel
-(bbox `[0,0,0,0]`, 1x1, max delta 128). Metadata still records
-`app=project status=none-approved-render-baseline` and
-`native_browser=unverified-no-approved-capture`.
+(bbox `[0,0,0,0]`, 1x1, max delta 128). Metadata records
+`app=project status=approved-inert-render-baseline` and
+`native_browser=unverified-no-approved-capture`; the project oracle metadata
+exposes the same explicit non-native flags.
 
 ## Served WASM check
 
@@ -79,9 +107,10 @@ re-executed with cargo here (CI evidence is tracked in issue #4715):
 
 ## Remaining gaps (still open)
 
-- No native Microsoft Office renderer capture exists in-tree.
-- No browser raster capture/pixel baseline exists in-tree for the Rust preview
-  rendering.
-- Project has no approved render baseline (`none-approved-render-baseline`).
+- No real native Microsoft Office/Microsoft Project renderer capture exists
+  in-tree; the project Gantt oracle is an inert browser fixture render only.
+- No server-product browser preview capture/pixel baseline exists in-tree for
+  the Rust preview rendering; the project oracle is not the server product
+  route and has no reviewer-approved capture manifest.
 - Executable Rust/CI rerun is outside this offline lane; see the linked CI run
   in issue #4715 for the last executed bundle.

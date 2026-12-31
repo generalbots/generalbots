@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "issue": 4715,
+  "task": "R08 project inert Gantt render oracle",
+  "status": "inert-project-gantt-fixture-oracle",
+  "approval_scope": "Offline R08 fixture render oracle only. NOT native Microsoft Project, NOT Microsoft Office native render, NOT a browser product-preview capture and NOT reviewer-approved native/browser capture.",
+  "native_office_evidence": false,
+  "native_microsoft_project_evidence": false,
+  "product_preview_evidence": false,
+  "source_fixture": {
+    "path": "botsampledocs/project/PROJECT-XML-01.xml",
+    "sha256": "b24eb1898a6349b746ee9cb0bd72c93f7f2516db8f538c8f542492f28c35e6e1",
+    "mutated_in_memory_for_variant": false,
+    "mutated_xml_sha256": "b24eb1898a6349b746ee9cb0bd72c93f7f2516db8f538c8f542492f28c35e6e1",
+    "mutations": []
+  },
+  "renderer": "Chromium/Blink headless project-gantt-geometry-render.js fixture shell",
+  "build": "Chrome/156.0.8078.149 / V8 15.6.75.103",
+  "browser_version": {
+    "Browser": "Chrome/156.0.8078.149",
+    "V8-Version": "15.6.75.103",
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+  },
+  "geometry_engine": {
+    "schedule": "botui/ui/suite/project/project-schedule.js",
+    "codec": "botui/ui/suite/project/project-gantt-wasm-render-codec.js",
+    "wasm": "botui/ui/suite/js/botooxml.wasm",
+    "wasm_sha256": "9006106b3db92889b51dabab8c133eae888992d8d1b6a565913c21a46c6d03b5",
+    "export": "gb_gantt_render",
+    "request": "GBGR1|view=20693:20696:day:36000:0:40:1:1:400:80|calendar=1111100:|task=1;44657369676e;20693;20694;0;1;;;;;;0;as_soon_as_possible|task=2;4275696c64;20695;20696;0;1;;;;;;0;as_soon_as_possible|dep=1:2:FS:0",
+    "response": "GBGR1|status=ok|zoom=day|px_per_day_milli=40000|effective_start_day=20692|effective_end_day=20697|rendered_days=6|rendered_rows=2|row=1;44657369676e;0;0;36000;20693:20694:40000:80000:1:220:38:38:255;none;none;44657369676e20287461736b20312c206461797320323036393320746f203230363934292c20637269746963616c|row=2;4275696c64;0;36000;36000;20695:20696:120000:80000:1:220:38:38:255;none;none;4275696c6420287461736b20322c206461797320323036393520746f203230363936292c20637269746963616c|band=20692:20696:1:0:0:200000|band=20697:20697:0:0:200000:40000|dep=1:2:FS:120000:18000:120000:54000:0"
+  },
+  "fonts": [
+    {
+      "family": "Nimbus Sans",
+      "pinned_stack": "Helvetica",
+      "file": "NimbusSans-Regular.otf",
+      "sha256": "7c25be4d78155523080ab85b10277150657ff7dabbcad7037bdd536c9b6d0d08"
+    },
+    {
+      "family": "Liberation Sans",
+      "pinned_stack": "Arial",
+      "file": "LiberationSans-Regular.ttf",
+      "sha256": "bade59d822652f76e6941aa87b40a87c13d1cc70db98ededb5011127efafd1d3"
+    }
+  ],
+  "locale": "en-US",
+  "timezone": "UTC",
+  "scale": 1.0,
+  "viewport": {
+    "width_css_px": 1280.0,
+    "height_css_px": 720.0
+  },
+  "tolerance": {
+    "geometry_delta_css_px": 0.5,
+    "allowed_antialias_delta": 2,
+    "max_changed_region_fraction": 0.01
+  },
+  "reference_png": {
+    "path": "botsampledocs/project/renders/PROJECT-XML-01/gantt-no-edit.png",
+    "sha256": "6354ab6cb7f31e93a8d36a87a2c91ac1b1c148eb1ae8d1bcc00022c4bb4a07bb"
+  },
+  "positive_comparison": {
+    "changed_pixels": 0,
+    "above_tolerance": 0,
+    "max_delta": 0,
+    "changed_regions": [],
+    "render_state": {
+      "rows": 2,
+      "bars": 2,
+      "arrows": 1,
+      "source": "geometry",
+      "bodyWidth": "240px"
+    }
+  },
+  "damaged_comparison": {
+    "mutation": {
+      "kind": "disposable_project_xml_mutation",
+      "target": "botsampledocs/project/PROJECT-XML-01.xml (in-memory copy only)",
+      "change": "Remove Build->Design finish-to-start PredecessorLink and move Build Start/Finish from 2026-09-03/2026-09-04 to 2026-09-01/2026-09-02 (overlapping Design; dependency lost)"
+    },
+    "damaged_candidate_png": {
+      "path": "botserver/crates/botooxml/tests/fixtures/4715/project_gantt_damaged.png",
+      "sha256": "0536d1e3362a26b9bb4a2371acfe5d3a93d16da125f7039066a3540564611d73"
+    },
+    "geometry_deltas": [
+      {
+        "uid": "project:bar:1",
+        "dx_css_px": 0,
+        "dwidth_css_px": 0,
+        "start_day_before": 20693,
+        "start_day_after": 20693,
+        "critical_before": true,
+        "critical_after": true
+      },
+      {
+        "uid": "project:bar:2",
+        "dx_css_px": -80,
+        "dwidth_css_px": 0,
+        "start_day_before": 20695,
+        "start_day_after": 20693,
+        "critical_before": true,
+        "critical_after": true
+      }
+    ],
+    "effects": [
+      {
+        "uid": "project:gantt",
+        "effect_before": "bands=2;dependencies=1",
+        "effect_after": "bands=1;dependencies=0"
+      }
+    ],
+    "text_deltas": [],
+    "changed_pixels": 15598,
+    "above_tolerance": 15590,
+    "max_delta": 217,
+    "changed_fraction": 0.016924913194444443,
+    "changed_regions": [
+      {
+        "bbox": [
+          517,
+          118,
+          644,
+          236
+        ],
+        "changed_pixels": 15598,
+        "above_tolerance": 15590,
+        "fraction": 0.016924913194444443,
+        "max_delta": 217
+      }
+    ],
+    "render_state": {
+      "rows": 2,
+      "bars": 2,
+      "arrows": 0,
+      "source": "geometry",
+      "bodyWidth": "160px"
+    }
+  },
+  "image_size": [
+    1280,
+    720
+  ]
+}

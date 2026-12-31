@@ -136,11 +136,12 @@ fn pinned_fixture_environment_and_tolerance_are_explicit_and_valid() {
     assert!(APPROVED_INERT_REFERENCES.contains("app=docs"));
     assert!(APPROVED_INERT_REFERENCES.contains("app=sheet"));
     assert!(APPROVED_INERT_REFERENCES.contains("app=slides"));
-    assert!(APPROVED_INERT_REFERENCES.contains("app=project status=none-approved-render-baseline"));
+    assert!(APPROVED_INERT_REFERENCES.contains("app=project case=PROJECT-XML-01"));
+    assert!(APPROVED_INERT_REFERENCES.contains("app=project status=approved-inert-render-baseline"));
     assert!(APPROVED_INERT_REFERENCES.contains("native_browser=unverified"));
     let hashes: Vec<&str> = APPROVED_INERT_REFERENCES
         .lines().filter_map(|line| line.split("sha256=").nth(1)).collect();
-    assert_eq!(hashes.len(), 6);
+    assert_eq!(hashes.len(), 7);
     assert!(hashes.iter().all(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit())));
 }
 

@@ -1,14 +1,20 @@
 # Future native/browser capture metadata contract (R08 #4715)
 
-Status: **unverified — project has no approved render baseline**
-(`app=project status=none-approved-render-baseline`,
-`native_browser=unverified-no-approved-capture`).
+Status: **native/browser preview capture still unverified** — the project has
+an inert browser-Gantt fixture render oracle
+(`app=project status=approved-inert-render-baseline`), but no approved native
+Microsoft Office/Microsoft Project captures or reviewer-approved
+`native_browser_captures.json`:
+`native_browser=unverified-no-approved-capture`.
 
 This file documents the exact metadata required before any future native
-Microsoft Office or browser raster baseline may be marked approved. It is a
-contract, not evidence: no capture is claimed as verified in this tree. The
-prior LibreOffice PNGs under `botsampledocs/cases/renders/` remain inert offline
-oracle metadata and are **not** native or browser captures.
+Microsoft Office or browser product-preview baseline may be marked approved. It
+is a contract, not evidence: no native/browser product capture is claimed as
+verified in this tree. The six LibreOffice PNGs under
+`botsampledocs/cases/renders/` and the project browser-Gantt fixture oracle
+under `botsampledocs/project/renders/` remain inert offline render-oracle
+metadata and are **not** native Microsoft Office/Microsoft Project captures or
+browser product-preview captures.
 
 ## Offline validator
 
@@ -21,13 +27,17 @@ python3 scripts/tests/issue_4715_r08_baseline_contract_offline.py
 
 The validator reads `approved_inert_references.txt` and:
 
-- requires exactly the six pinned `docs`/`sheet`/`slides` PNG references and
-  verifies each recorded 64-character SHA-256 against the actual file bytes;
+- requires exactly the seven pinned references (six
+  `docs`/`sheet`/`slides` LibreOffice PNGs plus the project Gantt fixture
+  oracle PNG), verifies each recorded 64-character SHA-256 against the actual
+  file bytes and validates `project_gantt_render_oracle.json`;
 - rejects a mutated manifest digest, a missing digest field, a missing reference
-  PNG and a PNG whose bytes no longer match its recorded digest;
-- requires `app=project status=none-approved-render-baseline` together with
-  `native_browser=unverified-no-approved-capture` while no approved capture
-  manifest exists;
+  PNG, a PNG whose bytes no longer match its recorded digest, and project oracle
+  metadata that claims native evidence or loses its damaged changed region;
+- requires `app=project status=approved-inert-render-baseline` together with
+  `native_browser=unverified-no-approved-capture` while no approved product
+  capture manifest exists (the inert project oracle does not satisfy native
+  capture);
 - rejects `native_browser=verified` unless
   `app=project status=approved-render-baseline` is also declared and a complete
   approved `native_browser_captures.json` exists (default path: same directory
@@ -128,8 +138,10 @@ partial coverage fails validation.
 
 ## Current blocker
 
-No native Microsoft Office renderer capture and no browser raster capture
-exists in this tree, and no approved capture manifest has been created. The
-project keeps `none-approved-render-baseline` and
-`unverified-no-approved-capture` until an authorized runner produces and
-reviews that evidence.
+No native Microsoft Office/Microsoft Project renderer capture and no
+server-product browser preview capture exists in this tree, and no approved
+`native_browser_captures.json` has been created. The inert project Gantt browser
+fixture oracle satisfies the positive/damaged render-oracle fixture comparison
+for Project without claiming native parity. The project keeps
+`approved-inert-render-baseline` and `unverified-no-approved-capture` until an
+authorized runner produces and reviews real native/product capture evidence.
