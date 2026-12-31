@@ -59,3 +59,11 @@ direct Gantt nudge `PUT` is replaced by this preview/confirm flow.
 
 The legacy `/api/projects/:project_id/timeline`, Gantt and task update routes
 remain unchanged and compatible.
+
+## Clearing optional fields
+
+When editing a resource through the API, omit `email` to keep the current
+address. Send `{"email": null}` to remove it or supply a new address to
+replace it. The same distinction applies to an optional project description.
+For optional rates, use zero to record a free resource and `null` to clear
+the rate.

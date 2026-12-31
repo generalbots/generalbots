@@ -120,7 +120,32 @@ fn update_resource_request_deserializes_partial_payload() {
     if let Some(parsed) = parsed {
         assert_eq!(parsed.name.as_deref(), Some("Alice"));
         assert_eq!(parsed.max_units, Some(50.0));
-        assert!(parsed.email.is_some());
+        assert_eq!(parsed.email, Some(None));
         assert_eq!(parsed.base_revision, Some(2));
     }
+}
+
+#[test]
+fn nullable_project_patches_distinguish_clear_omit_and_replace() {
+    use crate::types::{UpdateProjectRequest, UpdateTaskRequest, UpdateTaskTrackingRequest};
+    let project: UpdateProjectRequest = serde_json::from_str(r#"{"end_date":null}"#).expect("project patch");
+    assert_eq!(project.end_date, Some(None));
+    assert_eq!(project.description, None);
+    let task: UpdateTaskRequest = serde_json::from_str(r#"{"notes":null,"cost":0}"#).expect("task patch");
+    assert_eq!(task.notes, Some(None));
+    assert_eq!(task.cost, Some(Some(0.0)));
+    assert_eq!(task.estimated_hours, None);
+    let tracking: UpdateTaskTrackingRequest = serde_json::from_str(
+        r#"{"actual_finish":null,"remaining_work_hours":3.5}"#
+    ).expect("tracking patch");
+    assert_eq!(tracking.actual_finish, Some(None));
+    assert_eq!(tracking.remaining_work_hours, Some(Some(3.5)));
+    assert_eq!(tracking.actual_start, None);
+    let resource: UpdateResourceRequest = serde_json::from_str(
+        r#"{"standard_rate":null,"overtime_rate":0,"cost_per_use":null}"#
+    ).expect("resource patch");
+    assert_eq!(resource.standard_rate, Some(None));
+    assert_eq!(resource.overtime_rate, Some(Some(0.0)));
+    assert_eq!(resource.cost_per_use, Some(None));
+    assert_eq!(resource.email, None);
 }

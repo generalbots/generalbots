@@ -99,8 +99,11 @@ async fn seeded_fixture_supports_dependencies_and_assignments() -> Result<(), St
         .get_gantt_chart_data(seed.project.id)
         .await
         .ok_or_else(|| "fixture project missing gantt".to_string())?;
-    assert_eq!(gantt.tasks.len(), 4);
-    assert!(!gantt.milestones.is_empty());
+    assert_eq!(gantt.tasks.len(), 3);
+    assert_eq!(gantt.milestones.len(), 1);
+    let launch = gantt.milestones[0].id;
+    assert_eq!(seed.project.settings.contractual_milestone_id, Some(launch));
+    assert!(gantt.tasks.iter().all(|task| task.id != launch));
     assert!(gantt
         .tasks
         .iter()

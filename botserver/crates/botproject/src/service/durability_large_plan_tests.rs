@@ -6,11 +6,21 @@ use super::*;
 
 #[tokio::test]
 async fn large_plan_edit_rewrites_only_affected_org_and_records_bytes() {
+    check_large_plan(320).await;
+}
+
+/// Exercise the service's existing-plan path, independently of upload limits.
+#[tokio::test]
+#[ignore = "large-plan timing and restart check"]
+async fn ten_thousand_tasks_preserve_links_and_assignments_after_restart() {
+    check_large_plan(10_000).await;
+}
+
+async fn check_large_plan(task_count: usize) {
     let store = Arc::new(TestSnapshotStore::new());
     let service = ProjectService::with_test_store(store.clone());
     let large_project = project(701, 71, "large-plan");
     let unrelated = project(702, 72, "unrelated-plan");
-    let task_count = 320usize;
     let resource_count = 24usize;
     let mut tasks = Vec::with_capacity(task_count);
     for index in 0..task_count {
@@ -49,6 +59,7 @@ async fn large_plan_edit_rewrites_only_affected_org_and_records_bytes() {
             )
         })
         .collect();
+    let start = std::time::Instant::now();
     let imported = ok(
         service
             .import_data_durable_checked(
@@ -62,6 +73,7 @@ async fn large_plan_edit_rewrites_only_affected_org_and_records_bytes() {
             )
             .await,
     );
+    let import_time = start.elapsed();
     let unrelated_task = task(unrelated.id, 40_001, "1");
     let unrelated_resource = resource(unrelated.id, 40_002, "Other crew");
     let unrelated_assignment = assignment(40_003, &unrelated_task, &unrelated_resource);
@@ -86,17 +98,20 @@ async fn large_plan_edit_rewrites_only_affected_org_and_records_bytes() {
     let unrelated_revision = store.snapshot_revision(unrelated.organization_id);
     let writes_before_edit = store.writes().len();
 
-    let mut edited = tasks[160].clone();
+    let edit_index = task_count / 2;
+    let mut edited = tasks[edit_index].clone();
     edited.name = "Edited large-plan finish".to_string();
     edited.start_date = date(10);
     edited.end_date = date(12);
-    edited.wbs = "1.161-edited".to_string();
+    edited.wbs = format!("1.{}-edited", edit_index + 1);
+    let start = std::time::Instant::now();
     let acknowledged = ok(
         service
             .update_task_durable(edited.clone(), Some(imported.project.revision))
             .await,
     )
     .unwrap_or_else(|| panic!("large-plan task missing"));
+    let edit_time = start.elapsed();
     let bytes_written = store.last_written_bytes();
     assert!(
         bytes_written > 50_000,
@@ -123,11 +138,14 @@ async fn large_plan_edit_rewrites_only_affected_org_and_records_bytes() {
         "unrelated organization snapshot must not be rewritten"
     );
 
-    tasks[160] = acknowledged;
+    tasks[edit_index] = acknowledged;
     let mut expected_project = imported.project.clone();
     expected_project.revision = 2;
+    let start = std::time::Instant::now();
     let restarted = ProjectService::with_test_store(store.clone());
     restarted.load_from_db().await;
+    let reload_time = start.elapsed();
+    eprintln!("tasks={task_count} import={import_time:?} edit={edit_time:?} reload={reload_time:?} snapshot_bytes={bytes_written}");
     assert_snapshot(
         &restarted,
         large_project.id,

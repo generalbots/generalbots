@@ -2,8 +2,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-/// #4281 — distinguish an omitted `parent_id` from an explicit `null` so
-/// outdenting a task can clear its old parent instead of keeping it.
+/// Missing patch fields preserve their values. Explicit null clears them.
 fn deserialize_double_option<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -847,11 +846,11 @@ pub struct CreateProjectRequest {
 pub struct UpdateProjectRequest {
     #[serde(default)]
     pub name: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub description: Option<Option<String>>,
     #[serde(default)]
     pub start_date: Option<NaiveDate>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub end_date: Option<Option<NaiveDate>>,
     #[serde(default)]
     pub status: Option<ProjectStatus>,
@@ -860,7 +859,7 @@ pub struct UpdateProjectRequest {
     #[serde(default)]
     pub schedule_direction: Option<ScheduleDirection>,
     /// #4272 — set or clear the milestone the contract commits to.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub contractual_milestone_id: Option<Option<Uuid>>,
     #[serde(default)]
     pub base_revision: Option<u64>,
@@ -941,7 +940,7 @@ pub struct AddDependencyRequest {
 pub struct UpdateTaskRequest {
     #[serde(default)]
     pub name: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub description: Option<Option<String>>,
     #[serde(default)]
     pub task_type: Option<TaskType>,
@@ -957,13 +956,13 @@ pub struct UpdateTaskRequest {
     pub priority: Option<TaskPriority>,
     #[serde(default)]
     pub assigned_to: Option<Vec<Uuid>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub estimated_hours: Option<Option<f32>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub actual_hours: Option<Option<f32>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub cost: Option<Option<f64>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub notes: Option<Option<String>>,
     #[serde(default)]
     pub is_milestone: Option<bool>,
@@ -983,19 +982,19 @@ pub struct UpdateTaskRequest {
     pub task_mode: Option<TaskMode>,
     #[serde(default)]
     pub constraint_type: Option<TaskConstraintType>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub constraint_date: Option<Option<NaiveDate>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub deadline: Option<Option<NaiveDate>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub duration_working_minutes: Option<Option<u32>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub start_datetime: Option<Option<chrono::NaiveDateTime>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub end_datetime: Option<Option<chrono::NaiveDateTime>>,
     #[serde(default)]
     pub elapsed_duration: Option<bool>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub calendar_uid: Option<Option<i32>>,
     /// #4273 — optional base revision; stale edits are rejected with 409.
     #[serde(default)]
@@ -1038,15 +1037,15 @@ pub struct UpdateResourceRequest {
     pub name: Option<String>,
     #[serde(default)]
     pub resource_type: Option<ResourceType>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub email: Option<Option<String>>,
     #[serde(default)]
     pub max_units: Option<f32>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub standard_rate: Option<Option<f64>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub overtime_rate: Option<Option<f64>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub cost_per_use: Option<Option<f64>>,
     #[serde(default)]
     pub base_revision: Option<u64>,
@@ -1128,23 +1127,23 @@ pub struct CreateBaselineRequest {
 pub struct UpdateTaskTrackingRequest {
     #[serde(default)]
     pub status_date: Option<NaiveDate>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub actual_start: Option<Option<NaiveDate>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub actual_finish: Option<Option<NaiveDate>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub remaining_duration_days: Option<Option<u32>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub remaining_work_hours: Option<Option<f32>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub physical_percent_complete: Option<Option<u8>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub percent_work_complete: Option<Option<u8>>,
     #[serde(default)]
     pub percent_complete: Option<u8>,
     #[serde(default)]
     pub actual_work: Option<Vec<DailyActualWork>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub fixed_cost: Option<Option<f64>>,
     /// #4273 — optional base revision; a stale actuals edit is rejected.
     #[serde(default)]
