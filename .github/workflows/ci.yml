@@ -256,6 +256,7 @@ jobs:
       - name: Run Office collaboration offline readiness tests (#3060, #3705, #3716)
         run: |
           node botui/ui/suite/tests/issue_3060_office_collab_offline.js
+          node botui/ui/suite/docs/docs-conflict-merge-offline.test.js
           node botui/ui/suite/tests/issue_3705_sheet_collab_ui_offline.js
           node botui/ui/suite/tests/issue_3716_collab_reconnect_resync_offline.js
           node scripts/tests/issue_3716_offline_hardening_offline.js
@@ -265,6 +266,7 @@ jobs:
         run: |
           node scripts/tests/issue_2996_two_user_day_flows_offline.js
           node scripts/tests/issue_2996_two_user_isolation_offline.js
+          node scripts/tests/issue_2996_drive_cleanup_offline.js
           node botui/ui/suite/tests/issue_2996_chat_suggestions_auth_offline.js
           node botui/ui/suite/tests/issue_3680_calendar_review_permissions_offline.js
           node botui/ui/suite/tests/issue_3680_chat_search_container_offline.js
@@ -291,6 +293,7 @@ jobs:
           node botui/ui/suite/tests/issue_4776_slides_generated_deck_response_offline.js
           node botui/ui/suite/tests/issue_4776_slides_mvp_offline.js
           node botui/ui/suite/tests/issue_4828_docs_block_patch_save_offline.js
+          node botui/ui/suite/tests/issue_4828_docs_dirty_tracking_offline.js
           node botui/ui/suite/tests/issue_4828_gantt_wasm_parity_offline.js
           node botui/ui/suite/tests/issue_4828_project_paste_gantt_parity_offline.js
           node botui/ui/suite/tests/issue_4828_project_gantt_schedule_confirm_offline.js

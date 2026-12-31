@@ -132,3 +132,5 @@ botui/ui/suite/tests/issue_3705_sheet_collab_ui_offline.js	standalone-offline	su
 botui/ui/suite/tests/issue_3716_collab_reconnect_resync_offline.js	standalone-offline	suite-office	ci	-	scheduled
 botui/ui/suite/tests/issue_2996_chat_suggestions_auth_offline.js	standalone-offline	suite-offline	ci	-	scheduled
 botui/ui/suite/tests/issue_4800_botplugin_cut_paste_contenteditable_offline.js	standalone-offline	suite-office	ci	-	scheduled
+botui/ui/suite/docs/docs-conflict-merge-offline.test.js	standalone-offline	suite-office	ci	-	scheduled
+botui/ui/suite/tests/issue_4828_docs_dirty_tracking_offline.js	standalone-offline	suite-office	ci	-	scheduled
