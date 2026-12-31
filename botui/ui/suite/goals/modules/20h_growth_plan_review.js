@@ -392,8 +392,8 @@
     const currency = (review.revenue && review.revenue.currency) || draft.currency || "";
     let html = '<div class="growth-plan-review" data-review-panel>' +
       '<div class="form-actions">' +
-      '<button type="button" class="btn-secondary" data-review-refresh>' +
-      escapeHtml(t("goals-plan-refresh-review", "Refresh review")) + "</button>" +
+      (canEdit ? '<button type="button" class="btn-secondary" data-review-refresh>' +
+      escapeHtml(t("goals-plan-refresh-review", "Refresh review")) + "</button>" : "") +
       '<span class="form-help" data-review-role>' +
       escapeHtml(canEdit ? t("goals-plan-role-edit", "Your role can edit this plan.")
         : t("goals-plan-role-readonly", "Read-only role: editing, approval and publishing are disabled.")) +

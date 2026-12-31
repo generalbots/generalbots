@@ -159,7 +159,8 @@
   function clearRetry() { G.lastPublishPayload = null; G.lastPublishDraftId = null; }
 
   G.refreshReview = async function () {
-    if (!G.currentDraft || !G.currentDraft.draft_id) return;
+    if (G.reviewBusy || !G.currentDraft || !G.currentDraft.draft_id ||
+      (G.currentDraft.review && G.currentDraft.review.can_edit === false)) return;
     setReviewStatus(t("goals-plan-loading", "Loading the plan…"));
     const response = await fetch(
       "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id) + "/review",
@@ -178,7 +179,10 @@
   };
 
   G.approveReview = async function () {
-    if (!G.currentDraft || !G.currentDraft.draft_id) return;
+    if (G.reviewBusy || !G.currentDraft || !G.currentDraft.draft_id ||
+      (G.currentDraft.review && G.currentDraft.review.can_edit === false)) return;
+    G.reviewBusy = true;
+    try {
     const response = await fetch(
       "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id) + "/approve",
       {
@@ -202,15 +206,19 @@
     G.activeTab = "review";
     G.renderDraft(G.currentDraft);
     setReviewStatus(t("goals-plan-approved", "Approval bound to this revision and diff."));
+    } finally { G.reviewBusy = false; }
   };
 
   G.rejectReviewBranch = async function () {
-    if (!G.currentDraft || !G.currentDraft.draft_id) return;
+    if (G.reviewBusy || !G.currentDraft || !G.currentDraft.draft_id ||
+      (G.currentDraft.review && G.currentDraft.review.can_edit === false)) return;
     const branch = inputValue("review-reject-branch");
     if (!branch) {
       setReviewStatus(t("goals-plan-reject-required", "Select a branch to reject."));
       return;
     }
+    G.reviewBusy = true;
+    try {
     const response = await fetch(
       "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id) + "/reject",
       {
@@ -235,10 +243,14 @@
     G.activeTab = "review";
     G.renderDraft(G.currentDraft);
     setReviewStatus(t("goals-plan-branch-rejected", "Branch rejected and gaps recomputed."));
+    } finally { G.reviewBusy = false; }
   };
 
   G.recomputeReviewSubset = async function () {
-    if (!G.currentDraft || !G.currentDraft.draft_id) return;
+    if (G.reviewBusy || !G.currentDraft || !G.currentDraft.draft_id ||
+      (G.currentDraft.review && G.currentDraft.review.can_edit === false)) return;
+    G.reviewBusy = true;
+    try {
     const subset = G.collectReviewSubsetKeys();
     const payload = {
       expected_revision: G.currentDraft.revision,
@@ -268,6 +280,7 @@
     G.renderDraft(G.currentDraft);
     setReviewStatus(t("goals-plan-subset-recomputed",
       "Subset selection saved and uncovered gaps recomputed."));
+    } finally { G.reviewBusy = false; }
   };
 
   G.reloadDraft = async function () {
