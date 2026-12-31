@@ -166,3 +166,39 @@ async fn check_large_plan(task_count: usize) {
     .await;
 }
 
+#[tokio::test]
+#[ignore = "full Project XML import at the task limit"]
+async fn ten_thousand_xml_tasks_survive_durable_import() {
+    use crate::import::{enforce_import_limits, ImportFormat, ImportOptions, ProjectImportService};
+    use std::fmt::Write;
+
+    let mut xml = String::from(
+        r#"<Project xmlns="http://schemas.microsoft.com/project"><Name>Boundary</Name><StartDate>2026-09-07T00:00:00</StartDate><MinutesPerDay>480</MinutesPerDay><Tasks>"#,
+    );
+    for id in 1..=10_000 {
+        write!(xml, "<Task><UID>{id}</UID><Name>Item {id}</Name><WBS>{id}</WBS><OutlineLevel>1</OutlineLevel><Start>2026-09-07T00:00:00</Start><Finish>2026-09-08T00:00:00</Finish><Duration>PT16H</Duration></Task>").expect("write fixture");
+    }
+    xml.push_str("</Tasks></Project>");
+    let start = std::time::Instant::now();
+    let parsed = ProjectImportService::new()
+        .import(
+            xml.as_bytes(),
+            ImportOptions {
+                format: ImportFormat::MsProjectXml,
+                organization_id: Uuid::from_u128(71),
+                owner_id: Uuid::from_u128(72),
+                ..ImportOptions::default()
+            },
+        )
+        .expect("bounded XML parses");
+    enforce_import_limits(&parsed).expect("admitted at limit");
+    assert_eq!(parsed.tasks.len(), 10_000);
+    let tasks = parsed.tasks.clone();
+    let store = Arc::new(TestSnapshotStore::new());
+    let service = ProjectService::with_test_store(store.clone());
+    let imported = ok(service.import_data_durable_checked(parsed, None).await);
+    let restarted = ProjectService::with_test_store(store);
+    restarted.load_from_db().await;
+    assert_snapshot(&restarted, imported.project.id, &imported.project, &tasks, &[], &[]).await;
+    eprintln!("tasks=10000 xml_bytes={} parse_save_reload={:?}", xml.len(), start.elapsed());
+}

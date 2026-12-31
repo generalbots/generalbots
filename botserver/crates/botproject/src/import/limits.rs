@@ -15,9 +15,9 @@
 
 use super::ImportResult;
 
-/// Maximum tasks one import may add. A real MS Project plan stays far below
-/// this; the cap exists so a hostile file cannot turn parsing into allocation.
-pub const MAX_IMPORT_TASKS: usize = 5_000;
+/// Bound allocation before XML decoding and again before storage. The upload
+/// byte, assignment, resource and warning limits apply independently.
+pub const MAX_IMPORT_TASKS: usize = 10_000;
 /// Maximum resources one import may add.
 pub const MAX_IMPORT_RESOURCES: usize = 1_000;
 /// Maximum assignments one import may add.

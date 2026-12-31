@@ -67,3 +67,9 @@ address. Send `{"email": null}` to remove it or supply a new address to
 replace it. The same distinction applies to an optional project description.
 For optional rates, use zero to record a free resource and `null` to clear
 the rate.
+
+## Large schedule imports
+
+One import accepts up to 10,000 tasks, 1,000 resources and 10,000 assignments.
+The upload must also fit within 25 MiB. Check all four limits before uploading.
+If Project refuses a file that exceeds a limit, no partial schedule is saved.
