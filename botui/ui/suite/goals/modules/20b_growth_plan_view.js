@@ -27,8 +27,8 @@
       if (toggle) toggle.insertAdjacentHTML("beforeend", TAB_HTML);
     }
     if (!document.getElementById("growth-plan-view")) {
-      const main = document.getElementById("main-content");
-      const template = document.getElementById("templates-view");
+      const main = document.querySelector(".goals-app .goals-views");
+      const template = main && main.querySelector("#templates-view");
       if (main && template) template.insertAdjacentHTML("beforebegin", VIEW_HTML);
       else if (main) main.insertAdjacentHTML("beforeend", VIEW_HTML);
     }

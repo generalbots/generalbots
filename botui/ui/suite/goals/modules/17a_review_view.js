@@ -18,7 +18,7 @@
   // The review tab and its panel are built here so `goals.html` stays inside
   // the 450-line budget; every label still goes through the catalogue.
   function ensureWeeklyReviewView() {
-    const main = document.getElementById("main-content");
+    const main = document.querySelector(".goals-app .goals-views");
     if (main && !document.getElementById("review-view")) {
       const view = document.createElement("div");
       view.id = "review-view";
@@ -59,7 +59,7 @@
         '<p class="empty-message" data-i18n="goals-review-loading">' +
         escapeHtml(tr("goals-review-loading", "Loading the weekly review…")) + "</p></div>" +
         '<div id="goals-review-pagination" class="goals-review-pagination"></div></section>';
-      const templates = document.getElementById("templates-view");
+      const templates = main && main.querySelector("#templates-view");
       main.insertBefore(view, templates || null);
     }
     const toggle = document.querySelector(".goals-app .view-toggle");

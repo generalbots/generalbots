@@ -23,6 +23,7 @@ mod reconcile_draft_work;
 mod reconcile_read;
 mod reconcile_rules;
 mod review;
+mod scope;
 mod store;
 mod types;
 #[cfg(test)]

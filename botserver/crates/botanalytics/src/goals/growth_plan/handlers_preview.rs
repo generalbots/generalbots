@@ -21,11 +21,12 @@ fn invalidate_approval(draft: &mut GrowthPlanDraft, reason: &str) {
 pub async fn preview_growth_plan_assignment(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
+    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
     Json(mut request): Json<AssignmentRequest>,
 ) -> Result<Json<AssignmentPreview>, GrowthPlanError> {
-    let (pool, get_bot_context) = state;
-    let (org_id, branch_id) = get_bot_context();
+    let (pool, _) = state;
+    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
     let bot_id = bot_for_branch(&pool, branch_id);
     let user_id = user.user_id;
     let role = super::handlers::server_actor_role(&user);
@@ -130,11 +131,12 @@ pub async fn preview_growth_plan_assignment(
 pub async fn preview_growth_plan_initiatives(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
+    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
     Json(request): Json<InitiativePreviewRequest>,
 ) -> Result<Json<InitiativePreviewResponse>, GrowthPlanError> {
-    let (pool, get_bot_context) = state;
-    let (org_id, branch_id) = get_bot_context();
+    let (pool, _) = state;
+    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
     let bot_id = bot_for_branch(&pool, branch_id);
     let user_id = user.user_id;
     let role = super::handlers::server_actor_role(&user);
@@ -297,11 +299,12 @@ pub async fn preview_growth_plan_initiatives(
 pub async fn reconcile_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
+    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
     Json(mut request): Json<ReconcileRequest>,
 ) -> Result<Json<ReconcileReport>, GrowthPlanError> {
-    let (pool, get_bot_context) = state;
-    let (org_id, branch_id) = get_bot_context();
+    let (pool, _) = state;
+    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
     let bot_id = bot_for_branch(&pool, branch_id);
     let role = super::handlers::server_actor_role(&user);
     let user_id = user.user_id;

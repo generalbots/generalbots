@@ -40,8 +40,8 @@
       if (toggle) toggle.insertAdjacentHTML("beforeend", TAB_HTML);
     }
     if (!document.getElementById("business-plan-view")) {
-      var main = document.getElementById("main-content");
-      var template = document.getElementById("templates-view");
+      var main = document.querySelector(".goals-app .goals-views");
+      var template = main && main.querySelector("#templates-view");
       if (main && template) template.insertAdjacentHTML("beforebegin", VIEW_HTML);
     }
   }

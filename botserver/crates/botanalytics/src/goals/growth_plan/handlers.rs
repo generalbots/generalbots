@@ -464,10 +464,11 @@ fn apply_detail_filter(draft: &mut GrowthPlanDraft, detail: &str) {
 pub async fn create_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
+    headers: axum::http::HeaderMap,
     Json(request): Json<GrowthPlanDraftRequest>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
-    let (pool, get_bot_context) = state;
-    let (org_id, branch_id) = get_bot_context();
+    let (pool, _) = state;
+    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
     let bot_id = bot_for_branch(&pool, branch_id);
     let actor_role = server_actor_role(&user);
     let user_id = user.user_id;
@@ -714,11 +715,12 @@ pub async fn create_growth_plan_draft(
 pub async fn get_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
+    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
     Query(query): Query<DraftQuery>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
-    let (pool, get_bot_context) = state;
-    let (org_id, branch_id) = get_bot_context();
+    let (pool, _) = state;
+    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
     let role = server_actor_role(&user);
     let mut draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
@@ -741,11 +743,12 @@ pub async fn get_growth_plan_draft(
 pub async fn update_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
+    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
     Json(edit): Json<PlanEditRequest>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
-    let (pool, get_bot_context) = state;
-    let (org_id, branch_id) = get_bot_context();
+    let (pool, _) = state;
+    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
     let bot_id = bot_for_branch(&pool, branch_id);
     let role = server_actor_role(&user);
     let user_id = user.user_id;
@@ -923,10 +926,11 @@ pub async fn update_growth_plan_draft(
 pub async fn review_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
+    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
 ) -> Result<Json<ReviewResponse>, GrowthPlanError> {
-    let (pool, get_bot_context) = state;
-    let (org_id, branch_id) = get_bot_context();
+    let (pool, _) = state;
+    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
     let role = server_actor_role(&user);
     let draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
@@ -973,11 +977,12 @@ pub async fn review_growth_plan_draft(
 pub async fn approve_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
+    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
     Json(request): Json<ApproveDraftRequest>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
-    let (pool, get_bot_context) = state;
-    let (org_id, branch_id) = get_bot_context();
+    let (pool, _) = state;
+    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
     let bot_id = bot_for_branch(&pool, branch_id);
     let role = server_actor_role(&user);
     let user_id = user.user_id;
@@ -1098,11 +1103,12 @@ pub async fn approve_growth_plan_draft(
 pub async fn publish_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
+    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
     Json(request): Json<PublishRequest>,
 ) -> Result<Json<PublishResponse>, GrowthPlanError> {
-    let (pool, get_bot_context) = state;
-    let (org_id, branch_id) = get_bot_context();
+    let (pool, _) = state;
+    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
     let bot_id = bot_for_branch(&pool, branch_id);
     let role = server_actor_role(&user);
     let user_id = user.user_id;
@@ -1140,11 +1146,12 @@ pub async fn publish_growth_plan_draft(
 pub async fn reject_growth_plan_branch(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
+    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
     Json(request): Json<RejectDraftRequest>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
-    let (pool, get_bot_context) = state;
-    let (org_id, branch_id) = get_bot_context();
+    let (pool, _) = state;
+    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
     let bot_id = bot_for_branch(&pool, branch_id);
     let role = server_actor_role(&user);
     let user_id = user.user_id;
@@ -1231,11 +1238,12 @@ pub async fn reject_growth_plan_branch(
 pub async fn cancel_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
+    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
     Json(request): Json<CancelDraftRequest>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
-    let (pool, get_bot_context) = state;
-    let (org_id, branch_id) = get_bot_context();
+    let (pool, _) = state;
+    let (org_id, branch_id) = super::scope::workspace(&pool, headers, &user).await?;
     let bot_id = bot_for_branch(&pool, branch_id);
     let role = server_actor_role(&user);
     let user_id = user.user_id;
