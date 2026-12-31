@@ -220,6 +220,8 @@ pub async fn disk_partitions<S: MonitoringState, U: MonitoringUrls>(
     </div>
 </div>"##,
                 mount = disk.mount_point().display(),
+                used_gb = used as f64 / 1_073_741_824.0,
+                total_gb = total as f64 / 1_073_741_824.0,
                 fs = disk.file_system().to_string_lossy(),
             ));
         }
