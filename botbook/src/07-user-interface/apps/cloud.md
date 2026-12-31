@@ -33,6 +33,14 @@ The **Users** meter shows the number of users in the organization and the
 plan’s seat limit. A dash means Cloud has no confirmed figure to display.
 **Unlimited** means the plan explicitly has no cap for that resource.
 
+## Private Cloud requests
+
+Choose the workspace you want to review before checking requests. In the
+**Private Cloud requests** section on Home, press **Check requests** to view requests
+for that selected workspace. Each result shows its provider, reference and
+status. Checking requests leaves billing, compute resources and checkout
+unchanged.
+
 ## Follow an offer to your first bot
 
 Open the Cloud Store or the link supplied by your hosting provider. Check the
