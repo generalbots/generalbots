@@ -9,6 +9,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
+const vm = require("vm");
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
@@ -284,5 +285,34 @@ function runRenderChecks() {
     });
   });
 
-  console.log("issue 4594 Cloud identity provider admin offline contract: PASS");
+  // A deferred request must lock editable fields until its response is applied,
+  // while restoring fields that were already disabled before the request.
+  const fields = [{ disabled: false }, { disabled: true }];
+  const attrs = {};
+  const fakeForm = {
+    querySelectorAll: () => fields,
+    setAttribute: (name, value) => { attrs[name] = value; },
+    removeAttribute: (name) => { delete attrs[name]; }
+  };
+  const fakeWindow = { GBAuthProvidersData: { createClient: () => ({}) }, GBAuthProvidersRender: {}, GBAuthProvidersForm: {
+    el: (id) => id === "provider-form" ? fakeForm : null,
+    clearTestResult: () => {}
+  } };
+  const controllerForBusy = controller.replace(/\}\)\(\);\s*$/, "window.__setBusy = setBusy;})();");
+  vm.runInNewContext(controllerForBusy, {
+    window: fakeWindow,
+    document: { readyState: "loading", addEventListener: () => {} },
+    Array: Array
+  });
+  let finishPending;
+  const pendingSave = new Promise((resolve) => { finishPending = resolve; });
+  fakeWindow.__setBusy(true);
+  assert.deepStrictEqual(fields.map((field) => field.disabled), [true, true], "editable fields lock while request is pending");
+  finishPending();
+  return pendingSave.then(() => {
+    fakeWindow.__setBusy(false);
+    assert.deepStrictEqual(fields.map((field) => field.disabled), [false, true], "field disabled states restore after response");
+    assert.ok(!Object.prototype.hasOwnProperty.call(attrs, "aria-busy"), "busy state clears after response");
+    console.log("issue 4594 Cloud identity provider admin offline contract: PASS");
+  });
 }
