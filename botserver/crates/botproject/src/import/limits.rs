@@ -74,16 +74,28 @@ pub fn enforce_import_limits(result: &ImportResult) -> Result<(), ImportLimitErr
 ///
 /// `quick_xml::de` allocates the whole document, so a 25 MiB file made of
 /// empty `<Task>` elements can exhaust memory before the post-parse check
-/// runs. Counting the opening tags is a linear, allocation-free pass that
-/// stops the hostile shape at the boundary.
+/// runs. Stream the same XML syntax as the decoder, including prefixed
+/// and empty elements. Text, comments and CDATA do not add records.
 pub fn preflight_ms_project_xml(xml: &str) -> Result<(), ImportLimitError> {
-    let tasks = xml.matches("<Task>").count() + xml.matches("<Task ").count();
-    if tasks > MAX_IMPORT_TASKS {
-        return Err(ImportLimitError {
-            what: "tasks",
-            limit: MAX_IMPORT_TASKS,
-            found: tasks,
-        });
+    use quick_xml::{events::Event, Reader};
+
+    let mut reader = Reader::from_str(xml);
+    let (mut tasks, mut resources, mut assignments) = (0, 0, 0);
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(tag) | Event::Empty(tag)) => {
+                match tag.local_name().as_ref() {
+                    "Task" => tasks += 1,
+                    "Resource" => resources += 1,
+                    "Assignment" => assignments += 1,
+                    _ => continue,
+                }
+                enforce_counts(tasks, resources, assignments, 0)?;
+            }
+            // The deserializer reports syntax errors through the import API.
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
     }
     Ok(())
 }

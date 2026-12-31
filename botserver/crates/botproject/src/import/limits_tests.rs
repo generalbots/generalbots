@@ -81,3 +81,19 @@ fn every_limit_has_a_distinct_code() {
     let unique: std::collections::HashSet<_> = codes.into_iter().collect();
     assert_eq!(unique.len(), 4, "codes must identify the collection");
 }
+
+#[test]
+fn xml_preflight_counts_records_and_ignores_markup_in_text() {
+    for (element, limit, kind) in [
+        ("<p:Task/>", MAX_IMPORT_TASKS, "tasks"),
+        ("<Resource\n/>", MAX_IMPORT_RESOURCES, "resources"),
+        ("<Assignment/>", MAX_IMPORT_ASSIGNMENTS, "assignments"),
+    ] {
+        let xml = format!("<Project xmlns:p='urn:test'>{}</Project>", element.repeat(limit + 1));
+        let error = preflight_ms_project_xml(&xml).expect_err("over limit");
+        assert_eq!((error.what, error.found), (kind, limit + 1));
+    }
+    let text = "<Task>".repeat(MAX_IMPORT_TASKS + 1);
+    let xml = format!("<Project><!--{text}--><Name><![CDATA[{text}]]></Name></Project>");
+    assert!(preflight_ms_project_xml(&xml).is_ok());
+}
