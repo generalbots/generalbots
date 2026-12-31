@@ -164,6 +164,69 @@
     return panel;
   }
 
+  function aggregateHtml(summary) {
+    if (!summary || typeof summary !== "object") return "";
+    var status = String(summary.status || "").trim().toLowerCase();
+    if (summary.disabled === true || status === "disabled") {
+      return '<div class="gba-empty">' +
+        esc(T("slides-analytics-verified-disabled",
+          "Measurement is off for this deck. No verified views are being recorded.")) +
+        '</div>';
+    }
+    if (summary.empty === true || status === "empty") {
+      return '<div class="gba-empty">' +
+        esc(T("slides-analytics-verified-empty", "No verified share-link views yet.")) +
+        '</div>';
+    }
+    function metricRow(labelKey, labelFallback, value) {
+      var shown = value === undefined || value === null ? 0 : value;
+      return '<div class="gba-row"><div class="gba-line">' +
+        '<span class="gba-who">' + esc(T(labelKey, labelFallback)) + '</span> ' +
+        '<span class="gba-action">' + esc(shown) + '</span></div></div>';
+    }
+    var html = [];
+    var views = summary.views !== undefined ? summary.views : summary.opens;
+    var entries = summary.slideEntries !== undefined ? summary.slideEntries : summary.slide_entries;
+    html.push(metricRow("slides-analytics-verified-views", "Verified share-link views", views));
+    html.push(metricRow("slides-analytics-verified-sessions", "Verified sessions", summary.sessions));
+    html.push(metricRow("slides-analytics-verified-slide-entries", "Slide entries", entries));
+    var slides = Array.isArray(summary.slides) ? summary.slides :
+      (Array.isArray(summary.perSlide) ? summary.perSlide :
+        (Array.isArray(summary.rows) ? summary.rows : []));
+    if (slides.length) {
+      html.push('<div class="gba-row"><div class="gba-line">' +
+        '<span class="gba-who">' +
+        esc(T("slides-analytics-verified-per-slide", "Entries by slide")) +
+        '</span></div></div>');
+      slides.forEach(function (slide, index) {
+        slide = slide || {};
+        var label = String(slide.slide_id || slide.slideId || slide.id || ("slide-" + (index + 1)));
+        var slideEntries = slide.entries === undefined || slide.entries === null ? 0 : slide.entries;
+        var slideSessions = slide.sessions === undefined || slide.sessions === null ? 0 : slide.sessions;
+        html.push('<div class="gba-row"><div class="gba-line">' +
+          '<span class="gba-who">' + esc(label) + '</span> ' +
+          '<span class="gba-action">' + esc(slideEntries + " / " + slideSessions) + '</span>' +
+          '</div></div>');
+      });
+    }
+    return html.join("");
+  }
+
+  function isAggregatePayload(body) {
+    if (!body || Array.isArray(body) || typeof body !== "object") return false;
+    if (body.aggregate === true || body.resource_type === "slides") return true;
+    return body.status === "disabled" || body.status === "empty" ||
+      body.status === "ready" || body.opens !== undefined ||
+      body.sessions !== undefined || body.slides !== undefined ||
+      body.perSlide !== undefined || body.slideEntries !== undefined;
+  }
+
+  function payloadItems(body) {
+    if (Array.isArray(body)) return body;
+    if (body && typeof body === "object" && Array.isArray(body.items)) return body.items;
+    return [];
+  }
+
   function load(append) {
     var q = "resource_type=" + encodeURIComponent(state.resourceType) +
       "&resource_id=" + encodeURIComponent(state.resourceId) +
@@ -175,13 +238,22 @@
       moreBtn.style.display = "none";
     }
     api("/api/activity?" + q)
-      .then(function (items) {
+      .then(function (body) {
         var A = window.GBCollabAudience;
         var pol = A ? A.current() : null;
-        var rows = (items || []).map(function (item) {
+        if (!append) listEl.innerHTML = "";
+        // #4853 — Slides activity is an aggregate-only analytics payload;
+        // #3060 regression: never call .map on an object envelope.
+        if (isAggregatePayload(body)) {
+          state.done = true;
+          listEl.insertAdjacentHTML(append ? "beforeend" : "afterbegin", aggregateHtml(body));
+          moreBtn.style.display = "none";
+          return;
+        }
+        var items = payloadItems(body);
+        var rows = items.map(function (item) {
           return A ? A.activityView(pol, item) : item;
         }).filter(Boolean);
-        if (!append) listEl.innerHTML = "";
         if (!rows.length) {
           state.done = true;
           if (!append) listEl.innerHTML = '<div class="gba-empty">' +

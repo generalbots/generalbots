@@ -68,10 +68,27 @@ pub(super) async fn append_shared_targets(
             let drive = Arc::clone(&drive);
             let caller = user_id.to_string();
             let sheet_id = target.sheet_id.clone();
-            let owner_id = target.owner_id.clone();
+            let candidates = if target.owner_candidates.is_empty() {
+                vec![target.owner_id.clone()]
+            } else {
+                target.owner_candidates.clone()
+            };
             let role = target.role.clone();
             tasks.spawn(async move {
-                read_shared_metadata(drive, &owner_id, &sheet_id, &caller, &role).await
+                for owner_id in candidates {
+                    if let Some(meta) = read_shared_metadata(
+                        Arc::clone(&drive),
+                        &owner_id,
+                        &sheet_id,
+                        &caller,
+                        &role,
+                    )
+                    .await
+                    {
+                        return Some(meta);
+                    }
+                }
+                None
             });
         }
         while let Some(joined) = tasks.join_next().await {

@@ -25,6 +25,14 @@ fn a_cookie_state_change_on_an_unguarded_path_requires_validation() {
 }
 
 #[test]
+fn slides_save_and_rename_cookie_writes_require_validation() {
+    for path in ["/api/slides/save", "/api/slides/rename"] {
+        let decision = csrf_decision(&config(), "POST", path, false, true, Some(true), false);
+        assert_eq!(decision, CsrfDecision::Validate, "{path} must need a CSRF token");
+    }
+}
+
+#[test]
 fn a_bearer_state_change_is_stateless_and_skips_validation() {
     let decision = csrf_decision(
         &config(),

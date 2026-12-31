@@ -207,6 +207,76 @@ mod csrf_exemption_tests {
     }
 
     #[test]
+    fn slides_save_and_rename_are_not_csrf_exempt() {
+        let manager = production_manager();
+        for path in ["/api/slides/save", "/api/slides/rename"] {
+            assert!(
+                !manager.is_exempt_path(path),
+                "{path} must require the CSRF token for a cookie-auth write"
+            );
+        }
+    }
+
+    /// #3060 — a direct cookie-authenticated POST to the Slides save/rename
+    /// routes without `X-CSRF-Token` is rejected by the production CSRF
+    /// middleware; adding the matching double-submit pair succeeds.
+    #[tokio::test]
+    async fn slides_cookie_writes_require_the_csrf_header() {
+        use axum::body::Body;
+        use axum::http::Request;
+        use axum::routing::post;
+        use tower::ServiceExt;
+
+        let manager = Arc::new(production_manager());
+        let token = manager.generate_signed_token();
+        let app = || {
+            let manager = manager.clone();
+            axum::Router::new()
+                .route("/api/slides/save", post(|| async { "ok" }))
+                .route("/api/slides/rename", post(|| async { "ok" }))
+                .layer(axum::middleware::from_fn(move |req, next| {
+                    let manager = manager.clone();
+                    async move { csrf_middleware(manager, req, next).await }
+                }))
+        };
+        for path in ["/api/slides/save", "/api/slides/rename"] {
+            let cookie = format!("gb-access-token=session-token; csrf_token={token}");
+            let missing = Request::builder()
+                .method("POST")
+                .uri(path)
+                .header("host", "pragmatismo.generalbots.org")
+                .header("cookie", &cookie)
+                .header("content-type", "application/json")
+                .body(Body::from("{}"))
+                .expect("test request");
+            let response = app().oneshot(missing).await.expect("response");
+            assert_eq!(
+                response.status(),
+                StatusCode::FORBIDDEN,
+                "{path} must reject a cookie-authenticated POST without X-CSRF-Token"
+            );
+            let body = json_body(response).await;
+            assert_eq!(body["error"], "csrf_validation_failed");
+
+            let paired = Request::builder()
+                .method("POST")
+                .uri(path)
+                .header("host", "pragmatismo.generalbots.org")
+                .header("cookie", &cookie)
+                .header("content-type", "application/json")
+                .header("x-csrf-token", &token)
+                .body(Body::from("{}"))
+                .expect("test request");
+            let response = app().oneshot(paired).await.expect("response");
+            assert_eq!(
+                response.status(),
+                StatusCode::OK,
+                "{path} must accept the matching double-submit token"
+            );
+        }
+    }
+
+    #[test]
     fn documented_machine_caller_exemptions_remain() {
         let manager = production_manager();
         for path in [

@@ -349,7 +349,8 @@ async fn fetch_sheet_bytes_by_id(
             // one, keep the historical 404 and never probe another tenant.
             // #3052 — the resolver opens a Diesel connection; run it off the
             // async worker so a saturated pool cannot stall the runtime.
-            let access = match resolve_shared_sheet_access_async(sheet_id, user_id).await {
+            let access = match resolve_shared_sheet_access_for_state(state, sheet_id, user_id).await
+            {
                 Some(access) => access,
                 None => return Err("Sheet not found".to_string()),
             };
