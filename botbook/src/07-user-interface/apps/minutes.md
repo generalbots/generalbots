@@ -9,7 +9,10 @@ actions, templates, and signatures.
 ## Workflows
 
 - Schedule a meeting and record attendance.
-- Add a transcript, or create and edit a minutes document linked to a meeting.
+- In **Transcripts**, choose **Generate draft** on a meeting transcript.
+  Minutes copies the transcript into an editable draft and fills in the
+  meeting ID. Review the text, add decisions and choose **Save**. This step
+  uses the original transcript and makes no model request.
 - Create action items with an owner, due date, priority, and notes; mark an
   action complete from the Actions tab.
 - Sign and approve a minutes document. Export documents as TXT, Markdown, CSV,

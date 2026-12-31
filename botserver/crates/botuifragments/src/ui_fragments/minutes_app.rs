@@ -240,22 +240,30 @@ async fn transcripts(headers: HeaderMap) -> Result<Html<String>, (StatusCode, St
                 return Ok(Html(r#"<div class="gb-empty" data-i18n="minutes-transcripts-empty">No transcripts available.</div>"#.to_string()));
             }
             let cards = arr.iter().filter_map(|t| {
+                let meeting_id = t.get("meeting_id").and_then(|v| v.as_str()).unwrap_or("");
                 let meeting = t.get("title").and_then(|v| v.as_str()).filter(|v| !v.trim().is_empty()).or_else(|| t.get("meeting_id").and_then(|v| v.as_str()))?;
                 let content = t.get("content").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 let created = t.get("created_at").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 let wc = t.get("word_count").and_then(|v| v.as_u64()).unwrap_or(0);
                 let meeting_params = htmx_escape(&serde_json::json!({ "meeting": meeting }).to_string());
                 let word_params = htmx_escape(&serde_json::json!({ "count": wc }).to_string());
+                let draft_button = if uuid::Uuid::parse_str(meeting_id).is_ok() {
+                    format!(r##"<button type="button" class="gb-btn gb-btn-primary" data-minutes-draft-transcript="1" data-meeting-id="{meeting_id}" data-meeting-title="{meeting_title}"><span data-i18n="minutes-generate-draft">Generate draft</span></button>"##,
+                        meeting_id = htmx_escape(meeting_id),
+                        meeting_title = htmx_escape(meeting))
+                } else { String::new() };
                 Some(format!(
                     r##"<article class="min-card">
   <header><h4 data-i18n="minutes-transcript-meeting" data-i18n-params='{meeting_params}'>Meeting {meeting}</h4><span class="min-badge active" data-i18n="minutes-transcript-word-count" data-i18n-params='{word_params}'>{wc} words</span></header>
   <p class="min-muted">{created}</p>
   <pre class="min-transcript">{content}</pre>
+  {draft_button}
 </article>"##,
                     meeting = htmx_escape(&meeting),
                     wc = wc,
                     created = htmx_escape(&created),
                     content = htmx_escape(&content),
+                    draft_button = draft_button,
                     meeting_params = meeting_params,
                     word_params = word_params,
                 ))

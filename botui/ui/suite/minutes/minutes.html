@@ -126,6 +126,7 @@
     <div class="min-modal-content">
         <h3 data-i18n="minutes-editor-title">Minutes editor</h3>
         <form onsubmit="return submitMinuteForm(event, '/api/minutes/forms/document')">
+            <p class="min-muted" data-minutes-draft-source data-i18n="minutes-draft-source" hidden></p>
             <label><span data-i18n="minutes-label-meeting-id-optional">Meeting ID (optional)</span> <input name="meeting_id" data-i18n-placeholder="minutes-placeholder-meeting-id"></label>
             <label><span data-i18n="minutes-label-title">Title</span> <input name="title" required></label>
             <label><span data-i18n="minutes-label-type">Type</span>
