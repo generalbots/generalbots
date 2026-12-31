@@ -55,12 +55,18 @@ def provision(run):
     -- earlier local stack. Remove only those stale memberships, then pin both
     -- clients to this run's isolated organization so /api/auth/me and the
     -- browser session cannot resolve a previous tenant.
+    -- The initial login predates these changes. Signal the launcher to renew
+    -- both sessions only when a fixture's workspace membership changes.
     DELETE FROM user_organizations
-      WHERE user_id IN (SELECT id FROM fixtures) AND org_id <> '{org}';
+      WHERE user_id IN (SELECT id FROM fixtures) AND org_id <> '{org}'
+      RETURNING 'renew';
     INSERT INTO user_organizations (user_id,org_id,role,is_default)
       SELECT id,'{org}','member',true FROM fixtures
       ON CONFLICT (user_id,org_id) DO UPDATE
-        SET role = EXCLUDED.role, is_default = EXCLUDED.is_default;
+        SET role = EXCLUDED.role, is_default = EXCLUDED.is_default
+        WHERE user_organizations.role IS DISTINCT FROM EXCLUDED.role
+          OR user_organizations.is_default IS DISTINCT FROM EXCLUDED.is_default
+      RETURNING 'renew';
     DO $$ BEGIN
       IF (SELECT count(*) FROM fixtures f JOIN users u USING(id,email) WHERE u.is_active) <> 2
          OR EXISTS (SELECT FROM user_organizations m JOIN fixtures f ON m.user_id=f.id WHERE m.org_id <> '{org}')
@@ -89,7 +95,7 @@ def provision(run):
                    env={"PGPASSWORD": password, "PGSSLMODE": "disable",
                         "LD_LIBRARY_PATH": str(stack / "bin/tables/lib")},
                    input=sql, text=True, check=True, timeout=20, stdout=subprocess.PIPE)
-    if created.stdout.strip():
+    if "renew" in created.stdout.splitlines():
         (run / "renew").touch()
     (run / "organization").write_text(str(org))
     print("PASS: Alice and Bob assigned to the same active local UAT workspace")
