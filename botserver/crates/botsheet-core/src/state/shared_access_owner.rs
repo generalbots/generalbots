@@ -51,7 +51,7 @@ pub(super) fn namespace_id(value: &str) -> Option<String> {
 }
 
 fn merge_owner_candidates(user_ids: &[String], account_ids: &[String]) -> Vec<String> {
-    let mut candidates = Vec::new();
+    let mut candidates: Vec<String> = Vec::new();
     for id in user_ids.iter().chain(account_ids.iter()) {
         push_unique(&mut candidates, id);
     }
@@ -149,7 +149,7 @@ pub(super) struct SharedTargetRow {
 }
 
 fn target_owner_candidates(row: &SharedTargetRow) -> Vec<String> {
-    let mut candidates = Vec::new();
+    let mut candidates: Vec<String> = Vec::new();
     for raw in [
         row.owner_principal.as_str(),
         row.owner_account.as_str(),

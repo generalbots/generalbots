@@ -115,8 +115,10 @@ impl SessionStore {
         // re-resolves the live grant and fails closed when it is gone.
         match resolve_shared_sheet_access_async(sheet_id, user_id).await {
             Some(access) => {
-                let mut sheet = session.sheet.write().await;
-                apply_shared_access_to_cached(&mut sheet, user_id, &access);
+                {
+                    let mut sheet = session.sheet.write().await;
+                    apply_shared_access_to_cached(&mut sheet, user_id, &access);
+                }
                 Ok(session)
             }
             None => Err("Access denied".to_string()),
