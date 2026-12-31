@@ -214,3 +214,22 @@ fn regenerated_initiatives_reuse_capacity_before_the_draft_allocations() -> Resu
     assert!(legacy.available_hours_by_unit.is_empty());
     Ok(())
 }
+
+#[test]
+fn a_pin_cannot_allocate_hours_outside_the_people_directory_unit() {
+    let mut request = sales_request();
+    let other = Uuid::from_u128(99);
+    for person in &mut request.people {
+        person.unit_ids = vec![other];
+    }
+    request.pinned.push(WorkAssignment {
+        work_item_key: "sales".into(),
+        user_id: Uuid::from_u128(1),
+        hours: 2.0,
+        pinned: true,
+        reason: String::new(),
+    });
+    let preview = assign_work(&request);
+    assert!(preview.assignments.is_empty());
+    assert_eq!(preview.uncovered_hours, 12.0);
+}

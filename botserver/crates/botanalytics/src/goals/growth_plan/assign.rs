@@ -151,6 +151,12 @@ fn allocate(request: &AssignmentRequest, previous: Option<&AssignmentPreview>) -
         }
     }
 
+    let in_unit = |user_id, unit: Option<Uuid>| {
+        unit.is_none_or(|unit| {
+            request.people.iter().find(|p| p.user_id == user_id)
+                .is_none_or(|p| p.unit_ids.is_empty() || p.unit_ids.contains(&unit))
+        })
+    };
     // Preserve pinned assignments next; they also consume capacity.
     for pinned in &request.pinned {
         let Some(item) = request
@@ -160,7 +166,7 @@ fn allocate(request: &AssignmentRequest, previous: Option<&AssignmentPreview>) -
         else {
             continue;
         };
-        if !item_in_rerun_scope(item, request) {
+        if !item_in_rerun_scope(item, request) || !in_unit(pinned.user_id, item.unit_id) {
             continue;
         }
         let available = people
@@ -219,7 +225,7 @@ fn allocate(request: &AssignmentRequest, previous: Option<&AssignmentPreview>) -
         let mut candidates: Vec<usize> = people
             .iter()
             .enumerate()
-            .filter(|(_, person)| person.eligible)
+            .filter(|(_, person)| person.eligible && in_unit(person.user_id, item.unit_id))
             // Keep a manager's partial pin at exactly the accepted hours.
             .filter(|(_, person)| !assigned_pairs.contains(&(item.item_key.clone(), person.user_id)))
             .filter(|(_, person)| person.available_hours.unwrap_or(0.0) > 0.0)

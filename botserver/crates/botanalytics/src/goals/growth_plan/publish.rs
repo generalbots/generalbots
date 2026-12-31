@@ -461,7 +461,7 @@ fn validate_approval_for_publish(
         actor_role,
         membership_still_valid(draft) && super::live_membership::valid(conn, draft)?,
         project_dates_valid(draft),
-        availability_still_valid(draft),
+        availability_still_valid(draft) && super::live_capacity::valid(conn, draft)?,
     );
     let valid = revalidate_approval(
         &mut checked,

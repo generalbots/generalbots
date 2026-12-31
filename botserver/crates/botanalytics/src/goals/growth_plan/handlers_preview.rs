@@ -44,24 +44,7 @@ pub async fn preview_growth_plan_assignment(
         if request.work_items.is_empty() {
             request.work_items = draft.work_items.clone();
         }
-        if request.people.is_empty() && (!request.bookings.is_empty() || request.week_key.is_some()) {
-            request.people = draft
-                .assignment_preview
-                .people
-                .iter()
-                .map(|person| PersonInput {
-                    user_id: person.user_id,
-                    name: person.name.clone(),
-                    active: Some(person.active),
-                    in_scope: Some(person.in_scope),
-                    role_eligible: Some(person.role_eligible),
-                    working_hours: person.weekly_hours,
-                    leave_hours: Some(person.leave_hours),
-                    timezone: person.timezone.clone(),
-                    ..PersonInput::default()
-                })
-                .collect();
-        }
+        super::live_capacity::refresh(&mut conn, &draft, &mut request)?;
         if request.pinned.is_empty() {
             request.pinned = draft
                 .assignment_preview
