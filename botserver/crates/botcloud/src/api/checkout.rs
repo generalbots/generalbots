@@ -194,6 +194,8 @@ pub(crate) async fn handle_checkout(
         .create_checkout_session(
             botbilling::stripe_integration::CreateCheckoutSessionParams {
                 customer_id: stripe_customer.id,
+                quantity: 1,
+                initial_charge: None,
                 price_id: payload.plan.clone(),
                 success_url: format!("{}/cloud/checkout/success?session_id={{CHECKOUT_SESSION_ID}}&invoice={}", service.config.base_url, invoice_id),
                 cancel_url,

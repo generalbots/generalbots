@@ -204,7 +204,7 @@ mod oidc_login;
 mod orgs;
 mod private_cloud_deployment_api;
 mod quote_api;
-mod quote_checkout;
+pub(crate) mod quote_checkout;
 mod quote_request_api;
 mod resources;
 mod saas_provider_admin_actions;

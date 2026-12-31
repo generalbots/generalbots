@@ -483,3 +483,16 @@ fn quote_trial_collects_only_setup_and_schedules_recurring_price() -> Result<(),
         THEN RAISE EXCEPTION 'recurring amount or scope mismatch'; END IF; END $$")?;
     Ok(())
 }
+
+#[test]
+fn quote_setup_charge_is_separate_from_renewal_with_or_without_trial() {
+    use crate::api::quote_checkout::initial_charge_for_quote;
+    for days in [0, 14] {
+        let mut q = quote_with_setup("3.99", "shared", days, 399, 100);
+        assert_eq!(initial_charge_for_quote(&q).expect("setup"), Some((q.currency.clone(), 100)));
+        q.due_now_minor += 1;
+        assert!(initial_charge_for_quote(&q).is_err());
+        let no_setup = quote("3.99", "shared", days, 399);
+        assert_eq!(initial_charge_for_quote(&no_setup).expect("no setup"), None);
+    }
+}

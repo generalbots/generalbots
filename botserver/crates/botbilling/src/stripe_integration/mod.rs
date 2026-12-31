@@ -173,6 +173,9 @@ pub struct CreateCustomerParams {
 
 #[derive(Debug, Clone)]
 pub struct CreateCheckoutSessionParams {
+    pub quantity: i64,
+    /// One-time amount in processor minor units, separate from the recurring price.
+    pub initial_charge: Option<(String, i64)>,
     pub customer_id: String,
     pub price_id: String,
     pub success_url: String,
