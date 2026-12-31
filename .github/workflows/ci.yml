@@ -258,6 +258,7 @@ jobs:
           node botui/ui/suite/tests/issue_3716_collab_reconnect_resync_offline.js
           node scripts/tests/issue_3716_offline_hardening_offline.js
           node scripts/tests/issue_3716_two_replica_harness_offline.js
+          node scripts/tests/issue_3716_cross_replica_write_safety_offline.js
       - name: Run Office, Slides, Docs and Project offline regression tests (#2996, #3680, #4186, #4245, #4680, #4684, #4717, #4752, #4776, #4798-#4800, #4828, #4833-#4858)
         run: |
           node scripts/tests/issue_2996_two_user_day_flows_offline.js
@@ -278,6 +279,8 @@ jobs:
           node botui/ui/suite/tests/issue_4186_slides_delivery_fit_offline.js
           node botui/ui/suite/tests/issue_4186_slides_presenter_a11y_offline.js
           node botui/ui/suite/tests/issue_4186_slides_render_fidelity_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_resync_offline.js
+          node botui/ui/suite/tests/issue_4186_slides_save_undo_offline.js
           node botui/ui/suite/tests/issue_4245_slides_save_offline.js
           node botui/ui/suite/tests/issue_4680_docs_patch_boundary_offline.js
           node botui/ui/suite/tests/issue_4684_docs_history_offline.js
@@ -336,6 +339,7 @@ jobs:
           python3 scripts/tests/test_uat_two_user_days_live.py
           python3 scripts/tests/issue_3705_office_collab_fixture_offline.py
           python3 scripts/tests/issue_4710_r02_oracle_invocation_offline.py
+          python3 scripts/tests/issue_4710_r02_deterministic_shaping_offline.py
           python3 scripts/tests/issue_4721_q05_release_gates_contract_offline.py
           python3 scripts/tests/issue_4792_sample_tenant_fixture_offline.py
           python3 scripts/tests/issue_4792_xlsx_close_preservation_offline.py
