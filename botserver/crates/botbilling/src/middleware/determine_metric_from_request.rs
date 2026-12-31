@@ -35,7 +35,6 @@ pub(crate) fn determine_metric_from_request(request: &Request<Body>) -> UsageMet
             return UsageMetric::ApiCalls;
         }
     }
-    }
 
     if path.contains("/bot") && method == "POST" {
         return UsageMetric::Bots;

@@ -19,7 +19,7 @@ use bottimeclock::workday_view::{
     AllocationError, TaskAllocationRequest, TaskOption, WorkdayView,
 };
 
-use super::timeclock::resolve_branch;
+use bottimeclock::handlers::resolve_branch;
 use super::{htmx_escape, timeclock_workday::PunchQuery};
 
 

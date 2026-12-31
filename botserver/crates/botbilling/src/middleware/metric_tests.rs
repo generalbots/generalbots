@@ -166,4 +166,3 @@ fn publishing_receipts_use_an_existing_bot() {
     }
     assert_eq!(metric("/api/bots", "POST"), "Bots");
 }
-}
