@@ -150,13 +150,15 @@ impl MetricsCollector {
 
     async fn check_database_health(&self) -> ComponentHealth {
         let started = std::time::Instant::now();
-        let healthy = crate::check_postgres();
+        let probe = self.database_probe.clone();
+        let healthy = tokio::task::spawn_blocking(move || probe()).await.unwrap_or(false);
         probe_component("database", healthy, elapsed_ms(started))
     }
 
     async fn check_cache_health(&self) -> ComponentHealth {
         let started = std::time::Instant::now();
-        let healthy = crate::check_redis();
+        let probe = self.cache_probe.clone();
+        let healthy = tokio::task::spawn_blocking(move || probe()).await.unwrap_or(false);
         probe_component("cache", healthy, elapsed_ms(started))
     }
 
@@ -261,6 +263,13 @@ fn probe_component(name: &str, healthy: bool, latency_ms: f64) -> ComponentHealt
 #[cfg(test)]
 mod probe_tests {
     use super::*;
+
+    #[tokio::test]
+    async fn configured_pool_probes_take_precedence_over_process_urls() {
+        let collector = MetricsCollector::new().with_pool_probes(|| true, || false);
+        assert_eq!(collector.check_database_health().await.status, HealthStatus::Healthy);
+        assert_eq!(collector.check_cache_health().await.status, HealthStatus::Unhealthy);
+    }
 
     #[test]
     fn a_failed_probe_is_unhealthy_with_a_message() {

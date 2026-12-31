@@ -8,7 +8,9 @@ as a healthy zero.
 
 ## Live health and resources
 
-Open **Live** to review service and resource tiles. Use the view tabs to switch
+As an administrator, open **Overview** to review service and resource tiles.
+**Health** probes PostgreSQL and the cache through the gateway’s configured
+connections. **Resources** displays host CPU, memory, disk and network readings. Use the view tabs to switch
 between live and grid presentations. Select a tile for its reading history and
 summary. Refresh after a service recovers to check the latest probe result.
 
