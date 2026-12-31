@@ -169,9 +169,7 @@ async fn live(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> 
 </section>"##
             .to_string(),
     );
-    let Ok(Json(value)) = minutes::list_meetings(headers).await else {
-        return Ok(empty);
-    };
+    let Json(value) = minutes::list_meetings(headers).await?;
     let arr = value
         .get("items")
         .and_then(|items| items.as_array())
@@ -325,9 +323,10 @@ async fn documents(headers: HeaderMap) -> Result<Html<String>, (StatusCode, Stri
     }
 }
 
-async fn actions() -> Result<Html<String>, (StatusCode, String)> {
+async fn actions(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool: {e}")))?;
+    let branch = botminutes::request_branch(&headers, &mut conn)?;
     ensure_actions_table(&mut conn).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     #[derive(diesel::QueryableByName)]
     struct Row {
@@ -339,8 +338,9 @@ async fn actions() -> Result<Html<String>, (StatusCode, String)> {
         #[diesel(sql_type = diesel::sql_types::Text)] status: String,
     }
     let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, title, owner, due, priority, status FROM minutes_actions ORDER BY created_at DESC LIMIT 200",
+        "SELECT id, title, owner, due, priority, status FROM minutes_actions WHERE branch_id = $1 ORDER BY created_at DESC LIMIT 200",
     )
+    .bind::<diesel::sql_types::Uuid, _>(branch)
     .load(&mut conn)
     .map_err(db::map_diesel_err)?;
     if rows.is_empty() {
@@ -392,7 +392,10 @@ async fn actions() -> Result<Html<String>, (StatusCode, String)> {
     )))
 }
 
-async fn templates() -> Result<Html<String>, (StatusCode, String)> {
+async fn templates(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
+    let pool = db::pool()?;
+    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool: {e}")))?;
+    botminutes::request_branch(&headers, &mut conn)?;
     Ok(Html(r##"<div class="min-templates" hx-get="/suite/minutes/fragments/templates" hx-trigger="every 5m" hx-swap="outerHTML">
   <div class="min-template-grid">
 <article class="min-template-card">
@@ -427,9 +430,7 @@ async fn templates() -> Result<Html<String>, (StatusCode, String)> {
 /// caller's branch; the old fragment rendered two invented minutes.
 async fn signatures(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
     let empty = Html(r#"<div class="gb-empty" data-i18n="minutes-meeting-empty-signatures">No signature recorded.</div>"#.to_string());
-    let Ok(Json(value)) = minutes::list_signatures(headers).await else {
-        return Ok(empty);
-    };
+    let Json(value) = minutes::list_signatures(headers).await?;
     let arr = value
         .get("items")
         .and_then(|items| items.as_array())
@@ -478,8 +479,8 @@ async fn attendance(
             htmx_escape(&id)
         )));
     };
-    let attendees = match minutes::list_attendance(headers, axum::extract::Path(meeting_id)).await {
-        Ok(Json(value)) => value
+    let Json(value) = minutes::list_attendance(headers, axum::extract::Path(meeting_id)).await?;
+    let attendees = value
             .get("items")
             .and_then(|items| items.as_array())
             .cloned()
@@ -505,9 +506,7 @@ async fn attendance(
                 )
             })
             .collect::<Vec<_>>()
-            .join(""),
-        Err(_) => String::new(),
-    };
+            .join("");
     let list = if attendees.is_empty() {
         "<li class=\"gb-empty\" data-i18n=\"minutes-meeting-empty-attendees\">No attendee recorded.</li>".to_string()
     } else {
