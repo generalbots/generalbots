@@ -89,7 +89,7 @@ pub async fn load_creation_context(
         .map_err(|error| maps_internal("db pool", error.to_string()))?;
     let scope = resolve_scope(service, headers, &mut conn, None).await?;
     let contract = find_contract(&mut conn, scope.org.id, scope.branch.id)?;
-    let snapshot = quota_snapshot(&mut conn, scope.org.id, contract.as_ref(), None)?;
+    let snapshot = quota_snapshot(&mut conn, scope.org.id, scope.branch.id, contract.as_ref(), None)?;
     let templates = discover_templates(&service.config.templates_dir);
     Ok(CreationContext {
         seller: scope.seller,

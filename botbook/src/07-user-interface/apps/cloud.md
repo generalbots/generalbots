@@ -4,7 +4,7 @@ When you return to a cached Home page, Cloud refreshes your bot list and plan. E
 
 A paused bot stays visible on Home with a **Paused** badge. Open chat and Copy link are unavailable until the bot is active again.
 
-Choose **New bot** on the Home page to open the creation dialog. Cloud uses your signed-in organization to find the destination. Owners and administrators can create bots when the plan has room. If you lack permission, ask a workspace owner or administrator. If the plan is full, compare plans before continuing. Check the destination workspace, name, template and allowance before submitting. Press **Escape** or choose **Cancel** to return to the tile without creating a bot. When session storage is available, reopening the dialog in the same tab restores the draft for that workspace.
+Choose **New bot** on the Home page to open the creation dialog. Cloud uses your signed-in organization to find the destination. Owners and administrators can create bots when the plan has room. If you lack permission, ask a workspace owner or administrator. Pending bots count toward the limit. For a partner contract, Cloud uses the bot allowance saved with your offer revision. If the plan is full, compare plans when that option is available or contact your provider. Check the destination workspace, name, template and allowance before submitting. Press **Escape** or choose **Cancel** to return to the tile without creating a bot. When session storage is available, reopening the dialog in the same tab restores the draft for that workspace.
 
 Home shows the setup status while a bot is being prepared or if setup fails.
 Open chat becomes available when the bot is ready and active. Only a public
