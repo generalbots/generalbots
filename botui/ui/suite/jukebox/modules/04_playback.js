@@ -109,6 +109,41 @@
       }
     }
 
+    function audioSourceUrl(path) {
+      return "/api/jukebox/audio?path=" + encodeURIComponent(path);
+    }
+
+    function waitForAudioSource(request) {
+      return new Promise(function (resolve) {
+        if (typeof audio.addEventListener !== "function") { resolve(true); return; }
+        var settled = false;
+        var timer = setTimeout(function () { finish(true); }, 3000);
+        function finish(value) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          if (typeof audio.removeEventListener === "function") {
+            audio.removeEventListener("loadedmetadata", onReady);
+            audio.removeEventListener("canplay", onReady);
+            audio.removeEventListener("error", onError);
+          }
+          if (request && request.signal && typeof request.signal.removeEventListener === "function") {
+            request.signal.removeEventListener("abort", onAbort);
+          }
+          resolve(value);
+        }
+        function onReady() { finish(true); }
+        function onError() { finish(false); }
+        function onAbort() { finish(null); }
+        audio.addEventListener("loadedmetadata", onReady);
+        audio.addEventListener("canplay", onReady);
+        audio.addEventListener("error", onError);
+        if (request && request.signal && typeof request.signal.addEventListener === "function") {
+          request.signal.addEventListener("abort", onAbort);
+        }
+      });
+    }
+
     async function loadTrack(track, token) {
       if (!isAlive(token)) return false;
       if (!audio.paused) audio.pause();
@@ -125,6 +160,21 @@
         state.objectUrl = URL.createObjectURL(blob);
         audio.src = state.objectUrl;
         audio.load();
+        var ready = await waitForAudioSource(request);
+        if (ready === null || disposed || token !== state.token) return false;
+        if (!ready) {
+          // A blob: media URL is rejected when the deployed CSP falls back to
+          // default-src 'self' without media-src blob:. The same-origin audio
+          // endpoint is always allowed by 'self', so fall back to it directly
+          // instead of failing playback with MEDIA_ERR_SRC_NOT_SUPPORTED.
+          if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
+          state.objectUrl = null;
+          audio.src = audioSourceUrl(track.path);
+          audio.load();
+          ready = await waitForAudioSource(request);
+          if (ready === null || disposed || token !== state.token) return false;
+          if (!ready) throw new Error("Generated audio could not be loaded.");
+        }
         state.current = track;
         var genre = GENRES[track.genre] || GENRES[state.genre] || GENRES.ambient;
         var mode = track.mode || "instrumental";

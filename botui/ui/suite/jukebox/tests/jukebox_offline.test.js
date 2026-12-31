@@ -374,6 +374,47 @@ async function scenarioStopAndLateResults() {
   void laterPlay;
 }
 
+async function scenarioBlobBlockedByCspFallsBackToSameOriginAudio() {
+  resetNetwork();
+  const player = makePlayer();
+  const listeners = {};
+  let loads = 0;
+  player.audio.addEventListener = function (type, fn) {
+    (listeners[type] = listeners[type] || []).push(fn);
+  };
+  player.audio.removeEventListener = function (type, fn) {
+    const list = listeners[type] || [];
+    const index = list.indexOf(fn);
+    if (index !== -1) list.splice(index, 1);
+  };
+  player.audio.load = function () {
+    loads += 1;
+    const requested = player.audio.src;
+    Promise.resolve().then(function () {
+      const type = requested.indexOf("blob:") === 0 ? "error" : "loadedmetadata";
+      (listeners[type] || []).slice().forEach(function (fn) { fn(); });
+    });
+  };
+  player.state.queue = [readyTrack("csp", "CSP Track", "jazz")];
+  const ready = player.playback.playNextReady();
+  await settle();
+  const audioRead = findRead("/api/jukebox/audio?path=%2Fcsp.wav");
+  assert(audioRead, "audio preflight still requests the track");
+  audioRead.resolve(response(200, {}));
+  await settle(80);
+  await ready;
+  assert.strictEqual(loads, 2, "blocked blob source retries with the direct endpoint");
+  assert.strictEqual(player.audio.src, "/api/jukebox/audio?path=%2Fcsp.wav",
+    "same-origin audio URL is allowed by CSP default-src 'self'");
+  assert.strictEqual(player.state.objectUrl, null, "blocked blob URL is released");
+  assert.strictEqual(player.state.current && player.state.current.id, "csp");
+  assert.strictEqual(player.audio.played, 1);
+  assert.strictEqual(player.audio.paused, false);
+  player.playback.dispose();
+  await settle();
+  assert.strictEqual(timers.length, 0, "fallback clears its source timeout");
+}
+
 async function scenarioUnavailableGenreAndRetryOnce() {
   resetNetwork();
   const player = makePlayer({ engineReady: false, engineState: "unavailable" });
@@ -438,6 +479,7 @@ async function scenarioUnavailableGenreAndRetryOnce() {
   await scenarioTunePlayBufferingAndPauseResume();
   await scenarioReorderAndNextReady();
   await scenarioStopAndLateResults();
+  await scenarioBlobBlockedByCspFallsBackToSameOriginAudio();
   await scenarioUnavailableGenreAndRetryOnce();
   console.log("jukebox offline regression: PASS");
 })().catch(function (error) {
