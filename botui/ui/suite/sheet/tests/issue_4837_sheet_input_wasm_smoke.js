@@ -12,7 +12,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const ROOT = path.resolve(__dirname, "../../../..");
+const ROOT = path.resolve(__dirname, "../../../../..");
 const wasmPath = path.resolve(process.argv[2] ||
   path.join(ROOT, "botui/ui/suite/sheet/js/sheet-input.wasm"));
 const workerPath = path.join(ROOT, "botui/ui/suite/sheet/js/sheet-input-worker.js");
