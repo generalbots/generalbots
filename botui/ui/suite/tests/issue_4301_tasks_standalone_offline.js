@@ -18,7 +18,7 @@ assert.match(html, /id="task-deadline-section"/);
 assert.match(html, /id="task-redistribute-modal"/);
 assert.match(html, /tasks-standalone-boot\.js\?v=2/);
 assert.match(html, /tasks-scoped-decisions\.js\?v=3/);
-assert.match(html, /tasks-scoped-filters\.js\?v=8/);
+assert.match(html, /tasks-scoped-filters\.js\?v=9/);
 assert.match(html, /tasks-scoped-actions\.js\?v=2/);
 assert.match(html, /tasks-scoped-state\.js\?v=2/);
 
