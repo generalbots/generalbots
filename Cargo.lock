@@ -2275,6 +2275,7 @@ version = "7.2.2"
 dependencies = [
  "axum 0.7.9",
  "base64 0.23.1",
+ "botbasic_core",
  "botcore",
  "botsecurity-core",
  "diesel",

@@ -1,5 +1,5 @@
 use axum::{
-    extract::{Query, State},
+    extract::{Extension, Query, State},
     http::{HeaderMap, StatusCode},
     response::{Html, IntoResponse, Json},
 };
@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use crate::room_persistence;
 use botcore::shared::state::AppState;
+use botsecurity::auth::AuthenticatedUser;
 
 #[derive(Debug, Deserialize)]
 pub struct DashboardListQuery {
@@ -42,9 +43,10 @@ pub(crate) fn escape_html(input: &str) -> String {
 
 pub async fn dashboard_stats_htmx(
     State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
+    Extension(user): Extension<AuthenticatedUser>,
 ) -> impl IntoResponse {
-    match room_persistence::get_dashboard_stats(&state, caller_scope(&headers)).await {
+    if !user.is_authenticated() { return (StatusCode::UNAUTHORIZED, Json(serde_json::json!({"error":"authenticated user required"}))).into_response(); }
+    match room_persistence::get_dashboard_stats(&state, caller_scope_from_user(&user)).await {
         Ok(stats) => (
             StatusCode::OK,
             Json(serde_json::json!({
@@ -68,14 +70,15 @@ pub async fn dashboard_stats_htmx(
                 ),
             )
         }
-    }
+    }.into_response()
 }
 
 pub async fn dashboard_list_htmx(
     State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
+    Extension(user): Extension<AuthenticatedUser>,
     Query(query): Query<DashboardListQuery>,
 ) -> Html<String> {
+    if !user.is_authenticated() { return Html("<div class='error'>Authentication required</div>".to_string()); }
     let view = query.view.as_deref().unwrap_or("upcoming");
     let status_filter = match view {
         "live" => Some("live".to_string()),
@@ -91,7 +94,7 @@ pub async fn dashboard_list_htmx(
     };
 
     let meetings =
-        match room_persistence::list_meetings(&state, db_query, caller_scope(&headers)).await {
+        match room_persistence::list_meetings(&state, db_query, caller_scope_from_user(&user)).await {
             Ok(m) => m,
             Err(e) => return Html(format!("<div class='error'>Error: {e}</div>")),
         };
@@ -110,14 +113,16 @@ pub async fn dashboard_list_htmx(
 
 pub async fn create_room_htmx(
     State(state): State<Arc<AppState>>,
-    headers: axum::http::HeaderMap,
+    headers: HeaderMap,
+    Extension(user): Extension<AuthenticatedUser>,
     axum::extract::Form(payload): axum::extract::Form<CreateRoomForm>,
 ) -> impl IntoResponse {
+    if !user.is_authenticated() { return (StatusCode::UNAUTHORIZED, Html("Authentication required".to_string())).into_response(); }
     let name = payload
         .title
         .filter(|t| !t.is_empty())
         .unwrap_or_else(|| format!("Meeting {}", chrono::Utc::now().format("%H:%M")));
-    let created_by = payload.created_by.unwrap_or_else(|| "user".into());
+    let created_by = user.user_id.to_string();
 
     // The room must outlive this request: the rooms list and the join call
     // read it back from the same process-wide service (#3045).
@@ -125,13 +130,13 @@ pub async fn create_room_htmx(
 
     match meeting_service.create_room(name, created_by, None).await {
         Ok(room) => {
-            let creator = botsecurity_core::tenant::user_id_from_claims(&headers)
-                .and_then(|id| uuid::Uuid::parse_str(&id).ok())
-                .unwrap_or_default();
-            if let Err(e) =
-                room_persistence::remember_created_room(&state, &room.id, &room.name, creator).await
-            {
+            if let Err(e) = room_persistence::remember_created_room(&state, &room.id, &room.name, &user, &headers).await {
                 log::warn!("meeting room {} not persisted: {e}", room.id);
+                return (StatusCode::INTERNAL_SERVER_ERROR, Html("Meeting room could not be persisted".to_string())).into_response();
+            }
+            if let Err(e) = crate::join_membership::record_join_membership(&state, &room.id, &user, &user.username, &headers).await {
+                log::warn!("meeting creator membership for {} not persisted: {e}", room.id);
+                return (StatusCode::INTERNAL_SERVER_ERROR, Html("Meeting creator membership could not be persisted".to_string())).into_response();
             }
             let card = render_meeting_card(&room_persistence::MeetingListItem {
                 id: uuid::Uuid::parse_str(&room.id).unwrap_or_else(|e| {
@@ -148,16 +153,20 @@ pub async fn create_room_htmx(
                 is_recording: false,
                 participant_count: 0,
             });
-            (StatusCode::OK, Html(card))
+            (StatusCode::OK, Html(card)).into_response()
         }
         Err(e) => {
             error!("Failed to create room: {e}");
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Html(format!("<div class='error'>Failed to create: {e}</div>")),
-            )
+            ).into_response()
         }
     }
+}
+
+fn caller_scope_from_user(user: &AuthenticatedUser) -> room_persistence::MeetingScope {
+    room_persistence::MeetingScope::from_org(user.organization_id.filter(|id| !id.is_nil()))
 }
 
 #[derive(Debug, Deserialize)]

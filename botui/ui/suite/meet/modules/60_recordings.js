@@ -153,6 +153,7 @@
             action("Download", "download", window.downloadRecording);
             action(t("meet-recording-transcribe", "Transcribe"), "pencil", window.transcribeRecording);
         }
+        action(t("meet-call-transcript", "Transcript"), "file-text", window.viewSavedTranscript);
         action("Delete", "trash", window.deleteRecording, "recording-delete");
         return row;
     }
@@ -279,6 +280,24 @@
 
     window.downloadRecording = function (recordingId) {
         return openFile(recordingId, null);
+    };
+
+    window.viewSavedTranscript = function (recordingId) {
+        if (!roomId() || !recordingId) return;
+        var active = owner(), request = ++transcription;
+        var target = document.getElementById("transcription-text");
+        if (!target) return;
+        window.closeRecordingsPanel();
+        if (document.getElementById("transcription-panel")?.classList.contains("hidden")) {
+            window.togglePanel("transcription");
+        }
+        target.textContent = "…";
+        return apiFetch(roomPath("/recordings/" + encodeURIComponent(recordingId) + "/transcription"))
+            .then(function (result) {
+                if (active === owner() && request === transcription) target.textContent = result.text;
+            }).catch(function (err) {
+                if (active === owner() && request === transcription) target.textContent = err.message;
+            });
     };
 
     window.transcribeRecording = function (recordingId) {

@@ -46,6 +46,7 @@ pub mod governance_store;
 pub mod invite_flow;
 pub mod join_membership;
 pub mod minutes;
+pub mod polls;
 pub mod recording;
 pub(crate) mod recording_access;
 pub mod recording_file_routes;

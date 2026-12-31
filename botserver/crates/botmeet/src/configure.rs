@@ -9,6 +9,14 @@ pub fn configure() -> Router<Arc<AppState>> {
         .route(ApiUrls::MEET_ROOM_BY_ID, get(get_room))
         .route(ApiUrls::MEET_JOIN, post(join_room))
         .route(ApiUrls::MEET_TRANSCRIPTION, post(start_transcription))
+        .route(
+            "/api/meet/rooms/:id/polls",
+            get(polls::list_polls).post(polls::create_poll),
+        )
+        .route(
+            "/api/meet/rooms/:id/polls/:poll_id/vote",
+            post(polls::vote_poll),
+        )
         // #3049 — these paths must use axum's `:param` syntax. `ApiUrls` spells
         // them with `{param}` (axum 0.8 syntax), so on axum 0.7 every recording
         // endpoint was registered as a literal path and answered 404.

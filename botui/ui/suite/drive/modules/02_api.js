@@ -166,12 +166,12 @@ function stampDriveClassification(path, classification) {
     }
 }
 
-async function previewFile(path, bucket) {
+async function previewFile(path, bucket, scope, readOnly) {
     try {
         var fileName = path.split("/").pop() || "preview";
         var ext = getFileExt(path);
         var previewBucket = bucket || getEffectiveBucket();
-        const previewScope = currentScope;
+        const previewScope = scope || currentScope;
         const mountGeneration = driveMountGeneration;
         showNotification("Loading preview...", "info");
         if (window.loadDriveFeature) await window.loadDriveFeature("preview");
@@ -196,6 +196,7 @@ async function previewFile(path, bucket) {
                     ? window.GBArtifactClassification.classificationFromHtml(html) : null;
                 if (officeClassification) stampDriveClassification(path, officeClassification);
                 showOfficePreviewModal(fileName, html, {
+                    readOnly: readOnly,
                     path: path,
                     bucket: previewBucket,
                     metadata: officeMetadata
@@ -213,7 +214,7 @@ async function previewFile(path, bucket) {
         var classification = policy && typeof policy.readResponse === "function"
             ? policy.readResponse(response) : null;
         const blob = await response.blob();
-        if (mountGeneration === driveMountGeneration) showPreviewModal(fileName, ext, blob, path, classification, previewBucket);
+        if (mountGeneration === driveMountGeneration) showPreviewModal(fileName, ext, blob, path, classification, previewBucket, readOnly);
     } catch (err) {
         var refusalText = officePreviewRefusalMessage(err && err.body);
         if (refusalText) {

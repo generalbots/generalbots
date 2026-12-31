@@ -39,10 +39,23 @@ test("missing and unknown quotas remain unavailable while explicit unlimited is 
   assert.equal(nodes["upgrade-card"].style.display, "none");
 });
 
-test("the current bot is the first keyboard destination before Create", () => {
+test("the current bot link renders before the Create link", () => {
   const home = require("../js/cloud-home-first-bot.js");
   const html = home.renderHome({ bots: [{ id: "a", name: "Current", slug: "current", is_active: true }] });
   const open = html.indexOf('data-chfb-action="open-first"');
-  assert.ok(open >= 0 && open < html.indexOf('data-chfb-action="new-bot"'));
+  const create = html.indexOf('data-chfb-action="new-bot"');
+  assert.ok(open >= 0 && create >= 0 && open < create, "rendered current bot link precedes rendered Create link");
   assert.equal(html.match(/data-chfb-action="open-first"/g).length, 1);
+});
+
+test("paused and provisioning lead bots cannot launch while Create remains available", () => {
+  const home = require("../js/cloud-home-first-bot.js");
+  for (const bot of [
+    { id: "paused", name: "Paused", slug: "paused", is_active: false },
+    { id: "provisioning", name: "Provisioning", slug: "provisioning", is_active: true, provisioning_status: "pending" },
+  ]) {
+    const html = home.renderHome({ bots: [bot] });
+    assert.doesNotMatch(html, /data-chfb-action="open-first"/, `${bot.id} lead has no launch link`);
+    assert.match(html, /data-chfb-action="new-bot"/, `${bot.id} state keeps Create available`);
+  }
 });

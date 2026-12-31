@@ -119,6 +119,9 @@ check(actions.includes("e.status === 401 || e.status === 403") && actions.includ
 check(!actions.includes("EXPLAIN ANALYZE"), "EXPLAIN helper does not prefix the refused EXPLAIN ANALYZE form");
 check(importUi.includes("error.status") && importUi.includes("db-readonly-hint"),
     "CSV import uses HTTP status for row outcomes and reports the admin requirement");
+check(importUi.includes("var startsFreshJob = !DB.importJob || DB.importJob.completed")
+    && importUi.includes("if (startsFreshJob && fileInput) fileInput.value = ''"),
+    "a fresh CSV import cannot silently reuse the previous completed file");
 check(render.includes("DB.t('db-schema-browser'") && render.includes("DB.t('db-no-tables'"),
     "renderer uses localized strings");
 

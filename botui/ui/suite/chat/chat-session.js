@@ -285,6 +285,8 @@ window.ChatSwitchBot = function (botName) {
 
   function loadMoreHistory(sessionId) {
     if (ChatState.historyLoadingMore) return;
+    var requestedSessionId = String(sessionId == null ? "" : sessionId);
+    var sequence = historyLoadSequence;
     ChatState.historyLoadingMore = true;
     var btn = document.getElementById("gbShowMoreMessages");
     if (btn) { btn.disabled = true; btn.textContent = gbT("chat-loading", "Loading…"); }
@@ -294,6 +296,8 @@ window.ChatSwitchBot = function (botName) {
     fetchSessionHistory(sessionId, ChatState.historyOffsetTurns || 0)
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
+        if (sequence !== historyLoadSequence ||
+            String(ChatState.historySessionId == null ? "" : ChatState.historySessionId) !== requestedSessionId) return;
         ChatState.historyLoadingMore = false;
         if (!data || !Array.isArray(data.messages) || data.messages.length === 0) {
           ChatState.historyHasMore = false;
@@ -336,6 +340,8 @@ window.ChatSwitchBot = function (botName) {
         }
       })
       .catch(function () {
+        if (sequence !== historyLoadSequence ||
+            String(ChatState.historySessionId == null ? "" : ChatState.historySessionId) !== requestedSessionId) return;
         ChatState.historyLoadingMore = false;
         if (btn) { btn.disabled = false; btn.textContent = (typeof gbT === "function") ? gbT("chat-show-more-history", "show more…") : "show more…"; }
       });

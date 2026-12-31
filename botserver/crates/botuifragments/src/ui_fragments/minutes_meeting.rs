@@ -26,11 +26,11 @@ pub(super) async fn meeting_minutes(
             htmx_escape(&id)
         )));
     };
-    let branch = botcore::shared::tenant::branch_from_claims(&headers).unwrap_or_default();
     let pool = db::pool()?;
     let mut conn = pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool: {e}")))?;
+    let branch = botminutes::request_branch(&headers, &mut conn)?;
     ensure_actions_table(&mut conn).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     #[derive(diesel::QueryableByName)]

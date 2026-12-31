@@ -1,4 +1,4 @@
-@import url("/suite/project/project-layout-project.css?v=4");
+@import url("/suite/project/project-layout-project.css?v=5");
 
 
 .zoom-btn:hover {
@@ -33,7 +33,8 @@
     flex: 1;
     display: flex;
     overflow: hidden;
-    min-height: 0;
+    /* #4828 — never let the toolbars squeeze the table/chart/bars to 0px. */
+    min-height: 220px;
 }
 
 .gantt-table {

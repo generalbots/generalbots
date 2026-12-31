@@ -17,7 +17,6 @@ use crate::workspace::content_revision;
 pub const SAMPLE_ORG_ID: Uuid = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0002);
 pub const SAMPLE_BRANCH_ID: Uuid = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0003);
 pub const SAMPLE_PROJECT_NAME: &str = "Sample Workspace";
-pub const SAMPLE_DRIVE_BUCKET: &str = "sample.gbai";
 pub const SAMPLE_README_PATH: &str = "README.md";
 pub const SAMPLE_CONFIG_PATH: &str = "config.json";
 
@@ -109,14 +108,16 @@ pub fn seed_sample_records(
         return Err(format!("editor schema unavailable: {}", e.1));
     }
     for file in SAMPLE_FILES {
+        let (bucket, key) = storage::branch_mapping(pool, branch_id, file.path)
+            .ok_or_else(|| "sample workspace Drive mapping unavailable".to_string())?;
         storage::insert_fixture_file(
             pool,
             org_id,
             branch_id,
             file.path,
             file.content,
-            SAMPLE_DRIVE_BUCKET,
-            file.drive_path,
+            &bucket,
+            &key,
             &content_revision(file.content),
         )?;
     }

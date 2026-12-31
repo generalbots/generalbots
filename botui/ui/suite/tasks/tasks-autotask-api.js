@@ -75,7 +75,11 @@
         headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
         body: JSON.stringify({ intent: intent })
       });
-      var body = await response.json();
+      var body = await response.json().catch(function () { return null; });
+      if (body && body.error === "csrf_validation_failed") {
+        if (result) result.textContent = textMessage("tasks-create-review-failed", "Could not save the review request.");
+        return null;
+      }
       if (!response.ok || !body || body.success !== true || !body.task || body.task.status !== "waiting_approval") {
         throw response;
       }

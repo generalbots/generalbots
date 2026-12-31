@@ -6,6 +6,7 @@ license = "MIT"
 
 [dependencies]
 axum = { workspace = true }
+botbasic_core = { workspace = true }
 botcore = { workspace = true }
 botsecurity-core = { workspace = true }
 diesel = { workspace = true, features = ["postgres", "r2d2", "uuid"] }

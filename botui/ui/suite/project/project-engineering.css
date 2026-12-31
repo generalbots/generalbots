@@ -6,8 +6,11 @@
 }
 
 .gantt-table {
-    width: min(920px, 58%);
-    min-width: 360px;
+    /* #4828 — keep the timeline visible even when the app window is narrow
+       (780px viewport leaves ~295px for the main column). The task sheet
+       scrolls its own columns instead of pushing the Gantt chart offscreen. */
+    width: min(920px, 40%);
+    min-width: 112px;
     overflow: auto;
 }
 
@@ -232,6 +235,56 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;
+}
+
+/* #4828 — desktop toolbars stay one compact row and scroll horizontally
+   instead of wrapping into several rows that starve the Gantt canvas. The
+   scrollbar is visually hidden so it cannot add height; the toolbar remains
+   scrollable by touch/trackpad wheel and keyboard focus. */
+@media (min-width: 769px) {
+    .gantt-toolbar.project-command-bar,
+    .project-tracking-toolbar {
+        flex-wrap: nowrap;
+        align-items: center;
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-x: contain;
+        flex-shrink: 0;
+        padding-top: 0.35rem;
+        padding-bottom: 0.35rem;
+        scrollbar-width: none;
+    }
+
+    .gantt-toolbar.project-command-bar::-webkit-scrollbar,
+    .project-tracking-toolbar::-webkit-scrollbar {
+        display: none;
+    }
+
+    .gantt-toolbar.project-command-bar > *,
+    .project-tracking-toolbar > *,
+    .gantt-toolbar.project-command-bar .gantt-zoom > * {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+
+    .gantt-toolbar.project-command-bar .gantt-zoom,
+    .gantt-toolbar.project-command-bar .project-command-group,
+    .gantt-toolbar.project-command-bar .gantt-filters {
+        flex-wrap: nowrap;
+        align-items: center;
+    }
+
+    .gantt-toolbar.project-command-bar .form-input,
+    .gantt-toolbar.project-command-bar .btn-secondary,
+    .gantt-toolbar.project-command-bar .zoom-btn,
+    .project-tracking-toolbar .form-input,
+    .project-tracking-toolbar .btn-secondary {
+        height: 30px;
+        min-height: 30px;
+        padding-top: 0;
+        padding-bottom: 0;
+        box-sizing: border-box;
+    }
 }
 
 .project-preset-label,

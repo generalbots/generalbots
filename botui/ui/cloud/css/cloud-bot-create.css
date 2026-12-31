@@ -105,3 +105,9 @@
   background: var(--id-surface-solid);
 }
 #bot-sheet .bot-create { box-sizing: border-box; }
+
+/* Localization fills the live region as soon as the sheet opens. Only
+   expose the creation message while HTMX is submitting this form. */
+.bot-create:not(.htmx-request) .bot-create-progress {
+  display: none;
+}

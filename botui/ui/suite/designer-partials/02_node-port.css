@@ -246,10 +246,16 @@
 }
 
 .designer-container .modal-overlay.visible{
+    visibility: visible;
+    opacity: 1;
     display: flex;
 }
 
 .designer-container .modal{
+    position: relative;
+    inset: auto;
+    height: auto;
+    flex-direction: column;
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
     border-radius: var(--id-radius-sm);
@@ -327,6 +333,11 @@
 .designer-container .file-icon{
     width: 20px;
     height: 20px;
+}
+
+.designer-container .file-info{
+    display: grid;
+    gap: 4px;
 }
 
 .designer-container .file-name{

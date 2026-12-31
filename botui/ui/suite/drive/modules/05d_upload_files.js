@@ -95,7 +95,7 @@ async function uploadFiles(files, target) {
             }
         }
         if (failed === 0) {
-            hideUploadProgress(progressEl);
+            hideUploadProgress(progressEl, total);
             showNotification("Uploaded " + uploaded + " file(s)", "success");
         } else {
             showUploadFailures(progressEl, uploaded, total, failures, failedFiles, uploadTarget);
@@ -190,7 +190,7 @@ function showUploadProgress(total) {
 
 function updateUploadProgress(el, current, total, fileName) {
     if (!el) return;
-    var pct = Math.round(((current) / total) * 100);
+    var pct = total ? Math.round(current / total * 100) : 100;
     var bar = document.getElementById("gb-upload-bar");
     var label = document.getElementById("gb-upload-label");
     var detail = document.getElementById("gb-upload-detail");
@@ -199,14 +199,13 @@ function updateUploadProgress(el, current, total, fileName) {
         bar.setAttribute("aria-valuenow", String(pct));
         bar.setAttribute("aria-valuetext", current + " of " + total);
     }
-    if (label) label.textContent = gbT("drive-str-uploading", "Uploading ") + (fileName.length > 30 ? fileName.substring(0, 27) + "..." : fileName);
+    if (label) label.textContent = gbT("drive-str-uploading", "Uploading").trimEnd() + " " + (fileName.length > 30 ? fileName.substring(0, 27) + "..." : fileName);
     if (detail) detail.textContent = current + " / " + total;
 }
 
-function hideUploadProgress(el) {
+function hideUploadProgress(el, total) {
     if (!el) return;
-    var bar = document.getElementById("gb-upload-bar");
-    if (bar) bar.style.width = "100%";
+    updateUploadProgress(el, total, total, "");
     var label = document.getElementById("gb-upload-label");
     if (label) label.textContent = gbT("drive-upload-complete", "Upload complete");
     setTimeout(function () { if (el.parentNode) el.remove(); }, 2000);

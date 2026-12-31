@@ -49,6 +49,21 @@ const SAMPLE_MEMORIES: &str = r#"{
     { "id": "sample-format", "key": "sample.output_format", "value": "Plain text with short headings", "kind": "preference" }
   ]
 }"#;
+// A prior direct import must not leave the ZIP exercise with zero pending
+// work. The empty value is intentionally rejected by the normal parser.
+const ZIP_JOB_MEMORIES: &str = r#"{
+  "items": [
+    { "id": "zip-summary", "key": "sample.zip.summary", "value": "Brief", "kind": "preference" },
+    { "id": "zip-layout", "key": "sample.zip.layout", "value": "List", "kind": "preference" },
+    { "id": "zip-review", "key": "sample.zip.review", "value": "", "kind": "preference" }
+  ]
+}"#;
+const ZIP_JOB_REVISION: &str = "zip-job-v2";
+
+pub(super) fn sample_job_id(scope: &TenantScope) -> Uuid {
+    fixture_import_id(scope.org_id, scope.branch_id, scope.bot_id, ZIP_JOB_REVISION)
+}
+
 const SAMPLE_SKILL: &str = r#"{
   "slug": "sample-digest",
   "name": "Sample Digest",
@@ -85,12 +100,16 @@ pub(super) fn fixture_import_id(
 /// Synthetic export bundle bytes. Every entry, timestamp and compression method
 /// is fixed, so the archive and its SHA-256 are identical on every build.
 pub(super) fn sample_bundle_bytes() -> Result<Vec<u8>, String> {
+    build_sample_bundle(SAMPLE_MEMORIES)
+}
+
+fn build_sample_bundle(memories: &str) -> Result<Vec<u8>, String> {
     let fixed = zip::DateTime::from_date_and_time(2026, 1, 1, 0, 0, 0)
         .map_err(|err| format!("invalid fixture timestamp: {err}"))?;
     let entries: [(&str, &[u8]); 5] = [
         ("manifest.json", SAMPLE_MANIFEST.as_bytes()),
         ("conversations.jsonl", SAMPLE_CONVERSATIONS.as_bytes()),
-        ("memories.json", SAMPLE_MEMORIES.as_bytes()),
+        ("memories.json", memories.as_bytes()),
         ("skills/sample-digest/skill.json", SAMPLE_SKILL.as_bytes()),
         ("files/notes/welcome.txt", SAMPLE_FILE.as_bytes()),
     ];
@@ -227,10 +246,17 @@ pub(super) async fn seed(
         }
     };
     let resumable = request.resumable || mode == MODE_ZIP_JOB;
-    let import_id = fixture_import_id(scope.org_id, scope.branch_id, scope.bot_id, mode);
+    let import_id = if resumable {
+        sample_job_id(&scope)
+    } else {
+        fixture_import_id(scope.org_id, scope.branch_id, scope.bot_id, mode)
+    };
     let key = import_id.to_string();
-    let bytes =
-        sample_bundle_bytes().map_err(|error| api_error_internal("migration fixture bundle", error))?;
+    let bytes = if resumable {
+        build_sample_bundle(ZIP_JOB_MEMORIES)
+    } else {
+        sample_bundle_bytes()
+    }.map_err(|error| api_error_internal("migration fixture bundle", error))?;
     let parsed = parse::parse_bundle(&bytes).map_err(|error| {
         log::warn!("migration fixture bundle refused: {error}");
         error.api_error()

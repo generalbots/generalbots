@@ -33,7 +33,11 @@
     form.hidden = false;
     panel.hidden = true;
     byId("signup-btn").disabled = false;
-    if (focusForm) byId("signup-name").focus();
+    if (focusForm) {
+      var review = window.__gbSignupReview;
+      if (review && typeof review.goToStep === "function") review.goToStep(0);
+      else byId("signup-name").focus();
+    }
   }
 
   function render(body) {

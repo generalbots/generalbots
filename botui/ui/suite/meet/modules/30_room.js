@@ -82,6 +82,20 @@
             });
         };
 
+        const roster = new Map();
+        function showRoster() {
+            const list = document.getElementById("participants-list");
+            if (!list) return;
+            const names = [state.participantName, ...roster.values()];
+            list.replaceChildren(...names.map(function(name) {
+                const row = document.createElement("div");
+                row.className = "participant-item";
+                row.textContent = name;
+                return row;
+            }));
+            const badge = document.getElementById("participant-count");
+            if (badge) badge.textContent = String(names.length);
+        }
         socket.onmessage = function(event) {
             if (!active() || state.signalingSocket !== socket) return;
             var msg;
@@ -92,7 +106,14 @@
             }
 
             switch (msg.type) {
+                case 'participant_list':
+                    roster.clear();
+                    (msg.participants || []).forEach(p => roster.set(p.id, p.name));
+                    showRoster();
+                    break;
                 case 'user_joined':
+                    roster.set(msg.participant_id, msg.participant_name);
+                    showRoster();
                     createOffer(msg.participant_id);
                     addChatMessage('System', msg.participant_name + ' joined the meeting');
                     break;
@@ -107,6 +128,8 @@
                     break;
                 case 'user_left':
                     removeRemoteVideo(msg.participant_id);
+                    roster.delete(msg.participant_id);
+                    showRoster();
                     addChatMessage('System', 'Participant left the meeting');
                     break;
                 case 'chat_message':

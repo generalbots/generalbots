@@ -98,3 +98,21 @@ test("access denials and normal shutdown never start a retry loop", async () => 
     assert.equal(h.timers.size, 0);
   }
 });
+
+test("proxy upgrades followed by immediate disconnects keep backing off until a gateway frame", async () => {
+  const h = fixture();
+  await flush();
+  for (const delay of [1000, 2000, 4000, 8000, 16000, 30000, 30000]) {
+    const socket = h.sockets.at(-1);
+    socket.onopen();
+    socket.onclose({ code: 1006 });
+    assert.deepEqual([...h.timers.values()], [delay]);
+    await h.tick();
+  }
+  const recovered = h.sockets.at(-1);
+  recovered.onopen();
+  recovered.onmessage({ data: JSON.stringify({ type: "connected" }) });
+  recovered.onclose({ code: 1006 });
+  assert.deepEqual([...h.timers.values()], [1000]);
+  assert.deepEqual(h.replay, ["reviewed"]);
+});

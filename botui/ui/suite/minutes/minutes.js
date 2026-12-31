@@ -21,6 +21,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
 
     window.openMinModal = function(id) {
         var m = document.getElementById(id);
+        if (id === "min-doc-modal" && m) {
+            var sourceNote = m.querySelector("[data-minutes-draft-source]");
+            if (sourceNote) {
+                if (!sourceNote.hidden) m.querySelector("form").reset();
+                sourceNote.textContent = "";
+                sourceNote.hidden = true;
+            }
+        }
         if (m) m.hidden = false;
     };
     document.body.addEventListener("htmx:afterSwap", function(e) {
@@ -40,6 +48,28 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
     document.body.addEventListener("click", function(e) {
         var backdrop = e.target.closest(".min-modal");
         if (backdrop && e.target === backdrop) backdrop.hidden = true;
+    });
+    document.body.addEventListener("click", function(e) {
+        var button = e.target.closest("[data-minutes-draft-transcript]");
+        if (!button) return;
+        var card = button.closest(".min-card");
+        var transcript = card && card.querySelector(".min-transcript");
+        if (!transcript) return;
+        var modal = document.getElementById("min-doc-modal");
+        if (!modal) return;
+        var form = modal.querySelector("form");
+        if (!form) return;
+        form.elements.meeting_id.value = button.dataset.meetingId || "";
+        var meeting = button.dataset.meetingTitle || button.dataset.meetingId;
+        form.elements.title.value = minText("minutes-draft-title", "Meeting minutes: { $meeting }", { meeting: meeting }).replace("{ $meeting }", function() { return meeting; });
+        form.elements.kind.value = "minutes";
+        form.elements.content.value = transcript.textContent || "";
+        var note = modal.querySelector("[data-minutes-draft-source]");
+        if (note) {
+            note.textContent = minText("minutes-draft-source", "Draft from transcript. Review and edit before saving.");
+            note.hidden = false;
+        }
+        modal.hidden = false;
     });
 
     function collectForm(form) {

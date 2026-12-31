@@ -127,3 +127,9 @@
   box-sizing: border-box;
 }
 #signup-progress-title:focus-visible { box-shadow: var(--id-focus); }
+#signup-progress [data-action="start_over"],
+#signup-progress [data-action="resend"] {
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  border: 1px solid var(--id-line);
+}

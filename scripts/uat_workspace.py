@@ -4,8 +4,31 @@ from pathlib import Path
 import subprocess
 import sys
 import uuid
+from tempfile import TemporaryDirectory
+from urllib.parse import quote
 
 from uat_browser_step import fixture
+
+
+def ensure_workspace_drive(stack, slug):
+    """Create only the verified local UAT organization's Drive bucket."""
+    ca = stack / "conf/system/certificates/ca/ca.crt"
+    token = (stack / "conf/vault/credentials/vault-token").read_text().strip()
+
+    def credential(field):
+        value = subprocess.check_output(
+            [stack / "bin/vault/bao", "kv", "get", "-field=" + field, "secret/gbo/drive"],
+            env={"VAULT_ADDR": "https://localhost:8200", "VAULT_CACERT": str(ca), "VAULT_TOKEN": token},
+            text=True, timeout=15).strip()
+        return quote(value, safe="")
+
+    # Use an ephemeral alias so credentials never enter argv or the user's config.
+    endpoint = f"http://{credential('accesskey')}:{credential('secret')}@127.0.0.1:9100"
+    with TemporaryDirectory() as config:
+        subprocess.run([stack / "bin/drive/oc", "--config-dir", config,
+                        "mb", "--ignore-existing", f"uat/{slug}.gborg"],
+                       env={"HOME": config, "OC_HOST_uat": endpoint, "MC_HOST_uat": endpoint},
+                       capture_output=True, check=True, timeout=20)
 
 
 def provision(run):
@@ -55,12 +78,18 @@ def provision(run):
     -- earlier local stack. Remove only those stale memberships, then pin both
     -- clients to this run's isolated organization so /api/auth/me and the
     -- browser session cannot resolve a previous tenant.
+    -- The initial login predates these changes. Signal the launcher to renew
+    -- both sessions only when a fixture's workspace membership changes.
     DELETE FROM user_organizations
-      WHERE user_id IN (SELECT id FROM fixtures) AND org_id <> '{org}';
+      WHERE user_id IN (SELECT id FROM fixtures) AND org_id <> '{org}'
+      RETURNING 'renew';
     INSERT INTO user_organizations (user_id,org_id,role,is_default)
       SELECT id,'{org}','member',true FROM fixtures
       ON CONFLICT (user_id,org_id) DO UPDATE
-        SET role = EXCLUDED.role, is_default = EXCLUDED.is_default;
+        SET role = EXCLUDED.role, is_default = EXCLUDED.is_default
+        WHERE user_organizations.role IS DISTINCT FROM EXCLUDED.role
+          OR user_organizations.is_default IS DISTINCT FROM EXCLUDED.is_default
+      RETURNING 'renew';
     DO $$ BEGIN
       IF (SELECT count(*) FROM fixtures f JOIN users u USING(id,email) WHERE u.is_active) <> 2
          OR EXISTS (SELECT FROM user_organizations m JOIN fixtures f ON m.user_id=f.id WHERE m.org_id <> '{org}')
@@ -89,7 +118,8 @@ def provision(run):
                    env={"PGPASSWORD": password, "PGSSLMODE": "disable",
                         "LD_LIBRARY_PATH": str(stack / "bin/tables/lib")},
                    input=sql, text=True, check=True, timeout=20, stdout=subprocess.PIPE)
-    if created.stdout.strip():
+    ensure_workspace_drive(stack, slug)
+    if "renew" in created.stdout.splitlines():
         (run / "renew").touch()
     (run / "organization").write_text(str(org))
     print("PASS: Alice and Bob assigned to the same active local UAT workspace")

@@ -27,9 +27,9 @@
             template.fields.forEach(field => {
                 const value = node.fields[field.name] || '';
                 let control;
-                if (field.type === 'textarea') control = `<textarea class="node-field-input" data-field="${field.name}" rows="2">${value}</textarea>`;
+                if (field.type === 'textarea') control = `<textarea class="node-field-input" data-field="${field.name}" rows="2"></textarea>`;
                 else if (field.type === 'select') control = `<select class="node-field-select" data-field="${field.name}">${field.options.map(opt => `<option value="${opt}" ${opt === value ? 'selected' : ''}>${opt}</option>`).join('')}</select>`;
-                else control = `<input type="text" class="node-field-input" data-field="${field.name}" value="${value}">`;
+                else control = `<input type="text" class="node-field-input" data-field="${field.name}" value="">`;
                 fieldsHtml += `<div class="node-field"><label class="node-field-label">${field.label}</label>${control}</div>`;
             });
 
@@ -83,6 +83,7 @@
             }
 
             nodeEl.querySelectorAll('.node-field-input, .node-field-select').forEach(input => {
+                input.value = node.fields[input.dataset.field] ?? input.value;
                 input.addEventListener('change', (e) => {
                     const field = e.target.dataset.field;
                     node.fields[field] = e.target.value;
@@ -308,19 +309,18 @@
             `;
 
             template.fields.forEach(field => {
-                const value = node.fields[field.name] || '';
                 if (field.type === 'textarea') {
                     html += `
                         <div class="property-field">
                             <label class="property-label">${field.label}</label>
-                            <textarea class="property-textarea" data-node="${node.id}" data-field="${field.name}">${value}</textarea>
+                            <textarea class="property-textarea" data-node="${node.id}" data-field="${field.name}"></textarea>
                         </div>
                     `;
                 } else {
                     html += `
                         <div class="property-field">
                             <label class="property-label">${field.label}</label>
-                            <input type="text" class="property-input" data-node="${node.id}" data-field="${field.name}" value="${value}">
+                            <input type="text" class="property-input" data-node="${node.id}" data-field="${field.name}" value="">
                         </div>
                     `;
                 }
@@ -330,6 +330,7 @@
             content.innerHTML = html;
 
             content.querySelectorAll('.property-input:not([readonly]), .property-textarea').forEach(input => {
+                input.value = node.fields[input.dataset.field] ?? "";
                 input.addEventListener('change', (e) => {
                     const n = GBDesignerState.nodes.get(e.target.dataset.node);
                     if (n) {

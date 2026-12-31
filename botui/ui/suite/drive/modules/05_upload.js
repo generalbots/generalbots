@@ -161,7 +161,7 @@ async function uploadPlan(plan) {
 
         var failedCount = failed.length + dirFailures.length;
         if (failedCount === 0) {
-            hideUploadProgress(progressEl);
+            hideUploadProgress(progressEl, total);
             if (total > 0) {
                 showNotification("Uploaded " + uploaded + " file(s)" + (plan.dirs.length ? " in " + plan.dirs.length + " folder(s)" : ""), "success");
             } else {

@@ -169,9 +169,7 @@ async fn live(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> 
 </section>"##
             .to_string(),
     );
-    let Ok(Json(value)) = minutes::list_meetings(headers).await else {
-        return Ok(empty);
-    };
+    let Json(value) = minutes::list_meetings(headers).await?;
     let arr = value
         .get("items")
         .and_then(|items| items.as_array())
@@ -242,22 +240,30 @@ async fn transcripts(headers: HeaderMap) -> Result<Html<String>, (StatusCode, St
                 return Ok(Html(r#"<div class="gb-empty" data-i18n="minutes-transcripts-empty">No transcripts available.</div>"#.to_string()));
             }
             let cards = arr.iter().filter_map(|t| {
+                let meeting_id = t.get("meeting_id").and_then(|v| v.as_str()).unwrap_or("");
                 let meeting = t.get("title").and_then(|v| v.as_str()).filter(|v| !v.trim().is_empty()).or_else(|| t.get("meeting_id").and_then(|v| v.as_str()))?;
                 let content = t.get("content").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 let created = t.get("created_at").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 let wc = t.get("word_count").and_then(|v| v.as_u64()).unwrap_or(0);
                 let meeting_params = htmx_escape(&serde_json::json!({ "meeting": meeting }).to_string());
                 let word_params = htmx_escape(&serde_json::json!({ "count": wc }).to_string());
+                let draft_button = if uuid::Uuid::parse_str(meeting_id).is_ok() {
+                    format!(r##"<button type="button" class="gb-btn gb-btn-primary" data-minutes-draft-transcript="1" data-meeting-id="{meeting_id}" data-meeting-title="{meeting_title}"><span data-i18n="minutes-generate-draft">Generate draft</span></button>"##,
+                        meeting_id = htmx_escape(meeting_id),
+                        meeting_title = htmx_escape(meeting))
+                } else { String::new() };
                 Some(format!(
                     r##"<article class="min-card">
   <header><h4 data-i18n="minutes-transcript-meeting" data-i18n-params='{meeting_params}'>Meeting {meeting}</h4><span class="min-badge active" data-i18n="minutes-transcript-word-count" data-i18n-params='{word_params}'>{wc} words</span></header>
   <p class="min-muted">{created}</p>
   <pre class="min-transcript">{content}</pre>
+  {draft_button}
 </article>"##,
                     meeting = htmx_escape(&meeting),
                     wc = wc,
                     created = htmx_escape(&created),
                     content = htmx_escape(&content),
+                    draft_button = draft_button,
                     meeting_params = meeting_params,
                     word_params = word_params,
                 ))
@@ -325,9 +331,10 @@ async fn documents(headers: HeaderMap) -> Result<Html<String>, (StatusCode, Stri
     }
 }
 
-async fn actions() -> Result<Html<String>, (StatusCode, String)> {
+async fn actions(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool: {e}")))?;
+    let branch = botminutes::request_branch(&headers, &mut conn)?;
     ensure_actions_table(&mut conn).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     #[derive(diesel::QueryableByName)]
     struct Row {
@@ -339,8 +346,9 @@ async fn actions() -> Result<Html<String>, (StatusCode, String)> {
         #[diesel(sql_type = diesel::sql_types::Text)] status: String,
     }
     let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, title, owner, due, priority, status FROM minutes_actions ORDER BY created_at DESC LIMIT 200",
+        "SELECT id, title, owner, due, priority, status FROM minutes_actions WHERE branch_id = $1 ORDER BY created_at DESC LIMIT 200",
     )
+    .bind::<diesel::sql_types::Uuid, _>(branch)
     .load(&mut conn)
     .map_err(db::map_diesel_err)?;
     if rows.is_empty() {
@@ -392,7 +400,10 @@ async fn actions() -> Result<Html<String>, (StatusCode, String)> {
     )))
 }
 
-async fn templates() -> Result<Html<String>, (StatusCode, String)> {
+async fn templates(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
+    let pool = db::pool()?;
+    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool: {e}")))?;
+    botminutes::request_branch(&headers, &mut conn)?;
     Ok(Html(r##"<div class="min-templates" hx-get="/suite/minutes/fragments/templates" hx-trigger="every 5m" hx-swap="outerHTML">
   <div class="min-template-grid">
 <article class="min-template-card">
@@ -427,9 +438,7 @@ async fn templates() -> Result<Html<String>, (StatusCode, String)> {
 /// caller's branch; the old fragment rendered two invented minutes.
 async fn signatures(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
     let empty = Html(r#"<div class="gb-empty" data-i18n="minutes-meeting-empty-signatures">No signature recorded.</div>"#.to_string());
-    let Ok(Json(value)) = minutes::list_signatures(headers).await else {
-        return Ok(empty);
-    };
+    let Json(value) = minutes::list_signatures(headers).await?;
     let arr = value
         .get("items")
         .and_then(|items| items.as_array())
@@ -478,8 +487,8 @@ async fn attendance(
             htmx_escape(&id)
         )));
     };
-    let attendees = match minutes::list_attendance(headers, axum::extract::Path(meeting_id)).await {
-        Ok(Json(value)) => value
+    let Json(value) = minutes::list_attendance(headers, axum::extract::Path(meeting_id)).await?;
+    let attendees = value
             .get("items")
             .and_then(|items| items.as_array())
             .cloned()
@@ -505,9 +514,7 @@ async fn attendance(
                 )
             })
             .collect::<Vec<_>>()
-            .join(""),
-        Err(_) => String::new(),
-    };
+            .join("");
     let list = if attendees.is_empty() {
         "<li class=\"gb-empty\" data-i18n=\"minutes-meeting-empty-attendees\">No attendee recorded.</li>".to_string()
     } else {

@@ -101,6 +101,10 @@
                 if (modal) modal.style.display = 'flex';
                 return;
             }
+            var fileInput = document.getElementById('db-import-file');
+            var startsFreshJob = !DB.importJob || DB.importJob.completed ||
+                DB.importJob.table !== String(DB.currentTable);
+            if (startsFreshJob && fileInput) fileInput.value = '';
             if (!DB.importJob || DB.importJob.completed) {
                 DB.importJob = { table: String(DB.currentTable), canceled: false, completed: false, running: false, accepted: 0, failed: 0, uncertain: 0, pending: 0, total: 0, rows: null };
             } else if (DB.importJob.table !== String(DB.currentTable)) {

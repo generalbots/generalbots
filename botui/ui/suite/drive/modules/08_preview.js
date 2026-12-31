@@ -105,9 +105,11 @@ function openDrivePreviewShell(options) {
     }, "is-primary"));
   }
   if (opts.path) {
-    actions.appendChild(drivePreviewButton(drivePreviewT("drive-format-open", "Open"), function () {
-      drivePreviewOpenAction(opts.path, opts.bucket);
-    }));
+    if (!opts.readOnly) {
+      actions.appendChild(drivePreviewButton(drivePreviewT("drive-format-open", "Open"), function () {
+        drivePreviewOpenAction(opts.path, opts.bucket);
+      }));
+    }
     var pathButton = drivePreviewButton("Copy path", function () {});
     pathButton.addEventListener("click", function () {
       drivePreviewCopy(opts.path, pathButton);
@@ -345,13 +347,14 @@ function drivePreviewLoadMetadata(shell, context) {
   });
 }
 
-function showPreviewModal(fileName, ext, blob, path, classification, bucket) {
+function showPreviewModal(fileName, ext, blob, path, classification, bucket, readOnly) {
   var normalizedExt = String(ext || "").toLowerCase();
   var registry = window.DriveFormatRegistry;
   var badge = registry && typeof registry.badgeForName === "function"
     ? registry.badgeForName(fileName || "").label : (normalizedExt || "file");
   var shell = openDrivePreviewShell({
     title: fileName || "Preview",
+    readOnly: readOnly,
     badge: badge,
     size: blob && blob.size ? blob.size : 0,
     blob: blob,
@@ -382,6 +385,7 @@ function showOfficePreviewModal(fileName, html, options) {
   var desc = registry && typeof registry.describeName === "function" ? registry.describeName(fileName) : null;
   var shell = openDrivePreviewShell({
     title: fileName,
+    readOnly: opts.readOnly,
     badge: desc && desc.format ? registry.badgeForName(fileName).label : "office",
     category: desc && desc.format ? desc.format.category : "document",
     path: opts.path || "",

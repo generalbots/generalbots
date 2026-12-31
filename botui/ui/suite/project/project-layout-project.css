@@ -264,12 +264,17 @@
 }
 
 /* Secondary blocks live below the primary view and keep their natural
-   height while the main column scrolls. */
+   height while the main column scrolls. Empty load/acceleration regions must
+   not add margins that steal vertical space from the Gantt canvas. */
 .project-planning-review,
 .project-status-panel,
 .project-milestone-acceptance,
 .project-import-notice {
     flex-shrink: 0;
+}
+
+.project-acceleration:empty {
+    display: none;
 }
 
 .view-container {

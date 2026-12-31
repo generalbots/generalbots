@@ -44,3 +44,9 @@ copy before retrying. Open Office packages in their document apps.
 | Unknown format | File name and available file details | Download or open with a compatible app |
 
 See the [format support matrix](drive-formats.md) for preview options and metadata limits.
+
+## Read-only shares
+
+In **Shared**, choose **Open** to preview a file shared with **Can view**.
+Drive uses the shared file's bucket and offers a download from the preview.
+The editor action is hidden for read-only grants.

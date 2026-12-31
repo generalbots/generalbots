@@ -321,6 +321,7 @@ function renderSharedList(rows) {
             + '<td><code>' + escapeHtml(r.bucket + "/" + r.path) + '</code></td>'
             + '<td><span class="perm-badge perm-' + escapeHtml(r.permissions) + '">' + escapeHtml(r.permissions) + '</span></td>'
             + '<td><button type="button" class="btn-primary-sm"'
+            + ' data-share-permission="' + escapeHtml(r.permissions || "") + '"'
             + ' data-share-bucket="' + escapeHtml(r.bucket || "") + '"'
             + ' data-share-path="' + escapeHtml(r.path || "") + '">' + escapeHtml(driveT("drive-open", "Open")) + '</button></td>'
             + '</tr>';
@@ -338,6 +339,12 @@ function bindSharedListEvents(el) {
         if (!button || !el.contains(button)) return;
         event.preventDefault();
         event.stopPropagation();
+        // Read grants are scoped to Drive. Editors may require broader bucket access.
+        if (button.dataset.sharePermission === "read") {
+            var bucket = button.dataset.shareBucket || "";
+            previewFile(button.dataset.sharePath, bucket, bucket.endsWith(".gborg") ? "bot" : "user", true);
+            return;
+        }
         openSharedFile(button.dataset.shareBucket || "", button.dataset.sharePath || "");
     });
 }

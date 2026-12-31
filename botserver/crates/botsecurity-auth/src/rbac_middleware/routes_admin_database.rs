@@ -19,6 +19,10 @@ fn admin_roles() -> Vec<String> {
 /// The SQL-execution and schema-DDL database endpoints.
 pub(crate) fn database_routes() -> Vec<RoutePermission> {
     vec![
+        RoutePermission::new("/api/database/fixture", "POST", "").with_roles(admin_roles()),
+        RoutePermission::new("/api/database/saved-queries", "POST", "").with_roles(admin_roles()),
+        RoutePermission::new("/api/database/saved-queries/{id}", "PUT", "").with_roles(admin_roles()),
+        RoutePermission::new("/api/database/saved-queries/{id}", "DELETE", "").with_roles(admin_roles()),
         // POST /api/database/query — the generic SQL runner (reads + the
         // intentional, separately admin-gated DML path).
         RoutePermission::new("/api/database/query", "POST", "").with_roles(admin_roles()),
@@ -77,6 +81,15 @@ mod tests {
         assert_eq!(query.method, "POST");
         assert!(query.matches_path("/api/database/query"));
         assert!(!query.matches_path("/api/database/query/extra"));
+
+        for (verb, path) in [
+            ("POST", "/api/database/fixture"),
+            ("POST", "/api/database/saved-queries"),
+            ("PUT", "/api/database/saved-queries/123"),
+            ("DELETE", "/api/database/saved-queries/123"),
+        ] {
+            assert!(routes.iter().any(|route| route.method == verb && route.matches_path(path)));
+        }
 
         // Grid/data and single-row edits stay in the authenticated table.
         for (method, path) in [

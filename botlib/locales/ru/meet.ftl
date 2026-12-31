@@ -379,3 +379,13 @@ meet-msg-no-reports = No reports
 # CI i18n remediation
 meet-msg-send-unconfirmed = The message may not have been delivered. Check before resending.
 meet-create-and-join = Создать и присоединиться
+
+meet-poll-title = Опросы
+meet-poll-question = Вопрос
+meet-poll-first = Вариант А
+meet-poll-second = Вариант Б
+meet-poll-create = Создать опрос
+meet-poll-refresh = Обновить
+meet-poll-empty = Опросов пока нет.
+meet-poll-denied = Недостаточно прав для этого действия.
+meet-poll-error = Не удалось обновить опросы. Обновите страницу и повторите попытку.

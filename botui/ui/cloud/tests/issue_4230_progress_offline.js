@@ -149,3 +149,15 @@ test("verified login with pending setup resumes inside the frame before any pare
   assert.deepEqual(notifications, []);
   assert.deepEqual(writes, []);
 });
+
+test("expired progress returns keyboard focus to the visible review step", async () => {
+  const h = fixture();
+  const steps = [];
+  h.window.__gbSignupReview = { goToStep: step => steps.push(step) };
+  await h.calls[0].reply(pending);
+  h.get("signup-progress").contains = element => element === h.doc.activeElement;
+  h.button.status.click();
+  await h.calls[1].reply({}, 401);
+  assert.deepEqual(steps, [0]);
+  assert.equal(h.get("signup-form").hidden, false);
+});

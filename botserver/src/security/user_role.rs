@@ -301,6 +301,10 @@ const DEFAULT_DENY_ADMIN_ROUTES: &[(&str, &str)] = &[
     // LLM `api.exec`/catalog gate effective even when the deployment has not
     // applied a DB matrix row. Reads (GET schema/grid/export) stay open.
     ("POST", "/api/database/query"),
+    ("POST", "/api/database/fixture"),
+    ("POST", "/api/database/saved-queries"),
+    ("PUT", "/api/database/saved-queries"),
+    ("DELETE", "/api/database/saved-queries"),
     ("POST", "/api/database/table"),
     ("PUT", "/api/database/table"),
     ("DELETE", "/api/database/table"),
@@ -472,6 +476,10 @@ mod tests {
             ("PUT", "/api/ui/billing/subscription/cancel"),
             // #3171 — SQL execution and schema DDL are administrator-only.
             ("POST", "/api/database/query"),
+            ("POST", "/api/database/fixture"),
+            ("POST", "/api/database/saved-queries"),
+            ("PUT", "/api/database/saved-queries"),
+            ("DELETE", "/api/database/saved-queries"),
             ("POST", "/api/database/table"),
             ("PUT", "/api/database/table/users"),
             ("DELETE", "/api/database/table/users"),

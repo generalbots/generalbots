@@ -163,7 +163,6 @@ function openVibeConnection(connection) {
 
             socket.onopen = function () {
                 if (!active() || connection.socket !== socket) return;
-                connection.attempts = 0;
                 vibeSafeStatus("connected");
                 if (!connection.opened) vibeReplayBuffered();
                 connection.opened = true;
@@ -185,6 +184,9 @@ function openVibeConnection(connection) {
                 if (!active() || connection.socket !== socket) return;
                 try {
                     var data = JSON.parse(event.data);
+                    // The Suite proxy upgrades before the gateway accepts the session.
+                    // Only a backend frame confirms the connection has recovered.
+                    connection.attempts = 0;
                     if (data.type === "connected") return;
                     if (data.event) {
                         vibeRouteEvent(data.event, data);

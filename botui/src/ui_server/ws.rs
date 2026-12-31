@@ -265,10 +265,13 @@ fn normalize_ws_bot_name(name: &str) -> String {
     }
 }
 
-// Only a same-host browser Canvas upgrade may carry the suite session.
+// Only a same-host browser Chat or Canvas upgrade may carry the suite session.
 // Keep it out of URLs and never forward unrelated cookies to the gateway.
-fn canvas_session(headers: &axum::http::HeaderMap) -> Option<String> {
+fn suite_session(headers: &axum::http::HeaderMap) -> Option<String> {
     use axum::http::header::{COOKIE, HOST, ORIGIN};
+    if headers.get_all(HOST).iter().count() != 1 || headers.get_all(ORIGIN).iter().count() != 1 {
+        return None;
+    }
     let host = headers.get(HOST)?.to_str().ok()?;
     let origin = headers.get(ORIGIN)?.to_str().ok()?;
     if origin != format!("https://{host}") && origin != format!("http://{host}") {
@@ -353,7 +356,7 @@ pub async fn ws_proxy(
             ["ws", "canvas", id]
                 if id.len() == 36 && id.bytes().all(|v| v.is_ascii_hexdigit() || v == b'-') =>
             {
-                canvas_session(&headers)
+                suite_session(&headers)
             }
             _ => None,
         };
@@ -361,8 +364,13 @@ pub async fn ws_proxy(
             super::ws_proxy_loop::handle_ws_passthrough(socket, url, session)
         })
     } else {
+        let session = if uri.path() == "/ws" {
+            suite_session(&headers)
+        } else {
+            None
+        };
         ws.on_upgrade(move |socket| {
-            super::ws_proxy_loop::handle_ws_proxy(socket, state, params_with_bot)
+            super::ws_proxy_loop::handle_ws_proxy(socket, state, params_with_bot, session)
         })
     }
 }
@@ -403,12 +411,12 @@ pub async fn ws_task_progress_proxy(
 }
 
 #[cfg(test)]
-mod canvas_session_tests {
-    use super::canvas_session;
+mod suite_session_tests {
+    use super::suite_session;
     use axum::http::HeaderMap;
 
     #[test]
-    fn forwards_only_canvas_session_from_the_suite_host() {
+    fn forwards_only_suite_session_from_the_suite_host() {
         let mut headers = HeaderMap::new();
         headers.insert(
             "host",
@@ -418,19 +426,21 @@ mod canvas_session_tests {
             "cookie",
             axum::http::HeaderValue::from_static("other=skip; gb-access-token=sample; ui=skip"),
         );
-        assert_eq!(canvas_session(&headers), None);
+        assert_eq!(suite_session(&headers), None);
         headers.insert(
             "origin",
             axum::http::HeaderValue::from_static("http://localhost:3001"),
         );
-        assert_eq!(canvas_session(&headers), None);
+        assert_eq!(suite_session(&headers), None);
         headers.insert(
             "origin",
             axum::http::HeaderValue::from_static("http://localhost:3000"),
         );
         assert_eq!(
-            canvas_session(&headers).as_deref(),
+            suite_session(&headers).as_deref(),
             Some("gb-access-token=sample")
         );
+        headers.append("origin", axum::http::HeaderValue::from_static("https://other.test"));
+        assert_eq!(suite_session(&headers), None);
     }
 }

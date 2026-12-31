@@ -299,6 +299,8 @@ pub fn configure_router() -> Router {
         .route("/favicon.ico", get(serve_favicon))
         .nest("/api", create_api_router())
         .nest("/ui", create_ui_router())
+        // The wildcard below only matches subpaths. Chat and Vibe use bare /ws.
+        .route("/ws", get(ws_proxy))
         .nest("/ws", create_ws_router())
         .nest("/apps", create_apps_router())
         .route("/", get(index))
