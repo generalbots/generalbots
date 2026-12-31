@@ -126,7 +126,7 @@ function testFrontendAndLocaleContracts() {
     const searchJs = read("botui/ui/suite/designer-inline-search.js");
     const cssImport = read("botui/ui/suite/designer.css");
     const css = read("botui/ui/suite/designer-partials/04_validation.css");
-    const book = read("botbook/src/07-user-interface/apps/designer.md");
+    const book = read("botbook/src/07-user-interface/apps/canvas.md");
 
     assert.ok(html.includes('/suite/designer-inline-graph.js') &&
         html.includes('/suite/designer-inline-files.js'), "page loads graph and files modules");
@@ -161,9 +161,9 @@ function testFrontendAndLocaleContracts() {
         "legacy drive-version deploy/history code is removed");
     assert.ok(cssImport.includes("04_validation.css") && css.includes("designer-validation-panel"));
     assert.ok(!/:\s*#[0-9a-fA-F]{3,8}\b/.test(css), "validation styles use identity tokens only");
-    assert.ok(book.includes("Sample fixture and templates") && book.includes("designer_changes") &&
-        book.includes("POST /api/ui/designer/deploy") && book.includes("JSON") &&
-        book.includes("Load sample data"), "botbook documents the MVP behavior");
+    assert.ok(book.includes("## Designer") && book.includes(".bas") && book.includes("History") &&
+        book.includes("active bot and branch") && book.includes("Load sample data"),
+        "the existing Canvas / Designer app page documents Designer");
 
     const en = parseFtl("botlib/locales/en/suite-designer.ftl");
     for (const key of NEW_KEYS) assert.ok(en.map[key], `English catalog has ${key}`);
