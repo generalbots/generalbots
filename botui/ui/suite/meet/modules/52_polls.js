@@ -6,7 +6,15 @@
     if (!anchor || !sidebar || room.querySelector("#polls-panel")) return;
 
     function t(key, fallback) {
-        return window.gbT ? window.gbT("meet-poll-" + key, fallback) : fallback;
+        return window.gbT ? window.gbT(key, fallback) : fallback;
+    }
+    function csrfHeaders() {
+        const headers = {"Content-Type": "application/json"};
+        try {
+            const match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+            if (match) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+        } catch (error) { /* cookie access can be blocked in some shells */ }
+        return headers;
     }
     function element(tag, text, className) {
         const el = document.createElement(tag);
@@ -21,7 +29,7 @@
         return el;
     }
 
-    const title = t("title", "Polls");
+    const title = t("meet-poll-title", "Polls");
     const toggle = () => window.togglePanel("polls");
     const tab = button(title, toggle, "control-btn");
     tab.id = "polls-btn";
@@ -43,20 +51,21 @@
         const input = element("input");
         input.required = true;
         input.maxLength = index ? 80 : 200;
-        input.placeholder = t(["question", "first", "second"][index], label);
+        input.placeholder = t(
+            ["meet-poll-question", "meet-poll-first", "meet-poll-second"][index], label);
         input.setAttribute("aria-label", input.placeholder);
         form.append(input);
         return input;
     });
-    form.append(element("button", t("create", "Create poll"), "btn-primary"));
-    body.append(button(t("refresh", "Refresh"), () => load()), status, list, form);
+    form.append(element("button", t("meet-poll-create", "Create poll"), "btn-primary"));
+    body.append(button(t("meet-poll-refresh", "Refresh"), () => load()), status, list, form);
     panel.append(header, body);
 
     let generation = 0;
     let currentRoom;
     function render(polls) {
         list.replaceChildren();
-        if (!polls.length) status.textContent = t("empty", "No polls yet.");
+        if (!polls.length) status.textContent = t("meet-poll-empty", "No polls yet.");
         for (const poll of polls) {
             const section = element("section");
             section.append(element("strong", poll.question));
@@ -87,7 +96,7 @@
         try {
             if (payload) {
                 const saved = await send(url + suffix, {
-                    method: "POST", headers: {"Content-Type": "application/json"},
+                    method: "POST", headers: csrfHeaders(),
                     body: JSON.stringify(payload)
                 });
                 if (!active()) return;
@@ -102,8 +111,8 @@
             render(data.polls);
         } catch (error) {
             if (active()) status.textContent = error.message === "403"
-                ? t("denied", "You do not have permission for this action.")
-                : t("error", "Could not update polls. Refresh and try again.");
+                ? t("meet-poll-denied", "You do not have permission for this action.")
+                : t("meet-poll-error", "Could not update polls. Refresh and try again.");
         } finally {
             if (active()) controls.forEach(el => { el.disabled = false; });
         }
