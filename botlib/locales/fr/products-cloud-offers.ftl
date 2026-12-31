@@ -61,3 +61,9 @@ products-cloud-select-list = Select price list…
 products-cloud-select-item = Select price list item…
 products-cloud-network-error = Network error. Please try again.
 products-cloud-source-conflict = Le brouillon ou la grille tarifaire a changé. Rechargez l’offre, enregistrez-la et vérifiez à nouveau l’aperçu.
+
+products-cloud-preview-first = Prévisualisez cette révision enregistrée avant de la publier.
+
+products-cloud-publish-confirm = Publier {offer} comme révision {revision} ? Elle sera accessible aux clients Cloud.
+
+products-cloud-retire-confirm = Retirer {offer} ? Les nouveaux clients Cloud ne pourront plus le sélectionner.

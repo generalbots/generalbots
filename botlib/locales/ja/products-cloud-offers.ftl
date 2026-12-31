@@ -61,3 +61,9 @@ products-cloud-select-list = Select price list…
 products-cloud-select-item = Select price list item…
 products-cloud-network-error = Network error. Please try again.
 products-cloud-source-conflict = 下書きまたは価格表が変更されました。オファーを再読み込みして保存し、もう一度プレビューしてください。
+
+products-cloud-preview-first = 公開する前に、この保存済みリビジョンをプレビューしてください。
+
+products-cloud-publish-confirm = {offer} をリビジョン {revision} として公開しますか？Cloud の顧客が利用できるようになります。
+
+products-cloud-retire-confirm = {offer} を取り下げますか？新しい Cloud 顧客は選択できなくなります。

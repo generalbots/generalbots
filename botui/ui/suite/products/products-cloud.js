@@ -8,7 +8,8 @@
     if (root && typeof root.__gbProductsCloudDispose === "function") root.__gbProductsCloudDispose();
     let disposed = false;
     const rootListeners = [];
-    const state = { products: [], lists: [], items: [], offers: [], offerId: "", version: "", dirty: false, expected: 0, loaded: false, loading: false };
+    const state = { products: [], lists: [], items: [], offers: [], offerId: "", version: "", dirty: false, expected: 0, previewKey: "", loaded: false, loading: false };
+    function revisionKey(offerId, revision, version) { return [offerId, Number(revision), version || ""].join(":"); }
     function t(key, fallback, params) {
         let text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
         text = text || fallback;
@@ -203,6 +204,7 @@
         state.offerId = "";
         state.version = ""; state.dirty = false;
         state.expected = 0;
+        state.previewKey = "";
         const hiddenId = byId("cloud-offer-id"); if (hiddenId) hiddenId.value = "";
         const hiddenRev = byId("cloud-expected-revision"); if (hiddenRev) hiddenRev.value = "";
         const trial = byId("cloud-trial-days"); if (trial) trial.value = "0";
@@ -264,6 +266,7 @@
         state.offerId = result.data.offer_id || state.offerId;
         state.expected = Number(result.data.current_revision || 0);
         state.version = result.data.draft_version; state.dirty = saved !== JSON.stringify(collectDraft());
+        state.previewKey = "";
         byId("products-cloud-preview").textContent = "";
         const hiddenId = byId("cloud-offer-id"); if (hiddenId) hiddenId.value = state.offerId;
         const hiddenRev = byId("cloud-expected-revision"); if (hiddenRev) hiddenRev.value = String(state.expected);
@@ -292,20 +295,31 @@
         if (!result.ok) { status(messageOf(result)); return; }
         if (!isLive() || (offerId === state.offerId && (state.dirty || version !== state.version))) return;
         renderPreview(result.data || {});
+        state.previewKey = revisionKey(offerId, expected, version);
         reveal("products-cloud-preview");
         status(t("products-cloud-preview-ready", "Offer preview updated."));
     }
     async function publishOffer(offerId, expected, version = state.version) {
         if (!offerId || (offerId === state.offerId && state.dirty)) { status(t("products-cloud-save-first", "Save the draft before publishing.")); return; }
         const revision = Number.isFinite(Number(expected)) ? Number(expected) : state.expected;
+        if (state.previewKey !== revisionKey(offerId, revision, version)) {
+            status(t("products-cloud-preview-first", "Preview this saved revision before publishing."));
+            return;
+        }
+        const offer = state.offers.find(entry => entry.offer_id === offerId);
+        const offerName = (offer && (offer.public_name || offer.offer_code)) || (byId("cloud-public-name") || {}).value || offerId;
+        const confirmText = t("products-cloud-publish-confirm", "Publish {offer} as revision {revision}? It will be available to Cloud customers.", { offer: offerName, revision: revision + 1 });
+        if (typeof window.confirm !== "function" || !window.confirm(confirmText)) return;
         const result = await api("/api/products/cloud-offers/publish", { method: "POST", body: { offer_id: offerId, expected_revision: revision, draft_version: version } });
         if (!result.ok) {
+            state.previewKey = "";
             status(messageOf(result));
             await loadOffers();
             return;
         }
         if (offerId === state.offerId && version === state.version) {
             state.expected = result.data.revision.revision;
+            state.previewKey = "";
             const hidden = byId("cloud-expected-revision"); if (hidden) hidden.value = String(state.expected);
         }
         status(t("products-cloud-published", "Published revision {revision}.", { revision: result.data.revision.revision }));
@@ -314,6 +328,10 @@
     async function retireOffer(offerId, expected) {
         if (!offerId) return;
         const revision = Number.isFinite(Number(expected)) ? Number(expected) : state.expected;
+        const offer = state.offers.find(entry => entry.offer_id === offerId);
+        const offerName = (offer && (offer.public_name || offer.offer_code)) || offerId;
+        const confirmText = t("products-cloud-retire-confirm", "Retire {offer}? New Cloud customers will no longer be able to select it.", { offer: offerName });
+        if (typeof window.confirm !== "function" || !window.confirm(confirmText)) return;
         const result = await api("/api/products/cloud-offers/retire", { method: "POST", body: { offer_id: offerId, expected_revision: revision } });
         if (!result.ok) { status(messageOf(result)); await loadOffers(); return; }
         status(t("products-cloud-retired", "Offer retired."));
@@ -327,6 +345,7 @@
         state.offerId = result.data.offer_id || offerId;
         state.expected = Number(result.data.current_revision || 0);
         state.version = result.data.draft_version; state.dirty = false;
+        state.previewKey = "";
         byId("products-cloud-preview").textContent = "";
         const set = function (id, value) { const node = byId(id); if (node) node.value = value == null ? "" : value; };
         const check = function (id, value) { const node = byId(id); if (node) node.checked = !!value; };
@@ -376,6 +395,7 @@
             const field = event.target;
             if (!field.closest?.("#products-cloud-offer-form")) return;
             state.dirty = true;
+            state.previewKey = "";
             byId("products-cloud-preview").textContent = "";
             if (field.value.trim()) field.removeAttribute("aria-invalid");
         });

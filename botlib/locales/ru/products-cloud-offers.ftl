@@ -61,3 +61,9 @@ products-cloud-select-list = Select price list…
 products-cloud-select-item = Select price list item…
 products-cloud-network-error = Network error. Please try again.
 products-cloud-source-conflict = Черновик или прайс-лист изменился. Загрузите предложение заново, сохраните его и ещё раз проверьте в режиме предпросмотра.
+
+products-cloud-preview-first = Перед публикацией просмотрите эту сохранённую редакцию.
+
+products-cloud-publish-confirm = Опубликовать {offer} как редакцию {revision}? Она станет доступна клиентам Cloud.
+
+products-cloud-retire-confirm = Снять с публикации {offer}? Новые клиенты Cloud больше не смогут его выбрать.

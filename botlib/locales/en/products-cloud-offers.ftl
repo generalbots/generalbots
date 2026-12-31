@@ -61,3 +61,9 @@ products-cloud-select-list = Select price list…
 products-cloud-select-item = Select price list item…
 products-cloud-network-error = Network error. Please try again.
 products-cloud-source-conflict = The draft or price list changed. Reload the offer, save and preview it again.
+
+products-cloud-preview-first = Preview this saved revision before publishing.
+
+products-cloud-publish-confirm = Publish {offer} as revision {revision}? It will be available to Cloud customers.
+
+products-cloud-retire-confirm = Retire {offer}? New Cloud customers will no longer be able to select it.
