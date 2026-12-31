@@ -166,6 +166,14 @@ pub fn ensure_rows(
     diesel::sql_query(create_sql)
         .execute(bot_conn)
         .map_err(|error| format!("create sample table: {error}"))?;
+    // Existing branches may have created the sample table before the id
+    // default was part of the fixture. Adding the default is idempotent and
+    // lets the Database admin UI insert new rows without supplying a UUID.
+    diesel::sql_query(format!(
+        "ALTER TABLE {table} ALTER COLUMN id SET DEFAULT gen_random_uuid()"
+    ))
+    .execute(bot_conn)
+    .map_err(|error| format!("set sample table id default: {error}"))?;
 
     let insert_row_sql = format!(
         "INSERT INTO {table} (id, name, quantity, status) \
