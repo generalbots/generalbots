@@ -85,6 +85,9 @@
 
   function mapErrorToStatus(error) {
     if (core.statusKeyForError) return core.statusKeyForError(error);
+    if (error === "csrf_required" || error === "csrf_validation_failed") {
+      return "office-status-csrf-required";
+    }
     if (error === "too_long") return "office-status-too-long";
     if (error === "empty") return "office-status-no-selection";
     if (error === "selection_unavailable") return "office-status-selection-unreadable";
@@ -369,6 +372,14 @@
         ui.openPanel();
         ui.setStatus(message.key || "office-status-error", "error");
         sendResponse({ success: true });
+        return false;
+      }
+      if (message.action === "gbOfficeGetCsrfToken") {
+        var transport = globalThis.GBOfficeTransport;
+        var token = transport && typeof transport.readCsrfToken === "function"
+          ? transport.readCsrfToken()
+          : "";
+        sendResponse(token ? { success: true, token: token } : { success: false });
         return false;
       }
       return false;

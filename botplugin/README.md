@@ -49,13 +49,19 @@ entry points. This is the prioritized Office parity slice from #4798.
   content, credentials or tokens are logged.
 - The background worker validates the app/action and routes requests to the existing General Bots
   endpoints (`/api/docs/ai`, `/api/sheet/ai`, `/api/slides/ai`). On General Bots suite pages it
-  calls the same origin with the browser's same-origin session cookie (`credentials: "include"`)
-  and does not attach the extension's stored token. On Google and external pages it uses the
-  configured server URL and sends the configured token only as an `Authorization: Bearer` header.
-  HTTP 401/403 responses show a localized sign-in/configure-token status; 503/network errors keep
-  their own messages. No office action mutates the document or credentials.
+  calls the same origin with the browser's same-origin session cookie (`credentials: "include"`),
+  reads the JS-readable double-submit `csrf_token` cookie (or `csrf-token` meta) through the page
+  content script/isolated scripting fallback, sends it as `X-CSRF-Token`, and does not attach the
+  extension's stored token. A `403 csrf_validation_failed` response triggers one token refresh
+  retry and otherwise shows an honest localized session-token-expired status instead of claiming
+  the user is signed out. On Google and external pages it uses the configured server URL and sends
+  the configured token only as an `Authorization: Bearer` header. Other HTTP 401/403 responses
+  show a localized sign-in/configure-token status; 503/network errors keep their own messages.
+  No office action mutates the document or credentials.
 - Host access stays scoped to the existing WhatsApp/Free AI hosts plus the office document hosts
-  and local suite origins; there is no `<all_urls>` permission.
+  and local suite origins; there is no `<all_urls>` permission. The added `scripting` and
+  `webNavigation` permissions only drive the narrow suite provider injection on allowlisted
+  `/suite/sheet/` and `/suite/slides/` URLs.
 - Results are announced through a `role="status" aria-live="polite"` region; the panel and
   options/popup switches have accessible labels, keyboard focus styles and a close button. The
   panel applies the identity token dark set under `prefers-color-scheme: dark` only on its own
@@ -75,10 +81,13 @@ entry points. This is the prioritized Office parity slice from #4798.
 - **Suite Sheets/Slides context:** suite pages inject a narrow MAIN-world provider scoped to
   `/suite/sheet/` and `/suite/slides/` that answers explicit same-origin requests for the active
   range/cells or slide title/body. Origin, source, request shape and size are validated, known
-  fields only are copied and speaker notes are excluded. If the provider is unavailable (for
-  example a browser that does not run MAIN-world content scripts), suite Sheets/Slides fall back
-  to a localized selection-unreadable, copy-only state instead of falsely saying nothing is
-  selected.
+  fields only are copied and speaker notes are excluded. Because some Chromium/Brave builds ignore
+  a manifest-declared `world: "MAIN"` content script, the background worker also injects the same
+  files with `chrome.scripting.executeScript({ world: "MAIN" })` on committed suite navigations
+  (and on demand when the content script reports the provider missing); the provider is
+  idempotent and announces readiness without exposing content. If the provider is still
+  unavailable, suite Sheets/Slides fall back to a localized selection-unreadable, copy-only state
+  instead of falsely saying nothing is selected.
 - **Google canvas limits:** Google Docs/Sheets/Slides render much of their content in canvas-like
   editors that do not expose DOM selections or suite globals. Where the page provides no readable
   DOM selection, the panel shows the localized selection-unreadable, copy-only fallback; use the
@@ -95,11 +104,12 @@ entry points. This is the prioritized Office parity slice from #4798.
   Google Docs/Sheets/Slides hidden event-target fields (for example `docs-texteventtarget`) are
   never treated as editable document targets, so the panel stays copy-only instead of claiming an
   Apply that cannot change the document.
-- **AI/auth errors:** `503 ai_unavailable`, `401`/`403` sign-in/token requirements and
-  network/HTTP failures produce visible localized error states and state that nothing was changed.
-  A selection longer than 8,000 characters is refused instead of truncated silently. Configure the
-  server URL and token in the extension popup/Advanced options for Google and external pages; suite
-  pages use your existing browser sign-in.
+- **AI/auth errors:** `503 ai_unavailable`, `401`/`403` sign-in/token requirements, CSRF/session
+  token failures (`csrf_required`) and network/HTTP failures produce visible localized error
+  states and state that nothing was changed. A selection longer than 8,000 characters is refused
+  instead of truncated silently. Configure the server URL and token in the extension popup/Advanced
+  options for Google and external pages; suite pages use your existing browser sign-in plus the
+  same-origin CSRF token.
 - **Deferred — automatic inline grammar while typing:** intentionally not enabled because it
   would mutate documents without an explicit action; the explicit Fix grammar action and context
   menu cover the safe workflow.

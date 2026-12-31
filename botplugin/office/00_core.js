@@ -314,6 +314,9 @@
   }
 
   function statusKeyForError(error) {
+    if (error === "csrf_required" || error === "csrf_validation_failed") {
+      return "office-status-csrf-required";
+    }
     if (error === "too_long") return "office-status-too-long";
     if (error === "empty") return "office-status-no-selection";
     if (error === "selection_unavailable") return "office-status-selection-unreadable";

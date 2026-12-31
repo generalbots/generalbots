@@ -343,10 +343,22 @@
     return { context: context, target: target };
   }
 
+  function ensureSuiteProvider(targetApp) {
+    var transport = global.GBOfficeTransport;
+    if (!transport || typeof transport.ensureSuiteProvider !== "function") {
+      return Promise.resolve(false);
+    }
+    return transport.ensureSuiteProvider(targetApp);
+  }
+
   async function captureAsync(options) {
     var opts = options || {};
     if (app === "sheets" || app === "slides") {
       var result = await requestSuiteProviderContext(app, opts.timeoutMs);
+      if (!result.available && core.isSuiteUrl(location.href)) {
+        var ensured = await ensureSuiteProvider(app);
+        if (ensured) result = await requestSuiteProviderContext(app, opts.timeoutMs);
+      }
       cachedProvider = { app: app, available: result.available, context: result.context };
       return capture(Object.assign({}, opts, {
         providerAvailable: result.available,
@@ -391,6 +403,20 @@
         element.focus();
       } catch (error) {
         return { ok: false, reason: "invalid_target" };
+      }
+      if (text === "") {
+        var deleted = false;
+        try { deleted = typeof ownerDoc.execCommand === "function" && ownerDoc.execCommand("delete", false, null); } catch (error) { deleted = false; }
+        if (!deleted) {
+          try {
+            target.range.deleteContents();
+            selection.removeAllRanges(); selection.addRange(target.range);
+            deleted = true;
+          } catch (error) { deleted = false; }
+        }
+        if (!deleted) return { ok: false, reason: "non_undoable" };
+        dispatchInput(element, "deleteByCut", null);
+        return { ok: true, undoable: true };
       }
       var inserted = false;
       try {
