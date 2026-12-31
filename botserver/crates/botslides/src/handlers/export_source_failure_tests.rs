@@ -246,6 +246,32 @@ async fn inaccessible_source_read_failure_refuses_export_without_download() {
 }
 
 #[tokio::test]
+async fn a_readable_unclassified_legacy_deck_exports_with_the_internal_default() {
+    let drive = MemoryDrive::default();
+    let (mut deck, package) = fixture_deck();
+    deck.classification = None;
+    let source_path = format!("users/user-a/{}.pptx", deck.id);
+    deck.source_bucket = Some("test-bucket".to_string());
+    deck.source_path = Some(source_path.clone());
+    let revision = presentation_revision(&deck);
+    seed(&drive, &deck, &package).await;
+    drive
+        .put_object("test-bucket", &source_path, package.clone(), "application/pptx")
+        .await
+        .expect("seed Drive source");
+
+    let response = app(state(drive))
+        .oneshot(export_request(&deck.id, revision))
+        .await
+        .expect("export response");
+    let (status, headers, bytes) = response_parts(response).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(header(&headers, "x-gb-pptx-fidelity"), Some("preserved"));
+    assert_eq!(header(&headers, "x-gb-classification-level"), Some("internal"));
+    assert!(bytes.starts_with(b"PK"));
+}
+
+#[tokio::test]
 async fn save_source_package_read_failure_is_not_written_and_keeps_the_source() {
     let cases = [
         ("connection reset by peer", "source_read_failed", true),

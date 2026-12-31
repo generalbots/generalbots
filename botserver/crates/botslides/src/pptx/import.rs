@@ -528,6 +528,21 @@ fn apply_placeholder_inheritance(
     super::master::apply_inherited_body(&placeholder.body, &mut element.style);
 }
 
+fn slide_is_hidden(xml: &str) -> bool {
+    let Ok(document) = crate::ooxml::xml::Document::parse(xml) else {
+        return false;
+    };
+    let Some((_, root)) = document.root_in_ns("sld", crate::ooxml::xml::PRESENTATION_NS) else {
+        return false;
+    };
+    matches!(
+        crate::ooxml::xml::attr_unprefixed(root, "show")
+            .map(|value| value.trim().to_ascii_lowercase())
+            .as_deref(),
+        Some("0" | "false" | "off")
+    )
+}
+
 fn parse_slide_xml(
     slide_part: &str,
     slide_id: String,
@@ -602,6 +617,7 @@ fn parse_slide_xml(
         layout: "blank".to_string(),
         elements,
         background,
+        hidden: slide_is_hidden(xml),
         notes,
         transition: None,
         transition_config: None,
@@ -2465,7 +2481,7 @@ fn read_part_bytes(archive: &mut ZipArchive<Cursor<&[u8]>>, path: &str) -> Optio
     Some(bytes)
 }
 
-fn open_tag_at<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
+fn open_tag_at(xml: &str, tag: &str) -> Option<&str> {
     let start = find_tag(xml, tag)?;
     let rest = &xml[start..];
     let end = rest.find('>')?;

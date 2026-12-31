@@ -173,6 +173,7 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
     if let Some(theme) = req.theme {
         presentation.theme = theme;
     }
+    let order_before = crate::sections::slide_order_ids(&presentation.slides);
     super::diagram_save::apply_save_payload(&mut presentation, req.slides, req.diagram_updates)?;
     if let Err(code) = crate::timing_validate::validate_slides(&presentation.slides) {
         log::warn!("slides save: refusing invalid slide timing for {presentation_id}: {code}");
@@ -187,7 +188,8 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
     }
     let sections_result = match req.sections {
         Some(sections) => crate::sections::normalize_requested(&presentation.slides, &sections),
-        None => crate::sections::sync_after_structural_change(
+        None => crate::sections::sync_after_save(
+            &order_before,
             &presentation.slides,
             &presentation.sections,
         ),

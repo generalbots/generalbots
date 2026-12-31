@@ -299,6 +299,7 @@ pub fn create_poster_slide(theme: &PresentationTheme) -> Slide {
             image_fit: None,
             inherited_elements: Vec::new(),
         },
+        hidden: false,
         notes: None,
         transition: None,
         transition_config: None,

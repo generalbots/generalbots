@@ -237,8 +237,8 @@ pub async fn load_presentation_for_save<D: DriveOps>(
                 });
             }
             let version = SourceVersion {
-                version: stored.version.version.clone(),
-                etag: stored.version.etag.clone(),
+                version: stored.version_id,
+                etag: Some(stored.etag),
                 digest: Some(content_digest(&stored.bytes)),
             };
             Ok(DeckLoad {

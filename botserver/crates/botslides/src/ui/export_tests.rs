@@ -50,6 +50,7 @@ fn slide(elements: Vec<SlideElement>) -> Slide {
         layout: "blank".to_string(),
         elements,
         background: SlideBackground::default(),
+        hidden: false,
         notes: None,
         transition: None,
         transition_config: None,

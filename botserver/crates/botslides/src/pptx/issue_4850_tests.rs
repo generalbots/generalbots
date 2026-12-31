@@ -67,6 +67,7 @@ fn deck_with(diagram: Option<ProcessDiagram>) -> Presentation {
             layout: "blank".to_string(),
             elements: Vec::new(),
             background: SlideBackground::default(),
+            hidden: false,
             notes: None,
             transition: None,
             transition_config: None,

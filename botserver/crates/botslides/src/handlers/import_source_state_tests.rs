@@ -385,3 +385,38 @@ async fn legacy_deck_without_sidecar_migrates_a_pending_sidecar_and_keeps_the_pa
     );
     assert!(binding.pending_edits);
 }
+
+#[tokio::test]
+async fn a_drive_sourced_import_without_metadata_gets_the_explicit_internal_default() {
+    let drive = MemoryDrive::default();
+    let bytes = pptx_fixture(false);
+    install_clean_scanner();
+    let app = import_app(slides_state(drive.clone()));
+    let response = app
+        .oneshot(multipart_request_with_source(
+            "deck.pptx",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            &bytes,
+            "notes",
+            "users/user-a/deck.pptx",
+        ))
+        .await
+        .expect("drive-backed import response");
+    let (status, body) = parse(response).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["classification"]["level"], "internal");
+    assert_eq!(body["classification"]["exportAuthorized"], true);
+    assert_eq!(body["classification"]["shareable"], false);
+    let id = body["id"].as_str().expect("presentation id");
+    let stored = load_presentation_by_id(&drive, "user-a", id)
+        .await
+        .expect("stored deck");
+    assert_eq!(
+        stored
+            .classification
+            .as_ref()
+            .and_then(|value| value.get("level"))
+            .and_then(|level| level.as_str()),
+        Some("internal")
+    );
+}
