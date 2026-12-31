@@ -86,12 +86,14 @@
     position: relative;
 }
 
-/* Task detail content - NO scroll on main container */
+/* The panel owns scrolling. Keep the inspector at its intrinsic height
+   when the deadline follow-up and collaboration controls are also visible. */
 #task-detail-content {
     display: flex;
     flex-direction: column;
-    height: 100%;
-    overflow: hidden;
+    flex: 0 0 auto;
+    height: auto;
+    overflow: visible;
 }
 
 /* Detail Header */
