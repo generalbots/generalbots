@@ -256,14 +256,21 @@
         notify("office-status-apply-failed", "error");
         return false;
       }
-      if (!event || !event.clipboardData ||
-          typeof event.clipboardData.setData !== "function") {
-        notify("office-status-copy-failed", "error");
-        return false;
-      }
       if (!setClipboardData(event, current.text)) {
-        notify("office-status-copy-failed", "error");
-        return false;
+        var clip = global.navigator && global.navigator.clipboard;
+        if (!clip || typeof clip.writeText !== "function") {
+          notify("office-status-copy-failed", "error");
+          return false;
+        }
+        try {
+          var written = clip.writeText(String(current.text));
+          if (written && typeof written.catch === "function") {
+            written.catch(function () { notify("office-status-copy-failed", "error"); });
+          }
+        } catch (error) {
+          notify("office-status-copy-failed", "error");
+          return false;
+        }
       }
       if (!applyTarget(target, "")) {
         notify("office-status-apply-failed", "error");
