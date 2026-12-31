@@ -122,7 +122,10 @@
     region.setAttribute("aria-live", "assertive");
     region.hidden = true;
     var host = document.querySelector("main.mgmt-main") || document.body;
-    if (host) host.insertBefore(region, host.firstChild);
+    if (host) {
+      var bar = host.querySelector(":scope > .mgmt-topbar");
+      host.insertBefore(region, bar ? bar.nextSibling : host.firstChild);
+    }
     return region;
   }
 
@@ -237,6 +240,13 @@
     if (info.status === 401) {
       window.dispatchEvent(new CustomEvent("gb:session-expired", { detail: { retry: info } }));
       redirectToSignIn();
+      return;
+    }
+    // Home includes an optional admin report. Members cannot retry into access.
+    if (info.status === 403 && info.method === "GET" && event.target &&
+        event.target.matches && event.target.matches(
+          '[data-cloud-ownership-report] button[hx-get="/cloud/partials/admin/ownership-summary"]')) {
+      event.target.closest("[data-cloud-ownership-report]").hidden = true;
       return;
     }
     var retry = { method: info.method, path: info.path, target: info.target };
