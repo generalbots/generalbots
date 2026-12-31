@@ -49,8 +49,27 @@
       window.__GB_SESSION__?.user_id, window.__GB_SESSION__?.bot_id]);
   }
 
+  function csrfToken() {
+    try {
+      var match = String((window.document && window.document.cookie) || "")
+        .match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      return match ? decodeURIComponent(match[1]) : "";
+    } catch (error) {
+      return "";
+    }
+  }
+
   function request(url, options) {
-    var init = Object.assign({}, options, {
+    var opts = options || {};
+    var method = String(opts.method || "GET").toUpperCase();
+    var headers = Object.assign({}, opts.headers || {});
+    if (method !== "GET" && method !== "HEAD" &&
+        !headers["X-CSRF-Token"] && !headers["x-csrf-token"]) {
+      var token = csrfToken();
+      if (token) headers["X-CSRF-Token"] = token;
+    }
+    var init = Object.assign({}, opts, {
+      headers: headers,
       mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error"
     });
     return window.GBSession?.fetch ? window.GBSession.fetch(url, init) : fetch(url, init);
