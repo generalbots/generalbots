@@ -130,17 +130,20 @@
     );
   }
 
+  // Generic plan links carry no seller or revision. Never choose one by array order.
   function selectPublishedOffer(offers, planId, period) {
     if (!Array.isArray(offers)) return null;
-    var wanted = String(period || "monthly").toLowerCase();
-    for (var i = 0; i < offers.length; i += 1) {
-      var offer = offers[i];
-      if (!offerMatchesPlan(offer, planId)) continue;
-      if (String(offer.interval || "monthly").toLowerCase() === wanted) {
-        return offer;
-      }
+    function term(value) {
+      var raw = String(value || "monthly").trim().toLowerCase();
+      if (/^(annual|annually|year|yearly)$/.test(raw)) return "yearly";
+      return /^(month|monthly)$/.test(raw) ? "monthly" : null;
     }
-    return null;
+    var wanted = term(period);
+    if (!wanted) return null;
+    var matches = offers.filter(function (offer) {
+      return offerMatchesPlan(offer, planId) && term(offer.interval || offer.period) === wanted;
+    });
+    return matches.length === 1 ? matches[0] : null;
   }
 
   function findPublishedOffer(offers, offerCode, revision) {
