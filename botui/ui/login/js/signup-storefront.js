@@ -236,7 +236,8 @@
       rememberSelection(choice);
       setStatus("Hosted by " + choice.seller + " · " + choice.name + " · " + choice.price, false);
       if (controller && typeof controller.select === "function") {
-        controller.select(choice.provider, choice.offer, { locale: state.locale }).then(function (result) {
+        var returnTo = win.GBStorefrontContext.sanitizeReturnPath(params.get("return_to"));
+        controller.select(choice.provider, choice.offer, { locale: state.locale, returnTo: returnTo }).then(function (result) {
           if (result && result.error) {
             setStatus(String(result.error.message || "The selection could not be saved."), true);
           }

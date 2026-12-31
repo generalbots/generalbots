@@ -227,6 +227,18 @@ async function main() {
   assert.ok(win.location.search.indexOf("offer=standard-monthly") !== -1);
   assert.ok(fetchPartner.calls.some((call) => call.method === "POST" && call.url === "/api/cloud/storefront/context"),
     "browser-bound context selection is posted");
+  for (const [destination, expected] of [
+    ["/cloud/plans?plan=standard&token=private", "/cloud/plans?plan=standard"],
+    ["//outside.example/store", undefined],
+    ["/store/../admin", undefined]
+  ]) {
+    const target = makeWindow("?provider=alpha&offer=standard-monthly&return_to=" + encodeURIComponent(destination));
+    const request = makeFetch();
+    await Signup.initSignupStorefront(makeDocument(), target, { fetch: request });
+    await tick();
+    const post = request.calls.find((call) => call.url === "/api/cloud/storefront/context");
+    assert.strictEqual(JSON.parse(post.body).return_to, expected);
+  }
   const offerInputs = doc.getElementById("signup-storefront-offers").children[0].children.filter((el) => el.tagName === "INPUT");
   assert.strictEqual(offerInputs.length, 1);
   assert.strictEqual(offerInputs[0].checked, true);
