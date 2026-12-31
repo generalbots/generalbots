@@ -234,6 +234,47 @@ fn preview_flags_overlaps_and_reports_final_price_and_group() {
 }
 
 #[test]
+fn refreshed_products_source_is_used_by_preview_and_publish_without_rewriting_history() {
+    let seller = Uuid::new_v4();
+    let mut store = CloudOfferStore::new();
+    let id = publish(&mut store, seller, "shared-a", "USD", "6.99", None);
+    let historical = store.revision(seller, "shared-a", 1).cloned().expect("revision one");
+
+    let mut current_source = store.record(id).expect("record").source.clone();
+    current_source.unit_price = dec("7.99");
+    assert!(store.refresh_source_snapshot(seller, id, current_source.clone(), now()).expect("refresh"));
+    assert_eq!(store.preview(seller, id, now()).expect("preview").final_unit_amount_minor, 799);
+    assert_eq!(store.record(id).expect("record").current_revision, 1);
+    assert!(store.record(id).expect("record").has_unpublished_changes);
+
+    let outcome = store.publish(seller, id, 1, now()).expect("publish refreshed source");
+    assert_eq!(outcome.revision.unit_price.as_ref().map(|price| price.to_string()), Some("7.99".into()));
+    assert_eq!(store.revision_for_offer(seller, id, 1), Some(&historical));
+    assert_eq!(store.resolve(&request(seller, "USD")).map(|resolved| resolved.unit_amount_minor), Ok(799));
+}
+
+#[test]
+fn refreshed_source_cannot_cross_seller_or_replace_source_with_invalid_rows() {
+    let seller = Uuid::new_v4();
+    let other = Uuid::new_v4();
+    let mut store = CloudOfferStore::new();
+    let id = publish(&mut store, seller, "shared-a", "USD", "6.99", None);
+    let original = store.record(id).expect("record").source.clone();
+
+    assert_eq!(
+        store.refresh_source_snapshot(other, id, original.clone(), now()),
+        Err(CloudOfferStoreError::NotFound)
+    );
+    let mut invalid = original.clone();
+    invalid.price_list_branch_id = other;
+    assert_eq!(
+        store.refresh_source_snapshot(seller, id, invalid, now()),
+        Err(CloudOfferStoreError::Validation(OfferValidationError::PriceListNotInSellerBranch))
+    );
+    assert_eq!(store.record(id).expect("record").source, original);
+}
+
+#[test]
 fn expired_incompatible_and_wrong_branch_items_cannot_publish_or_price() {
     let seller = Uuid::new_v4();
     let other = Uuid::new_v4();

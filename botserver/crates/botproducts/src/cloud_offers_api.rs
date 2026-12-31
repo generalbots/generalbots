@@ -140,6 +140,31 @@ fn load_source(
     })
 }
 
+fn refresh_offer_source(
+    state: &ProductsState,
+    seller_branch_id: Uuid,
+    offer_id: Uuid,
+    now: chrono::DateTime<Utc>,
+) -> Result<(), OfferApiError> {
+    let (product_id, price_list_id, price_list_item_id) = {
+        let store = global_cloud_offer_store()
+            .lock()
+            .map_err(|_| offer_error(StatusCode::INTERNAL_SERVER_ERROR, "offer_store_unavailable", "offer store unavailable"))?;
+        let record = store.record(offer_id)
+            .filter(|record| record.seller_branch_id == seller_branch_id)
+            .ok_or_else(|| offer_error(StatusCode::NOT_FOUND, "offer_not_found", "Offer not found"))?;
+        (record.draft.product_id, record.draft.price_list_id, record.draft.price_list_item_id)
+    };
+    let mut conn = state.pool.get()
+        .map_err(|e| offer_error(StatusCode::INTERNAL_SERVER_ERROR, "db_error", &e.to_string()))?;
+    let source = load_source(&mut conn, product_id, price_list_id, price_list_item_id)?;
+    let mut store = global_cloud_offer_store()
+        .lock()
+        .map_err(|_| offer_error(StatusCode::INTERNAL_SERVER_ERROR, "offer_store_unavailable", "offer store unavailable"))?;
+    store.refresh_source_snapshot(seller_branch_id, offer_id, source, now).map_err(store_error)?;
+    Ok(())
+}
+
 pub async fn save_cloud_offer_draft(
     State(state): State<Arc<ProductsState>>,
     headers: HeaderMap,
@@ -219,11 +244,13 @@ pub async fn preview_cloud_offer(
 ) -> Result<Json<serde_json::Value>, OfferApiError> {
     let seller_branch_id = verified_branch(&headers, &state.pool)
         .ok_or_else(|| offer_error(StatusCode::UNAUTHORIZED, "unauthorized", "verified seller branch required"))?;
+    let now = Utc::now();
+    refresh_offer_source(&state, seller_branch_id, body.offer_id, now)?;
     let store = global_cloud_offer_store()
         .lock()
         .map_err(|_| offer_error(StatusCode::INTERNAL_SERVER_ERROR, "offer_store_unavailable", "offer store unavailable"))?;
     let preview = store
-        .preview(seller_branch_id, body.offer_id, Utc::now())
+        .preview(seller_branch_id, body.offer_id, now)
         .map_err(store_error)?;
     Ok(Json(serde_json::json!({
         "offer_code": preview.offer_code,
@@ -254,12 +281,14 @@ pub async fn publish_cloud_offer(
 ) -> Result<Json<serde_json::Value>, OfferApiError> {
     let seller_branch_id = verified_branch(&headers, &state.pool)
         .ok_or_else(|| offer_error(StatusCode::UNAUTHORIZED, "unauthorized", "verified seller branch required"))?;
+    let now = Utc::now();
+    refresh_offer_source(&state, seller_branch_id, body.offer_id, now)?;
     let outcome = {
         let mut store = global_cloud_offer_store()
             .lock()
             .map_err(|_| offer_error(StatusCode::INTERNAL_SERVER_ERROR, "offer_store_unavailable", "offer store unavailable"))?;
         store
-            .publish(seller_branch_id, body.offer_id, body.expected_revision, Utc::now())
+            .publish(seller_branch_id, body.offer_id, body.expected_revision, now)
             .map_err(store_error)?
     };
     Ok(Json(serde_json::json!({
