@@ -139,7 +139,7 @@ function renderBranches(){
             +'<td>'+escapeHtml(b.manager||'')+'</td>'
             +'<td>'+escapeHtml(metricMoney(b.stock_value))+'</td>'
             +'<td><span class="retail-badge '+status+'">'+escapeHtml(statusText)+'</span></td>'
-            +'<td><button class="retail-btn" type="button" data-retail-edit-branch="'+escapeHtml(String(b.id==null?'':b.id))+'">Edit</button></td>'
+            +'<td><button class="retail-btn" type="button" data-i18n="action-edit" data-retail-edit-branch="'+escapeHtml(String(b.id==null?'':b.id))+'">'+escapeHtml(label('action-edit','Edit'))+'</button></td>'
             +'</tr>';
     }).join('');
     tbody.querySelectorAll('[data-retail-edit-branch]').forEach(function(btn){

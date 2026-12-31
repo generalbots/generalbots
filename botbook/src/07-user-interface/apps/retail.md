@@ -6,6 +6,8 @@ same branch selector as the dashboard.
 
 ## Supported flows
 
+In **Branches**, use **Edit** on the branch row. The button follows the suite language, including **Editar** in Portuguese and **Modifier** in French.
+
 1. **View branch stock and low-stock status** — choose a branch, inspect on-hand,
    reserved and available quantities, and follow a low-stock alert to the stock
    row.
