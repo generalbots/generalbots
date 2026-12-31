@@ -64,6 +64,8 @@ pub(crate) fn admin_routes() -> Vec<RoutePermission> {
             "Moderator".into(),
         ]),
         // Monitoring
+        RoutePermission::new("/api/monitoring/live/fixture/alerts/{id}/action", "POST", "")
+            .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
         RoutePermission::new("/api/monitoring/**", "GET", "")
             .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
         RoutePermission::new("/api/ui/monitoring/**", "GET", "")

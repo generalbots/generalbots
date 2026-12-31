@@ -21,6 +21,15 @@ CHECK = query("src/main_module/routes/feature_merge_platform/governance.rs",
 
 
 class MonitoringBranch(unittest.TestCase):
+    def test_live_resources_and_sample_action_permission(self):
+        features = (SERVER / "Cargo.toml").read_text().split("monitoring = [", 1)[1].split("]", 1)[0]
+        self.assertIn('"botmonitoring/monitoring"', features)
+        rules = (SERVER / "crates/botsecurity-auth/src/rbac_middleware/routes_admin.rs").read_text()
+        route = '"/api/monitoring/live/fixture/alerts/{id}/action", "POST"'
+        self.assertIn(route, rules)
+        roles = rules.split(route, 1)[1].split("vec![", 1)[1].split("]", 1)[0]
+        self.assertEqual(re.findall(r'"([^"]+)"', roles), ["Admin", "SuperAdmin"])
+
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
