@@ -226,6 +226,7 @@ fn preview_flags_overlaps_and_reports_final_price_and_group() {
         .expect("second draft");
     let preview = store.preview(seller, id, now()).expect("preview");
     assert_eq!(preview.final_unit_amount_minor, 499);
+    assert_eq!(preview.period, BillingPeriod::Monthly);
     assert_eq!(preview.next_revision, 1);
     assert_eq!(preview.selling_branch_id, seller);
     assert_eq!(preview.overlaps.len(), 1);

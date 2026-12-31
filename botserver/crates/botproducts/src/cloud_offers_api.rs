@@ -230,6 +230,7 @@ pub async fn preview_cloud_offer(
         "next_revision": preview.next_revision,
         "public_name": preview.public_name,
         "public_benefits": preview.public_benefits,
+        "period": preview.period.as_str(),
         "selling_branch_id": preview.selling_branch_id,
         "affected_customer_group": preview.affected_customer_group,
         "currency": preview.currency,

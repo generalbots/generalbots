@@ -155,6 +155,7 @@ impl CloudOfferStore {
             next_revision: record.current_revision + 1,
             public_name: record.draft.public_name.clone(),
             public_benefits: record.draft.public_benefits.clone(),
+            period: record.draft.period,
             selling_branch_id: seller_branch_id,
             affected_customer_group: record.source.price_list_customer_group.clone(),
             currency,
