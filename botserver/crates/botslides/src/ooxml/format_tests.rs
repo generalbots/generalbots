@@ -1,7 +1,7 @@
 //! Byte-level contract of the formatting patch (#3268): a changed property is
 //! written and everything the model does not carry survives.
 
-use super::format::{diff, scan_format, FormatDiff, FormatEdit};
+use super::format::{diff, normalize_color, scan_format, FormatDiff, FormatEdit};
 use super::format_patch::plan_shape_format;
 use crate::ooxml::TextFormat;
 
@@ -107,6 +107,60 @@ fn an_alignment_is_inserted_and_can_be_cleared_again() {
     let final_xml = apply(&patched, plan_shape_format(&patched, &parsed, &cleared));
     assert!(!final_xml.contains("algn="), "the attribute is removed: {final_xml}");
     assert!(final_xml.contains("<a:t>Body</a:t>"), "{final_xml}");
+}
+
+#[test]
+fn normalize_color_accepts_browser_css_rgb_and_short_hex_forms() {
+    assert_eq!(normalize_color("rgb(15, 23, 42)").as_deref(), Some("0f172a"));
+    assert_eq!(normalize_color(" RGB( 255 , 0 , 0 ) ").as_deref(), Some("ff0000"));
+    assert_eq!(normalize_color("rgba(194, 24, 91, 1)").as_deref(), Some("c2185b"));
+    assert_eq!(normalize_color("rgb(255 255 255 / 50%)").as_deref(), Some("ffffff"));
+    assert_eq!(normalize_color("#C2185B").as_deref(), Some("c2185b"));
+    assert_eq!(normalize_color("#fff").as_deref(), Some("ffffff"));
+    assert_eq!(normalize_color("rgba(0, 0, 0, 0)"), None);
+    assert_eq!(normalize_color("rgb(broken)"), None);
+    assert_eq!(normalize_color("transparent"), None);
+}
+
+#[test]
+fn renderer_default_color_is_ignored_only_when_the_source_has_no_color() {
+    let xml = text_run("<a:rPr lang=\"en-US\" sz=\"1100\"/>", "Body");
+    let format = scan_format(&xml, 0, xml.len());
+    let default_ink = TextFormat {
+        color: Some("0f172a".to_string()),
+        ..format.baseline()
+    };
+    assert_eq!(diff(&format, &default_ink), FormatDiff::default());
+    let dark_default_ink = TextFormat {
+        color: Some("f8fafc".to_string()),
+        ..format.baseline()
+    };
+    assert_eq!(diff(&format, &dark_default_ink), FormatDiff::default());
+    let real_edit = TextFormat {
+        color: Some("ff0000".to_string()),
+        ..format.baseline()
+    };
+    assert!(diff(&format, &real_edit).changed);
+}
+
+#[test]
+fn renderer_default_color_does_not_override_an_explicit_source_color() {
+    let xml = text_run(
+        "<a:rPr lang=\"en-US\" sz=\"1100\"><a:solidFill><a:srgbClr val=\"000000\"/></a:solidFill></a:rPr>",
+        "Body",
+    );
+    let format = scan_format(&xml, 0, xml.len());
+    let changed_to_default = TextFormat {
+        color: Some("0f172a".to_string()),
+        ..format.baseline()
+    };
+    assert_eq!(
+        diff(&format, &changed_to_default),
+        FormatDiff {
+            changed: true,
+            problem: None,
+        }
+    );
 }
 
 #[test]

@@ -16,9 +16,15 @@ const SUITE = path.resolve(__dirname, "..");
 const ROOT = path.resolve(__dirname, "../../../..");
 const modelSource = fs.readFileSync(
   path.join(ROOT, "botserver", "crates", "botslides", "src", "pptx", "model.rs"), "utf8");
+const formatSource = fs.readFileSync(
+  path.join(ROOT, "botserver", "crates", "botslides", "src", "ooxml", "format.rs"), "utf8");
+const formatRustTests = fs.readFileSync(
+  path.join(ROOT, "botserver", "crates", "botslides", "src", "ooxml", "format_tests.rs"), "utf8");
 const pictureRustTests = fs.readFileSync(
   path.join(ROOT, "botserver", "crates", "botslides", "src", "pptx", "issue_4186_tests.rs"),
   "utf8");
+const initSource = fs.readFileSync(
+  path.join(SUITE, "slides", "modules", "99_init.js"), "utf8");
 let passed = 0;
 const failures = [];
 function check(condition, label) {
@@ -119,6 +125,13 @@ function makeCaptureSandbox() {
     style: {},
     animations: []
   };
+  const fallbackModel = {
+    id: "fallback1", element_type: "text", x: 50, y: 20, width: 400, height: 80,
+    rotation: 0, z_index: 4, locked: false,
+    content: { text: "No authored style", paragraphs: [{ runs: [{ text: "No authored style" }] }] },
+    style: {},
+    animations: []
+  };
   const deck = {
     id: "deck-4186",
     name: "Original",
@@ -144,11 +157,17 @@ function makeCaptureSandbox() {
       }
     ]
   };
+  deck.slides[0].elements.push(fallbackModel);
 
   const chartEl = node("div", {
     className: "sl-element",
     dataset: { type: "chart", id: "chart1" },
-    style: { left: "11px", top: "21px", width: "301px", height: "181px" }
+    style: {
+      left: "11px", top: "21px", width: "301px", height: "181px",
+      color: "rgb(15, 23, 42)", fontSize: "16px",
+      fontFamily: '"Geist", system-ui, sans-serif', textAlign: "left",
+      alignItems: "center", background: "transparent"
+    }
   });
   chartEl.innerHTML = '<div class="gbch-chart"></div>';
   chartEl.textContent = "Sales";
@@ -156,7 +175,12 @@ function makeCaptureSandbox() {
   const tableEl = node("div", {
     className: "sl-element",
     dataset: { type: "table", id: "table1" },
-    style: { left: "21px", top: "21px", width: "261px", height: "121px" }
+    style: {
+      left: "21px", top: "21px", width: "261px", height: "121px",
+      color: "rgb(15, 23, 42)", fontSize: "16px",
+      fontFamily: '"Geist", system-ui, sans-serif', textAlign: "left",
+      alignItems: "center", background: "transparent"
+    }
   });
   tableEl.innerHTML = "<table><tr><td>Metric</td></tr></table>";
   tableEl.textContent = "MetricValueRevenue125";
@@ -204,7 +228,19 @@ function makeCaptureSandbox() {
   });
   imageEl.querySelector = selector => selector === "img" ? imageNode : null;
 
-  const elements = [chartEl, tableEl, textEl, imageEl];
+  const fallbackEl = node("div", {
+    className: "sl-element",
+    dataset: { type: "text", id: "fallback1" },
+    style: {
+      left: "51px", top: "21px", width: "401px", height: "81px",
+      color: "rgb(15, 23, 42)", fontSize: "16px",
+      fontFamily: '"Geist", system-ui, "Segoe UI", sans-serif', textAlign: "left",
+      alignItems: "center", background: "transparent"
+    }
+  });
+  fallbackEl.textContent = "No authored style";
+
+  const elements = [chartEl, tableEl, textEl, imageEl, fallbackEl];
   const canvas = node("div", {
     className: "sl-canvas", id: "slide-canvas", dataset: { slideId: "0", bg: "#ffffff" }
   });
@@ -243,7 +279,13 @@ function makeCaptureSandbox() {
   vm.runInContext(readModule("98_open_guard.js"), sandbox, { filename: "98_open_guard.js" });
   vm.runInContext(readModule("09b_undo_payload.js"), sandbox, { filename: "09b_undo_payload.js" });
   vm.runInContext(readModule("99_init.js"), sandbox, { filename: "99_init.js" });
-  return { sandbox, models: { chartModel, tableModel, textModel, imageModel }, imageEl };
+  return {
+    sandbox,
+    models: { chartModel, tableModel, textModel, imageModel, fallbackModel },
+    imageEl,
+    textEl,
+    fallbackEl
+  };
 }
 
 function testSaveCapturePreservesRichModel() {
@@ -260,6 +302,7 @@ function testSaveCapturePreservesRichModel() {
   const table = slide.elements.filter(e => e.id === "table1")[0];
   const text = slide.elements.filter(e => e.id === "text1")[0];
   const image = slide.elements.filter(e => e.id === "image1")[0];
+  const fallback = slide.elements.filter(e => e.id === "fallback1")[0];
   check(image && !Object.prototype.hasOwnProperty.call(image.content, "text"),
     "capture does not add empty content.text to an unchanged image");
   check(image && Object.keys(image.style || {}).length === 0,
@@ -288,9 +331,15 @@ function testSaveCapturePreservesRichModel() {
   check(chart && JSON.stringify(chart.content.chart_data) ===
     JSON.stringify(env.models.chartModel.content.chart_data),
     "capture preserves native chart_data unchanged");
+  check(chart && JSON.stringify(chart.style) === JSON.stringify(env.models.chartModel.style),
+    "capture keeps the chart model style without renderer defaults: " +
+      JSON.stringify(chart && chart.style));
   check(table && JSON.stringify(table.content.table_data) ===
     JSON.stringify(env.models.tableModel.content.table_data),
     "capture preserves native table_data unchanged");
+  check(table && JSON.stringify(table.style) === JSON.stringify(env.models.tableModel.style),
+    "capture keeps the table model style without renderer defaults: " +
+      JSON.stringify(table && table.style));
   check(text && JSON.stringify(text.content.paragraphs) ===
     JSON.stringify(env.models.textModel.content.paragraphs),
     "capture preserves authored paragraphs/runs unchanged");
@@ -300,12 +349,62 @@ function testSaveCapturePreservesRichModel() {
     text.style.font_style === "italic" && text.style.font_weight === "700" &&
     text.style.line_height === 1.2 && text.style.border_radius === 12,
     "capture preserves font style model values: " + JSON.stringify(text && text.style));
+  check(text && text.style.color === "#0f172a" && text.style.fill === "#f1f5f9",
+    "capture keeps model colours instead of CSS rgb strings: " + JSON.stringify(text && text.style));
+  check(fallback && Object.keys(fallback.style || {}).length === 0,
+    "capture does not synthesize renderer fallback style onto an unstyled text element: " +
+      JSON.stringify(fallback && fallback.style));
   check(slide.elements.every(e => Array.isArray(e.animations) && e.element_type),
     "captured elements keep typed model fields");
   check(capture.slides[1] && capture.slides[1].notes === "Off-screen slide note" &&
     capture.slides[1].elements.length === 1 &&
     capture.slides[1].elements[0].content.chart_data.chart_type === "line",
     "capture preserves off-screen slide elements and native data");
+  env.textEl.style.color = "rgb(255, 255, 255)";
+  env.fallbackEl.style.color = "rgb(255, 0, 0)";
+  env.fallbackEl.style.fontSize = "24px";
+  env.fallbackEl.style.fontFamily = '"Arial", sans-serif';
+  env.fallbackEl.style.textAlign = "center";
+  const edited = env.sandbox.gbSlidesCaptureDeckPayload("deck-4186");
+  const editedSlide = edited.slides[0];
+  const editedText = editedSlide.elements.filter(e => e.id === "text1")[0];
+  const editedFallback = editedSlide.elements.filter(e => e.id === "fallback1")[0];
+  check(editedText && editedText.style.color === "#ffffff",
+    "a real text colour edit still captures as a hex colour: " +
+      JSON.stringify(editedText && editedText.style));
+  check(editedFallback && editedFallback.style.color === "#ff0000" &&
+    editedFallback.style.font_size === 24 &&
+    editedFallback.style.font_family === "Arial" &&
+    editedFallback.style.text_align === "center",
+    "real colour/size/family/alignment edits on unstyled text still capture: " +
+      JSON.stringify(editedFallback && editedFallback.style));
+}
+
+function testColorNormalizationStaticContract() {
+  check(initSource.includes("function slidesCaptureHexColor(") &&
+    initSource.includes("function slidesCaptureFallbackColor(") &&
+    initSource.includes("type === 'table' || type === 'chart'"),
+    "UI capture normalizes CSS colours and preserves table/chart model style");
+  check(formatSource.includes("pub fn normalize_color(") &&
+    formatSource.includes('strip_prefix("rgb(")') &&
+    formatSource.includes("fn color_differs(") &&
+    formatSource.includes("fn is_renderer_default_color("),
+    "Rust formatting patch normalizes CSS colours and ignores renderer default ink");
+  check(formatRustTests.includes(
+    "fn normalize_color_accepts_browser_css_rgb_and_short_hex_forms()") &&
+    formatRustTests.includes(
+    "fn renderer_default_color_is_ignored_only_when_the_source_has_no_color()") &&
+    formatRustTests.includes(
+    "fn renderer_default_color_does_not_override_an_explicit_source_color()"),
+    "Rust unit tests cover CSS colour parsing and renderer default handling");
+  check(pictureRustTests.includes(
+    "fn ui_capture_css_rgb_colors_round_trip_unchanged_mixed_run_text_export()") &&
+    pictureRustTests.includes(
+    "fn ui_renderer_default_color_does_not_refuse_inherited_mixed_run_text()") &&
+    pictureRustTests.includes(
+    "fn real_css_rgb_color_edits_still_patch_or_refuse_mixed_runs()") &&
+    pictureRustTests.includes("PptxPatchWarning::FormattingUnsupported"),
+    "Rust #4186 tests cover mixed-run text RGB capture and real colour edits");
 }
 
 function testPictureSignatureNormalizationContract() {
@@ -426,6 +525,7 @@ async function testDeleteUndoRefreshOrderAndErrorToast() {
 (async function main() {
   testSaveCapturePreservesRichModel();
   testPictureSignatureNormalizationContract();
+  testColorNormalizationStaticContract();
   await testDeleteUndoRefreshOrderAndErrorToast();
   if (failures.length) {
     console.error("#4186 slides save/undo checks failed: " + failures.length +

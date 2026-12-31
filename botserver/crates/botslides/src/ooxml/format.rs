@@ -343,7 +343,7 @@ pub(crate) fn changed_fields(baseline: &TextFormat, desired: &TextFormat) -> Cha
         bold: baseline.bold != desired.bold,
         italic: baseline.italic != desired.italic,
         size: size_differs(baseline.size_px, desired.size_px),
-        color: baseline.color != desired.color,
+        color: color_differs(baseline.color.as_deref(), desired.color.as_deref()),
         font: baseline.font != desired.font,
         align: baseline.align != desired.align,
         bullet: baseline.bullet != desired.bullet,
@@ -378,6 +378,22 @@ fn size_differs(left: Option<f64>, right: Option<f64>) -> bool {
     }
 }
 
+/// The legal ink colours the HTML renderer synthesizes on every slide element.
+/// A source shape with no explicit run colour inherits the theme; the canvas
+/// fills that absence with one of these defaults. Keeping it out of the
+/// formatting diff prevents an unchanged text edit from writing a colour (or
+/// refusing a mixed-run shape) while real colour edits still compare normally.
+fn is_renderer_default_color(value: &str) -> bool {
+    value.eq_ignore_ascii_case("0f172a") || value.eq_ignore_ascii_case("f8fafc")
+}
+
+fn color_differs(baseline: Option<&str>, desired: Option<&str>) -> bool {
+    if baseline.is_none() && desired.is_some_and(is_renderer_default_color) {
+        return false;
+    }
+    baseline != desired
+}
+
 fn flag(value: &str) -> Option<bool> {
     match value.trim() {
         "1" | "true" | "on" => Some(true),
@@ -386,14 +402,64 @@ fn flag(value: &str) -> Option<bool> {
     }
 }
 
-/// Normalises a colour to lower-case `rrggbb`; anything else is no opinion.
+/// Normalises a colour to lower-case `rrggbb`. Besides OOXML hex values this
+/// accepts the CSS `rgb()`/`rgba()` forms the browser stores on captured inline
+/// styles (#4186); anything else is no opinion.
 pub fn normalize_color(value: &str) -> Option<String> {
-    let hex = value.trim().trim_start_matches('#');
+    let text = value.trim();
+    let hex = text.trim_start_matches('#');
     if hex.len() == 6 && hex.chars().all(|character| character.is_ascii_hexdigit()) {
-        Some(hex.to_ascii_lowercase())
-    } else {
-        None
+        return Some(hex.to_ascii_lowercase());
     }
+    if hex.len() == 3 && hex.chars().all(|character| character.is_ascii_hexdigit()) {
+        return Some(
+            hex.chars()
+                .flat_map(|character| [character, character])
+                .collect::<String>()
+                .to_ascii_lowercase(),
+        );
+    }
+    let lower = text.to_ascii_lowercase();
+    let inner = lower
+        .strip_prefix("rgb(")
+        .or_else(|| lower.strip_prefix("rgba("))?
+        .strip_suffix(')')?;
+    let normalized = inner.replace(',', " ").replace('/', " ");
+    let tokens: Vec<&str> = normalized.split_whitespace().collect();
+    if tokens.len() != 3 && tokens.len() != 4 {
+        return None;
+    }
+    if let Some(alpha) = tokens.get(3) {
+        let alpha = if let Some(percent) = alpha.strip_suffix('%') {
+            percent.parse::<f64>().ok().map(|value| value / 100.0)
+        } else {
+            alpha.parse::<f64>().ok()
+        }?;
+        if !alpha.is_finite() || alpha <= 0.0 {
+            return None;
+        }
+    }
+    let mut channels = [0u8; 3];
+    for (index, token) in tokens.iter().take(3).enumerate() {
+        let channel = if let Some(percent) = token.strip_suffix('%') {
+            let value = percent.parse::<f64>().ok()?;
+            if !value.is_finite() {
+                return None;
+            }
+            (value.clamp(0.0, 100.0) / 100.0 * 255.0).round() as u8
+        } else {
+            let value = token.parse::<f64>().ok()?;
+            if !value.is_finite() {
+                return None;
+            }
+            value.clamp(0.0, 255.0).round() as u8
+        };
+        channels[index] = channel;
+    }
+    Some(format!(
+        "{:02x}{:02x}{:02x}",
+        channels[0], channels[1], channels[2]
+    ))
 }
 
 /// Maps a canvas alignment (`left`, `center`, …) to `a:pPr/@algn`.
