@@ -75,8 +75,8 @@
                 body: JSON.stringify({ name: name, query_text: queryText, is_shared: true })
             });
             if (nameInput) nameInput.value = '';
-            statusEl('db-saved-query-status', DB.t('db-saved-created', 'Saved query "{name}".', { name: name }));
             await DBApp.loadSavedQueries();
+            statusEl('db-saved-query-status', DB.t('db-saved-created', 'Saved query "{name}".', { name: name }));
         } catch (e) {
             var forbidden = e.status === 401 || e.status === 403;
             var message = forbidden
@@ -107,8 +107,8 @@
         var doDelete = async function () {
             try {
                 await DB.fetchJson(DB.API + '/saved-queries/' + encodeURIComponent(query.id), { method: 'DELETE' });
-                statusEl('db-saved-query-status', DB.t('db-saved-deleted', 'Saved query deleted.'));
                 await DBApp.loadSavedQueries();
+                statusEl('db-saved-query-status', DB.t('db-saved-deleted', 'Saved query deleted.'));
             } catch (e) {
                 var forbidden = e.status === 401 || e.status === 403;
                 var message = forbidden

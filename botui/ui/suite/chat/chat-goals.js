@@ -23,6 +23,7 @@
  */
 (function () {
     if (window.GBChatGoals) return;
+    var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     var draftHelpers = window.GBChatGoalsDraft;
     var DRAFT_MARKER = draftHelpers.DRAFT_MARKER;
     var decodeDraft = draftHelpers.decodeDraft;

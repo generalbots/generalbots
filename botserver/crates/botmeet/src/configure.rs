@@ -6,9 +6,11 @@ pub fn configure() -> Router<Arc<AppState>> {
         .route(ApiUrls::VOICE_STOP, post(voice_stop))
         .route(ApiUrls::MEET_CREATE, post(create_meeting))
         .route(ApiUrls::MEET_ROOMS, get(list_rooms))
-        .route(ApiUrls::MEET_ROOM_BY_ID, get(get_room))
-        .route(ApiUrls::MEET_JOIN, post(join_room))
-        .route(ApiUrls::MEET_TRANSCRIPTION, post(start_transcription))
+        // `ApiUrls` spells parameters with `{id}` (axum 0.8 syntax); on axum 0.7
+        // these routes must use `:id` or they register as literal paths and 404.
+        .route("/api/meet/rooms/:id", get(get_room))
+        .route("/api/meet/rooms/:id/join", post(join_room))
+        .route("/api/meet/rooms/:id/transcription", post(start_transcription))
         .route(
             "/api/meet/rooms/:id/polls",
             get(polls::list_polls).post(polls::create_poll),
@@ -80,7 +82,7 @@ pub fn configure() -> Router<Arc<AppState>> {
             "/api/meet/dashboard/analytics",
             get(governance_handlers::analytics),
         )
-        .route(ApiUrls::MEET_LEAVE, post(leave_room))
+        .route("/api/meet/rooms/:id/leave", post(leave_room))
         .route(ApiUrls::MEET_ROOMS_HTMX, get(list_rooms))
         .route(ApiUrls::MEET_PARTICIPANTS_HTMX, get(all_participants))
         .route(ApiUrls::MEET_RECENT_HTMX, get(recent_meetings))

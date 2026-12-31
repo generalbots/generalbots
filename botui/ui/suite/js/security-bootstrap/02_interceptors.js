@@ -18,7 +18,7 @@
   // A shared session can outlive its browser nonce. Only retry an explicit
   // pre-handler CSRF rejection, never a permissions error or uncertain write.
   var sessionRefresh;
-  var sessionWritePath = /^\/api\/(files\/(download-inline|download-binary|open|write|share)$|tasks|autotask|collab\/comments)(\/|$)/;
+  var sessionWritePath = /^\/api\/(files\/(download-inline|download-binary|open|write|share|archive\/compress|archive\/extract|archive\/extract-entry|archive\/move|archive\/restore)$|tasks|autotask|collab\/comments)(\/|$)/;
   async function retrySessionWrite(send, url, init, response, auth, version) {
     var session = window.GBSession;
     var sent = init.headers.get("X-CSRF-Token");
