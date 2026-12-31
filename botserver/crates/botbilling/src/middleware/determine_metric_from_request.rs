@@ -12,6 +12,16 @@ pub(crate) fn determine_metric_from_request(request: &Request<Body>) -> UsageMet
         return UsageMetric::StorageBytes;
     }
 
+    // An outbox write, retry or processing pass uses an existing bot.
+    // Meter it as an API call without reserving another bot seat (#4576).
+    if path.strip_prefix("/api/bots/").is_some_and(|tail| {
+        tail.split_once('/').is_some_and(|(bot, route)| {
+            !bot.is_empty() && (route == "publishing/outbox" || route.starts_with("publishing/outbox/"))
+        })
+    }) {
+        return UsageMetric::ApiCalls;
+    }
+
     if path.contains("/bot") && method == "POST" {
         return UsageMetric::Bots;
     }

@@ -104,3 +104,17 @@ fn enforcement_classifier_charges_actions_and_skips_health_reports_and_ws_handsh
     assert_eq!(classify("/api/ui/billing/dashboard/quotas", "GET"), None);
     assert_eq!(classify("/", "GET"), None);
 }
+
+#[test]
+fn publishing_receipts_use_an_existing_bot() {
+    for path in [
+        "/api/bots/test/publishing/outbox",
+        "/api/bots/test/publishing/outbox/process",
+        "/api/bots/test/publishing/outbox/receipt/retry",
+    ] {
+        let request = Request::post(path).body(Body::empty()).expect("valid publishing request");
+        assert_eq!(metric(path, "POST"), "ApiCalls");
+        assert_eq!(format!("{:?}", determine_quota_metric(&request)), "Some(ApiCalls)");
+    }
+    assert_eq!(metric("/api/bots", "POST"), "Bots");
+}
