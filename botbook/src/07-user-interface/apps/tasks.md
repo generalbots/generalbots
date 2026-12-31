@@ -4,7 +4,16 @@ Use **New task** to enter a title, choose an assignee and set a deadline.
 Open the task to edit its details, add a comment or review reminders. Logged
 hours are a cumulative total. Entering 1.5 sets the total to 90 minutes.
 
+Task comments are available to the authenticated reporter or assignee when
+their active organization membership and verified branch match the task.
+An explicit viewer grant permits reading only. Task relationships do not grant access across organizations or
+branches.
+
 ## AutoTask items
+
+Enter a description and choose **Create for review** to save a request in
+**Awaiting approval**. This action creates a pending approval in the active
+workspace without generating a script or running the automation.
 
 An empty list means the request returned an empty array. A failed request,
 invalid response or 15-second timeout shows a load error. If access is denied,
