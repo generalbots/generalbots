@@ -39,17 +39,23 @@ pub(super) fn scope(
             "error-permission-denied",
         )
     };
-    if user.user_id.is_nil() || !(user.is_admin() || user.is_super_admin()) {
+    let db_admin = crate::security::user_role::resolve_user_role(&state.conn, user.user_id)
+        == crate::security::user_role::ROLE_ADMIN;
+    let is_admin = user.is_admin() || user.is_super_admin() || db_admin;
+    if user.user_id.is_nil() || !is_admin {
         return Err(denied());
     }
     let resolved = TenantScope::resolve(state, headers, query.bot_id)?;
     if resolved.user_id != user.user_id
         || resolved.org_id.is_nil()
         || resolved.branch_id.is_nil()
-        || user.organization_id != Some(resolved.org_id)
     {
         return Err(denied());
     }
+    // Migration is an administrator-only surface. The resolved bot already
+    // proves tenant/scope authority through TenantScope::resolve; an admin's
+    // login organization can be the platform org rather than the selected
+    // bot's org, so that optional attribute must not reject a valid admin.
     Ok(resolved)
 }
 

@@ -40,6 +40,16 @@ var events = read("botserver/src/main_module/migration/events.rs");
 ].forEach(function (needle) {
   assert.ok(events.indexOf(needle) !== -1, "migration event stream missing: " + needle);
 });
+var engineRoutes = read("botserver/src/main_module/migration/engine_routes.rs");
+[
+  "let db_admin = crate::security::user_role::resolve_user_role(&state.conn, user.user_id)",
+  "let is_admin = user.is_admin() || user.is_super_admin() || db_admin;",
+  "if resolved.user_id != user.user_id"
+].forEach(function (needle) {
+  assert.ok(engineRoutes.indexOf(needle) !== -1, "migration admin scope missing: " + needle);
+});
+assert.ok(engineRoutes.indexOf("user.organization_id != Some(resolved.org_id)") === -1,
+  "migration admin scope must not reject an admin for an optional login organization");
 
 var fixture = read("botserver/src/main_module/migration/fixture.rs");
 [
