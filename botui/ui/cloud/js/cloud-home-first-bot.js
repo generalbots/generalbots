@@ -275,16 +275,14 @@
     return {
       planId: "shared",
       displayName: "Standard",
-      price: "$3.99/mo",
       title: t("cloud-home-standard-title", "Invite Standard to this workspace"),
       body: t(
         "cloud-home-standard-body",
-        "Standard includes up to 5 bots in the same workspace, 50 GB storage and a 14-day trial — $3.99/mo."
+        "Compare Standard workspace limits, storage and pricing in Plans."
       ),
-      cta: t("cloud-home-standard-cta", "Start 14-day trial"),
-      compareLabel: t("cloud-home-standard-compare", "Compare plans"),
-      compareUrl: "/cloud/plans?plan=shared",
-      checkoutUrl: "/cloud/checkout?plan=shared"
+      stay: t("cloud-stay-free", "Stay on Free"),
+      compareLabel: t("cloud-compare-standard", "Compare Standard"),
+      compareUrl: "/cloud/plans?plan=shared"
     };
   }
 
@@ -493,10 +491,10 @@
         '<p class="chfb-standard-title">' + escapeHtml(invite.title) + "</p>" +
         '<p class="chfb-standard-body">' + escapeHtml(invite.body) + "</p></div>" +
         '<div class="chfb-standard-actions">' +
-        '<a class="chfb-btn chfb-btn-primary" href="' + escapeHtml(invite.checkoutUrl) +
-        '" data-chfb-action="standard">' + escapeHtml(invite.cta) + "</a>" +
-        '<a class="chfb-btn chfb-btn-ghost" href="' + escapeHtml(invite.compareUrl) + '">' +
-        escapeHtml(invite.compareLabel) + "</a></div></aside>";
+        '<a class="chfb-btn chfb-btn-primary" href="' + escapeHtml(invite.compareUrl) +
+        '" data-chfb-action="standard">' + escapeHtml(invite.compareLabel) + "</a>" +
+        '<button type="button" class="chfb-btn chfb-btn-ghost" data-chfb-stay>' +
+        escapeHtml(invite.stay) + "</button></div></aside>";
     }
 
     return html;
@@ -645,13 +643,15 @@
 
   function workspaceResult(bots, orgs, workspace) {
     if (!workspace || workspace === "default") {
-      return { payload: bots, plan: planFromOrganizations(orgs) };
+      var list = orgs && orgs.organizations;
+      return { payload: bots, plan: planFromOrganizations(orgs),
+        organization: list && list.length === 1 && list[0] && list[0].id };
     }
     var allowed = orgs && Array.isArray(orgs.organizations) &&
       orgs.organizations.some(function (org) { return org && org.id === workspace; });
     if (!allowed || !bots || !Array.isArray(bots.bots)) throw new Error("Workspace unavailable");
     var selected = bots.bots.filter(function (bot) { return bot && bot.org_id === workspace; });
-    return { payload: { bots: selected }, plan: planFromOrganizations(orgs) };
+    return { payload: { bots: selected }, plan: planFromOrganizations(orgs), organization: workspace };
   }
 
   function loadAndRender(state) {
@@ -684,6 +684,12 @@
       if (plan == null) plan = data && data.plan;
       var payload = typeof state.options.load === "function" ? data : data.payload;
       applyResult(state, payload, plan);
+      if (rootScope.GBHomeOffer && plan === "free") {
+        var invitation = state.root.querySelector("[data-chfb-standard-invitation]");
+        if (invitation) rootScope.GBHomeOffer.enhance(invitation, data.organization, function (url) {
+          return requestJson(state, url);
+        });
+      }
       return state.identity;
     }).catch(function (error) {
       if (generation !== state.generation) return null;
