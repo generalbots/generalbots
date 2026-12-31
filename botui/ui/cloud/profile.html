@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="/suite/identity/fonts.css" />
 <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/suite/assets/icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="/cloud/css/cloud-responsive.css?v=1">
+  <link rel="stylesheet" href="/cloud/css/cloud-responsive.css?v=2">
 </head>
 <body class="mgmt-layout">
 
@@ -27,20 +27,20 @@
     <div style="padding:2rem;max-width:700px">
       <div class="profile-section">
         <div class="profile-section-title" data-i18n="cloud-profile-account-info">Account Information</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem">
-          <div class="form-group"><label class="form-label" data-i18n="cloud-profile-full-name">Full Name</label><input type="text" id="prof-name" class="form-control"></div>
-          <div class="form-group"><label class="form-label" data-i18n="cloud-profile-email">Email</label><input type="email" id="prof-email" class="form-control" readonly style="opacity:.6"></div>
+        <div class="profile-form-grid">
+          <div class="form-group"><label for="prof-name" class="form-label" data-i18n="cloud-profile-full-name">Full Name</label><input type="text" id="prof-name" autocomplete="name" class="form-control"></div>
+          <div class="form-group"><label for="prof-email" class="form-label" data-i18n="cloud-profile-email">Email</label><input type="email" id="prof-email" autocomplete="email" class="form-control" readonly style="opacity:.6"></div>
         </div>
-        <div class="form-group"><label class="form-label" data-i18n="cloud-profile-organization">Organization</label><input type="text" id="prof-org" class="form-control"></div>
+        <div class="form-group"><label for="prof-org" class="form-label" data-i18n="cloud-profile-organization">Organization</label><input type="text" id="prof-org" autocomplete="organization" class="form-control"></div>
         <button class="btn btn-primary btn-sm" onclick="saveProfile()" data-i18n="cloud-profile-save">Save Changes</button>
       </div>
 
       <div class="profile-section">
         <div class="profile-section-title" data-i18n="cloud-profile-change-password">Change Password</div>
-        <div class="form-group"><label class="form-label" data-i18n="cloud-profile-current-password">Current Password</label><input type="password" id="pw-current" class="form-control" placeholder="••••••••"></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem">
-          <div class="form-group"><label class="form-label" data-i18n="cloud-profile-new-password">New Password</label><input type="password" id="pw-new" class="form-control" placeholder="min. 8 characters" data-i18n-placeholder="cloud-profile-new-password-placeholder"></div>
-          <div class="form-group"><label class="form-label" data-i18n="cloud-profile-confirm">Confirm</label><input type="password" id="pw-confirm" class="form-control" placeholder="repeat password" data-i18n-placeholder="cloud-profile-confirm-placeholder"></div>
+        <div class="form-group"><label for="pw-current" class="form-label" data-i18n="cloud-profile-current-password">Current Password</label><input type="password" id="pw-current" autocomplete="current-password" class="form-control" placeholder="••••••••"></div>
+        <div class="profile-form-grid">
+          <div class="form-group"><label for="pw-new" class="form-label" data-i18n="cloud-profile-new-password">New Password</label><input type="password" id="pw-new" autocomplete="new-password" class="form-control" placeholder="min. 8 characters" data-i18n-placeholder="cloud-profile-new-password-placeholder"></div>
+          <div class="form-group"><label for="pw-confirm" class="form-label" data-i18n="cloud-profile-confirm">Confirm</label><input type="password" id="pw-confirm" autocomplete="new-password" class="form-control" placeholder="repeat password" data-i18n-placeholder="cloud-profile-confirm-placeholder"></div>
         </div>
         <button class="btn btn-secondary btn-sm" onclick="changePassword()" data-i18n="cloud-profile-update-password">Update Password</button>
       </div>

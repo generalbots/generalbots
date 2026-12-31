@@ -1,71 +1,129 @@
-const API_BASE = '/api/cloud';
+/* Customer invoices belong to the verified branch, never a client-selected tenant. */
+(function () {
+  "use strict";
 
-document.addEventListener('DOMContentLoaded', async () => {
-  const token = requireAuth();
-  document.getElementById('user-email').textContent = localStorage.getItem('management_email') || '';
-  await loadInvoices(token);
-});
-
-async function loadInvoices(token) {
-  try {
-    const res = await fetch(`${API_BASE}/invoices`, {
-      headers: { 'Authorization': `Bearer ${token}` },
-    });
-    if (!res.ok) { showError(gbT('cloud-invoices-load-failed', 'Failed to load invoices')); return; }
-    const data = await res.json();
-    renderInvoices(data.invoices || []);
-  } catch (err) {
-    showError(gbT('cloud-error-prefix', 'Error:') + ' ' + err.message);
+  function matches(row, filter) {
+    return filter === "all" || row.status === filter ||
+      (filter === "open" && ["sent", "unpaid", "partially_paid"].includes(row.status));
   }
-}
 
-function renderInvoices(invoices) {
-  const container = document.getElementById('invoices-list');
-  if (invoices.length === 0) {
-    container.innerHTML = '<div class="saas-loading">' + escapeHtml(gbT('cloud-invoices-empty', 'No invoices yet.')) + '</div>';
+  function summary(data, month) {
+    if (data.truncated || !data.invoices.length) return null;
+    const rows = data.invoices;
+    const currency = rows[0].currency;
+    if (!/^[A-Z]{3}$/.test(currency) || !rows.every(r => r.currency === currency)) return null;
+    // Add decimal strings without rounding individual line items or mixing currencies.
+    function sum(items, field) {
+      const values = items.map(r => r[field]);
+      if (!values.every(v => typeof v === "string" && /^\d+(\.\d+)?$/.test(v))) return "—";
+      const scale = Math.max(0, ...values.map(v => (v.split(".")[1] || "").length));
+      const units = values.reduce((n, v) => {
+        const [whole, fraction = ""] = v.split(".");
+        return n + BigInt(whole + fraction.padEnd(scale, "0"));
+      }, 0n);
+      const digits = units.toString().padStart(scale + 1, "0");
+      return currency + " " + (scale ? digits.slice(0, -scale) + "." + digits.slice(-scale) : digits);
+    }
+    const outstanding = rows.filter(r => matches(r, "open") || matches(r, "overdue"));
+    return {
+      due: sum(outstanding, "amount_due"),
+      paid: sum(rows.filter(r => r.status === "paid" && r.paid_at?.slice(0, 7) === month), "amount_paid"),
+      open: String(outstanding.length)
+    };
+  }
+
+  function verifiedRows(data) {
+    return data?.branch_scoped === true && Array.isArray(data.invoices) &&
+      data.invoices.every(row => row && typeof row.number === "string" &&
+        typeof row.total === "string" && typeof row.status === "string" &&
+        typeof row.currency === "string");
+  }
+
+  if (typeof module !== "undefined") {
+    module.exports = { matches, summary, verifiedRows };
     return;
   }
-  container.innerHTML = invoices.map(inv => `
-    <div class="invoice-card">
-      <div class="invoice-info">
-        <h3>${escapeHtml(inv.number || 'Invoice')}</h3>
-        <p>${typeof gbFormatDate === 'function' ? gbFormatDate(inv.created_at) : new Intl.DateTimeFormat(undefined, { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(inv.created_at))} · <span class="invoice-status ${inv.status}">${inv.status}</span></p>
-      </div>
-      <div style="text-align:right">
-        <div class="invoice-amount">$${((inv.amount || 0) / 100).toFixed(2)}</div>
-        ${inv.status === 'open' || inv.status === 'overdue' ? `<a href="${inv.pay_url || '#'}" class="btn-primary" style="margin-top:0.25rem;font-size:0.75rem;padding:0.25rem 0.75rem">Pay Now</a>` : ''}
-      </div>
-    </div>
-  `).join('');
-}
+  const body = document.getElementById("invoices-body");
+  const filters = document.querySelectorAll("[data-invoice-filter]");
+  let filter = "all";
+  let data = null;
+  let pending;
 
-function hasCloudUiSession() {
-  try { return /(?:^|;\s*)gb-auth=1(?:;|$)/.test(document.cookie || ''); } catch (_) { return false; }
-}
-function requireAuth() {
-  const token = localStorage.getItem('management_token');
-  if (token) return token;
-  if (hasCloudUiSession()) return 'cookie';
-  window.location.href = (window.GB_LOGIN_URL || '/login');
-  return null;
-}
+  function message(key, fallback, retry) {
+    body.replaceChildren();
+    const cell = body.insertRow().insertCell();
+    cell.colSpan = 5;
+    cell.textContent = gbT(key, fallback);
+    if (retry) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "cat-pill";
+      button.textContent = gbT("cloud-retry-load", "Retry");
+      button.addEventListener("click", load);
+      cell.append(" ", button);
+    }
+  }
 
-function doLogout() {
-  localStorage.removeItem('management_token');
-  localStorage.removeItem('management_email');
-  window.location.href = '/';
-}
+  function render() {
+    if (!data) return;
+    body.replaceChildren();
+    const labels = { paid: "cloud-invoices-filter-paid", overdue: "cloud-invoices-filter-overdue", open: "cloud-invoices-open" };
+    for (const item of data.invoices.filter(row => matches(row, filter))) {
+      const tr = body.insertRow();
+      const label = Object.hasOwn(labels, item.status) ? gbT(labels[item.status], item.status) : item.status;
+      for (const value of [item.number, item.issue_date, item.customer, item.currency + " " + item.total, label]) {
+        tr.insertCell().textContent = value || "—";
+      }
+    }
+    if (!body.rows.length) message("cloud-invoices-empty", "No invoices yet.");
+  }
 
-function escapeHtml(value) {
-  if (window.GBShared && window.GBShared.html) return window.GBShared.html.escape(value);
-  return String(value == null ? '' : value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+  async function load() {
+    pending?.abort();
+    const request = new AbortController();
+    pending = request;
+    data = null;
+    const stats = document.querySelector(".stats-row");
+    stats.style.display = "none";
+    for (const node of stats.querySelectorAll(".stat-value")) node.textContent = "—";
+    message("cloud-loading", "Loading...");
+    const timeout = setTimeout(() => request.abort(), 15000);
+    try {
+      const context = window.GBCloudShell?.getContext?.();
+      if (context && (context.workspace !== "default" || context.provider !== "generalbots")) {
+        throw new Error("Unsupported invoice scope");
+      }
+      const token = typeof getToken === "function" ? getToken() : null;
+      const response = await fetch("/api/cloud/invoices", {
+        headers: token ? { Authorization: "Bearer " + token } : {},
+        credentials: "same-origin", cache: "no-store", signal: request.signal
+      });
+      if (!response.ok) throw new Error("Invoice request failed");
+      const result = await response.json();
+      if (request !== pending) return;
+      if (!verifiedRows(result)) throw new Error("Missing invoice scope");
+      const totals = summary(result, new Date().toISOString().slice(0, 7));
+      if (totals) {
+        for (const key of Object.keys(totals)) document.getElementById("inv-" + key).textContent = totals[key];
+        stats.style.removeProperty("display");
+      }
+      data = result;
+      render();
+    } catch (_) {
+      if (request === pending) message("cloud-invoices-load-failed", "Failed to load invoices", true);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
 
-function showError(msg) {
-  document.getElementById('invoices-list').innerHTML = '<div class="saas-loading" style="color:var(--id-danger)">' + escapeHtml(msg) + '</div>';
-}
+  for (const button of filters) button.addEventListener("click", () => {
+    filter = button.dataset.invoiceFilter;
+    for (const other of filters) {
+      other.classList.toggle("active", other === button);
+      other.setAttribute("aria-pressed", String(other === button));
+    }
+    render();
+  });
+  window.addEventListener("gb:cloud-context-change", load);
+  document.addEventListener("DOMContentLoaded", load);
+})();

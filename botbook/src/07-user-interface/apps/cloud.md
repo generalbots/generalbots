@@ -100,6 +100,8 @@ Open **Menu** to move focus into navigation. Tab moves through the links
 and wraps at the end. Shift+Tab moves in reverse. Press Escape to close
 navigation and return to **Menu**.
 
+In **Invoices**, use All, Paid, Open or Overdue to filter the latest 50 records for your signed-in branch. If loading fails, choose **Retry**. Summary cards are hidden for incomplete lists and mixed currencies. The paid total uses the UTC month of the recorded payment date.
+
 On Machines, 3D Printing and Invoices, scroll inside the table to see the
 remaining columns. With a keyboard, focus the table region and use the
 arrow keys. On Plans, the billing period switch appears when a yearly

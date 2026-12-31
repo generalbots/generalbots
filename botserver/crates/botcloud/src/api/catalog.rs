@@ -1,9 +1,5 @@
 use super::*;
 
-
-// ─────────────────────────────────────────────────────────────────────────────
-/// `GET /api/cloud/services`
-/// Returns provisioned services (active subscriptions).
 /// `GET /api/cloud/bots`
 pub(crate) async fn list_bots(
     State(service): State<Arc<SaasService>>,
@@ -279,58 +275,9 @@ pub(crate) async fn list_services(
     Ok(Json(serde_json::json!({ "services": result })))
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Invoices
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// `GET /api/cloud/invoices`
-pub(crate) async fn list_invoices(
-    State(service): State<Arc<SaasService>>,
-    headers: HeaderMap,
-) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let mut conn = service.pool().get()
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
-
-    let user_branch_id = get_branch_id_from_jwt(&headers, &mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-
-    use botbilling::schema::billing_invoices::dsl::*;
-    let mut query = billing_invoices
-        .select((id, invoice_number, customer_name, total, status, issue_date, due_date))
-        .into_boxed();
-
-    if let Some(bid) = user_branch_id {
-        query = query.filter(branch_id.eq(bid));
-    }
-
-    let invs = query
-        .order(issue_date.desc())
-        .limit(50)
-        .load::<(Uuid, String, String, bigdecimal::BigDecimal, String, chrono::NaiveDate, chrono::NaiveDate)>(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query: {e}")))?;
-
-    let result: Vec<serde_json::Value> = invs.into_iter().map(|(iid, inum, cname, tot, stat, idate, ddate)| {
-        serde_json::json!({
-            "id": iid,
-            "number": inum,
-            "customer": cname,
-            "total": tot.to_string(),
-            "status": stat,
-            "issue_date": idate.to_string(),
-            "due_date": ddate.to_string(),
-        })
-    }).collect();
-
-    Ok(Json(serde_json::json!({ "invoices": result })))
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Payment Cards (Stripe SetupIntent) — implemented in `crate::payment_cards`
-// ─────────────────────────────────────────────────────────────────────────────
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Store catalogue (products available for purchase)
-// ─────────────────────────────────────────────────────────────────────────────
+#[path = "customer_invoices.rs"]
+mod customer_invoices;
+pub(crate) use customer_invoices::list_invoices;
 
 /// `GET /api/cloud/store`
 pub(crate) async fn list_store_items(
@@ -426,23 +373,13 @@ fn read_cloud_pref(conn: &mut diesel::PgConnection, user_id: Uuid, key: &str) ->
     .unwrap_or_default()
 }
 
-fn write_cloud_pref(conn: &mut diesel::PgConnection, user_id: Uuid, key: &str, value: &str) {
-    let json = serde_json::json!(value).to_string();
-    if let Err(err) = diesel::sql_query(
-        "INSERT INTO user_preferences (id, user_id, preference_key, preference_value, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4::jsonb, NOW(), NOW()) \
-         ON CONFLICT (user_id, preference_key) \
-         DO UPDATE SET preference_value = EXCLUDED.preference_value, updated_at = NOW()",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
-    .bind::<diesel::sql_types::Uuid, _>(user_id)
-    .bind::<diesel::sql_types::Text, _>(key)
-    .bind::<diesel::sql_types::Text, _>(&json)
-    .execute(conn)
-    {
-        tracing::warn!("cloud profile pref {key} write failed: {err}");
-    }
-}
+// One statement prevents a partially saved profile when either write fails.
+const SAVE_PROFILE: &str = "
+    INSERT INTO user_preferences (id, user_id, preference_key, preference_value, created_at, updated_at)
+    VALUES ($1, $3, 'display_name', to_jsonb($4::text), NOW(), NOW()),
+           ($2, $3, 'organization', to_jsonb($5::text), NOW(), NOW())
+    ON CONFLICT (user_id, preference_key)
+    DO UPDATE SET preference_value = EXCLUDED.preference_value, updated_at = NOW()";
 
 /// `GET /api/cloud/profile`
 pub(crate) async fn get_profile(
@@ -486,8 +423,14 @@ pub(crate) async fn update_profile(
     };
     let name = body.name.unwrap_or_default().trim().chars().take(120).collect::<String>();
     let organization = body.organization.unwrap_or_default().trim().chars().take(160).collect::<String>();
-    write_cloud_pref(&mut conn, user.user_id, "display_name", &name);
-    write_cloud_pref(&mut conn, user.user_id, "organization", &organization);
+    diesel::sql_query(SAVE_PROFILE)
+        .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
+        .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
+        .bind::<diesel::sql_types::Uuid, _>(user.user_id)
+        .bind::<diesel::sql_types::Text, _>(&name)
+        .bind::<diesel::sql_types::Text, _>(&organization)
+        .execute(&mut conn)
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Profile save failed".to_string()))?;
     Ok(Json(serde_json::json!({
         "status": "ok",
         "name": if name.is_empty() { user.username } else { name },

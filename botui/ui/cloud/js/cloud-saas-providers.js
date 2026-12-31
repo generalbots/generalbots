@@ -166,8 +166,7 @@
     if (!fresh) { if (box) box.hidden = true; return; }
     var title = el('action-provider-name');
     if (title) title.textContent = fresh.display_name + ' · ' + t('cloud-saas-revision', 'Revision') + ' ' + fresh.revision;
-    var pid = el('provider-id'); var rev = el('expected-revision');
-    if (pid && pid.value === fresh.id && rev) rev.value = String(fresh.revision);
+    // Refresh actions only. The draft still belongs to the revision opened for editing.
     ['pause-btn', 'retire-btn'].forEach(function (id) { var b = el(id); if (b) b.disabled = true; });
   }
   function loadProviders() {
@@ -223,6 +222,14 @@
           renderConflict(result.data);
           if (result.data && result.data.error === 'impact_confirmation_required') renderImpact(result.data.impact_preview);
           return;
+        }
+        // A follow-up list read may already include another administrator's edit.
+        // Advance this draft only to the revision acknowledged for its own write.
+        var saved = result.data && result.data.provider;
+        var revision = el('expected-revision');
+        if (saved && saved.id === providerId && Number(saved.revision) === expected + 1 &&
+            (el('provider-id') || {}).value === providerId && revision && Number(revision.value) === expected) {
+          revision.value = String(saved.revision);
         }
         status(t('cloud-saas-updated', 'Provider updated.'), 'success');
         return loadProviders();
@@ -308,9 +315,11 @@
     var form = el('provider-form'); if (form) form.addEventListener('submit', submitProvider);
     var reset = el('provider-reset'); if (reset) reset.addEventListener('click', resetForm);
     var reload = el('reload-providers-btn'); if (reload) reload.addEventListener('click', function () {
-      loadProviders();
-      loadEligible(((el('org-find') || {}).value || '').trim());
-      loadTransferEligible(((el('transfer-org-find') || {}).value || '').trim());
+      loadProviders().then(function (result) {
+        if (!result || !result.ok) return;
+        loadEligible(((el('org-find') || {}).value || '').trim());
+        loadTransferEligible(((el('transfer-org-find') || {}).value || '').trim());
+      });
     });
     var list = el('provider-list');
     if (list) list.addEventListener('click', function (event) {
