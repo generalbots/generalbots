@@ -60,12 +60,16 @@ function testRootOverrideBeatsGenericShell() {
   assert.ok(rootMatch, "project root carries both gb-app and project-app classes");
   assert.ok(!/\bstyle\s*=/.test(rootMatch[0]), "project root has no inline layout workaround");
   assert.ok(
-    html.includes('<link rel="stylesheet" href="/suite/project/project-layout.css?v=4" />'),
+    html.includes('<link rel="stylesheet" href="/suite/project/project-layout.css?v=5" />'),
     "project.html loads the cache-busted project layout stylesheet"
   );
   assert.ok(
+    html.includes('<link rel="stylesheet" href="/suite/project/project-engineering.css?v=2" />'),
+    "project.html loads the cache-busted project engineering stylesheet"
+  );
+  assert.ok(
     read("project/project-layout.css").includes(
-      '@import url("/suite/project/project-layout-project.css?v=4");'
+      '@import url("/suite/project/project-layout-project.css?v=5");'
     ),
     "project-layout.css imports the cache-busted project shell stylesheet"
   );
@@ -139,6 +143,8 @@ function testMainAndGanttHeightChain() {
     ".project-planning-review,\n.project-status-panel,\n.project-milestone-acceptance,\n.project-import-notice {"
   );
   assertDecl(secondaryRule, "flex-shrink", /^0$/i, "secondary panels keep their natural height");
+  const emptyAcceleration = block(layoutProject, ".project-acceleration:empty {");
+  assertDecl(emptyAcceleration, "display", /^none$/i, "empty acceleration panel does not steal Gantt space");
 
   const view = block(layoutProject, ".view-container.active {");
   assertDecl(view, "display", /^flex$/i, "active view");
@@ -148,8 +154,22 @@ function testMainAndGanttHeightChain() {
   const ganttContainer = block(layout, ".gantt-container {");
   assertDecl(ganttContainer, "flex", /^1(?:\s+1\s+0%)?$/i, "gantt container fills active view");
   assertDecl(ganttContainer, "display", /^flex$/i, "gantt container is a row");
-  assertDecl(ganttContainer, "min-height", /^0(?:px)?$/i, "gantt container can shrink");
+  assertDecl(ganttContainer, "min-height", /^220px$/i, "gantt container keeps a usable minimum height");
   assertDecl(ganttContainer, "overflow", /^hidden$/i, "gantt container clips overflow");
+
+  const engineering = stripComments(read("project/project-engineering.css"));
+  const table = block(engineering, "\n.gantt-table {");
+  assertDecl(table, "width", /^min\(920px,\s*40%\)$/i, "task sheet leaves room for the Gantt chart");
+  assertDecl(table, "min-width", /^112px$/i, "task sheet can shrink inside a narrow project window");
+  assertDecl(table, "overflow", /^auto$/i, "task sheet scrolls its own columns");
+  assert.ok(
+    /@media\s*\(min-width:\s*769px\)\s*\{[\s\S]*?\.gantt-toolbar\.project-command-bar,\s*\.project-tracking-toolbar\s*\{[\s\S]*?flex-wrap:\s*nowrap;[\s\S]*?overflow-x:\s*auto;[\s\S]*?flex-shrink:\s*0;[\s\S]*?scrollbar-width:\s*none;/i.test(engineering),
+    "desktop project/tracking toolbars stay compact single-row scrollers"
+  );
+  assert.ok(
+    /\.gantt-toolbar\.project-command-bar \.form-input,[\s\S]*?\.project-tracking-toolbar \.btn-secondary\s*\{[\s\S]*?height:\s*30px;[\s\S]*?min-height:\s*30px;/i.test(engineering),
+    "toolbar controls keep a compact fixed height"
+  );
 
   const ganttChart = block(layout, ".gantt-chart {");
   assertDecl(ganttChart, "flex", /^1(?:\s+1\s+0%)?$/i, "gantt chart fills available width");
