@@ -53,6 +53,34 @@ for (const status of [200, 401]) {
   });
 }
 
+test("a workspace context change reloads Home and discards the previous workspace response", async () => {
+  const listeners = {};
+  const root = fixture();
+  const source = require("node:fs").readFileSync(require.resolve("../js/cloud-home-first-bot.js"), "utf8");
+  const nodes = [root.root];
+  const document = {
+    readyState: "complete",
+    querySelectorAll(selector) { return selector === "[data-cloud-home-first-bot]" ? nodes : []; },
+  };
+  const window = {
+    document,
+    addEventListener(name, callback) { listeners[name] = callback; },
+    console,
+  };
+  require("node:vm").runInNewContext(source, { window });
+  await tick();
+  const old = root.pending.splice(0);
+  listeners["gb:cloud-context-change"]();
+  await tick();
+  respond(root.pending.splice(0), "new-workspace-bot", "standard");
+  await tick();
+  respond(old, "old-workspace-bot", "free");
+  await tick();
+  assert.match(root.root.innerHTML, /new-workspace-bot/);
+  assert.doesNotMatch(root.root.innerHTML, /old-workspace-bot/);
+  assert.equal(root.controller.getIdentity().lead.id, "new-workspace-bot");
+});
+
 test("local Cloud opens its paired Suite while hosted Cloud keeps the configured domain", () => {
   const vm = require("node:vm");
   const source = require("node:fs").readFileSync(require.resolve("../js/cloud-home-first-bot.js"), "utf8");
@@ -66,4 +94,15 @@ test("local Cloud opens its paired Suite while hosted Cloud keeps the configured
   window.location.hostname = "localhost";
   options.chatBase = "https://localhost.example";
   assert.equal(url(), "https://zephyr.bots.example");
+});
+
+test("Home restricts a mixed admin result to the selected organization", () => {
+  const bots = { bots: [{ id: "foreign", org_id: "A", is_default_for_branch: true },
+    { id: "selected", org_id: "B" }, { id: "unscoped" }] };
+  const orgs = { is_admin: true, organizations: [{ id: "A", plan: "free" }, { id: "B", plan: "standard" }] };
+  const selected = home.workspaceResult(bots, orgs, "B");
+  assert.deepEqual(selected.payload.bots.map(bot => bot.id), ["selected"]);
+  assert.equal(selected.plan, "");
+  assert.throws(() => home.workspaceResult(bots, orgs, "C"), /Workspace unavailable/);
+  assert.throws(() => home.workspaceResult(bots, null, "A"), /Workspace unavailable/);
 });

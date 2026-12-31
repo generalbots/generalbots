@@ -33,6 +33,11 @@
   if (typeof rootScope.addEventListener === "function") {
     rootScope.addEventListener("gb:cloud-fragment-loaded", start);
     rootScope.addEventListener("htmx:afterSwap", start);
+    rootScope.addEventListener("gb:cloud-context-change", function () {
+      rootScope.document.querySelectorAll("[data-cloud-home-first-bot]").forEach(function (node) {
+        if (node.__chfbController) node.__chfbController.reload();
+      });
+    });
     rootScope.addEventListener("pageshow", function (event) {
       if (!event.persisted) return;
       rootScope.document.querySelectorAll("[data-cloud-home-first-bot]").forEach(function (node) {
@@ -638,6 +643,17 @@
     });
   }
 
+  function workspaceResult(bots, orgs, workspace) {
+    if (!workspace || workspace === "default") {
+      return { payload: bots, plan: planFromOrganizations(orgs) };
+    }
+    var allowed = orgs && Array.isArray(orgs.organizations) &&
+      orgs.organizations.some(function (org) { return org && org.id === workspace; });
+    if (!allowed || !bots || !Array.isArray(bots.bots)) throw new Error("Workspace unavailable");
+    var selected = bots.bots.filter(function (bot) { return bot && bot.org_id === workspace; });
+    return { payload: { bots: selected }, plan: planFromOrganizations(orgs) };
+  }
+
   function loadAndRender(state) {
     // A refresh may follow a change of workspace. Never reuse an earlier
     // request or let a late result restore its bot links or plan.
@@ -652,12 +668,14 @@
     if (typeof state.options.load === "function") {
       request = Promise.resolve().then(function () { return state.options.load(); });
     } else {
+      var shell = rootScope && rootScope.GBCloudShell;
+      var workspace = shell && shell.getContext && shell.getContext().workspace;
       var bots = requestJson(state, "/api/cloud/bots");
-      var orgs = state.options.plan
+      var orgs = state.options.plan && (!workspace || workspace === "default")
         ? Promise.resolve(null)
         : requestJson(state, "/api/cloud/organizations").catch(function () { return null; });
       request = Promise.all([bots, orgs]).then(function (results) {
-        return { payload: results[0], plan: planFromOrganizations(results[1]) };
+        return workspaceResult(results[0], results[1], workspace);
       });
     }
     return request.then(function (data) {
@@ -728,6 +746,7 @@
     buildChatUrl: buildChatUrl,
     standardInvitation: standardInvitation,
     planFromOrganizations: planFromOrganizations,
+    workspaceResult: workspaceResult,
     shortcutItems: shortcutItems,
     renderHome: renderHome,
     mount: mount,
