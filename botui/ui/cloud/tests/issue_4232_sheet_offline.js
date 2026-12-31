@@ -168,3 +168,10 @@ test("branch drafts cannot cross workspaces or replace a server destination", ()
   assert.deepEqual(f.app.loadDraft("selected"), {});
   assert.equal(f.app.loadDraft("branch-a").bot_name, "zephyr");
 });
+
+test("localized creation progress stays hidden outside an HTMX submission", () => {
+  const css = require("node:fs").readFileSync(
+    require.resolve("../css/cloud-bot-create.css"), "utf8"
+  );
+  assert.match(css, /\.bot-create:not\(\.htmx-request\)\s+\.bot-create-progress\s*\{\s*display:\s*none;/);
+});
