@@ -73,3 +73,11 @@ the rate.
 One import accepts up to 10,000 tasks, 1,000 resources and 10,000 assignments.
 The upload must also fit within 25 MiB. Check all four limits before uploading.
 If Project refuses a file that exceeds a limit, no partial schedule is saved.
+
+## Working with Microsoft Project files
+
+**Download original file** returns the uploaded bytes, excluding later edits.
+Use **Project XML** to share a regenerated schedule and review the export
+warnings. The Linux build can read supported MPP14 files. Native MPP saving
+stays hidden until a writer has passed Microsoft Project desktop verification.
+A refused save leaves the original file available for download.
