@@ -13,6 +13,7 @@ async function check(options = {}) {
     buildAuthHeaders: h => h.set("X-CSRF-Token", nonce)
   };
   const window = {
+    setTimeout: callback => { nonce = "fresh"; callback(); },
     location: new URL("https://example.test/"),
     GBSession: {auth, isAuthenticated: () => true},
     GBSecurity: gb,
@@ -20,7 +21,7 @@ async function check(options = {}) {
       calls.push(url);
       if (url === "/api/auth/me") {
         if (options.changed) window.GBSession.auth = null;
-        nonce = "fresh";
+        nonce = options.delayed ? "" : "fresh";
         return Response.json({id: options.owner || "alice", organization_id: "sample"});
       }
       if (calls.length > 1) {
@@ -39,6 +40,7 @@ async function check(options = {}) {
 }
 (async () => {
   assert.equal(await check(), 3);
+  assert.equal(await check({delayed:true}), 3);
   assert.equal(await check({owner:"bob"}), 2);
   assert.equal(await check({changed:true}), 2);
   assert.equal(await check({error:"access_denied"}), 1);

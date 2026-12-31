@@ -43,7 +43,13 @@
           .finally(function () { taskRefresh = null; });
       }
       var me = await taskRefresh;
+      // Chromium can resolve the response before exposing its Set-Cookie
+      // through document.cookie. Wait for the replacement before one retry.
       var fresh = GBSecurity.getCsrfToken();
+      for (var i = 0; me && unchanged() && (!fresh || fresh === sent) && i < 5; i++) {
+        await new Promise(function (resolve) { window.setTimeout(resolve, 40); });
+        fresh = GBSecurity.getCsrfToken();
+      }
       if (!me || me.id !== auth.user_id || !fresh || fresh === sent || !unchanged() ||
           (auth.organization_id && auth.organization_id !== me.organization_id)) return response;
       var headers = new Headers(init.headers);
