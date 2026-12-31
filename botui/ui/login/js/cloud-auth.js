@@ -446,7 +446,8 @@ function signupSubmitLabel() {
 
 async function handleSignup(e) {
   if (e && typeof e.preventDefault === 'function') e.preventDefault();
-  if (signupBusy || (window.GBSignupProgress && !window.GBSignupProgress.beginCreate())) return;
+  if (signupBusy) return;
+  if (window.GBSignupProgress && !window.GBSignupProgress.beginCreate()) return;
   signupBusy = true;
   const btn    = document.getElementById('signup-btn');
   const errEl  = document.getElementById('signup-error');
@@ -479,8 +480,10 @@ async function handleSignup(e) {
     try { data = JSON.parse(text); } catch (_) { data = { detail: text }; }
     const signupState = window.GBSignupResume && typeof window.GBSignupResume.classify === 'function'
       ? window.GBSignupResume.classify(data) : null;
-    const canCompleteSignup = res.ok && signupState && signupState.ready &&
-      typeof data.token === 'string' && data.token.length > 0;
+    const canCompleteSignup = res.ok && (signupState
+      ? signupState.ready && typeof data.token === 'string' && data.token.length > 0
+      : data.state === 'ready' && !data.verification_required && !data.setup_pending &&
+        !data.quote_only && data.ready === true && typeof data.token === 'string' && data.token.length > 0);
     // Only a verified session can use the handoff. A quote stays on its receipt.
     if (!canCompleteSignup && window.GBSignupProgress && window.GBSignupProgress.render(data)) return;
     if (!res.ok) {
