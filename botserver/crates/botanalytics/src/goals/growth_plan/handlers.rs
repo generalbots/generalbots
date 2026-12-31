@@ -261,6 +261,36 @@ pub(super) fn require_plan_scope(
     Ok(())
 }
 
+// Approval and publication cannot rely on the department tree saved at preview time.
+fn verify_current_units(
+    conn: &mut PgConnection,
+    draft: &GrowthPlanDraft,
+) -> Result<(), GrowthPlanError> {
+    use okr_org_unit_members as members;
+
+    let units = org_unit_store::load_units(conn, draft.org_id, draft.branch_id)?;
+    let members = members::table
+        .filter(members::org_id.eq(draft.org_id))
+        .filter(members::branch_id.eq(draft.branch_id))
+        .load::<OrgUnitMemberRecord>(conn)?;
+    let current = super::cascade::build_org_units(&super::cascade::UnitBuildInput {
+        units,
+        members,
+        ..Default::default()
+    });
+    for saved in draft.org_units.iter().filter(|unit| unit.included) {
+        let unchanged = current.iter().any(|unit| {
+            unit.id == saved.id
+                && unit.parent_id == saved.parent_id
+                && unit.lead_user_id == saved.lead_user_id
+        });
+        if !unchanged {
+            return Err(GrowthPlanError::conflict("department_scope_changed", draft.draft_id));
+        }
+    }
+    Ok(())
+}
+
 fn led_unit_ids(draft: &GrowthPlanDraft, user_id: Uuid) -> Vec<Uuid> {
     draft
         .org_units
@@ -1037,6 +1067,7 @@ pub async fn approve_growth_plan_draft(
                 return Err(GrowthPlanError::forbidden("approver_must_be_current_user"));
             }
         }
+        verify_current_units(&mut conn, &draft)?;
         let led = led_unit_ids(&draft, user_id);
         let (unit_scope, approver_unit) = if is_global_role(&role) {
             (None, None)
@@ -1152,6 +1183,7 @@ pub async fn publish_growth_plan_draft(
         if is_observer_role(&role) {
             return Err(GrowthPlanError::forbidden("observer_cannot_publish"));
         }
+        verify_current_units(&mut conn, &draft)?;
         require_plan_scope(
             &draft,
             user_id,
