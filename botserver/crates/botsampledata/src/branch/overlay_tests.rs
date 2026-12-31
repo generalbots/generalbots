@@ -69,6 +69,46 @@ fn every_registry_app_has_one_explicit_layer_classification() {
 }
 
 #[test]
+fn sample_inventory_covers_every_suite_registry_app() {
+    // Keep the sample-data inventory in step with the suite's canonical app
+    // registry. The inventory/classification checks above only compare the two
+    // sample-data lists, so a newly registered UI app could otherwise be
+    // missing from both and escape those guards.
+    let registry = include_str!("../../../../../botui/ui/suite/js/window-manager/01_registry.js");
+    let (_, entries) = registry
+        .split_once("const APPS_REGISTRY = [")
+        .expect("suite registry");
+    let (entries, _) = entries.split_once("];").expect("end of suite registry");
+    let mut registry_apps = BTreeSet::new();
+    for line in entries.lines().map(str::trim) {
+        if line.is_empty() || line.starts_with("//") {
+            continue;
+        }
+        let (app, _) = line
+            .strip_prefix("{ id: \"")
+            .and_then(|entry| entry.split_once('"'))
+            .expect("unrecognized suite registry entry");
+        assert!(registry_apps.insert(app), "duplicate suite app {app}");
+    }
+    assert!(
+        !registry_apps.is_empty(),
+        "no suite registry entries parsed"
+    );
+    // Tenant templates have a separate blocked classification even though
+    // they are not a standalone launcher in the Suite registry.
+    assert_eq!(
+        classification_for("templates").unwrap().layer,
+        PackLayer::Blocked
+    );
+    registry_apps.insert("templates");
+    let inventory_apps: BTreeSet<&str> = APP_INVENTORY.iter().map(|pack| pack.app).collect();
+    assert_eq!(
+        registry_apps, inventory_apps,
+        "suite registry and sample inventory diverged"
+    );
+}
+
+#[test]
 fn ten_uat_vertical_overlays_compose_over_common_modules_only() {
     let names: Vec<&str> = OVERLAYS.iter().map(|overlay| overlay.name).collect();
     assert_eq!(
