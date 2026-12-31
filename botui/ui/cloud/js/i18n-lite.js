@@ -3,7 +3,8 @@
 
   var DEFAULT_LOCALE = "en";
   var STORAGE_KEY = "gb-locale";
-  var CACHE_PREFIX = "gb-i18n-lite-";
+  // Earlier catalogs cached HTML entities in plain-text labels.
+  var CACHE_PREFIX = "gb-i18n-lite-v2-";
   var CACHE_TTL_MS = 3600000;
   var RTL_LANGUAGES = ["ar", "he", "fa", "ur"];
   var FALLBACK_LOCALES = ["en", "pt-BR", "es", "zh-CN", "fr", "de", "it", "ru", "ja", "ko"];
