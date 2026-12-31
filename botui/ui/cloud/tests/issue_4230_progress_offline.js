@@ -117,3 +117,35 @@ test("a quote is a receipt, never a ready bot or a scheduled registration", asyn
   assert.equal(h.timers.size, 0);
   assert.equal(h.calls.length, 1);
 });
+
+test("verified login with pending setup resumes inside the frame before any parent handoff", async () => {
+  const destinations = [], writes = [], notifications = [];
+  const fields = {};
+  const document = {
+    addEventListener() {},
+    getElementById(id) {
+      return fields[id] ||= {
+        value: "fixture", style: {}, classList: { add() {}, remove() {} },
+        setAttribute() {}, removeAttribute() {}
+      };
+    }
+  };
+  const window = {
+    location: { href: "http://localhost:5000/login", search: "?provider=host&offer=std&email=private",
+      assign: url => destinations.push(url) },
+    GB_SSO_HANDOFF: { selfTest() {} }, self: {}, top: {},
+    parent: { postMessage: data => notifications.push(data) }
+  };
+  const ctx = {
+    window, document, URL, URLSearchParams, setTimeout, clearTimeout, AbortController,
+    localStorage: { getItem: () => "en", setItem: key => writes.push(key) },
+    fetch: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({
+      token: "fixture", setup_pending: true, signup: { state: "verified_setup_pending" }
+    }) })
+  };
+  vm.runInNewContext(fs.readFileSync(require.resolve("../../login/js/cloud-auth.js"), "utf8"), ctx);
+  await ctx.handleLogin();
+  assert.deepEqual(destinations, ["/signup?provider=host&offer=std"]);
+  assert.deepEqual(notifications, []);
+  assert.deepEqual(writes, []);
+});

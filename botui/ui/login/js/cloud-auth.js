@@ -371,6 +371,14 @@ async function handleLogin(e) {
         res.status, data, 'login-error-failed', 'Login failed. Check your credentials.'));
       return;
     }
+    // Login can verify the identity while the first workspace is still
+    // pending. The response sets a new HttpOnly resume cookie for this browser.
+    if (data.setup_pending === true && data.signup) {
+      var context = publicAuthQuery(window.location.search);
+      window.location.assign("/signup" + (context ? "?" + context : ""));
+      succeeded = true;
+      return;
+    }
     if (data.redirect) {
       if (!/^https:\/\//i.test(data.redirect)) {
         showFormError(errEl, liveEl, _t('login-error-failed', 'Login failed. Check your credentials.'));
