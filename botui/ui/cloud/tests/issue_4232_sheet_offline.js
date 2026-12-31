@@ -96,3 +96,28 @@ test("500 bot creation error fragment is swapped so its recovery action is visib
   assert.equal(detail.shouldSwap, true);
   assert.equal(detail.isError, false);
 });
+
+test("address preview updates only its value and keeps the localized hint on empty input", () => {
+  const hint = { textContent: "Localized address hint" };
+  const preview = { hidden: true };
+  const value = { textContent: "" };
+  const input = { value: "My Bot" };
+  const form = { querySelector(selector) {
+    if (selector === "[data-bot-create-name]") return input;
+    if (selector === "[data-bot-address-hint]") return hint;
+    if (selector === "[data-bot-address-preview]") return preview;
+    if (selector === "[data-bot-address-value]") return value;
+    return null;
+  } };
+
+  assert.equal(create.updateAddressPreview(form), "my-bot");
+  assert.equal(preview.hidden, false);
+  assert.equal(hint.hidden, true);
+  assert.equal(value.textContent, "my-bot");
+  input.value = "   ";
+  assert.equal(create.updateAddressPreview(form), "");
+  assert.equal(preview.hidden, true);
+  assert.equal(hint.hidden, false);
+  assert.equal(value.textContent, "");
+  assert.equal(hint.textContent, "Localized address hint");
+});

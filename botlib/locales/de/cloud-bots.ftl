@@ -35,3 +35,7 @@ cloud-ownership-disabled = Deaktiviert
 cloud-ownership-refreshed = Eigentumsübersicht aktualisiert.
 cloud-ownership-error = Eigentumsübersicht konnte nicht geladen werden.
 cloud-ownership-forbidden = Die Eigentumsprüfung ist Plattformadministratoren vorbehalten.
+cloud-bot-slots-used = Verwendet
+cloud-bot-slots-pending = Ausstehend
+cloud-bot-address-label = Adresse
+cloud-bot-slot-limit = Bot-Limit

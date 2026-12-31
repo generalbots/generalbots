@@ -35,3 +35,7 @@ cloud-ownership-disabled = Desativado
 cloud-ownership-refreshed = Resumo de propriedade atualizado.
 cloud-ownership-error = Não foi possível carregar o resumo de propriedade.
 cloud-ownership-forbidden = A verificação de propriedade é restrita a administradores da plataforma.
+cloud-bot-slots-used = Usados
+cloud-bot-slots-pending = Pendentes
+cloud-bot-address-label = Endereço
+cloud-bot-slot-limit = Limite de bots

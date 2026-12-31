@@ -35,3 +35,7 @@ cloud-ownership-disabled = Отключено
 cloud-ownership-refreshed = Сводка владения обновлена.
 cloud-ownership-error = Не удалось загрузить сводку владения.
 cloud-ownership-forbidden = Проверка владения доступна только администраторам платформы.
+cloud-bot-slots-used = Использовано
+cloud-bot-slots-pending = Ожидает
+cloud-bot-address-label = Адрес
+cloud-bot-slot-limit = Лимит ботов

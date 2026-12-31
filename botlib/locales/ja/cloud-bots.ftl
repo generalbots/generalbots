@@ -35,3 +35,7 @@ cloud-ownership-disabled = 無効
 cloud-ownership-refreshed = 所有権サマリーを更新しました。
 cloud-ownership-error = 所有権サマリーを読み込めませんでした。
 cloud-ownership-forbidden = 所有権チェックはプラットフォーム管理者に限定されています。
+cloud-bot-slots-used = 使用済み
+cloud-bot-slots-pending = 保留中
+cloud-bot-address-label = アドレス
+cloud-bot-slot-limit = ボット上限

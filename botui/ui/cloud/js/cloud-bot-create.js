@@ -144,9 +144,15 @@
   function updateAddressPreview(form) {
     if (!form || typeof form.querySelector !== "function") return "";
     var input = form.querySelector("[data-bot-create-name]") || form.querySelector('[name="bot_name"]');
-    var preview = form.querySelector("#new-bot-address");
+    var hint = form.querySelector("[data-bot-address-hint]");
+    var preview = form.querySelector("[data-bot-address-preview]");
+    var value = form.querySelector("[data-bot-address-value]");
     var normalized = normalizeName(input ? input.value : "");
-    if (preview) preview.textContent = normalized ? ("Address: " + normalized) : "";
+    if (preview && value) {
+      value.textContent = normalized;
+      preview.hidden = !normalized;
+      if (hint) hint.hidden = !!normalized;
+    }
     return normalized;
   }
 
