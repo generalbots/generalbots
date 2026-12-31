@@ -1,9 +1,5 @@
 use super::*;
 
-
-// ─────────────────────────────────────────────────────────────────────────────
-/// `GET /api/cloud/services`
-/// Returns provisioned services (active subscriptions).
 /// `GET /api/cloud/bots`
 pub(crate) async fn list_bots(
     State(service): State<Arc<SaasService>>,
@@ -279,58 +275,9 @@ pub(crate) async fn list_services(
     Ok(Json(serde_json::json!({ "services": result })))
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Invoices
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// `GET /api/cloud/invoices`
-pub(crate) async fn list_invoices(
-    State(service): State<Arc<SaasService>>,
-    headers: HeaderMap,
-) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let mut conn = service.pool().get()
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
-
-    let user_branch_id = get_branch_id_from_jwt(&headers, &mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-
-    use botbilling::schema::billing_invoices::dsl::*;
-    let mut query = billing_invoices
-        .select((id, invoice_number, customer_name, total, status, issue_date, due_date))
-        .into_boxed();
-
-    if let Some(bid) = user_branch_id {
-        query = query.filter(branch_id.eq(bid));
-    }
-
-    let invs = query
-        .order(issue_date.desc())
-        .limit(50)
-        .load::<(Uuid, String, String, bigdecimal::BigDecimal, String, chrono::NaiveDate, chrono::NaiveDate)>(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query: {e}")))?;
-
-    let result: Vec<serde_json::Value> = invs.into_iter().map(|(iid, inum, cname, tot, stat, idate, ddate)| {
-        serde_json::json!({
-            "id": iid,
-            "number": inum,
-            "customer": cname,
-            "total": tot.to_string(),
-            "status": stat,
-            "issue_date": idate.to_string(),
-            "due_date": ddate.to_string(),
-        })
-    }).collect();
-
-    Ok(Json(serde_json::json!({ "invoices": result })))
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Payment Cards (Stripe SetupIntent) — implemented in `crate::payment_cards`
-// ─────────────────────────────────────────────────────────────────────────────
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Store catalogue (products available for purchase)
-// ─────────────────────────────────────────────────────────────────────────────
+#[path = "customer_invoices.rs"]
+mod customer_invoices;
+pub(crate) use customer_invoices::list_invoices;
 
 /// `GET /api/cloud/store`
 pub(crate) async fn list_store_items(
