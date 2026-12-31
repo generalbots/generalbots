@@ -35,55 +35,10 @@ pub(super) async fn merge_workspace(app_state: &Arc<AppState>, sub_router: &mut 
     {
         let goals_pool = Arc::new(app_state.conn.clone());
 
-        // The previous closure returned (nil, nil). `okr_objectives.org_id`
-        // has an FK to `organizations`, so every create failed with a
-        // foreign-key violation. Resolve the default bot's real tenant once;
-        // the goals API has no request-scoped context to read it from.
-        let goals_context = (|| {
-            #[derive(diesel::QueryableByName)]
-            struct DefaultBotContext {
-                #[diesel(sql_type = diesel::sql_types::Text)]
-                org_id: String,
-                #[diesel(sql_type = diesel::sql_types::Text)]
-                branch_id: String,
-            }
-            use diesel::RunQueryDsl;
-            let mut conn = match goals_pool.get() {
-                Ok(conn) => conn,
-                Err(error) => {
-                    log::warn!("goals: no DB connection for tenant context: {error}");
-                    return (uuid::Uuid::nil(), uuid::Uuid::nil());
-                }
-            };
-            let row: Result<DefaultBotContext, _> = diesel::sql_query(
-                "SELECT org_id::text AS org_id, branch_id::text AS branch_id \
-                 FROM bots WHERE name = 'default' ORDER BY created_at LIMIT 1",
-            )
-            .get_result(&mut conn);
-            match row {
-                Ok(row) => (
-                    uuid::Uuid::parse_str(&row.org_id).map_or_else(
-                        |_| {
-                            log::warn!("defaulting after error at {}:{}", file!(), line!());
-                            Default::default()
-                        },
-                        |v| v,
-                    ),
-                    uuid::Uuid::parse_str(&row.branch_id).map_or_else(
-                        |_| {
-                            log::warn!("defaulting after error at {}:{}", file!(), line!());
-                            Default::default()
-                        },
-                        |v| v,
-                    ),
-                ),
-                Err(error) => {
-                    log::warn!("goals: default bot tenant context unavailable: {error}");
-                    (uuid::Uuid::nil(), uuid::Uuid::nil())
-                }
-            }
-        })();
-        let goals_bot_context: crate::analytics::GetBotContextFn = Arc::new(move || goals_context);
+        // Resolve the verified request before dispatch. The synchronous Goals
+        // handlers snapshot this pair before moving database work to a worker.
+        let goals_bot_context: crate::analytics::GetBotContextFn =
+            Arc::new(|| GOALS_TENANT.with(|tenant| *tenant));
         let goals_default_bot: crate::analytics::GetDefaultBotFn =
             Arc::new(|_c: &mut diesel::PgConnection| uuid::Uuid::nil());
         // #3216 — sheet and api_command metric sources read Drive and run a
@@ -101,6 +56,10 @@ pub(super) async fn merge_workspace(app_state: &Arc<AppState>, sub_router: &mut 
         *sub_router = sub_router.clone().merge(
             crate::analytics::goals::configure_goals_routes()
                 .with_state((goals_pool.clone(), goals_bot_context))
+                .layer(axum::middleware::from_fn_with_state(
+                    Arc::clone(app_state),
+                    scope_goals_request,
+                ))
                 .layer(require_auth.clone()),
         );
         // #3213 — the alert rows (#3217) had no chat consumer: deliver each
@@ -159,4 +118,55 @@ pub(super) async fn merge_workspace(app_state: &Arc<AppState>, sub_router: &mut 
             .clone()
             .merge(crate::main_module::routes::feature_routers::make_canvas_router(app_state));
     }
+}
+
+#[cfg(all(feature = "analytics", feature = "goals"))]
+tokio::task_local! {
+    static GOALS_TENANT: (uuid::Uuid, uuid::Uuid);
+}
+
+/// A shared router must never carry the default bot's tenant across sessions.
+#[cfg(all(feature = "analytics", feature = "goals"))]
+async fn scope_goals_request(
+    axum::extract::State(state): axum::extract::State<Arc<AppState>>,
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Result<axum::response::Response, axum::http::StatusCode> {
+    use axum::http::StatusCode;
+    use botsecurity_core::tenant;
+    use diesel::prelude::*;
+
+    let headers = request.headers().clone();
+    let scope = tokio::task::spawn_blocking(move || {
+        #[derive(diesel::QueryableByName)]
+        struct Owner {
+            #[diesel(sql_type = diesel::sql_types::Uuid)]
+            org_id: uuid::Uuid,
+        }
+        let mut conn = state.conn.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        let branch = tenant::branch_from_request(&headers, &mut conn)
+            .or_else(|| {
+                let email = tenant::email_from_request(&headers)?;
+                tenant::branch_from_user_binding(&mut conn, &email)
+            })
+            .filter(|id| !id.is_nil())
+            .ok_or(StatusCode::FORBIDDEN)?;
+        let owner = diesel::sql_query(
+            "SELECT org_id FROM branches WHERE id = $1 AND is_active = true",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .get_result::<Owner>(&mut conn)
+        .optional()
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+        .ok_or(StatusCode::FORBIDDEN)?;
+        if owner.org_id.is_nil()
+            || tenant::org_from_request(&headers).is_some_and(|org| org != owner.org_id)
+        {
+            return Err(StatusCode::FORBIDDEN);
+        }
+        Ok((owner.org_id, branch))
+    })
+    .await
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)??;
+    Ok(GOALS_TENANT.scope(scope, next.run(request)).await)
 }
