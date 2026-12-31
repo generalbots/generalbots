@@ -126,3 +126,5 @@ botui/ui/suite/tests/issue_4852_slides_core_host_offline.js	standalone-offline	s
 botui/ui/suite/tests/issue_4853_slides_verified_analytics_offline.js	standalone-offline	suite-office	ci	-	scheduled
 botui/ui/suite/tests/issue_4858_brazil_sheet_i18n_offline.js	standalone-offline	suite-office	ci	-	scheduled
 botui/ui/suite/tests/issue_4858_office_fragment_i18n_offline.js	standalone-offline	suite-office	ci	-	scheduled
+botui/ui/suite/tests/issue_3705_sheet_collab_ui_offline.js	standalone-offline	suite-office	ci	-	scheduled
+botui/ui/suite/tests/issue_3716_collab_reconnect_resync_offline.js	standalone-offline	suite-office	ci	-	scheduled

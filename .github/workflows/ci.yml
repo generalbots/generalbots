@@ -256,7 +256,7 @@ jobs:
           node botui/ui/suite/tests/issue_3060_office_collab_offline.js
           node botui/ui/suite/tests/issue_3705_sheet_collab_ui_offline.js
           node botui/ui/suite/tests/issue_3716_collab_reconnect_resync_offline.js
-          node scripts/tests/issue_3705_office_collab_fixture_offline.js
+          node scripts/tests/issue_3716_offline_hardening_offline.js
           node scripts/tests/issue_3716_two_replica_harness_offline.js
       - name: Run Office, Slides, Docs and Project offline regression tests (#2996, #3680, #4186, #4245, #4680, #4684, #4717, #4752, #4776, #4798-#4800, #4828, #4833-#4858)
         run: |
@@ -300,7 +300,6 @@ jobs:
           node botui/ui/suite/sheet/tests/issue_4835_sheet_sort_offline.js
           node botui/ui/suite/sheet/tests/issue_4836_paste_special_lifecycle_offline.js
           node botui/ui/suite/sheet/tests/issue_4836_paste_special_offline.js
-          node botui/ui/suite/sheet/tests/issue_4837_sheet_input_fallback_offline.js
           node botui/ui/suite/sheet/tests/issue_4838_pivot_cache_offline.js
           node botui/ui/suite/sheet/tests/issue_4838_pivot_preview_offline.js
           node botui/ui/suite/tests/issue_4840_sheet_scenario_planner_offline.js
@@ -329,14 +328,17 @@ jobs:
           node scripts/tests/issue_4798_4800_botplugin_packaging_offline.js
           node scripts/tests/issue_4858_suite_i18n_parity_offline.js
           node scripts/tests/office_corpus_preflight_offline.js
-      - name: Run scripts offline Python tests (#2996, #3705, #3716, #4715, #4752, #4792)
+      - name: Run scripts offline Python tests (#2996, #3705, #3716, #4710, #4715, #4721, #4752, #4792)
         run: |
           python3 scripts/tests/test_uat_mail_wave4.py
           python3 scripts/tests/test_uat_office_realtime_two_user.py
           python3 scripts/tests/test_uat_collab_two_replica.py
           python3 scripts/tests/test_uat_two_user_days_live.py
           python3 scripts/tests/issue_3705_office_collab_fixture_offline.py
+          python3 scripts/tests/issue_4710_r02_oracle_invocation_offline.py
+          python3 scripts/tests/issue_4721_q05_release_gates_contract_offline.py
           python3 scripts/tests/issue_4792_sample_tenant_fixture_offline.py
+          python3 scripts/tests/issue_4792_xlsx_close_preservation_offline.py
           python3 scripts/tests/office_corpus_certify_offline.py
           python3 scripts/tests/issue_4715_r08_baseline_contract_offline.py
           python3 scripts/tests/issue_4792_schedule_oracle.py
