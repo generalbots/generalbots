@@ -130,7 +130,7 @@ section("identity isolation contracts", () => {
   const goalsVisibility = read("botserver/crates/botanalytics/src/goals/mod.rs");
   tokens(goalsVisibility, [
     "fn goal_visible_to",
-    'visibility != "private"',
+    'visibility.eq_ignore_ascii_case("private")',
     "viewer_ids.contains(&owner_id)",
   ], "goals identity visibility");
   const chatSocket = read("botui/ui/suite/chat/chat-websocket_b.js");

@@ -318,7 +318,7 @@ section("day 3 Goals flow", () => {
   ], "goals private links test");
   const orgTests = read("botserver/crates/botanalytics/src/goals/org_unit_tests.rs");
   tokens(orgTests, [
-    "fn private_is_owner_only_and_admin_keeps_oversight()",
+    "fn private_is_owner_only_even_for_admins()",
     "objective_visible_in_scope",
   ], "goals private scope test");
   for (const suite of [
