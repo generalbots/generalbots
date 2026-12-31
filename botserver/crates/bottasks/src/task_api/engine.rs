@@ -49,14 +49,15 @@ pub struct TaskEngine {
     state: Arc<TasksState>,
 }
 
-/// Builds the insert row for a new task (issue #3211).
+/// Builds the insert row for a new task (issues #3211 and #4779).
 ///
-/// Kept pure so the "create with an assignee persists the assignee" contract
-/// is a unit test even though the insert itself needs a database.
+/// Kept pure so reporter and assignee persistence can be unit-tested without a
+/// database.
 #[cfg(test)]
 fn new_task_row(
     task_id: Uuid,
     task_branch_id: Uuid,
+    task_reporter_id: Uuid,
     task_title: &str,
     task_description: Option<&str>,
     task_assignee_id: Option<Uuid>,
@@ -65,6 +66,7 @@ fn new_task_row(
     new_task_row_with_deadline(
         task_id,
         task_branch_id,
+        task_reporter_id,
         task_title,
         task_description,
         task_assignee_id,
@@ -76,6 +78,7 @@ fn new_task_row(
 fn new_task_row_with_deadline(
     task_id: Uuid,
     task_branch_id: Uuid,
+    task_reporter_id: Uuid,
     task_title: &str,
     task_description: Option<&str>,
     task_assignee_id: Option<Uuid>,
@@ -90,6 +93,7 @@ fn new_task_row_with_deadline(
         status: "todo".to_string(),
         priority: "medium".to_string(),
         assignee_id: task_assignee_id,
+        reporter_id: Some(task_reporter_id),
         due_date: deadline.due_date,
         completed_at: None,
         parent_id: None,
@@ -135,6 +139,7 @@ impl TaskEngine {
     pub fn create_task(
         &self,
         task_branch_id: Uuid,
+        task_reporter_id: Uuid,
         task_title: &str,
         task_description: Option<&str>,
         task_assignee_id: Option<Uuid>,
@@ -153,6 +158,7 @@ impl TaskEngine {
         let new_task = new_task_row_with_deadline(
             Uuid::new_v4(),
             task_branch_id,
+            task_reporter_id,
             task_title,
             task_description,
             task_assignee_id,
@@ -467,18 +473,21 @@ mod tests {
     use uuid::Uuid;
 
     #[test]
-    fn a_new_task_keeps_the_assignee_it_was_created_with() {
+    fn a_new_task_persists_its_reporter_and_assignee() {
         let branch = Uuid::new_v4();
+        let reporter = Uuid::new_v4();
         let assignee = Uuid::new_v4();
         let row = new_task_row(
             Uuid::new_v4(),
             branch,
+            reporter,
             "Ship the inbox",
             None,
             Some(assignee),
             Some(2.5),
         );
         assert_eq!(row.assignee_id, Some(assignee));
+        assert_eq!(row.reporter_id, Some(reporter));
         assert_eq!(row.estimated_hours, Some(2.5));
         assert_eq!(row.branch_id, branch);
         assert_eq!(row.status, "todo");
@@ -489,12 +498,14 @@ mod tests {
         let row = new_task_row(
             Uuid::new_v4(),
             Uuid::new_v4(),
+            Uuid::new_v4(),
             "Triage",
             Some("later"),
             None,
             None,
         );
         assert_eq!(row.assignee_id, None);
+        assert!(row.reporter_id.is_some());
         assert_eq!(row.estimated_hours, None);
         assert_eq!(row.description.as_deref(), Some("later"));
     }
