@@ -42,3 +42,5 @@ copy before retrying. Open Office packages in their document apps.
 | ZIP created in Drive | Name, destination and file size | Open the ZIP in Drive |
 | Unsupported or encrypted archive | File details and reason when detected | Download the original if authorized |
 | Unknown format | File name and available file details | Download or open with a compatible app |
+
+See the [format support matrix](drive-formats.md) for preview options and metadata limits.
