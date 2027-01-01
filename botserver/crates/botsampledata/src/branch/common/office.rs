@@ -105,17 +105,8 @@ pub(super) fn seed(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Res
     Ok(rows)
 }
 
-/// Seed the object-store side of the Office branch fixtures into the dedicated
-/// sample user's personal Drive. Database rows are created by `seed`.
-pub(in crate::branch) async fn seed_objects(
-    scope: &PackScope,
-    drive: &dyn DriveRepository,
-) -> Result<(), String> {
-    if scope.branch_id != super::super::SAMPLE_BRANCH_ID || scope.user_id != SAMPLE_USER_ID {
-        return Err("Office fixture bytes require the dedicated sample branch user".to_string());
-    }
-    let bucket = user_bucket(scope.user_id);
-    let objects: [(&str, &[u8], &str); 9] = [
+fn office_objects() -> [(&'static str, &'static [u8], &'static str); 9] {
+    [
         (
             "/docs/Sample Project Brief.md",
             b"# Sample Project Brief\n\nA short planning brief for the sample workspace.\n",
@@ -173,12 +164,30 @@ pub(in crate::branch) async fn seed_objects(
             b"GB-COLLAB-DRIVE-EDIT-001\nSample editable Drive file.\n",
             "text/plain",
         ),
-    ];
+    ]
+}
+
+fn fixture_size(path: &str) -> Option<i64> {
+    office_objects().into_iter().find_map(|(name, bytes, _)| {
+        (name == path).then_some(bytes.len() as i64)
+    })
+}
+
+/// Seed the object-store side of the Office branch fixtures into the dedicated
+/// sample user's personal Drive. Database rows are created by `seed`.
+pub(in crate::branch) async fn seed_objects(
+    scope: &PackScope,
+    drive: &dyn DriveRepository,
+) -> Result<(), String> {
+    if scope.branch_id != super::super::SAMPLE_BRANCH_ID || scope.user_id != SAMPLE_USER_ID {
+        return Err("Office fixture bytes require the dedicated sample branch user".to_string());
+    }
+    let bucket = user_bucket(scope.user_id);
     drive
         .create_bucket_if_not_exists(&bucket)
         .await
         .map_err(|error| format!("create Office fixture bucket {bucket}: {error}"))?;
-    for (path, bytes, mime) in objects {
+    for (path, bytes, mime) in office_objects() {
         let key = object_key(scope.user_id, path);
         match drive.object_exists(&bucket, &key).await {
             Ok(true) => continue,
@@ -209,7 +218,7 @@ pub(super) fn insert_drive_file(
         "INSERT INTO drive_files \
          (id, file_path, file_type, etag, last_modified, file_size, indexed, fail_count, \
           created_at, updated_at, user_id, scope, branch_id, path, name, mime_type) \
-         VALUES ($1, $2, $3, $4, NOW(), 2048, true, 0, NOW(), NOW(), $5, 'user', $6, $7, $8, $9) \
+         VALUES ($1, $2, $3, $4, NOW(), $10, true, 0, NOW(), NOW(), $5, 'user', $6, $7, $8, $9) \
          ON CONFLICT (id) DO NOTHING",
     )
     .bind::<SqlUuid, _>(id)
@@ -221,6 +230,7 @@ pub(super) fn insert_drive_file(
     .bind::<Text, _>(spec.path)
     .bind::<Text, _>(spec.name)
     .bind::<Text, _>(spec.mime)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::BigInt>, _>(fixture_size(spec.path))
     .execute(conn)
     .map_err(|error| format!("drive file {}: {error}", spec.key))?;
     record(conn, run, scope.branch_id, spec.module, "drive_files", id)?;

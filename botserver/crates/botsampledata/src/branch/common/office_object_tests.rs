@@ -263,6 +263,7 @@ async fn office_manifest_covers_every_file_row_with_real_office_bytes() {
     for (path, expected_mime) in office_manifest() {
         let object_key = (expected_bucket.clone(), key(&sample, &format!("/{path}")));
         let bytes = objects.get(&object_key).expect("missing sample file");
+        assert_eq!(super::fixture_size(&format!("/{path}")), Some(bytes.len() as i64));
         assert_eq!(
             mimes.get(&object_key).map(String::as_str),
             Some(expected_mime),
