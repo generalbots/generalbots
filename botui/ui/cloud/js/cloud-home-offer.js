@@ -19,6 +19,15 @@
       offer.offer_code, offer.revision]);
   }
 
+  function removeInvitation(node, forceFocus) {
+    var active = root.document && root.document.activeElement;
+    var restoreFocus = forceFocus || (active && typeof node.contains === "function" && node.contains(active));
+    var create = restoreFocus && node.parentNode && node.parentNode.querySelector
+      ? node.parentNode.querySelector("[data-chfb-action=new-bot]") : null;
+    node.remove();
+    if (create && typeof create.focus === "function") create.focus();
+  }
+
   function enhance(node, organization, request) {
     var key = null;
     var dismissed = false;
@@ -30,9 +39,7 @@
     node.querySelector("[data-chfb-stay]").addEventListener("click", function () {
       dismissed = true;
       remember();
-      var create = node.parentNode.querySelector("[data-chfb-action=new-bot]");
-      node.remove();
-      if (create) create.focus();
+      removeInvitation(node, true);
     });
     if (!root.GBCloudQuote) return;
     Promise.all([request("/api/cloud/offers"), request("/api/auth/me").catch(function () { return {}; })])
@@ -45,7 +52,7 @@
         }
         if (dismissed) { remember(); return; }
         try {
-          if (key && root.localStorage.getItem(key) === "1") { node.remove(); return; }
+          if (key && root.localStorage.getItem(key) === "1") { removeInvitation(node); return; }
         } catch (_) { /* storage disabled */ }
         var period = root.gbT ? root.gbT("cloud-period-monthly", "Monthly") : "Monthly";
         node.querySelector(".chfb-standard-title").textContent += " · " + period + " " +

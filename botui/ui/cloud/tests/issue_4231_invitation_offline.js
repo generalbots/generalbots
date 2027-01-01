@@ -48,13 +48,44 @@ test("Stay before price resolution restores focus and remembers only that offer"
     enhance(node, "o", async url => url.endsWith("/me") ? { id: "a", organization_id: "o", is_anonymous: false } : data);
     click();
     await new Promise(setImmediate);
-    assert.ok(removed && focused);
+    assert.ok(removed);
+    assert.ok(focused);
     assert.equal(saved.get(dismissalKey("a", "o", offer)), "1");
   } finally {
     delete global.GBCloudQuote;
     delete global.localStorage;
   }
 });
+
+for (const focusedInside of [true, false]) {
+  test("restoring a dismissal " + (focusedInside ? "returns focus to Create" : "preserves outside focus"), async () => {
+    const saved = new Map([[dismissalKey("a", "o", offer), "1"]]);
+    const stay = {};
+    let focused = false, removed = false;
+    global.GBCloudQuote = quote;
+    global.localStorage = { getItem: key => saved.get(key) };
+    global.document = { activeElement: focusedInside ? stay : {} };
+    try {
+      const create = { focus: () => { focused = true; } };
+      const node = {
+        isConnected: true,
+        contains: element => element === stay,
+        querySelector: selector => selector === "[data-chfb-stay]" ? { addEventListener() {} } : null,
+        parentNode: { querySelector: () => create },
+        remove: () => { removed = true; }
+      };
+      enhance(node, "o", async url => url.endsWith("/me")
+        ? { id: "a", organization_id: "o", is_anonymous: false } : data);
+      await new Promise(setImmediate);
+      assert.ok(removed);
+      assert.equal(focused, focusedInside);
+    } finally {
+      delete global.GBCloudQuote;
+      delete global.localStorage;
+      delete global.document;
+    }
+  });
+}
 
 test("unknown, anonymous or mismatched identities never persist a dismissal", async t => {
   global.GBCloudQuote = quote;
