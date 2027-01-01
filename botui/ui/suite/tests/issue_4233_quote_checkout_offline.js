@@ -246,8 +246,8 @@ assert.ok(
 
 // Public offer projection carries seller_branch_id for quote creation.
 assert.match(seed, /pub fn all_public_offers_with_seller/);
-assert.match(billingApi, /persistence::public_offers\(&mut conn, chrono::Utc::now\(\)\)/);
-assert.match(billingApi, /"seller_branch_id"/);
+assert.match(billingApi, /CloudOfferStore::published_catalog\(&mut conn, chrono::Utc::now\(\)\)/);
+assert.ok(billingApi.includes("ListedOffer { seller_branch_id, offer }"));
 
 // All ten catalogs carry the new localized copy.
 const required = [
