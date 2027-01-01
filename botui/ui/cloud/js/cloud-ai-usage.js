@@ -129,6 +129,11 @@
       : summary.key_ownership === "provider_paid" ? t("cloud-ai-key-provider", "Provider-funded inference")
         : t("cloud-ai-key-platform", "Platform-funded inference");
     function safe(value, fallback) { return escapeHtml(value || fallback); }
+    var asOf = escapeHtml(summary.as_of || t("cloud-ai-as-of-unknown", "Unavailable"));
+    var reset = escapeHtml(summary.period_end || t("cloud-ai-reset-unknown", "Unavailable"));
+    var hardCap = Number.isFinite(Number(summary.hard_cap_units)) && summary.hard_cap_units !== null
+      ? t("cloud-ai-hard-cap-value", "{units} units per period", { units: Number(summary.hard_cap_units) })
+      : t("cloud-ai-hard-cap-none", "No hard cap reported");
     return '<section class="ai-usage-summary" aria-label="' + escapeHtml(t("cloud-ai-usage-title", "AI usage")) + '">' +
       '<p><strong>' + escapeHtml(t("cloud-ai-allowance-label", "Allowance")) + ':</strong> ' + escapeHtml(allowance) + '</p>' + meter +
       '<p><strong>' + escapeHtml(t("cloud-ai-provider-label", "Provider")) + ':</strong> ' + safe(summary.provider_name || summary.provider_org_id, t("cloud-ai-provider-unknown", "Provider unavailable")) + '</p>' +
@@ -136,9 +141,35 @@
       '<p><strong>' + escapeHtml(t("cloud-ai-charge-label", "Charge status")) + ':</strong> ' + escapeHtml(charges[charge] || t("cloud-ai-charge-unknown", "Next use charge unavailable")) + '</p>' +
       '<p><strong>' + escapeHtml(t("cloud-ai-reset-label", "Reset")) + ':</strong> ' + safe(summary.period_end, t("cloud-ai-reset-unknown", "Unavailable")) + '</p>' +
       '<p><strong>' + escapeHtml(t("cloud-ai-as-of-label", "As of")) + ':</strong> ' + safe(summary.as_of, t("cloud-ai-as-of-unknown", "Unavailable")) + '</p>' +
+      '<p><strong>' + escapeHtml(t("cloud-ai-reset-label", "Reset")) + ':</strong> ' + reset + '</p>' +
+      '<p><strong>' + escapeHtml(t("cloud-ai-as-of-label", "As of")) + ':</strong> ' + asOf + '</p>' +
+      '<p><strong>' + escapeHtml(t("cloud-ai-hard-cap-label", "Spending cap")) + ':</strong> ' + escapeHtml(hardCap) + '</p>' +
       '<p><strong>' + escapeHtml(t("cloud-ai-topup-review-label", "Top-up review pending")) + ':</strong> ' + escapeHtml(summary.topup_review_pending_units || 0) + '</p>' +
       '</section>';
   }
 
-  return { load: load, validUsage: validUsage, render: render };
+  function renderSubscriptions(subscriptions, selectedId, translate) {
+    var t = translate || function (_key, fallback) { return fallback; };
+    var rows = Array.isArray(subscriptions) ? subscriptions : [];
+    if (!rows.length) {
+      return '<p role="status" aria-live="polite">' +
+        escapeHtml(t("cloud-ai-no-subscriptions", "No active AI subscriptions were found.")) + "</p>";
+    }
+    var options = rows.map(function (item) {
+      var id = String(item && item.id || "");
+      var label = item && (item.offer_name || item.sku || item.bot_name) || id;
+      return '<option value="' + escapeHtml(id) + '"' + (id === selectedId ? " selected" : "") + '>' +
+        escapeHtml(label) + "</option>";
+    }).join("");
+    return '<label class="ai-subscription-picker"><span>' +
+      escapeHtml(t("cloud-ai-subscription-label", "AI subscription")) +
+      '</span><select id="ai-subscription-picker">' + options + '</select></label>';
+  }
+
+  return {
+    load: load,
+    validUsage: validUsage,
+    render: render,
+    renderSubscriptions: renderSubscriptions
+  };
 });

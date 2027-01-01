@@ -37,6 +37,18 @@ refunds. For example, a new JPY 250 refund after a JPY 200 refund reduces
 the paid balance by JPY 250. A delayed payment notification must leave
 that refund in place.
 
+## Seller reconciliation
+
+The Reconciliation tab summarizes the signed-in seller branch by currency and
+period. It displays opening balance, invoices, credits, payments, returned
+payments and closing balance using the report's stated sign convention. CSV
+and ledger PDF exports use the same filters. The unmatched provider-event
+queue shows event state and settlement context. Reviewers can inspect audit
+history, save a correction with a reason, retry a ready event, or hold it for
+review. These actions are scoped to the current seller branch and record an
+audit entry. A reconciliation retry writes an idempotent ledger posting. It
+does not charge a payment method.
+
 ## Partner quota revisions
 
 A pinned partner quota belongs to the customer organization and, when

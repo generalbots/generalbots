@@ -26,6 +26,15 @@ assert.ok(source.includes("function guardAction()"));
 assert.ok(source.includes("if (!guardAction()) throw new Error"));
 assert.ok(billingHtml.indexOf("billing-reconciliation-guards.js") < billingHtml.indexOf("billing-reconciliation.js"),
   "action guards load before the reconciliation UI");
+assert.ok(billingHtml.includes('data-view="reconciliation"') && billingHtml.includes('data-billing-reconciliation'),
+  "the reconciliation tab and view are present in the Billing app");
+assert.ok(billingHtml.includes('id="billing-recon-queue"') && billingHtml.includes('id="billing-recon-review"'),
+  "the unmatched event queue and audited review form are mounted");
+assert.ok(source.includes("/api/billing/reconciliation/summary") &&
+  source.includes("/api/billing/reconciliation/queue") &&
+  source.includes("/api/billing/reconciliation/export") &&
+  source.includes("/api/billing/reconciliation/ledger.pdf"),
+  "the mounted report uses the seller reconciliation API and exports");
 assert.ok(helperSource.includes("state.selectedEvent = null"));
 assert.ok(helperSource.includes("reasonInput.value = \"\""));
 assert.equal((source.match(/if \(!guardAction\(\)\) return;/g) || []).length, 3,

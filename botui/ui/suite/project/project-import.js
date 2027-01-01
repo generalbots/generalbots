@@ -690,11 +690,13 @@ async function refreshProjectExportOriginalAction() {
 
 /* The native .mpp save entry only appears when the server advertises a verified
  * writer for this build. An unavailable writer is never advertised as a button. */
+var projectMppCapabilityRefreshSeq = 0;
 async function refreshProjectExportMppAction() {
     refreshProjectExportOriginalAction();
     const button = document.getElementById('project-export-mpp-menu-btn');
     if (!button) return;
     const projectId = currentProjectId;
+    const refreshSeq = ++projectMppCapabilityRefreshSeq;
     if (!projectId) {
         button.hidden = true;
         button.disabled = true;
@@ -702,13 +704,15 @@ async function refreshProjectExportMppAction() {
     }
     try {
         const caps = await projectExportCapabilities();
-        if (currentProjectId !== projectId) return;
+        // Project identity alone is insufficient: two refreshes for the same
+        // project can finish out of order after a capability/config change.
+        if (currentProjectId !== projectId || refreshSeq !== projectMppCapabilityRefreshSeq) return;
         const mpp = caps && caps.export && caps.export.mpp;
         const verified = !!(mpp && mpp.write === true && mpp.write_verified === true);
         button.hidden = !verified;
         button.disabled = !verified;
     } catch (e) {
-        if (currentProjectId !== projectId) return;
+        if (currentProjectId !== projectId || refreshSeq !== projectMppCapabilityRefreshSeq) return;
         button.hidden = true;
         button.disabled = true;
     }

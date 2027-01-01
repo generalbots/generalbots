@@ -229,6 +229,15 @@ function element() {
   assert.deepStrictEqual(postsAgain.map(function (r) { return r.body.idempotency_key; }), keysBefore, "same intent replays same idempotency keys");
 
   var postCount = calls.outboxPost;
+  var emojiAtLimit = await controller.publishTo(["deterministic"], { media_kind: "text", caption: "😀".repeat(120) });
+  assert.strictEqual(calls.outboxPost, postCount + 1, "emoji at the Unicode character limit is accepted");
+  assert.strictEqual(emojiAtLimit.localErrors.length, 0, "UTF-16 surrogate pairs are counted as one character");
+  postCount = calls.outboxPost;
+  var emojiOverLimit = await controller.publishTo(["deterministic"], { media_kind: "text", caption: "😀".repeat(121) });
+  assert.strictEqual(calls.outboxPost, postCount, "emoji over the Unicode character limit is rejected locally");
+  assert(emojiOverLimit.localErrors.length === 1 && /121/.test(emojiOverLimit.localErrors[0].error) && /120/.test(emojiOverLimit.localErrors[0].error), "over-limit Unicode error reports code point count");
+
+  postCount = calls.outboxPost;
   var longResult = await controller.publishTo(["bluesky"], { media_kind: "text", caption: "x".repeat(301) });
   assert.strictEqual(calls.outboxPost, postCount, "over-limit caption is rejected locally without posting");
   assert.strictEqual(controller.state.statusKind, "error", "failed submissions never announce completion");

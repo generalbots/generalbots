@@ -26,5 +26,9 @@ assert.match(state, /if \(mppExportBtn && !enabled\)[\s\S]*?mppExportBtn\.hidden
   "an unloaded or switched project must not leave a stale native-save action visible");
 assert.match(state, /setProjectActionsEnabled\(true\);[\s\S]{0,400}refreshProjectExportMppAction\(\);/,
   "the capability is refreshed after each project finishes loading on desktop and mobile");
+assert.match(importer, /var projectMppCapabilityRefreshSeq = 0;/,
+  "same-project capability refreshes must have an ordering token");
+assert.match(importer, /refreshSeq !== projectMppCapabilityRefreshSeq/,
+  "late capability successes and failures must not overwrite the newest refresh");
 
 console.log("issue 4266 Project MPP save UI offline: PASS");

@@ -174,3 +174,11 @@ fn catalog_reloads_history_and_rejects_stale_writers() {
     let history = CloudOfferStore::load_seller(&mut db, seller).unwrap();
     assert!(history.revision_for_offer(seller, id, 1).is_some());
 }
+
+#[cfg(test)]
+pub(super) fn restore_for_test(
+    seller_branch_id: Uuid,
+    payload: serde_json::Value,
+) -> QueryResult<CloudOfferStore> {
+    Catalog { seller_branch_id, generation: 1, payload }.decode()
+}

@@ -1,13 +1,13 @@
 //! Compatibility post-processing for MPP14 bytes from the vendored writer.
 //!
-//! The vendored writer already encodes MPP14 calendar shifts at the offsets
-//! used by MPXJ and ProjectLibre. Validate those fields without repacking them.
-//! This module handles compatibility after the vendored writer returns:
+//! The vendored `alterion-mpp-parser` writer is intentionally left untouched
+//! so upstream updates remain drop-in. Its MPP14 output is missing presentation
+//! storage. Calendar shifts are already in MPP14 layout in the vendored writer.
+//! This module patches the compound file after the vendored writer returns:
 //!
 //! - `/   214` presentation storage (`Props` and empty view/table streams)
 //! - table `Props` custom-field slots for tasks, resources and assignments
 //! - an RTF notes entry for every assignment so readers enumerate bookings
-//! - MPXJ/ProjectLibre calendar day blocks (u16 starts at 8, u16 lengths at 20)
 //!
 //! Callers must still keep native save gated by the verified-writer contract.
 
@@ -19,10 +19,6 @@ const TABLE_CUSTOM_FIELDS: u32 = 0x0440_0001;
 const MAGIC: u32 = 0xFADF_ADBA;
 const BOOKING_BASE: u32 = 0x0F40_0000;
 const BOOKING_NOTES: u16 = 71;
-const CALENDAR_BASE: u32 = 0x0D40_0000;
-const CALENDAR_DATA: u16 = 8;
-const DAY_BLOCK: usize = 60;
-const MAX_SHIFTS: usize = 5;
 const EMPTY_RTF: &[u8] =
     b"{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fnil Segoe UI;}}\\uc1\\pard\\f0\\fs20 }";
 
@@ -30,11 +26,6 @@ struct VarEntry {
     uid: u32,
     key: u32,
     value: Vec<u8>,
-}
-
-fn read_u16(bytes: &[u8], at: usize) -> Option<u16> {
-    let raw: [u8; 2] = bytes.get(at..at + 2)?.try_into().ok()?;
-    Some(u16::from_le_bytes(raw))
 }
 
 fn read_u32(bytes: &[u8], at: usize) -> Option<u32> {
@@ -252,110 +243,6 @@ fn rewrite_assignments(
     write_stream(file, &data_path, &data)
 }
 
-fn convert_day_block(block: &[u8]) -> Result<Vec<u8>, String> {
-    if block.len() != DAY_BLOCK {
-        return Err("calendar day block is truncated".to_string());
-    }
-    let count = usize::from(u16::from_le_bytes([block[2], block[3]]));
-    if count > MAX_SHIFTS {
-        return Err("calendar day has too many shifts".to_string());
-    }
-    for index in 0..count {
-        let start = read_u16(block, 8 + index * 2)
-            .ok_or_else(|| "calendar shift start is truncated".to_string())?;
-        let length = read_u16(block, 20 + index * 4)
-            .ok_or_else(|| "calendar shift length is truncated".to_string())?;
-        if length == 0 || u32::from(start) + u32::from(length) > 24 * 60 * 10 {
-            return Err("calendar shift is outside the day".to_string());
-        }
-    }
-    Ok(block.to_vec())
-}
-
-fn copy_calendar_name(value: &[u8], at: usize, out: &mut Vec<u8>) -> Result<usize, String> {
-    let units =
-        read_u16(value, at).ok_or_else(|| "calendar name is truncated".to_string())? as usize;
-    let end = at
-        .checked_add(2)
-        .and_then(|value| value.checked_add(units.checked_mul(2)?))
-        .ok_or_else(|| "calendar name length overflow".to_string())?;
-    let slice = value
-        .get(at..end)
-        .ok_or_else(|| "calendar name is truncated".to_string())?;
-    out.extend_from_slice(slice);
-    Ok(end)
-}
-
-fn convert_calendar_value(value: &[u8]) -> Result<Vec<u8>, String> {
-    let mut out = Vec::with_capacity(value.len());
-    let mut at = 0usize;
-    for _ in 0..7 {
-        let block = value
-            .get(at..at + DAY_BLOCK)
-            .ok_or_else(|| "calendar week is truncated".to_string())?;
-        out.extend_from_slice(&convert_day_block(block)?);
-        at += DAY_BLOCK;
-    }
-    let exceptions =
-        read_u32(value, at).ok_or_else(|| "calendar exceptions are truncated".to_string())?;
-    out.extend_from_slice(&exceptions.to_le_bytes());
-    at += 4;
-    for _ in 0..exceptions {
-        let head = value
-            .get(at..at + 4)
-            .ok_or_else(|| "calendar exception range is truncated".to_string())?;
-        out.extend_from_slice(head);
-        at += 4;
-        let block = value
-            .get(at..at + DAY_BLOCK)
-            .ok_or_else(|| "calendar exception day is truncated".to_string())?;
-        out.extend_from_slice(&convert_day_block(block)?);
-        at += DAY_BLOCK;
-        at = copy_calendar_name(value, at, &mut out)?;
-    }
-    let work_weeks =
-        read_u32(value, at).ok_or_else(|| "calendar work weeks are truncated".to_string())?;
-    out.extend_from_slice(&work_weeks.to_le_bytes());
-    at += 4;
-    for _ in 0..work_weeks {
-        let head = value
-            .get(at..at + 4)
-            .ok_or_else(|| "calendar work week range is truncated".to_string())?;
-        out.extend_from_slice(head);
-        at += 4;
-        for _ in 0..7 {
-            let block = value
-                .get(at..at + DAY_BLOCK)
-                .ok_or_else(|| "calendar work week day is truncated".to_string())?;
-            out.extend_from_slice(&convert_day_block(block)?);
-            at += DAY_BLOCK;
-        }
-        at = copy_calendar_name(value, at, &mut out)?;
-    }
-    if at != value.len() {
-        return Err("calendar value has trailing bytes".to_string());
-    }
-    Ok(out)
-}
-
-fn rewrite_calendar_days(file: &mut cfb::CompoundFile<Cursor<Vec<u8>>>) -> Result<(), String> {
-    let meta_path = format!("{ROOT}/TBkndCal/VarMeta");
-    let data_path = format!("{ROOT}/TBkndCal/Var2Data");
-    let meta = read_stream(file, &meta_path)?;
-    let data = read_stream(file, &data_path)?;
-    let data_key = CALENDAR_BASE | u32::from(CALENDAR_DATA);
-    let mut entries = parse_var_entries(&meta, &data)?;
-    for entry in &mut entries {
-        if entry.key == data_key {
-            let converted = convert_calendar_value(&entry.value)?;
-            entry.value = converted;
-        }
-    }
-    let (meta, data) = build_var_streams(entries)?;
-    write_stream(file, &meta_path, &meta)?;
-    write_stream(file, &data_path, &data)
-}
-
 /// Patch bytes returned by `alterion_mpp_parser::to_bytes` into an MPP14 file
 /// accepted by MPXJ and ProjectLibre.
 pub fn finalize_mpp14(bytes: Vec<u8>, booking_count: usize) -> Result<Vec<u8>, String> {
@@ -370,7 +257,8 @@ pub fn finalize_mpp14(bytes: Vec<u8>, booking_count: usize) -> Result<Vec<u8>, S
         write_stream(&mut file, &path, &updated)?;
     }
     rewrite_assignments(&mut file, booking_count)?;
-    rewrite_calendar_days(&mut file)?;
+    // Preserve TBkndCal verbatim. Reinterpreting adjacent u16 starts as a
+    // u32 corrupts split shifts and can reject otherwise valid calendars.
     file.flush()
         .map_err(|error| format!("could not flush MPP container: {error}"))?;
     Ok(file.into_inner().into_inner())
@@ -379,21 +267,6 @@ pub fn finalize_mpp14(bytes: Vec<u8>, booking_count: usize) -> Result<Vec<u8>, S
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn calendar_day_block_preserves_adjacent_native_shift_starts() {
-        let mut block = vec![0u8; DAY_BLOCK];
-        block[0..2].copy_from_slice(&2u16.to_le_bytes());
-        block[2..4].copy_from_slice(&2u16.to_le_bytes());
-        block[8..10].copy_from_slice(&4800u16.to_le_bytes());
-        block[10..12].copy_from_slice(&7800u16.to_le_bytes());
-        block[20..22].copy_from_slice(&2400u16.to_le_bytes());
-        block[24..26].copy_from_slice(&2400u16.to_le_bytes());
-        assert_eq!(convert_day_block(&block).expect("valid shifts"), block);
-        assert!(convert_day_block(&block[..40]).is_err());
-        block[24..26].copy_from_slice(&u16::MAX.to_le_bytes());
-        assert!(convert_day_block(&block).is_err());
-    }
 
     #[test]
     fn props_entry_is_appended_once() {

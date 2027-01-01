@@ -470,3 +470,15 @@ fn signup_store_plan_comparison_and_checkout_share_one_resolver_revision() {
     assert_eq!(storefront_b.revision, signup_b.revision.revision);
     assert_ne!(signup_a.revision.id, signup_b.revision.id);
 }
+
+#[test]
+fn seller_snapshot_restores_index_and_revisions_and_rejects_another_seller() {
+    let seller = Uuid::new_v4();
+    let mut store = CloudOfferStore::new();
+    let id = publish(&mut store, seller, "standard", "USD", "3.99", None);
+    let payload = serde_json::to_value(store).expect("serialize offer history");
+    assert!(persistence::restore_for_test(Uuid::new_v4(), payload.clone()).is_err());
+    let restored = persistence::restore_for_test(seller, payload).expect("reload seller");
+    assert_eq!(restored.revision(seller, "STANDARD", 1).map(|r| r.offer_id), Some(id));
+    assert_eq!(restored.resolve(&request(seller, "USD")).map(|r| r.unit_amount_minor), Ok(399));
+}

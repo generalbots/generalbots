@@ -74,6 +74,8 @@
     .ai-usage-summary p { margin:0; color:var(--text); overflow-wrap:anywhere; }
     .ai-usage-summary meter { inline-size:100%; accent-color:var(--accent); }
     .ai-usage-unavailable { color:var(--muted); }
+  .ai-subscription-picker { display:grid; gap:var(--id-space-2); max-inline-size:32rem; margin-block-end:var(--id-space-3); }
+  .ai-subscription-picker select { min-block-size:44px; min-inline-size:0; font:inherit; }
     @media (prefers-color-scheme: dark) {
       .filter-btn.active { color: var(--palette-000000); }
     }
@@ -103,6 +105,7 @@
 
       <section id="ai-usage-panel" class="ai-usage-panel" aria-labelledby="ai-usage-title" aria-busy="true">
         <h2 id="ai-usage-title" data-i18n="cloud-ai-usage-title">AI subscription usage</h2>
+        <div id="ai-subscription-picker-region"></div>
         <p id="ai-usage-status" role="status" aria-live="polite" data-i18n="cloud-ai-usage-loading">Loading usage…</p>
         <div id="ai-usage-items" class="ai-usage-items"></div>
       </section>
@@ -150,15 +153,43 @@
 
   async function loadSubscriptionUsage() {
     const subscriptionId = new URLSearchParams(window.location.search).get('subscription_id');
-    if (!subscriptionId) return false;
     const panel = document.getElementById('ai-usage-panel');
     const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(subscriptionId);
-    if (!validId || !token || !window.CloudAiUsage) {
+    const pickerRegion = document.getElementById('ai-subscription-picker-region');
+    if (subscriptionId && !validId) {
       panel.innerHTML = window.CloudAiUsage ? window.CloudAiUsage.render(null, gbT) : '';
       return true;
     }
+    if (!token || !window.CloudAiUsage) {
+      panel.innerHTML = window.CloudAiUsage.render(null, gbT);
+      return true;
+    }
     try {
-      const response = await fetch('/api/cloud/ai/subscriptions/' + encodeURIComponent(subscriptionId) + '/usage?provider=default', {
+      const listResponse = await fetch('/api/cloud/ai/subscriptions/mine', {
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      if (!listResponse.ok) throw new Error('subscriptions_unavailable');
+      const subscriptions = await listResponse.json();
+      const rows = Array.isArray(subscriptions) ? subscriptions : (subscriptions.subscriptions || []);
+      const validRows = rows.filter((item) => item && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(item.id || '')));
+      const selected = validRows.find((item) => item.id === subscriptionId) || validRows[0];
+      pickerRegion.innerHTML = window.CloudAiUsage.renderSubscriptions(validRows, selected ? selected.id : null, gbT);
+      if (!selected) {
+        panel.innerHTML = '';
+        return;
+      }
+      if (selected.id !== subscriptionId) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('subscription_id', selected.id);
+        window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+      }
+      const picker = document.getElementById('ai-subscription-picker');
+      if (picker) picker.addEventListener('change', () => {
+        const url = new URL(window.location.href);
+        url.searchParams.set('subscription_id', picker.value);
+        window.location.assign(url.pathname + url.search + url.hash);
+      });
+      const response = await fetch('/api/cloud/ai/subscriptions/' + encodeURIComponent(selected.id) + '/usage?provider=default', {
         headers: { 'Authorization': 'Bearer ' + token }
       });
       if (!response.ok) throw new Error('usage_unavailable');

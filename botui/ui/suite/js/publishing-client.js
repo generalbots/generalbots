@@ -213,9 +213,9 @@
           : 0;
         if (!capability) localError = tr("failed", "Publishing failed.");
         else if (!Render.supportsKind(capability, content.media_kind)) localError = tr("unsupported-media", "Unsupported media");
-        else if (content.caption && charLimit && content.caption.length > charLimit) {
+        else if (content.caption && charLimit && Render.characterCount(content.caption) > charLimit) {
           localError = tr("caption-too-long", "Caption is {count} characters; {destination} allows {limit}.", {
-            count: content.caption.length, destination: capability.display_name || destination, limit: charLimit
+            count: Render.characterCount(content.caption), destination: capability.display_name || destination, limit: charLimit
           });
         } else if ((content.media_kind === "image" || content.media_kind === "video") && !content.asset_url) {
           localError = tr("missing-asset", "Missing media asset.");
