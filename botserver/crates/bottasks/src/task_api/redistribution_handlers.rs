@@ -361,6 +361,7 @@ pub async fn handle_redistribution_execute(
         if let Some(previous_owner) = old_owner {
             notify_party_once(
                 conn,
+                branch_id,
                 previous_owner,
                 task_id,
                 &current_task.title,
@@ -371,6 +372,7 @@ pub async fn handle_redistribution_execute(
         }
         notify_party_once(
             conn,
+            branch_id,
             to_assignee,
             task_id,
             &current_task.title,

@@ -205,12 +205,18 @@ pub(crate) fn automatic_check(
 
 pub(crate) fn notify_party_once(
     conn: &mut PgConnection,
+    branch_id: Uuid,
     recipient: Uuid,
     task_id: Uuid,
     task_title: &str,
     event_id: Uuid,
     old_owner: bool,
 ) -> Result<(), String> {
+    // A deactivated or cross-branch account must not receive task details,
+    // including a former owner whose assignment was removed.
+    if crate::task_api::assignee::resolve_assignee(conn, branch_id, recipient).is_err() {
+        return Ok(());
+    }
     let locale = crate::deadline_delivery::locale_for_user(conn, recipient);
     let title_key = if old_owner {
         "tasks-redistribute-notify-old-title"

@@ -167,6 +167,31 @@ impl TimelineWorld {
         id
     }
 
+    /// Adds a human task with no deadline so release checks can cover missing
+    /// deadlines alongside scaled workloads. Reconciliation must suppress any
+    /// previously queued reminder and schedule nothing new.
+    pub(crate) fn add_task_without_deadline(
+        &mut self,
+        branch_id: Uuid,
+        owner: Uuid,
+        title: &str,
+    ) -> Uuid {
+        let now = self.clock.now();
+        let id = self.add_task(branch_id, owner, now, title);
+        if let Some(task) = self.tasks.iter_mut().find(|task| task.id == id) {
+            task.due_date = None;
+            task.original_due_date = None;
+        }
+        id
+    }
+
+    pub(crate) fn task_mut(&mut self, task_id: Uuid) -> &mut SimTask {
+        self.tasks
+            .iter_mut()
+            .find(|task| task.id == task_id)
+            .expect("fixture task")
+    }
+
     pub(crate) fn add_policy(&mut self, mut policy: ReminderPolicy, task_id: Uuid) -> Uuid {
         policy.task_id = Some(task_id);
         let id = policy.id;

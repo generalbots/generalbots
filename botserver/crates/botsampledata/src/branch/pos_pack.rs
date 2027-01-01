@@ -18,6 +18,7 @@ pub(super) fn prepare_schema(conn: &mut PgConnection, module: &str) -> Result<()
     match module {
         "pos" => botpos::storage::ensure_schema_on(conn),
         "retail" => botretail::ensure_schema(conn),
+        "hr" => bottimeclock::ensure_fixture_schema_on(conn),
         _ => Ok(()),
     }
     .map_err(|error| format!("prepare {module} tables: {error}"))

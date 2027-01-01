@@ -68,6 +68,15 @@ pub struct FixtureSchedule {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FixtureIdentityLink {
+    pub id: Uuid,
+    pub branch_id: Uuid,
+    pub employee_id: Uuid,
+    pub user_id: Uuid,
+    pub relation: &'static str,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FixtureRule {
     pub id: Uuid,
     pub name: &'static str,
@@ -90,6 +99,7 @@ pub struct FixturePlan {
     pub report: FixtureReport,
     pub schedules: Vec<FixtureSchedule>,
     pub rule: FixtureRule,
+    pub identity_link: Option<FixtureIdentityLink>,
 }
 
 fn at(today: NaiveDate, hour: u32, minute: u32) -> Option<DateTime<Utc>> {
@@ -299,6 +309,18 @@ impl FixturePlan {
             holiday_multiplier: Decimal::new(200, 2),
         };
 
+        let identity_link = if scope.actor_id.is_nil() {
+            None
+        } else {
+            Some(FixtureIdentityLink {
+                id: timeclock_row_id(branch, "employee-link-1"),
+                branch_id: branch,
+                employee_id: employee_one,
+                user_id: scope.actor_id,
+                relation: "self",
+            })
+        };
+
         Some(Self {
             scope,
             employees,
@@ -308,6 +330,7 @@ impl FixturePlan {
             report,
             schedules,
             rule,
+            identity_link,
         })
     }
 
@@ -337,6 +360,9 @@ impl FixturePlan {
                 .map(|row| ("hr_schedules", row.id)),
         );
         rows.push(("hr_overtime_rules", self.rule.id));
+        if let Some(link) = self.identity_link.as_ref() {
+            rows.push(("timeclock_employee_links", link.id));
+        }
         rows
     }
 }

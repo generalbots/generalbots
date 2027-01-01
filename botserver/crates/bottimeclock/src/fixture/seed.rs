@@ -5,7 +5,7 @@ use diesel::sql_types::{
 use diesel::{PgConnection, RunQueryDsl};
 use uuid::Uuid;
 
-use super::{timeclock_row_id, FixturePlan, FixtureScope};
+use super::{FixturePlan, FixtureScope};
 use crate::employee_identity::ensure_identity_schema;
 use crate::storage::ensure_schema_sync_conn;
 
@@ -66,11 +66,19 @@ const HR_DDL: &[&str] = &[
 ];
 
 fn execute_ddl(conn: &mut PgConnection) -> Result<(), String> {
-    ensure_schema_sync_conn(conn).map_err(|error| error.to_string())?;
+    ensure_fixture_schema_on(conn).map_err(|error| error.to_string())
+}
+
+/// Creates the Time Clock and HR fixture tables on an existing connection.
+/// Sample pack enablement calls this before its table preflight so a fresh
+/// branch can seed the fixture and verified employee link idempotently.
+pub fn ensure_fixture_schema_on(
+    conn: &mut PgConnection,
+) -> Result<(), diesel::result::Error> {
+    ensure_schema_sync_conn(conn)?;
+    ensure_identity_schema(conn)?;
     for sql in HR_DDL {
-        diesel::sql_query(*sql)
-            .execute(conn)
-            .map_err(|error| error.to_string())?;
+        diesel::sql_query(*sql).execute(conn)?;
     }
     Ok(())
 }
@@ -248,25 +256,22 @@ fn seed_rule(conn: &mut PgConnection, plan: &FixturePlan) -> Result<usize, Strin
 /// Seeds the sample tenant's verified self link so the sample actor can create
 /// task allocations for the first sample employee without weakening identity.
 fn seed_identity_link(conn: &mut PgConnection, plan: &FixturePlan) -> Result<usize, String> {
-    if plan.scope.actor_id.is_nil() {
-        return Ok(0);
-    }
-    let Some(employee) = plan.employees.first() else {
+    let Some(link) = plan.identity_link.as_ref() else {
         return Ok(0);
     };
     ensure_identity_schema(conn).map_err(|error| error.to_string())?;
-    let link_id = timeclock_row_id(plan.scope.branch_id, "employee-link-1");
     count_inserted(
         diesel::sql_query(
             "INSERT INTO timeclock_employee_links
              (id, branch_id, employee_id, user_id, relation, active)
-             VALUES ($1, $2, $3, $4, 'self', true)
+             VALUES ($1, $2, $3, $4, $5, true)
              ON CONFLICT DO NOTHING",
         )
-        .bind::<SqlUuid, _>(link_id)
-        .bind::<SqlUuid, _>(plan.scope.branch_id)
-        .bind::<SqlUuid, _>(employee.id)
-        .bind::<SqlUuid, _>(plan.scope.actor_id)
+        .bind::<SqlUuid, _>(link.id)
+        .bind::<SqlUuid, _>(link.branch_id)
+        .bind::<SqlUuid, _>(link.employee_id)
+        .bind::<SqlUuid, _>(link.user_id)
+        .bind::<Text, _>(link.relation)
         .execute(conn),
     )
 }
@@ -297,17 +302,11 @@ pub fn seed_timeclock_fixture_at(
     inserted_rows += seed_schedules(conn, &plan)?;
     inserted_rows += seed_rule(conn, &plan)?;
     inserted_rows += seed_identity_link(conn, &plan)?;
-    let mut rows: Vec<FixtureRow> = plan
+    let rows: Vec<FixtureRow> = plan
         .rows()
         .into_iter()
         .map(|(table, id)| FixtureRow { table, id })
         .collect();
-    if !plan.scope.actor_id.is_nil() && !plan.employees.is_empty() {
-        rows.push(FixtureRow {
-            table: "timeclock_employee_links",
-            id: timeclock_row_id(plan.scope.branch_id, "employee-link-1"),
-        });
-    }
     Ok(FixtureSummary {
         rows,
         inserted_rows,
@@ -317,6 +316,7 @@ pub fn seed_timeclock_fixture_at(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::super::timeclock_row_id;
     use rust_decimal::Decimal;
 
     #[test]
@@ -342,9 +342,14 @@ mod tests {
             "timeclock_reports",
             "hr_schedules",
             "hr_overtime_rules",
+            "timeclock_employee_links",
         ] {
             assert!(tables.contains(&table), "fixture owns {table}");
         }
+        let link = plan.identity_link.as_ref().expect("sample actor link");
+        assert_eq!(link.employee_id, plan.employees[0].id);
+        assert_eq!(link.user_id, plan.scope.actor_id);
+        assert_eq!(link.relation, "self");
         assert_eq!(plan.schedules.len(), 10);
         assert_eq!(plan.rule.overtime_multiplier, Decimal::new(150, 2));
     }

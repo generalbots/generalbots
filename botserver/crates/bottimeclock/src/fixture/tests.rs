@@ -52,6 +52,7 @@ fn plan() -> FixturePlan {
                     night_shift_multiplier: Decimal::ZERO,
                     holiday_multiplier: Decimal::ZERO,
                 },
+                identity_link: None,
             }
         }
     }
@@ -84,6 +85,33 @@ fn fixture_covers_the_required_mvp_rows() {
     assert!(plan.overtime.iter().any(|row| row.status == "pending"));
     assert!(plan.overtime.iter().any(|row| row.status == "approved"));
     assert_eq!(plan.rule.weekly_threshold_hours, Decimal::new(4400, 2));
+    let link = plan.identity_link.as_ref().expect("sample actor employee link");
+    assert_eq!(link.id, timeclock_row_id(scope().branch_id, "employee-link-1"));
+    assert_eq!(link.branch_id, scope().branch_id);
+    assert_eq!(link.employee_id, plan.employees[0].id);
+    assert_eq!(link.user_id, scope().actor_id);
+    assert_eq!(link.relation, "self");
+    assert!(plan
+        .rows()
+        .contains(&("timeclock_employee_links", link.id)));
+}
+
+#[test]
+fn fixture_skips_identity_link_without_an_actor() {
+    let mut anonymous = scope();
+    anonymous.actor_id = Uuid::nil();
+    let plan = match FixturePlan::build(anonymous, now()) {
+        Some(value) => value,
+        None => {
+            assert!(false, "fixture plan is built without an actor");
+            return;
+        }
+    };
+    assert!(plan.identity_link.is_none());
+    assert!(!plan
+        .rows()
+        .iter()
+        .any(|(table, _)| *table == "timeclock_employee_links"));
 }
 
 #[test]

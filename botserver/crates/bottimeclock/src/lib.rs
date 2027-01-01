@@ -34,7 +34,9 @@ pub use employee_identity::{
     authorize_allocation, resolve_employee_access, AllocationUnavailable, EmployeeAccess,
     EmployeeIdentityLink, EmployeeRelation, VerifiedAllocationScope, VerifiedEmployeeIdentity,
 };
-pub use fixture::{seed_timeclock_fixture, FixtureScope, FixtureSummary};
+pub use fixture::{
+    ensure_fixture_schema_on, seed_timeclock_fixture, FixtureScope, FixtureSummary,
+};
 pub use intent::{ClockDirection, TimeClockRequest, TimeClockRequestKind};
 pub use reconcile::{
     events_for_day, timeline_for_day, workday_date_for, workday_intervals_for_day, StoredEvent,

@@ -17,10 +17,13 @@ mod seed;
 mod tests;
 
 pub use plan::{
-    FixtureEmployee, FixtureOvertime, FixturePlan, FixturePunch, FixtureRecord, FixtureReport,
-    FixtureRule, FixtureSchedule,
+    FixtureEmployee, FixtureIdentityLink, FixtureOvertime, FixturePlan, FixturePunch,
+    FixtureRecord, FixtureReport, FixtureRule, FixtureSchedule,
 };
-pub use seed::{seed_timeclock_fixture, seed_timeclock_fixture_at, FixtureRow, FixtureSummary};
+pub use seed::{
+    ensure_fixture_schema_on, seed_timeclock_fixture, seed_timeclock_fixture_at, FixtureRow,
+    FixtureSummary,
+};
 
 use uuid::Uuid;
 

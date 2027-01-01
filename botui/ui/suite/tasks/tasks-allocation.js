@@ -244,7 +244,7 @@
       })[0] || STATE.task;
     }
     var seq = ++STATE.seq;
-    var expectedEmployee = STATE.view && STATE.view.employee_id ? String(STATE.view.employee_id) : null;
+    var previousEmployee = STATE.view && STATE.view.employee_id ? String(STATE.view.employee_id) : null;
     STATE.loading = true;
     if (!STATE.view) renderHost();
     return request("/api/timeclock/workday", { method: "GET" }).then(function (result) {
@@ -256,10 +256,12 @@
         return;
       }
       var view = result.data;
-      if (expectedEmployee && view.employee_id && String(view.employee_id) !== expectedEmployee) {
-        STATE.seq++;
-        load();
-        return;
+      // The sequence token already rejects late responses for an older pane.
+      // A current response for a different signed-in employee is authoritative;
+      // reset any pending action from the previous employee instead of looping.
+      if (previousEmployee && view.employee_id && String(view.employee_id) !== previousEmployee) {
+        STATE.pending = null;
+        clearTransient();
       }
       STATE.view = view;
       STATE.loading = false;
@@ -291,8 +293,10 @@
 
   function runAction(action) {
     var view = STATE.view;
+    if (!view) return;
+    if (action === "start" && (!view.can_allocate || !view.clocked_in || view.on_break)) return;
     var pending = actionRequest(action);
-    if (!pending || !view || pending.inFlight) return;
+    if (!pending || pending.inFlight) return;
     pending.inFlight = true;
     STATE.notice = null;
     STATE.error = null;
@@ -311,10 +315,24 @@
       body: JSON.stringify(body)
     }).then(function (result) {
       pending.inFlight = false;
+      // A newer action or a refreshed pane owns the state now; never apply a
+      // late response from an older task or employee to it.
+      if (STATE.pending !== pending) return;
       if (result.ok && result.data && result.data.workday) {
+        var workday = result.data.workday;
+        var currentEmployee = STATE.view && STATE.view.employee_id ? String(STATE.view.employee_id) : null;
+        var responseEmployee = workday.employee_id ? String(workday.employee_id) : null;
+        var sameEmployee = !currentEmployee || !responseEmployee || currentEmployee === responseEmployee;
+        var sameTask = String(requestedTask) === selectedTaskId();
         STATE.pending = null;
-        if (String(requestedTask) !== selectedTaskId()) { broadcast(); return; }
-        STATE.view = result.data.workday;
+        if (!sameTask || !sameEmployee) {
+          broadcast();
+          if (sameTask) load();
+          return;
+        }
+        // Invalidate any GET that started before this committed response.
+        STATE.seq += 1;
+        STATE.view = workday;
         STATE.notice = result.data.pending
           ? t("timeclock-allocation-pending", "Downstream update pending; retry reconciliation.")
           : "";
@@ -343,6 +361,7 @@
       renderHost();
     }).catch(function () {
       pending.inFlight = false;
+      if (STATE.pending !== pending) return;
       STATE.error = t("timeclock-allocation-unconfirmed",
         "Delivery could not be confirmed. Try again to retry the same update.");
       renderHost();
