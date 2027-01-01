@@ -16,18 +16,40 @@ function switchEmbeddedAuth(mode) {
   var iframe = document.getElementById('signup-iframe');
   if (!iframe) return;
   var title = document.getElementById('signup-modal-title');
-  if (title) title.textContent = mode === 'signup' ? 'Create Free Account' : 'Sign In';
+  var modal = document.getElementById('signup-modal');
+  if (!modal || !title) return;
+  var signup = mode === 'signup';
+  var key = signup ? 'cloud-store-create-account' : 'cloud-checkout-signin';
+  var fallback = signup ? 'Create Free Account' : 'Sign in';
+  var label = window.gbT ? window.gbT(key, fallback) : fallback;
+  title.setAttribute('data-i18n', key);
+  title.textContent = label;
+  iframe.setAttribute('data-i18n-title', key);
+  iframe.title = label;
+  modal.querySelector('.store-auth-switch').hidden = !signup;
   var extra = window.GBCloudHx ? window.GBCloudHx.publicAuthSearch(window.location.search) : '';
   if (extra) path += '&' + extra.slice(1);
   iframe.src = loginBase + path + '&redirect=' + encodeURIComponent(window.location.origin + '/dashboard');
-  document.getElementById('signup-modal').classList.add('open');
+  if (!modal.open) modal.showModal();
+  else modal.querySelector('.mgmt-modal-close').focus();
 }
 
 function closeEmbeddedSignup() {
   var modal = document.getElementById('signup-modal');
-  if (modal) modal.classList.remove('open');
-  var iframe = document.getElementById('signup-iframe');
-  if (iframe) iframe.src = 'about:blank';
+  if (modal && modal.open) modal.close();
+}
+
+var storeAuthDialog = document.getElementById('signup-modal');
+if (storeAuthDialog) {
+  storeAuthDialog.addEventListener('close', function () {
+    if (!storeAuthDialog.open) document.getElementById('signup-iframe').src = 'about:blank';
+  });
+  storeAuthDialog.addEventListener('click', function (event) {
+    if (event.target !== storeAuthDialog) return;
+    var rect = storeAuthDialog.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom) closeEmbeddedSignup();
+  });
 }
 
 function gbTrustedLoginOrigin(origin) {

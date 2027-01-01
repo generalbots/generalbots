@@ -69,6 +69,10 @@ Use Tab to move between choices and Enter to select a profile or package.
 The selected button reports its pressed state to assistive technology.
 Changing the profile keeps your package selection.
 
+If the Store asks you to create an account, choose **Sign in** to use an
+existing account. The dialog opens with focus on **Close**. Press **Escape**
+or choose **Close** to return to the calculator without submitting the form.
+
 ## Managing sign-in providers
 
 Platform superadmins can open **Authentication → Identity providers** and choose Google or Microsoft. Save the configuration before saving a new client secret. The form never displays a stored secret.

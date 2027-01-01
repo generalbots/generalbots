@@ -388,21 +388,15 @@
 <!-- Embedded Signup Modal (issue #706) — form is served by the login server
      (port 5000, the only domain with auth) inside an iframe so the signup
      experience happens within the Store page while browsing anonymously. -->
-<div class="mgmt-modal" id="signup-modal">
-  <div class="mgmt-backdrop" onclick="closeEmbeddedSignup()"></div>
-  <div class="mgmt-modal-box mgmt-signup-box">
-    <div class="mgmt-modal-title" id="signup-modal-title" data-i18n="cloud-store-create-account">Create Free Account</div>
-    <button class="mgmt-modal-close" onclick="closeEmbeddedSignup()" aria-label="Close">&times;</button>
-    <iframe id="signup-iframe" title="Sign up"
-      style="width:100%;height:520px;border:none;border-radius: var(--id-radius-sm);background:var(--id-surface-solid)"></iframe>
-    <p style="text-align:center;font-size: var(--id-text-xs);color:var(--id-muted);margin:8px 0 0">
-      Already have an account?
-      <a href="#" onclick="switchEmbeddedAuth('login');return false;" data-i18n="cloud-checkout-signin">Sign in</a>
-    </p>
-  </div>
-</div>
-
-
+<dialog class="mgmt-modal-box mgmt-signup-box" id="signup-modal" aria-labelledby="signup-modal-title">
+  <h2 class="mgmt-modal-title" id="signup-modal-title" data-i18n="cloud-store-create-account">Create Free Account</h2>
+  <button type="button" class="mgmt-modal-close" onclick="closeEmbeddedSignup()" aria-label="Close" data-i18n-aria-label="cloud-store-close" autofocus>&times;</button>
+  <iframe id="signup-iframe" title="Create Free Account" data-i18n-title="cloud-store-create-account"></iframe>
+  <p class="store-auth-switch">
+    <span data-i18n="cloud-checkout-have-account">Already have an account?</span>
+    <button type="button" class="btn btn-ghost" onclick="switchEmbeddedAuth('login')" data-i18n="cloud-checkout-signin">Sign in</button>
+  </p>
+</dialog>
 
 <script src="/suite/js/gb-open.js?v=1"></script>
 <script src="/cloud/js/gb-shared.js"></script>

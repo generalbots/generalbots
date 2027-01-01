@@ -272,3 +272,33 @@
         max-height: 70vh;
       }
     }
+
+/* A closed authentication dialog must also leave the keyboard tab order. */
+#signup-modal:not([open]) { display: none; }
+#signup-modal[open] {
+  margin: auto;
+  opacity: 1;
+  transform: none;
+  box-sizing: border-box;
+  max-height: 90dvh;
+}
+#signup-modal::backdrop { background: var(--id-overlay); }
+#signup-modal .mgmt-modal-title { margin: 0 0 1rem; padding-inline-end: 44px; }
+#signup-modal .mgmt-modal-close,
+#signup-modal .store-auth-switch button {
+  min-width: 44px;
+  min-height: 44px;
+}
+#signup-iframe {
+  width: 100%;
+  height: 520px;
+  border: none;
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+}
+#signup-modal .store-auth-switch {
+  text-align: center;
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+  margin: 8px 0 0;
+}

@@ -77,3 +77,41 @@ test("the Cloud language picker shows native names for every supported catalog",
   assert.equal(names.ru, "Русский");
   for (const locale of locales) assert.ok(names[locale] && names[locale] !== locale, locale);
 });
+
+test("Store uses a named native dialog and clears its login frame on dismissal", () => {
+  const html = read("store.html");
+  assert.match(html, /<dialog[^>]+id="signup-modal" aria-labelledby="signup-modal-title">/);
+  assert.match(html, /<button[^>]+class="mgmt-modal-close"[^>]+autofocus/);
+  const events = {};
+  const switcher = {};
+  const title = { setAttribute(k, v) { this[k] = v; } };
+  const frame = { setAttribute: title.setAttribute };
+  let opens = 0, focused = false;
+  const dialog = {
+    addEventListener(k, fn) { events[k] = fn; },
+    showModal() { this.open = true; opens++; },
+    close() { this.open = false; events.close(); },
+    querySelector(selector) {
+      return selector === ".store-auth-switch" ? switcher : { focus() { focused = true; } };
+    }
+  };
+  const nodes = { "signup-modal": dialog, "signup-modal-title": title, "signup-iframe": frame };
+  const context = {
+    document: { getElementById: id => nodes[id] },
+    window: { location: { origin: "http://localhost:4000" }, GB_LOGIN_URL: "http://localhost:5000",
+      addEventListener() {}, gbT: key => key }
+  };
+  require("node:vm").runInNewContext(read("js/store/04_signup.js"), context);
+  context.openEmbeddedSignup();
+  assert.equal(title.textContent, "cloud-store-create-account");
+  assert.equal(frame.title, title.textContent);
+  assert.equal(switcher.hidden, false);
+  context.switchEmbeddedAuth("login");
+  assert.equal(opens, 1);
+  assert.ok(focused && switcher.hidden);
+  assert.equal(frame.title, "cloud-checkout-signin");
+  assert.equal(new URL(frame.src).pathname, "/login");
+  context.closeEmbeddedSignup();
+  assert.equal(frame.src, "about:blank");
+  assert.equal(dialog.open, false);
+});
