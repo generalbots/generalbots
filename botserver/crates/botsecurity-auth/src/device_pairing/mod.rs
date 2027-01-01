@@ -268,16 +268,6 @@ pub fn format_code(normalized: &str) -> String {
     parts.join("-")
 }
 
-/// SHA-256 hex digest used for pairing codes and bearer tokens at rest.
-pub fn hash_secret(value: &str) -> String {
-    format!("{:x}", Sha256::digest(value.as_bytes()))
-}
-
-/// Hashes a normalized pairing code for lookup/storage.
-pub fn hash_code(value: &str) -> String {
-    hash_secret(&normalize_code(value))
-}
-
 /// Validates the canonical 12-character pairing code shape.
 pub fn is_valid_code_shape(value: &str) -> bool {
     let normalized = normalize_code(value);
