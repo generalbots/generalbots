@@ -1,5 +1,6 @@
 //! Shared HTTP helpers for device pairing handlers (#4638).
 
+use axum::extract::Json;
 use axum::http::{HeaderMap, StatusCode};
 use botsecurity_auth::device_pairing::{DeviceMetadata, PairingError};
 use botsecurity_auth::sso_cookie::request_host;
