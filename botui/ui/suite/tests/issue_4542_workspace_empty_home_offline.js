@@ -33,5 +33,5 @@ assert.match(source, /currentPageId = pageId;[\s\S]*?setWorkspaceHomeVisible\(fa
 assert.match(read("botui/ui/suite/workspace/workspace-inline.css"), /\.page-content\.hidden\s*\{\s*display:\s*none;/,
   "hidden editor state has a layout rule");
 assert.match(read("botbook/src/07-user-interface/apps/workspace.md"),
-  /When no page is selected, Workspace shows shortcuts for enabled apps/);
+  /Use \*\*New workspace\*\* to create a shared space/);
 console.log("issue 4542 Workspace empty home visibility: PASS");

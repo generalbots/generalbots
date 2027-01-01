@@ -42,8 +42,10 @@ assert.match(sampleDrive, /seed_sample_prompt\(pool, drive\)\.await\?;/);
 assert.match(cloudMod, /pub\(crate\) mod default_skills;/);
 assert.match(cloudSkills, /pub\(crate\) fn seed_default_skills/);
 assert.match(cloudSkills, /INSERT INTO bot_skills/);
-assert.equal((link.match(/seed_new_bot_skills\(/g) || []).length, 4,
-  "one helper definition plus three bot creation paths");
+assert.equal((link.match(/seed_new_bot_skills\(/g) || []).length, 3,
+  "one helper definition plus two inner bot creation paths");
+assert.match(link, /create_bot_inner\(tx, org_id, branch_id, name\)/,
+  "create_bot delegates to create_bot_inner");
 assert.ok(link.includes("create_bot(") && link.includes("create_bot_inner(") &&
   link.includes("create_workspace_bot_with_id_inner("));
 assert.ok(!fs.existsSync(path.join(ROOT, "botserver/crates/botcloud/src/bot_create/default_skills.rs.bak")));

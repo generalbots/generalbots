@@ -85,7 +85,8 @@ for (const fragment of [
 const branchStore = read("botserver/crates/botsampledata/src/branch/store.rs");
 assert.ok(branchStore.includes("pub(super) fn purge_module"));
 assert.ok(branchStore.includes("module_filter.is_some_and"));
-assert.ok(branchStore.includes("DELETE FROM {table} WHERE id = $1"));
+assert.ok(branchStore.includes("DELETE FROM {table} WHERE {key_column} = $1"),
+  "clear deletes registered rows through the table key column");
 assert.ok(!branchStore.includes("DELETE FROM pos_products"), "clear never scans a business table by name");
 const branchSeed = read("botserver/crates/botsampledata/src/branch/seed.rs");
 assert.ok(branchSeed.includes("pos_products") && branchSeed.includes("pos_orders"));

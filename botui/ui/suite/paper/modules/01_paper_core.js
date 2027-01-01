@@ -1227,6 +1227,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             }).then(function (resp) {
                 if (!isInstanceActive()) return;
                 if (!resp.ok) throw new Error("HTTP " + resp.status);
+                if (saveOwner !== paperOwnerToken()) return;
+                lastPersisted = snapshot;
                 if (saveRevision !== documentRevision) {
                     scheduleAutosave();
                     return;

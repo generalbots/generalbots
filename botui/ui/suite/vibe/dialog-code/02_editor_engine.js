@@ -26,7 +26,7 @@
             script.src = "/suite/editor/vendor/editor-engine-loader.js";
             script.onload = attach;
             script.onerror = function () {
-                script.remove();
+                if (typeof script.remove === "function") script.remove();
                 cb(false);
             };
             document.head.appendChild(script);

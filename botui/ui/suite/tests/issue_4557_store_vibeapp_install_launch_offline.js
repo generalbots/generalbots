@@ -29,6 +29,8 @@ assert.strictEqual(handler.split("resolve_store_app(&app_id, scope)").length - 1
   "install, uninstall and pin check the same visible catalog");
 assert.doesNotMatch(launcher, /from_claims|Bearer /);
 assert.match(launcher, /org_id = \$1 AND branch_id = \$2/);
+assert.match(handler, /pub async fn install_handler\(\s*user: Principal,\s*headers: axum::http::HeaderMap,\s*Json\(body\): Json<InstallBody>,?\s*\)/);
+assert.match(handler, /fn dynamic_install_app\(app_id: &str, scope: StoreScope\)/);
 assert.match(handler, /app_id\.starts_with\("vibeapp-"\)/);
 assert.match(handler, /published_app_launcher_apps\(scope\)/);
 assert.match(handler, /app_id\.starts_with\("bot-"\)/);
