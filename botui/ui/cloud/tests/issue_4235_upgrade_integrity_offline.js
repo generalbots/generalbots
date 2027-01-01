@@ -18,7 +18,9 @@ const handler = read("botserver/crates/botbilling/src/billing_ui/handle_subscrip
 
 assert.ok(handler.includes("expected_revision is required; reload the subscription before upgrading"));
 assert.ok(!/None => subscription\.updated_at/.test(handler));
-assert.ok(handler.includes("quote_expires_at is required for a server-priced quote"));
+assert.ok(handler.includes("load_durable_quote"), "server-priced quote is loaded from durable storage");
+assert.ok(handler.includes("Quote not found for this account"), "missing server quote is refused");
+assert.ok(!handler.includes("quote_expires_at is required"), "client expiry hints are no longer trusted");
 assert.ok(handler.includes("StatusCode::PAYMENT_REQUIRED"));
 assert.ok(handler.includes("Payment confirmation is required before activating Standard"));
 assert.ok(handler.indexOf("StatusCode::PAYMENT_REQUIRED") < handler.indexOf("billing_recurring::plan_key.eq"));

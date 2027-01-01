@@ -182,7 +182,7 @@ pub(super) async fn index_kb(
     }
     if item.blocked_from_shared {
         block_kb_document(state, scope, item).await;
-        return;
+        return Ok(());
     }
     let chunks = kb_chunks(item);
     record_kb_document(state, scope, import_id, item, version, &chunks)?;
