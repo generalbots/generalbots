@@ -23,7 +23,8 @@ cannot identify one matching active or trial subscription, it leaves the
 plan unchanged. Check the workspace and ask your provider to confirm the
 subscription before trying again.
 
-Choose **Stay on Free** to dismiss the invitation. Cloud can remember that
+Choose **Stay on Free** to dismiss the invitation and return keyboard focus
+to **New bot**. Cloud can remember that
 choice in this browser when it can identify your account, organization and
 the published offer revision. A different offer or a new revision can appear
 again. If Cloud cannot confirm a single monthly price, open **Compare Standard**
@@ -78,7 +79,14 @@ Platform superadmins can open **Authentication → Identity providers** and choo
 
 Open **Menu** to move focus into navigation. Tab moves through the links
 and wraps at the end. Shift+Tab moves in reverse. Press Escape to close
-navigation and return to **Menu**.
+navigation and return to **Menu**. If you use Back or Forward to move
+within the same page while the menu is open, Cloud closes it and returns
+focus to **Menu**.
+
+Use the language picker in the top bar to choose a language by its native
+name. The **Invoices** table and its column headings follow that choice.
+On **Authentication**, use the arrow keys to switch between **System**,
+**Light** and **Dark**. Choose **System** to follow your device settings.
 
 In **Invoices**, use All, Paid, Open or Overdue to filter the latest 50 records for your signed-in branch. If loading fails, choose **Retry**. Summary cards are hidden for incomplete lists and mixed currencies. The paid total uses the UTC month of the recorded payment date.
 
