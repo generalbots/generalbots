@@ -178,6 +178,12 @@
     }
     var membershipRequest;
     function clearSelection() {
+      var shell = window.GBCloudShell;
+      var provider = shell && shell.getContext && shell.getContext().provider;
+      if (provider && shell.setContext && (provider === state.query.providerId ||
+          (state.active && provider === state.active.provider_org_id))) {
+        shell.setContext({ provider: "generalbots" });
+      }
       resetUnavailableSelection(state, switcher, clearTransientDom, function () {
         try { sessionStorage.removeItem(STORAGE_KEY); } catch (error) { if (typeof console !== "undefined" && console.debug) console.debug("provider storage", error); }
       }, updateUrl);
@@ -225,6 +231,9 @@
         var workspace = state.workspaces.find(function (w) { return w.provider_org_id === wanted; });
         if (wanted && !workspace && !expired) { expireActive(); return; }
         if (!state.workspaces.length) {
+          if (state.query.providerId || state.active) clearSelection();
+          var shortcut = document.getElementById("nav-provider-workspace");
+          if (shortcut) shortcut.style.display = "none";
           showNotice("cloud-provider-none", "Provider workspace is available to verified provider staff.");
           return;
         }
