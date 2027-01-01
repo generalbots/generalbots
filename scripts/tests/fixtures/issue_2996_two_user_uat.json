@@ -376,7 +376,7 @@
       ],
       "fixture_tokens": [
         "seed_meet",
-        "SAMPLE-ROOM",
+        "SAMPLE-ROOM-{}",
         "meeting_rooms",
         "meet_minutes",
         "minutes_actions",

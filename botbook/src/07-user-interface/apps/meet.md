@@ -57,7 +57,7 @@ Recording links omit sign-in credentials. With cookie authentication, playback c
 ### Sample workspace
 
 The branch common pack (`branch/common/platform.rs` `seed_meet`) seeds one
-active meeting room with code `SAMPLE-ROOM`, one published minutes record and
+active meeting room with a branch-scoped code `SAMPLE-ROOM-<branch_suffix>`, one published minutes record and
 one open follow-up action per branch. The boot seed also creates the sample
 `Weekly Sync` room with its recording, and the canonical fixture
 `botserver/crates/botsampledata/src/fixtures/meet.rs` (adapted from

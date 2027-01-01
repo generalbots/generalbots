@@ -340,7 +340,7 @@ section("day 6 Meet flow", () => {
   tokens(platform, [
     "pub(super) fn seed_meet",
     "INSERT INTO meeting_rooms",
-    "'SAMPLE-ROOM'",
+    'format!("SAMPLE-ROOM-{}", branch_suffix(branch))',
     "INSERT INTO meet_minutes",
     "'published', 1",
     "INSERT INTO minutes_actions",

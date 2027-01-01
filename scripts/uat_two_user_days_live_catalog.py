@@ -392,7 +392,7 @@ DAY_SPECS = [
         ],
         "source_contracts": [
             ("botserver/crates/botsampledata/src/branch/common/platform.rs", "pub(super) fn seed_meet"),
-            ("botserver/crates/botsampledata/src/branch/common/platform.rs", "'SAMPLE-ROOM'"),
+            ("botserver/crates/botsampledata/src/branch/common/platform.rs", 'format!("SAMPLE-ROOM-{}", branch_suffix(branch))'),
             ("botserver/crates/botsampledata/src/branch/common/collab.rs", "GB-COLLAB-MEET-001"),
             ("botui/ui/suite/meet/modules/30_room.js", "window.joinRoom = async function"),
             ("botserver/crates/botmeet/src/conversation_search.rs", "fn every_search_is_scoped_to_the_room()"),

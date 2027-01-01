@@ -58,7 +58,7 @@ Calendar and Meet) use the same branch-scoped rules:
 | **Goals** | Common pack (`goals`) | One objective and one key result per branch; the sample tenant also carries the clothing-retailer launch pack with check-ins, comments and links. |
 | **Mail** | Blocked (outbound) + read-only sample mailbox | No sample row sends or queues mail. The sample tenant's local mailbox fixture seeds deterministic messages, folders, labels, draft, rule and signature per sample user; local composition reports that no external message was sent. |
 | **Calendar** | Common pack (`calendar`) | One sample calendar, two private events, one bookable room and one attendee per branch; seed never sends invitations. Live invitations/RSVP are persisted through `calendar_event_attendees` rows and the event API. |
-| **Meet** | Common pack (`meet`) | One room (`SAMPLE-ROOM`), published minutes, one open action and the #4754 fixture: two branch-scoped scheduled rooms (`GB4754-<suffix>-A/B`) with participants, chat, polls, metadata-only recordings and transcripts; seed does not start a call or send invites. Live rooms and signaling remain scoped to the branch. |
+| **Meet** | Common pack (`meet`) | One branch-scoped room (`SAMPLE-ROOM-<branch_suffix>`), published minutes, one open action and the #4754 fixture: two branch-scoped scheduled rooms (`GB4754-<suffix>-A/B`) with participants, chat, polls, metadata-only recordings and transcripts; seed does not start a call or send invites. Live rooms and signaling remain scoped to the branch. |
 
 All common-pack rows derive their ids from the selected branch (`row_id`) and
 insert with `ON CONFLICT (id) DO NOTHING`; overlays reuse the same writers and

@@ -44,4 +44,12 @@ assert.match(tests, /existing_objects_are_not_overwritten/,
 assert.match(docs, /## Sample Office fixtures/, "BotBook documents the Office fixture");
 assert.match(docs, /retains the uploaded bytes/, "BotBook records disable byte retention");
 
+const platform = read("botserver/crates/botsampledata/src/branch/common/platform.rs");
+assert.match(platform, /format!\("SAMPLE-ROOM-\{\}", branch_suffix\(branch\)\)/,
+  "Meet room code is isolated by sample branch suffix");
+for (const doc of ["botbook/src/07-user-interface/apps/sample.md",
+  "botbook/src/07-user-interface/apps/meet.md", "UAT.md"]) {
+  assert.match(read(doc), /SAMPLE-ROOM-<branch_suffix>/, `${doc} names the branch-scoped room code`);
+}
+
 console.log("issue 4662 Office Drive fixture layout: PASS");
