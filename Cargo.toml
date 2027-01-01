@@ -435,6 +435,10 @@ flate2 = { version = "1.0", default-features = false, features = ["miniz_oxide"]
 zip = "9.2"
 tar = "0.4"
 zstd = "0.14"
+# Already present in Cargo.lock through zip default features; declared directly for
+# bounded single-stream bzip2/xz archive readers (#4663).
+bzip2 = "0.6"
+lzma-rust2 = { version = "0.26", default-features = false, features = ["std", "xz"] }
 
 # ─── DOCUMENT PROCESSING ───
 # License-compatible native Microsoft Project (.mpp) reader/writer (MPP14).
