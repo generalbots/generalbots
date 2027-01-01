@@ -18,8 +18,19 @@
     if (retry) {
       retry.addEventListener('click', function () {
         state.navPromise = null;
+        // Keep focus in the rail while replacing the retry control. A slow
+        // response must not steal it back if the user moved elsewhere.
+        if (document.activeElement === retry) {
+          region.setAttribute('tabindex', '-1');
+          region.focus();
+        }
         region.innerHTML = api.skeletonMarkup();
-        api.loadNav();
+        api.loadNav().then(function () {
+          if (document.activeElement !== region) return;
+          var current = region.querySelector('[aria-current="page"]');
+          var target = current && current.offsetWidth ? current : focusableElements(region)[0];
+          if (target) target.focus();
+        });
       });
     }
     if (window.i18n && typeof window.i18n.translatePage === 'function') window.i18n.translatePage(region);

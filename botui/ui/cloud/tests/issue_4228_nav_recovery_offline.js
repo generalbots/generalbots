@@ -79,3 +79,29 @@ test("history closes a mobile drawer without moving focus to a hidden link", () 
   assert.equal(mainFocus, 1);
   assert.equal(activeFocus, 1);
 });
+
+for (const moved of [false, true]) {
+  test("navigation retry " + (moved ? "preserves focus moved during reload" : "focuses the recovered current link"), async () => {
+    let click;
+    const retry = { addEventListener(_, fn) { click = fn; } };
+    const document = { activeElement: retry, readyState: "loading", addEventListener() {}, body: { classList: { add() {} } } };
+    const link = { offsetWidth: 120, focus() { document.activeElement = this; } };
+    const region = {
+      setAttribute() {}, focus() { document.activeElement = this; },
+      querySelector(selector) { return selector.includes("aria-current") ? link : retry; }
+    };
+    const api = { _state: { region }, _contextReady: true, skeletonMarkup: () => "", t: (_, s) => s };
+    const window = { GBCloudShell: api, addEventListener() {} };
+    vm.runInNewContext(source, { document, window, fetch: async () => ({ ok: false, status: 503 }) });
+    await api.loadNav();
+    let finish;
+    api.loadNav = () => new Promise(resolve => { finish = resolve; });
+    click();
+    assert.equal(document.activeElement, region);
+    const outside = {};
+    if (moved) document.activeElement = outside;
+    finish();
+    await Promise.resolve();
+    assert.equal(document.activeElement, moved ? outside : link);
+  });
+}
