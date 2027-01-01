@@ -49,6 +49,10 @@ review. These actions are scoped to the current seller branch and record an
 audit entry. A reconciliation retry writes an idempotent ledger posting. It
 does not charge a payment method.
 
+Test events stay visible in the review queue and audit history. Their postings
+do not change invoice balances or contribute to the financial totals in the
+report, CSV or ledger PDF. An applied test event does not confirm a payment.
+
 After changing the date range or currency, choose **Check reconciliation**.
 The new filter clears the selected event and any unsaved review fields.
 Select an event from the refreshed queue and verify its ID before entering

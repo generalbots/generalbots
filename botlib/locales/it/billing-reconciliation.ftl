@@ -48,3 +48,4 @@ billing-reconciliation-retry-stale = Errore obsoleto ignorato; la fattura saldat
 billing-reconciliation-retry-existing = Questo evento è già stato applicato; nessuna seconda registrazione creata.
 billing-reconciliation-retry-applied = Nuovo tentativo registrato una volta con cronologia audit.
 billing-reconciliation-held = Evento mantenuto nella coda di revisione.
+billing-reconciliation-test-notice = Evento di prova. Escluso dai totali finanziari e dalle esportazioni.

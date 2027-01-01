@@ -84,6 +84,7 @@ assert.equal(guards.formatMinor(1250, "KWD", "en-US"), "KWD 1.250",
   const catalog = fs.readFileSync(
     path.join(root, "botlib/locales", locale, "billing-reconciliation.ftl"), "utf8"
   );
+  assert.match(catalog, /^billing-reconciliation-test-notice = .+$/m, locale + " test mode notice");
   assert.match(catalog, /^billing-reconciliation-event-not-ready = .+$/m, locale + " event guard copy");
   assert.match(catalog, /^billing-reconciliation-action-busy = .+$/m, locale + " busy copy");
 });

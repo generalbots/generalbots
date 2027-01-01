@@ -48,3 +48,4 @@ billing-reconciliation-retry-stale = Veralteter Fehler ignoriert; die beglichene
 billing-reconciliation-retry-existing = Dieses Ereignis wurde bereits gebucht; keine zweite Buchung erstellt.
 billing-reconciliation-retry-applied = Wiederholung einmalig mit Prüfverlauf gebucht.
 billing-reconciliation-held = Ereignis in der Prüfwarteschlange gehalten.
+billing-reconciliation-test-notice = Testereignis. In Finanzsummen und Exporten nicht enthalten.

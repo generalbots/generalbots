@@ -48,3 +48,4 @@ billing-reconciliation-retry-stale = Fallo obsoleto ignorado; la factura liquida
 billing-reconciliation-retry-existing = Este evento ya se aplicó; no se creó un segundo asiento.
 billing-reconciliation-retry-applied = Reintento registrado una vez con historial de auditoría.
 billing-reconciliation-held = Evento mantenido en la cola de revisión.
+billing-reconciliation-test-notice = Evento de prueba. Se excluye de los totales financieros y las exportaciones.

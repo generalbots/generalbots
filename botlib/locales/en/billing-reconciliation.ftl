@@ -48,3 +48,4 @@ billing-reconciliation-retry-stale = Stale failure ignored; the settled invoice 
 billing-reconciliation-retry-existing = This event was already applied; no second posting was created.
 billing-reconciliation-retry-applied = Retry posted once with audit history.
 billing-reconciliation-held = Event held in the review queue.
+billing-reconciliation-test-notice = Test event. Excluded from financial totals and exports.

@@ -48,3 +48,4 @@ billing-reconciliation-retry-stale = 古い失敗を無視しました。決済�
 billing-reconciliation-retry-existing = このイベントはすでに適用済みです。2つ目の転記は作成されませんでした。
 billing-reconciliation-retry-applied = 再試行は監査履歴付きで一度だけ転記されました。
 billing-reconciliation-held = イベントをレビューキューに保留しました。
+billing-reconciliation-test-notice = テストイベントです。財務集計とエクスポートには含まれません。

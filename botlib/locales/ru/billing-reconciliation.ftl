@@ -48,3 +48,4 @@ billing-reconciliation-retry-stale = Устаревшая ошибка прои�
 billing-reconciliation-retry-existing = Это событие уже проведено; вторая проводка не создана.
 billing-reconciliation-retry-applied = Повтор проведён один раз с историей аудита.
 billing-reconciliation-held = Событие оставлено в очереди на проверку.
+billing-reconciliation-test-notice = Тестовое событие. Не учитывается в финансовых итогах и экспорте.

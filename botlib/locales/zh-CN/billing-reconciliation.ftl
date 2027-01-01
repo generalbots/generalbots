@@ -48,3 +48,4 @@ billing-reconciliation-retry-stale = 已忽略过期失败；已结清发票未�
 billing-reconciliation-retry-existing = 该事件已应用；未创建第二笔入账。
 billing-reconciliation-retry-applied = 重试已入账一次并保留审计历史。
 billing-reconciliation-held = 事件已保留在审核队列中。
+billing-reconciliation-test-notice = 测试事件。不计入财务总额，也不会导出。

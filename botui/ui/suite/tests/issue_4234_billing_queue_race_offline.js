@@ -33,7 +33,7 @@ vm.runInNewContext(source, {
         resolve({ok: true, text: async () => JSON.stringify(body)})))
 });
 const {loadQueue} = window.BillingReconciliation;
-const event = {id: "one", currency: "USD", amount_minor: 399, state: "retryable"};
+const event = {test_mode: true, id: "one", currency: "USD", amount_minor: 399, state: "retryable"};
 async function check() {
     const queue = input("queue");
     const controls = ["invoice", "subscription", "reason", "retry", "dismiss"].map(input);
@@ -41,6 +41,7 @@ async function check() {
     const first = loadQueue();
     pending.shift()({events: [event]});
     await first;
+    assert.match(queue.children[0].children[0].textContent, /Test event/);
     queue.click({target: {closest: () => queue.children[0]}});
     const detail = pending.shift();
     for (const key of ["invoice", "subscription", "reason"]) input(key).value = "old";
@@ -66,6 +67,7 @@ async function check() {
         queue.click({target: {closest: () => queue.children[0]}});
         pending.shift()({event: {...event, state}});
         await new Promise(resolve => setImmediate(resolve));
+        assert.match(input("selected").textContent, /Excluded from financial totals/);
         for (const control of controls) assert.equal(control.disabled, state === "applied");
     }
     console.log("PASS: currency changes invalidate stale queue and detail responses");

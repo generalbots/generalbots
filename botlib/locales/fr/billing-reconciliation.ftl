@@ -48,3 +48,4 @@ billing-reconciliation-retry-stale = Échec obsolète ignoré ; la facture régl
 billing-reconciliation-retry-existing = Cet événement a déjà été appliqué ; aucune seconde écriture créée.
 billing-reconciliation-retry-applied = Relance comptabilisée une fois avec historique d'audit.
 billing-reconciliation-held = Événement conservé dans la file de revue.
+billing-reconciliation-test-notice = Événement de test. Exclu des totaux financiers et des exportations.

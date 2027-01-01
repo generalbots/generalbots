@@ -48,3 +48,4 @@ billing-reconciliation-retry-stale = 오래된 실패를 무시했습니다. 정
 billing-reconciliation-retry-existing = 이 이벤트는 이미 적용되었습니다. 두 번째 전기는 생성되지 않았습니다.
 billing-reconciliation-retry-applied = 재시도가 감사 이력과 함께 한 번만 전기되었습니다.
 billing-reconciliation-held = 이벤트가 검토 대기열에 보류되었습니다.
+billing-reconciliation-test-notice = 테스트 이벤트입니다. 재무 합계 및 내보내기에서 제외됩니다.

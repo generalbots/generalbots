@@ -167,12 +167,17 @@
                 "Reconciliation could not be loaded.") + " " + (error.message || ""), "error")]);
         }
     }
+    function testNotice() {
+        return t("billing-reconciliation-test-notice",
+            "Test event. Excluded from financial totals and exports.");
+    }
     function queueButton(event) {
         var button = el("button", "reconcile-queue-item");
         button.type = "button";
         button.dataset.eventId = event.id;
         button.setAttribute("aria-pressed", state.selectedId === event.id ? "true" : "false");
         var title = (event.event_kind || "event") + " · " + money(event.amount_minor, event.currency);
+        if (event.test_mode) button.append(el("small", "", testNotice()));
         button.append(el("strong", "", title));
         button.append(el("span", "", (event.event_id || event.id) + " · " + (event.state || "")));
         var meta = [event.processor, event.environment, event.settlement_account].filter(Boolean).join(" / ");
@@ -244,7 +249,7 @@
             if (emptySubscription) emptySubscription.value = "";
             return;
         }
-        label.textContent = (event.event_kind || "") + " · " + (event.event_id || event.id) +
+        label.textContent = (event.test_mode ? testNotice() + " " : "") + (event.event_kind || "") + " · " + (event.event_id || event.id) +
             " · " + money(event.amount_minor, event.currency) + " · " + (event.state || "");
         var invoice = byId("billing-recon-invoice");
         var subscription = byId("billing-recon-subscription");
@@ -408,6 +413,9 @@
                     } else {
                         setActionStatus(t("billing-reconciliation-retry-applied",
                             "Retry posted once with audit history."), "success");
+                    }
+                    if (result && result.event && result.event.test_mode) {
+                        setActionStatus(testNotice(), "warn");
                     }
                 } catch (error) {
                     handleActionError(error, "retry");
