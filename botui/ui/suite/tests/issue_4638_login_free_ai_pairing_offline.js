@@ -26,6 +26,8 @@ const LOGIN_KEYS = [
   "login-pair-code-label",
   "login-pair-code-placeholder",
   "login-pair-submit",
+  "login-pair-cancel",
+  "login-pair-cancelled",
   "login-pair-signing-in",
   "login-pair-success",
   "login-pair-free-ai-code",
@@ -164,6 +166,7 @@ assert.ok(loginIndex.includes('id="pair-device-panel"'));
 assert.ok(loginIndex.includes('id="pair-device-form"'));
 assert.ok(loginIndex.includes('id="pair-device-code"'));
 assert.ok(loginIndex.includes('id="pair-device-status"'));
+assert.ok(loginIndex.includes('id="pair-device-cancel"') && loginIndex.includes('type="button"'), "login pairing offers an explicit cancel action");
 assert.ok(loginIndex.includes('role="status" aria-live="polite"'));
 for (const key of LOGIN_KEYS.slice(0, 6)) {
   assert.ok(loginIndex.includes(`"${key}"`), `login page uses ${key}`);

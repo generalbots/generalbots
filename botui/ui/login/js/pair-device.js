@@ -148,6 +148,16 @@
       );
       return Promise.resolve(false);
     }
+    if (!/^[A-Z0-9]{12}$/.test(code)) {
+      setLocalizedStatus(
+        "error",
+        "login-pair-error-invalid",
+        "This pairing code is invalid or already used."
+      );
+      var invalidInput = byId("pair-device-code");
+      if (invalidInput && typeof invalidInput.focus === "function") invalidInput.focus();
+      return Promise.resolve(false);
+    }
     if (state.busy) return Promise.resolve(false);
     state.busy = true;
     setLocalizedStatus("info", "login-pair-signing-in", "Pairing this device…");
@@ -156,6 +166,8 @@
       submit.classList.add("is-busy");
       submit.textContent = t("login-pair-signing-in", "Pairing this device…");
     }
+    var cancel = byId("pair-device-cancel");
+    if (cancel) cancel.disabled = true;
     var controller = typeof AbortController === "function" ? new AbortController() : null;
     var timer = controller ? setTimeout(function () {
       try { controller.abort(); } catch (e) { /* already aborted */ }
@@ -216,6 +228,8 @@
         button.classList.remove("is-busy");
         button.textContent = t("login-pair-submit", "Pair this device");
       }
+      var cancel = byId("pair-device-cancel");
+      if (cancel && !succeeded) cancel.disabled = false;
       return result;
     });
   }
@@ -255,6 +269,16 @@
       toggle.addEventListener("click", function () {
         var panel = byId("pair-device-panel");
         openPanel(!panel || panel.hidden);
+      });
+    }
+    var cancel = byId("pair-device-cancel");
+    if (cancel) {
+      cancel.addEventListener("click", function () {
+        if (state.busy) return;
+        var input = byId("pair-device-code");
+        if (input) input.value = "";
+        setLocalizedStatus("info", "login-pair-cancelled", "Pairing cancelled. No sign-in was completed.");
+        if (input && typeof input.focus === "function") input.focus();
       });
     }
     window.onPairDeviceSubmit = function (event) {
