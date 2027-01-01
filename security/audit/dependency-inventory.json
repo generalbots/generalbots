@@ -100,6 +100,25 @@
       "resolved_by": "Cargo.lock"
     },
     {
+      "path": "3rdparty/tauri-plugin-single-instance/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "vendored",
+      "product": "vendored",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": ["cargo-deny", "osv-rust"],
+      "update_policy": "excluded",
+      "rationale": "Vendored Apache-2.0/MIT tauri-plugin-single-instance 2.5.5 with a local Linux-only zbus 6 port so zbus 5 and the unmaintained zvariant/zbus_names/zvariant_derive crates leave Cargo.lock (RUSTSEC-2026-0370/0371/0372); local change and removal condition are in VENDORED.md.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4867",
+      "consumers": [
+        "Cargo.toml",
+        "Cargo.lock",
+        ".github/workflows/security.yml",
+        ".forgejo/workflows/security.yml"
+      ],
+      "resolved_by": "Cargo.lock"
+    },
+    {
       "path": "3rdparty/docx-rs/Cargo.toml",
       "ecosystem": "cargo",
       "kind": "manifest",
