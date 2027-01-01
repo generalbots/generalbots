@@ -207,9 +207,11 @@ fn load_posting_entries(
     branch_id: Uuid,
 ) -> Result<Vec<SellerLedgerEntry>, ReconError> {
     let rows = diesel::sql_query(
-        "SELECT effect_key, posting_kind, currency, amount, created_at \
-         FROM billing_reconciliation_postings WHERE branch_id = $1 \
-         ORDER BY created_at ASC LIMIT 5000",
+        "SELECT p.effect_key, p.posting_kind, p.currency, p.amount, p.created_at \
+         FROM billing_reconciliation_postings p \
+         JOIN billing_reconciliation_events e ON e.id = p.event_id AND e.branch_id = p.branch_id \
+         WHERE p.branch_id = $1 AND NOT e.test_mode \
+         ORDER BY p.created_at ASC LIMIT 5000",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch_id)
     .load::<PostingLedgerRow>(conn)?;
@@ -277,7 +279,9 @@ pub(crate) fn build_report(
             "received" => queue_counts.received += 1,
             _ => queue_counts.needs_review += 1,
         }
-        if !event.state.eq_ignore_ascii_case("applied") {
+        // The review queue retains test history, but test events never enter
+        // the financial ledger or its unmatched amounts and exports.
+        if !event.test_mode && !event.state.eq_ignore_ascii_case("applied") {
             entries.push(SellerLedgerEntry {
                 org_id,
                 branch_id,
@@ -334,3 +338,41 @@ pub(crate) fn build_report(
     })
 }
 
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires RECONCILIATION_TEST_DATABASE_URL, uses temporary tables"]
+fn test_postings_never_reduce_live_invoice_balances() {
+    use diesel::connection::SimpleConnection;
+    let url = std::env::var("RECONCILIATION_TEST_DATABASE_URL").expect("test database");
+    let mut conn = PgConnection::establish(&url).expect("connect");
+    conn.batch_execute(
+        "CREATE TEMP TABLE billing_reconciliation_events (
+            id integer PRIMARY KEY, branch_id uuid, test_mode boolean
+         );
+         CREATE TEMP TABLE billing_reconciliation_postings (
+            event_id integer, branch_id uuid, effect_key text, posting_kind varchar,
+            currency varchar, amount numeric, created_at timestamptz DEFAULT now()
+         );",
+    ).expect("temporary reconciliation fixtures");
+    let [org, branch, other] = [1, 2, 3].map(|n| Uuid::from_bytes([n; 16]));
+    diesel::sql_query(
+        "INSERT INTO billing_reconciliation_events VALUES
+         (1, $1, true), (2, $1, false), (3, $2, false)",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .bind::<diesel::sql_types::Uuid, _>(other)
+    .execute(&mut conn).expect("event fixtures");
+    diesel::sql_query(
+        "INSERT INTO billing_reconciliation_postings
+         (event_id, branch_id, effect_key, posting_kind, currency, amount)
+         SELECT id, $1, 'fixture-' || id, 'payment', 'USD', 10.25
+         FROM pg_temp.billing_reconciliation_events",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .execute(&mut conn).expect("posting fixtures");
+    let rows = load_posting_entries(&mut conn, org, branch).expect("seller ledger");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].reference, "posting:fixture-2");
+    assert_eq!(rows[0].amount_minor, 1025);
+}
