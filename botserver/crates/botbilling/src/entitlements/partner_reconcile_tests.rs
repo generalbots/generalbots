@@ -25,6 +25,7 @@ fn reconcile_honors_each_pinned_revision_and_retries_without_duplicates() {
         CREATE TEMP TABLE generated_apps(bot_id uuid,is_active boolean);
         CREATE TEMP TABLE vibe_projects(id uuid,org_id uuid,project_type text);
         CREATE TEMP TABLE drive_files(branch_id uuid,file_type text,file_path text);
+        CREATE TEMP TABLE kb_documents(bot_id uuid);
         CREATE TEMP TABLE entitlement_plan_review(org_id uuid,branch_id uuid,subscription_id uuid,
           reason text,description text,amount numeric,created_at timestamp,UNIQUE(subscription_id,reason));
         CREATE TEMP TABLE organization_entitlement_overages(id uuid,org_id uuid,branch_id uuid,

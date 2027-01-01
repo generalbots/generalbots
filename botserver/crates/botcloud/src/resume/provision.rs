@@ -99,6 +99,7 @@ pub(crate) fn advance_verified_attempt(
         return Ok(());
     }
     ensure_allocation(conn, attempt, now)?;
+    super::allocation::ensure_owner_membership(conn, attempt)?;
     if let Err(error) = crate::integration::record_verified_signup(conn, attempt) {
         tracing::warn!("Commercial signup projection deferred: {error}");
     }

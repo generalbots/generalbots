@@ -82,11 +82,6 @@ pub async fn handle_get_org_stats(
     #[cfg(feature = "billing")]
     {
         #[derive(diesel::QueryableByName)]
-        struct CountRow {
-            #[diesel(sql_type = diesel::sql_types::BigInt)]
-            count: i64,
-        }
-        #[derive(diesel::QueryableByName)]
         struct BytesRow {
             #[diesel(sql_type = diesel::sql_types::BigInt)]
             total: i64,
@@ -124,41 +119,26 @@ pub async fn handle_get_org_stats(
         plan_id = effective_plan;
 
         if let Ok(mut conn) = state.conn.get() {
-            if let Ok(row) = diesel::sql_query(
-                "SELECT COUNT(*)::bigint AS count FROM user_organizations WHERE org_id = $1",
-            )
-            .bind::<diesel::sql_types::Uuid, _>(org_id)
-            .get_result::<CountRow>(&mut conn)
+            use botbilling::entitlements::{count_org_resource, EntitlementResource};
+            if let Ok(value) =
+                count_org_resource(&mut conn, org_id, EntitlementResource::Users)
             {
-                users_total = row.count;
+                users_total = value as i64;
             }
-            if let Ok(row) = diesel::sql_query(
-                "SELECT COUNT(*)::bigint AS count FROM bots \
-                 WHERE org_id = $1 AND COALESCE(is_active, true) = true",
-            )
-            .bind::<diesel::sql_types::Uuid, _>(org_id)
-            .get_result::<CountRow>(&mut conn)
+            if let Ok(value) =
+                count_org_resource(&mut conn, org_id, EntitlementResource::Bots)
             {
-                bots_total = row.count;
+                bots_total = value as i64;
             }
-            if let Ok(row) = diesel::sql_query(
-                "SELECT COUNT(*)::bigint AS count FROM cloud_workspaces WHERE org_id = $1",
-            )
-            .bind::<diesel::sql_types::Uuid, _>(org_id)
-            .get_result::<CountRow>(&mut conn)
+            if let Ok(value) =
+                count_org_resource(&mut conn, org_id, EntitlementResource::Workspaces)
             {
-                workspaces_total = row.count;
+                workspaces_total = value as i64;
             }
-            if let Ok(row) = diesel::sql_query(
-                "SELECT COUNT(*)::bigint AS count FROM drive_files df \
-                 JOIN branches b ON b.id = df.branch_id \
-                 WHERE b.org_id = $1 AND df.file_type = 'gbkb' \
-                   AND COALESCE(df.file_path, '') NOT LIKE '.trash/%'",
-            )
-            .bind::<diesel::sql_types::Uuid, _>(org_id)
-            .get_result::<CountRow>(&mut conn)
+            if let Ok(value) =
+                count_org_resource(&mut conn, org_id, EntitlementResource::KbDocuments)
             {
-                kb_total = row.count;
+                kb_total = value as i64;
             }
             if let Ok(row) = diesel::sql_query(
                 "SELECT COALESCE(SUM(df.file_size), 0)::bigint AS total FROM drive_files df \

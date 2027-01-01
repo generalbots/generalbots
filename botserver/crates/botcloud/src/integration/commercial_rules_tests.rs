@@ -339,3 +339,54 @@ fn deep_links_respect_permissions_and_stay_in_suite_org() {
         .unwrap_or_default()
         .contains("/suite/xrm/xrm.html?"));
 }
+
+#[test]
+fn provisioning_events_add_activity_and_failure_review_item() {
+    let started = plan_projection(
+        &event(CommercialEventKind::ProvisioningStarted),
+        &ctx(),
+        &settings(),
+    );
+    assert!(started.iter().any(|action| matches!(
+        action,
+        ProjectionAction::AddActivity { subject, .. } if subject.as_str() == "Provisioning started"
+    )));
+
+    let failed = plan_projection(
+        &event(CommercialEventKind::ProvisioningFailed),
+        &ctx(),
+        &settings(),
+    );
+    assert!(failed.iter().any(|action| matches!(
+        action,
+        ProjectionAction::AddActivity { subject, .. } if subject.as_str() == "Provisioning failed"
+    )));
+    assert!(failed.iter().any(|action| matches!(
+        action,
+        ProjectionAction::CreateReviewItem { kind, .. } if kind.as_str() == "provisioning_exception"
+    )));
+}
+
+#[test]
+fn cancelled_order_adds_dated_activity_and_marks_its_opportunity_lost() {
+    let opp_id = Uuid::from_u128(80);
+    let context = ProjectionContext {
+        purchase_opportunity_id: Some(opp_id),
+        opportunity_stage: Some("qualification".to_string()),
+        ..ProjectionContext::default()
+    };
+    let actions = plan_projection(
+        &event(CommercialEventKind::OrderCancelled),
+        &context,
+        &settings(),
+    );
+    assert!(actions.iter().any(|action| matches!(
+        action,
+        ProjectionAction::AddActivity { subject, .. } if subject.as_str() == "Order cancelled"
+    )));
+    assert!(actions.iter().any(|action| matches!(
+        action,
+        ProjectionAction::UpdateOpportunityStage { opportunity_id, stage }
+            if *opportunity_id == opp_id && stage.as_str() == "lost"
+    )));
+}
