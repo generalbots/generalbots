@@ -172,6 +172,12 @@
       if (typeof window !== "undefined" && window.gbLogError) window.gbLogError(error, "provider-workspace");
     }
     function clearSelection() {
+      var shell = window.GBCloudShell;
+      var provider = shell && shell.getContext && shell.getContext().provider;
+      if (provider && shell.setContext && (provider === state.query.providerId ||
+          (state.active && provider === state.active.provider_org_id))) {
+        shell.setContext({ provider: "generalbots" });
+      }
       resetUnavailableSelection(state, switcher, clearTransientDom, function () {
         try { sessionStorage.removeItem(STORAGE_KEY); } catch (error) { if (typeof console !== "undefined" && console.debug) console.debug("provider storage", error); }
       }, updateUrl);
@@ -222,8 +228,10 @@
         state.workspaces = (response && Array.isArray(response.workspaces)) ? response.workspaces : [];
         state.query = core.parseState(typeof location === "undefined" ? "" : location.search);
         if (!state.workspaces.length) {
-          showNotice(expired ? "cloud-provider-expired" : "cloud-provider-none",
-            expired ? "Your provider access changed. Ask a provider admin for access." : "Provider workspace is available to verified provider staff.");
+          if (state.query.providerId || state.active) clearSelection();
+          var shortcut = document.getElementById("nav-provider-workspace");
+          if (shortcut) shortcut.style.display = "none";
+          showNotice("cloud-provider-none", "Provider workspace is available to verified provider staff.");
           return;
         }
         buildShell();
