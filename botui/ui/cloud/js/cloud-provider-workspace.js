@@ -25,6 +25,22 @@
 
   var STORAGE_KEY = "gb-provider-workspace-active";
 
+  function resetUnavailableSelection(state, switcher, clearTransientDom, removeStored, updateUrl) {
+    switcher.expireAccess();
+    state.active = null;
+    state.activeToken = 0;
+    state.activeSignal = null;
+    clearTransientDom();
+    state.query.providerId = null;
+    state.query.customerId = null;
+    state.query.cursor = "";
+    state.query.step = "";
+    state.query.q = "";
+    state.query.status = "";
+    removeStored();
+    updateUrl(true);
+  }
+
   function mount() {
     var rootNode = typeof document === "undefined" ? null : document.getElementById("provider-workspace");
     if (!rootNode || rootNode.getAttribute("data-provider-workspace-ready") === "1") return null;
@@ -155,17 +171,15 @@
       setStatus(message, true);
       if (typeof window !== "undefined" && window.gbLogError) window.gbLogError(error, "provider-workspace");
     }
+    function clearSelection() {
+      resetUnavailableSelection(state, switcher, clearTransientDom, function () {
+        try { sessionStorage.removeItem(STORAGE_KEY); } catch (error) { if (typeof console !== "undefined" && console.debug) console.debug("provider storage", error); }
+      }, updateUrl);
+      fillControls();
+      applyScopeVisibility();
+    }
     function expireActive() {
-      switcher.expireAccess();
-      state.active = null;
-      state.activeToken = 0;
-      state.activeSignal = null;
-      clearTransientDom();
-      try { sessionStorage.removeItem(STORAGE_KEY); } catch (error) { if (typeof console !== "undefined" && console.debug) console.debug("provider storage", error); }
-      state.query.providerId = null;
-      state.query.customerId = null;
-      state.query.cursor = "";
-      updateUrl(true);
+      clearSelection();
       loadWorkspaces(true);
     }
     function selectWorkspace(workspace, preserveQuery) {
@@ -216,9 +230,11 @@
         var wanted = state.query.providerId;
         var workspace = wanted ? state.workspaces.filter(function (w) { return w.provider_org_id === wanted; })[0] : null;
         if (!workspace && wanted) {
-          state.active = null;
+          // The URL may outlive a revoked membership. Invalidate the previous
+          // workspace generation before exposing the unselected state so that
+          // pending responses cannot repopulate its cards.
+          clearSelection();
           fillSwitcher();
-          updateUrl(true);
           setStatus(tr("cloud-provider-expired", "Your provider access changed. Choose an operating organization to continue."), true);
           return;
         }
@@ -355,5 +371,5 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
     else mount();
   }
-  return { mount: mount };
+  return { mount: mount, resetUnavailableSelection: resetUnavailableSelection };
 });
