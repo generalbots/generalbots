@@ -334,13 +334,18 @@ async function cloudFetch(url, options) {
   // A cookie session is already authenticated, including on localhost.
   // Never substitute a development identity or repeat a failed write.
   const token = getToken();
+  const cookieSession = !token && hasCloudUiSession();
   const headers = new Headers(options && options.headers);
   if (token) headers.set('Authorization', 'Bearer ' + token);
   const res = await fetch(url, Object.assign({ credentials: 'same-origin' }, options, { headers }));
-  if (res.status === 401 && token && getToken() === token) {
-    localStorage.removeItem('management_token');
-    const loginUrl = window.GBCloudHx ? window.GBCloudHx.sessionSignInUrl() : (window.GB_LOGIN_URL || '/login');
-    window.location.href = loginUrl;
+  if (res.status === 401 && (token || cookieSession) && getToken() === token) {
+    if (token) localStorage.removeItem('management_token');
+    if (window.GBCloudHx && window.GBCloudHx.redirectToSignIn) {
+      window.GBCloudHx.redirectToSignIn();
+    } else if (window.self === window.top && !window.__GBCloudHxRedirecting) {
+      window.__GBCloudHxRedirecting = true;
+      window.location.href = window.GBCloudHx ? window.GBCloudHx.sessionSignInUrl() : (window.GB_LOGIN_URL || '/login');
+    }
   }
   return res;
 }

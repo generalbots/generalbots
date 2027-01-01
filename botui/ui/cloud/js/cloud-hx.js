@@ -376,6 +376,7 @@
     carryPublicAuth: carryPublicAuth,
     authLinkHref: authLinkHref,
     sessionSignInUrl: sessionSignInUrl,
+    redirectToSignIn: redirectToSignIn,
     installAuthLinkPreservation: installAuthLinkPreservation,
     handleFailure: handleFailure,
     retryAfterMs: retryAfterMs,

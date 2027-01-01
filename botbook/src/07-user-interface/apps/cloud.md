@@ -153,7 +153,9 @@ tile. If this is a new workspace, finish verification and wait for setup to
 complete before creating another bot. If a list fails to load, retry the list
 and check the workspace before submitting a creation request again.
 
-When your session expires, sign in again to return to Cloud. A return link
+When your session expires, sign in again to return to Cloud. Cloud does not
+resubmit a failed change after sign-in. Check the workspace before trying
+again. A return link
 from **Create bot** reopens the dialog on Dashboard. Confirm the selected
 workspace and offer before submitting. Return links keep the public selection
 and omit credentials and contact details.
