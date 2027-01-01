@@ -46,8 +46,10 @@
 
     applySize(stored());
 
+    var useNativeZoom = document.currentScript?.hasAttribute("data-native-zoom");
+
     document.addEventListener("keydown", function (e) {
-        if (!(e.ctrlKey || e.metaKey) || window.GBZoom) { return; }
+        if (useNativeZoom || !(e.ctrlKey || e.metaKey) || window.GBZoom) { return; }
         if (e.key === "=" || e.key === "+") {
             e.preventDefault();
             step(1);

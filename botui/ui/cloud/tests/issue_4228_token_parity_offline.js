@@ -39,3 +39,34 @@ test("both shell styles reference the same canonical base tokens", () => {
   }
 });
 
+
+test("Cloud resolves the shared text size without consuming browser zoom shortcuts", () => {
+  const vm = require("node:vm");
+  const source = read("botui/ui/suite/identity/textsize.js");
+  const cloud = read("botui/ui/cloud/dashboard.html");
+  assert.match(cloud, /<script src="\/shared\/identity\/textsize\.js" data-native-zoom>/);
+
+  function checkTextSize(useNativeZoom) {
+    const tokens = new Map();
+    let onKeydown;
+    vm.runInNewContext(source, {
+      localStorage: { getItem() { return null; }, setItem() {} },
+      document: {
+        documentElement: {
+          style: { setProperty: (name, value) => tokens.set(name, value) }
+        },
+        currentScript: { hasAttribute: name => name === "data-native-zoom" && useNativeZoom },
+        addEventListener: (name, listener) => { if (name === "keydown") onKeydown = listener; }
+      },
+      window: {}
+    });
+    assert.equal(tokens.get("--id-text-base"), "16px");
+    let prevented = false;
+    onKeydown({ ctrlKey: true, key: "=", preventDefault() { prevented = true; } });
+    assert.equal(prevented, !useNativeZoom);
+    assert.equal(tokens.get("--id-text-base"), useNativeZoom ? "16px" : "18px");
+  }
+
+  checkTextSize(true);
+  checkTextSize(false);
+});

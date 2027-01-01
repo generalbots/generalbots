@@ -32,6 +32,13 @@ pub const SHARED_ASSETS: &[SharedAsset] = &[
         no_store: false,
     },
     SharedAsset {
+        canonical: "/shared/identity/textsize.js",
+        source: "suite/identity/textsize.js",
+        legacy_aliases: &[],
+        content_type: "text/javascript",
+        no_store: false,
+    },
+    SharedAsset {
         canonical: "/shared/cloud-auth.js",
         source: "cloud/js/cloud-auth.js",
         legacy_aliases: &["/cloud/js/cloud-auth.js"],
