@@ -223,6 +223,14 @@ async fn login_fragment_proxy(
     segment_fragment_proxy(state, OriginalUri(uri), req, true).await
 }
 
+async fn suite_fragment_proxy(
+    State(state): State<AppState>,
+    OriginalUri(uri): OriginalUri,
+    req: Request<axum::body::Body>,
+) -> Response {
+    segment_fragment_proxy(state, OriginalUri(uri), req, false).await
+}
+
 fn add_static_routes(router: Router<AppState>, _suite_path: &Path) -> Router<AppState> {
     #[cfg(feature = "embed-ui")]
     {
@@ -369,6 +377,12 @@ pub fn configure_router() -> Router {
         .route("/render/*path", any(proxy_api))
         .route("/forms/*path", any(proxy_api))
         .route("/careers/*path", any(proxy_api));
+
+    // #4241 — Cloud/Login fragments requested on the Suite origin must pass
+    // through the same narrow allowlist as Cloud/Login instead of falling
+    // through to the Suite index document. Unknown paths stay 404 and writes
+    // other than the create-bot form are 405.
+    router = router.route("/cloud/partials/*path", any(suite_fragment_proxy));
 
     router = add_static_routes(router, &suite_path);
 

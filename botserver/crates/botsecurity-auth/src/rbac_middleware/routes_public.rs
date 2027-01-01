@@ -114,6 +114,8 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         // callers may load it before the bot list request completes.
         RoutePermission::new("/cloud/partials/home/bots", "GET", ""),
         RoutePermission::new("/cloud/partials/admin/ownership-summary", "GET", ""),
+        RoutePermission::new("/cloud/partials/admin/eligible-organizations", "GET", ""),
+        RoutePermission::new("/cloud/partials/admin/saas-providers", "GET", ""),
         // `GET /api/cloud/admin/saas-providers/**` — platform superadmin gate
         // is enforced inside every handler (#4224); RBAC admits the route so
         // the handler can answer instead of default-denying with 403.
@@ -312,6 +314,8 @@ mod tests {
             "/cloud/partials/home/bots",
             "/cloud/partials/bots/new",
             "/cloud/partials/admin/ownership-summary",
+            "/cloud/partials/admin/eligible-organizations",
+            "/cloud/partials/admin/saas-providers",
         ] {
             assert!(
                 !manager

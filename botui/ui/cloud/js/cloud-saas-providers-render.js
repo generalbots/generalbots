@@ -21,6 +21,10 @@
     configured: ['cloud-saas-settlement-configured', 'Configured'],
     suspended: ['cloud-saas-settlement-suspended', 'Suspended']
   };
+  var GRANT_ROLES = {
+    operator: ['cloud-saas-grants-role-operator', 'Operator'],
+    admin: ['cloud-saas-grants-role-admin', 'Admin']
+  };
 
   function requirementLabel(code, h) {
     var entry = REQUIREMENTS[code];
@@ -34,6 +38,7 @@
 
   function statusLabel(value, h) { return enumLabel(value, PROVIDER_STATUS, h); }
   function settlementLabel(value, h) { return enumLabel(value, SETTLEMENT_STATUS, h); }
+  function roleLabel(value, h) { return enumLabel(value, GRANT_ROLES, h); }
 
   function renderRequirements(codes, h) {
     if (!codes || !codes.length) return '';
@@ -118,6 +123,29 @@
     }).join('');
   }
 
+  function renderGrants(grants, h) {
+    if (!grants || !grants.length) {
+      return '<p class="seller-hint">' + h.esc(h.t('cloud-saas-grants-empty', 'No active operator grants.')) + '</p>';
+    }
+    return grants.map(function (grant) {
+      var id = grant.id || '';
+      var userLabel = grant.email || grant.username || grant.grantee_user_id || '';
+      return '<div class="grant-item" data-grant-id="' + h.esc(id) + '">' +
+        '<div class="provider-meta">' +
+          '<strong>' + h.esc(userLabel) + '</strong>' +
+          '<span>' + h.esc(grant.grantee_user_id || '') + '</span>' +
+          '<span>' + h.esc(roleLabel(grant.role, h)) + '</span>' +
+          '<span>' + h.esc(h.t('cloud-saas-revision', 'Revision')) + ': ' + h.esc(String(grant.revision || 1)) + '</span>' +
+        '</div>' +
+        '<div class="seller-actions">' +
+          '<button type="button" class="btn btn-outline btn-sm" data-revoke-grant="' + h.esc(id) + '" data-provider-id="' + h.esc(grant.provider_id || '') + '">' +
+            h.esc(h.t('cloud-saas-grants-revoke', 'Revoke access')) +
+          '</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
   function renderEligible(organizations, selected, h, mode) {
     var cssClass = mode === 'transfer' ? 'transfer-branch-option' : 'branch-option';
     if (!organizations.length) {
@@ -142,9 +170,11 @@
     renderEligible: renderEligible,
     renderDomains: renderDomains,
     renderOffers: renderOffers,
+    renderGrants: renderGrants,
     requirementLabel: requirementLabel,
     statusLabel: statusLabel,
-    settlementLabel: settlementLabel
+    settlementLabel: settlementLabel,
+    roleLabel: roleLabel
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (global) global.GBSaasProviderRender = api;

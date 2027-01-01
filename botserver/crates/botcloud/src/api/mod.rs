@@ -208,6 +208,7 @@ pub(crate) mod quote_checkout;
 mod quote_request_api;
 mod resources;
 mod saas_provider_admin_actions;
+mod saas_provider_admin_fragments;
 #[cfg(test)]
 mod saas_provider_admin_tests;
 mod saas_provider_db;
@@ -244,6 +245,7 @@ pub(crate) use orgs::*;
 pub(crate) use quote_api::*;
 pub(crate) use resources::*;
 pub(crate) use saas_provider_admin_actions::*;
+pub(crate) use saas_provider_admin_fragments::*;
 pub(crate) use saas_provider_offers::*;
 pub(crate) use saas_provider_updates::*;
 pub(crate) use saas_providers::*;
@@ -417,7 +419,7 @@ pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>
         .route("/api/cloud/admin/saas-providers/:provider_id/transfer", post(transfer_saas_provider))
         .route("/api/cloud/admin/saas-providers/:provider_id/impact", get(preview_saas_provider_impact))
         .route("/api/cloud/admin/saas-providers/:provider_id/domains", post(upsert_saas_provider_domain))
-        .route("/api/cloud/admin/saas-providers/:provider_id/grants", post(grant_saas_provider_operator))
+        .route("/api/cloud/admin/saas-providers/:provider_id/grants", get(list_saas_provider_grants).post(grant_saas_provider_operator))
         .route("/api/cloud/admin/saas-providers/:provider_id/grants/:grant_id", delete(revoke_saas_provider_operator))
         // Commercial ownership scope surface (#4225)
         .route("/api/cloud/commercial/records/:record_type", get(commercial_records::list_commercial_records))

@@ -52,11 +52,26 @@ pub(crate) fn platform_forbidden() -> (StatusCode, String) {
     )
 }
 
-pub(crate) fn require_platform_admin(
+/// Verified email for a platform-admin request. Bearer claims come from the
+/// signed Cloud JWT; the session extension is only populated by the global auth
+/// middleware after it has verified the HttpOnly cookie/session.
+pub(crate) fn platform_admin_email_from_request(
     headers: &HeaderMap,
+    user: Option<&botsecurity_auth::auth_api::types::AuthenticatedUser>,
+) -> Option<String> {
+    if let Some(email) = verified_platform_admin_email(headers) {
+        return Some(email);
+    }
+    user.and_then(|value| value.email.clone())
+        .filter(|email| !email.trim().is_empty())
+}
+
+pub(crate) fn require_platform_admin_request(
+    headers: &HeaderMap,
+    user: Option<&botsecurity_auth::auth_api::types::AuthenticatedUser>,
     conn: &mut diesel::PgConnection,
 ) -> Result<(), (StatusCode, String)> {
-    let Some(email) = verified_platform_admin_email(headers) else {
+    let Some(email) = platform_admin_email_from_request(headers, user) else {
         return Err(platform_forbidden());
     };
     match botsecurity_auth::platform_admin::is_platform_admin_for_email(conn, &email) {
@@ -64,6 +79,13 @@ pub(crate) fn require_platform_admin(
         Ok(false) => Err(platform_forbidden()),
         Err(e) => Err(internal_error("Authorization", e)),
     }
+}
+
+pub(crate) fn require_platform_admin(
+    headers: &HeaderMap,
+    conn: &mut diesel::PgConnection,
+) -> Result<(), (StatusCode, String)> {
+    require_platform_admin_request(headers, None, conn)
 }
 
 pub(crate) fn actor_email(headers: &HeaderMap) -> String {

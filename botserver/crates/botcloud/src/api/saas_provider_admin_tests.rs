@@ -1,10 +1,14 @@
-use super::saas_provider_db::{actor_email, platform_forbidden, verified_platform_admin_email};
+use super::saas_provider_db::{
+    actor_email, platform_admin_email_from_request, platform_forbidden,
+    verified_platform_admin_email,
+};
 use super::saas_provider_projection::provider_json;
 use crate::saas_provider_policy::{
     requires_impact_confirmation, BranchRef, DomainRecord, OfferReadinessInput, OrgRef,
     ProviderRecord, ProviderRegistrySnapshot,
 };
 use axum::http::{HeaderMap, StatusCode};
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use base64::Engine;
 use botbilling::commercial::ProviderStatus;
 use hmac::{Hmac, Mac};
@@ -121,6 +125,24 @@ fn verified_bearer_exposes_only_its_signed_email() {
         Some("root@example.com")
     );
     assert_eq!(actor_email(&headers), "root@example.com");
+}
+
+#[test]
+fn fragment_admin_email_prefers_verified_bearer_and_accepts_verified_session_extension() {
+    let mut user = AuthenticatedUser::new(Uuid::from_u128(7), "root".to_string());
+    user.email = Some("root@example.com".to_string());
+    assert_eq!(
+        platform_admin_email_from_request(&HeaderMap::new(), Some(&user)).as_deref(),
+        Some("root@example.com")
+    );
+    let headers = headers_with_bearer(&bearer("signed@example.com"));
+    assert_eq!(
+        platform_admin_email_from_request(&headers, Some(&user)).as_deref(),
+        Some("signed@example.com")
+    );
+    let mut no_email = AuthenticatedUser::new(Uuid::from_u128(7), "root".to_string());
+    no_email.email = None;
+    assert_eq!(platform_admin_email_from_request(&HeaderMap::new(), Some(&no_email)), None);
 }
 
 #[test]

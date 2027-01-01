@@ -191,9 +191,20 @@ Platform superadmins can open **Authentication → Identity providers** and choo
 
 Platform superadmins can open **Provider operations → SaaS Providers**. Search for an existing operating organization and choose its commercial branch; the public name and slug identify the seller in the Store. Other members do not see the navigation entry or provider data.
 
-**Save draft** creates or edits a provider safely without enabling sales. Verify a custom domain before using it for links, and publish an offer with valid settlement configuration before paid sales. A listed provider may use a platform URL without a custom domain.
+The organization search and provider list are also available as protected
+HTMX fragments (`/cloud/partials/admin/eligible-organizations` and
+`/cloud/partials/admin/saas-providers`) and use the same superadmin check as the
+JSON actions. A customer or delegated operator receives a denial without any
+provider data, and the navigation entry stays hidden.
+
+**Save draft** creates or edits a provider safely without enabling sales. Add a custom domain host, confirm it belongs to the seller, then verify or revoke it before using it for links. Publish an offer with valid settlement configuration before paid sales. A listed provider may use a platform URL without a custom domain.
 
 Preview the impact before pausing or retiring a provider. Pausing stops new sales while preserving existing access, support, invoices and contracted renewals. Retirement requires a customer disposition. Changing the operating organization uses the separate transfer action with its own reason; it is not an ordinary edit. If another administrator changed the provider first, reload before saving to keep the newer revision. Organizations and branches referenced by a provider cannot be removed.
+
+Under **Delegated operator grants**, a superadmin can grant a user ID the
+operator or admin role for one provider with an audit reason, review active
+grants and revoke them. A grant only manages that provider's offers; it cannot
+register or impersonate another provider.
 
 ## Navigate Cloud on a phone
 

@@ -257,6 +257,8 @@ pub fn cloud_fragment_policy(path: &str) -> Option<CloudFragmentPolicy> {
         || rest == "bots/create"
         || rest.starts_with("bots/status/")
         || rest == "admin/ownership-summary"
+        || rest == "admin/eligible-organizations"
+        || rest == "admin/saas-providers"
     {
         return Some(CloudFragmentPolicy::Protected);
     }
@@ -566,6 +568,14 @@ mod tests {
         );
         assert_eq!(
             cloud_fragment_policy("/cloud/partials/home/bots"),
+            Some(CloudFragmentPolicy::Protected)
+        );
+        assert_eq!(
+            cloud_fragment_policy("/cloud/partials/admin/eligible-organizations"),
+            Some(CloudFragmentPolicy::Protected)
+        );
+        assert_eq!(
+            cloud_fragment_policy("/cloud/partials/admin/saas-providers"),
             Some(CloudFragmentPolicy::Protected)
         );
         assert_eq!(cloud_fragment_policy("/cloud/partials/unknown"), None);

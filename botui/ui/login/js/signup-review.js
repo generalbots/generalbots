@@ -254,6 +254,39 @@
   }
 
   /* ── Public query preservation ─────────────────────────────────────── */
+  function publicReturnPath(value) {
+    if (!value || value.charAt(0) !== "/" || value.charAt(1) === "/") return "";
+    if (/[\u0000-\u001f\u007f\\]/.test(value)) return "";
+    var base;
+    var target;
+    try {
+      base = new URL("https://cloud.invalid/");
+      target = new URL(value, base);
+    } catch (_) { return ""; }
+    if (target.origin !== base.origin) return "";
+    if (target.pathname.charAt(0) !== "/" || target.pathname.charAt(1) === "/") return "";
+    var out = new URLSearchParams();
+    var seen = {};
+    target.searchParams.forEach(function (field, key) {
+      if (seen[key]) return;
+      var allowed = false;
+      if (/^(provider|offer|plan|template|locale|embedded|ref|campaign|source)$/.test(key)) {
+        allowed = !!field && field.length <= 512 &&
+          !/[\u0000-\u001f\u007f\\]/.test(field);
+      } else if (key === "new" && target.pathname === "/dashboard") {
+        allowed = field === "bot";
+      } else if (/^(app|project|bot|run_id|vibe)$/.test(key) && target.pathname === "/suite/desktop.html") {
+        allowed = !!field && field.length <= 160 && /^[A-Za-z0-9._:-]+$/.test(field);
+      }
+      if (allowed) {
+        seen[key] = true;
+        out.set(key, field);
+      }
+    });
+    var query = out.toString();
+    return target.pathname + (query ? "?" + query : "");
+  }
+
   function sanitizePublicQuery(search) {
     var source;
     try { source = new URLSearchParams(String(search || "")); } catch (_) { return ""; }
@@ -265,6 +298,8 @@
       if (/[\u0000-\u001f\u007f\\]/.test(value)) return;
       if (key === "redirect" || key === "return_to") {
         if (value.charAt(0) !== "/" || value.charAt(1) === "/") return;
+        value = publicReturnPath(value);
+        if (!value) return;
       }
       out.set(key, value);
     });
@@ -2052,6 +2087,7 @@
     resolveOfferFields: resolveOfferFields,
     validateAccount: validateAccount,
     sanitizePublicQuery: sanitizePublicQuery,
+    publicReturnPath: publicReturnPath,
     preservePublicQuery: preservePublicQuery,
     MAX_BOT_ADDRESS_LEN: MAX_BOT_ADDRESS_LEN,
     STYLESHEET_HREF: STYLESHEET_HREF

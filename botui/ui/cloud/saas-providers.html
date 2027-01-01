@@ -63,7 +63,10 @@
           <h2 data-i18n="cloud-saas-register-title">Register or edit a provider</h2>
           <div class="seller-field">
             <label for="org-find" data-i18n="cloud-saas-find-org">Find operating organization</label>
-            <input id="org-find" name="q" type="search" autocomplete="off" placeholder="Search organization or branch" data-i18n-placeholder="cloud-saas-find-org-placeholder">
+            <input id="org-find" name="q" type="search" autocomplete="off" placeholder="Search organization or branch" data-i18n-placeholder="cloud-saas-find-org-placeholder"
+              hx-get="/cloud/partials/admin/eligible-organizations"
+              hx-trigger="input changed delay:250ms, search" hx-sync="this:replace"
+              hx-target="#eligible-orgs">
           </div>
           <div id="eligible-orgs" role="region" aria-labelledby="eligible-title" aria-live="polite">
             <h3 id="eligible-title" data-i18n="cloud-saas-eligible-title">Eligible organizations</h3>
@@ -126,6 +129,7 @@
           <div class="seller-field">
             <label for="domain-host" data-i18n="cloud-saas-domain-host">Custom domain host</label>
             <input id="domain-host" type="text" autocomplete="off" placeholder="shop.example.com" data-i18n-placeholder="cloud-saas-domain-placeholder">
+            <p class="seller-hint" data-i18n="cloud-saas-domain-verify-hint">Add the host first, then verify it after confirming the domain belongs to this seller.</p>
           </div>
           <div class="seller-actions">
             <button type="button" class="btn btn-outline" id="domain-add-btn" data-i18n="cloud-saas-domain-add">Add domain</button>
@@ -147,12 +151,40 @@
             <button type="button" class="btn btn-danger" id="retire-btn" disabled data-i18n="cloud-saas-retire">Retire provider</button>
           </div>
           <div id="impact-preview" role="status" aria-live="polite"></div>
+          <section class="seller-card" id="provider-grants" aria-labelledby="grants-title">
+            <h3 id="grants-title" data-i18n="cloud-saas-grants-title">Delegated operator grants</h3>
+            <p class="seller-hint" data-i18n="cloud-saas-grants-hint">Delegate offer management for this provider. A grant cannot register or impersonate another provider.</p>
+            <div class="seller-grid">
+              <div class="seller-field">
+                <label for="grant-user-id" data-i18n="cloud-saas-grants-user">Operator user ID</label>
+                <input id="grant-user-id" name="grantee_user_id" type="text" autocomplete="off" spellcheck="false">
+              </div>
+              <div class="seller-field">
+                <label for="grant-role" data-i18n="cloud-saas-grants-role">Grant role</label>
+                <select id="grant-role" name="grant_role">
+                  <option value="operator" data-i18n="cloud-saas-grants-role-operator">Operator</option>
+                  <option value="admin" data-i18n="cloud-saas-grants-role-admin">Admin</option>
+                </select>
+              </div>
+              <div class="seller-field">
+                <label for="grant-reason" data-i18n="cloud-saas-grants-reason">Grant reason</label>
+                <input id="grant-reason" name="grant_reason" type="text" autocomplete="off">
+              </div>
+            </div>
+            <div class="seller-actions">
+              <button type="button" class="btn btn-outline" id="grant-btn" data-i18n="cloud-saas-grants-grant">Grant access</button>
+            </div>
+            <div id="grant-list" role="list" aria-live="polite"></div>
+          </section>
           <details>
             <summary data-i18n="cloud-saas-transfer-title">Transfer operating organization</summary>
             <p class="seller-hint" data-i18n="cloud-saas-transfer-hint">Changing the operating organization requires a separate audited transfer.</p>
             <div class="seller-field">
               <label for="transfer-org-find" data-i18n="cloud-saas-transfer-find">Find target organization</label>
-              <input id="transfer-org-find" type="search" autocomplete="off" placeholder="Search organization or branch" data-i18n-placeholder="cloud-saas-find-org-placeholder">
+              <input id="transfer-org-find" name="q" type="search" autocomplete="off" placeholder="Search organization or branch" data-i18n-placeholder="cloud-saas-find-org-placeholder"
+                hx-get="/cloud/partials/admin/eligible-organizations?mode=transfer"
+                hx-trigger="input changed delay:250ms, search" hx-sync="this:replace"
+                hx-target="#transfer-orgs">
             </div>
             <div id="transfer-orgs" role="region" aria-labelledby="transfer-eligible-title" aria-live="polite">
               <h3 id="transfer-eligible-title" data-i18n="cloud-saas-transfer-eligible">Eligible target organizations</h3>
@@ -174,8 +206,8 @@
     </section>
   </main>
   <script src="/cloud/js/gb-shared.js"></script>
-  <script src="/cloud/js/cloud-saas-providers-render.js?v=2"></script>
-  <script src="/cloud/js/cloud-saas-providers.js?v=3"></script>
+  <script src="/cloud/js/cloud-saas-providers-render.js?v=3"></script>
+  <script src="/cloud/js/cloud-saas-providers.js?v=4"></script>
   <script src="/cloud/js/cloud.js?v=20260801-2"></script>
 </body>
 </html>

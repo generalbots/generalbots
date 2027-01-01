@@ -48,6 +48,16 @@ pub fn configure_cloud_ui_routes() -> Router<Arc<SaasService>> {
             "/cloud/partials/admin/ownership-summary",
             get(crate::ownership_summary::ownership_summary_partial),
         )
+        // #4224 — platform-superadmin organization search and provider list
+        // fragments. Both re-check superadmin in the handler, including search.
+        .route(
+            "/cloud/partials/admin/eligible-organizations",
+            get(crate::api::eligible_organizations_fragment),
+        )
+        .route(
+            "/cloud/partials/admin/saas-providers",
+            get(crate::api::saas_providers_fragment),
+        )
 }
 
 // Mount only these fragments inside the Cloud JWT middleware. The other

@@ -116,18 +116,14 @@ pub(crate) async fn search_saas_providers(
     list_saas_providers(State(service), headers, Query(query)).await
 }
 
-/// `GET /api/cloud/admin/saas-providers/eligible-organizations` — admin-only
-/// searchable organization picker with disambiguating branch and public name.
-pub(crate) async fn eligible_saas_provider_organizations(
-    State(service): State<Arc<SaasService>>,
-    headers: HeaderMap,
-    Query(query): Query<ProviderQuery>,
-) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let mut conn = service.pool().get().map_err(|e| internal_error("DB", e))?;
-    require_platform_admin(&headers, &mut conn)?;
-    let installation_id = query.installation_id.unwrap_or_else(local_installation_id);
-    let snapshot = load_snapshot(&mut conn, installation_id)?;
-    let needle = query.q.as_deref().map(|s| s.trim().to_ascii_lowercase());
+/// Shared organization/branch picker projection used by the JSON endpoint and
+/// the server-rendered HTMX fragment. Disambiguates branches by owner and keeps
+/// upstream infrastructure/compute organizations out of seller registration.
+pub(crate) fn eligible_organizations_json(
+    snapshot: &crate::saas_provider_policy::ProviderRegistrySnapshot,
+    raw_query: Option<&str>,
+) -> Vec<serde_json::Value> {
+    let needle = raw_query.map(|s| s.trim().to_ascii_lowercase());
     let active_orgs: std::collections::HashSet<Uuid> = snapshot
         .providers
         .iter()
@@ -171,6 +167,21 @@ pub(crate) async fn eligible_saas_provider_organizations(
             "branches": branches,
         }));
     }
+    organizations
+}
+
+/// `GET /api/cloud/admin/saas-providers/eligible-organizations` — admin-only
+/// searchable organization picker with disambiguating branch and public name.
+pub(crate) async fn eligible_saas_provider_organizations(
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
+    Query(query): Query<ProviderQuery>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let mut conn = service.pool().get().map_err(|e| internal_error("DB", e))?;
+    require_platform_admin(&headers, &mut conn)?;
+    let installation_id = query.installation_id.unwrap_or_else(local_installation_id);
+    let snapshot = load_snapshot(&mut conn, installation_id)?;
+    let organizations = eligible_organizations_json(&snapshot, query.q.as_deref());
     Ok(Json(serde_json::json!({
         "installation_id": installation_id,
         "organizations": organizations,

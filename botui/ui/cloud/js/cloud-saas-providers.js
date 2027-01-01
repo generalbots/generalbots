@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var API = '/api/cloud/admin/saas-providers';
-  var state = { providers: [], installationId: null, selected: null, previewAction: null, branchOrg: null, branchId: null, transferOrg: null, transferBranch: null };
+  var state = { providers: [], grants: [], installationId: null, selected: null, previewAction: null, branchOrg: null, branchId: null, transferOrg: null, transferBranch: null };
 
   function t(key, fallback, params) {
     var text = typeof window.gbT === 'function' ? window.gbT(key, fallback, params) : fallback;
@@ -107,6 +107,8 @@
     if (box) box.hidden = false;
     var title = el('action-provider-name');
     if (title) title.textContent = provider.display_name + ' · ' + t('cloud-saas-revision', 'Revision') + ' ' + provider.revision;
+    clearGrants();
+    loadGrants(provider.id);
     var preview = el('impact-preview');
     if (preview) preview.textContent = '';
     ['pause-btn', 'retire-btn'].forEach(function (id) { var b = el(id); if (b) b.disabled = true; });
@@ -122,6 +124,26 @@
     var def = el('provider-make-default'); if (def) def.checked = provider.is_default === true;
     var reason = el('provider-reason'); if (reason) reason.value = '';
   }
+  function clearGrants() {
+    state.grants = [];
+    var list = el('grant-list');
+    if (list) list.innerHTML = '';
+  }
+  function renderGrants() {
+    var list = el('grant-list');
+    if (!list) return;
+    list.innerHTML = Render ? Render.renderGrants(state.grants, renderHelpers()) : '';
+  }
+  function loadGrants(providerId) {
+    if (!providerId) { clearGrants(); return Promise.resolve(); }
+    return api('/' + encodeURIComponent(providerId) + '/grants').then(function (result) {
+      if (!result.ok) { status(errorMessage(result), 'error'); return result; }
+      if (!state.selected || state.selected.id !== providerId) return result;
+      state.grants = (result.data && result.data.grants) || [];
+      renderGrants();
+      return result;
+    });
+  }
   function resetForm() {
     state.selected = null;
     state.previewAction = null;
@@ -132,6 +154,7 @@
     ['provider-id', 'expected-revision', 'operating-org-id', 'commercial-branch-id', 'transfer-org-id', 'transfer-branch-id'].forEach(function (id) { var n = el(id); if (n) n.value = ''; });
     state.transferOrg = null;
     state.transferBranch = null;
+    clearGrants();
     var eligibleBox = el('eligible-orgs');
     if (eligibleBox) renderEligible(eligibleBox._organizations || []);
     var box = el('provider-actions');
@@ -287,6 +310,32 @@
       return loadProviders();
     });
   }
+  function grantOperator() {
+    if (!state.selected) return;
+    var userId = ((el('grant-user-id') || {}).value || '').trim();
+    var role = (el('grant-role') || {}).value || 'operator';
+    var reason = ((el('grant-reason') || {}).value || '').trim();
+    if (!userId) { status(t('cloud-saas-grants-required', 'Enter a user ID to grant access.'), 'error'); return; }
+    api('/' + encodeURIComponent(state.selected.id) + '/grants', {
+      method: 'POST',
+      body: { grantee_user_id: userId, role: role, reason: reason || null }
+    }).then(function (result) {
+      if (!result.ok) { status(errorMessage(result), 'error'); return; }
+      var userInput = el('grant-user-id'); if (userInput) userInput.value = '';
+      var reasonInput = el('grant-reason'); if (reasonInput) reasonInput.value = '';
+      status(t('cloud-saas-grants-updated', 'Operator grant saved.'), 'success');
+      return loadGrants(state.selected && state.selected.id);
+    });
+  }
+  function revokeGrant(grantId) {
+    if (!state.selected || !grantId) return;
+    api('/' + encodeURIComponent(state.selected.id) + '/grants/' + encodeURIComponent(grantId), { method: 'DELETE' })
+      .then(function (result) {
+        if (!result.ok) { status(errorMessage(result), 'error'); return; }
+        status(t('cloud-saas-grants-revoked', 'Operator grant revoked.'), 'success');
+        return loadGrants(state.selected && state.selected.id);
+      });
+  }
   function lifecycleAction(action) {
     if (!state.selected) return;
     if (state.previewAction !== action) { status(t('cloud-saas-preview-first', 'Preview impact before pausing or retiring.'), 'error'); return; }
@@ -380,8 +429,9 @@
         org: button.dataset.orgLabel, branch: button.dataset.branchLabel
       }), 'info');
     });
+    var hasHtmx = !!(window.htmx && typeof window.htmx.ajax === 'function');
     var transferSearch = el('transfer-org-find');
-    if (transferSearch) {
+    if (transferSearch && !hasHtmx) {
       var transferTimer = null;
       transferSearch.addEventListener('input', function () {
         clearTimeout(transferTimer);
@@ -391,13 +441,19 @@
       });
     }
     var search = el('org-find');
-    if (search) {
+    if (search && !hasHtmx) {
       var timer = null;
       search.addEventListener('input', function () {
         clearTimeout(timer);
         timer = setTimeout(function () { loadEligible(search.value.trim()); }, 250);
       });
     }
+    var grantList = el('grant-list');
+    if (grantList) grantList.addEventListener('click', function (event) {
+      var button = event.target && event.target.closest ? event.target.closest('[data-revoke-grant]') : null;
+      if (!button) return;
+      revokeGrant(button.dataset.revokeGrant);
+    });
     var bindClick = function (id, handler) { var n = el(id); if (n) n.addEventListener('click', handler); };
     bindClick('domain-add-btn', function () { domainAction('add'); });
     bindClick('domain-verify-btn', function () { domainAction('verify'); });
@@ -407,6 +463,7 @@
     bindClick('pause-btn', function () { lifecycleAction('pause'); });
     bindClick('retire-btn', function () { lifecycleAction('retire'); });
     bindClick('transfer-btn', transferProvider);
+    bindClick('grant-btn', grantOperator);
   }
   document.addEventListener('DOMContentLoaded', function () {
     bind();
