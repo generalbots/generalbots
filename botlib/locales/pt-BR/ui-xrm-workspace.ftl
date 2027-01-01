@@ -219,7 +219,6 @@ xrm-provider-count-renewal = Renovações
 xrm-provider-count-refund = Reembolsos
 xrm-provider-offer-revision = Versão da oferta
 xrm-provider-owner-label = Responsável
-xrm-provider-offer-revision = Revisão da oferta
 xrm-provider-event-source = Origem
 xrm-provider-unassigned = Não atribuído
 xrm-provider-review-title = Precisa de revisão

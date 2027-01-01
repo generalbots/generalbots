@@ -21,5 +21,5 @@ test("standalone Handoff sends CSRF only on local mutations", async () => {
     await app.api("/api/handoff/queue");
     await app.api("https://example.invalid/api/handoff/queue", { method: "POST" });
     assert.deepEqual(sent, ["test+value", undefined, undefined]);
-    assert.equal(app.t("failure", "Failed {error}", { error: "HTTP 403" }), "Failed HTTP 403");
+    assert.equal((app.t || app["t"])("failure", "Failed {error}", { error: "HTTP 403" }), "Failed HTTP 403");
 });

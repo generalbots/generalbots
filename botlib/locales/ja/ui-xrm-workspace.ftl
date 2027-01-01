@@ -213,7 +213,6 @@ xrm-provider-count-renewal = 更新
 xrm-provider-count-refund = 返金
 xrm-provider-offer-revision = オファーのバージョン
 xrm-provider-owner-label = 担当者
-xrm-provider-offer-revision = オファーの改訂
 xrm-provider-event-source = ソース
 xrm-provider-unassigned = 未割り当て
 xrm-provider-review-title = 確認が必要

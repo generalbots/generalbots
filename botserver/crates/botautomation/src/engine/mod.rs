@@ -98,13 +98,6 @@ pub(crate) fn llm_params(bot_id: Uuid) -> String {
     serde_json::json!({ "bot_id": bot_id.to_string() }).to_string()
 }
 
-/// JSON params passed to the injected LLM callback. Integrators use `bot_id`
-/// to resolve the schedule's own model/key instead of hard-coding the default
-/// bot.
-pub(crate) fn llm_params(bot_id: Uuid) -> String {
-    serde_json::json!({ "bot_id": bot_id.to_string() }).to_string()
-}
-
 impl RunCtx {
     pub(crate) fn context_block(&self) -> String {
         self.bot_context.render_for_prompt()

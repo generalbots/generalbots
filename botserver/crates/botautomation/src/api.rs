@@ -621,23 +621,23 @@ pub async fn retry_run(
                 return Ok(RetryOutcome::Existing(existing));
             }
             if parent.status != engine::STATUS_FAILED && parent.status != engine::STATUS_TIMEOUT {
-                return Err(RetryTxError::Api((
+                return Err(RetryTxError::Api(
                     StatusCode::CONFLICT,
                     "Only failed or timed-out runs can retry a failed step".to_string(),
-                )));
+                ));
             }
             let steps = targeted_retry_plan(&parent).ok_or_else(|| {
-                RetryTxError::Api((
+                RetryTxError::Api(
                     StatusCode::CONFLICT,
                     "This run has no failed step to retry".to_string(),
-                ))
+                )
             })?;
             let step_ids: Vec<String> = steps.iter().map(|step| step.id.clone()).collect();
             let plan_json = serde_json::to_value(&steps).map_err(|error| {
-                RetryTxError::Api((
+                RetryTxError::Api(
                     StatusCode::INTERNAL_SERVER_ERROR,
                     format!("Invalid retry plan: {error}"),
-                ))
+                )
             })?;
             let retry_run_id = Uuid::new_v4();
             diesel::sql_query(

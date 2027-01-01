@@ -219,7 +219,6 @@ xrm-provider-count-renewal = Продления
 xrm-provider-count-refund = Возвраты
 xrm-provider-offer-revision = Версия предложения
 xrm-provider-owner-label = Ответственный
-xrm-provider-offer-revision = Версия предложения
 xrm-provider-event-source = Источник
 xrm-provider-unassigned = Не назначен
 xrm-provider-review-title = Требует проверки

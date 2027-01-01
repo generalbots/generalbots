@@ -17,7 +17,7 @@ async function preview(status, payload) {
 }
 
 async function test() {
-  assert.equal(ns.t('counts', '{ $matched } / {$suppressed}', { matched: 4, suppressed: 0 }), '4 / 0');
+  assert.equal((ns.t || ns['t'])('counts', '{ $matched } / {$suppressed}', { matched: 4, suppressed: 0 }), '4 / 0');
   assert.equal((await preview(404)).source, 'sample');
   for (const status of [401, 403]) {
     const denied = await preview(status);
