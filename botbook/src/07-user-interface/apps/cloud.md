@@ -190,3 +190,15 @@ On Machines, 3D Printing and Invoices, scroll inside the table to see the
 remaining columns. With a keyboard, focus the table region and use the
 arrow keys. On Plans, the billing period switch appears when a yearly
 offer is available.
+
+## Provider workspace console
+
+Verified provider staff manage their operating organization from **Provider workspace** (`/provider`, also mounted on Organizations when memberships exist). Switching the operating organization clears pending searches, customer detail, cached cards and stale handoffs; a revoked membership expires the view instead of falling back to another seller. Support grants can read service health and queue safe retries only. They cannot see invoices, quotes, products or documents.
+
+Handoffs open the exact allowed object in the target app instead of that app's default view: Products receives `product` (plus `view=catalog`), Billing receives `document` with `document_kind=invoice|quote` and the matching `view=invoices|quotes`, and XRM receives `record` plus `account_id` or `deal_id`. The provider console resolves the operating branch from workspace settings or the seller's configured commercial branch so a seller without a dedicated settings row can still operate.
+
+### AI products, top-ups and Billing reconciliation
+
+The Products card publishes AI offers and prepaid credit packs with the same catalog grant as ordinary offers. Each AI offer states its model class, billable unit, allowance mode, included units, reset period/time zone, hard cap, currency and retail rate; a new publication creates an immutable next revision without changing running subscriptions. Packs name their offer, units, price, currency and expiry policy.
+
+The Billing card reconciles settled AI usage per currency from the provider usage summary: accepted units, charge micros and platform fees are shown per currency and never summed across currencies. Customer detail shows settled usage per currency only to Admin, Finance and Support, and never exposes prompts, responses, attachments or keys. Hosted inference with an active customer AI subscription reserves input and output tokens against that subscription's included/prepaid allowance before the provider call, settles actual usage on completion and releases both reservations when the call fails or is cancelled; BYOK calls record usage without consuming hosted credits.

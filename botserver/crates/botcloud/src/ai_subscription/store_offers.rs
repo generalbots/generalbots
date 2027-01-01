@@ -457,3 +457,60 @@ pub fn create_quote(
         })
     })
 }
+/// Provider Products view: current revisions of every AI offer owned by a
+/// seller organization, including internal cost fields for authorized staff.
+pub fn list_ai_offers_for_provider(
+    pool: &botlib::db_pool::DbPool,
+    provider_org_id: Uuid,
+) -> Result<Vec<AiOfferRevision>, AiSubscriptionError> {
+    if provider_org_id.is_nil() {
+        return Err(AiSubscriptionError::Validation(
+            "provider_org_id is required",
+        ));
+    }
+    let mut conn = open_conn(pool)?;
+    let sql = format!(
+        "SELECT {REVISION_JSON} FROM ai_offer_revisions r \
+         JOIN ai_offers o ON o.id = r.offer_id \
+         WHERE o.provider_org_id = $1 AND r.revision = o.current_revision \
+         ORDER BY o.sku ASC"
+    );
+    let rows = diesel::sql_query(&sql)
+        .bind::<SqlUuid, _>(provider_org_id)
+        .load::<JsonRow>(&mut conn)?;
+    let mut offers = Vec::with_capacity(rows.len());
+    for row in rows {
+        offers.push(decode_json(row.body, "offer_revision")?);
+    }
+    Ok(offers)
+}
+
+/// Provider Products view: published prepaid AI credit packs owned by a seller.
+pub fn list_credit_packs_for_provider(
+    pool: &botlib::db_pool::DbPool,
+    provider_org_id: Uuid,
+) -> Result<Vec<AiCreditPack>, AiSubscriptionError> {
+    if provider_org_id.is_nil() {
+        return Err(AiSubscriptionError::Validation(
+            "provider_org_id is required",
+        ));
+    }
+    let mut conn = open_conn(pool)?;
+    let rows = diesel::sql_query(
+        "SELECT jsonb_build_object(\
+         'id', id, 'offer_id', offer_id, 'provider_org_id', provider_org_id, \
+         'sku', sku, 'name', name, 'units', units, 'price_micros', price_micros, \
+         'currency', currency, 'expiry_days', expiry_days, \
+         'expiry_policy', expiry_policy, 'revision', revision) AS body \
+         FROM ai_credit_packs \
+         WHERE provider_org_id = $1 AND status = 'published' \
+         ORDER BY sku ASC",
+    )
+    .bind::<SqlUuid, _>(provider_org_id)
+    .load::<JsonRow>(&mut conn)?;
+    let mut packs = Vec::with_capacity(rows.len());
+    for row in rows {
+        packs.push(decode_json(row.body, "credit_pack")?);
+    }
+    Ok(packs)
+}

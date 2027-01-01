@@ -59,6 +59,12 @@ struct NamedRow {
 }
 
 #[derive(QueryableByName)]
+struct JsonBodyRow {
+    #[diesel(sql_type = diesel::sql_types::Jsonb)]
+    body: serde_json::Value,
+}
+
+#[derive(QueryableByName)]
 struct LinkListRow {
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
     entity_id: Option<Uuid>,
@@ -427,7 +433,36 @@ pub(crate) async fn get_provider_customer(
         "invoices": invoices,
         "documents_available": perms.documents,
         "usage": if perms.usage {
-            serde_json::json!({ "available": false, "reason": "usage_not_configured" })
+            match diesel::sql_query(
+                "SELECT COALESCE(jsonb_agg(jsonb_build_object( \
+                    'currency', currency, 'accepted_units', units, \
+                    'charge_micros', charge_micros, \
+                    'platform_fee_micros', platform_fee_micros) ORDER BY currency), '[]'::jsonb) AS body \
+                   FROM (SELECT currency, \
+                                SUM(COALESCE(accepted_units, 0))::bigint AS units, \
+                                SUM(charge_micros)::bigint AS charge_micros, \
+                                SUM(platform_fee_micros)::bigint AS platform_fee_micros \
+                           FROM ai_usage_ledger \
+                          WHERE seller_org_id = $1 AND customer_org_id = $2 \
+                            AND state = 'settled' \
+                          GROUP BY currency) totals",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(provider_org_id)
+            .bind::<diesel::sql_types::Uuid, _>(customer_org_id)
+            .get_result::<JsonBodyRow>(&mut conn)
+            {
+                Ok(row) => serde_json::json!({
+                    "available": true,
+                    "as_of": Utc::now(),
+                    "source": "ai_usage_ledger",
+                    "totals_by_currency": row.body,
+                    "includes_prompt_content": false,
+                }),
+                Err(_) => serde_json::json!({
+                    "available": false,
+                    "reason": "usage_unavailable",
+                }),
+            }
         } else {
             serde_json::json!({ "available": false, "reason": "forbidden" })
         },

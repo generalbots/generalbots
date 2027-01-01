@@ -87,11 +87,14 @@
       var signal = controller ? controller.signal : undefined;
       Promise.all([
         app.api.request("/" + encodeURIComponent(providerId) + "/products", { signal: signal }),
-        app.api.request("/" + encodeURIComponent(providerId) + "/offers", { signal: signal })
+        app.api.request("/" + encodeURIComponent(providerId) + "/offers", { signal: signal }),
+        app.api.request("/" + encodeURIComponent(providerId) + "/ai/offers", { signal: signal })
+          .catch(function () { return { offers: [], packs: [] }; })
       ]).then(function (results) {
         if (!app.isCurrent(token, providerId)) return;
         st.cache.products = results[0].products || [];
         st.cache.offers = results[1].offers || [];
+        st.cache.aiProducts = results[2] || { offers: [], packs: [] };
         app.renderProducts();
       }).catch(function (error) { app.handleError(error, token, providerId); });
     }
@@ -103,11 +106,14 @@
       var signal = controller ? controller.signal : undefined;
       Promise.all([
         app.api.request("/" + encodeURIComponent(providerId) + "/billing/invoices", { signal: signal }),
-        app.api.request("/" + encodeURIComponent(providerId) + "/billing/quotes", { signal: signal })
+        app.api.request("/" + encodeURIComponent(providerId) + "/billing/quotes", { signal: signal }),
+        app.api.request("/" + encodeURIComponent(providerId) + "/ai/usage", { signal: signal })
+          .catch(function () { return { totals_by_currency: [] }; })
       ]).then(function (results) {
         if (!app.isCurrent(token, providerId)) return;
         st.cache.invoices = results[0].invoices || [];
         st.cache.quotes = results[1].quotes || [];
+        st.cache.aiUsage = results[2] || { totals_by_currency: [] };
         app.renderBilling();
       }).catch(function (error) { app.handleError(error, token, providerId); });
     }
@@ -356,6 +362,71 @@
             setStatus(tr("cloud-provider-offer-published", "Offer published."));
             loadProducts(token, providerId);
           }).catch(function (error) { app.handleError(error, token, providerId); });
+        } else if (form.id === "provider-ai-offer-form") {
+          event.preventDefault();
+          var aiToken = st.activeToken, aiProvider = st.active.provider_org_id;
+          var allowanceMode = (el("provider-ai-offer-allowance") || {}).value || "limited";
+          var hardCapRaw = String((el("provider-ai-offer-hard-cap") || {}).value || "").trim();
+          var includedRaw = String((el("provider-ai-offer-included") || {}).value || "").trim();
+          var aiBody = {
+            provider_org_id: aiProvider,
+            provider_branch_id: st.active.operating_branch_id || "00000000-0000-0000-0000-000000000000",
+            product_id: null,
+            sku: String((el("provider-ai-offer-sku") || {}).value || "").trim(),
+            name: String((el("provider-ai-offer-name") || {}).value || "").trim(),
+            description: null,
+            billable_unit: (el("provider-ai-offer-billable") || {}).value || "token_total",
+            model_class: String((el("provider-ai-offer-model") || {}).value || "standard").trim(),
+            measure_input: true,
+            measure_output: true,
+            allowance_mode: allowanceMode,
+            included_units: allowanceMode === "limited" ? Number(includedRaw || 0) : null,
+            reset_period: (el("provider-ai-offer-reset") || {}).value || "monthly",
+            reset_timezone: String((el("provider-ai-offer-timezone") || {}).value || "UTC").trim(),
+            prepaid_pack_units: null,
+            prepaid_pack_sku: null,
+            prepaid_pack_price_micros: null,
+            prepaid_expiry_days: null,
+            prepaid_expiry_policy: "never",
+            hard_cap_units: hardCapRaw ? Number(hardCapRaw) : null,
+            overage_opt_in_allowed: false,
+            overage_rate_micros_per_unit: null,
+            wholesale_cost_micros_per_unit: 0,
+            retail_price_micros_per_unit: Number((el("provider-ai-offer-retail") || {}).value || 0),
+            platform_fee_micros_per_unit: 0,
+            currency: String((el("provider-ai-offer-currency") || {}).value || "USD").toUpperCase(),
+            entitlement: String((el("provider-ai-offer-entitlement") || {}).value || "ai-hosting").trim()
+          };
+          app.api.request("/" + encodeURIComponent(aiProvider) + "/ai/offers", { method: "POST", body: aiBody }).then(function () {
+            if (!app.isCurrent(aiToken, aiProvider)) return;
+            setStatus(tr("cloud-provider-ai-offer-published", "AI offer published."));
+            form.reset();
+            loadProducts(aiToken, aiProvider);
+          }).catch(function (error) { app.handleError(error, aiToken, aiProvider); });
+        } else if (form.id === "provider-ai-pack-form") {
+          event.preventDefault();
+          var packToken = st.activeToken, packProvider = st.active.provider_org_id;
+          var offerSelect = el("provider-ai-pack-offer");
+          var selectedOffer = offerSelect && offerSelect.options ? offerSelect.options[offerSelect.selectedIndex] : null;
+          var packCurrency = (selectedOffer && selectedOffer.getAttribute("data-currency")) || "USD";
+          var expiryRaw = String((el("provider-ai-pack-expiry-days") || {}).value || "").trim();
+          var packBody = {
+            offer_id: offerSelect ? offerSelect.value : "",
+            provider_org_id: packProvider,
+            sku: String((el("provider-ai-pack-sku") || {}).value || "").trim(),
+            name: String((el("provider-ai-pack-name") || {}).value || "").trim(),
+            units: Number((el("provider-ai-pack-units") || {}).value || 0),
+            price_micros: Number((el("provider-ai-pack-price") || {}).value || 0),
+            currency: String(packCurrency || "USD").toUpperCase(),
+            expiry_days: expiryRaw ? Number(expiryRaw) : null,
+            expiry_policy: (el("provider-ai-pack-expiry-policy") || {}).value || "never"
+          };
+          app.api.request("/" + encodeURIComponent(packProvider) + "/ai/packs", { method: "POST", body: packBody }).then(function () {
+            if (!app.isCurrent(packToken, packProvider)) return;
+            setStatus(tr("cloud-provider-ai-pack-published", "AI credit pack published."));
+            form.reset();
+            loadProducts(packToken, packProvider);
+          }).catch(function (error) { app.handleError(error, packToken, packProvider); });
         } else if (form.id === "provider-grant-form") {
           event.preventDefault();
           var grantToken = st.activeToken, grantProvider = st.active.provider_org_id;

@@ -297,13 +297,15 @@
     function renderProducts() {
       if (!state.els.productsBody) return;
       state.els.productsBody.innerHTML = render.renderProducts(
-        state.cache.products || [], state.cache.offers || [], hasScope("products_write"), tr, esc);
+        state.cache.products || [], state.cache.offers || [], hasScope("products_write"), tr, esc,
+        state.cache.aiProducts || { offers: [], packs: [] });
       data.translateRoot(state.els.productsBody);
     }
     function renderBilling() {
       if (!state.els.billingBody) return;
       state.els.billingBody.innerHTML = render.renderBilling(
-        state.cache.invoices || [], state.cache.quotes || [], hasScope("quotes_write"), tr, esc);
+        state.cache.invoices || [], state.cache.quotes || [], hasScope("quotes_write"), tr, esc,
+        state.cache.aiUsage || { totals_by_currency: [] });
       data.translateRoot(state.els.billingBody);
     }
     function renderGrants() {

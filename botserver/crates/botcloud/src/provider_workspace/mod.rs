@@ -1,6 +1,7 @@
 //! Delegated provider workspace (#4239): scoped staff operations over the
 //! seller's own Products, Billing, XRM and commercial customer timeline.
 
+pub(crate) mod ai;
 pub mod authz;
 pub mod billing;
 pub mod customers;

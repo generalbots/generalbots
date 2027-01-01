@@ -229,8 +229,19 @@
     }
     sections.push(docs("cloud-provider-quotes", "Quotes", detail.quotes, "quote", perms.quotes, opts.canQuotes));
     sections.push(docs("cloud-provider-invoices", "Invoices", detail.invoices, "invoice", perms.invoices, false));
+    var usage = detail.usage || {};
+    var usageTotals = (usage.available && Array.isArray(usage.totals_by_currency)) ? usage.totals_by_currency : [];
+    var usageBody = usageTotals.length
+      ? '<ul class="provider-doc-list" data-provider-customer-usage="1">' + usageTotals.map(function (row) {
+          return '<li><span>' + esc(row.currency || "") + ' · ' +
+            esc(String(row.accepted_units || 0)) + ' ' + esc(t("cloud-provider-ai-usage-units", "Accepted units")) +
+            ' · ' + esc(String(row.charge_micros || 0)) + ' ' + esc(t("cloud-provider-ai-usage-charge", "Charge micros")) +
+            ' · ' + esc(String(row.platform_fee_micros || 0)) + ' ' + esc(t("cloud-provider-ai-usage-fee", "Platform fee micros")) +
+            '</span></li>';
+        }).join("") + '</ul>'
+      : '<p>' + esc(usage.available ? t("cloud-provider-usage-available", "Available") : t("provider-metric-unavailable", "Unavailable")) + '</p>';
     sections.push('<section class="provider-detail-section"><h3>' + esc(t("cloud-provider-usage", "Usage")) + '</h3>' +
-      '<p>' + esc(detail.usage && detail.usage.available ? t("cloud-provider-usage-available", "Available") : t("provider-metric-unavailable", "Unavailable")) + '</p></section>');
+      usageBody + '</section>');
     sections.push('<section class="provider-detail-section"><h3>' + esc(t("cloud-provider-documents", "Documents")) + '</h3>' +
       '<p>' + esc(detail.documents_available ? t("cloud-provider-documents-available", "Available to your role") : t("cloud-provider-restricted", "Restricted for your role")) + '</p></section>');
     var entries = (timeline && timeline.timeline) || detail.timeline || [];
@@ -254,7 +265,7 @@
     return '<h3 class="provider-detail-name">' + esc(detail.name || detail.customer_org_id || "") + '</h3>' + sections.join("");
   }
 
-  function renderProducts(products, offers, canWrite, t, esc) {
+  function renderProducts(products, offers, canWrite, t, esc, ai) {
     var productRows = (products || []).length ? '<ul class="provider-doc-list">' + products.map(function (p) {
       return '<li><span>' + esc(p.name || p.sku || p.id) + ' · ' + esc(String(p.price || "")) + ' ' + esc(p.currency || "") + '</span>' +
         '<span class="provider-row-actions">' + renderHandoffButton("products", p.id, null, t, esc, "cloud-provider-handoff-products", "Open in Products") + '</span></li>';
@@ -282,11 +293,88 @@
       '<input id="provider-offer-description" name="description" type="text" autocomplete="off">' +
       '<button type="submit" class="btn btn-primary btn-sm" data-i18n="cloud-provider-offer-publish">Publish offer</button>' +
       '</form>' : "";
+    var aiOffers = (ai && Array.isArray(ai.offers)) ? ai.offers : [];
+    var aiPacks = (ai && Array.isArray(ai.packs)) ? ai.packs : [];
+    var aiOfferRows = aiOffers.length ? '<ul class="provider-doc-list" data-provider-ai-offers="1">' + aiOffers.map(function (o) {
+      var allowance = o.allowance_mode === "limited"
+        ? esc(String(o.included_units == null ? 0 : o.included_units)) + ' ' + esc(t("cloud-provider-ai-units", "units"))
+        : esc(o.allowance_mode || "unknown");
+      return '<li><span>' + esc(o.name || o.sku || o.offer_id) + ' · ' + esc(o.sku || "") + ' · ' +
+        esc(o.model_class || "") + ' · ' + allowance + ' · ' +
+        esc(String(o.retail_price_micros_per_unit == null ? "" : o.retail_price_micros_per_unit)) + ' ' +
+        esc(o.currency || "") + ' · ' + esc(o.reset_period || "") + '/' + esc(o.reset_timezone || "") +
+        ' · r' + esc(String(o.revision || "")) + '</span></li>';
+    }).join("") + '</ul>' : '<p class="provider-empty" data-i18n="cloud-provider-ai-offers-empty">No AI offers published yet.</p>';
+    var aiPackRows = aiPacks.length ? '<ul class="provider-doc-list" data-provider-ai-packs="1">' + aiPacks.map(function (p) {
+      return '<li><span>' + esc(p.name || p.sku || p.id) + ' · ' + esc(p.sku || "") + ' · ' +
+        esc(String(p.units || 0)) + ' ' + esc(t("cloud-provider-ai-units", "units")) + ' · ' +
+        esc(String(p.price_micros || 0)) + ' ' + esc(p.currency || "") + '</span></li>';
+    }).join("") + '</ul>' : '<p class="provider-empty" data-i18n="cloud-provider-ai-packs-empty">No AI credit packs published yet.</p>';
+    var aiOfferForm = canWrite ? '<form class="provider-form" id="provider-ai-offer-form" novalidate>' +
+      '<h3 data-i18n="cloud-provider-ai-offer-publish">Publish AI offer</h3>' +
+      '<label for="provider-ai-offer-sku" data-i18n="cloud-provider-ai-offer-sku">SKU</label>' +
+      '<input id="provider-ai-offer-sku" name="sku" type="text" autocomplete="off" required>' +
+      '<label for="provider-ai-offer-name" data-i18n="cloud-provider-ai-offer-name">Offer name</label>' +
+      '<input id="provider-ai-offer-name" name="name" type="text" autocomplete="off" required>' +
+      '<label for="provider-ai-offer-model" data-i18n="cloud-provider-ai-offer-model">Model class</label>' +
+      '<input id="provider-ai-offer-model" name="model_class" type="text" autocomplete="off" value="standard" required>' +
+      '<label for="provider-ai-offer-allowance" data-i18n="cloud-provider-ai-offer-allowance">Allowance mode</label>' +
+      '<select id="provider-ai-offer-allowance" name="allowance_mode">' +
+        '<option value="limited">Limited</option><option value="unlimited">Unlimited</option><option value="unknown">Unknown</option></select>' +
+      '<label for="provider-ai-offer-included" data-i18n="cloud-provider-ai-offer-included">Included units</label>' +
+      '<input id="provider-ai-offer-included" name="included_units" type="number" min="0" step="1" value="100">' +
+      '<label for="provider-ai-offer-billable" data-i18n="cloud-provider-ai-offer-billable-unit">Billable unit</label>' +
+      '<select id="provider-ai-offer-billable" name="billable_unit">' +
+        '<option value="token_total">Total tokens</option><option value="token_input">Input tokens</option>' +
+        '<option value="token_output">Output tokens</option><option value="request">Request</option>' +
+        '<option value="credit_unit">Credit unit</option></select>' +
+      '<label for="provider-ai-offer-retail" data-i18n="cloud-provider-ai-offer-retail">Retail price (micros per unit)</label>' +
+      '<input id="provider-ai-offer-retail" name="retail_price_micros_per_unit" type="number" min="0" step="1" value="0">' +
+      '<label for="provider-ai-offer-currency" data-i18n="cloud-provider-ai-offer-currency">Currency</label>' +
+      '<input id="provider-ai-offer-currency" name="currency" type="text" maxlength="3" value="USD" required>' +
+      '<label for="provider-ai-offer-reset" data-i18n="cloud-provider-ai-offer-reset">Reset period</label>' +
+      '<select id="provider-ai-offer-reset" name="reset_period">' +
+        '<option value="monthly">Monthly</option><option value="daily">Daily</option>' +
+        '<option value="weekly">Weekly</option><option value="yearly">Yearly</option><option value="none">Never</option></select>' +
+      '<label for="provider-ai-offer-timezone" data-i18n="cloud-provider-ai-offer-timezone">Reset time zone</label>' +
+      '<input id="provider-ai-offer-timezone" name="reset_timezone" type="text" autocomplete="off" value="UTC" required>' +
+      '<label for="provider-ai-offer-hard-cap" data-i18n="cloud-provider-ai-offer-hard-cap">Hard cap units (optional)</label>' +
+      '<input id="provider-ai-offer-hard-cap" name="hard_cap_units" type="number" min="1" step="1">' +
+      '<label for="provider-ai-offer-entitlement" data-i18n="cloud-provider-ai-offer-entitlement">Entitlement</label>' +
+      '<input id="provider-ai-offer-entitlement" name="entitlement" type="text" autocomplete="off" value="ai-hosting">' +
+      '<button type="submit" class="btn btn-primary btn-sm" data-i18n="cloud-provider-ai-offer-publish">Publish AI offer</button>' +
+      '</form>' : "";
+    var aiPackForm = canWrite && aiOffers.length ? '<form class="provider-form" id="provider-ai-pack-form" novalidate>' +
+      '<h3 data-i18n="cloud-provider-ai-pack-publish">Publish AI credit pack</h3>' +
+      '<label for="provider-ai-pack-offer" data-i18n="cloud-provider-ai-pack-offer">AI offer</label>' +
+      '<select id="provider-ai-pack-offer" name="offer_id">' + aiOffers.map(function (o) {
+        return '<option value="' + esc(o.offer_id || o.id) + '" data-currency="' + esc(o.currency || "USD") + '">' +
+          esc(o.name || o.sku || o.offer_id) + '</option>';
+      }).join("") + '</select>' +
+      '<label for="provider-ai-pack-sku" data-i18n="cloud-provider-ai-pack-sku">Pack SKU</label>' +
+      '<input id="provider-ai-pack-sku" name="sku" type="text" autocomplete="off" required>' +
+      '<label for="provider-ai-pack-name" data-i18n="cloud-provider-ai-pack-name">Pack name</label>' +
+      '<input id="provider-ai-pack-name" name="name" type="text" autocomplete="off" required>' +
+      '<label for="provider-ai-pack-units" data-i18n="cloud-provider-ai-pack-units">Units</label>' +
+      '<input id="provider-ai-pack-units" name="units" type="number" min="1" step="1" value="50" required>' +
+      '<label for="provider-ai-pack-price" data-i18n="cloud-provider-ai-pack-price">Price (micros)</label>' +
+      '<input id="provider-ai-pack-price" name="price_micros" type="number" min="0" step="1" value="0" required>' +
+      '<label for="provider-ai-pack-expiry-days" data-i18n="cloud-provider-ai-pack-expiry-days">Expiry days (optional)</label>' +
+      '<input id="provider-ai-pack-expiry-days" name="expiry_days" type="number" min="1" step="1">' +
+      '<label for="provider-ai-pack-expiry-policy" data-i18n="cloud-provider-ai-pack-expiry-policy">Expiry policy</label>' +
+      '<select id="provider-ai-pack-expiry-policy" name="expiry_policy">' +
+        '<option value="never">Never</option><option value="fixed_days_from_purchase">Fixed days from purchase</option>' +
+        '<option value="end_of_billing_period">End of billing period</option></select>' +
+      '<button type="submit" class="btn btn-primary btn-sm" data-i18n="cloud-provider-ai-pack-publish">Publish AI credit pack</button>' +
+      '</form>' : "";
     return '<h3>' + esc(t("cloud-provider-products-list", "Products")) + '</h3>' + productRows +
-      '<h3>' + esc(t("cloud-provider-offers-title", "Offers")) + '</h3>' + offerRows + form;
+      '<h3>' + esc(t("cloud-provider-offers-title", "Offers")) + '</h3>' + offerRows + form +
+      '<h3 data-i18n="cloud-provider-ai-offers-title">AI offers</h3>' + aiOfferRows +
+      '<h3 data-i18n="cloud-provider-ai-packs-title">AI credit packs</h3>' + aiPackRows +
+      aiOfferForm + aiPackForm;
   }
 
-  function renderBilling(invoices, quotes, canWriteQuotes, t, esc) {
+  function renderBilling(invoices, quotes, canWriteQuotes, t, esc, aiUsage) {
     function list(titleKey, titleFallback, rows, kind) {
       if (!rows || !rows.length) return '<p class="provider-empty">' + esc(t(titleKey, titleFallback)) + ': ' + esc(t("cloud-provider-empty", "Nothing to show yet.")) + '</p>';
       return '<h3>' + esc(t(titleKey, titleFallback)) + '</h3><ul class="provider-doc-list">' + rows.map(function (doc) {
@@ -305,7 +393,22 @@
     if ((!invoices || !invoices.length) && (!quotes || !quotes.length)) {
       html = '<p class="provider-empty" data-i18n="cloud-provider-billing-empty">No billing documents in this operating branch.</p>';
     }
-    return html;
+    var totals = (aiUsage && Array.isArray(aiUsage.totals_by_currency)) ? aiUsage.totals_by_currency : [];
+    var aiRows = totals.length
+      ? '<div class="provider-table-scroll"><table class="provider-table"><thead><tr>' +
+        '<th>' + esc(t("cloud-provider-ai-usage-currency", "Currency")) + '</th>' +
+        '<th>' + esc(t("cloud-provider-ai-usage-units", "Accepted units")) + '</th>' +
+        '<th>' + esc(t("cloud-provider-ai-usage-charge", "Charge micros")) + '</th>' +
+        '<th>' + esc(t("cloud-provider-ai-usage-fee", "Platform fee micros")) + '</th>' +
+        '</tr></thead><tbody>' + totals.map(function (row) {
+          return '<tr><td>' + esc(row.currency || "") + '</td><td>' + esc(String(row.accepted_units || 0)) +
+            '</td><td>' + esc(String(row.charge_micros || 0)) + '</td><td>' +
+            esc(String(row.platform_fee_micros || 0)) + '</td></tr>';
+        }).join("") + '</tbody></table></div>'
+      : '<p class="provider-empty" data-i18n="cloud-provider-ai-usage-empty">No settled AI usage in this period.</p>';
+    var aiHtml = '<section class="provider-ai-usage" data-provider-ai-usage="1">' +
+      '<h3 data-i18n="cloud-provider-ai-usage-title">AI usage reconciliation</h3>' + aiRows + '</section>';
+    return html + aiHtml;
   }
 
   function renderGrants(data, canManage, t, esc) {

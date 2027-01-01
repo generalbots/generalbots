@@ -410,6 +410,48 @@ pub fn set_overage_consent(
     })
 }
 
+/// Active subscription attached to a bot, used by the hosted inference path
+/// to reserve against the customer's AI allowance before a provider call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActiveBotSubscription {
+    pub id: Uuid,
+    pub customer_org_id: Uuid,
+    pub customer_branch_id: Uuid,
+}
+
+#[derive(QueryableByName)]
+struct ActiveBotSubscriptionRow {
+    #[diesel(sql_type = SqlUuid)]
+    id: Uuid,
+    #[diesel(sql_type = SqlUuid)]
+    customer_org_id: Uuid,
+    #[diesel(sql_type = SqlUuid)]
+    customer_branch_id: Uuid,
+}
+
+pub fn active_subscription_for_bot(
+    pool: &botlib::db_pool::DbPool,
+    bot_id: Uuid,
+) -> Result<Option<ActiveBotSubscription>, AiSubscriptionError> {
+    if bot_id.is_nil() {
+        return Ok(None);
+    }
+    let mut conn = open_conn(pool)?;
+    let row = diesel::sql_query(
+        "SELECT id, customer_org_id, customer_branch_id FROM ai_subscriptions \
+         WHERE bot_id = $1 AND status = 'active' \
+         ORDER BY created_at DESC, id DESC LIMIT 1",
+    )
+    .bind::<SqlUuid, _>(bot_id)
+    .get_result::<ActiveBotSubscriptionRow>(&mut conn)
+    .optional()?;
+    Ok(row.map(|row| ActiveBotSubscription {
+        id: row.id,
+        customer_org_id: row.customer_org_id,
+        customer_branch_id: row.customer_branch_id,
+    }))
+}
+
 pub fn resolve_for_use(
     pool: &botlib::db_pool::DbPool,
     subscription_id: Uuid,

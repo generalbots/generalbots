@@ -8,6 +8,10 @@ use serde::Deserialize;
 use std::sync::Arc;
 use uuid::Uuid;
 
+use crate::provider_workspace::ai::{
+    get_provider_ai_usage, list_provider_ai_offers, publish_provider_ai_offer,
+    publish_provider_ai_pack,
+};
 use crate::provider_workspace::billing::{
     accept_provider_quote, apply_provider_financial_action, create_provider_quote,
     decline_provider_quote, list_provider_invoices, list_provider_quotes,
@@ -108,6 +112,18 @@ pub fn configure_provider_workspace_routes() -> Router<Arc<SaasService>> {
         .route(
             "/api/cloud/provider/workspaces/:provider_org_id/plans/audit",
             get(list_provider_partner_plan_audit),
+        )
+        .route(
+            "/api/cloud/provider/workspaces/:provider_org_id/ai/offers",
+            get(list_provider_ai_offers).post(publish_provider_ai_offer),
+        )
+        .route(
+            "/api/cloud/provider/workspaces/:provider_org_id/ai/packs",
+            post(publish_provider_ai_pack),
+        )
+        .route(
+            "/api/cloud/provider/workspaces/:provider_org_id/ai/usage",
+            get(get_provider_ai_usage),
         )
         .route(
             "/api/cloud/provider/workspaces/:provider_org_id/billing/invoices",
