@@ -215,7 +215,7 @@
   function installSendRouter() {
     if (window.sendMessage && !window.sendMessage.__mcRouted) {
       var stockSend = window.sendMessage;
-      var routed = function (messageContent) {
+      var routed = function (messageContent, extra) {
         var t = MC.activeId && MC.tabs[MC.activeId];
         if (!t || t.usesStockDom) return stockSend.apply(this, arguments);
         var input = MC.q("messageInput");
@@ -233,7 +233,7 @@
           input.focus();
         }
         if ((!text || !text.trim()) && !files.length) return;
-        MC.sendInTab(t.id, text, files);
+        MC.sendInTab(t.id, text, files, extra);
         if (fileInput) fileInput.value = "";
         var chip = MC.q("fileChip");
         if (chip) { chip.style.display = "none"; chip.textContent = ""; }

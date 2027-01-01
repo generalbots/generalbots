@@ -81,7 +81,7 @@
     t.ackTimer = setTimeout(expire, 7000);
   }
 
-  MC.sendInTab = function (tabId, text, fileOrFiles) {
+  MC.sendInTab = function (tabId, text, fileOrFiles, extra) {
     var t = MC.tabs[tabId];
     if (!t) return;
     var files = Array.isArray(fileOrFiles)
@@ -123,6 +123,23 @@
         ? window.gbClientCapabilities()
         : undefined,
     };
+    // Approval callbacks can target a project other than the active tab's
+    // default context. Preserve the reviewed identity on the per-tab wire
+    // payload so the server rechecks and executes that same project.
+    var projectContext = extra && extra.project_context;
+    var projectId = projectContext && typeof projectContext.project_id === "string"
+      ? projectContext.project_id.trim()
+      : "";
+    if (projectId) {
+      payload.project_context = {
+        project_id: projectId,
+        project_name: typeof projectContext.project_name === "string"
+          ? projectContext.project_name
+          : "",
+      };
+      payload.project_id = projectId;
+      payload.project_name = payload.project_context.project_name;
+    }
     sendOwners.set(payload, { tab: t, owner: MC.socketOwner() });
     var activeTurn = window.GBTurn && typeof GBTurn.active === "function"
       ? GBTurn.active({ tabId: t.id })
