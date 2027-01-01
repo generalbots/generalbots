@@ -2246,16 +2246,19 @@ dependencies = [
  "botsecurity-core",
  "botsecurity-crypto",
  "botvision",
+ "bzip2",
  "calamine",
  "chrono",
  "csv",
  "diesel",
  "dirs 7.0.0",
+ "flate2",
  "hex",
  "hmac 0.12.1",
  "http",
  "lettre",
  "log",
+ "lzma-rust2",
  "pdf-extract",
  "regex",
  "reqwest 0.12.28",
@@ -2269,6 +2272,7 @@ dependencies = [
  "url",
  "uuid",
  "zip",
+ "zstd",
 ]
 
 [[package]]

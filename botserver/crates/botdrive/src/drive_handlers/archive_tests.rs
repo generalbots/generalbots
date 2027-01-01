@@ -4,6 +4,9 @@
 #[path = "archive_fixture.rs"]
 mod fixture;
 
+#[path = "archive_compress_fixture.rs"]
+mod compressed_fixture;
+
 use super::archive_compress_handler::{default_zip_base, relative_archive_name};
 use super::archive_format::{detect_format, format_matrix};
 use super::archive_safe::*;
@@ -22,9 +25,13 @@ fn format_matrix_detects_supported_and_unsupported_families_by_magic() {
     assert_eq!(detect_format("a.7z", b"7z\xbc\xaf'\x1c").can_extract, false);
     assert_eq!(detect_format("a.rar", b"Rar!\x1a\x07\x00").id, "rar");
     assert_eq!(detect_format("a.gz", &[0x1f, 0x8b, 0x08, 0]).id, "gz");
+    assert_eq!(detect_format("a.tar.gz", &[0x1f, 0x8b, 0x08, 0]).id, "tgz");
     assert_eq!(detect_format("a.bz2", b"BZh9").id, "bz2");
+    assert_eq!(detect_format("a.tar.bz2", b"BZh9").id, "tbz2");
     assert_eq!(detect_format("a.xz", &[0xfd, 0x37, 0x7a, 0x58, 0x5a, 0]).id, "xz");
+    assert_eq!(detect_format("a.tar.xz", &[0xfd, 0x37, 0x7a, 0x58, 0x5a, 0]).id, "txz");
     assert_eq!(detect_format("a.zst", &[0x28, 0xb5, 0x2f, 0xfd]).id, "zst");
+    assert_eq!(detect_format("a.tar.zst", &[0x28, 0xb5, 0x2f, 0xfd]).id, "tzst");
     assert_eq!(detect_format("a.lz4", &[0x04, 0x22, 0x4d, 0x18]).id, "lz4");
     assert_eq!(detect_format("a.cab", b"MSCF").id, "cab");
     let mut iso = vec![b'0'; 32769];
@@ -33,9 +40,27 @@ fn format_matrix_detects_supported_and_unsupported_families_by_magic() {
     assert_eq!(detect_format("a.part1.rar", b"Rar!\x1a\x07\x00").id, "multi-volume");
     let matrix = format_matrix();
     assert!(matrix.iter().any(|spec| spec.id == "zip" && spec.can_create));
+    for id in ["gz", "tgz", "bz2", "tbz2", "xz", "txz", "zst", "tzst"] {
+        assert!(
+            matrix
+                .iter()
+                .any(|spec| spec.id == id && spec.can_list && spec.can_extract),
+            "{id} must advertise list/extract support"
+        );
+    }
+    assert!(matrix.iter().any(|spec| spec.id == "lz4"
+        && !spec.can_extract
+        && spec.reason == Some("codec_unavailable")));
+    assert!(matrix.iter().any(|spec| spec.id == "7z"
+        && !spec.can_extract
+        && spec.reason == Some("unsupported_format")));
     let json = archive_service::format_matrix_json();
     assert_eq!(json["schema"], "gb.drive.archive-matrix.v1");
     assert!(json["formats"].as_array().map(|rows| rows.len()).unwrap_or(0) >= 10);
+    let formats = json["formats"].as_array();
+    assert!(formats.is_some_and(|rows| rows.iter().any(|row| {
+        row["id"] == "tgz" && row["canList"] == true && row["canExtract"] == true
+    })));
 }
 
 #[test]
@@ -234,10 +259,165 @@ fn compress_roundtrip_helpers_and_limits() {
             .err().map(|err| err.code),
         Some("unsupported_format")
     );
-    assert_eq!(
-        archive_service::extract_entries("a.gz", &[0x1f, 0x8b, 0x08, 0], None)
-            .err().map(|err| err.code),
-        Some("codec_unavailable")
-    );
     assert!(archive_zip::create_zip(&[("a.txt".to_string(), b"x".to_vec())]).is_ok());
+}
+
+#[test]
+fn compressed_streams_list_extract_and_fail_closed_on_bombs() {
+    let cases = [
+        ("hello.txt.gz", compressed_fixture::make_stream_gzip()),
+        ("hello.txt.bz2", compressed_fixture::make_stream_bzip2()),
+        ("hello.txt.xz", compressed_fixture::make_stream_xz()),
+        ("hello.txt.zst", compressed_fixture::make_stream_zstd()),
+    ];
+    for (name, bytes) in cases {
+        let summary = archive_service::summarize(name, &bytes);
+        assert_eq!(summary.status, "ok", "{name} summary status");
+        assert!(summary.capabilities.can_list && summary.capabilities.can_extract);
+        assert_eq!(summary.entry_count, 1, "{name} entry count");
+        assert_eq!(summary.entries[0].name, "hello.txt", "{name} derived name");
+        assert_eq!(
+            summary.total_uncompressed,
+            compressed_fixture::STREAM_PAYLOAD.len() as u64,
+            "{name} uncompressed size"
+        );
+        assert_eq!(summary.total_compressed, bytes.len() as u64, "{name} compressed size");
+        assert!(summary.ratio.is_some(), "{name} ratio");
+        let extracted = archive_service::extract_entries(name, &bytes, None);
+        assert!(extracted.is_ok(), "{name} extracts");
+        if let Ok(entries) = extracted {
+            assert_eq!(entries.len(), 1, "{name} extracted count");
+            assert_eq!(entries[0].name, "hello.txt");
+            assert_eq!(entries[0].data.as_slice(), compressed_fixture::STREAM_PAYLOAD);
+        }
+        let one = archive_service::read_entry(name, &bytes, "hello.txt");
+        assert!(
+            matches!(one, Ok(entry) if entry.data.as_slice() == compressed_fixture::STREAM_PAYLOAD),
+            "{name} reads derived entry"
+        );
+        let missing = vec!["other.txt".to_string()];
+        assert_eq!(
+            archive_service::extract_entries(name, &bytes, Some(missing.as_slice()))
+                .err()
+                .map(|err| err.code),
+            Some("no_entries"),
+            "{name} missing selection"
+        );
+    }
+
+    let empty_summary = archive_service::summarize("empty.gz", &[]);
+    assert_eq!(empty_summary.status, "truncated");
+    assert_eq!(empty_summary.reason.as_deref(), Some("truncated_archive"));
+    assert_eq!(
+        archive_service::extract_entries("empty.gz", &[], None)
+            .err()
+            .map(|err| err.code),
+        Some("truncated_archive")
+    );
+
+    let broken = [0x1f, 0x8b, 0x08, 0];
+    let summary = archive_service::summarize("broken.gz", &broken);
+    assert!(summary.capabilities.can_extract);
+    assert!(matches!(summary.status.as_str(), "truncated" | "corrupt"));
+    let broken_code = archive_service::extract_entries("broken.gz", &broken, None)
+        .err()
+        .map(|err| err.code);
+    assert!(matches!(
+        broken_code,
+        Some("truncated_archive") | Some("corrupt_archive")
+    ));
+
+    let bomb = compressed_fixture::make_bomb_gzip();
+    let bomb_summary = archive_service::summarize("bomb.gz", &bomb);
+    assert_eq!(bomb_summary.status, "corrupt");
+    assert_eq!(bomb_summary.reason.as_deref(), Some("archive_bomb"));
+    assert_eq!(
+        archive_service::extract_entries("bomb.gz", &bomb, None)
+            .err()
+            .map(|err| err.code),
+        Some("archive_bomb")
+    );
+}
+
+#[test]
+fn compressed_tarballs_reuse_path_safety_and_tar_budgets() {
+    let cases = [
+        ("bundle.tar.gz", compressed_fixture::make_tar_gzip(), "tgz"),
+        ("bundle.tbz2", compressed_fixture::make_tar_bzip2(), "tbz2"),
+        ("bundle.txz", compressed_fixture::make_tar_xz(), "txz"),
+        ("bundle.tzst", compressed_fixture::make_tar_zstd(), "tzst"),
+    ];
+    for (name, bytes, format_id) in cases {
+        let summary = archive_service::summarize(name, &bytes);
+        assert_eq!(summary.format, format_id, "{name} format");
+        assert_eq!(summary.status, "ok", "{name} summary status");
+        assert!(summary.capabilities.can_list && summary.capabilities.can_extract);
+        assert_eq!(summary.entry_count, 3, "{name} entry count");
+        assert_eq!(summary.total_uncompressed, 9, "{name} data total");
+        assert_eq!(summary.total_compressed, bytes.len() as u64, "{name} compressed total");
+        assert!(summary.ratio.is_some(), "{name} ratio");
+        let extracted = archive_service::extract_entries(name, &bytes, None);
+        assert!(extracted.is_ok(), "{name} extracts");
+        if let Ok(entries) = extracted {
+            assert_eq!(entries.len(), 3, "{name} extracted count");
+            assert!(entries
+                .iter()
+                .any(|entry| entry.name == "folder" && entry.directory));
+            assert!(entries
+                .iter()
+                .any(|entry| entry.name == "folder/a.txt" && entry.data == b"alpha"));
+            assert!(entries
+                .iter()
+                .any(|entry| entry.name == "folder/ção.txt" && entry.data == b"beta"));
+        }
+        let selected = vec!["folder/a.txt".to_string()];
+        let only = archive_service::extract_entries(name, &bytes, Some(selected.as_slice()));
+        assert!(only.is_ok(), "{name} selected extraction");
+        if let Ok(entries) = only {
+            assert_eq!(entries.len(), 1);
+            assert_eq!(entries[0].name, "folder/a.txt");
+            assert_eq!(entries[0].data, b"alpha");
+        }
+        let one = archive_service::read_entry(name, &bytes, "folder/ção.txt");
+        assert!(matches!(one, Ok(entry) if entry.data == b"beta"));
+    }
+    assert_eq!(
+        archive_service::summarize("bundle.tar.bz2", &compressed_fixture::make_tar_bzip2()).format,
+        "tbz2"
+    );
+    assert_eq!(
+        archive_service::summarize("bundle.tar.xz", &compressed_fixture::make_tar_xz()).format,
+        "txz"
+    );
+    assert_eq!(
+        archive_service::summarize("bundle.tar.zst", &compressed_fixture::make_tar_zstd()).format,
+        "tzst"
+    );
+
+    assert_eq!(
+        archive_service::extract_entries(
+            "evil.tar.gz",
+            &compressed_fixture::make_tar_traversal_gzip(),
+            None
+        )
+        .err()
+        .map(|err| err.code),
+        Some("traversal_blocked")
+    );
+    assert_eq!(
+        archive_service::extract_entries(
+            "link.tar.gz",
+            &compressed_fixture::make_tar_symlink_gzip(),
+            None
+        )
+        .err()
+        .map(|err| err.code),
+        Some("symlink_blocked")
+    );
+
+    let mut cut = compressed_fixture::make_tar_gzip();
+    cut.truncate(40);
+    let summary = archive_service::summarize("cut.tar.gz", &cut);
+    assert!(matches!(summary.status.as_str(), "truncated" | "corrupt"));
+    assert!(archive_service::extract_entries("cut.tar.gz", &cut, None).is_err());
 }

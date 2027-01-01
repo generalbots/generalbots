@@ -2,6 +2,7 @@
 //! Magic bytes win over extension hints; every unsupported family carries a
 //! typed reason instead of failing silently.
 
+use super::archive_compress::CompressedCodec;
 use super::archive_types::{ArchiveCapabilities, ArchiveSummary};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -10,7 +11,8 @@ pub(crate) enum ArchiveKind {
     Tar,
     Ar,
     Cpio,
-    Gzip,
+    CompressedStream(CompressedCodec),
+    CompressedTar(CompressedCodec),
     Unsupported,
 }
 
@@ -123,45 +125,61 @@ const RAR: FormatSpec = unsupported(
     true,
     "unsupported_format",
 );
-const GZ: FormatSpec = unsupported(
+const GZ: FormatSpec = supported(
     "gz",
     "Gzip compressed archive",
     &["gz"],
-    ArchiveKind::Gzip,
+    ArchiveKind::CompressedStream(CompressedCodec::Gzip),
     false,
-    "codec_unavailable",
 );
-const TGZ: FormatSpec = unsupported(
+const TGZ: FormatSpec = supported(
     "tgz",
     "Gzip-compressed TAR archive",
     &["tgz", "tar.gz"],
-    ArchiveKind::Gzip,
+    ArchiveKind::CompressedTar(CompressedCodec::Gzip),
     false,
-    "codec_unavailable",
 );
-const BZ2: FormatSpec = unsupported(
+const BZ2: FormatSpec = supported(
     "bz2",
     "Bzip2 compressed archive",
-    &["bz2", "tbz2", "tar.bz2"],
-    ArchiveKind::Unsupported,
+    &["bz2"],
+    ArchiveKind::CompressedStream(CompressedCodec::Bzip2),
     false,
-    "codec_unavailable",
 );
-const XZ: FormatSpec = unsupported(
+const TBZ2: FormatSpec = supported(
+    "tbz2",
+    "Bzip2-compressed TAR archive",
+    &["tbz2", "tar.bz2"],
+    ArchiveKind::CompressedTar(CompressedCodec::Bzip2),
+    false,
+);
+const XZ: FormatSpec = supported(
     "xz",
     "XZ compressed archive",
-    &["xz", "txz", "tar.xz"],
-    ArchiveKind::Unsupported,
+    &["xz"],
+    ArchiveKind::CompressedStream(CompressedCodec::Xz),
     false,
-    "codec_unavailable",
 );
-const ZST: FormatSpec = unsupported(
+const TXZ: FormatSpec = supported(
+    "txz",
+    "XZ-compressed TAR archive",
+    &["txz", "tar.xz"],
+    ArchiveKind::CompressedTar(CompressedCodec::Xz),
+    false,
+);
+const ZST: FormatSpec = supported(
     "zst",
     "Zstandard compressed archive",
-    &["zst", "tar.zst"],
-    ArchiveKind::Unsupported,
+    &["zst"],
+    ArchiveKind::CompressedStream(CompressedCodec::Zstd),
     false,
-    "codec_unavailable",
+);
+const TAR_ZST: FormatSpec = supported(
+    "tzst",
+    "Zstandard-compressed TAR archive",
+    &["tar.zst"],
+    ArchiveKind::CompressedTar(CompressedCodec::Zstd),
+    false,
 );
 const LZ4: FormatSpec = unsupported(
     "lz4",
@@ -227,11 +245,14 @@ pub(crate) const FORMAT_MATRIX: &[FormatSpec] = &[
     CPIO,
     GZ,
     TGZ,
+    BZ2,
+    TBZ2,
+    XZ,
+    TXZ,
+    ZST,
+    TAR_ZST,
     SEVEN_Z,
     RAR,
-    BZ2,
-    XZ,
-    ZST,
     LZ4,
     CAB,
     ISO,
@@ -284,9 +305,12 @@ fn spec_by_extension(ext: &str) -> Option<&'static FormatSpec> {
         "cpio" => Some(&CPIO),
         "gz" => Some(&GZ),
         "tgz" | "tar.gz" => Some(&TGZ),
-        "bz2" | "tbz2" | "tar.bz2" => Some(&BZ2),
-        "xz" | "txz" | "tar.xz" => Some(&XZ),
-        "zst" | "tar.zst" => Some(&ZST),
+        "bz2" => Some(&BZ2),
+        "tbz2" | "tar.bz2" => Some(&TBZ2),
+        "xz" => Some(&XZ),
+        "txz" | "tar.xz" => Some(&TXZ),
+        "zst" => Some(&ZST),
+        "tar.zst" | "tzst" => Some(&TAR_ZST),
         "lz4" | "tar.lz4" => Some(&LZ4),
         "7z" => Some(&SEVEN_Z),
         "rar" => Some(&RAR),
@@ -331,13 +355,25 @@ pub(crate) fn detect_format(file_name: &str, data: &[u8]) -> &'static FormatSpec
         return &RAR;
     }
     if starts_with(data, 0, b"BZh") {
-        return &BZ2;
+        return if ext == "tbz2" || ext == "tar.bz2" {
+            &TBZ2
+        } else {
+            &BZ2
+        };
     }
     if starts_with(data, 0, &[0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00]) {
-        return &XZ;
+        return if ext == "txz" || ext == "tar.xz" {
+            &TXZ
+        } else {
+            &XZ
+        };
     }
     if starts_with(data, 0, &[0x28, 0xb5, 0x2f, 0xfd]) {
-        return &ZST;
+        return if ext == "tar.zst" || ext == "tzst" {
+            &TAR_ZST
+        } else {
+            &ZST
+        };
     }
     if starts_with(data, 0, &[0x04, 0x22, 0x4d, 0x18]) {
         return &LZ4;

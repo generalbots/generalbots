@@ -5,6 +5,9 @@
 //! formats return a typed reason instead of a silent failure.
 
 use super::archive_ar::{extract_ar_entries, list_ar};
+use super::archive_compress::{
+    extract_compressed_stream, extract_compressed_tar, list_compressed_stream, list_compressed_tar,
+};
 use super::archive_cpio::{extract_cpio_entries, list_cpio};
 use super::archive_format::{detect_format, format_matrix, unsupported_summary, ArchiveKind};
 use super::archive_tar::{extract_tar_entries, list_tar};
@@ -18,7 +21,11 @@ pub(crate) fn summarize(file_name: &str, data: &[u8]) -> ArchiveSummary {
         ArchiveKind::Tar => list_tar(data, spec),
         ArchiveKind::Ar => list_ar(data, spec),
         ArchiveKind::Cpio => list_cpio(data, spec),
-        ArchiveKind::Gzip | ArchiveKind::Unsupported => {
+        ArchiveKind::CompressedStream(codec) => {
+            list_compressed_stream(file_name, spec, codec, data)
+        }
+        ArchiveKind::CompressedTar(codec) => list_compressed_tar(spec, codec, data),
+        ArchiveKind::Unsupported => {
             return unsupported_summary(spec, data);
         }
     };
@@ -33,7 +40,12 @@ pub(crate) fn summarize(file_name: &str, data: &[u8]) -> ArchiveSummary {
                 data.len() as u64,
             );
             let warning = issue.message;
-            summary.set_status("corrupt", Some(issue.code), Some(warning.as_str()));
+            let status = match issue.code {
+                "truncated_archive" => "truncated",
+                "encrypted_archive" => "encrypted",
+                _ => "corrupt",
+            };
+            summary.set_status(status, Some(issue.code), Some(warning.as_str()));
             summary
         }
     }
@@ -57,9 +69,14 @@ pub(crate) fn extract_entries(
         ArchiveKind::Tar => extract_tar_entries(data, selected),
         ArchiveKind::Ar => extract_ar_entries(data, selected),
         ArchiveKind::Cpio => extract_cpio_entries(data, selected),
-        ArchiveKind::Gzip | ArchiveKind::Unsupported => {
-            Err(ArchiveIssue::new("unsupported_format", "Archive format is not supported"))
+        ArchiveKind::CompressedStream(codec) => {
+            extract_compressed_stream(file_name, spec, codec, data, selected)
         }
+        ArchiveKind::CompressedTar(codec) => extract_compressed_tar(codec, data, selected),
+        ArchiveKind::Unsupported => Err(ArchiveIssue::new(
+            "unsupported_format",
+            "Archive format is not supported",
+        )),
     }
 }
 

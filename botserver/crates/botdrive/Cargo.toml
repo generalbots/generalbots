@@ -39,6 +39,10 @@ reqwest = { workspace = true, features = ["rustls-tls", "json"] }
 rust-s3 = { workspace = true }
 regex = { workspace = true }
 zip = { workspace = true }
+flate2 = { workspace = true }
+zstd = { workspace = true }
+bzip2 = { workspace = true }
+lzma-rust2 = { workspace = true }
 calamine = { workspace = true, optional = true }
 pdf-extract = { workspace = true, optional = true }
 csv = { workspace = true }

@@ -64,6 +64,7 @@ struct PublicLinkRow {
 mod ai_chat_handler;
 mod archive_ar;
 mod archive_common;
+mod archive_compress;
 mod archive_compress_handler;
 mod archive_cpio;
 mod archive_extract_handler;
