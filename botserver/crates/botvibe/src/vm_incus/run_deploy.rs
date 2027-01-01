@@ -56,6 +56,7 @@ impl VmLifecycle {
         let mut attempted = String::new();
         let mut stopped_previous = false;
         let mut start_attempted = false;
+        let mut proxy_created = false;
         let result = (|| -> Result<DevRunSuccess, RunFailure> {
             // #1276 — entry resolution (node/python/static precedence) is
             // extracted into `resolve_web_entry` so the clobber rules stay
@@ -236,7 +237,8 @@ impl VmLifecycle {
             // (the app is served through the Caddy domain route → container
             // IP:3000). Attaching a device with the previous default of 80
             // failed with `bind: address already in use` on prod.
-            self.attach_run_proxy_device(name, host_port)
+            proxy_created = self
+                .attach_run_proxy_device(name, host_port)
                 .map_err(|error| RunFailure::new("preview", error))?;
             // #4466 — attaching the proxy device is not readiness. Re-check
             // the managed service and probe the actual preview URL before
@@ -281,7 +283,7 @@ impl VmLifecycle {
                     previous.serving_id()
                 };
                 if !attempted.is_empty() {
-                    self.cleanup_run_attempt(name, &attempted, &deps);
+                    self.cleanup_run_attempt(name, &attempted, &deps, proxy_created, host_port);
                 }
                 let attempted = if attempted.is_empty() {
                     None
@@ -327,7 +329,7 @@ impl VmLifecycle {
     /// `host_port` → 127.0.0.1:3000. `host_port == 0` is the prod publish
     /// path, where the app is reached through the Caddy domain route and no
     /// device is attached.
-    pub(crate) fn attach_run_proxy_device(&self, name: &str, host_port: u16) -> Result<(), String> {
+    pub(crate) fn attach_run_proxy_device(&self, name: &str, host_port: u16) -> Result<bool, String> {
         if host_port != 0 && !(crate::projects_api::DEV_VM_PORT_MIN..crate::projects_api::DEV_VM_PORT_MAX)
             .contains(&host_port)
         {
@@ -355,7 +357,7 @@ impl VmLifecycle {
                 if read_setting("listen")? == expected_listen
                     && read_setting("connect")? == "tcp:127.0.0.1:3000"
                 {
-                    return Ok(());
+                    return Ok(false);
                 }
                 return Err("The project's existing preview proxy uses different settings. Ask an administrator to reconcile it.".to_string());
             }
@@ -372,7 +374,7 @@ impl VmLifecycle {
             .map_err(|e| format!("replace proxy device: {e}"))?;
         }
         if host_port == 0 {
-            return Ok(());
+            return Ok(false);
         }
         self.incus_run(
             &[
@@ -388,7 +390,48 @@ impl VmLifecycle {
             60,
         )
         .map_err(|e| format!("expose application port: {e}"))?;
-        Ok(())
+        Ok(true)
+    }
+
+    /// Remove only a proxy device created by this failed attempt, and only if
+    /// its settings still match the attempt. A pre-existing or subsequently
+    /// changed device belongs to another lifecycle and must be preserved.
+    pub(crate) fn remove_run_proxy_device_if_matches(&self, name: &str, host_port: u16) {
+        if host_port == 0 {
+            return;
+        }
+        let expected_listen = format!("tcp:0.0.0.0:{host_port}");
+        let setting = |key: &str| {
+            self.incus_run(
+                &[
+                    "config".into(),
+                    "device".into(),
+                    "get".into(),
+                    name.into(),
+                    "vibe-http".into(),
+                    key.into(),
+                ],
+                15,
+            )
+            .map(|result| result.stdout.trim().to_string())
+        };
+        let matches_attempt = setting("listen").map(|value| value == expected_listen).unwrap_or(false)
+            && setting("connect").map(|value| value == "tcp:127.0.0.1:3000").unwrap_or(false);
+        if !matches_attempt {
+            return;
+        }
+        if let Err(error) = self.incus_run(
+            &[
+                "config".into(),
+                "device".into(),
+                "remove".into(),
+                name.into(),
+                "vibe-http".into(),
+            ],
+            30,
+        ) {
+            log::warn!("Vibe Run {name}: remove attempt preview proxy failed: {error}");
+        }
     }
 }
 
