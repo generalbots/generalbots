@@ -15,6 +15,9 @@ the app installed. **Remove** clears its installation and launcher pin in
 this browser. Other app, widget and website pins keep their order.
 
 Published Vibe apps appear when the publisher enables a launcher entry in
-your organization and branch. Open the tile to load its published page in
-Browser. Install, Pin and Remove check that the entry is still visible in
-the current workspace. If the publisher withdraws it, refresh the catalog.
+your organization and branch. The launcher stores the published deployment URL
+and revision; Open loads that target in Browser instead of the development
+workspace, so later edits do not replace it until another opt-in publish. A
+legacy entry without a stored URL falls back to the workspace serve page.
+Install, Pin and Remove check that the entry is still visible in the current
+workspace. If the publisher withdraws it, refresh the catalog.

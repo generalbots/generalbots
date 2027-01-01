@@ -106,11 +106,17 @@ impl SitePublish<'_> {
             .append_deployment(project_id, &deployment)
             .map_err(|e| format!("record deployment: {e}"))?;
         let launch_info = if launcher_requested || widget_requested {
+            // Preserve the exact published target (proxy URL and deployed
+            // revision). Later workspace edits must not silently replace the
+            // tile's launch target; a new opt-in publish replaces this record.
             let launch = serde_json::json!({
                 "enabled": true,
                 "kind": if widget_requested { "widget" } else { "app" },
                 "at": chrono::Utc::now().to_rfc3339(),
                 "env": site_env_name,
+                "url": deployment["url"].clone(),
+                "revision": deployment["deploy_rev"].clone(),
+                "deployed_at": deployment["at"].clone(),
             });
             registry
                 .set_launcher(project_id, &launch)

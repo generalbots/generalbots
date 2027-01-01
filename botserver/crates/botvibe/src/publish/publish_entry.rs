@@ -399,11 +399,17 @@ pub(crate) async fn do_publish(args: Value, pool: crate::types::DbPool) -> Resul
         .map_err(|e| format!("record deployment: {e}"))?;
 
     let launch_info = if launcher_requested || widget_requested {
+        // Persist the published deployment target and revision with the
+        // launcher record so the Store launches that release, not whatever
+        // later development edits happen to be in the workspace.
         let launch = serde_json::json!({
             "enabled": true,
             "kind": if widget_requested { "widget" } else { "app" },
             "at": chrono::Utc::now().to_rfc3339(),
             "env": env,
+            "url": deployment["url"].clone(),
+            "revision": deployment["deploy_rev"].clone(),
+            "deployed_at": deployment["at"].clone(),
         });
         registry
             .set_launcher(project_id, &launch)
