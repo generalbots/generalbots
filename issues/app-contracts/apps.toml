@@ -157,7 +157,19 @@ qa_fixture = "pending"
 qa_issue = 4163
 qa_fixture_issue = 4163
 # #3327 — the app id and its API were renamed from CRM to XRM (#3329).
-routes = ["/api/xrm/contacts", "/api/xrm/accounts", "/api/xrm/accounts/search"]
+# #4223 — XRM embeds the seller provider workspace model and customer timeline.
+routes = [
+  "/api/xrm/contacts",
+  "/api/xrm/accounts",
+  "/api/xrm/accounts/search",
+  "/api/xrm/accounts/:id/saas-activity",
+  "/api/xrm/provider-timeline",
+  "/api/xrm/provider-timeline/retry",
+  "/api/cloud/provider/workspaces",
+  "/api/cloud/provider/workspaces/:provider_org_id/overview",
+  "/api/cloud/provider/workspaces/:provider_org_id/customers",
+  "/api/cloud/provider/workspaces/:provider_org_id/offers",
+]
 
 [app.database]
 qa_owner = "platform"
@@ -383,7 +395,16 @@ qa_decision = "pending"
 qa_fixture = "authored"
 qa_issue = 4163
 qa_fixture_issue = 4757
-routes = ["/api/migrations", "/api/migration/import", "/api/migration/fixture"]
+# Legacy Suite table import plus the #4223 Cloud workspace migration surface.
+routes = [
+  "/api/migrations",
+  "/api/migration/import",
+  "/api/migration/fixture",
+  "/api/cloud/organizations/:org_id/workspaces/:ws_id/migrations",
+  "/api/cloud/organizations/:org_id/workspaces/:ws_id/migrations/:job_id",
+  "/api/cloud/organizations/:org_id/workspaces/:ws_id/migrations/:job_id/action",
+  "/api/cloud/organizations/:org_id/workspaces/:ws_id/migrations/:job_id/audit",
+]
 
 [app.minutes]
 qa_owner = "office"
@@ -540,6 +561,13 @@ routes = [
   "/api/products/items/:id/stock",
   "/api/products/low-stock",
   "/api/products/stats",
+  # #4223 — Cloud seller offer drafts, preview, publication and retirement.
+  "/api/products/cloud-offers",
+  "/api/products/cloud-offers/:offer_id",
+  "/api/products/cloud-offers/preview",
+  "/api/products/cloud-offers/publish",
+  "/api/products/cloud-offers/retire",
+  "/api/products/cloud-offers/:offer_id/revisions/:revision",
 ]
 
 [app.project]
@@ -631,7 +659,25 @@ qa_decision = "mixed"
 qa_fixture = "pending"
 qa_issue = 4163
 qa_fixture_issue = 4163
-routes = ["/api/cloud/store", "/api/cloud/store/purchase"]
+# #4223 — Cloud Store, public storefront selection and Private Cloud
+# quote/deployment routes are served by botcloud; the suite registry has no
+# separate Cloud app id, so they stay documented with the Store contract.
+routes = [
+  "/api/cloud/store",
+  "/api/cloud/store/purchase",
+  "/api/cloud/storefront/providers",
+  "/api/cloud/storefront/offers",
+  "/api/cloud/storefront/resolve",
+  "/api/cloud/storefront/context",
+  "/api/cloud/storefront/context/clear",
+  "/api/cloud/storefront/handoff",
+  "/api/cloud/organizations/:org_id/private-cloud/quote-requests",
+  "/api/cloud/organizations/:org_id/private-cloud/quote-requests/:request_id",
+  "/api/cloud/organizations/:org_id/private-cloud/quote-requests/:request_id/transition",
+  "/api/cloud/organizations/:org_id/private-cloud/deployments",
+  "/api/cloud/organizations/:org_id/private-cloud/deployments/:deployment_id",
+  "/api/cloud/organizations/:org_id/private-cloud/deployments/:deployment_id/transition",
+]
 
 [app.tasks]
 qa_owner = "office"

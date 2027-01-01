@@ -198,6 +198,17 @@ pub fn check() -> Result<(), String> {
         }
     }
 
+    if let Some(entry) = contracts.get("handoff") {
+        let primary = entry.primary.as_deref().unwrap_or("").to_ascii_lowercase();
+        checks.check(
+            primary.contains("queue")
+                && primary.contains("transfer")
+                && !primary.contains("reporting range")
+                && !primary.contains("transfer trends"),
+            "mobile.handoff primary names queue triage and transfer, not reporting trends",
+        );
+    }
+
     checks.check(
         alternative_count >= 60,
         format!("most desktop-only interactions have a tap path ({alternative_count})"),

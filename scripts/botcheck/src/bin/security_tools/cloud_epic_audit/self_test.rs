@@ -45,25 +45,105 @@ pub(super) fn run() -> i32 {
     );
     files.insert(
         "botserver/crates/botcloud/src/api/mod.rs".to_string(),
-        "/api/cloud/admin/saas-providers /api/cloud/provider/offers /api/cloud/quotes \
+        "/api/cloud/admin/saas-providers \
+         /api/cloud/admin/saas-providers/eligible-organizations \
+         /api/cloud/admin/saas-providers/:provider_id/domains \
+         /api/cloud/admin/saas-providers/:provider_id/grants \
+         /api/cloud/admin/installations/:installation_id/ownership-summary \
+         /api/cloud/admin/installations/:installation_id/feature-switch \
+         /api/cloud/provider/offers /api/cloud/quotes \
+         /api/cloud/storefront/providers /api/cloud/storefront/offers \
+         /api/cloud/storefront/context \
          /api/cloud/organizations/:org_id/workspaces/:ws_id/migrations \
+         /api/cloud/organizations/:org_id/workspaces/:ws_id/migrations/:job_id/action \
+         /api/cloud/organizations/:org_id/private-cloud/quote-requests \
+         /api/cloud/organizations/:org_id/private-cloud/deployments \
          /api/cloud/ai/offers configure_provider_workspace_routes"
             .to_string(),
     );
+    files.insert(
+        "botserver/crates/botproducts/src/list_price_lists.rs".to_string(),
+        "/api/products/cloud-offers /api/products/cloud-offers/:offer_id \
+         /api/products/cloud-offers/preview /api/products/cloud-offers/publish \
+         /api/products/cloud-offers/retire \
+         /api/products/cloud-offers/:offer_id/revisions/:revision"
+            .to_string(),
+    );
+    files.insert(
+        "issues/app-contracts/apps.toml".to_string(),
+        "/api/products/cloud-offers /api/products/cloud-offers/publish \
+         /api/cloud/storefront/providers /api/cloud/storefront/offers \
+         /api/cloud/organizations/:org_id/private-cloud/quote-requests \
+         /api/cloud/organizations/:org_id/private-cloud/deployments \
+         /api/cloud/organizations/:org_id/workspaces/:ws_id/migrations \
+         /api/cloud/organizations/:org_id/workspaces/:ws_id/migrations/:job_id/action \
+         /api/xrm/provider-timeline /api/cloud/provider/workspaces"
+            .to_string(),
+    );
     let mut doc = String::from(
-        "## Child issue audit\n## Epic acceptance evidence\n## Cross-execution dependencies\n",
+        "## Child issue audit\n## Epic acceptance evidence\n## Cross-execution dependencies\n\
+         saas-providers.html products-cloud.js cloud_offers_db.rs private-cloud.html \
+         cloud-migrations.js cloud-provider-workspace.js xrm-provider-timeline.js \
+         cloud-ai-usage.js cloud-shell.js\n",
     );
     for number in 4224..=4244 {
         doc.push_str(&format!("#{number} "));
     }
     files.insert(AUDIT_DOC.to_string(), doc);
-    let fixture = Snapshot { files };
-    let fixture_checks = evaluate(&fixture);
+    let fixture_checks = evaluate(&Snapshot {
+        files: files.clone(),
+    });
     if fixture_checks
         .iter()
         .any(|c| c.kind == Kind::Contract && c.status == Status::Fail)
     {
         failures.push("complete fixture failed contract checks");
+    }
+
+    let mut missing_route = files.clone();
+    let apps = missing_route
+        .get_mut("issues/app-contracts/apps.toml")
+        .expect("app contracts fixture");
+    *apps = apps.replace("/api/cloud/storefront/providers", "/api/cloud/storefront/missing");
+    let missing_route_checks = evaluate(&Snapshot { files: missing_route });
+    if !missing_route_checks.iter().any(|c| {
+        c.id == "contracts.cloud_surface_routes" && c.status == Status::Fail
+    }) {
+        failures.push("missing Cloud app-contract route was not rejected");
+    }
+
+    let mut missing_doc_token = files.clone();
+    let doc = missing_doc_token
+        .get_mut(AUDIT_DOC)
+        .expect("audit doc fixture");
+    *doc = doc.replace("cloud_offers_db.rs", "removed-doc-token");
+    let stale_doc_checks = evaluate(&Snapshot {
+        files: missing_doc_token,
+    });
+    if !stale_doc_checks
+        .iter()
+        .any(|c| c.id == "assurance.checklist" && c.status == Status::Fail)
+    {
+        failures.push("stale audit checklist token was not rejected");
+    }
+
+    let mut durable = BTreeMap::new();
+    durable.insert(
+        "botserver/crates/botproducts/src/cloud_offers_db.rs".to_string(),
+        "products_cloud_catalogs INSERT INTO products_cloud_catalogs \
+         UPDATE products_cloud_catalogs"
+            .to_string(),
+    );
+    durable.insert(
+        "botserver/migrations/7.1.0-products-cloud-catalogs/up.sql".to_string(),
+        "products_cloud_catalogs".to_string(),
+    );
+    let durable_checks = evaluate(&Snapshot { files: durable });
+    if !durable_checks
+        .iter()
+        .any(|c| c.id == "store.cloud_offers_durable" && c.status == Status::Pass)
+    {
+        failures.push("durable Products offer catalog fixture did not pass");
     }
 
     let mut ui = Snapshot {

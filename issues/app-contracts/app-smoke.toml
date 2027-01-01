@@ -351,9 +351,9 @@ desktop_only = ["multi-pane"]
 touch_alternative = ["multi-pane=Make the alignment graph optional; keep period and progress on the list."]
 
 [mobile.handoff]
-primary = "Choose a reporting range and read transfer trends"
+primary = "Take a queued conversation, reply and transfer it"
 desktop_only = ["hover-only", "multi-pane"]
-touch_alternative = ["hover-only=Tap a metric to open its detail instead of hovering.", "multi-pane=Stack analytics instead of side-by-side charts."]
+touch_alternative = ["hover-only=Tap a queue row to open its actions instead of hover menus.", "multi-pane=Show one conversation with Back returning to the queue and preserving filters."]
 
 [mobile.hr]
 primary = "Find an employee and inspect a record"
