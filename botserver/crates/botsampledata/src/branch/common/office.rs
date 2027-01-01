@@ -200,7 +200,7 @@ mod fixture_object_tests {
     use std::collections::BTreeMap;
     use std::sync::Mutex;
 
-    #[derive(Default)]
+    #[derive(Debug, Default)]
     struct FixtureDrive {
         objects: Mutex<BTreeMap<(String, String), Vec<u8>>>,
         fail_once: Mutex<Option<(String, String)>>,
