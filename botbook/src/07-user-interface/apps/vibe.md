@@ -18,6 +18,12 @@ but cannot read Suite storage or submit forms. Use **Run** to test the
 development runtime. Apps and Websites without a root index still need that
 runtime to open in Browser. If an App fails to start, Browser reports the preview failure even when the project includes an `index.html` file.
 
+Imported and GitHub Website projects Run and Deploy from the committed HEAD of their checkout, including after the import is pushed to internal Git. Uncommitted workspace edits are not published.
+
+## When a development run fails
+
+Vibe and Browser report the failing phase and keep the project selected for retry. A failed HTTP response or a missing preview URL is never treated as a successful Run, and Browser does not open an empty tab. Failed startup cleanup stops only the managed application service, removes the attempted revision and any preview proxy created by that attempt, and preserves the workspace and unrelated services. A readiness failure records a bounded, sanitized tail of the service journal in the server log.
+
 ## Navigating a VM preview
 
 After a development run opens in Browser, follow a link inside the preview. The address bar and tab history follow pages on the same project and port. **Back** returns to the previous page. **Refresh** reloads the current page with its query intact.
