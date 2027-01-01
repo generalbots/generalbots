@@ -147,14 +147,13 @@
     const panel = document.getElementById('ai-usage-panel');
     const pickerRegion = document.getElementById('ai-subscription-picker-region');
     const subscriptionId = new URLSearchParams(window.location.search).get('subscription_id');
-    if (!token) {
-      panel.innerHTML = window.CloudAiUsage.render(null, gbT);
-      return;
-    }
+    // Directory sessions use an HttpOnly cookie without a management token.
+    const usageRequest = {
+      credentials: 'same-origin',
+      headers: token ? { 'Authorization': 'Bearer ' + token } : {}
+    };
     try {
-      const listResponse = await fetch('/api/cloud/ai/subscriptions/mine', {
-        headers: { 'Authorization': 'Bearer ' + token }
-      });
+      const listResponse = await fetch('/api/cloud/ai/subscriptions/mine', usageRequest);
       if (!listResponse.ok) throw new Error('subscriptions_unavailable');
       const subscriptions = await listResponse.json();
       const rows = Array.isArray(subscriptions) ? subscriptions : (subscriptions.subscriptions || []);
@@ -176,9 +175,7 @@
         url.searchParams.set('subscription_id', picker.value);
         window.location.assign(url.pathname + url.search + url.hash);
       });
-      const response = await fetch('/api/cloud/ai/subscriptions/' + encodeURIComponent(selected.id) + '/usage?provider=default', {
-        headers: { 'Authorization': 'Bearer ' + token }
-      });
+      const response = await fetch('/api/cloud/ai/subscriptions/' + encodeURIComponent(selected.id) + '/usage?provider=default', usageRequest);
       if (!response.ok) throw new Error('usage_unavailable');
       const summary = await response.json();
       panel.innerHTML = window.CloudAiUsage.render(summary, gbT);
