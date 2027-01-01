@@ -225,6 +225,7 @@
         setActivePage(null);
         setEditorBusy(false);
         setWorkspaceHomeVisible(true);
+        renderWorkspaceOrgHome();
         status("");
         var results = document.getElementById("search-results");
         if (results) results.innerHTML = "";
@@ -331,11 +332,18 @@
         });
     }
 
+    function renderWorkspaceOrgHome() {
+        if (window.GBWorkspaceOrgHome && typeof window.GBWorkspaceOrgHome.render === "function") {
+            try { window.GBWorkspaceOrgHome.render(); } catch (error) { /* home extras are best-effort */ }
+        }
+    }
+
     function setWorkspaceHomeVisible(visible) {
         var home = document.getElementById("empty-state");
         var pageContent = document.getElementById("page-content");
         if (home) home.classList.toggle("hidden", !visible);
         if (pageContent) pageContent.classList.toggle("hidden", visible);
+        if (visible && typeof renderWorkspaceOrgHome === "function") renderWorkspaceOrgHome();
     }
 
     function setEditorBusy(busy) {
@@ -510,7 +518,9 @@
 
     function initWorkspace() {
         renderWorkspacePinnedApps();
+        renderWorkspaceOrgHome();
         setWorkspaceHomeVisible(!currentPageId);
+        document.addEventListener("workspaceChanged", renderWorkspaceOrgHome);
         var title = document.getElementById("page-title");
         if (title) {
             title.addEventListener("blur", function () {

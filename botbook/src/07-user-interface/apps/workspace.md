@@ -10,6 +10,14 @@ Open **Members** to manage local workspace roles. Reading a page does not
 automatically allow changes to its comments. Use **Comments** to add or
 resolve a discussion and **Versions** to inspect snapshots before restoring.
 
+When no page is selected, Workspace shows shortcuts for enabled apps along
+with Organization Home blocks: policies and handbook links, cited knowledge
+base search, recent XRM intelligence, quick actions and pinned folders. These
+blocks reuse the launcher visibility and server permission checks; hidden apps
+and unauthorized records are omitted. The Home page seeded for the sample
+workspace carries the same Organization Home content and remains editable by
+workspace admins.
+
 ## Sample workspace
 
 The demo branch keeps Home and Roadmap alongside a second workspace with
