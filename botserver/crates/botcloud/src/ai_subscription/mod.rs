@@ -1,6 +1,7 @@
 pub mod api;
 mod balance;
 pub mod errors;
+pub mod hosted_inference;
 pub mod policy;
 pub mod store_common;
 pub mod store_ledger;
@@ -13,6 +14,8 @@ pub mod types;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod ledger_invariants_tests;
 
 pub use errors::{AiAuthorizationError, AiQuotaError, AiSubscriptionError};
 pub use types::*;

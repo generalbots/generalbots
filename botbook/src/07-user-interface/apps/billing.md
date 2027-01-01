@@ -81,3 +81,34 @@ The organization creation guard counts pending reservations against the
 pinned allowance for bots, users, apps and knowledge base documents.
 Workspace creation uses the bot allowance. A missing or mismatched partner
 pin prevents creation.
+
+## AI subscription usage and credits
+
+Seller AI offers publish immutable rate revisions. A customer subscription
+locks its sold revision, so a later seller price change never re-rates an
+existing subscription, and a quote from another seller or offer cannot be
+confirmed against it. The customer ledger keeps the seller organization and
+branch on every usage entry; a seller only reads aggregate settled usage for
+its own organization, while detailed balances remain restricted to the
+customer's exact branch.
+
+A hosted inference attempt reserves units before the provider call. Settling
+uses the stored allocation order (included, then prepaid, then consented
+overage) and the stored rate, and a repeated confirmation on the same
+operation does not consume or charge twice. When the final unit is contested,
+only one reservation succeeds. When provider usage is unknown, the entry stays
+in pending review so the hold is neither billed nor silently dropped; review
+can confirm the actual units and release the rest. Failed, cancelled or
+stopped attempts release their full hold with zero charge and restore active
+credits.
+
+Top-ups post only from verified payments. Replaying the same processor,
+environment, settlement account and payment ID returns the original settlement
+instead of creating a second bucket. Refunds and corrections carry an
+idempotency key tied to the exact customer, seller, subscription, bucket,
+currency and units; changing the refund amount or scope conflicts instead of
+replaying or adding credits. Refunds cannot exceed the remaining balance.
+Period rollover expires only due buckets that are not held by an active
+reservation; the held units settle or release against the expired bucket
+without becoming spendable in the new period. Usage summaries and ledger views
+exclude prompts, responses, attachments, keys and other secret material.

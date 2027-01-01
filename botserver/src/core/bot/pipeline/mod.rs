@@ -23,6 +23,8 @@ pub mod history;
 pub mod kb;
 pub mod llm;
 pub mod llm_budget;
+#[cfg(feature = "saas")]
+pub mod llm_subscription_budget;
 pub mod mentions;
 pub mod native_args;
 #[cfg(all(feature = "agent-vm", feature = "drive"))]

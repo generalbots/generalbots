@@ -20,6 +20,27 @@ credentials. An expired or unavailable account is not a connected account.
 An expired account can be disconnected without reconnecting it. After a successful disconnect, the provider shows Not connected.
 Use the account's connection flow to change its state, then reload to verify.
 
+## Model usage and hosted AI subscriptions
+
+Settings → Model shows the workspace's platform LLM allowance and usage. A
+platform-funded call reserves an estimated token and spend window before the
+request and settles the provider-reported tokens and cost afterwards; reaching
+the daily or monthly cap refuses the next call. A failed request releases its
+hold. Calls made with your own API key (BYOK) or a linked subscription account
+do not consume the platform allowance. An absent or unknown plan or tenancy
+fails closed instead of allowing uncapped platform spend.
+
+When the bot uses a provider-sold AI subscription, the same attempt reserves
+and settles in that subscription's ledger instead of the platform budget.
+Included units are used before prepaid credits and consented overage, and a
+repeated confirmation cannot charge twice. Missing or estimated provider usage
+remains in pending review; failed, stopped or refused calls release the hold
+and show no charge. BYOK calls do not consume hosted credits, unlimited plans
+still honor their hard cap, and zero or unknown allowances do not spend
+credits silently. Review the remaining allowance, reset period and next charge
+type from Cloud's Model Browser; detailed balances stay visible only to the
+subscribed customer's branch.
+
 ## Users, groups and system settings
 
 Administrative sections are shown only after the signed-in identity is

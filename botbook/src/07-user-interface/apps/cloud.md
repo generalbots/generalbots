@@ -64,6 +64,30 @@ workspace. Each available subscription shows its allowance, prepaid balance,
 reset time and next charge type. Usage and hard caps are separate. A failed
 lookup leaves the affected subscription unavailable. Only the subscribed customer's branch can view its balance and key ownership. Sellers see their own usage summary.
 
+Hosted model calls on a bot with an active provider-sold AI subscription
+reserve their estimated token units in the AI subscription ledger before the
+provider request. A completed call with provider-reported usage settles those
+units in included, prepaid and consented overage order; when provider usage is
+missing or estimated, the hold stays in pending review rather than charging an
+estimate. A failed, stopped or refused attempt releases its hold with zero
+charge. Calls on bots without an active subscription keep the workspace plan's
+platform LLM budget.
+
+BYOK calls on a subscribed bot record zero hosted-credit usage and never spend
+the included or prepaid balance. Unlimited subscriptions have no included cap
+but still honor their hard cap. A zero included allowance requires prepaid
+credits or explicit overage consent, and an unknown allowance fails closed
+until corrected. A top-up is posted only after a verified payment and is
+idempotent on the payment identity, so a duplicate confirmation adds credits
+once. Refunds reduce only remaining credits on the matching bucket and cannot
+add credits or cross the seller boundary. Each subscription keeps the rate
+revision it was sold with when a seller publishes a new revision; a quote and
+its revision must belong to the same offer and seller. A reset rollover
+expires only due unreserved buckets while active holds remain settleable, and
+the last available unit can be reserved by only one concurrent caller. Prompt,
+response, attachment and key content never appear in subscription usage views
+or seller summaries.
+
 ## Private Cloud requests
 
 Choose the workspace you want to review before checking requests. In the

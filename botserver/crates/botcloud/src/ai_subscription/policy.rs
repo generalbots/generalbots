@@ -2,8 +2,9 @@ use crate::ai_subscription::errors::{
     AiAuthorizationError, AiQuotaError, AiSubscriptionError,
 };
 use crate::ai_subscription::types::{
-    AiAllowanceMeter, AiAllowanceMode, AiBillableUnit, AiCreditPack, AiExpiryPolicy,
-    AiNextUseCharge, AiResetPeriod, CreateCreditPackRequest, KeyOwnership, OfferDefinition,
+    AiAdjustmentKind, AiAllowanceMeter, AiAllowanceMode, AiBillableUnit, AiCreditPack,
+    AiExpiryPolicy, AiNextUseCharge, AiResetPeriod, CreateCreditPackRequest, KeyOwnership,
+    OfferDefinition,
 };
 use chrono::{DateTime, Datelike, Days, TimeZone, Utc};
 use chrono_tz::Tz;
@@ -420,6 +421,25 @@ pub fn compute_expiry(
     }
 }
 
+/// How a hosted subscription allowance may spend credits for one reservation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostedAllowanceRouting {
+    /// Spend included/prepaid buckets and explicitly consented overage.
+    Bucketed,
+    /// No included cap; optional hard cap still bounds the reservation.
+    Unlimited,
+    /// Fail closed until the allowance mode is known.
+    BlockedUnknown,
+}
+
+pub fn route_hosted_allowance(mode: AiAllowanceMode) -> HostedAllowanceRouting {
+    match mode {
+        AiAllowanceMode::Limited => HostedAllowanceRouting::Bucketed,
+        AiAllowanceMode::Unlimited => HostedAllowanceRouting::Unlimited,
+        AiAllowanceMode::Unknown => HostedAllowanceRouting::BlockedUnknown,
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AiReservationPlan {
     pub included_units: i64,
@@ -547,6 +567,22 @@ pub fn allowance_meter(
             })
         }
         _ => None,
+    }
+}
+
+/// Replayed adjustments must bind the same units as the original request.
+/// A clamped negative adjustment that is retried with a different reduction
+/// conflicts instead of silently pretending the larger reduction was applied.
+pub fn adjustment_replay_units_match(
+    kind: AiAdjustmentKind,
+    prior_delta: i64,
+    requested_delta: i64,
+) -> bool {
+    match kind {
+        AiAdjustmentKind::Expiry => prior_delta <= 0,
+        AiAdjustmentKind::Refund => requested_delta <= 0 && prior_delta == requested_delta,
+        AiAdjustmentKind::Correction if requested_delta < 0 => prior_delta == requested_delta,
+        AiAdjustmentKind::Correction => prior_delta == requested_delta,
     }
 }
 

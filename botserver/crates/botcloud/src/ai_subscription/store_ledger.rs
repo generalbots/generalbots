@@ -1,11 +1,13 @@
 use crate::ai_subscription::errors::{AiAuthorizationError, AiSubscriptionError, AiQuotaError};
-use crate::ai_subscription::policy::{allocate_reservation, MAX_UNITS};
+use crate::ai_subscription::policy::{
+    allocate_reservation, route_hosted_allowance, HostedAllowanceRouting, MAX_UNITS,
+};
 use crate::ai_subscription::store_common::{decode_json, open_conn, IdRow, JsonRow};
 use crate::ai_subscription::store_subscriptions::{
     hard_cap_used, load_subscription, rollover_if_needed,
 };
 use crate::ai_subscription::types::{
-    AiAllowanceMode, AiLedgerState, AiSubscription, AiSubscriptionStatus, BillableSourceType,
+    AiLedgerState, AiSubscription, AiSubscriptionStatus, BillableSourceType,
     LedgerEntryView, ReserveUsageRequest, ReserveUsageResult, ResolvedBillableSource,
 };
 use chrono::{DateTime, Utc};
@@ -170,7 +172,7 @@ fn replay_result(record: LedgerRecord, replayed: bool) -> Result<ReserveUsageRes
     })
 }
 
-fn validate_existing_replay(
+pub(crate) fn validate_existing_replay(
     existing: &LedgerRecord,
     subscription: &AiSubscription,
     resolved: &ResolvedBillableSource,
@@ -262,24 +264,35 @@ pub fn reserve_usage(
                 }
                 None => None,
             };
-            if subscription.allowance_mode == AiAllowanceMode::Unlimited {
-                if let Some(remaining_cap) = hard_cap_remaining {
-                    if req.requested_units > remaining_cap {
-                        return Err(AiQuotaError::HardCapExceeded {
-                            requested: req.requested_units,
-                            remaining_cap,
-                        }
-                        .into());
+            match route_hosted_allowance(subscription.allowance_mode) {
+                HostedAllowanceRouting::BlockedUnknown => {
+                    // An unpublished/unknown allowance must fail closed rather
+                    // than silently spending credits or granting overage.
+                    return Err(AiQuotaError::InsufficientAllowance {
+                        requested: req.requested_units,
+                        available: 0,
                     }
+                    .into());
                 }
-                Some(vec![AllocationWrite {
-                    bucket_id: None,
-                    kind: "included",
-                    units: req.requested_units,
-                    rate: 0,
-                    charge: 0,
-                }])
-            } else {
+                HostedAllowanceRouting::Unlimited => {
+                    if let Some(remaining_cap) = hard_cap_remaining {
+                        if req.requested_units > remaining_cap {
+                            return Err(AiQuotaError::HardCapExceeded {
+                                requested: req.requested_units,
+                                remaining_cap,
+                            }
+                            .into());
+                        }
+                    }
+                    Some(vec![AllocationWrite {
+                        bucket_id: None,
+                        kind: "included",
+                        units: req.requested_units,
+                        rate: 0,
+                        charge: 0,
+                    }])
+                }
+                HostedAllowanceRouting::Bucketed => {
             let bucket_rows = diesel::sql_query(
                 "SELECT jsonb_build_object('id', id, 'kind', kind, \
                  'remaining_units', remaining_units) AS body \
@@ -359,6 +372,7 @@ pub fn reserve_usage(
                 });
             }
             Some(writes)
+                }
             }
         } else {
             None

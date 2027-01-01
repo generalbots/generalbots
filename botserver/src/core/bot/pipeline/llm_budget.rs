@@ -1,11 +1,19 @@
-//! Per-turn LLM budget gate and usage settlement (#4647).
+//! Per-turn LLM budget gate and usage settlement (#4647, #4240).
 //!
-//! Platform-funded calls (operator key or keyless free endpoint) reserve an
-//! estimated token/spend window before the provider request and settle real
-//! provider usage afterwards. BYOK and user-linked subscription calls are
-//! recorded but never consume the platform allowance. When the tenancy,
-//! contract or budget table is unknown for a platform-paid call, the guard
-//! fails closed with an actionable refusal instead of making an uncapped call.
+//! Hosted provider-sold AI subscriptions reserve and settle through the
+//! `ai_subscription` usage ledger before the provider request. BYOK calls on
+//! a subscribed bot record zero hosted-credit usage, unlimited allowances
+//! respect their hard cap, and zero/unknown allowances fail closed. Requests
+//! that fail, stop or produce no answer release their hold with zero charge.
+//! Bots without an active AI subscription keep the platform `llm_budget`
+//! ledger: platform-funded calls reserve an estimated token/spend window and
+//! settle real usage, while BYOK and user-linked subscriptions never consume
+//! the platform allowance. Unknown tenancy/budget for a platform-paid call
+//! still fails closed instead of making an uncapped call.
+//!
+//! Adapter boundary: `botcloud::ai_subscription::hosted_inference` owns the
+//! hosted ledger calls under the `saas` feature. Builds without `saas` keep
+//! only the `llm_budget` behavior.
 
 use std::sync::Arc;
 
@@ -15,10 +23,15 @@ use uuid::Uuid;
 
 use super::llm::refusal::{self, RefusalError};
 
+#[cfg(feature = "saas")]
+use super::llm_subscription_budget::HostedReservation;
+
 pub(crate) struct TurnBudget {
     operation_id: Option<String>,
     mode: &'static str,
     platform_charged: bool,
+    #[cfg(feature = "saas")]
+    hosted: Option<HostedReservation>,
 }
 
 fn is_subscription_provider_name(name: &str) -> bool {
@@ -73,19 +86,35 @@ pub(crate) async fn begin_turn(
             is_subscription,
         );
         let operation_id = format!("chat:{session_id}:{}", Uuid::new_v4());
+        let estimate = botllm::usage::estimate_turn_reservation(messages, model);
+        #[cfg(feature = "saas")]
+        if mode != botbilling::llm_budget::LlmBillingMode::UserSubscription {
+            let requested_units = estimate.total_tokens.min(i64::MAX as u64).max(1) as i64;
+            if let Some(hosted) = super::llm_subscription_budget::reserve_hosted_turn(
+                state,
+                bot_uuid,
+                model,
+                effective_provider,
+                mode,
+                operation_id.as_str(),
+                requested_units,
+            )
+            .await?
+            {
+                let mut budget =
+                    TurnBudget::new(Some(operation_id.clone()), mode.as_str(), false);
+                budget.hosted = Some(hosted);
+                return Ok(budget);
+            }
+        }
         if !mode.consumes_platform_allowance() {
             botlog::safe_info!(
                 "LLM budget: bot={} source={} (platform allowance not consumed)",
                 bot_uuid,
                 mode.as_str()
             );
-            return Ok(TurnBudget {
-                operation_id: Some(operation_id),
-                mode: mode.as_str(),
-                platform_charged: false,
-            });
+            return Ok(TurnBudget::new(Some(operation_id), mode.as_str(), false));
         }
-        let estimate = botllm::usage::estimate_turn_reservation(messages, model);
         let pool = state.conn.clone();
         let op = operation_id.clone();
         let model_owned = model.to_string();
@@ -117,11 +146,7 @@ pub(crate) async fn begin_turn(
                     reservation.reserved_tokens,
                     reservation.reserved_micros
                 );
-                Ok(TurnBudget {
-                    operation_id: Some(operation_id),
-                    mode: mode.as_str(),
-                    platform_charged: true,
-                })
+                Ok(TurnBudget::new(Some(operation_id), mode.as_str(), true))
             }
             Err(botbilling::llm_budget::LlmBudgetError::Exceeded {
                 plan_id,
@@ -178,34 +203,47 @@ pub(crate) async fn begin_turn(
             model_preference,
             messages,
         );
-        Ok(TurnBudget {
-            operation_id: None,
-            mode: "unmetered",
-            platform_charged: false,
-        })
+        Ok(TurnBudget::new(None, "unmetered", false))
     }
 }
 
 impl TurnBudget {
+    fn new(operation_id: Option<String>, mode: &'static str, platform_charged: bool) -> Self {
+        Self {
+            operation_id,
+            mode,
+            platform_charged,
+            #[cfg(feature = "saas")]
+            hosted: None,
+        }
+    }
+
     /// Release a reservation when the attempt did not produce a settled turn.
     pub(crate) async fn release(&self, state: &Arc<AppState>) {
         #[cfg(feature = "billing")]
-        if self.platform_charged {
-            let Some(operation_id) = self.operation_id.clone() else {
+        {
+            #[cfg(feature = "saas")]
+            if let Some(hosted) = self.hosted.as_ref() {
+                super::llm_subscription_budget::release_hosted_turn(state, hosted).await;
                 return;
-            };
-            let pool = state.conn.clone();
-            let outcome = tokio::task::spawn_blocking(move || {
-                botbilling::llm_budget::release_llm_turn(&pool, &operation_id)
-            })
-            .await;
-            match outcome {
-                Ok(Ok(())) => {}
-                Ok(Err(error)) => {
-                    botlog::safe_warn!("LLM budget reservation release failed: {error}")
-                }
-                Err(error) => {
-                    botlog::safe_warn!("LLM budget reservation release join failed: {error}")
+            }
+            if self.platform_charged {
+                let Some(operation_id) = self.operation_id.clone() else {
+                    return;
+                };
+                let pool = state.conn.clone();
+                let outcome = tokio::task::spawn_blocking(move || {
+                    botbilling::llm_budget::release_llm_turn(&pool, &operation_id)
+                })
+                .await;
+                match outcome {
+                    Ok(Ok(())) => {}
+                    Ok(Err(error)) => {
+                        botlog::safe_warn!("LLM budget reservation release failed: {error}")
+                    }
+                    Err(error) => {
+                        botlog::safe_warn!("LLM budget reservation release join failed: {error}")
+                    }
                 }
             }
         }
@@ -252,53 +290,61 @@ impl TurnBudget {
             },
         );
         #[cfg(feature = "billing")]
-        if let Some(operation_id) = self.operation_id.clone() {
-            let pool = state.conn.clone();
-            let provider_owned = provider.to_string();
-            let model_owned = model.to_string();
-            let mode = self.mode;
-            let input_tokens = usage.input_tokens;
-            let output_tokens = usage.output_tokens;
-            let estimated = usage.estimated;
-            let platform_charged = self.platform_charged;
-            let outcome = tokio::task::spawn_blocking(move || {
-                if platform_charged {
-                    botbilling::llm_budget::settle_llm_turn(
-                        &pool,
-                        &operation_id,
-                        input_tokens,
-                        output_tokens,
-                        cost_micros,
-                        estimated,
-                    )
-                    .map(|_| ())
-                } else {
-                    let billing_mode = match mode {
-                        "byok" => botbilling::llm_budget::LlmBillingMode::Byok,
-                        _ => botbilling::llm_budget::LlmBillingMode::UserSubscription,
-                    };
-                    botbilling::llm_budget::record_non_platform_llm_turn(
-                        &pool,
-                        bot_uuid,
-                        &operation_id,
-                        &model_owned,
-                        &provider_owned,
-                        billing_mode,
-                        input_tokens,
-                        output_tokens,
-                        cost_micros,
-                        estimated,
-                    )
-                }
-            })
-            .await;
-            match outcome {
-                Ok(Ok(())) => {}
-                Ok(Err(error)) => {
-                    botlog::safe_warn!("LLM usage settlement failed: bot={} error={error}", bot_uuid)
-                }
-                Err(error) => {
-                    botlog::safe_warn!("LLM usage settlement join failed: bot={} error={error}", bot_uuid)
+        {
+            #[cfg(feature = "saas")]
+            if let Some(hosted) = self.hosted.as_ref() {
+                super::llm_subscription_budget::settle_hosted_turn(state, bot_uuid, hosted, usage)
+                    .await;
+                return;
+            }
+            if let Some(operation_id) = self.operation_id.clone() {
+                let pool = state.conn.clone();
+                let provider_owned = provider.to_string();
+                let model_owned = model.to_string();
+                let mode = self.mode;
+                let input_tokens = usage.input_tokens;
+                let output_tokens = usage.output_tokens;
+                let estimated = usage.estimated;
+                let platform_charged = self.platform_charged;
+                let outcome = tokio::task::spawn_blocking(move || {
+                    if platform_charged {
+                        botbilling::llm_budget::settle_llm_turn(
+                            &pool,
+                            &operation_id,
+                            input_tokens,
+                            output_tokens,
+                            cost_micros,
+                            estimated,
+                        )
+                        .map(|_| ())
+                    } else {
+                        let billing_mode = match mode {
+                            "byok" => botbilling::llm_budget::LlmBillingMode::Byok,
+                            _ => botbilling::llm_budget::LlmBillingMode::UserSubscription,
+                        };
+                        botbilling::llm_budget::record_non_platform_llm_turn(
+                            &pool,
+                            bot_uuid,
+                            &operation_id,
+                            &model_owned,
+                            &provider_owned,
+                            billing_mode,
+                            input_tokens,
+                            output_tokens,
+                            cost_micros,
+                            estimated,
+                        )
+                    }
+                })
+                .await;
+                match outcome {
+                    Ok(Ok(())) => {}
+                    Ok(Err(error)) => {
+                        botlog::safe_warn!("LLM usage settlement failed: bot={} error={error}", bot_uuid)
+                    }
+                    Err(error) => {
+                        botlog::safe_warn!("LLM usage settlement join failed: bot={} error={error}", bot_uuid)
+                    }
                 }
             }
         }

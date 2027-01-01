@@ -26,6 +26,9 @@ DUE = query("subscriptions", "SELECT jsonb_build_object", "kind != 'included'")
 AUDIT = query("settlement", "INSERT INTO ai_credit_adjustments")
 INSERT = query("ledger", "INSERT INTO ai_usage_ledger")
 FINALIZE = query("settlement", "UPDATE ai_usage_ledger ", "SET accepted_units")
+PENDING = query("settlement", "UPDATE ai_usage_ledger SET state = 'pending_review'")
+RELEASED = query("settlement", "UPDATE ai_usage_ledger ", "SET state = 'released'")
+REFUND_BUCKET = query("topup", "UPDATE ai_credit_buckets", "remaining_units = remaining_units + $2")
 
 
 def connect(path):
@@ -130,6 +133,105 @@ class Ledger(unittest.TestCase):
 
         with ThreadPoolExecutor(2) as pool:
             self.assertEqual(sorted(pool.map(reserve, range(2))), [0, 1])
+
+    def test_failed_request_releases_hold_without_charge(self):
+        self.db.execute(INSERT, self.event)
+        self.grant("included", 100)
+        self.assertEqual(self.db.execute(RESERVE, ("included", 80)).rowcount, 1)
+        # A failed/stopped provider attempt releases the full allocation and
+        # writes a zero-charge released ledger row.
+        self.assertEqual(self.db.execute(SETTLE, ("included", 80, 0, 80)).rowcount, 1)
+        self.assertEqual(self.db.execute(RELEASED, ("ledger",)).rowcount, 1)
+        row = self.db.execute("""SELECT state, accepted_units, charge_micros
+            FROM ai_usage_ledger WHERE id='ledger'""").fetchone()
+        self.assertEqual(row, ("released", None, 0))
+        bucket = self.db.execute("""SELECT total_units, remaining_units,
+            reserved_units, consumed_units FROM ai_credit_buckets""").fetchone()
+        self.assertEqual(bucket, (100, 100, 0, 0))
+
+    def test_unknown_usage_holds_pending_review_then_review_settles(self):
+        self.db.execute(INSERT, self.event)
+        self.grant("included", 100)
+        self.assertEqual(self.db.execute(RESERVE, ("included", 60)).rowcount, 1)
+        self.assertEqual(self.db.execute(PENDING, ("ledger",)).rowcount, 1)
+        row = self.db.execute("""SELECT state, accepted_units, charge_micros
+            FROM ai_usage_ledger WHERE id='ledger'""").fetchone()
+        self.assertEqual(row, ("pending_review", None, 0))
+        # The hold stays reserved and unconsumed while pending review.
+        self.assertEqual(self.db.execute("""SELECT remaining_units, reserved_units,
+            consumed_units FROM ai_credit_buckets""").fetchone(), (40, 60, 0))
+        # Explicit review confirms actual units and releases the unused part.
+        self.assertEqual(self.db.execute(SETTLE, ("included", 60, 25, 35)).rowcount, 1)
+        self.assertEqual(self.db.execute(FINALIZE, ("ledger", 25, 0, 0)).rowcount, 1)
+        self.assertEqual(self.db.execute("""SELECT state, accepted_units, charge_micros
+            FROM ai_usage_ledger WHERE id='ledger'""").fetchone(), ("settled", 25, 0))
+
+    def test_double_confirm_cannot_charge_or_settle_twice(self):
+        self.db.execute(INSERT, self.event)
+        self.grant("included", 100)
+        self.assertEqual(self.db.execute(RESERVE, ("included", 80)).rowcount, 1)
+        self.assertEqual(self.db.execute(SETTLE, ("included", 80, 30, 50)).rowcount, 1)
+        self.assertEqual(self.db.execute(FINALIZE, ("ledger", 30, 0, 0)).rowcount, 1)
+        # A duplicate settlement finds no reserved hold left to consume.
+        self.assertEqual(self.db.execute(SETTLE, ("included", 80, 30, 50)).rowcount, 0)
+        self.assertEqual(self.db.execute("""SELECT total_units, remaining_units,
+            reserved_units, consumed_units FROM ai_credit_buckets""").fetchone(),
+            (100, 70, 0, 30))
+        self.assertEqual(self.db.execute("""SELECT state, accepted_units, charge_micros
+            FROM ai_usage_ledger WHERE id='ledger'""").fetchone(), ("settled", 30, 0))
+
+    def test_refund_reduces_only_remaining_credits(self):
+        self.grant("prepaid", 50)
+        self.assertEqual(self.db.execute(REFUND_BUCKET, ("prepaid", -20, 0)).rowcount, 1)
+        self.assertEqual(self.db.execute("""SELECT total_units, remaining_units,
+            consumed_units FROM ai_credit_buckets WHERE id='prepaid'""").fetchone(),
+            (30, 30, 0))
+        # Over-refunding is blocked by the bucket guard and never adds credits.
+        self.assertEqual(self.db.execute(REFUND_BUCKET, ("prepaid", -31, 0)).rowcount, 0)
+        self.assertEqual(self.db.execute("""SELECT remaining_units
+            FROM ai_credit_buckets WHERE id='prepaid'""").fetchone(), (30,))
+        # Expiry refund path zeroes remaining units and marks the bucket expired.
+        self.assertEqual(self.db.execute(REFUND_BUCKET, ("prepaid", -30, 1)).rowcount, 1)
+        self.assertEqual(self.db.execute("""SELECT status, total_units,
+            remaining_units FROM ai_credit_buckets WHERE id='prepaid'""").fetchone(),
+            ("expired", 0, 0))
+
+    def test_reserved_final_unit_survives_rollover_until_settled(self):
+        self.db.execute(INSERT, self.event)
+        self.grant("included", 1)
+        self.assertEqual(self.db.execute(RESERVE, ("included", 1)).rowcount, 1)
+        # Period rollover expires only unreserved units; the final-unit hold
+        # remains settleable and is never double-available in the new period.
+        self.assertEqual(self.db.execute(EXPIRE, ("included",)).rowcount, 1)
+        self.assertEqual(self.db.execute("""SELECT status, total_units,
+            remaining_units, reserved_units FROM ai_credit_buckets""").fetchone(),
+            ("expired", 1, 0, 1))
+        self.assertEqual(self.db.execute(SETTLE, ("included", 1, 1, 0)).rowcount, 1)
+        self.assertEqual(self.db.execute("""SELECT status, total_units,
+            remaining_units, reserved_units, consumed_units
+            FROM ai_credit_buckets""").fetchone(),
+            ("expired", 1, 0, 0, 1))
+        self.assertEqual(self.db.execute(FINALIZE, ("ledger", 1, 0, 0)).rowcount, 1)
+        # A new included bucket in the new period is independent and can be
+        # reserved concurrently only once at its final unit.
+        self.db.execute("""INSERT INTO ai_credit_buckets
+            (id,subscription_id,customer_org_id,seller_org_id,kind,total_units,
+             remaining_units,period_start,period_end)
+            VALUES ('included-new','sub','customer','seller','included',1,1,0,2)""")
+        self.db.commit()
+        ready = threading.Barrier(2)
+
+        def reserve_new(_):
+            db = connect(self.path)
+            try:
+                ready.wait(timeout=5)
+                with db:
+                    return db.execute(RESERVE, ("included-new", 1)).rowcount
+            finally:
+                db.close()
+
+        with ThreadPoolExecutor(2) as pool:
+            self.assertEqual(sorted(pool.map(reserve_new, range(2))), [0, 1])
 
 
 if __name__ == "__main__":

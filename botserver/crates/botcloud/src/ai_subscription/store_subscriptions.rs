@@ -207,7 +207,9 @@ pub fn create_subscription(
                     }
                 }
                 let revision = load_revision_by_id(conn, quoted.offer_revision_id)?;
-                if revision.provider_org_id != quoted.provider_org_id {
+                if revision.offer_id != quoted.offer_id
+                    || revision.provider_org_id != quoted.provider_org_id
+                {
                     return Err(AiAuthorizationError::SellerMismatch.into());
                 }
                 revision

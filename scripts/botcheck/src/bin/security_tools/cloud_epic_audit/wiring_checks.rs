@@ -211,10 +211,23 @@ pub(super) fn run(snap: &Snapshot) -> Vec<Check> {
     checks.push(wiring(
         "#4240",
         "inference.reserve_settle",
-        "inference reserves and settles usage",
-        snap.contains("botserver/crates/botcloud/src/api/llm_api.rs", "reserve_usage"),
-        "LLM API path invokes usage reservation",
-        "LLM API path does not call reserve_usage/settle_usage; only AI subscription endpoints exist",
+        "hosted inference reserves, settles and releases through the AI ledger",
+        snap.has_all(
+            "botserver/src/core/bot/pipeline/llm_subscription_budget.rs",
+            &[
+                "reserve_hosted_turn",
+                "settle_hosted_inference",
+                "release_hosted_inference",
+            ],
+        ) && snap.has_all(
+            "botserver/crates/botcloud/src/ai_subscription/hosted_inference.rs",
+            &["reserve_usage", "settle_usage", "release_usage"],
+        ) && snap.has_all(
+            "botserver/src/core/bot/pipeline/llm_budget.rs",
+            &["reserve_hosted_turn", "release_hosted_turn", "settle_hosted_turn"],
+        ),
+        "Hosted inference pipeline path invokes AI subscription reserve/settle/release",
+        "Hosted inference still uses only llm_budget; AI subscription reserve/settle/release are reachable only through HTTP routes",
     ));
 
     checks

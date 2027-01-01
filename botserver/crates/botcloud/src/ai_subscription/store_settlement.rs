@@ -29,7 +29,7 @@ struct AllocationRow {
     rate_micros_per_unit: i64,
 }
 
-fn authorize_ledger_org(
+pub(crate) fn authorize_ledger_org(
     record: &LedgerRecord,
     authorized_org_id: Uuid,
 ) -> Result<(), AiSubscriptionError> {

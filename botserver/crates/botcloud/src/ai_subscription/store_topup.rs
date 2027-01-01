@@ -1,5 +1,7 @@
 use crate::ai_subscription::errors::{AiAuthorizationError, AiSubscriptionError};
-use crate::ai_subscription::policy::{compute_expiry, normalize_currency};
+use crate::ai_subscription::policy::{
+    adjustment_replay_units_match, compute_expiry, normalize_currency,
+};
 use crate::ai_subscription::store_common::{decode_json, open_conn, IdRow, JsonRow};
 use crate::ai_subscription::store_offers::load_credit_pack;
 use crate::ai_subscription::store_subscriptions::load_subscription;
@@ -290,16 +292,7 @@ fn adjustment_replay_matches(
     {
         return false;
     }
-    match req.kind {
-        AiAdjustmentKind::Expiry => prior.units_delta <= 0,
-        AiAdjustmentKind::Refund => {
-            prior.units_delta <= 0 && req.units_delta <= prior.units_delta
-        }
-        AiAdjustmentKind::Correction if req.units_delta < 0 => {
-            prior.units_delta <= 0 && req.units_delta <= prior.units_delta
-        }
-        AiAdjustmentKind::Correction => prior.units_delta == req.units_delta,
-    }
+    adjustment_replay_units_match(req.kind, prior.units_delta, req.units_delta)
 }
 
 pub fn apply_credit_adjustment(

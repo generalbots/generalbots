@@ -18,6 +18,8 @@ mod store;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod redaction_tests;
 
 use std::sync::Arc;
 
