@@ -231,11 +231,12 @@ pub fn cloud_fragment_policy(path: &str) -> Option<CloudFragmentPolicy> {
     {
         return None;
     }
-    if rest == "offers"
+    if rest == "public/offers"
+        || rest == "public/templates"
+        || rest == "offers"
         || rest.starts_with("offers/")
         || rest == "templates"
         || rest.starts_with("templates/")
-        || rest.starts_with("public/")
     {
         return Some(CloudFragmentPolicy::Public);
     }
@@ -544,6 +545,23 @@ mod tests {
     fn cloud_fragment_allowlist_and_offer_redirect_remain_scoped() {
         assert_eq!(
             cloud_fragment_policy("/cloud/partials/public/offers"),
+            Some(CloudFragmentPolicy::Public)
+        );
+        assert_eq!(
+            cloud_fragment_policy("/cloud/partials/public/templates"),
+            Some(CloudFragmentPolicy::Public)
+        );
+        assert_eq!(
+            cloud_fragment_policy("/cloud/partials/public/unregistered"),
+            None,
+            "public is not a blanket fragment namespace"
+        );
+        assert_eq!(
+            cloud_fragment_policy("/cloud/partials/offers/current"),
+            Some(CloudFragmentPolicy::Public)
+        );
+        assert_eq!(
+            cloud_fragment_policy("/cloud/partials/templates/retail"),
             Some(CloudFragmentPolicy::Public)
         );
         assert_eq!(
