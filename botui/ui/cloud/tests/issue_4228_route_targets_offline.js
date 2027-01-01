@@ -60,3 +60,20 @@ test("SaaS Providers labels its section with the single top-bar heading", () => 
   assert.match(html, /<h1 id="seller-title" class="mgmt-page-title"/);
   assert.match(html, /<section class="seller-admin" aria-labelledby="seller-title"/);
 });
+
+test("the Cloud language picker shows native names for every supported catalog", () => {
+  const locales = JSON.parse(read("js/i18n-lite.js").match(/FALLBACK_LOCALES = (\[[^\]]+\])/)[1]);
+  const window = { i18n: { getAvailableLocales: () => locales }, addEventListener() {} };
+  const element = () => ({
+    children: [], setAttribute() {}, getAttribute() {}, addEventListener() {},
+    appendChild(node) { this.children.push(node); }
+  });
+  const document = { readyState: "loading", addEventListener() {}, createElement: element };
+  require("node:vm").runInNewContext(read("js/i18n-switcher.js"), { window, document });
+  const slot = element();
+  window.GBLocaleSwitcher.mount(slot);
+  const names = Object.fromEntries(slot.children[0].children.map(o => [o.value, o.textContent]));
+  assert.equal(names.it, "Italiano");
+  assert.equal(names.ru, "Русский");
+  for (const locale of locales) assert.ok(names[locale] && names[locale] !== locale, locale);
+});

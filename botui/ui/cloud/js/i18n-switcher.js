@@ -7,6 +7,8 @@
     es: "Español",
     fr: "Français",
     de: "Deutsch",
+    it: "Italiano",
+    ru: "Русский",
     ja: "日本語",
     ko: "한국어",
     "zh-CN": "中文"
