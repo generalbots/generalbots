@@ -301,11 +301,16 @@ sudo incus exec <container> -- ip addr show eth0
 
 ### Platform container (`bot`)
 
-- Systemd units: `botserver.service` (drop-in runs `botgateway` on 5858) and
-  `botui.service` (drop-in runs `botrealtime` on 5859 with
-  `BOTSERVER_URL=http://127.0.0.1:5858`). Both are installed by
-  `scripts/install-server-bundle.sh`, which backs up previous binaries/drop-ins
-  and restores them on a failed health check.
+- Systemd units: `botserver.service` (drop-in runs `botgateway` on 5858 and
+  sets `INCUS_SOCKET=/tmp/incus.sock`) and `botui.service` (drop-in runs
+  `botrealtime` on 5859 with `BOTSERVER_URL=http://127.0.0.1:5858`). Both are
+  installed by `scripts/install-server-bundle.sh`, which backs up previous
+  binaries/drop-ins and restores them on a failed health check.
+- Terminal / Agent Mode runtime: the `bot` container gets `incus-client` and the
+  `/tmp/incus.sock` proxy from the host default profile; the deploy workflow
+  runs `scripts/provision-bot-incus-client.sh` before the bundle swap. See the
+  [Terminal / Agent Mode Incus provisioning](ops/runbooks/runbook-terminal-incus-provisioning.md)
+  runbook.
 - Role binaries are supervised by `botgateway`; check `pgrep -fa '/opt/gbo/bin/bot'`.
 - Health: `http://localhost:5858/health` and `http://localhost:5859/health`
   (plus `/suite/desktop.html`). Never copy binaries by hand; see Deployment.
@@ -516,7 +521,8 @@ sudo incus exec proxy -- ss -tlnp | grep :443
 | Symptom | Check / fix |
 |---|---|
 | `incus: command not found` | Install Incus; `lxc`/`lxd` are not supported |
-| Permission denied on Incus socket | Add user to `incus-admin` group and re-login |
+| Terminal 503 / `runtime_not_installed` in the `bot` container | The host profile needs the `incus-sock` proxy device, and `bot` needs `incus-client` plus `INCUS_SOCKET=/tmp/incus.sock` in the botserver drop-in; the deploy workflow provisions this — see [Terminal / Agent Mode Incus provisioning](ops/runbooks/runbook-terminal-incus-provisioning.md) |
+| Permission denied on Incus socket | Add user to `incus-admin` group and re-login (host); inside `bot`, verify the proxy device is mounted at `/tmp/incus.sock` root-only (`uid=0 gid=0 mode=0660`) and `INCUS_SOCKET` matches |
 | Container won't start | `incus info --show-log <container>`; check limits and mounts |
 | Port conflict on host | `incus config device list <container>`; check NAT rules |
 | `GLIBC_*.not found` | Rebuild in the CI build environment (`ubuntu-latest`) and redeploy the bundle; do not rebuild inside a mismatched container |
@@ -540,8 +546,11 @@ GitHub Actions owns the pipeline:
   bundle per role, verifies it, boot-smokes it with disposable PostgreSQL/Redis).
 - **Deploy to srv1:** `.github/workflows/srv1-bot-deploy.yml` triggers on push
   to `ci-fast` and manual dispatch. It runs guards, builds the tested server bundle
-  (or packages static UI-only changes), then SSHes to the host, pushes the
-  archive into the `bot` container and runs `scripts/install-server-bundle.sh`.
+  (or packages static UI-only changes), then SSHes to the host, verifies the
+  host default profile has the `incus-sock` proxy device, pushes the archive
+  plus provisioning/install scripts into the `bot` container, provisions
+  `incus-client` and verifies `/tmp/incus.sock`, then runs
+  `scripts/install-server-bundle.sh`.
   The installer backs up the previous binaries, UI tree and systemd drop-ins,
   swaps in the new set, restarts `botserver`/`botui`, verifies both services,
   both HTTP listeners, `/suite/desktop.html` and every worker process, then

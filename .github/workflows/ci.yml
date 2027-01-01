@@ -357,6 +357,7 @@ jobs:
           python3 scripts/tests/issue_4715_r08_baseline_contract_offline.py
           python3 scripts/tests/issue_4792_schedule_oracle.py
           python3 scripts/tests/issue_4792_sheet_recalc_oracle.py
+          python3 scripts/tests/test_terminal_incus_provisioning.py
       - name: Install wasm32-unknown-unknown target
         run: rustup target add wasm32-unknown-unknown
       - name: Check botooxml for wasm32-unknown-unknown

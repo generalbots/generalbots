@@ -4108,7 +4108,7 @@ fn cmd_adequacy_guard(args: &[String]) -> i32 {
 // env_allowlist
 // ---------------------------------------------------------------------------
 
-const ENV_ALLOWED: [(&str, &str); 16] = [
+const ENV_ALLOWED: [(&str, &str); 17] = [
     ("VAULT_ADDR", "vault"),
     ("VAULT_TOKEN", "vault"),
     ("VAULT_TOKEN_FILE", "vault"),
@@ -4122,6 +4122,7 @@ const ENV_ALLOWED: [(&str, &str); 16] = [
     ("GB_DESKTOP_MODE", "installer"),
     ("GB_ROOTLESS_WEB", "installer"),
     ("AGENT_INCUS_BIN", "installer"),
+    ("INCUS_SOCKET", "installer"),
     ("GB_LLM_LOCAL_SLOTS", "llm-engine"),
     ("GB_LLM_LOCAL_PROFILE", "llm-engine"),
     ("GB_TEST_RIG", "test"),

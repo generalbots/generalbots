@@ -92,7 +92,7 @@ jobs:
                 [ -z "$path" ] && continue
                 case "$path" in
                   botui/ui/*) ui=true ;;
-                  scripts/*server-bundle.sh|scripts/server-binaries.txt|.github/workflows/server.yml|.github/workflows/srv1-bot-deploy.yml) classify_all ;;
+                  scripts/*server-bundle.sh|scripts/server-binaries.txt|scripts/provision-bot-incus-client.sh|.github/workflows/server.yml|.github/workflows/srv1-bot-deploy.yml) classify_all ;;
                   botui/*) botui=true ;;
                   botserver/*) botserver=true ;;
                   docs/*|issues/*|botapp/*|desktop/*|scripts/*|tests/*|.github/*|*.md) ;;
@@ -276,6 +276,7 @@ jobs:
           trap '"${SSH[@]}" "$TARGET" "rm -rf -- $remote"' EXIT
           "${SSH[@]}" "$TARGET" "cat > $remote/release.tar.gz" < "$archive"
           "${SSH[@]}" "$TARGET" "cat > $remote/install.sh" < scripts/install-server-bundle.sh
+          "${SSH[@]}" "$TARGET" "cat > $remote/provision.sh" < scripts/provision-bot-incus-client.sh
           "${SSH[@]}" "$TARGET" "bash -s -- '$remote' '$digest' '$mode'" <<'REMOTE'
           set -euo pipefail
           path=$1
@@ -283,12 +284,21 @@ jobs:
           mode=$3
           if [[ $(id -u) == 0 ]]; then SUDO=(); else SUDO=(sudo); fi
           run() { "${SUDO[@]}" incus exec bot -- "$@" </dev/null; }
+          if ! "${SUDO[@]}" incus profile device show default </dev/null | grep -q 'incus-sock'; then
+            echo 'srv1 host default profile is missing the incus-sock proxy device; provision the host before deploying Terminal' >&2
+            exit 1
+          fi
           run mkdir -m 700 "$path"
           trap 'run rm -rf -- "$path"' EXIT
-          for file in release.tar.gz install.sh; do
+          for file in release.tar.gz install.sh provision.sh; do
             "${SUDO[@]}" incus file push "$path/$file" "bot$path/$file" </dev/null
           done
           [[ $(run sha256sum "$path/release.tar.gz" | cut -d' ' -f1) == "$digest" ]]
+          run bash "$path/provision.sh"
           run bash "$path/install.sh" "$path/release.tar.gz" "$mode"
+          run sh -c 'INCUS_SOCKET=/tmp/incus.sock incus list --format csv -c n >/dev/null'
+          if [[ $mode == server ]]; then
+            run sh -c 'systemctl show -p Environment botserver | grep -q "INCUS_SOCKET=/tmp/incus.sock"'
+          fi
           REMOTE
           echo "Verified $mode deployment of $GITHUB_SHA on srv1" >> "$GITHUB_STEP_SUMMARY"

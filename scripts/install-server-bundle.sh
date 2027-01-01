@@ -96,7 +96,7 @@ trap rollback ERR
 if [[ $mode == server ]]; then
   systemctl stop botserver botui
   mkdir -p "$units/botserver.service.d" "$units/botui.service.d"
-  printf '%s\n' '[Service]' 'Environment=PORT=5858' 'ExecStart=' "ExecStart=$bin/botgateway --noconsole --local-services" > "$(dropin botserver)"
+  printf '%s\n' '[Service]' 'Environment=PORT=5858' 'Environment=INCUS_SOCKET=/tmp/incus.sock' 'ExecStart=' "ExecStart=$bin/botgateway --noconsole --local-services" > "$(dropin botserver)"
   printf '%s\n' '[Service]' "WorkingDirectory=$bin" 'Environment=BOTUI_PORT=5859' 'Environment=BOTSERVER_URL=http://127.0.0.1:5858' 'ExecStart=' "ExecStart=$bin/botrealtime" > "$(dropin botui)"
   systemctl daemon-reload
 fi

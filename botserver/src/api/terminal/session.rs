@@ -235,6 +235,9 @@ impl TerminalSession {
                     "/opt/vibe/app".to_string()
                 };
                 let mut command = portable_pty::CommandBuilder::new("incus");
+                if let Some(socket) = botlib::security::incus_socket_env() {
+                    command.env("INCUS_SOCKET", socket);
+                }
                 command.args([
                     "exec",
                     container,

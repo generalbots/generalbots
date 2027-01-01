@@ -107,6 +107,9 @@ pub(super) async fn run_terminal_run(
                 })
                 .map_err(|error| format!("openpty: {error}"))?;
             let mut builder = portable_pty::CommandBuilder::new("incus");
+            if let Some(socket) = botlib::security::incus_socket_env() {
+                builder.env("INCUS_SOCKET", socket);
+            }
             builder.args([
                 "exec",
                 &vm_for_task,

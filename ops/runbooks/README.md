@@ -91,6 +91,7 @@ or the migration is broken. Treat it as SEV2 until proven otherwise.
 | [Mail outage and recovery](./runbook-mail-outage.md) | Mail container down, submission refused, spool depth growing, DKIM/SPF/DMARC wrong |
 | [Disk full / stuck queue](./runbook-disk-and-queue.md) | Disk pressure, failed migration, queue depth growing without draining |
 | [Edge failover](./runbook-edge-failover.md) | One proxy, DNS or media replica is down; a public host answers 5xx |
+| [Terminal / Agent Mode Incus provisioning](./runbook-terminal-incus-provisioning.md) | `/api/product` says `agent_runtime_state=runtime_not_installed` or `/api/terminal/create` returns 503 because the `bot` container cannot reach host Incus |
 
 ## Capacity envelope and soak gate
 

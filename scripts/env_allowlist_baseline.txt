@@ -182,7 +182,6 @@ botserver/crates/botdeployment/src/gateway.rs|DEPLOY_GATEWAY_URL|1
 botserver/crates/botdeployment/src/gateway.rs|DEPLOY_KEY|1
 botserver/crates/botdeployment/src/gateway_server/gateway_state.rs|CADDY_API_URL|1
 botserver/crates/botdeployment/src/gateway_server/gateway_state.rs|GB_DEPLOY_KEY|1
-botserver/crates/botdeployment/src/gateway_server/gateway_state.rs|INCUS_SOCKET|1
 botserver/crates/botdeployment/src/gateway_server/gateway_state.rs|SITES_ROOT|1
 botserver/crates/botdeployment/src/gateway_server/published_domain.rs|GB_PLATFORM_DOMAIN|1
 botserver/crates/botdeployment/src/gateway_server/published_domain.rs|SITE_DOMAIN|1

@@ -404,6 +404,8 @@ impl SafeCommand {
             cmd.env("LANG", "C.UTF-8");
         }
 
+        crate::security::incus_socket::apply_incus_socket_env(cmd, &self.command);
+
         for (key, value) in &self.envs {
             cmd.env(key, value);
         }
