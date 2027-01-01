@@ -254,8 +254,8 @@
         var app = api();
         var branchId = val('movementBranch');
         var sku = val('movementSku');
-        var delta = parseInt(val('movementDelta'), 10);
-        if (!branchId || !sku || !Number.isFinite(delta) || delta === 0) {
+        var delta = Number(val('movementDelta'));
+        if (!branchId || !sku || !Number.isFinite(delta) || !Number.isInteger(delta) || delta === 0) {
             feedback(label('retail-movement-invalid', 'Movement could not be recorded. Check the type and signed quantity.'), 'error');
             return;
         }
@@ -367,8 +367,8 @@
         var app = api();
         var branchId = val('reorderBranch');
         var sku = val('reorderSku');
-        var quantity = parseInt(val('reorderQuantity'), 10);
-        if (!branchId || !sku || !Number.isFinite(quantity) || quantity < 1) {
+        var quantity = Number(val('reorderQuantity'));
+        if (!branchId || !sku || !Number.isFinite(quantity) || !Number.isInteger(quantity) || quantity < 1) {
             feedback(label('retail-save-failed', 'Could not save. Check the form values.'), 'error');
             return;
         }
