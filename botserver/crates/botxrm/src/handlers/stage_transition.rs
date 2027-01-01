@@ -52,7 +52,14 @@ pub struct InitialCloseState {
 }
 
 pub fn initial_close_state(stage: &str, now: DateTime<Utc>) -> InitialCloseState {
-    match terminal_kind(stage) {
+    initial_close_for_kind(terminal_kind(stage), now)
+}
+
+pub(crate) fn initial_close_for_kind(
+    kind: Option<TerminalKind>,
+    now: DateTime<Utc>,
+) -> InitialCloseState {
+    match kind {
         Some(TerminalKind::Won) => InitialCloseState {
             won: Some(true),
             actual_close_date: Some(now.date_naive()),

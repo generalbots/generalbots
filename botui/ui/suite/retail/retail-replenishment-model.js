@@ -72,6 +72,19 @@
         return String(identity) === String(sku);
     }
 
+    function isVoidedSale(entry) {
+        var statuses = [entry.status, entry.state, entry.payment_status, entry.paymentStatus, entry.paymentState,
+            entry.sale_status, entry.order_status].map(function (value) {
+            return String(value == null ? "" : value).trim().toLowerCase();
+        });
+        if (entry.refunded === true || entry.is_refunded === true || entry.voided === true ||
+            entry.cancelled === true || entry.canceled === true) return true;
+        return statuses.some(function (status) {
+            return ["failed", "declined", "refunded",
+                "void", "voided", "reversed", "cancelled", "canceled"].indexOf(status) !== -1;
+        });
+    }
+
     /* Sales basis: separates a measured sample from a missing one, marks
      * stockout days and promotional spikes, and never invents a demand rate
      * when there is no measurement and no manual estimate. */
@@ -82,7 +95,7 @@
         var stockoutDays = 0;
         var missingDays = 0;
         source.forEach(function (entry) {
-            if (!entry || !entryBelongsTo(entry, sku)) return;
+            if (!entry || !entryBelongsTo(entry, sku) || isVoidedSale(entry)) return;
             var units = finite(pick(entry, ["units", "quantity", "sold", "demand"]));
             var day = dayValue(pick(entry, ["date", "day", "sold_on"]));
             if (entry.stockout === true || entry.stockout_day === true) stockoutDays += 1;

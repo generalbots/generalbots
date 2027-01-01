@@ -23,5 +23,20 @@
         return null;
     }
 
-    return { beginSelection: beginSelection, actionBlockReason: actionBlockReason };
+    function formatMinor(minor, currency, locale) {
+        var code = String(currency || "USD").toUpperCase();
+        var formatter = new Intl.NumberFormat(locale, {
+            style: "currency",
+            currency: code
+        });
+        var fractionDigits = formatter.resolvedOptions().maximumFractionDigits;
+        var amount = Number(minor || 0) / Math.pow(10, fractionDigits);
+        return formatter.format(amount);
+    }
+
+    return {
+        beginSelection: beginSelection,
+        actionBlockReason: actionBlockReason,
+        formatMinor: formatMinor
+    };
 });

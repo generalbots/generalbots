@@ -150,7 +150,7 @@ function renderPlans(period) {
     } else {
       priceHtml = escapeHtml(gbT('cloud-plans-unavailable', 'Unavailable'));
     }
-    const trialDays = offer ? offer.trial_days : (isFree ? 0 : plan.trial_days);
+    const trialDays = offer ? offer.trial_days : 0;
     const disabled = !isFree && !isCustom && !offer;
 
     return `

@@ -248,8 +248,9 @@ function renderDashboardOrgs(orgs) {
 }
 
 async function loadDashboardPlans(token) {
-  const grid = document.getElementById('plans-grid');
-  if (!grid) return;
+  // The pricing page resolves published seller revisions in cloud-plans.js.
+  // Dashboard data may populate the organization picker only.
+  if (!document.getElementById('org-plan')) return;
   try {
     const res = await fetch(`${API_BASE}/plans`, {
       headers: { 'Authorization': `Bearer ${token}` },
@@ -263,25 +264,8 @@ async function loadDashboardPlans(token) {
 }
 
 function renderDashboardPlans(plans) {
-  const grid = document.getElementById('plans-grid');
-  if (!grid || !plans) return;
-  grid.innerHTML = Object.entries(plans).map(([id, plan]) => {
-    const isFree = plan.price.type === 'free';
-    const isCustom = plan.price.type === 'custom';
-    const monthlyAmount = isFree ? 0 : ((plan.price.amount_cents != null ? plan.price.amount_cents : (plan.price.amount || 0)) / 100);
-    const periodLabel = plan.price.period || 'mo';
-    return `
-    <div class="saas-plan-card">
-      <h3>${escapeHtml(plan.name)}</h3>
-      <div class="price">${isFree ? gbT('cloud-price-free', 'Free') : isCustom ? gbT('cloud-price-custom', 'Custom') : '$' + monthlyAmount.toFixed(2) + '/' + periodLabel}</div>
-      <ul>
-        ${(plan.features || []).map(f => `<li>${escapeHtml(f)}</li>`).join('')}
-      </ul>
-    </div>
-  `}).join('');
-
   const select = document.getElementById('org-plan');
-  if (select) {
+  if (select && plans) {
     select.innerHTML = Object.entries(plans).map(([id, plan]) =>
       `<option value="${id}">${escapeHtml(plan.name)}</option>`
     ).join('');

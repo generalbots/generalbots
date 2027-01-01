@@ -60,11 +60,16 @@ pub async fn create_opportunity(
         .and_then(|d| NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok());
 
     let stage = req.stage.unwrap_or_else(|| "qualification".to_string());
-    let probability = stage_probability(&stage);
-    let close = crate::handlers::stage_transition::initial_close_state(&stage, now);
 
     let custom_fields = merge_custom_fields("opportunity", None, req.custom_fields.as_ref())
         .map_err(|body| (StatusCode::UNPROCESSABLE_ENTITY, body))?;
+
+    let catalog = crate::handlers::stage_preview::load_stage_catalog(&mut conn, branch_id)
+        .map_err(db_err)?;
+    let pipeline_id = catalog.pipeline_for(Some(&custom_fields), None);
+    let target = catalog.target_for(&stage, pipeline_id)?;
+    let probability = target.probability;
+    let close = crate::handlers::stage_transition::initial_close_for_kind(target.terminal_kind, now);
 
     let opportunity = XrmDeal {
         id,
@@ -229,7 +234,6 @@ pub async fn update_opportunity(
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Opportunity not found".to_string()))?;
 
-    let probability = req.stage.as_deref().map(stage_probability);
     let stage_target = req.stage.clone();
     let now = Utc::now();
     let expected_close = req
@@ -243,6 +247,18 @@ pub async fn update_opportunity(
         req.custom_fields.as_ref(),
     )
     .map_err(|body| (StatusCode::UNPROCESSABLE_ENTITY, body))?;
+
+    // Validate stage changes at the owning backend before persisting any
+    // other fields. This keeps direct opportunity edits aligned with the
+    // board and lifecycle stage write paths.
+    let stage_target_info = if let Some(stage) = stage_target.as_deref() {
+        let catalog = crate::handlers::stage_preview::load_stage_catalog(&mut conn, branch_id)
+            .map_err(db_err)?;
+        let pipeline_id = catalog.pipeline_for(Some(&custom_fields), before.category_slug.as_deref());
+        Some(catalog.target_for(stage, pipeline_id)?)
+    } else {
+        None
+    };
 
     diesel::update(
         xrm_deals::table
@@ -265,16 +281,15 @@ pub async fn update_opportunity(
     .execute(&mut conn)
     .map_err(db_err)?;
 
-    if let Some(stage) = stage_target.as_deref() {
-        let resolved_probability = probability.unwrap_or_else(|| stage_probability(stage));
+    if let (Some(stage), Some(target)) = (stage_target.as_deref(), stage_target_info) {
         apply_stage_transition(
             &mut conn,
             StageTransition {
                 branch_id,
                 deal_id: id,
                 stage,
-                probability: resolved_probability,
-                terminal: None,
+                probability: target.probability,
+                terminal: target.terminal_kind,
                 close_date: None,
                 lost_reason: None,
                 now,
