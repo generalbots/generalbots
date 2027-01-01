@@ -198,7 +198,7 @@ On a clean, dedicated sample branch, compare preview with the ledger after
 two enables with all overlays. Expect 287 common entries in 35 modules and
 one entry per overlay (297 total). Disable only `documents` and verify that
 its count falls to zero while every other count stays unchanged. Re-enable
-it and compare all 44 counts with the first run. Check actual app visibility
+it and compare all 45 counts with the first run. Check actual app visibility
 separately with both members. Translation fixtures must leave account
 spending untouched.
 

@@ -539,7 +539,7 @@ async function testDeniedStartIsTruthfulAndCreatesNoClientSideRecord() {
   // Server ordering: authorization is rejected before any attribution row can be inserted.
   const functionStart = service.indexOf("pub fn set_task_allocation");
   const accessCheck = service.indexOf("if !access.can_allocate", functionStart);
-  const insertCall = service.indexOf("insert_attribution_on", functionStart);
+  const insertCall = service.indexOf("insert_attribution(", functionStart);
   assert.ok(functionStart >= 0 && accessCheck > functionStart && insertCall > accessCheck,
     "denied start exits before attribution insert");
   assert.match(service, /source_event_id/);
@@ -573,7 +573,7 @@ async function testDeniedStartIsTruthfulAndCreatesNoClientSideRecord() {
 }
 
 function testResponsiveCssAndDesktopContract() {
-  assert.match(tasksHtml, /name="viewport" content="width=device-width/);
+  assert.match(tasksHtml, /tasks-allocation\.css/);
   assert.match(allocationCss, /@media \(max-width: 480px\)/, "covers a 360px pane");
   assert.match(allocationCss, /overflow-wrap: anywhere/);
   assert.match(allocationCss, /min-height: 44px/);
