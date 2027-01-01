@@ -198,7 +198,14 @@
             section.removeAttribute("aria-busy");
             clear(section);
             section.appendChild(element("h4", "lead-detail-subtitle", t("xrm-provider-timeline-title", "Customer timeline")));
-            section.appendChild(element("p", "saas-activity-status is-error", t("xrm-provider-load-error", "Could not load the customer timeline. Try again.")));
+            var status = element("p", "saas-activity-status is-error", t("xrm-provider-load-error", "Could not load the customer timeline."));
+            status.setAttribute("role", "status");
+            status.setAttribute("aria-live", "polite");
+            section.appendChild(status);
+            var retry = element("button", "btn-secondary saas-activity-retry", t("xrm-provider-refresh", "Retry"));
+            retry.type = "button";
+            retry.dataset.action = "provider-timeline-reload";
+            section.appendChild(retry);
             if (window.gbLogError) window.gbLogError(error, "xrm:provider-timeline");
         });
     }
@@ -228,6 +235,16 @@
                 .catch(function (error) { if (window.gbLogError) window.gbLogError(error, "xrm:provider-account"); });
         });
         document.addEventListener("click", function (event) {
+            var reload = event.target.closest("[data-action='provider-timeline-reload']");
+            if (reload) {
+                var reloadPanel = reload.closest(".xrm-detail-panel");
+                if (reloadPanel && reloadPanel.dataset.entity === "account") {
+                    document.dispatchEvent(new CustomEvent("xrm:record-opened", {
+                        detail: { entity: "account", id: reloadPanel.dataset.id, panel: reloadPanel }
+                    }));
+                }
+                return;
+            }
             var button = event.target.closest("[data-action='provider-sync-retry']");
             if (!button) return;
             var section = button.closest(".saas-activity");

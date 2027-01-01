@@ -29,6 +29,9 @@ check("provider workspace mounts into the live XRM app", panel.includes('querySe
 check("account timeline mounts on record open", timeline.includes('document.addEventListener("xrm:record-opened"'));
 check("account timeline checks provider ownership", timeline.includes('fields.commercial_owner !== "provider"'));
 check("account timeline handles delegated denial", timeline.includes("response.status === 401 || response.status === 403"));
+check("timeline load errors expose an accessible retry action", timeline.includes('retry.dataset.action = "provider-timeline-reload"') &&
+  timeline.includes('status.setAttribute("role", "status")') &&
+  timeline.includes('reload.closest(".xrm-detail-panel")'));
 check("account timeline renders safe text", timeline.includes("textContent = text"));
 check("timeline uses owned XRM API", timeline.includes("/api/xrm/provider-timeline") && panel.includes("/api/xrm/provider-timeline"));
 check("retry requires audit reason", timeline.includes("reason.length < 4") && panel.includes("reason.length < 4"));
