@@ -43,6 +43,14 @@ fn refusal(status: StatusCode, message: &str) -> (StatusCode, String) {
     (status, message.to_string())
 }
 
+/// Serialize the synchronous order/invoice commit. The guard is dropped before
+/// any processor call so a double click or concurrent retry observes the
+/// already-created order/invoice instead of issuing a second one.
+fn checkout_commit_lock() -> &'static std::sync::Mutex<()> {
+    static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
+    LOCK.get_or_init(|| std::sync::Mutex::new(()))
+}
+
 pub(crate) async fn handle_quote_checkout(
     service: Arc<SaasService>,
     headers: HeaderMap,
@@ -64,6 +72,9 @@ pub(crate) async fn handle_quote_checkout(
         .map_err(|e| (StatusCode::UNAUTHORIZED, e))?
         .ok_or_else(|| refusal(StatusCode::FORBIDDEN, "no verified tenant scope"))?;
     let account_org = account_org(&mut conn, account_branch)?;
+    let commit_guard = checkout_commit_lock()
+        .lock()
+        .map_err(|_| refusal(StatusCode::INTERNAL_SERVER_ERROR, "checkout lock unavailable"))?;
 
     let snapshot = {
         let quotes = global_quote_service()
@@ -270,6 +281,10 @@ pub(crate) async fn handle_quote_checkout(
                 )
             })?
     };
+    // #4233 — release the pooled DB connection and commit lock before any
+    // remote processor calls so Stripe latency never occupies the database.
+    drop(commit_guard);
+    drop(conn);
 
     if let Err(error) = crate::integration::record_quote(&mut conn, &quote, Some(&order)) {
         tracing::warn!("Commercial order projection deferred: {error}");

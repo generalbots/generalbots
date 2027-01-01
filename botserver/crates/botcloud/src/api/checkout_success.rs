@@ -247,6 +247,10 @@ pub(crate) fn verified_quote(
     // Quote checkouts carry a complete immutable purchase binding. Resolve
     // those records from server state and require every session marker to
     // agree before the invoice can be transitioned.
+    let has_quote_metadata = session
+        .metadata
+        .as_ref()
+        .is_some_and(|m| m.contains_key("quote_id"));
     let verified = if let Some(metadata) = session.metadata.as_ref().filter(|m| m.contains_key("quote_id")) {
         let quote_id = metadata.get("quote_id").and_then(|v| Uuid::parse_str(v).ok())
             .ok_or_else(forbidden)?;
@@ -361,40 +365,43 @@ pub(crate) fn verified_quote(
         None
     };
 
-    // Seller settlement scope (#4234): the verified session may only settle
-    // through the configured processor environment/settlement account. The
-    // metadata is optional for legacy sessions, but when present it must agree.
-    let configured_environment = std::env::var("GB_BILLING_ENVIRONMENT")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| "production".to_string());
-    let configured_settlement = std::env::var("GB_STRIPE_SETTLEMENT_ACCOUNT")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| "default".to_string());
-    let session_environment = session
-        .metadata
-        .as_ref()
-        .and_then(|m| m.get("environment"))
-        .map(String::as_str);
-    let session_settlement = session
-        .metadata
-        .as_ref()
-        .and_then(|m| m.get("settlement_account"))
-        .map(String::as_str);
-    if let Some(reason) = super::checkout_binding::processor_scope_failure(
-        &configured_environment,
-        &configured_settlement,
-        session_environment,
-        session_settlement,
-    ) {
-        tracing::warn!(
-            invoice_id = %invoice_id,
-            session_id = %session_id,
-            reason,
-            "checkout_success rejected settlement scope"
-        );
-        return Err(forbidden());
+    // Seller settlement scope (#4234): legacy sessions may only settle through
+    // the configured processor environment/settlement account. Quote sessions
+    // were already bound to their seller's own settlement profile above, so
+    // one installation-wide account must not reject another seller's account.
+    if super::checkout_binding::legacy_processor_scope_required(has_quote_metadata) {
+        let configured_environment = std::env::var("GB_BILLING_ENVIRONMENT")
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| "production".to_string());
+        let configured_settlement = std::env::var("GB_STRIPE_SETTLEMENT_ACCOUNT")
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| "default".to_string());
+        let session_environment = session
+            .metadata
+            .as_ref()
+            .and_then(|m| m.get("environment"))
+            .map(String::as_str);
+        let session_settlement = session
+            .metadata
+            .as_ref()
+            .and_then(|m| m.get("settlement_account"))
+            .map(String::as_str);
+        if let Some(reason) = super::checkout_binding::processor_scope_failure(
+            &configured_environment,
+            &configured_settlement,
+            session_environment,
+            session_settlement,
+        ) {
+            tracing::warn!(
+                invoice_id = %invoice_id,
+                session_id = %session_id,
+                reason,
+                "checkout_success rejected settlement scope"
+            );
+            return Err(forbidden());
+        }
     }
 
     Ok(verified)

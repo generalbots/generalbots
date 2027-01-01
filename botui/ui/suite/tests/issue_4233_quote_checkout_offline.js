@@ -237,8 +237,19 @@ assert.match(
   "retrying an accepted order without an invoice must continue the invoice path"
 );
 const checkoutSuccess = read("botserver/crates/botcloud/src/api/checkout_success.rs");
+const checkoutBinding = read("botserver/crates/botcloud/src/api/checkout_binding.rs");
 assert.match(checkoutSuccess, /authenticated_invoice_org_id/);
 assert.match(checkoutSuccess, /invoice\.org_id == invoice\.branch_id/);
+assert.match(quoteCheckout, /checkout_commit_lock/);
+assert.match(quoteCheckout, /drop\(commit_guard\);\s*drop\(conn\);/);
+assert.ok(
+  quoteCheckout.indexOf("drop(conn);") > 0 &&
+    quoteCheckout.indexOf("drop(conn);") < quoteCheckout.indexOf(".create_customer("),
+  "checkout must release the DB connection before remote processor calls"
+);
+assert.match(checkoutBinding, /pub\(crate\) fn legacy_processor_scope_required/);
+assert.match(checkoutSuccess, /legacy_processor_scope_required\(has_quote_metadata\)/);
+assert.match(checkoutSuccess, /has_quote_metadata[\s\S]*?contains_key\("quote_id"\)/);
 assert.ok(
   !/service\.confirm_quote\(ConfirmQuoteRequest/.test(quoteApi),
   "confirm endpoint must not bypass the durable invoice/session flow"

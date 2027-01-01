@@ -105,6 +105,13 @@ pub(crate) fn processor_scope_failure(
     None
 }
 
+/// Quote checkout sessions carry a per-seller settlement profile verified by
+/// the full order binding. Only legacy sessions without quote metadata use the
+/// installation-wide processor environment and settlement account guard.
+pub(crate) fn legacy_processor_scope_required(has_quote_metadata: bool) -> bool {
+    !has_quote_metadata
+}
+
 /// Verifies that the invoice being settled and the local subscription named
 /// by the session are the same seller-account relationship. A nil seller id or
 /// mismatched branch/org is refused; buyer email is never an identity.
@@ -309,6 +316,8 @@ mod tests {
             processor_scope_failure("", "seller-a", None, None),
             Some("billing settlement profile is not configured")
         );
+        assert!(legacy_processor_scope_required(false));
+        assert!(!legacy_processor_scope_required(true));
     }
 
     #[test]
