@@ -39,7 +39,7 @@ fn project_kind_parse_strict() {
         );
     }
     // Custom-app aliases (VM-backed node/python apps).
-    for alias in ["app", "custom", "node", "nodejs"] {
+    for alias in ["app", "custom", "node", "nodejs", "rust", "cargo"] {
         assert_eq!(
             ProjectKind::parse_strict(alias).unwrap(),
             ProjectKind::Apps,

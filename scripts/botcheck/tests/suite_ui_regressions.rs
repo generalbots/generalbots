@@ -148,6 +148,36 @@ fn issue_4651_suite_bot_create_holds_entitlement_lock_through_insert() {
 }
 
 #[test]
+fn issue_4651_vibe_app_create_checks_quota_inside_insert_transaction() {
+    let registry = source("botserver/crates/botvibe/src/projects/registry.rs");
+    let kind = source("botserver/crates/botvibe/src/projects/schema.rs");
+    let count = source("botserver/crates/botbilling/src/entitlements/store.rs");
+    let run = source("botserver/crates/botvibe/src/api/run.rs");
+
+    let transaction = registry
+        .find("conn.transaction::<Project, CreateProjectError, _>")
+        .expect("Vibe project creation runs transactionally");
+    let lock = registry
+        .find("botbilling::entitlements::lock_org_entitlement_tx(")
+        .expect("app creation serializes on the organization Apps quota");
+    let existing_lookup = registry
+        .find(".get_result::<ProjectRow>(tx)")
+        .expect("idempotent lookup uses the locked transaction");
+    let guard = registry
+        .find("botbilling::entitlements::assert_org_entitlement_tx(")
+        .expect("Vibe app creation uses central organization entitlements");
+    let insert = registry
+        .find("INSERT INTO vibe_projects")
+        .expect("Vibe project insert remains in the guarded registry flow");
+    assert!(transaction < lock && lock < existing_lookup && existing_lookup < guard && guard < insert,
+        "app lock, idempotent lookup, check and insert share one transaction");
+    assert!(registry.contains("project_type == ProjectKind::Apps"), "aliases normalize before enforcement");
+    assert!(kind.contains(r#""apps" | "app" | "custom""#), "legacy app aliases share the quota");
+    assert!(count.contains("LOWER(vp.project_type) IN ('apps', 'custom')"), "canonical and legacy app rows are counted once");
+    assert!(run.contains("registry.create(&create)"), "chat-created apps use the guarded registry path");
+}
+
+#[test]
 fn xrm_won_month_uses_calendar_bounds() {
     let period = source("botserver/crates/botxrm/src/reporting_period.rs");
     let stats = source("botserver/crates/botxrm/src/ui/fragments/stats.rs");

@@ -105,9 +105,13 @@ pub fn count_org_resource(
              WHERE b.org_id = $1"
         }
         EntitlementResource::Apps => {
-            "SELECT COUNT(*)::bigint AS count FROM generated_apps ga \
-             JOIN bots b ON b.id = ga.bot_id \
-             WHERE b.org_id = $1 AND COALESCE(ga.is_active, true) = true"
+            "SELECT ( \
+                 (SELECT COUNT(*) FROM generated_apps ga \
+                  JOIN bots b ON b.id = ga.bot_id \
+                  WHERE b.org_id = $1 AND COALESCE(ga.is_active, true) = true) \
+               + (SELECT COUNT(*) FROM vibe_projects vp \
+                  WHERE vp.org_id = $1 AND LOWER(vp.project_type) IN ('apps', 'custom')) \
+             )::bigint AS count"
         }
         EntitlementResource::KbDocuments => {
             "SELECT COUNT(*)::bigint AS count FROM drive_files df \

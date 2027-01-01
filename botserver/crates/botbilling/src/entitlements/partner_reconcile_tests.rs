@@ -23,6 +23,7 @@ fn reconcile_honors_each_pinned_revision_and_retries_without_duplicates() {
         CREATE TEMP TABLE organization_invitations(org_id uuid,status text,expires_at timestamp);
         CREATE TEMP TABLE cloud_workspaces(branch_id uuid);
         CREATE TEMP TABLE generated_apps(bot_id uuid,is_active boolean);
+        CREATE TEMP TABLE vibe_projects(id uuid,org_id uuid,project_type text);
         CREATE TEMP TABLE drive_files(branch_id uuid,file_type text,file_path text);
         CREATE TEMP TABLE entitlement_plan_review(org_id uuid,branch_id uuid,subscription_id uuid,
           reason text,description text,amount numeric,created_at timestamp,UNIQUE(subscription_id,reason));
@@ -74,16 +75,29 @@ fn reconcile_honors_each_pinned_revision_and_retries_without_duplicates() {
         .execute(&mut db)
         .unwrap();
     }
+    diesel::sql_query(
+        "INSERT INTO vibe_projects VALUES \
+         (gen_random_uuid(), $1, 'apps'), (gen_random_uuid(), $1, 'custom'), \
+         (gen_random_uuid(), $1, 'Apps'), (gen_random_uuid(), $1, 'CUSTOM'), \
+         (gen_random_uuid(), $1, 'apps'), (gen_random_uuid(), $1, 'custom')",
+    )
+    .bind::<Id, _>(fx.customer_org_id)
+    .execute(&mut db)
+    .unwrap();
     for _ in 0..2 {
         let report = reconcile_entitlements(&mut db).expect("reconcile");
         assert!(report.plan_reviews.is_empty());
-        assert_eq!(report.overages.len(), 1);
+        assert_eq!(report.overages.len(), 2);
         assert_eq!(
-            report.overages[0].org_id,
-            fx.contract_a_scope().customer_org_id
+            report.overages.iter().find(|row| row.resource == EntitlementResource::Bots)
+                .map(|row| (row.org_id, row.used, row.plan_limit)),
+            Some((fx.contract_a_scope().customer_org_id, 6, Some(5)))
         );
-        assert_eq!(report.overages[0].plan_limit, Some(5));
-        assert_eq!(report.overages[0].used, 6);
+        assert_eq!(
+            report.overages.iter().find(|row| row.resource == EntitlementResource::Apps)
+                .map(|row| (row.org_id, row.used, row.plan_limit)),
+            Some((fx.contract_a_scope().customer_org_id, 6, Some(5)))
+        );
     }
     diesel::sql_query("DELETE FROM provider_commercial_links WHERE entity_id = $1")
         .bind::<Id, _>(second.contract_b_id)
@@ -93,10 +107,11 @@ fn reconcile_honors_each_pinned_revision_and_retries_without_duplicates() {
     assert_eq!(report.plan_reviews.len(), 1);
     assert_eq!(report.plan_reviews[0].reason, "unverified_partner_quota");
     assert_eq!(report.plan_reviews[0].org_id, second.customer_org_id);
-    assert_eq!(report.overages.len(), 1);
+    assert_eq!(report.overages.len(), 2);
     db.batch_execute("DO $$ BEGIN
-        IF (SELECT count(*) FROM organization_entitlement_overages) <> 1 THEN
-            RAISE EXCEPTION 'expected one persisted overage';
+        IF (SELECT count(*) FROM organization_entitlement_overages) <> 2 OR
+           (SELECT count(DISTINCT resource) FROM organization_entitlement_overages) <> 2 THEN
+            RAISE EXCEPTION 'expected one persisted overage per resource';
         END IF;
     END $$;").expect("no duplicate overage");
 }
