@@ -32,7 +32,7 @@
 
 .order-review dd {
   margin: 0;
-  text-align: end;
+  text-align: start;
   overflow-wrap: anywhere;
   color: var(--id-ink, inherit);
 }
@@ -114,10 +114,7 @@
   .order-review dd {
     text-align: start;
   }
-  .order-review-lines li {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .order-review-lines li span:nth-child(2) {
-    display: none;
+  .order-review-lines li span:first-child {
+    overflow-wrap: anywhere;
   }
 }

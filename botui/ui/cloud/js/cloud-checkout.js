@@ -106,6 +106,7 @@
 
     summary.innerHTML = Q.renderReviewHtml(quote, {
       t: t,
+      externalStatus: true,
       requiresConsent: state.pendingConsent,
       consentChecked: state.consentChecked
     });
@@ -157,6 +158,7 @@
   function showFatal(title, description, linkHref, linkLabel) {
     var summary = summaryEl();
     if (!summary) return;
+    setStatus("", "info");
     summary.innerHTML =
       "<section class=\"order-review\" role=\"alert\"><h2>" +
       Q.escapeHtml(title) +
@@ -240,7 +242,8 @@
       })
     });
     if (!result.ok) {
-      if (result.status === 401) {
+      if (result.status === 401 ||
+          (result.status === 403 && result.data && result.data.error === "csrf_validation_failed")) {
         showFatal(
           t("cloud-quote-signed-out", "Sign in to create a quote and continue to payment."),
           t("cloud-checkout-have-account", "Already have an account?"),
@@ -258,7 +261,6 @@
         "/cloud/plans",
         t("cloud-checkout-back", "Back to Plans")
       );
-      setStatus(detail, "error");
       updateButton();
       return;
     }

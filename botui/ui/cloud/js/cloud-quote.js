@@ -444,9 +444,9 @@
       "</dl>" +
       (lines ? '<ul class="order-review-lines" aria-label="' + escapeHtml(t("cloud-quote-lines", "Itemized charges")) + '">' + lines + "</ul>" : "") +
       trial +
-      '<p class="order-review-state" role="status" aria-live="polite" data-order-state>' +
+      (opts.externalStatus ? "" : '<p class="order-review-state" role="status" aria-live="polite" data-order-state>' +
       escapeHtml(statusText) +
-      "</p>" +
+      "</p>") +
       consent +
       "</section>"
     );

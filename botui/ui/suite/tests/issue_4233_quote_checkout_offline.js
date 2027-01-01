@@ -87,6 +87,10 @@ const quote = {
   status: "review",
   lines: [{ description: "Standard monthly", quantity: 1, amount_minor: 399 }]
 };
+assert.doesNotMatch(Q.renderReviewHtml(quote, { externalStatus: true }), /data-order-state/);
+assert.match(Q.renderReviewHtml(quote), /data-order-state/);
+assert.match(checkoutJs, /externalStatus: true/);
+assert.match(checkoutJs, /result.data.error === "csrf_validation_failed"/);
 const html = Q.renderReviewHtml(quote, {
   t: (key, fallback) => fallback || key,
   requiresConsent: true,
@@ -242,7 +246,7 @@ assert.ok(
 
 // Public offer projection carries seller_branch_id for quote creation.
 assert.match(seed, /pub fn all_public_offers_with_seller/);
-assert.match(billingApi, /all_public_offers_with_seller\(chrono::Utc::now\(\)\)/);
+assert.match(billingApi, /persistence::public_offers\(&mut conn, chrono::Utc::now\(\)\)/);
 assert.match(billingApi, /"seller_branch_id"/);
 
 // All ten catalogs carry the new localized copy.
