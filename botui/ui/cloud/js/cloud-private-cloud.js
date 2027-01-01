@@ -658,7 +658,8 @@
     if (!page) return null;
     if (document.querySelector("[data-private-cloud-delivery]")) return null;
     var D = root.GBPrivateCloudDelivery || {};
-    var state = { orgId: "", offers: [], offerId: "", mode: null, requests: [], deployments: [], busy: false, loading: false };
+    var Deployments = root.GBPrivateCloudDeployments || {};
+    var state = { orgId: "", offers: [], offerId: "", mode: null, requests: [], deployments: [], busy: false, deploymentsBusy: false, loading: false };
     var orgSelect = document.getElementById("private-cloud-org");
     var status = document.getElementById("private-cloud-status");
     var offerBox = document.getElementById("private-cloud-offers");
@@ -670,6 +671,7 @@
     var orderStatus = document.getElementById("private-cloud-order-status");
     var requestsBox = document.getElementById("private-cloud-requests");
     var deploymentsBox = document.getElementById("private-cloud-deployments");
+    var deploymentsStatus = document.getElementById("private-cloud-deployments-status");
     var refreshButton = document.getElementById("private-cloud-refresh");
     var t = function (key, fallback, params) {
       if (root.gbT) return root.gbT(key, fallback, params);
@@ -885,29 +887,11 @@
       requestsBox.appendChild(list);
     }
     function renderDeployments() {
-      deploymentsBox.textContent = "";
-      if (!state.deployments.length) {
-        deploymentsBox.innerHTML = '<p data-private-cloud-empty>' + esc(t("cloud-private-cloud-no-deployments", "No Private Cloud deployments in this workspace.")) + '</p>';
-        return;
+      if (Deployments.renderDeployments) {
+        deploymentsBox.innerHTML = Deployments.renderDeployments(state.deployments, t, esc, D);
+      } else {
+        deploymentsBox.textContent = "";
       }
-      var list = document.createElement("ul");
-      state.deployments.forEach(function (row) {
-        var readiness = D.deploymentReadiness ? D.deploymentReadiness(row) : { status: row.status };
-        var item = document.createElement("li");
-        item.setAttribute("data-private-cloud-deployment", String(row.id || ""));
-        item.innerHTML = '<strong>' + esc(row.offer_id || "") + '</strong> · ' + esc(row.provider || "") +
-          ' · ' + esc(readiness.status || "") +
-          '<span class="pc-readiness">' +
-          esc(t("cloud-private-cloud-infrastructure-ready", "Infrastructure ready")) + ': ' + esc(readiness.infrastructureReady ? t("cloud-migrations-yes", "Yes") : t("cloud-migrations-no", "No")) +
-          ' · ' + esc(t("cloud-private-cloud-workspace-ready", "Workspace ready")) + ': ' + esc(readiness.workspaceReady ? t("cloud-migrations-yes", "Yes") : t("cloud-migrations-no", "No")) +
-          '</span>' +
-          (readiness.missingPrerequisites && readiness.missingPrerequisites.length
-            ? '<span class="pc-prereq">' + esc(t("cloud-private-cloud-prereq", "Missing prerequisite")) + ': ' + esc(readiness.missingPrerequisites.join("; ")) + '</span>'
-            : '') +
-          '<span class="pc-next">' + esc(t(readiness.nextStepKey || "cloud-private-cloud-next-pending", "")) + '</span>';
-        list.appendChild(item);
-      });
-      deploymentsBox.appendChild(list);
     }
     function loadOffers() {
       return apiFetch("/api/cloud/plans", { method: "GET", headers: { Accept: "application/json" } }).then(function (result) {
@@ -1054,9 +1038,31 @@
     }
     orgSelect.addEventListener("change", function () {
       state.orgId = orgSelect.value;
+      setStatus(deploymentsStatus, "", false);
       loadOrgData();
     });
-    if (refreshButton) refreshButton.addEventListener("click", refresh);
+    if (refreshButton) refreshButton.addEventListener("click", function () {
+      setStatus(deploymentsStatus, "", false);
+      refresh();
+    });
+    /* Deployment transitions: approve, begin_provisioning, begin_validation,
+     * complete_validation, needs_attention, resume_provisioning (retry),
+     * resume_validation and cleanup each POST to the deployment transition endpoint. */
+    function deploymentTransitionEndpoint(deploymentId) {
+      return D.transitionEndpoint(state.orgId, deploymentId);
+    }
+    if (Deployments.bindDeploymentActions) {
+      Deployments.bindDeploymentActions({
+        rootNode: deploymentsBox,
+        state: state,
+        delivery: D,
+        t: t,
+        apiFetch: apiFetch,
+        transitionEndpoint: deploymentTransitionEndpoint,
+        setStatus: function (message, isError) { setStatus(deploymentsStatus, message, isError); },
+        loadOrgData: loadOrgData
+      });
+    }
     if (quoteForm) quoteForm.addEventListener("submit", submitQuote);
     if (orderForm) orderForm.addEventListener("submit", submitOrder);
     refresh();

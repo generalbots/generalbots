@@ -193,6 +193,7 @@ const dashboard = read("botui/ui/cloud/dashboard.html");
 const sidebar = read("botui/ui/cloud/partials/sidebar.html");
 const page = read("botui/ui/cloud/private-cloud.html");
 const controller = read("botui/ui/cloud/js/cloud-private-cloud.js");
+const deploymentUi = read("botui/ui/cloud/js/private-cloud-deployments.js");
 const helper = read("botui/ui/cloud/js/private-cloud-delivery.js");
 const api = read("botserver/crates/botcloud/src/api/checkout.rs");
 const css = read("botui/ui/cloud/css/cloud-private-cloud.css");
@@ -223,8 +224,10 @@ for (const needle of [
   'name="contact_consent"',
   'data-customer-readiness',
   '/cloud/js/private-cloud-delivery.js',
+  '/cloud/js/private-cloud-deployments.js',
   '/cloud/js/cloud-private-cloud.js',
-  '/cloud/css/cloud-private-cloud.css'
+  '/cloud/css/cloud-private-cloud.css',
+  'id="private-cloud-deployments-status"'
 ]) assert.ok(page.includes(needle), `Private Cloud page must include ${needle}`);
 assert.equal(P.offersFromPlans({ private_cloud_offers: offers }).length, 2);
 assert.ok(controller.includes("buildQuoteRequest"));
@@ -240,7 +243,7 @@ assert.ok(css.includes("@media (max-width: 40rem)"));
 assert.ok(css.includes("prefers-reduced-motion"));
 
 const locales = ["en", "pt-BR", "de", "es", "fr", "it", "ja", "ko", "ru", "zh-CN"];
-const files = [page, controller, helper, plansJs, signupHtml, dashboard];
+const files = [page, controller, deploymentUi, helper, plansJs, signupHtml, dashboard];
 const keys = Array.from(new Set(files.join("\n").match(/cloud-(?:private-cloud|migrations)-[a-z0-9-]+/g) || []));
 assert.ok(keys.filter((key) => key.startsWith("cloud-private-cloud-")).length >= 50);
 for (const locale of locales) {
@@ -249,6 +252,54 @@ for (const locale of locales) {
     assert.ok(new RegExp(`^${key} = .+$`, "m").test(text), `${locale} missing ${key}`);
   }
 }
+
+// Deployment transition UI actions and payload validation.
+assert.equal(P.transitionEndpoint("org/1", "dep-2"),
+  "/api/cloud/organizations/org%2F1/private-cloud/deployments/dep-2/transition");
+assert.deepEqual(P.deploymentActions({ status: "requested", deployment_mode: "provider_managed", ownership: "provider_dedicated" }).map((a) => a.action),
+  ["approve", "cleanup"]);
+assert.deepEqual(P.deploymentActions({ status: "approved", deployment_mode: "provider_managed", ownership: "provider_dedicated" }).map((a) => a.action),
+  ["begin_provisioning", "begin_validation", "needs_attention", "cleanup"]);
+assert.deepEqual(P.deploymentActions({ status: "approved", deployment_mode: "customer_managed", ownership: "customer_infrastructure" }).map((a) => a.action),
+  ["begin_validation", "needs_attention"]);
+assert.deepEqual(P.deploymentActions({ status: "needs_attention", deployment_mode: "provider_managed", ownership: "provider_dedicated" }).map((a) => a.action),
+  ["resume_provisioning", "resume_validation", "cleanup"]);
+assert.deepEqual(P.deploymentActions({ status: "validating", deployment_mode: "provider_managed", ownership: "provider_dedicated" }).map((a) => a.action),
+  ["complete_validation", "needs_attention", "cleanup"]);
+assert.equal(P.deploymentActions({ status: "cleaned_up", deployment_mode: "provider_managed", ownership: "provider_dedicated" }).length, 0);
+
+const paymentRequired = P.buildTransitionPayload("begin_provisioning", { note: "paid" });
+assert.equal(paymentRequired.ok, false);
+assert.ok(paymentRequired.errors.includes("payment_required"));
+const provisioning = P.buildTransitionPayload("resume_provisioning", { payment_received: true, note: "retry" });
+assert.equal(provisioning.ok, true);
+assert.equal(provisioning.payload.action, "resume_provisioning");
+assert.equal(provisioning.payload.payment_received, true);
+assert.equal(provisioning.payload.note, "retry");
+const validationMissing = P.buildTransitionPayload("complete_validation", { health_ok: true, ownership_ok: false, routing_ok: true });
+assert.ok(validationMissing.errors.includes("validation_required"));
+const validationOk = P.buildTransitionPayload("validate", { health_ok: true, ownership_ok: true, routing_ok: true });
+assert.equal(validationOk.ok, true);
+assert.equal(validationOk.payload.action, "complete_validation");
+assert.deepEqual(validationOk.payload.validation, { health_ok: true, ownership_ok: true, routing_ok: true });
+const cleanupMissing = P.buildTransitionPayload("cleanup", { owned_by_seller: true, unused: true, approval_granted: false });
+assert.ok(cleanupMissing.errors.includes("cleanup_required"));
+const cleanupOk = P.buildTransitionPayload("cleanup", { owned_by_seller: true, unused: true, approval_granted: true });
+assert.equal(cleanupOk.ok, true);
+assert.equal(cleanupOk.payload.approval_granted, true);
+const Ui = require("../js/private-cloud-deployments.js");
+const rendered = Ui.renderDeployments([
+  { id: "dep-1", offer_id: "private-cloud", provider: "General Bots", status: "needs_attention",
+    deployment_mode: "provider_managed", ownership: "provider_dedicated", infrastructure_ready: true, workspace_ready: false,
+    config: { missing_prerequisites: ["network ingress"] } }
+], (key, fallback) => fallback || key, (v) => String(v == null ? "" : v), P);
+assert.ok(rendered.includes('data-deployment-action="resume_provisioning"'), "retry provisioning action rendered");
+assert.ok(rendered.includes('data-deployment-action="resume_validation"'), "resume validation action rendered");
+assert.ok(rendered.includes('data-deployment-action="cleanup"'), "cleanup action rendered");
+assert.ok(rendered.includes('data-deployment-payment') && rendered.includes('data-deployment-cleanup'));
+assert.ok(deploymentUi.includes("transitionEndpoint") && deploymentUi.includes("/transition") === false, "transition endpoint built via helper");
+assert.ok(controller.includes("bindDeploymentActions") && controller.includes("renderDeployments"));
+assert.ok(!/\b(?:alert|confirm|prompt)\s*\(/.test(controller + deploymentUi + helper), "no native browser dialogs in Private Cloud UI");
 
 console.log("[PASS] issue #4236 Private Cloud delivery offline regression");
 

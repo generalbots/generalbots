@@ -137,6 +137,16 @@ infrastructure. Provider-managed deployment requests show infrastructure
 readiness and workspace readiness separately. If a prerequisite is missing, the
 request stays in **Needs attention** with the missing prerequisite listed.
 
+Each deployment row offers the next allowed server transitions based on its
+state and mode: approve a requested deployment, start or retry provisioning for
+a provider-managed deployment after confirming the payment gate, start or resume
+validation, complete validation after health, ownership and routing checks pass,
+flag needs attention, or clean up a seller-owned unused resource after explicit
+ownership, unused and approval confirmations. Customer-managed installations
+never expose provisioning or provider cleanup actions. Actions call the
+organization's deployment transition endpoint and refresh the list; validation
+or cleanup refusals keep the server message visible and show the updated state.
+
 Cloud workspace migrations use a separate workflow from the legacy Suite XRM
 table import. Open **Workspace migrations** to choose an organization and
 workspace, review a migration plan, inspect preflight checks and unsupported
@@ -228,7 +238,9 @@ offer is available.
 
 ## Provider workspace console
 
-Verified provider staff manage their operating organization from **Provider workspace** (`/provider`, also mounted on Organizations when memberships exist). Switching the operating organization clears pending searches, customer detail, cached cards and stale handoffs; a revoked membership expires the view instead of falling back to another seller. Support grants can read service health and queue safe retries only. They cannot see invoices, quotes, products or documents.
+Verified provider staff manage their operating organization from **Provider workspace** (`/provider`, also mounted on Organizations when memberships exist). A single available workspace is selected automatically when the stored provider is missing; multiple workspaces require an explicit choice. Switching the operating organization aborts in-flight requests, increments the search generation, clears the pending search and its timer, customer detail, cached cards, filters, cursors and stale handoffs. A revoked membership expires the view instead of falling back to another seller. Workspace settings show the operating branch, default currency and time zone; null branch, currency or time zone values fall back to **Not configured**, `USD` and `UTC`. Support grants can read service health and queue safe retries only. They cannot see invoices, quotes, products or documents.
+
+The onboarding readiness card turns each step into an action: settlement setup opens the seller settlement settings, first offer opens Products, domain verification opens Domains, sales pipeline mapping explains the XRM mapping, and test checkout opens the customer preview in a new tab without claiming completion. The shareable offer block copies the server-generated link or explains that an active offer must be published first; refreshing readiness and publishing an offer reload the checklist.
 
 Handoffs open the exact allowed object in the target app instead of that app's default view: Products receives `product` (plus `view=catalog`), Billing receives `document` with `document_kind=invoice|quote` and the matching `view=invoices|quotes`, and XRM receives `record` plus `account_id` or `deal_id`. The provider console resolves the operating branch from workspace settings or the seller's configured commercial branch so a seller without a dedicated settings row can still operate.
 

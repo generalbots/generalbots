@@ -236,6 +236,103 @@
     return "/api/cloud/organizations/" + encodeURIComponent(orgId) + "/private-cloud/deployments";
   }
 
+  function deploymentEndpoint(orgId, deploymentId) {
+    return deploymentsEndpoint(orgId) + "/" + encodeURIComponent(deploymentId);
+  }
+
+  function transitionEndpoint(orgId, deploymentId) {
+    return deploymentEndpoint(orgId, deploymentId) + "/transition";
+  }
+
+  function deploymentActions(deployment) {
+    if (typeof deployment === "string" || deployment == null) {
+      return deploymentActions({
+        status: deployment || "requested",
+        deployment_mode: "provider_managed",
+        ownership: "provider_dedicated"
+      }).map(function (item) { return item.action; });
+    }
+    var row = deployment || {};
+    var status = String(row.status || "requested");
+    var mode = String(row.deployment_mode || "").toLowerCase();
+    var ownership = String(row.ownership || "").toLowerCase();
+    if (status === "cleaned_up") return [];
+    var actions = [];
+    function add(action, labelKey, fallback, flags) {
+      actions.push(Object.assign({ action: action, labelKey: labelKey, fallback: fallback }, flags || {}));
+    }
+    if (status === "requested") {
+      add("approve", "cloud-private-cloud-action-approve", "Approve deployment");
+    } else if (status === "approved") {
+      if (mode === "provider_managed") {
+        add("begin_provisioning", "cloud-private-cloud-action-begin-provisioning", "Start provisioning", { requiresPayment: true });
+      }
+      add("begin_validation", "cloud-private-cloud-action-begin-validation", "Start validation");
+      add("needs_attention", "cloud-private-cloud-action-needs-attention", "Flag needs attention");
+    } else if (status === "provisioning") {
+      add("begin_validation", "cloud-private-cloud-action-begin-validation", "Start validation");
+      add("needs_attention", "cloud-private-cloud-action-needs-attention", "Flag needs attention");
+    } else if (status === "validating") {
+      add("complete_validation", "cloud-private-cloud-action-complete-validation", "Complete validation", { requiresValidation: true });
+      add("needs_attention", "cloud-private-cloud-action-needs-attention", "Flag needs attention");
+    } else if (status === "needs_attention") {
+      if (mode === "provider_managed") {
+        add("resume_provisioning", "cloud-private-cloud-action-resume-provisioning", "Retry provisioning", { requiresPayment: true });
+      }
+      add("resume_validation", "cloud-private-cloud-action-resume-validation", "Resume validation");
+    } else if (status === "ready") {
+      add("needs_attention", "cloud-private-cloud-action-needs-attention", "Flag needs attention");
+    }
+    if (ownership !== "customer_infrastructure" && mode !== "customer_managed") {
+      add("cleanup", "cloud-private-cloud-action-cleanup", "Clean up deployment", { requiresCleanup: true });
+    }
+    return actions;
+  }
+
+  function buildTransitionPayload(action, input) {
+    var source = input || {};
+    var aliases = {
+      retry_provisioning: "resume_provisioning",
+      retry_validation: "resume_validation",
+      start_provisioning: "begin_provisioning",
+      start_validation: "begin_validation",
+      validate: "complete_validation"
+    };
+    var raw = String(action || "").trim().toLowerCase();
+    raw = aliases[raw] || raw;
+    var errors = [];
+    if (!raw) errors.push("action_required");
+    var payload = { action: raw };
+    var note = String(source.note || "").trim();
+    if (note) payload.note = note;
+    if (String(source.actor || "").trim()) payload.actor = String(source.actor).trim();
+    if (raw === "begin_provisioning" || raw === "resume_provisioning") {
+      payload.payment_received = source.payment_received === true;
+      if (!payload.payment_received) errors.push("payment_required");
+    }
+    if (raw === "complete_validation") {
+      var checks = source.validation && typeof source.validation === "object" ? source.validation : source;
+      payload.validation = {
+        health_ok: checks.health_ok === true,
+        ownership_ok: checks.ownership_ok === true,
+        routing_ok: checks.routing_ok === true
+      };
+      if (!payload.validation.health_ok || !payload.validation.ownership_ok || !payload.validation.routing_ok) {
+        errors.push("validation_required");
+      }
+    }
+    if (raw === "cleanup") {
+      payload.owned_by_seller = source.owned_by_seller === true;
+      payload.unused = source.unused === true;
+      payload.approval_granted = source.approval_granted === true;
+      if (!payload.owned_by_seller || !payload.unused || !payload.approval_granted) {
+        errors.push("cleanup_required");
+      }
+    }
+    if (errors.length) return { ok: false, errors: errors };
+    return { ok: true, payload: payload };
+  }
+
   function ensureQuoteKey(storage, input, randomFn) {
     var source = input || {};
     var seed = "gb-pc-quote:" + [source.offer_id || "", source.deployment_mode || "", source.region || "",
@@ -284,10 +381,6 @@
     needs_attention: ["resume_provisioning", "resume_validation", "cleanup"],
     cleaned_up: []
   };
-
-  function deploymentActions(state) {
-    return (ACTIONS_BY_STATE[String(state || "").trim().toLowerCase()] || []).slice();
-  }
 
   function actionLabelKey(action) {
     var map = {
@@ -381,6 +474,9 @@
     deploymentActions: deploymentActions,
     actionLabelKey: actionLabelKey,
     idempotencyKey: idempotencyKey,
-    buildDeploymentRequest: buildDeploymentRequest
+    buildDeploymentRequest: buildDeploymentRequest,
+    deploymentEndpoint: deploymentEndpoint,
+    transitionEndpoint: transitionEndpoint,
+    buildTransitionPayload: buildTransitionPayload
   };
 });

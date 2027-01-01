@@ -59,6 +59,72 @@
     return scopesForGrant(grant).indexOf(scope) !== -1;
   }
 
+  function textOrNull(value) {
+    if (typeof value !== "string") return null;
+    var trimmed = value.trim();
+    return trimmed ? trimmed : null;
+  }
+
+  function normalizeWorkspace(raw) {
+    if (!raw || typeof raw !== "object" || !textOrNull(raw.provider_org_id)) return null;
+    var scopes = Array.isArray(raw.scopes)
+      ? raw.scopes.filter(function (scope) { return typeof scope === "string" && scope; })
+      : [];
+    var currency = String(raw.default_currency == null ? "" : raw.default_currency).trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currency)) currency = "USD";
+    return {
+      provider_org_id: textOrNull(raw.provider_org_id),
+      provider_name: textOrNull(raw.provider_name) || textOrNull(raw.provider_org_id),
+      role: textOrNull(raw.role) || "",
+      scopes: scopes,
+      operating_branch_id: textOrNull(raw.operating_branch_id),
+      default_currency: currency,
+      timezone: textOrNull(raw.timezone) || "UTC"
+    };
+  }
+
+  function normalizeWorkspaces(list) {
+    if (!Array.isArray(list)) return [];
+    return list.map(normalizeWorkspace).filter(Boolean);
+  }
+
+  function chooseWorkspace(list, options) {
+    var workspaces = normalizeWorkspaces(list);
+    var opts = options || {};
+    var requested = textOrNull(opts.requested);
+    var stored = textOrNull(opts.stored);
+    var expired = opts.expired === true;
+    function find(id) {
+      return workspaces.filter(function (ws) { return ws.provider_org_id === id; })[0] || null;
+    }
+    if (requested) {
+      var requestedMatch = find(requested);
+      return {
+        workspace: requestedMatch,
+        source: requestedMatch ? "requested" : "requested-missing",
+        expired: !requestedMatch,
+        clearStored: !requestedMatch
+      };
+    }
+    if (stored && !expired) {
+      var storedMatch = find(stored);
+      if (storedMatch) {
+        return { workspace: storedMatch, source: "stored", expired: false, clearStored: false };
+      }
+      if (!expired && workspaces.length === 1) {
+        return { workspace: workspaces[0], source: "single", expired: false, clearStored: true };
+      }
+      return { workspace: null, source: "stored-missing", expired: expired, clearStored: true };
+    }
+    if (expired) {
+      return { workspace: null, source: "expired", expired: true, clearStored: Boolean(stored) };
+    }
+    if (workspaces.length === 1) {
+      return { workspace: workspaces[0], source: "single", expired: false, clearStored: false };
+    }
+    return { workspace: null, source: "none", expired: false, clearStored: false };
+  }
+
   function createSwitcher() {
     var activeProviderId = null;
     var generation = 0;
@@ -287,6 +353,9 @@
     OVERVIEW_KEYS: OVERVIEW_KEYS,
     scopesForGrant: scopesForGrant,
     can: can,
+    normalizeWorkspace: normalizeWorkspace,
+    normalizeWorkspaces: normalizeWorkspaces,
+    chooseWorkspace: chooseWorkspace,
     createSwitcher: createSwitcher,
     overviewCards: overviewCards,
     customersQueryUrl: customersQueryUrl,

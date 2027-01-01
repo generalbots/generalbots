@@ -25,6 +25,39 @@
     ["concurrency", "provider-offer-quota-concurrency", "5"]
   ];
 
+  function safeExternalUrl(url) {
+    if (typeof url !== "string") return "";
+    if (url.charAt(0) === "/" && url.charAt(1) !== "/") return url;
+    if (/^https?:\/\//i.test(url)) return url;
+    return "";
+  }
+
+  function fallbackCopy(value) {
+    if (typeof document === "undefined" || !document.createElement) return false;
+    try {
+      var area = document.createElement("textarea");
+      area.value = value;
+      area.setAttribute("readonly", "readonly");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      if (area.select) area.select();
+      var copied = typeof document.execCommand === "function" && document.execCommand("copy");
+      document.body.removeChild(area);
+      return Boolean(copied);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function copyText(text) {
+    var value = String(text || "");
+    if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(value).then(function () { return true; }, function () { return fallbackCopy(value); });
+    }
+    return Promise.resolve(fallbackCopy(value));
+  }
+
   function create(app) {
     var tr = app.tr;
     var esc = app.esc;
@@ -152,25 +185,28 @@
       }).catch(function (error) { app.handleError(error, token, providerId); });
     }
 
+    function loadOnboarding(token, providerId, signal) {
+      return app.api.request("/" + encodeURIComponent(providerId) + "/onboarding", { signal: signal }).then(function (data) {
+        if (!app.isCurrent(token, providerId)) return;
+        var st = state();
+        st.cache.onboarding = data;
+        app.renderOnboarding(data);
+      }).catch(function (error) { app.handleError(error, token, providerId); });
+    }
+
     function loadAll(token, providerId, signal) {
       var st = state();
       var q = new URLSearchParams();
       q.set("period_days", String(st.query.periodDays || 30));
-      q.set("timezone", st.query.timezone || "UTC");
-      q.set("currency", st.query.currency || "USD");
+      q.set("timezone", st.query.timezone || (st.active && st.active.timezone) || "UTC");
+      q.set("currency", st.query.currency || (st.active && st.active.default_currency) || "USD");
       app.api.request("/" + encodeURIComponent(providerId) + "/overview?" + q.toString(), { signal: signal }).then(function (data) {
         if (!app.isCurrent(token, providerId)) return;
         st.cache.overview = data;
         app.renderOverview(data);
-        if (data.timezone) st.query.timezone = data.timezone;
-        if (data.currency) st.query.currency = data.currency;
         app.fillControls();
       }).catch(function (error) { app.handleError(error, token, providerId); });
-      app.api.request("/" + encodeURIComponent(providerId) + "/onboarding", { signal: signal }).then(function (data) {
-        if (!app.isCurrent(token, providerId)) return;
-        st.cache.onboarding = data;
-        app.renderOnboarding(data);
-      }).catch(function (error) { app.handleError(error, token, providerId); });
+      loadOnboarding(token, providerId, signal);
       loadCustomers(token, providerId);
       loadProducts(token, providerId);
       loadBilling(token, providerId);
@@ -243,6 +279,15 @@
       return policy;
     }
 
+    function scrollToTarget(anchor) {
+      var st = state();
+      var target = app.rootNode.querySelector("#provider-" + anchor) || (typeof document !== "undefined" ? document.getElementById("provider-" + anchor) : null);
+      if (!target) return null;
+      if (target.scrollIntoView) target.scrollIntoView({ block: "start" });
+      if (typeof target.focus === "function") target.focus({ preventScroll: true });
+      return target;
+    }
+
     function bindEvents() {
       var st = state();
       var els = st.els;
@@ -313,6 +358,44 @@
       app.rootNode.addEventListener("click", function (event) {
         var target = event.target;
         if (!target || !target.closest) return;
+        var stepLink = target.closest("[data-onboarding-step-link]");
+        if (stepLink) {
+          var anchor = stepLink.getAttribute("data-onboarding-step-link");
+          if (anchor && app.rootNode.querySelector("#provider-" + anchor)) {
+            event.preventDefault();
+            st.query.step = anchor;
+            app.updateUrl(true);
+            scrollToTarget(anchor);
+          }
+          return;
+        }
+        var goto = target.closest("[data-onboarding-goto]");
+        if (goto) {
+          var gotoId = goto.getAttribute("data-onboarding-goto");
+          var gotoNode = app.rootNode.querySelector("#" + gotoId) || (typeof document !== "undefined" ? document.getElementById(gotoId) : null);
+          if (gotoNode) {
+            event.preventDefault();
+            if (gotoNode.scrollIntoView) gotoNode.scrollIntoView({ block: "start" });
+          }
+          return;
+        }
+        var refreshOnboarding = target.closest("[data-onboarding-refresh]");
+        if (refreshOnboarding && st.active) {
+          loadOnboarding(st.activeToken, st.active.provider_org_id, st.activeSignal);
+          setStatus(tr("cloud-provider-onboarding-refreshed", "Onboarding readiness refreshed."));
+          return;
+        }
+        var testCheckout = target.closest("[data-test-checkout]");
+        if (testCheckout && st.active) {
+          var checkoutUrl = safeExternalUrl(testCheckout.getAttribute("data-checkout-url"));
+          if (!checkoutUrl) {
+            setStatus(tr("cloud-provider-copy-failed", "Copy failed"), true);
+            return;
+          }
+          if (typeof window.open === "function") window.open(checkoutUrl, "_blank", "noopener");
+          setStatus(tr("cloud-provider-test-checkout-opened", "Test checkout opened in a new tab. Readiness updates after it completes."));
+          return;
+        }
         var filterLink = target.closest("[data-provider-filter-link]");
         if (filterLink) {
           event.preventDefault();
@@ -385,11 +468,11 @@
         var copy = target.closest("[data-copy-link]");
         if (copy) {
           var link = copy.getAttribute("data-copy-link");
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(link).then(function () {
-              setStatus(tr("cloud-provider-link-copied", "Link copied"));
-            }).catch(function (error) { setStatus((error && error.message) || tr("cloud-provider-copy-failed", "Copy failed"), true); });
-          }
+          copyText(link).then(function (copied) {
+            setStatus(copied
+              ? tr("cloud-provider-link-copied", "Link copied")
+              : tr("cloud-provider-copy-unsupported", "Copy is not available in this browser."), !copied);
+          });
         }
       });
 
@@ -418,6 +501,7 @@
             if (!app.isCurrent(token, providerId)) return;
             setStatus(tr("cloud-provider-offer-published", "Offer published."));
             loadProducts(token, providerId);
+            loadOnboarding(token, providerId, st.activeSignal);
           }).catch(function (error) { app.handleError(error, token, providerId); });
         } else if (form.id === "provider-ai-offer-form") {
           event.preventDefault();
@@ -511,6 +595,7 @@
     return {
       loadAll: loadAll,
       loadCustomers: loadCustomers,
+      loadOnboarding: loadOnboarding,
       loadProducts: loadProducts,
       loadBilling: loadBilling,
       loadGrants: loadGrants,

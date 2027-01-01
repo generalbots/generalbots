@@ -53,6 +53,13 @@
     offer_revision_publish: "cloud-provider-plan-audit-action-offer-publish",
     partner_quota_pin: "cloud-provider-plan-audit-action-quota-pin"
   };
+  var STEP_ANCHORS = {
+    settlement: "settlement",
+    first_offer: "products",
+    sales_pipeline: "xrm-pipeline",
+    domain_verification: "domains",
+    test_checkout: "test-checkout"
+  };
 
   function safeUrl(url) {
     if (typeof url !== "string") return "";
@@ -100,6 +107,7 @@
         '</div>' +
       '</div>' +
       '<p id="provider-workspace-status" class="provider-workspace-status" role="status" aria-live="polite"></p>' +
+      '<div id="provider-workspace-meta" class="provider-workspace-meta"></div>' +
       '<div class="provider-workspace-grid">' +
         '<section class="provider-card" id="provider-overview" aria-labelledby="provider-overview-heading">' +
           '<div class="provider-section-head"><h2 id="provider-overview-heading" data-i18n="cloud-provider-overview-title">Overview</h2>' +
@@ -558,26 +566,147 @@
     return matrix + '<h3>' + esc(t("cloud-provider-grants-active", "Staff grants")) + '</h3>' + list + form;
   }
 
+  function renderWorkspaceFields(workspace, t, esc) {
+    var ws = workspace || {};
+    var branch = typeof ws.operating_branch_id === "string" && ws.operating_branch_id.trim()
+      ? ws.operating_branch_id.trim()
+      : "";
+    var currency = String(ws.default_currency || "").trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currency)) currency = "USD";
+    var timezone = typeof ws.timezone === "string" && ws.timezone.trim() ? ws.timezone.trim() : "UTC";
+    return '<section class="provider-workspace-fields" data-provider-workspace-fields="1" aria-labelledby="provider-workspace-fields-title">' +
+      '<h2 id="provider-workspace-fields-title" data-i18n="cloud-provider-workspace-fields">Workspace settings</h2>' +
+      '<dl>' +
+        '<div data-workspace-field="operating_branch_id"><dt>' + esc(t("cloud-provider-workspace-branch", "Operating branch")) + '</dt>' +
+        '<dd>' + (branch ? esc(branch) : esc(t("cloud-provider-workspace-branch-unset", "Not configured"))) + '</dd></div>' +
+        '<div data-workspace-field="default_currency"><dt>' + esc(t("cloud-provider-workspace-currency", "Default currency")) + '</dt>' +
+        '<dd>' + esc(currency) + '</dd></div>' +
+        '<div data-workspace-field="timezone"><dt>' + esc(t("cloud-provider-workspace-timezone", "Time zone")) + '</dt>' +
+        '<dd>' + esc(timezone) + '</dd></div>' +
+      '</dl></section>';
+  }
+
+  function stepAnchor(key, link) {
+    var step = "";
+    var raw = typeof link === "string" ? link : "";
+    var index = raw.indexOf("step=");
+    if (index !== -1) {
+      step = raw.slice(index + 5).split("&")[0];
+      try { step = decodeURIComponent(step); } catch (_) { step = ""; }
+    }
+    var anchor = STEP_ANCHORS[key] || step || key;
+    return anchor ? anchor : "";
+  }
+
+  function renderCheckoutPanel(readiness, t, esc) {
+    var preview = safeUrl(readiness.preview_url);
+    var share = safeUrl(readiness.shareable_offer_url);
+    var target = preview || share;
+    var status = readiness.testCheckoutReady
+      ? t("cloud-provider-onboarding-test-checkout-ready", "Test checkout completed")
+      : t("cloud-provider-onboarding-test-checkout-incomplete", "Test checkout not completed yet");
+    var action = target
+      ? '<button type="button" class="btn btn-outline btn-sm" data-test-checkout="1" data-checkout-url="' +
+        esc(target) + '" data-i18n="cloud-provider-onboarding-test-checkout-open">Open test checkout</button>'
+      : '<a class="btn btn-outline btn-sm" href="#provider-products" data-onboarding-goto="provider-products" data-i18n="cloud-provider-onboarding-first-offer">First offer</a>';
+    return '<section class="provider-onboarding-step" id="provider-test-checkout" tabindex="-1" ' +
+      'data-onboarding-panel="test_checkout" aria-labelledby="provider-test-checkout-title">' +
+      '<h3 id="provider-test-checkout-title" data-i18n="cloud-provider-onboarding-test-checkout">Test checkout</h3>' +
+      '<p>' + esc(t("cloud-provider-onboarding-test-checkout-help", "Confirm the storefront and checkout before sharing an offer.")) + '</p>' +
+      '<p class="provider-onboarding-step-state" data-onboarding-step-state="test_checkout">' + esc(status) + '</p>' +
+      '<div class="provider-row-actions">' + action + '</div></section>';
+  }
+
+  function renderSettlementPanel(items, t, esc) {
+    var settlement = items.filter(function (item) { return item && item.key === "settlement"; })[0] || {};
+    var state = settlement.ready
+      ? t("cloud-provider-onboarding-ready", "Ready")
+      : t("cloud-provider-onboarding-incomplete", "Incomplete");
+    return '<section class="provider-onboarding-step" id="provider-settlement" tabindex="-1" ' +
+      'data-onboarding-panel="settlement" aria-labelledby="provider-settlement-title">' +
+      '<h3 id="provider-settlement-title" data-i18n="cloud-provider-onboarding-settlement">Settlement setup</h3>' +
+      '<p>' + esc(t("cloud-provider-onboarding-settlement-help", "Configure settlement on the seller profile before accepting paid offers.")) + '</p>' +
+      '<p class="provider-onboarding-step-state" data-onboarding-step-state="settlement">' + esc(state) + '</p>' +
+      '<div class="provider-row-actions">' +
+        '<a class="btn btn-outline btn-sm" href="/saas-providers" data-onboarding-external="settlement" ' +
+          'data-i18n="cloud-provider-onboarding-settlement-open">Open settlement settings</a>' +
+      '</div></section>';
+  }
+
+  function renderGuidancePanel(anchor, titleKey, titleFallback, helpKey, helpFallback, linkHref, linkKey, linkFallback, t, esc) {
+    var link = safeUrl(linkHref)
+      ? '<a class="btn btn-outline btn-sm" href="' + esc(linkHref) + '" data-onboarding-external="' + esc(anchor) + '">' +
+        esc(t(linkKey, linkFallback)) + '</a>'
+      : "";
+    return '<section class="provider-onboarding-step" id="provider-' + esc(anchor) + '" tabindex="-1" ' +
+      'data-onboarding-panel="' + esc(anchor) + '" aria-labelledby="provider-' + esc(anchor) + '-title">' +
+      '<h3 id="provider-' + esc(anchor) + '-title" data-i18n="' + esc(titleKey) + '">' + esc(t(titleKey, titleFallback)) + '</h3>' +
+      '<p>' + esc(t(helpKey, helpFallback)) + '</p>' +
+      (link ? '<div class="provider-row-actions">' + link + '</div>' : "") + '</section>';
+  }
+
   function renderOnboarding(data, t, esc) {
     var readiness = (data && data.readiness) || {};
-    var items = readiness.items || [];
+    var items = Array.isArray(readiness.items) ? readiness.items : [];
     var itemHtml = items.map(function (item) {
-      var link = safeUrl(item.link);
-      var label = onboardingLabel(item.key, t);
+      var key = String(item.key || "");
+      var anchor = stepAnchor(key, item.link);
+      var label = onboardingLabel(key, t);
       var state = item.ready ? t("cloud-provider-onboarding-ready", "Ready") : t("cloud-provider-onboarding-incomplete", "Incomplete");
-      var content = esc(label) + ' · ' + esc(state);
-      return '<li data-onboarding-key="' + esc(item.key) + '">' +
-        (link ? '<a href="' + esc(link) + '">' + content + '</a>' : content) + '</li>';
+      var actionKey = item.ready
+        ? ["cloud-provider-onboarding-action-review", "Review"]
+        : (key === "test_checkout"
+          ? ["cloud-provider-onboarding-action-test-checkout", "Run test checkout"]
+          : ["cloud-provider-onboarding-action-setup", "Set up"]);
+      var content = '<span class="provider-onboarding-label">' + esc(label) + '</span>' +
+        '<span class="provider-badge" data-onboarding-state="' + (item.ready ? "ready" : "incomplete") + '">' + esc(state) + '</span>';
+      if (anchor) {
+        return '<li data-onboarding-key="' + esc(key) + '" data-onboarding-ready="' + String(Boolean(item.ready)) + '">' +
+          content + '<a class="btn btn-outline btn-sm" href="#provider-' + esc(anchor) +
+          '" data-onboarding-step-link="' + esc(anchor) + '">' + esc(t(actionKey[0], actionKey[1])) + '</a></li>';
+      }
+      return '<li data-onboarding-key="' + esc(key) + '" data-onboarding-ready="' + String(Boolean(item.ready)) + '">' + content + '</li>';
     }).join("");
     var preview = safeUrl(readiness.preview_url);
     var share = safeUrl(readiness.shareable_offer_url);
     var sync = readiness.last_successful_sync_at || t("cloud-provider-onboarding-never", "Never");
-    return '<p class="provider-readiness-state">' + esc(readiness.ready ? t("cloud-provider-onboarding-ready", "Ready") : t("cloud-provider-onboarding-incomplete", "Incomplete")) + '</p>' +
+    var panels = "";
+    if (items.length) {
+      panels = '<div class="provider-onboarding-steps">' +
+        renderSettlementPanel(items, t, esc) +
+        renderCheckoutPanel(Object.assign({}, readiness, {
+          testCheckoutReady: Boolean((items.filter(function (item) { return item && item.key === "test_checkout"; })[0] || {}).ready)
+        }), t, esc) +
+        renderGuidancePanel("domains", "cloud-provider-onboarding-domain-verification", "Domain verification",
+          "cloud-provider-onboarding-domain-help", "Verify a storefront or sending domain for this provider.",
+          "/domains", "cloud-provider-onboarding-domain-open", "Open domains", t, esc) +
+        renderGuidancePanel("xrm-pipeline", "cloud-provider-onboarding-sales-pipeline", "Sales pipeline mapping",
+          "cloud-provider-onboarding-pipeline-help", "Map the provider sales pipeline stages in XRM.",
+          "", "cloud-provider-onboarding-pipeline-open", "Open XRM workspace", t, esc) +
+        '</div>';
+    }
+    var shareBlock = share
+      ? '<dd><a href="' + esc(share) + '" rel="noopener">' + esc(share) + '</a> ' +
+        '<button type="button" class="btn btn-outline btn-sm" data-copy-link="' + esc(share) +
+        '" data-i18n="cloud-provider-copy-link">Copy link</button></dd>'
+      : (items.length
+        ? '<dd data-onboarding-share-missing="1">' + esc(t("cloud-provider-onboarding-share-missing", "Publish an active offer to generate a share link.")) +
+          ' <a href="#provider-products" data-onboarding-goto="provider-products">' +
+          esc(t("cloud-provider-products-title", "Products & offers")) + '</a></dd>'
+        : "");
+    return '<div class="provider-onboarding-head"><p class="provider-readiness-state">' +
+      esc(readiness.ready ? t("cloud-provider-onboarding-ready", "Ready") : t("cloud-provider-onboarding-incomplete", "Incomplete")) + '</p>' +
+      (items.length
+        ? '<button type="button" class="btn btn-outline btn-sm" data-onboarding-refresh="1" ' +
+          'data-i18n="cloud-provider-onboarding-refresh">Refresh readiness</button>'
+        : "") + '</div>' +
       '<ul class="provider-onboarding-list">' + itemHtml + '</ul>' +
+      panels +
       '<dl class="provider-onboarding-meta">' +
         (preview ? '<div><dt>' + esc(t("cloud-provider-onboarding-preview", "Preview customer page")) + '</dt><dd><a href="' + esc(preview) + '" rel="noopener">' + esc(preview) + '</a></dd></div>' : "") +
-        (share ? '<div><dt>' + esc(t("cloud-provider-onboarding-share", "Shareable offer URL")) + '</dt><dd><a href="' + esc(share) + '" rel="noopener">' + esc(share) + '</a> ' +
-          '<button type="button" class="btn btn-outline btn-sm" data-copy-link="' + esc(share) + '" data-i18n="cloud-provider-copy-link">Copy link</button></dd></div>' : "") +
+        (share || (items.length ? true : false)
+          ? '<div><dt>' + esc(t("cloud-provider-onboarding-share", "Shareable offer URL")) + '</dt>' + shareBlock + '</div>'
+          : "") +
         '<div><dt>' + esc(t("cloud-provider-onboarding-last-sync", "Last successful sync")) + '</dt><dd>' + esc(String(sync)) + '</dd></div>' +
       '</dl>';
   }
@@ -591,6 +720,7 @@
     roleLabel: roleLabel,
     onboardingLabel: onboardingLabel,
     shellHtml: shellHtml,
+    renderWorkspaceFields: renderWorkspaceFields,
     renderOverview: renderOverview,
     renderCustomers: renderCustomers,
     renderCustomerDetail: renderCustomerDetail,

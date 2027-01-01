@@ -37,6 +37,11 @@
     state.query.step = "";
     state.query.q = "";
     state.query.status = "";
+    if (Object.prototype.hasOwnProperty.call(state.query, "timezone")) state.query.timezone = "";
+    if (Object.prototype.hasOwnProperty.call(state.query, "currency")) state.query.currency = "";
+    if (Object.prototype.hasOwnProperty.call(state.query, "view")) state.query.view = "overview";
+    if (Object.prototype.hasOwnProperty.call(state.query, "limit")) state.query.limit = "";
+    if (Object.prototype.hasOwnProperty.call(state.query, "periodDays")) state.query.periodDays = 30;
     removeStored();
     updateUrl(true);
   }
@@ -87,9 +92,11 @@
       if (state.detailController) { state.detailController.abort(); state.detailController = null; }
       state.cache = {};
       state.cursorStack = [];
+      state.searchSeq += 1;
       ["overviewCards", "onboardingBody", "results", "detailBody", "productsBody", "billingBody", "grantsBody"].forEach(function (name) {
         if (state.els[name]) state.els[name].innerHTML = "";
       });
+      if (state.els.search) state.els.search.value = "";
       if (state.els.detail) state.els.detail.hidden = true;
       if (state.els.count) state.els.count.textContent = "";
       if (state.els.next) state.els.next.disabled = true;
@@ -104,6 +111,7 @@
       state.els = {
         heading: el("provider-workspace-heading"), switcher: el("provider-workspace-switcher"),
         active: el("provider-workspace-active"), status: el("provider-workspace-status"),
+        meta: el("provider-workspace-meta"),
         overviewControls: el("provider-overview-controls"), overviewCards: el("provider-overview-cards"),
         onboarding: el("provider-onboarding"), onboardingBody: el("provider-onboarding-body"),
         customers: el("provider-customers"), search: el("buyer-search"), statusFilter: el("provider-customer-status"),
@@ -141,6 +149,15 @@
           ? tr("cloud-provider-active", "Active operating organization: {name}", { name: state.active.provider_name || "" })
           : tr("cloud-provider-select-placeholder", "Select an operating organization");
       }
+    }
+    function renderWorkspaceMeta() {
+      if (!state.els.meta) return;
+      if (!state.active) {
+        state.els.meta.innerHTML = "";
+        return;
+      }
+      state.els.meta.innerHTML = render.renderWorkspaceFields(state.active, tr, esc);
+      data.translateRoot(state.els.meta);
     }
     function fillControls() {
       if (!state.els.overviewControls) return;
@@ -189,6 +206,7 @@
       }, updateUrl);
       fillControls();
       fillSwitcher();
+      renderWorkspaceMeta();
       applyScopeVisibility();
       setStatus("");
     }
@@ -198,18 +216,20 @@
       loadWorkspaces(true, requested);
     }
     function selectWorkspace(workspace, preserveQuery) {
+      var normalized = core.normalizeWorkspace(workspace);
+      if (!normalized) return;
+      workspace = normalized;
       var session = switcher.switchTo(workspace.provider_org_id);
       state.active = workspace;
       state.activeToken = session.token;
       state.activeSignal = session.signal;
       state.cache = {};
       if (!preserveQuery) state.query = core.parseState("");
-      if (!state.query.timezone) state.query.timezone = workspace.timezone || "UTC";
-      if (!state.query.currency) state.query.currency = workspace.default_currency || "USD";
       state.query.providerId = workspace.provider_org_id;
       try { sessionStorage.setItem(STORAGE_KEY, workspace.provider_org_id); } catch (error) { if (typeof console !== "undefined" && console.debug) console.debug("provider storage", error); }
       clearTransientDom();
       fillSwitcher();
+      renderWorkspaceMeta();
       fillControls();
       applyScopeVisibility();
       updateUrl(true);
@@ -219,6 +239,7 @@
       if (state.query.step) {
         var target = document.querySelector("#provider-" + state.query.step);
         if (target && target.scrollIntoView) target.scrollIntoView({ block: "start" });
+        if (target && typeof target.focus === "function") target.focus({ preventScroll: true });
       }
     }
     function loadWorkspaces(expired, requested) {
@@ -226,10 +247,8 @@
       membershipRequest = request;
       return api.request("", { signal: request.signal }).then(function (response) {
         if (membershipRequest !== request) return;
-        state.workspaces = (response && Array.isArray(response.workspaces)) ? response.workspaces : [];
+        state.workspaces = core.normalizeWorkspaces(response && response.workspaces);
         var wanted = requested || state.query.providerId;
-        var workspace = state.workspaces.find(function (w) { return w.provider_org_id === wanted; });
-        if (wanted && !workspace && !expired) { expireActive(); return; }
         if (!state.workspaces.length) {
           if (state.query.providerId || state.active) clearSelection();
           var shortcut = document.getElementById("nav-provider-workspace");
@@ -238,24 +257,24 @@
           return;
         }
         buildShell();
-        if (!workspace && !expired) {
-          var stored = "";
-          try { stored = sessionStorage.getItem(STORAGE_KEY) || ""; } catch (error) { if (typeof console !== "undefined" && console.debug) console.debug("provider storage", error); }
-          if (stored) {
-            workspace = state.workspaces.filter(function (w) { return w.provider_org_id === stored; })[0] || null;
-            if (!workspace) {
-              try { sessionStorage.removeItem(STORAGE_KEY); } catch (error) { if (typeof console !== "undefined" && console.debug) console.debug("provider storage", error); }
-            }
-          }
-          if (!workspace && !stored && state.workspaces.length === 1) workspace = state.workspaces[0];
+        if (wanted && !state.workspaces.some(function (w) { return w.provider_org_id === wanted; }) && !expired) {
+          expireActive();
+          return;
         }
-        if (workspace) {
-          selectWorkspace(workspace, !requested);
+        var stored = "";
+        try { stored = sessionStorage.getItem(STORAGE_KEY) || ""; } catch (error) { if (typeof console !== "undefined" && console.debug) console.debug("provider storage", error); }
+        var choice = core.chooseWorkspace(state.workspaces, { requested: wanted, stored: stored, expired: expired });
+        if (choice.clearStored) {
+          try { sessionStorage.removeItem(STORAGE_KEY); } catch (error) { if (typeof console !== "undefined" && console.debug) console.debug("provider storage", error); }
+        }
+        if (choice.workspace) {
+          selectWorkspace(choice.workspace, !requested);
         } else {
           state.active = null;
           fillSwitcher();
+          renderWorkspaceMeta();
           applyScopeVisibility();
-          setStatus(expired ? tr("cloud-provider-expired", "Your provider access changed. Choose an operating organization to continue.") : "", expired);
+          setStatus(choice.expired ? tr("cloud-provider-expired", "Your provider access changed. Choose an operating organization to continue.") : "", choice.expired);
         }
       }).catch(function (error) {
         if (membershipRequest !== request) return;
@@ -330,8 +349,6 @@
       }
       if (state.searchTimer) { clearTimeout(state.searchTimer); state.searchTimer = null; }
       state.query = parsed;
-      if (!state.query.timezone) state.query.timezone = state.active.timezone || "UTC";
-      if (!state.query.currency) state.query.currency = state.active.default_currency || "USD";
       fillControls();
       actions.loadAll(state.activeToken, state.active.provider_org_id, state.activeSignal);
       if (state.query.customerId) actions.openCustomer(state.query.customerId, false);
@@ -348,9 +365,13 @@
       checking = token;
       api.request("", {}).then(function (response) {
         if (!isCurrent(token, active.provider_org_id)) return;
-        var fresh = response.workspaces.find(function (w) { return w.provider_org_id === active.provider_org_id; });
+        var fresh = core.normalizeWorkspaces(response && response.workspaces)
+          .filter(function (w) { return w.provider_org_id === active.provider_org_id; })[0];
         if (!fresh || fresh.role !== active.role || fresh.operating_branch_id !== active.operating_branch_id ||
-            JSON.stringify(fresh.scopes.slice().sort()) !== JSON.stringify(active.scopes.slice().sort())) expireActive();
+            JSON.stringify(fresh.scopes.slice().sort()) !== JSON.stringify(active.scopes.slice().sort()) ||
+            fresh.default_currency !== active.default_currency || fresh.timezone !== active.timezone) {
+          expireActive();
+        }
       }).catch(function (error) {
         handleError(error, token, active.provider_org_id);
       }).finally(function () { if (checking === token) checking = null; });
@@ -376,6 +397,7 @@
       window.addEventListener("localeChanged", function () {
         if (!state.active) return;
         fillSwitcher();
+        renderWorkspaceMeta();
         if (state.cache.overview) renderOverview(state.cache.overview);
         if (state.cache.onboarding) renderOnboarding(state.cache.onboarding);
         if (state.cache.customers) renderCustomers(state.cache.customers);

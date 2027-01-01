@@ -1,0 +1,93 @@
+/* #4239 — Provider workspace fields and onboarding completion panels. */
+.provider-workspace-fields {
+  display: grid;
+  gap: var(--id-space-2);
+  min-inline-size: 0;
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface-solid);
+}
+
+.provider-workspace-fields h2 {
+  margin: 0;
+  color: var(--id-ink);
+  font-family: var(--id-font-heading);
+  font-size: var(--id-text-lg);
+}
+
+.provider-workspace-fields dl,
+.provider-onboarding-meta {
+  display: grid;
+  gap: var(--id-space-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  margin: 0;
+}
+
+.provider-workspace-fields dd {
+  margin: 0;
+  color: var(--id-text);
+  font-size: var(--id-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.provider-onboarding-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+}
+
+.provider-onboarding-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+  padding-block: var(--id-space-2);
+  border-block-end: 1px solid var(--id-line);
+  overflow-wrap: anywhere;
+}
+
+.provider-onboarding-label {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+}
+
+.provider-onboarding-steps {
+  display: grid;
+  gap: var(--id-space-3);
+}
+
+.provider-onboarding-step {
+  display: grid;
+  gap: var(--id-space-2);
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-paper);
+}
+
+.provider-onboarding-step:focus-visible,
+.provider-onboarding-step:focus {
+  outline: 2px solid transparent;
+  box-shadow: var(--id-focus);
+}
+
+.provider-onboarding-step h3 {
+  margin: 0;
+  color: var(--id-ink);
+  font-size: var(--id-text-md);
+}
+
+.provider-onboarding-step p,
+.provider-onboarding-step-state {
+  margin: 0;
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
+}
+
+.provider-onboarding-step-state {
+  color: var(--id-ink);
+  font-weight: 600;
+}

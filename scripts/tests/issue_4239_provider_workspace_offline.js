@@ -250,4 +250,89 @@ const allUi = [
 ].join("\n");
 assert(!/\b(?:alert|confirm|prompt)\s*\(/.test(allUi), "no native browser dialogs in provider UI");
 
+/* Workspace payload normalization handles null branch/currency/timezone and null scopes. */
+const normalized = core.normalizeWorkspace({
+  provider_org_id: "p-1", provider_name: null, role: "sales", scopes: null,
+  operating_branch_id: null, default_currency: null, timezone: "  "
+});
+assert.strictEqual(normalized.provider_name, "p-1");
+assert.deepStrictEqual(normalized.scopes, []);
+assert.strictEqual(normalized.operating_branch_id, null, "null branch stays unset");
+assert.strictEqual(normalized.default_currency, "USD", "null currency falls back");
+assert.strictEqual(normalized.timezone, "UTC", "null timezone falls back");
+const normalizedFields = core.normalizeWorkspace({
+  provider_org_id: "p-2", role: "admin", scopes: ["workspace_read"],
+  operating_branch_id: "branch-2", default_currency: "eur", timezone: "Europe/Berlin"
+});
+assert.strictEqual(normalizedFields.default_currency, "EUR");
+assert.strictEqual(normalizedFields.timezone, "Europe/Berlin");
+const nullFieldsHtml = render.renderWorkspaceFields(normalized, t, esc);
+assert(nullFieldsHtml.includes('data-workspace-field="operating_branch_id"'));
+assert(nullFieldsHtml.includes("Not configured"), "unset operating branch is explicit");
+assert(nullFieldsHtml.includes(">USD<") && nullFieldsHtml.includes(">UTC<"), "currency/timezone defaults rendered");
+assert(render.renderWorkspaceFields(normalizedFields, t, esc).includes("branch-2"));
+
+/* Single/multi-workspace selection, stale stored provider and revocation expiry. */
+const wsA = { provider_org_id: "provider-a", provider_name: "Alpha", role: "sales", scopes: ["workspace_read"] };
+const wsB = { provider_org_id: "provider-b", provider_name: "Beta", role: "support", scopes: ["workspace_read"], operating_branch_id: null };
+assert.strictEqual(core.chooseWorkspace([wsA], { stored: "", expired: false }).workspace.provider_org_id, "provider-a", "single workspace auto-selected");
+assert.strictEqual(core.chooseWorkspace([wsA], { stored: "provider-old", expired: false }).workspace.provider_org_id, "provider-a", "stale stored id falls back to single workspace");
+assert.strictEqual(core.chooseWorkspace([wsA], { stored: "provider-old", expired: false }).clearStored, true, "stale stored id cleared");
+assert.strictEqual(core.chooseWorkspace([wsA, wsB], { stored: "", expired: false }).workspace, null, "multi-workspace waits for explicit selection");
+assert.strictEqual(core.chooseWorkspace([wsA, wsB], { stored: "provider-b", expired: false }).workspace.provider_org_id, "provider-b");
+assert.strictEqual(core.chooseWorkspace([wsA, wsB], { requested: "provider-b", stored: "provider-a", expired: true }).workspace.provider_org_id, "provider-b", "A to B switch selects B");
+const revoked = core.chooseWorkspace([wsA], { stored: "provider-b", expired: true });
+assert.strictEqual(revoked.workspace, null, "expired access does not fall back to another seller");
+assert.strictEqual(revoked.expired, true);
+assert.strictEqual(revoked.clearStored, true);
+const requestedMissing = core.chooseWorkspace([wsA, wsB], { requested: "provider-c", expired: false });
+assert.strictEqual(requestedMissing.workspace, null);
+assert.strictEqual(requestedMissing.expired, true);
+
+/* Onboarding completion UX: actionable items, settlement/test checkout panels and share fallback. */
+const incompleteOnboarding = render.renderOnboarding({
+  readiness: {
+    ready: false,
+    items: [
+      { key: "settlement", ready: false, link: "/cloud/provider?provider=p&step=settlement" },
+      { key: "test_checkout", ready: false, link: "/cloud/provider?provider=p&step=test-checkout" }
+    ],
+    preview_url: "https://cloud.example/signup?provider=p",
+    shareable_offer_url: null,
+    last_successful_sync_at: null
+  }
+}, t, esc);
+assert(incompleteOnboarding.includes('data-onboarding-step-link="settlement"'));
+assert(incompleteOnboarding.includes('id="provider-settlement"'));
+assert(incompleteOnboarding.includes('href="/saas-providers"'), "settlement action links to settings");
+assert(incompleteOnboarding.includes('id="provider-test-checkout"'));
+assert(incompleteOnboarding.includes('data-test-checkout="1"'), "test checkout action rendered");
+assert(incompleteOnboarding.includes('data-onboarding-share-missing="1"'), "missing share link explains how to complete");
+assert(incompleteOnboarding.includes('data-onboarding-refresh="1"'));
+const completeOnboarding = render.renderOnboarding({
+  readiness: {
+    ready: true,
+    items: [{ key: "settlement", ready: true, link: "/cloud/provider?provider=p&step=settlement" }],
+    shareable_offer_url: "https://cloud.example/signup?provider=p&offer=starter"
+  }
+}, t, esc);
+assert(completeOnboarding.includes('data-copy-link="https://cloud.example/signup?provider=p&amp;offer=starter"'));
+assert(completeOnboarding.includes("Review"));
+assert.strictEqual(render.renderOnboarding({ readiness: { ready: false, items: [] } }, t, esc).includes("Shareable"), false, "support/restricted readiness hides share link");
+
+/* Split console modules are loaded in both entry pages. */
+const providerCss = read("botui/ui/cloud/css/cloud-provider-workspace-onboarding.css");
+assert(providerCss.includes(".provider-workspace-fields") && providerCss.includes(".provider-onboarding-step"));
+for (const token of ["/cloud/css/cloud-provider-workspace.css", "/cloud/css/cloud-provider-workspace-onboarding.css"]) {
+  assert(providerHtml.includes(token), "provider page loads " + token);
+  assert(orgsHtml.includes(token), "organizations page loads " + token);
+}
+const actionsSource = read("botui/ui/cloud/js/cloud-provider-workspace-actions.js");
+assert(actionsSource.includes("data-test-checkout") && actionsSource.includes("data-copy-link") && actionsSource.includes("data-onboarding-refresh"));
+const renderSource = read("botui/ui/cloud/js/cloud-provider-workspace-render.js");
+assert(renderSource.includes("data-onboarding-step-link") && renderSource.includes("data-workspace-field=\"operating_branch_id\""));
+const controllerSource = read("botui/ui/cloud/js/cloud-provider-workspace.js");
+assert(controllerSource.includes("core.chooseWorkspace") && controllerSource.includes("core.normalizeWorkspaces"));
+assert(controllerSource.includes("state.searchSeq += 1"), "switch invalidates stale search sequence");
+
 console.log("issue_4239_provider_workspace_offline: all checks passed");

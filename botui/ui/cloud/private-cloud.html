@@ -18,7 +18,7 @@
   <link rel="apple-touch-icon" href="/suite/assets/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="/cloud/css/cloud-responsive.css?v=1">
   <link rel="stylesheet" href="/cloud/css/cloud-fragments.css?v=1">
-  <link rel="stylesheet" href="/cloud/css/cloud-private-cloud.css?v=1">
+  <link rel="stylesheet" href="/cloud/css/cloud-private-cloud.css?v=2">
   <link rel="stylesheet" href="/cloud/css/cloud-delivery-migrations.css?v=1">
 </head>
 <body class="mgmt-layout">
@@ -116,6 +116,7 @@
 
         <section class="pc-section" aria-labelledby="pc-deployments-title">
           <h2 id="pc-deployments-title" data-i18n="cloud-private-cloud-deployments-title">Deployments</h2>
+          <p id="private-cloud-deployments-status" class="order-review-state" role="status" aria-live="polite"></p>
           <div id="private-cloud-deployments" role="status" aria-live="polite"></div>
         </section>
       </div>
@@ -126,6 +127,7 @@
   <script src="/cloud/js/gb-shared.js"></script>
   <script src="/cloud/js/cloud.js"></script>
   <script src="/cloud/js/private-cloud-delivery.js"></script>
-  <script src="/cloud/js/cloud-private-cloud.js"></script>
+  <script src="/cloud/js/private-cloud-deployments.js?v=1"></script>
+  <script src="/cloud/js/cloud-private-cloud.js?v=2"></script>
 </body>
 </html>
