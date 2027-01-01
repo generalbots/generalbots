@@ -258,6 +258,21 @@ drive-format-fact-subject = 제목
 drive-format-fact-from = 보낸 사람
 drive-format-fact-date = 날짜
 drive-format-fact-modified = 수정됨
+drive-format-preview-of = { $name } 미리 보기
+drive-format-fact-blocks = 블록
+drive-format-fact-stream-check = 무결성 검사
+drive-format-fact-compression-level = 압축 수준
+drive-format-method-magic = 매직 바이트
+drive-format-method-text-extension = 텍스트 + 확장자
+drive-format-method-sniff = 내용 스니핑
+drive-format-method-text = 텍스트 내용
+drive-format-method-extension = 확장자만
+drive-format-method-none = 없음
+drive-format-confidence-high = 높음
+drive-format-confidence-medium = 보통
+drive-format-confidence-low = 낮음
+drive-format-value-yes = 예
+drive-format-value-no = 아니요
 
 # #4740 — Drive MVP fixture, archive preview/compression and localized states
 drive-add-starred = 별표에 추가

@@ -259,6 +259,21 @@ drive-format-fact-subject = 主题
 drive-format-fact-from = 发件人
 drive-format-fact-date = 日期
 drive-format-fact-modified = 修改时间
+drive-format-preview-of = { $name } 的预览
+drive-format-fact-blocks = 块
+drive-format-fact-stream-check = 完整性校验
+drive-format-fact-compression-level = 压缩级别
+drive-format-method-magic = 魔数
+drive-format-method-text-extension = 文本 + 扩展名
+drive-format-method-sniff = 内容嗅探
+drive-format-method-text = 文本内容
+drive-format-method-extension = 仅扩展名
+drive-format-method-none = 无
+drive-format-confidence-high = 高
+drive-format-confidence-medium = 中
+drive-format-confidence-low = 低
+drive-format-value-yes = 是
+drive-format-value-no = 否
 
 # #4740 — Drive MVP fixture, archive preview/compression and localized states
 drive-add-starred = 添加到星标

@@ -259,6 +259,21 @@ drive-format-fact-subject = 件名
 drive-format-fact-from = 差出人
 drive-format-fact-date = 日付
 drive-format-fact-modified = 更新日時
+drive-format-preview-of = { $name } のプレビュー
+drive-format-fact-blocks = ブロック
+drive-format-fact-stream-check = 整合性チェック
+drive-format-fact-compression-level = 圧縮レベル
+drive-format-method-magic = マジックバイト
+drive-format-method-text-extension = テキスト + 拡張子
+drive-format-method-sniff = 内容スニッフィング
+drive-format-method-text = テキスト内容
+drive-format-method-extension = 拡張子のみ
+drive-format-method-none = なし
+drive-format-confidence-high = 高
+drive-format-confidence-medium = 中
+drive-format-confidence-low = 低
+drive-format-value-yes = はい
+drive-format-value-no = いいえ
 
 # #4740 — Drive MVP fixture, archive preview/compression and localized states
 drive-add-starred = スターに追加

@@ -151,3 +151,102 @@ fn unknown_binary_extension_receives_not_catalogued_metadata_card() {
     assert!(meta["format"].is_null());
     assert_eq!(meta["file"]["size"], 6);
 }
+
+fn decode_b64(text: &str) -> Vec<u8> {
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD
+        .decode(text)
+        .unwrap_or_default()
+}
+
+#[test]
+fn seven_z_plain_encoded_and_encrypted_metadata_parity() {
+    let plain = decode_b64(
+        "N3q8ryccAARJlMY/ogAAAAAAAAAiAAAAAAAAANmhUoMBABxzZWNvbmQgZmlsZSBib2R5CmhlbGxvIHdvcmxkCgAAAIEzB64P0B3SfJ8/R0EtHqDWMwgy78yajCn05iX2IfX/J79cHFQlg/M9xCgDyytgCaWoimV8j2OMoiE2aUo/6MgM02KQEecwQNqO2Gwk3/P1mBxZVpuwh1KDj9yTXbaReNqcTE0A/t8OBL88NmXsdWcXeqkQCBCOcCfb0PCAAAAXBiEBCYCBAAcLAQABIwMBAQVdABAAAAyAqgoB0CyRyAAA",
+    );
+    let unencoded = decode_b64(
+        "N3q8ryccAAR9W2kIIQAAAAAAAACqAAAAAAAAANAskcgBABxzZWNvbmQgZmlsZSBib2R5CmhlbGxvIHdvcmxkCgABBAYAAQkhAAcLAQABISEBAAwdAAgNAgkRCgG9NRDJLTsIrwAABQMOAYAZAQARRwBmAG8AbABkAGUAcgAAAGYAbwBsAGQAZQByAC8AcwBlAGMAbwBuAGQALgB0AHgAdAAAAGgAZQBsAGwAbwAuAHQAeAB0AAAAGQQAAAAAFBoBANaVjLTjmd0B1pWMtOOZ3QFUXYu045ndARUOAQAQgP1BIIC0gSCAtIEAAA==",
+    );
+    for (bytes, encoded) in [(plain, true), (unencoded, false)] {
+        let meta = extract_file_metadata("bundle.7z", &bytes);
+        assert_eq!(meta["status_code"], "metadata-ok");
+        assert_eq!(meta["facts"]["archive"]["headerEncoded"], encoded);
+        assert_eq!(meta["facts"]["archive"]["entryCount"], 3);
+        assert_eq!(meta["facts"]["archive"]["totalUncompressed"], 29);
+        assert_eq!(meta["facts"]["archive"]["totalCompressed"], 33);
+        assert_eq!(meta["facts"]["archive"]["encrypted"], false);
+        assert!(meta["facts"]["archive"]["topLevelNames"]
+            .as_array()
+            .is_some_and(|names| names.iter().any(|name| name == "folder")));
+    }
+    let encrypted_header = decode_b64(
+        "N3q8ryccAASqKwrg0AAAAAAAAAA+AAAAAAAAADPXuz7NZbZHefnXGayarr4GXf5mBRlc16Nqb99L9DdxybG1nL8pfG2T5YBaZz6nOZUCAkbK15kGGNNtkYWIwU9uEgsGpNOEjsNuJ37RbKVcBMC+cLDl3XHuZ1+TN2FBRzTEd+wmqRkcNNx9AkzTMvjtyOEh/32LIsn0OBhY4l3fnlAFjAhnABSx92sAYBFThl0R3BTd5UujJj8IoB8g3lvm8MykT9lSQHN+bpjS/LQ+WvhASd69Z5Q03tIL6sjDErKnDkyM9RVs0xdC1SoJdYkrNSLzFwYwAQmAoAAHCwEAAiQG8QcBElMPEQYSmuSfdMYm+YWiD2lrcyMDAQEFXQAQAAABAAyAn4DKCgFWm0THAAA=",
+    );
+    let meta = extract_file_metadata("locked.7z", &encrypted_header);
+    assert_eq!(meta["status_code"], "metadata-encrypted");
+    assert_eq!(meta["facts"]["archive"]["encrypted"], true);
+    assert_eq!(meta["facts"]["archive"]["warning"], "7z-header-encrypted");
+    let encrypted_data = decode_b64(
+        "N3q8ryccAASTNRplEAAAAAAAAABqAAAAAAAAAK4kWxdRL+foTBvcPI7v4SdB1VLbAQQGAAEJEAAHCwEAAiQG8QcBElMPh0qvDbeYYyQ43X1AkKqu4SEhAQABAAwQDAAICgEtOwivAAAFARkBABEVAGgAZQBsAGwAbwAuAHQAeAB0AAAAFAoBAK++Ovfomd0BFQYBACCAtIEAAA==",
+    );
+    let meta = extract_file_metadata("data-locked.7z", &encrypted_data);
+    assert_eq!(meta["status_code"], "metadata-encrypted");
+    assert_eq!(meta["facts"]["archive"]["entryCount"], 1);
+    assert_eq!(meta["facts"]["archive"]["entries"][0]["name"], "hello.txt");
+}
+
+#[test]
+fn rar_and_compressed_headers_expose_metadata_parity() {
+    let rar = decode_b64(
+        "UmFyIRoHAQAAAAAAAwEAAAAAAAAWAgIIAgwAAPFTZQAACWhlbGxvLnR4dEFBQUFBQUFBAAAAABICAAMAAADxU2UAAAZmb2xkZXIAAAAAIQIDAgoCFAAA8VNlAAARZm9sZGVyL3NlY3JldC50eHQCAUFBQUFBQUFBQUEAAAAAAgUA",
+    );
+    let meta = extract_file_metadata("bundle.rar", &rar);
+    assert_eq!(meta["status_code"], "metadata-encrypted");
+    assert_eq!(meta["facts"]["archive"]["entryCount"], 3);
+    assert_eq!(meta["facts"]["archive"]["totalUncompressed"], 32);
+    assert_eq!(meta["facts"]["archive"]["version"], "5");
+    let rar4 = decode_b64(
+        "UmFyIRoHAAAAcwAADQAAAAAAAAAAAHQAACcAAwAAAAQAAAAAAAAAAAAAPlwUAAcAAAAAAG9sZC50eHRCQkIAAH0AAAcA",
+    );
+    let meta = extract_file_metadata("old.rar", &rar4);
+    assert_eq!(meta["status_code"], "metadata-ok");
+    assert_eq!(meta["facts"]["archive"]["version"], "4");
+    assert_eq!(meta["facts"]["archive"]["entryCount"], 1);
+    let tgz = decode_b64(
+        "H4sICAAAAAAAA2J1bmRsZS50YXIA7dU9DsIwDAVgz5yiJ4DnND/nQSSoQ0SkNAiOj4oqhi6IwS1S/S0eMtiS5Zch5VyO7dlIDgB4a98VwLJOr8SuZxcMm94TELxj6iA408d9bOdKWKXXHxqm/R+2nkJt5VpyTPUk2uP7/WN5/8YzdU50qtnO73/e/5gu5RaF/oGf85/ZBKv5v4ZHqTlq/iul1O68AGHF/msADgAA",
+    );
+    let meta = extract_file_metadata("bundle.tar.gz", &tgz);
+    assert_eq!(meta["status_code"], "metadata-ok");
+    assert_eq!(meta["facts"]["archive"]["entryCount"], 3);
+    assert_eq!(meta["facts"]["archive"]["encrypted"], false);
+    assert!(meta["facts"]["archive"]["topLevelNames"].is_array());
+
+    let xz = decode_b64(
+        "/Td6WFoAAATm1rRGBMAQDCEBFgAAAAAAAAAAAHuwVCgBAAtoZWxsbyB3b3JsZAoAofL/xGp/v88AASwMrpIBEB+2830BAAAAAARZWg==",
+    );
+    let meta = extract_file_metadata("hello.txt.xz", &xz);
+    assert_eq!(meta["status_code"], "metadata-ok");
+    assert_eq!(meta["facts"]["archive"]["totalUncompressed"], 12);
+    assert_eq!(meta["facts"]["archive"]["blocks"], 1);
+    assert_eq!(meta["facts"]["archive"]["streamCheck"], "CRC64");
+    let zst = decode_b64(
+        "KLUv/WQAJ0UFABJHFxlwadvQ/J8hDj7wZWFAVQOllxpFDMf/WfFkhmJ7cKyQ4xQ9b/bQBE7yzKAjpqoFFq/qw1i1GnG24KWArO1ld0ugJIvhWTJ5jnbMzzV/8oaOqUcpISKaklAArRQbAhoA/W26egAFKkhAzr+wMAZUAjocMF8AFtCCedYAkQEwoBaA4AGyDXrBggQTZwI1FBgbIFqgAQqGwgGghABICLAFOK9Y5iaABNSXZwQ=",
+    );
+    let meta = extract_file_metadata("bundle.tar.zst", &zst);
+    assert_eq!(meta["status_code"], "metadata-ok");
+    assert_eq!(meta["facts"]["archive"]["totalUncompressed"], 10240);
+    assert_eq!(meta["facts"]["archive"]["streamCheck"], "XXH64");
+    let bz2 = decode_b64(
+        "QlpoOTFBWSZTWUhG8noAAND/hMKYCABAAf+AAACAoH/lnvAAECAIMADZoMaNGgGTIaMRpoGmBGoTIyA0AAAABFKm0mKNlGygPKAH6p6eqfqlaMzr54km0wgVi4QHPTncOhho5WaWuA5sIhwdqWBJm8H2tnESLTkN4hrrt1ISGGB7ZA0IKtC0KCAcg1LQp4HIjg0xGELADrMQUkmEt5u4jJfJwzPyZBosfpM8Dcb61oMfOw9I5FuRiWEEh34nQ/qN52Dh3O7lvm1O9oVGr46mOQ4oh/i7kinChIJCN5PQ",
+    );
+    let meta = extract_file_metadata("bundle.tar.bz2", &bz2);
+    assert_eq!(meta["status_code"], "metadata-ok");
+    assert_eq!(meta["facts"]["archive"]["compressionLevel"], 9);
+    let cpio = decode_b64(
+        "MDcwNzAxMDAwMDAwMDEwMDAwODFhNDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMTAwMDAwMDAwMDAwMDAwMDIwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA2MDAwMDAwMDBhLnR4dABoaQAAMDcwNzAxMDAwMDAwMDEwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMTAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDBiMDAwMDAwMDBUUkFJTEVSISEhAAAAAA==",
+    );
+    let meta = extract_file_metadata("bundle.cpio", &cpio);
+    assert_eq!(meta["status_code"], "metadata-ok");
+    assert_eq!(meta["facts"]["archive"]["entryCount"], 1);
+    assert_eq!(meta["facts"]["archive"]["totalUncompressed"], 2);
+}

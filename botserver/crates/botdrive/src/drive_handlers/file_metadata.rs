@@ -13,6 +13,14 @@ use sha2::{Digest, Sha256};
 mod registry;
 #[path = "file_metadata_archive.rs"]
 mod archive;
+#[path = "file_metadata_lzma.rs"]
+mod lzma;
+#[path = "file_metadata_7z.rs"]
+mod seven;
+#[path = "file_metadata_rar.rs"]
+mod rar;
+#[path = "file_metadata_compressed.rs"]
+mod compressed;
 #[path = "file_metadata_sniff.rs"]
 mod sniff;
 #[path = "file_metadata_extractors.rs"]
@@ -107,10 +115,18 @@ pub fn extract_file_metadata(file_name: &str, data: &[u8]) -> serde_json::Value 
                     zip_archive_json(&zip, &format.id)
                 }
                 "tar" => parse_tar(scan_data),
-                "gz" => parse_gzip(scan_data, "gz"),
-                "tgz" => parse_gzip(scan_data, "tgz"),
-                "7z" => parse_7z(scan_data),
-                "rar" => parse_rar(scan_data),
+                "gz" => compressed::parse_gzip(scan_data, "gz"),
+                "tgz" => compressed::parse_gzip(scan_data, "tgz"),
+                "7z" => seven::parse_7z(scan_data),
+                "rar" => rar::parse_rar(scan_data),
+                "bz2" | "tbz2" => {
+                    compressed::parse_bzip2(scan_data, format.id.as_str())
+                }
+                "xz" | "txz" => compressed::parse_xz(scan_data, format.id.as_str()),
+                "zst" => compressed::parse_zstd(scan_data),
+                "lz4" => compressed::parse_lz4(scan_data),
+                "cab" => compressed::parse_cab(scan_data),
+                "cpio" => compressed::parse_cpio(scan_data, format.id.as_str()),
                 "iso" => {
                     let volume = if scan_data.len() >= 32840 {
                         Some(ascii(scan_data, 32808, 32).trim().to_string())
