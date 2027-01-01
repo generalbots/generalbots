@@ -347,6 +347,25 @@ fn closing_ledger_csv_and_pdf_share_the_balanced_totals() {
     assert!(pdf_text.contains("Balanced: yes"));
     assert!(pdf_text.contains(SIGN_CONVENTION));
     assert!(pdf_text.ends_with("%%EOF\n"));
+
+    let mut multi = report;
+    multi.currency_filter = None;
+    multi.currencies = ["AUD", "BRL", "CAD", "EUR", "GBP", "USD"]
+        .into_iter()
+        .map(|code| SellerCurrencySummary {
+            currency: code.into(),
+            ..summary.clone()
+        })
+        .collect();
+    let bytes = render_ledger_pdf(&multi);
+    let pages = String::from_utf8_lossy(&bytes);
+    assert_eq!(pages.matches("/Type /Page ").count(), 2);
+    assert_eq!(pages.matches("Seller branch:").count(), 2);
+    assert_eq!(pages.matches("Closing: 17.50").count(), 6);
+    for currency in &multi.currencies {
+        let label = format!("Currency: {}", currency.currency);
+        assert_eq!(pages.matches(&label).count(), 1);
+    }
     assert_eq!(
         summary.closing_minor,
         1000 + 2500 - 250 - 2000 + 500

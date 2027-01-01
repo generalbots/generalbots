@@ -139,70 +139,81 @@ pub fn render_ledger_pdf(report: &ReconciliationReport) -> Vec<u8> {
     if report.currencies.is_empty() {
         lines.push("No seller ledger rows in this period.".to_string());
     }
-    for summary in &report.currencies {
-        lines.push(String::new());
-        lines.push(format!("Currency: {}", summary.currency));
-        lines.push(format!(
-            "Opening: {}",
-            minor_to_decimal(summary.opening_minor)
+    // Four complete currency blocks fit below the repeated seller header
+    // on a Letter page at 14pt leading. Keep empty reports printable too.
+    let header = lines;
+    let page_count = report.currencies.len().div_ceil(4).max(1);
+    let kids = (0..page_count)
+        .map(|page| format!("{} 0 R", 4 + 2 * page))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mut objects = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        format!("<< /Type /Pages /Kids [{kids}] /Count {page_count} >>"),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>".to_string(),
+    ];
+    for page in 0..page_count {
+        let mut lines = header.clone();
+        let summaries = &report.currencies[page * 4..report.currencies.len().min(page * 4 + 4)];
+        for summary in summaries {
+            lines.push(String::new());
+            lines.push(format!("Currency: {}", summary.currency));
+            lines.push(format!(
+                "Opening: {}",
+                minor_to_decimal(summary.opening_minor)
+            ));
+            lines.push(format!(
+                "Invoices: {} ({})",
+                minor_to_decimal(summary.invoiced_minor),
+                summary.invoice_count
+            ));
+            lines.push(format!(
+                "Credits: {} ({})",
+                minor_to_decimal(summary.credits_minor),
+                summary.credit_count
+            ));
+            lines.push(format!(
+                "Payments: {} ({})",
+                minor_to_decimal(summary.payments_minor),
+                summary.payment_count
+            ));
+            lines.push(format!(
+                "Returned payments: {} ({})",
+                minor_to_decimal(summary.returned_payments_minor),
+                summary.refund_count
+            ));
+            lines.push(format!(
+                "Closing: {}",
+                minor_to_decimal(summary.closing_minor)
+            ));
+            lines.push(format!(
+                "Balanced: {}",
+                if summary.balanced() { "yes" } else { "no" }
+            ));
+            lines.push(format!(
+                "Unmatched events: {}",
+                summary.unmatched_event_count
+            ));
+            lines.push(format!("Sign convention: {SIGN_CONVENTION}"));
+        }
+        let mut content = String::from("BT\n/F1 10 Tf\n40 750 Td\n14 TL\n");
+        for line in &lines {
+            content.push('(');
+            content.push_str(&pdf_escape(line));
+            content.push_str(") Tj T*\n");
+        }
+        content.push_str("ET\n");
+        let stream_id = objects.len() + 2;
+        objects.push(format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] \
+/Contents {stream_id} 0 R /Resources << /Font << /F1 3 0 R >> >> >>"
         ));
-        lines.push(format!(
-            "Invoices: {} ({})",
-            minor_to_decimal(summary.invoiced_minor),
-            summary.invoice_count
+        objects.push(format!(
+            "<< /Length {} >>\nstream\n{}endstream",
+            content.len(),
+            content
         ));
-        lines.push(format!(
-            "Credits: {} ({})",
-            minor_to_decimal(summary.credits_minor),
-            summary.credit_count
-        ));
-        lines.push(format!(
-            "Payments: {} ({})",
-            minor_to_decimal(summary.payments_minor),
-            summary.payment_count
-        ));
-        lines.push(format!(
-            "Returned payments: {} ({})",
-            minor_to_decimal(summary.returned_payments_minor),
-            summary.refund_count
-        ));
-        lines.push(format!(
-            "Closing: {}",
-            minor_to_decimal(summary.closing_minor)
-        ));
-        lines.push(format!(
-            "Balanced: {}",
-            if summary.balanced() { "yes" } else { "no" }
-        ));
-        lines.push(format!(
-            "Unmatched events: {}",
-            summary.unmatched_event_count
-        ));
-        lines.push(format!("Sign convention: {SIGN_CONVENTION}"));
     }
-    lines.truncate(56);
-    let mut content = String::from("BT\n/F1 10 Tf\n40 750 Td\n14 TL\n");
-    for line in &lines {
-        content.push('(');
-        content.push_str(&pdf_escape(line));
-        content.push_str(") Tj T*\n");
-    }
-    content.push_str("ET\n");
-
-    let mut objects: Vec<String> = Vec::new();
-    objects.push("<< /Type /Catalog /Pages 2 0 R >>".to_string());
-    objects.push("<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string());
-    objects.push(
-        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] \
-/Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>"
-            .to_string(),
-    );
-    objects.push(format!(
-        "<< /Length {} >>\nstream\n{}endstream",
-        content.len(),
-        content
-    ));
-    objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>".to_string());
 
     let mut pdf = String::from("%PDF-1.4\n");
     let mut offsets: Vec<usize> = Vec::new();
