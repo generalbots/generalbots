@@ -38,3 +38,9 @@ test("small-screen cards shrink independently of their tables and provider actio
     assert.doesNotMatch(read(page), /<h1\b/, "the shared shell provides the page title");
   }
 });
+
+test("authentication theme radios keep a 44px target on both axes", () => {
+  const rule = read("css/cloud-auth-providers.css").split(".cloud-theme-toggle button {")[1].split("}")[0];
+  assert.match(rule, /min-width: 44px/);
+  assert.match(rule, /min-height: 44px/);
+});
