@@ -57,7 +57,15 @@ pub(crate) fn resolve_current_workspace_id(state: &WorkspaceScope) -> Option<Uui
         .values(&workspace)
         .execute(&mut conn)
     {
-        Ok(_) => Some(workspace.id),
+        Ok(_) => {
+            if let Err(error) = seed_organization_home(&mut conn, workspace.id, Uuid::nil()) {
+                log::warn!(
+                    "failed to seed Organization Home for default workspace {}: {error}",
+                    workspace.id
+                );
+            }
+            Some(workspace.id)
+        }
         Err(e) => {
             log::warn!("failed to create the default workspace for branch {branch_id}: {e}");
             None
@@ -93,11 +101,14 @@ pub(crate) async fn workspace_current_members(
     ui_workspace_members(state, Extension(user), Path(id)).await
 }
 
-pub(crate) async fn workspace_current_settings(state: WorkspaceScope) -> Html<String> {
+pub(crate) async fn workspace_current_settings(
+    state: WorkspaceScope,
+    Extension(user): Extension<AuthenticatedUser>,
+) -> Html<String> {
     let Some(id) = resolve_current_workspace_id(&state) else {
         return Html("<p>Workspace unavailable</p>".to_string());
     };
-    workspace_settings(state, Path(id)).await
+    workspace_settings(state, Extension(user), Path(id)).await
 }
 
 pub(crate) async fn workspace_current_search(
@@ -683,6 +694,18 @@ pub fn configure_workspaces_ui_routes() -> Router<Arc<WorkspacesState>> {
         )
         .route("/api/ui/pages/:page_id", get(page_detail))
         .route("/api/ui/workspaces/current", get(workspace_current_detail))
+        .route(
+            "/api/ui/workspaces/current/context",
+            get(workspace_current_context),
+        )
+        .route(
+            "/api/ui/workspaces/current/org-home",
+            post(workspace_current_org_home_seed),
+        )
+        .route(
+            "/api/ui/workspaces/current/landing",
+            put(workspace_current_landing_update),
+        )
         .route(
             "/api/ui/workspaces/current/switcher",
             get(workspace_switcher),

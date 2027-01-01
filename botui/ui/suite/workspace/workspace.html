@@ -246,8 +246,14 @@
                 <div class="workspace-pinned-apps-grid" id="workspace-pinned-apps-grid" role="group" aria-labelledby="workspace-pinned-apps-title"></div>
             </section>
             <section class="workspace-org-home" id="workspace-org-home" aria-labelledby="workspace-org-home-title">
-                <h2 id="workspace-org-home-title" data-i18n="workspace-org-home-title">Organization Home</h2>
-                <p class="workspace-org-home-subtitle" data-i18n="workspace-org-home-subtitle">Pinned apps, policies, knowledge search and recent intelligence.</p>
+                <div class="workspace-org-home-head">
+                    <div>
+                        <h2 id="workspace-org-home-title" data-i18n="workspace-org-home-title">Organization Home</h2>
+                        <p class="workspace-org-home-subtitle" data-i18n="workspace-org-home-subtitle">Pinned apps, policies, knowledge search and recent intelligence.</p>
+                    </div>
+                    <button type="button" id="workspace-org-home-seed-btn" class="btn-secondary" hidden data-i18n="workspace-org-home-seed">Create Organization Home page</button>
+                </div>
+                <p id="workspace-org-home-seed-status" class="workspace-org-home-status" role="status" aria-live="polite"></p>
                 <div class="workspace-org-home-grid">
                     <section class="workspace-org-home-card" id="workspace-home-policies-section" aria-labelledby="workspace-home-policies-title" hidden>
                         <h3 id="workspace-home-policies-title" data-i18n="workspace-org-home-policies">Policies &amp; handbook</h3>

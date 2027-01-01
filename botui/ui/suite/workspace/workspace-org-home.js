@@ -4,6 +4,9 @@
 (function (window, document) {
   "use strict";
 
+  var workspaceContext = null;
+  var contextRequest = null;
+
   function t(key, fallback) {
     if (typeof window.gbT === "function") {
       try { return window.gbT(key, fallback); } catch (_error) { /* fallback */ }
@@ -95,27 +98,91 @@
     node.textContent = text || "";
   }
 
-  function renderSearchHits(data, query, statusNode) {
+  function normalizeDocsHits(data) {
+    var hits = data && Array.isArray(data.hits) ? data.hits : [];
+    return hits.map(function (hit) {
+      return {
+        source: "docs",
+        document_id: hit.document_id || "",
+        citation: hit.citation || hit.file || hit.document_id || "",
+        section: hit.section || ""
+      };
+    });
+  }
+
+  function normalizeResearchHits(data) {
+    var hits = data && Array.isArray(data.hits) ? data.hits : [];
+    return hits.map(function (hit) {
+      var citation = hit.citation || {};
+      return {
+        source: "research",
+        document_id: "",
+        id: citation.id || hit.id || "",
+        citation: citation.citation || citation.title || citation.file || "",
+        section: [citation.collection, citation.locator].filter(Boolean).join(" · ")
+      };
+    });
+  }
+
+  function renderSearchHits(hits, query, statusNode) {
     var host = document.getElementById("workspace-kb-search-results");
     if (!host) return;
     host.textContent = "";
-    if (!data || !Array.isArray(data.hits) || !data.hits.length) {
+    if (!hits.length) {
       setSearchMessage(statusNode, t("workspace-org-home-search-no-results", "No cited matches found."));
       return;
     }
     setSearchMessage(statusNode, "");
-    data.hits.slice(0, 5).forEach(function (hit) {
+    hits.slice(0, 5).forEach(function (hit) {
       var button = el("button", "workspace-search-hit");
       button.type = "button";
-      button.dataset.citation = hit.citation || hit.file || "";
-      button.appendChild(el("strong", "", hit.citation || hit.file || hit.document_id || ""));
+      button.dataset.citation = hit.citation || "";
+      button.dataset.source = hit.source || "docs";
+      button.appendChild(el("strong", "", hit.citation || hit.document_id || ""));
       if (hit.section) button.appendChild(el("span", "", hit.section));
       button.addEventListener("click", function () {
-        if (visibleApp("docs")) openApp("docs", { id: hit.document_id || "" });
+        if (hit.source === "research") {
+          if (visibleApp("research")) openApp("research", { q: query, document: hit.id || "" });
+          else if (visibleApp("docs")) openApp("docs", { id: hit.id || "" });
+          return;
+        }
+        if (hit.document_id && visibleApp("docs")) openApp("docs", { id: hit.document_id });
         else if (visibleApp("research")) openApp("research", { q: query });
       });
       host.appendChild(button);
     });
+  }
+
+  function fetchDocsHits(query) {
+    return fetch("/api/docs/kb/search?q=" + encodeURIComponent(query) + "&limit=5", {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" }
+    }).then(function (response) {
+      if (!response.ok) throw new Error("search-failed");
+      return response.json();
+    }).then(normalizeDocsHits);
+  }
+
+  function fetchResearchHits(query) {
+    return fetch("/api/research?q=" + encodeURIComponent(query) + "&limit=5", {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" }
+    }).then(function (response) {
+      if (!response.ok) throw new Error("research-search-failed");
+      return response.json();
+    }).then(normalizeResearchHits);
+  }
+
+  function mergeHits(hits) {
+    var seen = {};
+    var merged = [];
+    hits.forEach(function (hit) {
+      var key = String(hit.citation || hit.document_id || hit.id || "").toLowerCase();
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      merged.push(hit);
+    });
+    return merged;
   }
 
   function search(event) {
@@ -129,17 +196,24 @@
       setSearchMessage(statusNode, t("workspace-org-home-search-empty", "Enter a search term."));
       return Promise.resolve();
     }
-    setSearchMessage(statusNode, t("workspace-org-home-search-loading", "Searching…"));
-    return fetch("/api/docs/kb/search?q=" + encodeURIComponent(query) + "&limit=5", {
-      credentials: "same-origin",
-      headers: { Accept: "application/json" }
-    }).then(function (response) {
-      if (!response.ok) throw new Error("search-failed");
-      return response.json();
-    }).then(function (data) {
-      renderSearchHits(data, query, statusNode);
-    }).catch(function () {
+    var jobs = [];
+    if (visibleApp("docs")) jobs.push(fetchDocsHits(query));
+    if (visibleApp("research")) jobs.push(fetchResearchHits(query));
+    if (!jobs.length) {
       setSearchMessage(statusNode, t("workspace-org-home-search-unavailable", "Knowledge search is unavailable."));
+      return Promise.resolve();
+    }
+    setSearchMessage(statusNode, t("workspace-org-home-search-loading", "Searching…"));
+    return Promise.all(jobs.map(function (job) {
+      return job.catch(function () { return null; });
+    })).then(function (results) {
+      if (results.every(function (result) { return result === null; })) {
+        setSearchMessage(statusNode, t("workspace-org-home-search-unavailable", "Knowledge search is unavailable."));
+        return;
+      }
+      var hits = [];
+      results.forEach(function (result) { if (result) hits = hits.concat(result); });
+      renderSearchHits(mergeHits(hits), query, statusNode);
     });
   }
 
@@ -216,19 +290,107 @@
     });
   }
 
+  function updateSeedButton() {
+    var button = document.getElementById("workspace-org-home-seed-btn");
+    if (!button) return;
+    var admin = !!(workspaceContext && workspaceContext.can_admin === true);
+    button.hidden = !admin || !!workspaceContext.org_home_page_id;
+  }
+
+  function loadWorkspaceContext() {
+    if (contextRequest) return contextRequest;
+    contextRequest = fetch("/api/ui/workspaces/current/context", {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" }
+    }).then(function (response) {
+      if (!response.ok) return null;
+      return response.json();
+    }).catch(function () { return null; }).then(function (data) {
+      workspaceContext = data || null;
+      contextRequest = null;
+      updateSeedButton();
+      return workspaceContext;
+    });
+    return contextRequest;
+  }
+
+  function csrfToken() {
+    try {
+      if (window.GBSecurity && typeof window.GBSecurity.getCsrfToken === "function") {
+        var token = window.GBSecurity.getCsrfToken();
+        if (token) return token;
+      }
+    } catch (_error) { /* fall back to cookie */ }
+    try {
+      var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      return match ? decodeURIComponent(match[1]) : "";
+    } catch (_error) { return ""; }
+  }
+
+  function seedOrganizationHome() {
+    var button = document.getElementById("workspace-org-home-seed-btn");
+    var statusNode = document.getElementById("workspace-org-home-seed-status");
+    if (!button || button.disabled) return Promise.resolve();
+    button.disabled = true;
+    setSearchMessage(statusNode, t("workspace-org-home-seed-loading", "Creating Organization Home…"));
+    var headers = { Accept: "application/json" };
+    var csrf = csrfToken();
+    if (csrf) headers["X-CSRF-Token"] = csrf;
+    return fetch("/api/ui/workspaces/current/org-home", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: headers
+    }).then(function (response) {
+      return response.json().catch(function () { return {}; }).then(function (data) {
+        return { ok: response.ok, status: response.status, data: data };
+      });
+    }).then(function (result) {
+      button.disabled = false;
+      if (!result.ok || !result.data || !result.data.page_id) {
+        setSearchMessage(statusNode, result.status === 403
+          ? t("workspace-org-home-seed-forbidden", "Only workspace admins can create Organization Home.")
+          : t("workspace-org-home-seed-failed", "Could not create Organization Home."));
+        return;
+      }
+      workspaceContext = Object.assign({}, workspaceContext || {}, {
+        org_home_page_id: result.data.page_id
+      });
+      updateSeedButton();
+      setSearchMessage(statusNode, t("workspace-org-home-seed-success", "Organization Home created and editable."));
+      document.body.dispatchEvent(new CustomEvent("pageCreated", {
+        bubbles: true,
+        detail: { id: result.data.page_id }
+      }));
+    }).catch(function () {
+      button.disabled = false;
+      setSearchMessage(statusNode, t("workspace-org-home-seed-failed", "Could not create Organization Home."));
+    });
+  }
+
   function render() {
     renderPolicies();
     renderActions();
     renderFolders();
     var searchSection = document.getElementById("workspace-home-search-section");
     if (searchSection) searchSection.hidden = !(visibleApp("docs") || visibleApp("research"));
+    loadWorkspaceContext();
     loadRecentXrm();
     var form = document.getElementById("workspace-kb-search-form");
     if (form && !form.dataset.gbOrgHomeBound) {
       form.dataset.gbOrgHomeBound = "1";
       form.addEventListener("submit", search);
     }
+    var seedButton = document.getElementById("workspace-org-home-seed-btn");
+    if (seedButton && !seedButton.dataset.gbOrgHomeBound) {
+      seedButton.dataset.gbOrgHomeBound = "1";
+      seedButton.addEventListener("click", seedOrganizationHome);
+    }
   }
 
-  window.GBWorkspaceOrgHome = { render: render, search: search };
+  window.GBWorkspaceOrgHome = {
+    render: render,
+    search: search,
+    seed: seedOrganizationHome,
+    context: loadWorkspaceContext
+  };
 })(window, document);

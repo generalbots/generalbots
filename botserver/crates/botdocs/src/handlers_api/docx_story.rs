@@ -248,7 +248,20 @@ async fn handle_patch_docx_story_with_store(
             receipt.version,
         )
         .await;
-        state.project_to_kb(&namespace, doc_id, &receipt.title, &receipt.content);
+        match crate::storage::load_document_from_drive(state_ref, &namespace, doc_id).await {
+            Ok(Some(document)) => state.project_to_kb_classified(
+                &namespace,
+                doc_id,
+                &receipt.title,
+                &receipt.content,
+                document.classification.as_ref(),
+            ),
+            Ok(None) => state.remove_from_kb(doc_id),
+            Err(error) => {
+                log::warn!("docs story patch skipped KB projection for {doc_id}: {error}");
+                state.remove_from_kb(doc_id);
+            }
+        }
         crate::scale_outbox::publish_document_saved(
             state.pool.as_ref(),
             &namespace,

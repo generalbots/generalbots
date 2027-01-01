@@ -45,6 +45,10 @@ pub async fn handle_export_citations<S: ResearchState>(
         Vec::new()
     });
 
+    let docs: Vec<KbDocumentRow> = docs
+        .into_iter()
+        .filter(row_visible_in_search)
+        .collect();
     if params.get("format").is_some_and(|format| format == "json") {
         return Json(serde_json::json!({
             "bibtex": render_citations_bibtex(&docs),
@@ -178,6 +182,10 @@ pub async fn handle_sources<S: ResearchState>(
         Vec::new()
     });
 
+    let sources: Vec<KbDocumentRow> = sources
+        .into_iter()
+        .filter(row_visible_in_search)
+        .collect();
     let mut html = String::from(r#"<div class="sources-list-inner">"#);
     if sources.is_empty() {
         html.push_str(

@@ -405,7 +405,8 @@ pub async fn handle_get_collection<S: ResearchState>(
     .await;
 
     match loaded {
-        Ok(Ok(contents)) => {
+        Ok(Ok(mut contents)) => {
+            contents.documents.retain(row_visible_in_search);
             let mut html = String::new();
             html.push_str("<div class=\"collection-results\" data-collection-id=\"");
             html.push_str(&html_escape(&contents.id.to_string()));

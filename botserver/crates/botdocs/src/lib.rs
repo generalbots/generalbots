@@ -39,6 +39,7 @@ mod package_zip;
 mod package_zip_tests;
 pub mod pdf;
 pub mod preview;
+mod search_visibility;
 pub mod review;
 pub mod semantic;
 pub mod shared_link;

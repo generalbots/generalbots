@@ -63,6 +63,21 @@ pub async fn handle_set_classification(
             })),
         )
     })?;
+    // #4542 — reclassification immediately updates search visibility: a
+    // confidential/restricted document is removed; a lower level is re-projected.
+    if crate::search_visibility::classification_blocks_search(Some(&req.classification)) {
+        state.remove_from_kb(&req.id);
+    } else if let Ok(Some(document)) =
+        crate::storage::load_document_from_drive(&state, &namespace, &req.id).await
+    {
+        state.project_to_kb_classified(
+            &namespace,
+            &document.id,
+            &document.title,
+            &document.content,
+            Some(&req.classification),
+        );
+    }
     Ok(Json(serde_json::json!({
         "ok": true,
         "classification": classification,

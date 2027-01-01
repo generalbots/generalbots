@@ -30,6 +30,10 @@ apps=chat,drive,browser,jukebox,player,calculator,notes,notepad,photos,timer,wea
 # listed here: they are toolwindow views inside the single Vibe app (#1429).
 preview_apps=analytics,approvals,attendant,automations,banking,campaigns,canvas,designer,events,fraud,goals,handoff,hr,kyc,learn,lists,meet,memory,minutes,monitoring,o365,people,plan,plugins,pos,project,recycle,retail,social,store,tax,tickets,timeclock,vibe,video,vision,workspace,database,desktop,editor,terminal,migration,vault,preview
 
+# Default landing app: Organization Home inside Workspace. Admins may configure
+# a different role-aware landing with suite_default_app_admin=<app>.
+suite_default_app=workspace
+
 # Hidden applications: compiled and routed, but never advertised and refused
 # by the suite shell. #1626 keeps Research out of the default product; the
 # feature/surface `sources` is not a registry app and is hidden with it.

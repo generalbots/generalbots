@@ -1,4 +1,5 @@
 use super::*;
+use botsecurity_auth::auth_api::{AuthenticatedUser, Role};
 
 pub async fn new_workspace_form(_state: WorkspaceScope) -> Html<String> {
     Html(
@@ -62,6 +63,7 @@ pub async fn new_page_form(
 
 pub async fn workspace_settings(
     state: WorkspaceScope,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(workspace_id): Path<Uuid>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
@@ -81,6 +83,79 @@ pub async fn workspace_settings(
 
     let name = html_escape(&workspace.name);
     let description = workspace.description.as_deref().map(html_escape).unwrap_or_default();
+    let is_admin = !user.roles.contains(&Role::Anonymous)
+        && matches!(
+            workspace_role(&mut conn, &workspace, actor_id(&user)).ok().flatten(),
+            Some(WorkspaceRole::Owner | WorkspaceRole::Admin)
+        );
+    let landing_action = if workspace_id.is_nil() {
+        "/api/ui/workspaces/current/landing".to_string()
+    } else {
+        format!("/api/workspaces/{workspace_id}/landing")
+    };
+
+    fn landing_options(current: &str, include_settings: bool) -> String {
+        let current = normalize_landing_value(current).unwrap_or_default();
+        let mut options: Vec<(&str, &str, &str)> = vec![
+            ("", "workspace-org-home-landing-product", "Product default"),
+            ("organization_home", "workspace-org-home-title", "Organization Home"),
+            ("chat", "", "Chat"),
+            ("docs", "", "Docs"),
+            ("tasks", "", "Tasks"),
+            ("drive", "", "Drive"),
+            ("xrm", "", "XRM"),
+        ];
+        if include_settings {
+            options.push(("settings", "", "Settings"));
+        }
+        options
+            .into_iter()
+            .map(|(value, key, label)| {
+                let selected = if value == current { " selected" } else { "" };
+                let i18n = if key.is_empty() {
+                    String::new()
+                } else {
+                    format!(r#" data-i18n="{key}""#)
+                };
+                format!(
+                    r#"<option value="{value}"{selected}{i18n}>{label}</option>"#
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("")
+    }
+
+    let settings: WorkspaceSettings =
+        serde_json::from_value(workspace.settings.clone()).unwrap_or_default();
+    let landing_form = if is_admin {
+        format!(
+            r##"<hr class="workspace-settings-divider" />
+<form class="workspace-landing-form" hx-ext="json-enc" hx-put="{landing_action}" hx-swap="none" hx-on::after-request="if (event.detail.successful) {{ closeWorkspaceModal(); }}">
+<h4 data-i18n="workspace-org-home-landing-section">Default landing</h4>
+<div class="form-group">
+<label data-i18n="workspace-org-home-landing-employee">Employee default landing</label>
+<select name="default_landing">{employee_options}</select>
+</div>
+<div class="form-group">
+<label data-i18n="workspace-org-home-landing-admin">Admin default landing</label>
+<select name="default_landing_admin">{admin_options}</select>
+</div>
+<div class="form-actions">
+<button type="submit" class="btn btn-primary" data-i18n="workspace-org-home-landing-save">Save landing</button>
+</div>
+</form>"##,
+            employee_options = landing_options(
+                settings.default_landing.as_deref().unwrap_or(""),
+                false
+            ),
+            admin_options = landing_options(
+                settings.default_landing_admin.as_deref().unwrap_or(""),
+                true
+            ),
+        )
+    } else {
+        String::new()
+    };
 
     Html(format!(
         r##"<div class="workspace-modal-card"><div class="modal-header">
@@ -100,7 +175,7 @@ pub async fn workspace_settings(
 <button type="button" class="btn btn-secondary" onclick="closeWorkspaceModal()" data-i18n="action-cancel">Cancel</button>
 <button type="submit" class="btn btn-primary" data-i18n="action-save">Save changes</button>
 </div>
-</form></div>"##
+</form>{landing_form}</div>"##
     ))
 }
 

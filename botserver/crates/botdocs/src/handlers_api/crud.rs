@@ -150,7 +150,17 @@ pub async fn handle_docs_save(
                 )
             })?;
     }
-    state.project_to_kb(&namespace, &doc_id, &title, &content);
+    let effective_classification = req
+        .classification
+        .as_ref()
+        .or_else(|| stored.as_ref().and_then(|document| document.classification.as_ref()));
+    state.project_to_kb_classified(
+        &namespace,
+        &doc_id,
+        &title,
+        &content,
+        effective_classification,
+    );
     crate::scale_outbox::publish_document_saved(
         state.pool.as_ref(),
         &namespace,
@@ -234,7 +244,13 @@ pub async fn handle_create_document(
             ),
         ));
     }
-    state.project_to_kb(&user_id, &doc.id, &doc.title, &doc.content);
+    state.project_to_kb_classified(
+        &user_id,
+        &doc.id,
+        &doc.title,
+        &doc.content,
+        doc.classification.as_ref(),
+    );
     crate::scale_outbox::publish_document_saved(
         state.pool.as_ref(),
         &user_id,
@@ -338,7 +354,17 @@ pub async fn handle_save_document(
     // snapshot carries the saved revision so undo/redo stays anchored to the
     // durable sidecar (#2256/#4684).
     super::history::record_saved_document(&state, &namespace, &doc_id, &title, &content, &response).await;
-    state.project_to_kb(&namespace, &doc_id, &title, &content);
+    let effective_classification = req
+        .classification
+        .as_ref()
+        .or_else(|| stored.as_ref().and_then(|document| document.classification.as_ref()));
+    state.project_to_kb_classified(
+        &namespace,
+        &doc_id,
+        &title,
+        &content,
+        effective_classification,
+    );
     crate::scale_outbox::publish_document_saved(
         state.pool.as_ref(),
         &namespace,

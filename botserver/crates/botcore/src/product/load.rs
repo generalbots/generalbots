@@ -89,6 +89,7 @@ impl Default for ProductConfig {
             menu_launcher_enabled: Some(false),
             sidebar: None,
             suite_default_app: None,
+            suite_default_app_admin: None,
             hidden_apps: HashSet::new(),
             no_security: false,
             shell_mode: false,
@@ -322,6 +323,11 @@ impl ProductConfig {
                     "suite_default_app" => {
                         if !value.is_empty() {
                             config.suite_default_app = Some(value.to_lowercase());
+                        }
+                    }
+                    "suite_default_app_admin" => {
+                        if !value.is_empty() {
+                            config.suite_default_app_admin = Some(value.to_lowercase());
                         }
                     }
                     "hidden_apps" => {
