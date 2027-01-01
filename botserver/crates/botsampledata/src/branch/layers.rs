@@ -133,7 +133,6 @@ pub(super) const TRANSLATION_TABLES: &[&str] = &[
     "translation_segments",
     "translation_versions",
     "translation_version_segments",
-    "translation_spend",
 ];
 const MEDIA_TABLES: &[&str] = &[
     "player_playlists",

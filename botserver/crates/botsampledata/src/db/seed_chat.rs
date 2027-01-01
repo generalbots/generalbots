@@ -316,7 +316,7 @@ mod tests {
         let (visible, meta) = stored
             .split_once(MESSAGE_META_SEPARATOR)
             .expect("attachment metadata trailer");
-        assert_eq!(visible, conversations[1].user.as_str());
+        assert_eq!(visible, format!("{}\n", conversations[1].user));
         let parsed: Value = serde_json::from_str(meta).expect("metadata JSON");
         assert_eq!(parsed["attachments"][0]["drive_path"], "inbox/sample-chat-notes.txt");
         assert_eq!(parsed["attachments"][0]["type"], "text/plain");

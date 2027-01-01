@@ -90,8 +90,9 @@ pub(super) fn table_exists(conn: &mut PgConnection, name: &str) -> bool {
         #[diesel(sql_type = diesel::sql_types::Bool)]
         exists: bool,
     }
+    // Resolve the same relation as the unqualified inserts and ledger reads.
     let result: Result<Exists, _> = sql_query("SELECT to_regclass($1) IS NOT NULL AS exists")
-        .bind::<Text, _>(format!("public.{name}"))
+        .bind::<Text, _>(name)
         .get_result(conn);
     result.map(|row| row.exists).unwrap_or(false)
 }
