@@ -50,7 +50,7 @@ jobs:
       - name: Pin RustSec advisory DB (checkout + record commit)
         run: |
           set -euo pipefail
-          adb_commit="a2b2d223778c83426a56eee2f20ae3eb3127c50e"
+          adb_commit="2c08579b19db877c22036ec4984dbabc8351daa2"
           git clone https://github.com/RustSec/advisory-db /tmp/advisory-db
           git -C /tmp/advisory-db checkout "$adb_commit"
           echo "RUSTSEC_ADVISORY_DB_PATH=/tmp/advisory-db" >> "$GITHUB_ENV"

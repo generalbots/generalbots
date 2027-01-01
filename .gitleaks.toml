@@ -258,6 +258,7 @@ paths = [
   '''^scripts/botcheck/src/bin/check-botmodels-tests\.rs$''',
   '''^scripts/botcheck/src/bin/ui_tests_batch_95/(docs_large_save|large_model)\.rs$''',
   '''^scripts/botcheck/tests/fixtures/pluggy_partial_payment_fixtures/pluggy_partial_payment_journey\.json$''',
+  '''^scripts/botcheck/tests/fixtures/issue_4388/pluggy_partial_payment_journey\.json$''',
 ]
 [[allowlists]]
 description = "Inline unit-test fixtures and UI constants flagged by the generic key heuristic; not credentials."
@@ -341,3 +342,13 @@ condition = "AND"
 paths = ['''^scripts/tests/fixtures/issue_2996_two_user_uat\.json$''']
 regexTarget = "match"
 regexes = ['''key-result": "1c9a8e18-7015-5dde-90bb-24a93c349c7f"''']
+
+# 2026-12-30 code-scanning triage: the two-user days live test feeds a
+# deliberately secret-shaped evidence string to the leak validator. It is a
+# synthetic rejection fixture (`token=abcdef123456`), never a credential.
+[[allowlists]]
+description = "Two-user days live test: synthetic `token=abcdef123456` evidence fixture asserted to be rejected, not a credential."
+condition = "AND"
+paths = ['''^scripts/tests/test_uat_two_user_days_live\.py$''']
+regexTarget = "match"
+regexes = ['''^token=abcdef123456"$''']

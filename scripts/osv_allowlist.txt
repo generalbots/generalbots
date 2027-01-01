@@ -27,11 +27,9 @@ RUSTSEC-2026-0371 scope=osv-rust owner=@security-team category=unmaintained revi
 RUSTSEC-2026-0372 scope=osv-rust owner=@security-team category=unmaintained reviewed=2026-11-19 expires=2027-11-19 evidence=SECURITY.md ticket=https://github.com/generalbots/generalbots/issues/2553  # zvariant_derive - unmaintained D-Bus, Tauri Linux only
 RUSTSEC-2026-0543 scope=osv-rust owner=@security-team category=unmaintained reviewed=2026-11-19 expires=2027-11-19 evidence=SECURITY.md ticket=https://github.com/generalbots/generalbots/issues/2553  # chrono - unmaintained, no vulnerability; migration to jiff/time pending
 RUSTSEC-2026-0555 scope=osv-rust owner=@security-team category=unmaintained reviewed=2026-11-19 expires=2027-11-19 evidence=SECURITY.md ticket=https://github.com/generalbots/generalbots/issues/2553  # chrono-tz - unmaintained IANA data paired with chrono
-RUSTSEC-2026-0724 scope=osv-rust owner=@security-team category=accepted-risk reviewed=2026-12-27 expires=2027-03-31 evidence=SECURITY.md ticket=https://github.com/generalbots/generalbots/issues/2553  # zbus 5 - desktop-only D-Bus peer DoS, fixed in 6.9.0 pending Tauri plugin
 
 # --- OSV-only IDs (no 1:1 RustSec entry or lockfile-only package) ----------
 GHSA-wrw7-89jp-8q8g scope=osv-rust owner=@security-team category=unsound reviewed=2026-11-19 expires=2027-11-19 evidence=SECURITY.md ticket=https://github.com/generalbots/generalbots/issues/2553  # glib 0.18.5 - alias of RUSTSEC-2024-0429
-GHSA-pw6x-mf6v-82h4 scope=osv-rust owner=@security-team category=accepted-risk reviewed=2026-12-27 expires=2027-03-31 evidence=SECURITY.md ticket=https://github.com/generalbots/generalbots/issues/2553  # zbus 5 - alias of RUSTSEC-2026-0724
 
 # Python is audited by the `python` job (`pip-audit`), not by this gate:
 # OSV resolves `>=` requirements to their minimum version, which is not what
