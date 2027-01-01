@@ -99,4 +99,12 @@ test("unready bots cannot be opened or shared even when marked active", function
   });
 });
 
+test("a legacy bot without a slug opens by its encoded Suite name", function () {
+  var opts = { chatBase: "https://suite.example/", platformDomain: "example" };
+  var bot = { name: "UAT Bot & #1", slug: "", is_active: true };
+  assert(home.buildChatUrl(bot, opts) === "https://suite.example/chat?bot=UAT%20Bot%20%26%20%231");
+  assert(home.buildChatUrl({}, opts) === "");
+  assert(home.renderHome({ bots: [bot] }).includes('data-chfb-action="open-first"'));
+});
+
 h.finish();

@@ -252,7 +252,7 @@
       return openUrl;
     }
     var rawSlug = text(bot.slug).trim();
-    if (!rawSlug) return "";
+
     var slug = encodeURIComponent(rawSlug);
     // The HttpOnly session cookie authenticates the workspace; keep session
     // credentials out of links, clipboard copies and browser history.
@@ -265,6 +265,15 @@
     var localCloud = rootScope && rootScope.location &&
       /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(rootScope.location.hostname);
     var localSuite = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$/i.test(base);
+    if (localCloud && localSuite) {
+      // Retain the host of the signed-in cookie when Cloud uses a loopback alias.
+      base = base.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1|\[::1\])/i, "$1" + rootScope.location.hostname);
+    }
+    if (!rawSlug) {
+      // Legacy bots may have only a name. Suite accepts it as the bot selector.
+      var name = text(bot.name).trim();
+      return name ? base + "/chat?bot=" + encodeURIComponent(name) : "";
+    }
     if (platform && !(localCloud && localSuite)) return "https://" + slug + "." + platform;
     return base + "/" + slug;
   }

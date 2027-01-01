@@ -1,6 +1,34 @@
 /* #4231 — enhance the comparison only when Products identifies one revision. */
 (function (root) {
   "use strict";
+  var currentUserPromise = null;
+
+  // Dashboard fragment refreshes can re-run the offer enhancement while the
+  // previous identity request is in flight. Share that request only; never
+  // carry an identity result into a later refresh or workspace context.
+  function currentUser(request) {
+    if (currentUserPromise) return currentUserPromise;
+    var pending = Promise.resolve().then(function () {
+      return request("/api/auth/me");
+    }).then(function (user) {
+      if (currentUserPromise !== pending) return {};
+      currentUserPromise = null;
+      return user || {};
+    }, function (error) {
+      if (currentUserPromise === pending) currentUserPromise = null;
+      throw error;
+    });
+    currentUserPromise = pending;
+    return pending;
+  }
+  if (typeof root.addEventListener === "function") {
+    function invalidateIdentity() {
+      currentUserPromise = null;
+    }
+    root.addEventListener("gb:session-expired", invalidateIdentity);
+    root.addEventListener("gb:cloud-context-change", invalidateIdentity);
+  }
+
   function offerForHome(quote, data) {
     var matches = quote.publishedOffers(data).filter(function (offer) {
       return quote.offerMatchesPlan(offer, "shared") && offer.interval === "monthly";
@@ -35,7 +63,7 @@
       if (create) create.focus();
     });
     if (!root.GBCloudQuote) return;
-    Promise.all([request("/api/cloud/offers"), request("/api/auth/me").catch(function () { return {}; })])
+    Promise.all([request("/api/cloud/offers"), currentUser(request).catch(function () { return {}; })])
       .then(function (results) {
         var offer = offerForHome(root.GBCloudQuote, results[0]);
         if (!offer || (!node.isConnected && !dismissed)) return;
@@ -53,7 +81,7 @@
       }).catch(function () { /* retain the comparison without quoting a price */ });
   }
 
-  var api = { offerForHome: offerForHome, dismissalKey: dismissalKey, enhance: enhance };
+  var api = { offerForHome: offerForHome, dismissalKey: dismissalKey, enhance: enhance, currentUser: currentUser };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.GBHomeOffer = api;
 })(typeof window === "undefined" ? globalThis : window);
