@@ -8,7 +8,7 @@ use super::model::{
 };
 use super::workspaces::{support_overview, support_readiness};
 use super::settings::{
-    build_onboarding_readiness, resolve_handoff_url, ProviderSettings,
+    build_onboarding_readiness, resolve_handoff_url, resolve_handoff_url_for, ProviderSettings,
 };
 
 fn grant(role: ProviderRole, extra_scopes: Vec<ProviderScope>) -> ProviderGrant {
@@ -279,4 +279,72 @@ fn support_workspace_summaries_expose_health_without_commercial_counts_or_setup_
     assert!(readiness["readiness"].get("shareable_offer_url").is_none());
     assert!(readiness["readiness"].get("preview_url").is_none());
     assert!(readiness["readiness"]["items"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn handoff_urls_carry_each_target_apps_canonical_deep_link_parameter() {
+    let provider = Uuid::from_u128(10);
+    let branch = Uuid::from_u128(11);
+    let object = Uuid::from_u128(40);
+
+    let xrm_account = resolve_handoff_url_for(
+        HandoffTarget::Xrm,
+        provider,
+        branch,
+        object,
+        true,
+        Some("account"),
+    );
+    let account_url = xrm_account.url.unwrap_or_default();
+    assert!(account_url.contains(&format!("account_id={object}")));
+    assert!(!account_url.contains("deal_id="));
+
+    let xrm_deal = resolve_handoff_url_for(
+        HandoffTarget::Xrm,
+        provider,
+        branch,
+        object,
+        true,
+        Some("opportunity"),
+    );
+    let deal_url = xrm_deal.url.unwrap_or_default();
+    assert!(deal_url.contains(&format!("deal_id={object}")));
+    assert!(!deal_url.contains("account_id="));
+
+    let quote = resolve_handoff_url_for(
+        HandoffTarget::Billing,
+        provider,
+        branch,
+        object,
+        true,
+        Some("quote"),
+    );
+    let quote_url = quote.url.unwrap_or_default();
+    assert!(quote_url.contains(&format!("document={object}")));
+    assert!(quote_url.contains("document_kind=quote"));
+    assert!(quote_url.contains("view=quotes"));
+
+    let invoice = resolve_handoff_url_for(
+        HandoffTarget::Billing,
+        provider,
+        branch,
+        object,
+        true,
+        Some("invoice"),
+    );
+    let invoice_url = invoice.url.unwrap_or_default();
+    assert!(invoice_url.contains("document_kind=invoice"));
+    assert!(invoice_url.contains("view=invoices"));
+
+    let product = resolve_handoff_url_for(
+        HandoffTarget::Products,
+        provider,
+        branch,
+        object,
+        true,
+        Some("product"),
+    );
+    let product_url = product.url.unwrap_or_default();
+    assert!(product_url.contains(&format!("product={object}")));
+    assert!(product_url.contains("view=catalog"));
 }

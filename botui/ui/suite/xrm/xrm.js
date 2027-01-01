@@ -123,11 +123,20 @@
     function bootDeepLink() {
         var params = window.__gbAppParams__ || {};
         if (!params.person_id) {
+            var query = null;
             try {
-                var query = new URLSearchParams(window.location.search);
+                query = new URLSearchParams(window.location.search);
                 ['person_id', 'deal_id', 'lead_id', 'account_id'].forEach(function(key) {
                     if (!params[key] && query.get(key)) params[key] = query.get(key);
                 });
+                var recordId = query.get('record') || query.get('id');
+                if (recordId && !params.account_id && !params.deal_id && !params.lead_id && !params.person_id) {
+                    var kind = String(query.get('kind') || query.get('entity') || 'account').toLowerCase();
+                    if (kind === 'deal' || kind === 'opportunity') params.deal_id = recordId;
+                    else if (kind === 'lead') params.lead_id = recordId;
+                    else if (kind === 'contact' || kind === 'person') params.person_id = recordId;
+                    else params.account_id = recordId;
+                }
             } catch (_) { /* no location.search in some shells */ }
         }
         if (params.person_id) window.applyXrmPersonDeepLink(params.person_id, 'xrm');

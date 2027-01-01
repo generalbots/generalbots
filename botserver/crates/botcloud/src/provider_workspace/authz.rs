@@ -163,7 +163,14 @@ pub fn list_active_workspaces(
 ) -> Result<Vec<WorkspaceRow>, ProviderError> {
     diesel::sql_query(
         "SELECT g.provider_org_id AS org_id, o.name, g.role, g.extra_scopes, \
-                s.operating_branch_id, s.default_currency, s.timezone \
+                COALESCE(s.operating_branch_id, ( \
+                    SELECT p.commercial_branch_id FROM saas_providers p \
+                     WHERE p.operating_org_id = g.provider_org_id \
+                       AND p.status IN ('active', 'paused', 'retired') \
+                     ORDER BY (p.status = 'active') DESC, p.created_at ASC LIMIT 1)) \
+                    AS operating_branch_id, \
+                COALESCE(s.default_currency, 'USD') AS default_currency, \
+                COALESCE(s.timezone, 'UTC') AS timezone \
            FROM provider_workspace_grants g \
            JOIN organizations o ON o.org_id = g.provider_org_id \
            LEFT JOIN provider_workspace_settings s ON s.provider_org_id = g.provider_org_id \

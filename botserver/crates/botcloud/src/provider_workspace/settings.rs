@@ -250,6 +250,28 @@ pub fn resolve_handoff_url(
     object_id: Uuid,
     authorized_object: bool,
 ) -> HandoffResolution {
+    resolve_handoff_url_for(
+        target,
+        provider_org_id,
+        operating_branch_id,
+        object_id,
+        authorized_object,
+        None,
+    )
+}
+
+/// Build the target application deep link. The canonical parameter matches
+/// each app's own deep-link contract (product, document/kind, account_id or
+/// deal_id) while the provider record id is retained for traceability.
+#[must_use]
+pub fn resolve_handoff_url_for(
+    target: HandoffTarget,
+    provider_org_id: Uuid,
+    operating_branch_id: Uuid,
+    object_id: Uuid,
+    authorized_object: bool,
+    object_kind: Option<&str>,
+) -> HandoffResolution {
     if !authorized_object {
         return HandoffResolution {
             target,
@@ -258,16 +280,29 @@ pub fn resolve_handoff_url(
             message_key: Some("provider-handoff-blocked".to_string()),
         };
     }
+    let kind = object_kind.unwrap_or("").trim().to_ascii_lowercase();
     let url = match target {
         HandoffTarget::Products => format!(
-            "/suite/products/products.html?org_id={provider_org_id}&branch_id={operating_branch_id}&product={object_id}"
+            "/suite/products/products.html?org_id={provider_org_id}&branch_id={operating_branch_id}&product={object_id}&view=catalog"
         ),
-        HandoffTarget::Billing => format!(
-            "/suite/billing/billing.html?org_id={provider_org_id}&branch_id={operating_branch_id}&document={object_id}"
-        ),
-        HandoffTarget::Xrm => format!(
-            "/suite/xrm/xrm.html?org_id={provider_org_id}&branch_id={operating_branch_id}&record={object_id}"
-        ),
+        HandoffTarget::Billing => {
+            let quote = kind == "quote";
+            let document_kind = if quote { "quote" } else { "invoice" };
+            let view = if quote { "quotes" } else { "invoices" };
+            format!(
+                "/suite/billing/billing.html?org_id={provider_org_id}&branch_id={operating_branch_id}&document={object_id}&document_kind={document_kind}&view={view}"
+            )
+        }
+        HandoffTarget::Xrm => {
+            let entity_param = if matches!(kind.as_str(), "deal" | "opportunity") {
+                "deal_id"
+            } else {
+                "account_id"
+            };
+            format!(
+                "/suite/xrm/xrm.html?org_id={provider_org_id}&branch_id={operating_branch_id}&record={object_id}&{entity_param}={object_id}"
+            )
+        }
     };
     HandoffResolution {
         target,
@@ -350,11 +385,12 @@ pub fn resolve_handoff(
         object_id,
         settings.operating_branch_id,
     )?;
-    Ok(resolve_handoff_url(
+    Ok(resolve_handoff_url_for(
         target,
         provider_org_id,
         settings.operating_branch_id,
         object_id,
         belongs,
+        object_kind,
     ))
 }

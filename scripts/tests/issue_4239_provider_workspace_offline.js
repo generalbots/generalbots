@@ -183,6 +183,15 @@ const billingHtml = render.renderBilling(
   true, t, esc
 );
 assert(billingHtml.includes('data-handoff="billing"') && billingHtml.includes('data-quote-action="accept"'), "billing handoff and quote actions wired");
+const aiProductsHtml = render.renderProducts(
+  [{ id: "p1", name: "Bot", price: "10", currency: "USD" }],
+  [], true, t, esc,
+  { offers: [{ offer_id: "ai1", sku: "AI-100", name: "Starter AI", model_class: "standard", allowance_mode: "limited", included_units: 100, retail_price_micros_per_unit: 5, currency: "USD", reset_period: "monthly", reset_timezone: "UTC", revision: 1 }], packs: [{ id: "k1", sku: "PACK-50", name: "50 pack", units: 50, price_micros: 250, currency: "USD" }] }
+);
+assert(aiProductsHtml.includes('id="provider-ai-offer-form"') && aiProductsHtml.includes('id="provider-ai-pack-form"'), "AI offer and credit pack publishing wired");
+assert(aiProductsHtml.includes("Starter AI") && aiProductsHtml.includes("50 pack"), "AI products rendered");
+const aiBillingHtml = render.renderBilling([], [], false, t, esc, { totals_by_currency: [{ currency: "USD", accepted_units: 120, charge_micros: 600, platform_fee_micros: 0 }, { currency: "EUR", accepted_units: 10, charge_micros: 50, platform_fee_micros: 5 }] });
+assert(aiBillingHtml.includes('data-provider-ai-usage="1"') && aiBillingHtml.includes("USD") && aiBillingHtml.includes("EUR"), "AI usage reconciles per currency without conversion");
 
 /* Static wiring: RBAC, Cloud UI pages, sidebar, API field, ten catalogs, CSS. */
 const rbac = read("botserver/crates/botsecurity-auth/src/rbac_middleware/routes_public.rs");
@@ -195,6 +204,18 @@ const rbacTests = read("botserver/crates/botsecurity-auth/src/rbac_middleware/ro
 assert(rbacTests.includes("provider_workspace_routes_are_registered_for_authenticated_staff"), "RBAC regression test present");
 const customersRs = read("botserver/crates/botcloud/src/provider_workspace/customers.rs");
 assert(customersRs.includes('"xrm_account_id"'), "customer payload exposes XRM account id");
+const providerRoutes = read("botserver/crates/botcloud/src/provider_workspace/routes.rs");
+assert(providerRoutes.includes('/ai/offers') && providerRoutes.includes('/ai/packs') && providerRoutes.includes('/ai/usage'), "provider AI product and usage routes mounted");
+const providerSettings = read("botserver/crates/botcloud/src/provider_workspace/settings.rs");
+assert(providerSettings.includes('"account_id"') && providerSettings.includes('"deal_id"') && providerSettings.includes("document_kind="), "handoff URLs carry target app deep links");
+const providerAuthz = read("botserver/crates/botcloud/src/provider_workspace/authz.rs");
+assert(providerAuthz.includes("saas_providers") && providerAuthz.includes("commercial_branch_id"), "workspace list falls back to configured seller operating branch");
+const billingShell = read("botui/ui/suite/billing/billing-shell.js");
+assert(billingShell.includes("openInvoiceDeepLink") && billingShell.includes("openQuoteDeepLink"), "Billing opens exact invoice or quote handoff");
+const productsApp = read("botui/ui/suite/products/products-app.js");
+assert(productsApp.includes("openProductsDeepLink") && productsApp.includes("/detail"), "Products opens exact product or price list handoff");
+const xrmBoot = read("botui/ui/suite/xrm/xrm.js");
+assert(xrmBoot.includes("account_id") && xrmBoot.includes("deal_id") && xrmBoot.includes("record"), "XRM opens canonical record links");
 const providerHtml = read("botui/ui/cloud/provider.html");
 for (const token of [
   "/cloud/js/cloud-provider-workspace.js", "/cloud/js/cloud-provider-workspace-core.js",

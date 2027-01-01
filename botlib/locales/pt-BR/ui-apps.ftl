@@ -409,3 +409,4 @@ player-help-denied = Esta mídia não está mais na sua biblioteca.
 player-queue-now-viewing = Visualizando: {name}
 player-text-too-large = Este arquivo de texto é grande demais para pré-visualizar. Baixe-o para abrir.
 player-text-invalid-utf8 = Este arquivo de texto não está em UTF-8 válido. Baixe-o para abrir.
+billing-quote-detail-unavailable = Quote unavailable for this account.

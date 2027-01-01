@@ -159,6 +159,62 @@
             return !disposed && rootIsLive(root) && registry.entryForRoot(root) === entry;
         }
 
+        function activateTab(view) {
+            if (!view) return;
+            var tab = root && root.querySelector ? root.querySelector('.products-tab[data-view="' + view + '"]') : null;
+            if (tab) {
+                if (!tab.classList.contains("active")) tab.click();
+                return;
+            }
+            queryAll(".products-tab").forEach(function (item) {
+                item.classList.toggle("active", item.dataset.view === view);
+                item.setAttribute("aria-pressed", String(item.dataset.view === view));
+            });
+            queryAll(".products-view").forEach(function (item) { item.classList.remove("active"); });
+            var targetView = byId(root, "products-" + view + "-view");
+            if (targetView) targetView.classList.add("active");
+        }
+
+        function openProductsDeepLink() {
+            if (!isLive() || typeof window === "undefined" || !window.location) return;
+            var params;
+            try {
+                params = new URLSearchParams(window.location.search || "");
+            } catch (_e) {
+                return;
+            }
+            var view = params.get("view");
+            if (view) activateTab(view);
+            var productId = params.get("product") || params.get("product_id");
+            function loadModal(url, content) {
+                if (!content || !window.htmx || typeof window.htmx.ajax !== "function") return;
+                var request;
+                try {
+                    request = window.htmx.ajax("GET", url, { target: content, swap: "innerHTML" });
+                } catch (_e) {
+                    return;
+                }
+                if (request && typeof request.then === "function") {
+                    request.then(function () {
+                        if (isLive()) openModal(null);
+                    }).catch(function () {});
+                } else if (isLive()) {
+                    openModal(null);
+                }
+            }
+            if (productId) {
+                activateTab("catalog");
+                loadModal("/api/ui/products/items/" + encodeURIComponent(productId) + "/detail",
+                    byId(root, "products-modal-content"));
+            }
+            var priceListId = params.get("price_list_id") || params.get("price_list");
+            if (priceListId) {
+                activateTab("pricelists");
+                loadModal("/api/ui/products/pricelists/" + encodeURIComponent(priceListId) + "/edit",
+                    byId(root, "products-modal-content"));
+            }
+        }
+
         function listen(target, type, handler, options) {
             if (!target || typeof target.addEventListener !== "function") return;
             target.addEventListener(type, handler, options);
@@ -434,6 +490,7 @@
         registry.entries.push(entry);
         if (window.GBProductsCatalogAccess) window.GBProductsCatalogAccess(root, isLive);
         unsubscribe = registry.registerDispose(root, entry.dispose);
+        openProductsDeepLink();
 
         if (window.i18n && window.i18n.translatePage) {
             window.i18n.translatePage();

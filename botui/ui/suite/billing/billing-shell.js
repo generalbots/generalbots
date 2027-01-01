@@ -50,12 +50,91 @@
         }
     });
 
-    // Deep-link/view param support for chat side-by-side flows.
+    function billingLabel(key, fallback) {
+        return (window.gbT && window.gbT(key, fallback)) || fallback;
+    }
+
+    function openInvoiceDeepLink(id) {
+        activateBillingView("invoices");
+        var attempts = 0;
+        function attempt() {
+            if (window.BillingBalance && typeof window.BillingBalance.openReview === "function") {
+                window.BillingBalance.openReview(id);
+                return;
+            }
+            if (attempts++ < 40) setTimeout(attempt, 100);
+        }
+        attempt();
+    }
+
+    function markDeepLinkedQuote(id) {
+        try {
+            var rows = document.querySelectorAll("#quotes-table-body tr[data-id]");
+            for (var i = 0; i < rows.length; i += 1) {
+                if (rows[i].getAttribute("data-id") === String(id)) {
+                    rows[i].classList.add("selected");
+                    if (rows[i].scrollIntoView) rows[i].scrollIntoView({ block: "nearest" });
+                }
+            }
+        } catch (_e) { /* ignore DOM edge cases */ }
+    }
+
+    function openQuoteDeepLink(id) {
+        activateBillingView("quotes");
+        markDeepLinkedQuote(id);
+        var host = document.getElementById("quote-detail");
+        if (!host) return;
+        host.replaceChildren();
+        fetch("/api/billing/quotes/" + encodeURIComponent(id), { credentials: "same-origin" })
+            .then(function (response) {
+                if (!response.ok) throw new Error("quote " + response.status);
+                return response.json();
+            })
+            .then(function (body) {
+                var quote = (body && body.quote) || body || {};
+                var title = document.createElement("h3");
+                title.textContent = billingLabel("billing-quote-details", "Quote Details") +
+                    (quote.quote_number ? " · " + quote.quote_number : "");
+                host.appendChild(title);
+                [
+                    [billingLabel("billing-customer", "Customer"), quote.customer_name || quote.customer_email || "—"],
+                    [billingLabel("billing-col-status", "Status"), quote.status || "—"],
+                    [billingLabel("billing-col-amount", "Amount"), (quote.total == null ? "—" : quote.total) + " " + (quote.currency || "")],
+                    [billingLabel("billing-col-valid-until", "Valid Until"), quote.valid_until || "—"]
+                ].forEach(function (pair) {
+                    var line = document.createElement("p");
+                    var label = document.createElement("strong");
+                    label.textContent = pair[0] + ": ";
+                    line.appendChild(label);
+                    line.appendChild(document.createTextNode(String(pair[1])));
+                    host.appendChild(line);
+                });
+                markDeepLinkedQuote(id);
+            })
+            .catch(function () {
+                var message = document.createElement("p");
+                message.setAttribute("role", "status");
+                message.textContent = billingLabel("billing-quote-detail-unavailable", "Quote unavailable for this account.");
+                host.appendChild(message);
+            });
+    }
+
+    // Deep-link/view param support for chat and provider workspace handoffs.
     try {
         var params = new URLSearchParams(window.location.search || "");
         var initialView = params.get("view");
         if (initialView) {
             activateBillingView(initialView);
+        }
+        var documentId = params.get("document") || params.get("invoice_id") || params.get("quote_id");
+        var documentKind = String(params.get("document_kind") || "").toLowerCase();
+        if (!documentKind) {
+            if (params.get("quote_id") || initialView === "quotes") documentKind = "quote";
+            else documentKind = "invoice";
+        }
+        if (documentId) {
+            if (documentKind === "quote") openQuoteDeepLink(documentId);
+            else openInvoiceDeepLink(documentId);
         }
     } catch (_e) {
         // Ignore URL parsing issues in restricted environments.
