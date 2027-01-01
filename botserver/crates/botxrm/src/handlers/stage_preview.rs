@@ -532,6 +532,19 @@ mod stage_target_validation_tests {
     }
 
     #[test]
+    fn opportunity_stage_target_rejects_unknown_stage_and_uses_catalog_weight() {
+        let cat = catalog();
+        assert_eq!(
+            cat.target_for("__no_such_stage__", None),
+            Err((StatusCode::NOT_FOUND, "Stage not found".to_string()))
+        );
+        assert_eq!(
+            cat.target_for("proposal", None).unwrap().probability,
+            20
+        );
+    }
+
+    #[test]
     fn empty_or_long_stage_is_bad_request() {
         let cat = catalog();
         assert_eq!(
