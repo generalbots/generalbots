@@ -226,8 +226,21 @@ impl VmLifecycle {
             start_attempted = true;
             self.run_systemctl(name, "start Vibe application", &[&["systemctl", "start", "vibe-app.service"]])
                 .map_err(|_| RunFailure::new("app_process", super::run_readiness::SERVICE_START_REASON))?;
-            self.run_health_probe(name, interpreter, &probe, "20")
-                .map_err(|_| RunFailure::new("readiness", super::run_readiness::HTTP_DEADLINE_REASON))?;
+            if let Err(error) = self.run_health_probe(name, interpreter, &probe, "20") {
+                let diagnostic = self
+                    .run_service_failure_diagnostic(name)
+                    .unwrap_or_else(|| {
+                        botsecurity_core::error_sanitizer::ErrorSanitizer::production()
+                            .sanitize_message(&error)
+                    });
+                log::warn!(
+                    "Vibe Run {name} revision {attempted}: phase=readiness probe failed: {diagnostic}"
+                );
+                return Err(RunFailure::new(
+                    "readiness",
+                    super::run_readiness::HTTP_DEADLINE_REASON,
+                ));
+            }
             self.run_systemctl(name, "check Vibe application", &[&["systemctl", "is-active", "vibe-app.service"]])
                 .map_err(|_| RunFailure::new("app_process", super::run_readiness::SERVICE_EXIT_REASON))?;
             self.run_systemctl(name, "enable Vibe application", &[&["systemctl", "enable", "vibe-app.service"]])

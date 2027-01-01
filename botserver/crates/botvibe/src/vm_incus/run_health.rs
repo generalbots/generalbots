@@ -331,6 +331,40 @@ impl VmLifecycle {
         .map_err(|error| format!("VM app readiness probe: {error}"))
     }
 
+    /// Read a small, sanitized slice of the managed service journal after a
+    /// failed readiness check. The probe's exit status alone cannot explain
+    /// whether a Node entry crashed or simply never bound its port.
+    #[cfg(not(target_os = "windows"))]
+    pub(crate) fn run_service_failure_diagnostic(&self, name: &str) -> Option<String> {
+        let output = self
+            .incus_run(
+                &[
+                    "exec".to_string(),
+                    name.to_string(),
+                    "--".to_string(),
+                    "journalctl".to_string(),
+                    "-u".to_string(),
+                    "vibe-app.service".to_string(),
+                    "-n".to_string(),
+                    "12".to_string(),
+                    "--no-pager".to_string(),
+                    "-o".to_string(),
+                    "cat".to_string(),
+                ],
+                15,
+            )
+            .ok()?;
+        let safe = botsecurity_core::error_sanitizer::ErrorSanitizer::production()
+            .sanitize_message(&output.stdout);
+        let detail: String = safe.chars().take(1200).collect();
+        (!detail.trim().is_empty()).then_some(detail)
+    }
+
+    #[cfg(target_os = "windows")]
+    pub(crate) fn run_service_failure_diagnostic(&self, _name: &str) -> Option<String> {
+        None
+    }
+
     /// Confirm the project preview proxy actually answers HTTP on the host
     /// port after the device is attached (#4466). A successful `incus config
     /// device add` alone proves nothing about the service behind it.
