@@ -11,6 +11,18 @@ matching an existing payment without recording a second receipt. Pending,
 outgoing, cross-branch, incompatible-currency and overpayment candidates are
 not posted. A failed credit load announces the unavailable state to assistive technology while leaving manual balance review available.
 
+## Seller reconciliation
+
+The Reconciliation tab summarizes the signed-in seller branch by currency and
+period. It displays opening balance, invoices, credits, payments, returned
+payments and closing balance using the report's stated sign convention. CSV
+and ledger PDF exports use the same filters. The unmatched provider-event
+queue shows event state and settlement context. Reviewers can inspect audit
+history, save a correction with a reason, retry a ready event, or hold it for
+review. These actions are scoped to the current seller branch and record an
+audit entry. A reconciliation retry writes an idempotent ledger posting. It
+does not charge a payment method.
+
 ## Partner quota revisions
 
 A pinned partner quota belongs to the customer organization and, when

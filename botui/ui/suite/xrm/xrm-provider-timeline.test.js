@@ -23,6 +23,9 @@ function check(name, condition) {
 check("xrm.html loads workspace model before timeline", html.indexOf("/suite/xrm/xrm-provider-workspace.js") >= 0 &&
   html.indexOf("/suite/xrm/xrm-provider-workspace.js") < html.indexOf("/suite/xrm/xrm-provider-timeline.js"));
 check("timeline script loads panel controller", timeline.includes("xrm-provider-panel.js"));
+check("provider workspace mounts into the live XRM app", panel.includes('querySelectorAll(".xrm-container.gb-panes")') &&
+  panel.includes('document.addEventListener("htmx:afterSettle", bootPanels)') &&
+  panel.includes("nav.parentNode.insertBefore(panel, nav.nextSibling)"));
 check("account timeline mounts on record open", timeline.includes('document.addEventListener("xrm:record-opened"'));
 check("account timeline checks provider ownership", timeline.includes('fields.commercial_owner !== "provider"'));
 check("account timeline handles delegated denial", timeline.includes("response.status === 401 || response.status === 403"));

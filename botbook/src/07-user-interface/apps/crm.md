@@ -36,3 +36,18 @@ anything.
 
 The fixture is synthetic only: it contains no credentials, real PII, outbound
 messages, payments, VM starts or paid model calls.
+
+## Selling-organization customer timeline
+
+XRM also includes a provider workspace for authorized seller staff. It lists
+the selling organizations granted to the signed-in user and can filter the
+commercial timeline by customer. Events include signup, quote, order, payment,
+renewal, refund, provisioning and subscription changes. Each entry shows its
+date, owner, source and offer revision when available, with quote, invoice and
+service links only when the server supplies an allowed Suite path.
+
+Timeline access follows the seller grant and operating-branch scope. It does
+not expose a buyer's private CRM, documents, prompts or conversations. Missing
+projection state appears as a review item. An authorized operator can request a
+retry with an audit reason. The retry queues synchronization work and does not
+repeat a payment. Empty, denied and unavailable states are visible in the app.
