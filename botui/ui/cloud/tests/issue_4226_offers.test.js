@@ -48,6 +48,13 @@ async function load({ response, quote = Quote, fetchError = false }) {
   const page = await load({ response: { projection: "products_published_revisions", offers: duplicateOffers } });
   assert(page.grid.innerHTML.includes("Seller A") && page.grid.innerHTML.includes("Seller B"), "both seller revisions render");
   assert(!page.grid.innerHTML.includes("onclick="), "buttons have no inline handlers");
+  assert(html.includes('id="offers-grid" aria-live="polite"'));
+  assert(html.includes("minmax(min(100%, 300px), 1fr)"), "cards fit narrow zoomed containers");
+  duplicateOffers.forEach((_, index) => {
+    assert(page.grid.innerHTML.includes(`aria-describedby="offer-name-${index} offer-price-${index}"`));
+    assert(page.grid.innerHTML.includes(`id="offer-name-${index}"`));
+    assert(page.grid.innerHTML.includes(`id="offer-price-${index}"`));
+  });
   const target = { getAttribute: name => name === "data-offer-index" ? "1" : null };
   page.listeners.click({ target: { closest: () => target } });
   assert.strictEqual(page.window.location.href, Quote.quoteCheckoutUrl(duplicateOffers[1]),
