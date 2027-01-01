@@ -85,8 +85,19 @@ pub(crate) fn build_plan_with_context(
     goal: &str,
     context: &str,
 ) -> Vec<PlanStep> {
+    build_plan_with_context_and_params(llm, goal, context, "{}")
+}
+
+/// Same as [`build_plan_with_context`], forwarding integrator JSON params
+/// (such as the schedule's `bot_id`) to the LLM callback.
+pub(crate) fn build_plan_with_context_and_params(
+    llm: &crate::state::LlmFn,
+    goal: &str,
+    context: &str,
+    params: &str,
+) -> Vec<PlanStep> {
     let user_prompt = planner_user_prompt(goal, context);
-    match llm(PLANNER_SYSTEM, &user_prompt, "{}") {
+    match llm(PLANNER_SYSTEM, &user_prompt, params) {
         Ok(raw) => parse_plan(&raw).unwrap_or_else(|| {
             tracing::error!("automation planner: unparseable output, using single-step fallback");
             fallback_plan(goal)

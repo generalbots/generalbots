@@ -47,17 +47,7 @@ pub(super) async fn merge_office_ai_os(
 
     #[cfg(feature = "automations")]
     {
-        let automation_state = Arc::new(
-            botautomation::AutomationService::new(app_state.conn.clone())
-                .with_llm(Arc::new(|_system: &str, _user: &str, _params: &str| {
-                    Err("LLM not wired for automations".to_string())
-                }))
-                .with_delivery(Arc::new(
-                    |channel: &str, _to: &str, _subject: &str, _body: &str| {
-                        Err(format!("delivery transport unavailable for channel '{channel}'"))
-                    },
-                )),
-        );
+        let automation_state = Arc::new(automation_service(app_state));
         botautomation::scheduler::spawn_scheduler(automation_state.clone());
         *api_router = api_router
             .clone()
@@ -135,4 +125,113 @@ pub(super) async fn merge_office_ai_os(
             .clone()
             .merge(botchannelbindings::configure_routes().with_state(bindings_state));
     }
+}
+
+/// Builds the automations service with the platform's real capabilities:
+/// the schedule's own bot LLM configuration, the owner's notification mailbox
+/// and the platform notification e-mail sender (other channels stay explicit
+/// unavailable errors until their transports are wired).
+#[cfg(feature = "automations")]
+fn automation_service(app_state: &Arc<AppState>) -> botautomation::AutomationService {
+    let llm_state = app_state.clone();
+    let owner_state = app_state.clone();
+    botautomation::AutomationService::new(app_state.conn.clone())
+        .with_llm(Arc::new(move |system: &str, user: &str, params: &str| {
+            let bot_id = serde_json::from_str::<serde_json::Value>(params)
+                .ok()
+                .and_then(|value| {
+                    value
+                        .get("bot_id")
+                        .and_then(|id| id.as_str())
+                        .and_then(|id| uuid::Uuid::parse_str(id).ok())
+                });
+            let prompt = if system.trim().is_empty() {
+                user.to_string()
+            } else {
+                format!("{system}\n\n{user}")
+            };
+            crate::basic::runtime_llm::generate_for_bot(&llm_state, bot_id, &prompt, "", "")
+        }))
+        .with_owner_email_resolver(Arc::new(move |owner_user_id| {
+            resolve_owner_email(&owner_state, owner_user_id)
+        }))
+        .with_delivery(Arc::new(
+            |channel: &str, to: &str, subject: &str, body: &str| {
+                deliver_notification(channel, to, subject, body)
+            },
+        ))
+}
+
+#[cfg(feature = "automations")]
+fn database_conn(
+    state: &AppState,
+) -> Option<diesel::r2d2::PooledConnection<diesel::r2d2::ConnectionManager<diesel::PgConnection>>> {
+    match state.conn.get() {
+        Ok(conn) => Some(conn),
+        Err(error) => {
+            log::warn!("automation owner e-mail: database pool unavailable: {error}");
+            None
+        }
+    }
+}
+
+#[cfg(all(feature = "automations", any(feature = "mail", feature = "digest")))]
+fn resolve_owner_email(state: &AppState, user_id: uuid::Uuid) -> Option<String> {
+    let mut conn = database_conn(state)?;
+    crate::main_module::routes::collab_routes::notification_email::notification_recipient(
+        &mut conn,
+        &user_id.to_string(),
+    )
+}
+
+#[cfg(all(
+    feature = "automations",
+    not(any(feature = "mail", feature = "digest"))
+))]
+fn resolve_owner_email(state: &AppState, user_id: uuid::Uuid) -> Option<String> {
+    use diesel::prelude::*;
+    use diesel::sql_types::Text;
+    #[derive(QueryableByName)]
+    struct OwnerEmailRow {
+        #[diesel(sql_type = Text)]
+        email: String,
+    }
+    let mut conn = database_conn(state)?;
+    let row = diesel::sql_query(
+        "SELECT email FROM users WHERE id::text = $1 \
+         AND (is_active IS NULL OR is_active) LIMIT 1",
+    )
+    .bind::<Text, _>(user_id.to_string())
+    .get_result::<OwnerEmailRow>(&mut conn)
+    .ok()?;
+    let email = row.email.trim().to_string();
+    (!email.is_empty() && email.contains('@')).then_some(email)
+}
+
+#[cfg(all(feature = "automations", any(feature = "mail", feature = "digest")))]
+fn deliver_notification(
+    channel: &str,
+    to: &str,
+    subject: &str,
+    body: &str,
+) -> Result<(), String> {
+    if channel.eq_ignore_ascii_case("email") {
+        let sender = crate::main_module::routes::collab_routes::notification_email::NotificationSender::configured()
+            .ok_or_else(|| "notification e-mail sender is not configured".to_string())?;
+        return sender.send(to, subject, body);
+    }
+    Err(format!("delivery transport unavailable for channel '{channel}'"))
+}
+
+#[cfg(all(
+    feature = "automations",
+    not(any(feature = "mail", feature = "digest"))
+))]
+fn deliver_notification(
+    channel: &str,
+    _to: &str,
+    _subject: &str,
+    _body: &str,
+) -> Result<(), String> {
+    Err(format!("delivery transport unavailable for channel '{channel}'"))
 }

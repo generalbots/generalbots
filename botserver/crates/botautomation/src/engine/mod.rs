@@ -81,10 +81,18 @@ pub(crate) struct RunCtx {
     pub state: Arc<AutomationService>,
     pub run_id: Uuid,
     pub org_id: Option<Uuid>,
+    pub bot_id: Uuid,
     pub schedule: Option<AgentSchedule>,
     pub cancel: Arc<AtomicBool>,
     /// #4539 — bot `PROMPT.md` + installed skills context rendered once per run.
     pub bot_context: Arc<botlib::bot_context::BotPromptContext>,
+}
+
+/// JSON params passed to the injected LLM callback. Integrators use `bot_id`
+/// to resolve the schedule's own model/key instead of hard-coding the default
+/// bot.
+pub(crate) fn llm_params(bot_id: Uuid) -> String {
+    serde_json::json!({ "bot_id": bot_id.to_string() }).to_string()
 }
 
 impl RunCtx {
@@ -300,7 +308,12 @@ pub async fn execute_run(state: Arc<AutomationService>, run_id: Uuid) {
     }
     let context_block = bot_context.render_for_prompt();
     let llm = state.llm().clone();
-    let plan_steps = plan::build_plan_with_context(&llm, &goal, &context_block);
+    let plan_steps = plan::build_plan_with_context_and_params(
+        &llm,
+        &goal,
+        &context_block,
+        &llm_params(bot_id),
+    );
 
     if let Ok(plan_json) = serde_json::to_value(&plan_steps) {
         if let Some(mut conn) = pool_conn(&state, "save plan") {
@@ -317,6 +330,7 @@ pub async fn execute_run(state: Arc<AutomationService>, run_id: Uuid) {
         state: state.clone(),
         run_id,
         org_id: schedule.as_ref().and_then(|s| s.org_id),
+        bot_id,
         schedule,
         cancel: cancel.clone(),
         bot_context: Arc::new(bot_context),

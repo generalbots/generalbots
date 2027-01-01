@@ -33,9 +33,17 @@
     return document.getElementById("auto-run-inspector");
   }
 
+  // `automations-state.js` declares `const AutoState` (a global lexical
+  // binding, not a `window` property). Read it directly and keep the window
+  // fallback for embeddings/tests that expose it there.
+  function autoState() {
+    if (typeof AutoState !== "undefined" && AutoState) return AutoState;
+    return (window && window.AutoState) || {};
+  }
+
   function allRuns() {
     var out = [];
-    var map = (window.AutoState && window.AutoState.runs) || {};
+    var map = autoState().runs || {};
     Object.keys(map).forEach(function (key) {
       (map[key] || []).forEach(function (run) { if (run && run.id) out.push(run); });
     });
@@ -49,7 +57,7 @@
   }
 
   function scheduleFor(run) {
-    var schedules = (window.AutoState && window.AutoState.schedules) || [];
+    var schedules = autoState().schedules || [];
     for (var i = 0; i < schedules.length; i++) {
       if (String(schedules[i].id) === String(run && run.schedule_id)) return schedules[i];
     }

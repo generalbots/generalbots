@@ -7,7 +7,7 @@ pub use botcore::shared::UserSession;
 
 pub use botbasic_compiler as compiler;
 pub mod keywords;
-mod runtime_llm;
+pub(crate) mod runtime_llm;
 
 
 #[derive(Debug)]
