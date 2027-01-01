@@ -17,7 +17,7 @@ assert.match(socialRow[1], /Publish to destinations/,
   "docs point Social to the shared publishing panel");
 assert.doesNotMatch(socialRow[1], /not available from Campaigns/,
   "docs no longer claim external publishing is unavailable");
-assert.match(docs, /### External publishing destinations/,
+assert.match(docs, /### Publishing destinations/,
   "Campaigns BotBook documents the shared destination panel");
 assert.match(docs, /Worker-published destinations are LinkedIn Organic, Threads, Bluesky,\s+Telegram, Google Business Profile, Mastodon, Reddit and Discord/,
   "BotBook lists the implemented worker destinations");
@@ -29,6 +29,10 @@ for (const channel of ["email", "whatsapp", "instagram"]) {
   assert.ok(ui.includes(`data-publish-channel="${channel}"`), `${channel} is offered in the publish UI`);
 }
 assert.ok(ui.includes("campaigns-publishing.js"), "Campaigns mounts the shared publishing panel");
+assert.match(ui, /id="studio-publish-dialog"[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-labelledby="studio-publish-title"/,
+  "Campaigns publish modal exposes an accessible dialog name");
+assert.match(ui, /<h2 id="studio-publish-title"[^>]*>[^<]*<span data-icon="rocket" aria-hidden="true"><\/span>/,
+  "dialog title is stable and decorative icon is hidden from assistive technology");
 assert.match(backend, /vec!\["email"\.into\(\), "whatsapp"\.into\(\), "instagram"\.into\(\)\]/,
   "default recipient-list send agrees with the current list channels");
 console.log("issue 4576 Campaigns external social scope: PASS");

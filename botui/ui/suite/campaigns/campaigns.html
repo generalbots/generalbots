@@ -149,11 +149,11 @@
 </div>
 
 <!-- Publish (multi-channel fan-out) Dialog -->
-<div id="studio-publish-dialog" class="xrm-modal" style="display: none;">
+<div id="studio-publish-dialog" class="xrm-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="studio-publish-title">
     <div class="xrm-modal-overlay" onclick="window.CampStudio.actions.closePublish()"></div>
     <div class="xrm-modal-content" style="max-width:520px;">
         <div class="xrm-modal-header">
-            <h2><span data-icon="rocket" aria-hidden="true"></span> <span data-i18n="campaigns-publish-campaign-title">Publish Campaign</span></h2>
+            <h2 id="studio-publish-title"><span data-icon="rocket" aria-hidden="true"></span> <span data-i18n="campaigns-publish-campaign-title">Publish Campaign</span></h2>
             <button class="xrm-modal-close" onclick="window.CampStudio.actions.closePublish()" data-i18n-aria-label="action-close" aria-label="Close">×</button>
         </div>
         <div class="studio-ai-channel-hint" id="studio-publish-desc"></div>
