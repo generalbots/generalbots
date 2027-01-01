@@ -1,4 +1,5 @@
 use super::*;
+use axum::Extension;
 use botsecurity_auth::auth_api::{AuthenticatedUser, Role};
 
 pub async fn new_workspace_form(_state: WorkspaceScope) -> Html<String> {
