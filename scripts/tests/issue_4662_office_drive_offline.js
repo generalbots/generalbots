@@ -40,6 +40,8 @@ assert.match(tests, /partial_object_failure_is_completed_by_retry/,
   "regression covers retry after partial object failure");
 assert.match(tests, /existing_objects_are_not_overwritten/,
   "regression preserves user edits across enable");
+assert.match(tests, /office_manifest_covers_every_file_row_with_real_office_bytes/,
+  "regression checks all nine fixture paths and file signatures");
 
 assert.match(docs, /## Sample Office fixtures/, "BotBook documents the Office fixture");
 assert.match(docs, /retains the uploaded bytes/, "BotBook records disable byte retention");

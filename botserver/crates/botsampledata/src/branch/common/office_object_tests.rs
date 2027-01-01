@@ -8,12 +8,19 @@ use std::sync::Mutex;
 
 #[derive(Debug, Default)]
 struct FixtureDrive {
+    buckets: Mutex<Vec<String>>,
     objects: Mutex<BTreeMap<(String, String), Vec<u8>>>,
+    mimes: Mutex<BTreeMap<(String, String), String>>,
     fail_once: Mutex<Option<(String, String)>>,
 }
 
 impl DriveRepository for FixtureDrive {
-    fn create_bucket_if_not_exists(&self, _: &str) -> BoxFutureUnit {
+    fn create_bucket_if_not_exists(&self, bucket: &str) -> BoxFutureUnit {
+        if let Ok(mut buckets) = self.buckets.lock() {
+            if !buckets.iter().any(|entry| entry == bucket) {
+                buckets.push(bucket.to_owned());
+            }
+        }
         Box::pin(async { Ok(()) })
     }
 
@@ -31,7 +38,7 @@ impl DriveRepository for FixtureDrive {
         bucket: &str,
         key: &str,
         data: Vec<u8>,
-        _: Option<&str>,
+        mime: Option<&str>,
     ) -> BoxFutureUnit {
         let target = (bucket.to_owned(), key.to_owned());
         let fail = self
@@ -48,6 +55,9 @@ impl DriveRepository for FixtureDrive {
             .unwrap_or(false);
         if fail {
             return Box::pin(async { Err("fixture write failed".to_string()) });
+        }
+        if let Ok(mut mimes) = self.mimes.lock() {
+            mimes.insert(target.clone(), mime.unwrap_or_default().to_owned());
         }
         let saved = self
             .objects
@@ -120,6 +130,32 @@ fn key(scope: &PackScope, path: &str) -> String {
     crate::photos::object_key(scope.user_id, path)
 }
 
+fn office_manifest() -> [(&'static str, &'static str); 9] {
+    [
+        ("docs/Sample Project Brief.md", "text/markdown"),
+        (
+            "sheets/Sample Tracker.xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ),
+        (
+            "slides/Sample Recap.pptx",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        ),
+        ("papers/Sample Meeting Note.md", "text/markdown"),
+        ("docs/GB-COLLAB-DOCS-001.md", "text/markdown"),
+        (
+            "sheets/GB-COLLAB-SHEET-001.xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ),
+        (
+            "slides/GB-COLLAB-SLIDES-001.pptx",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        ),
+        ("drive/GB-COLLAB-DRIVE-001.txt", "text/plain"),
+        ("drive/GB-COLLAB-DRIVE-EDIT-001.txt", "text/plain"),
+    ]
+}
+
 #[tokio::test]
 async fn partial_object_failure_is_completed_by_retry() {
     let scope = scope(crate::sample::SAMPLE_BRANCH_ID);
@@ -166,6 +202,7 @@ async fn only_the_dedicated_sample_branch_can_receive_office_objects() {
     let drive = FixtureDrive::default();
     assert!(seed_objects(&other, &drive).await.is_err());
     assert!(drive.objects.lock().expect("lock objects").is_empty());
+    assert!(drive.buckets.lock().expect("lock buckets").is_empty());
     seed_objects(&sample, &drive)
         .await
         .expect("seed sample branch");
@@ -184,8 +221,12 @@ async fn only_the_dedicated_sample_user_can_receive_office_objects() {
     wrong_owner.user_id = Uuid::from_u128(4);
     wrong_owner.user_str = wrong_owner.user_id.to_string();
     let drive = FixtureDrive::default();
-    assert!(seed_objects(&wrong_owner, &drive).await.is_err());
+    let error = seed_objects(&wrong_owner, &drive)
+        .await
+        .expect_err("wrong owner must be refused");
+    assert!(error.contains("dedicated sample branch user"), "{error}");
     assert!(drive.objects.lock().expect("lock objects").is_empty());
+    assert!(drive.buckets.lock().expect("lock buckets").is_empty());
 }
 
 #[tokio::test]
@@ -195,27 +236,80 @@ async fn office_manifest_covers_every_file_row_with_real_office_bytes() {
     seed_objects(&sample, &drive)
         .await
         .expect("seed sample branch");
+    let expected_bucket = bucket(&sample);
     let objects = drive.objects.lock().expect("lock objects");
-    for path in [
-        "docs/GB-COLLAB-DOCS-001.md",
-        "sheets/GB-COLLAB-SHEET-001.xlsx",
-        "slides/GB-COLLAB-SLIDES-001.pptx",
-        "drive/GB-COLLAB-DRIVE-001.txt",
-        "drive/GB-COLLAB-DRIVE-EDIT-001.txt",
-        "docs/Sample Project Brief.md",
-        "sheets/Sample Tracker.xlsx",
-        "slides/Sample Recap.pptx",
-        "papers/Sample Meeting Note.md",
-    ] {
-        let object_key = (bucket(&sample), key(&sample, &format!("/{path}")));
+    let mimes = drive.mimes.lock().expect("lock mimes");
+    assert_eq!(objects.len(), 9, "exactly nine Office fixture objects");
+    let expected_keys: std::collections::BTreeSet<String> = office_manifest()
+        .iter()
+        .map(|(path, _)| (expected_bucket.clone(), key(&sample, &format!("/{path}"))))
+        .collect::<Vec<_>>()
+        .into_iter()
+        .map(|(_, key)| key)
+        .collect();
+    let actual_keys: std::collections::BTreeSet<String> = objects
+        .keys()
+        .map(|(bucket, key)| {
+            assert_eq!(bucket, &expected_bucket, "fixture must use the personal bucket");
+            assert!(
+                key.starts_with(&format!("users/{}/", sample.user_id)),
+                "fixture key must stay under the sample user prefix: {key}"
+            );
+            assert!(!bucket.starts_with("sample-"), "no branch bucket fixture writes");
+            key.clone()
+        })
+        .collect();
+    assert_eq!(actual_keys, expected_keys, "all nine fixture paths are present");
+    for (path, expected_mime) in office_manifest() {
+        let object_key = (expected_bucket.clone(), key(&sample, &format!("/{path}")));
         let bytes = objects.get(&object_key).expect("missing sample file");
+        assert_eq!(
+            mimes.get(&object_key).map(String::as_str),
+            Some(expected_mime),
+            "MIME type for {path}"
+        );
         if path.ends_with(".xlsx") || path.ends_with(".pptx") {
-            assert!(bytes.starts_with(b"PK"), "{path}");
-        } else {
+            assert!(
+                bytes.starts_with(b"PK\x03\x04"),
+                "OOXML package signature for {path}"
+            );
+        } else if path.ends_with(".md") {
+            assert!(bytes.starts_with(b"# "), "markdown heading for {path}");
             assert!(!std::str::from_utf8(bytes)
                 .expect("fixture text")
                 .trim()
                 .is_empty());
+        } else {
+            assert!(std::str::from_utf8(bytes)
+                .expect("fixture text")
+                .contains("GB-COLLAB-"), "fixture marker for {path}");
         }
     }
+}
+
+#[test]
+fn office_metadata_rows_share_the_personal_bucket_and_key_layout() {
+    let source = include_str!("office.rs");
+    assert!(
+        source.contains("scope.branch_id != super::super::SAMPLE_BRANCH_ID || scope.user_id != SAMPLE_USER_ID"),
+        "object seeding is restricted to the sample branch and owner"
+    );
+    assert!(
+        source.contains("let file_path = object_key(scope.user_id, spec.path);"),
+        "drive_files rows use the personal object key"
+    );
+    assert!(
+        source.matches("let bucket = user_bucket(scope.user_id);").count() >= 3,
+        "object, share and star writers all select the personal bucket"
+    );
+    assert!(
+        source.matches("let path = object_key(scope.user_id, spec.path);").count() >= 2,
+        "share and star writers use the personal object key"
+    );
+    assert!(
+        !source.contains("sample-{}.gborg") && !source.contains("sample-{suffix}.gborg"),
+        "Office fixtures never write to a branch bucket"
+    );
+    assert!(source.contains("\"INSERT INTO drive_shares"));
+    assert!(source.contains("\"INSERT INTO drive_starred"));
 }

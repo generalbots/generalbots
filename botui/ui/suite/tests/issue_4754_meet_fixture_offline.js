@@ -113,11 +113,11 @@ for (const marker of [
   assert.ok(doc.includes(marker), "BotBook Meet misses " + marker);
 }
 const sample = read("botbook/src/07-user-interface/apps/sample.md");
-assert.ok(sample.includes("287 records"));
-assert.ok(sample.includes("297"));
+assert.ok(sample.includes("312 records"));
+assert.ok(sample.includes("322"));
 assert.ok(sample.includes("planned_rows` = 26"));
 const uat = read("UAT.md");
-assert.ok(uat.includes("287 common entries"));
+assert.ok(uat.includes("312 common entries"));
 assert.ok(uat.includes("GB4754-<suffix>-A/B"));
 assert.ok(!/automations,\nvault secrets/.test(uat), "automations is no longer a blocked sample surface");
 const manifest = read("security/assurance/suite-data-scope.toml");

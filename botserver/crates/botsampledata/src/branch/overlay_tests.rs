@@ -374,3 +374,37 @@ fn vertical_overlay_labels_are_localized_for_ten_locales() {
     assert_eq!(documents.label.for_locale("zh"), documents.label.zh_cn);
     assert_eq!(documents.label.for_locale("unknown"), documents.label.en);
 }
+
+#[test]
+fn sample_docs_counts_match_the_common_inventory_and_overlay_plan() {
+    let common_rows: usize = MODULES.iter().map(|module| module.planned_rows).sum();
+    let overlay_rows: usize = OVERLAYS.iter().map(|overlay| overlay.planned_rows).sum();
+    assert_eq!(MODULES.len(), 35, "common module count");
+    assert_eq!(common_rows, 312, "common planned rows");
+    assert_eq!(OVERLAYS.len(), 10, "vertical overlay count");
+    assert_eq!(overlay_rows, 10, "overlay planned rows");
+    let total = common_rows + overlay_rows;
+    let sample = include_str!("../../../../../botbook/src/07-user-interface/apps/sample.md");
+    let uat = include_str!("../../../../../UAT.md");
+    assert!(sample.contains(&format!(
+        "registers {common_rows} records across\n{} modules",
+        MODULES.len()
+    )));
+    assert!(sample.contains(&format!("total to {total}")));
+    assert!(sample.contains(&format!("leaves {}", total - 1)));
+    assert!(uat.contains(&format!(
+        "Expect {common_rows} common entries in {} modules",
+        MODULES.len()
+    )));
+    assert!(uat.contains(&format!("({total} total)")));
+    assert!(uat.contains(&format!("all {} counts", MODULES.len() + OVERLAYS.len())));
+}
+
+#[test]
+fn boot_lists_seed_never_reactivates_a_disabled_sample_run() {
+    let source = include_str!("mod.rs");
+    assert!(source.contains("demo.branch_id != SAMPLE_BRANCH_ID"));
+    assert!(source.contains("ON CONFLICT (marker, branch_id) DO NOTHING"));
+    assert!(source.contains("status = 'enabled' FOR UPDATE"));
+    assert!(!source.contains("DO UPDATE SET \\\n             status = 'enabled'"));
+}

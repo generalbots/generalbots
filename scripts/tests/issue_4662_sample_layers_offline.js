@@ -14,6 +14,7 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
 const layers = read("botserver/crates/botsampledata/src/branch/layers.rs");
 const inventory = read("botserver/crates/botsampledata/src/branch/inventory.rs");
 const overlays = read("botserver/crates/botsampledata/src/branch/overlays.rs");
+const learn = read("botserver/crates/botsampledata/src/branch/learn.rs");
 const cli = read("botserver/crates/botsampledata/src/branch/cli.rs");
 const office = read("botserver/crates/botsampledata/src/branch/common/office.rs");
 const sampleDoc = read("botbook/src/07-user-interface/apps/sample.md");
@@ -70,18 +71,51 @@ assert.match(office, /let path = object_key\(scope\.user_id, spec\.path\)[\s\S]*
 assert.match(office, /let path = object_key\(scope\.user_id, spec\.path\)[\s\S]*?drive_starred/,
   "Office stars use personal keys");
 
-assert.match(sampleDoc, /287 records across\n35 modules/,
+const moduleBlock = inventory.slice(
+  inventory.indexOf("pub const MODULES"),
+  inventory.indexOf("/// The common pack module")
+);
+const moduleSpecs = moduleBlock.split("ModuleSpec {").slice(1);
+const learnRows = Number(
+  learn.match(/pub\(super\) const PLANNED_ROWS: usize = (\d+);/)[1]
+);
+const commonRows = moduleSpecs.reduce((sum, block) => {
+  const literal = block.match(/planned_rows:\s*(\d+)/);
+  const value = literal ? Number(literal[1]) : learnRows;
+  return sum + value;
+}, 0);
+const moduleCount = moduleSpecs.length;
+const overlayCount = (overlays.slice(
+  overlays.indexOf("pub const OVERLAYS"),
+  overlays.indexOf("/// Look up a vertical overlay")
+).match(/OverlaySpec \{/g) || []).length;
+const overlayRows = [...overlays.matchAll(/planned_rows:\s*(\d+)/g)]
+  .slice(0, overlayCount)
+  .reduce((sum, match) => sum + Number(match[1]), 0);
+const totalRows = commonRows + overlayRows;
+
+assert.strictEqual(moduleCount, 35, "common module count matches the docs");
+assert.strictEqual(commonRows, 312, "common planned row count matches the docs");
+assert.strictEqual(overlayCount, 10, "ten overlays own one delta row each");
+assert.strictEqual(overlayRows, 10, "overlay planned rows total ten");
+assert.strictEqual(totalRows, 322, "common plus overlay planned rows");
+
+assert.match(sampleDoc, new RegExp(`${commonRows} records across\\n${moduleCount} modules`),
   "sample docs record the current common pack counts");
-assert.match(sampleDoc, /297/, "sample docs include all ten overlays");
+assert.match(sampleDoc, new RegExp(`total to ${totalRows}`), "sample docs include all ten overlays");
+assert.match(sampleDoc, new RegExp(`leaves ${totalRows - 1}`),
+  "sample docs count documents overlay disable");
 assert.match(sampleDoc, /enable retries only missing objects and preserves edits/,
   "sample docs document Office retry and edit preservation");
 assert.match(driveDoc, /retains the uploaded bytes/,
   "Drive docs document disable byte retention");
 assert.match(driveDoc, /Sample Office fixtures/, "Drive docs name the Office fixture");
 
-assert.match(uat, /287 common entries in 35 modules/, "UAT records the corrected common count");
-assert.match(uat, /297 total/, "UAT records the corrected overlay total");
-assert.match(uat, /all 45 counts/, "UAT counts 35 modules plus 10 overlays");
+assert.match(uat, new RegExp(`${commonRows} common entries in ${moduleCount} modules`),
+  "UAT records the corrected common count");
+assert.match(uat, new RegExp(`${totalRows} total`), "UAT records the corrected overlay total");
+assert.match(uat, new RegExp(`all ${moduleCount + overlayCount} counts`),
+  "UAT counts 35 modules plus 10 overlays");
 assert.match(uat, /issue_4662_sample_layers_offline\.js/,
   "UAT cites this representative layer check");
 

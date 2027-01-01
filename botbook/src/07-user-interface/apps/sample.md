@@ -19,9 +19,9 @@ To try a single overlay, replace `all` with a name from preview. Run
 reuses the sample bot. A skipped module needs attention even if other modules
 finished successfully.
 
-On a clean branch, the current common package registers 287 records across
-35 modules. All ten overlays bring the total to 297. Disabling the documents
-overlay leaves 296, including the shared Office records. These counts track
+On a clean branch, the current common package registers 312 records across
+35 modules. All ten overlays bring the total to 322. Disabling the documents
+overlay leaves 321, including the shared Office records. These counts track
 registered records, so check the apps separately to confirm what members
 can see. Translation samples leave the account spending ledger untouched.
 
@@ -54,7 +54,7 @@ Calendar and Meet) use the same branch-scoped rules:
 | App | Layer | Deterministic data and boundaries |
 | --- | --- | --- |
 | **Chat** | Client fixture | The common pack stays `PackLayer::ClientFixture` (no real-tenant conversation rows). The sample branch boot seed adds two deterministic localized conversations for the sample user — one with the `sample-chat-notes.txt` attachment reference and its Drive object/owner marker — and configures the sample bot's gated no-paid-LLM fixture provider and localized suggestion/tool chips (`botsampledata/src/db/seed_chat.rs`, `botserver/src/llm/sample_chat_fixture.rs`). The sample bot prompt and skills stay in `.gbot/`; identity history and ownership remain server-scoped. |
-| **Drive** | Common pack (`office`) | Four file rows, one share and one starred path per branch, deterministic UUIDv5 from `gb-sample:{branch}:office:{key}`. Fixture bytes, shares and stars target the dedicated sample user's personal Drive (`user-<id>` bucket, `users/<id>/` keys); enable retries only missing objects and preserves edits, while disable retains uploaded bytes. |
+| **Drive** | Common pack (`office`) | Four base file rows plus five `GB-COLLAB-*` files, shares and a starred path per branch, deterministic UUIDv5 from `gb-sample:{branch}:office:{key}`; enable retries only missing objects and preserves edits. Fixture bytes, shares and stars target the dedicated sample user's personal Drive (`user-<id>` bucket, `users/<id>/` keys); disable retains uploaded bytes. |
 | **Goals** | Common pack (`goals`) | One objective and one key result per branch; the sample tenant also carries the clothing-retailer launch pack with check-ins, comments and links. |
 | **Mail** | Blocked (outbound) + read-only sample mailbox | No sample row sends or queues mail. The sample tenant's local mailbox fixture seeds deterministic messages, folders, labels, draft, rule and signature per sample user; local composition reports that no external message was sent. |
 | **Calendar** | Common pack (`calendar`) | One sample calendar, two private events, one bookable room and one attendee per branch; seed never sends invitations. Live invitations/RSVP are persisted through `calendar_event_attendees` rows and the event API. |
@@ -82,7 +82,7 @@ from `gb-sample:{branch}:{module}:{key}`, inserted with
 
 | Module | Extra collaboration fixtures |
 | --- | --- |
-| `office` | `GB-COLLAB-DOCS-001`, `GB-COLLAB-SHEET-001`, `GB-COLLAB-SLIDES-001`, `GB-COLLAB-DRIVE-001`, `GB-COLLAB-DRIVE-EDIT-001` drive rows and their shares to `collab-<branch_uuid_without_hyphens>@example.com` (`planned_rows` = 16) |
+| `office` | `GB-COLLAB-DOCS-001`, `GB-COLLAB-SHEET-001`, `GB-COLLAB-SLIDES-001`, `GB-COLLAB-DRIVE-001`, `GB-COLLAB-DRIVE-EDIT-001` drive rows and their shares to `collab-<branch_simple>@example.com` (`planned_rows` = 16) |
 | `calendar` | one shared recurring event titled `GB-COLLAB-CALENDAR-001` with attendee, reminder and calendar share (`planned_rows` = 9) |
 | `tasks` | one extra task named `GB-COLLAB-TASKS-001` (`planned_rows` = 2) |
 | `notes` | one extra sticky note named `GB-COLLAB-NOTES-001` (`planned_rows` = 2) |

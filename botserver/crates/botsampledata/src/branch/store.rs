@@ -422,6 +422,8 @@ mod purge_order_tests {
             &["meetings", "scheduled_meetings", "meeting_rooms"],
             &["minutes_actions", "meet_minutes", "meeting_rooms"],
             &["agent_spans", "agent_runs", "agent_schedules"],
+            &["handoff_events", "handoff_queue", "user_sessions"],
+            &["workspace_pages", "workspaces"],
         ] {
             for pair in chain.windows(2) {
                 assert!(table_rank(pair[0]) < table_rank(pair[1]), "{pair:?}");
