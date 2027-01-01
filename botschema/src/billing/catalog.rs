@@ -112,3 +112,11 @@ diesel::table! {
         created_at -> Timestamptz,
     }
 }
+
+diesel::table! {
+    product_offer_snapshots (seller_branch_id) {
+        seller_branch_id -> Uuid,
+        payload -> Jsonb,
+        updated_at -> Timestamptz,
+    }
+}
