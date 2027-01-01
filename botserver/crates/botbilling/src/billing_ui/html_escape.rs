@@ -7,6 +7,8 @@ pub(super) fn html_escape(s: &str) -> String {
         .replace('"', "&quot;")
 }
 pub(super) fn format_currency(amount: f64, currency: &str) -> String {
+    // The floating-point sum of an empty invoice set can be negative zero.
+    let amount = if amount == 0.0 { 0.0 } else { amount };
     match currency.to_uppercase().as_str() {
         "USD" => format!("${:.2}", amount),
         "EUR" => format!("\u{20ac}{:.2}", amount),
@@ -343,4 +345,15 @@ pub(super) async fn handle_dashboard_quotas(
         <div class="quota-item"><div class="quota-header"><span class="quota-name">Bots</span><span class="quota-usage">{bot_count} / {bot_label}</span></div><div class="quota-bar"><div class="quota-fill" style="width: {bot_pct:.1}%"></div></div></div>"#
     );
     Html(html)
+}
+
+#[cfg(test)]
+mod currency_display_tests {
+    use super::format_currency;
+
+    #[test]
+    fn empty_totals_are_unsigned_and_credits_keep_their_sign() {
+        assert_eq!(format_currency(-0.0, "USD"), "$0.00");
+        assert_eq!(format_currency(-1.25, "USD"), "$-1.25");
+    }
 }

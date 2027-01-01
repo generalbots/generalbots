@@ -180,6 +180,7 @@ const settle = async () => {
 
 (async () => {
     app.init();
+    assert.strictEqual(elements.get("cart-count").textContent, "0 items");
     await settle();
     assert.strictEqual(app.state.catalogState, "ready");
     const gridHtml = elements.get("pos-grid").innerHTML;
@@ -192,6 +193,7 @@ const settle = async () => {
     app.addToCart("p-finite");
     app.addToCart("p-finite");
     assert.strictEqual(app.cartSubtotalCents(), 2500, "two units at 12.50");
+    assert.strictEqual(elements.get("cart-count").textContent, "2 items");
     assert.strictEqual(elements.get("cart-total").textContent, "$25.00");
 
     // Stale price: recoverable 409 keeps the cart and refreshes the catalog.

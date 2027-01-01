@@ -34,6 +34,7 @@ const PosApp = {
         if (typeof this.bindSearch === 'function') this.bindSearch();
         if (typeof this.bindChat === 'function') this.bindChat();
         if (typeof this.restoreCart === 'function') this.restoreCart();
+        this.renderCart();
         this.loadProducts();
         // Modules loaded after this file (pos-recovery.js) augment `init`'s
         // hooks; the flag lets them run their pending bind/restore once.
