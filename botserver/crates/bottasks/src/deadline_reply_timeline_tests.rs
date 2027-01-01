@@ -412,3 +412,164 @@ fn timeline_in_portuguese_and_english_uses_fake_clock_two_owners_and_captured_si
         run_silent_escalation(locale);
     }
 }
+
+fn drain_worker(
+    world: &mut TimelineWorld,
+    worker: &str,
+    now: chrono::DateTime<chrono::Utc>,
+    sink: &mut CapturedNotificationSink,
+) -> usize {
+    let mut total = 0usize;
+    loop {
+        let processed = world.run_worker(worker, now, sink);
+        if processed == 0 {
+            break;
+        }
+        total += processed;
+    }
+    total
+}
+
+#[test]
+fn release_checklist_scales_past_100_tasks_with_missing_deadlines_holiday_and_tenant_isolation() {
+    let branch = Uuid::new_v4();
+    let other_branch = Uuid::new_v4();
+    let owner = Uuid::new_v4();
+    let lead = Uuid::new_v4();
+    let other_owner = Uuid::new_v4();
+    let other_lead = Uuid::new_v4();
+    let due = utc(2026, 12, 18, 17, 0);
+    let mut world = TimelineWorld::new(FakeClock::at(due - Duration::minutes(61)));
+    let mut branch_tasks = Vec::new();
+    for index in 0..101 {
+        let task_id = world.add_task(
+            branch,
+            owner,
+            due,
+            &format!("Scaled deadline task {index:03}"),
+        );
+        world.add_policy(policy(branch, Some(lead), "follow_up_only"), task_id);
+        branch_tasks.push(task_id);
+    }
+    let missing_deadline = world.add_task_without_deadline(branch, owner, "Missing deadline task");
+    world.add_policy(
+        policy(branch, Some(lead), "follow_up_only"),
+        missing_deadline,
+    );
+    // A task in another tenant's project must stay isolated from this branch's
+    // owners and lead while still being scheduled for its own tenant.
+    let inaccessible_project_task = world.add_task(
+        other_branch,
+        other_owner,
+        due,
+        "Inaccessible project task",
+    );
+    world.add_policy(
+        policy(other_branch, Some(other_lead), "follow_up_only"),
+        inaccessible_project_task,
+    );
+
+    let start = world.clock.now();
+    world.reconcile(start);
+    assert!(
+        world.jobs.iter().all(|job| job.task_id != missing_deadline),
+        "missing deadline schedules nothing"
+    );
+    assert!(world
+        .jobs
+        .iter()
+        .all(|job| job.task_id == missing_deadline || job.branch_id == branch || job.branch_id == other_branch));
+
+    world.clock.advance(Duration::minutes(1));
+    let at_1600 = world.clock.now();
+    assert_eq!(at_1600, utc(2026, 12, 18, 16, 0));
+    world.reconcile(at_1600);
+    let mut sink = CapturedNotificationSink::default();
+    let processed = drain_worker(&mut world, "worker-a", at_1600, &mut sink);
+    assert_eq!(processed, 102, "101 branch tasks plus one other-tenant task");
+    assert_eq!(sink.notices.len(), 102);
+    assert_eq!(
+        sink.notices
+            .iter()
+            .filter(|notice| notice.recipient == owner && notice.resource_id.ends_with(":advance"))
+            .count(),
+        101,
+        "every branch task advances once"
+    );
+    assert_eq!(
+        sink.notices
+            .iter()
+            .filter(|notice| notice.recipient == other_owner)
+            .count(),
+        1,
+        "the other tenant only reaches its own owner"
+    );
+    assert!(sink
+        .notices
+        .iter()
+        .all(|notice| notice.recipient != lead && notice.recipient != other_lead));
+    let isolated = sink
+        .notices
+        .iter()
+        .find(|notice| notice.resource_id.contains(&inaccessible_project_task.to_string()))
+        .expect("other tenant advance notice");
+    assert_eq!(isolated.recipient, other_owner);
+    assert!(sink
+        .notices
+        .iter()
+        .filter(|notice| notice.resource_id.contains(&inaccessible_project_task.to_string()))
+        .all(|notice| notice.recipient != owner && notice.recipient != lead));
+    let mut keys: Vec<String> = sink
+        .notices
+        .iter()
+        .map(|notice| notice.resource_id.clone())
+        .collect();
+    keys.sort();
+    keys.dedup();
+    assert_eq!(keys.len(), 102, "one stable delivery key per task/stage");
+    assert_eq!(
+        drain_worker(&mut world, "worker-b", at_1600, &mut sink),
+        0,
+        "replaying the same tick emits no duplicates"
+    );
+    assert_eq!(sink.notices.len(), 102);
+
+    world.clock.advance(Duration::minutes(90));
+    let at_1730 = world.clock.now();
+    assert_eq!(at_1730, utc(2026, 12, 18, 17, 30));
+    world.reconcile(at_1730);
+    let grace_processed = drain_worker(&mut world, "worker-a", at_1730, &mut sink);
+    assert_eq!(grace_processed, 102);
+    assert_eq!(sink.notices.len(), 204);
+    assert_eq!(
+        sink.notices
+            .iter()
+            .filter(|notice| notice.recipient == owner && notice.resource_id.ends_with(":grace"))
+            .count(),
+        101
+    );
+    let first_escalation = world
+        .job(branch_tasks[0], "escalation")
+        .expect("holiday-aware escalation job");
+    assert_eq!(
+        first_escalation.scheduled_for,
+        utc(2026, 12, 22, 17, 0),
+        "weekend and the Monday holiday defer escalation to Tuesday"
+    );
+    assert_eq!(
+        world
+            .events
+            .iter()
+            .filter(|event| event.as_str() == "reminder_delivered")
+            .count(),
+        204
+    );
+    assert_eq!(
+        world
+            .events
+            .iter()
+            .filter(|event| event.as_str() == "reminder_duplicate_suppressed")
+            .count(),
+        0
+    );
+}

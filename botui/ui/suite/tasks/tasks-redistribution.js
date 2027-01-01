@@ -292,7 +292,7 @@
   }
 
   function acceptTaskRedistribution() {
-    if (state.busy || !state.task || !state.preview || !state.selectedBackupId) {
+    if (state.busy || state.moved || !state.task || !state.preview || !state.selectedBackupId) {
       return Promise.resolve(false);
     }
     state.busy = true;
