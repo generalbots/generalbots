@@ -25,31 +25,34 @@ pub(super) fn insert_bot_row(row: NewBotRow<'_>) -> Result<(), String> {
         branch_id,
         database_name,
     } = row;
-    botbilling::entitlements::assert_org_entitlement_tx(
+    // Hold the organization/resource advisory lock through the insert so two
+    // concurrent Vibe bootstraps cannot both consume the last bot slot.
+    botbilling::entitlements::with_org_entitlement(
         conn,
         org_id,
         Some(branch_id),
         botbilling::entitlements::EntitlementResource::Bots,
+        |tx| {
+            diesel::sql_query(
+                "INSERT INTO bots (id, name, slug, description, org_id, branch_id, \
+                     database_name, llm_provider, llm_config, context_provider, context_config, \
+                     is_active, is_public, origin, created_at, updated_at) \
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, 'openai', '{}'::jsonb, 'openai', '{}'::jsonb, \
+                     true, true, 'vibe', NOW(), NOW()) \
+                 ON CONFLICT (slug) DO NOTHING",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(id)
+            .bind::<diesel::sql_types::Text, _>(name)
+            .bind::<diesel::sql_types::Text, _>(slug)
+            .bind::<diesel::sql_types::Text, _>(description)
+            .bind::<diesel::sql_types::Uuid, _>(org_id)
+            .bind::<diesel::sql_types::Uuid, _>(branch_id)
+            .bind::<diesel::sql_types::Text, _>(database_name)
+            .execute(tx)?;
+            Ok(())
+        },
     )
-    .map_err(|error| error.to_string())?;
-    diesel::sql_query(
-        "INSERT INTO bots (id, name, slug, description, org_id, branch_id, \
-             database_name, llm_provider, llm_config, context_provider, context_config, \
-             is_active, is_public, origin, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'openai', '{}'::jsonb, 'openai', '{}'::jsonb, \
-             true, true, 'vibe', NOW(), NOW()) \
-         ON CONFLICT (slug) DO NOTHING",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Text, _>(name)
-    .bind::<diesel::sql_types::Text, _>(slug)
-    .bind::<diesel::sql_types::Text, _>(description)
-    .bind::<diesel::sql_types::Uuid, _>(org_id)
-    .bind::<diesel::sql_types::Uuid, _>(branch_id)
-    .bind::<diesel::sql_types::Text, _>(database_name)
-    .execute(conn)
-    .map_err(|e| format!("insert bots row {slug}: {e}"))?;
-    Ok(())
+    .map_err(|error| error.to_string())
 }
 
 /// Look up the branch's bot for `slug-or-name` (returns its id).

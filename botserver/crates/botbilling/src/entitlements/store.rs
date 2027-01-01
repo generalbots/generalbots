@@ -114,10 +114,16 @@ pub fn count_org_resource(
              )::bigint AS count"
         }
         EntitlementResource::KbDocuments => {
-            "SELECT COUNT(*)::bigint AS count FROM drive_files df \
-             JOIN branches b ON b.id = df.branch_id \
-             WHERE b.org_id = $1 AND df.file_type IN ('kb', 'gbkb') \
-               AND COALESCE(df.file_path, '') NOT LIKE '.trash/%'"
+            "SELECT ( \
+                 (SELECT COUNT(*) FROM drive_files df \
+                  JOIN branches b ON b.id = df.branch_id \
+                  WHERE b.org_id = $1 \
+                    AND LOWER(TRIM(COALESCE(df.file_type, ''))) IN ('kb', 'gbkb') \
+                    AND COALESCE(df.file_path, '') NOT LIKE '.trash/%') \
+               + (SELECT COUNT(*) FROM kb_documents kd \
+                  JOIN bots kb_bot ON kb_bot.id = kd.bot_id \
+                  WHERE kb_bot.org_id = $1) \
+             )::bigint AS count"
         }
     };
     let row = diesel::sql_query(sql)

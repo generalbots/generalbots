@@ -176,16 +176,16 @@ pub(super) async fn index_kb(
     import_id: &str,
     item: &DocumentPlanItem,
     version: &str,
-) {
+) -> Result<(), String> {
     if !matches!(item.destination, Destination::Docs | Destination::Kb) {
-        return;
+        return Ok(());
     }
     if item.blocked_from_shared {
         block_kb_document(state, scope, item).await;
         return;
     }
     let chunks = kb_chunks(item);
-    record_kb_document(state, scope, import_id, item, version, &chunks);
+    record_kb_document(state, scope, import_id, item, version, &chunks)?;
     if let Some(stored) = state
         .extensions
         .get::<Arc<botdocs::state::DocState>>()
@@ -201,6 +201,7 @@ pub(super) async fn index_kb(
             );
         }
     }
+    Ok(())
 }
 
 /// Confidential or blocked imports must not remain searchable after a
@@ -309,11 +310,11 @@ fn record_kb_document(
     item: &DocumentPlanItem,
     version: &str,
     chunks: &[(botcore::kb::structured::SourceRef, Vec<String>, String)],
-) {
-    let Ok(mut conn) = state.conn.get() else {
-        log::warn!("document KB record skipped: database pool unavailable");
-        return;
-    };
+) -> Result<(), String> {
+    let mut conn = state
+        .conn
+        .get()
+        .map_err(|error| format!("document KB record pool unavailable: {error}"))?;
     let id = uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_URL, item.document_id.as_bytes());
     let excerpt: String = item.text.chars().take(800).collect();
     let answer = item
@@ -353,26 +354,67 @@ fn record_kb_document(
         "qa": &item.qa,
         "chunks": stored_chunks,
     });
-    let result = diesel::sql_query(
-        "INSERT INTO kb_documents \
-         (id, bot_id, collection_name, file_path, file_size, file_hash, \
-          first_published_at, last_modified_at, indexed_at, fail_count, metadata, created_at, updated_at) \
-         VALUES ($1, $2, 'legacy-import', $3, $4, $5, NOW(), NOW(), NOW(), 0, $6, NOW(), NOW()) \
-         ON CONFLICT (id) DO UPDATE SET \
-          file_size = EXCLUDED.file_size, file_hash = EXCLUDED.file_hash, \
-          indexed_at = NOW(), metadata = EXCLUDED.metadata, updated_at = NOW()",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Uuid, _>(scope.bot_id)
-    .bind::<diesel::sql_types::Text, _>(&item.metadata.source_path)
-    .bind::<diesel::sql_types::BigInt, _>(item.metadata.bytes as i64)
-    .bind::<diesel::sql_types::Text, _>(&item.metadata.sha256)
-    .bind::<diesel::sql_types::Jsonb, _>(metadata)
-    .execute(&mut conn);
-    if let Err(error) = result {
-        log::warn!(
-            "document KB row upsert failed for {}: {error}",
-            item.metadata.source_path
-        );
+    let upsert = |tx: &mut diesel::PgConnection| -> Result<(), diesel::result::Error> {
+        diesel::sql_query(
+            "INSERT INTO kb_documents \
+             (id, bot_id, collection_name, file_path, file_size, file_hash, \
+              first_published_at, last_modified_at, indexed_at, fail_count, metadata, created_at, updated_at) \
+             VALUES ($1, $2, 'legacy-import', $3, $4, $5, NOW(), NOW(), NOW(), 0, $6, NOW(), NOW()) \
+             ON CONFLICT (id) DO UPDATE SET \
+              file_size = EXCLUDED.file_size, file_hash = EXCLUDED.file_hash, \
+              indexed_at = NOW(), metadata = EXCLUDED.metadata, updated_at = NOW()",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(id)
+        .bind::<diesel::sql_types::Uuid, _>(scope.bot_id)
+        .bind::<diesel::sql_types::Text, _>(&item.metadata.source_path)
+        .bind::<diesel::sql_types::BigInt, _>(item.metadata.bytes as i64)
+        .bind::<diesel::sql_types::Text, _>(&item.metadata.sha256)
+        .bind::<diesel::sql_types::Jsonb, _>(&metadata)
+        .execute(tx)?;
+        Ok(())
+    };
+
+    #[cfg(feature = "billing")]
+    {
+        use botbilling::entitlements::{
+            assert_org_entitlement_tx, lock_org_entitlement_tx, EntitlementError,
+            EntitlementResource,
+        };
+        use diesel::Connection;
+        #[derive(diesel::QueryableByName)]
+        struct PresentRow {
+            #[diesel(sql_type = diesel::sql_types::Bool)]
+            present: bool,
+        }
+        conn.transaction::<(), EntitlementError, _>(|tx| {
+            lock_org_entitlement_tx(tx, scope.org_id, EntitlementResource::KbDocuments)?;
+            let present = diesel::sql_query(
+                "SELECT EXISTS(SELECT 1 FROM kb_documents WHERE id = $1) AS present",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(id)
+            .get_result::<PresentRow>(tx)?
+            .present;
+            if !present {
+                assert_org_entitlement_tx(
+                    tx,
+                    scope.org_id,
+                    Some(scope.branch_id),
+                    EntitlementResource::KbDocuments,
+                )?;
+            }
+            upsert(tx)?;
+            Ok(())
+        })
+        .map_err(|error| error.to_string())?;
     }
+    #[cfg(not(feature = "billing"))]
+    {
+        upsert(&mut conn).map_err(|error| {
+            format!(
+                "document KB row upsert failed for {}: {error}",
+                item.metadata.source_path
+            )
+        })?;
+    }
+    Ok(())
 }

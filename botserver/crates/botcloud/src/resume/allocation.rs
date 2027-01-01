@@ -284,6 +284,41 @@ fn allocate_inner(
         .ok_or_else(|| "signup attempt disappeared after allocation".to_string())
 }
 
+/// Ensure the verified signup owner has an explicit organization membership.
+///
+/// Cloud plan user counts and admin checks resolve `user_organizations`; the
+/// xrm_contacts attribution alone is not a seat. This is idempotent so retries
+/// and verified-login reconciliation converge on one owner row.
+pub(crate) fn ensure_owner_membership(
+    conn: &mut PgConnection,
+    attempt: &AttemptRow,
+) -> Result<(), String> {
+    let (Some(directory_user_id), Some(org_id)) =
+        (attempt.directory_user_id.as_deref(), attempt.org_id)
+    else {
+        return Ok(());
+    };
+    let Some(user_id) =
+        botsecurity::botsecurity_core::canonical_identity::canonical_user_id(directory_user_id)
+    else {
+        return Ok(());
+    };
+    diesel::sql_query(
+        "INSERT INTO user_organizations (user_id, org_id, role, is_default, joined_at) \
+         SELECT $1, $2, 'owner', \
+                NOT EXISTS (SELECT 1 FROM user_organizations WHERE user_id = $1), $3 \
+         WHERE EXISTS (SELECT 1 FROM users WHERE id = $1) \
+           AND NOT EXISTS ( \
+               SELECT 1 FROM user_organizations WHERE user_id = $1 AND org_id = $2)",
+    )
+    .bind::<SqlUuid, _>(user_id)
+    .bind::<SqlUuid, _>(org_id)
+    .bind::<Timestamptz, _>(Utc::now())
+    .execute(conn)
+    .map_err(|error| format!("signup owner membership: {error}"))?;
+    Ok(())
+}
+
 /// Idempotently allocates the durable owner rows for a verified attempt.
 /// Returns `Ok` without changes when the attempt already owns its resources.
 pub(crate) fn ensure_allocation(
