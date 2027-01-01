@@ -28,6 +28,14 @@ variable entries and calendar day layout) lives in General Bots at
 `botserver/crates/botproject/src/export/mpp_compat.rs`, not in the vendored
 crate, so upstream parser updates remain drop-in.
 
+No additional crate or license is required for the MPP14 writer evaluation:
+the vendored crate already uses only the locked `cfb 0.14.0`, `chrono` and
+`uuid` dependencies. Candidate output passes the independent container reader,
+MPXJ/ProjectLibre oracle and General Bots cold reopen tests, but no production
+native-save scope is exposed while the Microsoft Project desktop round trip is
+unproven; export errors stay truthful (`unsupported_format`, preflight and
+Project XML action).
+
 The dependency's end-to-end proof fixtures live in
 `botserver/crates/botproject/tests/fixtures/mpp/` with their reference XML and
 manifest. `mpp14-nested.mpp` is decoder-authored synthetic coverage;

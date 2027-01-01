@@ -95,17 +95,44 @@ the rate.
 One import accepts up to 10,000 tasks, 1,000 resources and 10,000 assignments.
 The upload must also fit within 25 MiB. Check all four limits before uploading.
 If Project refuses a file that exceeds a limit, no partial schedule is saved.
+Project XML is counted with a streaming preflight before decoding, exactly
+10,000 tasks are admitted, and 10,001 tasks are refused with the stable
+`project_import_tasks_limit` code; native MPP normalization enforces the same
+object limits before returning an import result to storage.
 
 ## Working with Microsoft Project files
 
 **Download original file** returns the uploaded bytes, excluding later edits.
 Use **Project XML** to share a regenerated schedule and review the export
-warnings. The Linux build can read supported MPP14 files. Native MPP saving
-stays hidden until a writer has passed Microsoft Project desktop verification.
-A refused save leaves the original file available for download.
+warnings. A local edit after MPP import (name, notes, progress and dates) is
+exported in regenerated Project XML and survives a cold XML reopen; re-importing
+the original MPP or regenerated XML produces a source-UID revision field diff
+instead of matching by row order or internal UUID. The Linux build can read
+supported MPP14 files. Native MPP saving stays hidden until a writer has passed
+Microsoft Project desktop verification. A refused save leaves the original file
+available for download.
+
+## Planner, approver and read-only roles
+
+The Project planning UI keeps three role contracts distinct:
+
+- **Planner**: creates and edits the internal planning draft through the typed
+  planning turn, task-edit, constraint and allocation endpoints. Saving a draft
+  or editing a row never commits Project tasks, assignments or notifications.
+- **Approver**: reviews the bound draft revision, availability snapshot, source
+  revision and Goals links, then explicitly approves and publishes with the
+  revision-scoped idempotency key. A conflict requires a fresh review before
+  publish is enabled; the receipt reports committed IDs and downstream work.
+- **Read-only viewer**: read-only questions return answers without changing the
+  draft revision; write attempts map to the read-only message and a manual-form
+  path without creating a draft or claiming a save. A 403/viewer refusal on
+  draft edit, rerun, publish, retry or cancel is shown as read-only, the draft
+  stays unchanged and no receipt is created.
 
 ## Native Microsoft Project (MPP14) save contract
 
 Native `.mpp` writing stays disabled until this build records a verified desktop round trip; the API advertises separate read, native-write and Project XML capabilities. `format=mpp` is a native-only request and returns HTTP 501 `unsupported_format` with an Export Project XML action when the writer is unverified, never renamed XML or the original bytes. `format=mpp-preflight` reports the save-copy default, unsupported fields with affected counts and task links, and destructively overwriting the source is refused without established fidelity. `format=xml` and the versioned `mpp-legacy-xml` alias return real Project XML; `format=original` returns retained source bytes only.
 
-The licensed local candidate writer builds an MPP14 OLE/CFB container with task row IDs distinct from unique IDs (sequential display positions after the UID 0 summary row), split calendar shifts, zero-duration milestone instants, preserved MSPDI custom fields (Text, Number, Cost, Date, Flag and Duration) and task/resource ExtendedAttribute values imported from MPP. Its output has been opened by the independent MPXJ/ProjectLibre oracle on Linux, but Microsoft Project desktop create/reopen/recalculate comparison remains the release gate for advertising native save. The Linux documentation must keep that Microsoft Project limitation explicit.
+The licensed local candidate writer builds an MPP14 OLE/CFB container with task row IDs distinct from unique IDs (sequential display positions after the UID 0 summary row), split calendar shifts, zero-duration milestone instants, preserved MSPDI custom fields (Text, Number, Cost, Date, Flag and Duration) and task/resource ExtendedAttribute values imported from MPP. Regenerated Project XML also preserves task Notes and preserved task/resource extended attributes through export and reopen.
+
+**Writer evaluation.** A native MPP14 writer is feasible with the existing locked dependencies: the vendored Apache-2.0 `alterion-mpp-parser` 0.2.0 already contains an MPP14 writer and uses only the existing `cfb 0.14.0`, `chrono` and `uuid` crates, so no new dependency or license was added. Its candidate output passes the independent OLE/CFB reader, MPXJ/ProjectLibre oracle on Linux and General Bots cold reopen tests. However, no safe production-scoped writer can be advertised without a recorded Microsoft Project desktop create/reopen/recalculate comparison; `format=mpp` therefore remains a typed HTTP 501 `unsupported_format` refusal with an Export Project XML action, `mpp-preflight` discloses unsupported fields, destructive overwrite is refused, and the original file is left untouched. Microsoft Project desktop round trip remains the release gate.

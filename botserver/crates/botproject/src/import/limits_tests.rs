@@ -97,3 +97,15 @@ fn xml_preflight_counts_records_and_ignores_markup_in_text() {
     let xml = format!("<Project><!--{text}--><Name><![CDATA[{text}]]></Name></Project>");
     assert!(preflight_ms_project_xml(&xml).is_ok());
 }
+
+#[test]
+fn xml_preflight_accepts_exactly_ten_thousand_tasks_and_refuses_one_more() {
+    let at_limit = format!("<Tasks>{}</Tasks>", "<Task/>".repeat(MAX_IMPORT_TASKS));
+    assert!(preflight_ms_project_xml(&at_limit).is_ok());
+
+    let over_limit = format!("<Tasks>{}</Tasks>", "<Task/>".repeat(MAX_IMPORT_TASKS + 1));
+    let error = preflight_ms_project_xml(&over_limit)
+        .expect_err("10,001 tasks must fail before decoding");
+    assert_eq!((error.what, error.limit, error.found), ("tasks", MAX_IMPORT_TASKS, MAX_IMPORT_TASKS + 1));
+    assert_eq!(error.code(), "project_import_tasks_limit");
+}

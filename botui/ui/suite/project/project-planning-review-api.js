@@ -29,6 +29,18 @@
     return headers;
   }
 
+  function isReadOnlyFailure(payload, status) {
+    return status === 403 || !!(payload && (payload.error === "viewer_read_only" || payload.code === "viewer_read_only"));
+  }
+
+  function readOnlyMessage(t) {
+    return t("project-intake-viewer", "Viewer permissions are read-only. The plan was not changed.");
+  }
+
+  function failureMessage(payload, status, fallback, t) {
+    return isReadOnlyFailure(payload, status) ? readOnlyMessage(t) : parseError(payload, fallback);
+  }
+
   async function refreshPreview(state, stillCurrent, buildPayload) {
     var draft = state.draft;
     if (!draft || typeof buildPayload !== "function") return;
@@ -74,6 +86,9 @@
     parseError: parseError,
     readJson: readJson,
     writeHeaders: writeHeaders,
+    isReadOnlyFailure: isReadOnlyFailure,
+    readOnlyMessage: readOnlyMessage,
+    failureMessage: failureMessage,
     refreshPreview: refreshPreview,
     collectRerunIds: collectRerunIds
   };

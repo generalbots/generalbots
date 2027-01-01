@@ -827,6 +827,9 @@ pub fn export_ms_project_xml(
         if task.is_summary {
             out.push_str("<Summary>1</Summary>\n");
         }
+        if let Some(notes) = task.notes.as_deref().filter(|value| !value.is_empty()) {
+            out.push_str(&format!("<Notes>{}</Notes>\n", escape_xml(notes)));
+        }
         // MS Project-compatible task-level baseline bars for the latest
         // approved revision of each slot.
         for slot in &project.baselines {

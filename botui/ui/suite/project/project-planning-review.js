@@ -209,7 +209,7 @@
       });
       var data = await readJson(response);
       if (!response.ok || !data) {
-        var message = parseError(data, t("project-planning-edit-failed", "Could not update the row: {error}", { error: response.status }));
+        var message = window.ProjectPlanningApi.failureMessage(data, response.status, t("project-planning-edit-failed", "Could not update the row: {error}", { error: response.status }), t);
         var row = document.querySelector('[data-planning-task-row="' + taskId + '"]');
         if (row) {
           row.setAttribute("data-has-error", "true");
@@ -248,9 +248,9 @@
       });
       var data = await readJson(response);
       if (!response.ok || !data) {
-        setStatus(t("project-planning-rerun-failed", "Could not rerun packages: {error}", {
+        setStatus(window.ProjectPlanningApi.failureMessage(data, response.status, t("project-planning-rerun-failed", "Could not rerun packages: {error}", {
           error: parseError(data, String(response.status))
-        }), "error");
+        }), t), "error");
         render();
         return;
       }
@@ -304,9 +304,9 @@
       }
       if (!response.ok || !data) {
         state.publishing = false;
-        setStatus(t("project-planning-publish-failed", "Could not publish the plan: {error}", {
+        setStatus(window.ProjectPlanningApi.failureMessage(data, response.status, t("project-planning-publish-failed", "Could not publish the plan: {error}", {
           error: parseError(data, String(response.status))
-        }), "error");
+        }), t), "error");
         render();
         return;
       }
@@ -341,7 +341,7 @@
       });
       var data = await readJson(response);
       if (!response.ok || !data) {
-        setStatus(parseError(data, t("action-retry", "Retry")), "error");
+        setStatus(window.ProjectPlanningApi.failureMessage(data, response.status, parseError(data, t("action-retry", "Retry")), t), "error");
         render();
         return;
       }
@@ -363,9 +363,9 @@
       });
       var data = await readJson(response);
       if (!response.ok || !data) {
-        setStatus(parseError(data, t("project-planning-publish-failed", "Could not publish the plan: {error}", {
+        setStatus(window.ProjectPlanningApi.failureMessage(data, response.status, parseError(data, t("project-planning-publish-failed", "Could not publish the plan: {error}", {
           error: String(response.status)
-        })), "error");
+        })), t), "error");
         render();
         return;
       }

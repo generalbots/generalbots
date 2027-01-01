@@ -630,3 +630,38 @@ fn native_custom_fields_survive_mpp_import_and_candidate_export() {
         CustomValue::Text("Heavy".to_string())
     )));
 }
+
+#[test]
+fn mpp_plan_refuses_more_than_ten_thousand_tasks_before_storage() {
+    let limit = crate::import::MAX_IMPORT_TASKS;
+    let plan = Plan {
+        properties: Properties {
+            title: Some("Over-limit MPP".to_string()),
+            start: Some(at(2026, 1, 5)),
+            minutes_per_day: Some(480),
+            ..Properties::default()
+        },
+        tasks: (0..=limit)
+            .map(|index| MppTask {
+                uid: (index + 1) as u32,
+                id: Some((index + 1) as u32),
+                name: Some(format!("Task {}", index + 1)),
+                outline_level: Some(1),
+                start: Some(at(2026, 1, 5)),
+                finish: Some(at(2026, 1, 6)),
+                duration_minutes: Some(480),
+                ..MppTask::default()
+            })
+            .collect(),
+        written_by: "MSProject.MPP14".to_string(),
+        ..Plan::default()
+    };
+
+    let service = ProjectImportService::new();
+    let error = plan_to_import_result(&service, plan, &ImportOptions::default())
+        .expect_err("10,001 decoded tasks must be refused before any storage");
+    assert!(error.contains("Import refused"), "{error}");
+    assert!(error.contains("tasks"), "{error}");
+    assert!(error.contains(&limit.to_string()), "{error}");
+    assert!(error.contains(&(limit + 1).to_string()), "{error}");
+}

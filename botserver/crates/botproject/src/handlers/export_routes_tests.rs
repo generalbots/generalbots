@@ -205,3 +205,111 @@ async fn generated_exports_are_tenant_scoped_and_label_formats_honestly() {
     .expect("unknown format must be refused");
     assert_eq!(unknown.0, StatusCode::BAD_REQUEST);
 }
+
+#[tokio::test]
+async fn unsupported_native_and_legacy_format_contracts_never_silently_fallback() {
+    let service = Arc::new(ProjectService::new());
+    let org = Uuid::new_v4();
+    let owner = Uuid::new_v4();
+    let user = caller(org);
+    let project = stored_project(&service, org, owner).await;
+
+    // Native save mode is validated before any refusal/write decision.
+    let invalid_mode = export_project(
+        State(service.clone()),
+        Extension(user.clone()),
+        Path(project.id),
+        Query(query("mpp", Some("replace"))),
+    )
+    .await
+    .err()
+    .expect("unsupported save_mode must be refused");
+    assert_eq!(invalid_mode.0, StatusCode::BAD_REQUEST);
+    let (_, Json(invalid_body)) = invalid_mode;
+    let invalid_message = invalid_body["error"].as_str().unwrap_or("");
+    assert!(invalid_message.contains("save_mode"), "{invalid_message}");
+
+    // Saving a copy is the default and explicitly selecting copy still returns
+    // the typed unsupported_format contract with XML action and no download.
+    for mode in [None, Some("copy")] {
+        let (status, headers, body) =
+            response_parts(&service, &user, project.id, query("mpp", mode)).await;
+        assert_eq!(status, StatusCode::NOT_IMPLEMENTED);
+        assert!(headers.get(axum::http::header::CONTENT_DISPOSITION).is_none());
+        assert!(headers.get("x-gb-export-format").is_none());
+        let refusal: serde_json::Value = serde_json::from_slice(&body).expect("mpp refusal");
+        assert_eq!(refusal["error"], serde_json::json!("unsupported_format"));
+        assert_eq!(refusal["format"], serde_json::json!("mpp"));
+        assert_eq!(refusal["save_mode"], serde_json::json!(mode.unwrap_or("copy")));
+        assert_eq!(refusal["read_supported"], serde_json::json!(true));
+        assert_eq!(refusal["write_supported"], serde_json::json!(false));
+        assert!(refusal["preflight"].is_object());
+        let actions = refusal["actions"].as_array().expect("actions");
+        assert!(actions
+            .iter()
+            .any(|action| action["action"] == "export_xml"
+                && action["format"] == "xml"
+                && action["destructive"] == false));
+        assert!(actions.iter().any(|action| action["action"] == "cancel"));
+    }
+
+    // Format matching is case-insensitive but never aliases native MPP to XML.
+    let (status, _, body) = response_parts(
+        &service,
+        &user,
+        project.id,
+        query("MPP", Some("copy")),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_IMPLEMENTED);
+    let upper: serde_json::Value = serde_json::from_slice(&body).expect("upper mpp refusal");
+    assert_eq!(upper["error"], serde_json::json!("unsupported_format"));
+
+    // The versioned legacy alias returns real XML with XML filename/header.
+    let (status, headers, body) =
+        response_parts(&service, &user, project.id, query("mpp_xml_v1", None)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(header(&headers, "x-gb-export-format"), "ms-project-xml-legacy-v1");
+    assert!(header(&headers, "content-disposition").ends_with(".xml\""));
+    assert!(!header(&headers, "content-disposition").contains(".mpp"));
+    let legacy = String::from_utf8_lossy(&body);
+    assert!(legacy.starts_with("<?xml"));
+    assert!(legacy.contains("<Project"));
+
+    // Unknown format names are refused with the truthful supported list.
+    let unknown = export_project(
+        State(service.clone()),
+        Extension(user.clone()),
+        Path(project.id),
+        Query(query("mpp-candidate", None)),
+    )
+    .await
+    .err()
+    .expect("unknown format must be refused");
+    assert_eq!(unknown.0, StatusCode::BAD_REQUEST);
+    let (_, Json(unknown_body)) = unknown;
+    let unknown_message = unknown_body["error"].as_str().unwrap_or("");
+    for expected in [
+        "Unsupported export format",
+        "original",
+        "preserved",
+        "mpp-preflight",
+        "mpp-legacy-xml",
+        "verified writer",
+    ] {
+        assert!(
+            unknown_message.contains(expected),
+            "unknown format refusal should name {expected}: {unknown_message}"
+        );
+    }
+
+    // Original source that was never retained is an explicit 404 contract,
+    // never a silent fallback to regenerated XML.
+    let (status, _, original_body) =
+        response_parts(&service, &user, project.id, query("original", None)).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let original: serde_json::Value =
+        serde_json::from_slice(&original_body).expect("original refusal");
+    assert_eq!(original["error"], serde_json::json!("original_source_not_retained"));
+    assert_eq!(original["retained_source_available"], serde_json::json!(false));
+}

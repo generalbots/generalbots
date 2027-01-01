@@ -309,7 +309,7 @@ pub async fn export_project(
             ));
         }
         _ => Err(bad_request(
-            "Unsupported export format (use xml, csv, json, handover, milestone-report, earned-value-snapshot, or capabilities; native mpp requires a verified writer)",
+            "Unsupported export format (use xml, csv, json, handover, milestone-report, earned-value-snapshot, capabilities, original, original-info, preserved, mpp-preflight, or mpp-legacy-xml; native format=mpp requires a verified writer and currently returns unsupported_format)",
         )),
     }
 }
