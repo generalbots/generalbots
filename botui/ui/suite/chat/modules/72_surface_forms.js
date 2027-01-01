@@ -363,7 +363,7 @@
         /* The suite chat partial always preserves the query string; the
          * desktop entry redirects to a hash route and drops it. Keep the
          * current path only when the card is already on a chat page. */
-        var resumePath = "/suite/partials/chat.html";
+        var resumePath = "/suite/partials/chat.html?v=90";
         try {
             var currentPath = window.location && window.location.pathname;
             if (currentPath && /\/chat(\.html)?$/.test(currentPath)) resumePath = currentPath;

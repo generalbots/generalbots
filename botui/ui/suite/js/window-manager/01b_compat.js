@@ -126,7 +126,7 @@
         params: next,
         status: "host-only",
         from: raw,
-        url: "/suite/partials/chat.html",
+        url: "/suite/partials/chat.html?v=90",
       };
     }
     reportUnmatchedAppId(raw, surface);

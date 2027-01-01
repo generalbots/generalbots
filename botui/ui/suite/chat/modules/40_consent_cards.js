@@ -127,7 +127,7 @@
     });
     return region;
   }
-  function buildCard(req) {
+  function buildCard(req, messageEl) {
     var confirmGate = isConfirmGate(req);
     var actions = confirmGate
       ? '<button type="button" class="gb-consent-btn primary" data-decision="confirm">' + escapeHtml(t("action-confirm", "Confirm")) + '</button><button type="button" class="gb-consent-btn danger" data-decision="cancel">' + escapeHtml(t("action-cancel", "Cancel")) + '</button>'
@@ -167,6 +167,9 @@
       if (!btn) return;
       resolve(card, req.request_id, btn.getAttribute("data-decision"));
     });
+    if (window.GBConsentVibe && typeof window.GBConsentVibe.bindRequest === "function") {
+      window.GBConsentVibe.bindRequest(card, req, messageEl);
+    }
     return card;
   }
   window.GBBuildConsentCard = buildCard;
@@ -300,7 +303,7 @@
       return;
     }
     if (msgEl.querySelector(".gb-consent-card")) return;
-    msgEl.appendChild(buildCard(req));
+    msgEl.appendChild(buildCard(req, msgEl));
   };
   function appendStandaloneCard(req) {
     var pane = document.getElementById("messages");
@@ -312,7 +315,7 @@
     wrap.className = "message bot";
     wrap.setAttribute("data-gb-consent-revived", "1");
     wrap.innerHTML = '<div class="message-content bot-message"></div>';
-    wrap.querySelector(".message-content").appendChild(buildCard(req));
+    wrap.querySelector(".message-content").appendChild(buildCard(req, wrap));
     pane.appendChild(wrap);
   }
   function featureCompiled(name) {
@@ -414,7 +417,7 @@
   function renderCardBody(body, text, req) {
     var lead = typeof text === "string" ? window.GBConsentStrip(text) : "";
     body.innerHTML = lead ? '<div class="gb-message-text">' + escapeHtml(lead) + "</div>" : "";
-    if (req) body.appendChild(buildCard(req));
+    if (req) body.appendChild(buildCard(req, body.closest(".message") || body));
   }
   function sweepConsentMarkers() {
     var nodes = document.querySelectorAll("#messages .message, .chat-messages .message");

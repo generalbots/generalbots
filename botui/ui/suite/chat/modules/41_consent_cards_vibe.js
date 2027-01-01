@@ -52,6 +52,70 @@
       return "";
     }
   }
+  function activeChatOrigin() {
+    var mc = window.GBMultiChat;
+    var tabId = mc && mc.activeId ? String(mc.activeId) : "";
+    var tab = tabId && mc.tabs ? mc.tabs[tabId] : null;
+    var sessionId = tab && tab.sessionId
+      ? String(tab.sessionId)
+      : (window.ChatState && window.ChatState.currentSessionId
+        ? String(window.ChatState.currentSessionId) : "");
+    if (!tabId && window.GBTabs && window.GBTabs.state) {
+      tabId = String(window.GBTabs.state.activeTabId || "");
+    }
+    if (!tabId && sessionId) tabId = "stock";
+    return { tabId: tabId, sessionId: sessionId };
+  }
+  function bindRequest(card, req, messageEl) {
+    if (!card || !req) return;
+    var mc = window.GBMultiChat;
+    var requestedSession = typeof req.thread_id === "string" ? req.thread_id : "";
+    var pane = messageEl && typeof messageEl.closest === "function"
+      ? messageEl.closest(".chat-pane") : null;
+    var tabId = pane && pane.__mcTabId ? String(pane.__mcTabId) : "";
+    var sessionId = "";
+    if (requestedSession) {
+      if (mc && mc.tabs) {
+        Object.keys(mc.tabs).some(function (id) {
+          var tab = mc.tabs[id];
+          if (tab && String(tab.sessionId || "") === requestedSession) {
+            tabId = id;
+            sessionId = requestedSession;
+            return true;
+          }
+          return false;
+        });
+      } else {
+        sessionId = requestedSession;
+      }
+    } else if (tabId && mc && mc.tabs && mc.tabs[tabId]) {
+      sessionId = String(mc.tabs[tabId].sessionId || "");
+    } else {
+      var current = activeChatOrigin();
+      tabId = current.tabId;
+      sessionId = current.sessionId;
+    }
+    var detail = vibeRunDetail(req);
+    card._gbVibeOrigin = {
+      tabId: tabId,
+      sessionId: sessionId,
+      projectId: detail ? detail.projectId : ""
+    };
+  }
+  function originStillActive(card, detail) {
+    var origin = card && card._gbVibeOrigin;
+    if (!origin || !origin.tabId || !origin.sessionId || origin.projectId !== detail.projectId) return false;
+    var current = activeChatOrigin();
+    if (current.tabId !== origin.tabId || current.sessionId !== origin.sessionId) return false;
+    if (window.ChatState && window.ChatState.currentSessionId &&
+        String(window.ChatState.currentSessionId) !== origin.sessionId) return false;
+    var mc = window.GBMultiChat;
+    if (mc && mc.tabs) {
+      var tab = mc.tabs[origin.tabId];
+      if (!tab || String(tab.sessionId || "") !== origin.sessionId) return false;
+    }
+    return true;
+  }
   function appendNote(card, text) {
     if (!card) return;
     var note = document.createElement("div");
@@ -97,6 +161,11 @@
       var changed = t("chat-consent-vibe-project-changed",
         "The selected project changed after review, so no run was started.");
       failReviewed(card, decision, changed);
+      return false;
+    }
+    if (!originStillActive(card, detail)) {
+      failReviewed(card, decision, t("chat-consent-vibe-not-approved",
+        "This request could not be approved (it may have expired). No run was started."));
       return false;
     }
     if (!detail.intent.trim()) {
@@ -347,6 +416,7 @@
   });
   window.GBConsentVibe = {
     detail: vibeRunDetail,
+    bindRequest: bindRequest,
     canResume: canResume,
     onApproved: onApproved,
     onDeclined: onDeclined,
