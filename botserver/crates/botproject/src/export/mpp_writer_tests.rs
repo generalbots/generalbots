@@ -451,3 +451,24 @@ fn candidate_has_projectlibre_compat_streams_after_post_processing() {
         "calendar does not use the MPXJ/ProjectLibre day block layout"
     );
 }
+
+#[test]
+fn task_row_ids_are_positive_unique_and_keep_input_order_for_nonconsecutive_uids() {
+    let (project, mut tasks, resources, assignments) = sample();
+    // Nonconsecutive contractor UIDs must not reorder display rows by UID.
+    tasks[0].meta.source.source_uid = Some(100);
+    tasks[1].meta.source.source_uid = Some(17);
+    tasks[2].meta.source.source_uid = Some(402);
+    let bytes = candidate_copy(&project, &tasks, &resources, &assignments)
+        .expect("candidate with nonconsecutive UIDs");
+    let reopened = alterion_mpp_parser::read_bytes(&bytes).expect("candidate reopens");
+    let rows = reopened.ordered_tasks();
+    let names: Vec<Option<&str>> = rows.iter().map(|task| task.name.as_deref()).collect();
+    assert_eq!(names, vec![Some("Design"), Some("Build"), Some("Release gate")]);
+    let ids: Vec<Option<u32>> = rows.iter().map(|task| task.id).collect();
+    assert_eq!(ids, vec![Some(1), Some(2), Some(3)]);
+    assert!(rows.iter().all(|task| task.id.unwrap_or(0) > 0));
+    assert_eq!(rows.iter().map(|task| task.uid).collect::<Vec<_>>(), vec![100, 17, 402]);
+    assert_eq!(rows[2].is_milestone, true);
+    assert_ne!(rows[2].id, Some(0), "milestone row must not share the summary row ID 0");
+}

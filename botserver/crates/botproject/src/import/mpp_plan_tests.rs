@@ -537,3 +537,96 @@ fn mpp_zero_duration_milestone_round_trip_keeps_gate_instants_durations_successo
     assert!(markdown.contains("2026-09-04T14:00:00"));
     assert!(markdown.contains("2026-09-07T12:00:00"));
 }
+
+#[test]
+fn native_custom_fields_survive_mpp_import_and_candidate_export() {
+    use alterion_mpp_parser::{CustomField, CustomKind, CustomValue};
+    use crate::types::{PRESERVED_PARENT_RESOURCE, PRESERVED_PARENT_TASK};
+
+    let plan = Plan {
+        properties: Properties {
+            title: Some("Custom field plan".to_string()),
+            start: Some(at(2026, 5, 4)),
+            minutes_per_day: Some(480),
+            ..Properties::default()
+        },
+        tasks: vec![MppTask {
+            uid: 7,
+            id: Some(1),
+            name: Some("Commission".to_string()),
+            outline_level: Some(1),
+            start: Some(at(2026, 5, 4)),
+            finish: Some(at(2026, 5, 5)),
+            duration_minutes: Some(480),
+            custom: vec![
+                (
+                    CustomField { kind: CustomKind::Text, number: 1 },
+                    CustomValue::Text("Fabricated <A&B>".to_string()),
+                ),
+                (
+                    CustomField { kind: CustomKind::Number, number: 1 },
+                    CustomValue::Number(42.5),
+                ),
+                (
+                    CustomField { kind: CustomKind::Duration, number: 1 },
+                    CustomValue::Duration(90),
+                ),
+            ],
+            ..MppTask::default()
+        }],
+        resources: vec![MppResource {
+            uid: 11,
+            name: Some("Engineer".to_string()),
+            custom: vec![(
+                CustomField { kind: CustomKind::Text, number: 1 },
+                CustomValue::Text("Heavy".to_string()),
+            )],
+            ..MppResource::default()
+        }],
+        ..Plan::default()
+    };
+
+    let service = ProjectImportService::new();
+    let result = plan_to_import_result(&service, plan, &ImportOptions::default())
+        .expect("the plan maps");
+    assert_eq!(result.stats.custom_fields_imported, 4);
+    assert_eq!(result.project.settings.preserved_source_xml.len(), 4);
+    assert!(result.project.settings.preserved_source_xml.iter().any(|element| {
+        element.parent_kind == PRESERVED_PARENT_TASK
+            && element.parent_uid == Some(7)
+            && element.xml.contains("<FieldID>188743731</FieldID>")
+            && element.xml.contains("Fabricated &lt;A&amp;B&gt;")
+    }));
+    assert!(result.project.settings.preserved_source_xml.iter().any(|element| {
+        element.parent_kind == PRESERVED_PARENT_RESOURCE
+            && element.parent_uid == Some(11)
+            && element.xml.contains("<Value>Heavy</Value>")
+    }));
+
+    let bytes = crate::export::mpp_writer::candidate_copy(
+        &result.project,
+        &result.tasks,
+        &result.resources,
+        &result.assignments,
+    )
+    .expect("candidate bytes from imported plan");
+    let reopened = alterion_mpp_parser::read_bytes(&bytes).expect("candidate reopens");
+    let task = reopened.tasks.iter().find(|task| task.uid == 7).expect("task");
+    assert!(task.custom.contains(&(
+        CustomField { kind: CustomKind::Text, number: 1 },
+        CustomValue::Text("Fabricated <A&B>".to_string())
+    )));
+    assert!(task.custom.contains(&(
+        CustomField { kind: CustomKind::Number, number: 1 },
+        CustomValue::Number(42.5)
+    )));
+    assert!(task.custom.contains(&(
+        CustomField { kind: CustomKind::Duration, number: 1 },
+        CustomValue::Duration(90)
+    )));
+    let resource = reopened.resources.iter().find(|resource| resource.uid == 11).expect("resource");
+    assert!(resource.custom.contains(&(
+        CustomField { kind: CustomKind::Text, number: 1 },
+        CustomValue::Text("Heavy".to_string())
+    )));
+}

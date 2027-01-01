@@ -21,8 +21,7 @@ use crate::types::*;
 
 #[path = "mpp_writer_calendar.rs"]
 mod calendar;
-#[path = "mpp_writer_custom.rs"]
-mod custom;
+use super::mpp_writer_custom as custom;
 
 use calendar::{build_calendar_set, resource_calendar_uid};
 use custom::preserved_custom_fields;
@@ -138,9 +137,15 @@ pub fn candidate_copy(
 
     let mut used_task_uids = HashSet::new();
     let mut task_uid_by_id: BTreeMap<Uuid, u32> = BTreeMap::new();
+    let mut task_row_id_by_id: BTreeMap<Uuid, u32> = BTreeMap::new();
     for (index, task) in tasks.iter().enumerate() {
         let uid = allocate_uid(task.meta.source.source_uid, index + 1, &mut used_task_uids);
         task_uid_by_id.insert(task.id, uid);
+        // Microsoft Project row IDs are sequential display positions, never
+        // the unique ID. The project summary row occupies position 0, so real
+        // rows start at 1 and keep the input order even when source UIDs are
+        // nonconsecutive.
+        task_row_id_by_id.insert(task.id, index as u32 + 1);
     }
     let mut used_resource_uids = HashSet::new();
     let mut resource_uid_by_id: BTreeMap<Uuid, u32> = BTreeMap::new();
@@ -167,6 +172,7 @@ pub fn candidate_copy(
     let mut mpp_tasks = Vec::with_capacity(tasks.len());
     for task in tasks {
         let uid = *task_uid_by_id.get(&task.id).unwrap_or(&1);
+        let row_id = *task_row_id_by_id.get(&task.id).unwrap_or(&uid);
         let (start, finish, duration_minutes) = if task.is_milestone {
             let instant = task.meta.start_datetime.or(task.meta.end_datetime)
                 .unwrap_or_else(|| day_start(task.start_date));
@@ -221,7 +227,7 @@ pub fn candidate_copy(
         ));
         mpp_tasks.push(MppTask {
             uid,
-            id: Some(uid),
+            id: Some(row_id),
             name: Some(task.name.clone()),
             notes: task.notes.clone(),
             outline_level: Some(task.outline_level.max(1)),

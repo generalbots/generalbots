@@ -13,6 +13,7 @@ pub mod mpp;
 pub mod mpp_compat;
 pub mod mpp_host;
 pub mod mpp_writer;
+pub(crate) mod mpp_writer_custom;
 pub mod mpp_roundtrip;
 pub use mpp::*;
 pub use mpp_host::*;

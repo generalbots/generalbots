@@ -14,6 +14,7 @@
 use super::*;
 
 use alterion_mpp_parser::{LinkKind, Plan};
+use crate::export::mpp_writer_custom::preserved_elements_from_plan;
 
 /// The one binary generation this importer reads directly. Kept in one place so
 /// the refusal message, the UI help and the tests cannot drift apart.
@@ -117,7 +118,7 @@ pub(super) fn plan_to_import_result(
     // loss once, up front, rather than pretending the plan round-trips.
     warnings.push(warning(
         "MPP_UNSUPPORTED_FIELDS",
-        "Baselines, calendar exceptions, additional or resource calendars, custom fields and time-phased data are not imported.",
+        "Baselines, calendar exceptions, additional or resource calendars and time-phased data are not imported. Task and resource custom fields are preserved for native and XML re-export.",
     ));
     warnings.push(warning(
         "MPP_LOSSY_FIELDS",
@@ -148,6 +149,7 @@ pub(super) fn plan_to_import_result(
         }
     };
     let summaries = summary_flags(&ordered);
+    let (preserved_custom_fields, custom_fields_imported) = preserved_elements_from_plan(&plan);
 
     let project = Project {
         id: Uuid::new_v4(),
@@ -165,6 +167,7 @@ pub(super) fn plan_to_import_result(
             hours_per_day,
             project_start_datetime: plan.properties.start,
             resource_units_version: RESOURCE_UNITS_PERCENT_VERSION,
+            preserved_source_xml: preserved_custom_fields,
             ..ProjectSettings::default()
         },
         status_date: None,
@@ -180,7 +183,7 @@ pub(super) fn plan_to_import_result(
         resources_imported: 0,
         dependencies_imported: 0,
         assignments_imported: 0,
-        custom_fields_imported: 0,
+        custom_fields_imported,
         import_duration_ms: 0,
     };
 

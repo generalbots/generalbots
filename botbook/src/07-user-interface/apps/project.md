@@ -103,3 +103,9 @@ Use **Project XML** to share a regenerated schedule and review the export
 warnings. The Linux build can read supported MPP14 files. Native MPP saving
 stays hidden until a writer has passed Microsoft Project desktop verification.
 A refused save leaves the original file available for download.
+
+## Native Microsoft Project (MPP14) save contract
+
+Native `.mpp` writing stays disabled until this build records a verified desktop round trip; the API advertises separate read, native-write and Project XML capabilities. `format=mpp` is a native-only request and returns HTTP 501 `unsupported_format` with an Export Project XML action when the writer is unverified, never renamed XML or the original bytes. `format=mpp-preflight` reports the save-copy default, unsupported fields with affected counts and task links, and destructively overwriting the source is refused without established fidelity. `format=xml` and the versioned `mpp-legacy-xml` alias return real Project XML; `format=original` returns retained source bytes only.
+
+The licensed local candidate writer builds an MPP14 OLE/CFB container with task row IDs distinct from unique IDs (sequential display positions after the UID 0 summary row), split calendar shifts, zero-duration milestone instants, preserved MSPDI custom fields (Text, Number, Cost, Date, Flag and Duration) and task/resource ExtendedAttribute values imported from MPP. Its output has been opened by the independent MPXJ/ProjectLibre oracle on Linux, but Microsoft Project desktop create/reopen/recalculate comparison remains the release gate for advertising native save. The Linux documentation must keep that Microsoft Project limitation explicit.

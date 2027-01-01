@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use alterion_mpp_parser::{
     resource_custom_field_from_field_id, task_custom_field_from_field_id, CustomField, CustomKind,
-    CustomValue,
+    CustomValue, Plan,
 };
 use chrono::{NaiveDate, NaiveDateTime};
 
@@ -50,6 +50,126 @@ fn parse_datetime(text: &str) -> Option<NaiveDateTime> {
     date.and_hms_opt(8, 0, 0)
 }
 
+fn parse_duration_minutes(text: &str) -> Option<i64> {
+    let trimmed = text.trim();
+    if let Ok(minutes) = trimmed.parse::<i64>() {
+        return Some(minutes);
+    }
+    let body = trimmed
+        .strip_prefix("PT")
+        .or_else(|| trimmed.strip_prefix("pt"))?;
+    let mut minutes = 0i64;
+    let mut number = String::new();
+    let mut saw_unit = false;
+    for ch in body.chars() {
+        if ch.is_ascii_digit() || ch == '.' || ch == '-' || ch == '+' {
+            number.push(ch);
+            continue;
+        }
+        let value: f64 = number.parse().ok()?;
+        number.clear();
+        saw_unit = true;
+        match ch.to_ascii_uppercase() {
+            'H' => minutes = minutes.saturating_add((value * 60.0).round() as i64),
+            'M' => minutes = minutes.saturating_add(value.round() as i64),
+            'S' => minutes = minutes.saturating_add((value / 60.0).round() as i64),
+            'D' => minutes = minutes.saturating_add((value * 480.0).round() as i64),
+            _ => return None,
+        }
+    }
+    if !number.is_empty() || !saw_unit {
+        return None;
+    }
+    Some(minutes)
+}
+
+fn xml_escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
+fn custom_value_text(value: &CustomValue) -> String {
+    match value {
+        CustomValue::Text(text) => text.clone(),
+        CustomValue::Number(number) => number.to_string(),
+        CustomValue::Cost(amount) => amount.to_string(),
+        CustomValue::Flag(on) => if *on { "1".to_string() } else { "0".to_string() },
+        CustomValue::Date(at) => at.format("%Y-%m-%dT%H:%M:%S").to_string(),
+        CustomValue::Duration(minutes) => {
+            let total = (*minutes).max(0);
+            format!("PT{}H{}M0S", total / 60, total % 60)
+        }
+    }
+}
+
+fn task_field_id(field: CustomField) -> Option<u32> {
+    const BASE: u32 = 0x0B40_0000;
+    (0..1024u32).find_map(|index| {
+        let id = BASE.checked_add(index)?;
+        (task_custom_field_from_field_id(id) == Some(field)).then_some(id)
+    })
+}
+
+fn resource_field_id(field: CustomField) -> Option<u32> {
+    const BASE: u32 = 0x0C40_0000;
+    (0..1024u32).find_map(|index| {
+        let id = BASE.checked_add(index)?;
+        (resource_custom_field_from_field_id(id) == Some(field)).then_some(id)
+    })
+}
+
+fn extended_attribute_xml(field_id: u32, value: &CustomValue) -> String {
+    format!(
+        "<ExtendedAttribute><FieldID>{field_id}</FieldID><Value>{}</Value></ExtendedAttribute>",
+        xml_escape(&custom_value_text(value))
+    )
+}
+
+/// Convert custom fields decoded from a native MPP plan into the preserved
+/// ExtendedAttribute records the model and XML export already carry, so a
+/// native import followed by a candidate save keeps Text/Number/Date/Cost/
+/// Duration/Flag values on their task or resource UID.
+pub(crate) fn preserved_elements_from_plan(plan: &Plan) -> (Vec<PreservedXmlElement>, u32) {
+    let mut elements = Vec::new();
+    for task in &plan.tasks {
+        if task.uid == 0 {
+            continue;
+        }
+        for (field, value) in &task.custom {
+            let Some(field_id) = task_field_id(*field) else {
+                continue;
+            };
+            elements.push(PreservedXmlElement {
+                element: "ExtendedAttribute".to_string(),
+                xml: extended_attribute_xml(field_id, value),
+                parent_kind: PRESERVED_PARENT_TASK.to_string(),
+                parent_uid: Some(i64::from(task.uid)),
+            });
+        }
+    }
+    for resource in &plan.resources {
+        if resource.uid == 0 {
+            continue;
+        }
+        for (field, value) in &resource.custom {
+            let Some(field_id) = resource_field_id(*field) else {
+                continue;
+            };
+            elements.push(PreservedXmlElement {
+                element: "ExtendedAttribute".to_string(),
+                xml: extended_attribute_xml(field_id, value),
+                parent_kind: PRESERVED_PARENT_RESOURCE.to_string(),
+                parent_uid: Some(i64::from(resource.uid)),
+            });
+        }
+    }
+    let count = u32::try_from(elements.len()).unwrap_or(u32::MAX);
+    (elements, count)
+}
+
 fn parse_value(field: CustomField, raw: &str) -> Option<CustomValue> {
     let text = raw.trim();
     match field.kind {
@@ -72,7 +192,7 @@ fn parse_value(field: CustomField, raw: &str) -> Option<CustomValue> {
         CustomKind::Date | CustomKind::Start | CustomKind::Finish => {
             parse_datetime(text).map(CustomValue::Date)
         }
-        CustomKind::Duration => None,
+        CustomKind::Duration => parse_duration_minutes(text).map(CustomValue::Duration),
     }
 }
 
