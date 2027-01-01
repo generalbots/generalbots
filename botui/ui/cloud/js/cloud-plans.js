@@ -6,6 +6,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 let allPlans = {};
 let catalogProducts = [];
 let publishedOffers = [];
+let privateCloudOffers = [];
 let currentPeriod = 'monthly';
 
 async function loadPlans(token) {
@@ -21,6 +22,7 @@ async function loadPlans(token) {
     if (plansRes.ok) {
       const data = await plansRes.json();
       allPlans = data.plans || {};
+      privateCloudOffers = Array.isArray(data.private_cloud_offers) ? data.private_cloud_offers : [];
     } else {
       showError(gbT('cloud-plans-load-failed', 'Failed to load plans'));
       return;
@@ -143,7 +145,10 @@ function renderPlans(period) {
     if (isFree) {
       priceHtml = gbT('cloud-price-free', 'Free');
     } else if (isCustom) {
-      priceHtml = gbT('cloud-price-custom', 'Custom');
+      priceHtml = canonicalPlanId(id) === 'private-cloud' && privateCloudOffers.length &&
+        window.GBPrivateCloudDelivery
+        ? escapeHtml(window.GBPrivateCloudDelivery.priceText(privateCloudOffers[0]))
+        : gbT('cloud-price-custom', 'Custom');
     } else if (offer) {
       priceHtml = (Q ? Q.formatMoney(offer.unit_amount_minor, offer.currency) : '$' + (offer.unit_amount_minor / 100).toFixed(2)) +
         '<span class="price-period">' + periodLabel + '</span>';
@@ -172,7 +177,7 @@ function renderPlans(period) {
           <div class="limit-row"><span>${escapeHtml(gbT('cloud-plans-limit-users', 'Users'))}</span><span>${formatLimit(plan.limits.users)}</span></div>
         </div>
         <button class="btn-primary btn-block" ${disabled ? 'disabled aria-disabled="true"' : ''} onclick="selectPlan('${escapeHtml(id)}')">
-          ${isFree ? gbT('cloud-plans-cta-start', 'Get Started') : isCustom ? gbT('cloud-plans-cta-contact', 'Contact Us') : disabled ? gbT('cloud-plans-cta-unavailable', 'Unavailable') : gbT('cloud-plans-cta-choose', 'Choose Plan')}
+          ${isFree ? gbT('cloud-plans-cta-start', 'Get Started') : isCustom ? (canonicalPlanId(id) === 'private-cloud' ? gbT('cloud-private-cloud-cta', 'Request pricing') : gbT('cloud-plans-cta-contact', 'Contact Us')) : disabled ? gbT('cloud-plans-cta-unavailable', 'Unavailable') : gbT('cloud-plans-cta-choose', 'Choose Plan')}
         </button>
         ${canonicalPlanId(id) === 'shared' ? `<button type="button" class="btn-secondary btn-block plan-compare-btn"
           data-plan-compare="${escapeHtml(id)}"
@@ -247,7 +252,11 @@ function selectPlan(planId) {
   const plan = allPlans[key] || allPlans[planId];
   if (!plan) return;
   if (plan.price.type === 'custom') {
-    window.location.href = CLOUD_CONFIG.contactUrl;
+    if (canonicalPlanId(planId) === 'private-cloud') {
+      window.location.href = '/private-cloud?plan=private-cloud';
+      return;
+    }
+    window.location.href = '/private-cloud';
     return;
   }
   const isFree = plan.price.type === 'free';

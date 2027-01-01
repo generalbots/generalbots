@@ -483,6 +483,9 @@
     } else if (lower.indexOf("payment") >= 0 && lower.indexOf("declin") >= 0) {
       result.code = "payment_declined";
       result.message = "Payment was declined; the previous plan remains active.";
+    } else if (lower.indexOf("payment confirmation is required") >= 0) {
+      result.code = "payment_required";
+      result.message = "Complete payment for this quote before activating Standard. Your previous plan remains active.";
     } else if (lower.indexOf("idempotency") >= 0) {
       result.code = "idempotency_reused";
       result.message = "This upgrade attempt was already used for another subscription.";

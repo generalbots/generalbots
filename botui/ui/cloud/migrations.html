@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" data-i18n-document-title="cloud-migrations-document-title">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Workspace migrations — General Bots Cloud</title>
+  <script src="/cloud/js/cloud-shell.js"></script>
+  <script src="/cloud/js/cloud-shell-context.js"></script>
+  <script src="/cloud/js/cloud-shell-nav.js"></script>
+  <script src="/suite/js/vendor/htmx.min.js"></script>
+  <script src="/cloud/js/cloud-hx.js"></script>
+  <script src="/cloud/js/i18n-lite.js"></script>
+  <script src="/cloud/js/i18n-switcher.js"></script>
+  <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+  <link rel="stylesheet" href="/suite/css/identity-tokens.css" />
+  <script src="/shared/identity/textsize.js" data-native-zoom></script>
+  <link rel="stylesheet" href="/suite/identity/fonts.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/suite/assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/cloud/css/cloud-responsive.css?v=1">
+  <link rel="stylesheet" href="/cloud/css/cloud-fragments.css?v=1">
+  <link rel="stylesheet" href="/cloud/css/cloud-migration.css?v=1">
+</head>
+<body class="mgmt-layout">
+
+  <main class="mgmt-main" data-cloud-migrations-page>
+    <div class="mgmt-topbar">
+      <span class="mgmt-page-title" data-i18n="cloud-migrations-title">Workspace migrations</span>
+      <div class="mgmt-topbar-actions">
+        <button type="button" id="migration-refresh" data-i18n="cloud-migrations-refresh">Refresh</button>
+        <button type="button" id="migration-new-plan" data-i18n="cloud-migrations-new-plan">New migration plan</button>
+      </div>
+    </div>
+
+    <div class="migration-shell">
+      <p class="migration-subtitle" data-i18n="cloud-migrations-subtitle">Rehearse, verify and cut over one workspace to Private Cloud while keeping the source recoverable.</p>
+
+      <section class="move-status" aria-labelledby="migration-choose-title">
+        <h2 id="migration-choose-title" data-i18n="cloud-migrations-choose">Choose organization and workspace</h2>
+        <div class="migration-pickers">
+          <label for="migration-org" data-i18n="cloud-migrations-org">Organization</label>
+          <select id="migration-org" name="org" data-i18n-aria-label="cloud-migrations-org" aria-label="Organization"></select>
+          <label for="migration-workspace" data-i18n="cloud-migrations-workspace">Workspace</label>
+          <select id="migration-workspace" name="workspace" data-i18n-aria-label="cloud-migrations-workspace" aria-label="Workspace"></select>
+        </div>
+        <p id="migration-status" class="order-review-state" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="move-status" aria-labelledby="migration-jobs-title">
+        <h2 id="migration-jobs-title" data-i18n="cloud-migrations-jobs">Migration jobs</h2>
+        <ul id="migration-jobs" class="migration-job-list"></ul>
+      </section>
+
+      <section id="migration-plan-panel" class="move-status" aria-labelledby="migration-plan-title" hidden>
+        <h2 id="migration-plan-title" data-i18n="cloud-migrations-create-title">New migration plan</h2>
+        <form id="migration-plan-form" class="migration-form">
+          <label for="plan-json" data-i18n="cloud-migrations-plan-json">Plan JSON</label>
+          <textarea id="plan-json" name="plan_json" rows="14" spellcheck="false" data-i18n-placeholder="cloud-migrations-plan-json-placeholder" placeholder="{&quot;source_seller_id&quot;:&quot;...&quot;}"></textarea>
+          <p class="migration-hint" data-i18n="cloud-migrations-plan-hint">Include the destination owner, approved region, review options, window and dry-run inventory items.</p>
+          <div class="migration-form-actions">
+            <button type="submit" class="btn-primary" data-i18n="cloud-migrations-create">Create plan</button>
+            <button type="button" class="btn-secondary" onclick="document.getElementById('migration-plan-panel').hidden=true" data-i18n="cloud-cancel">Cancel</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="move-status" aria-labelledby="migration-job-title">
+        <h2 id="migration-job-title" data-i18n="cloud-migrations-selected">Selected migration</h2>
+        <div id="migration-job" aria-live="polite"></div>
+        <button type="button" id="migration-audit-export" disabled data-i18n="cloud-migrations-audit-export">Export audit</button>
+      </section>
+
+      <section id="migration-action-panel" class="move-status" aria-labelledby="migration-action-title" hidden>
+        <h3 id="migration-action-title"></h3>
+        <label for="migration-action-payload" data-i18n="cloud-migrations-payload">Action payload (JSON)</label>
+        <textarea id="migration-action-payload" rows="10" spellcheck="false"></textarea>
+        <div class="migration-form-actions">
+          <button type="button" id="migration-action-submit" class="btn-primary" data-i18n="cloud-migrations-submit-action">Submit action</button>
+          <button type="button" id="migration-action-cancel" class="btn-secondary" data-i18n="cloud-cancel">Cancel</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/suite/js/gb-open.js?v=1"></script>
+  <script src="/cloud/js/gb-shared.js"></script>
+  <script src="/cloud/js/cloud.js"></script>
+  <script src="/cloud/js/cloud-migrations.js"></script>
+</body>
+</html>

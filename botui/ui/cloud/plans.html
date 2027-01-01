@@ -112,11 +112,12 @@
 <script src="/cloud/js/gb-shared.js"></script>
 <script src="/cloud/js/cloud.js?v=4226"></script>
 <script src="/cloud/js/storefront-context.js"></script>
- <script src="/cloud/js/cloud-quote.js"></script>
+  <script src="/cloud/js/cloud-quote.js"></script>
  <script src="/suite/js/cloud-plan-compare.js"></script>
+ <script src="/cloud/js/private-cloud-delivery.js"></script>
  <script src="/cloud/js/cloud-plans.js?v=4226"></script>
  <script>
- // Tenant admin (private-cloud) has no plan tiers to purchase — go to Store.
+ // Tenant admin (private-cloud) manages Private Cloud requests and deployments.
  (async function() {
    try {
      const res = await cloudFetch('/api/cloud/organizations');
@@ -124,7 +125,7 @@
        const data = await res.json();
        const orgs = data.organizations || [];
        if (orgs.length && (orgs[0].plan || 'free') === 'private-cloud') {
-         window.location.replace('/store');
+         window.location.replace('/private-cloud');
        }
      }
    } catch(e) { /* keep plans page on failure */ }

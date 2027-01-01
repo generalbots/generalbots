@@ -273,7 +273,20 @@ pub(crate) async fn list_plans(
         }));
     }
 
-    Ok(Json(serde_json::json!({ "branding": config.branding, "plans": plans })))
+    let private_cloud_offers = serde_json::Value::Array(Vec::new());
+    if let Ok(value) = serde_json::to_value(
+        botbilling::private_cloud::default_private_cloud_catalog().offers,
+    ) {
+        if value.is_array() {
+            private_cloud_offers = value;
+        }
+    }
+
+    Ok(Json(serde_json::json!({
+        "branding": config.branding,
+        "plans": plans,
+        "private_cloud_offers": private_cloud_offers,
+    })))
 }
 
 /// `GET /api/cloud/plans/{plan_id}`

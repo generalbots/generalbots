@@ -538,8 +538,15 @@ async function handleSignup(e) {
     var embedded = window.self !== window.top;
     notifyParentSuccess(token || '', emailOut, data.account?.name || name, handoff);
     if (!embedded) {
+      var privateTarget = plan === 'private-cloud' ? '/private-cloud' : '/dashboard';
+      if (plan === 'private-cloud') {
+        var privateMode = document.querySelector('input[name="private_deployment_mode"]:checked');
+        if (privateMode && /^(provider_managed|customer_managed)$/.test(privateMode.value)) {
+          privateTarget += '?deployment_mode=' + encodeURIComponent(privateMode.value);
+        }
+      }
       var dest = buildAuthDestination(
-        resolveRedirect(plan === 'private-cloud' ? '/store' : '/dashboard'),
+        resolveRedirect(privateTarget),
         { token: token || '', email: emailOut, name: data.account?.name || name },
         handoff
       );

@@ -72,3 +72,16 @@
 @media (prefers-reduced-motion: reduce) {
   .scope-report * { transition: none; animation: none; }
 }
+.cloud-home-private-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding: 0 var(--id-space-3);
+  color: var(--id-accent-text);
+  border-radius: var(--id-radius-control);
+  text-decoration: none;
+}
+.cloud-home-private-link:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}

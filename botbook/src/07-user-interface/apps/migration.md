@@ -1,5 +1,8 @@
 # Migration
 
+This app covers the legacy Suite table import. For moving a Standard Cloud
+workspace to Private Cloud, use **Workspace migrations** in Cloud.
+
 In **Run**, an administrator can choose a ZIP and select **Dry run export
 bundle**. Review the item list and counts before using **Apply import**.
 The dry run stores the archive and a plan in the bot's Drive. It leaves

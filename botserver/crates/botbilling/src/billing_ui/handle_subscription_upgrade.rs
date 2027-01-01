@@ -283,7 +283,12 @@ pub(crate) async fn perform_subscription_upgrade(
                 return error_response(StatusCode::BAD_REQUEST, "Invalid expected_revision")
             }
         },
-        None => subscription.updated_at,
+        None => {
+            return error_response(
+                StatusCode::BAD_REQUEST,
+                "expected_revision is required; reload the subscription before upgrading",
+            )
+        }
     };
     let quote_expires_at = match req.quote_expires_at.as_deref() {
         Some(raw) => match parse_utc(Some(raw)) {
@@ -292,7 +297,12 @@ pub(crate) async fn perform_subscription_upgrade(
                 return error_response(StatusCode::BAD_REQUEST, "Invalid quote_expires_at")
             }
         },
-        None => None,
+        None => {
+            return error_response(
+                StatusCode::BAD_REQUEST,
+                "quote_expires_at is required for a server-priced quote",
+            )
+        }
     };
 
     let snapshot = snapshot_from_recurring(&subscription);
@@ -334,6 +344,15 @@ pub(crate) async fn perform_subscription_upgrade(
             error_response(rejection_status(&reason), rejection_message(&reason))
         }
         StandardUpgradeDecision::Apply(mutation) => {
+            if matches!(
+                &mutation.activation,
+                ActivationBasis::SettlementConfirmed { .. }
+            ) {
+                return error_response(
+                    StatusCode::PAYMENT_REQUIRED,
+                    "Payment confirmation is required before activating Standard; complete checkout for this quote first",
+                );
+            }
             let frequency = match mutation.term {
                 BillingPeriod::Yearly => "yearly",
                 BillingPeriod::Monthly => "monthly",

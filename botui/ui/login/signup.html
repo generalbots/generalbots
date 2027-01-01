@@ -95,9 +95,9 @@
         </label>
         <label class="plan-option plan-option-private" data-plan="private-cloud">
           <input type="radio" name="plan" value="private-cloud">
-          <span class="plan-option-name" data-i18n="signup-plan-private-name">Private Server</span>
-          <span class="plan-option-price" data-i18n="signup-plan-private-price">Custom quote</span>
-          <span class="plan-option-desc" data-i18n="signup-plan-private-desc">Isolated tenant</span>
+          <span class="plan-option-name" data-i18n="signup-plan-private-name">Private Cloud</span>
+          <span class="plan-option-price" data-i18n="signup-plan-private-price">Request pricing</span>
+          <span class="plan-option-desc" data-i18n="signup-plan-private-desc">Provider-managed or customer-managed</span>
         </label>
       </div>
 
@@ -191,7 +191,12 @@
 
       <button type="submit" id="signup-btn" class="btn">Create Free Account</button>
       <div id="private-server-info" class="info-box" style="display:none">
-        <span data-i18n-html="signup-private-info">You are signing up for a <strong>Private Server</strong> environment. After creating your account, you will be redirected to configure and purchase a VPS.</span>
+        <span data-i18n-html="signup-private-info">You are requesting a <strong>Private Cloud</strong> quote. After creating your account, choose a provider-managed deployment or a customer-managed installation. No payment or server order is created by the request.</span>
+        <fieldset class="private-delivery-choice">
+          <legend data-i18n="cloud-private-cloud-modes">How to buy and where it runs</legend>
+          <label><input type="radio" name="private_deployment_mode" value="provider_managed" checked> <span data-i18n="cloud-private-cloud-provider-managed">Provider-managed deployment</span></label>
+          <label><input type="radio" name="private_deployment_mode" value="customer_managed"> <span data-i18n="cloud-private-cloud-customer-managed">Customer-managed installation</span></label>
+        </fieldset>
       </div>
     </form>
 

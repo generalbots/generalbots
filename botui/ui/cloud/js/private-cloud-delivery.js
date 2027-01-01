@@ -1,9 +1,35 @@
 "use strict";
-// Standalone Private Cloud delivery helpers (#4236). Cloud HTML/JS files are
-// being edited by other lanes, so this module is intentionally not wired into
-// pages yet. It returns i18n keys instead of user-facing copy.
+// Private Cloud delivery helpers (#4236). Buying (quote request or fixed
+// order) is modelled separately from deployment (provider-managed or
+// customer-managed). Pure helpers are shared by signup, plans and the
+// dedicated /private-cloud page and exported for offline tests.
 
-(function (root) {
+(function (root, factory) {
+  "use strict";
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory(root);
+  } else {
+    root.GBPrivateCloudDelivery = factory(root);
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
+  "use strict";
+
+  function translator(opts) {
+    if (opts && typeof opts.t === "function") return opts.t;
+    if (root && typeof root.gbT === "function") {
+      return function (key, fallback, params) { return root.gbT(key, fallback, params); };
+    }
+    return function (key, fallback, params) {
+      var text = fallback == null ? key : String(fallback);
+      if (params && typeof params === "object") {
+        Object.keys(params).forEach(function (name) {
+          text = text.split("{" + name + "}").join(String(params[name]));
+        });
+      }
+      return text;
+    };
+  }
+
   function effectivePrice(offer) {
     var price = offer && offer.price;
     var minimum = offer && offer.minimum_configuration;
@@ -14,23 +40,36 @@
       price.amount_cents === minimum.monthly_cents &&
       String(price.currency || "").toUpperCase() === String(minimum.currency || "").toUpperCase()
     ) {
-      return {
-        kind: "starting_at",
-        amount_cents: price.amount_cents,
-        currency: price.currency
-      };
+      return { kind: "starting_at", amount_cents: price.amount_cents, currency: price.currency };
     }
     return { kind: "request_pricing" };
   }
 
+  function priceText(offer, opts) {
+    var price = effectivePrice(offer);
+    if (price.kind === "starting_at") {
+      var amount = (Number(price.amount_cents) / 100).toFixed(2);
+      return translator(opts)(
+        "cloud-private-cloud-from-price",
+        "From {currency} {amount}",
+        { currency: String(price.currency || "").toUpperCase(), amount: amount }
+      );
+    }
+    return translator(opts)("cloud-private-cloud-request-pricing", "Request pricing");
+  }
+
+  function enabledModes(offer) {
+    if (!offer || !Array.isArray(offer.enabled_modes)) return [];
+    return offer.enabled_modes.filter(function (mode) {
+      return mode && (mode.purchase === "request_quote" || mode.purchase === "fixed_order") &&
+        (mode.deployment === "provider_managed" || mode.deployment === "customer_managed");
+    });
+  }
+
   function modeEnabled(offer, purchase, deployment) {
-    return Boolean(
-      offer &&
-        Array.isArray(offer.enabled_modes) &&
-        offer.enabled_modes.some(function (mode) {
-          return mode && mode.purchase === purchase && mode.deployment === deployment;
-        })
-    );
+    return enabledModes(offer).some(function (mode) {
+      return mode.purchase === purchase && mode.deployment === deployment;
+    });
   }
 
   function regionAllowed(offer, region) {
@@ -53,17 +92,30 @@
     return domain.indexOf(".") > 0 && !domain.endsWith(".");
   }
 
+  function offersFromPlans(data) {
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray(data.private_cloud_offers)) return data.private_cloud_offers;
+    return [];
+  }
+
+  function findOffer(offers, offerId) {
+    var wanted = String(offerId == null ? "" : offerId).trim().toLowerCase();
+    if (!wanted || !Array.isArray(offers)) return null;
+    for (var i = 0; i < offers.length; i += 1) {
+      if (String(offers[i] && offers[i].id || "").trim().toLowerCase() === wanted) return offers[i];
+    }
+    return null;
+  }
+
+  function requiredText(value, name, errors) {
+    var text = String(value == null ? "" : value).trim();
+    if (!text) errors.push(name + "_required");
+    return text;
+  }
+
   function buildQuoteRequest(input, offers) {
     var source = input || {};
-    var offer = null;
-    if (Array.isArray(offers)) {
-      for (var i = 0; i < offers.length; i += 1) {
-        if (String(offers[i].id).toLowerCase() === String(source.offer_id || "").trim().toLowerCase()) {
-          offer = offers[i];
-          break;
-        }
-      }
-    }
+    var offer = findOffer(offers, source.offer_id);
     var errors = [];
     if (!offer) errors.push("unknown_offer");
     if (offer && !modeEnabled(offer, "request_quote", source.deployment_mode)) {
@@ -93,12 +145,119 @@
     };
   }
 
-  var api = {
+  function buildConfiguredOrder(input, offers) {
+    var source = input || {};
+    var offer = findOffer(offers, source.offer_id);
+    var errors = [];
+    if (!offer) errors.push("unknown_offer");
+    if (offer && !modeEnabled(offer, "fixed_order", source.deployment_mode)) {
+      errors.push("mode_not_enabled");
+    }
+    if (offer && !regionAllowed(offer, source.region)) errors.push("region_not_approved");
+    var sku = requiredText(source.sku, "sku", errors);
+    if (offer && sku && !(offer.supported_skus || []).some(function (allowed) {
+      return String(allowed || "").trim().toLowerCase() === sku.toLowerCase();
+    })) {
+      errors.push("sku_not_supported");
+    }
+    var price = Number(source.quoted_price_cents);
+    if (!Number.isFinite(price) || price < 0) errors.push("price_invalid");
+    var operatingParty = requiredText(source.operating_party, "operating_party", errors);
+    var options = Array.isArray(source.options) ? source.options.map(function (item) { return String(item).trim(); }).filter(Boolean) : [];
+    for (var i = 0; i < options.length; i += 1) {
+      if (!(offer && (offer.supported_options || []).some(function (allowed) {
+        return String(allowed || "").trim().toLowerCase() === options[i].toLowerCase();
+      }))) errors.push("option_not_supported");
+    }
+    var readiness = source.customer_managed_readiness || null;
+    if (source.deployment_mode === "customer_managed") {
+      if (!readiness || typeof readiness !== "object") {
+        errors.push("customer_readiness_required");
+      } else {
+        ["region_ok", "network_ok", "capacity_ok", "ownership_ok"].forEach(function (field) {
+          if (readiness[field] !== true) errors.push("customer_readiness_" + field);
+        });
+      }
+    }
+    if (errors.length) return { ok: false, errors: errors };
+    var payload = {
+      offer_id: offer.id,
+      purchase_mode: "fixed_order",
+      deployment_mode: source.deployment_mode,
+      sku: sku,
+      region: String(source.region).trim(),
+      operating_party: operatingParty,
+      quoted_price_cents: Math.round(price),
+      currency: String(source.currency || "USD").trim().toUpperCase(),
+      options: options
+    };
+    if (source.deployment_mode === "customer_managed") payload.customer_managed_readiness = readiness;
+    if (String(source.quote_request_id || "").trim()) payload.quote_request_id = String(source.quote_request_id).trim();
+    if (String(source.workspace_id || "").trim()) payload.workspace_id = String(source.workspace_id).trim();
+    return { ok: true, payload: payload };
+  }
+
+  function deploymentReadiness(deployment) {
+    var value = deployment || {};
+    var config = value.config && typeof value.config === "object" ? value.config : {};
+    var missing = Array.isArray(config.missing_prerequisites) ? config.missing_prerequisites.slice() : [];
+    var status = String(value.status || "requested");
+    var infrastructureReady = value.infrastructure_ready === true;
+    var workspaceReady = value.workspace_ready === true;
+    return {
+      status: status,
+      needsAttention: status === "needs_attention" || missing.length > 0,
+      infrastructureReady: infrastructureReady,
+      workspaceReady: workspaceReady,
+      missingPrerequisites: missing,
+      ready: status === "ready" && infrastructureReady && workspaceReady,
+      nextStepKey: status === "needs_attention" || missing.length > 0
+        ? "cloud-private-cloud-next-attention"
+        : status === "ready"
+          ? "cloud-private-cloud-next-ready"
+          : status === "approved"
+            ? "cloud-private-cloud-next-approved"
+            : "cloud-private-cloud-next-pending"
+    };
+  }
+
+  function quoteEndpoint(orgId) {
+    return "/api/cloud/organizations/" + encodeURIComponent(orgId) + "/private-cloud/quote-requests";
+  }
+
+  function deploymentsEndpoint(orgId) {
+    return "/api/cloud/organizations/" + encodeURIComponent(orgId) + "/private-cloud/deployments";
+  }
+
+  function ensureQuoteKey(storage, input, randomFn) {
+    var source = input || {};
+    var seed = "gb-pc-quote:" + [source.offer_id || "", source.deployment_mode || "", source.region || "",
+      source.contact_email || "", source.contact_name || ""].join("|");
+    var existing = "";
+    try { existing = (storage && storage.getItem(seed)) || ""; } catch (_) { existing = ""; }
+    if (existing) return existing;
+    var rand = typeof randomFn === "function"
+      ? String(randomFn() || "")
+      : Math.random().toString(36).slice(2) + Date.now().toString(36);
+    var key = "gbpc-" + String(source.offer_id || "offer") + "-" + rand;
+    try { if (storage) storage.setItem(seed, key); } catch (_) { /* in-page retry */ }
+    return key;
+  }
+
+  return {
     effectivePrice: effectivePrice,
+    priceText: priceText,
+    enabledModes: enabledModes,
     modeEnabled: modeEnabled,
     regionAllowed: regionAllowed,
-    buildQuoteRequest: buildQuoteRequest
+    isValidEmail: isValidEmail,
+    offersFromPlans: offersFromPlans,
+    findOffer: findOffer,
+    buildQuoteRequest: buildQuoteRequest,
+    buildConfiguredOrder: buildConfiguredOrder,
+    deploymentReadiness: deploymentReadiness,
+    quoteEndpoint: quoteEndpoint,
+    deploymentsEndpoint: deploymentsEndpoint,
+    ensureQuoteKey: ensureQuoteKey
   };
-  if (root) root.GBPrivateCloudDelivery = api;
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-})(typeof globalThis !== "undefined" ? globalThis : null);
+});

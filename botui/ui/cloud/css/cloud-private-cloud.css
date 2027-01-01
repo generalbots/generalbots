@@ -1,0 +1,191 @@
+/* #4236 — Private Cloud offer, quote request and deployment page. */
+.pc-shell {
+  display: grid;
+  gap: var(--id-space-4);
+  padding: var(--id-space-4);
+  min-inline-size: 0;
+}
+.pc-subtitle {
+  margin: 0;
+  color: var(--id-text-muted);
+  max-inline-size: 72ch;
+}
+.pc-section {
+  display: grid;
+  gap: var(--id-space-3);
+  min-inline-size: 0;
+  padding: var(--id-space-4);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+}
+.pc-section h2,
+.pc-section h3 {
+  margin: 0;
+  font-size: var(--id-text-xl);
+}
+.pc-section button,
+.pc-section select,
+.pc-section input,
+.pc-section textarea {
+  min-block-size: 44px;
+  font: inherit;
+  color: var(--id-text);
+  background: var(--id-surface-solid);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-control);
+}
+.pc-section button {
+  min-inline-size: 44px;
+  padding: var(--id-space-2) var(--id-space-3);
+  color: var(--id-accent-text);
+  cursor: pointer;
+}
+.pc-section button:hover { background: var(--id-hover-bg); }
+.pc-section button:focus-visible,
+.pc-section select:focus-visible,
+.pc-section input:focus-visible,
+.pc-section textarea:focus-visible,
+.delivery-choice label:focus-within {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+.pc-section button[aria-pressed="true"] {
+  background: var(--id-selected-bg);
+}
+.pc-offer-list {
+  display: grid;
+  gap: var(--id-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+.pc-offer-card {
+  display: grid;
+  gap: var(--id-space-2);
+  text-align: start;
+  padding: var(--id-space-3);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.pc-offer-summary,
+.pc-price {
+  color: var(--id-text-muted);
+  font-size: var(--id-text-sm);
+}
+.delivery-choice {
+  display: grid;
+  gap: var(--id-space-3);
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+.delivery-choice legend {
+  margin-block-end: var(--id-space-2);
+  font-weight: 600;
+}
+.delivery-choice label {
+  display: flex;
+  gap: var(--id-space-3);
+  align-items: center;
+  padding: var(--id-space-3);
+  min-block-size: 44px;
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  cursor: pointer;
+}
+.delivery-choice label:has(:checked) {
+  background: var(--id-selected-bg);
+}
+.delivery-choice input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+.pc-compare-grid {
+  display: grid;
+  gap: var(--id-space-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  margin: var(--id-space-3) 0 0;
+}
+.pc-compare-grid div {
+  padding: var(--id-space-3);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  min-inline-size: 0;
+}
+.pc-compare-grid dt {
+  color: var(--id-text-muted);
+  font-size: var(--id-text-sm);
+}
+.pc-compare-grid dd {
+  margin: var(--id-space-1) 0 0;
+  overflow-wrap: anywhere;
+}
+.pc-form {
+  display: grid;
+  gap: var(--id-space-2);
+  min-inline-size: 0;
+}
+.pc-form[hidden] { display: none; }
+.pc-form label { color: var(--id-text); }
+.pc-form input,
+.pc-form select,
+.pc-form textarea {
+  inline-size: 100%;
+  padding: var(--id-space-2);
+  box-sizing: border-box;
+}
+.pc-form textarea {
+  font-family: var(--id-font-mono, monospace);
+  min-block-size: 4.5rem;
+}
+.pc-form fieldset {
+  display: grid;
+  gap: var(--id-space-2);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  padding: var(--id-space-3);
+  min-inline-size: 0;
+}
+.pc-form fieldset[hidden] { display: none; }
+.pc-check {
+  display: flex;
+  gap: var(--id-space-2);
+  align-items: center;
+  min-block-size: 44px;
+}
+.pc-check input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+#private-cloud-requests ul,
+#private-cloud-deployments ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--id-space-2);
+}
+#private-cloud-requests li,
+#private-cloud-deployments li {
+  display: grid;
+  gap: var(--id-space-1);
+  padding: var(--id-space-3);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  overflow-wrap: anywhere;
+}
+.pc-readiness,
+.pc-prereq,
+.pc-next {
+  color: var(--id-text-muted);
+  font-size: var(--id-text-sm);
+}
+.order-review-state.is-error { color: var(--id-danger-text); }
+@media (max-width: 40rem) {
+  .pc-shell { padding: var(--id-space-2); }
+  .pc-section button { inline-size: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pc-section * { animation: none; transition: none; }
+}

@@ -20,8 +20,8 @@
     if (/^\/admin(\/authentication)?(\/|$)/.test(p)) return 'admin';
     if (/^\/(machines|store\/(machines|compute|gpu|storage|comms))(\/|$)/.test(p) ||
         /^\/(provider|providers|admin\/providers|saas-providers)(\/|$)/.test(p)) return 'provider';
-    if (/^\/(offers|plans|invoices|payment-cards|vouchers|checkout|success|cancel)(\/|$)/.test(p)) return 'subscriptions';
-    if (/^\/(organizations|profile|settings)(\/|$)/.test(p)) return 'account';
+    if (/^\/(offers|plans|private-cloud|invoices|payment-cards|vouchers|checkout|success|cancel)(\/|$)/.test(p)) return 'subscriptions';
+    if (/^\/(organizations|profile|settings|migrations)(\/|$)/.test(p)) return 'account';
     return 'daily';
   };
 
@@ -29,6 +29,8 @@
     var p = window.location.pathname || '/';
     if (p === '/' || p === '/index.html') return { href: '/signup', key: 'cloud-create-account', fallback: 'Create account' };
     if (p === '/plans') return { href: '/store', key: 'cloud-browse-store', fallback: 'Browse Store' };
+    if (p === '/private-cloud') return { href: '/dashboard', key: 'cloud-dashboard-title', fallback: 'Dashboard' };
+    if (p === '/migrations') return { href: '/dashboard', key: 'cloud-dashboard-title', fallback: 'Dashboard' };
     if (p === '/offers') return { href: '/plans', key: 'cloud-plan-see-plans', fallback: 'See Plans' };
     return { href: '/store', key: 'cloud-add-service', fallback: '+ Add Service' };
   }

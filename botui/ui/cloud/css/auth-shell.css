@@ -133,3 +133,21 @@
   color: var(--id-ink);
   border: 1px solid var(--id-line);
 }
+/* #4236 — Private Cloud deployment mode choice on signup. */
+.private-delivery-choice {
+  display: grid;
+  gap: 0.5rem;
+  border: 0;
+  margin-top: 0.75rem;
+  padding: 0;
+}
+.private-delivery-choice label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 44px;
+}
+.private-delivery-choice input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}

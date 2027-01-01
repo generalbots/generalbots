@@ -129,7 +129,7 @@ async function handleSignup(e) {
       });
       if (publicParams.toString()) offerQuery = '?' + publicParams.toString();
     } catch (_) {   }
-    const dest = (plan === 'private-cloud' ? '/store' : '/dashboard') + offerQuery;
+    const dest = (plan === 'private-cloud' ? '/private-cloud' : '/dashboard') + offerQuery;
     if (!token) {
       window.location.href = data.workspace_url || (CLOUD_CONFIG.baseUrl + dest);
       return;

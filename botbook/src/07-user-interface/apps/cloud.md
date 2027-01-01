@@ -70,7 +70,37 @@ Choose the workspace you want to review before checking requests. In the
 **Private Cloud requests** section on Home, press **Check requests** to view requests
 for that selected workspace. Each result shows its provider, reference and
 status. Checking requests leaves billing, compute resources and checkout
-unchanged.
+unchanged. **Open Private Cloud** opens the full offer view.
+
+On **Private Cloud**, choose the organization and a published offer. Each offer
+shows only the buying and deployment modes the seller enabled: **Request
+quote** or **Configured order**, with **Provider-managed deployment** or
+**Customer-managed installation**. The comparison lists who operates upgrades
+and backups, support, region and residency, capacity, data separation,
+retention, network requirements, availability, included AI usage, setup and
+recurring charges. A starting price appears only when a complete purchasable
+minimum configuration is published; otherwise the offer says **Request
+pricing**.
+
+Submitting a quote request requires contact details, consent and an approved
+region. The request appears with its provider, reference and status. It creates
+no charge, invoice, active Private Cloud subscription or server order. A
+configured customer-managed order also requires the readiness checks for region,
+network, capacity and ownership; it validates readiness without ordering
+infrastructure. Provider-managed deployment requests show infrastructure
+readiness and workspace readiness separately. If a prerequisite is missing, the
+request stays in **Needs attention** with the missing prerequisite listed.
+
+Cloud workspace migrations use a separate workflow from the legacy Suite XRM
+table import. Open **Workspace migrations** to choose an organization and
+workspace, review a migration plan, inspect preflight checks and unsupported
+items before approval, rehearse restore, verify the destination, cut over and
+keep a recoverable source. A job without a reported item total uses an
+indeterminate progress bar. Pause and resume never duplicate work; rollback
+before destination writes restores routing, while rollback after writes needs a
+fresh two-sided comparison with explicit conflict dispositions. Exporting the
+audit downloads the recorded events. Removing the retained source is a separate
+action after customer acceptance and retention.
 
 ## Follow an offer to your first bot
 
