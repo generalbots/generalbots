@@ -39,6 +39,7 @@ check("customer filter exists", panel.includes("xrm-provider-customer"));
 check("honest empty and error states exist", panel.includes("xrm-provider-empty") &&
   panel.includes("xrm-provider-no-access") && panel.includes("xrm-provider-load-error") &&
   panel.includes("xrm-provider-forbidden") && panel.includes("xrm-provider-signin"));
+check("unassigned users keep the XRM work area", panel.includes("panel.hidden = providers.length === 0") && read("xrm-crud.css").includes(".xrm-provider-panel[hidden] { display: none; }"));
 check("stale panel responses are ignored", panel.includes("generation !== state.generation"));
 check("panel uses safe DOM construction", !panel.includes("innerHTML") && !timeline.includes("innerHTML") &&
   !panel.includes("eval(") && !timeline.includes("eval("));

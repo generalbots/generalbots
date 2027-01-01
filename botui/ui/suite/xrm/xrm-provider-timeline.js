@@ -282,7 +282,7 @@
     if (!window.__xrmProviderPanelScript) {
         window.__xrmProviderPanelScript = true;
         var script = document.createElement("script");
-        script.src = "/suite/xrm/xrm-provider-panel.js?v=1";
+        script.src = "/suite/xrm/xrm-provider-panel.js?v=2";
         script.async = true;
         (document.head || document.documentElement).appendChild(script);
     }
