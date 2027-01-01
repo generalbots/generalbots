@@ -154,6 +154,14 @@
             min-height: 0;
             padding-bottom: calc(var(--gb-chrome-bottom, var(--taskbar-h, 30px)) + env(safe-area-inset-bottom, 0px));
         }
+        /* Keep the first business controls below the floating caption buttons
+           (44px target, 6px frame and two 6px margins). */
+        html[data-shell-mode="compact"] :is(#window-retail, #window-pos, #window-products,
+                #window-xrm, #window-billing, #window-integrations, #window-hr)
+            > :is(.window-body, .window-body-glass) {
+            box-sizing: border-box;
+            padding-block-start: calc(62px + env(safe-area-inset-top, 0px));
+        }
         /* The single-app switcher is 44px high plus its 8px offset: reserve it
            inside the scroll surface, never in the window frame. */
         html[data-shell-mode="compact"][data-gb-layout="single"] :is(.window-element, .window-element-glass) :is(.window-body, .window-body-glass) {
