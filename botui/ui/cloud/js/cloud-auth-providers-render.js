@@ -132,7 +132,7 @@
       '<div class="auth-provider-head">' +
         '<span class="auth-provider-icon" aria-hidden="true">' + providerIcon(id) + "</span>" +
         '<div class="auth-provider-heading">' +
-          '<h2 id="provider-title-' + esc(helpers, id) + '">' + esc(helpers, name) + "</h2>" +
+          '<h4 id="provider-title-' + esc(helpers, id) + '">' + esc(helpers, name) + "</h4>" +
           '<span class="auth-badge auth-badge--' + esc(helpers, status) + '">' + esc(helpers, statusText) + "</span>" +
           '<p class="auth-provider-meta">' + esc(helpers, updatedSummary(provider, helpers)) + "</p>" +
         "</div>" +

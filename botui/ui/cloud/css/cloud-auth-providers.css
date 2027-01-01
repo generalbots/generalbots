@@ -24,18 +24,19 @@
   text-transform: uppercase;
 }
 
-.auth-admin h1,
 .auth-admin h2,
-.auth-admin h3 {
+.auth-admin h3,
+.auth-admin h4 {
   margin: 0;
   color: var(--id-ink);
   font-family: var(--id-font-heading);
   font-weight: 700;
 }
 
-.auth-admin h1 { font-size: var(--id-text-3xl); }
-.auth-admin h2 { font-size: var(--id-text-xl); }
-.auth-admin h3 { font-size: var(--id-text-base); }
+.auth-admin h2 { font-size: var(--id-text-3xl); }
+.auth-admin h3,
+.auth-admin h4 { font-size: var(--id-text-xl); }
+.auth-help-section h3 { font-size: var(--id-text-base); }
 
 .auth-hint,
 .auth-field-note,
@@ -118,7 +119,7 @@
   min-width: 12rem;
 }
 
-.auth-provider-heading h2 {
+.auth-provider-heading h4 {
   display: inline-flex;
   align-items: center;
   gap: var(--id-space-2);

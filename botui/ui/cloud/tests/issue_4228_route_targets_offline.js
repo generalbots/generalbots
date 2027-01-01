@@ -44,3 +44,12 @@ test("authentication theme radios keep a 44px target on both axes", () => {
   assert.match(rule, /min-width: 44px/);
   assert.match(rule, /min-height: 44px/);
 });
+
+test("the shell owns the Authentication page heading above the provider sections", () => {
+  const html = read("admin.html");
+  assert.doesNotMatch(html, /<h1\b/);
+  assert.match(html, /<h2 id="auth-admin-title"/);
+  assert.match(html, /<h3 id="auth-list-title"/);
+  assert.match(html, /<h3 id="auth-detail-title" tabindex="-1"/);
+  assert.match(read("js/cloud-auth-providers-render.js"), /<h4 id="provider-title-/);
+});
