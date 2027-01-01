@@ -54,6 +54,19 @@ function drivePreviewOpenAction(path, bucket) {
   return false;
 }
 
+function drivePreviewAriaLabel(title) {
+  var name = String(title === undefined || title === null ? "" : title).trim() || "file";
+  var label = drivePreviewT("drive-format-preview-of", "Preview of { $name }", { name: name });
+  // #4661 — keep a separator even if a catalogue value dropped the space
+  // before a trailing filename placeholder ("Preview of<file>").
+  if (name && label.slice(-name.length) === name) {
+    var prefix = label.slice(0, label.length - name.length);
+    if (/[A-Za-z\u00C0-\u024F0-9]$/.test(prefix)) label = prefix + " " + name;
+  }
+  if (!label || label === name) label = "Preview of " + name;
+  return label;
+}
+
 function openDrivePreviewShell(options) {
   var opts = options || {};
   var title = opts.title || "Preview";
@@ -69,8 +82,7 @@ function openDrivePreviewShell(options) {
   overlay.className = "gb-preview-overlay";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
-  overlay.setAttribute("aria-label",
-    drivePreviewT("drive-format-preview-of", "Preview of { $name }", { name: title }));
+  overlay.setAttribute("aria-label", drivePreviewAriaLabel(title));
   overlay.addEventListener("click", function (event) {
     if (event.target === overlay) closeDrivePreview();
   });

@@ -209,7 +209,7 @@ pub(crate) fn default_extract_folder_name(archive_path: &str) -> String {
     let lower = base.to_ascii_lowercase();
     let suffix = [
         ".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst", ".tar.lz4", ".tgz", ".tbz2",
-        ".txz",
+        ".txz", ".tzst", ".tlz4",
     ]
     .iter()
     .find(|candidate| lower.ends_with(**candidate))

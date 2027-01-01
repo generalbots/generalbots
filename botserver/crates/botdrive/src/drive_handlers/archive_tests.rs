@@ -32,6 +32,7 @@ fn format_matrix_detects_supported_and_unsupported_families_by_magic() {
     assert_eq!(detect_format("a.tar.xz", &[0xfd, 0x37, 0x7a, 0x58, 0x5a, 0]).id, "txz");
     assert_eq!(detect_format("a.zst", &[0x28, 0xb5, 0x2f, 0xfd]).id, "zst");
     assert_eq!(detect_format("a.tar.zst", &[0x28, 0xb5, 0x2f, 0xfd]).id, "tzst");
+    assert_eq!(detect_format("a.tzst", &[0x28, 0xb5, 0x2f, 0xfd]).id, "tzst");
     assert_eq!(detect_format("a.lz4", &[0x04, 0x22, 0x4d, 0x18]).id, "lz4");
     assert_eq!(detect_format("a.tar.lz4", &[0x04, 0x22, 0x4d, 0x18]).id, "tlz4");
     assert_eq!(detect_format("a.tlz4", &[0x04, 0x22, 0x4d, 0x18]).id, "tlz4");
@@ -58,6 +59,11 @@ fn format_matrix_detects_supported_and_unsupported_families_by_magic() {
         && spec.reason == Some("unsupported_format")));
     let json = archive_service::format_matrix_json();
     assert_eq!(json["schema"], "gb.drive.archive-matrix.v1");
+    assert!(matrix.iter().any(|spec| spec.id == "tzst"
+        && spec.can_list
+        && spec.can_extract
+        && spec.extensions.contains(&"tzst")));
+    assert_eq!(default_extract_folder_name("bundle.tzst"), "bundle");
     assert!(json["formats"].as_array().map(|rows| rows.len()).unwrap_or(0) >= 10);
     let formats = json["formats"].as_array();
     assert!(formats.is_some_and(|rows| rows.iter().any(|row| {

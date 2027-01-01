@@ -174,7 +174,7 @@ fn parse_files_info(reader: &mut Reader<'_>, num_files: usize, streams: &Streams
 pub(super) fn parse_7z(data: &[u8]) -> serde_json::Value {
     if data.len() < 32 {
         return serde_json::json!({
-            "format": "7z", "version": null, "entryCount": null,
+            "format": "7z", "container": "7z", "version": null, "entryCount": null,
             "totalUncompressed": null, "totalCompressed": data.len(), "ratio": null,
             "encrypted": null, "headerEncoded": false, "nextHeaderSize": 0,
             "nextHeaderOffset": 0, "topLevelNames": [], "entries": [],
@@ -361,6 +361,7 @@ pub(super) fn parse_7z(data: &[u8]) -> serde_json::Value {
     let parsed_entries = entries_json.len();
     serde_json::json!({
         "format": "7z",
+        "container": "7z",
         "version": version,
         "entryCount": entry_count,
         "parsedEntries": parsed_entries,

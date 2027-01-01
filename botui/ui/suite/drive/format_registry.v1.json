@@ -531,8 +531,15 @@
       "previewable": false,
       "fields": [
         "formatVersion",
-        "architecture",
-        "volumeId"
+        "volumeId",
+        "systemId",
+        "volumeSetId",
+        "publisher",
+        "preparer",
+        "application",
+        "blockCount",
+        "blockSize",
+        "encrypted"
       ],
       "icon": "disk-image",
       "tone": "neutral",

@@ -73,7 +73,7 @@ const DRIVE_EXTENSIONS: &[&str] = &[
     "wav", "ogg", "oga", "m4a", "flac", "log", "yaml", "yml", "toml", "ini", "sql", "rs", "ts",
     "css", "py", "bas", "ast", "bin", "dat", "html", "htm", "svg", "mpp",
     // #4661 — Drive long-tail formats from the shared format registry.
-    "tar", "tgz", "tbz2", "txz", "zst", "lz4", "cab", "iso", "cpio", "ar", "war",
+    "tar", "tgz", "tbz2", "txz", "tzst", "zst", "lz4", "tlz4", "cab", "iso", "cpio", "ar", "war",
     "epub", "tsv", "pages", "numbers", "key", "avif", "heic", "heif", "ico", "psd",
     "cr2", "nef", "arw", "dng", "raw", "jp2", "aac", "opus", "wmv", "flv", "ts",
     "m3u", "m3u8", "sqlite", "db", "cs", "go", "java", "rb", "c", "h", "cpp",

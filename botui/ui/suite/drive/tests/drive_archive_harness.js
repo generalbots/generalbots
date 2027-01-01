@@ -189,7 +189,7 @@ function loadArchiveHarness(options) {
   };
   const notifications = [];
   const loadedFolders = [];
-  const gbT = (key, fallback) => fallback || key;
+  const gbT = opts.gbT || ((key, fallback) => fallback || key);
   const openFile = () => true;
   const formatFileSize = n => (n ? n + " B" : "0 B");
   const fakeURL = {

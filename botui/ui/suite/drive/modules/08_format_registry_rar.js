@@ -41,6 +41,7 @@
       return archive;
     }
     archive.version = isV5 ? "5" : "4";
+    archive.container = "RAR " + archive.version;
     archive.encrypted = false;
     var entries = [];
     var totalUncompressed = 0;

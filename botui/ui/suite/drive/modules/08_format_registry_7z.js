@@ -128,6 +128,7 @@
 
   function extract7zArchive(bytes) {
     var archive = archiveResultBase("7z");
+    archive.container = "7z";
     archive.entries = [];
     archive.topLevelNames = [];
     archive.encrypted = null;

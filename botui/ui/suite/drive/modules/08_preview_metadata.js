@@ -75,7 +75,18 @@ var DRIVE_FORMAT_FACT_LABELS = {
   modified: "Modified",
   blocks: "Blocks",
   streamCheck: "Integrity check",
-  compressionLevel: "Compression level"
+  compressionLevel: "Compression level",
+  container: "Container",
+  volumeId: "Volume ID",
+  systemId: "System ID",
+  volumeSetId: "Volume set ID",
+  publisher: "Publisher",
+  preparer: "Data preparer",
+  application: "Application",
+  blockCount: "Block count",
+  blockSize: "Block size",
+  volumeSetSize: "Volume set size",
+  volumeSequence: "Volume sequence"
 };
 
 function drivePreviewT(key, fallback, params) {

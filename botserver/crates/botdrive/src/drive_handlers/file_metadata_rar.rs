@@ -372,6 +372,7 @@ fn finish_rar(
     };
     serde_json::json!({
         "format": "rar",
+        "container": format!("RAR {version}"),
         "version": version.to_string(),
         "entryCount": entries.len(),
         "parsedEntries": entries.len(),
@@ -396,7 +397,7 @@ pub(super) fn parse_rar(data: &[u8]) -> serde_json::Value {
         parse_rar4(data)
     } else {
         serde_json::json!({
-            "format": "rar", "version": null, "entryCount": null,
+            "format": "rar", "container": "RAR", "version": null, "entryCount": null,
             "totalUncompressed": null, "totalCompressed": data.len(), "ratio": null,
             "encrypted": null, "topLevelNames": [], "entries": [],
             "truncated": false, "corrupt": true, "warning": "rar-signature"

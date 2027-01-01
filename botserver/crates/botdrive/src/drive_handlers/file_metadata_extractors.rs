@@ -227,3 +227,74 @@ pub(super) fn binary_facts(format_id: &str, data: &[u8]) -> serde_json::Value {
         "signed": signed
     })
 }
+
+fn trim_ascii(data: &[u8], offset: usize, length: usize) -> Option<String> {
+    let value = ascii(data, offset, length).trim().to_string();
+    if value.is_empty() { None } else { Some(value) }
+}
+
+pub(super) fn iso_facts(data: &[u8]) -> serde_json::Value {
+    let truncated = data.len() < 32841;
+    serde_json::json!({
+        "format": "iso",
+        "container": "ISO 9660",
+        "formatVersion": "ISO 9660",
+        "volumeId": if data.len() >= 32840 { trim_ascii(data, 32808, 32) } else { None },
+        "systemId": if data.len() >= 32808 { trim_ascii(data, 32776, 32) } else { None },
+        "volumeSetId": if data.len() >= 33086 { trim_ascii(data, 32958, 128) } else { None },
+        "publisher": if data.len() >= 33118 { trim_ascii(data, 33086, 32) } else { None },
+        "preparer": if data.len() >= 33246 { trim_ascii(data, 33214, 32) } else { None },
+        "application": if data.len() >= 33374 { trim_ascii(data, 33342, 32) } else { None },
+        "blockCount": if data.len() >= 32852 { Some(u32le(data, 32848)) } else { None },
+        "blockSize": if data.len() >= 32900 { Some(u32le(data, 32896)) } else { None },
+        "volumeSetSize": if data.len() >= 32890 { Some(u16le(data, 32888)) } else { None },
+        "volumeSequence": if data.len() >= 32894 { Some(u16le(data, 32892)) } else { None },
+        "totalCompressed": data.len(),
+        "encrypted": false,
+        "entries": [],
+        "truncated": truncated,
+        "corrupt": false
+    })
+}
+
+pub(super) fn font_facts(format_id: &str, data: &[u8]) -> serde_json::Value {
+    let mut version = serde_json::Value::Null;
+    let mut tables = serde_json::Value::Null;
+    match format_id {
+        "ttf" | "otf" => {
+            version = serde_json::json!(if format_id == "otf" { "OpenType" } else { "TrueType" });
+            if data.len() >= 6 {
+                tables = serde_json::json!(u16be(data, 4).min(1024));
+            }
+        }
+        "woff" => {
+            let text = if data.len() >= 24 {
+                format!("WOFF {}.{}", u16be(data, 20), u16be(data, 22))
+            } else {
+                "WOFF".to_string()
+            };
+            version = serde_json::json!(text);
+            if data.len() >= 14 {
+                tables = serde_json::json!(u16be(data, 12).min(1024));
+            }
+        }
+        "woff2" => {
+            let text = if data.len() >= 28 {
+                format!("WOFF2 {}.{}", u16be(data, 24), u16be(data, 26))
+            } else {
+                "WOFF2".to_string()
+            };
+            version = serde_json::json!(text);
+            if data.len() >= 14 {
+                tables = serde_json::json!(u16be(data, 12).min(1024));
+            }
+        }
+        _ => {}
+    }
+    serde_json::json!({
+        "family": null,
+        "style": null,
+        "formatVersion": version,
+        "tables": tables
+    })
+}

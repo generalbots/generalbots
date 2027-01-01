@@ -449,40 +449,10 @@
     return value;
   }
 
-  function extractRarArchive(bytes) {
-    var archive = archiveResultBase("rar");
-    archive.encrypted = null;
-    var isV5 = bytes.length >= 8 && hexMatches(bytes, 0, "526172211A070100");
-    var isV4 = bytes.length >= 7 && hexMatches(bytes, 0, "526172211A0700");
-    if (!isV5 && !isV4) {
-      archive.corrupt = true;
-      archive.warning = "rar-signature";
-      return archive;
-    }
-    archive.version = isV5 ? "5" : "4";
-    if (isV5) {
-      if (bytes.length < 15) { archive.truncated = true; archive.warning = "rar-too-small"; return archive; }
-      var state = { pos: 12 }; // skip signature(8) + CRC32(4)
-      var headerSize = readVint(bytes, state);
-      var headerEnd = state.pos + headerSize;
-      if (headerEnd > bytes.length) { archive.truncated = true; archive.warning = "rar-header-truncated"; return archive; }
-      var headerType = readVint(bytes, state);
-      var headerFlags = readVint(bytes, state);
-      if (headerType === 4 || (headerFlags & 0x0004) !== 0) archive.encrypted = true;
-      else archive.encrypted = false;
-    } else {
-      if (bytes.length < 14) { archive.truncated = true; archive.warning = "rar-too-small"; return archive; }
-      var headType = bytes[9];
-      var flags = u16le(bytes, 10);
-      if (headType === 0x7b || (headType === 0x73 && (flags & 0x0080) !== 0)) archive.encrypted = true;
-      else archive.encrypted = false;
-    }
-    archive.compressedSize = bytes.length;
-    return archive;
-  }
-
   function extractIsoFacts(bytes, formatId) {
     var archive = archiveResultBase(formatId);
+    archive.container = "ISO 9660";
+    archive.formatVersion = "ISO 9660";
     archive.encrypted = false;
     if (bytes.length < 32841) {
       archive.truncated = true;
@@ -491,7 +461,14 @@
     }
     archive.volumeId = ascii(bytes, 32808, 32).trim() || null;
     archive.systemId = ascii(bytes, 32776, 32).trim() || null;
+    archive.volumeSetId = ascii(bytes, 32958, 128).trim() || null;
+    archive.publisher = ascii(bytes, 33086, 32).trim() || null;
+    archive.preparer = ascii(bytes, 33214, 32).trim() || null;
+    archive.application = ascii(bytes, 33342, 32).trim() || null;
     archive.blockCount = u32le(bytes, 32848);
+    archive.blockSize = u32le(bytes, 32896) || null;
+    archive.volumeSetSize = u16le(bytes, 32888) || null;
+    archive.volumeSequence = u16le(bytes, 32892) || null;
     archive.compressedSize = bytes.length;
     return archive;
   }
@@ -501,7 +478,6 @@
   E.extractArArchive = extractArArchive;
   E.extractGzipArchive = extractGzipArchive;
   E.extractIsoFacts = extractIsoFacts;
-  E.extractRarArchive = extractRarArchive;
   E.extractTarArchive = extractTarArchive;
   E.parseZipEntries = parseZipEntries;
   E.readVint = readVint;

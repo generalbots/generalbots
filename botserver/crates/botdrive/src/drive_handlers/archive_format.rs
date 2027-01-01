@@ -177,7 +177,7 @@ const ZST: FormatSpec = supported(
 const TAR_ZST: FormatSpec = supported(
     "tzst",
     "Zstandard-compressed TAR archive",
-    &["tar.zst"],
+    &["tar.zst", "tzst"],
     ArchiveKind::CompressedTar(CompressedCodec::Zstd),
     false,
 );

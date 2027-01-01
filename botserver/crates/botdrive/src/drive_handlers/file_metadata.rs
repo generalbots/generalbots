@@ -127,25 +127,7 @@ pub fn extract_file_metadata(file_name: &str, data: &[u8]) -> serde_json::Value 
                 "lz4" => compressed::parse_lz4(scan_data),
                 "cab" => compressed::parse_cab(scan_data),
                 "cpio" => compressed::parse_cpio(scan_data, format.id.as_str()),
-                "iso" => {
-                    let volume = if scan_data.len() >= 32840 {
-                        Some(ascii(scan_data, 32808, 32).trim().to_string())
-                    } else {
-                        None
-                    };
-                    if scan_data.len() < 32841 {
-                        status = "truncated".to_string();
-                    }
-                    serde_json::json!({
-                        "format": "iso",
-                        "volumeId": volume,
-                        "totalCompressed": scan_data.len(),
-                        "encrypted": false,
-                        "entries": [],
-                        "truncated": scan_data.len() < 32841,
-                        "corrupt": false
-                    })
-                }
+                "iso" => iso_facts(scan_data),
                 _ => serde_json::json!({
                     "format": format.id,
                     "totalCompressed": scan_data.len(),
@@ -242,20 +224,7 @@ pub fn extract_file_metadata(file_name: &str, data: &[u8]) -> serde_json::Value 
                 }),
             );
         } else if format.category == "font" {
-            let tables = if scan_data.len() >= 12 && matches!(format.id.as_str(), "ttf" | "otf" | "woff" | "woff2") {
-                Some(u16be(scan_data, 12).min(1024))
-            } else {
-                None
-            };
-            facts.insert(
-                "font".to_string(),
-                serde_json::json!({
-                    "family": null,
-                    "style": null,
-                    "formatVersion": format.id.to_ascii_uppercase(),
-                    "tables": tables
-                }),
-            );
+            facts.insert("font".to_string(), font_facts(&format.id, scan_data));
         }
         if is_text_entry(format)
             || matches!(

@@ -210,6 +210,7 @@ pub(super) fn zip_archive_json(info: &ZipInfo, format_id: &str) -> serde_json::V
         .collect();
     serde_json::json!({
         "format": format_id,
+        "container": "ZIP",
         "entryCount": info.entry_count,
         "parsedEntries": info.entries.len(),
         "totalUncompressed": info.total_uncompressed,

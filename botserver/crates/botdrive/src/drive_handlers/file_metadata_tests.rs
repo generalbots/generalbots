@@ -171,6 +171,7 @@ fn seven_z_plain_encoded_and_encrypted_metadata_parity() {
         let meta = extract_file_metadata("bundle.7z", &bytes);
         assert_eq!(meta["status_code"], "metadata-ok");
         assert_eq!(meta["facts"]["archive"]["headerEncoded"], encoded);
+        assert_eq!(meta["facts"]["archive"]["container"], "7z");
         assert_eq!(meta["facts"]["archive"]["entryCount"], 3);
         assert_eq!(meta["facts"]["archive"]["totalUncompressed"], 29);
         assert_eq!(meta["facts"]["archive"]["totalCompressed"], 33);
@@ -205,12 +206,14 @@ fn rar_and_compressed_headers_expose_metadata_parity() {
     assert_eq!(meta["facts"]["archive"]["entryCount"], 3);
     assert_eq!(meta["facts"]["archive"]["totalUncompressed"], 32);
     assert_eq!(meta["facts"]["archive"]["version"], "5");
+    assert_eq!(meta["facts"]["archive"]["container"], "RAR 5");
     let rar4 = decode_b64(
         "UmFyIRoHAAAAcwAADQAAAAAAAAAAAHQAACcAAwAAAAQAAAAAAAAAAAAAPlwUAAcAAAAAAG9sZC50eHRCQkIAAH0AAAcA",
     );
     let meta = extract_file_metadata("old.rar", &rar4);
     assert_eq!(meta["status_code"], "metadata-ok");
     assert_eq!(meta["facts"]["archive"]["version"], "4");
+    assert_eq!(meta["facts"]["archive"]["container"], "RAR 4");
     assert_eq!(meta["facts"]["archive"]["entryCount"], 1);
     let tgz = decode_b64(
         "H4sICAAAAAAAA2J1bmRsZS50YXIA7dU9DsIwDAVgz5yiJ4DnND/nQSSoQ0SkNAiOj4oqhi6IwS1S/S0eMtiS5Zch5VyO7dlIDgB4a98VwLJOr8SuZxcMm94TELxj6iA408d9bOdKWKXXHxqm/R+2nkJt5VpyTPUk2uP7/WN5/8YzdU50qtnO73/e/5gu5RaF/oGf85/ZBKv5v4ZHqTlq/iul1O68AGHF/msADgAA",
@@ -249,4 +252,37 @@ fn rar_and_compressed_headers_expose_metadata_parity() {
     assert_eq!(meta["status_code"], "metadata-ok");
     assert_eq!(meta["facts"]["archive"]["entryCount"], 1);
     assert_eq!(meta["facts"]["archive"]["totalUncompressed"], 2);
+}
+
+#[test]
+fn woff2_and_iso_volume_facts_are_exposed() {
+    let mut woff2 = vec![0u8; 48];
+    woff2[..4].copy_from_slice(b"wOF2");
+    woff2[4..8].copy_from_slice(&[0, 1, 0, 0]);
+    woff2[12..14].copy_from_slice(&12u16.to_be_bytes());
+    woff2[24..26].copy_from_slice(&1u16.to_be_bytes());
+    woff2[26..28].copy_from_slice(&0u16.to_be_bytes());
+    let meta = extract_file_metadata("font.woff2", &woff2);
+    assert_eq!(meta["status_code"], "metadata-ok");
+    assert_eq!(meta["facts"]["font"]["formatVersion"], "WOFF2 1.0");
+    assert_eq!(meta["facts"]["font"]["tables"], 12);
+
+    let mut iso = vec![0u8; 33400];
+    iso[32769..32774].copy_from_slice(b"CD001");
+    iso[32776..32783].copy_from_slice(b"TESTSYS");
+    iso[32808..32815].copy_from_slice(b"TESTVOL");
+    iso[32848..32852].copy_from_slice(&123u32.to_le_bytes());
+    iso[32888..32890].copy_from_slice(&1u16.to_le_bytes());
+    iso[32892..32894].copy_from_slice(&1u16.to_le_bytes());
+    iso[32896..32900].copy_from_slice(&2048u32.to_le_bytes());
+    iso[33086..33093].copy_from_slice(b"PUBLISH");
+    let meta = extract_file_metadata("disk.iso", &iso);
+    assert_eq!(meta["status_code"], "metadata-ok");
+    assert_eq!(meta["facts"]["archive"]["container"], "ISO 9660");
+    assert_eq!(meta["facts"]["archive"]["formatVersion"], "ISO 9660");
+    assert_eq!(meta["facts"]["archive"]["volumeId"], "TESTVOL");
+    assert_eq!(meta["facts"]["archive"]["systemId"], "TESTSYS");
+    assert_eq!(meta["facts"]["archive"]["publisher"], "PUBLISH");
+    assert_eq!(meta["facts"]["archive"]["blockCount"], 123);
+    assert_eq!(meta["facts"]["archive"]["blockSize"], 2048);
 }

@@ -482,3 +482,28 @@ fn a_normal_zip_docx_still_passes_the_early_password_check() {
     .expect("a real DOCX must still be accepted");
     assert_eq!(upload.extension, "docx");
 }
+
+#[test]
+fn tzst_and_tlz4_drive_uploads_are_accepted() {
+    let zstd = [0x28, 0xB5, 0x2F, 0xFD, 0, 0, 0, 0];
+    let upload = validate_without_scanner(
+        UploadClass::Drive,
+        "bundle.tzst",
+        "application/zstd",
+        &zstd,
+    )
+    .expect("a .tzst upload must pass the Drive next extension and the zstd magic gate");
+    assert_eq!(upload.extension, "tzst");
+    assert_eq!(upload.mime, "application/zstd");
+
+    let lz4 = [0x04, 0x22, 0x4D, 0x18, 0, 0, 0, 0];
+    let upload = validate_without_scanner(
+        UploadClass::Drive,
+        "bundle.tlz4",
+        "application/x-lz4",
+        &lz4,
+    )
+    .expect("a .tlz4 upload must pass the Drive next extension and the lz4 magic gate");
+    assert_eq!(upload.extension, "tlz4");
+    assert_eq!(upload.mime, "application/x-lz4");
+}

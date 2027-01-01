@@ -111,17 +111,26 @@
     return facts;
   }
 
+  function fontMajorMinor(bytes, offset) {
+    if (bytes.length < offset + 4) return null;
+    return u16be(bytes, offset) + "." + u16be(bytes, offset + 2);
+  }
+
   function extractFontFacts(entry, bytes) {
     var facts = { family: null, style: null, formatVersion: null, tables: null };
-    if ((entry.id === "ttf" || entry.id === "otf") && bytes.length >= 12) {
-      facts.tables = u16be(bytes, 4);
+    if (entry.id === "ttf" || entry.id === "otf") {
       facts.formatVersion = entry.id === "otf" ? "OpenType" : "TrueType";
-    } else if (entry.id === "woff" && bytes.length >= 44) {
-      facts.tables = u16be(bytes, 12);
-      facts.formatVersion = "WOFF " + bytes[4] + "." + bytes[5];
-    } else if (entry.id === "woff2" && bytes.length >= 48) {
-      facts.tables = u16be(bytes, 12);
-      facts.formatVersion = "WOFF2 " + bytes[4] + "." + bytes[5];
+      if (bytes.length >= 6) facts.tables = u16be(bytes, 4);
+    } else if (entry.id === "woff") {
+      facts.formatVersion = "WOFF";
+      var woffVersion = fontMajorMinor(bytes, 20);
+      if (woffVersion) facts.formatVersion = "WOFF " + woffVersion;
+      if (bytes.length >= 14) facts.tables = u16be(bytes, 12);
+    } else if (entry.id === "woff2") {
+      facts.formatVersion = "WOFF2";
+      var woff2Version = fontMajorMinor(bytes, 24);
+      if (woff2Version) facts.formatVersion = "WOFF2 " + woff2Version;
+      if (bytes.length >= 14) facts.tables = u16be(bytes, 12);
     }
     return facts;
   }
@@ -268,6 +277,7 @@
     }
     var archive = metadata.facts && metadata.facts.archive;
     if (archive) {
+      push("container", archive.container || archive.format);
       push("entryCount", archive.entryCount);
       push("totalUncompressed", archive.totalUncompressed !== null && archive.totalUncompressed !== undefined ? formatBytes(archive.totalUncompressed) : null);
       push("totalCompressed", archive.totalCompressed !== null && archive.totalCompressed !== undefined ? formatBytes(archive.totalCompressed) : null);
@@ -281,6 +291,16 @@
       push("blocks", archive.blocks);
       push("streamCheck", archive.streamCheck);
       push("compressionLevel", archive.compressionLevel);
+      push("volumeId", archive.volumeId);
+      push("systemId", archive.systemId);
+      push("volumeSetId", archive.volumeSetId);
+      push("publisher", archive.publisher);
+      push("preparer", archive.preparer);
+      push("application", archive.application);
+      push("blockCount", archive.blockCount);
+      push("blockSize", archive.blockSize ? formatBytes(archive.blockSize) : null);
+      push("volumeSetSize", archive.volumeSetSize);
+      push("volumeSequence", archive.volumeSequence);
     }
     var image = metadata.facts && metadata.facts.image;
     if (image) {
