@@ -215,8 +215,7 @@ fn published_products_offers(
     .ok_or(ProviderError::Forbidden)?;
     // Use the same public projection as checkout. Never expose negotiated
     // prices, drafts or inactive records to a delegated catalog reader.
-    let published = botproducts::cloud_offers::global_cloud_offer_store()
-        .lock()
+    let published = botproducts::cloud_offers::CloudOfferStore::load_seller(conn, branch.id)
         .map_err(|_| ProviderError::Database)?
         .public_projection(branch.id, Utc::now());
     published.into_iter().map(|offer| {

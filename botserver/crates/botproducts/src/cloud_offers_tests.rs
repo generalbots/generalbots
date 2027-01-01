@@ -12,7 +12,7 @@ fn dec(text: &str) -> BigDecimal {
     BigDecimal::from_str(text).expect("valid decimal")
 }
 
-fn now() -> DateTime<Utc> {
+pub(super) fn now() -> DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 12, 16, 12, 0, 0)
         .single()
         .expect("valid timestamp")
@@ -88,7 +88,7 @@ fn request(seller: Uuid, currency: &str) -> OfferResolutionRequest {
     }
 }
 
-fn publish(
+pub(super) fn publish(
     store: &mut CloudOfferStore,
     seller: Uuid,
     code: &str,

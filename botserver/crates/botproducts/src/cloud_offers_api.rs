@@ -1,7 +1,7 @@
 //! HTTP handlers for Products-owned Cloud offer drafts and publication.
 
 use super::*;
-use crate::cloud_offers::{global_cloud_offer_store, CloudOfferStoreError};
+use crate::cloud_offers::{CloudOfferStore, CloudOfferStoreError};
 use botbilling::commerce::{
     BillingPeriod, CloudOfferDraft, FulfillmentMode, OfferSourceSnapshot, TrialPolicy,
 };
@@ -18,6 +18,26 @@ fn offer_error(status: StatusCode, code: &str, message: &str) -> OfferApiError {
             "message": message,
         })),
     )
+}
+
+fn unavailable() -> OfferApiError {
+    offer_error(StatusCode::SERVICE_UNAVAILABLE, "offer_store_unavailable", "offer store unavailable")
+}
+
+fn read_store(state: &ProductsState, seller: Uuid) -> Result<CloudOfferStore, OfferApiError> {
+    let mut conn = state.pool.get().map_err(|_| unavailable())?;
+    CloudOfferStore::load_seller(&mut conn, seller).map_err(|_| unavailable())
+}
+
+fn persist(
+    conn: &mut diesel::PgConnection,
+    seller: Uuid,
+    store: &mut CloudOfferStore,
+) -> Result<(), OfferApiError> {
+    if !store.save_seller(conn, seller).map_err(|_| unavailable())? {
+        return Err(offer_error(StatusCode::CONFLICT, "offer_conflict", "Reload the current seller catalog before saving."));
+    }
+    Ok(())
 }
 
 fn store_error(error: CloudOfferStoreError) -> OfferApiError {
@@ -132,9 +152,7 @@ pub async fn save_cloud_offer_draft(
         .get()
         .map_err(|e| api_error_db(&locale_from_headers(&headers), StatusCode::INTERNAL_SERVER_ERROR, e))?;
     let source = load_source(&mut conn, &headers, seller_branch_id, &draft)?;
-    let mut store = global_cloud_offer_store()
-        .lock()
-        .map_err(|_| offer_error(StatusCode::INTERNAL_SERVER_ERROR, "offer_store_unavailable", "offer store unavailable"))?;
+    let mut store = CloudOfferStore::load_seller(&mut conn, seller_branch_id).map_err(|_| unavailable())?;
     let offer_id = match body.offer_id {
         Some(offer_id) => {
             let expected = body.expected_revision.ok_or_else(|| {
@@ -150,6 +168,7 @@ pub async fn save_cloud_offer_draft(
             .create_draft(seller_branch_id, draft, source, now)
             .map_err(store_error)?,
     };
+    persist(&mut conn, seller_branch_id, &mut store)?;
     let record = store
         .record(offer_id)
         .ok_or_else(|| offer_error(StatusCode::NOT_FOUND, "offer_not_found", "Offer not found"))?;
@@ -213,9 +232,12 @@ pub async fn publish_cloud_offer(
     let now = Utc::now();
     let outcome = {
         let mut store = reviewed_store(&state, &headers, seller_branch_id, &body, now, false)?;
-        store
+        let result = store
             .publish(seller_branch_id, body.offer_id, body.expected_revision, now)
-            .map_err(store_error)?
+            .map_err(store_error)?;
+        let mut conn = state.pool.get().map_err(|_| unavailable())?;
+        persist(&mut conn, seller_branch_id, &mut store)?;
+        result
     };
     Ok(Json(serde_json::json!({
         "revision": outcome.revision,
@@ -237,12 +259,13 @@ pub async fn retire_cloud_offer(
     let seller_branch_id = verified_branch(&headers, &state.pool)
         .ok_or_else(|| offer_error(StatusCode::UNAUTHORIZED, "unauthorized", "verified seller branch required"))?;
     let invalidation = {
-        let mut store = global_cloud_offer_store()
-            .lock()
-            .map_err(|_| offer_error(StatusCode::INTERNAL_SERVER_ERROR, "offer_store_unavailable", "offer store unavailable"))?;
-        store
+        let mut store = read_store(&state, seller_branch_id)?;
+        let result = store
             .retire(seller_branch_id, body.offer_id, body.expected_revision, Utc::now())
-            .map_err(store_error)?
+            .map_err(store_error)?;
+        let mut conn = state.pool.get().map_err(|_| unavailable())?;
+        persist(&mut conn, seller_branch_id, &mut store)?;
+        result
     };
     Ok(Json(serde_json::json!({
         "seller_branch_id": invalidation.seller_branch_id,
@@ -258,9 +281,7 @@ pub async fn list_cloud_offers(
 ) -> Result<Json<serde_json::Value>, OfferApiError> {
     let seller_branch_id = verified_branch(&headers, &state.pool)
         .ok_or_else(|| offer_error(StatusCode::UNAUTHORIZED, "unauthorized", "verified seller branch required"))?;
-    let store = global_cloud_offer_store()
-        .lock()
-        .map_err(|_| offer_error(StatusCode::INTERNAL_SERVER_ERROR, "offer_store_unavailable", "offer store unavailable"))?;
+    let store = read_store(&state, seller_branch_id)?;
     let offers: Vec<serde_json::Value> = store
         .offers_for_seller(seller_branch_id)
         .into_iter()
@@ -289,9 +310,7 @@ pub async fn get_cloud_offer_draft(
 ) -> Result<Json<serde_json::Value>, OfferApiError> {
     let seller_branch_id = verified_branch(&headers, &state.pool)
         .ok_or_else(|| offer_error(StatusCode::UNAUTHORIZED, "unauthorized", "verified seller branch required"))?;
-    let store = global_cloud_offer_store()
-        .lock()
-        .map_err(|_| offer_error(StatusCode::INTERNAL_SERVER_ERROR, "offer_store_unavailable", "offer store unavailable"))?;
+    let store = read_store(&state, seller_branch_id)?;
     let record = store
         .record(offer_id)
         .filter(|record| record.seller_branch_id == seller_branch_id)
@@ -333,9 +352,7 @@ pub async fn get_cloud_offer_revision(
 ) -> Result<Json<serde_json::Value>, OfferApiError> {
     let seller_branch_id = verified_branch(&headers, &state.pool)
         .ok_or_else(|| offer_error(StatusCode::UNAUTHORIZED, "unauthorized", "verified seller branch required"))?;
-    let store = global_cloud_offer_store()
-        .lock()
-        .map_err(|_| offer_error(StatusCode::INTERNAL_SERVER_ERROR, "offer_store_unavailable", "offer store unavailable"))?;
+    let store = read_store(&state, seller_branch_id)?;
     let record = store
         .record(offer_id)
         .filter(|record| record.seller_branch_id == seller_branch_id)

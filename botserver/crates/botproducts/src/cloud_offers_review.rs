@@ -1,7 +1,7 @@
 //! Verify the saved draft and its live Products inputs before preview or publication.
 use super::*;
 use crate::cloud_offers::{CloudOfferStore, OfferDraftRecord};
-use std::sync::MutexGuard;
+
 
 pub(super) fn load_source(
     conn: &mut diesel::PgConnection,
@@ -102,20 +102,14 @@ pub(super) fn reviewed_store(
     body: &OfferActionBody,
     now: DateTime<Utc>,
     refresh_changed_source: bool,
-) -> Result<MutexGuard<'static, CloudOfferStore>, OfferApiError> {
-    let lock = || global_cloud_offer_store().lock().map_err(|_| {
-        offer_error(StatusCode::INTERNAL_SERVER_ERROR, "offer_store_unavailable", "offer store unavailable")
-    });
-    // Never hold the process-wide store lock while waiting on the database.
-    let draft = {
-        let store = lock()?;
-        check_draft(&store, seller, body.offer_id, body.draft_version, body.expected_revision)?.draft.clone()
-    };
-    let mut conn = state.pool.get()
-        .map_err(|e| api_error_db(&locale_from_headers(headers), StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    let source = load_source(&mut conn, headers, seller, &draft)?;
-    let mut store = lock()?;
+) -> Result<CloudOfferStore, OfferApiError> {
+    let mut conn = state.pool.get().map_err(|_| unavailable())?;
+    let mut store = CloudOfferStore::load_seller(&mut conn, seller).map_err(|_| unavailable())?;
+    let draft = &check_draft(&store, seller, body.offer_id, body.draft_version, body.expected_revision)?.draft;
+    let source = load_source(&mut conn, headers, seller, draft)?;
+    let changed = store.record(body.offer_id).is_some_and(|r| r.source != source);
     reconcile_source_snapshot(&mut store, seller, body, source, now, refresh_changed_source)?;
+    if changed { persist(&mut conn, seller, &mut store)?; }
     Ok(store)
 }
 

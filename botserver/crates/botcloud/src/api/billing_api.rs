@@ -290,10 +290,12 @@ pub(crate) async fn list_offers(
     State(_service): State<Arc<SaasService>>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     #[cfg(feature = "saas")]
-    let offers = botproducts::cloud_offers::global_cloud_offer_store()
-        .lock()
-        .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "offers_unavailable".to_string()))?
-        .all_public_offers_with_seller(chrono::Utc::now());
+    let offers = {
+        let unavailable = || (StatusCode::SERVICE_UNAVAILABLE, "offers_unavailable".to_string());
+        let mut conn = _service.pool().get().map_err(|_| unavailable())?;
+        botproducts::cloud_offers::CloudOfferStore::published_catalog(&mut conn, chrono::Utc::now())
+            .map_err(|_| unavailable())?
+    };
     #[cfg(not(feature = "saas"))]
     let offers: Vec<(Uuid, serde_json::Value)> = Vec::new();
 

@@ -112,3 +112,11 @@ diesel::table! {
         created_at -> Timestamptz,
     }
 }
+
+diesel::table! {
+    products_cloud_catalogs (seller_branch_id) {
+        seller_branch_id -> Uuid,
+        generation -> Int8,
+        payload -> Jsonb,
+    }
+}

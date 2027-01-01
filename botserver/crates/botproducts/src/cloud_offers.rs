@@ -13,16 +13,19 @@ use botbilling::commerce::{
 };
 use chrono::{DateTime, Utc};
 use std::collections::{HashMap, HashSet};
-use std::sync::{Mutex, OnceLock};
+
 use uuid::Uuid;
 
 #[path = "cloud_offers_types.rs"]
 mod cloud_offers_types;
 pub use cloud_offers_types::*;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct CloudOfferStore {
     offers: HashMap<Uuid, OfferDraftRecord>,
+    #[serde(skip)]
+    generation: i64,
+    #[serde(skip)]
     by_seller_code: HashMap<(Uuid, String), Uuid>,
     revisions: HashMap<Uuid, Vec<PublishedOfferRevision>>,
     legacy_seeded_sellers: HashSet<Uuid>,
@@ -465,10 +468,8 @@ impl CloudOfferStore {
 
 }
 
-pub fn global_cloud_offer_store() -> &'static Mutex<CloudOfferStore> {
-    static STORE: OnceLock<Mutex<CloudOfferStore>> = OnceLock::new();
-    STORE.get_or_init(|| Mutex::new(CloudOfferStore::new()))
-}
+#[path = "cloud_offers_db.rs"]
+mod persistence;
 
 #[path = "cloud_offers_seed.rs"]
 mod cloud_offers_seed;

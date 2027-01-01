@@ -86,10 +86,10 @@ fn parse_tax_status(raw: Option<&str>) -> TaxStatus {
 
 #[cfg(feature = "saas")]
 fn resolve_published_offer(
+    _conn: &mut diesel::PgConnection,
     request: &OfferResolutionRequest,
 ) -> Result<ResolvedOffer, (StatusCode, String)> {
-    let store = botproducts::cloud_offers::global_cloud_offer_store()
-        .lock()
+    let store = botproducts::cloud_offers::CloudOfferStore::load_seller(_conn, request.seller_branch_id)
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "offer store unavailable".to_string()))?;
     store.resolve(request).map_err(|error| {
         (
@@ -101,6 +101,7 @@ fn resolve_published_offer(
 
 #[cfg(not(feature = "saas"))]
 fn resolve_published_offer(
+    _conn: &mut diesel::PgConnection,
     request: &OfferResolutionRequest,
 ) -> Result<ResolvedOffer, (StatusCode, String)> {
     Err((
@@ -160,7 +161,7 @@ pub(crate) async fn create_quote(
         effective_at: Utc::now(),
         customer_group: None,
     };
-    let resolved = resolve_published_offer(&request)?;
+    let resolved = resolve_published_offer(&mut conn, &request)?;
     let now = Utc::now();
     let minutes = body.valid_for_minutes.unwrap_or(30).clamp(1, 24 * 60);
     let addons = body

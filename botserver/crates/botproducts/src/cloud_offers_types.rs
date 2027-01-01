@@ -6,7 +6,7 @@ use botbilling::commerce::{
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum OfferLifecycleState {
     Draft,
     Published,
@@ -28,7 +28,7 @@ impl From<OfferValidationError> for CloudOfferStoreError {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct OfferDraftRecord {
     pub offer_id: Uuid,
     pub seller_branch_id: Uuid,
