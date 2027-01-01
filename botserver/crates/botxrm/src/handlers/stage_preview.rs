@@ -295,9 +295,12 @@ pub(crate) fn stage_probability_for(
 }
 
 pub(crate) fn is_default_stage(stage: &str) -> bool {
-    crate::stages::DEFAULT_STAGES
-        .iter()
-        .any(|(name, _, _)| name.eq_ignore_ascii_case(stage))
+    // Opportunity creation defaults to "qualification", while the board
+    // seeds "qualified". Both spellings are part of the public XRM model.
+    crate::models::is_opportunity_stage(Some(stage))
+        || crate::stages::DEFAULT_STAGES
+            .iter()
+            .any(|(name, _, _)| name.eq_ignore_ascii_case(stage))
 }
 
 /// Shared target validation for preview and write. Both endpoints must accept
@@ -556,6 +559,16 @@ mod stage_target_validation_tests {
             validate_stage_target(&long, &cat, None),
             Err((StatusCode::BAD_REQUEST, "stage must be 1..60 chars".to_string()))
         );
+    }
+
+    #[test]
+    fn default_opportunity_stage_works_without_seeded_rows() {
+        let catalog = StageCatalog::default();
+        for stage in ["qualification", "qualified"] {
+            let target = catalog.target_for(stage, None).unwrap();
+            assert_eq!(target.probability, 25);
+            assert_eq!(target.terminal_kind, None);
+        }
     }
 
     #[test]
