@@ -35,7 +35,7 @@ fn ascii_end(data: &[u8], start: usize, end: usize) -> String {
     out
 }
 
-pub(super) fn parse_gzip(data: &[u8], format_id: &str) -> serde_json::Value {
+pub(crate) fn parse_gzip(data: &[u8], format_id: &str) -> serde_json::Value {
     let mut archive = empty_archive(format_id, data.len());
     if data.len() < 18 {
         archive.insert("truncated".into(), serde_json::json!(true));
@@ -86,7 +86,10 @@ pub(super) fn parse_gzip(data: &[u8], format_id: &str) -> serde_json::Value {
             archive_format = "tgz".to_string();
         }
     }
-    archive.insert("format".into(), serde_json::json!(archive_format));
+    let is_tar_name = original_name
+        .as_deref()
+        .is_some_and(|name| name.to_ascii_lowercase().ends_with(".tar"));
+    archive.insert("format".into(), serde_json::json!(archive_format.as_str()));
     archive.insert("originalName".into(), serde_json::json!(original_name));
     archive.insert(
         "modified".into(),
@@ -98,9 +101,6 @@ pub(super) fn parse_gzip(data: &[u8], format_id: &str) -> serde_json::Value {
         "ratio".into(),
         serde_json::json!(safe_ratio(data.len() as u64, isize)),
     );
-    let is_tar_name = original_name
-        .as_deref()
-        .is_some_and(|name| name.to_ascii_lowercase().ends_with(".tar"));
     let deflate_end = data.len().saturating_sub(8);
     if !corrupt && pos < deflate_end {
         let mut decoder = flate2::read::DeflateDecoder::new(&data[pos..deflate_end]);

@@ -189,7 +189,7 @@ pub(super) fn parse_7z(data: &[u8]) -> serde_json::Value {
     let mut truncated = false;
     let mut corrupt = false;
     let mut warning: Option<&str> = None;
-    let mut entries_json = Vec::new();
+    let mut entries_json: Vec<serde_json::Value> = Vec::new();
     let mut entry_count: Option<usize> = None;
     let mut total_uncompressed: Option<u64> = None;
     let mut total_compressed = data.len() as u64;
@@ -214,8 +214,10 @@ pub(super) fn parse_7z(data: &[u8]) -> serde_json::Value {
             let mut header = data[header_start..header_start + header_len].to_vec();
             if header.first().copied() == Some(0x17) {
                 header_encoded = true;
-                let mut enc_reader = Reader::new(&header, 1);
-                let enc_streams = parse_streams(&mut enc_reader);
+                let enc_streams = {
+                    let mut enc_reader = Reader::new(&header, 1);
+                    parse_streams(&mut enc_reader)
+                };
                 if enc_reader.err {
                     corrupt = true;
                     warning = Some("7z-encoded-header-invalid");

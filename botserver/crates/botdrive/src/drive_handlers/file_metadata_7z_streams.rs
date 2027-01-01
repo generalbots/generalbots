@@ -1,7 +1,5 @@
 //! #4661 — 7z stream/folder header structures and bit helpers.
 
-use super::super::registry::*;
-
 
 pub(super) struct Reader<'a> {
     pub(super) data: &'a [u8],

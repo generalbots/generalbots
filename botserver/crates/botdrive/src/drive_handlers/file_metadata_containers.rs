@@ -5,7 +5,7 @@ use super::super::registry::*;
 
 use super::gzip::empty_archive;
 
-pub(super) fn parse_lz4(data: &[u8]) -> serde_json::Value {
+pub(crate) fn parse_lz4(data: &[u8]) -> serde_json::Value {
     let mut archive = empty_archive("lz4", data.len());
     if data.len() < 7 {
         archive.insert("truncated".into(), serde_json::json!(true));
@@ -79,7 +79,7 @@ pub(super) fn parse_lz4(data: &[u8]) -> serde_json::Value {
     serde_json::Value::Object(archive)
 }
 
-pub(super) fn parse_bzip2(data: &[u8], format_id: &str) -> serde_json::Value {
+pub(crate) fn parse_bzip2(data: &[u8], format_id: &str) -> serde_json::Value {
     let mut archive = empty_archive(format_id, data.len());
     if data.len() < 10 {
         archive.insert("truncated".into(), serde_json::json!(true));
@@ -108,7 +108,7 @@ pub(super) fn parse_bzip2(data: &[u8], format_id: &str) -> serde_json::Value {
     serde_json::Value::Object(archive)
 }
 
-pub(super) fn parse_cab(data: &[u8]) -> serde_json::Value {
+pub(crate) fn parse_cab(data: &[u8]) -> serde_json::Value {
     let mut archive = empty_archive("cab", data.len());
     if data.len() < 36 {
         archive.insert("truncated".into(), serde_json::json!(true));
@@ -157,7 +157,7 @@ fn hex_ascii(data: &[u8], start: usize, len: usize) -> Option<u64> {
     u64::from_str_radix(text.trim(), 16).ok()
 }
 
-pub(super) fn parse_cpio(data: &[u8], format_id: &str) -> serde_json::Value {
+pub(crate) fn parse_cpio(data: &[u8], format_id: &str) -> serde_json::Value {
     let mut archive = empty_archive(format_id, data.len());
     let newc = bytes_match(data, 0, b"070701") || bytes_match(data, 0, b"070702");
     let odc = bytes_match(data, 0, b"070707");
