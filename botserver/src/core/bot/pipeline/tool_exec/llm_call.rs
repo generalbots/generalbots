@@ -186,6 +186,12 @@ pub async fn run_llm_tool_call(
             return String::new();
         }
 
+        if crate::llm::sample_chat_fixture::is_fixture_tool(&raw_tool_name)
+            && crate::llm::sample_chat_fixture::active_for(state, bot_uuid)
+        {
+            return crate::llm::sample_chat_fixture::tool_result();
+        }
+
         if all_args_are_placeholder(tool_args) {
             log::info!(
                 "All tool args are placeholder - asking user for real data instead of executing"

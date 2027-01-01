@@ -231,6 +231,20 @@ window.ChatSwitchBot = function (botName) {
   function renderHistoryMessages(messages, pane) {
     var previousRole = "";
     var previousContent = "";
+    // #4734 — persisted user attachments live in the message metadata; the
+    // history endpoint returns them as `attachments`. Rebuild the same
+    // "📎 name" suffix the live composer shows so the restored attachment
+    // card (and its preview) appears after a reload.
+    (messages || []).forEach(function (m) {
+      if (!m || m.role !== "user" || !Array.isArray(m.attachments) || !m.attachments.length) return;
+      var names = m.attachments.map(function (a) {
+        return a && a.name ? String(a.name) : "";
+      }).filter(Boolean);
+      if (!names.length) return;
+      var base = typeof m.content === "string" ? m.content : "";
+      var suffix = "\u{1f4ce} " + names.join(", ");
+      m.content = base ? base + "\n\n" + suffix : suffix;
+    });
     var targetPane = pane || document.getElementById("messages");
     var fragment = null;
     var previousTarget = ChatState.appendTarget;

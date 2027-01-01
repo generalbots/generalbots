@@ -137,9 +137,9 @@ routes = ["/api/canvas", "/api/canvas/ai/design", "/api/canvas/collaborators"]
 [app.chat]
 qa_owner = "chat-ai"
 qa_decision = "pending"
-qa_fixture = "pending"
+qa_fixture = "authored"
 qa_issue = 4163
-qa_fixture_issue = 4163
+qa_fixture_issue = 4734
 routes = ["/api/chat", "/api/chat/context", "/api/chat/attachments/preview"]
 
 [app.clock]

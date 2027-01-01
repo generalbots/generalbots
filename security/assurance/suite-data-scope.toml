@@ -193,7 +193,6 @@ pending = [
   "calendar",
   "campaigns",
   "canvas",
-  "chat",
   "clock",
   "database",
   "designer",
@@ -242,8 +241,8 @@ pending = [
   "workspace",
   "xrm",
 ]
-authored = ["automations", "mail", "meet", "paper", "photos", "products", "retail", "sheet", "slides", "timeclock", "translation"]
-source_checked = ["automations", "events", "goals", "mail", "meet", "notes", "paper", "photos", "products", "retail", "sheet", "slides", "timeclock", "translation"]
+authored = ["automations", "chat", "mail", "meet", "paper", "photos", "products", "retail", "sheet", "slides", "timeclock", "translation"]
+source_checked = ["automations", "chat", "events", "goals", "mail", "meet", "notes", "paper", "photos", "products", "retail", "sheet", "slides", "timeclock", "translation"]
 executed_pass = ["events", "goals", "notes"]
 executed_fail = []
 skipped = []
@@ -332,6 +331,12 @@ tracking_issue = 4754
 evidence_type = "test_source"
 evidence_ref = "botserver/crates/botsampledata/src/fixtures/tests.rs"
 assertions = "The deterministic Meet fixture adapts the #4754 seed into 20 idempotent branch-scoped UUIDv5 rows: two scheduled rooms (branch-suffixed GB4754 room codes), two scheduled_meetings, two legacy meetings rows, four participants, four chat messages, two polls, two metadata-only recordings without a media payload and two transcripts. Boot seed and the branch pack share the fixture; the branch ledger records every row and purge ranks child rows before rooms. Room-scoped chat history, persisted DB room cards/participants and join membership resolution let seeded rooms, polls, transcripts and recordings render through the existing Meet UI/API without a live call, LiveKit token, outbound invite, VM or paid model call; browser evidence remains pending."
+browser_evidence = "pending"
+[fixture.evidence.chat]
+tracking_issue = 4734
+evidence_type = "test_source"
+evidence_ref = "botserver/crates/botsampledata/src/db/seed_chat.rs"
+assertions = "The sample-branch boot seed inserts two deterministic localized conversations with attachment metadata using UUIDv5 ids and conflict-guarded SQL plus the sample bot's explicit chat-fixture configuration; a direct attachment seed writes sample-chat-notes.txt and its encrypted owner marker into the sample bot Drive inbox; the gated no-paid-LLM provider returns deterministic delayed chunks, fixture tool follow-ups, localized suggestion chips, attachment acknowledgements and classified errors only for the configured sample bot; offline runtime tests drive send/stream, suggestion/tool/attachment and resume/two-conversation retry flows without network or paid model calls."
 browser_evidence = "pending"
 
 [fixture.evidence.events]

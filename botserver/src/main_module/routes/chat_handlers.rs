@@ -332,6 +332,52 @@ pub async fn handle_chat_models(
         bot_id
     };
 
+    if crate::llm::sample_chat_fixture::active_for(&state, bot_uuid) {
+        let model = crate::llm::sample_chat_fixture::MODEL_ID;
+        return Json(serde_json::json!({
+            "default_model": model,
+            "destination": crate::llm::sample_chat_fixture::destination(),
+            "fixture": true,
+            "accounts": [],
+            "subscriptions": [],
+            "tiers": [
+                {
+                    "id": "auto",
+                    "label": "Sample fixture",
+                    "model": model,
+                    "configured": true,
+                    "inherits_default": true,
+                    "tradeoff": "Deterministic sample fixture; no external model is called."
+                },
+                {
+                    "id": "fast",
+                    "label": "Fast",
+                    "model": model,
+                    "configured": true,
+                    "inherits_default": true,
+                    "tradeoff": "Same sample fixture model."
+                },
+                {
+                    "id": "balanced",
+                    "label": "Balanced",
+                    "model": model,
+                    "configured": true,
+                    "inherits_default": true,
+                    "tradeoff": "Same sample fixture model."
+                },
+                {
+                    "id": "quality",
+                    "label": "Quality",
+                    "model": model,
+                    "configured": true,
+                    "inherits_default": true,
+                    "tradeoff": "Same sample fixture model."
+                }
+            ],
+        }))
+        .into_response();
+    }
+
     let cfg = botcore::config::ConfigManager::new(state.conn.clone());
     let fallback_settings = cfg.platform_model_settings(&bot_uuid);
     let mut default_model = cfg

@@ -45,11 +45,28 @@ Chat is the conversation surface of the suite: the assistant answers over a WebS
 
 ### Sample workspace
 
-The branch common pack classifies Chat as a client fixture: it seeds no
-conversation or message rows, because conversations belong to the signed-in
-identity. The dedicated sample bot still receives its `PROMPT.md` in the
-sample bot's `.gbot/` folder (`botsampledata/src/drive.rs`) so a freshly seeded
-sample tenant can start a conversation. History reads and writes remain
+The branch common pack classifies Chat as a client fixture (`PackLayer::ClientFixture`):
+it seeds no conversation rows for real tenants, because conversations belong
+to the signed-in identity. The dedicated sample branch boot seed
+(`botsampledata/src/db/seed_chat.rs`, #4734/#4375) adds two deterministic,
+localized sample conversations for the sample user — one with the
+`sample-chat-notes.txt` attachment reference — writes the synthetic attachment
+and its server-authenticated owner marker to the sample bot's Drive inbox
+(`sample.gborg/sample.gbai/sample.gbdrive/inbox/`), and sets the sample bot's
+explicit `chat-fixture` configuration. Rows use branch-scoped UUIDv5 ids with
+`ON CONFLICT` guards, so reruns are idempotent and no real tenant is touched.
+
+The gated fixture provider (`botserver/src/llm/sample_chat_fixture.rs`) answers
+only that explicitly configured sample bot (or a synthetic test bot with
+`GB_CHAT_FIXTURE=1`). It streams deterministic, clearly labelled chunks,
+acknowledges the seeded attachment, serves a sample tool follow-up, and never
+opens a network connection or calls a paid model. Localized fixture suggestion
+chips (`chat-fixture-suggestion-notes`, `chat-fixture-suggestion-tool`) are
+injected when neither Redis nor `start.bas` supplies suggestions; the second
+chip carries an `invoke_tool` action for `sample_fixture_tool`, which the server
+answers locally without a VM. The dedicated sample bot still receives its
+`PROMPT.md` and skills in `.gbot/` (`botsampledata/src/drive.rs`), so a freshly
+seeded sample tenant can start a conversation. History reads and writes remain
 owner-scoped; the two-browser Chat UAT checklist is in `UAT.md`.
 
 ---
@@ -174,6 +191,12 @@ durable across a stack restart, so when the set is empty for a conversation
 that already has history (start.bas is skipped), the server replays the
 `ADD_SUGGESTION "…"` lines of the bot's start.bas. The chips therefore survive
 reloads and restarts instead of disappearing until the next new conversation.
+
+When the sample fixture is active and both Redis and `start.bas` provide no
+chips, the server sends the localized fixture suggestions instead
+(`chat-fixture-suggestion-notes` and the `invoke_tool` chip
+`chat-fixture-suggestion-tool`). The sample tool runs locally through
+`sample_fixture_tool` and never starts a VM or calls a provider.
 
 Code blocks carry a **Copy** button (the `chat-code-ux` module highlights and
 wires it); the copied text is the raw code, not the rendered markup.
@@ -337,6 +360,9 @@ ADD SWITCHER "sempre mostrar 10 perguntas" AS "Mostrar Perguntas"
 ### Message History
 
 - The transcript loads when the window opens (`chat-session.js`, `loadSessionHistory`)
+- Restored user messages rebuild their attachment chips from the history
+  `attachments` field, so seeded or uploaded attachments remain visible after a
+  reload
 - Older turns arrive through the **show more…** control above the transcript, one
   500-turn page at a time (`loadMoreHistory`, `HISTORY_PAGE_TURNS`)
 - The **Scroll to bottom** button returns to the latest message

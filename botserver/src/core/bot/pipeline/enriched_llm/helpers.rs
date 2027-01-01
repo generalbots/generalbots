@@ -53,6 +53,11 @@ pub(crate) async fn resolve_bot_llm_provider(
 > {
     use super::super::llm::refusal::{self, RefusalError};
     use botcore::config::ConfigManager;
+    if let Some(provider) =
+        crate::llm::sample_chat_fixture::provider_for(state, bot_uuid)
+    {
+        return Ok(Some(provider));
+    }
     let cfg = ConfigManager::new(state.conn.clone());
     let platform_entitled = cfg.platform_llm_entitled(&bot_uuid);
     let llm_url = cfg.get_config(&bot_uuid, "llm-url", Some("")).map_or_else(

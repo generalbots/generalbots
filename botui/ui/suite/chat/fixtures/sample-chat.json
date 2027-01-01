@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "bot_name": "sample",
+  "tool": {
+    "name": "sample_fixture_tool",
+    "result": "Sample fixture tool result: the sample workspace is ready and no external service was called."
+  },
+  "delay_ms": 1500,
+  "directives": {
+    "tool": "[fixture:tool]",
+    "error": "[fixture:error]"
+  },
+  "reply": {
+    "prefix": "Sample fixture reply: ",
+    "suffix": " (sample fixture; no external model was called)"
+  },
+  "attachment": {
+    "name": "sample-chat-notes.txt",
+    "mime": "text/plain",
+    "content": "Sample chat fixture attachment.\nSynthetic notes for the Chat sample workspace.\n"
+  },
+  "conversations": [
+    {
+      "key": "status",
+      "title": {
+        "en": "Sample chat: project status",
+        "pt-BR": "Chat de exemplo: status do projeto",
+        "es": "Chat de ejemplo: estado del proyecto",
+        "fr": "Chat d'exemple : état du projet",
+        "de": "Beispiel-Chat: Projektstatus",
+        "it": "Chat di esempio: stato del progetto",
+        "ru": "Пример чата: статус проекта",
+        "ja": "サンプルチャット: プロジェクトの状況",
+        "ko": "샘플 채팅: 프로젝트 상태",
+        "zh-CN": "示例聊天：项目状态"
+      },
+      "user": {
+        "en": "Show the sample workspace status.",
+        "pt-BR": "Mostre o status do espaço de exemplo.",
+        "es": "Muestra el estado del espacio de ejemplo.",
+        "fr": "Affichez l'état de l'espace d'exemple.",
+        "de": "Zeige den Status des Beispiel-Arbeitsbereichs.",
+        "it": "Mostra lo stato dello spazio di esempio.",
+        "ru": "Покажите состояние примерного рабочего пространства.",
+        "ja": "サンプルワークスペースの状況を表示してください。",
+        "ko": "샘플 작업 공간 상태를 보여 주세요.",
+        "zh-CN": "显示示例工作区状态。"
+      },
+      "assistant": {
+        "en": "This sample conversation comes from the deterministic Chat fixture. No external model was called.",
+        "pt-BR": "Esta conversa de exemplo vem do fixture determinístico do Chat. Nenhum modelo externo foi chamado.",
+        "es": "Esta conversación de ejemplo proviene del fixture determinista de Chat. No se llamó a ningún modelo externo.",
+        "fr": "Cette conversation d'exemple provient du fixture déterministe de Chat. Aucun modèle externe n'a été appelé.",
+        "de": "Diese Beispielunterhaltung stammt aus dem deterministischen Chat-Fixture. Es wurde kein externes Modell aufgerufen.",
+        "it": "Questa conversazione di esempio proviene dal fixture deterministico di Chat. Non è stato chiamato alcun modello esterno.",
+        "ru": "Этот пример диалога создан детерминированным фикстуром Chat. Внешняя модель не вызывалась.",
+        "ja": "このサンプル会話は Chat の決定論的なフィクスチャーから作成されています。外部モデルは呼び出されていません。",
+        "ko": "이 샘플 대화는 Chat의 결정적 픽스처에서 생성되었습니다. 외부 모델은 호출되지 않았습니다.",
+        "zh-CN": "此示例对话来自 Chat 的确定性测试夹具。未调用任何外部模型。"
+      }
+    },
+    {
+      "key": "attachment",
+      "title": {
+        "en": "Sample chat: attachment review",
+        "pt-BR": "Chat de exemplo: revisão de anexo",
+        "es": "Chat de ejemplo: revisión de adjunto",
+        "fr": "Chat d'exemple : revue de pièce jointe",
+        "de": "Beispiel-Chat: Anhangsprüfung",
+        "it": "Chat di esempio: revisione allegato",
+        "ru": "Пример чата: проверка вложения",
+        "ja": "サンプルチャット: 添付ファイルの確認",
+        "ko": "샘플 채팅: 첨부 파일 검토",
+        "zh-CN": "示例聊天：附件审核"
+      },
+      "user": {
+        "en": "Review the sample attachment.",
+        "pt-BR": "Revise o anexo de exemplo.",
+        "es": "Revisa el adjunto de ejemplo.",
+        "fr": "Vérifiez la pièce jointe d'exemple.",
+        "de": "Prüfe den Beispielanhang.",
+        "it": "Controlla l'allegato di esempio.",
+        "ru": "Проверьте пример вложения.",
+        "ja": "サンプルの添付ファイルを確認してください。",
+        "ko": "샘플 첨부 파일을 검토해 주세요.",
+        "zh-CN": "查看示例附件。"
+      },
+      "assistant": {
+        "en": "I received the sample attachment sample-chat-notes.txt. This is deterministic sample data.",
+        "pt-BR": "Recebi o anexo de exemplo sample-chat-notes.txt. Estes são dados determinísticos de exemplo.",
+        "es": "Recibí el adjunto de ejemplo sample-chat-notes.txt. Son datos deterministas de ejemplo.",
+        "fr": "J'ai reçu la pièce jointe d'exemple sample-chat-notes.txt. Ce sont des données déterministes d'exemple.",
+        "de": "Ich habe den Beispielanhang sample-chat-notes.txt erhalten. Dies sind deterministische Beispieldaten.",
+        "it": "Ho ricevuto l'allegato di esempio sample-chat-notes.txt. Questi sono dati deterministici di esempio.",
+        "ru": "Получен пример вложения sample-chat-notes.txt. Это детерминированные примерные данные.",
+        "ja": "サンプル添付ファイル sample-chat-notes.txt を受け取りました。これは決定論的なサンプルデータです。",
+        "ko": "샘플 첨부 파일 sample-chat-notes.txt을 받았습니다. 결정적인 샘플 데이터입니다.",
+        "zh-CN": "已收到示例附件 sample-chat-notes.txt。这是确定性示例数据。"
+      }
+    }
+  ]
+}

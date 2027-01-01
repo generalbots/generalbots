@@ -16,6 +16,26 @@ pub async fn run_tool_exec(identity: &SessionIdentity<'_>, tool_name: &str) {
         ..
     } = *identity;
     let channel = sink.channel_type();
+    if crate::llm::sample_chat_fixture::is_fixture_tool(tool_name)
+        && crate::llm::sample_chat_fixture::active_for(state, bot_uuid)
+    {
+        let output = crate::llm::sample_chat_fixture::tool_result();
+        let resp = botlib::models::BotResponse::new(
+            bot_uuid.to_string(),
+            session_id.to_string(),
+            user_id.to_string(),
+            &output,
+            channel,
+        );
+        if let Err(e) = sink.send_bot_response(&resp).await {
+            log::warn!("sample fixture tool: response frame not delivered: {e}");
+        }
+        let sm = state.session_manager.clone();
+        if let Err(e) = sm.save_message(session_id, user_id, 2, &output, 2) {
+            log::warn!("sample fixture tool: result not persisted: {e}");
+        }
+        return;
+    }
     let work_path = botcore::shared::utils::get_work_path();
 
     // Resolve through the shared work-tree resolver: the org directory is

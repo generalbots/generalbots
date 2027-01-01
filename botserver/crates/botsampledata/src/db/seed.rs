@@ -55,6 +55,7 @@ pub fn seed(conn: &mut diesel::PgConnection) -> Result<(), String> {
         ("photos", seed_photos),
         ("fiscal", seed_fiscal),
         ("preview", seed_preview),
+        ("chat", seed_chat),
     ];
 
     for (name, seed_fn) in domains {

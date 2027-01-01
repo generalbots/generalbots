@@ -163,6 +163,11 @@ chat-tool-result-ready = 工具结果可用
 # semantic i18n key (#2542)
 chat-no-suggestions-available = 没有可用建议
 
+# #4734 — deterministic sample chat fixture suggestions (no external model)
+chat-fixture-suggestion-notes = 汇总示例笔记
+chat-fixture-suggestion-tool = 运行示例工作区工具
+chat-fixture-tool-description = 确认确定性的示例工作区工具在本地响应，不调用外部模型。
+
 # semantic i18n key (#2542)
 chat-start-conversation = 开始对话
 

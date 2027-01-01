@@ -2,6 +2,7 @@ use std::sync::Arc;
 pub use botllm::*;
 
 pub mod free_relay;
+pub mod sample_chat_fixture;
 
 #[cfg(feature = "agent-vm")]
 pub mod subscription;

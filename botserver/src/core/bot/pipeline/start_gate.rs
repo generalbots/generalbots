@@ -77,7 +77,7 @@ pub(super) async fn gate_turn(
     .await;
     stage("suggestions");
 
-    let post_start_suggestions = {
+    let mut post_start_suggestions = {
         #[cfg(feature = "chat")]
         {
             crate::basic::keywords::add_suggestion::get_suggestions(
@@ -90,6 +90,12 @@ pub(super) async fn gate_turn(
         #[cfg(not(feature = "chat"))]
         Vec::new()
     };
+    if post_start_suggestions.is_empty()
+        && crate::llm::sample_chat_fixture::active_for(state, bot_uuid)
+    {
+        let locale = botcore::i18n::locale_for_user_pool(&state.conn, user_id);
+        post_start_suggestions = crate::llm::sample_chat_fixture::suggestions(&locale);
+    }
     let post_start_switchers = {
         #[cfg(feature = "chat")]
         {

@@ -134,3 +134,6 @@ botui/ui/suite/tests/issue_2996_chat_suggestions_auth_offline.js	standalone-offl
 botui/ui/suite/tests/issue_4800_botplugin_cut_paste_contenteditable_offline.js	standalone-offline	suite-office	ci	-	scheduled
 botui/ui/suite/docs/docs-conflict-merge-offline.test.js	standalone-offline	suite-office	ci	-	scheduled
 botui/ui/suite/tests/issue_4828_docs_dirty_tracking_offline.js	standalone-offline	suite-office	ci	-	scheduled
+botui/ui/suite/tests/issue_4375_chat_tabs_preserve_offline.js	standalone-offline	suite-offline	ci	-	scheduled
+botui/ui/suite/tests/issue_4734_chat_error_localization_offline.js	standalone-offline	suite-offline	ci	-	scheduled
+botui/ui/suite/tests/issue_4734_chat_fixture_runtime_offline.js	standalone-offline	suite-offline	ci	-	scheduled

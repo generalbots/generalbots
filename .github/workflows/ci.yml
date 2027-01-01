@@ -268,6 +268,9 @@ jobs:
           node scripts/tests/issue_2996_two_user_isolation_offline.js
           node scripts/tests/issue_2996_drive_cleanup_offline.js
           node botui/ui/suite/tests/issue_2996_chat_suggestions_auth_offline.js
+          node botui/ui/suite/tests/issue_4375_chat_tabs_preserve_offline.js
+          node botui/ui/suite/tests/issue_4734_chat_error_localization_offline.js
+          node botui/ui/suite/tests/issue_4734_chat_fixture_runtime_offline.js
           node botui/ui/suite/tests/issue_3680_calendar_review_permissions_offline.js
           node botui/ui/suite/tests/issue_3680_chat_search_container_offline.js
           node botui/ui/suite/tests/issue_3680_locale_parity_offline.js

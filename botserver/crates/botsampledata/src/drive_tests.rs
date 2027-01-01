@@ -2,7 +2,11 @@
 //! written to Drive for the banking-import scenario, so its header and row
 //! shapes are part of the contract.
 
-use super::{build_cashflow_csv, sample_prompt_location, SAMPLE_PROMPT_MD};
+use super::{
+    build_cashflow_csv, sample_chat_attachment_locations, sample_chat_attachment_owner_marker,
+    sample_prompt_location, SAMPLE_PROMPT_MD,
+};
+use crate::sample::{SAMPLE_BOT_ID, SAMPLE_USER_ID};
 
 fn lines(csv: &str) -> Vec<&str> {
     csv.lines().collect()
@@ -85,4 +89,29 @@ fn sample_prompt_states_the_skill_and_honesty_rules() {
     assert!(SAMPLE_PROMPT_MD.contains("skills.find"));
     assert!(SAMPLE_PROMPT_MD.contains("never invent"));
     assert!(SAMPLE_PROMPT_MD.contains("user's language"));
+}
+
+#[test]
+fn sample_chat_attachment_lands_in_the_sample_inbox_with_an_owner_marker() {
+    let (bucket, file_key, owner_key) = sample_chat_attachment_locations();
+    assert_eq!(bucket, "sample.gborg");
+    assert_eq!(
+        file_key,
+        "sample.gbai/sample.gbdrive/inbox/sample-chat-notes.txt"
+    );
+    assert_eq!(
+        owner_key,
+        "sample.gbai/sample.gbdrive/inbox/.owners/sample-chat-notes.txt"
+    );
+    let marker = sample_chat_attachment_owner_marker().expect("owner marker");
+    let master = botsecurity_crypto::encryption::load_master_encryption_key();
+    let key = botsecurity_crypto::encryption::derive_scope_key(
+        &master,
+        "attachment-owner",
+        &SAMPLE_BOT_ID,
+    );
+    assert_eq!(
+        botsecurity_crypto::encryption::decrypt_field(&marker, &key).expect("decrypt marker"),
+        format!("{SAMPLE_USER_ID}:sample-chat-notes.txt")
+    );
 }
