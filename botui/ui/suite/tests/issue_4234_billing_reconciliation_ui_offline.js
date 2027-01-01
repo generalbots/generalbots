@@ -62,6 +62,13 @@ assert.equal(guards.actionBlockReason(state), "event-not-ready", "mismatched det
 state.selectedEvent = { id: "event-B" };
 assert.equal(guards.actionBlockReason(state), null, "event B can mutate after its own detail loads");
 
+assert.equal(guards.formatMinor(1250, "USD", "en-US"), "$12.50",
+  "two-decimal currencies scale minor units by 100");
+assert.equal(guards.formatMinor(1250, "JPY", "en-US"), "¥1,250",
+  "zero-decimal currencies do not lose two digits");
+assert.equal(guards.formatMinor(1250, "KWD", "en-US"), "KWD 1.250",
+  "three-decimal currencies preserve their fractional minor unit");
+
 ["en", "pt-BR", "de", "es", "fr", "it", "ja", "ko", "ru", "zh-CN"].forEach((locale) => {
   const catalog = fs.readFileSync(
     path.join(root, "botlib/locales", locale, "billing-reconciliation.ftl"), "utf8"

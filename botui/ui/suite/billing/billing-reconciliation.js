@@ -19,16 +19,10 @@
         }, text);
     }
     function money(minor, currency) {
-        var amount = Number(minor || 0) / 100;
         try {
-            return new Intl.NumberFormat(undefined, {
-                style: "currency",
-                currency: currency || "USD",
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            }).format(amount);
+            return guards.formatMinor(minor, currency, undefined);
         } catch (error) {
-            return (currency || "USD") + " " + amount.toFixed(2);
+            return (currency || "USD") + " " + String(minor || 0);
         }
     }
     function el(tag, className, text) {
