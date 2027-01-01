@@ -77,6 +77,15 @@
             return;
         }
         var steps = Array.isArray(trace.steps) ? trace.steps : [];
+        // A successful HTTP response without trace rows is not evidence that
+        // the lifecycle is complete. Keep the receipt explicit instead of
+        // rendering a blank trace with actions that imply usable data.
+        if (!steps.length) {
+            host.innerHTML = '<p class="pos-guidance">' +
+                app.esc(t('pos-lifecycle-unavailable',
+                    'Lifecycle trace unavailable. The local receipt status above still applies.')) + '</p>';
+            return;
+        }
         var rows = steps.map(function (step) {
             return '<li data-lifecycle-step="' + app.escAttr(step && step.step || '') + '">' +
                 '<strong>' + app.esc(stepLabel(app, step && step.step)) + '</strong> ' +

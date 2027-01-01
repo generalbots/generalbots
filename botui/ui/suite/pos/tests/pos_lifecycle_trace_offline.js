@@ -390,6 +390,14 @@ const settle = async () => {
     assert.strictEqual(missing, null, "missing lifecycle trace is not invented");
     assert.ok(elements.get("pos-lifecycle-trace").innerHTML.includes("Lifecycle trace unavailable"));
 
+    // A successful but empty response is also unavailable; it must not leave
+    // a blank trace heading or expose actions without lifecycle evidence.
+    app.renderLifecycleTrace(ORDER_A, { status: "completed", steps: [] });
+    const emptyTraceHtml = elements.get("pos-lifecycle-trace").innerHTML;
+    assert.ok(emptyTraceHtml.includes("Lifecycle trace unavailable"), "empty lifecycle response is identified as unavailable");
+    assert.ok(!emptyTraceHtml.includes("Record full return"), "empty lifecycle response exposes no return action");
+    assert.ok(!emptyTraceHtml.includes("Record reversal"), "empty lifecycle response exposes no reversal action");
+
     console.log("#4438 POS lifecycle trace and boundaries offline checks passed");
 })().catch((error) => {
     console.error(error && error.stack ? error.stack : error);
