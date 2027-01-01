@@ -273,7 +273,7 @@ pub(crate) async fn list_plans(
         }));
     }
 
-    let private_cloud_offers = serde_json::Value::Array(Vec::new());
+    let mut private_cloud_offers = serde_json::Value::Array(Vec::new());
     if let Ok(value) = serde_json::to_value(
         botbilling::private_cloud::default_private_cloud_catalog().offers,
     ) {

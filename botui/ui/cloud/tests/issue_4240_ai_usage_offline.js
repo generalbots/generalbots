@@ -92,10 +92,15 @@ require("node:test")("cookie-only Directory session loads the scoped subscriptio
 
 const rootRead = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
 const pipelineBudget = rootRead("botserver/src/core/bot/pipeline/llm_budget.rs");
-assert.match(pipelineBudget, /begin_inference_usage/, "hosted inference reserves against the AI subscription ledger");
-assert.match(pipelineBudget, /settle_inference_usage/, "hosted inference settles actual tokens");
-assert.match(pipelineBudget, /release_inference_usage/, "failed hosted inference releases reservations");
+const hostedAdapter = rootRead("botserver/src/core/bot/pipeline/llm_subscription_budget.rs");
+const hostedLedger = rootRead("botserver/crates/botcloud/src/ai_subscription/hosted_inference.rs");
+assert.match(pipelineBudget, /reserve_hosted_turn/, "hosted inference reserves against the AI subscription ledger");
+assert.match(pipelineBudget, /release_hosted_turn/, "failed hosted inference releases reservations");
+assert.match(pipelineBudget, /settle_hosted/, "hosted inference settles actual tokens");
 assert.match(pipelineBudget, /cfg\(feature = "saas"\)/, "subscription ledger bridge is feature-gated");
+assert.match(hostedLedger, /reserve_hosted_inference/, "hosted adapter reserves through the AI ledger");
+assert.match(hostedLedger, /settle_usage/, "hosted adapter settles actual usage");
+assert.match(hostedLedger, /release_usage/, "hosted adapter releases failed attempts");
 const aiSubscription = rootRead("botserver/crates/botcloud/src/ai_subscription/mod.rs");
 assert.match(aiSubscription, /active_subscription_for_bot/);
 assert.match(aiSubscription, /AI_INPUT_COMPONENT/);
