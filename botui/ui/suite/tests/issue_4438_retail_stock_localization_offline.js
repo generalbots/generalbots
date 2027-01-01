@@ -69,4 +69,20 @@ for (const locale of ["en", "pt-BR", "de", "es", "fr", "it", "ja", "ko", "ru", "
   assert.match(catalog, /^retail-stock-unverified\s*=\s*.+\{count\}/m, `${locale} keeps the count variable`);
 }
 
+let totals;
+window.GBAppKit.setStatValues = values => { totals = values; };
+window.GBRetailMetrics = { statValues: () => ({ "stat-orders": "0" }) };
+retail.state.branchesLoaded = true;
+retail.state.branches = [];
+retail.updateStats();
+assert.equal(totals["stat-revenue"], "—");
+assert.equal(totals["stat-orders"], "—", "no authorized branch is not a measured zero");
+retail.state.branches = [{ id: "A" }];
+retail.state.currentBranch = "all";
+retail.updateStats();
+assert.equal(totals["stat-orders"], "0", "a measured zero remains visible");
+retail.state.branchesLoaded = false;
+retail.updateStats();
+assert.equal(totals["stat-orders"], "—");
+
 console.log("#4438 Retail stock localization offline checks passed");

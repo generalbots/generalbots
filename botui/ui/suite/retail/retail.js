@@ -104,7 +104,7 @@ function populateBranchFilter(){
 
 function updateStats(){
     var metrics = window.GBRetailMetrics;
-    var values = metrics
+    var values = metrics && state.branchesLoaded && getFilteredBranches().length > 0
         ? metrics.statValues({stock:getFilteredStock(),stockLoaded:state.stockLoaded,topProducts:state.topProducts,topProductsLoaded:state.topProductsLoaded,ordersCount:state.ordersCount,ordersLoaded:state.ordersLoaded,promos:state.promos,promosLoaded:state.promosLoaded,currentBranch:state.currentBranch})
         : {'stat-revenue':'—','stat-orders':'—','stat-low-stock':'—','stat-promos':'—'};
     if (window.GBAppKit && window.GBAppKit.setStatValues) return window.GBAppKit.setStatValues(values);
