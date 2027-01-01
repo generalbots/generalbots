@@ -6,11 +6,9 @@
 
 (function (root, factory) {
   "use strict";
-  if (typeof module === "object" && module.exports) {
-    module.exports = factory(root);
-  } else {
-    root.GBPrivateCloudDelivery = factory(root);
-  }
+  var api = factory(root);
+  if (root && typeof root === "object") root.GBPrivateCloudDelivery = api;
+  if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
   "use strict";
 
@@ -98,11 +96,20 @@
     return [];
   }
 
-  function findOffer(offers, offerId) {
-    var wanted = String(offerId == null ? "" : offerId).trim().toLowerCase();
-    if (!wanted || !Array.isArray(offers)) return null;
-    for (var i = 0; i < offers.length; i += 1) {
-      if (String(offers[i] && offers[i].id || "").trim().toLowerCase() === wanted) return offers[i];
+  // Supports both findOffer(offers, offerId) and the mode lookup
+  // findOffer(offers, purchase, deployment).
+  function findOffer(offers, keyOrPurchase, deployment) {
+    if (!Array.isArray(offers)) return null;
+    if (deployment !== undefined) {
+      for (var i = 0; i < offers.length; i += 1) {
+        if (modeEnabled(offers[i], keyOrPurchase, deployment)) return offers[i];
+      }
+      return null;
+    }
+    var wanted = String(keyOrPurchase == null ? "" : keyOrPurchase).trim().toLowerCase();
+    if (!wanted) return null;
+    for (var j = 0; j < offers.length; j += 1) {
+      if (String(offers[j] && offers[j].id || "").trim().toLowerCase() === wanted) return offers[j];
     }
     return null;
   }
@@ -244,6 +251,116 @@
     return key;
   }
 
+  function quoteStatusKey(status) {
+    var map = {
+      submitted: "cloud-pc-status-submitted",
+      in_review: "cloud-pc-status-in-review",
+      quoted: "cloud-pc-status-quoted",
+      closed: "cloud-pc-status-closed",
+      withdrawn: "cloud-pc-status-withdrawn"
+    };
+    return map[status] || "cloud-pc-status-unknown";
+  }
+
+  function deploymentStatusKey(state) {
+    var map = {
+      requested: "cloud-pc-deployment-status-requested",
+      approved: "cloud-pc-deployment-status-approved",
+      provisioning: "cloud-pc-deployment-status-provisioning",
+      validating: "cloud-pc-deployment-status-validating",
+      ready: "cloud-pc-deployment-status-ready",
+      needs_attention: "cloud-pc-deployment-status-needs-attention",
+      cleaned_up: "cloud-pc-deployment-status-cleaned-up"
+    };
+    return map[state] || "cloud-pc-status-unknown";
+  }
+
+  var ACTIONS_BY_STATE = {
+    requested: ["approve", "cleanup"],
+    approved: ["begin_provisioning", "begin_validation", "needs_attention", "cleanup"],
+    provisioning: ["begin_validation", "needs_attention", "cleanup"],
+    validating: ["complete_validation", "needs_attention", "cleanup"],
+    ready: ["needs_attention", "cleanup"],
+    needs_attention: ["resume_provisioning", "resume_validation", "cleanup"],
+    cleaned_up: []
+  };
+
+  function deploymentActions(state) {
+    return (ACTIONS_BY_STATE[String(state || "").trim().toLowerCase()] || []).slice();
+  }
+
+  function actionLabelKey(action) {
+    var map = {
+      approve: "cloud-pc-action-approve",
+      begin_provisioning: "cloud-pc-action-begin-provisioning",
+      begin_validation: "cloud-pc-action-begin-validation",
+      complete_validation: "cloud-pc-action-complete-validation",
+      needs_attention: "cloud-pc-action-needs-attention",
+      resume_provisioning: "cloud-pc-action-resume-provisioning",
+      resume_validation: "cloud-pc-action-resume-validation",
+      cleanup: "cloud-pc-action-cleanup",
+      start_review: "cloud-pc-action-start-review",
+      mark_quoted: "cloud-pc-action-mark-quoted",
+      close: "cloud-pc-action-close",
+      withdraw: "cloud-pc-action-withdraw"
+    };
+    return map[action] || "cloud-pc-action-unknown";
+  }
+
+  function idempotencyKey(storage, randomFn) {
+    var key = "gb-pc-quote-idempotency";
+    var existing = "";
+    try { existing = (storage && storage.getItem(key)) || ""; } catch (_) { existing = ""; }
+    if (existing) return existing;
+    var rand = typeof randomFn === "function"
+      ? String(randomFn() || "")
+      : Math.random().toString(36).slice(2) + Date.now().toString(36);
+    var generated = "gbu-pcq-" + rand;
+    try { if (storage) storage.setItem(key, generated); } catch (_) { /* in-memory */ }
+    return generated;
+  }
+
+  function buildDeploymentRequest(input) {
+    var source = input || {};
+    var errors = [];
+    var purchase = String(source.purchase_mode || "").trim().toLowerCase();
+    var deployment = String(source.deployment_mode || "").trim().toLowerCase();
+    if (purchase !== "fixed_order") errors.push("fixed_order_required");
+    if (deployment !== "provider_managed" && deployment !== "customer_managed") {
+      errors.push("deployment_mode_invalid");
+    }
+    if (!String(source.offer_id || "").trim()) errors.push("offer_required");
+    if (!String(source.sku || "").trim()) errors.push("sku_required");
+    if (!String(source.region || "").trim()) errors.push("region_required");
+    if (!String(source.operating_party || "").trim()) errors.push("operating_party_required");
+    var price = Number(source.quoted_price_cents);
+    if (!Number.isSafeInteger(price) || price < 0) errors.push("price_invalid");
+    if (errors.length) return { ok: false, errors: errors };
+    var payload = {
+      offer_id: String(source.offer_id).trim(),
+      purchase_mode: "fixed_order",
+      deployment_mode: deployment,
+      sku: String(source.sku).trim(),
+      region: String(source.region).trim(),
+      operating_party: String(source.operating_party).trim(),
+      quoted_price_cents: price,
+      currency: String(source.currency || "USD").trim().toUpperCase(),
+      options: Array.isArray(source.options) ? source.options : [],
+      quote_request_id: String(source.quote_request_id || "").trim() || null,
+      workspace_id: String(source.workspace_id || "").trim() || null
+    };
+    if (deployment === "customer_managed") {
+      payload.customer_managed_readiness = {
+        prerequisites_checked: source.prerequisites_checked === true,
+        missing_prerequisites: Array.isArray(source.missing_prerequisites)
+          ? source.missing_prerequisites
+          : [],
+        notes: String(source.readiness_notes || "").trim() || null
+      };
+    }
+    return { ok: true, payload: payload };
+  }
+
   return {
     effectivePrice: effectivePrice,
     priceText: priceText,
@@ -258,6 +375,12 @@
     deploymentReadiness: deploymentReadiness,
     quoteEndpoint: quoteEndpoint,
     deploymentsEndpoint: deploymentsEndpoint,
-    ensureQuoteKey: ensureQuoteKey
+    ensureQuoteKey: ensureQuoteKey,
+    quoteStatusKey: quoteStatusKey,
+    deploymentStatusKey: deploymentStatusKey,
+    deploymentActions: deploymentActions,
+    actionLabelKey: actionLabelKey,
+    idempotencyKey: idempotencyKey,
+    buildDeploymentRequest: buildDeploymentRequest
   };
 });

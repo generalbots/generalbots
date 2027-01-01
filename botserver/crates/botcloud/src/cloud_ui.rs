@@ -77,6 +77,19 @@ pub(crate) fn bot_creation_fragments() -> Router<Arc<SaasService>> {
             "/cloud/partials/bots/status/:creation_id",
             get(crate::bot_create::fragment::bot_status_partial),
         )
+        // #4237 — workspace migration status, job list and action fragments.
+        .route(
+            "/cloud/partials/migrations/status/:org_id/:workspace_id/:job_id",
+            get(crate::workspace_migration::fragment::migration_status_fragment),
+        )
+        .route(
+            "/cloud/partials/migrations/list/:org_id/:workspace_id",
+            get(crate::workspace_migration::fragment::migration_list_fragment),
+        )
+        .route(
+            "/cloud/partials/migrations/action",
+            post(crate::workspace_migration::fragment::migration_action_fragment),
+        )
 }
 
 fn html_response(status: StatusCode, html: String) -> Response {

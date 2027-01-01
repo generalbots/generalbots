@@ -173,7 +173,8 @@ async fn segment_fragment_proxy(
     let path = uri.path().to_string();
     // The create-bot sheet posts its form to the owning botserver router; every
     // other fragment route is read-only (GET/HEAD). CSRF is enforced there.
-    let allows_post = path == "/cloud/partials/bots/create";
+    let allows_post = path == "/cloud/partials/bots/create"
+        || path == "/cloud/partials/migrations/action";
     if !matches!(*req.method(), Method::GET | Method::HEAD)
         && !(allows_post && *req.method() == Method::POST)
     {

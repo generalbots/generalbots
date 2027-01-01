@@ -48,7 +48,7 @@ fn org_branch_id(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Branch lookup: {e}")))
 }
 
-fn map_deployment_error(err: DeploymentError) -> (StatusCode, String) {
+pub(crate) fn map_deployment_error(err: DeploymentError) -> (StatusCode, String) {
     let status = match &err {
         DeploymentError::Validation(_)
         | DeploymentError::UnknownState(_)

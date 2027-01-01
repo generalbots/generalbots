@@ -7,11 +7,11 @@
  */
 (function (root, factory) {
   "use strict";
+  var cloudMigrationsApi = factory(root);
   if (typeof module === "object" && module.exports) {
-    module.exports = factory(root);
-  } else {
-    root.GBCloudMigrations = factory(root);
+    module.exports = cloudMigrationsApi;
   }
+  if (root && typeof root === "object") root.GBCloudMigrations = cloudMigrationsApi;
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
   "use strict";
 
@@ -489,6 +489,7 @@
     var d = doc || root.document;
     var w = win || root;
     if (!d || !d.querySelector || !d.querySelector("[data-cloud-migrations-page]")) return null;
+    if (typeof d.getElementById === "function" && d.getElementById("migrations-main")) return null;
     var state = { orgId: "", workspaceId: "", jobs: [], job: null, action: null, busy: false, loading: false };
     var orgSelect = d.getElementById("migration-org");
     var workspaceSelect = d.getElementById("migration-workspace");
@@ -779,12 +780,341 @@
   }
 
   if (typeof document !== "undefined") {
+    function startMigrations() {
+      try { initMigrationsPage(document, root); } catch (_) { /* legacy controller */ }
+      try { autoMount(); } catch (error) {
+        if (root && root.gbLogError) root.gbLogError(error, "cloud-migrations");
+        else if (root && root.console && root.console.error) root.console.error(error);
+      }
+    }
     if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", function () { initMigrationsPage(document, root); }, { once: true });
+      document.addEventListener("DOMContentLoaded", startMigrations, { once: true });
     } else {
-      initMigrationsPage(document, root);
+      startMigrations();
     }
   }
+
+
+  function t(key, fallback, params) {
+    var value = fallback;
+    try {
+      value = root && typeof root.gbT === "function" ? root.gbT(key, fallback, params) : fallback;
+    } catch (_) { value = fallback; }
+    if (value == null) value = fallback;
+    value = String(value);
+    if (params) {
+      Object.keys(params).forEach(function (name) {
+        value = value.split("{" + name + "}").join(String(params[name]))
+          .split("{$" + name + "}").join(String(params[name]));
+      });
+    }
+    return value;
+  }
+
+  function readApiJson(path, options) {
+    var opts = Object.assign({ method: "GET", cache: "no-store" }, options || {});
+    var fn = root.cloudFetch || root.fetch;
+    return fn.call(root, path, opts).then(function (response) {
+      return response.json().catch(function () { return {}; }).then(function (body) {
+        if (!response.ok) {
+          var error = new Error((body && (body.detail || body.error || body.message)) || "request_failed");
+          error.status = response.status;
+          error.body = body;
+          throw error;
+        }
+        return body;
+      });
+    });
+  }
+
+  function isoFromLocal(value) {
+    if (!value) return null;
+    var date = new Date(value);
+    return isNaN(date.getTime()) ? null : date.toISOString();
+  }
+
+  function buildPlanPayload(fields, source) {
+    var data = fields || {};
+    var workspace = source || {};
+    var seller = String(data.source_seller_id || "").trim();
+    var destSeller = String(data.destination_seller_id || "").trim() || seller;
+    var destination = {
+      org_id: String(data.destination_org_id || "").trim(),
+      branch_id: String(data.destination_branch_id || "").trim(),
+      workspace_id: String(data.destination_workspace_id || "").trim(),
+      provider: String(data.provider || "").trim(),
+      region: String(data.region || "").trim(),
+      owner_id: String(data.owner_id || "").trim(),
+      ownership_verified: data.ownership_verified === true || data.ownership_verified === "true",
+      approved_regions: splitList(data.approved_regions),
+      capacity_bytes: data.capacity_bytes ? Number(data.capacity_bytes) : null,
+      supported_features: splitList(data.supported_features),
+      compatibility_version: String(data.compatibility_version || "").trim(),
+      required_compatibility: String(data.required_compatibility || "").trim(),
+      seller_id: destSeller,
+      secret_store_ref: String(data.secret_store_ref || "").trim()
+    };
+    var options = {
+      operational_owner: String(data.operational_owner || "").trim(),
+      cutover_timezone: String(data.cutover_timezone || "").trim(),
+      estimated_downtime_secs: Number(data.estimated_downtime_secs || 0),
+      recovery_objective_secs: Number(data.recovery_objective_secs || 0),
+      renewed_permissions: splitList(data.renewed_permissions),
+      credential_bindings: [{
+        name: String(data.binding_name || "").trim(),
+        source_secret_ref: String(data.binding_source_ref || "").trim(),
+        destination_secret_ref: String(data.binding_destination_ref || "").trim(),
+        approved: data.binding_approved === true || data.binding_approved === "true"
+      }],
+      retention_days: Number(data.retention_days || 0)
+    };
+    var startsAt = isoFromLocal(data.window_start);
+    var endsAt = isoFromLocal(data.window_end);
+    var window = startsAt && endsAt ? {
+      starts_at: startsAt,
+      ends_at: endsAt,
+      timezone: options.cutover_timezone,
+      operational_owner: options.operational_owner
+    } : null;
+    var payload = {
+      source_seller_id: seller,
+      destination: destination,
+      options: options,
+      window: window
+    };
+    if (data.customer_owner_id && String(data.customer_owner_id).trim()) {
+      payload.customer_owner_id = String(data.customer_owner_id).trim();
+    }
+    if (workspace.id) {
+      // Workspace is selected by the URL path; the server ignores caller
+      // inventory, exclusions and unsupported lists entirely.
+      payload.id = undefined;
+    }
+    return payload;
+  }
+
+  function renderPlanPreview(orgId, workspaceId, response) {
+    var review = response.review || {};
+    var job = response.job || {};
+    var counts = review.item_counts || {};
+    var checks = (review.preflight && review.preflight.checks) || [];
+    var countHtml = Object.keys(counts).sort().map(function (key) {
+      return "<li><span>" + escapeHtml(key) + "</span><strong>" + escapeHtml(counts[key]) + "</strong></li>";
+    }).join("");
+    var checkHtml = checks.map(function (check) {
+      return "<li data-check-state=\"" + escapeHtml(check.state) + "\" data-check-id=\"" + escapeHtml(check.id) + "\">" +
+        "<span>" + escapeHtml(check.id) + "</span><em>" + escapeHtml(check.state) + "</em>" +
+        "<p>" + escapeHtml(check.evidence) + "</p></li>";
+    }).join("");
+    var exclusions = (review.exclusions || []).map(function (item) {
+      return "<li>" + escapeHtml(item.category) + " · " + escapeHtml(item.key) + " — " + escapeHtml(item.reason) + "</li>";
+    }).join("");
+    var unsupported = (review.unsupported_dependencies || []).map(function (item) {
+      return "<li>" + escapeHtml(item.category) + " · " + escapeHtml(item.key) + " — " + escapeHtml(item.reason) + "</li>";
+    }).join("");
+    var statusPath = "/cloud/partials/migrations/status/" + encodeURIComponent(orgId) + "/" +
+      encodeURIComponent(workspaceId) + "/" + encodeURIComponent(job.id || "");
+    return "<article class=\"pc-card\" data-plan-job=\"" + escapeHtml(job.id || "") + "\">" +
+      "<h3 data-i18n=\"cloud-migrations-plan-created\">Plan created</h3>" +
+      "<p>" + escapeHtml(t("cloud-migrations-plan-ready", "Preflight ready: {ready}", { ready: review.preflight && review.preflight.ready ? "yes" : "no" })) + "</p>" +
+      "<dl><div><dt data-i18n=\"cloud-migrations-plan-revision\">Plan revision</dt><dd class=\"migration-digest\">" + escapeHtml(review.plan_revision || "") + "</dd></div>" +
+      "<div><dt data-i18n=\"cloud-migrations-manifest\">Manifest digest</dt><dd class=\"migration-digest\">" + escapeHtml(review.manifest_sha256 || "") + "</dd></div>" +
+      "<div><dt data-i18n=\"cloud-migrations-copy-size\">Copy size</dt><dd>" + escapeHtml(review.copy_size_bytes || 0) + " bytes</dd></div>" +
+      "<div><dt data-i18n=\"cloud-migrations-downtime\">Estimated downtime</dt><dd>" + escapeHtml(review.estimated_downtime_secs || 0) + " s</dd></div></dl>" +
+      "<h4 data-i18n=\"cloud-migrations-counts\">Inventory counts (server collected)</h4><ul class=\"migration-counts\">" + countHtml + "</ul>" +
+      "<h4 data-i18n=\"cloud-migrations-preflight\">Preflight checks</h4><ul class=\"migration-checks\">" + checkHtml + "</ul>" +
+      "<h4 data-i18n=\"cloud-migrations-exclusions\">Exclusions</h4><ul>" + (exclusions || "<li>—</li>") + "</ul>" +
+      "<h4 data-i18n=\"cloud-migrations-unsupported\">Unsupported data</h4><ul>" + (unsupported || "<li>—</li>") + "</ul>" +
+      "<button type=\"button\" hx-get=\"" + statusPath + "\" hx-target=\"#migration-status\" hx-swap=\"innerHTML\" data-i18n=\"cloud-migrations-open-status\">Open migration status</button>" +
+      "</article>";
+  }
+
+  function loadStatus(orgId, workspaceId) {
+    var statusNode = root.document.getElementById("migration-status");
+    if (!statusNode) return;
+    var path = "/cloud/partials/migrations/status/" + encodeURIComponent(orgId) + "/" +
+      encodeURIComponent(workspaceId) + "/" + encodeURIComponent(currentJobId(orgId, workspaceId));
+    if (currentJobId(orgId, workspaceId)) {
+      if (root.htmx && typeof root.htmx.ajax === "function") root.htmx.ajax("GET", path, { target: "#migration-status", swap: "innerHTML" });
+      else statusNode.setAttribute("hx-get", path);
+    }
+  }
+
+  function currentJobId(orgId, workspaceId) {
+    var preview = root.document.getElementById("migration-plan-preview");
+    var card = preview && preview.querySelector("[data-plan-job]");
+    var id = card ? card.getAttribute("data-plan-job") : "";
+    if (id) return id;
+    var status = root.document.getElementById("migration-status");
+    return (status && status.getAttribute("data-job-id")) || "";
+  }
+
+  function loadJobs(orgId, workspaceId) {
+    var host = root.document.getElementById("migration-jobs");
+    if (!host) return;
+    var path = "/cloud/partials/migrations/list/" + encodeURIComponent(orgId) + "/" + encodeURIComponent(workspaceId);
+    host.setAttribute("hx-get", path);
+    host.setAttribute("hx-trigger", "load");
+    host.setAttribute("hx-target", "this");
+    host.setAttribute("hx-swap", "innerHTML");
+    if (root.htmx && typeof root.htmx.ajax === "function") root.htmx.ajax("GET", path, { target: "#migration-jobs", swap: "innerHTML" });
+  }
+
+  function bind(container) {
+    var workspaceSelect = container.querySelector("#migration-workspace");
+    var planForm = container.querySelector("#migration-plan-form");
+    var reload = container.querySelector("#migration-reload");
+    var state = { org: null, workspaces: [] };
+    container.__migrationsState = state;
+    function selectedWorkspace() {
+      return workspaceSelect ? workspaceSelect.value : "";
+    }
+    function workspaceContextChanged() {
+      if (!state.org || !selectedWorkspace()) return;
+      var status = container.querySelector("#migration-status");
+      if (status) {
+        status.removeAttribute("hx-get");
+        status.innerHTML = "<p class=\"migration-empty\" role=\"status\" data-i18n=\"cloud-migrations-select-job\">Select a migration job to inspect its stage status.</p>";
+      }
+      loadJobs(state.org, selectedWorkspace());
+    }
+    if (workspaceSelect) workspaceSelect.addEventListener("change", workspaceContextChanged);
+    if (reload) reload.addEventListener("click", function () {
+      if (!state.org || !selectedWorkspace()) return;
+      loadJobs(state.org, selectedWorkspace());
+      var preview = container.querySelector("#migration-plan-preview [data-plan-job]");
+      if (preview) loadStatus(state.org, selectedWorkspace());
+    });
+    if (planForm) planForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      if (!state.org || !selectedWorkspace()) {
+        setPageStatus("cloud-migrations-select", "Select a workspace first.", false);
+        return;
+      }
+      var fields = {};
+      Array.prototype.forEach.call(planForm.elements, function (field) {
+        if (!field.name) return;
+        if (field.type === "checkbox") fields[field.name] = field.checked;
+        else fields[field.name] = field.value;
+      });
+      var payload = buildPlanPayload(fields, { id: selectedWorkspace() });
+      var button = planForm.querySelector("button[type='submit']");
+      if (button) button.disabled = true;
+      setPageStatus("cloud-migrations-planning", "Reading server workspace inventory and creating the plan…", true);
+      readApiJson("/api/cloud/organizations/" + encodeURIComponent(state.org) + "/workspaces/" +
+        encodeURIComponent(selectedWorkspace()) + "/migrations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify(payload)
+      }).then(function (response) {
+        var preview = container.querySelector("#migration-plan-preview");
+        if (preview) {
+          preview.innerHTML = renderPlanPreview(state.org, selectedWorkspace(), response);
+          if (root.i18n && typeof root.i18n.translatePage === "function") root.i18n.translatePage(preview);
+          if (typeof root.gbTranslate === "function") root.gbTranslate(preview);
+        }
+        setPageStatus("cloud-migrations-plan-saved", "Migration plan saved. Review preflight checks before approving.", true);
+        loadJobs(state.org, selectedWorkspace());
+        var jobId = response.job && response.job.id;
+        if (jobId) {
+          var statusPath = "/cloud/partials/migrations/status/" + encodeURIComponent(state.org) + "/" +
+            encodeURIComponent(selectedWorkspace()) + "/" + encodeURIComponent(jobId);
+          var status = container.querySelector("#migration-status");
+          if (status) {
+            status.setAttribute("data-job-id", jobId);
+            if (root.htmx && typeof root.htmx.ajax === "function") root.htmx.ajax("GET", statusPath, { target: "#migration-status", swap: "innerHTML" });
+            else status.setAttribute("hx-get", statusPath);
+          }
+        }
+      }).catch(function (error) {
+        setPageStatus("cloud-migrations-plan-failed", "Could not create the migration plan: " + (error.message || "request failed"), false);
+      }).finally(function () {
+        if (button) button.disabled = false;
+      });
+    });
+  }
+
+  function setPageStatus(key, message, ok) {
+    var node = root.document.getElementById("migrations-page-status");
+    if (!node) return;
+    node.textContent = root && typeof root.gbT === "function" ? root.gbT(key, message) : message;
+    node.setAttribute("data-state", ok ? "ok" : "error");
+    node.setAttribute("data-i18n", key);
+  }
+
+  function mount(container) {
+    if (!container || container.__migrationsController) return Promise.resolve(null);
+    container.__migrationsController = true;
+    bind(container);
+    var state = container.__migrationsState;
+    return readApiJson("/api/cloud/organizations").then(function (data) {
+      var orgs = (data && (data.organizations || data)) || [];
+      if (!Array.isArray(orgs) || !orgs.length) {
+        setPageStatus("cloud-offers-select-org", "Please select or create an organization first.", false);
+        return null;
+      }
+      var shell = root.GBCloudShell;
+      var context = shell && typeof shell.getContext === "function" ? shell.getContext() : {};
+      var wanted = context && context.workspace;
+      var org = orgs.filter(function (entry) { return entry.id === wanted; })[0] || orgs[0];
+      state.org = org.id;
+      var orgSelect = container.querySelector("#migration-org");
+      if (orgSelect) {
+        orgSelect.innerHTML = orgs.map(function (entry) {
+          return "<option value=\"" + escapeHtml(entry.id) + "\">" + escapeHtml(entry.name || entry.id) + "</option>";
+        }).join("");
+        orgSelect.value = org.id;
+      }
+      function applyWorkspaces(orgId, payload) {
+        var workspaces = (payload && payload.workspaces) || [];
+        state.workspaces = workspaces;
+        var select = container.querySelector("#migration-workspace");
+        if (select) {
+          select.innerHTML = workspaces.length
+            ? workspaces.map(function (workspace) {
+                return "<option value=\"" + escapeHtml(workspace.id) + "\">" + escapeHtml(workspace.name || workspace.id) + "</option>";
+              }).join("")
+            : "<option value=\"\">" + escapeHtml(t("cloud-migrations-no-workspaces", "No workspace available")) + "</option>";
+          if (workspaces.length) {
+            var query = new URLSearchParams(root.location.search || "");
+            var wantedWorkspace = query.get("workspace");
+            if (wantedWorkspace && workspaces.some(function (workspace) { return workspace.id === wantedWorkspace; })) {
+              select.value = wantedWorkspace;
+            }
+          }
+        }
+        if (workspaces.length) loadJobs(orgId, select.value);
+        else setPageStatus("cloud-migrations-no-workspaces", "No workspace available in this organization.", false);
+      }
+      if (orgSelect && !orgSelect.__migrationOrgBound) {
+        orgSelect.__migrationOrgBound = true;
+        orgSelect.addEventListener("change", function () {
+          var nextOrg = orgSelect.value;
+          if (!nextOrg) return;
+          state.org = nextOrg;
+          readApiJson("/api/cloud/organizations/" + encodeURIComponent(nextOrg) + "/workspaces").then(function (payload) {
+            applyWorkspaces(nextOrg, payload);
+          }).catch(function () {
+            setPageStatus("cloud-migrations-load-failed", "Could not load organizations or workspaces. Try again.", false);
+          });
+        });
+      }
+      return readApiJson("/api/cloud/organizations/" + encodeURIComponent(org.id) + "/workspaces").then(function (payload) {
+        applyWorkspaces(org.id, payload);
+        return state;
+      });
+    }).catch(function () {
+      setPageStatus("cloud-migrations-load-failed", "Could not load organizations or workspaces. Try again.", false);
+      return null;
+    });
+  }
+
+  function autoMount() {
+    if (!root || !root.document) return;
+    var container = root.document.getElementById("migrations-main");
+    if (container) mount(container);
+  }
+
 
   return {
     PHASES: PHASES,
@@ -796,6 +1126,10 @@
     buildPlanBody: buildPlanBody,
     renderJobHtml: renderJobHtml,
     escapeHtml: escapeHtml,
-    initMigrationsPage: initMigrationsPage
+    initMigrationsPage: initMigrationsPage,
+    buildPlanPayload: buildPlanPayload,
+    renderPlanPreview: renderPlanPreview,
+    mount: mount,
+    autoMount: autoMount
   };
 });

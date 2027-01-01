@@ -237,3 +237,78 @@ Handoffs open the exact allowed object in the target app instead of that app's d
 The Products card publishes AI offers and prepaid credit packs with the same catalog grant as ordinary offers. Each AI offer states its model class, billable unit, allowance mode, included units, reset period/time zone, hard cap, currency and retail rate; a new publication creates an immutable next revision without changing running subscriptions. Packs name their offer, units, price, currency and expiry policy.
 
 The Billing card reconciles settled AI usage per currency from the provider usage summary: accepted units, charge micros and platform fees are shown per currency and never summed across currencies. Customer detail shows settled usage per currency only to Admin, Finance and Support, and never exposes prompts, responses, attachments or keys. Hosted inference with an active customer AI subscription reserves input and output tokens against that subscription's included/prepaid allowance before the provider call, settles actual usage on completion and releases both reservations when the call fails or is cancelled; BYOK calls record usage without consuming hosted credits.
+
+## Private Cloud delivery
+
+Open **Private Cloud** from the sidebar or the Home and Plans panels. Choose
+**How to buy** (request a quote or a fixed configured order) and **Where it
+runs** (provider-managed or customer-managed). The comparison table shows the
+operator, upgrades and backups, support, region and residency, capacity, data
+separation, retention, network prerequisites, availability, included AI usage,
+setup charges, recurring charges and published price for each mode. A starting
+price appears only when a complete purchasable minimum configuration exists;
+otherwise the page shows request pricing.
+
+A quote request asks for contact name, contact email, company, region,
+capacity, data residency, network requirements and notes, and requires explicit
+contact consent. The browser keeps one idempotency key per retry so resubmitting
+does not create duplicate inquiries. Submitting a quote request never charges,
+creates an invoice or subscription, or provisions a server. The request is
+linked to a workspace XRM contact for provider follow-up. When the provider
+marks a request quoted, it can attach an approved Billing quote; the request
+card shows the XRM contact and Billing quote references. Quote request controls
+follow the provider state order: submitted → in review → quoted, with close and
+withdraw actions while open.
+
+Deployments and orders link back to the quoted request. Each deployment card
+shows ownership, operator, data location, billing start, infrastructure and
+workspace readiness, external resource and the link to its quote request.
+Available actions follow the ordered deployment states: approve, begin
+provisioning (provider-managed only, after the payment/approval gate), begin
+validation, complete validation with health, ownership and routing checks,
+flag needs attention, resume provisioning or validation, and cleanup. Ready is
+never shown until all validation checks pass. Customer-managed deployments
+never provision infrastructure through the provider and provider cleanup is
+refused for customer infrastructure. Signup with the Private Server plan
+remembers the chosen buying and deployment mode and continues to Private Cloud
+after account creation. Use the locale switcher; all delivery labels are
+translated in the ten catalogs. At 360px width controls stack, meet the 44px
+touch target, and tables scroll inside their own labelled region.
+
+## Workspace migrations
+
+Open **Workspace migrations** from the sidebar to plan and operate a recoverable
+Standard workspace migration to Private Cloud. Select the source workspace and
+enter the destination organization, branch, workspace, provider, region,
+owner, seller, approved regions, supported features, capacity, compatibility
+and approved credential store references. **Create migration plan** asks the
+server to collect inventory from the real workspace tables (branch and
+workspace, bots, published URLs and aliases, members and roles, Drive objects,
+structured resources, XRM records, conversations, scheduled automations,
+model settings and integrations). Caller-supplied inventory, exclusions or
+unsupported-data lists are ignored. Secret-bearing settings are excluded and
+must be rebound through an approved credential binding; unsupported Drive
+object types are listed as unsupported data and block approval.
+
+The review preview shows the sealed manifest digest, plan revision, copy size,
+estimated downtime, server-collected inventory counts, preflight checks with
+owner and evidence, exclusions and unsupported items. Plans save a migration
+job and link to the status controls. Approvals are revision-bound and require
+separate customer and seller approvers when the destination seller differs.
+**Refresh inventory** re-collects the source and returns a drifted plan to Draft
+with stale approvals refused.
+
+The status panel refreshes through the authenticated HTMX fragment and shows
+phase, plan revision, manifest digest, inventory items, active writer, stage,
+paused state, preflight checks and recorded approvals. Controls follow the
+engine state machine: create a server backup from the real source, rehearse by
+restoring the durable backup manifest, copy snapshot or delta into the durable
+destination copy ledger, verify destination content hashes and counts from
+that ledger, freeze the source, switch cutover inside the approved window,
+accept after the customer owner verifies access, pause and resume at any
+point, roll back routing before destination writes or roll back with a
+two-sided comparison after writes (choosing a disposition for each conflict),
+and decommission the retained source only after retention and explicit
+authorization. The source stays live on rehearsal failure, and the destination
+is never reported verified from browser-supplied hashes. Rationale, details and
+evidence are recorded in the migration audit trail.

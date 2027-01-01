@@ -382,3 +382,28 @@ fn fixed_order_request_conversion_keeps_explicit_modes() {
         Err(OfferValidationError::NotAConfiguredOrder { .. })
     ));
 }
+
+#[test]
+fn deployment_keeps_quote_request_and_workspace_links() {
+    let catalog = fixed_catalog(DeploymentMode::ProviderManaged);
+    let mut req = request(DeploymentMode::ProviderManaged);
+    let quote_request_id = Uuid::from_u128(700);
+    let workspace_id = Uuid::from_u128(701);
+    req.quote_request_id = Some(quote_request_id);
+    req.workspace_id = Some(workspace_id);
+    let validated = catalog
+        .validate_configured_order(&req.to_order_request(), &["customer".to_string()])
+        .expect("validated order");
+    let row = build_deployment(
+        Uuid::from_u128(702),
+        Uuid::from_u128(703),
+        Uuid::from_u128(704),
+        &req,
+        validated,
+        now(),
+    );
+    assert_eq!(row.quote_request_id, Some(quote_request_id));
+    assert_eq!(row.workspace_id, Some(workspace_id));
+    assert_eq!(row.purchase_mode, "fixed_order");
+    assert_eq!(row.deployment_mode, "provider_managed");
+}

@@ -9,7 +9,9 @@
 //! - `api`: Cloud API handlers wired by `api::configure_cloud_api_routes`.
 
 pub mod api;
+pub mod collector;
 pub mod engine;
+pub mod fragment;
 pub mod engine_approval;
 pub mod engine_acceptance;
 pub mod engine_cutover;
@@ -25,6 +27,7 @@ pub mod planning_review;
 mod roles;
 mod secret_scan;
 pub mod store;
+pub mod transfer;
 
 #[cfg(test)]
 mod tests;

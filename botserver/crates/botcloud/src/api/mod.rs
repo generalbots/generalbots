@@ -304,6 +304,14 @@ pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>
         )
         // Private Cloud quote requests and deployments (#4236)
         .route(
+            "/api/cloud/organizations/:org_id/private-cloud/context",
+            get(quote_request_api::delivery_context),
+        )
+        .route(
+            "/api/cloud/organizations/:org_id/private-cloud/billing-quotes",
+            get(quote_request_api::list_delivery_billing_quotes),
+        )
+        .route(
             "/api/cloud/organizations/:org_id/private-cloud/quote-requests",
             get(quote_request_api::list_quote_requests).post(quote_request_api::submit_quote_request),
         )

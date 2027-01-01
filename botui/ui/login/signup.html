@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="/suite/css/identity-tokens.css" />
   <link rel="stylesheet" href="/suite/identity/fonts.css" />
   <link rel="stylesheet" href="/cloud/css/cloud-fragments.css?v=1" />
+  <link rel="stylesheet" href="/cloud/css/cloud-delivery-migrations.css?v=1" />
   <link rel="stylesheet" href="/cloud/css/auth-shell.css?v=1" />
   <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="manifest" href="/manifest.webmanifest">
@@ -191,12 +192,18 @@
 
       <button type="submit" id="signup-btn" class="btn">Create Free Account</button>
       <div id="private-server-info" class="info-box" style="display:none">
-        <span data-i18n-html="signup-private-info">You are requesting a <strong>Private Cloud</strong> quote. After creating your account, choose a provider-managed deployment or a customer-managed installation. No payment or server order is created by the request.</span>
-        <fieldset class="private-delivery-choice">
-          <legend data-i18n="cloud-private-cloud-modes">How to buy and where it runs</legend>
-          <label><input type="radio" name="private_deployment_mode" value="provider_managed" checked> <span data-i18n="cloud-private-cloud-provider-managed">Provider-managed deployment</span></label>
-          <label><input type="radio" name="private_deployment_mode" value="customer_managed"> <span data-i18n="cloud-private-cloud-customer-managed">Customer-managed installation</span></label>
+        <span data-i18n-html="signup-private-info">You are requesting a <strong>Private Cloud</strong> quote. Compare Request pricing and Provider-managed or customer-managed deployment. After creating your account, choose how to buy and where it runs. No payment or server order is created by the request.</span>
+        <fieldset id="signup-private-modes" class="private-delivery-choice" data-private-cloud-signup>
+          <legend data-i18n="cloud-pc-purchase-mode">How to buy</legend>
+          <label><input type="radio" name="private_purchase_mode" value="request_quote" checked><span data-i18n="cloud-pc-mode-request-quote">Request a quote</span></label>
+          <label><input type="radio" name="private_purchase_mode" value="fixed_order"><span data-i18n="cloud-pc-mode-fixed-order">Fixed configured order</span></label>
         </fieldset>
+        <fieldset id="signup-private-deployment" class="private-delivery-choice" data-private-cloud-signup>
+          <legend data-i18n="cloud-pc-deployment-mode">Where it runs</legend>
+          <label><input type="radio" name="private_deployment_mode" value="provider_managed" checked><span data-i18n="cloud-pc-mode-provider-managed">Provider-managed</span></label>
+          <label><input type="radio" name="private_deployment_mode" value="customer_managed"><span data-i18n="cloud-pc-mode-customer-managed">Customer-managed</span></label>
+        </fieldset>
+        <p class="form-help" role="status" aria-live="polite" data-i18n="cloud-pc-signup-note">After creating your account you will review the quote form and deployment states in Cloud Private Cloud. No charge or provisioning happens at signup.</p>
       </div>
     </form>
 
@@ -217,7 +224,18 @@
 <script>
 function onSignupSubmit(e){
   if(e){e.preventDefault();e.stopPropagation();}
-  try{doSignup(e);}catch(_){}
+  try{
+    var planInput=document.querySelector('input[name="plan"]:checked');
+    if(planInput && planInput.value==='private-cloud'){
+      var purchase=document.querySelector('input[name="private_purchase_mode"]:checked');
+      var deployment=document.querySelector('input[name="private_deployment_mode"]:checked');
+      try{sessionStorage.setItem('gb-pc-signup-selection',JSON.stringify({
+        purchase:purchase?purchase.value:'request_quote',
+        deployment:deployment?deployment.value:'provider_managed'
+      }));}catch(_){}
+    }
+    doSignup(e);
+  }catch(_){}
   return false;
 }
 function gbCloudBaseUrl() {
@@ -247,6 +265,7 @@ window.CLOUD_CONFIG = {
 <script src="/js/cloud-auth.js"></script>
 <script src="/js/signup-progress.js"></script>
 <script src="/cloud/js/storefront-context.js"></script>
+<script src="/cloud/js/private-cloud-delivery.js"></script>
 <script src="/js/signup-review.js"></script>
 <script src="/js/signup-storefront.js"></script>
 <script>

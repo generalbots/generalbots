@@ -256,6 +256,8 @@ pub fn cloud_fragment_policy(path: &str) -> Option<CloudFragmentPolicy> {
         || rest == "bots/new"
         || rest == "bots/create"
         || rest.starts_with("bots/status/")
+        || rest == "migrations"
+        || rest.starts_with("migrations/")
         || rest == "admin/ownership-summary"
         || rest == "admin/eligible-organizations"
         || rest == "admin/saas-providers"

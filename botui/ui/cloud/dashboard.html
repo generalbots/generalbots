@@ -109,6 +109,11 @@
         <button type="button" aria-controls="home-quotes-result" data-i18n="cloud-home-quotes-check">Check requests</button>
         <a href="/private-cloud" class="cloud-home-private-link" data-i18n="cloud-private-cloud-manage">Open Private Cloud</a>
         <div id="home-quotes-result" role="status" aria-live="polite" aria-atomic="true"></div>
+        <p><a class="btn btn-secondary" href="/private-cloud" data-i18n="cloud-pc-open">Open Private Cloud</a></p>
+      </section>
+      <section class="scope-report cloud-delivery-page" aria-labelledby="home-private-cloud-title" id="home-private-cloud" data-private-cloud-delivery data-private-cloud-scope="home" data-private-cloud-key="home">
+        <h2 id="home-private-cloud-title" data-i18n="cloud-pc-title">Private Cloud</h2>
+        <p role="status" aria-live="polite" data-i18n="cloud-loading">Loading…</p>
       </section>
 
       <!-- OWNERSHIP CHECK (#4225) -->
@@ -218,6 +223,9 @@
 <script src="/cloud/js/storefront-context.js"></script>
 <script src="/cloud/js/cloud-ownership-report.js"></script>
 <script src="/cloud/js/cloud-home-requests.js"></script>
+<link rel="stylesheet" href="/cloud/css/cloud-delivery-migrations.css?v=1">
+<script src="/cloud/js/private-cloud-delivery.js"></script>
+<script src="/cloud/js/cloud-private-cloud.js?v=1"></script>
 <script>
 (async function() {
   // #2090 — dynamic dashboard copy resolves through the catalogue.

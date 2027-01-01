@@ -164,3 +164,67 @@ pub(crate) async fn transition_quote_request(
     .map_err(map_quote_error)?;
     Ok(Json(row))
 }
+
+#[derive(diesel::QueryableByName)]
+struct JsonTextRow {
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    payload: String,
+}
+
+/// `GET /api/cloud/organizations/{org_id}/private-cloud/billing-quotes`
+pub(crate) async fn list_delivery_billing_quotes(
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
+    Path(org_id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let mut conn = service
+        .pool()
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    authorize_org_scope(&headers, &mut conn, org_id)?;
+    let branch_id = org_branch_id(&mut conn, org_id)?;
+    let row = diesel::sql_query(
+        "SELECT COALESCE(jsonb_agg(jsonb_build_object( \
+             'id', q.id, 'quote_number', q.quote_number, 'status', q.status, \
+             'customer_name', q.customer_name, 'customer_email', q.customer_email, \
+             'total', q.total, 'currency', q.currency, 'valid_until', q.valid_until, \
+             'created_at', q.created_at) ORDER BY q.created_at DESC), '[]'::jsonb)::text AS payload \
+         FROM (SELECT * FROM billing_quotes WHERE branch_id = $1 ORDER BY created_at DESC LIMIT 50) q",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch_id)
+    .get_result::<JsonTextRow>(&mut conn)
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Billing quotes: {e}")))?;
+    let quotes = serde_json::from_str::<serde_json::Value>(&row.payload)
+        .unwrap_or_else(|_| serde_json::json!([]));
+    Ok(Json(serde_json::json!({ "billing_quotes": quotes })))
+}
+
+/// `GET /api/cloud/organizations/{org_id}/private-cloud/context`
+///
+/// Returns the explicit private-cloud catalog (which purchase/deployment modes
+/// each offer enables) and the branch billing quotes that can be attached when
+/// a request is marked quoted.
+pub(crate) async fn delivery_context(
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
+    Path(org_id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let mut conn = service
+        .pool()
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    authorize_org_scope(&headers, &mut conn, org_id)?;
+    let branch_id = org_branch_id(&mut conn, org_id)?;
+    drop(conn);
+    let catalog = botbilling::private_cloud::default_private_cloud_catalog();
+    let quotes = crate::quote_request::list_quote_requests(service.pool(), org_id, None)
+        .map_err(map_quote_error)?;
+    let deployments = crate::private_cloud_deployment_store::list_deployments(service.pool(), org_id)
+        .map_err(super::private_cloud_deployment_api::map_deployment_error)?;
+    Ok(Json(serde_json::json!({
+        "branch_id": branch_id,
+        "offers": catalog.offers,
+        "quote_requests": quotes,
+        "deployments": deployments,
+    })))
+}

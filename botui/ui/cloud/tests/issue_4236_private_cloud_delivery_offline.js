@@ -251,3 +251,186 @@ for (const locale of locales) {
 }
 
 console.log("[PASS] issue #4236 Private Cloud delivery offline regression");
+
+
+const test = require("node:test");
+const delivery = P;
+const ui = require("../js/cloud-private-cloud.js");
+const root = ROOT;
+const cloudUi = path.join(root, "botui/ui/cloud");
+const signup = path.join(root, "botui/ui/login/signup.html");
+
+const catalog = {
+  offers: [
+    {
+      id: "private-cloud-provider-managed",
+      seller: "General Bots",
+      provider: "General Bots",
+      display_name: "Private Cloud — provider-managed",
+      enabled_modes: [{ purchase: "request_quote", deployment: "provider_managed" }],
+      allowed_regions: ["us", "eu", "br"],
+      price: { kind: "request_pricing" },
+      minimum_configuration: null,
+      comparison: {
+        operator_upgrades_backups: "Provider operates upgrades and backups",
+        support: "Provider support",
+        network_requirements: "Public ingress"
+      }
+    },
+    {
+      id: "private-cloud-customer-managed",
+      seller: "General Bots",
+      provider: "Customer infrastructure",
+      display_name: "Private Cloud — customer-managed",
+      enabled_modes: [{ purchase: "request_quote", deployment: "customer_managed" }],
+      allowed_regions: ["us", "eu"],
+      price: { kind: "request_pricing" },
+      minimum_configuration: null,
+      comparison: {
+        operator_upgrades_backups: "Customer operates upgrades",
+        support: "Customer support plan",
+        network_requirements: "Customer ingress"
+      }
+    }
+  ]
+};
+
+test("quote request helper enforces explicit mode, region, consent and idempotency", () => {
+  const offer = catalog.offers[0];
+  const base = {
+    offer_id: offer.id,
+    deployment_mode: "provider_managed",
+    contact_name: "Ada Lovelace",
+    contact_email: "ada@example.test",
+    company: "Engine Ltd",
+    region: "eu",
+    capacity: "8",
+    data_residency: "EU",
+    network_requirements: "none",
+    notes: "SSO",
+    contact_consent: true,
+    idempotency_key: "key-1"
+  };
+  const ok = delivery.buildQuoteRequest(base, catalog.offers);
+  assert.equal(ok.ok, true);
+  assert.equal(ok.payload.deployment_mode, "provider_managed");
+  assert.equal(ok.payload.idempotency_key, "key-1");
+  assert.equal(ok.payload.contact_consent, true);
+
+  const noConsent = delivery.buildQuoteRequest({ ...base, contact_consent: false }, catalog.offers);
+  assert.equal(noConsent.ok, false);
+  assert.ok(noConsent.errors.includes("contact_consent_required"));
+
+  const wrongMode = delivery.buildQuoteRequest({ ...base, deployment_mode: "customer_managed" }, catalog.offers);
+  assert.equal(wrongMode.ok, false);
+  assert.ok(wrongMode.errors.includes("mode_not_enabled"));
+
+  const wrongRegion = delivery.buildQuoteRequest({ ...base, region: "ap" }, catalog.offers);
+  assert.equal(wrongRegion.ok, false);
+  assert.ok(wrongRegion.errors.includes("region_not_approved"));
+
+  const store = new Map();
+  const storage = {
+    getItem: key => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => store.set(key, value)
+  };
+  const first = delivery.idempotencyKey(storage, () => "fixed");
+  const second = delivery.idempotencyKey(storage, () => "other");
+  assert.equal(first, second);
+  assert.match(first, /^gbu-pcq-/);
+});
+
+test("deployment request and state transitions keep modes explicit", () => {
+  const ok = delivery.buildDeploymentRequest({
+    offer_id: "private-cloud-provider-managed",
+    purchase_mode: "fixed_order",
+    deployment_mode: "provider_managed",
+    sku: "vps-small",
+    region: "eu",
+    operating_party: "General Bots",
+    quoted_price_cents: 9900,
+    currency: "usd"
+  });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.payload.purchase_mode, "fixed_order");
+  assert.equal(ok.payload.currency, "USD");
+  assert.equal(delivery.buildDeploymentRequest({
+    offer_id: "x", purchase_mode: "request_quote", deployment_mode: "provider_managed",
+    sku: "vps-small", region: "eu", operating_party: "x", quoted_price_cents: 0
+  }).ok, false);
+
+  assert.deepEqual(delivery.deploymentActions("requested"), ["approve", "cleanup"]);
+  assert.ok(delivery.deploymentActions("validating").includes("complete_validation"));
+  assert.ok(delivery.deploymentActions("needs_attention").includes("resume_validation"));
+  assert.deepEqual(delivery.deploymentActions("cleaned_up"), []);
+  assert.ok(delivery.deploymentStatusKey("needs_attention").startsWith("cloud-pc-deployment-status-"));
+  assert.equal(delivery.quoteStatusKey("in_review"), "cloud-pc-status-in-review");
+  assert.equal(delivery.findOffer(catalog.offers, "request_quote", "customer_managed").id,
+    "private-cloud-customer-managed");
+  assert.equal(delivery.findOffer(catalog.offers, "fixed_order", "provider_managed"), null);
+});
+
+test("comparison rows expose how to buy and where it runs for both modes", () => {
+  const rows = ui.comparisonRows(catalog.offers, (key, fallback) => fallback);
+  const keys = rows.map(row => row.key);
+  assert.ok(keys.includes("how-to-buy"));
+  assert.ok(keys.includes("where-it-runs"));
+  assert.ok(keys.includes("operator-upgrades-backups"));
+  assert.ok(keys.includes("network-requirements"));
+  assert.ok(keys.includes("price"));
+  const rowsHtml = ui.renderComparisonTable(catalog.offers, (key, fallback) => fallback);
+  assert.match(rowsHtml, /cloud-table-scroll/);
+  assert.match(rowsHtml, /data-compare-row="how-to-buy"/);
+  assert.match(rowsHtml, /data-compare-row="where-it-runs"/);
+});
+
+test("delivery UI is wired into signup, plans, Home and Private Cloud page", () => {
+  const plans = fs.readFileSync(path.join(cloudUi, "plans.html"), "utf8");
+  const dashboard = fs.readFileSync(path.join(cloudUi, "dashboard.html"), "utf8");
+  const page = fs.readFileSync(path.join(cloudUi, "private-cloud.html"), "utf8");
+  const signupHtml = fs.readFileSync(signup, "utf8");
+  for (const html of [plans, dashboard, page]) {
+    assert.match(html, /private-cloud-delivery\.js/);
+    assert.match(html, /cloud-private-cloud\.js/);
+    assert.match(html, /data-private-cloud-delivery/);
+    assert.match(html, /cloud-delivery-migrations\.css/);
+  }
+  assert.match(page, /data-private-cloud-scope="full"/);
+  assert.match(dashboard, /data-private-cloud-scope="home"/);
+  assert.match(plans, /data-private-cloud-scope="compare"/);
+  assert.match(signupHtml, /cloud\/js\/private-cloud-delivery\.js/);
+  assert.match(signupHtml, /name="private_purchase_mode"/);
+  assert.match(signupHtml, /name="private_deployment_mode"/);
+  assert.match(signupHtml, /value="request_quote"/);
+  assert.match(signupHtml, /value="fixed_order"/);
+  assert.match(signupHtml, /value="provider_managed"/);
+  assert.match(signupHtml, /value="customer_managed"/);
+  const auth = fs.readFileSync(path.join(root, "botui/ui/login/js/cloud-auth.js"), "utf8");
+  assert.match(auth, /private-cloud' \? '\/private-cloud'/);
+});
+
+test("all ten locales define the Private Cloud delivery keys", () => {
+  const keys = [
+    "cloud-pc-title", "cloud-pc-purchase-mode", "cloud-pc-deployment-mode",
+    "cloud-pc-compare-title", "cloud-pc-quote-title", "cloud-pc-consent",
+    "cloud-pc-deployments-title", "cloud-pc-action-approve",
+    "cloud-pc-error-contact-consent-required", "cloud-pc-deployment-status-needs-attention"
+  ];
+  for (const locale of ["en", "es", "fr", "de", "it", "pt-BR", "ru", "ja", "ko", "zh-CN"]) {
+    const file = path.join(root, "botlib/locales", locale, "cloud-private-cloud.ftl");
+    const text = fs.readFileSync(file, "utf8");
+    for (const key of keys) {
+      assert.ok(text.includes(key + " = "), `${locale} missing ${key}`);
+    }
+  }
+});
+
+test("delivery pages keep accessible live status and responsive scroll regions", () => {
+  const css = fs.readFileSync(path.join(cloudUi, "css/cloud-delivery-migrations.css"), "utf8");
+  assert.match(css, /min-block-size: 44px/);
+  assert.match(css, /max-width: 400px/);
+  assert.match(css, /overflow-wrap: anywhere/);
+  const source = fs.readFileSync(path.join(cloudUi, "js/cloud-private-cloud.js"), "utf8");
+  assert.match(source, /role=\\"status\\" aria-live=\\"polite\\"/);
+  assert.match(source, /data-pc-quote-status/);
+});

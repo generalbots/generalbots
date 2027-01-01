@@ -19,10 +19,11 @@
   <link rel="stylesheet" href="/cloud/css/cloud-responsive.css?v=1">
   <link rel="stylesheet" href="/cloud/css/cloud-fragments.css?v=1">
   <link rel="stylesheet" href="/cloud/css/cloud-migration.css?v=1">
+  <link rel="stylesheet" href="/cloud/css/cloud-delivery-migrations.css?v=1">
 </head>
 <body class="mgmt-layout">
 
-  <main class="mgmt-main" data-cloud-migrations-page>
+  <main class="mgmt-main" id="migrations-main" data-cloud-migrations-page>
     <div class="mgmt-topbar">
       <span class="mgmt-page-title" data-i18n="cloud-migrations-title">Workspace migrations</span>
       <div class="mgmt-topbar-actions">
@@ -32,35 +33,66 @@
     </div>
 
     <div class="migration-shell">
-      <p class="migration-subtitle" data-i18n="cloud-migrations-subtitle">Rehearse, verify and cut over one workspace to Private Cloud while keeping the source recoverable.</p>
+      <p class="migration-subtitle" data-i18n="cloud-migrations-intro">Plan, preview, approve, rehearse, copy, verify, roll back or resume a Standard workspace migration to Private Cloud. Inventory is collected by the server from the selected workspace.</p>
+      <p id="migrations-page-status" class="order-review-state" role="status" aria-live="polite"></p>
 
-      <section class="move-status" aria-labelledby="migration-choose-title">
-        <h2 id="migration-choose-title" data-i18n="cloud-migrations-choose">Choose organization and workspace</h2>
+      <section class="move-status" aria-labelledby="migrations-workspace-title">
+        <h2 id="migrations-workspace-title" data-i18n="cloud-migrations-choose">Choose organization and workspace</h2>
         <div class="migration-pickers">
           <label for="migration-org" data-i18n="cloud-migrations-org">Organization</label>
           <select id="migration-org" name="org" data-i18n-aria-label="cloud-migrations-org" aria-label="Organization"></select>
           <label for="migration-workspace" data-i18n="cloud-migrations-workspace">Workspace</label>
           <select id="migration-workspace" name="workspace" data-i18n-aria-label="cloud-migrations-workspace" aria-label="Workspace"></select>
+          <button type="button" id="migration-reload" class="btn-secondary" data-i18n="cloud-migrations-refresh">Refresh status</button>
         </div>
-        <p id="migration-status" class="order-review-state" role="status" aria-live="polite"></p>
+        <div id="migration-jobs" class="cloud-load migration-job-list" role="region" aria-live="polite" aria-label="Migration jobs" data-i18n-aria-label="cloud-migrations-jobs-aria"></div>
       </section>
 
-      <section class="move-status" aria-labelledby="migration-jobs-title">
-        <h2 id="migration-jobs-title" data-i18n="cloud-migrations-jobs">Migration jobs</h2>
-        <ul id="migration-jobs" class="migration-job-list"></ul>
-      </section>
-
-      <section id="migration-plan-panel" class="move-status" aria-labelledby="migration-plan-title" hidden>
-        <h2 id="migration-plan-title" data-i18n="cloud-migrations-create-title">New migration plan</h2>
-        <form id="migration-plan-form" class="migration-form">
-          <label for="plan-json" data-i18n="cloud-migrations-plan-json">Plan JSON</label>
-          <textarea id="plan-json" name="plan_json" rows="14" spellcheck="false" data-i18n-placeholder="cloud-migrations-plan-json-placeholder" placeholder="{&quot;source_seller_id&quot;:&quot;...&quot;}"></textarea>
-          <p class="migration-hint" data-i18n="cloud-migrations-plan-hint">Include the destination owner, approved region, review options, window and dry-run inventory items.</p>
+      <section id="migration-plan-panel" class="move-status" aria-labelledby="migrations-plan-title">
+        <h2 id="migrations-plan-title" data-i18n="cloud-migrations-plan-title">Create migration plan</h2>
+        <form id="migration-plan-form" class="migration-form" novalidate>
+          <div class="pc-field"><label for="mig-source-seller" data-i18n="cloud-migrations-source-seller">Source seller id</label><input id="mig-source-seller" name="source_seller_id" required></div>
+          <div class="pc-field"><label for="mig-customer-owner" data-i18n="cloud-migrations-customer-owner">Customer owner id (optional, defaults to you)</label><input id="mig-customer-owner" name="customer_owner_id"></div>
+          <div class="pc-field"><label for="mig-dest-org" data-i18n="cloud-migrations-destination-org">Destination organization id</label><input id="mig-dest-org" name="destination_org_id" required></div>
+          <div class="pc-field"><label for="mig-dest-branch" data-i18n="cloud-migrations-destination-branch">Destination branch id</label><input id="mig-dest-branch" name="destination_branch_id" required></div>
+          <div class="pc-field"><label for="mig-dest-ws" data-i18n="cloud-migrations-destination-workspace">Destination workspace id</label><input id="mig-dest-ws" name="destination_workspace_id" required></div>
+          <div class="pc-field"><label for="mig-provider" data-i18n="cloud-migrations-provider">Destination provider</label><input id="mig-provider" name="provider" value="hetzner" required></div>
+          <div class="pc-field"><label for="mig-region" data-i18n="cloud-migrations-region">Destination region</label><input id="mig-region" name="region" value="eu-central" required></div>
+          <div class="pc-field"><label for="mig-owner" data-i18n="cloud-migrations-destination-owner">Destination owner id</label><input id="mig-owner" name="owner_id" required></div>
+          <div class="pc-field"><label for="mig-dest-seller" data-i18n="cloud-migrations-destination-seller">Destination seller id</label><input id="mig-dest-seller" name="destination_seller_id" required></div>
+          <div class="pc-field"><label for="mig-secret-ref" data-i18n="cloud-migrations-secret-ref">Destination secret store reference</label><input id="mig-secret-ref" name="secret_store_ref" value="vault://private-cloud/tenant" required></div>
+          <div class="pc-field"><label for="mig-regions" data-i18n="cloud-migrations-approved-regions">Approved regions (comma separated)</label><input id="mig-regions" name="approved_regions" value="eu-central"></div>
+          <div class="pc-field"><label for="mig-features" data-i18n="cloud-migrations-supported-features">Supported features (comma separated)</label><input id="mig-features" name="supported_features" value="workspaces,drive,structured_records,xrm,conversations,automations,model_settings,integrations,routing,identity"></div>
+          <div class="pc-field"><label for="mig-capacity" data-i18n="cloud-migrations-capacity">Capacity bytes</label><input id="mig-capacity" name="capacity_bytes" type="number" min="1" value="1000000000"></div>
+          <div class="pc-field"><label for="mig-compat" data-i18n="cloud-migrations-compatibility">Compatibility version</label><input id="mig-compat" name="compatibility_version" value="2026.12" required></div>
+          <div class="pc-field"><label for="mig-required-compat" data-i18n="cloud-migrations-required-compatibility">Required compatibility</label><input id="mig-required-compat" name="required_compatibility" value="2026.12" required></div>
+          <div class="pc-field"><label for="mig-ops-owner" data-i18n="cloud-migrations-operational-owner">Operational owner</label><input id="mig-ops-owner" name="operational_owner" value="migration-ops" required></div>
+          <div class="pc-field"><label for="mig-timezone" data-i18n="cloud-migrations-timezone">Cutover timezone</label><input id="mig-timezone" name="cutover_timezone" value="UTC" required></div>
+          <div class="pc-field"><label for="mig-downtime" data-i18n="cloud-migrations-downtime">Estimated downtime seconds</label><input id="mig-downtime" name="estimated_downtime_secs" type="number" min="0" value="900"></div>
+          <div class="pc-field"><label for="mig-rto" data-i18n="cloud-migrations-rto">Recovery objective seconds</label><input id="mig-rto" name="recovery_objective_secs" type="number" min="0" value="1800"></div>
+          <div class="pc-field"><label for="mig-retention" data-i18n="cloud-migrations-retention">Retention days</label><input id="mig-retention" name="retention_days" type="number" min="1" value="30"></div>
+          <div class="pc-field pc-field-wide"><label for="mig-permissions" data-i18n="cloud-migrations-permissions">Renewed permissions (comma separated)</label><input id="mig-permissions" name="renewed_permissions" value="workspace-admin"></div>
+          <div class="pc-field"><label for="mig-binding-name" data-i18n="cloud-migrations-binding-name">Credential binding name</label><input id="mig-binding-name" name="binding_name" value="llm" required></div>
+          <div class="pc-field"><label for="mig-binding-source" data-i18n="cloud-migrations-binding-source">Source secret reference</label><input id="mig-binding-source" name="binding_source_ref" value="vault://standard/llm" required></div>
+          <div class="pc-field"><label for="mig-binding-dest" data-i18n="cloud-migrations-binding-destination">Destination secret reference</label><input id="mig-binding-dest" name="binding_destination_ref" value="vault://private-cloud/tenant/llm" required></div>
+          <label class="pc-consent"><input type="checkbox" id="mig-binding-approved" name="binding_approved" checked><span data-i18n="cloud-migrations-binding-approved">Credential binding approved</span></label>
+          <label class="pc-consent"><input type="checkbox" id="mig-ownership-verified" name="ownership_verified" checked><span data-i18n="cloud-migrations-ownership-verified">Destination ownership verified</span></label>
+          <div class="pc-field"><label for="mig-window-start" data-i18n="cloud-migrations-window-start">Window start (optional)</label><input id="mig-window-start" name="window_start" type="datetime-local"></div>
+          <div class="pc-field"><label for="mig-window-end" data-i18n="cloud-migrations-window-end">Window end (optional)</label><input id="mig-window-end" name="window_end" type="datetime-local"></div>
           <div class="migration-form-actions">
-            <button type="submit" class="btn-primary" data-i18n="cloud-migrations-create">Create plan</button>
+            <button type="submit" id="migration-plan-submit" class="btn-primary" data-i18n="cloud-migrations-plan-submit">Create migration plan</button>
             <button type="button" class="btn-secondary" onclick="document.getElementById('migration-plan-panel').hidden=true" data-i18n="cloud-cancel">Cancel</button>
           </div>
         </form>
+        <div id="migration-plan-preview" class="migration-preview" role="region" aria-live="polite" aria-label="Plan preview" data-i18n-aria-label="cloud-migrations-preview-aria"></div>
+      </section>
+
+      <section class="move-status" aria-labelledby="migrations-status-title">
+        <h2 id="migrations-status-title" data-i18n="cloud-migrations-status-section">Migration status and controls</h2>
+        <p class="migration-hint" data-i18n="cloud-migrations-status-hint">Status refreshes from the server. Use the controls below to approve, back up, rehearse, copy, verify, cut over, pause, resume or roll back.</p>
+        <div id="migration-status" class="order-review-state" role="status" aria-live="polite" aria-busy="false">
+          <p class="migration-empty" role="status" data-i18n="cloud-migrations-select">Select a workspace to load migration jobs and status.</p>
+        </div>
       </section>
 
       <section class="move-status" aria-labelledby="migration-job-title">

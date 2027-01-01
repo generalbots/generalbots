@@ -34,6 +34,7 @@
   <link rel="stylesheet" href="/cloud/css/cloud-responsive.css?v=1">
   <link rel="stylesheet" href="/cloud/css/cloud-fragments.css?v=1">
   <link rel="stylesheet" href="/suite/css/plan-compare.css?v=1">
+  <link rel="stylesheet" href="/cloud/css/cloud-delivery-migrations.css?v=1">
 </head>
 <body class="mgmt-layout">
 
@@ -95,6 +96,11 @@
         <p id="plans-status" class="order-review-state" role="status" aria-live="polite"></p>
         <div id="plan-review" class="plan-review-host" aria-live="polite" hidden></div>
 
+        <section class="pc-block" id="plans-private-cloud" data-private-cloud-delivery data-private-cloud-scope="compare" data-private-cloud-key="plans" aria-labelledby="plans-private-cloud-title">
+          <h2 id="plans-private-cloud-title" data-i18n="cloud-pc-title">Private Cloud</h2>
+          <p role="status" aria-live="polite" data-i18n="cloud-loading">Loading…</p>
+        </section>
+
         <div style="margin-top:2.5rem">
           <div class="mgmt-section-title" style="margin-bottom:1rem" data-i18n="cloud-plans-feature-comparison">Feature Comparison</div>
           <p class="table-scroll-hint" data-i18n="mobile-table-scroll-hint">Swipe sideways to see all columns</p>
@@ -116,6 +122,7 @@
  <script src="/suite/js/cloud-plan-compare.js"></script>
  <script src="/cloud/js/private-cloud-delivery.js"></script>
  <script src="/cloud/js/cloud-plans.js?v=4226"></script>
+ <script src="/cloud/js/cloud-private-cloud.js?v=1"></script>
  <script>
  // Tenant admin (private-cloud) manages Private Cloud requests and deployments.
  (async function() {

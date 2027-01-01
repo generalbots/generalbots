@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="/cloud/css/cloud-responsive.css?v=1">
   <link rel="stylesheet" href="/cloud/css/cloud-fragments.css?v=1">
   <link rel="stylesheet" href="/cloud/css/cloud-private-cloud.css?v=1">
+  <link rel="stylesheet" href="/cloud/css/cloud-delivery-migrations.css?v=1">
 </head>
 <body class="mgmt-layout">
 
@@ -32,90 +33,92 @@
 
     <div class="pc-shell">
       <p class="pc-subtitle" data-i18n="cloud-private-cloud-subtitle">Request pricing or configure a Private Cloud installation. Choose whether the provider or your team operates infrastructure.</p>
-      <p id="private-cloud-status" class="order-review-state" role="status" aria-live="polite"></p>
+      <div id="private-cloud-delivery" data-private-cloud-delivery data-private-cloud-scope="full" data-private-cloud-key="cloud">
+        <p id="private-cloud-status" class="order-review-state" role="status" aria-live="polite"></p>
 
-      <section class="pc-section" aria-labelledby="pc-org-title">
-        <h2 id="pc-org-title" data-i18n="cloud-private-cloud-workspace">Workspace</h2>
-        <label for="private-cloud-org" data-i18n="cloud-private-cloud-org">Organization</label>
-        <select id="private-cloud-org" name="org" data-i18n-aria-label="cloud-private-cloud-org" aria-label="Organization"></select>
-      </section>
+        <section class="pc-section" aria-labelledby="pc-org-title">
+          <h2 id="pc-org-title" data-i18n="cloud-private-cloud-workspace">Workspace</h2>
+          <label for="private-cloud-org" data-i18n="cloud-private-cloud-org">Organization</label>
+          <select id="private-cloud-org" name="org" data-i18n-aria-label="cloud-private-cloud-org" aria-label="Organization"></select>
+        </section>
 
-      <section class="pc-section" aria-labelledby="pc-offer-title">
-        <h2 id="pc-offer-title" data-i18n="cloud-private-cloud-offers-title">Published Private Cloud offers</h2>
-        <div id="private-cloud-offers" class="pc-offer-list"></div>
-        <div id="private-cloud-modes" class="pc-modes"></div>
-        <div id="private-cloud-compare" class="pc-compare" role="region" aria-live="polite"></div>
-      </section>
+        <section class="pc-section" aria-labelledby="pc-offer-title">
+          <h2 id="pc-offer-title" data-i18n="cloud-private-cloud-offers-title">Published Private Cloud offers</h2>
+          <div id="private-cloud-offers" class="pc-offer-list"></div>
+          <div id="private-cloud-modes" class="pc-modes"></div>
+          <div id="private-cloud-compare" class="pc-compare" role="region" aria-live="polite"></div>
+        </section>
 
-      <section class="pc-section" id="private-cloud-quote-section" aria-labelledby="pc-quote-title">
-        <h2 id="pc-quote-title" data-i18n="cloud-private-cloud-quote-form">Request a Private Cloud quote</h2>
-        <form id="private-cloud-quote-form" class="pc-form" hidden>
-          <input type="hidden" name="offer_id">
-          <input type="hidden" name="deployment_mode">
-          <label for="pc-contact-name" data-i18n="cloud-private-cloud-contact-name">Contact name</label>
-          <input id="pc-contact-name" name="contact_name" type="text" autocomplete="name">
-          <label for="pc-contact-email" data-i18n="cloud-private-cloud-contact-email">Contact email</label>
-          <input id="pc-contact-email" name="contact_email" type="email" autocomplete="email" inputmode="email">
-          <label for="pc-company" data-i18n="cloud-private-cloud-company">Company</label>
-          <input id="pc-company" name="company" type="text" autocomplete="organization">
-          <label for="pc-region" data-i18n="cloud-private-cloud-region">Region</label>
-          <select id="pc-region" name="region"></select>
-          <label for="pc-capacity" data-i18n="cloud-private-cloud-capacity-field">Capacity</label>
-          <input id="pc-capacity" name="capacity" type="text" autocomplete="off">
-          <label for="pc-residency" data-i18n="cloud-private-cloud-residency-field">Data residency</label>
-          <input id="pc-residency" name="data_residency" type="text" autocomplete="off">
-          <label for="pc-network" data-i18n="cloud-private-cloud-network-field">Network requirements</label>
-          <textarea id="pc-network" name="network_requirements" rows="3"></textarea>
-          <label for="pc-notes" data-i18n="cloud-private-cloud-notes">Notes</label>
-          <textarea id="pc-notes" name="notes" rows="3"></textarea>
-          <label class="pc-check"><input name="contact_consent" type="checkbox"> <span data-i18n="cloud-private-cloud-consent">I consent to be contacted about this request.</span></label>
-          <button type="submit" class="btn-primary" data-i18n="cloud-private-cloud-submit-quote">Submit quote request</button>
-          <p id="private-cloud-quote-status" class="order-review-state" role="status" aria-live="polite"></p>
-        </form>
-      </section>
+        <section class="pc-section" id="private-cloud-quote-section" aria-labelledby="pc-quote-title">
+          <h2 id="pc-quote-title" data-i18n="cloud-private-cloud-quote-form">Request a Private Cloud quote</h2>
+          <form id="private-cloud-quote-form" class="pc-form" hidden>
+            <input type="hidden" name="offer_id">
+            <input type="hidden" name="deployment_mode">
+            <label for="pc-contact-name" data-i18n="cloud-private-cloud-contact-name">Contact name</label>
+            <input id="pc-contact-name" name="contact_name" type="text" autocomplete="name">
+            <label for="pc-contact-email" data-i18n="cloud-private-cloud-contact-email">Contact email</label>
+            <input id="pc-contact-email" name="contact_email" type="email" autocomplete="email" inputmode="email">
+            <label for="pc-company" data-i18n="cloud-private-cloud-company">Company</label>
+            <input id="pc-company" name="company" type="text" autocomplete="organization">
+            <label for="pc-region" data-i18n="cloud-private-cloud-region">Region</label>
+            <select id="pc-region" name="region"></select>
+            <label for="pc-capacity" data-i18n="cloud-private-cloud-capacity-field">Capacity</label>
+            <input id="pc-capacity" name="capacity" type="text" autocomplete="off">
+            <label for="pc-residency" data-i18n="cloud-private-cloud-residency-field">Data residency</label>
+            <input id="pc-residency" name="data_residency" type="text" autocomplete="off">
+            <label for="pc-network" data-i18n="cloud-private-cloud-network-field">Network requirements</label>
+            <textarea id="pc-network" name="network_requirements" rows="3"></textarea>
+            <label for="pc-notes" data-i18n="cloud-private-cloud-notes">Notes</label>
+            <textarea id="pc-notes" name="notes" rows="3"></textarea>
+            <label class="pc-check"><input name="contact_consent" type="checkbox"> <span data-i18n="cloud-private-cloud-consent">I consent to be contacted about this request.</span></label>
+            <button type="submit" class="btn-primary" data-i18n="cloud-private-cloud-submit-quote">Submit quote request</button>
+            <p id="private-cloud-quote-status" class="order-review-state" role="status" aria-live="polite"></p>
+          </form>
+        </section>
 
-      <section class="pc-section" id="private-cloud-order-section" aria-labelledby="pc-order-title">
-        <h2 id="pc-order-title" data-i18n="cloud-private-cloud-order-title">Configured deployment order</h2>
-        <form id="private-cloud-order-form" class="pc-form" hidden>
-          <input type="hidden" name="offer_id">
-          <input type="hidden" name="deployment_mode">
-          <label for="pc-order-sku" data-i18n="cloud-private-cloud-sku">SKU</label>
-          <select id="pc-order-sku" name="sku"></select>
-          <label for="pc-order-region" data-i18n="cloud-private-cloud-region">Region</label>
-          <select id="pc-order-region" name="region"></select>
-          <label for="pc-order-party" data-i18n="cloud-private-cloud-operating-party">Operating party</label>
-          <input id="pc-order-party" name="operating_party" type="text" autocomplete="organization">
-          <label for="pc-order-price" data-i18n="cloud-private-cloud-quoted-price">Quoted price (minor units)</label>
-          <input id="pc-order-price" name="quoted_price_cents" type="number" min="0" inputmode="numeric">
-          <label for="pc-order-currency" data-i18n="cloud-private-cloud-currency">Currency</label>
-          <input id="pc-order-currency" name="currency" type="text" value="USD" autocomplete="off">
-          <label for="pc-order-options" data-i18n="cloud-private-cloud-options">Options (comma separated)</label>
-          <input id="pc-order-options" name="options" type="text" autocomplete="off">
-          <label for="pc-order-quote-request" data-i18n="cloud-private-cloud-quote-request-id">Related quote request ID (optional)</label>
-          <input id="pc-order-quote-request" name="quote_request_id" type="text" autocomplete="off">
-          <label for="pc-order-workspace" data-i18n="cloud-private-cloud-workspace-id">Workspace ID (optional)</label>
-          <input id="pc-order-workspace" name="workspace_id" type="text" autocomplete="off">
-          <fieldset data-customer-readiness hidden>
-            <legend data-i18n="cloud-private-cloud-customer-readiness">Customer-managed readiness</legend>
-            <label class="pc-check"><input name="readiness_region" type="checkbox"> <span data-i18n="cloud-private-cloud-readiness-region">Region ready</span></label>
-            <label class="pc-check"><input name="readiness_network" type="checkbox"> <span data-i18n="cloud-private-cloud-readiness-network">Network ready</span></label>
-            <label class="pc-check"><input name="readiness_capacity" type="checkbox"> <span data-i18n="cloud-private-cloud-readiness-capacity">Capacity ready</span></label>
-            <label class="pc-check"><input name="readiness_ownership" type="checkbox"> <span data-i18n="cloud-private-cloud-readiness-ownership">Ownership ready</span></label>
-          </fieldset>
-          <button type="submit" class="btn-primary" data-i18n="cloud-private-cloud-create-order">Record deployment request</button>
-          <p id="private-cloud-order-status" class="order-review-state" role="status" aria-live="polite"></p>
-        </form>
-      </section>
+        <section class="pc-section" id="private-cloud-order-section" aria-labelledby="pc-order-title">
+          <h2 id="pc-order-title" data-i18n="cloud-private-cloud-order-title">Configured deployment order</h2>
+          <form id="private-cloud-order-form" class="pc-form" hidden>
+            <input type="hidden" name="offer_id">
+            <input type="hidden" name="deployment_mode">
+            <label for="pc-order-sku" data-i18n="cloud-private-cloud-sku">SKU</label>
+            <select id="pc-order-sku" name="sku"></select>
+            <label for="pc-order-region" data-i18n="cloud-private-cloud-region">Region</label>
+            <select id="pc-order-region" name="region"></select>
+            <label for="pc-order-party" data-i18n="cloud-private-cloud-operating-party">Operating party</label>
+            <input id="pc-order-party" name="operating_party" type="text" autocomplete="organization">
+            <label for="pc-order-price" data-i18n="cloud-private-cloud-quoted-price">Quoted price (minor units)</label>
+            <input id="pc-order-price" name="quoted_price_cents" type="number" min="0" inputmode="numeric">
+            <label for="pc-order-currency" data-i18n="cloud-private-cloud-currency">Currency</label>
+            <input id="pc-order-currency" name="currency" type="text" value="USD" autocomplete="off">
+            <label for="pc-order-options" data-i18n="cloud-private-cloud-options">Options (comma separated)</label>
+            <input id="pc-order-options" name="options" type="text" autocomplete="off">
+            <label for="pc-order-quote-request" data-i18n="cloud-private-cloud-quote-request-id">Related quote request ID (optional)</label>
+            <input id="pc-order-quote-request" name="quote_request_id" type="text" autocomplete="off">
+            <label for="pc-order-workspace" data-i18n="cloud-private-cloud-workspace-id">Workspace ID (optional)</label>
+            <input id="pc-order-workspace" name="workspace_id" type="text" autocomplete="off">
+            <fieldset data-customer-readiness hidden>
+              <legend data-i18n="cloud-private-cloud-customer-readiness">Customer-managed readiness</legend>
+              <label class="pc-check"><input name="readiness_region" type="checkbox"> <span data-i18n="cloud-private-cloud-readiness-region">Region ready</span></label>
+              <label class="pc-check"><input name="readiness_network" type="checkbox"> <span data-i18n="cloud-private-cloud-readiness-network">Network ready</span></label>
+              <label class="pc-check"><input name="readiness_capacity" type="checkbox"> <span data-i18n="cloud-private-cloud-readiness-capacity">Capacity ready</span></label>
+              <label class="pc-check"><input name="readiness_ownership" type="checkbox"> <span data-i18n="cloud-private-cloud-readiness-ownership">Ownership ready</span></label>
+            </fieldset>
+            <button type="submit" class="btn-primary" data-i18n="cloud-private-cloud-create-order">Record deployment request</button>
+            <p id="private-cloud-order-status" class="order-review-state" role="status" aria-live="polite"></p>
+          </form>
+        </section>
 
-      <section class="pc-section" aria-labelledby="pc-requests-title">
-        <h2 id="pc-requests-title" data-i18n="cloud-private-cloud-requests-title">Quote requests</h2>
-        <div id="private-cloud-requests" role="status" aria-live="polite"></div>
-      </section>
+        <section class="pc-section" aria-labelledby="pc-requests-title">
+          <h2 id="pc-requests-title" data-i18n="cloud-private-cloud-requests-title">Quote requests</h2>
+          <div id="private-cloud-requests" role="status" aria-live="polite"></div>
+        </section>
 
-      <section class="pc-section" aria-labelledby="pc-deployments-title">
-        <h2 id="pc-deployments-title" data-i18n="cloud-private-cloud-deployments-title">Deployments</h2>
-        <div id="private-cloud-deployments" role="status" aria-live="polite"></div>
-      </section>
+        <section class="pc-section" aria-labelledby="pc-deployments-title">
+          <h2 id="pc-deployments-title" data-i18n="cloud-private-cloud-deployments-title">Deployments</h2>
+          <div id="private-cloud-deployments" role="status" aria-live="polite"></div>
+        </section>
+      </div>
     </div>
   </main>
 
