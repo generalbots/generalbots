@@ -49,16 +49,23 @@ pub fn resolve_links(
     permissions: LinkPermissions,
 ) -> Value {
     let org = encode_component(provider_slug);
-    let org_param = format!("org={org}&organization_id={provider_org_id}");
+    let Some(branch_id) = operating_branch_id else {
+        return json!({ "quote": null, "invoice": null, "service": null });
+    };
+    let scoped = format!("org={org}&org_id={provider_org_id}&branch_id={branch_id}");
     let quote = quote_id
         .filter(|_| permissions.quote)
-        .map(|id| format!("/suite/billing/billing.html?{org_param}&quote={id}"));
+        .map(|id| format!(
+            "/suite/billing/billing.html?{scoped}&document={id}&document_kind=quote&view=quotes"
+        ));
     let invoice = invoice_id
         .filter(|_| permissions.invoice)
-        .map(|id| format!("/suite/billing/billing.html?{org_param}&invoice={id}"));
-    let service = operating_branch_id
-        .filter(|_| permissions.service)
-        .map(|branch| format!("/suite/xrm/xrm.html?{org_param}&branch={branch}"));
+        .map(|id| format!(
+            "/suite/billing/billing.html?{scoped}&document={id}&document_kind=invoice&view=invoices"
+        ));
+    let service = permissions.service.then(|| {
+        format!("/suite/xrm/xrm.html?{scoped}&view=accounts")
+    });
     json!({ "quote": quote, "invoice": invoice, "service": service })
 }
 

@@ -510,6 +510,19 @@ fn create_review_item(
     kind: &str,
     summary: &str,
 ) -> Result<(), String> {
+    if let Some(branch) = branch_id {
+        diesel::sql_query(
+            "UPDATE provider_review_items SET provider_branch_id = $4, updated_at = NOW() \
+              WHERE provider_org_id = $1 AND event_id = $2 AND kind = $3 \
+                AND status = 'open' AND provider_branch_id IS NULL",
+        )
+        .bind::<DieselUuid, _>(event.provider_org_id)
+        .bind::<Nullable<DieselUuid>, _>(Some(event.id))
+        .bind::<Text, _>(kind)
+        .bind::<DieselUuid, _>(branch)
+        .execute(conn)
+        .map_err(|e| format!("Adopt provider review item branch: {e}"))?;
+    }
     diesel::sql_query(
         "INSERT INTO provider_review_items \
          (id, provider_org_id, provider_branch_id, customer_org_id, event_id, kind, summary, \
@@ -798,8 +811,10 @@ fn project_event_conn(conn: &mut PgConnection, event: EventRow) -> Result<&'stat
     }
     let status = if needs_review { "review" } else { "processed" };
     let last_error = needs_review.then_some("Provider mapping or link review required");
+    let branch = (!branch_id.is_nil()).then_some(branch_id);
     diesel::sql_query(
         "UPDATE provider_commercial_events SET status = $2, last_error = $3, \
+            provider_branch_id = COALESCE(provider_branch_id, $4), \
             attempts = attempts + 1, \
             processed_at = CASE WHEN $2 = 'processed' THEN NOW() ELSE processed_at END, \
             updated_at = NOW() \
@@ -808,6 +823,7 @@ fn project_event_conn(conn: &mut PgConnection, event: EventRow) -> Result<&'stat
     .bind::<DieselUuid, _>(event.id)
     .bind::<Text, _>(status)
     .bind::<Nullable<Text>, _>(last_error)
+    .bind::<Nullable<DieselUuid>, _>(branch)
     .execute(conn)
     .map_err(|e| format!("Update commercial event status: {e}"))?;
     Ok(status)
@@ -889,12 +905,14 @@ pub(super) fn drain_on_connection(
     Ok(summary)
 }
 
-/// Operator retry: resets failed/review events (optionally one customer) back
-/// to pending and attempts projection. It never touches payment tables.
+/// Operator retry: resets failed/review events (optionally one customer and
+/// operating branch) back to pending and attempts projection. It never touches
+/// payment tables.
 pub fn retry_provider_events(
     pool: &DbPool,
     provider_org_id: Uuid,
     customer_org_id: Option<Uuid>,
+    branch_id: Option<Uuid>,
 ) -> Result<DrainSummary, String> {
     {
         let mut conn = pool.get().map_err(|e| format!("DB pool: {e}"))?;
@@ -902,10 +920,12 @@ pub fn retry_provider_events(
             "UPDATE provider_commercial_events SET status = 'pending', last_error = NULL, \
                 updated_at = NOW() \
               WHERE provider_org_id = $1 AND status IN ('failed', 'review') \
-                AND ($2::uuid IS NULL OR customer_org_id = $2)",
+                AND ($2::uuid IS NULL OR customer_org_id = $2) \
+                AND ($3::uuid IS NULL OR provider_branch_id IS NOT DISTINCT FROM $3)",
         )
         .bind::<DieselUuid, _>(provider_org_id)
         .bind::<Nullable<DieselUuid>, _>(customer_org_id)
+        .bind::<Nullable<DieselUuid>, _>(branch_id)
         .execute(&mut conn)
         .map_err(|e| format!("Reset commercial events for retry: {e}"))?;
     }

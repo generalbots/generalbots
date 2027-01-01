@@ -332,12 +332,40 @@ fn deep_links_respect_permissions_and_stay_in_suite_org() {
     let quote = links.quote.unwrap_or_default();
     assert!(quote.contains("/suite/billing/billing.html?"));
     assert!(quote.contains("org=partner-a"));
-    assert!(quote.contains("quote="));
+    let organization_id = Uuid::from_u128(10);
+    let branch = Uuid::from_u128(11);
+    assert!(quote.contains(&format!("org_id={organization_id}")));
+    assert!(quote.contains(&format!("branch_id={branch}")));
+    assert!(quote.contains("document_kind=quote"));
+    assert!(quote.contains("view=quotes"));
     assert!(links.invoice.is_none());
-    assert!(links
-        .service
-        .unwrap_or_default()
-        .contains("/suite/xrm/xrm.html?"));
+    let service = links.service.unwrap_or_default();
+    assert!(service.contains("/suite/xrm/xrm.html?"));
+    assert!(service.contains("view=accounts"));
+}
+
+#[test]
+fn timeline_producers_and_operating_branch_scope_have_regressions() {
+    let billing_api = include_str!("../api/billing_api.rs");
+    assert!(billing_api.contains("RETURNING branch_id, last_invoice_id, customer_name, customer_email"));
+    assert!(billing_api.contains("record_subscription_ended("));
+    let provider_billing = include_str!("../provider_workspace/billing.rs");
+    assert!(provider_billing.contains("record_order_cancelled_for_invoice("));
+    let commercial_events = include_str!("commercial_events.rs");
+    assert!(commercial_events.contains("event_kind = 'order_created'"));
+    assert!(commercial_events.contains("'order_cancelled'"));
+    let projection = include_str!("commercial_projection.rs");
+    assert!(projection.contains("provider_branch_id = COALESCE(provider_branch_id, $4)"));
+    assert!(projection.contains("provider_branch_id IS NOT DISTINCT FROM $3"));
+    let customers = include_str!("../provider_workspace/customers.rs");
+    assert!(customers.contains("AND provider_branch_id = $3"));
+    assert!(customers.contains("provider_review_pending("));
+    assert!(customers.contains("settings.operating_branch_id,"));
+    assert!(customers.contains("provider_branch_id = $3) AS pending"));
+    assert!(customers.contains("SET status = 'resolved', resolved_at = NOW()"));
+    let xrm_retry = include_str!("../../../botxrm/src/provider_timeline/mod.rs");
+    assert!(xrm_retry.contains("grant.operating_branch_id"));
+    assert!(xrm_retry.contains("branch_id,"));
 }
 
 #[test]

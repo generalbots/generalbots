@@ -1,4 +1,5 @@
 use super::*;
+use diesel::OptionalExtension;
 
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -12,6 +13,18 @@ pub struct TopupBody {
 // ─────────────────────────────────────────────────────────────────────────────
 // Services — Cancel
 // ─────────────────────────────────────────────────────────────────────────────
+
+#[derive(diesel::QueryableByName)]
+struct CancelledRecurring {
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+    branch_id: Option<Uuid>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+    last_invoice_id: Option<Uuid>,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    customer_name: String,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    customer_email: Option<String>,
+}
 
 /// `POST /api/cloud/services/{id}/cancel`
 ///
@@ -36,32 +49,34 @@ pub(crate) async fn cancel_service(
             "No verified tenant scope for cancellation".to_string(),
         ));
     }
-    let updated = if admin {
-        diesel::sql_query(
-            "UPDATE billing_recurring \
-             SET status = 'cancelled', end_date = COALESCE(end_date, next_invoice_date), updated_at = NOW() \
-             WHERE id = $1",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(id)
-        .execute(&mut conn)
-    } else {
-        diesel::sql_query(
-            "UPDATE billing_recurring \
-             SET status = 'cancelled', end_date = COALESCE(end_date, next_invoice_date), updated_at = NOW() \
-             WHERE id = $1 AND branch_id = $2",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(id)
-        .bind::<diesel::sql_types::Uuid, _>(branch.unwrap_or_else(Uuid::nil))
-        .execute(&mut conn)
-    }
+    let scope_branch = if admin { None } else { branch };
+    let cancelled = diesel::sql_query(
+        "UPDATE billing_recurring \
+         SET status = 'cancelled', end_date = COALESCE(end_date, next_invoice_date), updated_at = NOW() \
+         WHERE id = $1 AND ($2::uuid IS NULL OR branch_id = $2) \
+         RETURNING branch_id, last_invoice_id, customer_name, customer_email",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(id)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(scope_branch)
+    .get_result::<CancelledRecurring>(&mut conn)
+    .optional()
     .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Cancel: {e}")))?;
 
-    if updated == 0 {
+    let Some(cancelled) = cancelled else {
         return Err((
             StatusCode::NOT_FOUND,
             "Subscription not found for this account".to_string(),
         ));
-    }
+    };
+    drop(conn);
+    crate::integration::record_subscription_ended(
+        service.pool(),
+        cancelled.branch_id,
+        cancelled.last_invoice_id,
+        id,
+        &cancelled.customer_name,
+        cancelled.customer_email.as_deref().unwrap_or(""),
+    );
     tracing::info!("Service cancellation persisted: {id}");
     Ok(Json(serde_json::json!({
         "success": true,

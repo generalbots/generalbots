@@ -11,6 +11,12 @@
     var clear = ui.clear;
     var uidCounter = 0;
 
+    function setPanelVisible(panel, visible) {
+        panel.hidden = !visible;
+        var root = panel.parentNode;
+        if (root && root.classList) root.classList.toggle("xrm-has-provider-panel", Boolean(visible));
+    }
+
     function setStatus(panel, text, isError) {
         var status = panel.__state.status;
         status.textContent = text || "";
@@ -131,7 +137,7 @@
         var state = panel.__state;
         state.data = data;
         var providers = Array.isArray(data.providers) ? data.providers : [];
-        panel.hidden = providers.length === 0;
+        setPanelVisible(panel, providers.length > 0);
         var selected = data.selected_provider || providers[0] || null;
         fillSelect(state.providerSelect, providers.map(function (provider) {
             return { value: String(provider.provider_org_id), label: String(provider.provider_name || provider.provider_org_id) };
@@ -165,7 +171,7 @@
     function showPanelError(panel, kind) {
         fillSelect(panel.__state.providerSelect, [], "");
         fillSelect(panel.__state.customerSelect, [], "");
-        panel.hidden = kind === "no-access";
+        setPanelVisible(panel, kind !== "no-access");
         clear(panel.__state.counts);
         clear(panel.__state.review);
         panel.__state.review.hidden = true;

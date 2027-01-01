@@ -271,11 +271,13 @@ pub async fn retry_provider_timeline(
     )?;
     let provider_org_id = grant.provider_org_id;
     let customer_org_id = body.customer_org_id;
+    let branch_id = grant.operating_branch_id;
     drop(conn);
     let summary = botcloud::integration::retry_provider_events(
         &state.db_pool,
         provider_org_id,
         customer_org_id,
+        branch_id,
     )
     .map_err(|error| {
         log::warn!("XRM provider timeline retry failed: {error}");

@@ -419,6 +419,100 @@ pub(crate) fn record_paid_invoice(pool: &DbPool, invoice_id: Uuid) {
     );
 }
 
+/// Records a dated cancellation for an unpaid order linked to this invoice.
+/// The order is never guessed from invoice notes or issuer branch: the anchor
+/// must be the provider's own `order_created` event in the operating branch.
+/// Projection failures never block or roll back invoice voiding.
+pub(crate) fn record_order_cancelled_for_invoice(
+    pool: &DbPool,
+    provider_org_id: Uuid,
+    provider_branch_id: Uuid,
+    invoice_id: Uuid,
+    source_id: Uuid,
+) {
+    use diesel::OptionalExtension;
+    let Ok(mut conn) = pool.get() else {
+        tracing::warn!("Seller order cancellation outbox unavailable");
+        return;
+    };
+    let result = diesel::sql_query(
+        "WITH anchor AS ( \
+            SELECT e.*, count(*) OVER () AS matches \
+              FROM provider_commercial_events e \
+             WHERE e.provider_org_id = $1 AND e.provider_branch_id = $2 \
+               AND e.invoice_id = $3 AND e.event_kind = 'order_created' \
+         ) INSERT INTO provider_commercial_events \
+           (provider_org_id, provider_branch_id, customer_relationship_id, customer_org_id, \
+            customer_branch_id, source_event_id, source, event_kind, purchase_intent_key, \
+            customer_name, customer_email, quote_id, invoice_id, order_id, offer_revision, \
+            amount, currency, occurred_at) \
+         SELECT e.provider_org_id, e.provider_branch_id, e.customer_relationship_id, e.customer_org_id, \
+                e.customer_branch_id, $4, 'billing', 'order_cancelled', e.purchase_intent_key, \
+                e.customer_name, e.customer_email, e.quote_id, i.id, e.order_id, e.offer_revision, \
+                i.total, i.currency, NOW() \
+           FROM anchor e JOIN billing_invoices i ON i.id = e.invoice_id WHERE e.matches = 1 \
+         ON CONFLICT (provider_org_id, source_event_id) DO NOTHING RETURNING provider_org_id AS id",
+    )
+    .bind::<DieselUuid, _>(provider_org_id)
+    .bind::<DieselUuid, _>(provider_branch_id)
+    .bind::<DieselUuid, _>(invoice_id)
+    .bind::<Text, _>(format!("order_cancelled:{source_id}"))
+    .get_result::<IdRow>(&mut conn)
+    .optional();
+    drop(conn);
+    match result {
+        Ok(Some(row)) => {
+            let pool = pool.clone();
+            tokio::task::spawn_blocking(move || {
+                if drain_pending_events(&pool, row.id, 25).is_err() {
+                    tracing::warn!("Seller cancellation projection deferred");
+                }
+            });
+        }
+        Ok(None) => tracing::debug!("Duplicate or unbound commercial cancellation event"),
+        Err(_) => tracing::warn!("Seller cancellation event could not be queued"),
+    }
+}
+
+/// Records the dated end of a subscription from a verified recurring row.
+/// Unlike invoice-anchored events this does not require a prior paid invoice;
+/// it still binds only through an active seller relationship and deduplicates
+/// on the recurring id shared with the Stripe lifecycle webhook.
+pub(crate) fn record_subscription_ended(
+    pool: &DbPool,
+    buyer_branch: Option<Uuid>,
+    invoice_id: Option<Uuid>,
+    source_id: Uuid,
+    customer_name: &str,
+    customer_email: &str,
+) {
+    let Some(buyer_branch) = buyer_branch else {
+        return;
+    };
+    let Ok(mut conn) = pool.get() else {
+        tracing::warn!("Seller subscription end outbox unavailable");
+        return;
+    };
+    let result = (|| -> Result<(), String> {
+        let mut event = bound_event(
+            &mut conn,
+            buyer_branch,
+            None,
+            CommercialEventKind::SubscriptionEnded,
+            source_id,
+        )?;
+        event.source = "billing".to_string();
+        event.invoice_id = invoice_id;
+        event.customer_name = customer_name.to_string();
+        event.customer_email = customer_email.to_string();
+        event.payload = json!({ "cancelled_by": "customer" });
+        publish(&mut conn, &event)
+    })();
+    if let Err(error) = result {
+        tracing::warn!("Commercial subscription end event deferred: {error}");
+    }
+}
+
 /// Records a dated seller-side event for a Private Cloud deployment. The
 /// deployment is already bound to its buyer branch and active seller
 /// relationship, so no identifier is guessed from the offer or seller label.

@@ -77,9 +77,14 @@
         var path = key === "serviceUrl" ? "/suite/xrm/xrm.html" : "/suite/billing/billing.html";
         if (!provider || !href.startsWith(path + "?")) return null;
         var params = new URLSearchParams(href.slice(path.length + 1));
-        var target = key === "serviceUrl" ? "branch" : key.slice(0, -3);
-        if (params.size !== 3 || !params.has("org") || params.get("organization_id") !== provider ||
-            !params.get(target)) return null;
+        if (params.get("org_id") !== provider || !params.get("branch_id")) return null;
+        if (key === "serviceUrl") {
+            if (params.get("view") !== "accounts") return null;
+        } else {
+            var kind = key === "quoteUrl" ? "quote" : "invoice";
+            if (params.get("document_kind") !== kind || !params.get("document") ||
+                params.get("view") !== (kind === "quote" ? "quotes" : "invoices")) return null;
+        }
         var link = element("a", "btn-secondary", t(labelKey, fallback));
         link.href = href;
         link.rel = "noopener";

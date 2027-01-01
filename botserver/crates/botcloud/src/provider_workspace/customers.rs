@@ -490,10 +490,12 @@ fn load_timeline(
                 amount, currency, status, offer_revision \
            FROM provider_commercial_events \
           WHERE provider_org_id = $1 AND customer_org_id = $2 \
+            AND provider_branch_id = $3 \
           ORDER BY occurred_at DESC LIMIT 100",
     )
     .bind::<diesel::sql_types::Uuid, _>(provider_org_id)
     .bind::<diesel::sql_types::Uuid, _>(customer_org_id)
+    .bind::<diesel::sql_types::Uuid, _>(settings.operating_branch_id)
     .load::<TimelineRow>(conn)
     .map_err(|_| ProviderError::Database)?;
     let perms = TimelineLinkPermissions {
@@ -547,7 +549,12 @@ pub(crate) async fn get_provider_customer_timeline(
     ensure_customer_link(&mut conn, provider_org_id, customer_org_id)?;
     let scopes = authorized.grant.scopes();
     if authorized.grant.role == super::model::ProviderRole::Support {
-        let pending = provider_review_pending(&mut conn, provider_org_id, customer_org_id)?;
+        let pending = provider_review_pending(
+            &mut conn,
+            provider_org_id,
+            customer_org_id,
+            settings.operating_branch_id,
+        )?;
         return Ok(Json(serde_json::json!({
             "provider_org_id": provider_org_id,
             "customer_org_id": customer_org_id,
@@ -559,10 +566,12 @@ pub(crate) async fn get_provider_customer_timeline(
     let reviews = diesel::sql_query(
         "SELECT id, kind, summary, created_at FROM provider_review_items \
           WHERE provider_org_id = $1 AND customer_org_id = $2 AND status = 'open' \
+            AND provider_branch_id = $3 \
           ORDER BY created_at DESC LIMIT 50",
     )
     .bind::<diesel::sql_types::Uuid, _>(provider_org_id)
     .bind::<diesel::sql_types::Uuid, _>(customer_org_id)
+    .bind::<diesel::sql_types::Uuid, _>(settings.operating_branch_id)
     .load::<ReviewRow>(&mut conn)
     .map_err(|_| ProviderError::Database)?;
     let review_items: Vec<serde_json::Value> = reviews
@@ -607,6 +616,8 @@ pub(crate) async fn retry_provider_customer_sync(
         ));
     }
     ensure_customer_link(&mut conn, provider_org_id, customer_org_id)?;
+    let branch_id = load_settings(&mut conn, provider_org_id)?
+        .map(|settings| settings.operating_branch_id);
     record_audit(
         &mut conn,
         AuditEntry {
@@ -624,7 +635,24 @@ pub(crate) async fn retry_provider_customer_sync(
         service.pool(),
         provider_org_id,
         Some(customer_org_id),
+        branch_id,
     )
+    .map_err(|_| ProviderError::Database)?;
+    let mut conn = service.pool().get().map_err(|_| ProviderError::Database)?;
+    diesel::sql_query(
+        "UPDATE provider_review_items r \
+            SET status = 'resolved', resolved_at = NOW(), updated_at = NOW() \
+          WHERE r.provider_org_id = $1 AND r.status = 'open' \
+            AND ($2::uuid IS NULL OR r.customer_org_id = $2) \
+            AND ($3::uuid IS NULL OR r.provider_branch_id IS NOT DISTINCT FROM $3) \
+            AND (r.event_id IS NULL OR EXISTS ( \
+                SELECT 1 FROM provider_commercial_events e \
+                 WHERE e.id = r.event_id AND e.status = 'processed'))",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(provider_org_id)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(Some(customer_org_id))
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(branch_id)
+    .execute(&mut conn)
     .map_err(|_| ProviderError::Database)?;
     Ok(Json(serde_json::json!({
         "status": "retried",
@@ -648,15 +676,21 @@ fn provider_service_count(conn: &mut PgConnection, provider: Uuid, customer: Uui
         .map_err(|_| ProviderError::Database)
 }
 
-fn provider_review_pending(conn: &mut PgConnection, provider: Uuid, customer: Uuid) -> Result<bool, ProviderError> {
+fn provider_review_pending(
+    conn: &mut PgConnection,
+    provider: Uuid,
+    customer: Uuid,
+    branch_id: Uuid,
+) -> Result<bool, ProviderError> {
     #[derive(QueryableByName)]
     struct Health {
         #[diesel(sql_type = diesel::sql_types::Bool)]
         pending: bool,
     }
-    diesel::sql_query("SELECT EXISTS(SELECT 1 FROM provider_review_items WHERE provider_org_id = $1 AND customer_org_id = $2 AND status = 'open') AS pending")
+    diesel::sql_query("SELECT EXISTS(SELECT 1 FROM provider_review_items WHERE provider_org_id = $1 AND customer_org_id = $2 AND status = 'open' AND provider_branch_id = $3) AS pending")
         .bind::<diesel::sql_types::Uuid, _>(provider)
         .bind::<diesel::sql_types::Uuid, _>(customer)
+        .bind::<diesel::sql_types::Uuid, _>(branch_id)
         .get_result::<Health>(conn)
         .map(|row| row.pending)
         .map_err(|_| ProviderError::Database)

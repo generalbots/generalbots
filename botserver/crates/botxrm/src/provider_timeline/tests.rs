@@ -76,10 +76,10 @@ fn deep_links_resolve_same_origin_and_omit_denied_targets() {
     let quote_url = links.get("quote").and_then(Value::as_str).unwrap_or("");
     let invoice_url = links.get("invoice").and_then(Value::as_str).unwrap_or("");
     let service_url = links.get("service").and_then(Value::as_str).unwrap_or("");
-    assert!(quote_url.starts_with("/suite/billing/billing.html?org=seller%20org%2Fx&organization_id="));
-    assert!(quote_url.ends_with(&format!("&quote={quote}")));
-    assert!(invoice_url.ends_with(&format!("&invoice={invoice}")));
-    assert!(service_url.contains(&format!("branch={branch}")));
+    assert!(quote_url.starts_with("/suite/billing/billing.html?org=seller%20org%2Fx&org_id="));
+    assert!(quote_url.contains(&format!("&branch_id={branch}&document={quote}&document_kind=quote&view=quotes")));
+    assert!(invoice_url.contains(&format!("&branch_id={branch}&document={invoice}&document_kind=invoice&view=invoices")));
+    assert!(service_url.contains(&format!("&branch_id={branch}&view=accounts")));
     let restricted = resolve_links(
         "seller",
         provider,
@@ -94,12 +94,17 @@ fn deep_links_resolve_same_origin_and_omit_denied_targets() {
     let no_branch = resolve_links(
         "seller",
         provider,
-        None,
-        None,
+        Some(quote),
+        Some(invoice),
         None,
         LinkPermissions { quote: true, invoice: true, service: true },
     );
-    assert!(no_branch.get("service").is_some_and(Value::is_null));
+    for key in ["quote", "invoice", "service"] {
+        assert!(no_branch.get(key).is_some_and(Value::is_null));
+    }
+    let retry = include_str!("mod.rs");
+    assert!(retry.contains("grant.operating_branch_id"));
+    assert!(retry.contains("branch_id,"));
 }
 
 #[test]

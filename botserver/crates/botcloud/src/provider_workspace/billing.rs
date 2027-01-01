@@ -672,6 +672,14 @@ pub(crate) async fn apply_provider_financial_action(
             }),
         },
     )?;
+    drop(conn);
+    crate::integration::record_order_cancelled_for_invoice(
+        service.pool(),
+        provider_org_id,
+        settings.operating_branch_id,
+        body.entity_id,
+        body.entity_id,
+    );
     Ok(Json(serde_json::json!({
         "status": "voided",
         "invoice_id": body.entity_id,

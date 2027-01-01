@@ -12,6 +12,7 @@ const panel = read("xrm-provider-panel.js");
 const workspace = read("xrm-provider-workspace.js");
 const html = read("xrm.html");
 const css = read("xrm-crud.css");
+const workspaceCss = read("xrm-workspace.css");
 const model = require("./xrm-provider-workspace.js");
 
 const checks = [];
@@ -42,7 +43,12 @@ check("customer filter exists", panel.includes("xrm-provider-customer"));
 check("honest empty and error states exist", panel.includes("xrm-provider-empty") &&
   panel.includes("xrm-provider-no-access") && panel.includes("xrm-provider-load-error") &&
   panel.includes("xrm-provider-forbidden") && panel.includes("xrm-provider-signin"));
-check("unassigned users keep the XRM work area", panel.includes("panel.hidden = providers.length === 0") && read("xrm-crud.css").includes(".xrm-provider-panel[hidden] { display: none; }"));
+check("unassigned users keep the XRM work area", panel.includes("setPanelVisible(panel, providers.length > 0)") &&
+  panel.includes('root.classList.toggle("xrm-has-provider-panel"') &&
+  read("xrm-crud.css").includes(".xrm-provider-panel[hidden] { display: none; }") &&
+  workspaceCss.includes(".xrm-container.gb-app.xrm-has-provider-panel") &&
+  workspaceCss.includes("grid-row: 3;") &&
+  workspaceCss.includes(".xrm-container.gb-app > .xrm-provider-panel"));
 check("stale panel responses are ignored", panel.includes("generation !== state.generation"));
 check("panel uses safe DOM construction", !panel.includes("innerHTML") && !timeline.includes("innerHTML") &&
   !panel.includes("eval(") && !timeline.includes("eval("));
@@ -58,17 +64,17 @@ const mapped = model.timelineModel({
   customer_name: "Buyer Co",
   owner: { id: "u1", email: "sales@example.test", label: "sales@example.test" },
   links: {
-    quote: "/suite/billing/billing.html?quote=1",
-    invoice: "/suite/billing/billing.html?invoice=2",
-    service: "/suite/xrm/xrm.html?branch=3"
+    quote: "/suite/billing/billing.html?org=a&org_id=seller-a&branch_id=branch-1&document=1&document_kind=quote&view=quotes",
+    invoice: "/suite/billing/billing.html?org=a&org_id=seller-a&branch_id=branch-1&document=2&document_kind=invoice&view=invoices",
+    service: "/suite/xrm/xrm.html?org=a&org_id=seller-a&branch_id=branch-1&view=accounts"
   }
 });
 check("timeline model maps owner and status", mapped.ownerEmail === "sales@example.test" && mapped.status === "processed");
 check("timeline model maps customer and source", mapped.customerName === "Buyer Co" && mapped.source === "checkout");
 check("timeline renderer exposes offer revision and source", timeline.includes("entry.offerRevision") &&
   timeline.includes("xrm-provider-offer-revision") && timeline.includes("xrm-provider-event-source"));
-check("timeline model maps deep links", mapped.quoteUrl.endsWith("quote=1") &&
-  mapped.invoiceUrl.endsWith("invoice=2") && mapped.serviceUrl.endsWith("branch=3"));
+check("timeline model maps deep links", mapped.quoteUrl.endsWith("document_kind=quote&view=quotes") &&
+  mapped.invoiceUrl.endsWith("document_kind=invoice&view=invoices") && mapped.serviceUrl.endsWith("view=accounts"));
 check("denied links are absent from safe rendering", timeline.includes('href.charAt(0) !== "/"') &&
   timeline.includes("safeLink"));
 
@@ -122,18 +128,25 @@ function render(links) {
   }], "", "", "seller-a");
   return list.childNodes[0].childNodes;
 }
-const billing = "/suite/billing/billing.html?org=a&organization_id=seller-a";
-const service = "/suite/xrm/xrm.html?org=a&organization_id=seller-a&branch=3";
-const allowed = render({quote: billing + "&quote=1", invoice: billing + "&invoice=2", service});
+const billing = "/suite/billing/billing.html?org=a&org_id=seller-a&branch_id=branch-1";
+const quoteUrl = billing + "&document=1&document_kind=quote&view=quotes";
+const invoiceUrl = billing + "&document=2&document_kind=invoice&view=invoices";
+const service = "/suite/xrm/xrm.html?org=a&org_id=seller-a&branch_id=branch-1&view=accounts";
+const allowed = render({quote: quoteUrl, invoice: invoiceUrl, service});
 check("revision and source render as text", allowed.some(n => n.textContent === "Offer revision: <r7>") &&
   allowed.some(n => n.textContent === "Source: checkout"));
 assert.deepStrictEqual(allowed.find(n => n.tag === "div").childNodes.map(n => n.href),
-  [billing + "&quote=1", billing + "&invoice=2", service]);
+  [quoteUrl, invoiceUrl, service]);
 checks.push("three seller-scoped Suite targets");
-for (const quote of [null, "/\\example.invalid", billing + "&invoice=2",
-  billing.replace("seller-a", "seller-b") + "&quote=1", billing + "&quote=1&organization_id=seller-b"]) {
+for (const quote of [null, "/\\example.invalid", invoiceUrl,
+  quoteUrl.replace("org_id=seller-a", "org_id=seller-b"),
+  quoteUrl.replace("document_kind=quote", "document_kind=invoice"),
+  billing + "&document=1"]) {
   check("omit invalid or mismatched link", !render({quote}).some(n => n.tag === "div"));
 }
+check("service link requires matching seller org", !render({service: service.replace("org_id=seller-a", "org_id=seller-b")})
+  .some(n => n.tag === "div") && !render({service: "/suite/xrm/xrm.html?org=a&org_id=seller-a&view=accounts"})
+  .some(n => n.tag === "div"));
 check("account scope comes from the server", timeline.includes('"/saas-activity"') &&
   !timeline.includes("fields.provider_org_id") && !timeline.includes("fields.customer_org_id"));
 console.log("PASS " + checks.length + " checks");

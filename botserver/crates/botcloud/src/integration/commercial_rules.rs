@@ -613,6 +613,7 @@ fn suite_url(base: &str, app: &str, params: &str) -> String {
 
 /// Resolves quote, invoice and service deep links on the server inside the
 /// caller's active Suite organization. Permission-denied links are omitted.
+/// Paths use the canonical parameters parsed by the Billing and XRM apps.
 pub fn resolve_deep_links(
     suite_base: &str,
     org_slug: &str,
@@ -624,27 +625,31 @@ pub fn resolve_deep_links(
 ) -> DeepLinks {
     let org: String =
         url::form_urlencoded::byte_serialize(org_slug.as_bytes()).collect();
-    let org_param = format!("org={org}&organization_id={organization_id}");
+    let base_params = format!("org={org}&org_id={organization_id}");
+    let Some(branch_id) = service_branch_id else {
+        return DeepLinks {
+            quote: None,
+            invoice: None,
+            service: None,
+        };
+    };
+    let scoped = format!("{base_params}&branch_id={branch_id}");
     let quote = quote_id.filter(|_| permissions.quote).map(|id| {
         suite_url(
             suite_base,
             "billing",
-            &format!("{org_param}&quote={id}"),
+            &format!("{scoped}&document={id}&document_kind=quote&view=quotes"),
         )
     });
     let invoice = invoice_id.filter(|_| permissions.invoice).map(|id| {
         suite_url(
             suite_base,
             "billing",
-            &format!("{org_param}&invoice={id}"),
+            &format!("{scoped}&document={id}&document_kind=invoice&view=invoices"),
         )
     });
-    let service = service_branch_id.filter(|_| permissions.service).map(|id| {
-        suite_url(
-            suite_base,
-            "xrm",
-            &format!("{org_param}&branch={id}"),
-        )
+    let service = permissions.service.then(|| {
+        suite_url(suite_base, "xrm", &format!("{scoped}&view=accounts"))
     });
     DeepLinks {
         quote,

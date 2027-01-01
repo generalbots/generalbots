@@ -274,6 +274,36 @@
 .xrm-container.gb-frame > .xrm-header { grid-column: 2; grid-row: 1; }
 .xrm-container.gb-frame > .xrm-tabs { grid-column: 1; grid-row: 1 / -1; }
 .xrm-container.gb-frame > .xrm-view { grid-column: 2; grid-row: 2; }
+/* #4238 — the provider timeline panel gets its own content row above the
+   active view; without explicit placement it auto-places into the rail or an
+   implicit row and is invisible. */
+.xrm-container.gb-app.xrm-has-provider-panel { grid-template-rows: auto auto minmax(0, 1fr); }
+.xrm-container.gb-app > .xrm-provider-panel {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: stretch;
+    max-height: min(38dvh, 360px);
+    overflow-y: auto;
+    margin-block: 0;
+}
+.xrm-container.gb-app.xrm-has-provider-panel > .xrm-view {
+    grid-column: 2;
+    grid-row: 3;
+    grid-area: 3 / 2;
+}
+.xrm-container.gb-app.xrm-has-provider-panel > .xrm-view:not(.active) { display: none; }
+.xrm-container.gb-frame.gb-app.is-compact > .xrm-provider-panel,
+.xrm-container.gb-frame.gb-app.is-narrow > .xrm-provider-panel { grid-column: 1; }
+@container xrm (max-width: 900px) {
+    .xrm-container.gb-app > .xrm-provider-panel {
+        grid-column: 1 / -1;
+        max-height: min(45dvh, 360px);
+    }
+    .xrm-container.gb-app.xrm-has-provider-panel > .xrm-view {
+        grid-column: 1 / -1;
+        grid-row: 3;
+    }
+}
 
 /* Standalone views also need full-size targets without shell styles. */
 .xrm-container .xrm-search { padding-block: 0; }
