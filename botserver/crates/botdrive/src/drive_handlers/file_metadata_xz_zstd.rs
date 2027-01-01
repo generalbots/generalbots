@@ -27,7 +27,7 @@ impl<'a> VliReader<'a> {
     }
 }
 
-pub(super) fn parse_xz(data: &[u8], format_id: &str) -> serde_json::Value {
+pub(crate) fn parse_xz(data: &[u8], format_id: &str) -> serde_json::Value {
     let mut archive = empty_archive(format_id, data.len());
     archive.insert("formatVersion".into(), serde_json::json!("XZ"));
     if data.len() < 24 {
@@ -118,7 +118,7 @@ pub(super) fn parse_xz(data: &[u8], format_id: &str) -> serde_json::Value {
     serde_json::Value::Object(archive)
 }
 
-pub(super) fn parse_zstd(data: &[u8]) -> serde_json::Value {
+pub(crate) fn parse_zstd(data: &[u8]) -> serde_json::Value {
     let mut archive = empty_archive("zst", data.len());
     if data.len() < 5 {
         archive.insert("truncated".into(), serde_json::json!(true));
