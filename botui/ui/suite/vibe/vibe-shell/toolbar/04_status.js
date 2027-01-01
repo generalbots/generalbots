@@ -15,7 +15,16 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({}),
         })
-            .then(function (r) { return r.json(); })
+            .then(function (r) {
+                // Fetch resolves for HTTP errors. Do not trust a success shaped
+                // body from a gateway/error page as a ready development VM.
+                if (!r || !r.ok) {
+                    var error = new Error("HTTP " + (r && r.status || "?"));
+                    error.phase = "provision";
+                    throw error;
+                }
+                return r.json();
+            })
             .then(function (data) {
                 var previewUrl = data && typeof data.url === "string"
                     ? data.url.trim() : "";
