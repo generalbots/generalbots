@@ -261,6 +261,13 @@ pub async fn retry_publish(
                 destination: entry.receipt.destination.to_string(),
             })
         })?;
+        if row.expires_at.map(|expiry| expiry <= now).unwrap_or(false) {
+            return Err(api_error(
+                StatusCode::CONFLICT,
+                "connection_expired",
+                "the publishing connection expired; reconnect it in Integrations",
+            ));
+        }
         entry.receipt.connection_id = Some(row.id);
     }
 

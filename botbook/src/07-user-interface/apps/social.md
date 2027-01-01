@@ -20,6 +20,20 @@ The inline composer posts only to General Bots communities. It does not join an 
 
 Worker-published destinations are LinkedIn Organic, Threads, Bluesky, Telegram, Google Business Profile, Mastodon, Reddit and Discord. Older Instagram, Facebook Pages, TikTok, YouTube and Pinterest rows remain in the capability matrix until their worker adapters exist; selecting one does not produce a false send. WhatsApp Channel, Kwai and organic Snapchat are not offered.
 
+The shared publishing panel mounted beside the composer is separate from the
+community composer: it publishes through Integrations connections to the
+implemented destinations (LinkedIn Organic, Threads, Bluesky, Telegram,
+Google Business Profile, Mastodon, Reddit and Discord), records one receipt
+per destination, and retries only failed receipts. It shows connected
+destinations from the authenticated workspace, disables unconnected rows,
+rejects unsupported media locally, and keeps credentials in Vault without
+returning them to the browser. Local deterministic doubles are for offline
+tests only; live UAT for each destination still requires its real provider
+credentials and app access (see
+[Integrations — Publishing destinations](integrations.md#publishing-destinations)).
+Pinterest has no shared publishing adapter yet and is not a verified
+destination.
+
 ## Review analytics and announcements
 
 - **Analytics** shows posts, engagement, reach, followers, engagement history and posting-time suggestions. An unavailable metric has no supplied value. A measured zero appears as zero. After changing workspaces, select **Analytics** again to refresh.

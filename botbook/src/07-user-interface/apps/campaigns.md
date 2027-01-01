@@ -50,6 +50,31 @@ destination and use Retry on a failed receipt to leave successful deliveries
 untouched. Local deterministic test destinations never contact a public
 platform. Recipient-list delivery uses its own controls.
 
+The shared contract validates captions, assets, targets and capabilities
+before enqueueing, sends one outbox request per selected destination with a
+stable idempotency key per source, destination and content, and rejects
+changed content under an existing key. Retry only requeues failed receipts and
+rechecks the workspace connection; published siblings are never resent.
+
+Implemented destinations are LinkedIn Organic, Threads, Bluesky, Telegram,
+Google Business Profile, Mastodon, Reddit and Discord. Google Business Profile
+and Reddit reject unsupported video explicitly; Reddit requires a post title
+and Google Business Profile accepts one public HTTPS photo with an optional
+call-to-action link. Pinterest and the other declared-only capability rows do
+not have a shared publishing worker adapter yet and must not be treated as
+verified destinations.
+
+All of these rows are covered by offline provider-double tests only. Live UAT
+for every implemented destination is blocked on real provider credentials and
+app access: LinkedIn OAuth member/organization consent, a Meta Threads app
+with `threads_basic`/`threads_content_publish`, a Bluesky handle and app
+password, a Telegram bot token with channel admin rights, a Google
+`business.manage` grant with a verified location, a public Mastodon instance
+token, a Reddit OAuth app with subreddit posting permission, and a Discord bot
+token or webhook with a writable channel. See
+[Integrations — Publishing destinations](integrations.md#publishing-destinations)
+for the per-destination matrix, unsupported-media decisions and exact
+blockers.
 Worker-published destinations are LinkedIn Organic, Threads, Bluesky, Telegram, Google Business Profile, Mastodon, Reddit and Discord. The capability matrix also lists the older Instagram, Facebook Pages, TikTok and YouTube rows, plus Pinterest; destinations without a worker adapter remain queued rather than reporting a false send. WhatsApp Channel publishing, Kwai and organic Snapchat are not destinations (see [WhatsApp Channel](../../06-channels/whatsapp-channel.md) and [Snapchat](../apps/snapchat.md)).
 
 ### Templates

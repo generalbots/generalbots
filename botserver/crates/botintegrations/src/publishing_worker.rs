@@ -47,6 +47,9 @@ use crate::rows::ConnectionRow;
 use crate::scope::{resolve_scope, ConnectionScope};
 use crate::state::IntegrationState;
 
+const DETERMINISTIC_DOUBLE: &str = "deterministic";
+const DETERMINISTIC_FLAKY_DOUBLE: &str = "deterministic-flaky";
+
 async fn load_provider_secret(
     state: &Arc<IntegrationState>,
     scope: &ConnectionScope,
@@ -222,7 +225,9 @@ pub async fn process_publishing_outbox(
                 .map_err(|error| IntegrationError::Storage(error.to_string()))?
             {
                 doubles.push(id);
-            } else {
+            } else if provider.as_str() != DETERMINISTIC_DOUBLE
+                && provider.as_str() != DETERMINISTIC_FLAKY_DOUBLE
+            {
                 providers.insert(provider);
             }
         }

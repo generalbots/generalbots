@@ -277,16 +277,40 @@
     }
     bindVaultPickerEvents();
 
+    function connectNote(providerId) {
+        var notes = {
+            threads: ["integrations-threads-connect-note", "Connect Threads through a Meta app with the Threads API use case and the threads_basic and threads_content_publish scopes. Authorizing tokens stay in the Vault and are never written to bot configuration."],
+            linkedin_organic: ["integrations-linkedin-organic-connect-note", "Connect with a LinkedIn OAuth 2.0 access token and optional member or organization page selectors. Tokens stay in the Vault; member and organization ids are non-secret target selectors."],
+            google_business_profile: ["integrations-google-business-connect-note", "Connect with Google OAuth using the dedicated business.manage scope. Access and refresh tokens stay in the Vault; after connecting, choose the Business Profile account and location."],
+            reddit: ["integrations-reddit-connect-note", "Connect Reddit with OAuth or a Vault-stored token. A descriptive User-Agent is sent with every request, and tokens never enter bot configuration."],
+            bluesky: ["integrations-bluesky-connect-note", "Connect with your Bluesky handle and a dedicated app password. Both stay in the Vault and are never written to bot configuration."],
+            discord: ["integrations-discord-connect-note", "Connect with a Discord channel webhook URL or a bot token. Both stay in the Vault; after connecting a bot, use the channel picker to choose an authorized text or announcement channel."],
+            telegram: ["integrations-telegram-connect-note", "Connect with a Telegram bot token from @BotFather. The token (and optional webhook secret) stay in the Vault; after connecting, discover and select the channel or group where the bot can post."],
+            mastodon: ["integrations-mastodon-connect-note", "Connect a public HTTPS Mastodon instance with an access token that has read:accounts, read:statuses, write:media and write:statuses. The token stays in the Vault and is bound to that instance host."]
+        };
+        return notes[providerId] || null;
+    }
+
+    function connectNoteText(providerId, fallback) {
+        var note = connectNote(providerId);
+        if (!note) return fallback;
+        return t(note[0], note[1]);
+    }
+
+    function connectNoteHtml(providerId, fallback) {
+        var note = connectNote(providerId);
+        if (!note) return "";
+        return '<p class="integrations-connect-help" data-i18n="' + note[0] + '">' +
+            namespace.escapeHtml(t(note[0], note[1])) + '</p>';
+    }
+
     function oauthSection(provider, botId) {
         var startUrl = "/api/bots/" + encodeURIComponent(botId) +
             "/integrations/oauth/" + encodeURIComponent(provider.id) + "/start?return_to=/integrations";
         var origin = (window.location && window.location.origin) || "";
         var redirectUri = origin + "/api/integrations/oauth/" + encodeURIComponent(provider.id) + "/callback";
-        var providerNote = String(provider.id || "").toLowerCase() === "threads"
-            ? '<p class="integrations-connect-help" data-i18n="integrations-threads-connect-note">' +
-              namespace.escapeHtml(t("integrations-threads-connect-note", "Connect Threads through a Meta app with the Threads API use case and the threads_basic and threads_content_publish scopes. Authorizing tokens stay in the Vault and are never written to bot configuration.")) +
-              '</p>'
-            : "";
+        var providerId = String(provider.id || "").toLowerCase();
+        var providerNote = connectNoteHtml(providerId, "");
         return '<section class="integrations-detail-section"><div class="integrations-detail-section-head"><h4>Connect securely</h4>' +
             '<span>OAuth 2.0</span></div>' +
             '<p class="integrations-connect-help">Authorization happens on the provider consent screen; the exchanged token is written to the server-side vault and never displayed again.</p>' +
@@ -341,15 +365,7 @@
         }
         var defaultNote = "Values travel once over an authenticated request; secret keys are written to the server-side vault and never displayed again.";
         var providerId = String(provider.id || "").toLowerCase();
-        var note = providerId === "bluesky"
-            ? t("integrations-bluesky-connect-note", "Connect with your Bluesky handle and a dedicated app password. Both stay in the Vault and are never written to bot configuration.")
-            : (providerId === "discord"
-                ? t("integrations-discord-connect-note", "Connect with a Discord channel webhook URL or a bot token. Both stay in the Vault; after connecting a bot, use the channel picker to choose an authorized text or announcement channel.")
-                : (providerId === "telegram"
-                    ? t("integrations-telegram-connect-note", "Connect with a Telegram bot token from @BotFather. The token (and optional webhook secret) stay in the Vault; after connecting, discover and select the channel or group where the bot can post.")
-                    : (providerId === "mastodon"
-                        ? t("integrations-mastodon-connect-note", "Connect a public HTTPS Mastodon instance with an access token that has read:accounts, read:statuses, write:media and write:statuses. The token stays in the Vault and is bound to that instance host.")
-                        : defaultNote)));
+        var note = connectNoteText(providerId, defaultNote);
         return completion(credentialForm(provider, uid, t("integrations-connect-secure-title", "Connect securely"), note));
     }
 

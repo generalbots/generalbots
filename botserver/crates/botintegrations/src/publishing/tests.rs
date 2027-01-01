@@ -431,3 +431,148 @@ fn scheduled_flaky_double_waits_then_retries_once_after_reload() {
     assert_eq!(receipt.status, PublishStatus::Published);
     assert_eq!(receipt.attempts, 2);
 }
+
+#[test]
+fn always_failing_double_counts_retries_and_never_pretends_to_publish() {
+    let mut double = DeterministicPublishDouble::new(built_in_publishing_matrix());
+    double.fail_destination("deterministic");
+    let req = request("deterministic", MediaKind::Image, "always-fails");
+    let first = double.publish(req.clone()).expect("first attempt");
+    assert_eq!(first.status, PublishStatus::Failed);
+    assert_eq!(first.attempts, 1);
+    assert_eq!(double.calls(), 1);
+    let second = double.publish(req.clone()).expect("retry attempt");
+    assert_eq!(second.status, PublishStatus::Failed);
+    assert_eq!(second.id, first.id);
+    assert_eq!(second.attempts, 2);
+    assert_eq!(double.calls(), 2);
+    assert_eq!(double.receipts().len(), 1);
+    // Changing the content under the same key still fails closed while the
+    // receipt is failed, before any new provider attempt is counted.
+    let mut changed = req.clone();
+    changed.caption = Some("different caption".to_string());
+    assert_eq!(double.publish(changed), Err(PublishError::IdempotencyConflict));
+    assert_eq!(double.calls(), 2);
+    double.clear_failures();
+    let recovered = double.publish(req.clone()).expect("recovered attempt");
+    assert_eq!(recovered.status, PublishStatus::Published);
+    assert_eq!(recovered.attempts, 3);
+    assert_eq!(recovered.id, first.id);
+    assert!(recovered.error.is_none());
+    let replay = double.publish(req).expect("replay after success");
+    assert_eq!(replay.attempts, 3);
+    assert_eq!(double.calls(), 3);
+}
+
+#[test]
+fn idempotency_keys_are_scoped_per_destination_and_source() {
+    let now = Utc::now();
+    let mut outbox = PublishOutbox::new();
+    let source_a = Uuid::from_u128(0x101);
+    let source_b = Uuid::from_u128(0x202);
+    let mut instagram = request("instagram", MediaKind::Image, "shared-key");
+    instagram.source_id = source_a;
+    let mut bluesky = request("bluesky", MediaKind::Image, "shared-key");
+    bluesky.source_id = source_a;
+    let mut other_source = request("instagram", MediaKind::Image, "shared-key");
+    other_source.source_id = source_b;
+    let first = outbox.enqueue(instagram.clone(), now).expect("instagram");
+    let second = outbox.enqueue(bluesky.clone(), now).expect("bluesky");
+    let third = outbox.enqueue(other_source.clone(), now).expect("other source");
+    assert_ne!(first.receipt.id, second.receipt.id);
+    assert_ne!(first.receipt.id, third.receipt.id);
+    assert_eq!(outbox.entries().len(), 3);
+    assert_eq!(
+        outbox.enqueue(instagram.clone(), now).expect("replay").receipt.id,
+        first.receipt.id
+    );
+    assert_eq!(
+        outbox.find_by_idempotency(source_a, "shared-key", "instagram")
+            .expect("scoped lookup")
+            .receipt
+            .id,
+        first.receipt.id
+    );
+    assert_eq!(
+        outbox.find_by_idempotency(source_b, "shared-key", "bluesky"),
+        None
+    );
+    assert_eq!(outbox.list_for_source(source_a).len(), 2);
+    assert_eq!(outbox.list_for_source(source_b).len(), 1);
+}
+
+#[test]
+fn failed_receipt_retry_rejects_changed_content_and_keeps_attempt_history() {
+    let now = Utc::now();
+    let mut outbox = PublishOutbox::new();
+    let original = request("instagram", MediaKind::Image, "retry-content");
+    let entry = outbox.enqueue(original.clone(), now).expect("enqueue");
+    outbox.begin_attempt(entry.receipt.id, now).expect("attempt");
+    outbox
+        .fail(entry.receipt.id, "simulated provider failure".to_string(), now)
+        .expect("fail");
+    let mut changed = original.clone();
+    changed.caption = Some("edited after failure".to_string());
+    assert_eq!(
+        outbox.enqueue(changed, now),
+        Err(PublishError::IdempotencyConflict)
+    );
+    let retried = outbox.retry_entry(entry.receipt.id, now).expect("retry");
+    assert_eq!(retried.receipt.status, PublishStatus::Queued);
+    assert_eq!(retried.receipt.attempts, 1);
+    assert_eq!(retried.receipt.error, None);
+    assert_eq!(retried.attempt_history.len(), 1);
+    assert_eq!(retried.attempt_history[0].status, PublishStatus::Failed);
+    // Replaying the exact original after retry returns the queued entry.
+    let replay = outbox.enqueue(original, now).expect("replay queued");
+    assert_eq!(replay.receipt.id, entry.receipt.id);
+    assert_eq!(replay.receipt.status, PublishStatus::Queued);
+    assert_eq!(outbox.entries().len(), 1);
+    // A failed retry increments attempts and appends another attempt record.
+    outbox
+        .begin_attempt(entry.receipt.id, now)
+        .expect("second attempt");
+    let failed_again = outbox
+        .fail(entry.receipt.id, "still failing".to_string(), now)
+        .expect("fail again");
+    assert_eq!(failed_again.receipt.attempts, 2);
+    assert_eq!(failed_again.attempt_history.len(), 2);
+    assert_eq!(
+        failed_again.attempt_history.last().expect("last attempt").attempt,
+        2
+    );
+}
+
+#[test]
+fn retry_failed_is_scoped_to_source_and_optional_destination() {
+    let now = Utc::now();
+    let mut outbox = PublishOutbox::new();
+    let source = Uuid::from_u128(0x303);
+    let other_source = Uuid::from_u128(0x404);
+    let mut first_req = request("instagram", MediaKind::Image, "scope-1");
+    first_req.source_id = source;
+    let mut second_req = request("bluesky", MediaKind::Image, "scope-2");
+    second_req.source_id = source;
+    let mut other_req = request("instagram", MediaKind::Image, "scope-3");
+    other_req.source_id = other_source;
+    let mut ids = Vec::new();
+    for req in [first_req, second_req, other_req] {
+        let entry = outbox.enqueue(req, now).expect("enqueue");
+        outbox.begin_attempt(entry.receipt.id, now).expect("attempt");
+        outbox
+            .fail(entry.receipt.id, "simulated provider failure".to_string(), now)
+            .expect("fail");
+        ids.push(entry.receipt.id);
+    }
+    let retried = outbox.retry_failed(source, Some("bluesky"), now);
+    assert_eq!(retried.len(), 1);
+    assert_eq!(retried[0].receipt.id, ids[1]);
+    assert_eq!(
+        outbox.get(ids[0]).expect("instagram still failed").receipt.status,
+        PublishStatus::Failed
+    );
+    assert_eq!(
+        outbox.get(ids[2]).expect("other source still failed").receipt.status,
+        PublishStatus::Failed
+    );
+}

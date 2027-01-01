@@ -249,6 +249,24 @@
             '</tr></thead><tbody>' + matrixRows() + '</tbody></table></div>';
     }
 
+    function publishingNoteHtml(providerId) {
+        var notes = {
+            bluesky: ["integrations-bluesky-publishing-note", "Text, links with rich-text facets, images and MP4 video: media uploads are validated, and video jobs are polled until processing completes."],
+            discord: ["integrations-discord-publishing-note", "Text up to 2000 characters, PNG/JPEG/GIF/WebP images and MP4/WebM video attachments up to 10 MiB. Permission, rate-limit, channel-type and file-size failures are reported per receipt without falling back to another channel."],
+            telegram: ["integrations-telegram-publishing-note", "Text up to 4096 characters, photo and video captions up to 1024 characters, PNG/JPEG photos up to 10 MiB and MP4 video up to 50 MiB. Permission, chat, rate-limit and file-size failures are reported per receipt without falling back to another chat."],
+            mastodon: ["integrations-mastodon-publishing-note", "Statuses up to 500 characters with visibility, spoiler/CW text, and one PNG/JPEG/GIF/WebP image or MP4/WebM/QuickTime video up to 16 MiB. Asynchronous media processing is polled before the status is created."],
+            threads: ["integrations-threads-publishing-note", "Text up to 500 characters, JPEG/PNG images up to 8 MB, and MP4/MOV video up to 1 GB and 5 minutes. Threads containers are polled until processing finishes, then published with the returned post id and permalink."],
+            linkedin_organic: ["integrations-linkedin-organic-publishing-note", "Text up to 3000 characters, PNG/JPEG/GIF images up to 10 MiB and MP4 video up to 5 GiB and 15 minutes. Member/page authors are discovered via LinkedIn, uploads use initializeUpload and every post sends the LinkedIn-Version header."],
+            google_business_profile: ["integrations-google-business-publishing-note", "Text up to 1500 characters, one public HTTPS JPEG/PNG photo up to 5 MB and a call-to-action link. Video local posts are rejected explicitly; quota and API errors are reported per receipt."],
+            reddit: ["integrations-reddit-publishing-note", "Text/self, link and PNG/JPEG/GIF image posts up to 20 MB with a 300-character title. Video is rejected because Reddit publishes no official public video-upload API; subreddit rules, rate limits and unsupported media fail per receipt."]
+        };
+        var note = notes[providerId];
+        if (!note) return "";
+        return '<p class="integrations-connect-help" data-i18n="' + note[0] + '">' +
+            namespace.escapeHtml(tr(note[0], note[1])) + '</p>' +
+            (providerId === "mastodon" ? '<p class="integrations-connect-help" data-mastodon-account role="status" hidden></p>' : "");
+    }
+
     function detailSection(provider, capability) {
         var scopes = Array.isArray(capability.scopes) && capability.scopes.length
             ? capability.scopes.map(function (scope) {
@@ -273,23 +291,7 @@
             '<div><dt>' + namespace.escapeHtml(tr("integrations-publishing-col-targets", "Targets")) + '</dt><dd>' + targets + '</dd></div>' +
             '<div><dt>' + namespace.escapeHtml(tr("integrations-publishing-scopes-label", "Scopes")) + '</dt><dd>' + scopes + '</dd></div>' +
             '</dl>' +
-            (String(provider.id || "").toLowerCase() === "bluesky"
-                ? '<p class="integrations-connect-help" data-i18n="integrations-bluesky-publishing-note">' +
-                  namespace.escapeHtml(tr("integrations-bluesky-publishing-note", "Text, links with rich-text facets, images and MP4 video: media uploads are validated, and video jobs are polled until processing completes.")) + '</p>'
-                : (String(provider.id || "").toLowerCase() === "discord"
-                    ? '<p class="integrations-connect-help" data-i18n="integrations-discord-publishing-note">' +
-                      namespace.escapeHtml(tr("integrations-discord-publishing-note", "Text up to 2000 characters, PNG/JPEG/GIF/WebP images and MP4/WebM video attachments up to 10 MiB. Permission, rate-limit, channel-type and file-size failures are reported per receipt without falling back to another channel.")) + '</p>'
-                    : (String(provider.id || "").toLowerCase() === "telegram"
-                        ? '<p class="integrations-connect-help" data-i18n="integrations-telegram-publishing-note">' +
-                          namespace.escapeHtml(tr("integrations-telegram-publishing-note", "Text up to 4096 characters, photo and video captions up to 1024 characters, PNG/JPEG photos up to 10 MiB and MP4 video up to 50 MiB. Permission, chat, rate-limit and file-size failures are reported per receipt without falling back to another chat.")) + '</p>'
-                        : (String(provider.id || "").toLowerCase() === "mastodon"
-                            ? '<p class="integrations-connect-help" data-i18n="integrations-mastodon-publishing-note">' +
-                              namespace.escapeHtml(tr("integrations-mastodon-publishing-note", "Statuses up to 500 characters with visibility, spoiler/CW text, and one PNG/JPEG/GIF/WebP image or MP4/WebM/QuickTime video up to 16 MiB. Asynchronous media processing is polled before the status is created.")) + '</p>' +
-                              '<p class="integrations-connect-help" data-mastodon-account role="status" hidden></p>'
-                            : (String(provider.id || "").toLowerCase() === "threads"
-                                ? '<p class="integrations-connect-help" data-i18n="integrations-threads-publishing-note">' +
-                                  namespace.escapeHtml(tr("integrations-threads-publishing-note", "Text up to 500 characters, JPEG/PNG images up to 8 MB, and MP4/MOV video up to 1 GB and 5 minutes. Threads containers are polled until processing finishes, then published with the returned post id and permalink.")) + '</p>'
-                                : ""))))) +
+            publishingNoteHtml(String(provider.id || "").toLowerCase()) +
             '<div class="integrations-publishing-detail-connections">' + connectionCell(capability) + '</div>' +
             '</section>';
     }

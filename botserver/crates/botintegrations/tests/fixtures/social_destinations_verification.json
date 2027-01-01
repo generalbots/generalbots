@@ -1,0 +1,92 @@
+{
+  "issue": 4576,
+  "verified_at": "2027-01-01",
+  "contract_version": 1,
+  "implemented": [
+    {
+      "provider_id": "linkedin_organic",
+      "issue": 4578,
+      "display_name": "LinkedIn Organic",
+      "unsupported_media": [],
+      "live_uat": "blocked_external_credentials",
+      "credential_blocker": "LinkedIn developer app and member/organization admin OAuth consent (openid, profile, email, w_member_social, r_organization_social, w_organization_social, r_organization_admin)"
+    },
+    {
+      "provider_id": "threads",
+      "issue": 4579,
+      "display_name": "Threads",
+      "unsupported_media": [],
+      "live_uat": "blocked_external_credentials",
+      "credential_blocker": "Meta app with Threads API use case, threads_basic and threads_content_publish scopes, and an approved test account"
+    },
+    {
+      "provider_id": "bluesky",
+      "issue": 4581,
+      "display_name": "Bluesky",
+      "unsupported_media": [],
+      "live_uat": "blocked_external_credentials",
+      "credential_blocker": "real Bluesky handle and dedicated app password"
+    },
+    {
+      "provider_id": "telegram",
+      "issue": 4582,
+      "display_name": "Telegram",
+      "unsupported_media": [],
+      "live_uat": "blocked_external_credentials",
+      "credential_blocker": "BotFather bot token with admin posting rights in a channel or group"
+    },
+    {
+      "provider_id": "google_business_profile",
+      "issue": 4583,
+      "display_name": "Google Business Profile",
+      "unsupported_media": ["video"],
+      "live_uat": "blocked_external_credentials",
+      "credential_blocker": "Google OAuth business.manage grant and verified Business Profile account/location"
+    },
+    {
+      "provider_id": "mastodon",
+      "issue": 4587,
+      "display_name": "Mastodon",
+      "unsupported_media": [],
+      "live_uat": "blocked_external_credentials",
+      "credential_blocker": "public HTTPS instance and token with read:accounts, read:statuses, write:media and write:statuses"
+    },
+    {
+      "provider_id": "reddit",
+      "issue": 4588,
+      "display_name": "Reddit",
+      "unsupported_media": ["video"],
+      "live_uat": "blocked_external_credentials",
+      "credential_blocker": "Reddit OAuth app (identity, read, submit, mysubreddits) and subreddit posting permission"
+    },
+    {
+      "provider_id": "discord",
+      "issue": 4589,
+      "display_name": "Discord",
+      "unsupported_media": [],
+      "live_uat": "blocked_external_credentials",
+      "credential_blocker": "Discord bot token with a writable text/announcement channel or a webhook URL"
+    }
+  ],
+  "blocked": [
+    {
+      "provider_id": "pinterest",
+      "status": "blocked_no_shared_publishing_adapter",
+      "blocker": "declared capability and generic action spec only; no shared PublishAdapter in publishing_worker and no live Pinterest developer app/board access",
+      "live_uat": "blocked_adapter_and_external_credentials"
+    }
+  ],
+  "declared_without_shared_adapter": [
+    "instagram",
+    "facebook_pages",
+    "tiktok",
+    "youtube",
+    "pinterest"
+  ],
+  "unsupported_decisions": {
+    "google_business_profile_video": "video local posts are rejected explicitly",
+    "reddit_video": "Reddit publishes no official public video-upload API",
+    "whatsapp_channels": "WhatsApp Channel publishing is unsupported",
+    "snapchat_organic": "Snapchat has no organic publishing destination"
+  }
+}
