@@ -273,8 +273,14 @@
       push("totalCompressed", archive.totalCompressed !== null && archive.totalCompressed !== undefined ? formatBytes(archive.totalCompressed) : null);
       push("ratio", archive.ratio !== null && archive.ratio !== undefined ? archive.ratio + ":1" : null);
       if (archive.encrypted === true) push("encrypted", "true");
+      else if (archive.encrypted === false) push("encrypted", "false");
       if (archive.originalName) push("originalName", archive.originalName);
       if (archive.topLevelNames && archive.topLevelNames.length) push("topLevelNames", archive.topLevelNames.slice(0, 5).join(", "));
+      if (archive.version) push("formatVersion", archive.version);
+      else if (archive.formatVersion) push("formatVersion", archive.formatVersion);
+      push("blocks", archive.blocks);
+      push("streamCheck", archive.streamCheck);
+      push("compressionLevel", archive.compressionLevel);
     }
     var image = metadata.facts && metadata.facts.image;
     if (image) {

@@ -69,7 +69,8 @@ function openDrivePreviewShell(options) {
   overlay.className = "gb-preview-overlay";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
-  overlay.setAttribute("aria-label", drivePreviewT("drive-str-preview-of", "Preview of ") + title);
+  overlay.setAttribute("aria-label",
+    drivePreviewT("drive-format-preview-of", "Preview of { $name }", { name: title }));
   overlay.addEventListener("click", function (event) {
     if (event.target === overlay) closeDrivePreview();
   });

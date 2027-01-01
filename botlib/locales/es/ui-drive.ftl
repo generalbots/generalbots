@@ -259,6 +259,21 @@ drive-format-fact-subject = Asunto
 drive-format-fact-from = De
 drive-format-fact-date = Fecha
 drive-format-fact-modified = Modificado
+drive-format-preview-of = Vista previa de { $name }
+drive-format-fact-blocks = Bloques
+drive-format-fact-stream-check = Comprobación de integridad
+drive-format-fact-compression-level = Nivel de compresión
+drive-format-method-magic = Bytes mágicos
+drive-format-method-text-extension = Texto + extensión
+drive-format-method-sniff = Análisis de contenido
+drive-format-method-text = Contenido de texto
+drive-format-method-extension = Solo extensión
+drive-format-method-none = Ninguno
+drive-format-confidence-high = Alta
+drive-format-confidence-medium = Media
+drive-format-confidence-low = Baja
+drive-format-value-yes = Sí
+drive-format-value-no = No
 
 # #4740 — Drive MVP fixture, archive preview/compression and localized states
 drive-add-starred = Añadir a destacados

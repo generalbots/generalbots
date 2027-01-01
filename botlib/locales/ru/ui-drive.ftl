@@ -259,6 +259,21 @@ drive-format-fact-subject = Тема
 drive-format-fact-from = От
 drive-format-fact-date = Дата
 drive-format-fact-modified = Изменено
+drive-format-preview-of = Просмотр: { $name }
+drive-format-fact-blocks = Блоки
+drive-format-fact-stream-check = Проверка целостности
+drive-format-fact-compression-level = Уровень сжатия
+drive-format-method-magic = Магические байты
+drive-format-method-text-extension = Текст + расширение
+drive-format-method-sniff = Анализ содержимого
+drive-format-method-text = Текстовое содержимое
+drive-format-method-extension = Только расширение
+drive-format-method-none = Нет
+drive-format-confidence-high = Высокая
+drive-format-confidence-medium = Средняя
+drive-format-confidence-low = Низкая
+drive-format-value-yes = Да
+drive-format-value-no = Нет
 
 # #4740 — Drive MVP fixture, archive preview/compression and localized states
 drive-add-starred = Добавить в избранное

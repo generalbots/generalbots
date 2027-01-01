@@ -42,10 +42,16 @@
     archiveResultBase = E.archiveResultBase,
     extract7zArchive = E.extract7zArchive,
     extractArArchive = E.extractArArchive,
+    extractBzip2Archive = E.extractBzip2Archive,
+    extractCabArchive = E.extractCabArchive,
+    extractCpioArchive = E.extractCpioArchive,
     extractGzipArchive = E.extractGzipArchive,
     extractIsoFacts = E.extractIsoFacts,
+    extractLz4Archive = E.extractLz4Archive,
     extractRarArchive = E.extractRarArchive,
     extractTarArchive = E.extractTarArchive,
+    extractXzArchive = E.extractXzArchive,
+    extractZstdArchive = E.extractZstdArchive,
     parseZipEntries = E.parseZipEntries,
     readVint = E.readVint,
     topLevelNames = E.topLevelNames,
@@ -86,37 +92,17 @@
     if (id === "tgz") return { archive: extractGzipArchive(bytes, "tgz"), zip: null };
     if (id === "7z") return { archive: extract7zArchive(bytes), zip: null };
     if (id === "rar") return { archive: extractRarArchive(bytes), zip: null };
+    if (id === "bz2" || id === "tbz2") return { archive: extractBzip2Archive(bytes, id), zip: null };
+    if (id === "xz" || id === "txz") return { archive: extractXzArchive(bytes, id), zip: null };
+    if (id === "zst") return { archive: extractZstdArchive(bytes), zip: null };
+    if (id === "lz4") return { archive: extractLz4Archive(bytes), zip: null };
+    if (id === "cab") return { archive: extractCabArchive(bytes), zip: null };
+    if (id === "cpio") return { archive: extractCpioArchive(bytes, id), zip: null };
     if (id === "iso") return { archive: extractIsoFacts(bytes, "iso"), zip: null };
     if (entry.category === "archive" || entry.category === "disk-image") {
       var generic = archiveResultBase(id);
-      if (id === "bz2" || id === "tbz2") {
-        generic.version = "BZh" + String.fromCharCode(bytes[3] || 0);
-        generic.encrypted = false;
-        generic.compressedSize = bytes.length;
-        generic.entryCount = null;
-      } else if (id === "xz" || id === "txz") {
-        generic.encrypted = false;
-        generic.compressedSize = bytes.length;
-        generic.entryCount = null;
-      } else if (id === "zst") {
-        generic.encrypted = false;
-        generic.compressedSize = bytes.length;
-        generic.entryCount = null;
-      } else if (id === "lz4") {
-        generic.encrypted = false;
-        generic.compressedSize = bytes.length;
-        generic.entryCount = null;
-      } else if (id === "cab") {
-        generic.compressedSize = bytes.length;
-        generic.headerSize = bytes.length >= 12 ? u32le(bytes, 8) : null;
-        generic.encrypted = false;
-        generic.entryCount = null;
-      } else if (id === "rpm") {
+      if (id === "rpm") {
         generic.version = bytes.length >= 6 ? (bytes[4] + "." + bytes[5]) : null;
-        generic.encrypted = false;
-        generic.compressedSize = bytes.length;
-        generic.entryCount = null;
-      } else if (id === "cpio") {
         generic.encrypted = false;
         generic.compressedSize = bytes.length;
         generic.entryCount = null;

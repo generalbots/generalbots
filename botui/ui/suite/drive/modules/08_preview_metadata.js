@@ -72,17 +72,26 @@ var DRIVE_FORMAT_FACT_LABELS = {
   subject: "Subject",
   from: "From",
   date: "Date",
-  modified: "Modified"
+  modified: "Modified",
+  blocks: "Blocks",
+  streamCheck: "Integrity check",
+  compressionLevel: "Compression level"
 };
 
-function drivePreviewT(key, fallback) {
+function drivePreviewT(key, fallback, params) {
+  var text = fallback;
   try {
     if (typeof gbT === "function") {
-      var value = gbT(key, fallback);
-      if (value) return value;
+      var value = params ? gbT(key, fallback, params) : gbT(key, fallback);
+      if (value) text = value;
     }
   } catch (error) { /* fall back */ }
-  return fallback;
+  if (params && typeof text === "string") {
+    return text.replace(/\{\s*\$?\s*([^{}]+?)\s*\}/g, function (token, name) {
+      return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token;
+    });
+  }
+  return text;
 }
 
 function driveFormatCategoryLabel(category) {
@@ -93,6 +102,38 @@ function driveFormatCategoryLabel(category) {
 function driveFormatFactLabel(key) {
   var kebab = String(key).replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
   return drivePreviewT("drive-format-fact-" + kebab, DRIVE_FORMAT_FACT_LABELS[key] || key);
+}
+
+function driveFormatMethodLabel(method) {
+  var kebab = String(method || "none").replace(/[^a-z0-9+]+/gi, "-").toLowerCase();
+  var fallbacks = {
+    "magic": "Magic bytes", "text-extension": "Text + extension", "sniff": "Content sniffing",
+    "text": "Text content", "extension": "Extension only", "none": "None"
+  };
+  return drivePreviewT("drive-format-method-" + kebab, fallbacks[kebab] || method);
+}
+
+function driveFormatConfidenceLabel(level) {
+  var kebab = String(level || "low").toLowerCase();
+  var fallbacks = { high: "High", medium: "Medium", low: "Low" };
+  return drivePreviewT("drive-format-confidence-" + kebab, fallbacks[kebab] || level);
+}
+
+function driveFormatFactValue(key, value) {
+  if (key === "category") return driveFormatCategoryLabel(value);
+  if (key === "confidence") return driveFormatConfidenceLabel(value);
+  if (key === "detection") {
+    var parts = String(value || "").split(" / ");
+    if (parts.length === 2) {
+      return driveFormatMethodLabel(parts[0]) + " / " + driveFormatConfidenceLabel(parts[1]);
+    }
+  }
+  if ((key === "encrypted" || key === "valid" || key === "animated" ||
+       key === "signed" || key === "spoofed") && (value === "true" || value === "false")) {
+    var yes = value === "true";
+    return drivePreviewT(yes ? "drive-format-value-yes" : "drive-format-value-no", yes ? "Yes" : "No");
+  }
+  return value;
 }
 
 function driveFormatStatusLabel(status) {
@@ -302,7 +343,7 @@ function drivePreviewMetadataCard(container, metadata, context, options) {
       var row = drivePreviewElement("div", "gb-preview-metadata-fact");
       row.setAttribute("data-fact-key", fact.key);
       row.appendChild(drivePreviewElement("dt", "gb-preview-fact-label", driveFormatFactLabel(fact.key)));
-      var dd = drivePreviewElement("dd", "gb-preview-fact-value", fact.value);
+      var dd = drivePreviewElement("dd", "gb-preview-fact-value", driveFormatFactValue(fact.key, fact.value));
       if (fact.key === "sha256") {
         dd.className += " gb-preview-fact-sha";
         dd.setAttribute("data-sha256", fact.value);

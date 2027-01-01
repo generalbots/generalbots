@@ -15,10 +15,13 @@ sniffing before extension-only fallback. Extensions and declared MIME are not
 trusted as proof. A mismatch is shown as a warning. Unknown formats receive
 generic file facts and a “not catalogued” status.
 
-The metadata extractor works on bytes already available to the browser. It is
-not a server metadata endpoint. SHA-256, created/modified time and ETag are only
-shown when the caller supplies those values. No metadata extraction or preview
-runs an external program.
+The same registry and bounds drive the browser extractor and the server
+`GET/POST /api/files/metadata` contract. The endpoint reads bounded bytes from
+the requested Drive object and returns the same `status`/`status_code`,
+`format`, `detection`, `file`, `facts`, `warnings` and `limits` fields. The
+browser may use its locally extracted card or refresh the server metadata panel.
+SHA-256, created/modified time and ETag are shown when computed or supplied.
+No metadata extraction or preview runs an external program.
 
 ### Registry renderer classes
 
@@ -45,14 +48,14 @@ the current extractor does not parse that fact for the format.
 | TAR | Entry listing and bounded entry facts | Scan is bounded. No decompression. |
 | AR, DEB | Entry listing and entry sizes/names where parseable | No package installation or execution. |
 | JAR, WAR, APK, EPUB | ZIP-like entry listing and archive facts | Contents are not rendered as a document or application. |
-| GZ, TGZ | Server-backed listing and extraction. Single-stream GZ derives one entry name; TGZ lists the TAR entries | Bounded decode capped by ratio/entry/total budgets; traversal/symlink TAR entries are refused. |
-| BZ2, TBZ2 | Server-backed listing and extraction (single derived entry or TAR entries) | Bounded bzip2 decode; same TAR path safety and budgets. |
-| XZ, TXZ | Server-backed listing and extraction (single derived entry or TAR entries) | Bounded XZ decode with a decoder-memory cap; same TAR path safety and budgets. |
-| ZST, TZST/TAR.ZST | Server-backed listing and extraction (single derived entry or TAR entries) | Bounded zstd decode with a window-log cap; same TAR path safety and budgets. |
-| LZ4, TAR.LZ4 | Server-backed listing and extraction (single derived entry or TAR entries) | Bounded LZ4 frame decode; same TAR path safety and budgets. |
-| 7Z, RAR/RAR5 | Format identity and metadata status. Encrypted headers are reported with `encrypted_archive`; multi-volume names with `multi_volume_archive` | No general entry listing or extraction; typed `unsupported_format` reason. Do not infer entry count, names or sizes from the registry field declaration alone. |
-| CAB, CPIO, RPM | CPIO has server-backed listing/extraction; CAB and RPM expose format identity and limited header facts | CPIO uses bounded path-safe extraction; CAB/RPM return typed unsupported reasons. |
-| ISO | Disk-image identity and limited volume facts when found | Not an archive listing. No mount or extraction. |
+| GZ, TGZ | Server-backed listing and extraction (single derived entry or TAR entries); GZIP header facts and bounded DEFLATE/TAR metadata inspection up to 4 MiB for `.tar.gz` entry count/names/sizes/timestamps | Bounded decode capped by ratio/entry/total budgets; TAR traversal/symlink entries refused; streams beyond the metadata window report truncated/corrupt without full extraction. |
+| BZ2, TBZ2 | Server-backed listing and extraction (single derived entry or TAR entries); header validation, compression level, block size and compressed size | Bounded bzip2 decode and TAR path safety; metadata does not decompress streams, so uncompressed size/entry count stay unavailable on the metadata card. |
+| XZ, TXZ | Server-backed listing and extraction (single derived entry or TAR entries); footer/index exposes block count, total uncompressed size, ratio and integrity check (`CRC32`, `CRC64`, `SHA-256`) | Bounded XZ decode with decoder-memory cap and TAR path safety; metadata does not decompress blocks, so TAR entry names remain unavailable. |
+| ZST, TZST/TAR.ZST | Server-backed listing and extraction (single derived entry or TAR entries); frame header exposes frame count, declared content size when present, ratio, checksum indicator/dictionary id | Bounded zstd decode with window-log cap and TAR path safety; frames without declared content size leave size null. |
+| LZ4, TAR.LZ4 | Server-backed listing and extraction (single derived entry or TAR entries); frame header exposes declared content size when present, block max size, checksum indicator and ratio | Bounded LZ4 frame decode and TAR path safety; missing content size leaves metadata size null. |
+| 7Z | Bounded 7z header metadata (entry count, uncompressed/compressed sizes, ratio, encryption, bounded names/timestamps/top-level names, encoded headers via bounded raw LZMA1 metadata decoder); extraction returns typed `encrypted_archive`/`unsupported_format` | Entry payloads never decompressed; AES-encrypted headers report `metadata-encrypted` and stop; no general 7z extraction. |
+| RAR/RAR5 | RAR4/RAR5 header walk metadata (entry count, packed/unpacked sizes, ratio, encrypted headers/entries, bounded names/timestamps/top-level names); extraction returns typed `encrypted_archive`/`unsupported_format` | Never extracts entries; multi-volume sets report `multi_volume_archive`; broken/truncated headers return typed partial/corrupt statuses. |
+| CAB, CPIO, RPM | CPIO has server-backed bounded path-safe listing/extraction and header-walk metadata (entry names/sizes); CAB exposes version/folder/file counts; RPM exposes header version/facts | No extraction/installation for CAB/RPM (typed `unsupported_format`); CAB file names and RPM payload contents not enumerated. || ISO | Disk-image identity and limited volume facts when found | Not an archive listing. No mount or extraction. |
 | DMG | Disk-image/footer facts when available | No mount or content listing. |
 
 The server archive workflow provides guarded listing/extraction for the supported
