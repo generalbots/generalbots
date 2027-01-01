@@ -192,7 +192,34 @@ function gbApplySuggestionFrame(data, allowEmptyState) {
     renderBotSwitchers(data.switchers, "tab-default");
   }
 }
+var GB_CHAT_ERROR_KEYS = {
+  model_unreachable: "error-model-unreachable",
+  model_auth: "error-model-auth",
+  model_rate_limited: "error-model-rate-limited",
+  model_error: "error-model-error",
+  timeout: "error-model-timeout",
+  context_exceeded: "error-model-context",
+  local_busy: "error-model-busy",
+  local_not_ready: "error-model-not-ready"
+};
+/* #4734 — the server may localize a classified error for the account locale,
+   which can differ from the UI locale (for example a zh-CN default while the
+   person reads pt-BR). Prefer the localized catalogue text for stable codes. */
+function gbLocalizeChatError(data) {
+  if (!data || typeof data !== "object" || !data.error_code) return data;
+  var key = GB_CHAT_ERROR_KEYS[String(data.error_code)];
+  if (!key) return data;
+  var fallback = typeof data.content === "string" && data.content.trim() ? data.content : "";
+  var text = typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+  if (!text || text === key || text === data.content) return data;
+  var copy = {};
+  Object.keys(data).forEach(function (name) { copy[name] = data[name]; });
+  copy.content = text;
+  return copy;
+}
+window.gbLocalizeChatError = gbLocalizeChatError;
 function processMessage(data) {
+  data = gbLocalizeChatError(data);
   if (data.thinking) {
     if (window.GBTurn) GBTurn.thinking();
     else if (!ChatState.isStreaming) showThinkingIndicator();

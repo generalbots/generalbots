@@ -174,16 +174,20 @@
   function pruneTabs() {
     if (!window.GBTabs || !GBTabs.state) return;
     var seen = {};
-    if (window.ChatState && ChatState.currentSessionId) {
-      seen[ChatState.currentSessionId] = true;
+    var activeId = GBTabs.state.activeTabId || null;
+    var activeTab = null;
+    for (var ai = 0; ai < GBTabs.state.tabs.length; ai++) {
+      if (GBTabs.state.tabs[ai].id === activeId) { activeTab = GBTabs.state.tabs[ai]; break; }
     }
+    if (activeTab && activeTab.sessionId) seen[activeTab.sessionId] = true;
     var kept = [];
     GBTabs.state.tabs.forEach(function (st) {
       if (st.id === "tab-default") {
+        if (st.sessionId) seen[st.sessionId] = true;
         kept.unshift(st);
         return;
       }
-      if (st.id === GBTabs.state.activeTabId) {
+      if (st.id === activeId) {
         kept.push(st);
         return;
       }

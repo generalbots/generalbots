@@ -19,6 +19,8 @@ use chat_models_auth::{bot_visible_to_caller, chat_models_not_found, root_org_me
 pub struct ChatModelsQuery {
     /// Bot name from the page the picker belongs to; the tier keys are per bot.
     pub bot: Option<String>,
+    /// Compatibility alias used by sibling chat endpoints (`?bot_name=...`).
+    pub bot_name: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -269,7 +271,12 @@ pub async fn handle_chat_models(
     use diesel::prelude::*;
 
     let extensions = req.extensions().clone();
-    let requested = query.bot.unwrap_or(Default::default()).trim().to_string();
+    let requested = query
+        .bot
+        .or(query.bot_name)
+        .unwrap_or_default()
+        .trim()
+        .to_string();
 
     let bot_uuid = if requested.is_empty() {
         // No selector: the global default bot, which carries no org boundary.
