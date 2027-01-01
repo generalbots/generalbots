@@ -228,7 +228,7 @@ fn two_user_uat_fixture_writers_are_branch_scoped_and_idempotent() {
 
     let meet = include_str!("common/platform.rs");
     assert!(meet.contains("INSERT INTO meeting_rooms"));
-    assert!(meet.contains("'SAMPLE-ROOM'"));
+    assert!(meet.contains(r#"format!("SAMPLE-ROOM-{}", branch_suffix(branch))"#));
     assert!(meet.contains("INSERT INTO meet_minutes"));
     assert!(meet.contains("INSERT INTO minutes_actions"));
 

@@ -30,7 +30,7 @@ pub(super) fn seed_meet(
          (id, org_id, bot_id, branch_id, room_code, name, description, created_by, \
           max_participants, is_recording, is_transcribing, status, settings, created_at, \
           updated_at) \
-         VALUES ($1, $2, $3, $4, 'SAMPLE-ROOM', 'Sample Weekly Sync', 'Sample meeting room', \
+         VALUES ($1, $2, $3, $4, $6, 'Sample Weekly Sync', 'Sample meeting room', \
                  $5, 12, true, true, 'active', '{}'::jsonb, NOW(), NOW()) \
          ON CONFLICT (id) DO NOTHING",
     )
@@ -39,6 +39,7 @@ pub(super) fn seed_meet(
     .bind::<SqlUuid, _>(scope.bot_id)
     .bind::<SqlUuid, _>(branch)
     .bind::<SqlUuid, _>(scope.user_id)
+    .bind::<Text, _>(format!("SAMPLE-ROOM-{}", branch_suffix(branch)))
     .execute(conn)
     .map_err(|error| format!("meeting room: {error}"))?;
     record(conn, run, branch, "meet", "meeting_rooms", room_id)?;
