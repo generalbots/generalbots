@@ -45,6 +45,11 @@ async function load({ response, quote = Quote, fetchError = false }) {
     { offer_code: "standard", sku: "shared", seller_branch_id: "seller-b", revision: 8,
       unit_amount_minor: 699, currency: "USD", interval: "monthly", public_name: "Seller B" }
   ];
+  const tied = duplicateOffers.map(offer => ({ ...offer, revision: 1 }));
+  assert.strictEqual(Quote.findPublishedOffer(tied, "standard", 1), null);
+  assert.strictEqual(Quote.findPublishedOffer(tied, "standard", 1, "seller-b"), tied[1]);
+  assert.strictEqual(Quote.findPublishedOffer(tied, "standard", 1, "seller-c"), null);
+  assert.strictEqual(Quote.findPublishedOffer(tied, "standard", 2, "seller-a"), null);
   const page = await load({ response: { projection: "products_published_revisions", offers: duplicateOffers } });
   assert(page.grid.innerHTML.includes("Seller A") && page.grid.innerHTML.includes("Seller B"), "both seller revisions render");
   assert(!page.grid.innerHTML.includes("onclick="), "buttons have no inline handlers");

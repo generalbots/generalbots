@@ -153,15 +153,15 @@
     return matches.length === 1 ? matches[0] : null;
   }
 
-  function findPublishedOffer(offers, offerCode, revision) {
-    if (!Array.isArray(offers)) return null;
-    for (var i = 0; i < offers.length; i += 1) {
-      var offer = offers[i];
-      if (String(offer.offer_code) !== String(offerCode)) continue;
-      if (revision != null && Number(offer.revision) !== Number(revision)) continue;
-      return offer;
-    }
-    return null;
+  function findPublishedOffer(offers, offerCode, revision, sellerBranchId) {
+    if (!Array.isArray(offers) || !offerCode) return null;
+    var matches = offers.filter(function (offer) {
+      return offer && offer.seller_branch_id &&
+        String(offer.offer_code) === String(offerCode) &&
+        (sellerBranchId == null || offer.seller_branch_id === sellerBranchId) &&
+        (revision == null || Number(offer.revision) === Number(revision));
+    });
+    return matches.length === 1 ? matches[0] : null;
   }
 
   function quoteCheckoutUrl(offer) {
