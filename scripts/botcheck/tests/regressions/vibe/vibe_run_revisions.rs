@@ -263,7 +263,7 @@ fn source_uses_staged_revisions_rollback_and_revision_reporting() {
         "install_staged_run_unit(name, &previous)",
         "activate_run_revision(name, &previous, &attempted)",
         "rollback_run_revision(name, &previous, &attempted, start_attempted)",
-        "cleanup_run_attempt(name, &attempted, &deps)",
+        "cleanup_run_attempt(name, &attempted, &deps, proxy_created, host_port)",
         "commit_run_revision(name, &attempted, &deps, &temp)",
         "attach_run_failure_revisions(error, serving, attempted)",
         "phase=file_transfer",

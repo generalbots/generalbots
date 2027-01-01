@@ -202,7 +202,14 @@ impl VmLifecycle {
         }
     }
 
-    pub(crate) fn cleanup_run_attempt(&self, name: &str, new_revision: &str, deps: &RunDependencies) {
+    pub(crate) fn cleanup_run_attempt(
+        &self,
+        name: &str,
+        new_revision: &str,
+        deps: &RunDependencies,
+        proxy_created: bool,
+        host_port: u16,
+    ) {
         if new_revision.is_empty() || new_revision.contains('/') || new_revision == "." || new_revision == ".." {
             return;
         }
@@ -247,6 +254,9 @@ impl VmLifecycle {
                 ],
                 30,
             );
+        }
+        if proxy_created {
+            self.remove_run_proxy_device_if_matches(name, host_port);
         }
     }
 

@@ -254,7 +254,7 @@ fn failed_launch_cleanup_preserves_workspace_and_unrelated_services_and_allows_r
         "super::run_readiness::SERVICE_EXIT_REASON",
         "super::run_readiness::PREVIEW_UNREACHABLE_REASON",
         "rollback_run_revision(name, &previous, &attempted, start_attempted)",
-        "cleanup_run_attempt(name, &attempted, &deps)",
+        "cleanup_run_attempt(name, &attempted, &deps, proxy_created, host_port)",
     ] {
         contains(&deploy, needle, "run_deploy readiness/recovery contract");
     }
@@ -267,6 +267,10 @@ fn failed_launch_cleanup_preserves_workspace_and_unrelated_services_and_allows_r
         );
     }
     contains(&rollback, "/opt/vibe/revisions/{new_revision}", "cleanup removes attempt revision only");
+    contains(&rollback, "if proxy_created", "failed attempts clean up only proxies created by that attempt");
+    contains(&rollback, "remove_run_proxy_device_if_matches(name, host_port)", "proxy cleanup is scoped to the attempted host port");
+    contains(&deploy, "value == expected_listen", "proxy cleanup verifies the current listen setting");
+    contains(&deploy, "value == \"tcp:127.0.0.1:3000\"", "proxy cleanup verifies the current destination");
     assert!(
         !rollback.contains("remove_dir_all"),
         "container cleanup must not delete the host workspace"
