@@ -178,10 +178,64 @@ pub(crate) async fn list_provider_offer_revisions(
     .bind::<diesel::sql_types::Uuid, _>(provider_org_id)
     .load::<OfferRow>(&mut conn)
     .map_err(|_| ProviderError::Database)?;
+    let legacy = rows.iter().map(offer_json);
+    #[cfg(feature = "saas")]
+    let mut offers = published_products_offers(&mut conn, provider_org_id)?;
+    #[cfg(not(feature = "saas"))]
+    let mut offers = Vec::new();
+    offers.extend(legacy);
     Ok(Json(serde_json::json!({
         "provider_org_id": provider_org_id,
-        "offers": rows.iter().map(offer_json).collect::<Vec<_>>(),
+        "offers": offers,
     })))
+}
+
+#[cfg(feature = "saas")]
+fn published_products_offers(
+    conn: &mut PgConnection,
+    provider_org_id: Uuid,
+) -> Result<Vec<serde_json::Value>, ProviderError> {
+    use botbilling::commerce::from_minor_units;
+    let Some(settings) = load_settings(conn, provider_org_id)? else {
+        return Ok(Vec::new());
+    };
+    #[derive(QueryableByName)]
+    struct Branch {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        id: Uuid,
+    }
+    let branch = diesel::sql_query(
+        "SELECT id FROM branches WHERE id = $1 AND org_id = $2 AND is_active",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(settings.operating_branch_id)
+    .bind::<diesel::sql_types::Uuid, _>(provider_org_id)
+    .get_result::<Branch>(conn)
+    .optional()
+    .map_err(|_| ProviderError::Database)?
+    .ok_or(ProviderError::Forbidden)?;
+    // Use the same public projection as checkout. Never expose negotiated
+    // prices, drafts or inactive records to a delegated catalog reader.
+    let published = botproducts::cloud_offers::global_cloud_offer_store()
+        .lock()
+        .map_err(|_| ProviderError::Database)?
+        .public_projection(branch.id, Utc::now());
+    published.into_iter().map(|offer| {
+        let amount = from_minor_units(offer.unit_amount_minor, &offer.currency)
+            .map_err(|_| ProviderError::Database)?;
+        Ok(serde_json::json!({
+            "source": "products",
+            "provider_branch_id": branch.id,
+            "offer_code": offer.offer_code,
+            "sku": offer.sku,
+            "plan": offer.entitlement_plan,
+            "name": offer.public_name,
+            "amount": amount.to_string(),
+            "currency": offer.currency,
+            "billing_period": offer.interval.as_str(),
+            "revision": offer.revision,
+            "is_active": true,
+        }))
+    }).collect()
 }
 
 /// `POST /api/cloud/provider/workspaces/:provider_org_id/offers`
