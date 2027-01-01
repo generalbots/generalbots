@@ -261,6 +261,41 @@ const parsedQuery = pairSandbox.GBPairDevice.readQuery();
 assert.strictEqual(parsedQuery.code, "PAIRLOGN4638");
 assert.strictEqual(parsedQuery.purpose, "free-ai");
 
+// A login QR opens a prefilled confirmation form. Scanning/opening the URL
+// must not claim the pairing or set a session until the person submits it.
+const loginPairNodes = {};
+function loginPairNode(id) {
+  return loginPairNodes[id] ||= {
+    value: "", hidden: id === "pair-device-panel", attrs: {}, events: {},
+    classList: { add() {}, remove() {} },
+    addEventListener(name, fn) { this.events[name] = fn; },
+    setAttribute(name, value) { this.attrs[name] = value; },
+    focus() { this.focused = true; },
+  };
+}
+let claimRequests = 0;
+const loginConfirmSandbox = {
+  document: { readyState: "complete", getElementById: loginPairNode },
+  location: {
+    href: "https://login.generalbots.example/login?pair=PAIR-LOGN-4638",
+    origin: "https://login.generalbots.example",
+  },
+  history: { replaceState() {} },
+  URL, URLSearchParams, AbortController, setTimeout, clearTimeout,
+  fetch: () => {
+    claimRequests += 1;
+    return Promise.resolve({ ok: false, status: 400,
+      text: () => Promise.resolve('{"error":"pairing-invalid-code"}') });
+  },
+};
+loginConfirmSandbox.window = loginConfirmSandbox;
+vm.runInNewContext(pairJs, loginConfirmSandbox);
+assert.strictEqual(claimRequests, 0, "opening a login QR requires explicit confirmation");
+assert.strictEqual(loginPairNode("pair-device-code").value, "PAIR-LOGN-4638");
+assert.strictEqual(loginPairNode("pair-device-panel").hidden, false);
+loginConfirmSandbox.onPairDeviceSubmit({ preventDefault() {} });
+assert.strictEqual(claimRequests, 1, "explicit form submission claims the code");
+
 const settingsSandbox = {
   document: { cookie: "", getElementById: () => null, addEventListener: () => {} },
   location: { href: "https://suite.generalbots.example/suite/settings/index.html", origin: "https://suite.generalbots.example" },

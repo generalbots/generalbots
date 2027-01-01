@@ -272,7 +272,9 @@
     }
     var input = byId("pair-device-code");
     if (input) input.value = formatCode(query.code);
-    claimCode(query.code);
+    // Opening a QR link is not consent to create a session. Prefill the
+    // one-time code and require the user to activate the existing submit
+    // button before the claim endpoint can set an authentication cookie.
   }
 
   window.GBPairDevice = {
