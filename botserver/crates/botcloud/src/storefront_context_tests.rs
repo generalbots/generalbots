@@ -72,6 +72,52 @@ fn fixture() -> StorefrontCatalog {
 }
 
 #[test]
+fn products_public_offer_maps_to_the_shared_storefront_offer_revision() {
+    let public = botbilling::commerce::PublicOffer {
+        offer_code: "standard-monthly".into(),
+        revision: 4,
+        public_name: "Standard".into(),
+        public_benefits: vec!["Chat".into()],
+        sku: "standard".into(),
+        entitlement_plan: "standard".into(),
+        interval: BillingPeriod::Yearly,
+        currency: "eur".into(),
+        unit_amount_minor: 3999,
+        tax_basis: "exclusive".into(),
+        trial_days: 14,
+        included_allowances: vec![],
+        allowed_addons: vec![],
+        fulfillment_mode: botbilling::commerce::FulfillmentMode::Provisioned,
+        effective_from: Utc.with_ymd_and_hms(2026, 12, 1, 0, 0, 0).single().expect("timestamp"),
+        effective_until: None,
+        availability: botbilling::commerce::OfferAvailability::Available,
+    };
+    let record = public_offer_to_storefront(uuid(1), uuid(101), public);
+    assert_eq!(record.id, uuid(101));
+    assert_eq!(record.provider_id, uuid(1));
+    assert_eq!(record.handle, "standard-monthly");
+    assert_eq!(record.display_name, "Standard");
+    assert_eq!(record.status, "published");
+    assert_eq!(record.price_cents, 3999);
+    assert_eq!(record.currency, "EUR");
+    assert_eq!(record.billing_period, "yearly");
+    assert_eq!(record.revision, 4);
+}
+
+#[test]
+fn products_offer_codes_become_collision_safe_public_handles() {
+    assert_eq!(storefront_offer_handle("standard-monthly"), "standard-monthly");
+    let spaced = storefront_offer_handle("Standard Monthly");
+    let underscored = storefront_offer_handle("Standard_Monthly");
+    assert!(normalize_public_handle(&spaced).is_ok());
+    assert!(normalize_public_handle(&underscored).is_ok());
+    assert_ne!(spaced, underscored);
+    let long = storefront_offer_handle(&"Very Long Offer Code ".repeat(12));
+    assert!(long.len() <= 120);
+    assert!(normalize_public_handle(&long).is_ok());
+}
+
+#[test]
 fn public_directory_lists_only_active_opted_in_providers_without_internal_keys() {
     let catalog = fixture();
     let public = catalog.public_catalog();

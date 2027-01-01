@@ -1420,6 +1420,8 @@ struct ProviderRow {
     id: Uuid,
     #[diesel(sql_type = diesel::sql_types::Uuid)]
     installation_id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    commercial_branch_id: Uuid,
     #[diesel(sql_type = diesel::sql_types::Text)]
     slug: String,
     #[diesel(sql_type = diesel::sql_types::Text)]
@@ -1450,26 +1452,109 @@ struct DomainRow {
     normalized_host: String,
 }
 
-#[derive(diesel::QueryableByName)]
-struct OfferRow {
-    #[diesel(sql_type = diesel::sql_types::Uuid)]
-    id: Uuid,
-    #[diesel(sql_type = diesel::sql_types::Uuid)]
+/// Stable public offer handle derived from a Products offer code. Valid
+/// lowercase codes stay unchanged; other codes become a URL-safe slug with a
+/// short deterministic hash suffix so two codes cannot silently collide.
+pub fn storefront_offer_handle(offer_code: &str) -> String {
+    let lowered = offer_code.trim().to_ascii_lowercase();
+    let valid = !lowered.is_empty()
+        && lowered.len() <= 120
+        && !lowered.starts_with('-')
+        && !lowered.ends_with('-')
+        && lowered
+            .chars()
+            .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-');
+    if valid {
+        return lowered;
+    }
+    let mut base = String::new();
+    let mut previous_dash = false;
+    for ch in lowered.chars() {
+        let mapped = if ch.is_ascii_lowercase() || ch.is_ascii_digit() {
+            Some(ch)
+        } else if matches!(ch, '-' | '_' | ' ' | '.' | '/') {
+            Some('-')
+        } else {
+            None
+        };
+        if let Some(ch) = mapped {
+            if ch == '-' {
+                if !base.is_empty() && !previous_dash {
+                    base.push('-');
+                    previous_dash = true;
+                }
+            } else {
+                base.push(ch);
+                previous_dash = false;
+            }
+        }
+    }
+    let base = base.trim_matches('-');
+    let suffix = format!("{:x}", Sha256::digest(offer_code.trim().as_bytes()));
+    let suffix = &suffix[..8];
+    let keep = 120usize.saturating_sub(suffix.len() + 1);
+    let truncated: String = base.chars().take(keep).collect();
+    let truncated = truncated.trim_end_matches('-');
+    if truncated.is_empty() {
+        format!("offer-{suffix}")
+    } else {
+        format!("{truncated}-{suffix}")
+    }
+}
+
+fn public_offer_to_storefront(
     provider_id: Uuid,
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    slug: String,
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    display_name: String,
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    status: String,
-    #[diesel(sql_type = diesel::sql_types::BigInt)]
-    price_cents: i64,
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    currency: String,
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    billing_period: String,
-    #[diesel(sql_type = diesel::sql_types::BigInt)]
-    revision: i64,
+    offer_id: Uuid,
+    offer: botbilling::commerce::PublicOffer,
+) -> StorefrontOfferRecord {
+    StorefrontOfferRecord {
+        id: offer_id,
+        provider_id,
+        handle: storefront_offer_handle(&offer.offer_code),
+        display_name: offer.public_name,
+        status: "published".to_string(),
+        price_cents: offer.unit_amount_minor,
+        currency: offer.currency.trim().to_ascii_uppercase(),
+        billing_period: offer.interval.as_str().to_string(),
+        revision: offer.revision.min(i64::MAX as u64) as i64,
+    }
+}
+
+#[cfg(feature = "saas")]
+fn load_storefront_offers(
+    conn: &mut PgConnection,
+    provider_branches: &HashMap<Uuid, Vec<Uuid>>,
+    now: DateTime<Utc>,
+) -> Result<Vec<StorefrontOfferRecord>, StorefrontContextError> {
+    let published = botproducts::cloud_offers::CloudOfferStore::published_catalog_offers(conn, now)
+        .map_err(|error| StorefrontContextError::internal(format!("storefront offers: {error}")))?;
+    let mut offers = Vec::new();
+    for (seller_branch_id, offer_id, offer) in published {
+        let Some(provider_ids) = provider_branches.get(&seller_branch_id) else {
+            continue;
+        };
+        for provider_id in provider_ids {
+            offers.push(public_offer_to_storefront(*provider_id, offer_id, offer.clone()));
+        }
+    }
+    offers.sort_by(|a, b| {
+        a.provider_id
+            .cmp(&b.provider_id)
+            .then_with(|| a.price_cents.cmp(&b.price_cents))
+            .then_with(|| a.handle.cmp(&b.handle))
+            .then_with(|| a.revision.cmp(&b.revision))
+    });
+    Ok(offers)
+}
+
+#[cfg(not(feature = "saas"))]
+fn load_storefront_offers(
+    conn: &mut PgConnection,
+    provider_branches: &HashMap<Uuid, Vec<Uuid>>,
+    now: DateTime<Utc>,
+) -> Result<Vec<StorefrontOfferRecord>, StorefrontContextError> {
+    let _ = (conn, provider_branches, now);
+    Ok(Vec::new())
 }
 
 pub fn load_storefront_catalog(
@@ -1477,7 +1562,7 @@ pub fn load_storefront_catalog(
     installation_id: Uuid,
 ) -> Result<StorefrontCatalog, StorefrontContextError> {
     let provider_rows = diesel::sql_query(
-        "SELECT p.id, p.installation_id, p.slug, p.status, \
+        "SELECT p.id, p.installation_id, p.commercial_branch_id, p.slug, p.status, \
                 COALESCE(pr.opted_in, FALSE) AS opted_in, \
                 COALESCE(NULLIF(pr.trading_name, ''), p.display_name) AS trading_name, \
                 COALESCE(array_to_string(pr.supported_languages, ','), 'en') AS supported_languages, \
@@ -1508,16 +1593,13 @@ pub fn load_storefront_catalog(
     .load::<DomainRow>(conn)
     .map_err(|error| StorefrontContextError::internal(format!("storefront domains: {error}")))?;
 
-    let offer_rows = diesel::sql_query(
-        "SELECT o.id, o.provider_id, o.slug, o.display_name, o.status, \
-                o.price_cents, o.currency, o.billing_period, o.revision \
-           FROM saas_provider_offers o \
-          WHERE o.installation_id = $1 \
-          ORDER BY o.provider_id, o.price_cents, o.slug",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(installation_id)
-    .load::<OfferRow>(conn)
-    .map_err(|error| StorefrontContextError::internal(format!("storefront offers: {error}")))?;
+    let mut provider_branches: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
+    for row in &provider_rows {
+        provider_branches
+            .entry(row.commercial_branch_id)
+            .or_default()
+            .push(row.id);
+    }
 
     let mut domains: HashMap<Uuid, Vec<String>> = HashMap::new();
     for row in domain_rows {
@@ -1564,20 +1646,7 @@ pub fn load_storefront_catalog(
         });
     }
 
-    let offers = offer_rows
-        .into_iter()
-        .map(|row| StorefrontOfferRecord {
-            id: row.id,
-            provider_id: row.provider_id,
-            handle: row.slug,
-            display_name: row.display_name,
-            status: row.status,
-            price_cents: row.price_cents,
-            currency: row.currency,
-            billing_period: row.billing_period,
-            revision: row.revision,
-        })
-        .collect();
+    let offers = load_storefront_offers(conn, &provider_branches, Utc::now())?;
 
     Ok(StorefrontCatalog {
         installation_id,

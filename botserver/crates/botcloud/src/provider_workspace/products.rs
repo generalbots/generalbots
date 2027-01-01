@@ -178,15 +178,37 @@ pub(crate) async fn list_provider_offer_revisions(
     .bind::<diesel::sql_types::Uuid, _>(provider_org_id)
     .load::<OfferRow>(&mut conn)
     .map_err(|_| ProviderError::Database)?;
-    let legacy = rows.iter().map(offer_json);
     #[cfg(feature = "saas")]
-    let mut offers = published_products_offers(&mut conn, provider_org_id)?;
+    let offers = published_products_offers(&mut conn, provider_org_id)?;
     #[cfg(not(feature = "saas"))]
-    let mut offers = Vec::new();
-    offers.extend(legacy);
+    let offers: Vec<serde_json::Value> = Vec::new();
+    // The canonical Products publication is shared with the public offers API,
+    // storefront and quote resolver. Legacy provider_offers rows remain
+    // readable only when no canonical revision with the same plan exists.
+    let mut merged = offers;
+    let canonical_plans: std::collections::HashSet<String> = merged
+        .iter()
+        .filter_map(|offer| offer.get("plan").and_then(serde_json::Value::as_str))
+        .map(str::to_string)
+        .collect();
+    let legacy: Vec<serde_json::Value> = rows
+        .iter()
+        .filter(|row| !canonical_plans.contains(&row.plan))
+        .map(|row| {
+            let mut value = offer_json(row);
+            if let Some(object) = value.as_object_mut() {
+                object.insert(
+                    "source".to_string(),
+                    serde_json::Value::String("provider_workspace".to_string()),
+                );
+            }
+            value
+        })
+        .collect();
+    merged.extend(legacy);
     Ok(Json(serde_json::json!({
         "provider_org_id": provider_org_id,
-        "offers": offers,
+        "offers": merged,
     })))
 }
 
@@ -213,28 +235,37 @@ fn published_products_offers(
     .optional()
     .map_err(|_| ProviderError::Database)?
     .ok_or(ProviderError::Forbidden)?;
-    // Use the same public projection as checkout. Never expose negotiated
+    // Use the same public projection and published revision rows as the public
+    // offers API, storefront and quote resolver. Never expose negotiated
     // prices, drafts or inactive records to a delegated catalog reader.
-    let published = botproducts::cloud_offers::CloudOfferStore::load_seller(conn, branch.id)
-        .map_err(|_| ProviderError::Database)?
-        .public_projection(branch.id, Utc::now());
-    published.into_iter().map(|offer| {
-        let amount = from_minor_units(offer.unit_amount_minor, &offer.currency)
-            .map_err(|_| ProviderError::Database)?;
-        Ok(serde_json::json!({
-            "source": "products",
-            "provider_branch_id": branch.id,
-            "offer_code": offer.offer_code,
-            "sku": offer.sku,
-            "plan": offer.entitlement_plan,
-            "name": offer.public_name,
-            "amount": amount.to_string(),
-            "currency": offer.currency,
-            "billing_period": offer.interval.as_str(),
-            "revision": offer.revision,
-            "is_active": true,
-        }))
-    }).collect()
+    let published = botproducts::cloud_offers::CloudOfferStore::published_offers_for_seller(
+        conn,
+        branch.id,
+        Utc::now(),
+    )
+    .map_err(|_| ProviderError::Database)?;
+    published
+        .into_iter()
+        .map(|(offer_id, offer)| {
+            let amount = from_minor_units(offer.unit_amount_minor, &offer.currency)
+                .map_err(|_| ProviderError::Database)?;
+            Ok(serde_json::json!({
+                "source": "products",
+                "id": offer_id,
+                "offer_id": offer_id,
+                "provider_branch_id": branch.id,
+                "offer_code": offer.offer_code,
+                "sku": offer.sku,
+                "plan": offer.entitlement_plan,
+                "name": offer.public_name,
+                "amount": amount.to_string(),
+                "currency": offer.currency,
+                "billing_period": offer.interval.as_str(),
+                "revision": offer.revision,
+                "is_active": true,
+            }))
+        })
+        .collect()
 }
 
 /// `POST /api/cloud/provider/workspaces/:provider_org_id/offers`

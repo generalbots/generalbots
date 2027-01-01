@@ -304,6 +304,20 @@ async function main() {
   assert.ok(missingDoc.getElementById("signup-storefront-status").className.indexOf("is-error") !== -1);
   assert.ok(!fetchMissing.calls.some((call) => call.url.indexOf("/offers") !== -1));
 
+  // One published offer revision model across public offers, storefront,
+  // quote resolution and provider workspace.
+  const storefrontRust = read("botserver/crates/botcloud/src/storefront_context.rs");
+  const offersDb = read("botserver/crates/botproducts/src/cloud_offers_db.rs");
+  const providerProducts = read("botserver/crates/botcloud/src/provider_workspace/products.rs");
+  assert.ok(!storefrontRust.includes("FROM saas_provider_offers"),
+    "storefront reads the shared Products published revisions instead of the legacy provider offer table");
+  assert.ok(storefrontRust.includes("published_catalog_offers"),
+    "storefront loads published Products revisions with offer identity");
+  assert.ok(offersDb.includes("published_catalog_offers") && offersDb.includes("published_offers_for_seller"),
+    "Products persistence exposes the shared published revision readers");
+  assert.ok(providerProducts.includes("published_offers_for_seller"),
+    "provider workspace reads the same published Products revision model");
+
   console.log("issue_4227_storefront_offline: all checks passed");
 }
 

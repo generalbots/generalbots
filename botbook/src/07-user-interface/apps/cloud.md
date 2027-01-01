@@ -68,7 +68,9 @@ The Offers page lists only published Products revisions. Select **Subscribe**
 on the card for the intended seller. The checkout link keeps that seller and
 revision even when another seller publishes the same offer code. An empty
 catalog means no published offers are available, and a loading error appears
-separately.
+separately. The seller directory, signup offer picker, quote resolver and
+provider workspace read that same published Products revision instead of a
+separate storefront offer catalog.
 
 Signup keeps the chosen seller when a pinned offer is unavailable and shows
 that seller's current offers so you can choose another offer without silently
