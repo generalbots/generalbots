@@ -208,6 +208,9 @@
 
   function handleBotFrame(t, data) {
     if (t.usesStockDom) return;
+    if (typeof window.gbLocalizeChatError === "function") {
+      data = window.gbLocalizeChatError(data);
+    }
     if (data.is_complete && t.sessionId && window.GBTabs) {
       setTimeout(function () {
         if (MC.syncTabTitles) MC.syncTabTitles(true);
