@@ -48,7 +48,22 @@ pub async fn users_create(
     };
     let is_admin = form.role.as_deref() == Some("admin");
     let user_id = uuid::Uuid::new_v4();
-    let org_id = resolve_org_for_user_create(&mut conn, caller_id);
+    let scope = botsecurity_core::tenant::org_from_request(&headers);
+    let org_id = match resolve_org_for_user_create(&mut conn, caller_id, scope) {
+        Ok(org) => org,
+        Err(diesel::result::Error::NotFound) => {
+            return (
+                StatusCode::FORBIDDEN,
+                Html("Organization membership required".to_string()),
+            );
+        }
+        Err(_) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Html("Database unavailable".to_string()),
+            )
+        }
+    };
 
     let inserted: Result<usize, botbilling::entitlements::EntitlementError> = match org_id {
         Some(org_id) => botbilling::entitlements::with_org_entitlement(
@@ -56,12 +71,22 @@ pub async fn users_create(
             org_id,
             None,
             botbilling::entitlements::EntitlementResource::Users,
-            |tx| Ok(insert_user_row(tx, user_id, &username, &email, &hash, is_admin)?),
+            |tx| {
+                Ok(insert_user_row(
+                    tx,
+                    user_id,
+                    &username,
+                    &email,
+                    &hash,
+                    is_admin,
+                    Some(org_id),
+                )?)
+            },
         ),
         None => {
             // No organization exists yet (first-run bootstrap): there is no
             // tenant plan to charge for this initial user row.
-            insert_user_row(&mut conn, user_id, &username, &email, &hash, is_admin)
+            insert_user_row(&mut conn, user_id, &username, &email, &hash, is_admin, None)
                 .map_err(botbilling::entitlements::EntitlementError::from)
         }
     };
@@ -85,10 +110,9 @@ pub async fn users_create(
                     StatusCode::PAYMENT_REQUIRED,
                     Html(html_escape(&error.to_string())),
                 ),
-                E::PlanIdentity(_) | E::Conflict(_) => (
-                    StatusCode::CONFLICT,
-                    Html(html_escape(&error.to_string())),
-                ),
+                E::PlanIdentity(_) | E::Conflict(_) => {
+                    (StatusCode::CONFLICT, Html(html_escape(&error.to_string())))
+                }
                 E::Database(_) => {
                     log::error!("users_create insert failed: {error}");
                     (
@@ -104,31 +128,28 @@ pub async fn users_create(
 fn resolve_org_for_user_create(
     conn: &mut diesel::PgConnection,
     caller_id: uuid::Uuid,
-) -> Option<uuid::Uuid> {
+    current: Option<uuid::Uuid>,
+) -> diesel::QueryResult<Option<uuid::Uuid>> {
+    use diesel::sql_types::{Nullable, Uuid as SqlUuid};
     #[derive(diesel::QueryableByName)]
     struct OrgRow {
-        #[diesel(sql_type = diesel::sql_types::Uuid)]
-        org_id: uuid::Uuid,
+        #[diesel(sql_type = Nullable<SqlUuid>)]
+        org_id: Option<uuid::Uuid>,
     }
-    let from_caller = diesel::sql_query(
-        "SELECT org_id FROM user_organizations WHERE user_id = $1 \
-         ORDER BY COALESCE(is_default, false) DESC, joined_at ASC LIMIT 1",
+    // Only the initial installation can create a user without a membership.
+    // A stale session must not silently spend a different organization's seat.
+    diesel::sql_query(
+        "SELECT m.org_id FROM user_organizations m
+         JOIN organizations o ON o.org_id = m.org_id
+         WHERE m.user_id = $1 AND m.org_id = $2 AND m.org_id <> '00000000-0000-0000-0000-000000000000'::uuid
+         UNION ALL SELECT NULL::uuid WHERE NOT EXISTS
+             (SELECT 1 FROM organizations WHERE org_id <> '00000000-0000-0000-0000-000000000000'::uuid)
+         LIMIT 1",
     )
-    .bind::<diesel::sql_types::Uuid, _>(caller_id)
+    .bind::<SqlUuid, _>(caller_id)
+    .bind::<Nullable<SqlUuid>, _>(current)
     .get_result::<OrgRow>(conn)
-    .ok()
     .map(|row| row.org_id)
-    .filter(|id| !id.is_nil());
-    from_caller.or_else(|| {
-        diesel::sql_query(
-            "SELECT org_id FROM organizations \
-             WHERE org_id <> '00000000-0000-0000-0000-000000000000'::uuid \
-             ORDER BY (slug = 'default') DESC, created_at ASC LIMIT 1",
-        )
-        .get_result::<OrgRow>(conn)
-        .ok()
-        .map(|row| row.org_id)
-    })
 }
 
 fn insert_user_row(
@@ -138,8 +159,9 @@ fn insert_user_row(
     email: &str,
     password_hash: &str,
     is_admin: bool,
+    org_id: Option<uuid::Uuid>,
 ) -> Result<usize, diesel::result::Error> {
-    diesel::sql_query(
+    let inserted = diesel::sql_query(
         "INSERT INTO users (id, username, email, password_hash, is_active, is_admin, created_at, updated_at)
          VALUES ($1, $2, $3, $4, true, $5, NOW(), NOW()) ON CONFLICT (email) DO NOTHING",
     )
@@ -148,8 +170,80 @@ fn insert_user_row(
     .bind::<diesel::sql_types::Text, _>(email)
     .bind::<diesel::sql_types::Text, _>(password_hash)
     .bind::<diesel::sql_types::Bool, _>(is_admin)
-    .execute(conn)
+    .execute(conn)?;
+
+    // The create-user form's role controls the platform users.is_admin flag.
+    // Organization membership remains an ordinary default `user`, matching
+    // the Settings group user-creation path. Keep both writes in the caller's
+    // entitlement transaction so quota accounting cannot observe a user row
+    // without its membership (or a membership without its user).
+    if inserted == 1 {
+        if let Some(org_id) = org_id {
+            diesel::sql_query(
+                "INSERT INTO user_organizations (user_id, org_id, role, is_default, joined_at)
+                 VALUES ($1, $2, 'user', TRUE, NOW())",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(user_id)
+            .bind::<diesel::sql_types::Uuid, _>(org_id)
+            .execute(conn)?;
+        }
+    }
+    Ok(inserted)
 }
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires SETTINGS_TEST_DATABASE_URL with Settings tables"]
+fn user_creation_accounts_for_membership_and_rolls_back_on_failure() {
+    use diesel::{connection::SimpleConnection, Connection, PgConnection};
+    use uuid::Uuid;
+    let mut db =
+        PgConnection::establish(&std::env::var("SETTINGS_TEST_DATABASE_URL").unwrap()).unwrap();
+    db.batch_execute(
+        "SET search_path TO pg_temp;
+        CREATE TEMP TABLE users (LIKE public.users INCLUDING ALL);
+        CREATE TEMP TABLE user_organizations (LIKE public.user_organizations INCLUDING ALL);
+        CREATE TEMP TABLE organizations (org_id uuid PRIMARY KEY);",
+    )
+    .unwrap();
+    let user = Uuid::new_v4();
+    let org = Uuid::new_v4();
+    assert_eq!(
+        resolve_org_for_user_create(&mut db, user, None).unwrap(),
+        None
+    );
+    diesel::sql_query("INSERT INTO organizations VALUES ($1)")
+        .bind::<diesel::sql_types::Uuid, _>(org)
+        .execute(&mut db)
+        .unwrap();
+    assert!(resolve_org_for_user_create(&mut db, user, Some(org)).is_err());
+    let create = |conn: &mut PgConnection| {
+        conn.transaction::<_, diesel::result::Error, _>(|tx| {
+            insert_user_row(
+                tx,
+                user,
+                "local-test",
+                "test@example.invalid",
+                "disabled",
+                false,
+                Some(org),
+            )
+        })
+    };
+    db.batch_execute("ALTER TABLE user_organizations ADD CONSTRAINT rejected CHECK(false)")
+        .unwrap();
+    assert!(create(&mut db).is_err());
+    db.batch_execute("ALTER TABLE user_organizations DROP CONSTRAINT rejected")
+        .unwrap();
+    assert_eq!(create(&mut db).unwrap(), 1);
+    assert_eq!(
+        resolve_org_for_user_create(&mut db, user, Some(org)).unwrap(),
+        Some(org)
+    );
+    assert!(resolve_org_for_user_create(&mut db, user, Some(Uuid::new_v4())).is_err());
+    assert_eq!(create(&mut db).unwrap(), 0);
+}
+
 pub fn hash_password(password: &str) -> anyhow::Result<String> {
     use argon2::password_hash::{rand_core::OsRng, SaltString};
     use argon2::{Argon2, PasswordHasher};

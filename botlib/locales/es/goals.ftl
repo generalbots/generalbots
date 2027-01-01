@@ -1066,3 +1066,31 @@ goals-dashboard-completed = Completados
 goals-check-in-no-note = Sin nota
 goals-check-in-none = No hay registros recientes
 goals-followup-unverifiable = Este seguimiento no tiene una meta medible que verificar.
+
+goals-plan-unsaved-split = Distribución sin guardar
+
+goals-base-manual = Base manual
+goals-base-report = Responsable e informe de origen
+goals-base-confirm = Confirmo el importe y la fuente
+goals-base-prior = Comparar el mismo período del año anterior
+goals-base-net = Facturación neta
+goals-base-recognized = Ingreso reconocido
+goals-base-cash = Efectivo cobrado
+goals-base-source = Fuente oficial
+goals-base-treatment = Bruto o neto
+goals-base-cancelled = Incluye cancelaciones
+goals-base-returns = Incluye devoluciones
+goals-base-tax = Incluye impuestos
+goals-base-filter = Filtro de sucursal
+goals-base-sync = ID del resultado clave sincronizado (deja el importe en blanco)
+
+
+# #4298 — departmental assignment recommendations.
+goals-plan-assignment-recommendations = Asignaciones sugeridas
+goals-plan-assignment-owner-rule = Tasks gestiona la asignación, la fecha límite y la finalización. Completar una tarea no acredita ingresos.
+goals-plan-uncovered-hours = Horas pendientes de asignación del responsable
+goals-plan-rerun-department = Redistribuir un departamento
+goals-plan-select-department = Seleccionar departamento
+goals-plan-rerun = Redistribuir departamento
+goals-plan-redistributing = Redistribuyendo el trabajo del departamento…
+goals-plan-redistributed = Asignaciones del departamento actualizadas para revisión.

@@ -40,6 +40,16 @@ The WhatsApp option is the WhatsApp Business Cloud API broadcast/template path
 for recipient-list contacts; posting to WhatsApp Channels is unsupported
 (verified 2026-12-27, see [WhatsApp Channel](../../06-channels/whatsapp-channel.md)).
 
+### Publishing destinations
+
+The Publish dialog lists destinations available through Integrations in the
+active workspace. When the sign-in session points to the gateway default,
+Campaigns asks Integrations for the workspace bot. Check the destination
+names and media limits before submitting. Review the receipt for each
+destination and use Retry on a failed receipt to leave successful deliveries
+untouched. Local deterministic test destinations never contact a public
+platform. Recipient-list delivery uses its own controls.
+
 ### Templates
 
 The channel message-template catalog is the **Templates tab inside Campaigns**;

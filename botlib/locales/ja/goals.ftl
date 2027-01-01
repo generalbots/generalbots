@@ -1066,3 +1066,31 @@ goals-dashboard-completed = 完了
 goals-check-in-no-note = メモなし
 goals-check-in-none = 最近のチェックインはありません
 goals-followup-unverifiable = このフォローアップには検証可能な測定目標がありません。
+
+goals-plan-unsaved-split = 未保存の配分
+
+goals-base-manual = 手動の基準値
+goals-base-report = 確認者と出典レポート
+goals-base-confirm = 金額と出典を確認しました
+goals-base-prior = 前年同期と比較
+goals-base-net = 純請求売上高
+goals-base-recognized = 認識済み収益
+goals-base-cash = 入金額
+goals-base-source = 正式な出典
+goals-base-treatment = 総額または純額
+goals-base-cancelled = 取消を含む
+goals-base-returns = 返品を含む
+goals-base-tax = 税込み
+goals-base-filter = 支店フィルター
+goals-base-sync = 同期済みの主要な成果の ID（金額は空欄）
+
+
+# #4298 — departmental assignment recommendations.
+goals-plan-assignment-recommendations = 推奨される割り当て
+goals-plan-assignment-owner-rule = 割り当て、期限、完了はTasksが管理します。タスクを完了しても売上には加算されません。
+goals-plan-uncovered-hours = 管理者の割り当て待ち時間
+goals-plan-rerun-department = 部門の作業を再配分
+goals-plan-select-department = 部門を選択
+goals-plan-rerun = 部門を再配分
+goals-plan-redistributing = 部門の作業を再配分しています…
+goals-plan-redistributed = 確認用に部門の割り当てを更新しました。

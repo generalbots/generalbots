@@ -33,3 +33,4 @@ project-timeclock-linking = 연결 확인 중…
 project-timeclock-link-failed = 연결을 확인할 수 없습니다.
 project-timeclock-link-reused = 확인된 연결이 이미 활성 상태입니다.
 project-timeclock-link-saved = 연결이 확인되었습니다. 미리보기에 이 Tasks 레코드가 포함됩니다.
+project-timeclock-source-unavailable = 현재 지점에서 이 프로젝트에 사용할 수 있는 작업 레코드를 선택하세요.

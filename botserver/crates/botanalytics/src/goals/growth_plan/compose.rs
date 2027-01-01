@@ -18,48 +18,15 @@ pub fn parse_period_window(period: Option<&str>) -> (Option<NaiveDate>, Option<N
     let Some(raw) = period.map(str::trim).filter(|value| !value.is_empty()) else {
         return (None, None);
     };
-    let lowered = raw.to_ascii_lowercase();
-    let year = lowered
-        .split(|character: char| !character.is_ascii_digit())
-        .find(|part| part.len() == 4)
-        .and_then(|part| part.parse::<i32>().ok());
-    let Some(year) = year else {
-        return (None, None);
+    let key = if raw.len() == 4 && raw.bytes().all(|b| b.is_ascii_digit()) {
+        format!("annual-{raw}")
+    } else {
+        raw.to_string()
     };
-    if lowered.starts_with("annual") || lowered.starts_with('y') || lowered == format!("{year}") {
-        return (
-            NaiveDate::from_ymd_opt(year, 1, 1),
-            NaiveDate::from_ymd_opt(year, 12, 31),
-        );
+    match super::super::period_rule::preset_window(&key) {
+        Some((_, start, end)) => (Some(start), Some(end)),
+        None => (None, None),
     }
-    if lowered.starts_with("h1") {
-        return (
-            NaiveDate::from_ymd_opt(year, 1, 1),
-            NaiveDate::from_ymd_opt(year, 6, 30),
-        );
-    }
-    if lowered.starts_with("h2") {
-        return (
-            NaiveDate::from_ymd_opt(year, 7, 1),
-            NaiveDate::from_ymd_opt(year, 12, 31),
-        );
-    }
-    for quarter in 1..=4 {
-        if lowered.contains(&format!("q{quarter}")) {
-            let start_month = (quarter - 1) * 3 + 1;
-            let end_month = start_month + 2;
-            let end_day = match end_month {
-                3 | 12 => 31,
-                6 => 30,
-                _ => 30,
-            };
-            return (
-                NaiveDate::from_ymd_opt(year, start_month, 1),
-                NaiveDate::from_ymd_opt(year, end_month, end_day),
-            );
-        }
-    }
-    (None, None)
 }
 
 pub struct ComposeInput<'a> {
@@ -69,6 +36,7 @@ pub struct ComposeInput<'a> {
     pub branch_id: Uuid,
     pub created_by: Uuid,
     pub request: &'a GrowthPlanDraftRequest,
+    pub prior_revenue: Option<&'a RevenueResolution>,
     pub units: Vec<OrgUnitRecord>,
     pub members: Vec<OrgUnitMemberRecord>,
     pub member_names: std::collections::HashMap<Uuid, String>,
@@ -124,7 +92,7 @@ pub fn intent_key(branch_id: Uuid, intent: &IntentInterpretation, period: &str, 
     )
 }
 
-pub fn compose_draft(input: ComposeInput<'_>) -> GrowthPlanDraft {
+pub fn compose_draft(input: ComposeInput<'_>) -> Result<GrowthPlanDraft, GrowthPlanError> {
     let intent = interpret_request(input.request, input.request.period.as_deref());
     let revenue_input = input.request.revenue.clone().unwrap_or_default();
     let period = intent
@@ -149,7 +117,9 @@ pub fn compose_draft(input: ComposeInput<'_>) -> GrowthPlanDraft {
                 .as_ref()
                 .and_then(|baseline| baseline.target_currency.clone())
         })
-        .unwrap_or_else(|| "BRL".to_string());
+        .or_else(|| revenue_input.baseline.as_ref().or(input.request.baseline.as_ref())
+            .and_then(|baseline| baseline.currency.clone()))
+        .unwrap_or_default();
     let (target_start, target_end) = parse_period_window(Some(&period));
     let revenue = resolve_revenue(
         &revenue_input,
@@ -162,6 +132,26 @@ pub fn compose_draft(input: ComposeInput<'_>) -> GrowthPlanDraft {
         input.restricted_finance,
         input.now,
     );
+    // A refinement that changes only the wording has no new financial input.
+    // Retain the original baseline, provenance and target in that case.
+    let mut revenue = match input.prior_revenue {
+        Some(prior) if input.request.revenue.is_none()
+            && input.request.baseline.is_none()
+            && prior.currency == currency
+            && prior.metric == intent.metric
+            && prior.target_period.as_deref() == Some(period.as_str())
+            && intent.relative_change_percent.as_ref().is_none_or(|change| {
+                prior.requested_relative_change.as_ref() == Some(change)
+            }) => prior.clone(),
+        _ => revenue,
+    };
+    if let Some(question) = intent.unresolved_inputs.iter().find(|item| item.field == "metric") {
+        revenue.provisional = true;
+        revenue.absolute_target = None;
+        revenue.incremental_delta = None;
+        revenue.calculation = "metric pending".into();
+        revenue.unresolved.push(question.clone());
+    }
     let delta_minor = revenue.incremental_delta.as_ref().map(|value| value.minor_units);
     let org_units = build_org_units(&UnitBuildInput {
         units: input.units,
@@ -191,17 +181,11 @@ pub fn compose_draft(input: ComposeInput<'_>) -> GrowthPlanDraft {
         &contributions,
         &input.existing_objectives,
         &period,
-    )
-    .unwrap_or_default();
-    let mut available_hours_by_unit = std::collections::BTreeMap::new();
-    for person in &input.request.people {
-        if let Some(hours) = person.working_hours {
-            let free = (hours - person.leave_hours.unwrap_or(0.0)).max(0.0);
-            for unit_id in &person.unit_ids {
-                *available_hours_by_unit.entry(*unit_id).or_insert(0.0) += free;
-            }
-        }
-    }
+    )?;
+    let available_hours_by_unit = super::assign::unit_capacity(
+        &input.request.people,
+        &input.request.bookings,
+    );
     let initiative_context = InitiativeContext {
         draft_id: input.draft_id,
         revision: input.revision,
@@ -272,7 +256,11 @@ pub fn compose_draft(input: ComposeInput<'_>) -> GrowthPlanDraft {
         restricted_finance: input.restricted_finance,
     });
     let mut unresolved = intent.unresolved_inputs.clone();
-    unresolved.extend(revenue.unresolved.iter().cloned());
+    for question in &revenue.unresolved {
+        if !unresolved.contains(question) {
+            unresolved.push(question.clone());
+        }
+    }
     for gap in &reconciliation.gaps {
         unresolved.push(UnresolvedInput {
             field: "contribution".to_string(),
@@ -338,7 +326,7 @@ pub fn compose_draft(input: ComposeInput<'_>) -> GrowthPlanDraft {
         updated_at: input.now,
     };
     let _ = intent_key(input.branch_id, &draft.intent, &draft.period, &draft.currency);
-    draft
+    Ok(draft)
 }
 
 fn degraded_notice(

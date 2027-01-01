@@ -100,14 +100,6 @@ const BILLING_TABLES: &[&str] = &[
     "billing_quote_items",
 ];
 const CANVAS_TABLES: &[&str] = &["canvases", "canvas_elements"];
-pub(super) const TRANSLATION_TABLES: &[&str] = &[
-    "translation_glossaries",
-    "translation_terms",
-    "translation_jobs",
-    "translation_segments",
-    "translation_versions",
-    "translation_version_segments",
-];
 pub(super) const MEET_TABLES: &[&str] = &[
     "meeting_rooms",
     "meeting_participants",
@@ -133,6 +125,15 @@ pub(super) const TAX_TABLES: &[&str] = &[
     "brazil_cte",
     "brazil_sped",
     "tax_calculations",
+];
+pub(super) const TRANSLATION_TABLES: &[&str] = &[
+    "translation_glossaries",
+    "translation_terms",
+    "translation_jobs",
+    "translation_segments",
+    "translation_versions",
+    "translation_version_segments",
+    "translation_spend",
 ];
 const MEDIA_TABLES: &[&str] = &[
     "player_playlists",
@@ -165,13 +166,13 @@ pub const APP_LAYERS: &[AppClassification] = &[
     layer!("events", Blocked, "", &[], "admin event stream reflects real runtime events"),
     layer!("fraud", Common, "fraud", &["fraud_rules", "fraud_events"], "sample fraud rule and flagged event"),
     layer!("goals", Common, "goals", &["okr_objectives", "okr_key_results"], "sample objective and key result"),
-    layer!("handoff", Common, "attendant", &["attendant_queues", "handoff_queue", "handoff_events"], "sample handoff queue item and event"),
+    layer!("handoff", Common, "attendant", &["attendant_queues", "handoff_queue", "handoff_events", "user_sessions"], "sample handoff queue item and event"),
     layer!("hr", Common, "hr", HR_TABLES, "sample holiday and attendance rows"),
     layer!("integrations", Common, "integrations", &["integration_connections"], "disabled sample connector without credentials"),
     layer!("jukebox", Common, "media", MEDIA_TABLES, "sample completed audio playlist item"),
-    layer!("kyc", Common, "kyc", &["identity_profiles", "identity_kyc_workflows", "identity_kyc_decisions"], "synthetic KYC profile, workflow and decision; no real evidence"),
+    layer!("kyc", Common, "kyc", &["identity_profiles", "identity_kyc_workflows", "identity_documents", "identity_faces", "identity_kyc_decisions", "identity_signatures", "identity_signed_documents", "identity_certificates"], "synthetic profiles, workflows, evidence, decision, signatures and certificate"),
     layer!("learn", Common, "learn", super::learn::TABLES, "courses, lessons, progress, quiz attempt, certificate, assignment and path"),
-    layer!("lists", Common, "lists", &["marketing_lists", "marketing_contacts"], "sample marketing list and contact"),
+    layer!("lists", Common, "lists", &["marketing_lists", "marketing_contacts", "marketing_list_contacts", "marketing_suppressions"], "static audience, dynamic segment, five contacts and one opt-out"),
     layer!("mail", Blocked, "", &[], "sample data never sends or queues mail"),
     layer!("meet", Common, "meet", MEET_TABLES, "sample room, minutes, two scheduled synthetic rooms with participants, chat, polls, transcripts and metadata-only recordings"),
     layer!("memory", Common, "memory", &["bot_memory_extended"], "sample bot memory row"),

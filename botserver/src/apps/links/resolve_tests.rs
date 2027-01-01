@@ -117,3 +117,49 @@ fn picker_goal_links_are_read_by_subject_in_both_directions() {
         "the statement is constant and fully bound"
     );
 }
+
+#[test]
+#[ignore = "requires GOALS_TEST_DATABASE_URL for temporary PostgreSQL tables"]
+fn private_goals_and_key_results_never_fall_back_to_cached_link_titles() {
+    use diesel::{connection::SimpleConnection, Connection};
+    use uuid::Uuid;
+    let mut db = PgConnection::establish(&std::env::var("GOALS_TEST_DATABASE_URL").expect("test database")).expect("connect");
+    db.batch_execute("SET search_path TO pg_temp;
+        CREATE TEMP TABLE okr_objectives (id uuid, title text, org_id uuid, owner_id uuid, visibility text);
+        CREATE TEMP TABLE okr_key_results (id uuid, title text, objective_id uuid);
+        CREATE TEMP TABLE entity_links (org_id uuid, source_kind text, source_id text, source_title text,
+            target_kind text, target_id text, target_title text);
+        INSERT INTO okr_objectives VALUES
+            ('00000000-0000-0000-0000-000000000001','Live goal','00000000-0000-0000-0000-000000000002',
+             '00000000-0000-0000-0000-000000000003','private');
+        INSERT INTO okr_key_results SELECT '00000000-0000-0000-0000-000000000004','Live result',id FROM okr_objectives;
+        INSERT INTO entity_links SELECT org_id,'document','doc-a','Document','goal',id::text,'Old title' FROM okr_objectives;
+        INSERT INTO entity_links SELECT org_id,'goal',id::text,'Old title','document','doc-b','Document' FROM okr_objectives;
+        INSERT INTO entity_links SELECT org_id,'document','doc-a','Document','key_result',kr.id::text,'Old result'
+            FROM okr_objectives o JOIN okr_key_results kr ON kr.objective_id=o.id;").expect("fixtures");
+    let org = Some(Uuid::from_u128(2));
+    let owner = Caller::for_tenant(Some(Uuid::from_u128(3)), org, false);
+    for id in ["doc-a", "doc-b"] {
+        let doc = EntityRef::new(LinkKind::Document, id).expect("document");
+        let panel = resolve(&mut db, &owner, &doc);
+        assert!(panel.rows.iter().any(|row| row.title == "Live goal"));
+        assert!(panel.rows.iter().all(|row| !row.title.starts_with("Old")));
+        if id == "doc-a" {
+            assert!(panel.rows.iter().any(|row| row.title == "Live result"));
+        }
+        for admin in [false, true] {
+            let peer = Caller::for_tenant(Some(Uuid::from_u128(5)), org, admin);
+            let goal = EntityRef::new(LinkKind::Goal, Uuid::from_u128(1).to_string()).expect("goal");
+            let kr = EntityRef::new(LinkKind::KeyResult, Uuid::from_u128(4).to_string()).expect("key result");
+            for protected in [&goal, &kr] {
+                assert!(goal_endpoints_visible(&mut db, &owner, &doc, protected));
+                assert!(!goal_endpoints_visible(&mut db, &peer, &doc, protected));
+                assert!(!goal_endpoints_visible(&mut db, &peer, protected, &doc));
+            }
+            for target in [&doc, &goal, &kr] {
+                let hidden = resolve(&mut db, &peer, target);
+                assert!(hidden.rows.is_empty() && hidden.counts.is_empty() && hidden.title.is_none());
+            }
+        }
+    }
+}

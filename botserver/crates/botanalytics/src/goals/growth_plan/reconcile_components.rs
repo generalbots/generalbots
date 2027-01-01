@@ -22,7 +22,13 @@ pub(super) fn component_reconciliation(
     restricted: bool,
 ) -> ComponentReconciliation {
     let mut components = request.actual_components.clone();
-    let mut identities: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    let mut identities = BTreeMap::new();
+    for component in &request.actual_components {
+        if component.kind.counts_toward_revenue() {
+            *identities.entry(component.component_key.trim()).or_insert(0usize) += 1;
+        }
+    }
+    let mut mutually_exclusive = true;
     let mut component_total: i64 = 0;
     let mut supporting = request.supporting_indicators.clone();
     let mut supporting_keys: std::collections::BTreeSet<String> = supporting
@@ -36,14 +42,14 @@ pub(super) fn component_reconciliation(
             indicator.source = None;
         }
     }
-    for (index, component) in components.iter_mut().enumerate() {
-        identities
-            .entry(component.component_key.trim().to_string())
-            .or_default()
-            .push(index);
-        let parsed = parse_money_minor(&component.amount, currency).ok();
+    for component in &mut components {
         if component.kind.counts_toward_revenue() {
-            if let Some(minor) = parsed {
+            // Keep ambiguous rows visible but leave their value unattributed.
+            let key = component.component_key.trim();
+            if key.is_empty() || identities.get(key) != Some(&1) || !component.mutually_exclusive {
+                mutually_exclusive = false;
+                component.mutually_exclusive = false;
+            } else if let Ok(minor) = parse_money_minor(&component.amount, currency) {
                 component_total = component_total.saturating_add(minor);
             }
         } else if supporting_keys.insert(component.component_key.clone()) {
@@ -58,7 +64,7 @@ pub(super) fn component_reconciliation(
                 } else {
                     component.amount.clone()
                 },
-                source: component.evidence_ids.first().cloned(),
+                source: if restricted { None } else { component.evidence_ids.first().cloned() },
                 counts_toward_revenue: false,
             });
         }
@@ -67,25 +73,23 @@ pub(super) fn component_reconciliation(
             component.evidence_ids.clear();
         }
     }
-    let mut mutually_exclusive = true;
-    for indices in identities.values() {
-        if indices.len() > 1 {
-            mutually_exclusive = false;
-            for index in indices {
-                if let Some(component) = components.get_mut(*index) {
-                    component.mutually_exclusive = false;
-                }
-            }
-        }
-    }
     let unattributed = corrected_actual_minor.saturating_sub(component_total);
     let mut event_explanations = Vec::new();
+    if !mutually_exclusive {
+        event_explanations.push(
+            "Overlapping or unidentified revenue components excluded from attribution".to_string(),
+        );
+    }
     if !events.duplicate_ids_ignored.is_empty() {
-        event_explanations.push(format!(
-            "{} duplicate source event id(s) ignored by idempotency key: {}",
-            events.duplicate_ids_ignored.len(),
-            events.duplicate_ids_ignored.join(", ")
-        ));
+        if restricted {
+            event_explanations.push("duplicate source events ignored".to_string());
+        } else {
+            event_explanations.push(format!(
+                "{} duplicate source event id(s) ignored by idempotency key: {}",
+                events.duplicate_ids_ignored.len(),
+                events.duplicate_ids_ignored.join(", ")
+            ));
+        }
     }
     if events.refunds_minor != 0 {
         event_explanations.push(if restricted {
@@ -128,7 +132,7 @@ pub(super) fn component_reconciliation(
         unattributed_explanation,
         refunds: amount_string(events.refunds_minor, currency, restricted),
         reversals: amount_string(events.reversals_minor, currency, restricted),
-        duplicate_events_ignored: events.duplicate_ids_ignored.clone(),
+        duplicate_events_ignored: if restricted { Vec::new() } else { events.duplicate_ids_ignored.clone() },
         duplicate_events_count: events.duplicate_ids_ignored.len(),
         event_explanations,
         supporting_indicators: supporting,

@@ -2,7 +2,7 @@
 
 use super::*;
 use axum::http::HeaderMap;
-use botsecurity_core::tenant::branch_from_claims;
+use botsecurity_core::tenant::org_from_request;
 use serde_json::json;
 
 use crate::timeclock::evaluate_timeclock;
@@ -42,6 +42,33 @@ fn allocations_unavailable(message: String) -> ApiError {
     )
 }
 
+// Use the same verified branch as the allocation producer. Opaque suite
+// sessions have no JWT branch claim. Never substitute a global branch or
+// combine one organization's allocations with another organization's plan.
+fn project_branch(headers: &HeaderMap, project: &Project) -> Result<Uuid, ApiError> {
+    if org_from_request(headers) != Some(project.organization_id) {
+        return Err(forbidden());
+    }
+    bottimeclock::handlers::resolve_branch(headers).map_err(allocation_error)
+}
+
+fn project_allocations(
+    headers: &HeaderMap,
+    project: &Project,
+    workday: Option<chrono::NaiveDate>,
+) -> Result<Vec<bottimeclock::TimeclockAllocation>, ApiError> {
+    let branch = project_branch(headers, project)?;
+    bottimeclock::allocation_store::project_allocations(branch, project.id, workday)
+        .map_err(allocation_error)
+}
+
+fn allocation_error((status, message): (StatusCode, String)) -> ApiError {
+    if status == StatusCode::FORBIDDEN || status == StatusCode::UNAUTHORIZED {
+        return forbidden();
+    }
+    allocations_unavailable(message)
+}
+
 pub async fn get_timeclock_actuals(
     State(service): State<Arc<ProjectService>>,
     Extension(user): Extension<AuthenticatedUser>,
@@ -51,9 +78,7 @@ pub async fn get_timeclock_actuals(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let project = require_project(&service, &user, project_id).await?;
     let can_review = can_write_project(&user, &project);
-    let branch = branch_from_claims(&headers).unwrap_or_else(Uuid::nil);
-    let allocations = bottimeclock::allocation_store::list_allocations(branch, None)
-        .map_err(|(_, message)| allocations_unavailable(message))?;
+    let allocations = project_allocations(&headers, &project, query.workday)?;
     let tasks = service.get_tasks_for_project(project_id).await;
     let evaluation = evaluate_timeclock(TimeclockEvaluateInput {
         project: &project,
@@ -81,6 +106,7 @@ pub async fn get_timeclock_actuals(
 pub async fn confirm_timeclock_link(
     State(service): State<Arc<ProjectService>>,
     Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(project_id): Path<Uuid>,
     Json(req): Json<ConfirmTimeclockLinkRequest>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
@@ -88,9 +114,29 @@ pub async fn confirm_timeclock_link(
     if !can_write_project(&user, &project) {
         return Err(forbidden());
     }
+    let branch = project_branch(&headers, &project)?;
+    let present = bottimeclock::allocation_store::project_source_exists(
+        branch, project.id, req.source_task_id,
+    ).map_err(allocation_error)?;
+    save_verified_link(&service, &user, project.id, req, present).await
+}
+
+pub(super) async fn save_verified_link(
+    service: &ProjectService,
+    user: &AuthenticatedUser,
+    project_id: Uuid,
+    req: ConfirmTimeclockLinkRequest,
+    present: bool,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    if !present {
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({ "code": "timeclock_source_unavailable", "durable": false })),
+        ));
+    }
     let (updated, link, idempotent) = service
         .confirm_timeclock_link_durable(
-            project.id,
+            project_id,
             req.source_task_id,
             req.activity_id,
             user.user_id,
@@ -119,9 +165,7 @@ pub async fn apply_timeclock_actuals(
     if !can_write_project(&user, &project) {
         return Err(forbidden());
     }
-    let branch = branch_from_claims(&headers).unwrap_or_else(Uuid::nil);
-    let allocations = bottimeclock::allocation_store::list_allocations(branch, None)
-        .map_err(|(_, message)| allocations_unavailable(message))?;
+    let allocations = project_allocations(&headers, &project, req.workday)?;
     let outcome = service
         .apply_timeclock_actuals_durable(project.id, &req, &allocations, Some(user.user_id))
         .await

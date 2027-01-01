@@ -2,11 +2,11 @@
 
 # General Bots
 
-**Multi-agent AI platform for autonomous agents, agentic AI orchestration and LLM workflow automation.**
+**The open-source, self-hosted replacement for Microsoft 365 and Google Workspace — AI-native, multi-agent and built in Rust.**
 
-Self-hosted, open source, and built in Rust. General Bots gives you 80 sovereign applications — Chat, CRM, Mail, Drive, Calendar, Meetings, Documents and Advanced RAG — that run as one platform on your own infrastructure. Your cloud, your data, your rules.
+General Bots gives you 80 sovereign applications — Chat, CRM, Mail, Docs, Sheets, Slides, Drive, Calendar, Meetings, Vibe and Advanced RAG — running as one platform on your own infrastructure, with local or hosted LLMs. Your cloud, your data, your rules.
 
-[Website](https://generalbots.org) · [Documentation](https://docs.generalbots.org) · [Features](https://generalbots.org/features/) · [Blog](https://generalbots.org/blog/) · [BotBook](https://github.com/generalbots/botbook)
+[Website Lite](https://generalbots.org)  · [Website Standard](https://standard.generalbots.org/) · [Documentation](https://docs.generalbots.org) · [Features](https://features.generalbots.org/) · [Blog](https://generalbots.org/blog/)
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Built with Rust](https://img.shields.io/badge/built%20with-Rust-orange.svg?logo=rust&logoColor=white)](https://www.rust-lang.org/)
@@ -27,80 +27,58 @@ Self-hosted, open source, and built in Rust. General Bots gives you 80 sovereign
   <img src="https://contrib.rocks/image?repo=generalbots/generalbots" alt="Contributors to General Bots" />
 </a>
 
----
 
-## Winter of Code 6.0 — Student Contributor Guide
 
-<p align="center">
-  <a href="https://www.winter-of-code-6.tech/orgsPage/generalbots">
-    <img src=".github/woc/woc6-generalbots.png" alt="General Bots at Winter of Code 6.0 — Unlock innovation" width="420">
-  </a>
-</p>
+## Why replace Microsoft 365 and Google Workspace
 
-**General Bots is a Winter of Code 6.0 organisation.** We are looking for students who want real open-source engineering experience and a path to build their own sovereign AI company on their own cloud and stack. Read **[AGENTS.md](./AGENTS.md)** before opening a pull request.
+General Bots is not an add-on to Big Tech's suite — it is the replacement. Same daily work (chat, files, docs, sheets, slides, mail, calendar, meetings, CRM, billing), without per-seat licences, without mandatory vendor cloud, and with AI agents built into every app instead of sold as a separate add-on.
 
-- **Start here (pinned):** **[WoC 6.0 — START HERE: choose your path (#4855)](https://github.com/generalbots/generalbots/issues/4855)**
-- **Official organisation page:** https://www.winter-of-code-6.tech/orgsPage/generalbots
-- **Mentor:** Rodrigo Rodriguez — founder & software architect, Pragmatismo / General Bots
+| What matters | Microsoft 365 / Google Workspace | General Bots |
+|---|---|---|
+| **Price model** | Per-user, per-month licences per tier; AI is a separate paid add-on | MIT licence, free to self-host with **no per-user fee**; managed hosting starts at **$3.99/month per workspace**, with transparent token packages |
+| **Ownership** | Rented inside the vendor's cloud | Your cloud, your data center, your laptop or an air-gapped network — code and data stay yours |
+| **AI** | Copilot / Gemini tied to the vendor's models and seats | AI-native: multi-agent orchestration, agentic workflows and Advanced RAG in every app; any provider **or a local llama.cpp model**; token counting and cost tracking built in |
+| **Leaving Big Tech** | Export is partial and painful | **Workspace migration engine**: inventory, mapping, dry run, cutover, rollback and audit for Microsoft 365 and Google Workspace; Microsoft 365 connector (SharePoint, Drive files, Calendar, Teams chats); Mail signs in to Microsoft 365, Outlook.com and Gmail |
+| **Office files** | Vendor formats and limits | Docs, Sheets and Slides edit **DOCX, XLSX and PPTX** (plus ODS/ODP), OMML math, formulas, real-time collaboration and PDF import — in your own workspace |
+| **Communication** | Mail, Calendar, Meet, Chat in one rented tenant | Mail (IMAP/SMTP, Stalwart), Calendar (CalDAV), Meet (recording, transcription, auto-generated minutes), Chat and Drive — plus WhatsApp Business, MS Teams, Telegram, SMS and email channels |
+| **Security & compliance** | Trust the vendor's controls | Self-hosted by default, AES-256 encryption, OAuth 2.0 / OpenID Connect / JWT SSO, RBAC on every endpoint, multi-tenant isolation, audit trails and LGPD/GDPR/HIPAA tooling |
+| **Beyond office** | Not included | XRM/CRM, Billing, POS, Retail, HR, Tax, Banking, Campaigns, Approvals, Tickets and the Vibe AI dev environment in the same platform |
+| **Lock-in** | Proprietary licences, renewal priced per seat | MIT-licensed, no CDN assets, no vendor licence, no permission needed to run or change it |
 
-### Pick your path
+### The cost goal: about 10% of Big Tech
 
-| # | Focus area | GitHub label |
-|---|------------|--------------|
-| 1 | **Chat/Drive** — Chat, Drive, files, uploads, search, sharing, RAG, agents, WebSocket, offline | `Chat/Drive` |
-| 2 | **Office Apps** — Docs, Sheets, Slides, Email/Mail: editing fidelity, import/export, collaboration | `Office Apps` |
-| 3 | **Business Apps** — XRM, Billing, POS, Retail, HR, Tax, Banking, Campaigns, Approvals, Tickets | `Business Apps` |
-| 4 | **Utility Apps** — Calendar, Tasks, Meet, Notes, People, Database, Research, Translation, Weather, Photos, Player, Browser, Terminal, Settings | `Utility Apps` |
-| 5 | **Vibe** — AI Dev Environment: projects, code generation, databases, deploy/publish, Incus VMs, metering | `Vibe` |
-| 6 | **Channels & Integrations** — Email, WhatsApp, Telegram, Teams, Slack, SMS, voice, OAuth2, webhooks, sync/retry, redaction | `Channels & Integrations` |
-| 7 | **Architecture** — Rust crates, multi-tenancy, RBAC, security, storage, mail, RAG, observability, migrations, backups | `Architecture` |
-| 8 | **Cloud/SaaS & Entrepreneurship** — provisioning, sovereign cloud, domains/white-label, billing/metering, onboarding, go-to-market | `Cloud/SaaS` |
+Self-hosting General Bots is **free forever** under the MIT licence — you pay only for your own hardware and, if you choose, model tokens. When we host it for you, plans start at **$3.99/month per workspace** (5 bots, 50 GB storage, 14-day trial) with token packages metered in the open, and the built-in calculator compares your sovereign-cloud bill against a typical SaaS bill.
 
-Each student picks **one primary area** (or a clearly scoped slice across two), proposes/claims a small issue, and closes a **sliced MVP** inside the platform as it exists today — the idea comes first, delivery is the consequence.
+**Our goal is simple: be the de facto alternative at around 10% of what Big Tech charges per seat** — free if you run it yourself, hosted for a fraction if you prefer. You pay for infrastructure and intelligence, not for permission to work.
 
-### Team workflow — work directly on `main` (AI-managed merge)
+## Freedom of innovation
 
-We work as a large parallel team **directly on `main` in the canonical repository** `generalbots/generalbots` — no fork and no PR required. This keeps speed, SEO, CI and continuous integration on the same repository. An **AI merge manager plus a responsible maintainer** coordinate integration and resolve conflicts.
+Big Tech concentrates the AI stack, the data, the cloud and the customer relationship inside a few foreign platforms, then rents it back per user, per month, per seat. We think that model is the problem, not the default.
 
-1. **Request your repo invite by email.** Email the mentor **Rodrigo Rodriguez — me@rodrigorodriguez.com** with your **GitHub username**, the email linked to your GitHub account, your **chosen path** and the subject `WoC 6.0 repo invite`. Accept the collaborator invite before you start.
-2. **Claim the work first.** Comment on [#4855](https://github.com/generalbots/generalbots/issues/4855) with your name, chosen path and the issue/slice you want. One student per issue; a mentor confirms the claim and adds `woc-6.0` plus the area label (`good first issue` where applicable).
-3. **Clone the canonical repo and start from `main`:**
-   ```bash
-   git clone https://github.com/generalbots/generalbots.git
-   cd generalbots
-   git fetch origin
-   git checkout main
-   git pull --rebase origin main
-   ```
-   Install dependencies with `./DEV-DEPENDENCIES.sh --user` and run the local stack with `./restart.sh --user`.
-4. **Work directly on `main`** for one issue/slice. Keep commits small and stage explicit paths only (never `git add -A`). Before every push run `git pull --rebase --autostash origin main`, run the focused tests/checks and `git diff --check`, then `git push origin main`.
-5. **Branches only when needed.** If a change is large, risky, or conflicts with other active work, create a branch named with the **EPIC/Issue number**: `issue-<number>-<short-name>` or `epic-<number>-<short-name>` (for example `issue-4855-woc-guide`). Merge it back to `main` with the AI merge manager / responsible maintainer.
-6. **Read [`AGENTS.md`](./AGENTS.md)** and follow it: no production `unwrap()`/`expect()`, no `#[allow()]` suppressions, no CDN assets, source files under 450 lines, localized strings in all 10 locale catalogs, tests for behavior changes, and documentation in the separate [BotBook](https://github.com/generalbots/botbook) repository (do not add scattered `.md` files here).
-7. **Verify before pushing:** run focused tests/checks for your area, add screenshots for UI changes where relevant, and confirm no secrets/PII are included.
-8. **Never force-push and never rewrite shared history.** If a push is rejected, `git pull --rebase origin main`; if conflicts are unclear, coordinate in the issue with the responsible maintainer before proceeding. Keep the issue open until verification evidence is recorded.
-9. **Weekly update:** comment on your claimed issue every week:
-   ```md
-   ### WoC 6.0 weekly update — <name> — <date>
-   - Path / issue:
-   - Technical progress / commits / branches:
-   - Own cloud / company progress:
-   - Next step:
-   - Blockers / help needed:
-   ```
+General Bots exists so that innovation is free: anyone — a student, a clinic, a law firm, a local government — should be able to own their AI company, their cloud, their stack, their brand and their customer relationship, without asking permission or paying rent to a Big Tech player. That means open source under MIT, open formats, local models, your own data center if you want one, and the same chance we give our contributors: build it, own it, sell it, give your customers the same independence.
 
-### Suggested milestones
+This is a break with Big Tech's model, not just another product.
+## Magazine & Blog
 
-1. **Discovery & scope** — audit your area, select/propose a starter issue, define your target market and draft the company/cloud architecture.
-2. **Technical contribution** — deliver merged code (direct on `main`, or via a numbered branch when needed) with tests and docs where applicable.
-3. **Own cloud deployment** — deploy General Bots on your own cloud/stack (even a home data center) using the open-source Cloud/SaaS management; configure tenant, branding, backups and onboarding.
-4. **AI company & first customers** — define positioning, pricing and packages; onboard a pilot customer/design partner; collect feedback.
-5. **Final delivery** — public technical demo, repeatable deployment/sales playbook, company landing page and usage/cost/feedback metrics.
+We publish **General Bots Magazine**, an independent, ad-free publication about sovereign AI, self-hosting and building your own AI company — free to read online. Long-form articles and release notes live on the [General Bots blog](https://generalbots.org/blog/); every magazine edition is at [generalbots.org/magazine](https://generalbots.org/magazine/).
 
-**Timeline:** see the [official WoC 6.0 organisation page](https://www.winter-of-code-6.tech/orgsPage/generalbots) for updates. Mentor availability: Community Bonding **25–31 Jan 2027**, Coding **1 Feb–15 Mar 2027**, Final evaluation **16–31 Mar 2027**.
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <a href="https://generalbots.org/magazine/viewer.html?issue=2026-10"><img src="https://generalbots.org/magazine/cover-2026-10.jpg" alt="General Bots Magazine Nº 01, October 2026 — Preto &amp; Branco Véio" width="230"></a><br>
+      <sub><b>Nº 01 · Oct 2026</b><br><a href="https://generalbots.org/magazine/viewer.html?issue=2026-10">Preto &amp; Branco Véio</a> · <a href="https://generalbots.org/magazine/general-bots-magazine-2026-10-black-white-issue-1-en.pdf">PDF</a></sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="https://generalbots.org/magazine/viewer.html?issue=2026-11"><img src="https://generalbots.org/magazine/cover-2026-11.jpg" alt="General Bots Magazine Nº 02, November 2026 — O Cavalo de General Bots" width="230"></a><br>
+      <sub><b>Nº 02 · Nov 2026</b><br><a href="https://generalbots.org/magazine/viewer.html?issue=2026-11">O Cavalo de General Bots</a> · <a href="https://generalbots.org/magazine/general-bots-magazine-2026-11-horse-issue-2-en.pdf">PDF</a></sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="https://generalbots.org/magazine/viewer.html?issue=2026-12"><img src="https://generalbots.org/magazine/cover-2026-12.jpg" alt="General Bots Magazine Nº 03, December 2026 — GB Lite" width="230"></a><br>
+      <sub><b>Nº 03 · Dec 2026</b><br><a href="https://generalbots.org/magazine/viewer.html?issue=2026-12">GB Lite</a> · <a href="https://generalbots.org/en/magazine/viewer.html?issue=2026-12">English edition</a></sub>
+    </td>
+  </tr>
+</table>
 
-All student contributions are released under the repository's **MIT licence** with credit in release notes and contributor listings. Let's unlock innovation together.
-
----
 
 ## What it looks like
 
@@ -190,28 +168,53 @@ Beyond the in-browser suite, the same agent layer drives **WhatsApp Business**, 
 
 ## Architecture
 
-Two Rust services, one workspace, thirteen platform services behind them.
+One Rust workspace, **ten role binaries**, and **cells** — independent write/failure domains that scale from a laptop to a multi-cell provider.
 
-<a href=".github/svg/diagram-platform.svg"><img src=".github/svg/diagram-platform.svg" alt="Platform architecture: clients and channels reach Caddy, which routes to botui on three ports and to botserver, whose message pipeline runs channel_entry to consent gate to start.bas to knowledge base retrieval to the API catalog to tool execution and out to the client, over the BASIC engine, drive compiler and app registry, with the AI layer, data services and drive tenancy model below" width="1500"></a>
+<a href=".github/svg/diagram-platform.svg"><img src=".github/svg/diagram-platform.svg" alt="Platform architecture: clients and channels reach botgateway and botrealtime, the ten role binaries run inside a cell with cell-local data services, and the directory tier maps each tenant, workspace or project to one cell" width="1500"></a>
 
-The full picture, top to bottom. **Clients and channels** reach **Caddy**, which routes to **botui** (three ports, one binary) and **botserver** (`8080`, HTTP and WebSocket). Inside botserver a message runs `channel_entry → consent_gate → start.bas → kb/RAG → api_catalog → tool_exec → sink`, over the BASIC (Rhai) engine, the drive compiler and the app registry that gives the model a UI automation surface. Below that sit the **AI layer** — `botllm` routing across Claude, Bedrock, Vertex, GLM, Kimi, Kiro or a local llama.cpp — the **data services** (PostgreSQL, Vault, Valkey, OtterIO, Zitadel, Qdrant, Stalwart, LiveKit) and the **drive tenancy model** (`{org}.gborg → {workspace}.gbai → {bot}`) that `drive_monitors` discovers from object storage at runtime.
+### Ten role binaries
 
-**botserver** is the platform core: 137 domain and support crates (`botcrm`, `botcalendar`, `botdrive`, `botlearn`, `botcloud`, …). Business logic belongs there, not in the API surface.
+Instead of one monolith, the runtime is split into ten role binaries defined by `botcontracts::roles::ExecutionRole`. Each role declares its own capabilities, worker limits and whether it serves public HTTP:
 
-**botui** serves the front end on three ports from a single binary: the desktop suite on `3000`, the cloud/SaaS pages on `4000`, and login/signup on `5000`.
+| Role binary | Capabilities | What it does |
+|---|---|---|
+| `botgateway` | HTTP · Auth · Dispatch | Public HTTP API, OAuth/OIDC auth, HTMX and WebSocket routing; runs migrations and supervises the eight workers. Serves `8080` (rootless `3080`, installed `5858`). |
+| `botrealtime` | Realtime · Dispatch | Realtime WebSocket fan-out and the suite `3000`, cloud `4000` and login `5000` UI surfaces (installed `BOTUI_PORT` `5859`). |
+| `botoffice` | Office | Office document workers: DOCX, XLSX and PPTX conversions, rendering and comparison jobs. |
+| `botagents` | Basic · Automation | BASIC (Rhai) dialogs, agents and automation background loops. |
+| `botinference` | Inference · Embeddings | LLM routing, embeddings and local llama.cpp inference. |
+| `botvibe-control` | VibeControl | Vibe AI dev environment: projects, metering and deploy control. |
+| `botvibe-host` | VibeHost | VM/Incus host for project and agent environments; never serves general HTTP. |
+| `botmail` | Mail | Mail delivery, ingest and mailbox sync. |
+| `botscheduler` | Scheduler | Owns database migrations, cron and scheduler leases. |
+| `botintegrationworker` | Integrations | OAuth providers, sync/retry, webhooks and external integrations. |
 
-A message flows as: WebSocket → session → `start.bas` (once per session) → knowledge-base injection → LLM or direct tool execution → streamed response. Message type `6` skips the model entirely and runs the compiled `.ast` through Rhai.
+`botgateway` supervises the eight workers (`botoffice`, `botagents`, `botinference`, `botvibe-control`, `botvibe-host`, `botmail`, `botscheduler`, `botintegrationworker`) as a start/stop group: a missing executable fails startup and a failed worker takes down the group so systemd restarts a complete set. `GB_SERVER_ROLE=all` selects the compatibility `local` cell; `botserver-tools` ships as the operator utility. The 137 domain crates (`botcrm`, `botcalendar`, `botdrive`, `botlearn`, `botcloud`, …) remain the platform's business logic, shared by the roles.
 
-The long-form version — every module, the two security crates, the RAG modes — is in **[BotBook → Architecture](https://github.com/generalbots/botbook/blob/main/src/02-architecture-packages/architecture.md)**.
+### Cell architecture
+
+A **cell** is an independent write and failure domain (`botcontracts::cell`). Each cell owns its own:
+
+- **PostgreSQL authority**, **Valkey namespace** and **object-storage prefix**
+- **Event partitions** (power of two, up to 4,096) and **Vibe placement shards** (up to 1,024)
+- **Scheduler leases**, connection-node budgets and reserved headroom
+
+The **directory tier is the only global metadata lookup**: it resolves a tenant, workspace or project to exactly one cell. Live frames, job claims, sessions and VM placement never cross a global authority. Cluster enrollment, machine roles and draining live in `botcontracts::cluster`; workload placement and host fencing in `botcontracts::placement`; dispatch in `botcontracts::dispatch`.
+
+A single machine running `--role all` is the implicit `local` cell. The same contracts scale out to multi-machine and multi-cell deployments without changing application code.
+
+A message flows as: WebSocket → session → `start.bas` (once per session) → knowledge-base injection → LLM or direct tool execution → streamed response, over the BASIC engine, the drive compiler and the app registry that gives the model a UI automation surface. Message type `6` skips the model entirely and runs the compiled `.ast` through Rhai. The drive tenancy model (`{org}.gborg → {workspace}.gbai → {bot}`) is discovered from object storage at runtime.
+
+The long-form version — every module, the security crates, the RAG modes — is in **[BotBook → Architecture](https://github.com/generalbots/botbook/blob/main/src/02-architecture-packages/architecture.md)**.
 
 ### Ports
 
 | Port | Service | What it serves |
 |------|---------|----------------|
-| 3000 | botui (suite) | Desktop suite and the 80 applications |
-| 4000 | botui (cloud) | Store, plans, dashboard, organizations |
-| 5000 | botui (login) | Login and signup — the only auth surface |
-| 8080 | botserver | REST API and WebSocket |
+| 3000 | botrealtime / botui (suite) | Desktop suite and the 80 applications |
+| 4000 | botrealtime / botui (cloud) | Store, plans, dashboard, organizations |
+| 5000 | botrealtime / botui (login) | Login and signup — the only auth surface |
+| 8080 | botgateway | REST API and WebSocket (rootless `3080`, installed `5858`) |
 
 ---
 
@@ -327,8 +330,6 @@ This is a single repository — there are no git submodules. Push to `origin` fo
 
 Read **[AGENTS.md](./AGENTS.md)** before opening a pull request. It carries the coding rules, security directives and testing workflow the project holds to: no `unwrap()`/`expect()` in production paths, no `#[allow()]` suppressions, no CDN assets, and files kept under 450 lines.
 
-**Winter of Code 6.0 students:** email **me@rodrigorodriguez.com** from the email linked to your GitHub account with your GitHub username and chosen path to receive direct collaborator access to `generalbots/generalbots` (no fork needed). Start at the pinned **[WoC 6.0 — START HERE (#4855)](https://github.com/generalbots/generalbots/issues/4855)**, pick an area/path, claim an issue and commit directly on `main` (no PR required; use an `issue-<number>-…` / `epic-<number>-…` branch only when needed). Post the weekly update on your issue.
-
 Before adding a `.md` file, search [BotBook](https://github.com/generalbots/botbook) for existing documentation.
 
 
@@ -340,4 +341,4 @@ MIT License — see [LICENSE](./LICENSE). Each subproject carries its own copy (
 
 General Bots has been developed as open source since 2017.
 
-<p align="center"><sub>Built in Rust · 536,000+ lines · <a href="https://generalbots.org">generalbots.org</a></sub></p>
+<p align="center"><sub>Built in Rust · 2.5M+ lines of Rust code · <a href="https://generalbots.org">generalbots.org</a></sub></p>

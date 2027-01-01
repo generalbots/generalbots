@@ -35,34 +35,34 @@ pub mod sheet_model;
 pub mod css_model;
 
 #[cfg(test)]
-#[path = "issue_3851.rs"]
-pub mod issue_3851;
+#[path = "source_exposes_awaitable_cell_commit_and_honest.rs"]
+pub mod source_exposes_awaitable_cell_commit_and_honest;
 
 #[cfg(test)]
-#[path = "issue_3852.rs"]
-pub mod issue_3852;
+#[path = "source_removes_only_explicit_reasoning_before_inline.rs"]
+pub mod source_removes_only_explicit_reasoning_before_inline;
 
 #[cfg(test)]
-#[path = "issue_3853.rs"]
-pub mod issue_3853;
+#[path = "source_removes_sector_word_deletion_and_shares.rs"]
+pub mod source_removes_sector_word_deletion_and_shares;
 
 #[cfg(test)]
-#[path = "issue_3854.rs"]
-pub mod issue_3854;
+#[path = "source_preserves_inline_hard_breaks_and_drops_block.rs"]
+pub mod source_preserves_inline_hard_breaks_and_drops_block;
 
 #[cfg(test)]
-#[path = "issue_3855_collab.rs"]
-pub mod issue_3855_collab;
+#[path = "collab_contract.rs"]
+pub mod collab_contract;
 
 #[cfg(test)]
-#[path = "issue_3855_html.rs"]
-pub mod issue_3855_html;
+#[path = "source_replays_one_formatted_body_instead_of_plain.rs"]
+pub mod source_replays_one_formatted_body_instead_of_plain;
 
 #[cfg(test)]
-#[path = "issue_3856_milestone.rs"]
-pub mod issue_3856_milestone;
+#[path = "milestone.rs"]
+pub mod milestone;
 
 #[cfg(test)]
-#[path = "issue_3856_targets.rs"]
-pub mod issue_3856_targets;
+#[path = "milestone_targets.rs"]
+pub mod milestone_targets;
 

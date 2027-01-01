@@ -7,7 +7,7 @@
 //! buyer's purchase or service.
 
 use super::*;
-use diesel::OptionalExtension;
+use serde_json::json;
 use serde_json::Value;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -150,76 +150,6 @@ pub fn enqueue_event_inner(
     Ok(affected > 0)
 }
 
-/// Resolves the provider org that owns the seller workspace. Prefers the
-/// explicit installation default provider (#4224), then the legacy default org.
-pub fn resolve_default_provider_org_id(conn: &mut PgConnection) -> Result<Option<Uuid>, String> {
-    if let Ok(raw) = std::env::var("GB_PROVIDER_ORG_ID") {
-        if let Ok(id) = Uuid::parse_str(raw.trim()) {
-            return Ok(Some(id));
-        }
-        tracing::warn!("GB_PROVIDER_ORG_ID is not a UUID; falling back to the provider registry");
-    }
-    #[derive(QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = DieselUuid)]
-        org_id: Uuid,
-    }
-    let installation_id = botbilling::commercial::local_installation_id();
-    let provider = diesel::sql_query(
-        "SELECT sp.operating_org_id AS org_id \
-           FROM saas_installations si \
-           JOIN saas_providers sp \
-             ON sp.id = si.default_provider_id AND sp.installation_id = si.id \
-          WHERE si.id = $1 LIMIT 1",
-    )
-    .bind::<DieselUuid, _>(installation_id)
-    .get_result::<Row>(conn)
-    .optional()
-    .map_err(|e| format!("Resolve default seller provider: {e}"))?;
-    if let Some(row) = provider {
-        return Ok(Some(row.org_id));
-    }
-    diesel::sql_query(
-        "SELECT org_id FROM organizations WHERE slug = 'default' ORDER BY created_at ASC LIMIT 1",
-    )
-    .get_result::<Row>(conn)
-    .optional()
-    .map(|row| row.map(|r| r.org_id))
-    .map_err(|e| format!("Resolve provider organization: {e}"))
-}
-
-pub fn provider_operating_branch(
-    conn: &mut PgConnection,
-    provider_org_id: Uuid,
-) -> Result<Option<Uuid>, String> {
-    #[derive(QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = DieselUuid)]
-        branch_id: Uuid,
-    }
-    let configured = diesel::sql_query(
-        "SELECT operating_branch_id AS branch_id FROM provider_workspace_settings \
-         WHERE provider_org_id = $1 LIMIT 1",
-    )
-    .bind::<DieselUuid, _>(provider_org_id)
-    .get_result::<Row>(conn)
-    .optional()
-    .map_err(|e| format!("Resolve provider operating branch: {e}"))?;
-    if let Some(row) = configured {
-        return Ok(Some(row.branch_id));
-    }
-    diesel::sql_query(
-        "SELECT commercial_branch_id AS branch_id FROM saas_providers \
-          WHERE operating_org_id = $1 \
-          ORDER BY (status = 'active') DESC, created_at ASC LIMIT 1",
-    )
-    .bind::<DieselUuid, _>(provider_org_id)
-    .get_result::<Row>(conn)
-    .optional()
-    .map(|row| row.map(|r| r.branch_id))
-    .map_err(|e| format!("Resolve provider commercial branch: {e}"))
-}
-
 /// Enqueues an event and opportunistically drains this provider's pending
 /// projection queue. Projection errors are logged and never propagated to the
 /// caller's payment/signup transaction.
@@ -244,226 +174,247 @@ pub fn enqueue_and_drain(
     Ok(inserted)
 }
 
-fn provider_identity(
+#[derive(QueryableByName)]
+struct SellerBinding {
+    #[diesel(sql_type = DieselUuid)]
+    provider_org_id: Uuid,
+    #[diesel(sql_type = DieselUuid)]
+    customer_account_id: Uuid,
+    #[diesel(sql_type = DieselUuid)]
+    customer_org_id: Uuid,
+    #[diesel(sql_type = Nullable<DieselUuid>)]
+    operating_branch_id: Option<Uuid>,
+}
+
+/// Resolve one active #4225 relationship. Never guess a seller or customer
+/// from a mailbox, invoice issuer organization or installation default.
+fn bound_event(
     conn: &mut PgConnection,
-    provider_org_id: Option<Uuid>,
-) -> Result<(Uuid, Option<Uuid>), String> {
-    let provider_org_id = match provider_org_id {
-        Some(id) => id,
-        None => resolve_default_provider_org_id(conn)?
-            .ok_or_else(|| "No default provider organization configured".to_string())?,
+    buyer: Uuid,
+    issuer: Option<Uuid>,
+    kind: CommercialEventKind,
+    source_id: Uuid,
+) -> Result<CommercialEvent, String> {
+    let rows = diesel::sql_query(
+        "SELECT p.operating_org_id AS provider_org_id, a.id AS customer_account_id, \
+                a.customer_org_id, s.operating_branch_id \
+           FROM saas_customer_service_bindings b \
+           JOIN saas_customer_accounts a ON a.installation_id = b.installation_id \
+            AND a.provider_id = b.provider_id AND a.id = b.customer_account_id \
+            AND a.customer_org_id = b.customer_org_id \
+           JOIN saas_providers p ON p.installation_id = b.installation_id AND p.id = b.provider_id \
+           LEFT JOIN provider_workspace_settings s ON s.provider_org_id = p.operating_org_id \
+          WHERE b.installation_id = $1 AND b.customer_branch_id = $2 \
+            AND b.status = 'active' AND b.service_scope = 'workspace' AND a.status = 'active' \
+            AND ($3::uuid IS NULL OR p.commercial_branch_id = $3) LIMIT 2",
+    )
+    .bind::<DieselUuid, _>(botbilling::commercial::local_installation_id())
+    .bind::<DieselUuid, _>(buyer)
+    .bind::<Nullable<DieselUuid>, _>(issuer)
+    .load::<SellerBinding>(conn)
+    .map_err(|_| "Seller binding lookup failed".to_string())?;
+    let [binding] = rows.as_slice() else {
+        return Err("Missing or ambiguous seller binding".to_string());
     };
-    let branch = provider_operating_branch(conn, provider_org_id)?;
-    Ok((provider_org_id, branch))
-}
-
-pub struct SignupEventInput<'a> {
-    pub customer_org_id: Uuid,
-    pub customer_branch_id: Uuid,
-    pub customer_name: &'a str,
-    pub customer_email: &'a str,
-    pub plan: &'a str,
-    pub verified: bool,
-    pub stable_identity: Option<&'a str>,
-}
-
-/// Records a signup commercial event in the provider outbox.
-pub fn emit_signup_event(pool: &DbPool, input: SignupEventInput<'_>) -> Result<bool, String> {
-    let mut conn = pool.get().map_err(|e| format!("DB pool: {e}"))?;
-    let (provider_org_id, provider_branch_id) = provider_identity(&mut conn, None)?;
-    let event = CommercialEvent {
-        provider_org_id,
-        provider_branch_id,
-        customer_relationship_id: input.customer_org_id,
-        customer_org_id: input.customer_org_id,
-        customer_branch_id: Some(input.customer_branch_id),
-        source_event_id: format!("signup:{}", input.customer_org_id),
-        source: "signup".to_string(),
-        kind: CommercialEventKind::Signup,
+    Ok(CommercialEvent {
+        provider_org_id: binding.provider_org_id,
+        provider_branch_id: binding.operating_branch_id,
+        customer_relationship_id: binding.customer_account_id,
+        customer_org_id: binding.customer_org_id,
+        customer_branch_id: Some(buyer),
+        source_event_id: format!("{}:{source_id}", kind.as_str()),
+        source: "checkout".to_string(),
+        kind,
         purchase_intent_key: None,
-        stable_identity: input.stable_identity.map(str::to_string),
-        customer_name: input.customer_name.to_string(),
-        customer_email: input.customer_email.to_string(),
+        stable_identity: None,
+        customer_name: String::new(),
+        customer_email: String::new(),
         quote_id: None,
         invoice_id: None,
         order_id: None,
         offer_revision: None,
-        amount: Some(0.0),
-        currency: Some("USD".to_string()),
-        requirements: serde_json::json!([]),
+        amount: None,
+        currency: None,
+        requirements: json!([]),
         consent_email: false,
         consent_whatsapp: false,
-        verified_email: input.verified,
+        verified_email: false,
         responsible_owner_id: None,
-        payload: serde_json::json!({ "plan": input.plan }),
+        payload: json!({}),
         occurred_at: Utc::now(),
+    })
+}
+
+fn publish(conn: &mut PgConnection, event: &CommercialEvent) -> Result<(), String> {
+    enqueue_event_inner(conn, event)?;
+    super::commercial_projection::drain_on_connection(conn, event.provider_org_id, 25)?;
+    Ok(())
+}
+
+pub(crate) fn record_verified_signup(
+    conn: &mut PgConnection,
+    attempt: &crate::resume::AttemptRow,
+) -> Result<(), String> {
+    let (Some(branch), Some(account)) = (attempt.branch_id, attempt.customer_account_id) else {
+        return Ok(());
     };
-    drop(conn);
-    enqueue_and_drain(pool, &event)
-}
-
-pub struct CheckoutEventInput<'a> {
-    pub provider_org_id: Option<Uuid>,
-    pub customer_org_id: Uuid,
-    pub customer_branch_id: Option<Uuid>,
-    pub customer_name: &'a str,
-    pub customer_email: &'a str,
-    pub plan: &'a str,
-    pub invoice_id: Uuid,
-    pub amount: f64,
-    pub currency: &'a str,
-    pub offer_revision: Option<&'a str>,
-    pub requirements: Value,
-    pub source: &'a str,
-}
-
-fn customer_relationship_id(customer_org_id: Uuid, email: &str) -> Uuid {
-    if customer_org_id.is_nil() {
-        Uuid::new_v5(
-            &Uuid::NAMESPACE_OID,
-            format!("customer:{}", email.trim().to_ascii_lowercase()).as_bytes(),
-        )
+    let private = attempt.plan == "private-cloud";
+    let kind = if private {
+        CommercialEventKind::QuoteRequested
     } else {
-        customer_org_id
+        CommercialEventKind::Signup
+    };
+    let mut event = bound_event(conn, branch, None, kind, attempt.id)?;
+    if event.customer_relationship_id != account || Some(event.customer_org_id) != attempt.org_id {
+        return Err("Signup relationship changed".to_string());
+    }
+    event.source = "signup".to_string();
+    event.customer_name.clone_from(&attempt.display_name);
+    event.customer_email.clone_from(&attempt.email);
+    event.stable_identity.clone_from(&attempt.directory_user_id);
+    event.verified_email = true;
+    event.occurred_at = attempt.verified_at.unwrap_or_else(Utc::now);
+    event.payload = json!({ "plan": attempt.plan });
+    if private {
+        event.purchase_intent_key = Some(format!("request:{}", attempt.id));
+        event.requirements = json!({ "plan": attempt.plan });
+    }
+    publish(conn, &event)
+}
+
+pub(crate) fn record_checkout(
+    conn: &mut PgConnection,
+    buyer: Uuid,
+    invoice: &botbilling::api_models::BillingInvoice,
+    plan: &str,
+) -> Result<(), String> {
+    let mut event = bound_event(
+        conn, buyer, Some(invoice.branch_id), CommercialEventKind::OrderCreated, invoice.id,
+    )?;
+    event.purchase_intent_key = Some(format!("purchase:{}", invoice.id));
+    event.invoice_id = Some(invoice.id);
+    event.customer_name.clone_from(&invoice.customer_name);
+    event.customer_email = invoice.customer_email.clone().unwrap_or_default();
+    event.amount = Some(botbilling::api_models::bd_to_f64(&invoice.total));
+    event.currency = Some(invoice.currency.clone());
+    event.payload = json!({ "plan": plan });
+    publish(conn, &event)
+}
+
+pub(crate) fn record_quote(
+    conn: &mut PgConnection,
+    quote: &botbilling::commerce::QuoteSnapshot,
+    order: Option<&crate::quote_service::OrderIntent>,
+) -> Result<(), String> {
+    let mut event = bound_event(
+        conn, quote.customer_account_branch_id, Some(quote.seller_branch_id),
+        CommercialEventKind::QuoteRequested, quote.quote_id,
+    )?;
+    if event.customer_org_id != quote.customer_account_org_id {
+        return Err("Quote account mismatch".to_string());
+    }
+    let amount = botbilling::commerce::from_minor_units(quote.total_minor, &quote.currency)
+        .map_err(|_| "Invalid quote currency".to_string())?;
+    event.source = "cloud_quote".to_string();
+    event.purchase_intent_key = Some(format!("quote:{}", quote.quote_id));
+    event.customer_email.clone_from(&quote.customer_email);
+    event.quote_id = Some(quote.quote_id);
+    event.offer_revision = Some(quote.offer_revision.to_string());
+    event.amount = Some(botbilling::api_models::bd_to_f64(&amount));
+    event.currency = Some(quote.currency.clone());
+    event.requirements = json!({ "offer_id": quote.offer_id, "quantity": quote.quantity });
+    event.payload = json!({ "offer_id": quote.offer_id, "plan": quote.entitlement_plan });
+    event.occurred_at = quote.issued_at;
+    enqueue_event_inner(conn, &event)?;
+    if let Some(order) = order {
+        event.kind = CommercialEventKind::QuoteAccepted;
+        event.source_event_id = format!("quote_accepted:{}", quote.quote_id);
+        event.occurred_at = order.accepted_at;
+        enqueue_event_inner(conn, &event)?;
+        event.kind = CommercialEventKind::OrderCreated;
+        event.source_event_id = format!("order_created:{}", order.order_id);
+        event.order_id = Some(order.order_id);
+        event.invoice_id = order.invoice_id;
+        event.occurred_at = order.created_at;
+        enqueue_event_inner(conn, &event)?;
+    }
+    super::commercial_projection::drain_on_connection(conn, event.provider_org_id, 25)?;
+    Ok(())
+}
+
+/// The previous invoice is supplied only by the verified recurring mapping.
+/// A failed renewal may already have advanced last_invoice_id to this invoice.
+/// Never reconstruct customer identity from invoice notes or the issuing branch.
+pub(crate) fn record_invoice_event(
+    pool: &DbPool,
+    invoice_id: Uuid,
+    parent_invoice: Uuid,
+    kind: CommercialEventKind,
+    source_id: Uuid,
+    refund: Option<&bigdecimal::BigDecimal>,
+) {
+    use diesel::OptionalExtension;
+    let Ok(mut conn) = pool.get() else {
+        tracing::warn!("Seller invoice outbox unavailable");
+        return;
+    };
+    let result = diesel::sql_query(
+        "WITH anchor AS ( \
+            SELECT e.*, count(*) OVER () AS matches \
+              FROM provider_commercial_events e \
+              JOIN billing_invoices original ON original.id = e.invoice_id \
+              JOIN billing_invoices i ON i.id = $1 AND i.branch_id = original.branch_id \
+              JOIN branches issuer ON issuer.id = i.branch_id AND issuer.org_id = e.provider_org_id \
+             WHERE e.invoice_id = $2 AND ( \
+                ($3 = 'payment_settled' AND $1 = $2 AND e.event_kind = 'order_created' \
+                  AND e.purchase_intent_key IS NOT NULL AND i.status = 'paid') OR \
+                ($3 = 'refunded' AND $1 = $2 AND e.event_kind IN ('payment_settled','renewal_charged')) OR \
+                ($3 IN ('renewal_charged','payment_failed','subscription_ended') \
+                  AND e.event_kind IN ('payment_settled','renewal_charged','payment_failed') \
+                  AND (e.event_kind <> 'payment_failed' OR NOT EXISTS ( \
+                     SELECT 1 FROM provider_commercial_events paid WHERE paid.invoice_id = $2 \
+                       AND paid.event_kind = 'renewal_charged'))) \
+             ) \
+         ) INSERT INTO provider_commercial_events \
+           (provider_org_id, provider_branch_id, customer_relationship_id, customer_org_id, \
+            customer_branch_id, source_event_id, source, event_kind, purchase_intent_key, \
+            customer_name, customer_email, quote_id, invoice_id, order_id, offer_revision, \
+            amount, currency, occurred_at) \
+         SELECT e.provider_org_id, e.provider_branch_id, e.customer_relationship_id, e.customer_org_id, \
+                e.customer_branch_id, $4, 'billing', $3, \
+                CASE WHEN $3 = 'payment_settled' THEN e.purchase_intent_key END, \
+                e.customer_name, e.customer_email, e.quote_id, i.id, e.order_id, e.offer_revision, \
+                CASE WHEN $3 = 'subscription_ended' THEN NULL ELSE COALESCE($5, i.total) END, \
+                i.currency, CASE WHEN $3 IN ('payment_settled','renewal_charged') \
+                    THEN COALESCE(i.paid_at, NOW()) ELSE NOW() END \
+           FROM anchor e JOIN billing_invoices i ON i.id = $1 WHERE e.matches = 1 \
+         ON CONFLICT (provider_org_id, source_event_id) DO NOTHING RETURNING provider_org_id AS id",
+    )
+    .bind::<DieselUuid, _>(invoice_id)
+    .bind::<DieselUuid, _>(parent_invoice)
+    .bind::<Text, _>(kind.as_str())
+    .bind::<Text, _>(format!("{}:{source_id}", kind.as_str()))
+    .bind::<Nullable<Numeric>, _>(refund)
+    .get_result::<IdRow>(&mut conn)
+    .optional();
+    drop(conn);
+    match result {
+        Ok(Some(row)) => {
+            // XRM availability must not gate GL, entitlement or service restoration.
+            let pool = pool.clone();
+            tokio::task::spawn_blocking(move || {
+                if drain_pending_events(&pool, row.id, 25).is_err() {
+                    tracing::warn!("Seller invoice projection deferred");
+                }
+            });
+        }
+        Ok(None) => tracing::debug!("Duplicate or unbound commercial invoice event"),
+        Err(_) => tracing::warn!("Seller invoice event could not be queued"),
     }
 }
 
-pub fn emit_order_created_event(
-    pool: &DbPool,
-    input: CheckoutEventInput<'_>,
-) -> Result<bool, String> {
-    let mut conn = pool.get().map_err(|e| format!("DB pool: {e}"))?;
-    let (provider_org_id, provider_branch_id) =
-        provider_identity(&mut conn, input.provider_org_id)?;
-    let relationship = customer_relationship_id(input.customer_org_id, input.customer_email);
-    let purchase_intent_key = format!("purchase:{}", input.invoice_id);
-    let event = CommercialEvent {
-        provider_org_id,
-        provider_branch_id,
-        customer_relationship_id: relationship,
-        customer_org_id: input.customer_org_id,
-        customer_branch_id: input.customer_branch_id,
-        source_event_id: format!("order:{}", input.invoice_id),
-        source: input.source.to_string(),
-        kind: CommercialEventKind::OrderCreated,
-        purchase_intent_key: Some(purchase_intent_key),
-        stable_identity: None,
-        customer_name: input.customer_name.to_string(),
-        customer_email: input.customer_email.to_string(),
-        quote_id: None,
-        invoice_id: Some(input.invoice_id),
-        order_id: Some(input.invoice_id),
-        offer_revision: input.offer_revision.map(str::to_string),
-        amount: Some(input.amount),
-        currency: Some(input.currency.to_string()),
-        requirements: input.requirements,
-        consent_email: false,
-        consent_whatsapp: false,
-        verified_email: false,
-        responsible_owner_id: None,
-        payload: serde_json::json!({
-            "plan": input.plan,
-            "invoice_id": input.invoice_id.to_string(),
-        }),
-        occurred_at: Utc::now(),
-    };
-    drop(conn);
-    enqueue_and_drain(pool, &event)
-}
-
-pub fn emit_purchase_settled_event(
-    pool: &DbPool,
-    input: CheckoutEventInput<'_>,
-) -> Result<bool, String> {
-    let mut conn = pool.get().map_err(|e| format!("DB pool: {e}"))?;
-    let (provider_org_id, provider_branch_id) =
-        provider_identity(&mut conn, input.provider_org_id)?;
-    let relationship = customer_relationship_id(input.customer_org_id, input.customer_email);
-    let purchase_intent_key = format!("purchase:{}", input.invoice_id);
-    let event = CommercialEvent {
-        provider_org_id,
-        provider_branch_id,
-        customer_relationship_id: relationship,
-        customer_org_id: input.customer_org_id,
-        customer_branch_id: input.customer_branch_id,
-        source_event_id: format!("invoice_paid:{}", input.invoice_id),
-        source: "billing".to_string(),
-        kind: CommercialEventKind::PaymentSettled,
-        purchase_intent_key: Some(purchase_intent_key),
-        stable_identity: None,
-        customer_name: input.customer_name.to_string(),
-        customer_email: input.customer_email.to_string(),
-        quote_id: None,
-        invoice_id: Some(input.invoice_id),
-        order_id: Some(input.invoice_id),
-        offer_revision: input.offer_revision.map(str::to_string),
-        amount: Some(input.amount),
-        currency: Some(input.currency.to_string()),
-        requirements: input.requirements,
-        consent_email: false,
-        consent_whatsapp: false,
-        verified_email: false,
-        responsible_owner_id: None,
-        payload: serde_json::json!({
-            "plan": input.plan,
-            "invoice_id": input.invoice_id.to_string(),
-            "source": input.source,
-        }),
-        occurred_at: Utc::now(),
-    };
-    drop(conn);
-    enqueue_and_drain(pool, &event)
-}
-
-pub struct BillingLifecycleInput<'a> {
-    pub provider_org_id: Option<Uuid>,
-    pub customer_org_id: Uuid,
-    pub customer_branch_id: Option<Uuid>,
-    pub customer_name: &'a str,
-    pub customer_email: &'a str,
-    pub invoice_id: Option<Uuid>,
-    pub source_event_id: String,
-    pub kind: CommercialEventKind,
-    pub amount: Option<f64>,
-    pub currency: Option<&'a str>,
-    pub payload: Value,
-}
-
-pub fn emit_billing_lifecycle_event(
-    pool: &DbPool,
-    input: BillingLifecycleInput<'_>,
-) -> Result<bool, String> {
-    let mut conn = pool.get().map_err(|e| format!("DB pool: {e}"))?;
-    let (provider_org_id, provider_branch_id) =
-        provider_identity(&mut conn, input.provider_org_id)?;
-    let relationship = customer_relationship_id(input.customer_org_id, input.customer_email);
-    let event = CommercialEvent {
-        provider_org_id,
-        provider_branch_id,
-        customer_relationship_id: relationship,
-        customer_org_id: input.customer_org_id,
-        customer_branch_id: input.customer_branch_id,
-        source_event_id: input.source_event_id,
-        source: "billing".to_string(),
-        kind: input.kind,
-        purchase_intent_key: None,
-        stable_identity: None,
-        customer_name: input.customer_name.to_string(),
-        customer_email: input.customer_email.to_string(),
-        quote_id: None,
-        invoice_id: input.invoice_id,
-        order_id: None,
-        offer_revision: None,
-        amount: input.amount,
-        currency: input.currency.map(str::to_string),
-        requirements: serde_json::json!([]),
-        consent_email: false,
-        consent_whatsapp: false,
-        verified_email: false,
-        responsible_owner_id: None,
-        payload: input.payload,
-        occurred_at: Utc::now(),
-    };
-    drop(conn);
-    enqueue_and_drain(pool, &event)
+pub(crate) fn record_paid_invoice(pool: &DbPool, invoice_id: Uuid) {
+    record_invoice_event(
+        pool, invoice_id, invoice_id, CommercialEventKind::PaymentSettled, invoice_id, None,
+    );
 }

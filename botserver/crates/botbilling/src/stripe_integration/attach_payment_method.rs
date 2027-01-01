@@ -165,7 +165,7 @@ impl StripeClient {
                     .map_err(|e| StripeError::ParseError(e.to_string()))?;
                 Ok(WebhookEventType::InvoicePaymentFailed(invoice))
             }
-            "checkout.session.completed" => {
+            "checkout.session.completed" | "checkout.session.async_payment_succeeded" => {
                 let session: StripeCheckoutSession = serde_json::from_value(event.data.object.clone())
                     .map_err(|e| StripeError::ParseError(e.to_string()))?;
                 Ok(WebhookEventType::CheckoutCompleted(session))

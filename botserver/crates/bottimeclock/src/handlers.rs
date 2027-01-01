@@ -4,7 +4,7 @@ use chrono::Utc;
 use rust_decimal::prelude::ToPrimitive;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use diesel::{OptionalExtension, RunQueryDsl};
+use diesel::{Connection, OptionalExtension, RunQueryDsl};
 
 use botclock::punch::PunchKind;
 
@@ -12,25 +12,32 @@ use crate::db;
 use crate::reconcile;
 use crate::storage::ensure_schema_sync;
 
-use botcore::shared::tenant::{
-    branch_from_claims, branch_from_request, org_from_request, user_id_from_request,
-};
+use botcore::shared::tenant::{branch_from_claims, org_from_request, user_id_from_request};
 
-fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
+/// An opaque session can resolve its verified organization only if there is
+/// exactly one active branch. Never choose the first of several branches.
+pub fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
     if let Some(branch) = branch_from_claims(headers).filter(|id| !id.is_nil()) {
         return Ok(branch);
     }
-    // Browser suite logins use an opaque cookie session. Resolve its verified
-    // organization to the first active branch, matching the other branch-
-    // scoped suite handlers without trusting client-supplied headers.
-    if org_from_request(headers).is_some() {
-        if let Ok(pool) = db::pool() {
-            if let Ok(mut conn) = pool.get() {
-                if let Some(branch) = branch_from_request(headers, &mut conn)
-                    .filter(|id| !id.is_nil())
-                {
-                    return Ok(branch);
-                }
+    if let Some(org) = org_from_request(headers).filter(|id| !id.is_nil()) {
+        #[derive(diesel::QueryableByName)]
+        struct Branch {
+            #[diesel(sql_type = diesel::sql_types::Uuid)]
+            id: Uuid,
+        }
+        let mut conn = db::pool()?.get().map_err(|_| {
+            (StatusCode::SERVICE_UNAVAILABLE, "Workspace unavailable".to_string())
+        })?;
+        let rows = diesel::sql_query(
+            "SELECT id FROM branches WHERE org_id = $1 AND is_active LIMIT 2",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(org)
+        .load::<Branch>(&mut conn)
+        .map_err(db::map_diesel_err)?;
+        if let [branch] = rows.as_slice() {
+            if !branch.id.is_nil() {
+                return Ok(branch.id);
             }
         }
     }
@@ -86,6 +93,26 @@ pub struct ClockEvent {
     pub kind: String,
     pub timestamp: chrono::DateTime<Utc>,
     pub notes: Option<String>,
+}
+
+enum PunchTransactionError {
+    Api((StatusCode, String)),
+    Database(diesel::result::Error),
+}
+
+impl From<diesel::result::Error> for PunchTransactionError {
+    fn from(error: diesel::result::Error) -> Self {
+        Self::Database(error)
+    }
+}
+
+impl PunchTransactionError {
+    fn into_api(self) -> (StatusCode, String) {
+        match self {
+            Self::Api(error) => error,
+            Self::Database(error) => db::map_diesel_err(error),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -152,48 +179,71 @@ pub async fn clock_in_out(headers: HeaderMap, Json(req): Json<NewClockEvent>) ->
             format!("Invalid punch kind '{}'", req.kind),
         )
     })?;
-    // #3534 — recheck the server before retrying a punch, so a repeated
-    // submission (or a lost response) never creates two punches.
-    let now = Utc::now();
-    let day = reconcile::workday_date_for(branch, req.employee_id, now)?;
-    let events = reconcile::events_for_day(branch, req.employee_id, day)?;
-    if let Some(last) = events.last() {
-        if is_recent_duplicate(last.kind, last.at, kind, now) {
-            return Ok(Json(ClockEvent {
-                id: last.id,
-                employee_id: req.employee_id,
-                kind: last.kind.as_str().to_string(),
-                timestamp: last.at,
-                notes: last.notes.clone(),
-            }));
-        }
-    }
-    reconcile::ensure_next_punch(branch, req.employee_id, kind)?;
+    // The process mutex reduces local contention. The advisory transaction
+    // lock below is the cross-gateway serialization boundary.
+    let _worker = crate::worker_lock::acquire(branch, req.employee_id);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let id = Uuid::new_v4();
-    diesel::sql_query(
-        "INSERT INTO timeclock_events (id, employee_id, kind, ts, notes, branch_id)
-         VALUES ($1, $2, $3, $4, $5, $6)",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Uuid, _>(req.employee_id)
-    .bind::<diesel::sql_types::Text, _>(kind.as_str())
-    .bind::<diesel::sql_types::Timestamptz, _>(now)
-    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(req.notes.as_deref())
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    // Keep the Records tab in step with the event log (#3534).
-    reconcile::reconcile_record(branch, req.employee_id, day)?;
-    // Mirror the accepted punch into reconciled task allocations (#4532).
-    // Downstream failure stays pending and never blocks the attendance punch.
-    if let Err(error) = crate::workday_service::sync_after_punch(branch, req.employee_id, day) {
-        log::warn!("Timeclock allocation reconciliation after punch failed: {error}");
+    let (event, inserted_day) = conn
+        .transaction::<_, PunchTransactionError, _>(|conn| {
+            crate::allocation_sync::lock_worker_on(conn, branch, req.employee_id)
+                .map_err(PunchTransactionError::Api)?;
+            let now = Utc::now();
+            let day = reconcile::workday_date_for_on(conn, branch, req.employee_id, now)
+                .map_err(PunchTransactionError::Api)?;
+            let events = reconcile::events_for_day_on(conn, branch, req.employee_id, day)
+                .map_err(PunchTransactionError::Api)?;
+            if let Some(last) = events.last() {
+                if is_recent_duplicate(last.kind, last.at, kind, now) {
+                    return Ok((
+                        ClockEvent {
+                            id: last.id,
+                            employee_id: req.employee_id,
+                            kind: last.kind.as_str().to_string(),
+                            timestamp: last.at,
+                            notes: last.notes.clone(),
+                        },
+                        None,
+                    ));
+                }
+            }
+            reconcile::ensure_next_punch_on(conn, branch, req.employee_id, kind)
+                .map_err(PunchTransactionError::Api)?;
+            let id = Uuid::new_v4();
+            diesel::sql_query(
+                "INSERT INTO timeclock_events (id, employee_id, kind, ts, notes, branch_id)
+                 VALUES ($1, $2, $3, $4, $5, $6)",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(id)
+            .bind::<diesel::sql_types::Uuid, _>(req.employee_id)
+            .bind::<diesel::sql_types::Text, _>(kind.as_str())
+            .bind::<diesel::sql_types::Timestamptz, _>(now)
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(req.notes.as_deref())
+            .bind::<diesel::sql_types::Uuid, _>(branch)
+            .execute(conn)?;
+            Ok((
+                ClockEvent {
+                    id,
+                    employee_id: req.employee_id,
+                    kind: kind.as_str().to_string(),
+                    timestamp: now,
+                    notes: req.notes.clone(),
+                },
+                Some(day),
+            ))
+        })
+        .map_err(PunchTransactionError::into_api)?;
+    drop(conn);
+    if let Some(day) = inserted_day {
+        // Keep the Records tab in step with the event log (#3534).
+        reconcile::reconcile_record(branch, req.employee_id, day)?;
+        // Mirror the accepted punch into reconciled task allocations (#4532).
+        // Downstream failure stays pending and never blocks the attendance punch.
+        if let Err(error) = crate::workday_service::sync_after_punch(branch, req.employee_id, day) {
+            log::warn!("Timeclock allocation reconciliation after punch failed: {error}");
+        }
     }
-    Ok(Json(ClockEvent {
-        id, employee_id: req.employee_id, kind: kind.as_str().to_string(), timestamp: now, notes: req.notes,
-    }))
+    Ok(Json(event))
 }
 
 #[derive(Debug, Deserialize)]

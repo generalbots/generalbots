@@ -12,6 +12,12 @@ pub struct EnableReport {
     pub skipped: Vec<(String, String)>,
 }
 
+/// KYC creates its certificate table from the fixture's idempotent schema
+/// initializer; every other declared table must exist before a pack starts.
+pub(super) fn table_required_before_seed(module: &str, table: &str) -> bool {
+    module != "kyc" || table != "identity_certificates"
+}
+
 /// Enable every pack whose tables exist. A pack with a missing table is
 /// skipped as a whole: partially seeding a module would leave a confusing
 /// half-state, and the operator sees the exact missing dependency.
@@ -33,6 +39,7 @@ pub fn enable(
             .tables
             .iter()
             .copied()
+            .filter(|table| table_required_before_seed(module.name, table))
             .filter(|table| !super::store::table_exists(conn, table))
             .collect();
         if !missing.is_empty() {

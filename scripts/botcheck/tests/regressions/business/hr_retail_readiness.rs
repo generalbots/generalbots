@@ -345,6 +345,10 @@ fn replenishment_and_modal_actions_preserve_context_on_compact_screens() {
     require(&layout, "global.GBRetailLayout =", "layout helper is scoped");
 
     let script = read("botui/ui/suite/retail/retail.js");
+    for key in ["products-in-stock", "products-low-stock", "products-out-of-stock",
+                "retail-stock-reading-missing", "retail-stock-unlimited"] {
+        require(&script, &format!("label('{key}'"), "localized stock state");
+    }
     require(
         &script,
         "window.GBRetailLayout.revealTab(btn)",
@@ -381,5 +385,23 @@ fn epic_hr_and_retail_strings_exist_in_all_ten_locales() {
                 "Retail locale key",
             );
         }
+    }
+}
+
+#[test]
+fn compact_stock_and_replenishment_keep_branch_identity_when_panned() {
+    let css = read("botui/ui/suite/retail/retail.css");
+    require(&css, "container: retail-scroll / inline-size", "measure the scroll region");
+    require(&css, "@container retail-scroll (max-width: 860px)", "narrow table region");
+    require(&css, ":first-child:not([colspan])", "exclude full-width status rows");
+    require(&css, "position: sticky", "pin the row identity");
+    require(&css, "inset-inline-start: 0", "follow the reading direction");
+    for (file, branch) in [
+        ("retail.js", "escapeHtml(s.branch_name||stockBranch(s))"),
+        ("retail-replenishment.js", "esc(plan.branchName)"),
+    ] {
+        let source = read(&format!("botui/ui/suite/retail/{file}"));
+        require(&source, r#"class="retail-row-branch" aria-hidden="true""#, "visual duplicate");
+        require(&source, branch, "escape the branch label");
     }
 }

@@ -43,17 +43,32 @@ pub fn fixture_id(kind: &str, name: &str) -> Uuid {
     )
 }
 
-fn table_exists(conn: &mut PgConnection, name: &str) -> bool {
-    #[derive(diesel::QueryableByName)]
-    struct Exists {
-        #[diesel(sql_type = diesel::sql_types::Bool)]
-        exists: bool,
+/// The branch ledger tracks each row, including dependent evidence.
+impl FixtureScope {
+    fn id(&self, kind: &str, name: &str) -> Uuid {
+        Uuid::new_v5(&self.branch_id, fixture_id(kind, name).as_bytes())
     }
-    sql_query("SELECT to_regclass($1) IS NOT NULL AS exists")
-        .bind::<Text, _>(format!("public.{name}"))
-        .get_result::<Exists>(conn)
-        .map(|row| row.exists)
-        .unwrap_or(false)
+
+    pub fn rows(&self) -> [(&'static str, Uuid); 16] {
+        [
+            ("identity_profiles", self.id("profile", "one")),
+            ("identity_profiles", self.id("profile", "two")),
+            ("identity_kyc_workflows", self.id("workflow", "one")),
+            ("identity_kyc_workflows", self.id("workflow", "two")),
+            ("identity_documents", self.id("document", "id-card")),
+            ("identity_documents", self.id("document", "proof-of-address")),
+            ("identity_documents", self.id("document", "agreement")),
+            ("identity_documents", self.id("document", "signature-request")),
+            ("identity_documents", self.id("document", "selfie-missing")),
+            ("identity_faces", self.id("face", "one")),
+            ("identity_faces", self.id("face", "two")),
+            ("identity_kyc_decisions", self.id("decision", "rejected")),
+            ("identity_signatures", self.id("signature", "signed")),
+            ("identity_signatures", self.id("signature", "pending")),
+            ("identity_signed_documents", self.id("signed-document", "agreement")),
+            ("identity_certificates", self.id("certificate", "one")),
+        ]
+    }
 }
 
 fn seed_profiles(conn: &mut PgConnection, scope: &FixtureScope) -> Result<(), String> {
@@ -70,12 +85,12 @@ fn seed_profiles(conn: &mut PgConnection, scope: &FixtureScope) -> Result<(), St
           NOW() - INTERVAL '10 days', NOW() - INTERVAL '8 days') \
          ON CONFLICT (id) DO NOTHING",
     )
-    .bind::<SqlUuid, _>(fixture_id("profile", "one"))
+    .bind::<SqlUuid, _>(scope.id("profile", "one"))
     .bind::<SqlUuid, _>(scope.bot_id)
-    .bind::<SqlUuid, _>(fixture_id("person", "one"))
+    .bind::<SqlUuid, _>(scope.id("person", "one"))
     .bind::<SqlUuid, _>(scope.branch_id)
-    .bind::<SqlUuid, _>(fixture_id("profile", "two"))
-    .bind::<SqlUuid, _>(fixture_id("person", "two"))
+    .bind::<SqlUuid, _>(scope.id("profile", "two"))
+    .bind::<SqlUuid, _>(scope.id("person", "two"))
     .execute(conn)
     .map_err(|e| format!("kyc fixture profiles: {e}"))?;
     Ok(())
@@ -92,39 +107,28 @@ fn seed_workflows(conn: &mut PgConnection, scope: &FixtureScope) -> Result<(), S
     sql_query(
         "INSERT INTO identity_kyc_workflows \
          (id, bot_id, profile_id, branch_id, workflow_name, current_step, \
-          steps_completed, total_steps, status, started_at) \
+          steps_completed, total_steps, status, started_at, completed_at) \
          VALUES \
          ($1, $2, $3, $4, 'Identity and risk check', 'document_review', \
-          $5, 4, 'under_review', NOW() - INTERVAL '2 days'), \
+          $5, 4, 'under_review', NOW() - INTERVAL '2 days', NULL), \
          ($6, $2, $7, $4, 'Identity and risk check', 'decision', \
-          $8, 3, 'rejected', NOW() - INTERVAL '10 days') \
+          $8, 3, 'rejected', NOW() - INTERVAL '10 days', NOW() - INTERVAL '8 days') \
          ON CONFLICT (id) DO NOTHING",
     )
-    .bind::<SqlUuid, _>(fixture_id("workflow", "one"))
+    .bind::<SqlUuid, _>(scope.id("workflow", "one"))
     .bind::<SqlUuid, _>(scope.bot_id)
-    .bind::<SqlUuid, _>(fixture_id("profile", "one"))
+    .bind::<SqlUuid, _>(scope.id("profile", "one"))
     .bind::<SqlUuid, _>(scope.branch_id)
     .bind::<Jsonb, _>(steps_one)
-    .bind::<SqlUuid, _>(fixture_id("workflow", "two"))
-    .bind::<SqlUuid, _>(fixture_id("profile", "two"))
+    .bind::<SqlUuid, _>(scope.id("workflow", "two"))
+    .bind::<SqlUuid, _>(scope.id("profile", "two"))
     .bind::<Jsonb, _>(steps_two)
     .execute(conn)
     .map_err(|e| format!("kyc fixture workflows: {e}"))?;
-    sql_query(
-        "UPDATE identity_kyc_workflows SET completed_at = NOW() - INTERVAL '8 days' \
-         WHERE id = $1 AND branch_id = $2 AND completed_at IS NULL",
-    )
-    .bind::<SqlUuid, _>(fixture_id("workflow", "two"))
-    .bind::<SqlUuid, _>(scope.branch_id)
-    .execute(conn)
-    .map_err(|e| format!("kyc fixture workflow completion: {e}"))?;
     Ok(())
 }
 
 fn seed_documents(conn: &mut PgConnection, scope: &FixtureScope) -> Result<(), String> {
-    if !table_exists(conn, "identity_documents") {
-        return Ok(());
-    }
     let ocr = serde_json::json!({ "sample": true, "source": "kyc-fixture" });
     sql_query(
         "INSERT INTO identity_documents \
@@ -147,28 +151,25 @@ fn seed_documents(conn: &mut PgConnection, scope: &FixtureScope) -> Result<(), S
           NULL, NULL, NULL, $6, 'missing', NOW() - INTERVAL '10 days') \
          ON CONFLICT (id) DO NOTHING",
     )
-    .bind::<SqlUuid, _>(fixture_id("document", "id-card"))
+    .bind::<SqlUuid, _>(scope.id("document", "id-card"))
     .bind::<SqlUuid, _>(scope.bot_id)
-    .bind::<SqlUuid, _>(fixture_id("profile", "one"))
+    .bind::<SqlUuid, _>(scope.id("profile", "one"))
     .bind::<SqlUuid, _>(scope.branch_id)
     .bind::<Text, _>(SAMPLE_EVIDENCE_FILES[0])
     .bind::<Jsonb, _>(ocr)
-    .bind::<SqlUuid, _>(fixture_id("document", "proof-of-address"))
+    .bind::<SqlUuid, _>(scope.id("document", "proof-of-address"))
     .bind::<Text, _>(SAMPLE_EVIDENCE_FILES[1])
-    .bind::<SqlUuid, _>(fixture_id("document", "agreement"))
+    .bind::<SqlUuid, _>(scope.id("document", "agreement"))
     .bind::<Text, _>(SAMPLE_EVIDENCE_FILES[3])
-    .bind::<SqlUuid, _>(fixture_id("document", "signature-request"))
-    .bind::<SqlUuid, _>(fixture_id("document", "selfie-missing"))
-    .bind::<SqlUuid, _>(fixture_id("profile", "two"))
+    .bind::<SqlUuid, _>(scope.id("document", "signature-request"))
+    .bind::<SqlUuid, _>(scope.id("document", "selfie-missing"))
+    .bind::<SqlUuid, _>(scope.id("profile", "two"))
     .execute(conn)
     .map_err(|e| format!("kyc fixture documents: {e}"))?;
     Ok(())
 }
 
 fn seed_faces(conn: &mut PgConnection, scope: &FixtureScope) -> Result<(), String> {
-    if !table_exists(conn, "identity_faces") {
-        return Ok(());
-    }
     sql_query(
         "INSERT INTO identity_faces \
          (id, bot_id, profile_id, branch_id, photo_url, quality_score, is_primary, created_at) \
@@ -177,13 +178,13 @@ fn seed_faces(conn: &mut PgConnection, scope: &FixtureScope) -> Result<(), Strin
          ($6, $2, $7, $4, $5, 0.4100, true, NOW() - INTERVAL '10 days') \
          ON CONFLICT (id) DO NOTHING",
     )
-    .bind::<SqlUuid, _>(fixture_id("face", "one"))
+    .bind::<SqlUuid, _>(scope.id("face", "one"))
     .bind::<SqlUuid, _>(scope.bot_id)
-    .bind::<SqlUuid, _>(fixture_id("profile", "one"))
+    .bind::<SqlUuid, _>(scope.id("profile", "one"))
     .bind::<SqlUuid, _>(scope.branch_id)
     .bind::<Text, _>(SAMPLE_EVIDENCE_FILES[2])
-    .bind::<SqlUuid, _>(fixture_id("face", "two"))
-    .bind::<SqlUuid, _>(fixture_id("profile", "two"))
+    .bind::<SqlUuid, _>(scope.id("face", "two"))
+    .bind::<SqlUuid, _>(scope.id("profile", "two"))
     .execute(conn)
     .map_err(|e| format!("kyc fixture faces: {e}"))?;
     Ok(())
@@ -194,12 +195,12 @@ fn seed_decision(conn: &mut PgConnection, scope: &FixtureScope) -> Result<(), St
         "INSERT INTO identity_kyc_decisions \
          (id, case_id, branch_id, actor, from_status, to_status, reason, risk_score, decided_at) \
          VALUES ($1, $2, $3, 'sample.reviewer@example.test', 'under_review', \
-                 'rejected', 'Sample proof of address expired', 75, \
+                 'rejected', 'SAMPLE-SELFIE-0004: missing', 75, \
                  NOW() - INTERVAL '8 days') \
          ON CONFLICT (id) DO NOTHING",
     )
-    .bind::<SqlUuid, _>(fixture_id("decision", "rejected"))
-    .bind::<SqlUuid, _>(fixture_id("workflow", "two"))
+    .bind::<SqlUuid, _>(scope.id("decision", "rejected"))
+    .bind::<SqlUuid, _>(scope.id("workflow", "two"))
     .bind::<SqlUuid, _>(scope.branch_id)
     .execute(conn)
     .map_err(|e| format!("kyc fixture decision: {e}"))?;
@@ -220,33 +221,31 @@ fn seed_signatures(conn: &mut PgConnection, scope: &FixtureScope) -> Result<(), 
           NOW() - INTERVAL '6 hours') \
          ON CONFLICT (id) DO NOTHING",
     )
-    .bind::<SqlUuid, _>(fixture_id("signature", "signed"))
+    .bind::<SqlUuid, _>(scope.id("signature", "signed"))
     .bind::<SqlUuid, _>(scope.bot_id)
-    .bind::<SqlUuid, _>(fixture_id("profile", "one"))
-    .bind::<SqlUuid, _>(fixture_id("document", "agreement"))
+    .bind::<SqlUuid, _>(scope.id("profile", "one"))
+    .bind::<SqlUuid, _>(scope.id("document", "agreement"))
     .bind::<SqlUuid, _>(scope.branch_id)
-    .bind::<SqlUuid, _>(fixture_id("signature", "pending"))
-    .bind::<SqlUuid, _>(fixture_id("document", "signature-request"))
+    .bind::<SqlUuid, _>(scope.id("signature", "pending"))
+    .bind::<SqlUuid, _>(scope.id("document", "signature-request"))
     .execute(conn)
     .map_err(|e| format!("kyc fixture signatures: {e}"))?;
-    if table_exists(conn, "identity_signed_documents") {
-        sql_query(
-            "INSERT INTO identity_signed_documents \
-             (id, bot_id, signature_id, branch_id, document_hash, document_name, \
-              signature_algorithm, signed_at) \
-             VALUES ($1, $2, $3, $4, \
-                     '5f8d3c1a7b90e24d6a1f8c3e5b7d9024a6c8e1f3b5d7092c4e6f8a1b3d5c7e9f', \
-                     'SAMPLE-AGREEMENT-0003', 'canvas-v1:draw', \
-                     NOW() - INTERVAL '1 day') \
-             ON CONFLICT (id) DO NOTHING",
-        )
-        .bind::<SqlUuid, _>(fixture_id("signed-document", "agreement"))
-        .bind::<SqlUuid, _>(scope.bot_id)
-        .bind::<SqlUuid, _>(fixture_id("signature", "signed"))
-        .bind::<SqlUuid, _>(scope.branch_id)
-        .execute(conn)
-        .map_err(|e| format!("kyc fixture signed documents: {e}"))?;
-    }
+    sql_query(
+        "INSERT INTO identity_signed_documents \
+         (id, bot_id, signature_id, branch_id, document_hash, document_name, \
+          signature_algorithm, signed_at) \
+         VALUES ($1, $2, $3, $4, \
+                 'c57cb72796dd8d28fbb855e95841976bc5bc02089cf225bad8011514309a469b', \
+                 'SAMPLE-AGREEMENT-0003', 'canvas-v1:draw', \
+                 NOW() - INTERVAL '1 day') \
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(scope.id("signed-document", "agreement"))
+    .bind::<SqlUuid, _>(scope.bot_id)
+    .bind::<SqlUuid, _>(scope.id("signature", "signed"))
+    .bind::<SqlUuid, _>(scope.branch_id)
+    .execute(conn)
+    .map_err(|e| format!("kyc fixture signed documents: {e}"))?;
     Ok(())
 }
 
@@ -259,7 +258,7 @@ fn seed_certificate(conn: &mut PgConnection, scope: &FixtureScope) -> Result<(),
                  NOW() + INTERVAL '335 days', 'valid', $2) \
          ON CONFLICT (id) DO NOTHING",
     )
-    .bind::<SqlUuid, _>(fixture_id("certificate", "one"))
+    .bind::<SqlUuid, _>(scope.id("certificate", "one"))
     .bind::<SqlUuid, _>(scope.branch_id)
     .execute(conn)
     .map_err(|e| format!("kyc fixture certificate: {e}"))?;
@@ -268,13 +267,6 @@ fn seed_certificate(conn: &mut PgConnection, scope: &FixtureScope) -> Result<(),
 
 /// Seeds the complete KYC fixture for one sample scope.
 pub fn seed(conn: &mut PgConnection, scope: &FixtureScope) -> Result<(), String> {
-    if !table_exists(conn, "identity_profiles")
-        || !table_exists(conn, "identity_kyc_workflows")
-        || !table_exists(conn, "identity_kyc_decisions")
-    {
-        log::info!("kyc fixture: identity tables not ready; skipping sample seed");
-        return Ok(());
-    }
     ensure_schema_with_conn(conn).map_err(|(_, message)| message)?;
     seed_profiles(conn, scope)?;
     seed_workflows(conn, scope)?;

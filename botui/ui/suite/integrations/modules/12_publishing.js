@@ -369,10 +369,12 @@
 
     async function disconnect(root, connectionId, providerId) {
         if (!connectionId || !namespace.context || !namespace.context.botId) return;
-        var confirmed = typeof window.confirm === "function"
-            ? window.confirm(tr("integrations-publishing-disconnect-confirm",
-                "Disconnect this publishing destination? Its stored credentials will be deleted."))
-            : false;
+        if (!window.GBModal || typeof window.GBModal.confirm !== "function") return;
+        var confirmed = await window.GBModal.confirm(
+            tr("integrations-publishing-disconnect-confirm",
+                "Disconnect this publishing destination? You can reuse the credential in Vault after disconnecting."),
+            { title: tr("integrations-publishing-disconnect", "Disconnect"), destructive: true }
+        );
         if (!confirmed) return;
         var url = typeof namespace.connectionActionUrl === "function"
             ? namespace.connectionActionUrl(connectionId, "")

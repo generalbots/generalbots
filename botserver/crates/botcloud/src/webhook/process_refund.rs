@@ -5,6 +5,7 @@
 //! original invoice lines, tax snapshot, currency and issuer number are never
 //! rewritten, and a replayed refund id is ignored.
 
+use super::reconciliation::InboxState;
 use super::*;
 use super::invoice_repository::{
     find_invoice_by_external_id, insert_provider_payment, load_branch_for_customer,
@@ -66,7 +67,7 @@ fn parse_refund_details(object: &serde_json::Value) -> Result<RefundDetails, Str
     // latest one so a second partial refund never reuses the first refund id.
     let latest_refund = match parsed.refunds.as_ref() {
         Some(list) if list.data.iter().any(|item| item.created.is_some()) => {
-            list.data.iter().max_by_key(|item| item.created.unwrap_or(i64::MIN))
+            list.data.iter().rev().max_by_key(|item| item.created.unwrap_or(i64::MIN))
         }
         Some(list) => list.data.first(),
         None => None,
@@ -83,11 +84,15 @@ fn parse_refund_details(object: &serde_json::Value) -> Result<RefundDetails, Str
     if refund_id.is_empty() {
         return Err("refund event has no refund or charge id".to_string());
     }
-    let amount_minor = latest_refund
-        .and_then(|item| item.amount)
-        .or(parsed.amount_refunded)
-        .or(parsed.amount)
-        .ok_or_else(|| "refund event has no amount".to_string())?;
+    // A charge contains a cumulative refund total and the original charge
+    // amount. Neither is the amount of an individual incremental refund.
+    let amount_minor = match latest_refund {
+        Some(item) => item.amount,
+        None if parsed.refunds.is_some() || parsed.amount_refunded.is_some()
+            || refund_id.starts_with("ch_") => None,
+        None => parsed.amount,
+    }
+    .ok_or_else(|| "refund event has no individual refund amount".to_string())?;
     if amount_minor <= 0 {
         return Err("refund amount must be positive".to_string());
     }
@@ -121,8 +126,9 @@ fn parse_refund_details(object: &serde_json::Value) -> Result<RefundDetails, Str
     })
 }
 
-fn refund_major(amount_minor: i64) -> BigDecimal {
-    BigDecimal::from(amount_minor) / BigDecimal::from(100i64)
+fn refund_major(amount_minor: i64, currency: &str) -> Result<BigDecimal, String> {
+    botbilling::commerce::money::from_minor_units(amount_minor, currency)
+        .map_err(|_| "refund has unsupported amount or currency".to_string())
 }
 
 /// Applies one verified `charge.refunded` / `refund.created` object against
@@ -130,14 +136,15 @@ fn refund_major(amount_minor: i64) -> BigDecimal {
 pub(super) async fn process_refund_event(
     service: &SaasService,
     object: &serde_json::Value,
-) -> Result<(), String> {
+) -> Result<InboxState, String> {
     let details = match parse_refund_details(object) {
         Ok(details) => details,
         Err(reason) => {
             tracing::warn!("refund event left in review: {reason}");
-            return Ok(());
+            return Ok(InboxState::NeedsReview);
         }
     };
+    let amount = refund_major(details.amount_minor, &details.currency)?;
     let identity = current_processor_identity();
     let now = chrono::Utc::now();
     let mut conn = service
@@ -152,11 +159,12 @@ pub(super) async fn process_refund_event(
                 "refund {} has no verified customer mapping (needs review)",
                 details.refund_id
             );
-            return Ok(());
+            return Ok(InboxState::NeedsReview);
         }
     };
 
-    let outcome = conn
+    let mut replayed = false;
+    let outcome = match conn
         .build_transaction()
         .read_write()
         .run::<_, diesel::result::Error, _>(|tx| {
@@ -169,18 +177,32 @@ pub(super) async fn process_refund_event(
             else {
                 return Ok(None);
             };
+            let reference = format!("refund:{}", details.refund_id);
+            use crate::schema_ext::billing_payments as payments;
+            replayed = payments::table
+                .filter(payments::branch_id.eq(branch_id))
+                .filter(payments::org_id.eq(invoice.org_id))
+                .filter(payments::invoice_id.eq(Some(invoice.id)))
+                .filter(payments::payment_reference.eq(Some(reference.clone())))
+                .filter(payments::amount.eq(&amount))
+                .filter(payments::currency.eq(&invoice.currency))
+                .filter(payments::status.eq("refunded"))
+                .count()
+                .get_result::<i64>(tx)? == 1
+                && invoice.currency.trim().eq_ignore_ascii_case(&details.currency);
+            if replayed {
+                return Ok(None);
+            }
             if !invoice.currency.trim().eq_ignore_ascii_case(&details.currency)
                 || invoice.amount_paid <= bd(0.0)
                 || matches!(invoice.status.as_str(), "void" | "voided")
             {
                 return Ok(None);
             }
-            let amount = refund_major(details.amount_minor);
             if &amount > &invoice.amount_paid {
                 return Ok(None);
             }
 
-            let reference = format!("refund:{}", details.refund_id);
             let inserted = insert_provider_payment(
                 tx,
                 &invoice,
@@ -223,11 +245,20 @@ pub(super) async fn process_refund_event(
                 .unwrap_or(invoice);
             updated.status = new_status.to_string();
             Ok(Some((updated, amount)))
-        })
-        .map_err(|e| format!("refund transaction {}: {e}", details.refund_id))?;
+        }) {
+            Ok(outcome) => outcome,
+            Err(diesel::result::Error::RollbackTransaction) => return Ok(InboxState::NeedsReview),
+            Err(error) => return Err(format!("provider transaction: {error}")),
+        };
 
+    drop(conn);
     match outcome {
         Some((invoice, amount)) => {
+            let source = uuid::Uuid::new_v5(&invoice.id, details.refund_id.as_bytes());
+            crate::integration::record_invoice_event(
+                service.pool(), invoice.id, invoice.id, crate::integration::CommercialEventKind::Refunded,
+                source, Some(&amount),
+            );
             tracing::info!(
                 "refund applied: refund={}, invoice={}, amount={}, status={}",
                 details.refund_id,
@@ -236,14 +267,16 @@ pub(super) async fn process_refund_event(
                 invoice.status
             );
         }
+        None if replayed => return Ok(InboxState::Applied),
         None => {
             tracing::warn!(
-                "refund {} skipped (missing/stale mapping or replay)",
+                "refund {} skipped (missing/stale mapping)",
                 details.refund_id
             );
+            return Ok(InboxState::NeedsReview);
         }
     }
-    Ok(())
+    Ok(InboxState::Applied)
 }
 
 #[cfg(test)]
@@ -312,9 +345,39 @@ mod tests {
     }
 
     #[test]
-    fn minor_units_convert_exactly_without_binary_float_drift() {
-        assert_eq!(refund_major(1).to_string(), "0.01");
-        assert_eq!(refund_major(1999).to_string(), "19.99");
-        assert_eq!(refund_major(100000001).to_string(), "1000000.01");
+    fn same_second_refunds_keep_provider_order_and_never_apply_charge_totals() -> Result<(), String> {
+        let mut charge = json!({
+            "id": "ch_1", "invoice": "in_1", "customer": "cus_1",
+            "currency": "JPY", "amount": 5000, "amount_refunded": 450,
+            "refunds": {"data": [
+                {"id": "re_latest", "amount": 250, "created": 123},
+                {"id": "re_first", "amount": 200, "created": 123}
+            ]}
+        });
+        let details = parse_refund_details(&charge)?;
+        assert_eq!(details.refund_id, "re_latest");
+        assert_eq!(details.amount_minor, 250);
+        charge["refunds"]["data"][0]["amount"] = json!(null);
+        assert!(parse_refund_details(&charge).is_err());
+        charge["refunds"]["data"] = json!([]);
+        assert!(parse_refund_details(&charge).is_err());
+        charge["refunds"] = json!(null);
+        assert!(parse_refund_details(&charge).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn minor_units_convert_exactly_without_binary_float_drift() -> Result<(), String> {
+        for (minor, currency, expected) in [
+            (1, "USD", "0.01"),
+            (1999, "usd", "19.99"),
+            (100000001, "BRL", "1000000.01"),
+            (1999, "jpy", "1999"),
+            (1999, "KWD", "1.999"),
+        ] {
+            assert_eq!(refund_major(minor, currency)?.to_string(), expected);
+        }
+        assert!(refund_major(1, "invalid").is_err());
+        Ok(())
     }
 }

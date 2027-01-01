@@ -66,9 +66,21 @@
     var hasAuth = Object.keys(headers).some(function (k) {
       return String(k).toLowerCase() === "authorization";
     });
-    if (!hasAuth) {
+    var target = new URL(url, global.location.href);
+    var local = target.origin === global.location.origin;
+    if (local && !hasAuth) {
       var token = getAuthToken();
       if (token) headers.Authorization = "Bearer " + token;
+    }
+    var write = !/^(GET|HEAD|OPTIONS)$/i.test(opts.method || "GET");
+    if (local && write && opts.credentials !== "omit" &&
+        !Object.keys(headers).some(function (key) { return key.toLowerCase() === "x-csrf-token"; })) {
+      var cookie = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      if (cookie) {
+        headers["X-CSRF-Token"] = decodeURIComponent(cookie[1]);
+        // Never forward a session-bound header to a redirect destination.
+        opts.redirect = "error";
+      }
     }
     opts.headers = headers;
     var r = await fetch(url, opts);

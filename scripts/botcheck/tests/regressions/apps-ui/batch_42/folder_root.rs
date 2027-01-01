@@ -35,38 +35,38 @@ pub mod docs_model;
 pub mod docs_preview;
 
 #[cfg(test)]
-#[path = "issue_3731.rs"]
-pub mod issue_3731;
+#[path = "sheet_open_source_guards_keep_previous_binding_and.rs"]
+pub mod sheet_open_source_guards_keep_previous_binding_and;
 
 #[cfg(test)]
-#[path = "issue_3732.rs"]
-pub mod issue_3732;
+#[path = "docs_draft_source_contracts.rs"]
+pub mod docs_draft_source_contracts;
 
 #[cfg(test)]
-#[path = "issue_3733.rs"]
-pub mod issue_3733;
+#[path = "mail_compose_source_blocks_send_on_unreadable.rs"]
+pub mod mail_compose_source_blocks_send_on_unreadable;
 
 #[cfg(test)]
-#[path = "issue_3734.rs"]
-pub mod issue_3734;
+#[path = "slides_reopen_source_contracts.rs"]
+pub mod slides_reopen_source_contracts;
 
 #[cfg(test)]
-#[path = "issue_3736.rs"]
-pub mod issue_3736;
+#[path = "importer_gates_and_dispatch_arms_are_present.rs"]
+pub mod importer_gates_and_dispatch_arms_are_present;
 
 #[cfg(test)]
-#[path = "issue_3736_matrix.rs"]
-pub mod issue_3736_matrix;
+#[path = "policy_allowlists_match_the_snapshot.rs"]
+pub mod policy_allowlists_match_the_snapshot;
 
 #[cfg(test)]
-#[path = "issue_3738_offline.rs"]
-pub mod issue_3738_offline;
+#[path = "shipped_nav_and_find_modules_expose_the_identity_api.rs"]
+pub mod shipped_nav_and_find_modules_expose_the_identity_api;
 
 #[cfg(test)]
-#[path = "issue_3738_node.rs"]
-pub mod issue_3738_node;
+#[path = "shipped_modules_expose_identity_and_undo_api.rs"]
+pub mod shipped_modules_expose_identity_and_undo_api;
 
 #[cfg(test)]
-#[path = "issue_3739.rs"]
-pub mod issue_3739;
+#[path = "fixture_previews_exactly_two_distinct_ranges.rs"]
+pub mod fixture_previews_exactly_two_distinct_ranges;
 

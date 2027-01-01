@@ -10,6 +10,8 @@
 
     function headers(json) {
         var extra = json ? { "Content-Type": "application/json" } : {};
+        var token = (document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+        if (token) extra["X-CSRF-Token"] = decodeURIComponent(token[1]);
         return typeof window.authHeaders === "function" ? window.authHeaders(extra) : extra;
     }
 
@@ -144,9 +146,16 @@
         clear(host);
         var wrapper = element("div", "xrm-historical-report");
         renderSummary(wrapper, report);
+        var proposals = Array.isArray(report.proposals) ? report.proposals : [];
+        appendList(wrapper, "xrm-historical-planned", "Planned", proposals.map(function (row) {
+            return row.account + " → " + row.deal + " · " + row.path;
+        }), false);
+        appendList(wrapper, "xrm-historical-review", "Missing amount or date", proposals
+            .filter(function (row) { return row.needs_review; })
+            .map(function (row) { return row.path; }), false);
         appendList(wrapper, "xrm-historical-unmatched", "Unmatched paths", report.unmatched, false);
         appendList(wrapper, "xrm-historical-duplicates", "Duplicate paths", report.duplicates, false);
-        appendList(wrapper, "xrm-historical-sensitive", "Confidential files", report.sensitive, false);
+        appendList(wrapper, "xrm-historical-sensitive", "Confidential files skipped", report.sensitive, false);
         appendList(wrapper, "xrm-historical-errors", "Errors", report.errors, true);
         renderRecords(wrapper, report);
         if (mode === "apply" && (!Array.isArray(report.records) || !report.records.length) && !report.already_imported) {

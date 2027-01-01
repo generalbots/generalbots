@@ -55,6 +55,16 @@ fn events_between(
     let mut conn = pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    events_between_on(&mut conn, branch, employee_id, start, end)
+}
+
+fn events_between_on(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    employee_id: Uuid,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+) -> Result<Vec<StoredEvent>, (StatusCode, String)> {
 
     #[derive(diesel::QueryableByName)]
     struct Row {
@@ -79,7 +89,7 @@ fn events_between(
     .bind::<diesel::sql_types::Uuid, _>(employee_id)
     .bind::<diesel::sql_types::Timestamptz, _>(start)
     .bind::<diesel::sql_types::Timestamptz, _>(end)
-    .load(&mut conn)
+    .load(conn)
     .map_err(db::map_diesel_err)?;
 
     Ok(rows
@@ -99,29 +109,8 @@ fn events_between(
 /// Keeps only the runs that clock in on `date`, so an overnight interval is
 /// reconciled as one shift on its starting day (#3534).
 fn select_workday(events: Vec<StoredEvent>, date: NaiveDate) -> Vec<StoredEvent> {
-    let mut runs: Vec<Vec<StoredEvent>> = Vec::new();
-    let mut current: Option<Vec<StoredEvent>> = None;
-    for event in events {
-        if event.kind == PunchKind::In {
-            if let Some(run) = current.take() {
-                runs.push(run);
-            }
-            current = Some(vec![event]);
-            continue;
-        }
-        let kind = event.kind;
-        let mut run = current.take().unwrap_or_default();
-        run.push(event);
-        if kind == PunchKind::Out {
-            runs.push(run);
-        } else {
-            current = Some(run);
-        }
-    }
-    if let Some(run) = current.take() {
-        runs.push(run);
-    }
-    runs.into_iter()
+    botclock::workday::group_ordered_runs(events, |event| event.kind)
+        .into_iter()
         .filter(|run| {
             run.first()
                 .map(|event| event.at.date_naive() == date)
@@ -142,6 +131,18 @@ pub fn events_for_day(
     Ok(select_workday(events, date))
 }
 
+/// Loads the punches of one employee on one calendar day using an existing connection.
+pub fn events_for_day_on(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    employee_id: Uuid,
+    date: NaiveDate,
+) -> Result<Vec<StoredEvent>, (StatusCode, String)> {
+    let (start, end) = day_bounds(date)?;
+    let events = events_between_on(conn, branch, employee_id, start, end)?;
+    Ok(select_workday(events, date))
+}
+
 /// Resolves the workday `now` belongs to, so an overnight shift keeps its
 /// starting day after midnight instead of being split (#3534).
 pub fn workday_date_for(
@@ -149,7 +150,22 @@ pub fn workday_date_for(
     employee_id: Uuid,
     now: DateTime<Utc>,
 ) -> Result<NaiveDate, (StatusCode, String)> {
-    let events = events_between(
+    let pool = db::pool()?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    workday_date_for_on(&mut conn, branch, employee_id, now)
+}
+
+/// Resolves the workday `now` belongs to using an existing connection.
+pub fn workday_date_for_on(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    employee_id: Uuid,
+    now: DateTime<Utc>,
+) -> Result<NaiveDate, (StatusCode, String)> {
+    let events = events_between_on(
+        conn,
         branch,
         employee_id,
         now - Duration::days(2),
@@ -217,6 +233,14 @@ pub fn last_punch_kind(
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
 
+    last_punch_kind_on(&mut conn, branch, employee_id)
+}
+
+fn last_punch_kind_on(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    employee_id: Uuid,
+) -> Result<Option<PunchKind>, (StatusCode, String)> {
     #[derive(diesel::QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Text)]
@@ -230,7 +254,7 @@ pub fn last_punch_kind(
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .bind::<diesel::sql_types::Uuid, _>(employee_id)
-    .load(&mut conn)
+    .load(conn)
     .map_err(db::map_diesel_err)?;
 
     Ok(rows
@@ -244,7 +268,19 @@ pub fn ensure_next_punch(
     employee_id: Uuid,
     kind: PunchKind,
 ) -> Result<(), (StatusCode, String)> {
-    let last = last_punch_kind(branch, employee_id)?;
+    let pool = db::pool()?;
+    let mut conn = pool.get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    ensure_next_punch_on(&mut conn, branch, employee_id, kind)
+}
+
+pub(crate) fn ensure_next_punch_on(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    employee_id: Uuid,
+    kind: PunchKind,
+) -> Result<(), (StatusCode, String)> {
+    let last = last_punch_kind_on(conn, branch, employee_id)?;
     if WorkdayTimeline::is_valid_next(last, kind) {
         return Ok(());
     }

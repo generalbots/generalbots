@@ -119,7 +119,13 @@ fn delete_row(conn: &mut PgConnection, table: &str, row_id: Uuid) -> Result<usiz
         return Ok(0);
     }
     let key_column = if table == "project_snapshots" { "org_id" } else { "id" };
-    let sql = format!("DELETE FROM {table} WHERE {key_column} = $1");
+    // Deleting a session cascades to message_history. Even a forced sample
+    // purge must leave replies and sessions used by retained queues intact.
+    let sql = if table == "user_sessions" {
+        include_str!("common/handoff_session_delete.sql").to_string()
+    } else {
+        format!("DELETE FROM {table} WHERE {key_column} = $1")
+    };
     sql_query(sql)
         .bind::<SqlUuid, _>(row_id)
         .execute(conn)
@@ -225,12 +231,14 @@ pub(super) fn status(conn: &mut PgConnection, branch_id: Uuid) -> Result<StatusR
 /// registered children had a chance to go.
 fn table_rank(table: &str) -> u8 {
     match table {
-        // Delete children before a parent can cascade or SET NULL. Otherwise
-        // our own purge changes the hash of an untouched lead or workflow.
-        "xrm_attachments" | "xrm_tasks" | "xrm_notes" | "xrm_activities"
-        | "identity_kyc_decisions" => 0,
-        "xrm_deals" | "identity_kyc_workflows" => 1,
-        "xrm_leads" | "identity_profiles" => 2,
+        "identity_signed_documents" | "identity_kyc_decisions" => 0,
+        "identity_signatures" | "identity_kyc_workflows" | "identity_faces" => 1,
+        "identity_documents" => 2,
+        "identity_profiles" => 3,
+        // Remove children before parent updates change registered hashes.
+        "xrm_attachments" | "xrm_tasks" | "xrm_notes" | "xrm_activities" => 0,
+        "xrm_deals" => 1,
+        "xrm_leads" => 2,
         "xrm_contacts" | "xrm_pipeline_stages" => 3,
         "xrm_accounts" | "xrm_pipelines" => 4,
         "product_prices" | "product_stock" | "product_variations" => 0,
@@ -241,6 +249,7 @@ fn table_rank(table: &str) -> u8 {
         | "calendar_event_reminders"
         | "calendar_resource_bookings"
         | "calendar_shares" => 0,
+        "user_sessions" => 3, // After handoff_queue (2) and its events (1).
         "handoff_events" | "canvas_elements" | "workspace_pages" | "translation_jobs" => 1,
         "approval_requests" | "research_findings" | "okr_key_results" => 1,
         "player_playlist_items" | "player_playback_events" | "okr_objectives" => 1,
@@ -329,6 +338,9 @@ fn purge_scoped(
                 skipped.push(format!("edited: {}/{}", entry.table_name, entry.row_id));
             }
             Some(_) => match delete_row(conn, &entry.table_name, entry.row_id) {
+                Ok(0) if entry.table_name == "user_sessions" => {
+                    skipped.push(format!("referenced or unowned: user_sessions/{}", entry.row_id));
+                }
                 Ok(_) => {
                     removed += 1;
                     remove_ledger(conn, entry.id)?;

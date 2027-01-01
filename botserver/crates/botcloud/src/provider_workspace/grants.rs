@@ -71,6 +71,9 @@ fn grant_json(conn: &mut PgConnection, provider_org_id: Uuid) -> Result<Vec<serd
                     })
                     .unwrap_or_default(),
             );
+            if ProviderRole::parse(&row.role) == Some(ProviderRole::Support) {
+                all.retain(|scope| ProviderRole::Support.base_scopes().iter().any(|s| s.as_str() == scope.as_str()));
+            }
             all.sort();
             all.dedup();
             serde_json::json!({
@@ -122,6 +125,9 @@ pub(crate) async fn upsert_provider_grant(
     }
     let role = ProviderRole::parse(&body.role)
         .ok_or_else(|| ProviderError::InvalidInput("Unknown provider role.".to_string()))?;
+    if role == ProviderRole::Support && !body.extra_scopes.is_empty() {
+        return Err(ProviderError::InvalidInput("Support cannot receive extra scopes.".to_string()));
+    }
     let mut extra = Vec::new();
     for raw in &body.extra_scopes {
         let scope = ProviderScope::parse(raw)

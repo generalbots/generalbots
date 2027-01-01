@@ -12,7 +12,7 @@ use crate::truelayer::{
 fn gbp_fixture() -> Value {
     let raw = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../../scripts/botcheck/tests/fixtures/issue_4392/truelayer_gbp.json"
+        "/../../../scripts/botcheck/tests/fixtures/truelayer_fixtures/truelayer_gbp.json"
     ));
     serde_json::from_str(raw).expect("controlled GBP fixture is valid JSON")
 }

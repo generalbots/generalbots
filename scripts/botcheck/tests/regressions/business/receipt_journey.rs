@@ -49,7 +49,7 @@ fn reference_journey_trace_covers_failed_import_reconnect_retry_rollback_and_unp
 
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
-        .join("scripts/botcheck/tests/fixtures/issue_4390/reference_journey.json");
+        .join("scripts/botcheck/tests/fixtures/receipt_journey_fixture/reference_journey.json");
     let raw = fs::read_to_string(&path).expect("reference journey fixture is readable");
     let fixture: serde_json::Value = serde_json::from_str(&raw).expect("valid journey JSON");
     let events = fixture["events"].as_array().expect("journey events array");

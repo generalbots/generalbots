@@ -195,7 +195,7 @@ fn mcp_discovery_dispatch_and_rest_apps_contracts_are_preserved() {
 #[test]
 fn mcp_behavioral_http_suite_and_redacted_transcript_are_committed() {
     let transcript_source = repo_file(
-        "botserver/crates/botvibe/tests/fixtures/issue_4337/redacted_transcript.json",
+        "botserver/crates/botvibe/tests/fixtures/redacted_transcript_fixture/redacted_transcript.json",
     );
     let transcript: serde_json::Value =
         serde_json::from_str(&transcript_source).expect("transcript fixture is valid JSON");
@@ -254,7 +254,7 @@ fn mcp_behavioral_http_suite_and_redacted_transcript_are_committed() {
     );
     contains(
         &http_tests,
-        "include_str!(\n        \"../../tests/fixtures/issue_4337/redacted_transcript.json\"\n    )",
+        "include_str!(\n        \"../../tests/fixtures/redacted_transcript_fixture/redacted_transcript.json\"\n    )",
         "transcript test compares committed fixture",
     );
     contains(

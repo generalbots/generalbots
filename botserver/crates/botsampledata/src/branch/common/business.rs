@@ -48,38 +48,23 @@ pub(super) fn seed_lists(
     scope: &PackScope,
     run: Uuid,
 ) -> Result<usize, String> {
-    let branch = scope.branch_id;
-    let list_id = row_id(branch, "lists", "list");
+    // common::seed wraps both statements in the module transaction.
     sql_query(
-        "INSERT INTO marketing_lists \
-         (id, org_id, bot_id, branch_id, name, list_type, description, contact_count, created_at, \
-          updated_at) \
-         VALUES ($1, $2, $3, $4, 'Sample Newsletter', 'static', 'Sample list', 1, NOW(), NOW()) \
-         ON CONFLICT (id) DO NOTHING",
+        "SELECT set_config('gb.lists_sample_branch', $1::uuid::text, true), \
+                set_config('gb.lists_sample_run', $2::uuid::text, true), \
+                set_config('gb.lists_sample_bot', $3::uuid::text, true)",
     )
-    .bind::<SqlUuid, _>(list_id)
-    .bind::<SqlUuid, _>(scope.org_id)
+    .bind::<SqlUuid, _>(scope.branch_id)
+    .bind::<SqlUuid, _>(run)
     .bind::<SqlUuid, _>(scope.bot_id)
-    .bind::<SqlUuid, _>(branch)
     .execute(conn)
-    .map_err(|error| format!("marketing list: {error}"))?;
-    record(conn, run, branch, "lists", "marketing_lists", list_id)?;
-
-    let contact_id = row_id(branch, "lists", "contact");
-    sql_query(
-        "INSERT INTO marketing_contacts \
-         (id, branch_id, list_id, email, name, phone, metadata, subscribed, created_at, updated_at) \
-         VALUES ($1, $2, $3, 'list.contact@example.com', 'Sample Contact', NULL, \
-                 '{}'::jsonb, true, NOW(), NOW()) \
-         ON CONFLICT (id) DO NOTHING",
-    )
-    .bind::<SqlUuid, _>(contact_id)
-    .bind::<SqlUuid, _>(branch)
-    .bind::<SqlUuid, _>(list_id)
-    .execute(conn)
-    .map_err(|error| format!("marketing contact: {error}"))?;
-    record(conn, run, branch, "lists", "marketing_contacts", contact_id)?;
-    Ok(2)
+    .map_err(|error| format!("lists sample scope: {error}"))?;
+    sql_query(include_str!("lists.sql"))
+        .execute(conn)
+        .map_err(|error| format!("lists sample: {error}"))?;
+    // Two lists, five marketing contacts, five XRM candidates and one opt-out.
+    // Five composite membership links cascade with their parent records.
+    Ok(13)
 }
 
 pub(super) fn seed_banking(

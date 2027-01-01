@@ -2,11 +2,11 @@ use crate::ai_subscription::errors::{AiAuthorizationError, AiSubscriptionError};
 use crate::ai_subscription::policy::{
     advertised_unlimited, allowance_meter, next_use_charge, parse_timezone,
 };
-use crate::ai_subscription::store_common::{decode_json, open_conn, JsonRow};
+use crate::ai_subscription::store_common::{decode_json, open_conn, IdRow, JsonRow};
 use crate::ai_subscription::store_subscriptions::{load_subscription, rollover_if_needed};
 use crate::ai_subscription::types::{
-    AiAllowanceMode, AiUsageVisibility, BillableSourceType, KeyOwnership, ProviderUsageCurrencyTotal,
-    ProviderUsageRow, ProviderUsageSummary,
+    AiAllowanceMode, AiNextUseCharge, AiSubscriptionStatus, AiUsageVisibility, BillableSourceType,
+    KeyOwnership, ProviderUsageCurrencyTotal, ProviderUsageRow, ProviderUsageSummary,
 };
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
@@ -14,10 +14,54 @@ use diesel::sql_types::{Timestamptz, Uuid as SqlUuid};
 use std::collections::BTreeMap;
 use uuid::Uuid;
 
+
+/// Return only subscription identifiers in the authenticated customer's exact organization and branch.
+/// Callers must use the existing per-subscription visibility endpoint for redacted usage fields.
+pub fn customer_subscription_ids(
+    pool: &botlib::db_pool::DbPool,
+    customer_org_id: Uuid,
+    customer_branch_id: Uuid,
+) -> Result<Vec<Uuid>, AiSubscriptionError> {
+    if customer_org_id.is_nil() || customer_branch_id.is_nil() {
+        return Err(AiAuthorizationError::Forbidden.into());
+    }
+    let mut conn = open_conn(pool)?;
+    let rows = diesel::sql_query(
+        "SELECT id FROM ai_subscriptions \
+         WHERE customer_org_id = $1 AND customer_branch_id = $2 \
+         ORDER BY created_at DESC, id",
+    )
+    .bind::<SqlUuid, _>(customer_org_id)
+    .bind::<SqlUuid, _>(customer_branch_id)
+    .load::<IdRow>(&mut conn)?;
+    Ok(rows.into_iter().map(|row| row.id).collect())
+}
+
+/// Detailed balances and key-ownership state are customer-private. Providers
+/// use `provider_usage_summary` for their seller-scoped aggregate view.
+pub(crate) fn authorize_customer_usage_visibility(
+    customer_org_id: Uuid,
+    customer_branch_id: Uuid,
+    authorized_org_id: Uuid,
+    authorized_branch_id: Uuid,
+) -> Result<(), AiSubscriptionError> {
+    if customer_org_id.is_nil()
+        || customer_branch_id.is_nil()
+        || authorized_org_id.is_nil()
+        || authorized_branch_id.is_nil()
+        || customer_org_id != authorized_org_id
+        || customer_branch_id != authorized_branch_id
+    {
+        return Err(AiAuthorizationError::Forbidden.into());
+    }
+    Ok(())
+}
+
 pub fn usage_visibility(
     pool: &botlib::db_pool::DbPool,
     subscription_id: Uuid,
     authorized_org_id: Uuid,
+    authorized_branch_id: Uuid,
     key_ownership: KeyOwnership,
 ) -> Result<AiUsageVisibility, AiSubscriptionError> {
     let mut conn = open_conn(pool)?;
@@ -31,12 +75,12 @@ pub fn usage_visibility(
         .optional()?
         .ok_or(AiSubscriptionError::NotFound)?;
         let mut subscription = load_subscription(conn, subscription_id)?;
-        if authorized_org_id.is_nil()
-            || (subscription.customer_org_id != authorized_org_id
-                && subscription.seller_org_id != authorized_org_id)
-        {
-            return Err(AiAuthorizationError::Forbidden.into());
-        }
+        authorize_customer_usage_visibility(
+            subscription.customer_org_id,
+            subscription.customer_branch_id,
+            authorized_org_id,
+            authorized_branch_id,
+        )?;
         let now = Utc::now();
         rollover_if_needed(conn, &mut subscription, now)?;
         let bucket_row: JsonRow = diesel::sql_query(
@@ -84,21 +128,13 @@ pub fn usage_visibility(
             .and_then(serde_json::Value::as_i64)
             .unwrap_or(0);
 
-        let remaining_included = match subscription.allowance_mode {
-            AiAllowanceMode::Limited => subscription
-                .included_units
-                .unwrap_or(0)
-                .min(remaining_included_bucket)
-                .max(0),
-            AiAllowanceMode::Unlimited => subscription.included_units.unwrap_or(0),
-            AiAllowanceMode::Unknown => 0,
-        };
-        let used_included = match (subscription.allowance_mode, subscription.included_units) {
-            (AiAllowanceMode::Limited, Some(limit)) => {
-                (limit.saturating_sub(remaining_included_bucket)).max(0)
-            }
-            _ => included_consumed_bucket.max(0),
-        };
+        let balance = super::balance::included_balance(
+            subscription.included_units.unwrap_or(0),
+            included_consumed_bucket,
+            remaining_included_bucket,
+        );
+        let remaining_included = balance.available;
+        let used_included = balance.used;
         let hard_cap_remaining = match subscription.hard_cap_units {
             Some(cap) => {
                 let used: JsonRow = diesel::sql_query(
@@ -127,21 +163,31 @@ pub fn usage_visibility(
         } else {
             remaining_included
         };
-        let next_charge = next_use_charge(
-            key_ownership,
-            next_charge_included,
-            prepaid_remaining,
-            subscription.overage_consent,
-            subscription.revision.overage_rate_micros_per_unit,
-            hard_cap_remaining,
-            &subscription.revision.currency,
-            subscription.revision.platform_fee_micros_per_unit,
-        );
+        let next_charge = if subscription.status != AiSubscriptionStatus::Active {
+            AiNextUseCharge::Blocked {
+                reason: "subscription_inactive".to_string(),
+            }
+        } else {
+            next_use_charge(
+                key_ownership,
+                next_charge_included,
+                prepaid_remaining,
+                subscription.overage_consent,
+                subscription.revision.overage_rate_micros_per_unit,
+                hard_cap_remaining,
+                &subscription.revision.currency,
+                subscription.revision.platform_fee_micros_per_unit,
+            )
+        };
         let meter = allowance_meter(
             subscription.allowance_mode,
             subscription.included_units,
             used_included,
-        );
+        )
+        .map(|mut meter| {
+            meter.remaining_units = remaining_included;
+            meter
+        });
         Ok(AiUsageVisibility {
             subscription_id: subscription.id,
             customer_org_id: subscription.customer_org_id,
@@ -168,6 +214,7 @@ pub fn usage_visibility(
                 subscription.hard_cap_units,
             ),
             hard_cap_units: subscription.hard_cap_units,
+            hard_cap_remaining_units: hard_cap_remaining,
             overage_consented: subscription.overage_consent,
             overage_rate_micros_per_unit: subscription.revision.overage_rate_micros_per_unit,
             currency: subscription.revision.currency,
@@ -260,4 +307,56 @@ pub fn provider_usage_summary(
         totals_by_currency,
         includes_prompt_content: false,
     })
+}
+
+#[cfg(test)]
+mod customer_usage_visibility_tests {
+    use super::*;
+
+    #[test]
+    fn detailed_usage_is_limited_to_the_exact_customer_branch() {
+        let customer_org = Uuid::from_u128(1);
+        let customer_branch = Uuid::from_u128(2);
+        let seller_org = Uuid::from_u128(3);
+        let sibling_branch = Uuid::from_u128(4);
+        let unrelated_org = Uuid::from_u128(5);
+
+        assert!(authorize_customer_usage_visibility(
+            customer_org,
+            customer_branch,
+            customer_org,
+            customer_branch,
+        )
+        .is_ok());
+        // The seller receives aggregate totals through provider_usage_summary,
+        // never this subscription's balance, consent, bot, or key ownership.
+        assert!(authorize_customer_usage_visibility(
+            customer_org,
+            customer_branch,
+            seller_org,
+            Uuid::from_u128(6),
+        )
+        .is_err());
+        assert!(authorize_customer_usage_visibility(
+            customer_org,
+            customer_branch,
+            customer_org,
+            sibling_branch,
+        )
+        .is_err());
+        assert!(authorize_customer_usage_visibility(
+            customer_org,
+            customer_branch,
+            unrelated_org,
+            Uuid::from_u128(7),
+        )
+        .is_err());
+        assert!(authorize_customer_usage_visibility(
+            customer_org,
+            customer_branch,
+            Uuid::nil(),
+            customer_branch,
+        )
+        .is_err());
+    }
 }

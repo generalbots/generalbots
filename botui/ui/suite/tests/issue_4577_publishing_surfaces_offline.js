@@ -95,6 +95,11 @@ function element() {
   win.__GB_SESSION__ = { bot_id: "not-a-uuid" };
   assert.strictEqual(pub.resolveBotIdFromPage(win), null, "invalid bot ids are ignored");
 
+  win.__GB_SESSION__ = { bot_id: BOT, bot_name: "default" };
+  assert.strictEqual(pub.resolveBotIdFromPage(win), null, "gateway default must defer to workspace context");
+  win.__GB_SESSION__.active_bot_id = BOT;
+  assert.strictEqual(pub.resolveBotIdFromPage(win).id, BOT, "explicit active bot is preserved");
+
   // Shared destination rendering exposes capabilities, limits and disabled rows.
   var t = pub.makeTranslator("campaigns-publishing");
   var destHtml = pub.renderDestinations({
@@ -135,6 +140,7 @@ function element() {
   assert(receiptHtml.includes('data-publishing-retry="r2"'), "failed receipt has retry");
   assert(!receiptHtml.includes('data-publishing-retry="r1"'), "sent receipt has no retry");
   assert(!receiptHtml.includes('data-publishing-retry="r3"'), "queued receipt has no retry");
+  assert(receiptHtml.includes('data-label="Destination"') && receiptHtml.includes('data-label="Status"'), "compact receipts retain column labels");
   assert(receiptHtml.includes(">Sent<") && receiptHtml.includes(">Failed<") && receiptHtml.includes(">Queued<"), "status labels visible");
 
   // Controller end-to-end with a mocked fetch: prepare, enqueue, process,
@@ -145,12 +151,12 @@ function element() {
   var seq = 0;
   var mockWin = {
     __GB_SESSION__: { bot_id: SOURCE },
-    document: { querySelector: function () { return null; } },
+    document: { cookie: "theme=dark; csrf_token=local%2Bcsrf", querySelector: function () { return null; } },
     location: { origin: "https://example.invalid" },
     fetch: async function (url, init) {
       var method = (init && init.method) || "GET";
       var body = init && init.body ? JSON.parse(init.body) : null;
-      requests.push({ url: url, method: method, body: body });
+      requests.push({ url: url, method: method, body: body, csrf: init && init.headers && init.headers["X-CSRF-Token"] });
       if (url === "/api/apps/integrations/context") return response(200, { bot_id: BOT });
       if (url === "/api/apps/integrations/publishing/capabilities") {
         calls.capability += 1;
@@ -234,6 +240,7 @@ function element() {
   postCount = calls.outboxPost;
   var longResult = await controller.publishTo(["bluesky"], { media_kind: "text", caption: "x".repeat(301) });
   assert.strictEqual(calls.outboxPost, postCount, "over-limit caption is rejected locally without posting");
+  assert.strictEqual(controller.state.statusKind, "error", "failed submissions never announce completion");
   assert(longResult.localErrors.length === 1 && /301/.test(longResult.localErrors[0].error) && /300/.test(longResult.localErrors[0].error), "caption error is explicit");
 
   serverReceipts.push({
@@ -247,6 +254,9 @@ function element() {
   assert(requests.some(function (r) { return r.url.endsWith("/outbox/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/retry"); }), "retry targets receipt id");
   assert(controller.state.receipts.some(function (r) { return r.id === "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" && r.status === "published"; }), "failed destination recovered after retry");
 
+  assert(requests.every(function (r) {
+    return r.method === "POST" ? r.csrf === "local+csrf" : !r.csrf;
+  }), "cookie-only sessions send the decoded CSRF token on publishing writes");
   const previousFetch = mockWin.fetch;
   mockWin.fetch = async function (url, options) {
     if (url === "/api/apps/integrations/context") return response(200, { bot_id: null });
@@ -284,6 +294,10 @@ function element() {
   var campaignsHtml = fs.readFileSync(path.join(suite, "campaigns", "campaigns.html"), "utf8");
   var socialHtml = fs.readFileSync(path.join(suite, "social", "social.html"), "utf8");
   var videoHtml = fs.readFileSync(path.join(suite, "video", "video.html"), "utf8");
+  [campaignsHtml, socialHtml, videoHtml].forEach(function (markup) {
+    assert(markup.includes("/suite/css/identity-tokens.css"), "standalone publishing loads shared tokens");
+    assert(markup.includes("/suite/css/publishing-receipts.css"), "receipt layout follows the pane width");
+  });
   assert(campaignsHtml.indexOf("publishing-render.js") < campaignsHtml.indexOf("publishing-client.js"), "campaigns load order render before client");
   assert(campaignsHtml.indexOf("publishing-client.js") < campaignsHtml.indexOf("campaigns-publishing.js"), "campaigns client before integration");
   assert(socialHtml.indexOf("publishing-client.js") < socialHtml.indexOf("social-publishing.js"), "social shared client loaded before mount");

@@ -34,34 +34,34 @@ pub mod attachment_model;
 pub mod forward_model;
 
 #[cfg(test)]
-#[path = "issue_3821.rs"]
-pub mod issue_3821;
+#[path = "swipe_source_delegates_and_captures_identity.rs"]
+pub mod swipe_source_delegates_and_captures_identity;
 
 #[cfg(test)]
-#[path = "issue_3822_fields.rs"]
-pub mod issue_3822_fields;
+#[path = "css_layout_contract_is_shipped.rs"]
+pub mod css_layout_contract_is_shipped;
 
 #[cfg(test)]
-#[path = "issue_3822_layout.rs"]
-pub mod issue_3822_layout;
+#[path = "css_rules_match_the_one_scroll_owner_contract.rs"]
+pub mod css_rules_match_the_one_scroll_owner_contract;
 
 #[cfg(test)]
-#[path = "issue_3823.rs"]
-pub mod issue_3823;
+#[path = "markup_and_css_ship_mobile_typography_contract.rs"]
+pub mod markup_and_css_ship_mobile_typography_contract;
 
 #[cfg(test)]
-#[path = "issue_3824.rs"]
-pub mod issue_3824;
+#[path = "find_dialog_css_is_one_bounded_scroll_owner.rs"]
+pub mod find_dialog_css_is_one_bounded_scroll_owner;
 
 #[cfg(test)]
-#[path = "issue_3825.rs"]
-pub mod issue_3825;
+#[path = "shipped_sheet_markup_css_and_registry_contract.rs"]
+pub mod shipped_sheet_markup_css_and_registry_contract;
 
 #[cfg(test)]
-#[path = "issue_3826.rs"]
-pub mod issue_3826;
+#[path = "source_contract_pins_session_and_conversation.rs"]
+pub mod source_contract_pins_session_and_conversation;
 
 #[cfg(test)]
-#[path = "issue_3827.rs"]
-pub mod issue_3827;
+#[path = "source_contract_pins_forward_quote_and_failures.rs"]
+pub mod source_contract_pins_forward_quote_and_failures;
 

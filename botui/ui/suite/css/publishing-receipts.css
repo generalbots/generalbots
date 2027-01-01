@@ -1,0 +1,78 @@
+/* Receipt layout follows the publishing pane, including Campaign Studio dialogs. */
+.gb-publishing-panel {
+    font-family: var(--id-font-sans);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    background: var(--id-surface-solid);
+}
+.gb-publishing-panel .gb-publishing-destinations legend {
+    position: absolute;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+}
+.gb-publishing-panel .gb-publishing-table-wrap {
+    container: receipts / inline-size;
+    max-block-size: 24rem;
+}
+.gb-publishing-table .gb-publishing-reference {
+    display: table-cell;
+}
+.gb-publishing-reference > * { display: block; }
+.gb-publishing-table :is(th, td):is(:nth-child(2), :nth-child(3), :last-child) {
+    overflow-wrap: normal;
+}
+.gb-publishing-table .gb-publishing-retry { min-block-size: 44px; }
+
+@container receipts (max-width: 54rem) {
+    .gb-publishing-table,
+    .gb-publishing-table caption,
+    .gb-publishing-table tbody { display: block; }
+    .gb-publishing-table thead {
+        position: absolute;
+        clip-path: inset(50%);
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+    }
+    .gb-publishing-table tr {
+        display: grid;
+        gap: var(--id-space-1);
+        border-block-start: 1px solid var(--id-line);
+        padding: var(--id-space-2);
+    }
+    .gb-publishing-table tr td {
+        display: grid;
+        grid-template-columns: minmax(0, 30%) minmax(0, 1fr);
+        align-items: start;
+        gap: var(--id-space-2);
+        border: 0;
+        padding: 0;
+    }
+    .gb-publishing-table tr td:empty { display: none; }
+    .gb-publishing-table tr td::before {
+        content: attr(data-label);
+        color: var(--id-muted);
+        overflow-wrap: anywhere;
+        grid-row: 1 / span 2;
+    }
+    .gb-publishing-table td :is(.gb-publishing-status, .gb-publishing-retry) {
+        justify-self: start;
+    }
+}
+
+.gb-publishing-panel .gb-publishing-actions button {
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    padding-inline: var(--id-space-3);
+    font: inherit;
+    font-size: var(--id-text-xs);
+}
+.gb-publishing-panel .gb-publishing-actions [data-publishing-submit] {
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+    border-color: var(--id-accent);
+}

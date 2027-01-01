@@ -232,11 +232,20 @@ pub(crate) fn validate_repository_slug(slug: &str) -> Result<(String, String), S
     Ok((owner.to_string(), repository.to_string()))
 }
 
-/// Appends one URL-encoded query pair to a query string under construction.
+/// Append a parameter to a provider endpoint without a fragment.
+pub(crate) fn push_url_query_pair(url: &mut String, name: &str, value: &str) {
+    url.push(if url.contains('?') { '&' } else { '?' });
+    append_encoded_pair(url, name, value);
+}
+
 pub(crate) fn push_query_pair(query: &mut String, name: &str, value: &str) {
     if !query.is_empty() {
         query.push('&');
     }
+    append_encoded_pair(query, name, value);
+}
+
+fn append_encoded_pair(query: &mut String, name: &str, value: &str) {
     query.push_str(name);
     query.push('=');
     query.push_str(&urlencoding::encode(value));

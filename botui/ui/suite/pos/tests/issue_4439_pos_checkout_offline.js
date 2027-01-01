@@ -183,6 +183,17 @@ const settle = async () => {
     assert.strictEqual(elements.get("cart-count").textContent, "0 items");
     await settle();
     assert.strictEqual(app.state.catalogState, "ready");
+    const catalog = app.state.products;
+    for (const stock of [null, undefined, "", true, 1.5, "-0.5", "bad"]) {
+        app.state.products = [{ ...catalog[0], stock }];
+        app.renderProducts();
+        const html = elements.get("pos-grid").innerHTML;
+        assert.ok(html.includes("Unavailable") && html.includes("disabled"), "invalid stock is unavailable");
+        assert.ok(!html.includes("Out of stock"), "missing stock is not a measured zero");
+        assert.strictEqual(app.hasStock(app.state.products[0]), false);
+    }
+    app.state.products = catalog;
+    app.renderProducts();
     const gridHtml = elements.get("pos-grid").innerHTML;
     assert.ok(gridHtml.includes("5 left"), "finite stock label");
     assert.ok(gridHtml.includes("Unlimited"), "unlimited stock label");
@@ -204,6 +215,9 @@ const settle = async () => {
     await settle();
     assert.strictEqual(server.orders.length, 0, "stale price commits no order");
     assert.strictEqual(app.state.pendingOrder, null, "stale price clears pending marker");
+    const stored = JSON.parse(context.sessionStorage.getItem("gb-pos-cart-recovery"));
+    assert.strictEqual(stored.pendingOrder, null, "reload must not retry a rejected sale");
+    assert.strictEqual(stored.cart[0].qty, 2, "reload retains the rejected cart");
     assert.strictEqual(app.state.cart.length, 1);
     assert.strictEqual(app.state.cart[0].qty, 2, "cart quantity retained");
     assert.strictEqual(app.state.cart[0].price, "12.50", "stale cart price retained for review");

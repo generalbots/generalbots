@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::issue_4257_support::*;
+use super::docx_fidelity_4257_support::*;
 use crate::docx_fidelity::anchors::snapshot_bookmarks;
 use crate::docx_fidelity::fields::snapshot_fields;
 use crate::docx_fidelity::fingerprint::fingerprint_document;

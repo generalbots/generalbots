@@ -42,7 +42,20 @@
     }
 
     function reasonLabel(code) {
-        return t('xrm-kyc-reason-' + String(code || '').replace(/_/g, '-'), String(code || ''));
+        var key = String(code || '').replace(/_/g, '-');
+        if (key === 'documents-pending-verification') key = 'pending-documents';
+        if (key === 'case-under-review') key = 'under-review';
+        var labels = {
+            'missing-legal-name': 'Legal name missing',
+            'missing-tax-id': 'Tax id missing',
+            'no-documents': 'No identity document on file',
+            'pending-documents': 'Documents awaiting verification',
+            'under-review': 'Case is under review',
+            'previous-rejection': 'A previous case was rejected',
+            'stored-risk-score': 'Stored assessment raised the score'
+        };
+        if (!Object.prototype.hasOwnProperty.call(labels, key)) return t('xrm-kyc-reason-unknown', 'Risk signal');
+        return t('xrm-kyc-reason-' + key, labels[key]);
     }
 
     function groupCase(row) {

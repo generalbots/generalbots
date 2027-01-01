@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 use diesel::prelude::*;
 use uuid::Uuid;
 
@@ -124,6 +124,28 @@ fn insert_task_row(
             .map_err(|e| format!("Insert error: {}", e))?;
     }
     Ok(())
+}
+
+/// A reopen returns to the same state as a new task. Return the row from
+/// the write itself so a concurrent edit cannot change the response.
+fn set_completion(
+    conn: &mut PgConnection,
+    task_id: Uuid,
+    task_branch_id: Uuid,
+    complete: bool,
+) -> Result<Task, String> {
+    use crate::schema::tasks::dsl::*;
+
+    let now = Utc::now();
+    diesel::update(tasks.filter(id.eq(task_id).and(branch_id.eq(task_branch_id))))
+        .set((
+            status.eq(if complete { "completed" } else { "todo" }),
+            progress.eq(Some(if complete { 100 } else { 0 })),
+            completed_at.eq(complete.then_some(now)),
+            updated_at.eq(now),
+        ))
+        .get_result::<Task>(conn)
+        .map_err(fetch_error)
 }
 
 impl TaskEngine {
@@ -394,55 +416,14 @@ impl TaskEngine {
             .map_err(fetch_error)
     }
 
-    /// Marks a task completed, recording the completion timestamp (issue #877).
     pub fn complete_task(&self, task_id: Uuid, task_branch_id: Uuid) -> Result<Task, String> {
-        use crate::schema::tasks::dsl::*;
-
-        let mut conn = self
-            .state
-            .pool
-            .get()
-            .map_err(|e| format!("Pool error: {}", e))?;
-
-        let now = Utc::now();
-        diesel::update(tasks.filter(id.eq(task_id).and(branch_id.eq(task_branch_id))))
-            .set((
-                status.eq("completed".to_string()),
-                completed_at.eq(Some(now)),
-                updated_at.eq(now),
-            ))
-            .execute(&mut conn)
-            .map_err(|e| format!("Update error: {}", e))?;
-
-        tasks
-            .filter(id.eq(task_id).and(branch_id.eq(task_branch_id)))
-            .first::<Task>(&mut conn)
-            .map_err(fetch_error)
+        let mut conn = self.state.pool.get().map_err(|e| format!("Pool error: {e}"))?;
+        set_completion(&mut conn, task_id, task_branch_id, true)
     }
 
-    /// Reopens a completed task, clearing the completion timestamp (issue #877).
     pub fn reopen_task(&self, task_id: Uuid, task_branch_id: Uuid) -> Result<Task, String> {
-        use crate::schema::tasks::dsl::*;
-
-        let mut conn = self
-            .state
-            .pool
-            .get()
-            .map_err(|e| format!("Pool error: {}", e))?;
-
-        diesel::update(tasks.filter(id.eq(task_id).and(branch_id.eq(task_branch_id))))
-            .set((
-                status.eq("pending".to_string()),
-                completed_at.eq(None::<DateTime<Utc>>),
-                updated_at.eq(Utc::now()),
-            ))
-            .execute(&mut conn)
-            .map_err(|e| format!("Update error: {}", e))?;
-
-        tasks
-            .filter(id.eq(task_id).and(branch_id.eq(task_branch_id)))
-            .first::<Task>(&mut conn)
-            .map_err(fetch_error)
+        let mut conn = self.state.pool.get().map_err(|e| format!("Pool error: {e}"))?;
+        set_completion(&mut conn, task_id, task_branch_id, false)
     }
 
     pub fn delete_task(&self, task_id: Uuid, task_branch_id: Uuid) -> Result<(), String> {
@@ -471,6 +452,36 @@ mod tests {
         fetch_error, new_task_row, status_update_outcome, task_owned_by_branch, TASK_NOT_FOUND,
     };
     use uuid::Uuid;
+
+    #[test]
+    #[ignore = "requires TASKS_TEST_DATABASE_URL with the migrated tasks schema"]
+    fn completion_and_reopen_use_valid_states_and_keep_the_owner() {
+        use diesel::{connection::SimpleConnection, Connection, PgConnection};
+        let url = std::env::var("TASKS_TEST_DATABASE_URL").expect("test database");
+        let mut db = PgConnection::establish(&url).expect("connect");
+        db.batch_execute("SET search_path TO pg_temp;
+            CREATE TEMP TABLE tasks (LIKE public.tasks INCLUDING ALL);
+            INSERT INTO tasks (id, branch_id, assignee_id, title, status, priority, stage)
+            VALUES ('00000000-0000-0000-0000-000000000001',
+                    '00000000-0000-0000-0000-000000000002',
+                    '00000000-0000-0000-0000-000000000003',
+                    'Synthetic checklist', 'todo', 'medium', 'plan');").expect("fixture");
+        let task = Uuid::from_u128(1);
+        let branch = Uuid::from_u128(2);
+        let closed = super::set_completion(&mut db, task, branch, true).expect("complete");
+        assert_eq!(closed.status, "completed");
+        assert_eq!(closed.progress, Some(100));
+        assert!(closed.completed_at.is_some());
+        assert_eq!(super::set_completion(&mut db, task, Uuid::nil(), false)
+            .expect_err("foreign branch"), TASK_NOT_FOUND);
+        for _ in 0..2 {
+            let opened = super::set_completion(&mut db, task, branch, false).expect("reopen");
+            assert_eq!(opened.status, "todo");
+            assert_eq!(opened.progress, Some(0));
+            assert!(opened.completed_at.is_none());
+            assert_eq!(opened.assignee_id, Some(Uuid::from_u128(3)));
+        }
+    }
 
     #[test]
     fn a_new_task_persists_its_reporter_and_assignee() {

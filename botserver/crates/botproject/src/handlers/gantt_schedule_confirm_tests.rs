@@ -8,7 +8,7 @@ use crate::types::ProjectSettings;
 #[tokio::test]
 async fn confirm_applies_durably_and_reopens_from_snapshot() {
     let store = Arc::new(TestSnapshotStore::new());
-    let service = ProjectService::with_test_store(store.clone());
+    let service = Arc::new(ProjectService::with_test_store(store.clone()));
     let org = Uuid::new_v4();
     let user = caller(org);
     let (project, task) =
@@ -42,7 +42,7 @@ async fn confirm_applies_durably_and_reopens_from_snapshot() {
     assert_eq!(applied.task.as_ref().map(|saved| saved.start_date), Some(date("2026-09-09")));
     assert_eq!(store.snapshot_revision(org), Some(3));
 
-    let reopened = ProjectService::with_test_store(store.clone());
+    let reopened = Arc::new(ProjectService::with_test_store(store.clone()));
     reopened.load_from_db().await;
     let reopened_project = reopened.get_project(project.id).await.expect("project reopened");
     let reopened_task = reopened.get_task(task.id).await.expect("task reopened");

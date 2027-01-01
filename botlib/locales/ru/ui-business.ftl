@@ -299,6 +299,7 @@ products-image = Фото продукта
 products-max-hours = Макс. часы (расчетный)
 products-min-hours = Минимум часов
 products-name = Название продукта*
+products-create-admin-required = Только администраторы могут добавлять товары, услуги, прайс-листы и категории.
 products-new = Новый продукт
 products-pricelist-create = Создать список цен
 products-pricelist-currency = Валюта

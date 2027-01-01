@@ -39,10 +39,10 @@ fn bulk_stage_uses_shared_pipeline_rules_and_only_commits_eligible_rows() {
     for needle in [
         "load_stage_catalog(&mut conn, branch_id)",
         "catalog.pipeline_for(row.custom_fields.as_ref(), row.category_slug.as_deref())",
-        "catalog.has_definition(&stage, pipeline_id)",
-        "is_default_stage(&stage)",
-        "catalog.required_fields_for(&stage, pipeline_id)",
-        "catalog.probability_for(&stage, pipeline_id)",
+        "catalog.target_for(&stage, pipeline_id)",
+        "target.required_fields.iter().any(",
+        "probability: target.probability",
+        "terminal: target.terminal_kind",
         "crate::authz::caller_visibility(&mut conn, &headers)",
         "visibility.can_modify(row.owner_id)",
         "apply_stage_transition(",
@@ -63,6 +63,15 @@ fn bulk_stage_uses_shared_pipeline_rules_and_only_commits_eligible_rows() {
     );
 
     let preview = read("botserver/crates/botxrm/src/handlers/stage_preview.rs");
+    for rule in [
+        "validate_stage_target(stage, self, pipeline_id)?",
+        "catalog.has_definition(stage, pipeline_id) || is_default_stage(stage)",
+        "self.required_fields_for(stage, pipeline_id)",
+        "self.probability_for(stage, pipeline_id)",
+        "self.terminal_kind_for(stage, pipeline_id)",
+    ] {
+        contains(&preview, rule, "shared stage target");
+    }
     contains(&preview, "required_fields: Vec<String>", "catalogue required fields");
     contains(&preview, "xrm_pipeline_stages::required_fields", "batch-load required fields");
     contains(

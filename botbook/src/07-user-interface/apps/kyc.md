@@ -3,7 +3,10 @@
 Open **KYC** at `/suite/kyc/kyc.html` to review identity checks, collect
 signatures and manage certificates. Use synthetic details and sample evidence
 when exploring the app. A user who can read the dashboard may still lack
-permission to create records or decide cases.
+permission to create records or decide cases. The review panel checks the roles
+on the signed-in account. Reviewers and auditors can inspect evidence. Only
+administrators and superadministrators can record decisions. Document expiry
+dates use the calendar day entered on the form, regardless of time zone.
 
 ## Create a verification
 
@@ -55,10 +58,8 @@ retrying to avoid creating a duplicate.
 
 ## Sample workspace
 
-The common sample pack creates **Sample Profile**, a **Sample Onboarding**
-workflow and a decision. It does not populate the full two-customer example.
-The separate KYC fixture defines verified, expired and missing documents,
-face scores, a rejection, signed and pending requests and a certificate.
-The sample ID card, proof of address, selfie and agreement are synthetic
-files under `/suite/kyc/samples/`. Their presence alone does not mean the
-corresponding cases have been loaded into your branch.
+The KYC sample pack can initialize its certificate table on first use. Other missing identity tables still prevent the pack from loading.
+
+The common branch sample pack includes two synthetic profiles, five document records covering valid, expired and missing evidence, two face scores and a rejection. It also includes a signed agreement, a pending signature request and a sample certificate. The previews are local sample files. The sample certificate has no external trust authority.
+
+Changes require Admin or SuperAdmin access.

@@ -9,6 +9,19 @@ their active organization membership and verified branch match the task.
 An explicit viewer grant permits reading only. Task relationships do not grant access across organizations or
 branches.
 
+## Work assigned from Goals
+
+Select **Assigned to me** to see published work. Completing a task sets its
+progress to 100%. Reopening it returns it to **To do**, clears its completion
+date and resets progress to 0%. The assignee and task ID stay the same.
+Closing a task does not count as revenue.
+
+Department redistribution uses the active People directory, weekly working
+hours, approved leave and scheduled Tasks and Project work. Missing weekly
+hours leave availability unknown. An owner can review uncovered hours in
+Goals before approval. If capacity changes before publication, refresh the
+assignment preview and review the revised plan.
+
 ## AutoTask items
 
 Enter a description and choose **Create for review** to save a request in

@@ -1,25 +1,20 @@
 //! Read-only revenue question answer (#4300). No records are written and
 //! missing authorized values stay unresolved instead of becoming zero.
 
-use super::money::{money_value, normalize_currency, parse_money_minor};
+use super::money::{money_value, normalize_currency};
+use super::reconcile_rules::optional_minor;
 use super::types::*;
 use chrono::{DateTime, Utc};
 
 pub(crate) fn read_only_revenue_answer(
     query: &RevenueQuery,
     _now: DateTime<Utc>,
-) -> RevenueReadResponse {
+) -> Result<RevenueReadResponse, GrowthPlanError> {
     let currency = normalize_currency(query.currency.as_deref().unwrap_or("BRL"));
     let metric = super::money::canonical_metric(query.metric.as_deref());
-    let baseline = query
-        .baseline_amount
-        .as_deref()
-        .and_then(|raw| parse_money_minor(raw, &currency).ok())
+    let baseline = optional_minor(query.baseline_amount.as_deref(), &currency, "baseline_amount")?
         .map(|minor| money_value(minor, &currency));
-    let actual = query
-        .actual_amount
-        .as_deref()
-        .and_then(|raw| parse_money_minor(raw, &currency).ok())
+    let actual = optional_minor(query.actual_amount.as_deref(), &currency, "actual_amount")?
         .map(|minor| money_value(minor, &currency));
     let mut unresolved = Vec::new();
     if baseline.is_none() && actual.is_none() {
@@ -32,7 +27,7 @@ pub(crate) fn read_only_revenue_answer(
             provisional_allowed: true,
         });
     }
-    RevenueReadResponse {
+    Ok(RevenueReadResponse {
         read_only: true,
         wrote_records: 0,
         question: query
@@ -46,5 +41,5 @@ pub(crate) fn read_only_revenue_answer(
         actual,
         unresolved,
         deep_link: "app://goals?tab=growth-plan&mode=read-only".to_string(),
-    }
+    })
 }

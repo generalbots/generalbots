@@ -30,34 +30,34 @@ pub mod notes_add_model;
 pub mod notes_layout_model;
 
 #[cfg(test)]
-#[path = "issue_4128.rs"]
-pub mod issue_4128;
+#[path = "docs_collab_retry_lifetime.rs"]
+pub mod docs_collab_retry_lifetime;
 
 #[cfg(test)]
-#[path = "issue_4129.rs"]
-pub mod issue_4129;
+#[path = "docs_shared_sidebar.rs"]
+pub mod docs_shared_sidebar;
 
 #[cfg(test)]
-#[path = "issue_4130.rs"]
-pub mod issue_4130;
+#[path = "sheet_share_saved_workbook.rs"]
+pub mod sheet_share_saved_workbook;
 
 #[cfg(test)]
-#[path = "issue_4131.rs"]
-pub mod issue_4131;
+#[path = "share_double_activation.rs"]
+pub mod share_double_activation;
 
 #[cfg(test)]
-#[path = "issue_4133.rs"]
-pub mod issue_4133;
+#[path = "slides_files_scope.rs"]
+pub mod slides_files_scope;
 
 #[cfg(test)]
-#[path = "issue_4134.rs"]
-pub mod issue_4134;
+#[path = "notes_add_after_share.rs"]
+pub mod notes_add_after_share;
 
 #[cfg(test)]
-#[path = "issue_4135.rs"]
-pub mod issue_4135;
+#[path = "notes_new_note_on_top.rs"]
+pub mod notes_new_note_on_top;
 
 #[cfg(test)]
-#[path = "issue_4136.rs"]
-pub mod issue_4136;
+#[path = "notes_action_labels.rs"]
+pub mod notes_action_labels;
 

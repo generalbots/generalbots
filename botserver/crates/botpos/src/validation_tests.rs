@@ -228,3 +228,17 @@ fn tax_rate_fraction_handles_percent_and_fraction_storage() {
     assert_eq!(tax_rate_fraction(decimal("0.075")), decimal("0.075"));
     assert_eq!(tax_rate_fraction(decimal("7.5")), decimal("0.075"));
 }
+
+#[test]
+fn inactive_register_alias_cannot_merge_into_an_active_line() {
+    let item = product(Uuid::from_u128(1), "12.50", 5);
+    let active = managed_line(&item, Uuid::from_u128(2), 1, "12.50");
+    let mut inactive = managed_line(&item, Uuid::from_u128(3), 1, "12.50");
+    if let Authority::Managed { pos_active, .. } = &mut inactive.authority {
+        *pos_active = false;
+    }
+    match merge_loaded_lines(vec![active, inactive]) {
+        Err(error) => assert_eq!(error_code(error), "pos-item-inactive"),
+        Ok(_) => panic!("inactive alias was silently accepted"),
+    }
+}

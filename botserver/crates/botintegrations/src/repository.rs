@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use uuid::Uuid;
 
-use crate::credential_ref::vault_item_id_from_configuration;
+use crate::credential_ref::checked_vault_item_id;
 use crate::credential_store;
 use crate::error::IntegrationError;
 use crate::models::ConnectionEvent;
@@ -34,41 +34,32 @@ pub struct NewConnectionInsert<'a> {
     pub expires_at: Option<DateTime<Utc>>,
 }
 
-/// Resolves the Vault path a connection reads from. A connection carrying a
-/// `vault_ref` reads the Vault item's canonical path, so rotating the item is
-/// picked up on the next use without recreating the connection. Vault ACLs
-/// still gate branch-shared connections: a caller must own the item or hold a
-/// share (system-owned branch connections are exempt).
+#[derive(Clone, Copy)]
+pub(crate) enum CredentialAccess {
+    Reveal,
+    Manage,
+}
+
+/// Resolve against current Vault permissions on every use, including branch connections.
 fn resolve_vault_reference(
     conn: &mut PgConnection,
     scope: &ConnectionScope,
     row: &mut ConnectionRow,
+    is_admin: bool,
+    access: CredentialAccess,
 ) -> Result<(), IntegrationError> {
-    let Some(item_id) = vault_item_id_from_configuration(&row.configuration) else {
+    let Some(item_id) = checked_vault_item_id(&row.configuration)? else {
         return Ok(());
     };
-    let Some(item) =
-        credential_store::find_vault_item_by_id(conn, scope.org_id, item_id)?
-    else {
-        log::warn!(
-            "integration connection {} references missing Vault item {}",
-            row.id,
-            item_id
-        );
-        return Ok(());
-    };
-    let shared = credential_store::has_share(conn, item.id, scope.owner_user_id())?;
-    let system_branch = row.owner_user_id == Uuid::nil() && row.visibility == "branch";
-    if item.owner_user_id == scope.owner_user_id() || shared || system_branch {
-        row.vault_path = item.vault_path;
-        row.credential_version = item.credential_version;
-    } else {
-        log::warn!(
-            "integration connection {} Vault item {} is not shared with caller",
-            row.id,
-            item_id
-        );
+    let item = credential_store::find_accessible_vault_item(
+        conn, scope.org_id, scope.owner_user_id(), is_admin, item_id,
+    )?.ok_or(IntegrationError::NotFound)?;
+    if !item.secret_present || (matches!(access, CredentialAccess::Manage)
+        && !is_admin && item.owner_user_id != scope.owner_user_id()) {
+        return Err(IntegrationError::NotFound);
     }
+    row.vault_path = item.vault_path;
+    row.credential_version = item.credential_version;
     Ok(())
 }
 
@@ -94,12 +85,38 @@ pub fn list(
         .bind::<diesel::sql_types::Uuid, _>(scope.owner_user_id())
         .load(conn)?;
     for row in &mut rows {
-        resolve_vault_reference(conn, scope, row)?;
+        // Keep the connection visible for detach, without exposing a usable path.
+        match resolve_vault_reference(conn, scope, row, false, CredentialAccess::Reveal) {
+            Err(IntegrationError::NotFound) => row.vault_path.clear(),
+            result => result?,
+        }
     }
     Ok(rows)
 }
 
 pub fn get(
+    conn: &mut PgConnection,
+    scope: &ConnectionScope,
+    connection_id: Uuid,
+) -> Result<Option<ConnectionRow>, IntegrationError> {
+    get_with_access(conn, scope, connection_id, false, CredentialAccess::Reveal)
+}
+
+pub(crate) fn get_with_access(
+    conn: &mut PgConnection,
+    scope: &ConnectionScope,
+    connection_id: Uuid,
+    is_admin: bool,
+    access: CredentialAccess,
+) -> Result<Option<ConnectionRow>, IntegrationError> {
+    let mut row = get_for_detach(conn, scope, connection_id)?;
+    if let Some(found) = row.as_mut() {
+        resolve_vault_reference(conn, scope, found, is_admin, access)?;
+    }
+    Ok(row)
+}
+
+pub(crate) fn get_for_detach(
     conn: &mut PgConnection,
     scope: &ConnectionScope,
     connection_id: Uuid,
@@ -117,7 +134,9 @@ pub fn get(
     .get_result(conn)
     .optional()?;
     if let Some(found) = row.as_mut() {
-        resolve_vault_reference(conn, scope, found)?;
+        if checked_vault_item_id(&found.configuration)?.is_some() {
+            found.vault_path.clear();
+        }
     }
     Ok(row)
 }
@@ -143,7 +162,7 @@ pub fn find_active_by_provider(
     .get_result(conn)
     .optional()?;
     if let Some(found) = row.as_mut() {
-        resolve_vault_reference(conn, scope, found)?;
+        resolve_vault_reference(conn, scope, found, false, CredentialAccess::Reveal)?;
     }
     Ok(row)
 }
@@ -246,10 +265,15 @@ pub fn insert(
     scope: &ConnectionScope,
     new_connection: &NewConnectionInsert<'_>,
 ) -> Result<(), IntegrationError> {
-    diesel::sql_query(
+    // Hold the item until this INSERT commits. A concurrent delete either
+    // observes the new link or wins first and leaves no row to insert.
+    let item_id = checked_vault_item_id(new_connection.configuration)?;
+    let inserted = diesel::sql_query(
         "INSERT INTO integration_connections \
          (id, org_id, branch_id, bot_id, owner_user_id, provider_slug, display_name, auth_kind, status, vault_path, granted_scopes, visibility, configuration, expires_at) \
-         VALUES ($5, $1, $2, $3, $4, $6, $7, $8, 'active', $9, $10, $11, $12, $13)",
+         SELECT $5, $1, $2, $3, $4, $6, $7, $8, 'active', $9, $10, $11, $12, $13 \
+         WHERE $14::uuid IS NULL OR EXISTS (SELECT 1 FROM vault_items \
+         WHERE id = $14 AND org_id = $1 FOR KEY SHARE)",
     )
     .bind::<diesel::sql_types::Uuid, _>(scope.org_id)
     .bind::<diesel::sql_types::Uuid, _>(scope.branch_id)
@@ -266,7 +290,11 @@ pub fn insert(
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(
         new_connection.expires_at,
     )
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(item_id)
     .execute(conn)?;
+    if inserted == 0 {
+        return Err(IntegrationError::NotFound);
+    }
     Ok(())
 }
 

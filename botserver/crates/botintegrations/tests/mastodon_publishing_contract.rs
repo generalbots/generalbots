@@ -325,7 +325,7 @@ fn mastodon_fixture_matches_capability_and_publishes_media_status(
     );
     assert_eq!(
         outcome.permalink.as_deref(),
-        expected_result["permalink"].as_str().ok_or("permalink")?
+        Some(expected_result["permalink"].as_str().ok_or("permalink")?)
     );
     let requests = transport.requests.lock().map_err(|_| "requests lock")?;
     let urls: Vec<String> = requests.iter().map(|item| item.url.clone()).collect();
@@ -333,8 +333,8 @@ fn mastodon_fixture_matches_capability_and_publishes_media_status(
         urls,
         vec![
             format!("{base_url}/api/v2/media"),
-            format!("{base_url}/api/v1/media/media-fixture-1"),
-            format!("{base_url}/api/v1/media/media-fixture-1"),
+            format!("{base_url}/api/v1/media/mediafixture1"),
+            format!("{base_url}/api/v1/media/mediafixture1"),
             format!("{base_url}/api/v1/statuses"),
         ]
     );

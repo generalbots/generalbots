@@ -6,11 +6,6 @@
   const { t, escapeHtml } = app;
   const G = window.__gbGoalsGrowthPlan = window.__gbGoalsGrowthPlan || {};
 
-  G.initiativeLink = function (value) {
-    const link = String(value || "").trim();
-    return /^(app:\/\/|\/)/.test(link) ? link : "";
-  };
-
   G.initiativeKindLabel = function (kind) {
     const value = String(kind || "");
     if (value === "reuse_existing") return t("goals-plan-kind-reuse", "Reuse existing project");
@@ -45,24 +40,58 @@
   };
 
   G.initiativeLinks = function (draft) {
-    const preview = (draft && draft.initiative_preview) || G.initiativePreview || {};
-    const id = String((draft && draft.draft_id) || preview.draft_id || "");
-    const revision = draft && draft.revision != null ? draft.revision : preview.revision;
-    const rev = revision == null ? "1" : String(revision);
-    const project = G.initiativeLink(preview.project_preview_link) ||
-      (id ? "app://project?growth_plan_id=" + encodeURIComponent(id) +
-        "&revision=" + encodeURIComponent(rev) + "&preview=wbs" : "");
-    const goals = G.initiativeLink(preview.goals_return_link) ||
-      G.initiativeLink(draft && draft.deep_link) ||
-      (id ? "app://goals?tab=growth-plan&plan_id=" + encodeURIComponent(id) +
-        "&revision=" + encodeURIComponent(rev) : "");
+    if (!draft || !draft.draft_id || !Number.isSafeInteger(draft.revision)) {
+      return { project_preview_link: "", goals_return_link: "" };
+    }
+    const id = encodeURIComponent(draft.draft_id);
+    const project = "app://project?growth_plan_id=" + id + "&revision=" + draft.revision + "&preview=wbs";
+    const base = "app://goals?tab=growth-plan&plan_id=" + id + "&revision=" + draft.revision;
+    const preview = draft.initiative_preview || {};
+    const goals = [preview.goals_return_link, draft.deep_link].find(function (link) {
+      return typeof link === "string" && link.startsWith(base) &&
+        /^&period=[^&#\s]*&branch_id=[a-f0-9-]+(&detail_unit=[^&#\s]*)?$/i.test(link.slice(base.length));
+    }) || base;
+    if (window.location?.pathname === "/suite/goals/goals.html") {
+      return {
+        project_preview_link: project.replace("app://project?", "/suite/project/project.html?"),
+        goals_return_link: goals.replace("app://goals?", "/suite/goals/goals.html?")
+      };
+    }
     return { project_preview_link: project, goals_return_link: goals };
+  };
+
+  // Read the current strategy under the same workspace session as the draft.
+  // A response from a replaced draft must never populate the next workspace.
+  G.loadInitiativeStrategy = async function (root, draft) {
+    const panel = root.querySelector("[data-initiative-strategy]");
+    if (!panel || !draft.review?.can_edit || draft.review.restricted_finance) return;
+    const language = document.getElementById("business-plan-language")?.value || "en";
+    try {
+      const response = await fetch("/api/goals/business-plan?language=" + encodeURIComponent(language), {
+        credentials: "same-origin", headers: G.headers(), cache: "no-store"
+      });
+      if (!response.ok) return;
+      const plan = (await response.json()).current;
+      if (!panel.isConnected || G.currentDraft !== draft || !plan?.is_current ||
+          !draft.org_id || !draft.branch_id || plan.org_id !== draft.org_id ||
+          plan.branch_id !== draft.branch_id || plan.language !== language ||
+          !Number.isInteger(plan.version)) return;
+      panel.querySelector("summary").textContent = t("goals-business-plan", "Business Plan") +
+        " · " + plan.title + " · v" + plan.version;
+      panel.querySelector("p").textContent = plan.body;
+      panel.hidden = false;
+    } catch (_) {
+      // The optional strategy must not block a local schedule preview.
+    }
   };
 
   G.initiativePreviewNavHtml = function (draft) {
     const links = G.initiativeLinks(draft);
-    const preview = (draft && draft.initiative_preview) || G.initiativePreview || {};
+    const preview = (draft && draft.initiative_preview) || {};
     let html = '<div class="growth-plan-initiative-preview" data-initiative-preview-nav>';
+    if (draft?.review?.can_edit && !draft.review.restricted_finance) {
+      html += '<details hidden data-initiative-strategy><summary></summary><p></p></details>';
+    }
     if (preview.zero_live_records !== false) {
       html += '<p class="growth-plan-notice" data-initiative-preview-notice>' +
         escapeHtml(t("goals-plan-preview-no-live",
@@ -218,8 +247,8 @@
       escapeHtml(t("goals-plan-milestones-not-revenue",
         "Delivery milestones and leading indicators are not realized revenue; closing work items never recognizes income.")) + "</p>";
     const links = G.initiativeLinks(draft);
-    const returnLink = G.initiativeLink(item.return_deep_link) || links.goals_return_link;
-    const projectLink = G.initiativeLink(item.project_deep_link);
+    const returnLink = links.goals_return_link;
+    const projectLink = G.initiativeProjectLink(item, draft);
     if (returnLink || projectLink) {
       html += '<p class="growth-plan-initiative-links">';
       if (projectLink) {

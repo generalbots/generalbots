@@ -69,7 +69,7 @@ pub fn find_vault_item_by_id(
     .optional()?)
 }
 
-/// Loads a Vault item only when the caller owns it, has a share on it, or is
+/// Loads a Vault item only when the caller owns it, has a revealer share, or is
 /// an administrator. Missing and unshared items both answer `None` so callers
 /// cannot probe another tenant's credential ids.
 pub fn find_accessible_vault_item(
@@ -86,7 +86,7 @@ pub fn find_accessible_vault_item(
          WHERE v.id = $1 AND v.org_id = $2 \
            AND ($3 OR v.owner_user_id = $4 \
                 OR EXISTS (SELECT 1 FROM vault_item_shares s \
-                           WHERE s.item_id = v.id AND s.user_id = $4)) \
+                           WHERE s.item_id = v.id AND s.user_id = $4 AND s.role = 'revealer')) \
          LIMIT 1",
     )
     .bind::<SqlUuid, _>(item_id)
@@ -104,7 +104,7 @@ pub fn has_share(
 ) -> Result<bool, IntegrationError> {
     let row: BoolRow = diesel::sql_query(
         "SELECT EXISTS (SELECT 1 FROM vault_item_shares \
-         WHERE item_id = $1 AND user_id = $2) AS shared",
+         WHERE item_id = $1 AND user_id = $2 AND role = 'revealer') AS shared",
     )
     .bind::<SqlUuid, _>(item_id)
     .bind::<SqlUuid, _>(user_id)
@@ -191,18 +191,53 @@ pub fn insert_integration_vault_item(
     )
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub enum ItemDeletion {
+    Deleted,
+    Missing,
+    InUse(i64),
+}
+
+/// Serialize deletion with the key-share lock taken by connection insertion.
+/// Count in a separate statement after waiting so READ COMMITTED sees new links.
+pub fn delete_unreferenced_item(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    item_id: Uuid,
+) -> Result<ItemDeletion, IntegrationError> {
+    conn.transaction(|conn| {
+        let item = diesel::sql_query(
+            "SELECT id FROM vault_items WHERE id = $1 AND org_id = $2 FOR UPDATE",
+        )
+        .bind::<SqlUuid, _>(item_id)
+        .bind::<SqlUuid, _>(org_id)
+        .get_result::<IdRow>(conn)
+        .optional()?;
+        if item.is_none() {
+            return Ok(ItemDeletion::Missing);
+        }
+        let references = count_references(conn, org_id, item_id)?;
+        if references > 0 {
+            return Ok(ItemDeletion::InUse(references));
+        }
+        diesel::sql_query("DELETE FROM vault_items WHERE id = $1 AND org_id = $2")
+            .bind::<SqlUuid, _>(item_id)
+            .bind::<SqlUuid, _>(org_id)
+            .execute(conn)?;
+        Ok(ItemDeletion::Deleted)
+    })
+}
+
 pub fn delete_vault_item_record(
     conn: &mut PgConnection,
     org_id: Uuid,
     item_id: Uuid,
 ) -> Result<bool, IntegrationError> {
-    let affected = diesel::sql_query(
-        "DELETE FROM vault_items WHERE id = $1 AND org_id = $2",
-    )
-    .bind::<SqlUuid, _>(item_id)
-    .bind::<SqlUuid, _>(org_id)
-    .execute(conn)?;
-    Ok(affected > 0)
+    match delete_unreferenced_item(conn, org_id, item_id)? {
+        ItemDeletion::Deleted => Ok(true),
+        ItemDeletion::Missing => Ok(false),
+        ItemDeletion::InUse(_) => Err(IntegrationError::Conflict),
+    }
 }
 
 /// Writes the next credential version for a referenced item and records the
@@ -321,6 +356,15 @@ pub fn update_connection_configuration(
     connection_id: Uuid,
     configuration: &Value,
 ) -> Result<bool, IntegrationError> {
+    // Imported links can reuse an existing item. Its deletion follows the
+    // same locking protocol as links made through the connection form.
+    let item = crate::credential_ref::checked_vault_item_id(configuration)?;
+    if let Some(id) = item {
+        diesel::sql_query("SELECT id FROM vault_items WHERE id = $1 AND org_id = $2 FOR KEY SHARE")
+            .bind::<SqlUuid, _>(id)
+            .bind::<SqlUuid, _>(org_id)
+            .get_result::<IdRow>(conn)?;
+    }
     let affected = diesel::sql_query(
         "UPDATE integration_connections SET configuration = $3, updated_at = NOW() \
          WHERE id = $1 AND org_id = $2",
@@ -367,3 +411,7 @@ pub fn audit_vault_event(conn: &mut PgConnection, event: VaultAuditEvent<'_>) {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "credential_deletion_tests.rs"]
+mod deletion_tests;

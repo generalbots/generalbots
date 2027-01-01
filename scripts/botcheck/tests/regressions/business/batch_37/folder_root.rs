@@ -59,34 +59,34 @@ pub mod dep_model;
 pub mod dep_model_recalc;
 
 #[cfg(test)]
-#[path = "issue_3686_social.rs"]
-pub mod issue_3686_social;
+#[path = "social_contract.rs"]
+pub mod social_contract;
 
 #[cfg(test)]
-#[path = "issue_3693_analytics.rs"]
-pub mod issue_3693_analytics;
+#[path = "analytics.rs"]
+pub mod analytics;
 
 #[cfg(test)]
-#[path = "issue_3694_vdi.rs"]
-pub mod issue_3694_vdi;
+#[path = "vdi_release_keyboard_clears_capture.rs"]
+pub mod vdi_release_keyboard_clears_capture;
 
 #[cfg(test)]
-#[path = "issue_3698_project_guard.rs"]
-pub mod issue_3698_project_guard;
+#[path = "project_guard.rs"]
+pub mod project_guard;
 
 #[cfg(test)]
-#[path = "issue_3699_project_reader.rs"]
-pub mod issue_3699_project_reader;
+#[path = "project_reader.rs"]
+pub mod project_reader;
 
 #[cfg(test)]
-#[path = "issue_3701_sheet_xlsx.rs"]
-pub mod issue_3701_sheet_xlsx;
+#[path = "sheet_xlsx.rs"]
+pub mod sheet_xlsx;
 
 #[cfg(test)]
-#[path = "issue_3702_sheet_cache.rs"]
-pub mod issue_3702_sheet_cache;
+#[path = "sheet_cache.rs"]
+pub mod sheet_cache;
 
 #[cfg(test)]
-#[path = "issue_3704_sheet_recalc.rs"]
-pub mod issue_3704_sheet_recalc;
+#[path = "sheet_recalc.rs"]
+pub mod sheet_recalc;
 

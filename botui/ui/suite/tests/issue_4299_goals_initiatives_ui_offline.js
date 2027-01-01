@@ -12,8 +12,8 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
 const html = read("botui/ui/suite/goals/goals.html");
 assert.match(html, /20_growth_plan\.js\?v=3/);
-assert.match(html, /20c_growth_plan_draft\.js\?v=4/);
-assert.match(html, /20j_growth_plan_initiatives\.js\?v=1/);
+assert.match(html, /20c_growth_plan_draft\.js\?v=6/);
+assert.match(html, /20j_growth_plan_initiatives\.js\?v=3/);
 assert.match(html, /goals-growth-plan\.css\?v=4/);
 
 const ui = read("botui/ui/suite/goals/modules/20_growth_plan.js");
@@ -33,8 +33,8 @@ assert.match(rich, /data-gantt-start/);
 assert.match(rich, /data-initiative-project-preview/);
 assert.match(rich, /data-initiative-goals-return/);
 assert.match(rich, /aria-label/);
-assert.match(rich, /project_deep_link/);
-assert.match(rich, /return_deep_link/);
+assert.match(rich, /initiativeProjectLink/);
+assert.match(rich, /goals_return_link/);
 
 const previewRs = read("botserver/crates/botanalytics/src/goals/growth_plan/handlers_preview.rs");
 assert.match(previewRs, /preview_growth_plan_initiatives/);
@@ -207,6 +207,30 @@ const unsafe = Object.assign({}, shared, { project_deep_link: "javascript:alert(
 const safeSection = G.initiativesSectionHtml(Object.assign(baseDraft(), { initiatives: [unsafe] }), objectives);
 assert.ok(!/javascript:/i.test(safeSection), "unsafe deep links are dropped");
 
+const scoped = { ...baseDraft(), revision: 2, initiative_preview: {
+  project_preview_link: "//outside.invalid", goals_return_link: returnLink + "&plan_id=other",
+} };
+assert.strictEqual(G.initiativeLinks(scoped).goals_return_link, returnLink);
+const shellLocation = win.location;
+win.location = { pathname: "/suite/goals/goals.html" };
+assert.equal(G.initiativeLinks(scoped).project_preview_link,
+  "/suite/project/project.html?growth_plan_id=draft-1&revision=2&preview=wbs");
+assert.equal(G.initiativeLinks(scoped).goals_return_link,
+  "/suite/goals/goals.html?tab=growth-plan&plan_id=draft-1&revision=2");
+win.location = shellLocation;
+assert.strictEqual(G.initiativeLinks(scoped).project_preview_link, previewLink);
+for (const link of ["//outside.invalid", "app://other", "app://project?project_id=other", previewLink]) {
+  assert.strictEqual(G.initiativeProjectLink({ ...renewal, project_deep_link: link }, scoped), "");
+}
+assert.strictEqual(G.initiativeProjectLink({ ...financeTask, project_deep_link: previewLink }, scoped), "");
+assert.strictEqual(G.initiativeProjectLink(shared, baseDraft()), "");
+assert.strictEqual(G.initiativeProjectLink(shared, { ...scoped, revision: 3 }), previewLink.replace("revision=2", "revision=3"));
+assert.strictEqual(G.initiativeProjectLink(shared, { ...scoped, draft_id: "other" }), "");
+assert.strictEqual(G.readInitiativePreview({ draft_id: "other", draft: populated }), null);
+assert.strictEqual(G.readInitiativePreview({ revision: 9, draft: populated }), null);
+const fullReturn = returnLink + "&period=annual-2026&branch_id=" + company + "&detail_unit=Marketing";
+assert.strictEqual(G.initiativeLinks({ ...scoped, deep_link: fullReturn }).goals_return_link, fullReturn);
+
 const nested = G.readInitiativePreview({
   draft_id: "draft-1", revision: 5, project_preview_link: "app://project?preview=wbs",
   draft: { initiatives: [shared], work_items: [], deep_link: returnLink },
@@ -258,7 +282,16 @@ assert.strictEqual(nested.project_preview_link, "app://project?preview=wbs");
   assert.ok(G.initiativePreview && !G.initiativePreviewBusy);
 
   calls.length = 0;
-  await G.proposeInitiatives();
+  root.querySelectorAll = selector => selector === "[data-initiative-key]"
+    ? [{ checked: false, getAttribute: () => pricingReview.item_key }] : [];
+  win.fetch = async (_, init) => {
+    calls.push(JSON.parse(init.body));
+    return ok({ ...populated, revision: 3 });
+  };
+  assert.ok(await G.proposeInitiatives());
+  root.querySelectorAll = () => [];
+  assert.deepStrictEqual(calls[0].pinned_item_keys, [shared.item_key]);
+  assert.deepStrictEqual(calls[0].excluded_item_keys, [pricingReview.item_key]);
   assert.strictEqual(calls.length, 1);
   assert.strictEqual((root.innerHTML.match(/data-initiative-charter=/g) || []).length, 4,
     "re-rendering replaces cards instead of appending duplicates");
@@ -269,7 +302,7 @@ assert.strictEqual(nested.project_preview_link, "app://project?preview=wbs");
   win.fetch = function (url, init) {
     calls.push({ url, method: init && init.method });
     return new Promise(function (resolve) {
-      release = function () { resolve(ok(populated)); };
+      release = function () { resolve(ok({ ...populated, revision: 4 })); };
     });
   };
   const first = G.proposeInitiatives();
@@ -280,6 +313,14 @@ assert.strictEqual(nested.project_preview_link, "app://project?preview=wbs");
   await Promise.all([first, second]);
   assert.ok(!G.initiativePreviewBusy);
   assert.strictEqual((root.innerHTML.match(/data-initiative-charter=/g) || []).length, 4);
+
+  const pending = G.proposeInitiatives();
+  const replacement = { ...baseDraft(), draft_id: "draft-2" };
+  G.currentDraft = replacement;
+  release();
+  assert.strictEqual(await pending, null);
+  assert.strictEqual(replacement.revision, 1);
+  assert.deepStrictEqual(replacement.initiatives, []);
 
   const empty = {
     draft_id: "draft-1", revision: 3, initiatives: [], work_items: [],
@@ -315,6 +356,8 @@ assert.strictEqual(nested.project_preview_link, "app://project?preview=wbs");
     [fail(403, { code: "growth_plan_forbidden" }), /permission to edit this plan/],
     [fail(500, { code: "boom" }), /could not be created or updated|unavailable/],
     [Promise.reject(new Error("offline")), /service is unavailable/],
+    [ok({ ...populated, draft_id: "other" }), /could not be interpreted/],
+    [ok({ ...populated, revision: 1 }), /could not be interpreted/],
     [ok({ unexpected: true }), /could not be interpreted/],
   ];
   for (const [response, pattern] of errors) {
@@ -329,6 +372,31 @@ assert.strictEqual(nested.project_preview_link, "app://project?preview=wbs");
     assert.strictEqual(renderCount, beforeRenders, "errors never re-render stale UI");
     assert.ok(!G.initiativePreviewBusy, "busy flag resets after errors");
   }
+
+  const strategy = { org_id: "org", branch_id: "branch", language: "en", is_current: true,
+    version: 2, title: "Renewals", body: "<b>Price review</b>" };
+  const view = loadGrowthPlanUi({ fetch: async () => ({ ok: true, json: async () => ({ current: strategy }) }) });
+  const plan = { org_id: "org", branch_id: "branch", review: { can_edit: true } };
+  const fields = { summary: {}, p: {} };
+  const panel = { hidden: true, isConnected: true, querySelector: key => fields[key] };
+  const strategyRoot = { querySelector: () => panel };
+  view.G.currentDraft = plan;
+  await view.G.loadInitiativeStrategy(strategyRoot, plan);
+  assert.equal(panel.hidden, false);
+  assert.match(fields.summary.textContent, /Renewals · v2/);
+  assert.equal(fields.p.textContent, strategy.body);
+  panel.hidden = true;
+  strategy.branch_id = "other";
+  await view.G.loadInitiativeStrategy(strategyRoot, plan);
+  assert.equal(panel.hidden, true);
+  strategy.branch_id = "branch";
+  view.G.currentDraft = { ...plan };
+  await view.G.loadInitiativeStrategy(strategyRoot, plan);
+  assert.equal(panel.hidden, true);
+  view.G.currentDraft = plan;
+  plan.review.restricted_finance = true;
+  await view.G.loadInitiativeStrategy(strategyRoot, plan);
+  assert.equal(panel.hidden, true);
 
   console.log("issue 4299 Goals initiatives preview UI offline: PASS");
 })().catch(function (error) {

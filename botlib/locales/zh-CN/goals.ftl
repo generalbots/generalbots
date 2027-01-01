@@ -1066,3 +1066,31 @@ goals-dashboard-completed = 已完成
 goals-check-in-no-note = 无备注
 goals-check-in-none = 暂无最近签到
 goals-followup-unverifiable = 此后续跟进没有可验证的量化目标。
+
+goals-plan-unsaved-split = 未保存的分配
+
+goals-base-manual = 手动基准
+goals-base-report = 确认人和来源报告
+goals-base-confirm = 我确认金额和来源
+goals-base-prior = 同比
+goals-base-net = 净开票收入
+goals-base-recognized = 已确认收入
+goals-base-cash = 实收现金
+goals-base-source = 权威来源
+goals-base-treatment = 毛额或净额
+goals-base-cancelled = 含取消
+goals-base-returns = 含退货
+goals-base-tax = 含税
+goals-base-filter = 分支筛选
+goals-base-sync = 已同步的关键结果 ID（金额留空）
+
+
+# #4298 — departmental assignment recommendations.
+goals-plan-assignment-recommendations = 建议分配
+goals-plan-assignment-owner-rule = Tasks 负责分配、截止日期和完成状态。任务完成不会计入收入。
+goals-plan-uncovered-hours = 等待经理分配的工时
+goals-plan-rerun-department = 重新分配一个部门
+goals-plan-select-department = 选择部门
+goals-plan-rerun = 重新分配部门
+goals-plan-redistributing = 正在重新分配部门工作…
+goals-plan-redistributed = 部门分配已更新，等待审核。

@@ -117,6 +117,7 @@
           '<p class="form-help">' + escapeHtml(t("goals-plan-baseline-missing",
             "Baseline not provided; amounts stay provisional until you add an authorized source.")) + "</p>" +
         "</div>" +
+        G.manualFields() +
         '<div class="form-actions">' +
           '<button type="button" class="btn-secondary" data-growth-plan-chat>' +
             escapeHtml(t("goals-plan-open-chat", "Plan in Chat")) +
@@ -128,6 +129,167 @@
       "</div>" +
       (manual ? G.manualFallbackHtml() : "");
     G.bindFormEvents(root);
+  };
+
+  function measures() {
+    return {
+      net_invoiced_revenue: t("goals-base-net", "Net invoiced revenue"),
+      recognized_revenue: t("goals-base-recognized", "Recognized revenue"),
+      collected_cash: t("goals-base-cash", "Collected cash"),
+    };
+  }
+
+  G.manualFields = function (revenue) {
+    const field = (name, label, type) => '<div class="form-group"><label for="base-' + name +
+      '">' + escapeHtml(label) + '</label><input id="base-' + name + '" type="' + type + '"></div>';
+    const check = (name, label) => '<label class="growth-plan-check"><input type="checkbox" id="base-' +
+      name + '">' + escapeHtml(label) + '</label>';
+    return '<details class="growth-plan-manual"><summary>' +
+      escapeHtml(t("goals-base-manual", "Manual baseline")) + '</summary>' +
+      field("sync", t("goals-base-sync", "Synced key result ID (leave the amount blank)"), "text") +
+      (revenue ? field("amount", t("goals-plan-baseline", "Baseline"), "text") : "") +
+      '<div class="form-row">' +
+      '<div class="form-group"><label for="base-metric">' + escapeHtml(t("goals-plan-metric", "Metric")) +
+      '</label><select id="base-metric"><option value="">—</option>' +
+      Object.entries(measures()).map(([key, label]) => '<option value="' + key + '">' +
+        escapeHtml(label) + '</option>').join("") + '</select></div>' +
+      field("report", t("goals-base-report", "Confirmed by and source report"), "text") +
+      '</div><div class="form-row">' +
+      field("revision", t("goals-plan-financial-revision", "Financial source revision"), "text") +
+      field("asof", t("goals-plan-source-as-of", "Source verified at (ISO time)"), "datetime-local") +
+      '</div><div class="form-row">' +
+      field("forecast", t("goals-plan-forecast", "Forecast"), "text") +
+      field("season", t("goals-plan-forecast-assumptions", "Forecast assumptions"), "text") +
+      '</div>' + check("prior", t("goals-base-prior", "Compare the same period last year")) +
+      check("confirm", t("goals-base-confirm", "I confirm the amount and source")) + '</details>';
+  };
+
+  G.addManualBaseline = function (root, payload, amount) {
+    const input = name => root.querySelector("#base-" + name);
+    const value = name => String(input(name)?.value || "").trim();
+    const period = /^(annual|q[1-4]|h[12])-(\d{4})$|^(\d{4})$/i.exec(payload.period || "");
+    const revenue = {};
+    if (value("metric")) revenue.metric = value("metric");
+    if (input("prior")?.checked && period) {
+      revenue.comparison_period = (period[1] ? period[1] + "-" : "") + (Number(period[2] || period[3]) - 1);
+    }
+    if (value("forecast")) revenue.annual_forecast = value("forecast");
+    if (value("season")) revenue.seasonality_assumption = value("season");
+    if (value("sync")) {
+      if (amount || !revenue.comparison_period) {
+        const field = amount ? input("sync") : input("prior");
+        root.querySelector(".growth-plan-manual").open = true;
+        field.focus();
+        G.status(field.labels[0].textContent);
+        return false;
+      }
+      payload.revenue = { ...revenue, source_kind: "key_result", source_ref: value("sync") };
+      return true;
+    }
+    if (Object.keys(revenue).length) payload.revenue = revenue;
+    const verified = !!input("confirm")?.checked;
+    const asOf = new Date(value("asof"));
+    if (verified) {
+      for (const name of ["metric", "report", "revision", "asof", "prior"]) {
+        const valid = name === "prior" ? revenue.comparison_period :
+          name === "asof" ? Number.isFinite(asOf.getTime()) && asOf <= new Date() : value(name);
+        if (!valid || !amount) {
+          const field = !amount ? (input("amount") || root.querySelector("#growth-plan-baseline")) :
+            name === "prior" && !period && root.querySelector("#growth-plan-period") ? root.querySelector("#growth-plan-period") : input(name);
+          root.querySelector(".growth-plan-manual").open = true;
+          field.focus();
+          G.status(field.labels[0].textContent);
+          return false;
+        }
+      }
+    }
+    if (amount && !payload.currency) {
+      const field = root.querySelector("#growth-plan-currency");
+      if (field) field.focus();
+      G.status(t("goals-plan-currency", "Currency"));
+      return false;
+    }
+    if (amount) payload.baseline = {
+      amount, currency: payload.currency, source_kind: "manual", verified,
+      manual_provenance: value("report") || undefined,
+      source_revision: value("revision") || undefined,
+      as_of: Number.isFinite(asOf.getTime()) ? asOf.toISOString() : undefined,
+    };
+    return true;
+  };
+
+  G.confirmRevenueEdit = function (root, draft, payload) {
+    if (!draft.review?.can_edit_revenue || !G.canEditDraft(draft) ||
+        !root.querySelector("#base-confirm")?.checked) return true;
+    const patch = { period: draft.period, currency: draft.currency };
+    const amount = root.querySelector("#base-amount").value.trim();
+    if (!G.addManualBaseline(root, patch, amount)) return false;
+    payload.revenue = patch.revenue;
+    if (patch.baseline) {
+      const previous = draft.revenue;
+      // A confirmation edits provenance and amount, not the scope of the report.
+      // Never carry a connected source into a manual entry.
+      if (previous?.source_kind === "manual") {
+        patch.baseline.entity_scope = previous.entity_scope;
+        patch.baseline.branch_filter = previous.branch_filter;
+        if (previous.metric === patch.revenue.metric) {
+          patch.baseline.gross_or_net = previous.gross_or_net;
+          patch.baseline.includes_cancellations = previous.includes_cancellations;
+          patch.baseline.includes_returns = previous.includes_returns;
+          patch.baseline.includes_taxes = previous.includes_taxes;
+        }
+        if (previous.comparison_period && previous.comparison_period === patch.revenue.comparison_period) {
+          patch.baseline.as_of_period_start = previous.baseline_window_start;
+          patch.baseline.as_of_period_end = previous.baseline_window_end;
+        }
+      }
+      payload.revenue.baseline = patch.baseline;
+    }
+    return true;
+  };
+
+  G.revenueSummary = function (draft) {
+    const r = draft.revenue || {};
+    if (r.finance_detail_restricted || draft.review?.restricted_finance) {
+      return G.summaryRow(t("goals-plan-restricted-finance", "Restricted financial detail"),
+        t("goals-plan-restricted-finance-note", "Restricted financial detail is hidden for your role."));
+    }
+    const intent = draft.intent || {};
+    const row = (label, value) => G.summaryRow(label, G.humanValue(value));
+    const flag = value => value === true ? t("goals-plan-yes", "Yes") :
+      value === false ? t("goals-plan-no", "No") : "";
+    const windowText = (start, end, fallback) => start && end ? start + " – " + end : fallback;
+    const change = r.requested_relative_change ?? intent.relative_change_percent;
+    const percent = change != null && change !== "" && Number.isFinite(Number(change))
+      ? new Intl.NumberFormat(document.documentElement?.lang || undefined,
+          { minimumFractionDigits: 1, maximumFractionDigits: 18 }).format(Number(change)) + "%" : change;
+    const metric = r.metric || intent.metric;
+    return row(t("goals-plan-metric", "Metric"), measures()[metric] || r.metric_label || metric) +
+      row(t("goals-plan-change", "Relative change"), percent) +
+      row(t("goals-plan-comparison-period", "Comparison period"),
+        windowText(r.baseline_window_start, r.baseline_window_end, r.comparison_period || intent.comparison_period)) +
+      row(t("goals-plan-target-period", "Target period"),
+        windowText(r.target_window_start, r.target_window_end, intent.target_period || draft.period)) +
+      row(t("goals-plan-scope", "Organizational scope"), r.entity_scope || intent.organizational_scope) +
+      row(t("goals-base-filter", "Branch filter"), r.branch_filter) +
+      row(t("goals-plan-currency", "Currency"), r.currency || draft.currency) +
+      row(t("goals-plan-baseline", "Baseline"), G.moneyText(r.baseline)) +
+      row(t("goals-plan-target", "Target"), G.moneyText(r.absolute_target)) +
+      row(t("goals-plan-incremental-ambition", "Incremental ambition"), G.moneyText(r.incremental_delta)) +
+      row(t("goals-plan-financial-calculation", "Financial calculation"), r.calculation) +
+      row(t("goals-base-source", "Authoritative source"), r.authoritative_source || r.source_kind) +
+      (r.source_ref ? row(t("goals-base-report", "Confirmed by and source report"), r.source_ref) : "") +
+      row(t("goals-plan-financial-revision", "Financial source revision"), r.source_revision) +
+      row(t("goals-plan-source-as-of", "Source verified at (ISO time)"), r.as_of) +
+      row(t("goals-base-treatment", "Gross or net"), r.gross_or_net) +
+      row(t("goals-base-cancelled", "Includes cancellations"), flag(r.includes_cancellations)) +
+      row(t("goals-base-returns", "Includes returns"), flag(r.includes_returns)) +
+      row(t("goals-base-tax", "Includes taxes"), flag(r.includes_taxes)) +
+      (r.partial_period ? row(t("goals-plan-same-elapsed", "Same elapsed window"), r.equivalent_prior_year_window) +
+        row(t("goals-plan-forecast", "Forecast"), r.annual_forecast) +
+        row(t("goals-plan-forecast-assumptions", "Forecast assumptions"), r.seasonality_assumption) : "") +
+      (r.historical_change_note ? row(t("goals-plan-baseline", "Baseline"), r.historical_change_note) : "") +
+      (r.source_warnings?.length ? row(t("goals-plan-source-freshness", "Source freshness"), r.source_warnings.join(" · ")) : "");
   };
 
   G.bindFormEvents = function (root) {
@@ -153,9 +315,7 @@
       const payload = { intent: intent, source: "goals_ui" };
       if (period) payload.period = period;
       if (currency) payload.currency = currency;
-      if (baseline) {
-        payload.baseline = { amount: baseline, currency: currency || "BRL", source_kind: "manual" };
-      }
+      if (!G.addManualBaseline(root, payload, baseline)) return;
       G.createGrowthPlanDraft(payload);
     });
     const chat = root.querySelector("[data-growth-plan-chat]");

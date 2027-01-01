@@ -216,7 +216,8 @@ pub(crate) fn load_existing_objectives(
     let sql = "SELECT id, title, period, department_id, team_id, parent_id \
          FROM okr_objectives \
          WHERE org_id = $1 AND branch_id = $2 AND archived_at IS NULL \
-         ORDER BY updated_at DESC LIMIT 200";
+           AND lower(visibility) <> 'private' \
+         ORDER BY updated_at DESC, id LIMIT 200";
     let rows = diesel::sql_query(sql)
         .bind::<SqlUuid, _>(org_id)
         .bind::<SqlUuid, _>(branch_id)

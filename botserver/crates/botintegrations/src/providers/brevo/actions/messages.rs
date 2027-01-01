@@ -19,27 +19,27 @@ const MAX_LIST_LIMIT: usize = 100;
 pub(super) fn messages_list(api_key: &str, params: &Value) -> Result<BrevoRequest, String> {
     let limit = rest_client::bounded_limit(params, "limit", DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT)?;
     let mut url = client::origin("/smtp/emails");
-    rest_client::push_query_pair(&mut url, "limit", &limit.to_string());
+    rest_client::push_url_query_pair(&mut url, "limit", &limit.to_string());
     if let Some(offset) = optional_offset(params)? {
-        rest_client::push_query_pair(&mut url, "offset", &offset.to_string());
+        rest_client::push_url_query_pair(&mut url, "offset", &offset.to_string());
     }
     if let Some(email) = optional_email(params, "email")? {
-        rest_client::push_query_pair(&mut url, "email", &email);
+        rest_client::push_url_query_pair(&mut url, "email", &email);
     }
     if let Some(message_id) = rest_client::optional_text(params, "message_id", 200)? {
-        rest_client::push_query_pair(&mut url, "messageId", &message_id);
+        rest_client::push_url_query_pair(&mut url, "messageId", &message_id);
     }
     if let Some(template_id) = optional_positive_int(params, "template_id")? {
-        rest_client::push_query_pair(&mut url, "templateId", &template_id.to_string());
+        rest_client::push_url_query_pair(&mut url, "templateId", &template_id.to_string());
     }
     if let Some(date_from) = validate_date(params, "date_from")? {
-        rest_client::push_query_pair(&mut url, "startDate", &date_from);
+        rest_client::push_url_query_pair(&mut url, "startDate", &date_from);
     }
     if let Some(date_to) = validate_date(params, "date_to")? {
-        rest_client::push_query_pair(&mut url, "endDate", &date_to);
+        rest_client::push_url_query_pair(&mut url, "endDate", &date_to);
     }
     if let Some(sort) = validate_sort(params)? {
-        rest_client::push_query_pair(&mut url, "sort", &sort);
+        rest_client::push_url_query_pair(&mut url, "sort", &sort);
     }
     Ok(client::json_request(
         reqwest::Method::GET,

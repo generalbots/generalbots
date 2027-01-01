@@ -105,7 +105,9 @@ assert.strictEqual(core.handoffResult({ authorized: false, message_key: "provide
   "provider-handoff-blocked");
 
 /* Grants and role restrictions. */
-for (const scope of ["billing_read", "products_write", "finance_write", "audit_read", "xrm_read"]) {
+const limited = core.scopesForGrant({ role: "support", extra_scopes: ["billing_read", "products_write"] });
+assert.deepStrictEqual(limited.sort(), ["customers_detail", "customers_search", "support_retry", "sync_retry", "workspace_read"]);
+for (const scope of ["billing_read", "billing_write", "products_read", "products_write", "finance_write", "audit_read", "xrm_read"]) {
   assert.equal(core.scopesForGrant({ role: "support", extra_scopes: [scope] }).includes(scope), false);
 }
 assert.strictEqual(core.safeActionAllowed({ role: "support" }, "price_change"), false);
@@ -134,9 +136,12 @@ const detailHtml = render.renderCustomerDetail({
   invoices: [], documents_available: false,
   restriction: null,
   restricted_fields: { contacts: true, quotes: true, invoices: true, documents: true },
-  usage: { available: false, reason: "forbidden" }
+  usage: { available: false, reason: "forbidden", value: 98765 }
 }, { timeline: [], incomplete_sync: true, can_retry: true }, { canXrm: true, canQuotes: false }, t, esc);
 assert(detailHtml.includes("Restricted for your role"), "restricted role copy rendered");
+assert(!detailHtml.includes("xrm_contact_id"), "restricted support contacts are not exposed");
+assert(detailHtml.includes("Unavailable"), "restricted support usage stays unavailable");
+assert(!detailHtml.includes("98765"), "restricted support usage values are not exposed");
 assert(!detailHtml.includes('data-quote-action="accept"'), "support cannot accept quotes");
 assert(detailHtml.includes('data-retry-sync="1"'), "safe retry uses server capability");
 assert(!/drive/i.test(detailHtml), "provider detail has no Drive shortcut");

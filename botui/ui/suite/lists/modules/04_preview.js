@@ -61,7 +61,7 @@
     if (!payload || typeof payload !== "object") return null;
     var matched = payload.matched != null ? payload.matched : payload.count;
     var suppressed = payload.suppressed != null ? payload.suppressed : 0;
-    if (!isFinite(Number(matched)) || !isFinite(Number(suppressed))) return null;
+    if (matched == null || !isFinite(Number(matched)) || !isFinite(Number(suppressed))) return null;
     var rows = toRows(payload.matches || payload.items || payload.contacts || []);
     return {
       source: "server",
@@ -78,10 +78,10 @@
   ns.requestPreview = function (model, done) {
     ns.cancelPreview();
     var fallback = function (reason) {
-      done(ns.sampleModeEnabled() ? ns.offlinePreview(model) : unavailable(reason));
+      done(reason !== "denied" && ns.sampleModeEnabled() ? ns.offlinePreview(model) : unavailable(reason));
     };
 
-    if (ns.previewState.serverAvailable === false || typeof global.fetch !== "function") {
+    if (typeof global.fetch !== "function") {
       fallback("unavailable");
       return;
     }

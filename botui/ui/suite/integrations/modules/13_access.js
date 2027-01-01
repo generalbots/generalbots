@@ -10,7 +10,7 @@
 
     function t(key, fallback, params) {
         var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
-        if (typeof window.gbT !== "function" && params && typeof params === "object" && typeof text === "string") {
+        if (params && typeof params === "object" && typeof text === "string") {
             return text.replace(/\{\s*\$?\s*([^{}]+?)\s*\}/g, function (token, name) {
                 return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token;
             });
@@ -48,7 +48,8 @@
     function statusBadge(status) {
         var key = String(status || "").toLowerCase();
         var tone = key === "active" || key === "success" ? " is-healthy" : (key === "failed" || key === "revoked" || key === "expired" ? " is-error" : " is-warning");
-        var label = key === "active" ? t("integrations-apikeys-status-active", "Active")
+        var label = key === "disabled" ? t("integrations-access-disabled", "Disabled")
+            : key === "active" ? t("integrations-apikeys-status-active", "Active")
             : key === "revoked" ? t("integrations-apikeys-status-revoked", "Revoked")
                 : key === "expired" ? t("integrations-apikeys-status-expired", "Expired")
                     : namespace.titleCase(status, "Unknown");
@@ -82,8 +83,7 @@
             : t("integrations-apikeys-empty", "No API keys yet.");
         list.setAttribute("aria-busy", "false");
         if (!access.apiKeys.length) {
-            list.innerHTML = '<div class="integrations-access-empty">' +
-                namespace.escapeHtml(t("integrations-apikeys-empty", "No API keys yet.")) + '</div>';
+            list.innerHTML = "";
             return;
         }
         list.innerHTML = access.apiKeys.map(function (key) {
@@ -115,8 +115,7 @@
             : t("integrations-webhooks-empty", "No webhooks yet.");
         list.setAttribute("aria-busy", "false");
         if (!access.webhooks.length) {
-            list.innerHTML = '<div class="integrations-access-empty">' +
-                namespace.escapeHtml(t("integrations-webhooks-empty", "No webhooks yet.")) + '</div>';
+            list.innerHTML = "";
             return;
         }
         list.innerHTML = access.webhooks.map(function (hook) {
@@ -128,8 +127,8 @@
                 '<div class="integrations-access-card-meta">' +
                 namespace.escapeHtml(t("integrations-webhooks-events-label", "Events: { $events }", { events: events })) + '</div>' +
                 '<div class="integrations-access-card-actions">' +
-                '<button class="integrations-button integrations-button-subtle" type="button" data-action="access-webhook-test" data-webhook-id="' + namespace.escapeHtml(hook.id) + '">' +
-                namespace.escapeHtml(t("integrations-webhooks-test", "Send test")) + '</button>' +
+                (hook.is_active ? '<button class="integrations-button integrations-button-subtle" type="button" data-action="access-webhook-test" data-webhook-id="' + namespace.escapeHtml(hook.id) + '">' +
+                namespace.escapeHtml(t("integrations-webhooks-test", "Send test")) + '</button>' : "") +
                 '<button class="integrations-button integrations-button-subtle" type="button" data-action="access-webhook-deliveries" data-webhook-id="' + namespace.escapeHtml(hook.id) + '">' +
                 namespace.escapeHtml(t("integrations-webhooks-deliveries-title", "Webhook deliveries")) + '</button>' +
                 '<button class="integrations-button integrations-button-subtle" type="button" data-action="access-webhook-delete" data-webhook-id="' + namespace.escapeHtml(hook.id) + '">' +
@@ -195,7 +194,7 @@
             access.apiKeysStatus = "ready";
         } catch (error) {
             access.apiKeysStatus = "error";
-            if (status) status.textContent = t("integrations-apikeys-failed", "Could not complete the API key request.");
+            if (status) status.textContent = namespace.requestFailure(error, t("integrations-apikeys-failed", "Could not complete the API key request."));
             return;
         }
         renderApiKeys(root);
@@ -213,7 +212,7 @@
             access.webhooksStatus = "ready";
         } catch (error) {
             access.webhooksStatus = "error";
-            if (status) status.textContent = t("integrations-webhooks-failed", "Could not complete the webhook request.");
+            if (status) status.textContent = namespace.requestFailure(error, t("integrations-webhooks-failed", "Could not complete the webhook request."));
             return;
         }
         if (access.selectedWebhookId && !access.webhooks.some(function (hook) { return hook.id === access.selectedWebhookId; })) {
@@ -238,7 +237,7 @@
         } catch (error) {
             access.deliveriesStatus = "error";
             var status = root.querySelector("[data-deliveries-status]");
-            if (status) status.textContent = t("integrations-webhooks-failed", "Could not complete the webhook request.");
+            if (status) status.textContent = namespace.requestFailure(error, t("integrations-webhooks-failed", "Could not complete the webhook request."));
             return;
         }
         renderDeliveries(root);
@@ -261,7 +260,7 @@
             namespace.announce(root, t("integrations-webhooks-test-sent", "Test event queued. Refresh the delivery log to see the result."));
             await loadDeliveries(root, webhookId);
         } catch (error) {
-            namespace.announce(root, t("integrations-webhooks-failed", "Could not complete the webhook request."));
+            namespace.announce(root, namespace.requestFailure(error, t("integrations-webhooks-failed", "Could not complete the webhook request.")));
         }
     }
 
@@ -292,7 +291,7 @@
             await loadApiKeys(root);
             namespace.announce(root, t("integrations-apikeys-created", "API key created. Copy it now; it won't be shown again."));
         } catch (error) {
-            setError(root, "[data-apikey-error]", t("integrations-apikeys-failed", "Could not complete the API key request."));
+            setError(root, "[data-apikey-error]", namespace.requestFailure(error, t("integrations-apikeys-failed", "Could not complete the API key request.")));
         } finally {
             if (submit) submit.disabled = false;
         }
@@ -323,7 +322,7 @@
             await loadWebhooks(root);
             namespace.announce(root, t("integrations-webhooks-created", "Webhook registered. Copy the signing secret now; it won't be shown again."));
         } catch (error) {
-            setError(root, "[data-webhook-error]", t("integrations-webhooks-failed", "Could not complete the webhook request."));
+            setError(root, "[data-webhook-error]", namespace.requestFailure(error, t("integrations-webhooks-failed", "Could not complete the webhook request.")));
         } finally {
             if (submit) submit.disabled = false;
         }
@@ -336,7 +335,7 @@
             await loadApiKeys(root);
             namespace.announce(root, t("integrations-apikeys-rotated", "API key rotated. Copy the new secret now."));
         } catch (error) {
-            setError(root, "[data-apikey-error]", t("integrations-apikeys-failed", "Could not complete the API key request."));
+            setError(root, "[data-apikey-error]", namespace.requestFailure(error, t("integrations-apikeys-failed", "Could not complete the API key request.")));
         }
     }
 
@@ -346,7 +345,7 @@
             await loadApiKeys(root);
             namespace.announce(root, t("integrations-apikeys-revoked", "API key revoked."));
         } catch (error) {
-            setError(root, "[data-apikey-error]", t("integrations-apikeys-failed", "Could not complete the API key request."));
+            setError(root, "[data-apikey-error]", namespace.requestFailure(error, t("integrations-apikeys-failed", "Could not complete the API key request.")));
         }
     }
 
@@ -362,7 +361,7 @@
             await loadWebhooks(root);
             namespace.announce(root, t("integrations-webhooks-deleted", "Webhook removed."));
         } catch (error) {
-            setError(root, "[data-webhook-error]", t("integrations-webhooks-failed", "Could not complete the webhook request."));
+            setError(root, "[data-webhook-error]", namespace.requestFailure(error, t("integrations-webhooks-failed", "Could not complete the webhook request.")));
         }
     }
 

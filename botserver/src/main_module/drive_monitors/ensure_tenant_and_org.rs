@@ -166,6 +166,7 @@ pub(super) fn create_bot_from_drive(
     is_default: Option<bool>,
 ) -> Result<(), String> {
     use diesel::sql_query;
+    use diesel::OptionalExtension;
 
     let mut conn = pool.get().map_err(|e| e.to_string())?;
 
@@ -208,7 +209,6 @@ pub(super) fn create_bot_from_drive(
     let branch_id = ensure_branch_exists(pool, &branch_slug, org_id, tenant_id)?;
     let bot_id = Uuid::new_v4();
     let is_default = is_default.unwrap_or(true);
-    let isdef = if is_default { "true" } else { "false" };
 
     // Drive bucket names keep their original case, so a bot already recorded
     // from Drive can hold a mixed-case slug (`PragmatismoGB`). The INSERT below
@@ -223,68 +223,143 @@ pub(super) fn create_bot_from_drive(
         id: Uuid,
     }
 
-    let existing: Option<Uuid> = sql_query(format!(
-        "SELECT id FROM bots WHERE lower(slug) = lower('{name}') OR lower(name) = lower('{name}') \
+    let existing: Option<Uuid> = sql_query(
+        "SELECT id FROM bots \
+         WHERE (lower(slug) = lower($1) OR lower(name) = lower($1)) \
+           AND org_id = $2 AND branch_id = $3 \
          ORDER BY created_at ASC LIMIT 1",
-        name = bot_name,
-    ))
+    )
+    .bind::<diesel::sql_types::Text, _>(bot_name)
+    .bind::<diesel::sql_types::Uuid, _>(org_id)
+    .bind::<diesel::sql_types::Uuid, _>(branch_id)
     .get_result::<ExistingBotId>(&mut conn)
-    .ok()
+    .optional()
+    .map_err(|error| format!("Failed to find bot '{bot_name}': {error}"))?
     .map(|r| r.id);
 
     if let Some(existing_id) = existing {
-        sql_query(format!(
-            "UPDATE bots SET is_active = true, org_id = '{oid}', branch_id = '{branchid}', \
-             is_default_for_branch = {isdef}, updated_at = NOW() WHERE id = '{existing_id}'",
-            oid = org_id,
-            branchid = branch_id,
-            isdef = isdef,
-            existing_id = existing_id,
-        ))
-        .execute(&mut conn)
-        .map_err(|e| format!("Failed to update existing bot '{bot_name}': {e}"))?;
+        #[cfg(feature = "billing")]
+        #[derive(diesel::QueryableByName)]
+        #[diesel(check_for_backend(diesel::pg::Pg))]
+        struct ActiveBot {
+            #[diesel(sql_type = diesel::sql_types::Bool)]
+            is_active: bool,
+        }
+
+        #[cfg(feature = "billing")]
+        {
+            use diesel::Connection;
+            conn.transaction::<(), botbilling::entitlements::EntitlementError, _>(|tx| {
+                botbilling::entitlements::lock_org_entitlement_tx(
+                    tx,
+                    org_id,
+                    botbilling::entitlements::EntitlementResource::Bots,
+                )?;
+                let active = sql_query(
+                    "SELECT COALESCE(is_active, true) AS is_active FROM bots \
+                     WHERE id = $1 AND org_id = $2 AND branch_id = $3 FOR UPDATE",
+                )
+                .bind::<diesel::sql_types::Uuid, _>(existing_id)
+                .bind::<diesel::sql_types::Uuid, _>(org_id)
+                .bind::<diesel::sql_types::Uuid, _>(branch_id)
+                .get_result::<ActiveBot>(tx)
+                .map_err(botbilling::entitlements::EntitlementError::from)?
+                .is_active;
+                if !active {
+                    botbilling::entitlements::assert_org_entitlement_tx(
+                        tx,
+                        org_id,
+                        Some(branch_id),
+                        botbilling::entitlements::EntitlementResource::Bots,
+                    )?;
+                }
+                sql_query(
+                    "UPDATE bots SET is_active = true, is_default_for_branch = $4, updated_at = NOW() \
+                     WHERE id = $1 AND org_id = $2 AND branch_id = $3",
+                )
+                .bind::<diesel::sql_types::Uuid, _>(existing_id)
+                .bind::<diesel::sql_types::Uuid, _>(org_id)
+                .bind::<diesel::sql_types::Uuid, _>(branch_id)
+                .bind::<diesel::sql_types::Bool, _>(is_default)
+                .execute(tx)
+                .map_err(botbilling::entitlements::EntitlementError::from)?;
+                Ok(())
+            })
+            .map_err(|error| error.to_string())?;
+        }
+        #[cfg(not(feature = "billing"))]
+        {
+            use diesel::Connection;
+            conn.transaction::<(), diesel::result::Error, _>(|tx| {
+                sql_query(
+                    "UPDATE bots SET is_active = true, is_default_for_branch = $4, updated_at = NOW() \
+                     WHERE id = $1 AND org_id = $2 AND branch_id = $3",
+                )
+                .bind::<diesel::sql_types::Uuid, _>(existing_id)
+                .bind::<diesel::sql_types::Uuid, _>(org_id)
+                .bind::<diesel::sql_types::Uuid, _>(branch_id)
+                .bind::<diesel::sql_types::Bool, _>(is_default)
+                .execute(tx)?;
+                Ok(())
+            })
+            .map_err(|error| format!("Failed to update existing bot '{bot_name}': {error}"))?;
+        }
         info!("create_bot_from_drive: adopted existing bot {existing_id} for '{bot_name}'");
         return Ok(());
     }
 
-    #[cfg(feature = "billing")]
-    botbilling::entitlements::assert_org_entitlement_tx(
-        &mut conn,
-        org_id,
-        Some(branch_id),
-        botbilling::entitlements::EntitlementResource::Bots,
-    )
-    .map_err(|error| error.to_string())?;
-    let result = sql_query(format!(
-        "INSERT INTO bots (id, name, slug, org_id, branch_id, is_default_for_branch, \
-                          is_active, created_at, updated_at, llm_provider, llm_config, \
-                          context_provider, context_config, is_public) \
-         VALUES ('{bid}', '{name}', '{name}', '{oid}', '{branchid}', {isdef}, \
-                 true, NOW(), NOW(), 'kilo', '{{}}', 'openai', '{{}}', false) \
-         ON CONFLICT (slug) DO UPDATE SET is_active = true, org_id = '{oid}', \
-         branch_id = '{branchid}', updated_at = NOW()",
-        bid = bot_id,
-        name = bot_name,
-        oid = org_id,
-        branchid = branch_id,
-        isdef = isdef,
-    ))
-    .execute(&mut conn);
+    let insert_or_update = |tx: &mut diesel::PgConnection| -> Result<(), diesel::result::Error> {
+        let inserted = sql_query(
+            "INSERT INTO bots (id, name, slug, org_id, branch_id, is_default_for_branch, \
+                              is_active, created_at, updated_at, llm_provider, llm_config, \
+                              context_provider, context_config, is_public) \
+             VALUES ($1, $2, $2, $3, $4, $5, \
+                     true, NOW(), NOW(), 'kilo', '{}'::jsonb, 'openai', '{}'::jsonb, false) \
+             ON CONFLICT (slug) DO NOTHING",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(bot_id)
+        .bind::<diesel::sql_types::Text, _>(bot_name)
+        .bind::<diesel::sql_types::Uuid, _>(org_id)
+        .bind::<diesel::sql_types::Uuid, _>(branch_id)
+        .bind::<diesel::sql_types::Bool, _>(is_default)
+        .execute(tx)?;
 
-    if result.is_err() {
-        sql_query(format!(
-            "UPDATE bots SET is_active = true, org_id = '{oid}', branch_id = '{branchid}', \
-             is_default_for_branch = {isdef}, updated_at = NOW(), \
-             llm_provider = 'kilo', llm_config = '{{}}', \
-             context_provider = 'openai', context_config = '{{}}' \
-             WHERE name = '{name}'",
-            oid = org_id,
-            branchid = branch_id,
-            isdef = isdef,
-            name = bot_name
-        ))
-        .execute(&mut conn)
-        .map_err(|e| format!("Failed to update bot '{}': {}", bot_name, e))?;
+        if inserted == 0 {
+            let updated = sql_query(
+                "UPDATE bots SET is_active = true, is_default_for_branch = $4, updated_at = NOW() \
+                 WHERE slug = $1 AND org_id = $2 AND branch_id = $3",
+            )
+            .bind::<diesel::sql_types::Text, _>(bot_name)
+            .bind::<diesel::sql_types::Uuid, _>(org_id)
+            .bind::<diesel::sql_types::Uuid, _>(branch_id)
+            .bind::<diesel::sql_types::Bool, _>(is_default)
+            .execute(tx)?;
+            if updated == 0 {
+                return Err(diesel::result::Error::NotFound);
+            }
+        }
+        Ok(())
+    };
+
+    #[cfg(feature = "billing")]
+    {
+        use diesel::Connection;
+        conn.transaction::<(), botbilling::entitlements::EntitlementError, _>(|tx| {
+            botbilling::entitlements::assert_org_entitlement_tx(
+                tx,
+                org_id,
+                Some(branch_id),
+                botbilling::entitlements::EntitlementResource::Bots,
+            )?;
+            insert_or_update(tx).map_err(botbilling::entitlements::EntitlementError::from)
+        })
+        .map_err(|error| error.to_string())?;
+    }
+    #[cfg(not(feature = "billing"))]
+    {
+        use diesel::Connection;
+        conn.transaction::<(), diesel::result::Error, _>(|tx| insert_or_update(tx))
+            .map_err(|error| format!("Failed to insert bot '{}': {}", bot_name, error))?;
     }
 
     let db_name = format!("bot_{}", bot_name.replace('-', "_"));

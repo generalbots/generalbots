@@ -1,6 +1,6 @@
 //! Preview, initiative, assignment, reconciliation and read-only revenue routes.
 
-use super::assign::{apply_assignment_preview, assign_work};
+use super::assign::apply_assignment_preview;
 use super::initiatives::{decompose_work_items, propose_initiatives, InitiativeContext};
 use super::reconcile::build_reconcile_report;
 use super::reconcile_draft::{apply_report_to_draft, enrich_request_from_draft};
@@ -21,45 +21,28 @@ fn invalidate_approval(draft: &mut GrowthPlanDraft, reason: &str) {
 pub async fn preview_growth_plan_assignment(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
-    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
     Json(mut request): Json<AssignmentRequest>,
 ) -> Result<Json<AssignmentPreview>, GrowthPlanError> {
-    let (pool, _) = state;
-    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
     let bot_id = bot_for_branch(&pool, branch_id);
     let user_id = user.user_id;
-    let role = super::handlers::server_actor_role(&user, &membership);
+    let role = super::handlers::scoped_actor_role(&pool, org_id, &user).await?;
     let preview = tokio::task::spawn_blocking(move || -> Result<AssignmentPreview, GrowthPlanError> {
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
         let mut draft = store::load_draft(&mut conn, org_id, branch_id, draft_id)?
             .ok_or_else(|| GrowthPlanError::not_found(draft_id))?;
-        if !super::review::can_edit_plan(&role) {
+        if !super::handlers::may_edit_draft(&draft, user_id, &role) {
             return Err(GrowthPlanError::forbidden("read_only_observer"));
         }
-        super::handlers::require_plan_scope(&draft, user_id, &role, "editor_without_department_scope")?;
+        super::handlers::require_plan_scope(
+            &draft, user_id, &role, "editor_without_department_scope",
+        )?;
         if request.work_items.is_empty() {
             request.work_items = draft.work_items.clone();
-        }
-        if request.people.is_empty() {
-            request.people = draft
-                .assignment_preview
-                .people
-                .iter()
-                .map(|person| PersonInput {
-                    user_id: person.user_id,
-                    name: person.name.clone(),
-                    active: Some(person.active),
-                    in_scope: Some(person.in_scope),
-                    role_eligible: Some(person.role_eligible),
-                    working_hours: person.weekly_hours,
-                    leave_hours: Some(person.leave_hours),
-                    timezone: person.timezone.clone(),
-                    ..PersonInput::default()
-                })
-                .collect();
         }
         if request.pinned.is_empty() {
             request.pinned = draft
@@ -70,7 +53,12 @@ pub async fn preview_growth_plan_assignment(
                 .cloned()
                 .collect();
         }
-        let preview = assign_work(&request);
+        let preview = super::live_capacity::refresh(
+            &mut conn,
+            &draft,
+            &request,
+            &draft.assignment_preview,
+        )?;
         if request.rerun_department_id.is_none() {
             let mut work_items = request.work_items.clone();
             apply_assignment_preview(&mut work_items, &preview);
@@ -135,30 +123,31 @@ pub async fn preview_growth_plan_assignment(
 pub async fn preview_growth_plan_initiatives(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
-    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
     Json(request): Json<InitiativePreviewRequest>,
 ) -> Result<Json<InitiativePreviewResponse>, GrowthPlanError> {
-    let (pool, _) = state;
-    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
     let bot_id = bot_for_branch(&pool, branch_id);
     let user_id = user.user_id;
-    let role = super::handlers::server_actor_role(&user, &membership);
+    let role = super::handlers::scoped_actor_role(&pool, org_id, &user).await?;
     let response = tokio::task::spawn_blocking(move || -> Result<InitiativePreviewResponse, GrowthPlanError> {
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
         let mut draft = store::load_draft(&mut conn, org_id, branch_id, draft_id)?
             .ok_or_else(|| GrowthPlanError::not_found(draft_id))?;
-        if !super::review::can_edit_plan(&role) {
+        if !super::handlers::may_edit_draft(&draft, user_id, &role) {
             return Err(GrowthPlanError::forbidden("read_only_observer"));
         }
-        super::handlers::require_plan_scope(&draft, user_id, &role, "editor_without_department_scope")?;
-        let existing_projects = if request.existing_projects.is_empty() {
-            store::load_published_projects(&mut conn, org_id, branch_id)?
-        } else {
-            request.existing_projects.clone()
-        };
+        super::handlers::require_plan_scope(
+            &draft, user_id, &role, "editor_without_department_scope",
+        )?;
+        // Candidates come from the current tenant snapshot, with scope matched
+        // against this branch's department records; request data is untrusted.
+        let existing_projects = super::project_lookup::load_existing_projects(
+            &mut conn, org_id, branch_id,
+        )?;
         let context = InitiativeContext {
             draft_id,
             revision: draft.revision.saturating_add(1),
@@ -173,62 +162,23 @@ pub async fn preview_growth_plan_initiatives(
             pinned_item_keys: request.pinned_item_keys.clone(),
             excluded_item_keys: request.excluded_item_keys.clone(),
             previous: draft.initiatives.clone(),
-            available_hours_by_unit: draft
-                .assignment_preview
-                .people
-                .iter()
-                .filter_map(|person| {
-                    person
-                        .available_hours
-                        .map(|hours| (person.user_id, hours))
-                })
-                .fold(std::collections::BTreeMap::new(), |mut map, (user_id, hours)| {
-                    let unit_ids: Vec<Uuid> = draft
-                        .work_items
-                        .iter()
-                        .filter_map(|item| {
-                            item.assignment
-                                .as_ref()
-                                .filter(|assignment| assignment.user_id == user_id)
-                                .and_then(|_| item.unit_id)
-                        })
-                        .collect();
-                    for unit_id in unit_ids {
-                        *map.entry(unit_id).or_insert(0.0) += hours;
-                    }
-                    map
-                }),
+            available_hours_by_unit: draft.assignment_preview.available_hours_by_unit.clone(),
         };
         let initiatives = propose_initiatives(&context)?;
         draft.revision = draft.revision.saturating_add(1);
         let mut work_items = decompose_work_items(&context, &initiatives);
-        let assignment = assign_work(&AssignmentRequest {
+        let assignment = super::assign::reassign_work(&AssignmentRequest {
             department_id: None,
             rerun_department_id: None,
             preserve_department_ids: Vec::new(),
             work_items: work_items.clone(),
-            people: draft
-                .assignment_preview
-                .people
-                .iter()
-                .map(|person| PersonInput {
-                    user_id: person.user_id,
-                    name: person.name.clone(),
-                    active: Some(person.active),
-                    in_scope: Some(person.in_scope),
-                    role_eligible: Some(person.role_eligible),
-                    working_hours: person.weekly_hours,
-                    leave_hours: Some(person.leave_hours),
-                    timezone: person.timezone.clone(),
-                    ..PersonInput::default()
-                })
-                .collect(),
+            people: Vec::new(),
             bookings: Vec::new(),
             pinned: Vec::new(),
             locked_task_ids: Vec::new(),
             week_key: None,
             due_date: None,
-        });
+        }, &draft.assignment_preview);
         apply_assignment_preview(&mut work_items, &assignment);
         draft.initiatives = initiatives.clone();
         draft.work_items = work_items.clone();
@@ -291,14 +241,13 @@ pub async fn preview_growth_plan_initiatives(
 pub async fn reconcile_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
-    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
     Json(mut request): Json<ReconcileRequest>,
 ) -> Result<Json<ReconcileReport>, GrowthPlanError> {
-    let (pool, _) = state;
-    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
     let bot_id = bot_for_branch(&pool, branch_id);
-    let role = super::handlers::server_actor_role(&user, &membership);
+    let role = super::handlers::scoped_actor_role(&pool, org_id, &user).await?;
     let user_id = user.user_id;
     let report = tokio::task::spawn_blocking(move || -> Result<ReconcileReport, GrowthPlanError> {
         let mut conn = pool
@@ -306,13 +255,22 @@ pub async fn reconcile_growth_plan_draft(
             .map_err(|error| GoalsError::Database(error.to_string()))?;
         let mut draft = store::load_draft(&mut conn, org_id, branch_id, draft_id)?
             .ok_or_else(|| GrowthPlanError::not_found(draft_id))?;
-        if !super::review::can_edit_plan(&role) {
+        if !super::handlers::may_edit_draft(&draft, user_id, &role) {
             return Err(GrowthPlanError::forbidden("read_only_observer"));
         }
-        super::handlers::require_plan_scope(&draft, user_id, &role, "editor_without_department_scope")?;
+        super::handlers::require_plan_scope(
+            &draft, user_id, &role, "editor_without_department_scope",
+        )?;
         let now = Utc::now();
-        enrich_request_from_draft(&mut request, &draft, Some(&role), now);
-        let report = build_reconcile_report(&request, Some(draft_id), now)?;
+        let report = if let Some(decision) = &request.proposal_decision {
+            if draft.revenue.finance_detail_restricted {
+                return Err(GrowthPlanError::forbidden("financial_detail_restricted"));
+            }
+            super::reconcile::decide_proposal(draft.reconcile.as_ref(), decision)?
+        } else {
+            enrich_request_from_draft(&mut request, &draft, Some(&role), now);
+            build_reconcile_report(&request, Some(draft_id), now)?
+        };
         apply_report_to_draft(&mut draft, &report);
         store::save_draft(
             &mut conn,
@@ -327,14 +285,38 @@ pub async fn reconcile_growth_plan_draft(
 }
 
 pub async fn reconcile_growth_plan(
+    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+    user: AuthenticatedUser,
     Json(request): Json<ReconcileRequest>,
 ) -> Result<Json<ReconcileReport>, GrowthPlanError> {
+    let (pool, get_bot_context) = state;
+    let (org_id, _) = get_bot_context();
+    let role = super::handlers::scoped_actor_role(&pool, org_id, &user).await?;
+    if super::handlers::finance_restricted_for_role(&role) {
+        return Err(GrowthPlanError::forbidden("financial_detail_restricted"));
+    }
     let report = build_reconcile_report(&request, None, Utc::now())?;
     Ok(Json(report))
 }
 
 pub async fn read_growth_plan_revenue(
+    state: State<(Arc<DbPool>, GetBotContextFn)>,
+    user: AuthenticatedUser,
     Query(query): Query<RevenueQuery>,
 ) -> Result<Json<RevenueReadResponse>, GrowthPlanError> {
-    Ok(Json(read_only_revenue_answer(&query, Utc::now())))
+    query_growth_plan_revenue(state, user, Json(query)).await
+}
+
+pub async fn query_growth_plan_revenue(
+    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+    user: AuthenticatedUser,
+    Json(query): Json<RevenueQuery>,
+) -> Result<Json<RevenueReadResponse>, GrowthPlanError> {
+    let (pool, get_bot_context) = state;
+    let (org_id, _) = get_bot_context();
+    let role = super::handlers::scoped_actor_role(&pool, org_id, &user).await?;
+    if super::handlers::finance_restricted_for_role(&role) {
+        return Err(GrowthPlanError::forbidden("financial_detail_restricted"));
+    }
+    Ok(Json(read_only_revenue_answer(&query, Utc::now())?))
 }

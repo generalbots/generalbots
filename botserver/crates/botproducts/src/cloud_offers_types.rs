@@ -32,6 +32,7 @@ impl From<OfferValidationError> for CloudOfferStoreError {
 pub struct OfferDraftRecord {
     pub offer_id: Uuid,
     pub seller_branch_id: Uuid,
+    pub draft_version: Uuid,
     pub draft: CloudOfferDraft,
     pub source: OfferSourceSnapshot,
     pub current_revision: u64,

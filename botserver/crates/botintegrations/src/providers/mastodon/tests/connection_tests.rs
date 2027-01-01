@@ -168,7 +168,7 @@ fn mastodon_connection_verification_returns_account_without_leaking_token() {
         401,
         json!({ "error": "The access token is invalid" }),
     )]);
-    let client = client(rejected);
+    let client = super::client(rejected);
     let error = runtime
         .block_on(verify_with_client(&client, &credentials()))
         .expect_err("rejected token fails verification");
@@ -181,7 +181,7 @@ fn mastodon_connection_verification_returns_account_without_leaking_token() {
     }
 
     let unreachable = FakeTransport::new(vec![Err("provider_unreachable".to_string())]);
-    let client = client(unreachable);
+    let client = super::client(unreachable);
     let error = runtime
         .block_on(verify_with_client(&client, &credentials()))
         .expect_err("unreachable instance fails");

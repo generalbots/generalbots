@@ -20,62 +20,62 @@
 pub mod support;
 
 #[cfg(test)]
-#[path = "issue_3745_schedule.rs"]
-pub mod issue_3745_schedule;
+#[path = "calendar_schedule.rs"]
+pub mod calendar_schedule;
 
 #[cfg(test)]
-#[path = "issue_3745_cpm.rs"]
-pub mod issue_3745_cpm;
+#[path = "task_start_day.rs"]
+pub mod task_start_day;
 
 #[cfg(test)]
-#[path = "issue_3745.rs"]
-pub mod issue_3745;
+#[path = "calendar_civil_day_round_trip_weekend_and_holidays.rs"]
+pub mod calendar_civil_day_round_trip_weekend_and_holidays;
 
 #[cfg(test)]
-#[path = "issue_3746_folder.rs"]
-pub mod issue_3746_folder;
+#[path = "mail_folder.rs"]
+pub mod mail_folder;
 
 #[cfg(test)]
-#[path = "issue_3746_search_model.rs"]
-pub mod issue_3746_search_model;
+#[path = "mail_search_model.rs"]
+pub mod mail_search_model;
 
 #[cfg(test)]
-#[path = "issue_3746_search.rs"]
-pub mod issue_3746_search;
+#[path = "mail_search.rs"]
+pub mod mail_search;
 
 #[cfg(test)]
-#[path = "issue_3747.rs"]
-pub mod issue_3747;
+#[path = "narrow_strip_tabs_and_sidebar_rail_contract.rs"]
+pub mod narrow_strip_tabs_and_sidebar_rail_contract;
 
 #[cfg(test)]
-#[path = "issue_3748.rs"]
-pub mod issue_3748;
+#[path = "office_markup_exposes_single_popover_triggers_and.rs"]
+pub mod office_markup_exposes_single_popover_triggers_and;
 
 #[cfg(test)]
-#[path = "issue_3749_geometry.rs"]
-pub mod issue_3749_geometry;
+#[path = "offline_companion_and_shipped_mobile_hooks_remain.rs"]
+pub mod offline_companion_and_shipped_mobile_hooks_remain;
 
 #[cfg(test)]
-#[path = "issue_3749_model.rs"]
-pub mod issue_3749_model;
+#[path = "sync_drawer_accessibility.rs"]
+pub mod sync_drawer_accessibility;
 
 #[cfg(test)]
-#[path = "issue_3749_css.rs"]
-pub mod issue_3749_css;
+#[path = "narrow_css_pins_44px_targets_drawer_sheet_menu_and.rs"]
+pub mod narrow_css_pins_44px_targets_drawer_sheet_menu_and;
 
 #[cfg(test)]
-#[path = "issue_3749_mobile.rs"]
-pub mod issue_3749_mobile;
+#[path = "markup_exposes_touch_controls_and_unique_ids.rs"]
+pub mod markup_exposes_touch_controls_and_unique_ids;
 
 #[cfg(test)]
-#[path = "issue_3750.rs"]
-pub mod issue_3750;
+#[path = "compact_forms_app_layout_and_footers_keep_one_scroll.rs"]
+pub mod compact_forms_app_layout_and_footers_keep_one_scroll;
 
 #[cfg(test)]
-#[path = "issue_3750_short.rs"]
-pub mod issue_3750_short;
+#[path = "short_phone_contract_tightens_chrome_and_bounds.rs"]
+pub mod short_phone_contract_tightens_chrome_and_bounds;
 
 #[cfg(test)]
-#[path = "issue_3750_empty.rs"]
-pub mod issue_3750_empty;
+#[path = "empty_approvals_short_window_keeps_long_pt_br_title.rs"]
+pub mod empty_approvals_short_window_keeps_long_pt_br_title;
 

@@ -27,6 +27,7 @@ const PIPELINE_STAGES = [
 ];
 
 let jobsData = [];
+let recruitmentRequest = 0;
 
 function t(key, fallback, params) {
   let text = fallback;
@@ -60,29 +61,31 @@ function statusLabel(status) {
 }
 
 async function loadRecruitment() {
+  const request = ++recruitmentRequest;
+  jobsData = [];
   const list = document.getElementById('jobList');
   if (list) list.textContent = t('xrm-loading', 'Loading…');
   try {
     const data = await fetchApi('/recruitment');
+    if (request !== recruitmentRequest) return;
     const items = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : null);
     if (!items) throw new Error('Invalid recruitment response');
     jobsData = items.filter(function (job) {
       return !!job && !!job.id;
     }).map(function (job) {
-      const applications = Number.isSafeInteger(job.applications) && job.applications >= 0
-        ? job.applications
-        : (Number.isSafeInteger(job.candidates) && job.candidates >= 0 ? job.candidates : null);
+      const applications = measuredCount(job.applications);
+      const candidates = Number.isSafeInteger(job.candidates) && job.candidates >= 0 ? job.candidates : null;
       const isPublic = job.visibility === 'public';
       return {
         id: job.id,
         title: job.position || '',
         department: job.department || '',
         opened_date: (job.opened_at || '').slice(0, 10),
-        candidate_count: applications,
+        candidate_count: applications ?? candidates,
         status: job.status || '',
         visibility: isPublic ? 'public' : 'internal',
         public_state: job.public_state || (isPublic ? 'published' : 'internal'),
-        public_url: typeof job.public_url === 'string' ? job.public_url : '',
+        public_url: isPublic && typeof job.public_url === 'string' ? job.public_url : '',
         employer: job.employer || '',
         description: job.description || '',
         location: job.location || '',
@@ -91,14 +94,14 @@ async function loadRecruitment() {
         duties: job.duties || '',
         public_language: job.public_language || 'en',
         application_deadline: job.application_deadline || '',
-        applications: applications
+        applications
       };
     });
     renderJobs(jobsData);
     renderPipeline(data && data.pipeline && typeof data.pipeline === 'object' ? data.pipeline : {});
   } catch (error) {
+    if (request !== recruitmentRequest) return;
     console.error('Failed to load recruitment', error);
-    jobsData = [];
     const host = document.getElementById('jobList');
     if (host) {
       host.innerHTML = '<div class="empty-state"><p role="status" aria-live="polite">' +
@@ -281,9 +284,7 @@ ${departmentOptions}
 }
 
 function viewJob(id) {
-  const job = jobsData.find(function (row) {
-    return String(row.id) === String(id);
-  });
+  const job = app.getRecruitmentJob(id);
   if (!job) {
     showFeedback(t('hr-vacancy-not-found', 'Vacancy details are unavailable. Reload the list.'), 'error');
     return;

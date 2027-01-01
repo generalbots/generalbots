@@ -24,6 +24,8 @@ pub use cloud_offers_types::*;
 pub struct CloudOfferStore {
     offers: HashMap<Uuid, OfferDraftRecord>,
     #[serde(skip)]
+    generation: i64,
+    #[serde(skip)]
     by_seller_code: HashMap<(Uuid, String), Uuid>,
     revisions: HashMap<Uuid, Vec<PublishedOfferRevision>>,
     legacy_seeded_sellers: HashSet<Uuid>,
@@ -64,6 +66,7 @@ impl CloudOfferStore {
         let record = OfferDraftRecord {
             offer_id,
             seller_branch_id,
+            draft_version: Uuid::new_v4(),
             draft,
             source,
             current_revision: 0,
@@ -117,6 +120,7 @@ impl CloudOfferStore {
             self.by_seller_code.remove(&old_key);
             self.by_seller_code.insert(new_key, offer_id);
         }
+        record.draft_version = Uuid::new_v4();
         record.draft = draft;
         record.source = source;
         record.has_unpublished_changes = true;
@@ -195,6 +199,7 @@ impl CloudOfferStore {
         let changed = record.source != source;
         if changed {
             let record = self.offers.get_mut(&offer_id).ok_or(CloudOfferStoreError::NotFound)?;
+            record.draft_version = Uuid::new_v4();
             record.source = source;
             record.has_unpublished_changes = true;
             record.updated_at = now;
@@ -463,8 +468,8 @@ impl CloudOfferStore {
 
 }
 
-#[path = "cloud_offer_persistence.rs"]
-pub mod persistence;
+#[path = "cloud_offers_db.rs"]
+mod persistence;
 
 #[path = "cloud_offers_seed.rs"]
 mod cloud_offers_seed;

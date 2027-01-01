@@ -33,3 +33,4 @@ project-timeclock-linking = Confirming link…
 project-timeclock-link-failed = Could not confirm the link.
 project-timeclock-link-reused = The verified link was already active.
 project-timeclock-link-saved = Link confirmed. The preview will include this Tasks record.
+project-timeclock-source-unavailable = Choose a Tasks record available to this project in the current branch.

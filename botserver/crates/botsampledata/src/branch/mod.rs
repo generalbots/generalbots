@@ -141,6 +141,47 @@ fn real_scope(conn: &mut PgConnection, branch_id: Uuid) -> Result<PackScope, Str
     })
 }
 
+/// Boot hook for the dedicated demo tenant. Unlike explicit CLI enable,
+/// startup must never reactivate a run disabled by the operator.
+pub(crate) fn seed_sample_lists(
+    conn: &mut PgConnection,
+    demo: &crate::db::Scopes,
+) -> Result<(), String> {
+    use diesel::sql_types::Text;
+
+    if demo.branch_id != SAMPLE_BRANCH_ID
+        || demo.bot_id != SAMPLE_BOT_ID
+        || demo.org_id != SAMPLE_ORG_ID
+    {
+        return Err("refusing Lists startup seed outside the sample tenant".to_string());
+    }
+    let scope = preview_scope(conn, SAMPLE_BRANCH_ID)?;
+    common::atomic(conn, |conn| {
+        sql_query(
+            "INSERT INTO sample_data_runs (id, marker, branch_id, banner, enabled_by) \
+             VALUES ($1, $2, $3, $4, 'lists-startup') \
+             ON CONFLICT (marker, branch_id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(run_id(scope.branch_id))
+        .bind::<Text, _>(MARKER)
+        .bind::<SqlUuid, _>(scope.branch_id)
+        .bind::<Text, _>(BANNER)
+        .execute(conn)
+        .map_err(|error| format!("lists startup run: {error}"))?;
+        let run = first_uuid(
+            conn,
+            "SELECT id FROM sample_data_runs WHERE branch_id = $1 \
+             AND marker = 'gb-sample' AND status = 'enabled' FOR UPDATE",
+            scope.branch_id,
+        )?;
+        match run {
+            Some(id) => common::seed(conn, &scope, id, "lists"),
+            None => Ok(0),
+        }
+    })
+    .map(|_| ())
+}
+
 /// Deterministic run id: one run per branch, so repeated toggles reuse it.
 pub fn run_id(branch_id: Uuid) -> Uuid {
     Uuid::new_v5(
@@ -177,5 +218,7 @@ fn first_uuid(conn: &mut PgConnection, sql: &str, branch_id: Uuid) -> Result<Opt
     Ok(row.and_then(|row| row.id))
 }
 
+#[cfg(test)]
+mod kyc_pg;
 #[cfg(test)]
 mod recovery_tests;

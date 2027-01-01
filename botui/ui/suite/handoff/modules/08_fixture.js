@@ -1,6 +1,6 @@
 /* #4745 — browser fixture: load the deterministic Handoff sample data on
  * demand (button or `?fixture=1`). The server enforces admin access and scopes
- * the fixture to the caller's branch; reruns are idempotent. */
+ * the fixture to the dedicated sample branch; reruns are idempotent. */
 (function (app) {
     'use strict';
     if (!app || typeof app.api !== 'function') return;
@@ -35,7 +35,7 @@
                 app.showFeedback(t('handoff-auth-required', 'Sign in to open Handoff'), 'error');
             } else if (error && error.status === 403) {
                 app.showFeedback(t('handoff-fixture-forbidden',
-                    'Administrator access is required to load the sample fixture.'), 'error');
+                    'Only administrators in the sample workspace can load this fixture.'), 'error');
             } else {
                 app.showFeedback(t('handoff-fixture-failed',
                     'Could not load the sample fixture: {error}',

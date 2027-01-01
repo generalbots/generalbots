@@ -38,60 +38,60 @@ pub mod vision_drive_core;
 pub mod vision_drive_model;
 
 #[cfg(test)]
-#[path = "issue_4003.rs"]
-pub mod issue_4003;
+#[path = "vision_drive_format_and_session_matrix.rs"]
+pub mod vision_drive_format_and_session_matrix;
 
 #[cfg(test)]
 #[path = "notes_find_model.rs"]
 pub mod notes_find_model;
 
 #[cfg(test)]
-#[path = "issue_4007.rs"]
-pub mod issue_4007;
+#[path = "notes_find_markup_styles_and_catalogs.rs"]
+pub mod notes_find_markup_styles_and_catalogs;
 
 #[cfg(test)]
 #[path = "photos_model.rs"]
 pub mod photos_model;
 
 #[cfg(test)]
-#[path = "issue_4010.rs"]
-pub mod issue_4010;
+#[path = "photos_selection_across_pages_refresh_range_and.rs"]
+pub mod photos_selection_across_pages_refresh_range_and;
 
 #[cfg(test)]
 #[path = "preview_recents_model.rs"]
 pub mod preview_recents_model;
 
 #[cfg(test)]
-#[path = "issue_4015.rs"]
-pub mod issue_4015;
+#[path = "preview_save_target_source_contracts.rs"]
+pub mod preview_save_target_source_contracts;
 
 #[cfg(test)]
-#[path = "issue_4016.rs"]
-pub mod issue_4016;
+#[path = "preview_recents_wiring_and_catalogs.rs"]
+pub mod preview_recents_wiring_and_catalogs;
 
 #[cfg(test)]
-#[path = "issue_4020.rs"]
-pub mod issue_4020;
+#[path = "products_price_save_race.rs"]
+pub mod products_price_save_race;
 
 #[cfg(test)]
-#[path = "issue_4447.rs"]
-pub mod issue_4447;
+#[path = "products_compare_compact_scroll_focus.rs"]
+pub mod products_compare_compact_scroll_focus;
 
 #[cfg(test)]
 #[path = "social_model.rs"]
 pub mod social_model;
 
 #[cfg(test)]
-#[path = "issue_4021.rs"]
-pub mod issue_4021;
+#[path = "social_newer_draft_in_same_community.rs"]
+pub mod social_newer_draft_in_same_community;
 
 #[cfg(test)]
 #[path = "products_compare_model.rs"]
 pub mod products_compare_model;
 
 #[cfg(test)]
-#[path = "issue_4022.rs"]
-pub mod issue_4022;
+#[path = "pos_sample_mode_owns_its_basket_and_restores_working.rs"]
+pub mod pos_sample_mode_owns_its_basket_and_restores_working;
 
 #[cfg(test)]
 #[path = "pos_model.rs"]

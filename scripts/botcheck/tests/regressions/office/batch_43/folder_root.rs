@@ -55,34 +55,34 @@ pub mod sheet_sort_cells;
 pub mod project_model;
 
 #[cfg(test)]
-#[path = "issue_3740.rs"]
-pub mod issue_3740;
+#[path = "mobile_sheet_layout_uses_single_scroll_owner_and.rs"]
+pub mod mobile_sheet_layout_uses_single_scroll_owner_and;
 
 #[cfg(test)]
-#[path = "issue_3741.rs"]
-pub mod issue_3741;
+#[path = "phone_starts_single_app_with_switcher_and_widening.rs"]
+pub mod phone_starts_single_app_with_switcher_and_widening;
 
 #[cfg(test)]
-#[path = "issue_3742_snap_chain.rs"]
-pub mod issue_3742_snap_chain;
+#[path = "snap_chain.rs"]
+pub mod snap_chain;
 
 #[cfg(test)]
-#[path = "issue_3742_snap_layout.rs"]
-pub mod issue_3742_snap_layout;
+#[path = "snap_layout.rs"]
+pub mod snap_layout;
 
 #[cfg(test)]
-#[path = "issue_3743.rs"]
-pub mod issue_3743;
+#[path = "active_cell_and_partial_selection_default_to_filter.rs"]
+pub mod active_cell_and_partial_selection_default_to_filter;
 
 #[cfg(test)]
-#[path = "issue_3744.rs"]
-pub mod issue_3744;
+#[path = "portrait_slide_is_one_portrait_page.rs"]
+pub mod portrait_slide_is_one_portrait_page;
 
 #[cfg(test)]
-#[path = "issue_3745_analysis.rs"]
-pub mod issue_3745_analysis;
+#[path = "analysis.rs"]
+pub mod analysis;
 
 #[cfg(test)]
-#[path = "issue_3745_duration.rs"]
-pub mod issue_3745_duration;
+#[path = "duration.rs"]
+pub mod duration;
 

@@ -80,11 +80,6 @@ pub fn draft_plan_hash(draft: &GrowthPlanDraft) -> String {
     plan_hash(&payload)
 }
 
-fn redact_money(value: &mut MoneyValue) {
-    value.amount = "restricted".to_string();
-    value.minor_units = 0;
-}
-
 fn redact_gap(gap: &mut ContributionGap) {
     if gap.amount.is_some() {
         gap.amount = Some("restricted".to_string());
@@ -109,23 +104,6 @@ fn redact_reconciliation(reconciliation: &mut ContributionReconciliation) {
         .chain(reconciliation.over_allocations.iter_mut())
     {
         redact_gap(gap);
-    }
-}
-
-fn redact_revenue(revenue: &mut RevenueResolution) {
-    revenue.calculation = "financial_detail_restricted".to_string();
-    revenue.baseline_provenance = None;
-    revenue.annual_forecast = None;
-    revenue.equivalent_prior_year_window = None;
-    for value in [
-        revenue.baseline.as_mut(),
-        revenue.absolute_target.as_mut(),
-        revenue.incremental_delta.as_mut(),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        redact_money(value);
     }
 }
 
@@ -529,7 +507,7 @@ pub fn build_review(sources: ReviewSources<'_>) -> PlanReview {
     let mut planned_projects = sources.initiatives.to_vec();
     let mut financial_calculation = sources.revenue.calculation.clone();
     if sources.restricted_finance {
-        redact_revenue(&mut revenue);
+        super::money::redact_revenue(&mut revenue);
         redact_reconciliation(&mut reconciliation);
         financial_calculation = "financial_detail_restricted".to_string();
         for cost in estimated_costs.iter_mut() {
@@ -568,11 +546,12 @@ pub fn build_review(sources: ReviewSources<'_>) -> PlanReview {
         estimated_costs,
         diff: diff.clone(),
         diff_by_app,
-        notifications: sources.notifications.to_vec(),
+        notifications: if sources.restricted_finance { Vec::new() } else { sources.notifications.to_vec() },
         approval: sources.approval.cloned(),
         consent_history: sources.consent_history.to_vec(),
         approver_id,
         approver_role,
+        can_edit_revenue: false,
         can_edit: can_edit_plan(sources.actor_role),
         restricted_finance: sources.restricted_finance,
     }

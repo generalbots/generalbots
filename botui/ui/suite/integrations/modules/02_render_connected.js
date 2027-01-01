@@ -1,8 +1,9 @@
 "use strict";
 
 (function (namespace) {
-    function tr(key, fallback) {
-        return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+    function tr(key, fallback, params) {
+        var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+        return params ? text.replace("{ $cause }", function () { return params.cause; }) : text;
     }
 
     function setStatusText(root, value) {
@@ -129,10 +130,10 @@
         var view = namespace.query(root, "[data-connected-view]");
         setStatusText(root, tr("o365-status-unknown", "Status unavailable"));
         view.setAttribute("aria-busy", "false");
-        var copy = "The connection service did not answer this request, so the list cannot be shown. " +
-            "This is a status check failure, not a disconnected account.";
+        var copy = tr("integrations-connected-refresh-failed",
+            "The connection service did not answer this request, so the list cannot be shown. This is a status check failure, not a disconnected account.");
         if (reason) {
-            copy += " Reported cause: " + reason + ".";
+            copy += " " + tr("integrations-connected-refresh-cause", "Reported cause: { $cause }.", { cause: reason });
         }
         view.innerHTML = namespace.stateView("!", "Status unavailable", copy, "retry-connected", "Check again", true);
     };

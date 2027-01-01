@@ -38,11 +38,11 @@ fn capability_matrix_exposes_linkedin_organic_separately_from_ads() {
     assert!(capability.scopes.contains(&"w_organization_social".to_string()));
     assert!(capability.account_selection.contains(&"member".to_string()));
     assert!(capability.account_selection.contains(&"page".to_string()));
-    assert!(matrix.contains("linkedin_ads"));
-    assert_ne!(
-        matrix.capability("linkedin_ads").map(|item| item.display_name.as_str()),
-        Some("LinkedIn Organic")
-    );
+    // Ads has a separate action catalog and cannot publish organic posts.
+    assert!(!matrix.contains("linkedin_ads"));
+    let ads = crate::providers::implemented_action_names("linkedin_ads");
+    assert!(ads.contains(&"linkedin_ads.analytics.fetch"));
+    assert!(ads.iter().all(|action| action.starts_with("linkedin_ads.")));
 }
 
 #[test]

@@ -741,42 +741,35 @@ pub(super) fn seed_billing(conn: &mut diesel::PgConnection, s: &Scopes) -> Resul
         ),
     ];
     for (sku, name, desc, price, category) in products {
-        let n = count(
-            conn,
-            "SELECT count(*) AS n FROM products WHERE org_id::text = $1 AND sku = $2",
-            &[&s.org_str, sku],
-        )?;
-        if n == 0 {
-            sql_query(
-                "INSERT INTO products (id, org_id, bot_id, sku, name, description, category, product_type, price, cost, currency, tax_rate, unit, stock_quantity, low_stock_threshold, is_active, attributes, created_at, updated_at, branch_id)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, 'service', $8, $8 * 0.4, 'USD', 0, 'unit', -1, 0, true, '{}'::jsonb, NOW(), NOW(), $9)",
-            )
-                .bind::<SqlUuid, _>(Uuid::new_v4())
-                .bind::<SqlUuid, _>(org)
-                .bind::<SqlUuid, _>(bot)
-                .bind::<Text, _>(sku)
-                .bind::<Text, _>(name)
-                .bind::<Text, _>(desc)
-                .bind::<Text, _>(category)
-                .bind::<diesel::sql_types::Double, _>(price)
-                .bind::<SqlUuid, _>(branch)
-                .execute(conn)
-                .map_err(|e| e.to_string())?;
-        }
-    }
-
-    let n = count(conn, "SELECT count(*) AS n FROM billing_invoices WHERE org_id::text = $1 AND invoice_number = 'INV-2026-0001'", &[&s.branch_str])?;
-    if n == 0 {
         sql_query(
-            "INSERT INTO billing_invoices (id, org_id, bot_id, invoice_number, customer_id, customer_name, customer_email, status, issue_date, due_date, subtotal, tax_rate, tax_amount, total, amount_paid, amount_due, currency, notes, created_at, updated_at, branch_id)
-             VALUES ($1, $2, $3, 'INV-2026-0001', NULL, 'Sample1 Company', 'billing@sample1.example.com', 'paid', '2026-07-01', '2026-07-31', 2500, 0, 0, 2500, 2500, 0, 'USD', 'Sample paid invoice', NOW(), NOW(), $2)",
+            "INSERT INTO products (id, org_id, bot_id, sku, name, description, category, product_type, price, cost, currency, tax_rate, unit, stock_quantity, low_stock_threshold, is_active, attributes, created_at, updated_at, branch_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 'service', $8, $8 * 0.4, 'USD', 0, 'unit', -1, 0, true, '{}'::jsonb, NOW(), NOW(), $9)
+             ON CONFLICT (branch_id, sku) WHERE sku IS NOT NULL DO NOTHING",
         )
             .bind::<SqlUuid, _>(Uuid::new_v4())
-            .bind::<SqlUuid, _>(branch)
+            .bind::<SqlUuid, _>(org)
             .bind::<SqlUuid, _>(bot)
+            .bind::<Text, _>(sku)
+            .bind::<Text, _>(name)
+            .bind::<Text, _>(desc)
+            .bind::<Text, _>(category)
+            .bind::<diesel::sql_types::Double, _>(price)
+            .bind::<SqlUuid, _>(branch)
             .execute(conn)
             .map_err(|e| e.to_string())?;
     }
+
+    // Migration 6.5.16 made billing_invoices.org_id a foreign key to branches.id.
+    sql_query(
+        "INSERT INTO billing_invoices (id, org_id, bot_id, invoice_number, customer_id, customer_name, customer_email, status, issue_date, due_date, subtotal, tax_rate, tax_amount, total, amount_paid, amount_due, currency, notes, created_at, updated_at, branch_id)
+         VALUES ($1, $2, $3, 'INV-2026-0001', NULL, 'Sample1 Company', 'billing@sample1.example.com', 'paid', '2026-07-01', '2026-07-31', 2500, 0, 0, 2500, 2500, 0, 'USD', 'Sample paid invoice', NOW(), NOW(), $2)
+         ON CONFLICT (org_id, invoice_number) DO NOTHING",
+    )
+        .bind::<SqlUuid, _>(Uuid::new_v4())
+        .bind::<SqlUuid, _>(branch)
+        .bind::<SqlUuid, _>(bot)
+        .execute(conn)
+        .map_err(|e| e.to_string())?;
     Ok(())
 }
 pub(super) fn seed_tasks(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {

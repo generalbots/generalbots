@@ -248,7 +248,7 @@
 .tc-report-status{margin:0;padding:0 24px;min-height:1.2em}
 
 /* #4532 — reconciled workday task allocations */
-.tc-workday-allocation{display:flex;flex-direction:column;gap:12px;padding:16px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control);box-shadow:var(--id-shadow-card);margin-top:16px}
+.tc-workday-allocation{min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:12px;padding:16px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control);box-shadow:var(--id-shadow-card);margin-top:16px}
 .tc-alloc-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .tc-alloc-head h3{font-size:var(--id-text-sm);font-weight:600;margin:0;color:var(--id-ink)}
 .tc-alloc-status{font-size:var(--text-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--id-accent-text)}
@@ -265,7 +265,7 @@
 .tc-alloc-select-form .tc-field{flex:1 1 200px;min-width:0}
 .tc-alloc-select-form select{max-width:100%;padding:8px 10px;background:var(--id-fill);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);color:var(--id-text);font:inherit;font-size:var(--id-text-xs)}
 .tc-alloc-table{width:100%;border-collapse:collapse}
-.tc-alloc-table th{padding:8px 10px;text-align:left;font-size:var(--text-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--id-muted);border-bottom:1px solid var(--id-line)}
+.tc-alloc-table th{overflow-wrap:anywhere;padding:8px 10px;text-align:left;font-size:var(--text-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--id-muted);border-bottom:1px solid var(--id-line)}
 .tc-alloc-table td{padding:8px 10px;font-size:var(--id-text-xs);color:var(--id-text);border-bottom:1px solid var(--id-line-soft);overflow-wrap:anywhere}
 .tc-alloc-minutes{font-variant-numeric:tabular-nums;white-space:nowrap}
 .tc-alloc-badge{display:inline-block;padding:2px 8px;border-radius:var(--id-radius-pill);border:1px solid var(--id-line);background:var(--id-fill);color:var(--id-muted);font-size:var(--text-2xs);font-weight:600}
@@ -277,5 +277,6 @@
 .tc-alloc-pending p{margin:0;font-size:var(--id-text-xs);color:var(--id-warn-text)}
 @container timeclock (max-width: 48rem){
   .tc-workday-allocation{padding:var(--id-space-3)}
+  .tc-alloc-table th,.tc-alloc-table td{padding-inline:6px}
   .tc-alloc-select-form,.tc-alloc-select-form .tc-field,.tc-alloc-select-form button{flex:1 1 100%}
 }

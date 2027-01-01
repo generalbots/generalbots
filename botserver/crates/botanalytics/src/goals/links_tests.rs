@@ -82,8 +82,9 @@ fn a_private_goal_is_never_offered_to_a_colleague() {
 
     assert!(!goal_visible_to(owner, "private", &colleague_ids, false));
     assert!(goal_visible_to(owner, "private", &owner_ids, false));
-    // Admins keep their existing oversight (#3037).
-    assert!(goal_visible_to(owner, "private", &colleague_ids, true));
+    // Admin status never grants access to another owner’s private goal.
+    assert!(!goal_visible_to(owner, "private", &colleague_ids, true));
+    assert!(goal_visible_to(owner, "private", &owner_ids, true));
 }
 
 #[test]
@@ -139,4 +140,64 @@ fn no_sql_constant_interpolates_a_value() {
         assert!(!sql.contains('{'), "no format interpolation: {sql}");
         assert!(!sql.contains("format!"), "no format interpolation: {sql}");
     }
+}
+
+#[test]
+#[ignore = "requires GOALS_TEST_DATABASE_URL for temporary PostgreSQL tables"]
+fn cached_link_titles_cannot_reveal_private_missing_or_sibling_goals() {
+    use diesel::connection::SimpleConnection;
+    let url = std::env::var("GOALS_TEST_DATABASE_URL").expect("test database");
+    let mut db = diesel::PgConnection::establish(&url).expect("connect");
+    db.batch_execute("SET search_path TO pg_temp;
+        CREATE TEMP TABLE okr_objectives (
+            id uuid, org_id uuid, branch_id uuid, owner_id uuid, visibility text, title text);
+        CREATE TEMP TABLE entity_links (
+            org_id uuid, source_kind text, source_id text, source_title text,
+            target_kind text, target_id text, target_title text, created_at timestamptz DEFAULT NOW());
+        INSERT INTO okr_objectives VALUES
+            (gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'private','Current title');
+        INSERT INTO entity_links (org_id,source_kind,source_id,target_kind,target_id,target_title)
+            SELECT org_id,'task','T-42','goal',id::text,'Cached title' FROM okr_objectives;
+        INSERT INTO entity_links (org_id,source_kind,source_id,source_title,target_kind,target_id)
+            SELECT org_id,'goal',gen_random_uuid()::text,'Deleted title','task','T-42' FROM okr_objectives;")
+        .expect("temporary link data");
+    let (id, org, branch, alice) = okr_objectives::table
+        .select((
+            okr_objectives::id,
+            okr_objectives::org_id,
+            okr_objectives::branch_id,
+            okr_objectives::owner_id,
+        ))
+        .first::<(Uuid, Uuid, Uuid, Uuid)>(&mut db)
+        .expect("scope");
+    let bob = Uuid::new_v4();
+    let subject = parse_subject("task:T-42").expect("subject");
+    for visibility in ["private", "Private"] {
+        diesel::update(okr_objectives::table)
+            .set(okr_objectives::visibility.eq(visibility))
+            .execute(&mut db)
+            .expect("visibility");
+        assert!(load_goals(&mut db, &[bob], org, branch, true, &subject)
+            .expect("non-owner admin")
+            .is_empty());
+        assert!(matches!(
+            visible_objective_title(&mut db, org, branch, id, &[bob], true),
+            Err(GoalsError::NotFound(_))
+        ));
+    }
+    let visible = load_goals(&mut db, &[alice], org, branch, false, &subject).expect("owner");
+    assert_eq!(visible.len(), 1);
+    assert_eq!(visible[0].title, "Current title");
+    assert!(load_goals(&mut db, &[bob], org, branch, false, &subject)
+        .expect("other")
+        .is_empty());
+    assert!(
+        load_goals(&mut db, &[alice], org, Uuid::new_v4(), true, &subject)
+            .expect("sibling")
+            .is_empty()
+    );
+    assert!(matches!(
+        visible_objective_title(&mut db, org, branch, id, &[bob], false),
+        Err(GoalsError::NotFound(_))
+    ));
 }

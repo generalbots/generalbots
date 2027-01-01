@@ -114,6 +114,14 @@ diesel::table! {
 }
 
 diesel::table! {
+    products_cloud_catalogs (seller_branch_id) {
+        seller_branch_id -> Uuid,
+        generation -> Int8,
+        payload -> Jsonb,
+    }
+}
+
+diesel::table! {
     product_offer_snapshots (seller_branch_id) {
         seller_branch_id -> Uuid,
         payload -> Jsonb,

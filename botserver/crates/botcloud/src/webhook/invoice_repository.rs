@@ -142,36 +142,37 @@ pub(super) fn find_invoice_by_external_id(
     if external_invoice_id.is_empty() {
         return Ok(None);
     }
+    // Filter on the encoded identifier before loading candidates. The
+    // processor and exact binding are checked on the parsed marker below.
+    let encoded = serde_json::to_string(external_invoice_id)
+        .map_err(|e| diesel::result::Error::SerializationError(Box::new(e)))?;
     let rows: Vec<InvoiceNotesRow> = diesel::sql_query(
         "SELECT id, notes FROM billing_invoices \
          WHERE branch_id = $1 AND notes LIKE $2 \
-         ORDER BY created_at DESC LIMIT 500",
+         AND strpos(notes, $3) > 0",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch_id)
     .bind::<diesel::sql_types::Text, _>("%[gb-invoice]%")
+    .bind::<diesel::sql_types::Text, _>(encoded)
     .load(conn)?;
 
-    for row in rows {
-        let Some(notes) = row.notes.as_deref() else {
-            continue;
-        };
-        let Some(marker) = find_invoice_marker(notes) else {
-            continue;
-        };
-        if marker.processor == *identity
-            && marker.external_invoice_id.trim() == external_invoice_id
-        {
-            let invoice = billing_invoices::table
-                .filter(billing_invoices::id.eq(row.id))
-                .filter(billing_invoices::branch_id.eq(branch_id))
-                .first::<BillingInvoice>(conn)
-                .optional()?;
-            if invoice.is_some() {
-                return Ok(invoice);
-            }
-        }
+    let mut matching = rows.into_iter().filter(|row| {
+        row.notes.as_deref().and_then(find_invoice_marker).is_some_and(|marker| {
+            marker.processor == *identity && marker.external_invoice_id.trim() == external_invoice_id
+        })
+    });
+    let Some(row) = matching.next() else { return Ok(None) };
+    if matching.next().is_some() {
+        return Err(diesel::result::Error::RollbackTransaction);
     }
-    Ok(None)
+    // A changed binding is a conflict, never permission to issue another invoice.
+    billing_invoices::table
+        .filter(billing_invoices::id.eq(row.id))
+        .filter(billing_invoices::branch_id.eq(branch_id))
+        .filter(billing_invoices::notes.eq(row.notes))
+        .for_update()
+        .first::<BillingInvoice>(conn)
+        .map(Some)
 }
 
 /// Inserts a provider payment/refund row once per external reference.
@@ -194,11 +195,10 @@ pub(super) fn insert_provider_payment(
     if count > 0 {
         return Ok(false);
     }
-    let (_org, bot_id) = botbilling::scope_for_branch(conn, invoice.branch_id);
     let payment = BillingPayment {
         id: Uuid::new_v4(),
-        org_id: invoice.branch_id,
-        bot_id,
+        org_id: invoice.org_id,
+        bot_id: invoice.bot_id,
         invoice_id: Some(invoice.id),
         payment_number: generate_payment_number(conn, invoice.branch_id),
         amount: amount.clone(),
@@ -253,7 +253,6 @@ pub(super) fn insert_renewal_invoice(
 
     let new_invoice_id = Uuid::new_v4();
     let invoice_number = generate_invoice_number(tx, recurring.branch_id);
-    let (org_id, bot_id) = botbilling::scope_for_branch(tx, recurring.branch_id);
     let tax_rate = prev
         .as_ref()
         .map(|invoice| invoice.tax_rate.clone())
@@ -351,8 +350,8 @@ pub(super) fn insert_renewal_invoice(
     let due_days = if recurring.frequency == "yearly" { 365 } else { 30 };
     let invoice = BillingInvoice {
         id: new_invoice_id,
-        org_id,
-        bot_id,
+        org_id: recurring.org_id,
+        bot_id: recurring.bot_id,
         invoice_number,
         customer_id: recurring.customer_id,
         customer_name,

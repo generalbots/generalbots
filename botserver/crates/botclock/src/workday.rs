@@ -172,27 +172,28 @@ impl WorkdayTimeline {
 pub fn workday_runs(punches: &[WorkdayPunch]) -> Vec<Vec<WorkdayPunch>> {
     let mut ordered = punches.to_vec();
     ordered.sort_by_key(|punch| punch.at);
-    let mut runs: Vec<Vec<WorkdayPunch>> = Vec::new();
-    let mut current: Option<Vec<WorkdayPunch>> = None;
-    for punch in ordered {
-        if punch.kind == PunchKind::In {
-            if let Some(run) = current.take() {
-                runs.push(run);
-            }
-            current = Some(vec![punch]);
-            continue;
+    group_ordered_runs(ordered, |punch| punch.kind)
+}
+
+/// Group already ordered events without losing source IDs or timestamp tie order.
+/// A repeated In before Out stays in the current run, matching reconcile_at.
+pub fn group_ordered_runs<T>(events: Vec<T>, kind: impl Fn(&T) -> PunchKind) -> Vec<Vec<T>> {
+    let mut runs = Vec::new();
+    let mut current = Vec::new();
+    for event in events {
+        let next = kind(&event);
+        if next == PunchKind::In
+            && current.first().is_some_and(|first| kind(first) != PunchKind::In)
+        {
+            runs.push(std::mem::take(&mut current));
         }
-        let kind = punch.kind;
-        let mut run = current.take().unwrap_or_default();
-        run.push(punch);
-        if kind == PunchKind::Out {
-            runs.push(run);
-        } else {
-            current = Some(run);
+        current.push(event);
+        if next == PunchKind::Out {
+            runs.push(std::mem::take(&mut current));
         }
     }
-    if let Some(run) = current.take() {
-        runs.push(run);
+    if !current.is_empty() {
+        runs.push(current);
     }
     runs
 }

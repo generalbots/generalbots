@@ -51,6 +51,27 @@
   line-height: 1.4;
 }
 
+.pair-device-cancel {
+  min-block-size: 44px;
+  padding-inline: var(--id-space-3);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pair-device-cancel:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
+.pair-device-cancel:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 .pair-device-status {
   width: 100%;
   padding: var(--id-space-2) var(--id-space-3);

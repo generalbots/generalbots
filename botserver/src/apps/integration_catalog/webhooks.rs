@@ -135,15 +135,6 @@ fn parse_uuid(raw: &str, code: &str, message: &str) -> Result<Uuid, ApiError> {
     Uuid::parse_str(raw).map_err(|_| api_error(StatusCode::BAD_REQUEST, code, message))
 }
 
-fn load_by_id(conn: &mut PgConnection, user_id: Uuid, id: Uuid) -> Result<Option<WebhookRow>, ApiError> {
-    diesel::sql_query(format!("{SELECT} WHERE id = $1 AND user_id = $2"))
-        .bind::<SqlUuid, _>(id)
-        .bind::<SqlUuid, _>(user_id)
-        .get_result::<WebhookRow>(conn)
-        .optional()
-        .map_err(|error| storage_error("webhook lookup", &error.to_string()))
-}
-
 fn owned(conn: &mut PgConnection, user_id: Uuid, id: Uuid) -> Result<bool, ApiError> {
     #[derive(diesel::QueryableByName)]
     struct CountRow {
@@ -190,52 +181,41 @@ pub(super) async fn create(
     let id = Uuid::new_v4();
     let vault_path = botsettings::webhook_delivery::webhook_vault_path(id);
     let secret = generate_secret();
-    if let Ok(manager) = SecretsManager::get() {
-        if manager.is_enabled() {
-            let mut fields = HashMap::new();
-            fields.insert("secret".to_string(), secret.clone());
-            if let Err(error) = manager.put_secret(&vault_path, fields).await {
-                log::error!("integrations app webhook vault write failed for {id}: {error}");
-                return Err(api_error(
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    "vault_unavailable",
-                    "The webhook signing secret could not be stored right now.",
-                ));
-            }
-        } else {
-            log::warn!("integrations app webhook {id} stored without a signing secret: Vault disabled");
-        }
-    } else {
-        log::warn!("integrations app webhook {id} stored without a signing secret: Vault unavailable");
+    let unavailable = || api_error(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "vault_unavailable",
+        "The webhook signing secret could not be stored right now.",
+    );
+    let manager = SecretsManager::get().map_err(|_| unavailable())?;
+    if !manager.is_enabled() {
+        return Err(unavailable());
     }
-    let events_text = events.to_string();
     let pool = db_pool()?;
-    let insert_result = {
-        let mut conn = connection(pool)?;
+    let mut fields = HashMap::new();
+    fields.insert("secret".to_string(), secret.clone());
+    manager.put_secret(&vault_path, fields).await.map_err(|_| unavailable())?;
+    let events_text = events.to_string();
+    let insert_result = connection(pool).and_then(|mut conn| {
         diesel::sql_query(
             "INSERT INTO webhooks \
              (id, user_id, url, events, is_active, secret_vault_path, created_at, updated_at) \
-             VALUES ($1, $2, $3, $4::jsonb, true, $5, NOW(), NOW())",
+             VALUES ($1, $2, $3, $4::jsonb, true, $5, NOW(), NOW()) \
+             RETURNING id, url, events, is_active, created_at, updated_at",
         )
         .bind::<SqlUuid, _>(id)
         .bind::<SqlUuid, _>(user.user_id)
         .bind::<Text, _>(url)
         .bind::<Text, _>(events_text)
         .bind::<Text, _>(&vault_path)
-        .execute(&mut conn)
-    };
-    if let Err(error) = insert_result {
-        if let Ok(manager) = SecretsManager::get() {
-            if manager.is_enabled() {
-                let _ = manager.delete_secret(&vault_path).await;
-            }
+        .get_result::<WebhookRow>(&mut conn)
+        .map_err(|error| storage_error("webhook create", &error.to_string()))
+    });
+    let row = match insert_result {
+        Ok(row) => row,
+        Err(error) => {
+            let _ = manager.delete_secret(&vault_path).await;
+            return Err(error);
         }
-        return Err(storage_error("webhook create", &error.to_string()));
-    }
-    let row = {
-        let mut conn = connection(pool)?;
-        load_by_id(&mut conn, user.user_id, id)?
-            .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "not_found", "Webhook was not stored."))?
     };
     Ok(Json(json!({
         "webhook": row.as_json(),
@@ -254,27 +234,19 @@ pub(super) async fn delete(
         "The webhook id is not valid.",
     )?;
     let pool = db_pool()?;
-    {
+    let deleted = {
         let mut conn = connection(pool)?;
-        let affected = diesel::sql_query("DELETE FROM webhooks WHERE id = $1 AND user_id = $2")
-            .bind::<SqlUuid, _>(id)
-            .bind::<SqlUuid, _>(user.user_id)
-            .execute(&mut conn)
-            .map_err(|error| storage_error("webhook delete", &error.to_string()))?;
-        if affected == 0 {
-            return Err(api_error(
+        botsettings::webhook_delivery::delete_owned_webhook(&mut conn, id, user.user_id)
+            .map_err(|error| storage_error("webhook delete", &error.to_string()))?
+            .ok_or_else(|| api_error(
                 StatusCode::NOT_FOUND,
                 "webhook_not_found",
                 "Webhook not found.",
-            ));
-        }
-    }
-    if let Ok(manager) = SecretsManager::get() {
-        if manager.is_enabled() {
-            let path = botsettings::webhook_delivery::webhook_vault_path(id);
-            if let Err(error) = manager.delete_secret(&path).await {
-                log::warn!("integrations app webhook {id} vault cleanup failed: {error}");
-            }
+            ))?
+    };
+    if let (Some(path), Ok(manager)) = (deleted.cleanup_path(id), SecretsManager::get()) {
+        if let Err(error) = manager.delete_secret(path).await {
+            log::warn!("integrations app webhook {id} vault cleanup failed: {error}");
         }
     }
     Ok(Json(json!({ "id": id, "deleted": true })))

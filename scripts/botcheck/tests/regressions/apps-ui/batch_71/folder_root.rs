@@ -31,54 +31,54 @@ pub mod pos_quantity_model;
 pub mod timeclock_model;
 
 #[cfg(test)]
-#[path = "issue_4023.rs"]
-pub mod issue_4023;
+#[path = "invalid_quantities_keep_line_total_recovery_and.rs"]
+pub mod invalid_quantities_keep_line_total_recovery_and;
 
 #[cfg(test)]
 #[path = "pos_4325_model.rs"]
 pub mod pos_4325_model;
 
 #[cfg(test)]
-#[path = "issue_4325.rs"]
-pub mod issue_4325;
+#[path = "invalid_quantity_entries_keep_line_total_recovery.rs"]
+pub mod invalid_quantity_entries_keep_line_total_recovery;
 
 #[cfg(test)]
-#[path = "issue_4024.rs"]
-pub mod issue_4024;
+#[path = "calculator_sign_toggle_matches_every_expression_case.rs"]
+pub mod calculator_sign_toggle_matches_every_expression_case;
 
 #[cfg(test)]
 #[path = "notepad_export_model.rs"]
 pub mod notepad_export_model;
 
 #[cfg(test)]
-#[path = "issue_4028.rs"]
-pub mod issue_4028;
+#[path = "notepad_export_catalogs_and_sources_contract.rs"]
+pub mod notepad_export_catalogs_and_sources_contract;
 
 #[cfg(test)]
 #[path = "notes_groups_stub.rs"]
 pub mod notes_groups_stub;
 
 #[cfg(test)]
-#[path = "issue_4030.rs"]
-pub mod issue_4030;
+#[path = "notes_groups_acceptance_journey.rs"]
+pub mod notes_groups_acceptance_journey;
 
 #[cfg(test)]
-#[path = "issue_4030_stub_dom.rs"]
-pub mod issue_4030_stub_dom;
+#[path = "stub_dom.rs"]
+pub mod stub_dom;
 
 #[cfg(test)]
 #[path = "notes_reminders_model.rs"]
 pub mod notes_reminders_model;
 
 #[cfg(test)]
-#[path = "issue_4031.rs"]
-pub mod issue_4031;
+#[path = "reminders_sources_and_catalogs_contract.rs"]
+pub mod reminders_sources_and_catalogs_contract;
 
 #[cfg(test)]
-#[path = "issue_4036.rs"]
-pub mod issue_4036;
+#[path = "stale_segment_reply_preserves_newer_typing.rs"]
+pub mod stale_segment_reply_preserves_newer_typing;
 
 #[cfg(test)]
-#[path = "issue_4038.rs"]
-pub mod issue_4038;
+#[path = "timeclock_source_contract_is_present.rs"]
+pub mod timeclock_source_contract_is_present;
 

@@ -1,5 +1,5 @@
 use super::support::{
-    array_of, bool_of, require_json, require_match, require_text, string_of, suite,
+    array_of, bool_of, read, require_json, require_match, require_text, string_of, suite,
 };
 
 const FIXTURE: &str =
@@ -201,14 +201,19 @@ fn integrations_connect_form_offered_without_llm_action_but_unwired_readonly() {
         "if (!authKind || !fields) {\n            return null;\n        }",
         "provider without auth kind or fields stays read-only",
     );
+    require_match(
+        &form,
+        r#"return completion\s*\(\s*credentialForm\s*\(\s*provider\s*,\s*uid\s*,\s*t\s*\(\s*"integrations-connect-secure-title"\s*,\s*"Connect securely"\s*\)\s*,\s*note\s*\)\s*\);"#,
+        "credential form rendered through the Vault-refresh completion wrapper",
+    );
     require_text(
         &form,
-        "return credentialForm(\n            provider,\n            uid,\n            \"Connect securely\",",
-        "credential form rendered for storable providers",
+        "if (html) scheduleVaultPickerRefresh();",
+        "rendering the connection form refreshes available Vault credentials",
     );
     require_match(
         &form,
-        r#"(?s)if \(authKind === "oauth2"\) \{.*?if \(!fields\) \{\s*return oauth \|\| null;\s*\}.*?return oauth \+ credentialForm\("#,
+        r#"(?s)if \(authKind === "oauth2"\) \{.*?if \(!fields\) \{\s*return oauth \|\| null;\s*\}.*?return completion\(oauth \+ credentialForm\("#,
         "oauth fields fall back to manual credential form when present",
     );
     require_text(
@@ -238,5 +243,21 @@ fn integrations_connect_form_offered_without_llm_action_but_unwired_readonly() {
         let llm = bool_of(provider, "llm_available", &id);
         let storable = llm || (!module.trim().is_empty() && module != "core");
         assert!(storable, "{id}: fixture provider is wired to a module");
+    }
+}
+
+#[test]
+fn integrations_secure_connect_heading_is_localized_in_every_locale() {
+    let locales = [
+        "en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN",
+    ];
+    for locale in locales {
+        let catalog = read(&format!("botlib/locales/{locale}/integrations.ftl"));
+        assert!(
+            catalog
+                .lines()
+                .any(|line| line.starts_with("integrations-connect-secure-title = ")),
+            "{locale}: secure connection heading is localized",
+        );
     }
 }

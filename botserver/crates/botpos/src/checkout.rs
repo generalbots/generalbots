@@ -48,7 +48,8 @@ pub(crate) async fn create_order(
     let subtotal = order_total(&snapshot).map_err(|(_, message)| {
         CheckoutError::bad_request("pos-invalid-price", message)
     })?;
-    let requested_computed_total = subtotal + tax;
+    // A replay must match the submitted total too. Older clients omit it.
+    let replay_total = requested_total.unwrap_or(subtotal + tax);
     let pool = db::pool().map_err(|(status, message)| {
         CheckoutError::new(status, "pos-storage-unavailable", message)
     })?;
@@ -68,7 +69,7 @@ pub(crate) async fn create_order(
             reference,
             &snapshot,
             tax,
-            requested_computed_total,
+            replay_total,
             &req.payment_method,
         )? {
             return Ok(Json(existing));
@@ -89,7 +90,7 @@ pub(crate) async fn create_order(
                 reference,
                 &snapshot,
                 tax,
-                requested_computed_total,
+                replay_total,
                 &req.payment_method,
             )
             .map_err(|(status, message)| {
@@ -151,14 +152,9 @@ pub(crate) async fn create_order(
 
         let order_id = Uuid::new_v4();
         let now = Utc::now();
-        let committed_items: Vec<OrderItem> = validated
-            .iter()
-            .map(|line| OrderItem {
-                product_id: line.product_id,
-                quantity: line.quantity,
-                unit_price: money_string(line.unit_price),
-            })
-            .collect();
+        // Stock is merged by authoritative product, but the retry key is
+        // compared against the validated register IDs, including each alias.
+        let committed_items = snapshot.clone();
         let items_json = serde_json::to_value(&committed_items).map_err(|error| {
             TxError::Api(CheckoutError::new(
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -311,7 +307,7 @@ pub(crate) async fn create_order(
                     reference,
                     &snapshot,
                     tax,
-                    requested_computed_total,
+                    replay_total,
                     &req.payment_method,
                 )? {
                     return Ok(Json(existing));

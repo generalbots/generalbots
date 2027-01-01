@@ -12,7 +12,7 @@ use super::commercial_rules::{
 };
 use super::*;
 use diesel::sql_types::{Bool, Double, Int4, Jsonb};
-use diesel::OptionalExtension;
+use diesel::{Connection, OptionalExtension};
 use serde::Serialize;
 use serde_json::json;
 
@@ -118,7 +118,7 @@ fn load_event(conn: &mut PgConnection, event_id: Uuid) -> Result<Option<EventRow
                 customer_name, customer_email, quote_id, invoice_id, order_id, offer_revision, \
                 amount, currency, requirements, consent_email, consent_whatsapp, verified_email, \
                 responsible_owner_id, payload, occurred_at \
-           FROM provider_commercial_events WHERE id = $1 LIMIT 1",
+           FROM provider_commercial_events WHERE id = $1 AND status = 'pending' FOR UPDATE",
     )
     .bind::<DieselUuid, _>(event_id)
     .get_result::<EventRow>(conn)
@@ -128,17 +128,21 @@ fn load_event(conn: &mut PgConnection, event_id: Uuid) -> Result<Option<EventRow
 
 fn link_entity(
     conn: &mut PgConnection,
-    provider_org_id: Uuid,
+    event: &EventRow,
+    branch_id: Uuid,
     relationship_key: &str,
     link_kind: &str,
 ) -> Result<Option<Uuid>, String> {
     diesel::sql_query(
         "SELECT entity_id FROM provider_commercial_links \
-          WHERE provider_org_id = $1 AND relationship_key = $2 AND link_kind = $3 LIMIT 1",
+          WHERE provider_org_id = $1 AND relationship_key = $2 AND link_kind = $3 \
+            AND customer_org_id = $4 AND provider_branch_id = $5",
     )
-    .bind::<DieselUuid, _>(provider_org_id)
+    .bind::<DieselUuid, _>(event.provider_org_id)
     .bind::<Text, _>(relationship_key)
     .bind::<Text, _>(link_kind)
+    .bind::<DieselUuid, _>(event.customer_org_id)
+    .bind::<DieselUuid, _>(branch_id)
     .get_result::<LinkRow>(conn)
     .optional()
     .map(|row| row.and_then(|r| r.entity_id))
@@ -181,6 +185,10 @@ fn upsert_link(
           external_ref = COALESCE(EXCLUDED.external_ref, provider_commercial_links.external_ref), \
           metadata = provider_commercial_links.metadata || EXCLUDED.metadata, \
           updated_at = NOW() \
+         WHERE provider_commercial_links.customer_org_id = EXCLUDED.customer_org_id \
+           AND provider_commercial_links.provider_branch_id = EXCLUDED.provider_branch_id \
+           AND (provider_commercial_links.entity_id IS NULL \
+                OR provider_commercial_links.entity_id = EXCLUDED.entity_id) \
          RETURNING entity_id",
     )
     .bind::<DieselUuid, _>(Uuid::new_v4())
@@ -204,7 +212,7 @@ fn ensure_account(
     branch_id: Uuid,
     relationship_key: &str,
 ) -> Result<Uuid, String> {
-    if let Some(existing) = link_entity(conn, event.provider_org_id, relationship_key, "account")? {
+    if let Some(existing) = link_entity(conn, event, branch_id, relationship_key, "account")? {
         return Ok(existing);
     }
     let account_id = Uuid::new_v4();
@@ -221,8 +229,8 @@ fn ensure_account(
     });
     diesel::sql_query(
         "INSERT INTO xrm_accounts \
-         (id, org_id, bot_id, name, email, custom_fields, created_at, updated_at, branch_id) \
-         VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW(), $2)",
+         (id, org_id, bot_id, name, email, tags, custom_fields, created_at, updated_at, branch_id) \
+         VALUES ($1, $2, $3, $4, $5, '{}', $6, NOW(), NOW(), $2)",
     )
     .bind::<DieselUuid, _>(account_id)
     .bind::<DieselUuid, _>(branch_id)
@@ -255,7 +263,7 @@ fn ensure_contact(
     branch_id: Uuid,
     identity_key: &str,
 ) -> Result<Uuid, String> {
-    if let Some(existing) = link_entity(conn, event.provider_org_id, identity_key, "contact")? {
+    if let Some(existing) = link_entity(conn, event, branch_id, identity_key, "contact")? {
         return Ok(existing);
     }
     let contact_id = Uuid::new_v4();
@@ -263,7 +271,8 @@ fn ensure_contact(
     let parts: Vec<&str> = event.customer_name.splitn(2, ' ').collect();
     let first_name = parts.first().copied().filter(|value| !value.is_empty());
     let last_name = parts.get(1).copied().filter(|value| !value.is_empty());
-    let email = (!event.customer_email.trim().is_empty()).then_some(event.customer_email.as_str());
+    // Legacy login and tenant resolution use xrm_contacts.email. Keep the
+    // mailbox solely on the commercial relationship and seller timeline.
     let custom_fields = json!({
         "commercial_owner": "provider",
         "provider_org_id": event.provider_org_id.to_string(),
@@ -273,16 +282,15 @@ fn ensure_contact(
     });
     diesel::sql_query(
         "INSERT INTO xrm_contacts \
-         (id, org_id, bot_id, branch_id, first_name, last_name, email, source, status, \
+         (id, org_id, bot_id, branch_id, first_name, last_name, tags, source, status, \
           custom_fields, created_at, updated_at) \
-         VALUES ($1, $2, $3, $2, $4, $5, $6, 'commercial_provider', 'active', $7, NOW(), NOW())",
+         VALUES ($1, $2, $3, $2, $4, $5, '{}', 'commercial_provider', 'active', $6, NOW(), NOW())",
     )
     .bind::<DieselUuid, _>(contact_id)
     .bind::<DieselUuid, _>(branch_id)
     .bind::<DieselUuid, _>(bot_id)
     .bind::<Nullable<Text>, _>(first_name.map(str::to_string))
     .bind::<Nullable<Text>, _>(last_name.map(str::to_string))
-    .bind::<Nullable<Text>, _>(email.map(str::to_string))
     .bind::<Jsonb, _>(&custom_fields)
     .execute(conn)
     .map_err(|e| format!("Insert commercial XRM contact: {e}"))?;
@@ -303,30 +311,6 @@ fn ensure_contact(
     Ok(contact_id)
 }
 
-fn existing_deal_for_intent(
-    conn: &mut PgConnection,
-    branch_id: Uuid,
-    purchase_intent_key: &str,
-    event: &EventRow,
-) -> Result<Option<Uuid>, String> {
-    let row = diesel::sql_query(
-        "SELECT id AS entity_id FROM xrm_deals \
-          WHERE branch_id = $1 AND ( \
-                custom_fields->>'purchase_intent_key' = $2 \
-             OR ($3::uuid IS NOT NULL AND custom_fields->>'invoice_id' = $3::uuid::text) \
-             OR ($4::uuid IS NOT NULL AND custom_fields->>'quote_id' = $4::uuid::text) \
-          ) ORDER BY created_at ASC LIMIT 1",
-    )
-    .bind::<DieselUuid, _>(branch_id)
-    .bind::<Text, _>(purchase_intent_key)
-    .bind::<Nullable<DieselUuid>, _>(event.invoice_id)
-    .bind::<Nullable<DieselUuid>, _>(event.quote_id)
-    .get_result::<LinkRow>(conn)
-    .optional()
-    .map_err(|e| format!("Find existing commercial opportunity: {e}"))?;
-    Ok(row.and_then(|r| r.entity_id))
-}
-
 fn ensure_opportunity(
     conn: &mut PgConnection,
     event: &EventRow,
@@ -336,29 +320,16 @@ fn ensure_opportunity(
     owner_id: Option<Uuid>,
 ) -> Result<Uuid, String> {
     if let Some(existing) =
-        link_entity(conn, event.provider_org_id, purchase_intent_key, "opportunity")?
+        link_entity(conn, event, branch_id, purchase_intent_key, "opportunity")?
     {
         return Ok(existing);
     }
-    if let Some(existing) = existing_deal_for_intent(conn, branch_id, purchase_intent_key, event)? {
-        upsert_link(
-            conn,
-            event,
-            branch_id,
-            purchase_intent_key,
-            "opportunity",
-            Some(existing),
-            None,
-            &json!({ "purchase_intent_key": purchase_intent_key }),
-        )?;
-        return Ok(existing);
-    }
     let customer_key = customer_relationship_key(event.customer_org_id);
-    let account_id = link_entity(conn, event.provider_org_id, &customer_key, "account")?;
+    let account_id = link_entity(conn, event, branch_id, &customer_key, "account")?;
     let contact_id = {
         let projection = projection_event(event)?;
         let identity_key = contact_identity_key(&projection);
-        link_entity(conn, event.provider_org_id, &identity_key, "contact")?
+        link_entity(conn, event, branch_id, &identity_key, "contact")?
     };
     let opportunity_id = Uuid::new_v4();
     let bot_id = provider_bot_id(conn, branch_id)?;
@@ -367,6 +338,7 @@ fn ensure_opportunity(
     } else {
         format!("{} - {}", event.customer_name.trim(), purchase_intent_key)
     };
+    let title: String = title.chars().take(100).collect();
     let value = event
         .amount
         .as_ref()
@@ -394,8 +366,8 @@ fn ensure_opportunity(
     diesel::sql_query(
         "INSERT INTO xrm_deals \
          (id, org_id, bot_id, contact_id, account_id, owner_id, title, name, value, currency, \
-          stage, probability, won, source, deal_date, created_at, updated_at, custom_fields, branch_id) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, $9, $10, 10, false, \
+          stage, probability, won, tags, source, deal_date, created_at, updated_at, custom_fields, branch_id) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, $9, $10, 10, false, '{}', \
                  'commercial_provider', $11::date, NOW(), NOW(), $12, $2)",
     )
     .bind::<DieselUuid, _>(opportunity_id)
@@ -470,18 +442,18 @@ fn add_activity(
     subject: &str,
 ) -> Result<(), String> {
     let activity_key = format!("event:{}", event.source_event_id);
-    if link_entity(conn, event.provider_org_id, &activity_key, "activity")?.is_some() {
+    if link_entity(conn, event, branch_id, &activity_key, "activity")?.is_some() {
         return Ok(());
     }
     let customer_key = customer_relationship_key(event.customer_org_id);
-    let account_id = link_entity(conn, event.provider_org_id, &customer_key, "account")?;
+    let account_id = link_entity(conn, event, branch_id, &customer_key, "account")?;
     let contact_id = {
         let projection = projection_event(event)?;
         let identity_key = contact_identity_key(&projection);
-        link_entity(conn, event.provider_org_id, &identity_key, "contact")?
+        link_entity(conn, event, branch_id, &identity_key, "contact")?
     };
     let opportunity_id = match &event.purchase_intent_key {
-        Some(key) => link_entity(conn, event.provider_org_id, key, "opportunity")?,
+        Some(key) => link_entity(conn, event, branch_id, key, "opportunity")?,
         None => None,
     };
     let activity_id = Uuid::new_v4();
@@ -497,7 +469,7 @@ fn add_activity(
         "occurred_at": event.occurred_at,
     })
     .to_string();
-    let now = Utc::now();
+    let now = event.occurred_at;
     diesel::sql_query(
         "INSERT INTO xrm_activities \
          (id, org_id, bot_id, contact_id, lead_id, opportunity_id, account_id, activity_type, \
@@ -562,7 +534,7 @@ fn create_review_item(
 fn project_event_conn(conn: &mut PgConnection, event: EventRow) -> Result<&'static str, String> {
     let settings_row = diesel::sql_query(
         "SELECT operating_branch_id, lead_policy, pipeline_mapping \
-           FROM provider_workspace_settings WHERE provider_org_id = $1 LIMIT 1",
+           FROM provider_workspace_settings WHERE provider_org_id = $1 FOR UPDATE",
     )
     .bind::<DieselUuid, _>(event.provider_org_id)
     .get_result::<SettingsRow>(conn)
@@ -598,87 +570,77 @@ fn project_event_conn(conn: &mut PgConnection, event: EventRow) -> Result<&'stat
     };
     let branch_id = settings
         .operating_branch_id
-        .or(event.provider_branch_id)
         .unwrap_or(Uuid::nil());
 
+    if event.provider_branch_id.is_some() && event.provider_branch_id != settings.operating_branch_id
+        && settings.operating_branch_id.is_some()
+    {
+        return Err("Seller operating branch changed since enqueue".to_string());
+    }
     let projection = projection_event(&event)?;
     let customer_key = customer_relationship_key(event.customer_org_id);
     let identity_key = contact_identity_key(&projection);
-    let purchase_key = event.purchase_intent_key.clone().or_else(|| {
-        event
-            .quote_id
-            .map(|id| format!("quote:{id}"))
-            .or_else(|| event.invoice_id.map(|id| format!("purchase:{id}")))
-    });
+    let purchase_key = projection.purchase_intent_key.as_deref();
     let account_id = if branch_id.is_nil() {
         None
     } else {
-        link_entity(conn, event.provider_org_id, &customer_key, "account")?
+        link_entity(conn, &event, branch_id, &customer_key, "account")?
     };
     let contact_id = if branch_id.is_nil() {
         None
     } else {
-        link_entity(conn, event.provider_org_id, &identity_key, "contact")?
+        link_entity(conn, &event, branch_id, &identity_key, "contact")?
     };
-    let opportunity_id = match &purchase_key {
+    // Editable deal fields, titles and mailbox matches cannot establish ownership.
+    let opportunity_id = match purchase_key {
         Some(key) if !branch_id.is_nil() => {
-            match link_entity(conn, event.provider_org_id, key, "opportunity")? {
-                Some(id) => Some(id),
-                None => match existing_deal_for_intent(conn, branch_id, key, &event)? {
-                    Some(id) => {
-                        upsert_link(
-                            conn,
-                            &event,
-                            branch_id,
-                            key,
-                            "opportunity",
-                            Some(id),
-                            None,
-                            &json!({ "purchase_intent_key": key }),
-                        )?;
-                        Some(id)
-                    }
-                    None => None,
-                },
-            }
+            link_entity(conn, &event, branch_id, key, "opportunity")?
         }
         _ => None,
     };
     let opportunity = match opportunity_id {
         Some(id) if !branch_id.is_nil() => diesel::sql_query(
             "SELECT owner_id, stage, won, closed_at FROM xrm_deals \
-              WHERE id = $1 AND branch_id = $2 LIMIT 1",
+              WHERE id = $1 AND branch_id = $2 AND account_id = $3 FOR UPDATE",
         )
         .bind::<DieselUuid, _>(id)
         .bind::<DieselUuid, _>(branch_id)
+        .bind::<Nullable<DieselUuid>, _>(account_id)
         .get_result::<OpportunityRow>(conn)
         .optional()
         .map_err(|e| format!("Load commercial opportunity: {e}"))?,
         _ => None,
     };
+    if opportunity_id.is_some() && opportunity.is_none() {
+        return Err("Opportunity is outside the linked seller account".to_string());
+    }
     let existing_activity_for_event = if branch_id.is_nil() {
         false
     } else {
         link_entity(
             conn,
-            event.provider_org_id,
+            &event,
+            branch_id,
             &format!("event:{}", event.source_event_id),
             "activity",
         )?
         .is_some()
     };
-    let preexisting_lead_contact_id = if branch_id.is_nil() || event.customer_email.trim().is_empty() {
+    let preexisting_lead_contact_id = if branch_id.is_nil()
+        || !event.verified_email
+        || contact_id.is_some()
+        || event.customer_email.trim().is_empty()
+    {
         None
     } else {
         let row = diesel::sql_query(
             "SELECT id AS entity_id FROM xrm_contacts \
               WHERE branch_id = $1 AND lower(email) = lower($2) \
-                AND ($3::uuid IS NULL OR id <> $3) \
+                AND source IS DISTINCT FROM 'commercial_provider' \
               ORDER BY created_at ASC LIMIT 1",
         )
         .bind::<DieselUuid, _>(branch_id)
         .bind::<Text, _>(&event.customer_email)
-        .bind::<Nullable<DieselUuid>, _>(contact_id)
         .get_result::<LinkRow>(conn)
         .optional()
         .map_err(|e| format!("Find matching lead contact: {e}"))?;
@@ -734,9 +696,9 @@ fn project_event_conn(conn: &mut PgConnection, event: EventRow) -> Result<&'stat
                 opportunity_id,
                 purchase_intent_key,
             } => {
-                let now = Utc::now();
+                let now = event.occurred_at;
                 let won_rows = diesel::sql_query(
-                    "UPDATE xrm_deals SET stage = 'won', won = true, probability = 100, \
+                    "UPDATE xrm_deals SET stage = $4, won = true, probability = 100, \
                         actual_close_date = $3::date, closed_at = $3, updated_at = $3 \
                       WHERE id = $1 AND branch_id = $2 AND COALESCE(won, false) = false \
                         AND COALESCE(stage, '') NOT IN ('lost', 'closed', 'won') \
@@ -745,9 +707,11 @@ fn project_event_conn(conn: &mut PgConnection, event: EventRow) -> Result<&'stat
                 .bind::<DieselUuid, _>(opportunity_id)
                 .bind::<DieselUuid, _>(branch_id)
                 .bind::<Timestamptz, _>(now)
+                .bind::<Nullable<Text>, _>(settings.stage_won.as_deref())
                 .execute(conn)
                 .map_err(|e| format!("Win exact commercial opportunity: {e}"))?;
                 if won_rows == 0 {
+                    needs_review = true;
                     create_review_item(
                         conn,
                         &event,
@@ -819,6 +783,7 @@ fn project_event_conn(conn: &mut PgConnection, event: EventRow) -> Result<&'stat
                 opportunity_id,
                 reason,
             } => {
+                needs_review = true;
                 if !branch_id.is_nil() {
                     create_review_item(
                         conn,
@@ -848,18 +813,15 @@ fn project_event_conn(conn: &mut PgConnection, event: EventRow) -> Result<&'stat
     Ok(status)
 }
 
-fn mark_failed(pool: &DbPool, event_id: Uuid, error: &str) {
-    let Ok(mut conn) = pool.get() else {
-        return;
-    };
-    let short: String = error.chars().take(500).collect();
+fn mark_failed(conn: &mut PgConnection, event_id: Uuid) {
+    let short = "Seller projection failed. Check the event links and pipeline settings.";
     if let Err(e) = diesel::sql_query(
         "UPDATE provider_commercial_events SET status = 'failed', attempts = attempts + 1, \
-            last_error = $2, updated_at = NOW() WHERE id = $1",
+            last_error = $2, updated_at = NOW() WHERE id = $1 AND status = 'pending'",
     )
     .bind::<DieselUuid, _>(event_id)
     .bind::<Text, _>(short)
-    .execute(&mut conn)
+    .execute(conn)
     {
         tracing::warn!(event_id = %event_id, "mark commercial event failed: {e}");
     }
@@ -871,9 +833,17 @@ pub fn drain_pending_events(
     provider_org_id: Uuid,
     limit: i64,
 ) -> Result<DrainSummary, String> {
+    let mut conn = pool.get().map_err(|e| format!("DB pool: {e}"))?;
+    drain_on_connection(&mut conn, provider_org_id, limit)
+}
+
+pub(super) fn drain_on_connection(
+    conn: &mut PgConnection,
+    provider_org_id: Uuid,
+    limit: i64,
+) -> Result<DrainSummary, String> {
     let limit = limit.clamp(1, 100);
     let ids: Vec<Uuid> = {
-        let mut conn = pool.get().map_err(|e| format!("DB pool: {e}"))?;
         #[derive(QueryableByName)]
         struct IdRow {
             #[diesel(sql_type = DieselUuid)]
@@ -882,11 +852,11 @@ pub fn drain_pending_events(
         diesel::sql_query(
             "SELECT id FROM provider_commercial_events \
               WHERE provider_org_id = $1 AND status = 'pending' \
-              ORDER BY occurred_at ASC LIMIT $2",
+              ORDER BY occurred_at, created_at, id LIMIT $2",
         )
         .bind::<DieselUuid, _>(provider_org_id)
         .bind::<Int4, _>(limit as i32)
-        .load::<IdRow>(&mut conn)
+        .load::<IdRow>(conn)
         .map_err(|e| format!("Load pending commercial events: {e}"))?
         .into_iter()
         .map(|row| row.id)
@@ -895,19 +865,24 @@ pub fn drain_pending_events(
     let mut summary = DrainSummary::default();
     for event_id in ids {
         let outcome = (|| -> Result<&'static str, String> {
-            let mut conn = pool.get().map_err(|e| format!("DB pool: {e}"))?;
-            let event = load_event(&mut conn, event_id)?
-                .ok_or_else(|| format!("Commercial event {event_id} disappeared"))?;
-            project_event_conn(&mut conn, event)
+            // Lock the pending row and serialize relationship creation on the
+            // seller settings row. Roll back every XRM write on partial failure.
+            conn.transaction::<_, Box<dyn std::error::Error>, _>(|tx| {
+                let Some(event) = load_event(tx, event_id)? else {
+                    return Ok("skipped");
+                };
+                Ok(project_event_conn(tx, event)?)
+            })
+            .map_err(|error| error.to_string())
         })();
         match outcome {
             Ok("processed") => summary.processed += 1,
             Ok("review") => summary.review += 1,
-            Ok(_) => summary.processed += 1,
+            Ok(_) => continue,
             Err(error) => {
                 summary.failed += 1;
                 tracing::warn!(event_id = %event_id, "commercial projection failed: {error}");
-                mark_failed(pool, event_id, &error);
+                mark_failed(conn, event_id);
             }
         }
     }

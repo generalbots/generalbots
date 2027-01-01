@@ -46,15 +46,18 @@ pub(crate) fn mentioned_project(
     let Some(name) = mention else {
         return Ok(None);
     };
-    let branch = branch_scope(state, bot_uuid).unwrap_or_else(|_| Uuid::nil());
+    // A typed mention is an explicit workspace handoff. Resolve it only
+    // inside the active bot's branch; a failed scope lookup must fail closed
+    // instead of falling back to the shared nil branch.
+    let branch = branch_scope(state, bot_uuid)?;
     let mut conn = state.conn.get().map_err(|e| format!("DB error: {e}"))?;
     let row = match diesel::sql_query(
         "SELECT id AS project_id, name AS project_name FROM vibe_projects \
-         WHERE lower(name) = $1 OR branch_id = ANY($2) AND lower(name) = $1 \
+         WHERE branch_id = $2 AND lower(name) = $1 \
          ORDER BY created_at DESC LIMIT 1",
     )
     .bind::<diesel::sql_types::Text, _>(name.clone())
-    .bind::<diesel::sql_types::Array<diesel::sql_types::Uuid>, _>(vec![branch, Uuid::nil()])
+    .bind::<diesel::sql_types::Uuid, _>(branch)
     .get_result::<ProjectNameRow>(&mut conn)
     {
         Ok(v) => Some(v),

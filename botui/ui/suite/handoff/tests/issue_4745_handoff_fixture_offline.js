@@ -25,6 +25,12 @@ function check(condition, label) {
 
     check(sample.includes("SAMPLE_BRANCH_ID") && sample.includes("ensure_sample_fixture"),
         "sample fixture is scoped to the dedicated sample branch");
+    check(sample.includes("conn.transaction(") && !sample.includes("any_user(")
+        && sample.includes("(SAMPLE_BRANCH_ID, SAMPLE_BOT_ID, SAMPLE_USER_ID)"),
+        "sample chats require the dedicated identities and one transaction");
+    check(fixture.includes("actor.branch_id != sample::SAMPLE_BRANCH_ID")
+        && fixture.includes("b.org_id = uo.org_id") && fixture.includes("b.id = $3"),
+        "manual fixture rejects other branches and checks the matching organization");
     check(sample.includes("seed_fixture_for_branch") && sample.includes("resolve_context"),
         "fixture resolves a real bot/user for chat sessions");
     check(seed.includes("ON CONFLICT (id) DO NOTHING") && seed.includes("message_history")

@@ -106,6 +106,54 @@ fn enforcement_classifier_charges_actions_and_skips_health_reports_and_ws_handsh
 }
 
 #[test]
+fn self_service_posts_consume_api_calls_without_reserving_users() {
+    for path in [
+        "/api/user/integrations/connectors?bot_id=example",
+        "/api/user/integrations/connectors/42/test",
+        "/api/user/integrations/connectors/42/sync",
+        "/api/user/integrations/api-keys",
+        "/api/user/integrations/api-keys/42/rotate",
+        "/api/user/integrations/webhooks",
+        "/api/user/integrations/etl",
+        "/api/user/integrations/etl/42/run",
+        "/api/user/integrations/fixture",
+        "/api/user/webhooks/42/test",
+        "/api/user/password",
+    ] {
+        assert_eq!(metric(path, "POST"), "ApiCalls", "{path}");
+        let request = Request::post(path).body(Body::empty()).expect("valid POST");
+        assert_eq!(determine_quota_metric(&request), Some(super::UsageMetric::ApiCalls), "{path}");
+    }
+}
+
+#[test]
+fn account_creation_provisioning_and_invitations_still_reserve_users() {
+    for path in [
+        "/api/user", "/api/users", "/api/users/create", "/api/users/register",
+        "/api/directory/users/create", "/api/directory/users/provision",
+        "/api/organizations/42/users", "/api/invitations",
+    ] {
+        let request = Request::post(path).body(Body::empty()).expect("valid POST");
+        assert_eq!(determine_quota_metric(&request), Some(super::UsageMetric::Users), "{path}");
+    }
+}
+
+#[test]
+fn existing_bot_publishing_and_connections_do_not_reserve_new_bots() {
+    for action in [
+        "publishing/outbox", "publishing/outbox/receipt/retry", "publishing/outbox/process",
+        "integration-connections", "integration-automations", "integration-actions/test",
+        "integrations/discord",
+    ] {
+        let request = Request::builder()
+            .uri(format!("/api/bots/70000000-0000-0000-0000-000000000103/{action}"))
+            .method("POST").body(Body::empty()).expect("valid request");
+        assert_eq!(determine_quota_metric(&request), Some(super::UsageMetric::ApiCalls), "{action}");
+    }
+    assert_eq!(metric("/api/cloud/bots", "POST"), "Bots");
+}
+
+#[test]
 fn publishing_receipts_use_an_existing_bot() {
     for path in [
         "/api/bots/test/publishing/outbox",
@@ -114,7 +162,7 @@ fn publishing_receipts_use_an_existing_bot() {
     ] {
         let request = Request::post(path).body(Body::empty()).expect("valid publishing request");
         assert_eq!(metric(path, "POST"), "ApiCalls");
-        assert_eq!(format!("{:?}", determine_quota_metric(&request)), "Some(ApiCalls)");
+        assert_eq!(determine_quota_metric(&request), Some(super::UsageMetric::ApiCalls));
     }
     assert_eq!(metric("/api/bots", "POST"), "Bots");
 }

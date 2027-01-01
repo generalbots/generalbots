@@ -42,7 +42,7 @@
     "namespace_oid": "6ba7b812-9dad-11d1-80b4-00c04fd430c8",
     "branch_id": "70000000-0000-0000-0000-000000000003",
     "other_branch_id": "70000000-0000-0000-0000-000000000099",
-    "synthetic_collaborator_template": "collab-<branch_simple>@example.com",
+    "synthetic_collaborator_template": "collab-<branch_uuid_without_hyphens>@example.com",
     "fixture_ids": [
       "GB-COLLAB-DOCS-001",
       "GB-COLLAB-SHEET-001",

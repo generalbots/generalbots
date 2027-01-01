@@ -192,9 +192,9 @@ fn optional_offset(params: &Value) -> Result<Option<u64>, String> {
 fn messages_list(token: &str, params: &Value) -> Result<SendPulseRequest, String> {
     let limit = rest_client::bounded_limit(params, "limit", 50, 100)?;
     let mut url = client::origin("/smtp/emails");
-    rest_client::push_query_pair(&mut url, "limit", &limit.to_string());
+    rest_client::push_url_query_pair(&mut url, "limit", &limit.to_string());
     if let Some(offset) = optional_offset(params)? {
-        rest_client::push_query_pair(&mut url, "offset", &offset.to_string());
+        rest_client::push_url_query_pair(&mut url, "offset", &offset.to_string());
     }
     Ok(client::json_request(
         reqwest::Method::GET,
@@ -222,10 +222,10 @@ fn domains_list(token: &str, params: &Value) -> Result<SendPulseRequest, String>
     let mut url = client::origin("/smtp/domains");
     if params.get("limit").is_some_and(|value| !value.is_null()) {
         let limit = rest_client::bounded_limit(params, "limit", 50, 100)?;
-        rest_client::push_query_pair(&mut url, "limit", &limit.to_string());
+        rest_client::push_url_query_pair(&mut url, "limit", &limit.to_string());
     }
     if let Some(offset) = optional_offset(params)? {
-        rest_client::push_query_pair(&mut url, "offset", &offset.to_string());
+        rest_client::push_url_query_pair(&mut url, "offset", &offset.to_string());
     }
     Ok(client::json_request(
         reqwest::Method::GET,

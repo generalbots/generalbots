@@ -257,8 +257,9 @@ fn expire_due_buckets(
          'seller_org_id', seller_org_id, 'currency', (SELECT currency FROM ai_offer_revisions \
          WHERE id = (SELECT rate_revision_id FROM ai_subscriptions WHERE id = $1))) AS body \
          FROM ai_credit_buckets \
-         WHERE subscription_id = $1 AND status = 'active' AND kind != 'included' \
-           AND expires_at IS NOT NULL AND expires_at <= $2 FOR UPDATE",
+         WHERE subscription_id = $1 AND status = 'active' \
+           AND ((kind = 'included' AND period_end <= $2) \
+             OR (kind != 'included' AND expires_at <= $2)) FOR UPDATE",
     )
     .bind::<SqlUuid, _>(subscription_id)
     .bind::<Timestamptz, _>(now)
@@ -297,8 +298,7 @@ fn expire_due_buckets(
             "INSERT INTO ai_credit_adjustments \
              (id, bucket_id, subscription_id, customer_org_id, seller_org_id, kind, \
               units_delta, currency, reason, idempotency_key) \
-             VALUES ($1,$2,$3,$4,$5,'expiry',$6,$7,'credit_expiry',$8) \
-             ON CONFLICT (idempotency_key) DO NOTHING",
+             VALUES ($1,$2,$3,$4,$5,'expiry',$6,$7,'credit_expiry',$8)",
         )
         .bind::<SqlUuid, _>(Uuid::new_v4())
         .bind::<SqlUuid, _>(bucket_id)
@@ -344,15 +344,6 @@ pub(crate) fn rollover_if_needed(
         .bind::<SqlUuid, _>(subscription.id)
         .bind::<Timestamptz, _>(period_start)
         .bind::<Timestamptz, _>(period_end)
-        .execute(conn)?;
-        diesel::sql_query(
-            "UPDATE ai_credit_buckets SET status = 'expired', remaining_units = 0, \
-             total_units = total_units - remaining_units, updated_at = NOW() \
-             WHERE subscription_id = $1 AND kind = 'included' AND status = 'active' \
-               AND period_end <= $2",
-        )
-        .bind::<SqlUuid, _>(subscription.id)
-        .bind::<Timestamptz, _>(period_start)
         .execute(conn)?;
         subscription.period_start = period_start;
         subscription.period_end = period_end;

@@ -35,34 +35,34 @@ pub mod stream_dom;
 pub mod translate_model;
 
 #[cfg(test)]
-#[path = "issue_3844_sheet_ai.rs"]
-pub mod issue_3844_sheet_ai;
+#[path = "sheet_ai.rs"]
+pub mod sheet_ai;
 
 #[cfg(test)]
-#[path = "issue_3845_slides_ai.rs"]
-pub mod issue_3845_slides_ai;
+#[path = "slides_ai.rs"]
+pub mod slides_ai;
 
 #[cfg(test)]
-#[path = "issue_3846_docs_ai_driver.rs"]
-pub mod issue_3846_docs_ai_driver;
+#[path = "docs_ai_driver.rs"]
+pub mod docs_ai_driver;
 
 #[cfg(test)]
-#[path = "issue_3847_docs_ai_panel.rs"]
-pub mod issue_3847_docs_ai_panel;
+#[path = "docs_ai_panel.rs"]
+pub mod docs_ai_panel;
 
 #[cfg(test)]
-#[path = "issue_3848_docs_ai_result.rs"]
-pub mod issue_3848_docs_ai_result;
+#[path = "docs_ai_result.rs"]
+pub mod docs_ai_result;
 
 #[cfg(test)]
-#[path = "issue_3849_stream_accum.rs"]
-pub mod issue_3849_stream_accum;
+#[path = "stream_accum.rs"]
+pub mod stream_accum;
 
 #[cfg(test)]
-#[path = "issue_3849_stream_ws.rs"]
-pub mod issue_3849_stream_ws;
+#[path = "stream_ws.rs"]
+pub mod stream_ws;
 
 #[cfg(test)]
-#[path = "issue_3850_docs_translate.rs"]
-pub mod issue_3850_docs_translate;
+#[path = "docs_translate.rs"]
+pub mod docs_translate;
 

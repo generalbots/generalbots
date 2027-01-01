@@ -36,8 +36,8 @@ impl TelegramTransport for FakeTransport {
                 body: json!({
                     "ok": true,
                     "result": {
-                        "message_id": 900000000042,
-                        "chat": {"id": -1001234567890, "type": "channel"}
+                        "message_id": 900_000_000_042_i64,
+                        "chat": {"id": -1_001_234_567_890_i64, "type": "channel"}
                     }
                 })
                 .to_string()

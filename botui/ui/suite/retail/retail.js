@@ -139,7 +139,7 @@ function renderBranches(){
             +'<td>'+escapeHtml(b.manager||'')+'</td>'
             +'<td>'+escapeHtml(metricMoney(b.stock_value))+'</td>'
             +'<td><span class="retail-badge '+status+'">'+escapeHtml(statusText)+'</span></td>'
-            +'<td><button class="retail-btn" type="button" data-retail-edit-branch="'+escapeHtml(String(b.id==null?'':b.id))+'">Edit</button></td>'
+            +'<td><button class="retail-btn" type="button" data-i18n="action-edit" data-retail-edit-branch="'+escapeHtml(String(b.id==null?'':b.id))+'">'+escapeHtml(label('action-edit','Edit'))+'</button></td>'
             +'</tr>';
     }).join('');
     tbody.querySelectorAll('[data-retail-edit-branch]').forEach(function(btn){
@@ -165,11 +165,14 @@ function renderStock(){
         var unlimited = availability==='unlimited' || (avail!==null && avail<0);
         var unavailable = availability==='unavailable' || (!unlimited && avail===null);
         var status=unlimited?'unlimited':unavailable?'unknown':avail<=0?'out':(min!==null&&avail<=min)?'low':'in';
-        var statusText=status==='unlimited'?label('retail-stock-unlimited','Unlimited'):status;
+        var statusText=status==='unlimited'?label('retail-stock-unlimited','Unlimited'):
+            status==='unknown'?label('retail-stock-reading-missing','Reading missing'):
+            status==='out'?label('products-out-of-stock','Out of stock'):
+            status==='low'?label('products-low-stock','Low stock'):label('products-in-stock','In stock');
         var quantity=function(value){ return unlimited?label('retail-stock-unlimited','Unlimited'):String(value==null?'':value); };
         var subject = s.product_id || s.sku || s.id || '';
         return '<tr data-retail-sku="'+escapeHtml(String(s.sku||''))+'" data-retail-key="'+escapeHtml(stockSku(s))+'" data-retail-product="'+escapeHtml(String(s.product||''))+'" data-retail-branch="'+escapeHtml(stockBranch(s))+'">'
-            +'<td>'+escapeHtml(s.sku||'')+'</td>'
+            +'<td>'+escapeHtml(s.sku||'')+'<span class="retail-row-branch" aria-hidden="true">'+escapeHtml(s.branch_name||stockBranch(s))+'</span></td>'
             +'<td>'+escapeHtml(s.product||'')+'</td>'
             +'<td>'+escapeHtml(s.branch_name||'')+'</td>'
             +'<td>'+escapeHtml(quantity(s.on_hand))+'</td>'

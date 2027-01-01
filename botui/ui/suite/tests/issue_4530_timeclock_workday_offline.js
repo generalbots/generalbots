@@ -28,10 +28,16 @@ assert.match(timeline, /id="gb-task-allocation"/);
 assert.match(timeline, /window\.GBTasksAllocation\.render\(task\)/);
 
 const tasksHtml = read("botui/ui/suite/tasks/tasks.html");
+assert.match(tasksHtml, /name="viewport" content="width=device-width/);
+assert.match(tasksHtml, /identity-tokens\.css/);
 assert.match(tasksHtml, /tasks-allocation\.js/);
 assert.match(tasksHtml, /tasks-allocation\.css/);
 
 const timeclockHtml = read("botui/ui/suite/timeclock/timeclock.html");
+assert.ok(timeclockHtml.indexOf("htmx.min.js") >= 0);
+assert.ok(timeclockHtml.indexOf("standalone-security-bootstrap.js") > timeclockHtml.indexOf("htmx.min.js"));
+assert.match(timeclockHtml, /name="viewport" content="width=device-width/);
+assert.match(timeclockHtml, /identity-tokens\.css/);
 assert.match(timeclockHtml, /timeclock-allocation-bus\.js/);
 const busJs = read("botui/ui/suite/timeclock/timeclock-allocation-bus.js");
 assert.match(busJs, /gb-timeclock-allocation-ping/);
@@ -304,9 +310,19 @@ async function testTasksInspectorStartStopRetry() {
   assert.match(h.host.innerHTML, /data-gb-alloc-start="1"/, "start control rendered");
   assert.match(h.host.innerHTML, /Start task/);
 
+  const doc = h.sandbox.document;
+  h.host.contains = (node) => node.owner === h.host;
+  h.host.querySelector = (selector) => ({
+    owner: h.host,
+    selector,
+    hasAttribute(name) { return selector === "[" + name + "]"; },
+    focus() { doc.activeElement = this; }
+  });
+  h.host.querySelector("[data-gb-alloc-start]").focus();
   postMode = "success";
   h.click("data-gb-alloc-start");
   await flush();
+  assert.strictEqual(doc.activeElement.selector, "[data-gb-alloc-stop]");
   const startCall = h.calls[h.calls.length - 1];
   assert.strictEqual(startCall.url, "/api/timeclock/workday/task");
   assert.strictEqual(startCall.body.task_id, TASK_A);
@@ -323,6 +339,7 @@ async function testTasksInspectorStartStopRetry() {
   assert.match(h.host.innerHTML, /Delivery could not be confirmed/);
   h.click("data-gb-alloc-stop");
   await flush();
+  assert.strictEqual(doc.activeElement.selector, "[data-gb-alloc-start]");
   const retriedStop = h.calls[h.calls.length - 1];
   assert.strictEqual(retriedStop.body.source_event_id, failedStop.body.source_event_id,
     "retry reuses the same source event id");

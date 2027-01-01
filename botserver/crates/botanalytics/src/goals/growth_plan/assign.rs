@@ -7,11 +7,15 @@
 //! work goes to an explicit unassigned manager queue.
 
 mod availability;
+mod capacity;
+pub(super) use capacity::{fits_capacity, unit_capacity};
+#[cfg(test)]
+mod tests;
 
 use super::cascade::stable_item_id;
 use super::types::*;
 use availability::round_hours;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use uuid::Uuid;
 
 pub use availability::resolve_availability;
@@ -48,6 +52,16 @@ fn add_preserved_department(departments: &mut Vec<Uuid>, unit_id: Option<Uuid>) 
 /// locked tasks and department-scoped reruns. Existing assignments outside a
 /// rerun department are preserved verbatim.
 pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
+    allocate(request, None)
+}
+
+/// The browser supplies only a department ID on rerun. Start from the
+/// pre-allocation ledger, then charge preserved work once.
+pub(super) fn reassign_work(request: &AssignmentRequest, previous: &AssignmentPreview) -> AssignmentPreview {
+    allocate(request, Some(previous))
+}
+
+fn allocate(request: &AssignmentRequest, previous: Option<&AssignmentPreview>) -> AssignmentPreview {
     let week = request
         .week_key
         .as_deref()
@@ -55,8 +69,32 @@ pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
         .filter(|value| !value.is_empty())
         .unwrap_or("current")
         .to_string();
-    let (mut people, _duplicates) =
-        resolve_availability(&request.people, &request.bookings, &week, &request.locked_task_ids);
+    let mut people = if let Some(saved) = previous.filter(|_| {
+        request.people.is_empty() && request.bookings.is_empty() && request.week_key.is_none()
+    }) {
+        let mut rows = saved.people.clone();
+        for row in &mut rows {
+            row.available_hours = row.weekly_hours.map(|hours| {
+                round_hours((hours - row.booked_hours - row.leave_hours).max(0.0))
+            });
+            if row.active && row.in_scope && row.role_eligible && row.availability_known
+                && row.available_hours.is_some_and(|hours| hours > 0.0)
+            {
+                row.eligible = true;
+                row.exclusion_reason = None;
+            }
+        }
+        rows
+    } else {
+        resolve_availability(&request.people, &request.bookings, &week, &request.locked_task_ids).0
+    };
+    // A saved preview's available_hours already excludes proposed work.
+    // Keep the original per-unit totals across retries and initiative previews.
+    let available_hours_by_unit = if request.people.is_empty() {
+        previous.map(|p| p.available_hours_by_unit.clone()).unwrap_or_default()
+    } else {
+        capacity::aggregate_capacity(&request.people, &people)
+    };
     let mut assignments: Vec<WorkAssignment> = Vec::new();
     let mut unassigned: Vec<UnassignedWork> = Vec::new();
     let mut explanations = Vec::new();
@@ -65,17 +103,38 @@ pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
     for department in &request.preserve_department_ids {
         add_preserved_department(&mut preserved_departments, Some(*department));
     }
-    let mut preserved_items: HashSet<String> = HashSet::new();
+    let mut seen_items = HashSet::new();
     let mut assigned_pairs: HashSet<(String, Uuid)> = HashSet::new();
 
     // Preserve existing assignments outside the rerun department and charge them
     // against the person's weekly capacity just like any other booked work.
     for item in &request.work_items {
-        if item_in_rerun_scope(item, request) {
+        if item_in_rerun_scope(item, request) || !seen_items.insert(&item.item_key) {
             continue;
+        }
+        if let Some(saved) = previous {
+            let before = (assignments.len(), unassigned.len());
+            for split in saved.assignments.iter().filter(|a| a.work_item_key == item.item_key) {
+                if assigned_pairs.insert((item.item_key.clone(), split.user_id)) {
+                    consume_capacity(&mut people, split.user_id, split.hours);
+                    let mut split = split.clone();
+                    if split.week_key.is_none() {
+                        split.week_key = Some(week.clone());
+                    }
+                    assignments.push(split);
+                }
+            }
+            unassigned.extend(saved.unassigned.iter().filter(|u| u.work_item_key == item.item_key).cloned());
+            if before != (assignments.len(), unassigned.len()) {
+                add_preserved_department(&mut preserved_departments, item.unit_id);
+                continue;
+            }
         }
         if let Some(existing) = item.assignment.as_ref() {
             let mut preserved = existing.clone();
+            if preserved.week_key.is_none() {
+                preserved.week_key = Some(week.clone());
+            }
             if preserved.work_item_key.trim().is_empty() {
                 preserved.work_item_key = item.item_key.clone();
             }
@@ -83,7 +142,6 @@ pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
                 consume_capacity(&mut people, preserved.user_id, preserved.hours);
                 assignments.push(preserved);
             }
-            preserved_items.insert(item.item_key.clone());
             add_preserved_department(&mut preserved_departments, item.unit_id);
         } else if let Some(reason) = item.unassigned_reason.as_ref() {
             let hours = round_hours(item.effort_hours.max(0.0));
@@ -95,12 +153,17 @@ pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
                     reason: reason.clone(),
                     queue: "manager_unassigned".to_string(),
                 });
-                preserved_items.insert(item.item_key.clone());
                 add_preserved_department(&mut preserved_departments, item.unit_id);
             }
         }
     }
 
+    let in_unit = |user_id, unit: Option<Uuid>| {
+        unit.is_none_or(|unit| {
+            request.people.iter().find(|p| p.user_id == user_id)
+                .is_none_or(|p| p.unit_ids.is_empty() || p.unit_ids.contains(&unit))
+        })
+    };
     // Preserve pinned assignments next; they also consume capacity.
     for pinned in &request.pinned {
         let Some(item) = request
@@ -110,10 +173,21 @@ pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
         else {
             continue;
         };
-        let hours = pinned.hours.max(0.0);
-        let non_rerun = !item_in_rerun_scope(item, request);
-        if non_rerun && item.assignment.is_some() {
-            // A prior assignment in another department stays untouched.
+        if !item_in_rerun_scope(item, request) || !in_unit(pinned.user_id, item.unit_id) {
+            continue;
+        }
+        let available = people
+            .iter()
+            .find(|person| person.user_id == pinned.user_id && person.eligible)
+            .and_then(|person| person.available_hours)
+            .unwrap_or(0.0);
+        let allocated: f64 = assignments
+            .iter()
+            .filter(|entry| entry.work_item_key == item.item_key)
+            .map(|entry| entry.hours)
+            .sum();
+        let hours = round_hours(pinned.hours.min(available).min(item.effort_hours - allocated));
+        if hours <= 0.0 {
             continue;
         }
         if !assigned_pairs.insert((item.item_key.clone(), pinned.user_id)) {
@@ -126,23 +200,20 @@ pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
             pinned.reason.clone()
         };
         assignments.push(WorkAssignment {
+            week_key: Some(week.clone()),
             work_item_key: item.item_key.clone(),
             user_id: pinned.user_id,
             hours,
             reason,
             pinned: true,
         });
-        if non_rerun {
-            preserved_items.insert(item.item_key.clone());
-            add_preserved_department(&mut preserved_departments, item.unit_id);
-        }
     }
 
-    let mut remaining_by_item: BTreeMap<String, f64> = BTreeMap::new();
     let mut item_order: Vec<&WorkItemProposal> = request
         .work_items
         .iter()
         .filter(|item| item_in_rerun_scope(item, request))
+        .filter(|item| seen_items.insert(&item.item_key))
         .collect();
     item_order.sort_by(|left, right| {
         left.due_date
@@ -150,33 +221,21 @@ pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
             .then_with(|| left.item_key.cmp(&right.item_key))
     });
     for item in &item_order {
-        if preserved_items.contains(&item.item_key) && !item_in_rerun_scope(item, request) {
-            continue;
-        }
         let already_pinned: f64 = assignments
             .iter()
             .filter(|entry| entry.work_item_key == item.item_key)
             .map(|entry| entry.hours)
             .sum();
-        let remaining = (item.effort_hours - already_pinned).max(0.0);
-        remaining_by_item.insert(item.item_key.clone(), round_hours(remaining));
-    }
-
-    for item in &item_order {
-        if preserved_items.contains(&item.item_key) && !item_in_rerun_scope(item, request) {
-            continue;
-        }
-        let mut remaining = remaining_by_item
-            .get(&item.item_key)
-            .copied()
-            .unwrap_or(0.0);
+        let mut remaining = round_hours((item.effort_hours - already_pinned).max(0.0));
         if remaining <= 0.0 {
             continue;
         }
         let mut candidates: Vec<usize> = people
             .iter()
             .enumerate()
-            .filter(|(_, person)| person.eligible)
+            .filter(|(_, person)| person.eligible && in_unit(person.user_id, item.unit_id))
+            // Keep a manager's partial pin at exactly the accepted hours.
+            .filter(|(_, person)| !assigned_pairs.contains(&(item.item_key.clone(), person.user_id)))
             .filter(|(_, person)| person.available_hours.unwrap_or(0.0) > 0.0)
             .map(|(index, _)| index)
             .collect();
@@ -265,6 +324,7 @@ pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
             );
             explanations.push(explanation.clone());
             assignments.push(WorkAssignment {
+                week_key: Some(week.clone()),
                 work_item_key: item.item_key.clone(),
                 user_id: person.user_id,
                 hours,
@@ -332,6 +392,7 @@ pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
         ),
     );
     AssignmentPreview {
+        available_hours_by_unit,
         department_id: request.department_id,
         rerun_department_id: rerun,
         preserved_department_ids: preserved_departments,

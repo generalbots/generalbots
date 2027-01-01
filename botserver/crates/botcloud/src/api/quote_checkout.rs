@@ -89,6 +89,9 @@ pub(crate) async fn handle_quote_checkout(
         ));
     }
 
+    // A trial defers the recurring component. Only the remaining one-time
+    // amount is charged at checkout, once regardless of the seat quantity.
+    let initial_charge = initial_charge_for_quote(&snapshot)?;
     let (profile, processor_price) = {
         let registry = global_settlement_registry()
             .lock()
@@ -268,6 +271,10 @@ pub(crate) async fn handle_quote_checkout(
             })?
     };
 
+    if let Err(error) = crate::integration::record_quote(&mut conn, &quote, Some(&order)) {
+        tracing::warn!("Commercial order projection deferred: {error}");
+    }
+
     // A trial/free transition has no processor session and needs no paid
     // settlement profile; only paid transitions open a session.
     let mut checkout_url: Option<String> = None;
@@ -318,6 +325,8 @@ pub(crate) async fn handle_quote_checkout(
             .stripe
             .create_checkout_session(botbilling::stripe_integration::CreateCheckoutSessionParams {
                 customer_id: stripe_customer.id,
+                quantity: quote.quantity,
+                initial_charge,
                 price_id: processor_price.processor_price_id.clone(),
                 success_url: format!(
                     "{}/cloud/checkout/success?session_id={{CHECKOUT_SESSION_ID}}&invoice={}&quote={}",
@@ -380,4 +389,22 @@ pub(crate) async fn handle_quote_checkout(
         "quote": &quote,
         "order": &order,
     })))
+}
+
+pub(crate) fn initial_charge_for_quote(
+    quote: &botbilling::commerce::QuoteSnapshot,
+) -> Result<Option<(String, i64)>, (StatusCode, String)> {
+    let invalid = || refusal(StatusCode::CONFLICT, "inconsistent checkout amounts");
+    if quote.quantity <= 0 || quote.recurring_amount_minor < 0 || quote.due_now_minor < 0 {
+        return Err(invalid());
+    }
+    if !quote.period.is_recurring() {
+        return Ok(None);
+    }
+    let initial = quote.total_minor.checked_sub(quote.recurring_amount_minor).ok_or_else(invalid)?;
+    let due = if quote.trial_days > 0 { initial } else { quote.total_minor };
+    if initial < 0 || due != quote.due_now_minor {
+        return Err(invalid());
+    }
+    Ok((initial > 0).then(|| (quote.currency.clone(), initial)))
 }

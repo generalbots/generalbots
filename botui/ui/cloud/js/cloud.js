@@ -327,62 +327,22 @@ function isAuthenticated() {
 }
 
 function requireAuth() {
-  let t = getToken();
-  if (!t && hasCloudUiSession()) return 'cookie';
-  if (!t) {
-    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-      if (sessionStorage.getItem('gb-signed-out') !== 'true') {
-        devAutoLogin();
-      }
-    }
-  }
-  return t;
-}
-
-async function devAutoLogin() {
-  if (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-  try {
-    const res = await fetch('/api/cloud/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'admin@localhost', password: 'dev' })
-    });
-    if (!res.ok) return;
-    const data = await res.json();
-    if (data.token) {
-      localStorage.setItem('management_token', data.token);
-      localStorage.setItem('management_email', data.email || 'admin@localhost');
-    }
-  } catch (_) {   }
+  return getToken() || (hasCloudUiSession() ? 'cookie' : null);
 }
 
 async function cloudFetch(url, options) {
-  options = options || {};
-  const attempt = async (allowRetry) => {
-    const hadToken = !!getToken();
-    let token = getToken();
-    if (!token) {
-      await devAutoLogin();
-      token = getToken();
-    }
-    const headers = Object.assign({}, options.headers || {});
-    if (token) headers['Authorization'] = 'Bearer ' + token;
-    const res = await fetch(url, Object.assign({ credentials: 'same-origin' }, options, { headers }));
-    if (res.status === 401 && allowRetry) {
-      localStorage.removeItem('management_token');
-      if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-        await devAutoLogin();
-        token = getToken();
-        if (token) return attempt(false);
-      } else if (hadToken) {
-        const loginUrl = window.GBCloudHx ? window.GBCloudHx.sessionSignInUrl() : (window.GB_LOGIN_URL || '/login');
-        window.location.href = loginUrl;
-        return res;
-      }
-    }
-    return res;
-  };
-  return attempt(true);
+  // A cookie session is already authenticated, including on localhost.
+  // Never substitute a development identity or repeat a failed write.
+  const token = getToken();
+  const headers = new Headers(options && options.headers);
+  if (token) headers.set('Authorization', 'Bearer ' + token);
+  const res = await fetch(url, Object.assign({ credentials: 'same-origin' }, options, { headers }));
+  if (res.status === 401 && token && getToken() === token) {
+    localStorage.removeItem('management_token');
+    const loginUrl = window.GBCloudHx ? window.GBCloudHx.sessionSignInUrl() : (window.GB_LOGIN_URL || '/login');
+    window.location.href = loginUrl;
+  }
+  return res;
 }
 
 function openCalculator() {

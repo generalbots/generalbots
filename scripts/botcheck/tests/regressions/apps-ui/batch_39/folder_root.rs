@@ -56,26 +56,26 @@ pub mod conflict_model;
 pub mod conflict_guard;
 
 #[cfg(test)]
-#[path = "issue_3709_revision.rs"]
-pub mod issue_3709_revision;
+#[path = "built_model_carries_revision_one_on_model_and_every.rs"]
+pub mod built_model_carries_revision_one_on_model_and_every;
 
 #[cfg(test)]
-#[path = "issue_3709_anchors.rs"]
-pub mod issue_3709_anchors;
+#[path = "every_model_block_gets_stable_unique_anchor_id.rs"]
+pub mod every_model_block_gets_stable_unique_anchor_id;
 
 #[cfg(test)]
-#[path = "issue_3709_outline.rs"]
-pub mod issue_3709_outline;
+#[path = "outline_lists_headings_from_all_400_pages.rs"]
+pub mod outline_lists_headings_from_all_400_pages;
 
 #[cfg(test)]
-#[path = "issue_3709_heights.rs"]
-pub mod issue_3709_heights;
+#[path = "measuring_window_writes_real_heights_into.rs"]
+pub mod measuring_window_writes_real_heights_into;
 
 #[cfg(test)]
-#[path = "issue_3710_autosave.rs"]
-pub mod issue_3710_autosave;
+#[path = "save_request_carries_optional_expected_version.rs"]
+pub mod save_request_carries_optional_expected_version;
 
 #[cfg(test)]
-#[path = "issue_3710_conflict_model.rs"]
-pub mod issue_3710_conflict_model;
+#[path = "conflict_fixture_matches_deterministic_shape.rs"]
+pub mod conflict_fixture_matches_deterministic_shape;
 

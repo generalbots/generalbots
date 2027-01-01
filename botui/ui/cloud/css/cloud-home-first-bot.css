@@ -490,6 +490,28 @@
 }
 
 @media (max-width: 420px) {
+  /* Keep the chosen bot and Create action visible together on phones. */
+  .chfb-lead-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--id-space-2, 0.5rem);
+  }
+
+  .chfb-new-bot,
+  .chfb-first-bot {
+    min-inline-size: 0;
+    padding: var(--id-space-3, 0.75rem);
+    overflow-wrap: anywhere;
+  }
+
+  .chfb-new-bot-icon {
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+  }
+
+  .chfb-new-bot-cta {
+    font-size: var(--id-text-xs, 0.75rem);
+  }
+
   .chfb-actions,
   .chfb-standard-actions {
     align-items: stretch;

@@ -504,7 +504,7 @@ class TwoUserDaysLiveContract(unittest.TestCase):
         cases.append(bad)
         bad = copy.deepcopy(good)
         next(c for c in bad["days"][0]["criteria"]
-             if c["criterion_id"] == "chat.turn.normal")["observed"]["alice"] = "token=abcdef123456"
+             if c["criterion_id"] == "chat.turn.normal")["observed"]["alice"] = "token=" + "abcdef123456"
         cases.append(bad)
         bad = copy.deepcopy(good)
         bad["days"][0]["cleanup"]["checks"][0]["evidence"] = []

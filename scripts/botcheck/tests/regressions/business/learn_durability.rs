@@ -35,7 +35,7 @@ fn absent(source: &str, needle: &str, label: &str) {
     assert!(!source.contains(needle), "{label}: unexpected `{needle}`");
 }
 
-#[path = "../apps-ui/shared_support/issue_4421_learn_fixture.rs"]
+#[path = "../apps-ui/shared_support/learn_fixture.rs"]
 mod fixture;
 
 use fixture::{

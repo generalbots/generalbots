@@ -96,7 +96,8 @@ pub(crate) async fn checkout_success(
             billing_customers, branch_id as bc_branch, stripe_customer_id as bc_stripe,
         };
         let mapped_customer = billing_customers
-            .filter(bc_branch.eq(invoice.branch_id))
+            .filter(bc_branch.eq(authenticated_branch))
+            .filter(bc_stripe.eq(session.customer.as_deref().ok_or_else(forbidden)?))
             .select(bc_stripe)
             .first::<String>(&mut conn)
             .optional()
@@ -105,44 +106,148 @@ pub(crate) async fn checkout_success(
         (invoice, authenticated_branch, authenticated_org, mapped_customer)
     };
 
-    // 6.5.16 branch-id isolation stores the seller branch in
-    // billing_invoices.org_id. Keep the separate org comparison for older
-    // organization-scoped rows, and compare branch scope for isolated rows.
-    let authenticated_invoice_org_id = if invoice.org_id == invoice.branch_id {
-        authenticated_branch
-    } else {
-        authenticated_org
+    let quote = verified_quote(&session, session_id, &invoice, authenticated_branch,
+        authenticated_org, mapped_customer.as_deref())?;
+    if quote.is_none() {
+        // 6.5.16 branch-id isolation stores the seller branch in
+        // billing_invoices.org_id. Keep the separate org comparison for older
+        // organization-scoped rows, and compare branch scope for isolated rows.
+        let authenticated_invoice_org_id = if invoice.org_id == invoice.branch_id {
+            authenticated_branch
+        } else {
+            authenticated_org
+        };
+        let binding = super::checkout_binding::CheckoutBinding {
+            requested_session_id: session_id,
+            verified_session_id: session.id.as_str(),
+            session_mode: session.mode.as_str(),
+            metadata_invoice_id: session.metadata.as_ref()
+                .and_then(|m| m.get("invoice_id"))
+                .map(String::as_str),
+            requested_invoice_id: invoice_id,
+            session_customer: session.customer.as_deref(),
+            mapped_customer: mapped_customer.as_deref(),
+            authenticated_branch_id: Some(authenticated_branch),
+            invoice_branch_id: invoice.branch_id,
+            invoice_org_id: invoice.org_id,
+            authenticated_org_id: authenticated_invoice_org_id,
+        };
+        if let Some(reason) = super::checkout_binding::binding_failure(&binding) {
+            tracing::warn!(
+                invoice_id = %invoice_id,
+                session_id = %session_id,
+                branch_id = %authenticated_branch,
+                reason,
+                "checkout_success rejected invoice transition"
+            );
+            return Err(forbidden());
+        }
+
+    }
+
+    // A non-complete session is not a payment: audit and leave the invoice
+    // untouched (the old code wrote paid_at on a "pending" invoice).
+    if !super::checkout_settlement::matches_invoice(&session, &invoice, quote.as_ref()) {
+        tracing::info!(invoice_id = %invoice_id, session_id = %session_id, "checkout not complete; no transition");
+        return Ok(Json(serde_json::json!({
+            "status": "pending",
+            "customer": session.customer,
+            "subscription": session.subscription,
+        })));
+    }
+
+    let now = chrono::Utc::now();
+    let transitioned = {
+        let mut conn = service.pool().get()
+            .map_err(|e| db_error("update pool", e))?;
+        super::checkout_settlement::activate(&mut conn, &invoice, &session, quote.as_ref(), now)
+            .map_err(|e| db_error("invoice update", e))?
     };
-    let binding = super::checkout_binding::CheckoutBinding {
-        requested_session_id: session_id,
-        verified_session_id: session.id.as_str(),
-        session_mode: session.mode.as_str(),
-        metadata_invoice_id: session.metadata.as_ref()
-            .and_then(|m| m.get("invoice_id"))
-            .map(String::as_str),
-        requested_invoice_id: invoice_id,
-        session_customer: session.customer.as_deref(),
-        mapped_customer: mapped_customer.as_deref(),
-        authenticated_branch_id: Some(authenticated_branch),
-        invoice_branch_id: invoice.branch_id,
-        invoice_org_id: invoice.org_id,
-        authenticated_org_id: authenticated_invoice_org_id,
-    };
-    if let Some(reason) = super::checkout_binding::binding_failure(&binding) {
-        tracing::warn!(
-            invoice_id = %invoice_id,
-            session_id = %session_id,
-            branch_id = %authenticated_branch,
-            reason,
-            "checkout_success rejected invoice transition"
-        );
-        return Err(forbidden());
+    if invoice.status == "partial" || (transitioned == 1 && invoice.amount_due < invoice.total) {
+        return Ok(Json(serde_json::json!({"status":"partial"})));
+    }
+    if transitioned == 0 && invoice.status != "paid" {
+        return Err(error(StatusCode::CONFLICT, "invoice_changed", "Reload the invoice before continuing."));
+    }
+
+    // Audit every transition (and every no-op) with the verified identities.
+    tracing::info!(
+        invoice_id = %invoice_id,
+        session_id = %session_id,
+        branch_id = %invoice.branch_id,
+        org_id = %invoice.org_id,
+        stripe_customer = ?session.customer,
+        from_status = %invoice.status,
+        to_status = "paid",
+        transitioned,
+        "checkout_success audit"
+    );
+    if transitioned == 0 {
+        return Ok(Json(serde_json::json!({
+            "status": "completed",
+            "customer": session.customer,
+            "subscription": session.subscription,
+        })));
+    }
+
+    // Integrations run only for the request that won the transition, so GL,
+    // subscription and notifications fire exactly once for this invoice.
+    let total = botbilling::api_models::bd_to_f64(&invoice.total);
+    let plan_label = quote.as_ref().map(|q| q.entitlement_plan.as_str()).or_else(|| session.metadata.as_ref()
+        .and_then(|m| m.get("plan"))
+        .map(String::as_str))
+        .unwrap_or("unknown");
+
+    integration::record_paid_invoice(service.pool(), invoice_id);
+
+    if let Err(e) = integration::create_gl_entry_for_invoice(
+        service.pool(), invoice_id, total, invoice.customer_name.as_str(),
+    ) {
+        tracing::warn!("GL entry creation failed: {e}");
+    }
+
+    let mut vars = notifier::EmailVars::new(
+        invoice.customer_name.as_str(),
+        invoice.customer_email.as_deref().unwrap_or(""),
+        plan_label,
+        total,
+        invoice.currency.as_str(),
+    )
+    .with_locale(notifier::recipient_locale(params.get("locale").map(String::as_str)));
+    vars.invoice_id = invoice_id.to_string();
+    notifier::notify_payment_success(&vars);
+    notifier::notify_subscription_activated(&vars);
+
+    Ok(Json(serde_json::json!({
+        "status": "completed",
+        "customer": session.customer,
+        "subscription": session.subscription,
+    })))
+}
+
+/// Both processor callbacks resolve the stored order, buyer, seller and session.
+/// Legacy checkout has no order and must use its own branch binding.
+pub(crate) fn verified_quote(
+    session: &botbilling::stripe_integration::StripeCheckoutSession,
+    session_id: &str,
+    invoice: &botbilling::api_models::BillingInvoice,
+    authenticated_branch: Uuid,
+    authenticated_org: Uuid,
+    mapped_customer: Option<&str>,
+) -> Result<Option<botbilling::commerce::QuoteSnapshot>, SafeError> {
+    let invoice_id = invoice.id;
+    fn forbidden() -> SafeError {
+        error(
+            StatusCode::FORBIDDEN,
+            "forbidden",
+            "checkout session does not authorize this invoice",
+        )
     }
 
     // Quote checkouts carry a complete immutable purchase binding. Resolve
     // those records from server state and require every session marker to
     // agree before the invoice can be transitioned.
-    if let Some(metadata) = session.metadata.as_ref().filter(|m| m.contains_key("quote_id")) {
+    let verified = if let Some(metadata) = session.metadata.as_ref().filter(|m| m.contains_key("quote_id")) {
         let quote_id = metadata.get("quote_id").and_then(|v| Uuid::parse_str(v).ok())
             .ok_or_else(forbidden)?;
         let quote_revision = metadata.get("quote_revision").and_then(|v| v.parse::<u32>().ok())
@@ -165,7 +270,16 @@ pub(crate) async fn checkout_success(
             .processor_price_for(quote.seller_branch_id, &profile.account_reference,
                 profile.environment, quote.offer_id, quote.offer_revision,
                 &quote.currency, quote.period.as_str()).cloned().ok_or_else(forbidden)?;
-        let mapped_customer_branch_id = mapped_customer.as_ref().map(|_| quote.customer_account_branch_id);
+        if order.invoice_id != Some(invoice.id)
+            || order.processor_session_id.as_deref() != Some(session_id)
+            || order.settlement_environment != Some(profile.environment)
+            || invoice.customer_id != Some(order.customer_account_branch_id)
+            || invoice.org_id != invoice.branch_id
+            || !quote.period.is_recurring()
+        {
+            return Err(forbidden());
+        }
+        let mapped_customer_branch_id = mapped_customer.map(|_| authenticated_branch);
         let mapped_customer_environment = match profile.environment {
             crate::settlement::SettlementEnvironment::Test => "test",
             crate::settlement::SettlementEnvironment::Production => "production",
@@ -174,7 +288,7 @@ pub(crate) async fn checkout_success(
             &invoice.total, &quote.currency,
         ).map_err(|_| forbidden())?;
         let due_minor = botbilling::commerce::to_minor_units(
-            &invoice.amount_due, &quote.currency,
+            if invoice.status == "paid" || invoice.status == "partial" { &invoice.amount_paid } else { &invoice.amount_due }, &quote.currency,
         ).map_err(|_| forbidden())?;
         let binding = super::checkout_order_binding::OrderCheckoutBinding {
             requested_session_id: session_id,
@@ -185,7 +299,7 @@ pub(crate) async fn checkout_success(
             requested_quote_id: quote_id,
             requested_quote_revision: quote_revision,
             session_customer: session.customer.as_deref(),
-            mapped_customer: mapped_customer.as_deref(),
+            mapped_customer,
             mapped_customer_branch_id,
             mapped_customer_environment,
             authenticated_branch_id: Some(authenticated_branch),
@@ -213,7 +327,7 @@ pub(crate) async fn checkout_success(
             order_total_minor: order.total_minor,
             order_due_now_minor: order.due_now_minor,
             invoice_id: invoice.id,
-            invoice_order_id: order.invoice_id.ok_or_else(forbidden)?,
+            invoice_order_id: order.order_id,
             invoice_issuer_branch_id: invoice.branch_id,
             invoice_customer_branch_id: order.customer_account_branch_id,
             invoice_customer_org_id: order.customer_account_org_id,
@@ -227,8 +341,8 @@ pub(crate) async fn checkout_success(
             payment_account_environment: mapped_customer_environment,
             expected_environment: mapped_customer_environment,
             settlement_account_reference: order.settlement_account_reference.as_deref().unwrap_or(""),
-            processor_amount_minor: quote.due_now_minor,
-            processor_currency: &quote.currency,
+            processor_amount_minor: session.amount_total.ok_or_else(forbidden)?,
+            processor_currency: session.currency.as_deref().ok_or_else(forbidden)?,
             processor_price_id: Some(&mapped_price.processor_price_id),
             mapped_processor_price_id: Some(&mapped_price.processor_price_id),
             mapped_processor_price_provider_branch_id: Some(mapped_price.provider_branch_id),
@@ -242,7 +356,10 @@ pub(crate) async fn checkout_success(
                 "checkout_success rejected quote/order binding");
             return Err(forbidden());
         }
-    }
+        Some(quote)
+    } else {
+        None
+    };
 
     // Seller settlement scope (#4234): the verified session may only settle
     // through the configured processor environment/settlement account. The
@@ -280,149 +397,5 @@ pub(crate) async fn checkout_success(
         return Err(forbidden());
     }
 
-    // A non-complete session is not a payment: audit and leave the invoice
-    // untouched (the old code wrote paid_at on a "pending" invoice).
-    if session.status != "complete" {
-        tracing::info!(invoice_id = %invoice_id, session_id = %session_id, "checkout not complete; no transition");
-        return Ok(Json(serde_json::json!({
-            "status": "pending",
-            "customer": session.customer,
-            "subscription": session.subscription,
-        })));
-    }
-
-    let now = chrono::Utc::now();
-    let transitioned = {
-        let mut conn = service.pool().get()
-            .map_err(|e| db_error("update pool", e))?;
-        if invoice.status == "paid" {
-            0
-        } else {
-            diesel::update(
-                botbilling::schema::billing_invoices::table
-                    .filter(botbilling::schema::billing_invoices::id.eq(invoice_id))
-                    .filter(botbilling::schema::billing_invoices::status.ne("paid")),
-            )
-            .set((
-                botbilling::schema::billing_invoices::status.eq("paid"),
-                botbilling::schema::billing_invoices::paid_at.eq(Some(now)),
-                botbilling::schema::billing_invoices::updated_at.eq(now),
-            ))
-            .execute(&mut conn)
-            .map_err(|e| db_error("invoice update", e))?
-        }
-    };
-
-    // Audit every transition (and every no-op) with the verified identities.
-    tracing::info!(
-        invoice_id = %invoice_id,
-        session_id = %session_id,
-        branch_id = %invoice.branch_id,
-        org_id = %invoice.org_id,
-        stripe_customer = ?session.customer,
-        from_status = %invoice.status,
-        to_status = "paid",
-        transitioned,
-        "checkout_success audit"
-    );
-    if transitioned == 0 {
-        return Ok(Json(serde_json::json!({
-            "status": "completed",
-            "customer": session.customer,
-            "subscription": session.subscription,
-        })));
-    }
-
-    // Integrations run only for the request that won the transition, so GL,
-    // subscription and notifications fire exactly once for this invoice.
-    let total = botbilling::api_models::bd_to_f64(&invoice.total);
-    let plan_label = session.metadata.as_ref()
-        .and_then(|m| m.get("plan"))
-        .map(String::as_str)
-        .unwrap_or("unknown");
-
-    let deal_name = format!("Assinatura - {}", invoice.customer_name.as_str());
-    if let Err(e) = integration::win_xrm_deal(service.pool(), invoice.branch_id, &deal_name) {
-        tracing::warn!("XRM win deal failed: {e}");
-    }
-
-    if let Err(e) = integration::create_gl_entry_for_invoice(
-        service.pool(), invoice_id, total, invoice.customer_name.as_str(),
-    ) {
-        tracing::warn!("GL entry creation failed: {e}");
-    }
-
-    match integration::create_billing_subscription(integration::NewSubscription {
-        pool: service.pool(),
-        branch_id: invoice.branch_id,
-        customer_name: invoice.customer_name.as_str(),
-        customer_email: invoice.customer_email.as_deref().unwrap_or(""),
-        plan: plan_label,
-        total,
-        currency: invoice.currency.as_str(),
-        invoice_id,
-        period: "monthly",
-    }) {
-        Err(e) => tracing::warn!("Subscription creation failed: {e}"),
-        Ok(subscription_id) => {
-            // Persist the verified processor markers so renewals, failures and
-            // lifecycle events resolve this subscription by its external id.
-            use crate::webhook::processor_mapping::{
-                append_marker, current_processor_identity, encode_invoice_marker,
-                encode_subscription_marker, InvoiceMarker, SubscriptionMarker,
-            };
-            let mut marker_notes = invoice.notes.clone().unwrap_or_default();
-            let identity = current_processor_identity();
-            if let Some(external_subscription_id) = session
-                .subscription
-                .as_deref()
-                .filter(|value| !value.trim().is_empty())
-            {
-                let marker = SubscriptionMarker {
-                    processor: identity.clone(),
-                    local_subscription_id: subscription_id,
-                    external_subscription_id: external_subscription_id.to_string(),
-                };
-                if let Ok(encoded) = encode_subscription_marker(&marker) {
-                    marker_notes = append_marker(Some(&marker_notes), &encoded);
-                }
-            }
-            let invoice_marker = InvoiceMarker {
-                processor: identity,
-                local_subscription_id: subscription_id,
-                external_invoice_id: session.id.clone(),
-                external_payment_id: None,
-            };
-            if let Ok(encoded) = encode_invoice_marker(&invoice_marker) {
-                marker_notes = append_marker(Some(&marker_notes), &encoded);
-            }
-            if let Ok(mut conn) = service.pool().get() {
-                let _ = diesel::update(
-                    botbilling::schema::billing_invoices::table
-                        .filter(botbilling::schema::billing_invoices::id.eq(invoice_id))
-                        .filter(botbilling::schema::billing_invoices::branch_id.eq(invoice.branch_id)),
-                )
-                .set(botbilling::schema::billing_invoices::notes.eq(Some(marker_notes)))
-                .execute(&mut conn);
-            }
-        }
-    }
-
-    let mut vars = notifier::EmailVars::new(
-        invoice.customer_name.as_str(),
-        invoice.customer_email.as_deref().unwrap_or(""),
-        plan_label,
-        total,
-        invoice.currency.as_str(),
-    )
-    .with_locale(notifier::recipient_locale(params.get("locale").map(String::as_str)));
-    vars.invoice_id = invoice_id.to_string();
-    notifier::notify_payment_success(&vars);
-    notifier::notify_subscription_activated(&vars);
-
-    Ok(Json(serde_json::json!({
-        "status": "completed",
-        "customer": session.customer,
-        "subscription": session.subscription,
-    })))
+    Ok(verified)
 }

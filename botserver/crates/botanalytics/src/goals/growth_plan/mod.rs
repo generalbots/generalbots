@@ -8,14 +8,23 @@
 use super::*;
 
 mod assign;
+mod baseline_source;
 mod cascade;
+#[cfg(test)]
+mod cascade_tests;
 mod compose;
 mod handlers;
 mod handlers_preview;
 mod initiatives;
 mod intent;
+mod localized_decimal;
+mod live_membership;
+mod live_bookings;
+mod live_capacity;
+mod live_people;
 mod money;
 mod publish;
+mod project_lookup;
 mod reconcile;
 mod reconcile_components;
 mod reconcile_draft;
@@ -43,7 +52,8 @@ pub(crate) fn routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         )
         .route(
             "/api/goals/growth-plan/revenue/query",
-            axum::routing::get(handlers_preview::read_growth_plan_revenue),
+            axum::routing::get(handlers_preview::read_growth_plan_revenue)
+                .post(handlers_preview::query_growth_plan_revenue),
         )
         .route(
             "/api/goals/growth-plan/reconcile",

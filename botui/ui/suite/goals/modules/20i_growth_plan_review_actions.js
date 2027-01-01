@@ -139,16 +139,27 @@
     });
     const assignment = draft.assignment_preview || {};
     const people = Array.isArray(assignment.people) ? assignment.people : [];
-    const totals = new Map();
-    const availabilityValid = (assignment.assignments || []).every(function (row) {
-      const person = people.find(entry => entry.user_id === row.user_id);
+    const assignments = Array.isArray(assignment.assignments) ? assignment.assignments : [];
+    function capacityKey(row) {
+      return JSON.stringify([row && row.user_id, row && row.week_key || null]);
+    }
+    const hoursByPerson = new Map();
+    assignments.forEach(function (row) {
+      const id = capacityKey(row);
+      hoursByPerson.set(id, (hoursByPerson.get(id) || 0) + Number(row && row.hours || 0));
+    });
+    const availabilityValid = !people.length || assignments.every(function (row) {
+      const person = people.find(function (entry) {
+        return capacityKey(entry) === capacityKey(row);
+      });
       if (!person || !person.active || !person.in_scope || !person.role_eligible ||
-          !person.availability_known || !Number.isFinite(person.weekly_hours) ||
+          person.availability_known === false ||
           (!person.eligible && person.exclusion_reason !== "no_remaining_capacity") ||
-          !Number.isFinite(row.hours) || row.hours <= 0) return false;
-      const total = (totals.get(row.user_id) || 0) + row.hours;
-      totals.set(row.user_id, total);
-      return total <= person.weekly_hours - person.booked_hours - person.leave_hours + 0.000001;
+          !Number.isFinite(Number(row && row.hours)) || Number(row.hours) <= 0) return false;
+      const remaining = Number(person.weekly_hours || 0) - Number(person.booked_hours || 0) -
+        Number(person.leave_hours || 0);
+      return Number.isFinite(remaining) &&
+        (hoursByPerson.get(capacityKey(person)) || 0) <= remaining + 0.000001;
     });
     return {
       role_valid: review.can_edit !== false,
@@ -162,20 +173,31 @@
 
   function clearRetry() { G.lastPublishPayload = null; G.lastPublishDraftId = null; }
 
+  function reviewGuard(draft) {
+    const revision = draft.revision;
+    return () => G.currentDraft === draft && draft.revision === revision;
+  }
+
   G.refreshReview = async function () {
-    if (G.reviewBusy || !G.currentDraft || !G.currentDraft.draft_id ||
-      (G.currentDraft.review && G.currentDraft.review.can_edit === false)) return;
+    if (!G.currentDraft || !G.currentDraft.draft_id) return;
+    const stillCurrent = reviewGuard(G.currentDraft);
     setReviewStatus(t("goals-plan-loading", "Loading the plan…"));
     const response = await fetch(
       "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id) + "/review",
       { method: "POST", headers: headers(), credentials: "same-origin", body: "{}" }
     );
     if (!response.ok) {
-      setReviewStatus(G.errorMessage(await G.readError(response)));
+      const refusal = await G.readError(response);
+      if (stillCurrent()) setReviewStatus(G.errorMessage(refusal));
       return;
     }
     const body = await response.json();
-    if (body && body.review) G.currentDraft.review = body.review;
+    if (!stillCurrent() || !body || !body.review || body.draft_id !== G.currentDraft.draft_id) return;
+    if (body.revision !== G.currentDraft.revision) {
+      await G.reloadDraft();
+      return;
+    }
+    G.currentDraft.review = body.review;
     clearRetry();
     G.activeTab = "review";
     G.renderDraft(G.currentDraft);
@@ -183,119 +205,138 @@
   };
 
   G.approveReview = async function () {
-    if (G.reviewBusy || !G.currentDraft || !G.currentDraft.draft_id ||
-      (G.currentDraft.review && G.currentDraft.review.can_edit === false)) return;
+    if (G.reviewBusy || !G.currentDraft || !G.currentDraft.draft_id) return;
     G.reviewBusy = true;
     try {
-    const response = await fetch(
-      "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id) + "/approve",
-      {
-        method: "POST",
-        headers: headers({ "Content-Type": "application/json" }),
-        credentials: "same-origin",
-        body: JSON.stringify({
-          expected_revision: G.currentDraft.revision,
-          note: inputValue("review-approval-note") || undefined,
-        }),
+      const stillCurrent = reviewGuard(G.currentDraft);
+      const response = await fetch(
+        "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id) + "/approve",
+        {
+          method: "POST",
+          headers: headers({ "Content-Type": "application/json" }),
+          credentials: "same-origin",
+          body: JSON.stringify({
+            expected_revision: G.currentDraft.revision,
+            note: inputValue("review-approval-note") || undefined,
+          }),
+        }
+      );
+      if (!response.ok) {
+        const refusal = await G.readError(response);
+        if (!stillCurrent()) return;
+        setReviewStatus(G.errorMessage(refusal));
+        if (refusal.code === "growth_plan_conflict") await G.reloadDraft();
+        return;
       }
-    );
-    if (!response.ok) {
-      const refusal = await G.readError(response);
-      setReviewStatus(G.errorMessage(refusal));
-      if (refusal.code === "growth_plan_conflict") await G.reloadDraft();
-      return;
+      const updated = await response.json();
+      if (!stillCurrent()) return;
+      G.currentDraft = updated;
+      clearRetry();
+      G.activeTab = "review";
+      G.renderDraft(G.currentDraft);
+      setReviewStatus(t("goals-plan-approved", "Approval bound to this revision and diff."));
+    } finally {
+      G.reviewBusy = false;
     }
-    G.currentDraft = await response.json();
-    clearRetry();
-    G.activeTab = "review";
-    G.renderDraft(G.currentDraft);
-    setReviewStatus(t("goals-plan-approved", "Approval bound to this revision and diff."));
-    } finally { G.reviewBusy = false; }
   };
 
   G.rejectReviewBranch = async function () {
-    if (G.reviewBusy || !G.currentDraft || !G.currentDraft.draft_id ||
-      (G.currentDraft.review && G.currentDraft.review.can_edit === false)) return;
-    const branch = inputValue("review-reject-branch");
-    if (!branch) {
-      setReviewStatus(t("goals-plan-reject-required", "Select a branch to reject."));
-      return;
-    }
+    if (G.reviewBusy || !G.currentDraft || !G.currentDraft.draft_id) return;
     G.reviewBusy = true;
     try {
-    const response = await fetch(
-      "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id) + "/reject",
-      {
-        method: "POST",
-        headers: headers({ "Content-Type": "application/json" }),
-        credentials: "same-origin",
-        body: JSON.stringify({
-          expected_revision: G.currentDraft.revision,
-          branch_key: branch,
-          reason: inputValue("review-reject-reason") || undefined,
-        }),
+      const stillCurrent = reviewGuard(G.currentDraft);
+      const branch = inputValue("review-reject-branch");
+      if (!branch) {
+        setReviewStatus(t("goals-plan-reject-required", "Select a branch to reject."));
+        return;
       }
-    );
-    if (!response.ok) {
-      const refusal = await G.readError(response);
-      setReviewStatus(G.errorMessage(refusal));
-      if (refusal.code === "growth_plan_conflict") await G.reloadDraft();
-      return;
+      const response = await fetch(
+        "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id) + "/reject",
+        {
+          method: "POST",
+          headers: headers({ "Content-Type": "application/json" }),
+          credentials: "same-origin",
+          body: JSON.stringify({
+            expected_revision: G.currentDraft.revision,
+            branch_key: branch,
+            reason: inputValue("review-reject-reason") || undefined,
+          }),
+        }
+      );
+      if (!response.ok) {
+        const refusal = await G.readError(response);
+        if (!stillCurrent()) return;
+        setReviewStatus(G.errorMessage(refusal));
+        if (refusal.code === "growth_plan_conflict") await G.reloadDraft();
+        return;
+      }
+      const updated = await response.json();
+      if (!stillCurrent()) return;
+      G.currentDraft = updated;
+      clearRetry();
+      G.activeTab = "review";
+      G.renderDraft(G.currentDraft);
+      setReviewStatus(t("goals-plan-branch-rejected", "Branch rejected and gaps recomputed."));
+    } finally {
+      G.reviewBusy = false;
     }
-    G.currentDraft = await response.json();
-    clearRetry();
-    G.activeTab = "review";
-    G.renderDraft(G.currentDraft);
-    setReviewStatus(t("goals-plan-branch-rejected", "Branch rejected and gaps recomputed."));
-    } finally { G.reviewBusy = false; }
   };
 
   G.recomputeReviewSubset = async function () {
-    if (G.reviewBusy || !G.currentDraft || !G.currentDraft.draft_id ||
-      (G.currentDraft.review && G.currentDraft.review.can_edit === false)) return;
+    if (G.reviewBusy || !G.currentDraft || !G.currentDraft.draft_id) return;
     G.reviewBusy = true;
     try {
-    const subset = G.collectReviewSubsetKeys();
-    const payload = {
-      expected_revision: G.currentDraft.revision,
-      contributions: G.collectContributions ? G.collectContributions() : undefined,
-      work_items: G.collectWorkItems ? G.collectWorkItems() : undefined,
-      included_initiative_keys: subset === null ? [] : subset,
-      note: "subset recomputed in Goals review",
-    };
-    const response = await fetch(
-      "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id),
-      {
-        method: "PUT",
-        headers: headers({ "Content-Type": "application/json" }),
-        credentials: "same-origin",
-        body: JSON.stringify(payload),
+      const stillCurrent = reviewGuard(G.currentDraft);
+      const subset = G.collectReviewSubsetKeys();
+      const payload = {
+        expected_revision: G.currentDraft.revision,
+        contributions: G.collectContributions ? G.collectContributions() : undefined,
+        work_items: G.collectWorkItems ? G.collectWorkItems() : undefined,
+        included_initiative_keys: subset === null ? [] : subset,
+        note: "subset recomputed in Goals review",
+      };
+      const response = await fetch(
+        "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id),
+        {
+          method: "PUT",
+          headers: headers({ "Content-Type": "application/json" }),
+          credentials: "same-origin",
+          body: JSON.stringify(payload),
+        }
+      );
+      if (!response.ok) {
+        const refusal = await G.readError(response);
+        if (!stillCurrent()) return;
+        setReviewStatus(G.errorMessage(refusal));
+        if (refusal.code === "growth_plan_conflict") await G.reloadDraft();
+        return;
       }
-    );
-    if (!response.ok) {
-      const refusal = await G.readError(response);
-      setReviewStatus(G.errorMessage(refusal));
-      if (refusal.code === "growth_plan_conflict") await G.reloadDraft();
-      return;
+      const updated = await response.json();
+      if (!stillCurrent()) return;
+      G.currentDraft = updated;
+      clearRetry();
+      G.activeTab = "review";
+      G.renderDraft(G.currentDraft);
+      setReviewStatus(t("goals-plan-subset-recomputed",
+        "Subset selection saved and uncovered gaps recomputed."));
+    } finally {
+      G.reviewBusy = false;
     }
-    G.currentDraft = await response.json();
-    clearRetry();
-    G.activeTab = "review";
-    G.renderDraft(G.currentDraft);
-    setReviewStatus(t("goals-plan-subset-recomputed",
-      "Subset selection saved and uncovered gaps recomputed."));
-    } finally { G.reviewBusy = false; }
   };
 
   G.reloadDraft = async function () {
     if (!G.currentDraft || !G.currentDraft.draft_id) return;
+    const original = G.currentDraft;
+    const revision = original.revision;
     try {
       const response = await fetch(
         "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id),
         { headers: G.headers(), credentials: "same-origin" }
       );
       if (response.ok) {
-        G.currentDraft = await response.json();
+        const fresh = await response.json();
+        if (G.currentDraft !== original || original.revision !== revision) return;
+        G.currentDraft = fresh;
         G.renderDraft(G.currentDraft);
       }
     } catch (error) { /* keep current view */ }
@@ -330,16 +371,18 @@
     if (G.reviewBusy || !G.currentDraft || !G.currentDraft.draft_id) return;
     const draftId = G.currentDraft.draft_id;
     const currentRevision = G.currentDraft.revision;
+    const stillCurrent = () => G.currentDraft && G.currentDraft.draft_id === draftId &&
+      G.currentDraft.revision === currentRevision;
     const cached = G.lastPublishPayload && G.lastPublishDraftId === draftId &&
       G.lastPublishPayload.expected_revision === currentRevision ? G.lastPublishPayload : null;
     let payload;
-    if (opts.retry && cached) {
-      payload = Object.assign({}, cached, { resume: true });
-    } else if (opts.resume) {
+    if (opts.retry || opts.resume) {
+      // Recover an existing publication only. Never replay a send, automation
+      // or the original permission to start a publication after a lost reply.
       payload = {
         expected_revision: currentRevision,
         consent: false,
-        approver_id: G.currentDraft.approval && G.currentDraft.approval.approver_id,
+        subset_keys: cached ? cached.subset_keys : undefined,
         resume: true,
       };
     } else {
@@ -349,7 +392,7 @@
         return;
       }
       const approval = G.currentDraft.approval;
-      if (!approval || approval.valid === false ||
+      if (!approval || approval.valid !== true ||
         approval.bound_revision !== currentRevision) {
         setReviewStatus(t("goals-plan-approval-required",
           "Approve the current revision before publishing."));
@@ -376,7 +419,6 @@
         outreach_consent: checked("review-outreach-consent"),
         revalidate: G.collectReviewRevalidation(),
       };
-      if (opts.retry) payload.resume = true;
     }
     G.reviewBusy = true;
     const buttons = Array.from(document.querySelectorAll(
@@ -386,7 +428,9 @@
       if (button.getAttribute("data-review-publish") != null) button.setAttribute("aria-busy", "true");
     });
     setReviewStatus(t("goals-plan-publishing", "Publishing… do not click again."));
-    G.lastPublishPayload = Object.assign({}, payload);
+    G.lastPublishPayload = {
+      expected_revision: currentRevision, subset_keys: payload.subset_keys,
+    };
     G.lastPublishDraftId = draftId;
     try {
       const response = await fetch(
@@ -400,15 +444,18 @@
       );
       if (!response.ok) {
         const refusal = await G.readError(response);
+        if (!stillCurrent()) return;
         setReviewStatus(G.errorMessage(refusal) + (refusal.code ? " (" + refusal.code + ")" : ""));
         if (refusal.code === "growth_plan_conflict") await G.reloadDraft();
         return;
       }
       const result = await response.json();
+      if (!stillCurrent()) return;
       const publication = result && result.publication ? result.publication : null;
       if (publication) G.currentDraft.publication = publication;
       if (!publication || publication.status !== "incomplete") clearRetry();
       await G.reloadDraft();
+      if (!stillCurrent()) return;
       G.activeTab = "review";
       G.renderDraft(G.currentDraft);
       const failed = (publication && Array.isArray(publication.items) ? publication.items : [])
@@ -434,6 +481,7 @@
       const status = byId("growth-plan-status");
       if (status) status.textContent = message;
     } catch (error) {
+      if (!stillCurrent()) return;
       setReviewStatus(t("goals-plan-publish-unknown",
         "Publish response was lost. Do not assume success; retry uses the same idempotent request."));
     } finally {

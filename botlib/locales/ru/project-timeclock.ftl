@@ -33,3 +33,4 @@ project-timeclock-linking = Подтверждение связи…
 project-timeclock-link-failed = Не удалось подтвердить связь.
 project-timeclock-link-reused = Проверенная связь уже была активна.
 project-timeclock-link-saved = Связь подтверждена. Предпросмотр включит эту запись Tasks.
+project-timeclock-source-unavailable = Выберите запись из Задач, доступную для этого проекта в текущем филиале.

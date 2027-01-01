@@ -1066,3 +1066,31 @@ goals-dashboard-completed = Завершённые
 goals-check-in-no-note = Без заметки
 goals-check-in-none = Нет недавних отметок
 goals-followup-unverifiable = У этого сопровождения нет измеримой цели для проверки.
+
+goals-plan-unsaved-split = Несохранённое распределение
+
+goals-base-manual = Ручная база
+goals-base-report = Кто подтвердил и отчёт
+goals-base-confirm = Подтверждаю сумму и источник
+goals-base-prior = Сравнить с тем же периодом прошлого года
+goals-base-net = Чистая выручка по счетам
+goals-base-recognized = Признанная выручка
+goals-base-cash = Поступления
+goals-base-source = Первичный источник
+goals-base-treatment = Брутто или нетто
+goals-base-cancelled = Включая отмены
+goals-base-returns = Включая возвраты
+goals-base-tax = Включая налоги
+goals-base-filter = Фильтр филиала
+goals-base-sync = ID синхронизированного ключевого результата (оставьте сумму пустой)
+
+
+# #4298 — departmental assignment recommendations.
+goals-plan-assignment-recommendations = Предлагаемые назначения
+goals-plan-assignment-owner-rule = Tasks управляет назначением, сроком и завершением. Завершение задачи не засчитывает выручку.
+goals-plan-uncovered-hours = Часы, ожидающие назначения руководителем
+goals-plan-rerun-department = Перераспределить работу отдела
+goals-plan-select-department = Выберите отдел
+goals-plan-rerun = Перераспределить отдел
+goals-plan-redistributing = Перераспределение работы отдела…
+goals-plan-redistributed = Назначения отдела обновлены для проверки.

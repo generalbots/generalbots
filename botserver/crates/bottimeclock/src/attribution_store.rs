@@ -63,6 +63,18 @@ pub fn load_attributions(
     }
     ensure_schema_sync()?;
     let mut conn = connect()?;
+    load_attributions_on(&mut conn, branch_id, employee_id, workday)
+}
+
+pub(crate) fn load_attributions_on(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+    employee_id: Uuid,
+    workday: NaiveDate,
+) -> Result<Vec<TaskAttributionEvent>, (StatusCode, String)> {
+    if branch_id.is_nil() || employee_id.is_nil() {
+        return Ok(Vec::new());
+    }
     let rows: Vec<AttributionRow> = diesel::sql_query(format!(
         "SELECT {SELECT_COLUMNS} FROM timeclock_task_attributions
          WHERE branch_id = $1 AND employee_id = $2 AND workday = $3
@@ -71,7 +83,7 @@ pub fn load_attributions(
     .bind::<SqlUuid, _>(branch_id)
     .bind::<SqlUuid, _>(employee_id)
     .bind::<Date, _>(workday)
-    .load(&mut conn)
+    .load(conn)
     .map_err(db::map_diesel_err)?;
     Ok(rows.into_iter().map(AttributionRow::into_event).collect())
 }
@@ -90,6 +102,20 @@ pub fn insert_attribution(
     }
     ensure_schema_sync()?;
     let mut conn = connect()?;
+    insert_attribution_on(&mut conn, event, created_by)
+}
+
+pub(crate) fn insert_attribution_on(
+    conn: &mut diesel::PgConnection,
+    event: &TaskAttributionEvent,
+    created_by: Option<Uuid>,
+) -> Result<bool, (StatusCode, String)> {
+    if event.branch_id.is_nil() || event.employee_id.is_nil() || event.source_event_id.is_nil() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "A branch, employee and source event id are required.".to_string(),
+        ));
+    }
     let affected = diesel::sql_query(
         "INSERT INTO timeclock_task_attributions
          (id, branch_id, employee_id, workday, task_id, ts, created_by, created_at)
@@ -103,7 +129,7 @@ pub fn insert_attribution(
     .bind::<Nullable<SqlUuid>, _>(event.task_id)
     .bind::<Timestamptz, _>(event.at)
     .bind::<Nullable<SqlUuid>, _>(created_by)
-    .execute(&mut conn)
+    .execute(conn)
     .map_err(db::map_diesel_err)?;
     Ok(affected > 0)
 }

@@ -1066,3 +1066,31 @@ goals-dashboard-completed = Abgeschlossen
 goals-check-in-no-note = Keine Notiz
 goals-check-in-none = Keine aktuellen Check-ins
 goals-followup-unverifiable = Diese Nachverfolgung hat kein messbares Ziel zur Überprüfung.
+
+goals-plan-unsaved-split = Nicht gespeicherte Aufteilung
+
+goals-base-manual = Manuelle Basis
+goals-base-report = Bestätigt durch und Quellbericht
+goals-base-confirm = Ich bestätige Betrag und Quelle
+goals-base-prior = Gleichen Vorjahreszeitraum vergleichen
+goals-base-net = Nettorechnungsumsatz
+goals-base-recognized = Realisierter Umsatz
+goals-base-cash = Zahlungseingänge
+goals-base-source = Maßgebliche Quelle
+goals-base-treatment = Brutto oder netto
+goals-base-cancelled = Inklusive Stornierungen
+goals-base-returns = Inklusive Retouren
+goals-base-tax = Inklusive Steuern
+goals-base-filter = Filialfilter
+goals-base-sync = ID des synchronisierten Schlüsselergebnisses (Betrag leer lassen)
+
+
+# #4298 — departmental assignment recommendations.
+goals-plan-assignment-recommendations = Vorgeschlagene Zuweisungen
+goals-plan-assignment-owner-rule = Tasks verwaltet Zuweisung, Fälligkeit und Abschluss. Der Aufgabenabschluss schreibt keinen Umsatz gut.
+goals-plan-uncovered-hours = Stunden, die auf die Zuweisung durch eine Führungskraft warten
+goals-plan-rerun-department = Arbeit einer Abteilung neu verteilen
+goals-plan-select-department = Abteilung auswählen
+goals-plan-rerun = Abteilung neu verteilen
+goals-plan-redistributing = Abteilungsarbeit wird neu verteilt…
+goals-plan-redistributed = Abteilungszuweisungen zur Prüfung aktualisiert.

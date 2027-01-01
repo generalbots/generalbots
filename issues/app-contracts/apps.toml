@@ -234,10 +234,10 @@ routes = ["/api/goals", "/api/goals/ai/suggest", "/api/goals/alignment"]
 [app.handoff]
 qa_owner = "business"
 qa_decision = "decided"
-qa_fixture = "pending"
+qa_fixture = "authored"
 qa_issue = 4163
-qa_fixture_issue = 4163
-routes = ["/api/handoff", "/api/handoff/agents", "/api/handoff/analytics"]
+qa_fixture_issue = 4745
+routes = ["/api/handoff", "/api/handoff/queue", "/api/handoff/agents", "/api/handoff/analytics", "/api/handoff/transcripts", "/api/handoff/csat"]
 
 [app.hr]
 qa_owner = "business"
@@ -250,10 +250,10 @@ routes = ["/api/hr", "/api/hr/attendance", "/api/hr/benefits"]
 [app.integrations]
 qa_owner = "platform"
 qa_decision = "decided"
-qa_fixture = "pending"
+qa_fixture = "authored"
 qa_issue = 4163
-qa_fixture_issue = 4163
-routes = ["/api/integrations", "/api/apps/integrations/catalog", "/api/apps/integrations/context"]
+qa_fixture_issue = 4746
+routes = ["/api/integrations", "/api/apps/integrations/catalog", "/api/apps/integrations/context", "/api/user/integrations/api-keys", "/api/user/integrations/webhooks", "/api/user/integrations/connectors", "/api/user/integrations/etl", "/api/user/integrations/fixture"]
 
 [app.jukebox]
 qa_owner = "desktop"
@@ -266,10 +266,17 @@ routes = ["/api/jukebox", "/api/jukebox/audio", "/api/jukebox/format"]
 [app.kyc]
 qa_owner = "business"
 qa_decision = "decided"
-qa_fixture = "pending"
+qa_fixture = "authored"
 qa_issue = 4163
-qa_fixture_issue = 4163
-routes = ["/api/kyc", "/api/kyc/certificates", "/api/kyc/signatures"]
+qa_fixture_issue = 4749
+# Branch-scoped identity records. Signed-in account roles control review actions.
+routes = [
+  "/api/auth/me", "/api/kyc/verifications", "/api/kyc/verifications/:id/documents",
+  "/api/kyc/verifications/:id/flag", "/api/kyc/verifications/:id/verify",
+  "/api/kyc/verifications/:id/reject", "/api/kyc/verifications/:id/decisions",
+  "/api/kyc/certificates", "/api/kyc/certificates/:id/verify",
+  "/api/kyc/signatures", "/api/kyc/signatures/:id/sign",
+]
 
 [app.learn]
 qa_owner = "chat-ai"
@@ -282,9 +289,9 @@ routes = ["/api/learn", "/api/learn/ai-assist", "/api/learn/badges"]
 [app.lists]
 qa_owner = "business"
 qa_decision = "mixed"
-qa_fixture = "pending"
+qa_fixture = "authored"
 qa_issue = 4163
-qa_fixture_issue = 4163
+qa_fixture_issue = 4751
 routes = ["/api/xrm/lists"]
 
 [app.mail]

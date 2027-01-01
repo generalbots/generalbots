@@ -284,107 +284,74 @@ pub(crate) async fn handle_appstore_purchase(
     })))
 }
 
-/// `GET /api/cloud/offers`
+/// GET /api/cloud/offers only lists revisions published by their seller.
+/// An empty storefront is valid. A failed projection is not an empty catalog.
 pub(crate) async fn list_offers(
     State(_service): State<Arc<SaasService>>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     #[cfg(feature = "saas")]
-    {
-        let mut conn = _service.pool().get()
-            .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "offer store unavailable".to_string()))?;
-        let projected: Vec<serde_json::Value> =
-            botproducts::cloud_offers::persistence::public_offers(&mut conn, chrono::Utc::now())
-                .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "offer store unavailable".to_string()))?
-                .into_iter()
-                .map(|(seller_branch_id, offer)| {
-                    let mut value = serde_json::to_value(&offer)
-                        .unwrap_or_else(|_| serde_json::json!({}));
-                    if let Some(object) = value.as_object_mut() {
-                        object.insert(
-                            "seller_branch_id".to_string(),
-                            serde_json::json!(seller_branch_id),
-                        );
-                    }
-                    value
-                })
-                .collect();
-        if !projected.is_empty() {
-            return Ok(Json(serde_json::json!({
-                "offers": projected,
-                "projection": "products_published_revisions",
-            })));
-        }
-    }
-    let offers = serde_json::json!([
-        {
-            "id": "shared-solo",
-            "name": "Shared Solo",
-            "description": "Standard Shared subscription with 5 users, 5 bots and 50GB shared storage.",
-            "base": "shared",
-            "addons": [],
-            "monthly_price": 3.99,
-            "original_price": 3.99,
-            "savings_percent": 0,
-            "highlight": false,
-        },
-        {
-            "id": "shared-domain",
-            "name": "Shared + Domain",
-            "description": "Shared + 1 .com domain. Ideal for professional web presence.",
-            "base": "shared",
-            "addons": ["domain_com"],
-            "monthly_price": 5.82,
-            "original_price": 5.82,
-            "savings_percent": 0,
-            "highlight": false,
-        },
-        {
-            "id": "shared-storage",
-            "name": "Shared + 50GB",
-            "description": "Shared + 50GB extra storage. Perfect for bots with many documents and files.",
-            "base": "shared",
-            "addons": ["storage_50gb"],
-            "monthly_price": 12.49,
-            "original_price": 13.98,
-            "savings_percent": 11,
-            "highlight": false,
-        },
-        {
-            "id": "shared-phone",
-            "name": "Shared + Telefone",
-            "description": "Shared + 1 local number. Connect your bot to phone with SMS and calls.",
-            "base": "shared",
-            "addons": ["local_number"],
-            "monthly_price": 8.99,
-            "original_price": 9.98,
-            "savings_percent": 10,
-            "highlight": false,
-        },
-        {
-            "id": "shared-domain-storage",
-            "name": "Shared + Domain + 50GB",
-            "description": "The essential combo: professional domain + extra storage + Shared.",
-            "base": "shared",
-            "addons": ["domain_com", "storage_50gb"],
-            "monthly_price": 15.81,
-            "original_price": 15.81,
-            "savings_percent": 0,
-            "highlight": false,
-        },
-        {
-            "id": "shared-phone-storage",
-            "name": "Shared + Telefone + 50GB",
-            "description": "Complete communication: phone + storage + Shared.",
-            "base": "shared",
-            "addons": ["local_number", "storage_50gb"],
-            "monthly_price": 17.49,
-            "original_price": 19.97,
-            "savings_percent": 12,
-            "highlight": false,
-        },
+    let offers = {
+        let unavailable = || (StatusCode::SERVICE_UNAVAILABLE, "offers_unavailable".to_string());
+        let mut conn = _service.pool().get().map_err(|_| unavailable())?;
+        botproducts::cloud_offers::CloudOfferStore::published_catalog(&mut conn, chrono::Utc::now())
+            .map_err(|_| unavailable())?
+    };
+    #[cfg(not(feature = "saas"))]
+    let offers: Vec<(Uuid, serde_json::Value)> = Vec::new();
 
-    ]);
-    Ok(Json(serde_json::json!({ "offers": offers })))
+    published_catalog(offers)
+        .map(Json)
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "offer_projection_failed".to_string()))
+}
+
+fn published_catalog<T: serde::Serialize>(
+    rows: Vec<(Uuid, T)>,
+) -> Result<serde_json::Value, serde_json::Error> {
+    #[derive(serde::Serialize)]
+    struct ListedOffer<T> {
+        seller_branch_id: Uuid,
+        #[serde(flatten)]
+        offer: T,
+    }
+    #[derive(serde::Serialize)]
+    struct Catalog<T> {
+        projection: &'static str,
+        offers: Vec<ListedOffer<T>>,
+    }
+
+    let offers = rows.into_iter()
+        .map(|(seller_branch_id, offer)| ListedOffer { seller_branch_id, offer })
+        .collect();
+    serde_json::to_value(Catalog { projection: "products_published_revisions", offers })
+}
+
+#[cfg(test)]
+mod cloud_offers_projection_tests {
+    use super::published_catalog;
+    use serde_json::{json, Value};
+    use uuid::Uuid;
+
+    #[test]
+    fn empty_publication_has_no_default_prices() -> Result<(), serde_json::Error> {
+        let catalog = published_catalog::<Value>(Vec::new())?;
+        assert_eq!(catalog, json!({"offers": [], "projection": "products_published_revisions"}));
+        Ok(())
+    }
+
+    #[test]
+    fn same_code_keeps_each_sellers_revision_and_price() -> Result<(), serde_json::Error> {
+        let a = Uuid::from_u128(1);
+        let b = Uuid::from_u128(2);
+        let catalog = published_catalog(vec![
+            (a, json!({"offer_code":"same", "revision":2, "unit_amount_minor":123})),
+            (b, json!({"offer_code":"same", "revision":5, "unit_amount_minor":456})),
+        ])?;
+        assert_eq!(catalog["offers"], json!([
+            {"seller_branch_id":a,"offer_code":"same","revision":2,"unit_amount_minor":123},
+            {"seller_branch_id":b,"offer_code":"same","revision":5,"unit_amount_minor":456}
+        ]));
+        Ok(())
+    }
 }
 
 #[cfg(test)]

@@ -217,6 +217,7 @@ xrm-provider-count-quote = Angebote
 xrm-provider-count-invoice = Bezahlte Rechnungen
 xrm-provider-count-renewal = Verlängerungen
 xrm-provider-count-refund = Erstattungen
+xrm-provider-offer-revision = Angebotsversion
 xrm-provider-owner-label = Zuständig
 xrm-provider-offer-revision = Angebotsversion
 xrm-provider-event-source = Quelle

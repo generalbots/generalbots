@@ -228,6 +228,7 @@ function applyEventsBleedScenario() {
 function checkConsentAndRunStatusStaticContract() {
   const consent = read("chat/modules/41_consent_cards_vibe.js");
   const route = readRoot("botserver/src/core/bot/pipeline/vibe_route.rs");
+  const projectResolution = readRoot("botserver/src/core/bot/api_catalog/branch_scope.rs");
   const metrics = readRoot("botserver/crates/botvibe/src/api/metrics.rs");
   const ownership = readRoot("botserver/crates/botvibe/src/api/run_ownership.rs");
   const polling = read("vibe/run/03_polling.js");
@@ -246,6 +247,12 @@ function checkConsentAndRunStatusStaticContract() {
   assert.ok(route.indexOf('run_params.insert(\n            "bot_id".to_string(),') !== -1, "approved run POST carries the same session bot");
   assert.ok(route.indexOf("exec_endpoint_trusted(") !== -1);
   assert.ok(route.indexOf('format!("/api/vibe/run/{run_id}")') !== -1, "chat poller reads the same run id");
+  assert.ok(/branch_id = \$2 AND lower\(name\) = \$1/.test(projectResolution),
+    "typed @project handoff resolves only in the active bot branch");
+  assert.ok(!/WHERE lower\(name\) = \$1 OR/.test(projectResolution),
+    "typed @project lookup cannot bypass branch scope by matching a foreign name");
+  assert.ok(projectResolution.includes("let branch = branch_scope(state, bot_uuid)?;"),
+    "branch lookup failure stops project handoff instead of using a shared fallback");
   assert.ok(metrics.indexOf("preferred_run_bot_id(req.bot_id, user.current_bot_id)") !== -1,
     "create_run prefers the authenticated session bot");
   assert.ok(ownership.indexOf("orphan_run_owned_by(candidate.user_id, caller.user_id)") !== -1,

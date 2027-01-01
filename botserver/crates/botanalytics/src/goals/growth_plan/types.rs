@@ -581,6 +581,15 @@ pub struct ExistingProjectRef {
     pub tags: Vec<String>,
 }
 
+/// Live date values observed when an initiative was matched to an existing
+/// project. `Some` with empty dates means the project was explicitly undated;
+/// `None` on the proposal identifies a legacy draft without a date baseline.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExistingProjectDateSnapshot {
+    pub start_date: Option<NaiveDate>,
+    pub end_date: Option<NaiveDate>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Deliverable {
     pub item_key: String,
@@ -621,6 +630,8 @@ pub struct InitiativeProposal {
     pub why_needed: String,
     pub kind: String,
     pub existing_project_id: Option<Uuid>,
+    #[serde(default)]
+    pub existing_project_dates: Option<ExistingProjectDateSnapshot>,
     pub match_explanation: String,
     pub key_result_keys: Vec<String>,
     pub accountable_sponsor_id: Option<Uuid>,
@@ -690,6 +701,10 @@ pub struct BookingInput {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PersonAvailability {
+    /// Monday-keyed week for which this availability was resolved. Older saved
+    /// previews omit it and are revalidated from live data before publication.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub week_key: Option<String>,
     pub user_id: Uuid,
     pub name: Option<String>,
     pub active: bool,
@@ -712,6 +727,9 @@ pub struct PersonAvailability {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorkAssignment {
+    /// Monday-keyed week for this allocation. Missing on legacy saved drafts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub week_key: Option<String>,
     pub work_item_key: String,
     pub user_id: Uuid,
     pub hours: f64,
@@ -730,6 +748,9 @@ pub struct UnassignedWork {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AssignmentPreview {
+    /// Hours after bookings and leave, before proposals. Older drafts lack this ledger.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub available_hours_by_unit: BTreeMap<Uuid, f64>,
     pub department_id: Option<Uuid>,
     pub rerun_department_id: Option<Uuid>,
     pub preserved_department_ids: Vec<Uuid>,
@@ -891,6 +912,8 @@ pub struct PlanReview {
     pub consent_history: Vec<ConsentRecord>,
     pub approver_id: Option<Uuid>,
     pub approver_role: Option<String>,
+    #[serde(default)]
+    pub can_edit_revenue: bool,
     pub can_edit: bool,
     pub restricted_finance: bool,
 }
@@ -1163,7 +1186,16 @@ pub struct ReconcileReport {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProposalDecision {
+    pub id: String,
+    pub status: String,
+    pub report_generated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ReconcileRequest {
+    #[serde(default)]
+    pub proposal_decision: Option<ProposalDecision>,
     #[serde(default)]
     pub draft_id: Option<Uuid>,
     #[serde(default)]

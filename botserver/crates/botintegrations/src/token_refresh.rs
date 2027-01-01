@@ -25,8 +25,6 @@ struct ExpiringConnection {
     owner_user_id: Uuid,
     #[diesel(sql_type = diesel::sql_types::Text)]
     provider_slug: String,
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    vault_path: String,
     #[diesel(sql_type = diesel::sql_types::Jsonb)]
     configuration: Value,
     #[diesel(sql_type = diesel::sql_types::BigInt)]
@@ -164,6 +162,42 @@ async fn refresh_one(
     result
 }
 
+fn refresh_target(
+    state: &IntegrationState,
+    scope: &ConnectionScope,
+    row: &ExpiringConnection,
+) -> Result<crate::rows::ConnectionRow, IntegrationError> {
+    use crate::repository::{get_with_access, CredentialAccess};
+    let mut conn = state.pool.get()?;
+    get_with_access(&mut conn, scope, row.id, false, CredentialAccess::Manage)?
+        .filter(|current| current.status == "active" && current.configuration == row.configuration)
+        .ok_or(IntegrationError::NotFound)
+}
+
+async fn store_refresh(
+    state: &IntegrationState,
+    scope: &ConnectionScope,
+    row: &ExpiringConnection,
+    previous: &crate::rows::ConnectionRow,
+    next: &Value,
+) -> Result<(), IntegrationError> {
+    let current = refresh_target(state, scope, row)?;
+    if current.vault_path != previous.vault_path || current.credential_version != previous.credential_version {
+        return Err(IntegrationError::Conflict);
+    }
+    if let Some(id) = crate::credential_ref::checked_vault_item_id(&current.configuration)? {
+        state.vault.store_at(&current.vault_path, next).await?;
+        let mut conn = state.pool.get()?;
+        crate::credential_store::rotate_referenced_vault_item(
+            &mut conn, scope.org_id, id, scope.owner_user_id(), None,
+            json!({"source": "oauth_refresh", "connection_id": row.id}),
+        )?.ok_or(IntegrationError::NotFound)?;
+    } else {
+        state.vault.store(scope, row.id, next).await?;
+    }
+    Ok(())
+}
+
 async fn refresh_one_locked(
     http: &reqwest::Client,
     state: &IntegrationState,
@@ -187,7 +221,8 @@ async fn refresh_one_locked(
         branch_id: row.branch_id,
         bot_id: row.bot_id,
     };
-    let envelope = vault.load_strict(&row.vault_path).await?;
+    let current = refresh_target(state, &scope, row)?;
+    let envelope = vault.load_strict(&current.vault_path).await?;
     if row.provider_slug.eq_ignore_ascii_case("threads") {
         let access_token = envelope
             .get("token")
@@ -212,7 +247,7 @@ async fn refresh_one_locked(
         } else {
             next = json!({ "token": next_token });
         }
-        vault.store(&scope, row.id, &next).await?;
+        store_refresh(state, &scope, row, &current, &next).await?;
         return Ok(expires_in);
     }
     let refresh_token = envelope
@@ -304,7 +339,7 @@ async fn refresh_one_locked(
         );
         return Ok(None);
     }
-    vault.store(&scope, row.id, &next).await?;
+    store_refresh(state, &scope, row, &current, &next).await?;
     Ok(expires_in)
 }
 
@@ -317,7 +352,7 @@ async fn run_tick(state: &IntegrationState) {
         }
     };
     let rows: Vec<ExpiringConnection> = diesel::sql_query(
-        "SELECT id, org_id, branch_id, bot_id, owner_user_id, provider_slug, vault_path, \
+        "SELECT id, org_id, branch_id, bot_id, owner_user_id, provider_slug, \
                 configuration, credential_version \
          FROM integration_connections \
          WHERE auth_kind = 'oauth2' AND status = 'active' \

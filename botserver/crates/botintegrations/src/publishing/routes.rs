@@ -131,37 +131,6 @@ pub async fn get_outbox(
     })))
 }
 
-fn deterministic_result(
-    outbox: &mut PublishOutbox,
-    id: Uuid,
-    destination: &str,
-    now: chrono::DateTime<Utc>,
-) -> Result<(), Response> {
-    outbox
-        .begin_attempt(id, now)
-        .map_err(publish_error_response)?;
-    let attempts = outbox
-        .get(id)
-        .map(|entry| entry.receipt.attempts)
-        .unwrap_or(0);
-    let fail_first = destination == "deterministic-flaky" && attempts <= 1;
-    if fail_first {
-        outbox
-            .fail(id, "simulated provider failure".to_string(), now)
-            .map_err(publish_error_response)?;
-    } else {
-        outbox
-            .complete(
-                id,
-                format!("double:{id}"),
-                Some(format!("https://double.invalid/{id}")),
-                now,
-            )
-            .map_err(publish_error_response)?;
-    }
-    Ok(())
-}
-
 /// POST /api/bots/:bot_id/publishing/outbox
 pub async fn enqueue_publish(
     user: AuthenticatedUser,
@@ -207,7 +176,7 @@ pub async fn enqueue_publish(
         .into_iter()
         .find(|entry| entry.receipt.matches_idempotency(&request))
     {
-        if previous.receipt.content_fingerprint != request.content_fingerprint() {
+        if !previous.matches_replay(&request) {
             return Err(publish_error_response(PublishError::IdempotencyConflict));
         }
         let queued = previous.receipt.status == PublishStatus::Queued;
@@ -230,7 +199,7 @@ pub async fn enqueue_publish(
         .cloned()
         .ok_or_else(|| publish_error_response(PublishError::MissingAsset))?;
     if capability.is_offline_double() {
-        deterministic_result(&mut outbox, entry.id(), request.destination.as_str(), now)?;
+        outbox.run_due_double(entry.id(), now).map_err(publish_error_response)?;
         entry = outbox
             .get(entry.id())
             .cloned()
@@ -301,7 +270,7 @@ pub async fn retry_publish(
         .retry_entry(receipt_uuid, now)
         .map_err(publish_error_response)?;
     if capability.is_offline_double() {
-        deterministic_result(&mut outbox, receipt_uuid, destination.as_str(), now)?;
+        outbox.run_due_double(receipt_uuid, now).map_err(publish_error_response)?;
     }
     let updated = outbox
         .get(receipt_uuid)

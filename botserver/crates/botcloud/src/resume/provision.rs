@@ -99,6 +99,9 @@ pub(crate) fn advance_verified_attempt(
         return Ok(());
     }
     ensure_allocation(conn, attempt, now)?;
+    if let Err(error) = crate::integration::record_verified_signup(conn, attempt) {
+        tracing::warn!("Commercial signup projection deferred: {error}");
+    }
     if attempt.plan.as_str() == "private-cloud" {
         for stage in [STAGE_BOT_FILES, STAGE_ROUTE] {
             if !matches!(

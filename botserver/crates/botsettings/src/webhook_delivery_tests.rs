@@ -17,9 +17,18 @@ fn the_vault_path_is_namespaced_by_id() {
     let id = Uuid::from_u128(0xabc);
     assert_eq!(
         webhook_vault_path(id),
-        format!("secret/gbo/settings/webhooks/{id}")
+        format!("gbo/settings/webhooks/{id}")
     );
-    assert!(webhook_vault_path(id).starts_with("secret/gbo/settings/webhooks/"));
+    let current = webhook_vault_path(id);
+    for path in [current.clone(), format!("secret/{current}")] {
+        let row = super::DeletedWebhook { secret_vault_path: Some(path.clone()) };
+        assert_eq!(row.cleanup_path(id), Some(path.as_str()));
+        assert_eq!(row.cleanup_path(Uuid::nil()), None);
+    }
+    for path in [None, Some("gbo/tables".to_string())] {
+        let row = super::DeletedWebhook { secret_vault_path: path };
+        assert_eq!(row.cleanup_path(id), None);
+    }
 }
 
 #[test]

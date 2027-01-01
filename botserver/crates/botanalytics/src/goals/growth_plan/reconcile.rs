@@ -3,7 +3,7 @@
 //! completion never credits revenue.
 
 use super::money::{
-    format_minor, format_percent, growth_rate_percent, normalize_currency, parse_money_minor,
+    format_minor, format_percent, growth_rate_percent, normalize_currency,
     percent_reached, reconcile_revenue_events, round_decimal_places, source_freshness, EventTotals,
     MoneyRuleError,
 };
@@ -13,7 +13,7 @@ use super::reconcile_rules::{
     select_phase_expected,
 };
 use super::types::*;
-use bigdecimal::BigDecimal;
+use bigdecimal::{BigDecimal, ToPrimitive};
 use chrono::{DateTime, Utc};
 use std::str::FromStr;
 use uuid::Uuid;
@@ -34,8 +34,9 @@ pub fn corrected_actual(
         totals.total_minor
     } else {
         actual_minor
-            .unwrap_or(0)
-            .saturating_add(totals.total_minor)
+            .ok_or_else(|| MoneyRuleError::InvalidAmount("missing actual".into()))?
+            .checked_add(totals.total_minor)
+            .ok_or_else(|| MoneyRuleError::InvalidAmount("actual overflow".into()))?
     };
     Ok((corrected, totals))
 }
@@ -53,7 +54,7 @@ pub fn build_reconcile_report(
             .map(|role| {
                 matches!(
                     role.trim().to_ascii_lowercase().as_str(),
-                    "restricted_manager"
+                    "viewer" | "restricted_manager"
                         | "restricted_viewer"
                         | "read_only_observer"
                         | "observer"
@@ -62,6 +63,11 @@ pub fn build_reconcile_report(
             .unwrap_or(false);
     let baseline_minor = optional_minor(request.baseline.as_deref(), &currency, "baseline")?;
     let actual_supplied = optional_minor(request.actual.as_deref(), &currency, "actual")?;
+    if actual_supplied.is_none()
+        && !request.events.iter().any(|event| event.kind == RevenueEventKind::Invoice)
+    {
+        return Err(GrowthPlanError::validation("missing_revenue_value", "actual"));
+    }
     let (actual_minor, event_totals) =
         corrected_actual(actual_supplied, &request.events, &currency)
             .map_err(|error| GrowthPlanError::validation(&error.to_string(), "events"))?;
@@ -90,16 +96,30 @@ pub fn build_reconcile_report(
             .ok_or_else(|| GrowthPlanError::validation("missing_baseline", "baseline"))?,
         }
     };
+    if base_minor <= 0 || baseline_minor.is_some_and(|value| value <= 0) {
+        return Err(GrowthPlanError::validation("absolute_target_required", "baseline"));
+    }
     let growth = growth_rate_percent(base_minor, actual_minor);
-    let ambition = target_minor.saturating_sub(base_minor).max(0);
+    // The elapsed prior-year window is only the comparator for measured growth.
+    let annual_base = if partial {
+        baseline_minor.ok_or_else(|| GrowthPlanError::validation("missing_baseline", "baseline"))?
+    } else {
+        base_minor
+    };
+    let ambition = target_minor.saturating_sub(annual_base).max(0);
     let reached = actual_minor.saturating_sub(base_minor);
     let reached_percent = percent_reached(ambition, reached);
     let remaining = target_minor.saturating_sub(actual_minor).max(0);
 
-    let phase_expected_raw = select_phase_expected(&request.phased_plan, request.elapsed_fraction.as_deref());
-    let progress_vs_phased = phase_expected_raw
-        .as_deref()
-        .and_then(|raw| parse_money_minor(raw, &currency).ok())
+    let phase_expected_raw = select_phase_expected(
+        &request.phased_plan,
+        request.elapsed_fraction.as_deref().or(if partial { None } else { Some("1") }),
+    );
+    let progress_vs_phased = optional_minor(
+        phase_expected_raw.as_deref(),
+        &currency,
+        "phased_plan.expected_target",
+    )?
         .map(|expected| {
             if expected <= 0 {
                 "0".to_string()
@@ -150,31 +170,37 @@ pub fn build_reconcile_report(
             "seasonal quarter: do not annualize one quarter without a seasonal assumption"
                 .to_string()
         });
-    if request.seasonal_quarter.unwrap_or(false)
+    let seasonal = request.seasonal_quarter.unwrap_or(false)
+        || request.seasonality_assumption.as_deref().is_some_and(|note| !note.trim().is_empty())
         || request
             .forecast
             .as_ref()
             .map(|forecast| forecast.seasonal)
-            .unwrap_or(false)
-    {
-        if !forecast_assumptions.contains(&seasonal_note) {
-            forecast_assumptions.push(seasonal_note);
-        }
+            .unwrap_or(false);
+    if seasonal && !forecast_assumptions.contains(&seasonal_note) {
+        forecast_assumptions.push(seasonal_note);
     }
     let elapsed_fraction = request
         .elapsed_fraction
         .as_deref()
         .and_then(|raw| BigDecimal::from_str(&raw.replace(',', ".")).ok())
-        .filter(|fraction| *fraction > BigDecimal::from(0));
+        .filter(|fraction| *fraction > BigDecimal::from(0) && *fraction <= BigDecimal::from(1));
     let mut forecast_amount = request
         .forecast
         .as_ref()
-        .map(|forecast| forecast.forecast_amount.clone());
+        .map(|forecast| forecast.forecast_amount.trim().to_string())
+        .filter(|amount| !amount.is_empty());
     if forecast_amount.is_none() && partial {
-        if let Some(fraction) = elapsed_fraction.as_ref() {
+        if seasonal {
+            forecast_assumptions.push(
+                "seasonal forecast unavailable: provide a seasonally adjusted forecast".to_string(),
+            );
+        } else if let Some(fraction) = elapsed_fraction.as_ref() {
             let projected = BigDecimal::from(actual_minor) / fraction;
-            let rounded = super::money::round_bigdecimal_minor(&projected, &currency)
-                .unwrap_or(actual_minor);
+            // The quotient is already in minor units.
+            let rounded = round_decimal_places(&projected, 0).to_i64().ok_or_else(|| {
+                GrowthPlanError::validation("invalid_money", "forecast")
+            })?;
             forecast_amount = Some(format_minor(rounded, &currency));
             forecast_assumptions.push(format!(
                 "annualized from partial period using elapsed fraction {}; estimate, not received revenue",
@@ -192,6 +218,9 @@ pub fn build_reconcile_report(
             "forecast is a projection, not received revenue; actual revenue is reported separately"
                 .to_string(),
         );
+    }
+    if restricted {
+        forecast_assumptions.clear();
     }
     let forecast = forecast_amount.map(|raw| {
         if restricted {
@@ -248,7 +277,7 @@ pub fn build_reconcile_report(
             "revised_target",
         )?
         .unwrap_or(target_minor);
-        let revised_delta = revised.saturating_sub(base_minor).max(0);
+        let revised_delta = revised.saturating_sub(annual_base).max(0);
         let gap = published.saturating_sub(revised).max(0);
         let mut unresolved_gaps = Vec::new();
         if gap > 0 {
@@ -268,7 +297,7 @@ pub fn build_reconcile_report(
             published_target: amount_string(published, &currency, restricted),
             revised_target: amount_string(revised, &currency, restricted),
             published_delta: amount_string(
-                published.saturating_sub(base_minor).max(0),
+                published.saturating_sub(annual_base).max(0),
                 &currency,
                 restricted,
             ),
@@ -382,3 +411,32 @@ pub fn build_reconcile_report(
         generated_at: now,
     })
 }
+
+/// A decision changes only the saved proposal, never the measurement snapshot.
+pub(super) fn decide_proposal(
+    saved: Option<&ReconcileReport>,
+    decision: &ProposalDecision,
+) -> Result<ReconcileReport, GrowthPlanError> {
+    let mut report = saved
+        .filter(|report| report.generated_at == decision.report_generated_at)
+        .cloned()
+        .ok_or_else(|| GrowthPlanError::validation("stale_report", "proposal_decision"))?;
+    let proposal = report.corrective_proposals.iter_mut()
+        .find(|proposal| proposal.id == decision.id)
+        .ok_or_else(|| GrowthPlanError::validation("unknown_proposal", "proposal_decision"))?;
+    if !matches!(decision.status.as_str(), "accepted" | "rejected")
+        || (proposal.status != "proposed" && proposal.status != decision.status)
+    {
+        return Err(GrowthPlanError::validation("invalid_decision", "proposal_decision"));
+    }
+    proposal.status.clone_from(&decision.status);
+    report.accepted_changes = report.corrective_proposals.iter()
+        .filter(|proposal| matches!(proposal.status.as_str(), "accepted" | "approved"))
+        .cloned()
+        .collect();
+    Ok(report)
+}
+
+#[cfg(test)]
+#[path = "reconcile_tests.rs"]
+mod tests;

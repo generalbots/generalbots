@@ -109,6 +109,13 @@ assert.match(scenarioMarkup, /Unresolved gap 500000\.00/);
 assert.match(scenarioMarkup, /data-accepted-changes/);
 assert.match(scenarioMarkup, /Accepted changes/);
 
+const restrictedMarkup = G.reconcileHtml({ ...draft, reconcile: { ...report, restricted_finance_hidden: true } });
+assert.doesNotMatch(restrictedMarkup, /data-reconcile-run|data-reconcile-accept-proposal/);
+const blockedTask = { ...report.drill_downs[0], drill_down: "tasks:44444444-4444-4444-4444-444444444444",
+  linked_id: "44444444-4444-4444-4444-444444444444" };
+assert.match(G.reconcileHtml({ ...draft, reconcile: { ...report, drill_downs: [blockedTask] } }),
+  /app:\/\/tasks\?task_id=44444444-4444-4444-4444-444444444444/);
+
 const readonlyMarkup = G.reconcileHtml(Object.assign({}, draft, { review: { can_edit: false } }));
 assert.ok(!/data-reconcile-run/.test(readonlyMarkup));
 assert.ok(!/data-reconcile-accept-proposal/.test(readonlyMarkup));
@@ -141,9 +148,11 @@ assert.match(noReport, /data-reconcile-run/);
   win.fetch = async function (url, init) {
     const body = init && init.body ? JSON.parse(init.body) : null;
     calls.push({ url, method: (init && init.method) || "GET", body });
-    const next = body && body.corrective_proposals
-      ? Object.assign({}, report, { corrective_proposals: body.corrective_proposals, accepted_changes: body.corrective_proposals.filter(p => p.status === "accepted") })
-      : report;
+    const decision = body && body.proposal_decision;
+    const proposals = report.corrective_proposals.map(p => decision && decision.id === p.id
+      ? { ...p, status: decision.status } : p);
+    const next = { ...report, corrective_proposals: proposals,
+      accepted_changes: proposals.filter(p => p.status === "accepted") };
     return { ok: true, status: 200, json: async () => next };
   };
   G.renderDraft = function () {};
@@ -168,12 +177,26 @@ assert.match(noReport, /data-reconcile-run/);
   assert.strictEqual(call.body.events[0].id, call.body.events[1].id);
   assert.ok(G.currentDraft.reconcile && G.currentDraft.reconcile.actual_revenue === "11400000.00");
 
+  const rerendered = G.reconcileHtml(G.currentDraft);
+  assert.match(rerendered, /id="reconcile-phase-target"[^>]*value="11000000.00"/);
+  assert.match(rerendered, /id="reconcile-phase-fraction"[^>]*value="0.5"/);
+  const other = G.reconcileHtml({ ...draft, draft_id: "other", reconcile: null,
+    revenue: { partial_period: true, baseline: { amount: "10000000" } } });
+  assert.match(other, /id="reconcile-prior"[^>]*value=""/);
+  assert.match(other, /id="reconcile-partial"[^>]* checked/);
+  assert.doesNotMatch(other, /cn-1|11500000/);
+  assert.strictEqual(G.reconcileEvents.length, 0);
   calls.length = 0;
   G.reconcileEvents = [];
-  G.reconcileRequest = { actual: "11500000.00", previous_actual: "10000000.00", target: "13000000.00" };
+  G.currentDraft = JSON.parse(JSON.stringify(draft));
+  G.reconcileHtml(G.currentDraft);
   await G.decideReconcileProposal("proposal:1", "accepted");
   call = calls.find(c => c.url.endsWith("/reconcile"));
-  assert.ok(call.body.corrective_proposals.some(p => p.id === "proposal:1" && p.status === "accepted"));
+  assert.deepStrictEqual(call.body, { proposal_decision: {
+    id: "proposal:1", status: "accepted", report_generated_at: report.generated_at,
+  } });
+  assert.strictEqual(G.currentDraft.reconcile.forecast, report.forecast);
+  assert.strictEqual(G.currentDraft.reconcile.actual_revenue, report.actual_revenue);
   assert.ok(G.currentDraft.reconcile.accepted_changes.some(p => p.id === "proposal:1"));
   console.log("issue 4300 Goals reconciliation UI offline: PASS");
 })().catch(function (error) {

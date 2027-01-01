@@ -103,45 +103,81 @@
     return html + "</div></section>";
   }
 
-  G.workItemsHtml = function (draft) {
-    const list = draft.work_items || [];
-    const preview = draft.assignment_preview || {};
-    const names = new Map((preview.people || []).map(person => [person.user_id, person.name]));
-    const units = new Map((draft.org_units || []).map(unit => [unit.id, unit.name]));
-    const text = value => escapeHtml(String(value ?? ""));
-    const effort = hours => text(t("goals-plan-effort-hours", "Effort (hours)")) + " " + text(hours);
+  function workItemsHtml(list, draft, canEdit) {
     let html = '<section class="growth-plan-section"><h3>' +
       escapeHtml(t("goals-plan-work-items", "Work items and assignments")) + "</h3>";
     if (!list.length) {
       return html + '<p class="form-help">' +
         escapeHtml(t("goals-plan-empty-work", "No work items yet.")) + "</p></section>";
     }
+    const preview = draft.assignment_preview || {};
+    const assignments = Array.isArray(preview.assignments) ? preview.assignments : [];
+    const unassigned = Array.isArray(preview.unassigned) ? preview.unassigned : [];
+    const units = new Map((draft.org_units || []).map(unit => [unit.id, unit.name]));
+    const effort = hours => escapeHtml(t("goals-plan-effort-hours", "Effort (hours)")) + " " + escapeHtml(String(hours));
+    const people = Array.isArray(preview.people) ? preview.people : [];
     html += '<div class="growth-plan-list">';
     list.forEach(function (item, index) {
-      const rows = (preview.assignments || []).filter(row => row.work_item_key === item.item_key);
-      if (!rows.length && item.assignment?.user_id) rows.push(item.assignment);
-      const pending = (preview.unassigned || []).filter(row => row.work_item_key === item.item_key);
-      let detail = "";
-      if (item.unit_id) detail += "<strong>" + text(units.get(item.unit_id) || item.unit_id) + "</strong> ";
-      if (item.due_date) detail += text(t("goals-plan-deadline", "Deadline")) + " " + text(item.due_date);
-      for (const row of rows) {
-        detail += '<details data-work-assignee><summary>' + text(names.get(row.user_id) || row.user_id) +
-          (row.hours == null ? "" : " · " + effort(row.hours)) + "</summary>" + text(row.reason) + "</details>";
+      const rows = assignments.filter(function (row) { return row.work_item_key === item.item_key; });
+      const gaps = unassigned.filter(function (row) { return row.work_item_key === item.item_key; });
+      // A department-only rerun can omit preserved assignments from the preview.
+      if (!rows.length && !gaps.length && item.assignment && item.assignment.user_id) {
+        rows.push(item.assignment);
       }
-      const unassigned = text(t("goals-plan-unassigned", "Unassigned"));
-      for (const row of pending) {
-        detail += '<p class="growth-plan-warning" data-work-unassigned>' + unassigned + " · " +
-          effort(row.hours) + "</p>";
-      }
-      if (!rows.length && !pending.length) detail += "<p>" + unassigned + "</p>";
+      const recommendation = rows.length ? rows.map(function (row) {
+        const person = people.find(function (entry) { return entry.user_id === row.user_id; });
+        return '<li data-work-assignee data-assignment-recommendation="' + escapeHtml(String(row.user_id)) + '">' +
+          escapeHtml(person && person.name || String(row.user_id)) + ' · ' +
+          (row.hours == null ? "" : effort(row.hours)) +
+          (row.reason ? " — " + escapeHtml(String(row.reason)) : "") + '</li>';
+      }).join("") : '<li>' + escapeHtml(t("goals-plan-unassigned", "Unassigned")) + '</li>';
+      const gapHtml = gaps.map(function (row) {
+        return '<li data-work-unassigned data-assignment-gap>' + escapeHtml(t("goals-plan-unassigned", "Unassigned")) +
+          " · " + effort(row.hours) + " · " +
+          escapeHtml(String(row.reason || "")) + '</li>';
+      }).join("");
       html += '<div class="growth-plan-row" data-work-index="' + index + '">' +
         '<label>' + escapeHtml(t("goals-plan-work-title", "Work item")) +
           '<input type="text" data-work-field="title" value="' +
             escapeHtml(String(item.title || "")) + '" /></label>' +
-        '<div class="form-help">' + detail + "</div>" +
+        (item.unit_id ? "<strong>" + escapeHtml(String(units.get(item.unit_id) || item.unit_id)) + "</strong> " : "") +
+        (item.due_date ? escapeHtml(t("goals-plan-deadline", "Deadline")) + " " + escapeHtml(String(item.due_date)) : "") +
+        '<ul class="growth-plan-assignment-recommendations" aria-label="' +
+          escapeHtml(t("goals-plan-assignment-recommendations", "Suggested assignments")) + '">' +
+          recommendation + gapHtml + '</ul>' +
         "</div>";
     });
-    return html + "</div></section>";
+    const uncovered = Number(preview.uncovered_hours || 0);
+    html += '</div><p class="form-help" data-assignment-ownership>' +
+      escapeHtml(t("goals-plan-assignment-owner-rule",
+        "Tasks owns assignment, due date and completion. Task completion does not credit revenue.")) + '</p>';
+    if (uncovered > 0) {
+      html += '<p class="growth-plan-warning" data-uncovered-hours>' +
+        escapeHtml(t("goals-plan-uncovered-hours", "Hours awaiting manager assignment") + ": " + uncovered) +
+        '</p>';
+    }
+    if (canEdit) {
+      const includedUnits = (draft.org_units || []).filter(function (unit) {
+        return unit && unit.id && unit.included !== false && !unit.restricted &&
+          (unit.kind === "department" || unit.kind === "team");
+      });
+      if (includedUnits.length) {
+        html += '<div class="form-actions" data-department-redistribution>' +
+          '<label>' + escapeHtml(t("goals-plan-rerun-department", "Redistribute one department")) +
+          '<select data-assignment-rerun-department><option value="">' +
+          escapeHtml(t("goals-plan-select-department", "Select department")) + '</option>' +
+          includedUnits.map(function (unit) {
+            return '<option value="' + escapeHtml(String(unit.id)) + '">' +
+              escapeHtml(String(unit.name || unit.id)) + '</option>';
+          }).join("") + '</select></label>' +
+          '<button type="button" class="btn-secondary" data-assignment-rerun>' +
+          escapeHtml(t("goals-plan-rerun", "Redistribute department")) + '</button></div>';
+      }
+    }
+    return html + "</section>";
+  }
+  G.workItemsHtml = G.assignmentHtml = function (draft, canEdit) {
+    return workItemsHtml(Array.isArray(draft.work_items) ? draft.work_items : [], draft, canEdit);
   };
 
   G.renderDraft = function (draft) {
@@ -210,18 +246,7 @@
         escapeHtml(G.degradedMessage(String(degraded.reason))) + "</p></div>";
     }
     html += '<dl class="growth-plan-summary">' +
-      G.summaryRow(t("goals-plan-metric", "Metric"),
-        G.humanValue(intent.metric || revenue.metric_label || revenue.metric)) +
-      G.summaryRow(t("goals-plan-change", "Relative change"),
-        G.humanValue(intent.relative_change_percent || revenue.requested_relative_change)) +
-      G.summaryRow(t("goals-plan-comparison-period", "Comparison period"),
-        G.humanValue(intent.comparison_period || revenue.comparison_period)) +
-      G.summaryRow(t("goals-plan-target-period", "Target period"),
-        G.humanValue(intent.target_period || draft.period)) +
-      G.summaryRow(t("goals-plan-scope", "Organizational scope"),
-        G.humanValue(intent.organizational_scope || revenue.entity_scope)) +
-      G.summaryRow(t("goals-plan-baseline", "Baseline"), G.moneyText(revenue.baseline)) +
-      G.summaryRow(t("goals-plan-target", "Target"), G.moneyText(revenue.absolute_target)) +
+      G.revenueSummary(draft) +
       G.summaryRow(t("goals-plan-branch", "Branch"), G.humanValue(draft.branch_id)) +
       G.summaryRow(t("goals-plan-period", "Period"), G.humanValue(draft.period)) +
       "</dl>";
@@ -246,7 +271,7 @@
     };
     const visibleObjectives = (draft.objectives || []).filter(inScope);
     const visibleContributions = (draft.contributions || []).filter(inScope);
-    const canEdit = !draft.review || draft.review.can_edit !== false;
+    const canEdit = G.canEditDraft(draft);
     const activeTab = ["plan", "review", "reconcile"].indexOf(G.activeTab || "plan") >= 0
       ? (G.activeTab || "plan") : "plan";
     const hide = function (name) { return activeTab === name ? "" : ' style="display:none"'; };
@@ -265,6 +290,9 @@
           "Read-only role: editing, approval and publishing are disabled.")) + "</p>";
     }
     html += '<div class="growth-plan-panel" data-growth-plan-panel="plan"' + hide("plan") + ">";
+    const manualEdit = canEdit && draft.review.can_edit_revenue &&
+      ["manual", "unconnected", "key_result"].includes(revenue.source_kind);
+    if (manualEdit) html += '<div class="growth-plan-form">' + G.manualFields(revenue) + '</div>';
     if (G.cascadeHtml) {
       html += G.cascadeHtml(draft, visibleObjectives, visibleContributions);
     } else {
@@ -274,7 +302,7 @@
     html += typeof G.initiativesSectionHtml === "function"
       ? G.initiativesSectionHtml(draft, visibleObjectives)
       : initiativesHtml(draft.initiatives || [], visibleObjectives);
-    html += G.workItemsHtml(draft);
+    html += workItemsHtml(draft.work_items || [], draft, canEdit);
     html += '<div class="growth-plan-refine">' +
       '<label for="growth-plan-refine-input">' +
         escapeHtml(t("goals-plan-refine-placeholder",
@@ -304,6 +332,22 @@
       (G.reconcileHtml ? G.reconcileHtml(draft) : "") + "</div>";
     html += "</div>";
     root.innerHTML = html;
+    if (G.loadInitiativeStrategy) G.loadInitiativeStrategy(root, draft);
+    if (manualEdit) {
+      const synced = revenue.source_kind === "key_result";
+      root.querySelector("#base-sync").value = synced ? revenue.source_ref || "" : "";
+      root.querySelector("#base-amount").value = synced ? "" : revenue.baseline?.amount || "";
+      root.querySelector("#base-forecast").value = revenue.annual_forecast || "";
+      root.querySelector("#base-season").value = revenue.seasonality_assumption || "";
+      root.querySelector("#base-metric").value = revenue.metric || "";
+      root.querySelector("#base-report").value = synced ? "" : revenue.baseline_provenance || "";
+      root.querySelector("#base-revision").value = synced ? "" : revenue.source_revision || "";
+    }
+    if (!canEdit) {
+      root.querySelectorAll("input, select, textarea, [data-growth-plan-propose-initiatives], " +
+        "[data-growth-plan-refine], [data-growth-plan-panel=reconcile] button")
+        .forEach(function (control) { control.disabled = true; });
+    }
     G.status("");
     G.bindDraftEvents(root);
     if (G.bindReviewEvents) G.bindReviewEvents(root);
@@ -311,6 +355,8 @@
   };
 
   G.bindDraftEvents = function (root) {
+    const table = root.querySelector("[data-contribution-table]");
+    if (table && G.bindSplitPreview) G.bindSplitPreview(root, table);
     const save = root.querySelector("#growth-plan-save");
     if (save) save.addEventListener("click", function () { G.saveDraftEdits(); });
     const refine = root.querySelector("[data-growth-plan-refine]");
@@ -319,6 +365,12 @@
     if (cancel) cancel.addEventListener("click", function () { G.cancelDraft(); });
     const propose = root.querySelector("[data-growth-plan-propose-initiatives]");
     if (propose) propose.addEventListener("click", function () { G.proposeInitiatives(); });
+    const rerun = root.querySelector("[data-assignment-rerun]");
+    const department = root.querySelector("[data-assignment-rerun-department]");
+    if (rerun && department) rerun.addEventListener("click", function () {
+      const departmentId = String(department.value || "").trim();
+      if (departmentId) G.rerunAssignmentDepartment(departmentId, rerun);
+    });
     root.querySelectorAll("[data-growth-plan-new]").forEach(function (button) {
       button.addEventListener("click", function () {
         G.clearSelection();
@@ -353,9 +405,11 @@
     const base = Array.isArray(G.currentDraft.contributions) ? G.currentDraft.contributions : [];
     const rows = Array.from(root.querySelectorAll("[data-contribution-index]"));
     return base.map(function (item, index) {
+      // A filtered row's display index need not match its position in the draft.
       const row = rows.find(function (candidate) {
-        return candidate.getAttribute("data-contribution-key") === String(item.item_key || "");
-      }) || root.querySelector('[data-contribution-index="' + index + '"]');
+        const key = candidate.getAttribute("data-contribution-key");
+        return key ? key === item.item_key : candidate.getAttribute("data-contribution-index") === String(index);
+      });
       if (!row) return item;
       const amount = row.querySelector('[data-contribution-field="amount"]');
       const rationale = row.querySelector('[data-contribution-field="rationale"]');

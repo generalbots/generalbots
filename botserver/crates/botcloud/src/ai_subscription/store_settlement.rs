@@ -5,7 +5,7 @@ use crate::ai_subscription::store_ledger::{
 };
 use crate::ai_subscription::types::{AiLedgerState, LedgerEntryView};
 use diesel::prelude::*;
-use diesel::sql_types::{BigInt, Uuid as SqlUuid};
+use diesel::sql_types::{BigInt, Text, Uuid as SqlUuid};
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -66,6 +66,7 @@ fn load_allocations(
 fn update_bucket_on_settlement(
     conn: &mut diesel::PgConnection,
     bucket_id: Uuid,
+    allocation_id: Uuid,
     reserved: i64,
     consumed: i64,
     released: i64,
@@ -74,7 +75,9 @@ fn update_bucket_on_settlement(
         "UPDATE ai_credit_buckets \
          SET reserved_units = reserved_units - $2, \
              consumed_units = consumed_units + $3, \
-             remaining_units = remaining_units + $4, updated_at = NOW() \
+             remaining_units = remaining_units + CASE WHEN status = 'active' THEN $4 ELSE 0 END, \
+             total_units = total_units - CASE WHEN status = 'expired' THEN $4 ELSE 0 END, \
+             updated_at = NOW() \
          WHERE id = $1 AND reserved_units >= $2 AND status IN ('active', 'expired')",
     )
     .bind::<SqlUuid, _>(bucket_id)
@@ -84,6 +87,26 @@ fn update_bucket_on_settlement(
     .execute(conn)?;
     if updated != 1 {
         return Err(AiSubscriptionError::Conflict);
+    }
+    // Rollover expires only unreserved units. A later release must expire
+    // the unused part of this hold in the same transaction as settlement.
+    if released > 0 {
+        diesel::sql_query(
+            "INSERT INTO ai_credit_adjustments \
+             (bucket_id, subscription_id, customer_org_id, seller_org_id, kind, \
+              units_delta, currency, reason, idempotency_key) \
+             SELECT b.id, b.subscription_id, b.customer_org_id, b.seller_org_id, \
+                    'expiry', $2, l.currency, 'credit_expiry', $3 \
+             FROM ai_credit_buckets b \
+             JOIN ai_usage_allocations a ON a.bucket_id = b.id \
+             JOIN ai_usage_ledger l ON l.id = a.ledger_id \
+             WHERE b.id = $1 AND b.status = 'expired' AND a.id = $4",
+        )
+        .bind::<SqlUuid, _>(bucket_id)
+        .bind::<BigInt, _>(-released)
+        .bind::<Text, _>(format!("expiry:allocation:{allocation_id}"))
+        .bind::<SqlUuid, _>(allocation_id)
+        .execute(conn)?;
     }
     Ok(())
 }
@@ -179,6 +202,7 @@ pub fn settle_usage(
                 update_bucket_on_settlement(
                     conn,
                     bucket_id,
+                    allocation.id,
                     allocation.reserved_units,
                     consumed,
                     released,
@@ -253,18 +277,14 @@ pub fn release_usage(
         let allocations = load_allocations(conn, record.id)?;
         for allocation in allocations {
             if let Some(bucket_id) = allocation.bucket_id {
-                let updated = diesel::sql_query(
-                    "UPDATE ai_credit_buckets \
-                     SET reserved_units = reserved_units - $2, \
-                         remaining_units = remaining_units + $2, updated_at = NOW() \
-                     WHERE id = $1 AND reserved_units >= $2 AND status IN ('active', 'expired')",
-                )
-                .bind::<SqlUuid, _>(bucket_id)
-                .bind::<BigInt, _>(allocation.reserved_units)
-                .execute(conn)?;
-                if updated != 1 {
-                    return Err(AiSubscriptionError::Conflict);
-                }
+                update_bucket_on_settlement(
+                    conn,
+                    bucket_id,
+                    allocation.id,
+                    allocation.reserved_units,
+                    0,
+                    allocation.reserved_units,
+                )?;
             }
             diesel::sql_query(
                 "UPDATE ai_usage_allocations SET accepted_units = 0, charge_micros = 0 \

@@ -4,11 +4,12 @@
     var M = window.GBKycReviewModel;
     if (!M) return;
     var selectedId = null;
-    var accessAllowed = null;
+    var accessAllowed = false;
+    var currentRole = '';
     var checked = {};
 
-    var DECIDE_ROLES = ['admin', 'owner', 'superadmin', 'compliance', 'reviewer', 'kyc'];
-    var VIEW_ROLES = DECIDE_ROLES.concat(['auditor']);
+    var DECIDE_ROLES = ['admin', 'superadmin'];
+    var VIEW_ROLES = DECIDE_ROLES.concat(['owner', 'compliance', 'reviewer', 'kyc', 'auditor']);
 
     function t(key, fallback, params) {
         var text = fallback;
@@ -25,16 +26,8 @@
             .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    function role() {
-        var session = window.__GB_SESSION__ || {};
-        return String(session.role || '').toLowerCase();
-    }
-
     function allowed(roles) {
-        if (accessAllowed === false) return false;
-        var current = role();
-        if (!current) return accessAllowed === true;
-        return roles.indexOf(current) !== -1;
+        return accessAllowed && roles.indexOf(currentRole) !== -1;
     }
 
     function canDecide() { return allowed(DECIDE_ROLES); }
@@ -126,6 +119,10 @@
         if (!value) return '—';
         var date = new Date(value);
         if (isNaN(date.getTime())) return String(value);
+        // Calendar dates have no time zone. Keep an expiry on the entered day.
+        if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            return date.toLocaleDateString(undefined, { timeZone: 'UTC' });
+        }
         try { return date.toLocaleString(); }
         catch (error) { return date.toISOString().slice(0, 16).replace('T', ' '); }
     }
@@ -326,24 +323,23 @@
     }
 
     async function recheckAccess(clearWhenDenied) {
+        var hadEvidenceAccess = canViewEvidence();
         try {
-            var response = await fetch('/api/auth', { credentials: 'same-origin' });
+            var response = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
             if (!response.ok) {
                 accessAllowed = false;
             } else {
                 var data = await response.json();
-                var authRole = String((data && data.role) || '').toLowerCase();
-                if (authRole) {
-                    window.__GB_SESSION__ = Object.assign({}, window.__GB_SESSION__ || {},
-                        { role: authRole });
-                }
-                accessAllowed = !!(data && (authRole || data.is_authenticated === true ||
-                    data.status === 'authenticated')) || canDecide();
+                var roles = Array.isArray(data.roles) ? data.roles.map(function (role) {
+                    return String(role).toLowerCase();
+                }) : [];
+                currentRole = VIEW_ROLES.find(function (role) { return roles.indexOf(role) !== -1; }) || '';
+                accessAllowed = !!currentRole && data.is_anonymous === false;
             }
         } catch (error) {
             accessAllowed = false;
         }
-        if (!canViewEvidence() && clearWhenDenied) {
+        if (hadEvidenceAccess && !canViewEvidence() && clearWhenDenied && selectedId) {
             selectedId = null;
             checked = {};
             renderDetail(null);
@@ -352,7 +348,7 @@
                     'Access changed. The review detail was cleared.'), 'error');
             }
         }
-        render(allRows());
+        if (allRows().length) render(allRows());
         return accessAllowed;
     }
 

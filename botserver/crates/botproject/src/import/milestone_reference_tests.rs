@@ -7,10 +7,10 @@ use crate::export::export_ms_project_xml;
 use chrono::{NaiveDate, NaiveDateTime};
 
 const REFERENCE_XML: &str = include_str!(
-    "../../../../../scripts/botcheck/tests/fixtures/issue_4268/ms_project_reference_plan.xml"
+    "../../../../../scripts/botcheck/tests/fixtures/ms_project_reference_fixtures/ms_project_reference_plan.xml"
 );
 const REFERENCE_EXPECTED: &str = include_str!(
-    "../../../../../scripts/botcheck/tests/fixtures/issue_4268/ms_project_reference_expected.json"
+    "../../../../../scripts/botcheck/tests/fixtures/ms_project_reference_fixtures/ms_project_reference_expected.json"
 );
 
 fn date(year: i32, month: u32, day: u32) -> NaiveDate {

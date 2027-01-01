@@ -1,5 +1,5 @@
 //! Connects a growth-plan draft to the #4300 reconciliation report: derives
-//! components, indicators, blockers, proposals and drill-downs from the draft,
+//! indicators, blockers, proposals and drill-downs from the draft,
 //! and persists the latest report without rewriting targets or sending work.
 
 use super::reconcile_draft_work::{
@@ -71,28 +71,21 @@ pub(super) fn enrich_request_from_draft(
     if request.seasonality_assumption.is_none() {
         request.seasonality_assumption = draft.revenue.seasonality_assumption.clone();
     }
+    if request.forecast.is_none() && !restricted {
+        if let Some(amount) = &draft.revenue.annual_forecast {
+            request.forecast = Some(RevenueForecastInput {
+                forecast_amount: amount.clone(),
+                assumptions: request.seasonality_assumption.iter().cloned().collect(),
+                seasonal: request.seasonal_quarter.unwrap_or(false),
+                seasonal_note: request.seasonality_assumption.clone(),
+            });
+        }
+    }
     if request.scenario.is_none() {
         request.scenario = draft.intent.scenario.clone();
     }
-    if request.actual_components.is_empty() {
-        request.actual_components = draft
-            .contributions
-            .iter()
-            .filter(|component| component.kind.counts_toward_revenue())
-            .map(|component| ComponentActual {
-                component_key: component.item_key.clone(),
-                unit_id: Some(component.unit_id),
-                unit_name: Some(component.unit_name.clone()),
-                amount: component
-                    .amount
-                    .clone()
-                    .unwrap_or_else(|| "0.00".to_string()),
-                kind: component.kind,
-                evidence_ids: component.evidence.clone().into_iter().collect(),
-                mutually_exclusive: true,
-            })
-            .collect();
-    }
+    // Draft allocations are planned deltas. Without measured components the
+    // finance total must remain unattributed.
     if request.supporting_indicators.is_empty() {
         request.supporting_indicators = draft
             .contributions

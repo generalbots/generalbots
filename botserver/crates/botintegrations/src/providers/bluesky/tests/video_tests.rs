@@ -34,12 +34,12 @@ fn video_publish_polls_processing_status_until_blob_ready() {
     assert_eq!(requests.len(), 8);
     let polls = requests
         .iter()
-        .filter(|item| item.url.contains("app.bsky.video.getJobStatus"))
+        .filter(|item| item.url.contains("/xrpc/app.bsky.video.getJobStatus"))
         .count();
     assert_eq!(polls, 2, "video processing must be polled, not reported instantly");
     let upload = requests
         .iter()
-        .find(|item| item.url.contains("app.bsky.video.uploadVideo"))
+        .find(|item| item.url.contains("/xrpc/app.bsky.video.uploadVideo"))
         .expect("upload request");
     assert!(upload.url.contains("did=did%3Aplc%3Atest"));
     assert!(upload.url.contains("name=video.mp4"));
@@ -85,7 +85,8 @@ fn video_pending_and_failed_jobs_return_explicit_errors() {
             "jobId": "job-f", "did": "did:plc:test", "state": "JOB_STATE_FAILED", "error": "bad codec"
         }})),
     ]);
-    let adapter = BlueskyPublishAdapter::new(failed, credentials());
+    let client = BlueskyClient::new(failed).with_poll_policy(1, 0);
+    let adapter = BlueskyPublishAdapter::with_client(client, credentials());
     let mut bad = request(MediaKind::Video, "video-failed");
     bad.asset_bytes = Some(mp4_bytes(30));
     let error = runtime.block_on(adapter.publish(&bad)).expect_err("failed job");

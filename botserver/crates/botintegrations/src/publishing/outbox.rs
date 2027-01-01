@@ -28,6 +28,17 @@ impl PublishOutboxEntry {
         self.receipt.id
     }
 
+    /// Stored snapshots omit binary data. Check the original fingerprint for
+    /// those bytes and compare the remaining fields as typed values.
+    pub(crate) fn matches_replay(&self, request: &PublishRequest) -> bool {
+        if self.receipt.content_fingerprint != request.content_fingerprint() {
+            return false;
+        }
+        let mut snapshot = self.request.clone();
+        snapshot.asset_bytes.clone_from(&request.asset_bytes);
+        snapshot == *request
+    }
+
     pub fn is_due(&self, now: DateTime<Utc>) -> bool {
         if self.receipt.status != PublishStatus::Queued {
             return false;
@@ -88,7 +99,6 @@ impl PublishOutbox {
         request: PublishRequest,
         now: DateTime<Utc>,
     ) -> Result<PublishOutboxEntry, PublishError> {
-        let fingerprint = request.content_fingerprint();
         if let Some(existing) = self
             .find_by_idempotency(
                 request.source_id,
@@ -97,7 +107,7 @@ impl PublishOutbox {
             )
             .cloned()
         {
-            if existing.receipt.content_fingerprint == fingerprint {
+            if existing.matches_replay(&request) {
                 return Ok(existing);
             }
             return Err(PublishError::IdempotencyConflict);
@@ -139,6 +149,37 @@ impl PublishOutbox {
             .collect();
         due.sort_by_key(|entry| (entry.receipt.created_at, entry.receipt.id));
         due
+    }
+
+    /// Use persisted attempts for both immediate and scheduled offline receipts.
+    pub(crate) fn run_due_double(
+        &mut self,
+        id: Uuid,
+        now: DateTime<Utc>,
+    ) -> Result<bool, PublishError> {
+        let entry = self.get(id).ok_or_else(|| {
+            PublishError::InvalidRequest("outbox entry does not exist".to_string())
+        })?;
+        if !entry.is_due(now) {
+            return Ok(false);
+        }
+        let flaky = match entry.receipt.destination.as_str() {
+            "deterministic" => false,
+            "deterministic-flaky" => true,
+            _ => return Ok(false),
+        };
+        let attempt = self.begin_attempt(id, now)?;
+        if flaky && attempt.receipt.attempts == 1 {
+            self.fail(id, "simulated provider failure".to_string(), now)?;
+        } else {
+            self.complete(
+                id,
+                format!("double:{id}"),
+                Some(format!("https://double.invalid/{id}")),
+                now,
+            )?;
+        }
+        Ok(true)
     }
 
     /// Moves a queued entry to in-progress and increments its attempt count.

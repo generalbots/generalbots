@@ -38,6 +38,12 @@ pub(super) fn build_plans(
     };
     report.scanned = request.files.len();
     let mut seen = HashSet::new();
+    // A later duplicate can carry a stricter classification. Inspect all
+    // copies before deciding whether a path can enter the shared timeline.
+    let restricted: HashSet<_> = request.files.iter().take(MAX_FILES)
+        .filter(|file| is_confidential(file))
+        .map(|file| normalize_path(&file.path))
+        .collect();
     let mut plans = Vec::new();
     for document in request.files.iter().take(MAX_FILES) {
         let path = normalize_path(&document.path);
@@ -47,6 +53,12 @@ pub(super) fn build_plans(
         }
         if !seen.insert(path.clone()) {
             report.duplicates.push(path);
+            continue;
+        }
+        // Classify restricted paths even when the folder layout is unrecognized.
+        // Shared XRM activities cannot reproduce a Drive document's ACL.
+        if restricted.contains(&path) {
+            report.sensitive.push(path);
             continue;
         }
         let Some((path_account, path_year, path_kind)) = path_parts(&path) else {
@@ -69,10 +81,6 @@ pub(super) fn build_plans(
             .year
             .filter(|value| valid_year(*value))
             .or(path_year);
-        let confidential = is_confidential(document);
-        if confidential {
-            report.sensitive.push(path.clone());
-        }
         plans.push(Plan {
             document: document.clone(),
             key: path_key(branch_id, &path),
@@ -80,7 +88,7 @@ pub(super) fn build_plans(
             account,
             year,
             kind,
-            confidential,
+            confidential: false,
         });
         report.planned += 1;
     }
@@ -89,7 +97,24 @@ pub(super) fn build_plans(
             .errors
             .push(format!("file inventory exceeds {MAX_FILES} items"));
     }
+    if matches!(request.mode, super::ImportMode::DryRun) {
+        report.proposals = plans.iter().map(|item| super::ProposedRecord {
+            path: item.path.clone(),
+            account: item.account.clone(),
+            deal: deal_title(item),
+            needs_review: needs_review(item),
+        }).collect();
+    }
     (report, plans)
+}
+
+fn needs_review(plan: &Plan) -> bool {
+    plan.document.date.is_none() || finite_amount(plan.document.amount).is_none()
+}
+
+fn deal_title(plan: &Plan) -> String {
+    let year = plan.year.map(|value| value.to_string()).unwrap_or_default();
+    truncate_chars(format!("{} — {} {}", plan.account, plan.kind, year).trim_end(), 100)
 }
 
 pub(super) fn historical_timestamp(date: Option<NaiveDate>) -> Option<DateTime<Utc>> {
@@ -137,6 +162,7 @@ pub(super) fn build_metadata(plan: &Plan, bucket: &str) -> Value {
         "version": plan.document.version.as_deref(),
         "confidentiality": plan.document.confidentiality.as_deref(),
         "confidential": plan.confidential,
+        "needs_review": needs_review(plan),
         "summary": plan.document.summary.as_deref(),
         "amount": finite_amount(plan.document.amount),
         "currency": clean_currency(plan.document.currency.as_deref()),
@@ -228,17 +254,11 @@ pub(super) fn build_deal(
     ));
     let (stage, won) = deal_state(plan.document.status.as_deref());
     let closed_at = if won.is_some() {
-        historical_timestamp(plan.document.date).or(Some(now))
+        historical_timestamp(plan.document.date)
     } else {
         None
     };
-    let title = {
-        let year = plan
-            .year
-            .map(|value| value.to_string())
-            .unwrap_or_else(|| "unknown year".to_string());
-        truncate_chars(&format!("{} — {} {}", plan.account, plan.kind, year), 100)
-    };
+    let title = deal_title(plan);
     let lost_reason = clean_text(plan.document.lost_reason.as_deref())
         .map(|value| truncate_chars(&value, 255));
     XrmDeal {
@@ -354,11 +374,13 @@ pub(super) fn build_activity(
         bot_id: ctx.bot_id,
         contact_id: None,
         lead_id: None,
-        opportunity_id: Some(deal_id),
+        // The legacy FK points to xrm_opportunities, not xrm_deals.
+        // The explicit deal → activity link carries that relationship.
+        opportunity_id: None,
         account_id: Some(account_id),
         activity_type: IMPORT_SOURCE.to_string(),
         subject: Some(timeline_subject(plan)),
-        description: Some(timeline_description(plan, bucket)),
+        description: Some(format!("{}\nXRM: {deal_id}", timeline_description(plan, bucket))),
         due_date: historical_timestamp(plan.document.date),
         completed_at: Some(now),
         outcome: Some("imported".to_string()),

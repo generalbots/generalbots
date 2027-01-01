@@ -36,8 +36,8 @@ use crate::providers::reddit::{
     oauth_transport as reddit_transport, RedditClient, RedditCredentials, RedditPublishAdapter,
 };
 use crate::publishing::{
-    append_receipt, built_in_publishing_matrix, load_entries, process_due_entries,
-    AtpTransport, BlueskyCredentials, BlueskyPublishAdapter, DeterministicPublishAdapter,
+    append_receipt, load_entries, process_due_entries,
+    AtpTransport, BlueskyCredentials, BlueskyPublishAdapter,
     LinkedInTransport, PublishAdapter, PublishOutbox, PublishStatus, RestAtpTransport,
     RestLinkedInTransport,
 };
@@ -212,16 +212,24 @@ pub async fn process_publishing_outbox(
     };
     let mut outbox = PublishOutbox::new();
     let mut providers: BTreeSet<String> = BTreeSet::new();
+    let mut doubles = Vec::new();
     for entry in entries {
         if entry.receipt.status == PublishStatus::Queued && entry.is_due(now) {
-            providers.insert(entry.receipt.destination.to_string());
+            let id = entry.id();
+            let provider = entry.receipt.destination.to_string();
             outbox.hydrate(entry);
+            if outbox.run_due_double(id, now)
+                .map_err(|error| IntegrationError::Storage(error.to_string()))?
+            {
+                doubles.push(id);
+            } else {
+                providers.insert(provider);
+            }
         }
     }
-    if providers.is_empty() {
+    if providers.is_empty() && doubles.is_empty() {
         return Ok(Json(json!({ "processed": [], "items": [] })));
     }
-    let matrix = built_in_publishing_matrix();
     let mut adapters: BTreeMap<String, Arc<dyn PublishAdapter>> = BTreeMap::new();
     let mut provider_errors: BTreeMap<String, String> = BTreeMap::new();
     for provider in providers {
@@ -260,12 +268,6 @@ pub async fn process_publishing_outbox(
                     Err(message) => { provider_errors.insert(provider, message); }
                 }
             },
-            "deterministic" | "deterministic-flaky" => {
-                adapters.insert(
-                    provider.clone(),
-                    Arc::new(DeterministicPublishAdapter::new(matrix.clone(), &provider)),
-                );
-            }
             _ => { /* no adapter yet: leave the receipt queued */ }
         }
     }
@@ -281,6 +283,7 @@ pub async fn process_publishing_outbox(
     }
     let mut processed = process_due_entries(&mut outbox, &adapters, now).await;
     processed.extend(failed);
+    processed.extend(doubles);
     processed.sort();
     processed.dedup();
     let mut items = Vec::new();
@@ -299,7 +302,7 @@ pub async fn process_publishing_outbox(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::publishing::{built_in_publishing_matrix, MediaKind, ProviderId, PublishRequest};
+    use crate::publishing::{built_in_publishing_matrix, DeterministicPublishAdapter, MediaKind, ProviderId, PublishRequest};
     use chrono::Utc;
 
     fn queued_request(destination: &str, key: &str) -> Result<PublishRequest, crate::publishing::PublishError> {

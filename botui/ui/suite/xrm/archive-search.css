@@ -1,0 +1,15 @@
+gb-xrm-archive {
+    display: block;
+    min-width: 0;
+    padding: 8px;
+    overflow-wrap: anywhere;
+    font-size: var(--id-text-sm);
+}
+gb-xrm-archive summary { cursor: pointer; font-weight: 600; }
+gb-xrm-archive form { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+gb-xrm-archive input { flex: 1 1 180px; min-width: 0; }
+gb-xrm-archive :focus-visible { box-shadow: var(--id-focus); }
+gb-xrm-archive [aria-live] { max-height: 36vh; overflow: auto; }
+gb-xrm-archive article { border-top: 1px solid var(--id-border); padding: 10px 0; }
+gb-xrm-archive article p { margin: 4px 0; }
+gb-xrm-archive cite { color: var(--id-muted); font-style: normal; }

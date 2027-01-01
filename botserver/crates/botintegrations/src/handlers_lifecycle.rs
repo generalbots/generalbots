@@ -70,7 +70,10 @@ pub async fn test_connection(
 
     let row = {
         let mut conn = state.pool.get()?;
-        repo::get(&mut conn, &scope, connection_uuid)?.ok_or(IntegrationError::NotFound)?
+        repo::get_with_access(
+            &mut conn, &scope, connection_uuid, user.is_admin(), repo::CredentialAccess::Reveal,
+        )?
+        .ok_or(IntegrationError::NotFound)?
     };
 
     match state.vault.load_strict(&row.vault_path).await {
@@ -207,7 +210,10 @@ pub async fn sync_connection(
     let scope = resolve_scope(&state.pool, &user, bot_uuid)?;
     let row = {
         let mut conn = state.pool.get()?;
-        repo::get(&mut conn, &scope, connection_uuid)?.ok_or(IntegrationError::NotFound)?
+        repo::get_with_access(
+            &mut conn, &scope, connection_uuid, user.is_admin(), repo::CredentialAccess::Reveal,
+        )?
+        .ok_or(IntegrationError::NotFound)?
     };
     let credentials = state.vault.load_strict(&row.vault_path).await?;
     let shape_ok = credentials
@@ -261,7 +267,10 @@ pub async fn rotate(
 
     let row = {
         let mut conn = state.pool.get()?;
-        repo::get(&mut conn, &scope, connection_uuid)?.ok_or(IntegrationError::NotFound)?
+        repo::get_with_access(
+            &mut conn, &scope, connection_uuid, user.is_admin(), repo::CredentialAccess::Manage,
+        )?
+        .ok_or(IntegrationError::NotFound)?
     };
 
     if row.provider_slug.eq_ignore_ascii_case("bluesky")
@@ -324,7 +333,10 @@ pub async fn rotate(
         };
         let mut conn = state.pool.get()?;
         let stored =
-            repo::get(&mut conn, &scope, connection_uuid)?.ok_or(IntegrationError::NotFound)?;
+            repo::get_with_access(
+                &mut conn, &scope, connection_uuid, user.is_admin(), repo::CredentialAccess::Reveal,
+            )?
+            .ok_or(IntegrationError::NotFound)?;
         let mut value = encode_record(stored.into_record())?;
         if let Some(object) = value.as_object_mut() {
             object.insert("credential_version".to_string(), Value::from(version));
@@ -360,7 +372,10 @@ pub async fn rotate(
 
     let mut conn = state.pool.get()?;
     let stored =
-        repo::get(&mut conn, &scope, connection_uuid)?.ok_or(IntegrationError::NotFound)?;
+        repo::get_with_access(
+            &mut conn, &scope, connection_uuid, user.is_admin(), repo::CredentialAccess::Reveal,
+        )?
+        .ok_or(IntegrationError::NotFound)?;
     let mut value = encode_record(stored.into_record())?;
     if let Some(object) = value.as_object_mut() {
         object.insert("credential_version".to_string(), Value::from(version));
@@ -378,7 +393,7 @@ pub async fn list_events(
     let connection_uuid = parse_connection_id(&connection_id)?;
     let scope = resolve_scope(&state.pool, &user, bot_uuid)?;
     let mut conn = state.pool.get()?;
-    if repo::get(&mut conn, &scope, connection_uuid)?.is_none() {
+    if repo::get_with_access(&mut conn, &scope, connection_uuid, user.is_admin(), repo::CredentialAccess::Reveal)?.is_none() {
         return Err(IntegrationError::NotFound);
     }
     let events = repo::list_events(&mut conn, &scope, connection_uuid)?;
@@ -436,7 +451,10 @@ pub async fn use_for_vibe(
 
     let row = {
         let mut conn = state.pool.get()?;
-        repo::get(&mut conn, &scope, connection_uuid)?.ok_or(IntegrationError::NotFound)?
+        repo::get_with_access(
+            &mut conn, &scope, connection_uuid, user.is_admin(), repo::CredentialAccess::Reveal,
+        )?
+        .ok_or(IntegrationError::NotFound)?
     };
 
     // OpenAI-compatible endpoints are configured by the operator (base URL +

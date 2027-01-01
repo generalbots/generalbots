@@ -4,8 +4,11 @@
   global.GBSegments = ns;
 
   ns.t = function (key, fallback, params) {
-    if (typeof global.gbT === "function") return global.gbT(key, fallback, params);
-    return fallback;
+    var text = typeof global.gbT === "function" ? global.gbT(key, fallback, params) : fallback;
+    if (!params) return text;
+    return text.replace(/\{\s*\$?(\w+)\s*\}/g, function (token, name) {
+      return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token;
+    });
   };
 
   ns.escapeHtml = function (value) {

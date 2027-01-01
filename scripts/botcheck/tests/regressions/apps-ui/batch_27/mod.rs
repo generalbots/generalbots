@@ -4,15 +4,15 @@ use regex::Regex;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub mod issue_3476;
-pub mod issue_3477;
-pub mod issue_3477_source;
-pub mod issue_3480;
-pub mod issue_3483;
-pub mod issue_3487;
-pub mod issue_3488;
-pub mod issue_3489;
-pub mod issue_3490;
+pub mod approvals_offline_contract;
+pub mod selection_is_bucket_math;
+pub mod source_contracts_pointer_keyboard_history_and_chat;
+pub mod preview_module_is_pure_and_exposes_documented_api;
+pub mod address_helpers_runtime;
+pub mod send_email_action_contract;
+pub mod tasks_source_contract;
+pub mod automations_source_contract;
+pub mod ask_about_source_contract;
 
 pub mod brush_history;
 pub mod brush_model;

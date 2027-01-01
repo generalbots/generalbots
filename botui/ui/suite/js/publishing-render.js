@@ -53,7 +53,10 @@
     var win = scope || window;
     var list = [];
     var session = win.__GB_SESSION__ || {};
-    list.push(session.bot_id, session.active_bot_id, session.botId);
+    // Standalone authentication can point at the gateway's default bot.
+    // Only Integrations can resolve the workspace for that session.
+    list.push(session.active_bot_id);
+    if (session.bot_name !== "default") list.push(session.bot_id, session.botId);
     list.push(win.currentProjectBotId, win.botId, win.activeBotId, win.GB_BOT_ID);
     try { list.push(win.sessionStorage && win.sessionStorage.getItem("gb-vibe-project-bot-id")); } catch (ignore) { /* storage */ }
     try { list.push(win.localStorage && win.localStorage.getItem("gb-vibe-project-bot-id")); } catch (ignore) { /* storage */ }
@@ -194,6 +197,18 @@
     function labelFor(provider) {
       return typeof config.labelFor === "function" ? (config.labelFor(provider) || provider) : (provider || "");
     }
+    var labels = [
+      escapeHtml(tr("col-destination", "Destination")),
+      escapeHtml(tr("col-status", "Status")),
+      escapeHtml(tr("col-attempts", "Attempts")),
+      escapeHtml(tr("col-reference", "Remote id / link")),
+      escapeHtml(tr("col-error", "Error")),
+      escapeHtml(tr("col-idempotency", "Idempotency key")),
+      escapeHtml(tr("col-action", "Action"))
+    ];
+    function cell(index, content, cls) {
+      return '<td data-label="' + labels[index] + '"' + (cls ? ' class="' + cls + '"' : "") + ">" + content + "</td>";
+    }
     var body = rows.map(function (receipt) {
       var status = String(receipt.status || "");
       var cls = status === "published" ? "is-sent" : (status === "failed" ? "is-failed" : "is-pending");
@@ -205,24 +220,17 @@
         ? '<button type="button" class="btn-secondary gb-publishing-retry" data-publishing-retry="' + escapeHtml(receipt.id) + '">' + escapeHtml(tr("retry", "Retry")) + "</button>"
         : "";
       return '<tr data-publishing-receipt="' + escapeHtml(receipt.id || "") + '" data-publishing-receipt-status="' + escapeHtml(status) + '">' +
-        "<td>" + escapeHtml(labelFor(receipt.destination)) + "</td>" +
-        '<td><span class="gb-publishing-status ' + cls + '">' + escapeHtml(statusLabel(status, tr)) + "</span></td>" +
-        "<td>" + escapeHtml(receipt.attempts === undefined ? 0 : receipt.attempts) + "</td>" +
-        '<td class="gb-publishing-reference">' + reference.join(" ") + "</td>" +
-        "<td>" + escapeHtml(receipt.error || "") + "</td>" +
-        '<td><code class="gb-publishing-key">' + escapeHtml(receipt.idempotency_key || "") + "</code></td>" +
-        "<td>" + retry + "</td></tr>";
+        cell(0, escapeHtml(labelFor(receipt.destination))) +
+        cell(1, '<span class="gb-publishing-status ' + cls + '">' + escapeHtml(statusLabel(status, tr)) + "</span>") +
+        cell(2, escapeHtml(receipt.attempts === undefined ? 0 : receipt.attempts)) +
+        cell(3, reference.join(" "), "gb-publishing-reference") +
+        cell(4, escapeHtml(receipt.error || "")) +
+        cell(5, receipt.idempotency_key ? '<code class="gb-publishing-key">' + escapeHtml(receipt.idempotency_key) + "</code>" : "") +
+        cell(6, retry) + "</tr>";
     }).join("");
     return '<div class="gb-publishing-table-wrap"><table class="gb-publishing-table">' +
       "<caption>" + escapeHtml(tr("receipts-caption", "Per-destination publishing receipts")) + "</caption>" +
-      "<thead><tr>" +
-      '<th scope="col">' + escapeHtml(tr("col-destination", "Destination")) + "</th>" +
-      '<th scope="col">' + escapeHtml(tr("col-status", "Status")) + "</th>" +
-      '<th scope="col">' + escapeHtml(tr("col-attempts", "Attempts")) + "</th>" +
-      '<th scope="col">' + escapeHtml(tr("col-reference", "Remote id / link")) + "</th>" +
-      '<th scope="col">' + escapeHtml(tr("col-error", "Error")) + "</th>" +
-      '<th scope="col">' + escapeHtml(tr("col-idempotency", "Idempotency key")) + "</th>" +
-      '<th scope="col">' + escapeHtml(tr("col-action", "Action")) + "</th>" +
+      "<thead><tr>" + labels.map(function (label) { return '<th scope="col">' + label + "</th>"; }).join("") +
       "</tr></thead><tbody>" + body + "</tbody></table></div>";
   }
 
@@ -259,6 +267,10 @@
         if (token) return token;
       }
     } catch (ignore) { /* optional security bridge */ }
+    try {
+      var cookie = String(window.document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      if (cookie) return decodeURIComponent(cookie[1]);
+    } catch (ignore) { /* fall back to the page token */ }
     var meta = window.document && window.document.querySelector ? window.document.querySelector('meta[name="csrf-token"]') : null;
     return meta && typeof meta.getAttribute === "function" ? meta.getAttribute("content") || "" : "";
   }

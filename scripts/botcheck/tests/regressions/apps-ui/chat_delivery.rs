@@ -6,10 +6,10 @@
 //! attachment retry and the consent transition. No Node, Python, browser,
 //! server or external test file is executed.
 
-#[path = "../apps-ui/shared_support/issue_4459_chat.rs"]
+#[path = "../apps-ui/shared_support/harness_chat.rs"]
 mod chat_support;
 
-#[path = "../apps-ui/shared_support/issue_4459_chat_scenario.rs"]
+#[path = "../apps-ui/shared_support/harness_chat_scenario.rs"]
 mod chat_scenario;
 
 use rquickjs::{Context, Runtime};
@@ -80,7 +80,7 @@ fn current_chat_sources() -> Vec<(String, String)> {
 fn pre_fix_chat_sources(case_dir: &str, overrides: &[(&str, &str)]) -> Vec<(String, String)> {
     let mut sources = current_chat_sources();
     for (name, fixture) in overrides {
-        let path = format!("scripts/botcheck/tests/fixtures/issue_4459/{case_dir}/{fixture}");
+        let path = format!("scripts/botcheck/tests/fixtures/chat_regression_fixtures/{case_dir}/{fixture}");
         let source = read(&path);
         match sources.iter_mut().find(|(source_name, _)| source_name == name) {
             Some(entry) => entry.1 = source,

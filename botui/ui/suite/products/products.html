@@ -1,13 +1,13 @@
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/products/products-catalog.css?v=3">
+<link rel="stylesheet" href="/suite/products/products-catalog.css?v=4">
 <link rel="stylesheet" href="/suite/products/products-cards.css?v=1">
 <link rel="stylesheet" href="/suite/products/products-forms.css?v=3">
-<link rel="stylesheet" href="/suite/products/products-responsive.css?v=8">
+<link rel="stylesheet" href="/suite/products/products-responsive.css?v=9">
 <link rel="stylesheet" href="/suite/products/products-compare.css?v=3">
 <link rel="stylesheet" href="/suite/products/products-cloud.css?v=4">
-<div class="gb-state gb-state-loading" role="status" aria-live="polite" aria-atomic="true"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
-<div class="gb-state gb-state-error" role="alert" aria-live="assertive" aria-atomic="true"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx.min.js"></script>
+<script src="/suite/js/gb-states.js"></script>
 <div class="products-container">
     <header class="products-header">
         <div class="products-header-left">
@@ -42,6 +42,7 @@
             </button>
         </div>
     </header>
+    <p hidden data-catalog-notice role="status" data-i18n="products-create-admin-required">Only administrators can add products, services, price lists and categories.</p>
     <div id="products-search-results" class="products-search-results" role="region" aria-live="polite" aria-atomic="false" aria-relevant="additions text" aria-label="Search results" data-i18n-aria-label="products-search-results-label"></div>
     <div id="products-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
     <div id="products-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
@@ -421,6 +422,7 @@
 <script>if (window.GBAppLifecycle) GBAppLifecycle.begin("products");</script>
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
 <script src="/suite/products/products-window.js?v=1"></script>
+<script src="/suite/products/products-catalog-access.js?v=1"></script>
 <script src="/suite/products/products-app.js?v=6"></script>
 <script src="/suite/products/products-service.js?v=1"></script>
 <script>
@@ -445,4 +447,4 @@
 <script src="/suite/products/products-pricelist.js?v=1"></script>
 <script src="/suite/products/products-stock.js?v=1"></script>
 <script src="/suite/products/products-categories.js?v=1"></script>
-<script src="/suite/products/products-cloud.js?v=3"></script>
+<script src="/suite/products/products-cloud.js?v=4"></script>

@@ -72,13 +72,10 @@ fn project_is_accessible(
     authorized_units: &HashSet<Uuid>,
     denied_units: &HashSet<Uuid>,
 ) -> bool {
-    if project.unit_ids.iter().any(|id| denied_units.contains(id)) {
-        return false;
-    }
-    if project.unit_ids.is_empty() {
-        return true;
-    }
-    project.unit_ids.iter().any(|id| authorized_units.contains(id))
+    !project.unit_ids.is_empty()
+        && project.unit_ids.iter().all(|id| {
+            !denied_units.contains(id) && authorized_units.contains(id)
+        })
 }
 
 fn match_existing_project<'a>(
@@ -492,6 +489,10 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
                 why_needed: "Marketing and Sales share one qualified-pipeline initiative instead of two duplicating projects".to_string(),
                 kind: existing.map(|_| "reuse_existing").unwrap_or("new_project").to_string(),
                 existing_project_id: existing.map(|project| project.id),
+                existing_project_dates: existing.map(|project| ExistingProjectDateSnapshot {
+                    start_date: project.start_date,
+                    end_date: project.end_date,
+                }),
                 match_explanation: existing
                     .map(|project| match_explanation(project, reason))
                     .unwrap_or_else(|| reason.to_string()),
@@ -680,6 +681,10 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
             why_needed: format!("supports the {} key results and contribution to the approved growth delta", unit.name),
             kind: kind.to_string(),
             existing_project_id: existing.map(|project| project.id),
+            existing_project_dates: existing.map(|project| ExistingProjectDateSnapshot {
+                start_date: project.start_date,
+                end_date: project.end_date,
+            }),
             match_explanation: match_text,
             key_result_keys: key_result_keys_for_unit(&context.objectives, unit.id),
             accountable_sponsor_id: sponsor,
@@ -889,6 +894,30 @@ pub fn decompose_work_items(
         }
     }
     items
+}
+
+#[cfg(test)]
+mod project_scope_tests {
+    use super::project_is_accessible;
+    use crate::goals::growth_plan::types::ExistingProjectRef;
+    use std::collections::HashSet;
+    use uuid::Uuid;
+
+    #[test]
+    fn reuse_requires_every_text_scoped_unit_to_be_authorized() {
+        let sales = Uuid::from_u128(1);
+        let marketing = Uuid::from_u128(2);
+        let restricted = Uuid::from_u128(3);
+        let project = |unit_ids| ExistingProjectRef {
+            unit_ids, ..ExistingProjectRef::default()
+        };
+        let allowed = HashSet::from([sales, marketing]);
+        let denied = HashSet::from([restricted]);
+        assert!(project_is_accessible(&project(vec![sales, marketing]), &allowed, &denied));
+        assert!(!project_is_accessible(&project(vec![sales, restricted]), &allowed, &denied));
+        assert!(!project_is_accessible(&project(vec![sales, Uuid::from_u128(4)]), &allowed, &denied));
+        assert!(!project_is_accessible(&project(Vec::new()), &allowed, &denied));
+    }
 }
 
 /// Keeps only initiatives in the selected subset or marked pinned.

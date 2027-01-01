@@ -209,7 +209,7 @@ fn connection_normalization_keeps_tokens_in_vault_and_selectors_in_configuration
         &json!({}),
         &json!({ "access_token": TOKEN }),
     )
-    .expect_err("configuration cannot carry a token");
+    .err().expect("configuration cannot carry a token");
     assert!(leaked.contains("Vault"));
 
     let stored = GoogleBusinessProfileCredentials::from_stored(
@@ -235,13 +235,13 @@ fn account_and_location_discovery_validate_tenant_selected_location() {
         json_response(200, json!({ "accounts": [data["account"]] })),
         json_response(200, json!({ "locations": [data["location"]] })),
     ]);
-    let client = client(transport.clone());
+    let matching_client = client(transport.clone());
     let credentials = credentials();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .build()
         .expect("tokio runtime");
     runtime.block_on(async {
-        verify_with_client(&client, &credentials)
+        verify_with_client(&matching_client, &credentials)
             .await
             .expect("matching account/location verifies");
     });

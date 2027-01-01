@@ -13,6 +13,6 @@ mod dom_harness;
 mod scenarios;
 
 #[cfg(test)]
-#[path = "products_services_4468/issue_4468.rs"]
-mod issue_4468;
+#[path = "products_services_4468/vibe_run_overlay_status_and_project_switches.rs"]
+mod vibe_run_overlay_status_and_project_switches;
 

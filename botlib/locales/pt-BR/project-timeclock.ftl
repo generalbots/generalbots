@@ -33,3 +33,4 @@ project-timeclock-linking = Confirmando vínculo…
 project-timeclock-link-failed = Não foi possível confirmar o vínculo.
 project-timeclock-link-reused = O vínculo verificado já estava ativo.
 project-timeclock-link-saved = Vínculo confirmado. A prévia incluirá este registro Tasks.
+project-timeclock-source-unavailable = Escolha um registro de Tarefas disponível para este projeto na filial atual.

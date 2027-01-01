@@ -1,3 +1,5 @@
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="stylesheet" href="/suite/css/identity-tokens.css" />
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
 <link rel="stylesheet" href="/suite/integrations/integrations.css">
@@ -14,7 +16,7 @@
 <link rel="stylesheet" href="/suite/integrations/integrations-runner.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-provenance.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-publishing.css?v=2">
-<link rel="stylesheet" href="/suite/integrations/integrations-access.css?v=1">
+<link rel="stylesheet" href="/suite/integrations/integrations-access.css?v=2">
 
 <div class="gb-app integrations-app" data-integrations-app data-gb-app="integrations">
     <div class="integrations-shell">
@@ -509,7 +511,7 @@
                     <div>
                         <p class="integrations-eyebrow" data-i18n="integrations-etl-eyebrow">Data movement</p>
                         <h2 data-i18n="integrations-etl-tab">ETL &amp; connectors</h2>
-                        <p data-i18n="integrations-etl-desc">Create ETL connectors, test and sync them, and inspect ETL jobs and their last delivery outcome.</p>
+                        <p data-i18n="integrations-etl-desc">Tests and syncs run locally. No external services are contacted.</p>
                     </div>
                 </div>
                 <div class="integrations-access-grid">
@@ -560,7 +562,7 @@
                             <button class="integrations-button integrations-button-subtle" type="button"
                                 data-action="etl-jobs-refresh" data-i18n="integrations-etl-jobs-refresh">Refresh ETL jobs</button>
                         </div>
-                        <p class="integrations-readonly-note" data-i18n="integrations-etl-jobs-desc">Each job moves data from a source connector to a destination connector.</p>
+                        <p class="integrations-readonly-note" data-i18n="integrations-etl-jobs-desc">Job runs are local previews. No data is sent to external destinations.</p>
                         <form class="integrations-connect-form" data-etl-form novalidate>
                             <label class="integrations-field"><span class="integrations-field-label"><span data-i18n="integrations-etl-jobs-name">Job name</span></span>
                                 <input type="text" name="name" required maxlength="255" autocomplete="off"
@@ -647,15 +649,16 @@
 </div>
 
 <div id="integrations-chat-host" class="integrations-chat-host" aria-live="polite"></div>
+<script src="/suite/js/gb-modal.js?v=6"></script>
 <script src="/suite/js/entity-chat.js"></script>
-<script src="/suite/integrations/modules/02_source_kind.js?v=1"></script>
-<script src="/suite/integrations/modules/01_state.js?v=5"></script>
+<script src="/suite/integrations/modules/02_source_kind.js?v=2"></script>
+<script src="/suite/integrations/modules/01_state.js?v=7"></script>
 <script src="/suite/integrations/modules/01b_clipboard.js"></script>
 <script src="/suite/integrations/modules/02_render.js?v=5"></script>
 <script src="/suite/integrations/modules/02_render_connected.js?v=2"></script>
-<script src="/suite/integrations/modules/02a_render_test_cell.js?v=2"></script>
+<script src="/suite/integrations/modules/02a_render_test_cell.js?v=3"></script>
 <script src="/suite/integrations/modules/03_details_fields.js?v=5"></script>
-<script src="/suite/integrations/modules/03b_connect_form.js?v=2"></script>
+<script src="/suite/integrations/modules/03b_connect_form.js?v=3"></script>
 <script src="/suite/integrations/modules/03c_setup_guide.js?v=2"></script>
 <script src="/suite/integrations/modules/03d_banking_detail.js?v=1"></script>
 <script src="/suite/integrations/modules/03e_banking_import.js?v=1"></script>
@@ -676,7 +679,7 @@
 <script src="/suite/integrations/modules/08_provider_source_view.js?v=1"></script>
 <script src="/suite/integrations/modules/09_diagnostics.js"></script>
 <script src="/suite/integrations/modules/09_automation_schema.js"></script>
-<script src="/suite/integrations/modules/09_lifecycle.js"></script>
+<script src="/suite/integrations/modules/09_lifecycle.js?v=2"></script>
 <script src="/suite/integrations/modules/09_banking_consent.js?v=1"></script>
 <script src="/suite/integrations/modules/09_connected_controls.js?v=1"></script>
 <script src="/suite/integrations/modules/09_sources_trust.js"></script>
@@ -702,11 +705,11 @@
 <script src="/suite/integrations/modules/11h_jobs_reconcile.js?v=1"></script>
 <script src="/suite/integrations/modules/11j_jobs_reconcile_actions.js?v=1"></script>
 <script src="/suite/integrations/modules/11i_jobs_reconcile_view.js?v=1"></script>
-<script src="/suite/integrations/modules/12_publishing.js?v=2"></script>
+<script src="/suite/integrations/modules/12_publishing.js?v=3"></script>
 <script src="/suite/integrations/modules/12b_discord.js?v=1"></script>
 <script src="/suite/integrations/modules/12c_telegram.js?v=1"></script>
-<script src="/suite/integrations/modules/13_access.js?v=1"></script>
-<script src="/suite/integrations/modules/14_etl.js?v=1"></script>
-<script src="/suite/integrations/modules/15_fixture.js?v=1"></script>
+<script src="/suite/integrations/modules/13_access.js?v=3"></script>
+<script src="/suite/integrations/modules/14_etl.js?v=3"></script>
+<script src="/suite/integrations/modules/15_fixture.js?v=2"></script>
 <script src="/suite/integrations/modules/99_init.js?v=3"></script>
 <script src="/suite/integrations/tour.js?v=1"></script>

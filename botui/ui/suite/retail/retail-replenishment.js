@@ -84,7 +84,8 @@
         if (plan.variant) subject += " · " + plan.variant;
         if (plan.unit) subject += " / " + plan.unit;
         return "<tr>" +
-            '<td data-replenish-plan="' + esc(model.planKey(plan)) + '">' + esc(subject) + "</td>" +
+            '<td data-replenish-plan="' + esc(model.planKey(plan)) + '">' + esc(subject) +
+                '<span class="retail-row-branch" aria-hidden="true">' + esc(plan.branchName) + "</span></td>" +
             "<td>" + esc(plan.branchName) + "</td>" +
             "<td>" + esc(qty(plan.target)) + "</td>" +
             "<td>" + esc(qty(plan.usableSupply)) + "</td>" +

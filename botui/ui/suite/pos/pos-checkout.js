@@ -4,12 +4,19 @@
     var app = window.PosApp;
     if (!app) return;
 
+    app.stockUnavailable = function (product) {
+        if (!product || product.active === false || product.availability === 'unavailable') return true;
+        const stock = product.stock;
+        if (typeof stock === 'string' && /^-?\d+$/.test(stock.trim())) return !Number.isSafeInteger(Number(stock));
+        return !Number.isSafeInteger(stock);
+    };
+
     app.isUnlimited = function (product) {
-        return Number(product && product.stock) < 0;
+        return !this.stockUnavailable(product) && Number(product.stock) < 0;
     };
 
     app.hasStock = function (product) {
-        if (!product || product.sample === true || product.active === false || product.availability === 'unavailable') return false;
+        if (this.stockUnavailable(product) || product.sample === true) return false;
         if (this.isUnlimited(product)) return true;
         return Number(product.stock) > 0;
     };
@@ -35,10 +42,10 @@
             this.esc(this.t('pos-catalog-no-sellable',
                 'No sellable products are available in this branch. Sample data and out-of-stock items cannot be sold.')) + '</p>';
         grid.innerHTML = notice + products.map(p => {
-            const stock = p.stock || 0;
+            const stock = p.stock;
             const sample = p.sample === true;
             const available = !sample && this.hasStock(p);
-            const unavailable = p.active === false || p.availability === 'unavailable';
+            const unavailable = this.stockUnavailable(p);
             const unlimited = this.isUnlimited(p);
             const stockClass = sample || unavailable || (!unlimited && stock <= 0) ? 'out' : unlimited ? 'in' : stock <= 5 ? 'low' : 'in';
             const stockText = sample

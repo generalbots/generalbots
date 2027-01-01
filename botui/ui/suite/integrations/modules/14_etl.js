@@ -10,7 +10,7 @@
 
     function t(key, fallback, params) {
         var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
-        if (typeof window.gbT !== "function" && params && typeof params === "object" && typeof text === "string") {
+        if (params && typeof params === "object" && typeof text === "string") {
             return text.replace(/\{\s*\$?\s*([^{}]+?)\s*\}/g, function (token, name) {
                 return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token;
             });
@@ -78,8 +78,7 @@
         list.setAttribute("aria-busy", "false");
         populateJobSelects(root, etl.connectors);
         if (!etl.connectors.length) {
-            list.innerHTML = '<div class="integrations-access-empty">' +
-                namespace.escapeHtml(t("integrations-connectors-empty", "No connectors yet.")) + '</div>';
+            list.innerHTML = "";
             return;
         }
         list.innerHTML = etl.connectors.map(function (connector) {
@@ -93,11 +92,14 @@
                     value: namespace.titleCase(connector.last_sync_status) + " · " + formatTime(connector.last_sync_at)
                 })
                 : t("integrations-connectors-last-sync", "Last sync: { $value }", { value: t("integrations-never", "never") });
+            var preview = connector.sample_row
+                ? '<code>' + namespace.escapeHtml(JSON.stringify(connector.sample_row)) + '</code>' : "";
             return '<article class="integrations-access-card" data-connector-id="' + namespace.escapeHtml(connector.id) + '">' +
                 '<div class="integrations-access-card-head"><span class="integrations-access-card-title">' +
-                namespace.escapeHtml(connector.name) + '</span>' + badge(connector.last_test_status || "pending") + '</div>' +
+                namespace.escapeHtml(connector.name) + '</span>' +
+                (connector.active === false ? namespace.escapeHtml(t("integrations-access-disabled", "Disabled")) : badge(connector.last_test_status || "pending")) + '</div>' +
                 '<div class="integrations-access-card-meta">' + namespace.escapeHtml(String(connector.connector_type || connector.type || "")) +
-                (connector.description ? " · " + namespace.escapeHtml(connector.description) : "") + '</div>' +
+                (connector.description ? " · " + namespace.escapeHtml(connector.description) : "") + '</div>' + preview +
                 '<div class="integrations-access-card-meta">' + namespace.escapeHtml(lastTest + " · " + lastSync +
                     " · " + t("integrations-connectors-schedule-value", "Schedule: { $value }", { value: connector.schedule || "manual" })) + '</div>' +
                 '<div class="integrations-access-card-actions">' +
@@ -138,8 +140,7 @@
             : t("integrations-etl-jobs-empty", "No ETL jobs yet.");
         list.setAttribute("aria-busy", "false");
         if (!etl.jobs.length) {
-            list.innerHTML = '<div class="integrations-access-empty">' +
-                namespace.escapeHtml(t("integrations-etl-jobs-empty", "No ETL jobs yet.")) + '</div>';
+            list.innerHTML = "";
             return;
         }
         list.innerHTML = etl.jobs.map(function (job) {
@@ -184,7 +185,7 @@
             etl.connectorsStatus = "ready";
         } catch (error) {
             etl.connectorsStatus = "error";
-            if (status) status.textContent = t("integrations-connectors-failed", "Could not complete the connector request.");
+            if (status) status.textContent = namespace.requestFailure(error, t("integrations-connectors-failed", "Could not complete the connector request."));
             return;
         }
         renderConnectors(root);
@@ -208,7 +209,7 @@
             etl.jobsStatus = "ready";
         } catch (error) {
             etl.jobsStatus = "error";
-            if (status) status.textContent = t("integrations-etl-jobs-failed", "Could not complete the ETL request.");
+            if (status) status.textContent = namespace.requestFailure(error, t("integrations-etl-jobs-failed", "Could not complete the ETL request."));
             return;
         }
         renderJobs(root);
@@ -240,7 +241,7 @@
             await loadConnectors(root);
             namespace.announce(root, t("integrations-connectors-created", "Connector created."));
         } catch (error) {
-            setError(root, "[data-connector-error]", t("integrations-connectors-failed", "Could not complete the connector request."));
+            setError(root, "[data-connector-error]", namespace.requestFailure(error, t("integrations-connectors-failed", "Could not complete the connector request.")));
         } finally {
             if (submit) submit.disabled = false;
         }
@@ -290,46 +291,49 @@
             await loadJobs(root);
             namespace.announce(root, t("integrations-etl-jobs-created", "ETL job created."));
         } catch (error) {
-            setError(root, "[data-etl-error]", t("integrations-etl-jobs-failed", "Could not complete the ETL request."));
+            setError(root, "[data-etl-error]", namespace.requestFailure(error, t("integrations-etl-jobs-failed", "Could not complete the ETL request.")));
         } finally {
             if (submit) submit.disabled = false;
         }
     }
 
     async function testConnector(root, button, id) {
+        setError(root, "[data-connector-error]", "");
         if (button) { button.disabled = true; button.textContent = t("integrations-connectors-testing", "Testing…"); }
         try {
             await namespace.fetchJson(withBot(CONNECTOR_BASE + "/" + encodeURIComponent(id) + "/test"), { method: "POST", body: {} });
             await loadConnectors(root);
             namespace.announce(root, t("integrations-connectors-tested", "Connector test: ready."));
         } catch (error) {
-            namespace.announce(root, t("integrations-connectors-failed", "Could not complete the connector request."));
+            setError(root, "[data-connector-error]", namespace.requestFailure(error, t("integrations-connectors-failed", "Could not complete the connector request.")));
         } finally {
             if (button && button.isConnected) { button.disabled = false; button.textContent = t("integrations-connectors-test", "Test"); }
         }
     }
 
     async function syncConnector(root, button, id) {
+        setError(root, "[data-connector-error]", "");
         if (button) { button.disabled = true; button.textContent = t("integrations-connectors-syncing", "Syncing…"); }
         try {
             await namespace.fetchJson(withBot(CONNECTOR_BASE + "/" + encodeURIComponent(id) + "/sync"), { method: "POST", body: {} });
             await loadConnectors(root);
             namespace.announce(root, t("integrations-connectors-synced", "Sync completed."));
         } catch (error) {
-            namespace.announce(root, t("integrations-connectors-failed", "Could not complete the connector request."));
+            setError(root, "[data-connector-error]", namespace.requestFailure(error, t("integrations-connectors-failed", "Could not complete the connector request.")));
         } finally {
             if (button && button.isConnected) { button.disabled = false; button.textContent = t("integrations-connectors-sync", "Sync"); }
         }
     }
 
     async function runJob(root, button, id) {
+        setError(root, "[data-etl-error]", "");
         if (button) { button.disabled = true; button.textContent = t("integrations-etl-jobs-running", "Running…"); }
         try {
             await namespace.fetchJson(withBot(ETL_BASE + "/" + encodeURIComponent(id) + "/run"), { method: "POST", body: {} });
-            await loadJobs(root);
+            await Promise.all([loadJobs(root), loadConnectors(root)]);
             namespace.announce(root, t("integrations-etl-jobs-ran", "ETL job completed."));
         } catch (error) {
-            namespace.announce(root, t("integrations-etl-jobs-failed", "Could not complete the ETL request."));
+            setError(root, "[data-etl-error]", namespace.requestFailure(error, t("integrations-etl-jobs-failed", "Could not complete the ETL request.")));
         } finally {
             if (button && button.isConnected) { button.disabled = false; button.textContent = t("integrations-etl-jobs-run", "Run now"); }
         }
@@ -341,7 +345,7 @@
             await loadJobs(root);
             namespace.announce(root, t("integrations-etl-jobs-deleted", "ETL job deleted."));
         } catch (error) {
-            setError(root, "[data-etl-error]", t("integrations-etl-jobs-failed", "Could not complete the ETL request."));
+            setError(root, "[data-etl-error]", namespace.requestFailure(error, t("integrations-etl-jobs-failed", "Could not complete the ETL request.")));
         }
     }
 

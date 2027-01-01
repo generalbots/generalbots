@@ -144,46 +144,34 @@ struct ActiveConnectionRow {
     id: Uuid,
     #[diesel(sql_type = SqlUuid)]
     org_id: Uuid,
+    #[diesel(sql_type = SqlUuid)]
+    owner_user_id: Uuid,
     #[diesel(sql_type = Text)]
     vault_path: String,
     #[diesel(sql_type = Jsonb)]
     configuration: Value,
 }
 
-/// The connection whose values a channel or keyword call uses: a branch-shared
-/// connection first (it is the workspace's setting), then the most recently
-/// updated private one.
-const ACTIVE_CONNECTION_SQL: &str = "SELECT id, org_id, vault_path, configuration \
-     FROM integration_connections \
-     WHERE bot_id = $1 AND provider_slug = $2 AND status = 'active' \
-     ORDER BY CASE WHEN visibility = 'branch' THEN 0 ELSE 1 END, updated_at DESC \
-     LIMIT 1";
+/// Bot-only calls have no authenticated user to authorize private connections.
+const ACTIVE_CONNECTION_SQL: &str = "SELECT c.id, c.org_id, c.owner_user_id, c.vault_path, c.configuration \
+     FROM integration_connections c JOIN bots b ON b.id = c.bot_id \
+       AND b.org_id = c.org_id AND b.branch_id = c.branch_id AND b.is_active \
+     WHERE c.bot_id = $1 AND c.provider_slug = $2 AND c.status = 'active' \
+       AND c.visibility = 'branch' ORDER BY c.updated_at DESC LIMIT 1";
 
 fn resolve_active_vault_path(
     conn: &mut diesel::PgConnection,
     row: &ActiveConnectionRow,
-) -> String {
-    let Some(item_id) = crate::credential_ref::vault_item_id_from_configuration(&row.configuration)
-    else {
-        return row.vault_path.clone();
+) -> Result<String, crate::error::IntegrationError> {
+    use crate::error::IntegrationError;
+    let Some(item_id) = crate::credential_ref::checked_vault_item_id(&row.configuration)? else {
+        return Ok(row.vault_path.clone());
     };
-    match crate::credential_store::find_vault_item_by_id(conn, row.org_id, item_id) {
-        Ok(Some(item)) => item.vault_path,
-        Ok(None) => {
-            log::warn!(
-                "integration credentials: connection {} references missing Vault item {item_id}",
-                row.id
-            );
-            row.vault_path.clone()
-        }
-        Err(error) => {
-            log::warn!(
-                "integration credentials: Vault item lookup failed for connection {}: {error:?}",
-                row.id
-            );
-            row.vault_path.clone()
-        }
-    }
+    // A personal share does not delegate access to the whole bot.
+    let item = crate::credential_store::find_vault_item_by_id(conn, row.org_id, item_id)?
+        .filter(|item| item.owner_user_id == row.owner_user_id && item.secret_present)
+        .ok_or(IntegrationError::NotFound)?;
+    Ok(item.vault_path)
 }
 
 #[derive(Debug, QueryableByName)]
@@ -220,9 +208,12 @@ pub fn provider_field(pool: &DbPool, bot_id: &Uuid, provider: &str, field: &str)
     {
         return None;
     }
-    let vault_path = resolve_active_vault_path(&mut conn, &row);
+    let vault_path = resolve_active_vault_path(&mut conn, &row).ok()?;
     if let Some(value) = read_vault_value(&vault_path, field) {
         return Some(value);
+    }
+    if crate::request::key_is_secretish(field) {
+        return None;
     }
     row.configuration
         .get(field)
@@ -268,7 +259,7 @@ pub fn find_bot_by_connection_field(
          JOIN integration_connections c ON c.bot_id = b.id \
          WHERE c.provider_slug = $1 AND c.status = 'active' \
          AND c.configuration ->> $2 = $3 AND b.is_active = true \
-         ORDER BY CASE WHEN c.visibility = 'branch' THEN 0 ELSE 1 END, c.updated_at DESC \
+         AND c.visibility = 'branch' AND c.org_id = b.org_id AND c.branch_id = b.branch_id ORDER BY c.updated_at DESC \
          LIMIT 1",
     )
     .bind::<Text, _>(provider)
@@ -401,7 +392,10 @@ async fn upsert_connection(
             .optional()?;
         match row {
             Some(row) => {
-                let vault_path = resolve_active_vault_path(&mut conn, &row);
+                if row.owner_user_id != scope.owner_user_id() {
+                    return Err(crate::error::IntegrationError::UnauthorizedScope);
+                }
+                let vault_path = resolve_active_vault_path(&mut conn, &row)?;
                 Some((row, vault_path))
             }
             None => None,
@@ -495,18 +489,20 @@ async fn upsert_connection(
                 },
             );
             if let Err(error) = status {
-                if let Err(cleanup) = crate::credential_store::delete_vault_item_record(
+                let removed = crate::credential_store::delete_vault_item_record(
                     &mut conn,
                     scope.org_id,
                     item_id,
-                ) {
-                    log::error!(
-                        "integration credentials: orphan metadata cleanup failed: {cleanup:?}"
-                    );
-                }
+                );
                 drop(conn);
-                if let Err(cleanup) = vault.delete_vault_item_secret(item_id).await {
-                    log::error!("integration credentials: orphan item cleanup failed: {cleanup:?}");
+                match removed {
+                    Ok(true) => {
+                        if let Err(cleanup) = vault.delete_vault_item_secret(item_id).await {
+                            log::error!("integration credentials: orphan item cleanup failed: {cleanup:?}");
+                        }
+                    }
+                    Ok(false) => {}
+                    Err(cleanup) => log::error!("Vault metadata cleanup failed: {cleanup:?}"),
                 }
                 return Err(error);
             }

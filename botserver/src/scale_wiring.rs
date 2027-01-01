@@ -18,21 +18,41 @@ fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
+// Multiple Chromium profiles on one local gateway share the pre-auth identity.
+// Only the session read gets extra room. Keep the independent burst limiter.
+#[cfg(any(feature = "security", test))]
+fn shared_limit_per_minute(route: &str, local_uat: bool) -> u32 {
+    if route == "/api/cloud/auth/signup" {
+        2
+    } else if local_uat && route == "/api/auth/me" {
+        600
+    } else if route.starts_with("/api/auth") || route.starts_with("/api/cloud/auth") {
+        10
+    } else {
+        100
+    }
+}
+
+#[test]
+fn uat_only_expands_the_exact_session_read_route() {
+    assert_eq!(shared_limit_per_minute("/api/auth/me", false), 10);
+    assert_eq!(shared_limit_per_minute("/api/auth/me", true), 600);
+    for route in ["/api/auth/login", "/api/cloud/auth/login", "/api/auth/me/reset", "/api/auth/pair/claim"] {
+        assert_eq!(shared_limit_per_minute(route, true), 10);
+    }
+    assert_eq!(shared_limit_per_minute("/api/cloud/auth/signup", true), 2);
+}
+
 /// Wire the request middleware to the shared PostgreSQL rate-limit and CSRF
 /// authorities (#4560). Single-machine requests keep the same local quotas;
 /// auth/signup/scale operations additionally share one window across replicas.
 #[cfg(feature = "security")]
 pub fn install_shared_auth_hooks(state: &Arc<AppState>) {
     let rate_pool = state.conn.clone();
+    let local_uat = botlib::dev_env_truthy!("GB_UAT_SESSION_READS");
     botsecurity_auth::rate_limiter::set_shared_rate_limit_hook(Box::new(
         move |tenant, identity, route| {
-            let limit = if route == "/api/cloud/auth/signup" {
-                2
-            } else if route.starts_with("/api/auth") || route.starts_with("/api/cloud/auth") {
-                10
-            } else {
-                100
-            };
+            let limit = shared_limit_per_minute(route, local_uat);
             let request = botcontracts::auth::RateLimitRequest {
                 tenant_id: tenant.to_string(),
                 identity: identity.to_string(),

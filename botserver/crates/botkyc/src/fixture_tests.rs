@@ -27,3 +27,19 @@ fn fixture_has_valid_expired_and_missing_document_states() {
     assert!(states.contains(&"expired"));
     assert!(states.contains(&"missing"));
 }
+
+#[test]
+fn ledger_contains_unique_repeatable_rows_per_branch() {
+    let scope = FixtureScope {
+        branch_id: Uuid::from_u128(1),
+        org_id: Uuid::from_u128(2),
+        bot_id: Uuid::from_u128(3),
+        user_id: Uuid::from_u128(4),
+    };
+    let other = FixtureScope { branch_id: Uuid::from_u128(5), ..scope };
+    let rows = scope.rows();
+    assert_eq!(rows, scope.rows());
+    let ids: std::collections::HashSet<_> = rows.iter().map(|row| row.1).collect();
+    assert_eq!(ids.len(), 16);
+    assert!(other.rows().iter().all(|row| !ids.contains(&row.1)));
+}

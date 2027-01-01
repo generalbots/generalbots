@@ -69,6 +69,10 @@ pub(super) fn select_phase_expected(
             }
         }
     }
+    // Never substitute a later milestone when the first dated phase is still ahead.
+    if phases.iter().any(|point| point.elapsed_fraction.is_some()) {
+        return None;
+    }
     phases.iter().rev().find_map(|point| {
         let expected = point.expected_target.trim();
         if expected.is_empty() {

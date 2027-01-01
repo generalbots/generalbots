@@ -63,7 +63,17 @@ pub(crate) fn merge_loaded_lines(
     lines: Vec<LoadedLine>,
 ) -> Result<Vec<LoadedLine>, CheckoutError> {
     let mut merged: Vec<LoadedLine> = Vec::with_capacity(lines.len());
-    for mut line in lines {
+    for line in lines {
+        // A disabled register alias must not disappear into an active alias
+        // for the same product. Validate it before losing its register ID.
+        if let Authority::Managed { pos_active: false, product, .. } = &line.authority {
+            return Err(CheckoutError::conflict(
+                "pos-item-inactive",
+                format!("{} is not active.", product.name),
+            )
+            .detail("product_id", json!(line.product_id.to_string()))
+            .detail("item_name", json!(product.name)));
+        }
         let key = line.authority_key();
         let existing = merged.iter_mut().find(|candidate| {
             candidate.authority_key() == key && candidate.unit_price == line.unit_price
@@ -185,7 +195,6 @@ pub(crate) fn resolve_line(
 }
 
 pub(crate) struct ValidatedLine {
-    pub(crate) product_id: Uuid,
     pub(crate) quantity: i64,
     pub(crate) unit_price: Decimal,
     pub(crate) name: String,
@@ -281,7 +290,6 @@ pub(crate) fn validate_line(line: LoadedLine) -> Result<(ValidatedLine, Option<D
                 * tax_rate_fraction(product.tax_rate);
             Ok((
                 ValidatedLine {
-                    product_id: line.product_id,
                     quantity: line.quantity,
                     unit_price: product.price,
                     name,
@@ -342,7 +350,6 @@ pub(crate) fn validate_line(line: LoadedLine) -> Result<(ValidatedLine, Option<D
             };
             Ok((
                 ValidatedLine {
-                    product_id: line.product_id,
                     quantity: line.quantity,
                     unit_price: pos.price,
                     name,

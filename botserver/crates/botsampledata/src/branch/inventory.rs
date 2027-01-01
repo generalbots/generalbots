@@ -112,8 +112,8 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "attendant",
         apps: &["attendant", "handoff"],
-        tables: &["attendant_queues", "handoff_queue", "handoff_events"],
-        planned_rows: 3,
+        tables: &["attendant_queues", "handoff_queue", "handoff_events", "user_sessions"],
+        planned_rows: 4,
     },
     ModuleSpec {
         name: "banking",
@@ -130,8 +130,8 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "kyc",
         apps: &["kyc"],
-        tables: &["identity_profiles", "identity_kyc_workflows", "identity_kyc_decisions"],
-        planned_rows: 3,
+        tables: &["identity_profiles", "identity_kyc_workflows", "identity_documents", "identity_faces", "identity_kyc_decisions", "identity_signatures", "identity_signed_documents", "identity_certificates"],
+        planned_rows: 16,
     },
     ModuleSpec {
         name: "fraud",
@@ -154,13 +154,14 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "lists",
         apps: &["lists"],
-        tables: &["marketing_lists", "marketing_contacts"],
-        planned_rows: 2,
+        // People owns xrm_contacts. Lists tracks its synthetic candidates by ledger row.
+        tables: &["marketing_lists", "marketing_contacts", "marketing_list_contacts", "marketing_suppressions"],
+        planned_rows: 13,
     },
     ModuleSpec {
         name: "projects",
         apps: &["project", "plan"],
-        tables: &["projects", "project_tasks", "execution_plans", "project_snapshots"],
+        tables: super::layers::PROJECT_TABLES,
         planned_rows: 4,
     },
     ModuleSpec {
@@ -318,9 +319,9 @@ pub const APP_INVENTORY: &[AppPack] = &[
     pack!("hr", "hr", Supported, "sample holiday and attendance rows"),
     pack!("integrations", "integrations", Supported, "disabled sample connector without credentials"),
     pack!("jukebox", "media", Supported, "sample completed audio playlist item"),
-    pack!("kyc", "kyc", Supported, "synthetic KYC profile, workflow and decision; no real evidence"),
+    pack!("kyc", "kyc", Supported, "synthetic profiles, workflows, evidence, decision, signatures and certificate"),
     pack!("learn", "learn", Supported, "courses, lessons, progress, quiz attempt, certificate, assignment and path"),
-    pack!("lists", "lists", Supported, "sample marketing list and contact"),
+    pack!("lists", "lists", Supported, "static audience, dynamic segment, five contacts and one opt-out"),
     pack!("mail", "", Blocked, "sample data never sends or queues mail"),
     pack!("meet", "meet", Supported, "sample room, minutes and two scheduled synthetic rooms with participants, chat, polls, transcripts and metadata-only recordings"),
     pack!("memory", "memory", Supported, "sample bot memory row"),
@@ -349,7 +350,7 @@ pub const APP_INVENTORY: &[AppPack] = &[
     pack!("social", "", Blocked, "social posts are outbound messages"),
     pack!("store", "", Blocked, "checkout can charge a real payment"),
     pack!("tasks", "tasks", Supported, "sample task"),
-    pack!("tax", "tax", Supported, "sample tax calculation"),
+    pack!("tax", "tax", Supported, "sample fiscal documents, SPED periods and calculation history"),
     pack!("templates", "", Blocked, "templates are tenant-owned"),
     pack!("terminal", "", Unsupported, "terminal sessions are client state"),
     pack!("tickets", "tickets", Supported, "sample support tickets"),

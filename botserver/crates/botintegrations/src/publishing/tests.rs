@@ -194,6 +194,12 @@ fn outbox_replays_idempotent_enqueue_and_rejects_changed_content() {
     let second = outbox.enqueue(req.clone(), now).expect("replay");
     assert_eq!(first.receipt.id, second.receipt.id);
     assert_eq!(outbox.entries().len(), 1);
+    let mut rescheduled = req.clone();
+    rescheduled.schedule_at = Some(now + Duration::minutes(1));
+    assert_eq!(outbox.enqueue(rescheduled, now), Err(PublishError::IdempotencyConflict));
+    let mut localized = req.clone();
+    localized.metadata.insert("locale".into(), "de".into());
+    assert_eq!(outbox.enqueue(localized, now), Err(PublishError::IdempotencyConflict));
     let mut changed = req;
     changed.caption = Some("different content".to_string());
     assert_eq!(
@@ -349,9 +355,19 @@ fn connection_health_and_reconnect_flags_are_derived_from_records() {
 fn connection_serialization_never_exposes_secrets_or_vault_paths() {
     let now = Utc::now();
     let matrix = built_in_publishing_matrix();
-    let record = connection_record("instagram", "active");
+    let mut record = connection_record("instagram", "active");
+    record.configuration["access_token"] = json!("synthetic-private-value");
+    record.configuration["vault_path"] = json!("synthetic-private-path");
+    record.vault_item_id = Some(Uuid::from_u128(0x4540));
     let connection = from_connection_record(record, &matrix, now).expect("connection");
-    let serialized = serde_json::to_string(&connection).expect("serialize connection");
+    let mut view = serde_json::to_value(&connection).expect("serialize connection");
+    // The capability is public metadata. Check its type before excluding
+    // this one field from the credential scan.
+    let capability = view["capability"].as_object_mut().expect("capability");
+    assert!(capability.remove("token_refresh").is_some_and(|flag| flag.is_boolean()));
+    let serialized = view.to_string();
+    assert!(!serialized.contains("synthetic-private"));
+    assert!(!serialized.contains("vault_item_id"));
     assert!(!serialized.contains("vault_path"));
     assert!(!serialized.contains("secret"));
     assert!(!serialized.contains("token"));
@@ -378,17 +394,7 @@ fn receipt_event_payload_drops_binary_assets_and_hydrates_entries() {
     let now = Utc::now();
     let mut req = request("instagram", MediaKind::Image, "payload-1");
     req.asset_bytes = Some(vec![1, 2, 3, 4]);
-    let mut entry = PublishOutboxEntry {
-        request: req,
-        receipt: PublishReceipt::from_request(
-            Uuid::from_u128(0x77),
-            &request("instagram", MediaKind::Image, "payload-1"),
-            Some(Uuid::from_u128(0x88)),
-            PublishStatus::Queued,
-            now,
-        ),
-        attempt_history: Vec::new(),
-    };
+    let mut entry = PublishOutbox::new().enqueue(req.clone(), now).expect("enqueue");
     entry.receipt.connection_id = Some(Uuid::from_u128(0x88));
     let payload = receipt_event_payload(&entry).expect("payload");
     assert_eq!(payload["receipt"]["status"], "queued");
@@ -397,4 +403,31 @@ fn receipt_event_payload_drops_binary_assets_and_hydrates_entries() {
     assert!(payload["request"]["asset_bytes"].is_null());
     let rendered = payload.to_string();
     assert!(!rendered.contains("1,2,3,4"));
+    entry.request = serde_json::from_value(payload["request"].clone()).expect("snapshot");
+    assert!(entry.matches_replay(&req));
+    req.asset_bytes = Some(vec![4, 3, 2, 1]);
+    assert!(!entry.matches_replay(&req));
+}
+
+#[test]
+fn scheduled_flaky_double_waits_then_retries_once_after_reload() {
+    let now = Utc::now();
+    let due = now + Duration::minutes(5);
+    let mut req = request("deterministic-flaky", MediaKind::Image, "scheduled");
+    req.schedule_at = Some(due);
+    let mut outbox = PublishOutbox::new();
+    let id = outbox.enqueue(req, now).expect("enqueue").id();
+    assert!(!outbox.run_due_double(id, now).expect("future"));
+    assert_eq!(outbox.get(id).expect("queued").receipt.attempts, 0);
+    assert!(outbox.run_due_double(id, due).expect("due"));
+    let failed = outbox.get(id).expect("failed").clone();
+    assert_eq!(failed.receipt.status, PublishStatus::Failed);
+    let mut restored = PublishOutbox::new();
+    restored.hydrate(failed);
+    restored.retry_entry(id, due).expect("retry");
+    assert!(restored.run_due_double(id, due).expect("second attempt"));
+    assert!(!restored.run_due_double(id, due).expect("already published"));
+    let receipt = &restored.get(id).expect("published").receipt;
+    assert_eq!(receipt.status, PublishStatus::Published);
+    assert_eq!(receipt.attempts, 2);
 }

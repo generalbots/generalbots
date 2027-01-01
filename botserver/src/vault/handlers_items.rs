@@ -14,6 +14,7 @@ use uuid::Uuid;
 
 use botcore::shared::state::AppState;
 use botcoresecrets::SecretsManager;
+use botintegrations::credential_store::{delete_unreferenced_item, ItemDeletion};
 use botsecurity::auth::AuthenticatedUser;
 
 use super::acl::{access_for, load_item};
@@ -367,8 +368,11 @@ pub async fn delete_item(
         return Err(error(StatusCode::FORBIDDEN, "forbidden"));
     }
 
-    let references = reference_count(&mut conn, org, item.id)?;
-    if references > 0 {
+    let deletion = delete_unreferenced_item(&mut conn, org, item_id).map_err(db_error)?;
+    if deletion == ItemDeletion::Missing {
+        return Err(error(StatusCode::NOT_FOUND, "not_found"));
+    }
+    if let ItemDeletion::InUse(references) = deletion {
         audit(
             &mut conn,
             AuditEvent {
@@ -392,12 +396,6 @@ pub async fn delete_item(
             }
         }
     }
-
-    diesel::sql_query("DELETE FROM vault_items WHERE id = $1 AND org_id = $2")
-        .bind::<SqlUuid, _>(item_id)
-        .bind::<SqlUuid, _>(org)
-        .execute(&mut conn)
-        .map_err(db_error)?;
 
     audit(
         &mut conn,

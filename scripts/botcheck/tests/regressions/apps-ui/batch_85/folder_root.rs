@@ -18,34 +18,34 @@
 pub mod support;
 
 #[cfg(test)]
-#[path = "issue_4150.rs"]
-pub mod issue_4150;
+#[path = "vibe_has_no_credential_resolver.rs"]
+pub mod vibe_has_no_credential_resolver;
 
 #[cfg(test)]
-#[path = "issue_4151.rs"]
-pub mod issue_4151;
+#[path = "settings_pending_footer_uses_live_catalog_counts.rs"]
+pub mod settings_pending_footer_uses_live_catalog_counts;
 
 #[cfg(test)]
-#[path = "issue_4152.rs"]
-pub mod issue_4152;
+#[path = "mobile_shell_navigation_reopens_and_closes_drawer.rs"]
+pub mod mobile_shell_navigation_reopens_and_closes_drawer;
 
 #[cfg(test)]
-#[path = "issue_4153.rs"]
-pub mod issue_4153;
+#[path = "mail_mobile_boot_waits_for_session_and_retries.rs"]
+pub mod mail_mobile_boot_waits_for_session_and_retries;
 
 #[cfg(test)]
-#[path = "issue_4154.rs"]
-pub mod issue_4154;
+#[path = "notification_contrast_and_sign_in_hint.rs"]
+pub mod notification_contrast_and_sign_in_hint;
 
 #[cfg(test)]
-#[path = "issue_4155.rs"]
-pub mod issue_4155;
+#[path = "launcher_search_indexes_docs_and_paper_aliases.rs"]
+pub mod launcher_search_indexes_docs_and_paper_aliases;
 
 #[cfg(test)]
-#[path = "issue_4156.rs"]
-pub mod issue_4156;
+#[path = "sheet_mobile_save_serializes_and_keeps_sheet_count.rs"]
+pub mod sheet_mobile_save_serializes_and_keeps_sheet_count;
 
 #[cfg(test)]
-#[path = "issue_4157.rs"]
-pub mod issue_4157;
+#[path = "docs_mobile_files_panel_scoped_and_never_blank.rs"]
+pub mod docs_mobile_files_panel_scoped_and_never_blank;
 

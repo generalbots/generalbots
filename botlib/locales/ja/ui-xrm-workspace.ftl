@@ -211,6 +211,7 @@ xrm-provider-count-quote = 見積
 xrm-provider-count-invoice = 支払済み請求書
 xrm-provider-count-renewal = 更新
 xrm-provider-count-refund = 返金
+xrm-provider-offer-revision = オファーのバージョン
 xrm-provider-owner-label = 担当者
 xrm-provider-offer-revision = オファーの改訂
 xrm-provider-event-source = ソース

@@ -167,7 +167,7 @@
     if (!list.length) return '<p class="form-help">' + escapeHtml(t("goals-plan-none", "None")) + "</p>";
     let html = '<div class="growth-plan-list" data-review-planned-projects>';
     list.forEach(function (item) {
-      const link = item.project_deep_link || item.return_deep_link || "app://project";
+      const link = G.initiativeProjectLink(item, draft) || (G.initiativeLinks && G.initiativeLinks(draft).goals_return_link);
       html += '<div class="growth-plan-row" data-review-project="' +
         escapeHtml(String(item.item_key || "")) + '" data-review-project-included="' +
         (item.included === false ? "false" : "true") + '">' +
@@ -186,8 +186,8 @@
           : item.budget)) + "</p>" +
         (item.infeasible_reason ? '<p class="growth-plan-warning">' +
           escapeHtml(String(item.infeasible_reason)) + "</p>" : "") +
-        '<a href="' + escapeHtml(String(link)) + '">' + escapeHtml(t("goals-plan-drill-down", "Drill down")) +
-        "</a></div>";
+        (link ? '<a href="' + escapeHtml(String(link)) + '">' + escapeHtml(t("goals-plan-drill-down", "Drill down")) +
+        "</a>" : "") + "</div>";
     });
     return html + "</div>";
   }
@@ -388,7 +388,7 @@
 
   G.reviewHtml = function (draft) {
     const review = draft.review || {};
-    const canEdit = review.can_edit !== false;
+    const canEdit = G.canEditDraft(draft);
     const currency = (review.revenue && review.revenue.currency) || draft.currency || "";
     let html = '<div class="growth-plan-review" data-review-panel>' +
       '<div class="form-actions">' +

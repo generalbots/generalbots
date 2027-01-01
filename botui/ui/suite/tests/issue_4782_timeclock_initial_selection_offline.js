@@ -70,6 +70,16 @@ vm.runInNewContext(source.slice(start, end) + "\nthis.fillEmployeeSelect = fillE
     context.refreshPunchDashboard();
     assert.equal(calls.length, 2, "changing employees reloads the selected dashboard");
     assert.equal(calls[1].employee, "employee-2");
+    const requests = [];
+    context.fetch = async (url) => {
+        requests.push(url);
+        if (url === "/api/hr/employees") return { ok: false, status: 403 };
+        return { ok: true, json: async () => ({ employee_id: "verified-self", can_allocate: true }) };
+    };
+    assert.equal(await context.fillEmployeeSelect("tc-punch-employee", "tc-punch-employee-manual", "tc-punch-status", false), true);
+    assert.deepEqual(requests, ["/api/hr/employees", "/api/timeclock/workday"]);
+    assert.equal(select.options.length, 2);
+    assert.equal(select.value, "verified-self");
     console.log("issue 4782 Timeclock initial selection/dashboard reload: PASS");
 })().catch((error) => {
     console.error(error);

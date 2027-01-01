@@ -217,6 +217,7 @@ xrm-provider-count-quote = Cotações
 xrm-provider-count-invoice = Faturas pagas
 xrm-provider-count-renewal = Renovações
 xrm-provider-count-refund = Reembolsos
+xrm-provider-offer-revision = Versão da oferta
 xrm-provider-owner-label = Responsável
 xrm-provider-offer-revision = Revisão da oferta
 xrm-provider-event-source = Origem

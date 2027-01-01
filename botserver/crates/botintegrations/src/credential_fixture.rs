@@ -75,10 +75,17 @@ pub struct CredentialOwnershipFixture {
     #[serde(default)]
     pub events: Vec<FixtureEvent>,
     #[serde(skip)]
+    pub share_roles: BTreeMap<(Uuid, Uuid), String>,
+    #[serde(skip)]
     pub(crate) legacy_secrets: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 impl CredentialOwnershipFixture {
+    fn can_reveal(&self, item: &FixtureVaultItem, org: Uuid, actor: Uuid) -> bool {
+        item.org_id == org && (item.owner_user_id == actor
+            || self.share_roles.get(&(item.id, actor)).map(String::as_str) == Some("revealer"))
+    }
+
     pub fn from_json(raw: &str) -> Result<Self, String> {
         serde_json::from_str(raw).map_err(|error| format!("invalid fixture json: {error}"))
     }
@@ -129,7 +136,7 @@ impl CredentialOwnershipFixture {
         let item = self
             .item(item_id)
             .ok_or_else(|| "vault_item_not_found".to_string())?;
-        if item.org_id != org_id {
+        if !self.can_reveal(item, org_id, owner_user_id) {
             return Err("vault_item_not_found".to_string());
         }
         if !item.secret_present {
@@ -264,7 +271,7 @@ impl CredentialOwnershipFixture {
         let connection = self.connection(connection_id)?;
         let item_id = vault_item_id_from_configuration(&connection.configuration)?;
         let item = self.item(item_id)?;
-        if item.secret_present {
+        if item.secret_present && self.can_reveal(item, connection.org_id, connection.owner_user_id) {
             Some(&item.secret)
         } else {
             None

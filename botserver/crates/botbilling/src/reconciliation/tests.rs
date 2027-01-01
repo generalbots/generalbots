@@ -295,7 +295,7 @@ fn seller_currency_summary_is_balanced_and_never_bleeds_across_sellers_or_curren
     let opening = opening_balance_minor(id(101), id(1), "USD", ts(10), &entries);
     assert_eq!(opening, 0);
     let after = opening_balance_minor(id(101), id(1), "USD", ts(11), &entries);
-    // The synthetic 1,000 opening above is not a row in this ledger.
+    // The opening balance is synthetic, not a row in this ledger.
     assert_eq!(after, 2000 - 100 - 1500 + 200);
     assert_eq!(usd.closing_minor, 1000 + after);
     let later = summarize_seller_currency(
@@ -354,6 +354,25 @@ fn closing_ledger_csv_and_pdf_share_the_balanced_totals() {
 }
 
 #[test]
+fn retry_requires_exact_invoice_and_subscription_identity() {
+    let open = invoice("open", 11, 0, "USD");
+    let payment = event(12, "invoice_paid", Some(11), "in_Renewal", 1000, "USD");
+    assert_eq!(
+        decide_retry(&payment, Some(&open)),
+        RetryOutcome::NeedsReview("external_invoice_mismatch")
+    );
+    for kind in ["credit", "renewal_issued"] {
+        let mut correction = event(13, kind, Some(11), "in_new", 100, "USD");
+        correction.correction_invoice_id = None;
+        correction.correction_subscription_id = Some(id(12));
+        assert_eq!(
+            decide_retry(&correction, None),
+            RetryOutcome::NeedsReview("subscription_mismatch")
+        );
+    }
+}
+
+#[test]
 fn issued_and_credit_events_need_review_only_when_scope_or_currency_is_wrong() {
     let mut issued = event(7, "invoice_issued", Some(11), "in_new", 0, "USD");
     issued.correction_invoice_id = None;
@@ -374,12 +393,12 @@ fn issued_and_credit_events_need_review_only_when_scope_or_currency_is_wrong() {
         decide_retry(&credit, Some(&wrong_currency)),
         RetryOutcome::NeedsReview("currency_mismatch")
     );
-    let mut open = invoice("open", 11, 0, "USD");
+    let open = invoice("open", 11, 0, "USD");
     assert_eq!(
         decide_retry(&credit, Some(&open)),
         RetryOutcome::NeedsReview("external_invoice_mismatch")
     );
-    open.external_invoice_id = credit.external_invoice_id.clone();
+    credit.external_invoice_id = open.external_invoice_id.clone();
     assert!(matches!(
         decide_retry(&credit, Some(&open)),
         RetryOutcome::Applied {

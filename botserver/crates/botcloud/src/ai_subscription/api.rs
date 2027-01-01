@@ -7,7 +7,7 @@ use crate::ai_subscription::store_offers::{
 };
 use crate::ai_subscription::store_settlement::{release_usage, settle_usage};
 use crate::ai_subscription::store_subscriptions::{create_subscription, set_overage_consent};
-use crate::ai_subscription::store_summary::provider_usage_summary;
+use crate::ai_subscription::store_summary::{customer_subscription_ids, provider_usage_summary};
 use crate::ai_subscription::store_topup::{apply_credit_adjustment, apply_verified_topup};
 use crate::ai_subscription::store_ledger::reserve_usage;
 use crate::ai_subscription::types::{
@@ -174,31 +174,15 @@ pub async fn handle_create_subscription(
     Ok(Json(subscription))
 }
 
-/// Lists the signed-in customer's active AI subscriptions for the LLM usage picker.
-/// Usage details remain behind `handle_usage_visibility`, which independently
-/// authorizes each subscription and does not expose credentials or model content.
+/// Lists only subscription IDs belonging to the authenticated customer's exact
+/// organization and branch. Details remain behind the authorized usage handler.
 pub async fn handle_my_subscriptions(
     State(service): State<Arc<SaasService>>,
     headers: HeaderMap,
-) -> Result<Json<Vec<serde_json::Value>>, AiApiError> {
+) -> Result<Json<Vec<Uuid>>, AiApiError> {
     let caller = require_caller(&service, &headers)?;
-    let mut conn = service.pool().get().map_err(|error| {
-        tracing::error!(error = %error, "AI subscription list connection failure");
-        AiSubscriptionError::Storage("pool")
-    })?;
-    let row: crate::ai_subscription::store_common::JsonRow = diesel::sql_query(
-        r#"SELECT COALESCE(jsonb_agg(jsonb_build_object(
-            'id', s.id, 'offer_name', o.name, 'sku', o.sku, 'bot_id', s.bot_id
-        ) ORDER BY s.created_at DESC), '[]'::jsonb) AS body
-          FROM ai_subscriptions s
-          JOIN ai_offers o ON o.id = s.offer_id
-         WHERE s.customer_org_id = $1 AND s.customer_branch_id = $2 AND s.status = 'active'"#,
-    )
-    .bind::<diesel::sql_types::Uuid, _>(caller.org_id)
-    .bind::<diesel::sql_types::Uuid, _>(caller.branch_id)
-    .get_result(&mut conn)
-    .map_err(AiSubscriptionError::from)?;
-    Ok(Json(row.body.as_array().cloned().unwrap_or_default()))
+    let ids = customer_subscription_ids(service.pool(), caller.org_id, caller.branch_id)?;
+    Ok(Json(ids))
 }
 
 #[derive(Debug, Deserialize)]
@@ -222,6 +206,7 @@ pub async fn handle_set_overage_consent(
 pub struct UsageVisibilityQuery {
     pub provider: Option<String>,
 }
+
 
 pub async fn handle_usage_visibility(
     State(service): State<Arc<SaasService>>,

@@ -50,6 +50,20 @@ fn validate_payload_publish_root(payload: &mut serde_json::Value) -> Result<(), 
     }
 }
 
+#[derive(Debug)]
+enum CreateProjectError {
+    Database(diesel::result::Error),
+    Entitlement(botbilling::entitlements::EntitlementError),
+}
+
+impl From<diesel::result::Error> for CreateProjectError {
+    fn from(error: diesel::result::Error) -> Self { Self::Database(error) }
+}
+
+impl From<botbilling::entitlements::EntitlementError> for CreateProjectError {
+    fn from(error: botbilling::entitlements::EntitlementError) -> Self { Self::Entitlement(error) }
+}
+
 /// DB-backed project registry.
 #[derive(Clone)]
 pub struct ProjectRegistry {
@@ -144,22 +158,6 @@ impl ProjectRegistry {
         let org_id = req.org_id.unwrap_or_else(Uuid::nil);
         let branch_id = req.branch_id.unwrap_or_else(Uuid::nil);
 
-        // #828 — idempotent create: return the existing project instead of
-        // failing on the unique (branch_id, name) constraint.
-        let existing = diesel::sql_query(
-            "SELECT id, org_id, branch_id, name, project_type, repository, framework, \
-             custom_domain, source_control, status, environment, payload, limits, created_at, updated_at \
-             FROM vibe_projects WHERE branch_id = $1 AND name = $2",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(branch_id)
-        .bind::<diesel::sql_types::Text, _>(&req.name)
-        .get_result::<ProjectRow>(&mut conn)
-        .optional()
-        .map_err(|e| format!("get project: {e}"))?;
-        if let Some(row) = existing {
-            return Ok(row.into_project());
-        }
-
         let default_limits = serde_json::json!({
             "run_timeout_secs": crate::settings::RUN_TIMEOUT_SECS,
             "llm_cost_per_1m_tokens": crate::settings::LLM_COST_PER_1M_TOKENS
@@ -230,44 +228,78 @@ impl ProjectRegistry {
         }
 
         let id = Uuid::new_v4();
-        diesel::sql_query(
-            "INSERT INTO vibe_projects \
-             (id, org_id, branch_id, name, project_type, repository, framework, custom_domain, \
-              source_control, status, environment, payload, limits, created_at, updated_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW(), NOW())",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(id)
-        .bind::<diesel::sql_types::Uuid, _>(org_id)
-        .bind::<diesel::sql_types::Uuid, _>(branch_id)
-        .bind::<diesel::sql_types::Text, _>(&req.name)
-        .bind::<diesel::sql_types::Text, _>(project_type.as_str())
-        .bind::<diesel::sql_types::Text, _>(&repository)
-        .bind::<diesel::sql_types::Text, _>(&framework)
-        .bind::<diesel::sql_types::Text, _>(&custom_domain)
-        .bind::<diesel::sql_types::Text, _>(source_control)
-        .bind::<diesel::sql_types::Text, _>("pending")
-        .bind::<diesel::sql_types::Text, _>(&environment)
-        .bind::<diesel::sql_types::Jsonb, _>(&payload)
-        .bind::<diesel::sql_types::Jsonb, _>(&default_limits)
-        .execute(&mut conn)
-        .map_err(|e| format!("insert project: {e}"))?;
+        let created = conn.transaction::<Project, CreateProjectError, _>(|tx| {
+            let is_metered_app = project_type == ProjectKind::Apps && !org_id.is_nil();
+            if is_metered_app {
+                botbilling::entitlements::lock_org_entitlement_tx(
+                    tx,
+                    org_id,
+                    botbilling::entitlements::EntitlementResource::Apps,
+                )?;
+            }
+            // Keep the idempotent lookup and app quota lock through insertion.
+            let existing = diesel::sql_query(
+                "SELECT id, org_id, branch_id, name, project_type, repository, framework, \
+                 custom_domain, source_control, status, environment, payload, limits, created_at, updated_at \
+                 FROM vibe_projects WHERE branch_id = $1 AND name = $2",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(branch_id)
+            .bind::<diesel::sql_types::Text, _>(&req.name)
+            .get_result::<ProjectRow>(tx)
+            .optional()?;
+            if let Some(row) = existing {
+                return Ok(row.into_project());
+            }
+            if is_metered_app {
+                botbilling::entitlements::assert_org_entitlement_tx(
+                    tx,
+                    org_id,
+                    Some(branch_id),
+                    botbilling::entitlements::EntitlementResource::Apps,
+                )?;
+            }
+            diesel::sql_query(
+                "INSERT INTO vibe_projects \
+                 (id, org_id, branch_id, name, project_type, repository, framework, custom_domain, \
+                  source_control, status, environment, payload, limits, created_at, updated_at) \
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW(), NOW())",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(id)
+            .bind::<diesel::sql_types::Uuid, _>(org_id)
+            .bind::<diesel::sql_types::Uuid, _>(branch_id)
+            .bind::<diesel::sql_types::Text, _>(&req.name)
+            .bind::<diesel::sql_types::Text, _>(project_type.as_str())
+            .bind::<diesel::sql_types::Text, _>(&repository)
+            .bind::<diesel::sql_types::Text, _>(&framework)
+            .bind::<diesel::sql_types::Text, _>(&custom_domain)
+            .bind::<diesel::sql_types::Text, _>(source_control)
+            .bind::<diesel::sql_types::Text, _>("pending")
+            .bind::<diesel::sql_types::Text, _>(&environment)
+            .bind::<diesel::sql_types::Jsonb, _>(&payload)
+            .bind::<diesel::sql_types::Jsonb, _>(&default_limits)
+            .execute(tx)?;
 
-        Ok(Project {
-            id,
-            org_id,
-            branch_id,
-            name: req.name.clone(),
-            project_type: project_type.as_str().to_string(),
-            repository,
-            framework: req.framework.clone(),
-            custom_domain: req.custom_domain.clone(),
-            source_control: source_control.to_string(),
-            status: "pending".to_string(),
-            environment,
-            payload,
-            limits: default_limits,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
+            Ok(Project {
+                id,
+                org_id,
+                branch_id,
+                name: req.name.clone(),
+                project_type: project_type.as_str().to_string(),
+                repository,
+                framework: req.framework.clone(),
+                custom_domain: req.custom_domain.clone(),
+                source_control: source_control.to_string(),
+                status: "pending".to_string(),
+                environment,
+                payload,
+                limits: default_limits,
+                created_at: Utc::now(),
+                updated_at: Utc::now(),
+            })
+        });
+        created.map_err(|error| match error {
+            CreateProjectError::Database(error) => format!("create project: {error}"),
+            CreateProjectError::Entitlement(error) => error.to_string(),
         })
     }
 

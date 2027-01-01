@@ -11,6 +11,8 @@
   display: none;
 }
 
+.provider-workspace[hidden] { display: none; }
+
 .provider-workspace {
   display: grid;
   gap: var(--id-space-4);

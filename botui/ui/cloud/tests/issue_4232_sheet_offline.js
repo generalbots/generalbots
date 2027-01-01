@@ -156,7 +156,8 @@ test("branch drafts cannot cross workspaces or replace a server destination", ()
   assert.equal(fields.bot_name.value, "");
   branch = "";
   before(event);
-  assert.equal(rows.size, 1);
+  assert.equal(rows.size, 2, "a new explicit branch scope does not overwrite the old branch draft");
+  assert.equal(f.app.loadDraft("branch-a").bot_name, "zephyr");
   fields.workspace_id.value = "selected";
   f.app.saveDraft("selected", { creation_id: "new", bot_name: "restored", workspace_id: "other" });
   after(event);
@@ -167,6 +168,51 @@ test("branch drafts cannot cross workspaces or replace a server destination", ()
   after(event);
   assert.deepEqual(f.app.loadDraft("selected"), {});
   assert.equal(f.app.loadDraft("branch-a").bot_name, "zephyr");
+});
+
+test("error fragments without a branch marker keep saving and restoring the original draft", () => {
+  const rows = new Map();
+  const f = fixture({
+    getItem: key => rows.get(key),
+    setItem: (key, value) => rows.set(key, value),
+    removeItem: key => rows.delete(key)
+  });
+  const makeForm = (name, scope) => {
+    const fields = {
+      creation_id: { value: "creation-1" }, workspace_id: { value: "" },
+      bot_name: { value: name }, template: { value: "starter" }
+    };
+    return {
+      fields,
+      getAttribute: key => key === "data-bot-draft-scope" ? scope : null,
+      querySelector: selector => fields[selector.match(/name="(\w+)"/)?.[1]] || null
+    };
+  };
+  let currentForm = makeForm("first-name", "branch-a");
+  f.sheet.querySelector = selector => selector === "#bot-create-form" ? currentForm : null;
+  const before = f.handlers.get("htmx:beforeRequest");
+  const after = f.handlers.get("htmx:afterSwap");
+  before({ detail: { target: f.sheet } });
+  assert.equal(f.app.loadDraft("branch-a").bot_name, "first-name");
+
+  currentForm = makeForm("edited-after-quota", null);
+  after({ detail: { target: f.sheet } });
+  assert.equal(currentForm.fields.bot_name.value, "first-name", "quota form restores its branch draft");
+  currentForm.fields.bot_name.value = "edited-after-quota";
+  const compareLink = {
+    closest(selector) {
+      if (selector === ".bot-create-compare a") return this;
+      if (selector === "form") return currentForm;
+      return null;
+    }
+  };
+  f.handlers.get("click")({ target: compareLink });
+  assert.equal(f.app.loadDraft("branch-a").bot_name, "edited-after-quota");
+
+  currentForm = makeForm("", null);
+  after({ detail: { target: f.sheet } });
+  assert.equal(currentForm.fields.bot_name.value, "edited-after-quota");
+  assert.equal(currentForm.fields.workspace_id.value, "");
 });
 
 test("localized creation progress stays hidden outside an HTMX submission", () => {

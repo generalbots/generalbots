@@ -55,36 +55,36 @@ pub mod scan_job_model;
 pub mod scan_job_ui;
 
 #[cfg(test)]
-#[path = "issue_3992.rs"]
-pub mod issue_3992;
+#[path = "el_renders_zero_as_text_node_and_preserves_real.rs"]
+pub mod el_renders_zero_as_text_node_and_preserves_real;
 
 #[cfg(test)]
-#[path = "issue_3993.rs"]
-pub mod issue_3993;
+#[path = "new_task_draft_matches_offline.rs"]
+pub mod new_task_draft_matches_offline;
 
 #[cfg(test)]
-#[path = "issue_3994.rs"]
-pub mod issue_3994;
+#[path = "plan_calendar_day_offsets_match_offline.rs"]
+pub mod plan_calendar_day_offsets_match_offline;
 
 #[cfg(test)]
-#[path = "issue_3995.rs"]
-pub mod issue_3995;
+#[path = "plan_empty_state_matches_offline.rs"]
+pub mod plan_empty_state_matches_offline;
 
 #[cfg(test)]
-#[path = "issue_3996.rs"]
-pub mod issue_3996;
+#[path = "validation_units_name_reason_and_record.rs"]
+pub mod validation_units_name_reason_and_record;
 
 #[cfg(test)]
-#[path = "issue_3999.rs"]
-pub mod issue_3999;
+#[path = "normalised_space_clamping_and_whole_pixel_edges.rs"]
+pub mod normalised_space_clamping_and_whole_pixel_edges;
 
 #[cfg(test)]
-#[path = "issue_4000.rs"]
-pub mod issue_4000;
+#[path = "queue_normalization_threshold_and_service_words.rs"]
+pub mod queue_normalization_threshold_and_service_words;
 
 #[cfg(test)]
-#[path = "issue_4001.rs"]
-pub mod issue_4001;
+#[path = "partial_job_is_not_complete.rs"]
+pub mod partial_job_is_not_complete;
 
 #[cfg(test)]
 #[path = "plan_sync_model.rs"]
@@ -95,9 +95,9 @@ pub mod plan_sync_model;
 pub mod plan_sync_client;
 
 #[cfg(test)]
-#[path = "issue_4486.rs"]
-pub mod issue_4486;
+#[path = "plan_task_contract_uses_progress_and_application.rs"]
+pub mod plan_task_contract_uses_progress_and_application;
 #[cfg(test)]
-#[path = "issue_4487.rs"]
-pub mod issue_4487;
+#[path = "plan_metadata_saves_bypass_move_preview_and_keep.rs"]
+pub mod plan_metadata_saves_bypass_move_preview_and_keep;
 

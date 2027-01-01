@@ -90,6 +90,19 @@ fn load_subject(
     Some(row)
 }
 
+/// The generic explicit-link routes must honor private Goals in either direction.
+pub(super) fn goal_endpoints_visible(
+    conn: &mut PgConnection,
+    caller: &Caller,
+    source: &EntityRef,
+    target: &EntityRef,
+) -> bool {
+    [source, target].into_iter().all(|endpoint| {
+        !matches!(endpoint.kind(), LinkKind::Goal | LinkKind::KeyResult)
+            || load_subject(conn, caller, endpoint).is_some()
+    })
+}
+
 fn load_pairs(
     conn: &mut PgConnection,
     sql: &'static str,
@@ -142,7 +155,15 @@ fn load_explicit(
     rows.into_iter()
         .filter_map(|row| {
             let kind = LinkKind::from_name(&row.kind)?;
-            Some((kind, row.id, row.title))
+            // Stored titles can predate a privacy change. Re-read the target
+            // under the same policy as a direct goal or key result request.
+            let title = if matches!(kind, LinkKind::Goal | LinkKind::KeyResult) {
+                let target = EntityRef::new(kind, row.id.clone()).ok()?;
+                load_subject(conn, caller, &target)?.title
+            } else {
+                row.title
+            };
+            Some((kind, row.id, title))
         })
         .take(LIMIT as usize)
         .collect()
@@ -195,6 +216,9 @@ pub fn resolve(conn: &mut PgConnection, caller: &Caller, reference: &EntityRef) 
         // explicit links name, so probe them before declaring the subject
         // unknown.
         let mut panel = RelatedPanel::unavailable(reference);
+        if matches!(reference.kind(), LinkKind::Goal | LinkKind::KeyResult) {
+            return panel;
+        }
         for (kind, id, title) in load_explicit(conn, caller, reference) {
             panel.push(LinkRow::new(kind, id, title, "explicit"));
         }
@@ -226,7 +250,7 @@ pub fn resolve(conn: &mut PgConnection, caller: &Caller, reference: &EntityRef) 
             let rows = diesel::sql_query(
                 "SELECT id, title FROM okr_objectives \
                  WHERE owner_id = $1 AND org_id = $2 \
-                   AND (visibility <> 'private' OR owner_id = $3) \
+                   AND (lower(visibility) IN ('team', 'organization', 'public') OR owner_id = $3) \
                  ORDER BY updated_at DESC LIMIT 12",
             )
             .bind::<SqlUuid, _>(owner)
@@ -261,7 +285,7 @@ pub fn resolve(conn: &mut PgConnection, caller: &Caller, reference: &EntityRef) 
         let parent = diesel::sql_query(
             "SELECT id, title FROM okr_objectives WHERE id = \
              (SELECT parent_id FROM okr_objectives WHERE id = $1) \
-             AND (visibility <> 'private' OR owner_id = $2) LIMIT 1",
+             AND (lower(visibility) IN ('team', 'organization', 'public') OR owner_id = $2) LIMIT 1",
         )
         .bind::<SqlUuid, _>(subject_id)
         .bind::<SqlUuid, _>(reader)
@@ -273,7 +297,7 @@ pub fn resolve(conn: &mut PgConnection, caller: &Caller, reference: &EntityRef) 
         add_pairs(&mut panel, LinkKind::Goal, "parent", parent);
         let children = diesel::sql_query(
             "SELECT id, title FROM okr_objectives WHERE parent_id = $1 \
-             AND (visibility <> 'private' OR owner_id = $2) ORDER BY title LIMIT 12",
+             AND (lower(visibility) IN ('team', 'organization', 'public') OR owner_id = $2) ORDER BY title LIMIT 12",
         )
         .bind::<SqlUuid, _>(subject_id)
         .bind::<SqlUuid, _>(reader)

@@ -52,25 +52,6 @@
     return req;
   };
 
-  function reportRequest(draft, report) {
-    const req = G.reconcileRequest ? Object.assign({}, G.reconcileRequest) : {};
-    if (req.actual == null && report.actual_revenue != null) req.actual = report.actual_revenue;
-    if (req.previous_actual == null && report.comparable_prior_period != null) {
-      req.previous_actual = report.comparable_prior_period;
-    }
-    if (req.target == null && report.annual_target != null) req.target = report.annual_target;
-    if (req.baseline == null && draft.revenue && draft.revenue.baseline) {
-      req.baseline = draft.revenue.baseline.amount;
-    }
-    if (!req.events) req.events = [];
-    if (report.scenario_comparison) {
-      req.scenario = report.scenario_comparison.scenario || req.scenario || "without_new_hires";
-      req.published_target = req.published_target || report.scenario_comparison.published_target;
-      req.revised_target = req.revised_target || report.scenario_comparison.revised_target;
-    }
-    return req;
-  }
-
   function setStatus(message) {
     const node = byId("growth-plan-reconcile-status");
     if (node) node.textContent = message || "";
@@ -79,7 +60,7 @@
 
   G.runReconcile = async function (override) {
     if (!G.currentDraft || !G.currentDraft.draft_id) return null;
-    if (!override && value("reconcile-actual") !== "") G.collectReconcileForm();
+    const draft = G.currentDraft;
     const payload = Object.assign({}, G.collectReconcileForm(), override || {});
     if (override && override.scenario === "without_new_hires") {
       payload.published_target = payload.published_target || value("reconcile-published-target");
@@ -102,7 +83,8 @@
         return null;
       }
       const report = await response.json();
-      G.currentDraft.reconcile = report;
+      if (G.currentDraft !== draft) return null;
+      draft.reconcile = report;
       if (G.activeTab) G.activeTab = "reconcile";
       G.renderDraft(G.currentDraft);
       setStatus(t("goals-plan-reconciled", "Reconciliation updated."));
@@ -117,13 +99,13 @@
     const draft = G.currentDraft;
     const report = draft && draft.reconcile;
     if (!report) return;
-    const req = reportRequest(draft, report);
-    req.corrective_proposals = (report.corrective_proposals || []).map(function (proposal) {
-      const next = Object.assign({}, proposal);
-      if (String(proposal.id) === String(proposalId)) next.status = decision;
-      return next;
-    });
-    G.reconcileRequest = req;
+    const req = {
+      proposal_decision: {
+        id: proposalId,
+        status: decision,
+        report_generated_at: report.generated_at,
+      },
+    };
     const response = await fetch(
       "/api/goals/growth-plan/" + encodeURIComponent(draft.draft_id) + "/reconcile",
       {
@@ -137,7 +119,9 @@
       setStatus(G.errorMessage(await G.readError(response)));
       return;
     }
-    G.currentDraft.reconcile = await response.json();
+    const updated = await response.json();
+    if (G.currentDraft !== draft || draft.reconcile !== report) return;
+    draft.reconcile = updated;
     if (G.activeTab) G.activeTab = "reconcile";
     G.renderDraft(G.currentDraft);
     setStatus(t("goals-plan-proposal-updated", "Corrective proposal decision recorded."));
@@ -156,7 +140,7 @@
       kind: value("reconcile-event-kind") || "credit_note",
       amount: amount,
     });
-    if (value("reconcile-actual")) G.collectReconcileForm();
+    G.collectReconcileForm();
     G.reconcileRequest = Object.assign({}, G.reconcileRequest || {}, { events: G.reconcileEvents.slice() });
     const eventId = byId("reconcile-event-id");
     const eventAmount = byId("reconcile-event-amount");
@@ -168,6 +152,12 @@
 
   G.bindReconcileEvents = function (root) {
     if (!root) return;
+    const partial = root.querySelector("#reconcile-partial");
+    if (partial) partial.addEventListener("change", function () {
+      // An annual comparison cannot be reused for an elapsed window or vice versa.
+      const prior = byId("reconcile-prior");
+      if (prior) prior.value = "";
+    });
     const run = root.querySelector("[data-reconcile-run]");
     if (run) run.addEventListener("click", function () {
       G.reconcileEvents = Array.isArray(G.reconcileEvents) ? G.reconcileEvents : [];

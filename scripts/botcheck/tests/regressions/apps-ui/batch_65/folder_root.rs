@@ -43,34 +43,34 @@ pub mod vibe_deploy_model;
 pub mod vibe_deploy_resolve;
 
 #[cfg(test)]
-#[path = "issue_3903.rs"]
-pub mod issue_3903;
+#[path = "project_html_references_the_shipped_mobile_artifact.rs"]
+pub mod project_html_references_the_shipped_mobile_artifact;
 
 #[cfg(test)]
-#[path = "issue_3912.rs"]
-pub mod issue_3912;
+#[path = "vibe_db_source_contracts.rs"]
+pub mod vibe_db_source_contracts;
 
 #[cfg(test)]
-#[path = "issue_3915.rs"]
-pub mod issue_3915;
+#[path = "deploy_confirmation_source_contract.rs"]
+pub mod deploy_confirmation_source_contract;
 
 #[cfg(test)]
-#[path = "issue_3916.rs"]
-pub mod issue_3916;
+#[path = "deploy_completion_source_contract.rs"]
+pub mod deploy_completion_source_contract;
 
 #[cfg(test)]
-#[path = "issue_3918.rs"]
-pub mod issue_3918;
+#[path = "vibe_new_project_source_contract.rs"]
+pub mod vibe_new_project_source_contract;
 
 #[cfg(test)]
-#[path = "issue_3922.rs"]
-pub mod issue_3922;
+#[path = "source_control_mobile_css_stacks_at_900px.rs"]
+pub mod source_control_mobile_css_stacks_at_900px;
 
 #[cfg(test)]
-#[path = "issue_3925.rs"]
-pub mod issue_3925;
+#[path = "review_ask_source_contract.rs"]
+pub mod review_ask_source_contract;
 
 #[cfg(test)]
-#[path = "issue_3927.rs"]
-pub mod issue_3927;
+#[path = "new_project_creation_writes_no_workspace_file.rs"]
+pub mod new_project_creation_writes_no_workspace_file;
 

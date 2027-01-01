@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
-use crate::request::key_is_secretish;
+use crate::request::secret_configuration_entry;
 
 pub const VAULT_REF_PREFIX: &str = "vault_item:";
 pub const VAULT_ITEM_ID_KEY: &str = "vault_item_id";
@@ -47,6 +47,23 @@ pub fn vault_item_id_from_configuration(configuration: &Value) -> Option<Uuid> {
         .and_then(parse_vault_ref)
 }
 
+/// Only absent keys identify legacy storage. Invalid or conflicting keys
+/// must never route a read back to the old per-connection secret.
+pub fn checked_vault_item_id(configuration: &Value) -> Result<Option<Uuid>, crate::error::IntegrationError> {
+    use crate::error::IntegrationError;
+    let mut result = None;
+    for key in [VAULT_ITEM_ID_KEY, VAULT_REF_KEY] {
+        if let Some(value) = configuration.get(key) {
+            let id = value.as_str().and_then(parse_vault_ref).ok_or(IntegrationError::NotFound)?;
+            if id.is_nil() || result.is_some_and(|previous| previous != id) {
+                return Err(IntegrationError::NotFound);
+            }
+            result = Some(id);
+        }
+    }
+    Ok(result)
+}
+
 /// Canonical Vault KV path owned by the Vault app for one item.
 pub fn vault_path_for_item(item_id: Uuid) -> String {
     format!("gbo/credentials/{item_id}")
@@ -57,7 +74,7 @@ fn scrub_secret_ish(value: &Value) -> Value {
         Value::Object(map) => {
             let mut clean = Map::new();
             for (key, item) in map {
-                if key_is_secretish(key) {
+                if secret_configuration_entry(key, item) {
                     continue;
                 }
                 clean.insert(key.clone(), scrub_secret_ish(item));
@@ -107,7 +124,7 @@ pub fn contains_secret_material(configuration: &Value) -> bool {
     match configuration {
         Value::Object(map) => map
             .iter()
-            .any(|(key, value)| key_is_secretish(key) || contains_secret_material(value)),
+            .any(|(key, value)| secret_configuration_entry(key, value) || contains_secret_material(value)),
         Value::Array(items) => items.iter().any(contains_secret_material),
         _ => false,
     }

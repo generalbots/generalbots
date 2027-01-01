@@ -1,7 +1,7 @@
 //! Slide add/delete/reorder through the preserve path (#3268): the package is
 //! patched by part surgery and every other part keeps its bytes.
 
-use super::issue_4259_fixture::duplicate_title_deck;
+use super::duplicate_title_fixture::duplicate_title_deck;
 use super::preserve::{preserve_pptx, PreservedPptx};
 use super::test_support::{
     full_deck, has_part, model, model_with, part, raw_entry, shape, source_of, text_box,

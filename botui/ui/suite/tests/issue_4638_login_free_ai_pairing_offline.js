@@ -26,6 +26,8 @@ const LOGIN_KEYS = [
   "login-pair-code-label",
   "login-pair-code-placeholder",
   "login-pair-submit",
+  "login-pair-cancel",
+  "login-pair-cancelled",
   "login-pair-signing-in",
   "login-pair-success",
   "login-pair-free-ai-code",
@@ -164,6 +166,7 @@ assert.ok(loginIndex.includes('id="pair-device-panel"'));
 assert.ok(loginIndex.includes('id="pair-device-form"'));
 assert.ok(loginIndex.includes('id="pair-device-code"'));
 assert.ok(loginIndex.includes('id="pair-device-status"'));
+assert.ok(loginIndex.includes('id="pair-device-cancel"') && loginIndex.includes('type="button"'), "login pairing offers an explicit cancel action");
 assert.ok(loginIndex.includes('role="status" aria-live="polite"'));
 for (const key of LOGIN_KEYS.slice(0, 6)) {
   assert.ok(loginIndex.includes(`"${key}"`), `login page uses ${key}`);
@@ -260,6 +263,41 @@ assert.strictEqual(typeof pairSandbox.GBPairDevice.refreshLocale, "function");
 const parsedQuery = pairSandbox.GBPairDevice.readQuery();
 assert.strictEqual(parsedQuery.code, "PAIRLOGN4638");
 assert.strictEqual(parsedQuery.purpose, "free-ai");
+
+// A login QR opens a prefilled confirmation form. Scanning/opening the URL
+// must not claim the pairing or set a session until the person submits it.
+const loginPairNodes = {};
+function loginPairNode(id) {
+  return loginPairNodes[id] ||= {
+    value: "", hidden: id === "pair-device-panel", attrs: {}, events: {},
+    classList: { add() {}, remove() {} },
+    addEventListener(name, fn) { this.events[name] = fn; },
+    setAttribute(name, value) { this.attrs[name] = value; },
+    focus() { this.focused = true; },
+  };
+}
+let claimRequests = 0;
+const loginConfirmSandbox = {
+  document: { readyState: "complete", getElementById: loginPairNode },
+  location: {
+    href: "https://login.generalbots.example/login?pair=PAIR-LOGN-4638",
+    origin: "https://login.generalbots.example",
+  },
+  history: { replaceState() {} },
+  URL, URLSearchParams, AbortController, setTimeout, clearTimeout,
+  fetch: () => {
+    claimRequests += 1;
+    return Promise.resolve({ ok: false, status: 400,
+      text: () => Promise.resolve('{"error":"pairing-invalid-code"}') });
+  },
+};
+loginConfirmSandbox.window = loginConfirmSandbox;
+vm.runInNewContext(pairJs, loginConfirmSandbox);
+assert.strictEqual(claimRequests, 0, "opening a login QR requires explicit confirmation");
+assert.strictEqual(loginPairNode("pair-device-code").value, "PAIR-LOGN-4638");
+assert.strictEqual(loginPairNode("pair-device-panel").hidden, false);
+loginConfirmSandbox.onPairDeviceSubmit({ preventDefault() {} });
+assert.strictEqual(claimRequests, 1, "explicit form submission claims the code");
 
 const settingsSandbox = {
   document: { cookie: "", getElementById: () => null, addEventListener: () => {} },

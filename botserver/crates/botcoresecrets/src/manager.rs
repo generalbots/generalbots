@@ -35,6 +35,13 @@ impl std::fmt::Debug for SecretsManager {
     }
 }
 
+fn missing_kv_record(error: &anyhow::Error) -> bool {
+    matches!(
+        error.downcast_ref::<vaultrs::error::ClientError>(),
+        Some(vaultrs::error::ClientError::APIError { code: 404, errors }) if errors.is_empty()
+    )
+}
+
 impl SecretsManager {
     pub fn from_env() -> Result<Self> {
         let addr = match env::var("VAULT_ADDR") {
@@ -228,6 +235,19 @@ impl SecretsManager {
         Ok(sanitize_field_values(path, data))
     }
 
+    /// Tenant funding decisions must distinguish a missing KV record from
+    /// an unavailable backend. Never substitute environment or cached values.
+    pub async fn get_optional_secret_uncached(
+        &self,
+        path: &str,
+    ) -> Result<Option<HashMap<String, String>>> {
+        match self.get_secret_uncached(path).await {
+            Ok(values) => Ok(Some(values)),
+            Err(error) if missing_kv_record(&error) => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
     /// Reads a secret strictly from Vault - never falls back to environment
     /// variables and never serves env-derived cache entries. Callers that
     /// must fail closed (e.g. integration connection envelopes) use this.
@@ -365,5 +385,22 @@ fn offer_stack_path(configured: Option<String>) -> Option<String> {
         None => env::var("GBO_STACK_PATH")
             .ok()
             .filter(|p| !p.trim().is_empty()),
+    }
+}
+
+#[cfg(test)]
+mod tenant_secret_tests {
+    use super::missing_kv_record;
+    use vaultrs::error::ClientError;
+
+    #[test]
+    fn only_an_absent_record_allows_first_use_without_byok() {
+        let response = |code, errors| anyhow::Error::new(ClientError::APIError { code, errors });
+        assert!(missing_kv_record(&response(404, vec![])));
+        assert!(!missing_kv_record(&response(404, vec!["missing mount".into()])));
+        for code in [401, 403, 429, 503] {
+            assert!(!missing_kv_record(&response(code, vec![])));
+        }
+        assert!(!missing_kv_record(&anyhow::anyhow!("connection failed")));
     }
 }

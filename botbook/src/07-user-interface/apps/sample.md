@@ -69,6 +69,11 @@ fixture contract and does not claim live UAT.
 
 ## Office collaboration fixtures (#3060)
 
+The following names identify synthetic records. This list does not claim live two-user UAT.
+Open the same record in two separate signed-in profiles, make a small edit
+as Alice and check Bob’s view after reloading. Check read-only access
+separately before recording the result.
+
 Part II of `UAT.md` (41 acceptance scenarios plus 9 out-of-scope items) and
 the 50 child cases of epic #3060 reuse the same branch-scoped common pack for
 two-user Office collaboration. The additional rows are deterministic UUIDv5
@@ -77,7 +82,7 @@ from `gb-sample:{branch}:{module}:{key}`, inserted with
 
 | Module | Extra collaboration fixtures |
 | --- | --- |
-| `office` | `GB-COLLAB-DOCS-001`, `GB-COLLAB-SHEET-001`, `GB-COLLAB-SLIDES-001`, `GB-COLLAB-DRIVE-001`, `GB-COLLAB-DRIVE-EDIT-001` drive rows and their shares to `collab-<branch_simple>@example.com` (`planned_rows` = 16) |
+| `office` | `GB-COLLAB-DOCS-001`, `GB-COLLAB-SHEET-001`, `GB-COLLAB-SLIDES-001`, `GB-COLLAB-DRIVE-001`, `GB-COLLAB-DRIVE-EDIT-001` drive rows and their shares to `collab-<branch_uuid_without_hyphens>@example.com` (`planned_rows` = 16) |
 | `calendar` | one shared recurring event titled `GB-COLLAB-CALENDAR-001` with attendee, reminder and calendar share (`planned_rows` = 9) |
 | `tasks` | one extra task named `GB-COLLAB-TASKS-001` (`planned_rows` = 2) |
 | `notes` | one extra sticky note named `GB-COLLAB-NOTES-001` (`planned_rows` = 2) |

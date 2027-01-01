@@ -90,8 +90,8 @@ mod alignment_tests;
 mod surgery_flow_tests;
 
 #[cfg(test)]
-#[path = "issue_4259_tests.rs"]
-mod issue_4259_tests;
+#[path = "duplicate_title_tests.rs"]
+mod duplicate_title_tests;
 
 #[cfg(test)]
 #[path = "structure_tests.rs"]
@@ -122,72 +122,72 @@ mod reference_fingerprint_tests;
 mod notes_create_tests;
 
 #[cfg(test)]
-#[path = "issue_4186_notes_export_tests.rs"]
-mod issue_4186_notes_export_tests;
+#[path = "notes_master_export_tests.rs"]
+mod notes_master_export_tests;
 
 #[cfg(test)]
 #[path = "import_tests.rs"]
 mod import_tests;
 
 #[cfg(test)]
-#[path = "issue_4188_tests.rs"]
-mod issue_4188_tests;
+#[path = "chart_theme_tests.rs"]
+mod chart_theme_tests;
 
 #[cfg(test)]
-#[path = "issue_4188_export_tests.rs"]
-mod issue_4188_export_tests;
+#[path = "chart_export_tests.rs"]
+mod chart_export_tests;
 
 #[cfg(test)]
-#[path = "issue_4186_tests.rs"]
-mod issue_4186_tests;
+#[path = "unsupported_media_import_tests.rs"]
+mod unsupported_media_import_tests;
 
 #[cfg(test)]
-#[path = "issue_4846_tests.rs"]
-mod issue_4846_tests;
+#[path = "owner_map_tests.rs"]
+mod owner_map_tests;
 
 #[cfg(test)]
-#[path = "issue_4847_tests.rs"]
-mod issue_4847_tests;
+#[path = "group_translation_tests.rs"]
+mod group_translation_tests;
 
 #[cfg(test)]
-#[path = "issue_4849_tests.rs"]
-mod issue_4849_tests;
+#[path = "transition_export_tests.rs"]
+mod transition_export_tests;
 
 #[cfg(test)]
-#[path = "issue_4850_tests.rs"]
-mod issue_4850_tests;
+#[path = "graph_validator_tests.rs"]
+mod graph_validator_tests;
 
 #[cfg(test)]
-#[path = "issue_4842_fixture.rs"]
-mod issue_4842_fixture;
+#[path = "chart_xml_fixture.rs"]
+mod chart_xml_fixture;
 
 #[cfg(test)]
-#[path = "issue_4842_tests.rs"]
-mod issue_4842_tests;
+#[path = "linked_chart_edit_tests.rs"]
+mod linked_chart_edit_tests;
 
 #[cfg(test)]
-#[path = "issue_4843_tests.rs"]
-mod issue_4843_tests;
+#[path = "inserted_column_chart_tests.rs"]
+mod inserted_column_chart_tests;
 
 #[cfg(test)]
-#[path = "issue_4843_column_tests.rs"]
-mod issue_4843_column_tests;
+#[path = "column_chart_model_tests.rs"]
+mod column_chart_model_tests;
 
 #[cfg(test)]
-#[path = "issue_3812_tests.rs"]
-mod issue_3812_tests;
+#[path = "themed_divider_tests.rs"]
+mod themed_divider_tests;
 
 #[cfg(test)]
 #[path = "master_tests.rs"]
 mod master_tests;
 
 #[cfg(test)]
-#[path = "issue_4260_tests.rs"]
-mod issue_4260_tests;
+#[path = "slide_edit_preservation_tests.rs"]
+mod slide_edit_preservation_tests;
 
 #[cfg(test)]
-#[path = "issue_4194_tests.rs"]
-mod issue_4194_tests;
+#[path = "shape_recolor_tests.rs"]
+mod shape_recolor_tests;
 
 #[cfg(test)]
 #[path = "mixed_template_parts.rs"]
@@ -210,8 +210,8 @@ mod mixed_template_save_tests;
 mod test_support;
 
 #[cfg(test)]
-#[path = "issue_4259_fixture.rs"]
-mod issue_4259_fixture;
+#[path = "duplicate_title_fixture.rs"]
+mod duplicate_title_fixture;
 
 pub use chart_binding::{
     canonical_cell_reference, parse_chart_binding_formula, plan_chart_binding_updates,

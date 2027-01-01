@@ -475,13 +475,28 @@ pub async fn create_task(
         Err(error) => Err(store_error(error)),
     }
 }
+fn redact_timeclock_sources(task: &mut ProjectTask) {
+    task.meta.timeclock_links.clear();
+    task.meta.timeclock_applied.clear();
+    for actual in &mut task.actual_work {
+        actual.source_allocation_id = None;
+        actual.source_task_id = None;
+        actual.source_revision = None;
+    }
+}
+
 pub async fn get_tasks(
     State(service): State<Arc<ProjectService>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(project_id): Path<Uuid>,
 ) -> Result<Json<Vec<ProjectTask>>, ApiError> {
-    require_project(&service, &user, project_id).await?;
-    let tasks = service.get_tasks_for_project(project_id).await;
+    let project = require_project(&service, &user, project_id).await?;
+    let mut tasks = service.get_tasks_for_project(project_id).await;
+    if !super::tracking::can_write_project(&user, &project) {
+        for task in &mut tasks {
+            redact_timeclock_sources(task);
+        }
+    }
     Ok(Json(tasks))
 }
 
@@ -492,7 +507,11 @@ pub async fn get_project_task(
     Extension(user): Extension<AuthenticatedUser>,
     Path(task_id): Path<Uuid>,
 ) -> Result<Json<ProjectTask>, ApiError> {
-    let task = require_task(&service, &user, task_id).await?;
+    let mut task = require_task(&service, &user, task_id).await?;
+    let project = require_project(&service, &user, task.project_id).await?;
+    if !super::tracking::can_write_project(&user, &project) {
+        redact_timeclock_sources(&mut task);
+    }
     Ok(Json(task))
 }
 pub async fn update_task_progress(

@@ -50,23 +50,7 @@ impl StripeClient {
         &self,
         params: CreateCheckoutSessionParams,
     ) -> Result<StripeCheckoutSession, StripeError> {
-        let mut form: Vec<(String, String)> = vec![
-            ("customer".to_string(), params.customer_id),
-            ("mode".to_string(), "subscription".to_string()),
-            ("success_url".to_string(), params.success_url),
-            ("cancel_url".to_string(), params.cancel_url),
-            ("line_items[0][price]".to_string(), params.price_id),
-            ("line_items[0][quantity]".to_string(), "1".to_string()),
-        ];
-
-        if let Some(days) = params.trial_days {
-            form.push(("subscription_data[trial_period_days]".to_string(), days.to_string()));
-        }
-
-        for (key, value) in params.metadata {
-            form.push((format!("metadata[{key}]"), value));
-        }
-
+        let form = checkout_form(params);
         let response = self
             .client
             .post(format!("{}/checkout/sessions", Self::API_BASE))
@@ -296,5 +280,81 @@ impl StripeClient {
             .map_err(|e| StripeError::NetworkError(e.to_string()))?;
 
         self.handle_response(response).await
+    }
+}
+
+fn checkout_form(params: CreateCheckoutSessionParams) -> Vec<(String, String)> {
+    let mut form: Vec<(String, String)> = vec![
+        ("customer".to_string(), params.customer_id),
+        ("mode".to_string(), "subscription".to_string()),
+        ("success_url".to_string(), params.success_url),
+        ("cancel_url".to_string(), params.cancel_url),
+        ("line_items[0][price]".to_string(), params.price_id),
+        (
+            "line_items[0][quantity]".to_string(),
+            params.quantity.to_string(),
+        ),
+    ];
+
+    if let Some((currency, amount)) = params.initial_charge {
+        form.extend([
+            (
+                "line_items[1][price_data][currency]".into(),
+                currency.to_ascii_lowercase(),
+            ),
+            (
+                "line_items[1][price_data][unit_amount]".into(),
+                amount.to_string(),
+            ),
+            (
+                "line_items[1][price_data][product_data][name]".into(),
+                "One-time charges".into(),
+            ),
+            ("line_items[1][quantity]".into(), "1".into()),
+        ]);
+    }
+
+    if let Some(days) = params.trial_days {
+        form.push((
+            "subscription_data[trial_period_days]".to_string(),
+            days.to_string(),
+        ));
+    }
+
+    for (key, value) in params.metadata {
+        form.push((format!("metadata[{key}]"), value));
+    }
+
+    form
+}
+
+#[cfg(test)]
+mod checkout_form_tests {
+    use super::*;
+
+    #[test]
+    fn setup_is_charged_once_even_with_multiple_trial_seats() {
+        let mut params = CreateCheckoutSessionParams {
+            customer_id: "cus_test".into(),
+            price_id: "price_test".into(),
+            quantity: 3,
+            initial_charge: Some(("USD".into(), 100)),
+            success_url: String::new(),
+            cancel_url: String::new(),
+            trial_days: Some(14),
+            metadata: Default::default(),
+        };
+        let form: std::collections::HashMap<_, _> =
+            checkout_form(params.clone()).into_iter().collect();
+        assert_eq!(form["line_items[0][quantity]"], "3");
+        assert_eq!(form["line_items[1][price_data][unit_amount]"], "100");
+        assert_eq!(form["line_items[1][price_data][currency]"], "usd");
+        assert_eq!(form["line_items[1][quantity]"], "1");
+        assert_eq!(form["subscription_data[trial_period_days]"], "14");
+        assert!(!form.keys().any(|k| k.contains("[recurring]")));
+        params.initial_charge = None;
+        assert!(!checkout_form(params)
+            .iter()
+            .any(|(k, _)| k.starts_with("line_items[1]")));
     }
 }

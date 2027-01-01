@@ -5,6 +5,19 @@ use crate::providers::discord::connection::{
 };
 
 #[test]
+fn discord_mode_survives_vault_binding_but_arbitrary_auth_values_do_not() {
+    use crate::credential_ref::{contains_secret_material, with_vault_reference};
+    let configuration = json!({
+        "auth_mode": "webhook",
+        "nested": { "auth_mode": "synthetic-private-value", "bot_token": BOT_TOKEN }
+    });
+    let bound = with_vault_reference(&configuration, uuid::Uuid::from_u128(4540));
+    assert_eq!(bound["auth_mode"], "webhook");
+    assert_eq!(bound["nested"], json!({}));
+    assert!(!contains_secret_material(&bound));
+}
+
+#[test]
 fn discord_request_moves_webhook_and_bot_token_into_vault_only() {
     let webhook = crate::request::split_request(&json!({
         "provider_slug": "discord",

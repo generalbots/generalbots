@@ -7,7 +7,7 @@
 (function (namespace) {
     function t(key, fallback, params) {
         var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
-        if (typeof window.gbT !== "function" && params && typeof params === "object" && typeof text === "string") {
+        if (params && typeof params === "object" && typeof text === "string") {
             return text.replace(/\{\s*\$?\s*([^{}]+?)\s*\}/g, function (token, name) {
                 return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token;
             });
@@ -60,11 +60,15 @@
             if (typeof namespace.loadSources === "function") namespace.loadSources(root);
         } catch (error) {
             var status = error && typeof error.status === "number" ? error.status : 0;
-            var failure = status === 403
-                ? t("integrations-fixture-forbidden", "Administrator access is required to load the sample fixture.")
-                : t("integrations-fixture-failed", "Could not load the sample fixture: { $error }", {
-                    error: error && error.message ? error.message : String(status || "network")
-                });
+            var code = error && error.code;
+            var failure = t("integrations-fixture-failed", "Could not load the sample fixture: { $error }", {
+                error: error && error.message ? error.message : String(status || "network")
+            });
+            if (status === 403 && (!code || code === "admin_required")) {
+                failure = t("integrations-fixture-forbidden", "Administrator access is required to load the sample fixture.");
+            } else {
+                failure = namespace.requestFailure(error, failure);
+            }
             setStatus(root, failure, true);
             namespace.announce(root, failure);
         } finally {

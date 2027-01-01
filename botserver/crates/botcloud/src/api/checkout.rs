@@ -97,7 +97,7 @@ pub(crate) async fn handle_checkout(
     let invoice_id = Uuid::new_v4();
     let invoice_number = botbilling::api_models::generate_invoice_number(&mut conn, effective_branch_id);
 
-    let (org_id, bot_id) = botbilling::scope_for_branch(&mut conn, effective_branch_id);
+    let (_, bot_id) = botbilling::scope_for_branch(&mut conn, effective_branch_id);
 
     let invoice = botbilling::api_models::BillingInvoice {
         id: invoice_id, branch_id: effective_branch_id, invoice_number,
@@ -119,7 +119,8 @@ pub(crate) async fn handle_checkout(
         notes: Some(format!("SaaS: plan={}, period={}, storage={}GB", payload.plan, payload.period, payload.storage)),
         terms: None, footer: None, paid_at: None, sent_at: None, voided_at: None,
         created_at: now, updated_at: now,
-        org_id, bot_id,
+        // Billing ownership references branches.id since migration 6.5.16.
+        org_id: effective_branch_id, bot_id,
     };
 
     diesel::insert_into(botbilling::schema::billing_invoices::table)
@@ -152,68 +153,12 @@ pub(crate) async fn handle_checkout(
     vars.invoice_id = invoice_id.to_string();
     notifier::notify_invoice_created(&vars);
 
-    // --- XRM integration: creates contact and deal ---
-    let contact_id = integration::create_xrm_contact(
-        service.pool(),
-        effective_branch_id,
-        &customer_name,
-        &customer_email,
-        None,  // checkout: no password set
-    )
-    .map_err(|e| {
-        tracing::warn!("XRM contact creation failed (non-fatal): {e}");
-        Uuid::nil()
-    });
-
-    let _deal_id = integration::create_xrm_deal(
-        service.pool(),
-        effective_branch_id,
-        contact_id.unwrap_or(Uuid::nil()),
-        invoice_id,
-        &format!("Assinatura {} - {}", payload.plan, customer_name),
-        total_value,
-        &server_currency,
-    )
-    .map_err(|e| {
-        tracing::warn!("XRM deal creation failed (non-fatal): {e}");
-        Uuid::nil()
-    });
-
-    // #4238 — enqueue one seller-side commercial order event per invoice /
-    // purchase intent. Projection is non-fatal and never blocks checkout.
-    let event_customer_org_id = if org_id != Uuid::nil() {
-        org_id
-    } else {
-        Uuid::new_v5(
-            &Uuid::NAMESPACE_OID,
-            format!("customer:{}", customer_email.trim().to_ascii_lowercase()).as_bytes(),
-        )
-    };
-    let requirements = serde_json::json!({
-        "plan": payload.plan.clone(),
-        "period": payload.period.clone(),
-        "storage_gb": payload.storage,
-        "ai": payload.ai.clone(),
-    });
-    if let Err(e) = integration::emit_order_created_event(
-        service.pool(),
-        integration::CheckoutEventInput {
-            provider_org_id: None,
-            customer_org_id: event_customer_org_id,
-            customer_branch_id: (effective_branch_id != Uuid::nil())
-                .then_some(effective_branch_id),
-            customer_name: &customer_name,
-            customer_email: &customer_email,
-            plan: &payload.plan,
-            invoice_id,
-            amount: total_value,
-            currency: &server_currency,
-            offer_revision: None,
-            requirements,
-            source: "checkout",
-        },
-    ) {
-        tracing::warn!("Commercial order event skipped (non-fatal): {e}");
+    // Anonymous checkout has no verified buyer relationship. Do not infer
+    // one from the invoice issuer, default branch or mailbox.
+    if let Some(buyer) = botsecurity::botsecurity_core::scope::branch_from_claim(&headers) {
+        if let Err(error) = integration::record_checkout(&mut conn, buyer, &invoice, &payload.plan) {
+            tracing::warn!("Commercial checkout projection deferred: {error}");
+        }
     }
 
     // --- Stripe ---
@@ -249,6 +194,8 @@ pub(crate) async fn handle_checkout(
         .create_checkout_session(
             botbilling::stripe_integration::CreateCheckoutSessionParams {
                 customer_id: stripe_customer.id,
+                quantity: 1,
+                initial_charge: None,
                 price_id: payload.plan.clone(),
                 success_url: format!("{}/cloud/checkout/success?session_id={{CHECKOUT_SESSION_ID}}&invoice={}", service.config.base_url, invoice_id),
                 cancel_url,

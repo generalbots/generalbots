@@ -226,7 +226,22 @@
     html += '<div class="gb-alloc-notice" id="gb-task-allocation-status" role="status" aria-live="polite" aria-atomic="true">' +
       esc(STATE.notice || STATE.error || "") + "</div>";
     html += "</section>";
+    // Keep keyboard focus inside the panel only while the user stays there.
+    var active = document.activeElement;
+    var restore = active && hostEl.contains(active);
+    var refresh = restore && active.hasAttribute("data-gb-alloc-refresh");
+    var retry = restore && active.hasAttribute("data-gb-alloc-retry");
     hostEl.innerHTML = html;
+    if (restore) {
+      var next = refresh ? null : hostEl.querySelector(retry ? "[data-gb-alloc-retry]" :
+        (isRunning ? "[data-gb-alloc-stop]" : "[data-gb-alloc-start]"));
+      if (busy && !refresh) {
+        next = hostEl.querySelector("#gb-task-allocation-title");
+        next.tabIndex = -1;
+      }
+      if (!next || next.disabled) next = hostEl.querySelector("[data-gb-alloc-refresh]");
+      next.focus();
+    }
   }
 
   function clearTransient() {

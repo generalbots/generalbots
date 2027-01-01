@@ -1,4 +1,5 @@
 pub mod api;
+mod balance;
 pub mod errors;
 pub mod policy;
 pub mod store_common;
@@ -47,10 +48,11 @@ pub async fn detect_key_ownership_from_vault(
     let manager = botcoresecrets::manager::SecretsManager::get_clone()
         .map_err(|_| AiSubscriptionError::Storage("vault"))?;
     let path = format!("gbo/{organization_id}/{branch_id}/{}", Uuid::nil());
-    let secrets = match manager.get_secret(&path).await {
-        Ok(values) => values,
-        Err(_) => std::collections::HashMap::new(),
-    };
+    let secrets = manager
+        .get_optional_secret_uncached(&path)
+        .await
+        .map_err(|_| AiSubscriptionError::Storage("vault"))?
+        .unwrap_or_default();
     let byok_key = format!("byok_{provider}");
     let has_byok = secrets
         .get(&byok_key)
@@ -88,6 +90,7 @@ pub async fn resolve_billable_source_for_use(
     if subscription.customer_branch_id != customer_branch_id {
         return Err(AuthError::BotOutsideCustomer.into());
     }
+    drop(conn);
     let key_ownership = detect_key_ownership_from_vault(
         provider,
         customer_org_id,
@@ -95,7 +98,6 @@ pub async fn resolve_billable_source_for_use(
         true,
     )
     .await?;
-    drop(conn);
     resolve_for_use(
         pool,
         subscription_id,
@@ -117,18 +119,21 @@ pub async fn usage_visibility_with_vault(
 ) -> Result<AiUsageVisibility, AiSubscriptionError> {
     let mut conn = open_conn(pool)?;
     let subscription = load_subscription(&mut conn, subscription_id)?;
-    if authorized_org_id.is_nil()
-        || authorized_branch_id.is_nil()
-        || (subscription.customer_org_id == authorized_org_id
-            && subscription.customer_branch_id != authorized_branch_id)
-        || (subscription.customer_org_id != authorized_org_id
-            && subscription.seller_org_id != authorized_org_id)
-    {
-        return Err(AuthError::Forbidden.into());
-    }
+    store_summary::authorize_customer_usage_visibility(
+        subscription.customer_org_id,
+        subscription.customer_branch_id,
+        authorized_org_id,
+        authorized_branch_id,
+    )?;
     let org_id = subscription.customer_org_id;
     let branch_id = subscription.customer_branch_id;
     drop(conn);
     let key_ownership = detect_key_ownership_from_vault(provider, org_id, branch_id, true).await?;
-    usage_visibility(pool, subscription_id, authorized_org_id, key_ownership)
+    usage_visibility(
+        pool,
+        subscription_id,
+        authorized_org_id,
+        authorized_branch_id,
+        key_ownership,
+    )
 }

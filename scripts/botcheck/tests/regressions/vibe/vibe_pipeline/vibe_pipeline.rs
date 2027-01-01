@@ -4,6 +4,6 @@
 //! state model in Rust. It never starts Node, a browser or the server.
 
 #[cfg(test)]
-#[path = "vibe_pipeline/issue_4340.rs"]
-mod issue_4340;
+#[path = "vibe_pipeline/deploy_fixture_fails_publish_and_skips_dependents.rs"]
+mod deploy_fixture_fails_publish_and_skips_dependents;
 

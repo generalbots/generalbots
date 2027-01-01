@@ -41,10 +41,69 @@ pub fn server_actor_role(user: &AuthenticatedUser, membership: &str) -> String {
     }
 }
 
-fn finance_restricted_for_role(role: &str) -> bool {
+/// Use only the authenticated user's membership in the active workspace.
+pub(super) async fn scoped_actor_role(
+    pool: &Arc<DbPool>,
+    context_org: Uuid,
+    user: &AuthenticatedUser,
+) -> Result<String, GrowthPlanError> {
+    #[derive(diesel::QueryableByName)]
+    struct Membership {
+        #[diesel(sql_type = diesel::sql_types::Text)]
+        role: String,
+    }
+
+    let id = user.user_id;
+    let pool = Arc::clone(pool);
+    let row = tokio::task::spawn_blocking(move || {
+        let mut conn = pool.get().map_err(GrowthPlanError::database)?;
+        diesel::sql_query(
+            "SELECT lower(trim(role::text)) AS role FROM user_organizations
+             WHERE org_id = $1 AND user_id = $2",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(context_org)
+        .bind::<diesel::sql_types::Uuid, _>(id)
+        .get_result::<Membership>(&mut conn)
+        .optional()
+        .map_err(GrowthPlanError::database)?
+        .ok_or_else(|| GrowthPlanError::forbidden("workspace_membership_required"))
+    })
+    .await
+    .map_err(GrowthPlanError::database)??;
+    Ok(restrict_actor_role(server_actor_role(user, &row.role), &row.role))
+}
+
+fn restrict_actor_role(current: String, membership: &str) -> String {
+    let role = membership.trim().to_ascii_lowercase();
+    if !is_observer_role(&current) && finance_restricted_for_role(&role) {
+        return role;
+    }
+    current
+}
+
+#[cfg(test)]
+mod role_tests {
+    use super::restrict_actor_role;
+
+    #[test]
+    fn membership_only_tightens_growth_plan_access() {
+        for (current, membership, expected) in [
+            ("manager", " Restricted_Viewer ", "restricted_viewer"),
+            ("manager", "restricted_manager", "restricted_manager"),
+            ("observer", "restricted_manager", "observer"),
+            ("restricted_manager", "viewer", "viewer"),
+            ("manager", "admin", "manager"),
+            ("viewer", "vp", "viewer"),
+        ] {
+            assert_eq!(restrict_actor_role(current.to_owned(), membership), expected);
+        }
+    }
+}
+
+pub(super) fn finance_restricted_for_role(role: &str) -> bool {
     matches!(
         role.trim().to_ascii_lowercase().as_str(),
-        "read_only_observer" | "observer" | "viewer" | "guest" | "restricted_viewer" | "restricted_manager"
+        "read_only_observer" | "observer" | "viewer" | "restricted_viewer" | "restricted_manager"
     )
 }
 
@@ -117,21 +176,17 @@ fn sync_objective_targets(
 /// Removes monetary detail from a draft view for a restricted viewer while
 /// keeping the tree, owners, gaps and attribution rules visible.
 fn redact_financial_detail(draft: &mut GrowthPlanDraft) {
-    draft.revenue.finance_detail_restricted = true;
-    if let Some(value) = draft.revenue.baseline.as_mut() {
-        value.amount = "restricted".to_string();
-        value.minor_units = 0;
+    draft.review.restricted_finance = true;
+    draft.review.can_edit_revenue = false;
+    draft.review.can_edit = false;
+    super::money::redact_revenue(&mut draft.revenue);
+    draft.reconcile = None;
+    draft.intent.original_intent.clone_from(&draft.revenue.metric_label);
+    draft.notifications.clear();
+    draft.review.notifications.clear();
+    for approval in [&mut draft.approval, &mut draft.review.approval].into_iter().flatten() {
+        approval.financial_source_revision = None;
     }
-    if let Some(value) = draft.revenue.absolute_target.as_mut() {
-        value.amount = "restricted".to_string();
-        value.minor_units = 0;
-    }
-    if let Some(value) = draft.revenue.incremental_delta.as_mut() {
-        value.amount = "restricted".to_string();
-        value.minor_units = 0;
-    }
-    draft.revenue.calculation = "finance detail hidden for this caller".to_string();
-    draft.revenue.source_warnings = vec!["financial_detail_restricted".to_string()];
     for component in draft.contributions.iter_mut() {
         if component.amount.is_some() {
             component.amount = Some("restricted".to_string());
@@ -139,6 +194,8 @@ fn redact_financial_detail(draft: &mut GrowthPlanDraft) {
         component.evidence = None;
     }
     let redact_reconciliation = |reconciliation: &mut ContributionReconciliation| {
+        // These display labels embed the supporting amounts as well.
+        reconciliation.non_revenue_components.clear();
         reconciliation.target_delta = "restricted".to_string();
         reconciliation.approved_delta = "restricted".to_string();
         reconciliation.allocated_incremental = "restricted".to_string();
@@ -182,40 +239,31 @@ fn redact_financial_detail(draft: &mut GrowthPlanDraft) {
                 "How should the contribution split be reconciled between departments?".to_string();
         }
     }
+    let mut financial_keys = std::collections::HashSet::new();
     for objective in draft.objectives.iter_mut() {
         for key_result in objective.key_results.iter_mut() {
             if key_result.metric_type != "currency" {
                 continue;
             }
-            // Both fields embed the original baseline and calculated delta.
-            key_result.title = "Restricted financial key result".to_string();
-            key_result.rationale = "restricted".to_string();
+            // Generated titles contain both the baseline and the target.
+            key_result.title.clone_from(&draft.revenue.metric_label);
+            key_result.rationale.clone_from(&draft.revenue.calculation);
             if key_result.target.is_some() {
                 key_result.target = Some("restricted".to_string());
             }
             if key_result.baseline.is_some() {
                 key_result.baseline = Some("restricted".to_string());
             }
+            financial_keys.insert(key_result.item_key.as_str());
         }
     }
-    // Persisted reviews and approval snapshots contain independent copies.
-    // Keep stable links and actions while hiding historical financial text.
-    draft.review.restricted_finance = true;
-    draft.review.estimated_costs.clear();
-    for initiative in draft.initiatives.iter_mut().chain(&mut draft.review.planned_projects) {
-        if initiative.budget.is_some() {
-            initiative.budget = Some("restricted".to_string());
-        }
-        if initiative.expected_impact_low.is_some() {
-            initiative.expected_impact_low = Some("restricted".to_string());
-        }
-        if initiative.expected_impact_high.is_some() {
-            initiative.expected_impact_high = Some("restricted".to_string());
-        }
-    }
+    // Older approved revisions can reference a key result since removed
+    // from the current draft. The stored drill-down still identifies it.
     let redact_rows = |rows: &mut [ReviewDiffRow]| {
         for row in rows {
-            if row.app == "goals" && row.drill_down.starts_with("goals:key_result:") {
+            if financial_keys.contains(row.item_key.as_str())
+                || (row.app == "goals" && row.drill_down.starts_with("goals:key_result:"))
+            {
                 row.title = "Restricted key result".to_string();
                 row.detail = "restricted".to_string();
             }
@@ -229,10 +277,32 @@ fn redact_financial_detail(draft: &mut GrowthPlanDraft) {
     for approval in draft.approval.iter_mut().chain(&mut draft.review.approval) {
         redact_rows(&mut approval.visible_diff);
     }
+    draft.review.estimated_costs.clear();
+    for initiative in draft.initiatives.iter_mut().chain(&mut draft.review.planned_projects) {
+        initiative.budget = None;
+        if initiative.expected_impact_low.is_some() {
+            initiative.expected_impact_low = Some("restricted".to_string());
+        }
+        if initiative.expected_impact_high.is_some() {
+            initiative.expected_impact_high = Some("restricted".to_string());
+        }
+    }
 }
 
-fn redact_draft_for_role(draft: &mut GrowthPlanDraft, role: &str) {
-    if finance_restricted_for_role(role) {
+// Stored reviews describe the author. Never reuse their rights for the reader.
+pub(super) fn may_edit_draft(draft: &GrowthPlanDraft, user_id: Uuid, role: &str) -> bool {
+    super::review::can_edit_plan(role)
+        && !finance_restricted_for_role(role)
+        && (is_global_role(role) || !led_unit_ids(draft, user_id).is_empty())
+}
+
+pub(super) fn prepare_draft_view(draft: &mut GrowthPlanDraft, role: &str, user_id: Uuid) {
+    draft.review.can_edit = may_edit_draft(draft, user_id, role);
+    draft.review.can_edit_revenue = draft.review.can_edit && is_global_role(role)
+        && !draft.revenue.finance_detail_restricted;
+    if finance_restricted_for_role(role) || draft.revenue.finance_detail_restricted
+        || (!draft.review.can_edit && draft.created_by != user_id)
+    {
         redact_financial_detail(draft);
     }
 }
@@ -403,9 +473,11 @@ fn load_org_context(
     if !ids.is_empty() {
         let rows: Vec<(Uuid, String)> = crate::schema::users::table
             .filter(crate::schema::users::id.eq_any(&ids))
+            .filter(crate::schema::users::is_active.eq(true))
             .select((crate::schema::users::id, crate::schema::users::username))
             .load(conn)?;
         names.extend(rows);
+        members.retain(|member| names.contains_key(&member.user_id));
     }
     let viewer_ids = viewer_ids(conn, user);
     let scope = org_unit_store::load_scope(
@@ -526,46 +598,58 @@ fn apply_detail_filter(draft: &mut GrowthPlanDraft, detail: &str) {
 pub async fn create_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
-    headers: axum::http::HeaderMap,
-    Json(request): Json<GrowthPlanDraftRequest>,
+    Json(mut request): Json<GrowthPlanDraftRequest>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
-    let (pool, _) = state;
-    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
     let bot_id = bot_for_branch(&pool, branch_id);
-    let actor_role = server_actor_role(&user, &membership);
+    let actor_role = scoped_actor_role(&pool, org_id, &user).await?;
     let user_id = user.user_id;
+    if finance_restricted_for_role(&actor_role)
+        && (request.baseline.is_some() || request.revenue.is_some())
+    {
+        return Err(GrowthPlanError::forbidden("financial_detail_restricted"));
+    }
     let parsed = classify_prompt(&request.intent);
     let existing_plan_id = request.plan_id;
-    let mut request = request;
     let draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
         let now = Utc::now();
+        if request.baseline.as_ref().is_some_and(|base| {
+            base.branch_filter.is_some_and(|id| id != branch_id)
+                || base.source_kind.as_deref().is_some_and(|kind| kind.trim().eq_ignore_ascii_case("key_result"))
+        }) {
+            return Err(GrowthPlanError::validation("source_definition_mismatch", "baseline"));
+        }
+        if let Some(input) = request.revenue.as_mut() {
+            if input.source_kind.as_deref() == Some("key_result") && request.baseline.is_some() {
+                return Err(GrowthPlanError::validation("conflicting_baseline", "baseline"));
+            }
+            super::baseline_source::bind(&mut conn, org_id, branch_id, input, request.period.as_deref())?;
+        }
         if let Some(plan_id) = existing_plan_id {
             let mut existing = store::load_draft(&mut conn, org_id, branch_id, plan_id)?
                 .ok_or_else(|| GrowthPlanError::not_found(plan_id))?;
-            let finance_restricted = existing.revenue.finance_detail_restricted
-                || finance_restricted_for_role(&actor_role);
-            if finance_restricted {
-                redact_financial_detail(&mut existing);
+            if !matches!(parsed.kind, RequestKind::Cancel) {
+                super::baseline_source::inspect(&mut conn, &mut existing)?;
+            }
+            if request.expected_revision.is_some_and(|revision| revision != existing.revision) {
+                return Err(GrowthPlanError::conflict("stale_revision", plan_id));
             }
             if matches!(parsed.kind, RequestKind::DetailOnly) {
                 if let Some(detail) = parsed.detail_unit.clone().or(request.detail_unit.clone()) {
                     let mut updated = existing;
                     apply_detail_filter(&mut updated, &detail);
                     updated.updated_at = now;
+                    prepare_draft_view(&mut updated, &actor_role, user_id);
                     return Ok(updated);
                 }
             }
             if matches!(parsed.kind, RequestKind::Cancel) {
-                if !super::review::can_edit_plan(&actor_role) {
+                if !may_edit_draft(&existing, user_id, &actor_role) {
                     return Err(GrowthPlanError::forbidden("read_only_observer"));
-                }
-                if let Some(expected) = request.expected_revision {
-                    if expected != existing.revision {
-                        return Err(GrowthPlanError::conflict("stale_revision", plan_id));
-                    }
                 }
                 require_plan_scope(
                     &existing,
@@ -618,10 +702,10 @@ pub async fn create_growth_plan_draft(
                 load_org_context(&mut conn, org_id, branch_id, &user, user.is_admin())?;
             let existing_objectives =
                 store::load_existing_objectives(&mut conn, org_id, branch_id)?;
+            request.existing_projects = super::project_lookup::load_existing_projects(
+                &mut conn, org_id, branch_id,
+            )?;
             let revision = existing.revision;
-            if request.existing_projects.is_empty() {
-                request.existing_projects = store::load_published_projects(&mut conn, org_id, branch_id)?;
-            }
             let mut updated = compose_draft(ComposeInput {
                 draft_id: existing.draft_id,
                 revision,
@@ -629,6 +713,7 @@ pub async fn create_growth_plan_draft(
                 branch_id,
                 created_by: existing.created_by,
                 request: &request,
+                prior_revenue: Some(&existing.revenue),
                 units,
                 members,
                 member_names: names,
@@ -637,8 +722,9 @@ pub async fn create_growth_plan_draft(
                 actor_role: &actor_role,
                 restricted_finance: existing.revenue.finance_detail_restricted,
                 now,
-            });
-            let preserve_edits = existing.edits_preserved && !finance_restricted_for_role(&actor_role);
+            })?;
+            let preserve_edits = existing.edits_preserved
+                || existing.approval.as_ref().is_some_and(|approval| approval.valid);
             if preserve_edits {
                 updated.contributions = existing.contributions.clone();
                 updated.objectives = existing.objectives.clone();
@@ -696,9 +782,7 @@ pub async fn create_growth_plan_draft(
                 }
             }
             updated.review.approval = updated.approval.clone();
-            if finance_restricted {
-                redact_financial_detail(&mut updated);
-            }
+            prepare_draft_view(&mut updated, &actor_role, user_id);
             return Ok(updated);
         }
         let intended_period = request
@@ -721,29 +805,23 @@ pub async fn create_growth_plan_draft(
         );
         let draft_id = stable_item_id(Uuid::nil(), &key);
         if let Some(mut existing) = store::load_draft(&mut conn, org_id, branch_id, draft_id)? {
+            super::baseline_source::inspect(&mut conn, &mut existing)?;
             if matches!(parsed.kind, RequestKind::DetailOnly) {
                 if let Some(detail) = parsed.detail_unit.clone().or(request.detail_unit.clone()) {
                     apply_detail_filter(&mut existing, &detail);
-                    if finance_restricted_for_role(&actor_role) {
-                        redact_financial_detail(&mut existing);
-                    }
+                    prepare_draft_view(&mut existing, &actor_role, user_id);
                     return Ok(existing);
                 }
             }
-            if finance_restricted_for_role(&actor_role) {
-                redact_financial_detail(&mut existing);
-            }
+            prepare_draft_view(&mut existing, &actor_role, user_id);
             return Ok(existing);
-        }
-        if is_observer_role(&actor_role) {
-            return Err(GrowthPlanError::forbidden("read_only_observer"));
         }
         let (units, members, names, restricted) =
             load_org_context(&mut conn, org_id, branch_id, &user, user.is_admin())?;
         let existing_objectives = store::load_existing_objectives(&mut conn, org_id, branch_id)?;
-        if request.existing_projects.is_empty() {
-            request.existing_projects = store::load_published_projects(&mut conn, org_id, branch_id)?;
-        }
+        request.existing_projects = super::project_lookup::load_existing_projects(
+            &mut conn, org_id, branch_id,
+        )?;
         let mut draft = compose_draft(ComposeInput {
             draft_id,
             revision: 1,
@@ -751,6 +829,7 @@ pub async fn create_growth_plan_draft(
             branch_id,
             created_by: user_id,
             request: &request,
+            prior_revenue: None,
             units,
             members,
             member_names: names,
@@ -759,24 +838,23 @@ pub async fn create_growth_plan_draft(
             actor_role: &actor_role,
             restricted_finance: false,
             now,
-        });
+        })?;
         if matches!(parsed.kind, RequestKind::ReadOnlyRevenueQuery | RequestKind::Cancel)
             || draft.status == "read_only"
             || draft.status == "cancelled"
         {
-            if finance_restricted_for_role(&actor_role) {
-                redact_financial_detail(&mut draft);
-            }
+            prepare_draft_view(&mut draft, &actor_role, user_id);
             return Ok(draft);
+        }
+        if draft.revenue.baseline.is_some() && !is_global_role(&actor_role) {
+            return Err(GrowthPlanError::forbidden("company_revenue_out_of_scope"));
         }
         store::save_draft(
             &mut conn,
             super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
             &draft,
         )?;
-        if finance_restricted_for_role(&actor_role) {
-            redact_financial_detail(&mut draft);
-        }
+        prepare_draft_view(&mut draft, &actor_role, user_id);
         Ok(draft)
     })
     .await
@@ -787,43 +865,40 @@ pub async fn create_growth_plan_draft(
 pub async fn get_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
-    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
     Query(query): Query<DraftQuery>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
-    let (pool, _) = state;
-    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
-    let role = server_actor_role(&user, &membership);
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
+    let role = scoped_actor_role(&pool, org_id, &user).await?;
     let mut draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
-        store::load_draft(&mut conn, org_id, branch_id, draft_id)?
-            .ok_or_else(|| GrowthPlanError::not_found(draft_id))
+        let mut draft = store::load_draft(&mut conn, org_id, branch_id, draft_id)?
+            .ok_or_else(|| GrowthPlanError::not_found(draft_id))?;
+        super::baseline_source::inspect(&mut conn, &mut draft)?;
+        Ok(draft)
     })
     .await
     .map_err(GrowthPlanError::database)??;
-    draft.review.can_edit = super::review::can_edit_plan(&role);
     if let Some(detail) = query.detail_unit.as_deref() {
         apply_detail_filter(&mut draft, detail);
     }
-    if finance_restricted_for_role(&role) {
-        redact_financial_detail(&mut draft);
-    }
+    prepare_draft_view(&mut draft, &role, user.user_id);
     Ok(Json(draft))
 }
 
 pub async fn update_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
-    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
-    Json(edit): Json<PlanEditRequest>,
+    Json(mut edit): Json<PlanEditRequest>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
-    let (pool, _) = state;
-    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
     let bot_id = bot_for_branch(&pool, branch_id);
-    let role = server_actor_role(&user, &membership);
+    let role = scoped_actor_role(&pool, org_id, &user).await?;
     let user_id = user.user_id;
     let draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
@@ -831,7 +906,7 @@ pub async fn update_growth_plan_draft(
             .map_err(|error| GoalsError::Database(error.to_string()))?;
         let mut draft = store::load_draft(&mut conn, org_id, branch_id, draft_id)?
             .ok_or_else(|| GrowthPlanError::not_found(draft_id))?;
-        if !super::review::can_edit_plan(&role) {
+        if !super::review::can_edit_plan(&role) || finance_restricted_for_role(&role) {
             return Err(GrowthPlanError::forbidden("read_only_observer"));
         }
         if let Some(expected) = edit.expected_revision {
@@ -848,7 +923,7 @@ pub async fn update_growth_plan_draft(
             if let Some(detail) = edit.detail_unit.as_deref() {
                 apply_detail_filter(&mut view, detail);
             }
-            redact_draft_for_role(&mut view, &role);
+            prepare_draft_view(&mut view, &role, user_id);
             return Ok(view);
         }
         if !is_global_role(&role) {
@@ -865,7 +940,13 @@ pub async fn update_growth_plan_draft(
         }
         let previous_revision = draft.revision;
         let old_revenue = draft.revenue.clone();
-        if let Some(revenue_input) = edit.revenue.as_ref() {
+        if let Some(revenue_input) = edit.revenue.as_mut() {
+            if revenue_input.currency.as_ref().is_some_and(|c| c != &draft.currency)
+                || revenue_input.period.as_ref().is_some_and(|p| p != &draft.period)
+            {
+                return Err(GrowthPlanError::validation("plan_scope_mismatch", "revenue"));
+            }
+            super::baseline_source::bind(&mut conn, org_id, branch_id, revenue_input, Some(&draft.period))?;
             let revenue = resolve_revenue(
                 revenue_input,
                 None,
@@ -877,15 +958,45 @@ pub async fn update_growth_plan_draft(
                 draft.revenue.finance_detail_restricted,
                 Utc::now(),
             );
+            draft.unresolved_inputs.retain(|item| {
+                !old_revenue.unresolved.iter().any(|old| old.field == item.field && old.reason == item.reason)
+                    && !(item.reason == "comparison_period_ambiguous" && revenue.comparison_period.is_some())
+                    && !(item.reason == "metric_ambiguous" && revenue_input.metric.is_some())
+            });
+            draft.unresolved_inputs.extend(revenue.unresolved.iter().cloned());
+            draft.intent.unresolved_inputs.retain(|item| {
+                !(item.reason == "comparison_period_ambiguous" && revenue.comparison_period.is_some())
+                    && !(item.reason == "metric_ambiguous" && revenue_input.metric.is_some())
+            });
+            draft.intent.comparison_period.clone_from(&revenue.comparison_period);
+            draft.intent.metric.clone_from(&revenue.metric);
+            for objective in &mut draft.objectives {
+                for kr in &mut objective.key_results {
+                    if kr.item_key == "kr:company:revenue" {
+                        kr.baseline = revenue.baseline.as_ref().map(|m| m.amount.clone());
+                        kr.target = revenue.absolute_target.as_ref().map(|m| m.amount.clone());
+                        kr.unit = Some(revenue.currency.clone());
+                        kr.rationale.clone_from(&revenue.calculation);
+                        kr.title = format!("{} target {} (baseline {})", revenue.metric_label,
+                            kr.target.as_deref().unwrap_or("pending"),
+                            kr.baseline.as_deref().unwrap_or("pending"));
+                    }
+                }
+            }
             draft.revenue = revenue;
-            draft.revenue.baseline_changed_from_approved =
-                old_revenue.baseline.as_ref().map(|value| value.amount.clone())
-                    != draft.revenue.baseline.as_ref().map(|value| value.amount.clone());
-            if draft.revenue.baseline_changed_from_approved {
-                draft.revenue.historical_change_note = Some(
-                    "baseline changed since the approved commitment; explicit review required before replacing it"
-                        .to_string(),
-                );
+            let changed = old_revenue.baseline.as_ref().map(|v| v.minor_units)
+                != draft.revenue.baseline.as_ref().map(|v| v.minor_units)
+                || old_revenue.source_revision != draft.revenue.source_revision
+                || old_revenue.metric != draft.revenue.metric;
+            if draft.approval.is_some() && (changed || old_revenue.baseline_changed_from_approved) {
+                draft.revenue.baseline_changed_from_approved = true;
+                draft.revenue.historical_change_note = if changed {
+                    Some(format!("Previous baseline: {} {}. Review the new commitment.",
+                        old_revenue.currency,
+                        old_revenue.baseline.as_ref().map_or("pending", |v| v.amount.as_str())))
+                } else {
+                    old_revenue.historical_change_note.clone()
+                };
             }
             draft.contribution_reconciliation = reconcile_contributions(
                 draft
@@ -988,7 +1099,7 @@ pub async fn update_growth_plan_draft(
         if let Some(detail) = edit.detail_unit.as_deref() {
             apply_detail_filter(&mut view, detail);
         }
-        redact_draft_for_role(&mut view, &role);
+        prepare_draft_view(&mut view, &role, user_id);
         Ok(view)
     })
     .await
@@ -999,18 +1110,19 @@ pub async fn update_growth_plan_draft(
 pub async fn review_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
-    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
 ) -> Result<Json<ReviewResponse>, GrowthPlanError> {
-    let (pool, _) = state;
-    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
-    let role = server_actor_role(&user, &membership);
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
+    let role = scoped_actor_role(&pool, org_id, &user).await?;
     let draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
-        store::load_draft(&mut conn, org_id, branch_id, draft_id)?
-            .ok_or_else(|| GrowthPlanError::not_found(draft_id))
+        let mut draft = store::load_draft(&mut conn, org_id, branch_id, draft_id)?
+            .ok_or_else(|| GrowthPlanError::not_found(draft_id))?;
+        super::baseline_source::inspect(&mut conn, &mut draft)?;
+        Ok(draft)
     })
     .await
     .map_err(GrowthPlanError::database)??;
@@ -1033,7 +1145,10 @@ pub async fn review_growth_plan_draft(
         restricted_finance: draft.revenue.finance_detail_restricted,
     });
     let mut review = review;
-    if finance_restricted_for_role(&role) {
+    review.can_edit = may_edit_draft(&draft, user.user_id, &role);
+    if finance_restricted_for_role(&role) || draft.revenue.finance_detail_restricted
+        || (!review.can_edit && draft.created_by != user.user_id)
+    {
         let mut carrier = draft.clone();
         carrier.review = review;
         redact_financial_detail(&mut carrier);
@@ -1050,14 +1165,13 @@ pub async fn review_growth_plan_draft(
 pub async fn approve_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
-    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
     Json(request): Json<ApproveDraftRequest>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
-    let (pool, _) = state;
-    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
     let bot_id = bot_for_branch(&pool, branch_id);
-    let role = server_actor_role(&user, &membership);
+    let role = scoped_actor_role(&pool, org_id, &user).await?;
     let user_id = user.user_id;
     let draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
@@ -1071,7 +1185,7 @@ pub async fn approve_growth_plan_draft(
         if draft.status == "cancelled" || draft.status == "rejected" {
             return Err(GrowthPlanError::conflict("plan_not_publishable", draft_id));
         }
-        if is_observer_role(&role) {
+        if is_observer_role(&role) || finance_restricted_for_role(&role) {
             return Err(GrowthPlanError::forbidden("observer_cannot_approve"));
         }
         if let Some(claimed) = request.approver_id {
@@ -1079,8 +1193,8 @@ pub async fn approve_growth_plan_draft(
                 return Err(GrowthPlanError::forbidden("approver_must_be_current_user"));
             }
         }
-        verify_current_units(&mut conn, &draft)?;
         let led = led_unit_ids(&draft, user_id);
+        verify_current_units(&mut conn, &draft)?;
         let (unit_scope, approver_unit) = if is_global_role(&role) {
             (None, None)
         } else {
@@ -1092,6 +1206,7 @@ pub async fn approve_growth_plan_draft(
             }
             (Some(led[0]), Some(led[0]))
         };
+        super::baseline_source::require_current(&mut conn, &mut draft)?;
         let fresh_review = build_review(ReviewSources {
             draft_id,
             revision: draft.revision,
@@ -1167,6 +1282,7 @@ pub async fn approve_growth_plan_draft(
             super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
             &draft,
         )?;
+        prepare_draft_view(&mut draft, &role, user_id);
         Ok(draft)
     })
     .await
@@ -1177,14 +1293,13 @@ pub async fn approve_growth_plan_draft(
 pub async fn publish_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
-    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
     Json(request): Json<PublishRequest>,
 ) -> Result<Json<PublishResponse>, GrowthPlanError> {
-    let (pool, _) = state;
-    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
     let bot_id = bot_for_branch(&pool, branch_id);
-    let role = server_actor_role(&user, &membership);
+    let role = scoped_actor_role(&pool, org_id, &user).await?;
     let user_id = user.user_id;
     let result = tokio::task::spawn_blocking(move || -> Result<PublishResponse, GrowthPlanError> {
         let mut conn = pool
@@ -1192,16 +1307,16 @@ pub async fn publish_growth_plan_draft(
             .map_err(|error| GoalsError::Database(error.to_string()))?;
         let mut draft = store::load_draft(&mut conn, org_id, branch_id, draft_id)?
             .ok_or_else(|| GrowthPlanError::not_found(draft_id))?;
-        if is_observer_role(&role) {
+        if is_observer_role(&role) || finance_restricted_for_role(&role) {
             return Err(GrowthPlanError::forbidden("observer_cannot_publish"));
         }
-        verify_current_units(&mut conn, &draft)?;
         require_plan_scope(
             &draft,
             user_id,
             &role,
             "publisher_without_department_scope",
         )?;
+        verify_current_units(&mut conn, &draft)?;
         let response = publish_plan(
             &mut conn,
             super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
@@ -1221,14 +1336,13 @@ pub async fn publish_growth_plan_draft(
 pub async fn reject_growth_plan_branch(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
-    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
     Json(request): Json<RejectDraftRequest>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
-    let (pool, _) = state;
-    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
     let bot_id = bot_for_branch(&pool, branch_id);
-    let role = server_actor_role(&user, &membership);
+    let role = scoped_actor_role(&pool, org_id, &user).await?;
     let user_id = user.user_id;
     let draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
@@ -1239,7 +1353,7 @@ pub async fn reject_growth_plan_branch(
         if request.expected_revision != draft.revision {
             return Err(GrowthPlanError::conflict("stale_revision", draft_id));
         }
-        if !super::review::can_edit_plan(&role) {
+        if !may_edit_draft(&draft, user_id, &role) {
             return Err(GrowthPlanError::forbidden("read_only_observer"));
         }
         require_plan_scope(
@@ -1303,6 +1417,7 @@ pub async fn reject_growth_plan_branch(
             super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
             &draft,
         )?;
+        prepare_draft_view(&mut draft, &role, user_id);
         Ok(draft)
     })
     .await
@@ -1313,14 +1428,13 @@ pub async fn reject_growth_plan_branch(
 pub async fn cancel_growth_plan_draft(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
-    headers: axum::http::HeaderMap,
     Path(draft_id): Path<Uuid>,
     Json(request): Json<CancelDraftRequest>,
 ) -> Result<Json<GrowthPlanDraft>, GrowthPlanError> {
-    let (pool, _) = state;
-    let (org_id, branch_id, membership) = super::scope::workspace(&pool, headers, &user).await?;
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
     let bot_id = bot_for_branch(&pool, branch_id);
-    let role = server_actor_role(&user, &membership);
+    let role = scoped_actor_role(&pool, org_id, &user).await?;
     let user_id = user.user_id;
     let draft = tokio::task::spawn_blocking(move || -> Result<GrowthPlanDraft, GrowthPlanError> {
         let mut conn = pool
@@ -1333,7 +1447,7 @@ pub async fn cancel_growth_plan_draft(
                 return Err(GrowthPlanError::conflict("stale_revision", draft_id));
             }
         }
-        if !super::review::can_edit_plan(&role) {
+        if !may_edit_draft(&draft, user_id, &role) {
             return Err(GrowthPlanError::forbidden("read_only_observer"));
         }
         require_plan_scope(&draft, user_id, &role, "canceller_without_department_scope")?;
@@ -1394,6 +1508,7 @@ pub async fn cancel_growth_plan_draft(
             super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
             &draft,
         )?;
+        prepare_draft_view(&mut draft, &role, user_id);
         Ok(draft)
     })
     .await

@@ -77,7 +77,7 @@
     function updateUrl(replace, extra) {
       if (typeof history === "undefined") return;
       var url = location.pathname + core.stateQuery(state.query);
-      var payload = Object.assign({ scrollY: window.scrollY || 0, customer: state.query.customerId || null }, extra || {});
+      var payload = Object.assign({ workspaceToken: state.activeToken, scrollY: window.scrollY || 0, customer: state.query.customerId || null }, extra || {});
       if (replace) history.replaceState(payload, "", url);
       else history.pushState(payload, "", url);
     }
@@ -150,7 +150,7 @@
       if (timezone) timezone.value = state.query.timezone || (state.active && state.active.timezone) || "UTC";
       var currency = el("provider-currency");
       if (currency) currency.value = state.query.currency || (state.active && state.active.default_currency) || "USD";
-      if (state.els.search) state.els.search.value = state.query.q || "";
+      if (state.els.search && !state.searchTimer) state.els.search.value = state.query.q || "";
       if (state.els.statusFilter) state.els.statusFilter.value = state.query.status || "";
     }
     function applyScopeVisibility() {
@@ -165,12 +165,18 @@
         expireActive();
         return;
       }
+      if (error && error.code === "destination_blocked") {
+        setStatus(tr("provider-handoff-blocked", "This destination is not available for the selected object."), true);
+        return;
+      }
+      if (error && error.code === "scope_denied") recheckAccess();
       var message = error && error.code === "scope_denied"
         ? tr("cloud-provider-restricted", "Restricted for your role")
         : (error && error.message) || tr("cloud-provider-request-failed", "The provider workspace request failed.");
       setStatus(message, true);
       if (typeof window !== "undefined" && window.gbLogError) window.gbLogError(error, "provider-workspace");
     }
+    var membershipRequest;
     function clearSelection() {
       var shell = window.GBCloudShell;
       var provider = shell && shell.getContext && shell.getContext().provider;
@@ -182,11 +188,14 @@
         try { sessionStorage.removeItem(STORAGE_KEY); } catch (error) { if (typeof console !== "undefined" && console.debug) console.debug("provider storage", error); }
       }, updateUrl);
       fillControls();
+      fillSwitcher();
       applyScopeVisibility();
+      setStatus("");
     }
-    function expireActive() {
+    function expireActive() { resolveWorkspace(null); }
+    function resolveWorkspace(requested) {
       clearSelection();
-      loadWorkspaces(true);
+      loadWorkspaces(true, requested);
     }
     function selectWorkspace(workspace, preserveQuery) {
       var session = switcher.switchTo(workspace.provider_org_id);
@@ -194,20 +203,9 @@
       state.activeToken = session.token;
       state.activeSignal = session.signal;
       state.cache = {};
-      if (!preserveQuery) {
-        state.query.q = "";
-        state.query.status = "";
-        state.query.cursor = "";
-        state.query.customerId = null;
-        state.query.step = "";
-        state.query.view = "overview";
-        state.query.periodDays = 30;
-        state.query.timezone = workspace.timezone || "UTC";
-        state.query.currency = workspace.default_currency || "USD";
-      } else {
-        if (!state.query.timezone) state.query.timezone = workspace.timezone || "UTC";
-        if (!state.query.currency) state.query.currency = workspace.default_currency || "USD";
-      }
+      if (!preserveQuery) state.query = core.parseState("");
+      if (!state.query.timezone) state.query.timezone = workspace.timezone || "UTC";
+      if (!state.query.currency) state.query.currency = workspace.default_currency || "USD";
       state.query.providerId = workspace.provider_org_id;
       try { sessionStorage.setItem(STORAGE_KEY, workspace.provider_org_id); } catch (error) { if (typeof console !== "undefined" && console.debug) console.debug("provider storage", error); }
       clearTransientDom();
@@ -223,10 +221,15 @@
         if (target && target.scrollIntoView) target.scrollIntoView({ block: "start" });
       }
     }
-    function loadWorkspaces(expired) {
-      return api.request("", {}).then(function (response) {
+    function loadWorkspaces(expired, requested) {
+      var request = api.requestController(membershipRequest);
+      membershipRequest = request;
+      return api.request("", { signal: request.signal }).then(function (response) {
+        if (membershipRequest !== request) return;
         state.workspaces = (response && Array.isArray(response.workspaces)) ? response.workspaces : [];
-        state.query = core.parseState(typeof location === "undefined" ? "" : location.search);
+        var wanted = requested || state.query.providerId;
+        var workspace = state.workspaces.find(function (w) { return w.provider_org_id === wanted; });
+        if (wanted && !workspace && !expired) { expireActive(); return; }
         if (!state.workspaces.length) {
           if (state.query.providerId || state.active) clearSelection();
           var shortcut = document.getElementById("nav-provider-workspace");
@@ -235,17 +238,6 @@
           return;
         }
         buildShell();
-        var wanted = state.query.providerId;
-        var workspace = wanted ? state.workspaces.filter(function (w) { return w.provider_org_id === wanted; })[0] : null;
-        if (!workspace && wanted) {
-          // The URL may outlive a revoked membership. Invalidate the previous
-          // workspace generation before exposing the unselected state so that
-          // pending responses cannot repopulate its cards.
-          clearSelection();
-          fillSwitcher();
-          setStatus(tr("cloud-provider-expired", "Your provider access changed. Choose an operating organization to continue."), true);
-          return;
-        }
         if (!workspace && !expired) {
           var stored = "";
           try { stored = sessionStorage.getItem(STORAGE_KEY) || ""; } catch (error) { if (typeof console !== "undefined" && console.debug) console.debug("provider storage", error); }
@@ -258,7 +250,7 @@
           if (!workspace && !stored && state.workspaces.length === 1) workspace = state.workspaces[0];
         }
         if (workspace) {
-          selectWorkspace(workspace, true);
+          selectWorkspace(workspace, !requested);
         } else {
           state.active = null;
           fillSwitcher();
@@ -266,6 +258,7 @@
           setStatus(expired ? tr("cloud-provider-expired", "Your provider access changed. Choose an operating organization to continue.") : "", expired);
         }
       }).catch(function (error) {
+        if (membershipRequest !== request) return;
         if (error && error.status === 401) {
           showNotice("cloud-provider-signin", "Sign in to manage a provider workspace.");
         } else if (error && error.status === 403) {
@@ -289,7 +282,7 @@
       if (!state.els.results) return;
       state.els.results.innerHTML = render.renderCustomers(value, tr, esc, hasScope("xrm_read"));
       data.translateRoot(state.els.results);
-      var count = (value && value.customers ? value.customers.length : 0) + (value && value.has_more ? 1 : 0);
+      var count = value && value.customers ? value.customers.length : 0;
       if (state.els.count) state.els.count.textContent = tr("cloud-provider-customer-count", "{count} customers", { count: count });
       if (state.els.next) state.els.next.disabled = !(value && value.has_more);
       if (state.els.prev) state.els.prev.disabled = !state.cursorStack.length;
@@ -327,11 +320,13 @@
     }
     function onPopState(event) {
       var parsed = core.parseState(location.search);
-      if (!state.active || parsed.providerId !== state.active.provider_org_id) {
-        var workspace = state.workspaces.filter(function (w) { return w.provider_org_id === parsed.providerId; })[0];
-        if (workspace) selectWorkspace(workspace, true);
+      if (!state.active || parsed.providerId !== state.active.provider_org_id ||
+          (event && event.state && event.state.workspaceToken !== state.activeToken)) {
+        // History entries from another seller cannot authorize a switch.
+        updateUrl(true);
         return;
       }
+      if (state.searchTimer) { clearTimeout(state.searchTimer); state.searchTimer = null; }
       state.query = parsed;
       if (!state.query.timezone) state.query.timezone = state.active.timezone || "UTC";
       if (!state.query.currency) state.query.currency = state.active.default_currency || "USD";
@@ -344,12 +339,27 @@
       }
     }
 
+    var checking;
+    function recheckAccess() {
+      if (!state.active || document.hidden || !rootNode.isConnected || checking === state.activeToken) return;
+      var token = state.activeToken, active = state.active;
+      checking = token;
+      api.request("", {}).then(function (response) {
+        if (!isCurrent(token, active.provider_org_id)) return;
+        var fresh = response.workspaces.find(function (w) { return w.provider_org_id === active.provider_org_id; });
+        if (!fresh || fresh.role !== active.role || fresh.operating_branch_id !== active.operating_branch_id ||
+            JSON.stringify(fresh.scopes.slice().sort()) !== JSON.stringify(active.scopes.slice().sort())) expireActive();
+      }).catch(function (error) {
+        handleError(error, token, active.provider_org_id);
+      }).finally(function () { if (checking === token) checking = null; });
+    }
+
     var app = {
       core: core, state: state, rootNode: rootNode, tr: tr, esc: esc, api: api,
       hasScope: hasScope, isCurrent: isCurrent, setStatus: setStatus,
       handleError: handleError, updateUrl: updateUrl, fillControls: fillControls,
       fillSwitcher: fillSwitcher, applyScopeVisibility: applyScopeVisibility,
-      selectWorkspace: selectWorkspace, renderOverview: renderOverview,
+      resolveWorkspace: resolveWorkspace, renderOverview: renderOverview,
       renderOnboarding: renderOnboarding, renderCustomers: renderCustomers,
       renderDetail: renderDetail, renderProducts: renderProducts,
       renderBilling: renderBilling, renderGrants: renderGrants
@@ -358,6 +368,9 @@
 
     if (typeof window !== "undefined") {
       window.addEventListener("popstate", onPopState);
+      window.addEventListener("focus", recheckAccess);
+      window.addEventListener("pageshow", function (event) { if (event.persisted) recheckAccess(); });
+      window.setInterval(recheckAccess, 60000);
       window.addEventListener("localeChanged", function () {
         if (!state.active) return;
         fillSwitcher();

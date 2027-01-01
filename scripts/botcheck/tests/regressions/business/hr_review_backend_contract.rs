@@ -155,7 +155,7 @@ fn review_cycle_route_modal_and_tenant_wiring_are_explicit() {
         "<script src=\"/suite/js/gb-modal.js?v=5\"></script>",
         "HR loads the shared dialog",
     );
-    require(&html, "04_recruitment.js?v=6", "recruitment cache bust");
+    require(&html, "04_recruitment.js?v=7", "recruitment cache bust");
     let modal_at = html.find("gb-modal.js").expect("gb-modal script");
     let hr_modules_at = html.find("01_state_utils.js").expect("HR module scripts");
     assert!(modal_at < hr_modules_at, "GBModal precedes HR module scripts");

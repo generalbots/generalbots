@@ -23,8 +23,8 @@ function checkSourceContract() {
   const modalAt = html.indexOf('<script src="/suite/js/gb-modal.js?v=5"></script>');
   assert.ok(modalAt >= 0, "HR loads the shared GBModal script");
   assert.ok(modalAt < html.indexOf("02_employees_shell.js"), "GBModal loads before HR shell");
-  assert.ok(modalAt < html.indexOf("04_recruitment.js?v=6"), "GBModal loads before recruitment");
-  assert.ok(html.includes("04_recruitment.js?v=6"), "recruitment module is cache-busted");
+  assert.ok(modalAt < html.indexOf("04_recruitment.js?v=7"), "GBModal loads before recruitment");
+  assert.ok(html.includes("04_recruitment.js?v=7"), "recruitment module is cache-busted");
   assert.ok(!recruitmentSource.includes("GBModal.prompt(reviewCyclePromptLabel()"),
     "review start does not rely on an undeclared GBModal global");
   assert.ok(recruitmentSource.includes("typeof window.GBModal.prompt !== 'function'"),

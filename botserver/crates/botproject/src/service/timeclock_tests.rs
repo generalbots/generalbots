@@ -314,10 +314,26 @@ async fn apply_once_correction_manual_preservation_and_restart_replay() {
     let b_corrected = service.get_task(task_b).await.expect("task B");
     assert!((b_corrected.actual_hours.unwrap_or(0.0) - 1.0).abs() < 0.001);
 
-    // Stale revision refuses the next correction atomically.
-    let next = vec![allocation(
+    // Withdrawing all of B's minutes must block A's correction too.
+    let mut next = vec![allocation(
         1, 1001, 501, date(5), 360, 3, AllocationStatus::Confirmed,
     )];
+    let missing = service
+        .apply_timeclock_actuals_durable(project_id, &apply_request(Some(6)), &next, None)
+        .await
+        .expect("missing source requires review");
+    assert!(matches!(missing, TimeclockApplyOutcome::Issues { .. }));
+    assert_eq!(service.get_project(project_id).await.expect("project").revision, 6);
+    let mut other_day = apply_request(Some(6));
+    other_day.workday = Some(date(6));
+    let unrelated = service
+        .apply_timeclock_actuals_durable(project_id, &other_day, &[], None)
+        .await
+        .expect("unrelated day");
+    assert!(matches!(unrelated, TimeclockApplyOutcome::NoOp { .. }));
+
+    // Stale revision refuses the next correction atomically.
+    next.push(allocations[1].clone());
     let stale = service
         .apply_timeclock_actuals_durable(
             project_id,

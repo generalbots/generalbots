@@ -38,13 +38,9 @@ pub(crate) async fn handle_save_byok(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Vault: {e}")))?;
 
     let mut saved_count = 0u32;
-    let mut secrets = match sm.get_secret(&path).await {
-        Ok(data) => data,
-        Err(e) => {
-            tracing::warn!("No existing tenant LLM credentials at {path}: {e}");
-            std::collections::HashMap::new()
-        }
-    };
+    let mut secrets = sm.get_optional_secret_uncached(&path).await
+        .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "Credential service unavailable".to_string()))?
+        .unwrap_or_default();
     for (provider_id, api_key) in &body.keys {
         if api_key.trim().is_empty() {
             continue;
@@ -98,10 +94,9 @@ pub(crate) async fn handle_byok_status(
     let path = format!("gbo/{org_id}/{branch_id}/{}", uuid::Uuid::nil());
     let sm = botcoresecrets::manager::SecretsManager::get_clone()
         .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "Credential service unavailable".to_string()))?;
-    let secrets = match sm.get_secret(&path).await {
-        Ok(data) => data,
-        Err(_) => std::collections::HashMap::new(),
-    };
+    let secrets = sm.get_optional_secret_uncached(&path).await
+        .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "Credential service unavailable".to_string()))?
+        .unwrap_or_default();
     let mut byok_providers: Vec<String> = secrets
         .iter()
         .filter_map(|(key, value)| {
@@ -310,13 +305,9 @@ pub(crate) async fn handle_google_oauth_callback(
     let manager = botcoresecrets::manager::SecretsManager::get_clone()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Vault: {e}")))?;
     let path = format!("gbo/{}/{}/{}", state.org_id, state.branch_id, Uuid::nil());
-    let mut secrets = match manager.get_secret(&path).await {
-        Ok(values) => values,
-        Err(error) => {
-            tracing::warn!("No existing tenant LLM credentials at {path}: {error}");
-            std::collections::HashMap::new()
-        }
-    };
+    let mut secrets = manager.get_optional_secret_uncached(&path).await
+        .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "Credential service unavailable".to_string()))?
+        .unwrap_or_default();
     secrets.insert("oauth_google_access_token".to_string(), token.access_token);
     if let Some(refresh_token) = token.refresh_token {
         secrets.insert("oauth_google_refresh_token".to_string(), refresh_token);

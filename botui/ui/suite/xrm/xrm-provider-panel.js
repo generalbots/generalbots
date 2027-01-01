@@ -91,8 +91,10 @@
             form.appendChild(button);
             form.addEventListener("submit", function (event) {
                 event.preventDefault();
+                if (button.disabled || !form.isConnected) return;
+                var generation = panel.__state.generation;
                 var reason = String(input.value || "").trim();
-                if (reason.length < 4) {
+                if (reason.length < 4 || Array.from(reason).length < 4) {
                     setStatus(panel, t("xrm-provider-retry-reason-required", "Enter a reason of at least 4 characters."), true);
                     input.focus();
                     return;
@@ -105,12 +107,17 @@
                     headers: ui.headers(true),
                     body: JSON.stringify({ provider_org_id: provider, customer_org_id: customer, reason: reason })
                 }).then(function (response) {
+                    if (!form.isConnected || generation !== panel.__state.generation) return;
+                    if (response.status === 401 || response.status === 403) {
+                        panel.__state.data = null;
+                        showPanelError(panel, response.status === 401 ? "signin" : "forbidden");
+                        return;
+                    }
                     if (!response.ok) throw new Error("HTTP " + response.status);
-                    return response.json();
-                }).then(function () {
                     setStatus(panel, t("xrm-provider-retry-sent", "Retry queued for the authorized sync worker."), false);
                     loadPanel(root, panel, panel.__state.providerId, panel.__state.customerId);
                 }).catch(function (error) {
+                    if (!form.isConnected || generation !== panel.__state.generation) return;
                     button.disabled = false;
                     setStatus(panel, t("xrm-provider-retry-failed", "Retry could not be queued. Try again."), true);
                     if (window.gbLogError) window.gbLogError(error, "xrm:provider-retry");
@@ -129,7 +136,9 @@
         fillSelect(state.providerSelect, providers.map(function (provider) {
             return { value: String(provider.provider_org_id), label: String(provider.provider_name || provider.provider_org_id) };
         }), selected ? String(selected.provider_org_id) : "");
+        state.providerId = selected ? selected.provider_org_id : "";
         var selectedCustomer = data.selected_customer_org_id ? String(data.selected_customer_org_id) : "";
+        state.customerId = selectedCustomer;
         var customerOptions = [{ value: "", label: t("xrm-provider-all-customers", "All customers") }];
         (Array.isArray(data.customers) ? data.customers : []).forEach(function (customer) {
             customerOptions.push({ value: String(customer.customer_org_id), label: String(customer.name || customer.customer_org_id) });
@@ -148,12 +157,14 @@
         }
         renderCounts(state.counts, data.counts);
         renderReview(state.review, data, root, panel);
-        ui.renderEntries(state.list, Array.isArray(data.timeline) ? data.timeline : [], "xrm-provider-empty", "No commercial events recorded yet.");
+        ui.renderEntries(state.list, Array.isArray(data.timeline) ? data.timeline : [], "xrm-provider-empty", "No commercial events recorded yet.", selected.provider_org_id);
         setStatus(panel, "", false);
         panel.removeAttribute("aria-busy");
     }
 
     function showPanelError(panel, kind) {
+        fillSelect(panel.__state.providerSelect, [], "");
+        fillSelect(panel.__state.customerSelect, [], "");
         panel.hidden = kind === "no-access";
         clear(panel.__state.counts);
         clear(panel.__state.review);
@@ -170,6 +181,12 @@
     function loadPanel(root, panel, providerId, customerId) {
         var state = panel.__state;
         var generation = ++state.generation;
+        state.data = null;
+        clear(state.counts);
+        clear(state.review);
+        state.review.hidden = true;
+        clear(state.list);
+        fillSelect(state.customerSelect, [], "");
         state.providerId = providerId || "";
         state.customerId = customerId || "";
         var params = new URLSearchParams();

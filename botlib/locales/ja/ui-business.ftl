@@ -292,6 +292,7 @@ products-image = Product Image
 products-max-hours = Max. Hours (estimate)
 products-min-hours = Min. Hours
 products-name = Product Name *
+products-create-admin-required = 商品、サービス、価格表、カテゴリーを追加できるのは管理者のみです。
 products-new = New Product
 products-pricelist-create = Create Price List
 products-pricelist-currency = Currency

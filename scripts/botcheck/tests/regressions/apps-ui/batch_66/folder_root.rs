@@ -21,12 +21,12 @@
 pub mod support;
 
 #[cfg(test)]
-#[path = "issue_3933.rs"]
-pub mod issue_3933;
+#[path = "vibe_single_editor_contract.rs"]
+pub mod vibe_single_editor_contract;
 
 #[cfg(test)]
-#[path = "issue_3938.rs"]
-pub mod issue_3938;
+#[path = "reserve_before_reveal.rs"]
+pub mod reserve_before_reveal;
 
 #[cfg(test)]
 #[path = "improve_article.rs"]
@@ -41,16 +41,16 @@ pub mod improve_model;
 pub mod improve_actions;
 
 #[cfg(test)]
-#[path = "issue_3941.rs"]
-pub mod issue_3941;
+#[path = "static_shell_locales_and_sheet_contract.rs"]
+pub mod static_shell_locales_and_sheet_contract;
 
 #[cfg(test)]
 #[path = "inline_completion_model.rs"]
 pub mod inline_completion_model;
 
 #[cfg(test)]
-#[path = "issue_3942.rs"]
-pub mod issue_3942;
+#[path = "ghost_renders_in_modal_and_tab_accepts_once.rs"]
+pub mod ghost_renders_in_modal_and_tab_accepts_once;
 
 #[cfg(test)]
 #[path = "suggestions_api.rs"]
@@ -61,30 +61,30 @@ pub mod suggestions_api;
 pub mod suggestions_model;
 
 #[cfg(test)]
-#[path = "issue_3943.rs"]
-pub mod issue_3943;
+#[path = "static_shell_entity_css_and_locale_contract.rs"]
+pub mod static_shell_entity_css_and_locale_contract;
 
 #[cfg(test)]
 #[path = "css_model.rs"]
 pub mod css_model;
 
 #[cfg(test)]
-#[path = "issue_3952.rs"]
-pub mod issue_3952;
+#[path = "compact_mail_toolbar_layout_contract.rs"]
+pub mod compact_mail_toolbar_layout_contract;
 
 #[cfg(test)]
 #[path = "product_helpers.rs"]
 pub mod product_helpers;
 
 #[cfg(test)]
-#[path = "issue_3953.rs"]
-pub mod issue_3953;
+#[path = "products_catalog_css_contract.rs"]
+pub mod products_catalog_css_contract;
 
 #[cfg(test)]
 #[path = "recycle_model.rs"]
 pub mod recycle_model;
 
 #[cfg(test)]
-#[path = "issue_3956.rs"]
-pub mod issue_3956;
+#[path = "recycle_refresh_failure.rs"]
+pub mod recycle_refresh_failure;
 

@@ -28,6 +28,7 @@ exclude = [
   "3rdparty/umya-spreadsheet",
   "3rdparty/pdf-extract",
   "3rdparty/alterion-mpp-parser",
+  "3rdparty/tauri-plugin-single-instance",
   "botdevice",
 ]
 members = [
@@ -591,3 +592,7 @@ incremental = true
 codegen-units = 128
 opt-level = 0
 
+
+[patch.crates-io]
+# Local zbus 6 port; see 3rdparty/tauri-plugin-single-instance/VENDORED.md.
+tauri-plugin-single-instance = { path = "3rdparty/tauri-plugin-single-instance" }

@@ -129,7 +129,7 @@ fn player_late_library_and_deep_link_work_is_guarded() {
     let playback = repo_file("botui/ui/suite/player/modules/03_playback.js");
     assert_contains(&playback, "async function plPlayEntry(entry, owner)", "playback carries the owner");
     assert_contains(&playback, "const activeOwner = owner || PL.owner;", "playback defaults to the current owner");
-    assert_contains(&playback, "if (!plOwnerCanRender(activeOwner)) return;", "disposed playback cannot start");
+    assert_contains(&playback, "if (!plOwnerCanRender(activeOwner)) return false;", "disposed playback cannot start");
     assert_contains(&playback, "requestId !== PL.mediaRequest || documentController.signal.aborted || !plOwnerCanRender(activeOwner)", "late responses cannot override playback");
     assert_contains(&playback, "!plOwnerCanRender(activeOwner) || (error && error.name === \"AbortError\")", "late errors cannot post stale messages");
 

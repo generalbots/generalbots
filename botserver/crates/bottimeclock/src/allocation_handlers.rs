@@ -9,33 +9,9 @@ use uuid::Uuid;
 use crate::allocation::{AllocationUpsertRequest, TimeclockAllocation};
 use crate::allocation_store;
 use crate::employee_identity;
-use botcore::shared::tenant::{
-    branch_from_claims, branch_from_request, org_from_request, user_id_from_request,
-};
+use botcore::shared::tenant::user_id_from_request;
 
-fn authenticated_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
-    if let Some(branch) = branch_from_claims(headers).filter(|branch| !branch.is_nil()) {
-        return Ok(branch);
-    }
-    // Browser suite logins carry an opaque cookie session rather than signed
-    // JWT branch claims. Resolve the verified organization to its active
-    // workspace branch, matching the Timeclock punch and Tasks handlers.
-    if org_from_request(headers).is_some() {
-        if let Ok(pool) = crate::db::pool() {
-            if let Ok(mut conn) = pool.get() {
-                if let Some(branch) = branch_from_request(headers, &mut conn)
-                    .filter(|branch| !branch.is_nil())
-                {
-                    return Ok(branch);
-                }
-            }
-        }
-    }
-    Err((
-        StatusCode::FORBIDDEN,
-        "A validated workspace branch is required for task allocations.".to_string(),
-    ))
-}
+use crate::handlers::resolve_branch as authenticated_branch;
 
 #[derive(Debug, Deserialize, Default)]
 pub struct AllocationQuery {
@@ -48,7 +24,17 @@ pub async fn list_allocations(
     Query(query): Query<AllocationQuery>,
 ) -> Result<Json<Vec<TimeclockAllocation>>, (StatusCode, String)> {
     let branch = authenticated_branch(&headers)?;
-    let rows = allocation_store::list_allocations(branch, query.workday)?;
+    use crate::workday_access::{connect, parse_user, resolve_self_employee};
+    let user = parse_user(user_id_from_request(&headers).as_deref())
+        .map_err(|e| (e.status, e.message))?;
+    let mut conn = connect().map_err(|e| (e.status, e.message))?;
+    let employee = resolve_self_employee(branch, &mut conn, user)
+        .map_err(|e| (e.status, e.message))?
+        .filter(|(_, access)| access.can_allocate)
+        .map(|(id, _)| id)
+        .ok_or_else(|| (StatusCode::FORBIDDEN, "Verified employee link required".to_string()))?;
+    drop(conn);
+    let rows = allocation_store::employee_allocations(branch, employee, query.workday)?;
     Ok(Json(rows))
 }
 

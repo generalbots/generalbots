@@ -64,6 +64,10 @@ test("paused bots have an explicit state and no launch or copy actions", functio
 test("narrow layouts stack lead cards and preserve readable actions", function () {
   assert(/@media \(max-width: 820px\)[\s\S]*?\.chfb-lead-grid\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\)/.test(css),
     "lead cards stack on narrow screens");
+  assert(/@media \(max-width: 420px\)[\s\S]*?\.chfb-lead-grid\s*\{\s*grid-template-columns:\s*repeat\(2,\s*minmax\(0, 1fr\)\)/.test(css),
+    "bot and Create remain side by side at phone width");
+  assert(/@media \(max-width: 420px\)[\s\S]*?\.chfb-first-bot\s*\{[^}]*min-inline-size:\s*0/.test(css),
+    "phone-width bot tile can shrink without pushing Create offscreen");
   assert(/@media \(max-width: 420px\)[\s\S]*?\.chfb-standard-actions[\s\S]*?flex-direction:\s*column/.test(css),
     "invitation actions stack on small screens");
 });
@@ -93,6 +97,14 @@ test("unready bots cannot be opened or shared even when marked active", function
     assert(!rendered.includes("Open chat"), "no chat shortcut");
     assert(!rendered.includes("Paused"), "provisioning takes precedence over paused");
   });
+});
+
+test("a legacy bot without a slug opens by its encoded Suite name", function () {
+  var opts = { chatBase: "https://suite.example/", platformDomain: "example" };
+  var bot = { name: "UAT Bot & #1", slug: "", is_active: true };
+  assert(home.buildChatUrl(bot, opts) === "https://suite.example/chat?bot=UAT%20Bot%20%26%20%231");
+  assert(home.buildChatUrl({}, opts) === "");
+  assert(home.renderHome({ bots: [bot] }).includes('data-chfb-action="open-first"'));
 });
 
 h.finish();

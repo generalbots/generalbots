@@ -62,6 +62,7 @@ async fn link_confirmation_requires_authorized_project_scope_and_write_role() {
     let denied = confirm_timeclock_link(
         State(service.clone()),
         Extension(outsider),
+        axum::http::HeaderMap::new(),
         Path(project.id),
         Json(link_request(activity, project.revision)),
     )
@@ -72,7 +73,8 @@ async fn link_confirmation_requires_authorized_project_scope_and_write_role() {
     let viewer = caller(org, Uuid::new_v4());
     let read_only = confirm_timeclock_link(
         State(service.clone()),
-        Extension(viewer),
+        Extension(viewer.clone()),
+        axum::http::HeaderMap::new(),
         Path(project.id),
         Json(link_request(activity, project.revision)),
     )
@@ -84,31 +86,79 @@ async fn link_confirmation_requires_authorized_project_scope_and_write_role() {
     assert_eq!(untouched.id, project.id);
 
     let owner_user = caller(org, owner);
-    let missing_activity = confirm_timeclock_link(
+    let unscoped = confirm_timeclock_link(
         State(service.clone()),
         Extension(owner_user.clone()),
-        Path(project.id),
-        Json(link_request(Uuid::new_v4(), project.revision)),
-    )
-    .await
-    .expect_err("missing activity refused");
-    assert_eq!(missing_activity.0, StatusCode::UNPROCESSABLE_ENTITY);
-
-    let confirmed = confirm_timeclock_link(
-        State(service.clone()),
-        Extension(owner_user),
+        axum::http::HeaderMap::new(),
         Path(project.id),
         Json(link_request(activity, project.revision)),
     )
     .await
-    .expect("owner confirms explicit link");
+    .expect_err("missing branch cannot authorize links");
+    assert_eq!(unscoped.0, StatusCode::FORBIDDEN);
+
+    let save = |id, present| super::timeclock::save_verified_link(
+        &service, &owner_user, project.id, link_request(id, project.revision), present,
+    );
+    let unavailable = save(activity, false).await.expect_err("unknown or foreign task");
+    assert_eq!(unavailable.0, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(unavailable.1.0["code"], "timeclock_source_unavailable");
+    let missing_activity = save(Uuid::new_v4(), true).await.expect_err("missing activity");
+    assert_eq!(missing_activity.0, StatusCode::UNPROCESSABLE_ENTITY);
+    let confirmed = save(activity, true).await.expect("owner confirms explicit link");
     assert_eq!(confirmed.0["link"]["active"], serde_json::json!(true));
     assert_eq!(confirmed.0["durable"], serde_json::json!(true));
     assert_eq!(confirmed.0["idempotent"], serde_json::json!(false));
+    let visible = get_tasks(State(service.clone()), Extension(viewer.clone()), Path(project.id))
+        .await.expect("viewer can read project activities");
+    assert!(visible.0.iter().all(|item| item.meta.timeclock_links.is_empty()));
+    let detail = get_project_task(State(service.clone()), Extension(viewer), Path(activity))
+        .await.expect("viewer can read the activity");
+    assert!(detail.0.meta.timeclock_links.is_empty());
+    let editable = get_project_task(State(service.clone()), Extension(owner_user.clone()), Path(activity))
+        .await.expect("owner can still review the link");
+    assert_eq!(editable.0.meta.timeclock_links.len(), 1);
     let task = service.get_task(activity).await.expect("activity");
     assert!(task
         .meta
         .timeclock_links
         .iter()
         .any(|link| link.active && link.activity_id == activity));
+}
+
+#[tokio::test]
+async fn project_owner_without_verified_branch_scope_cannot_preview_or_apply() {
+    use crate::timeclock_types::{ApplyTimeclockActualsRequest, TimeclockPreviewQuery};
+    use axum::http::HeaderMap;
+
+    let service = Arc::new(ProjectService::new());
+    let org = Uuid::new_v4();
+    let owner = Uuid::new_v4();
+    let project = stored_project(&service, org, owner).await;
+
+    let preview = get_timeclock_actuals(
+        State(service.clone()),
+        Extension(caller(org, owner)),
+        HeaderMap::new(),
+        Path(project.id),
+        Query(TimeclockPreviewQuery { workday: None }),
+    )
+    .await
+    .expect_err("missing scope is an authorization failure");
+    assert_eq!(preview.0, StatusCode::FORBIDDEN);
+
+    let apply = apply_timeclock_actuals(
+        State(service),
+        Extension(caller(org, owner)),
+        HeaderMap::new(),
+        Path(project.id),
+        Json(ApplyTimeclockActualsRequest {
+            workday: None,
+            status_date: None,
+            base_revision: Some(project.revision),
+        }),
+    )
+    .await
+    .expect_err("missing scope cannot authorize a write");
+    assert_eq!(apply.0, StatusCode::FORBIDDEN);
 }

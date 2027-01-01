@@ -241,6 +241,7 @@ fn calculator_4369_arithmetic_correction_and_history_contract() {
 fn integrations_4370_discovery_and_connection_status_contract() {
     let state = repo("botui/ui/suite/integrations/modules/01_state.js");
     let render = repo("botui/ui/suite/integrations/modules/02_render.js");
+    let connected_render = repo("botui/ui/suite/integrations/modules/02_render_connected.js");
     let fields = repo("botui/ui/suite/integrations/modules/03_details_fields.js");
     let panel = repo("botui/ui/suite/integrations/modules/03_details_panel.js");
     let events_a = repo("botui/ui/suite/integrations/modules/04_events_a.js");
@@ -259,8 +260,26 @@ fn integrations_4370_discovery_and_connection_status_contract() {
         "empty catalog distinguished from failure");
     contains(&render, "\"The Integrations app could not reach \" + namespace.catalogUrl",
         "unavailable catalog distinguished from empty");
-    contains(&render, "\"The connection service did not answer this request, so the list cannot be shown. \"",
-        "failed refresh distinguished from empty connections");
+    contains(&connected_render, "namespace.renderConnectedError = function (root, reason)",
+        "failed refresh uses the connected-services renderer");
+    contains(&connected_render, "tr(\"integrations-connected-refresh-failed\",",
+        "failed refresh message is localized");
+    contains(&connected_render,
+        "The connection service did not answer this request, so the list cannot be shown. This is a status check failure, not a disconnected account.",
+        "failed refresh stays distinct from an empty or disconnected account");
+    contains(&connected_render, "tr(\"integrations-connected-refresh-cause\",",
+        "reported failure cause is localized");
+    for locale in ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"] {
+        let catalog = repo(&format!("botlib/locales/{locale}/integrations.ftl"));
+        let failure = catalog.lines()
+            .find_map(|line| line.strip_prefix("integrations-connected-refresh-failed = "))
+            .unwrap_or("");
+        assert!(!failure.trim().is_empty(), "{locale} connected failure message is present");
+        let cause = catalog.lines()
+            .find_map(|line| line.strip_prefix("integrations-connected-refresh-cause = "))
+            .unwrap_or("");
+        assert!(cause.contains("{ $cause }"), "{locale} connected failure cause interpolates its detail");
+    }
     contains(&state, "namespace.providerConnection = function (provider, state) {", "one active connection per provider");
     contains(&panel, "namespace.openDetails = function (root, providerId)", "provider detail keeps selected provider");
     contains(&panel, "if (requestId !== state.detailRequest || state.selectedProviderId !== providerId) {",
@@ -289,7 +308,7 @@ fn integrations_4370_discovery_and_connection_status_contract() {
         "diagnostic keyed by connection id");
     contains(&diagnostics, "last_test_status: detail.outcome || row.last_test_status,",
         "diagnostic outcome overlays only its connection");
-    contains(&render, "([\"revoked\", \"failed\", \"error\", \"unhealthy\", \"expired\"].indexOf(key) !== -1 ? \"is-error\" : \"is-warning\")",
+    contains(&connected_render, "([\"revoked\", \"failed\", \"error\", \"unhealthy\", \"expired\"].indexOf(key) !== -1 ? \"is-error\" : \"is-warning\")",
         "failed test is never healthy");
     // A failed connected refresh must not erase the known connection rows.
     let load_catch = events_a
@@ -302,7 +321,7 @@ fn integrations_4370_discovery_and_connection_status_contract() {
         "failed refresh must preserve known connection rows");
     contains(&controls, "namespace.visibleConnections = function (state)", "connected list filtering");
     contains(&markup, "data-connected-search", "connected search control");
-    contains(&render, "data-action=\"revoke-connection\" data-connection-id=", "revoke control");
+    contains(&connected_render, "data-action=\"revoke-connection\" data-connection-id=", "revoke control");
 }
 
 #[test]

@@ -236,8 +236,17 @@ fn legacy_import_is_idempotent_with_dry_run_and_rollback() -> Result<(), String>
     assert_eq!(rerun.items[0].action, LegacyImportAction::AlreadyLinked);
     assert_eq!(state.vault_items.len(), 1, "idempotent import creates no duplicate");
 
+    let mut reused = state.clone();
+    reused.select_existing_vault_item(uid(88), org(), owner(), "n8n", "later", item_id)?;
+    let protected = reused.clone();
+    assert_eq!(reused.rollback_legacy_import(org(), &[item_id], false)?, 0);
+    assert_eq!(reused, protected);
+
+    let before = state.clone();
+    assert_eq!(state.rollback_legacy_import(uid(2), &[item_id], false)?, 0);
     let rollback_dry = state.rollback_legacy_import(org(), &[item_id], true)?;
     assert_eq!(rollback_dry, 1);
+    assert_eq!(state, before);
     assert!(state.item(item_id).is_some());
     let rollback = state.rollback_legacy_import(org(), &[item_id], false)?;
     assert_eq!(rollback, 1);
@@ -290,4 +299,41 @@ fn shared_item_reference_is_canonical() {
     });
     assert_eq!(vault_item_id_from_configuration(&configuration), Some(id));
     assert!(!contains_secret_material(&configuration));
+}
+
+#[test]
+fn viewer_cross_tenant_and_revoked_shares_cannot_resolve() -> Result<(), String> {
+    let mut state = fixture()?;
+    let actor = uid(99);
+    let connection = uid(22);
+    let grant = (shared_item(), actor);
+    state.share_roles.insert(grant, "viewer".into());
+    assert!(state.select_existing_vault_item(connection, org(), actor, "n8n", "test", shared_item()).is_err());
+    state.share_roles.insert(grant, "revealer".into());
+    assert!(state.select_existing_vault_item(connection, uid(2), actor, "n8n", "test", shared_item()).is_err());
+    state.select_existing_vault_item(connection, org(), actor, "n8n", "test", shared_item())?;
+    assert!(state.resolve_secret(connection).is_some());
+    state.share_roles.remove(&grant);
+    assert!(state.resolve_secret(connection).is_none());
+    assert!(state.delete_connection(connection)?);
+    assert!(state.item(shared_item()).is_some());
+    Ok(())
+}
+
+#[test]
+fn only_absent_references_allow_legacy_storage() {
+    use botintegrations::credential_ref::checked_vault_item_id;
+    use serde_json::json;
+    assert!(matches!(checked_vault_item_id(&json!({})), Ok(None)));
+    let id = shared_item();
+    let valid = json!({"vault_item_id": id, "vault_ref": vault_ref_for_item(id)});
+    assert_eq!(checked_vault_item_id(&valid).ok(), Some(Some(id)));
+    for invalid in [
+        json!({"vault_ref": null}),
+        json!({"vault_item_id": Uuid::nil()}),
+        json!({"vault_item_id": id, "vault_ref": "bad"}),
+        json!({"vault_item_id": id, "vault_ref": vault_ref_for_item(uid(2))}),
+    ] {
+        assert!(checked_vault_item_id(&invalid).is_err());
+    }
 }

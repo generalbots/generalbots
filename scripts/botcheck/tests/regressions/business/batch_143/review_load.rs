@@ -123,7 +123,7 @@ pub(crate) fn render_weekly_review(state: &ReviewState, elements: &mut ReviewEle
     match state.briefing.as_ref() {
         Some(briefing) => {
             elements.briefing_hidden = false;
-            elements.briefing_html = super::issue_4221::render_review_briefing(briefing);
+            elements.briefing_html = super::briefing_distinguishes_first_review_and_zero_change::render_review_briefing(briefing);
         }
         None => {
             elements.briefing_hidden = true;

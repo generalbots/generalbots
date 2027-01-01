@@ -34,6 +34,35 @@ The **Users** meter shows the number of users in the organization and the
 plan’s seat limit. A dash means Cloud has no confirmed figure to display.
 **Unlimited** means the plan explicitly has no cap for that resource.
 
+## Provider support access
+
+In the provider workspace, Support staff can find a customer, check service
+health and retry synchronization with a reason. A sync retry does not repeat
+a payment. Commercial totals, invoices, quotes, contact details, documents,
+usage and audit history stay hidden. Administrators must choose a different
+role for staff who need additional permissions.
+
+## Published offers and AI usage
+
+The Offers page lists published Products revisions. Select **Subscribe** on
+the card for the intended seller. The checkout link carries that seller and
+revision even when another seller publishes the same offer code. An empty
+catalog means there are no published offers. A loading error appears separately.
+
+Use **Tab** to move between subscription buttons. Each button references
+its offer name and price so assistive technology can distinguish the choices.
+At high zoom the cards stack and long names wrap.
+
+A saved edit stays private until you publish it. If another window publishes
+first, reload the offer and review the new price before trying again. An
+accepted quote keeps the revision you accepted. On a trial invoice, check
+the amount due now separately from the recurring price for all seats.
+
+Open the Model Browser to review AI subscription usage for the current
+workspace. Each available subscription shows its allowance, prepaid balance,
+reset time and next charge type. Usage and hard caps are separate. A failed
+lookup leaves the affected subscription unavailable. Only the subscribed customer's branch can view its balance and key ownership. Sellers see their own usage summary.
+
 ## Private Cloud requests
 
 Choose the workspace you want to review before checking requests. In the

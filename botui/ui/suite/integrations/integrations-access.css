@@ -2,7 +2,7 @@
 
 .integrations-app .integrations-access-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
     gap: var(--id-space-5);
     align-items: start;
 }

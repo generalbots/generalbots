@@ -17,6 +17,6 @@ mod scenarios_polling;
 mod scenarios_sync;
 
 #[cfg(test)]
-#[path = "products_services_4455/issue_4455.rs"]
-mod issue_4455;
+#[path = "products_services_4455/vibe_run_logger_reconciles_events_and_marks_failures.rs"]
+mod vibe_run_logger_reconciles_events_and_marks_failures;
 

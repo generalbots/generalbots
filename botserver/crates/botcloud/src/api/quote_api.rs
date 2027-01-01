@@ -89,8 +89,8 @@ fn resolve_published_offer(
     _conn: &mut diesel::PgConnection,
     request: &OfferResolutionRequest,
 ) -> Result<ResolvedOffer, (StatusCode, String)> {
-    let store = botproducts::cloud_offers::persistence::load_seller(_conn, request.seller_branch_id)
-        .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "offer store unavailable".to_string()))?;
+    let store = botproducts::cloud_offers::CloudOfferStore::load_seller(_conn, request.seller_branch_id)
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "offer store unavailable".to_string()))?;
     store.resolve(request).map_err(|error| {
         (
             StatusCode::CONFLICT,
@@ -208,6 +208,9 @@ pub(crate) async fn create_quote(
             .create_quote(quote)
             .map_err(quote_service_error)?
     };
+    if let Err(error) = crate::integration::record_quote(&mut conn, &quote, None) {
+        tracing::warn!("Commercial quote projection deferred: {error}");
+    }
     let quote_id = quote.quote_id;
     let quote_revision = quote.quote_revision;
     let offer_revision = quote.offer_revision;

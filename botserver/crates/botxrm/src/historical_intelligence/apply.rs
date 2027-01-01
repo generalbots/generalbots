@@ -115,8 +115,18 @@ pub(super) fn apply_plan(
         .on_conflict_do_nothing()
         .execute(conn)?;
     let activity = build_activity(ctx, plan, account_id, deal.id, bucket, now);
+    let mut timeline = build_link(ctx, plan, deal.id, activity.id, now);
+    timeline.id = super::deterministic_uuid(&format!(
+        "historical-timeline:{}:{}", ctx.branch_id, plan.key
+    ));
+    timeline.to_type = "activity".to_string();
+    timeline.relation = "historical_timeline".to_string();
     diesel::insert_into(xrm_activities::table)
         .values(&activity)
+        .on_conflict_do_nothing()
+        .execute(conn)?;
+    diesel::insert_into(xrm_links::table)
+        .values(&timeline)
         .on_conflict_do_nothing()
         .execute(conn)?;
     Ok(ApplyOutcome::Applied(ImportedRecord {

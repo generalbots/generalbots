@@ -227,9 +227,8 @@ fn a_forged_token_cannot_select_another_branch() {
     assert_eq!(verified_branch(&with_bearer(&forged), &state.pool), None);
 }
 
-#[test]
-fn the_anonymous_catalogue_projection_hides_internal_fields() {
-    let product = Product {
+fn catalog_fixture() -> Product {
+    Product {
         id: Uuid::new_v4(),
         org_id: Some(Uuid::new_v4()),
         bot_id: Some(Uuid::new_v4()),
@@ -253,8 +252,12 @@ fn the_anonymous_catalogue_projection_hides_internal_fields() {
         branch_id: Uuid::new_v4(),
         category_id: None,
         is_public: true,
-    };
+    }
+}
 
+#[test]
+fn the_anonymous_catalogue_projection_hides_internal_fields() {
+    let product = catalog_fixture();
     let public = crate::create_product::public_product(&product);
 
     for hidden in [
@@ -276,4 +279,46 @@ fn the_anonymous_catalogue_projection_hides_internal_fields() {
     assert_eq!(public["sku"], serde_json::json!("vps-small"));
     assert_eq!(public["name"], serde_json::json!("VPS Small"));
     assert!(public.get("price").is_some());
+}
+
+#[tokio::test]
+#[ignore = "requires PRODUCTS_TEST_DATABASE_URL on a migrated PostgreSQL database"]
+async fn browser_catalog_uses_verified_cookie_and_keeps_public_rows_redacted() -> Result<(), Box<dyn std::error::Error>> {
+    let manager = ConnectionManager::<PgConnection>::new(std::env::var("PRODUCTS_TEST_DATABASE_URL")?);
+    let pool = Pool::builder().max_size(1).build(manager)?;
+    let branch = Uuid::new_v4();
+    let mut own = catalog_fixture();
+    own.branch_id = branch;
+    own.is_public = false;
+    let mut public = catalog_fixture();
+    public.branch_id = Uuid::nil();
+    let mut private = catalog_fixture();
+    private.branch_id = Uuid::nil();
+    private.is_public = false;
+    {
+        let mut conn = pool.get()?;
+        diesel::sql_query("CREATE TEMPORARY TABLE products AS SELECT * FROM public.products WITH NO DATA")
+            .execute(&mut conn)?;
+        diesel::insert_into(products::table)
+            .values(&[own.clone(), public, private, catalog_fixture()])
+            .execute(&mut conn)?;
+    }
+    let state = Arc::new(ProductsState { pool: Arc::new(pool), get_default_bot: None });
+    let token = signed_for(branch).ok_or("test JWT signing unavailable")?;
+    let mut cookie = HeaderMap::new();
+    cookie.insert("cookie", format!("gb-access-token={token}").parse()?);
+    for (headers, scoped) in [(cookie, true), (with_bearer(&token), true), (HeaderMap::new(), false)] {
+        let query = serde_json::from_value(serde_json::json!({"is_active":true}))?;
+        let Json(rows) = list_products(State(state.clone()), headers, Query(query))
+            .await.map_err(|_| "catalog listing failed")?;
+        assert_eq!(rows.len(), 1);
+        if scoped {
+            assert_eq!(rows[0]["id"], own.id.to_string());
+        } else {
+            for field in ["id", "branch_id", "cost", "stock_quantity"] {
+                assert!(rows[0].get(field).is_none());
+            }
+        }
+    }
+    Ok(())
 }

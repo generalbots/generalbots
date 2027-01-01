@@ -67,11 +67,11 @@
     }
     function productOptions(product) {
         product.appendChild(option('', t('xrm-quote-no-product', 'No catalog product')));
-        fetch('/api/products/items?limit=100', { headers: headers() })
+        fetch('/api/products/items?limit=100&is_active=true', { headers: headers() })
             .then(function (res) { return res.ok ? res.json() : []; })
             .then(function (data) {
                 items(data).forEach(function (p) {
-                    if (!p || !p.id) return;
+                    if (!p || !p.id || p.is_active === false) return;
                     productsById[p.id] = p;
                     product.appendChild(option(p.id, (p.name || p.sku || p.id) +
                         (p.price != null ? ' — ' + p.price : '')));
@@ -177,13 +177,13 @@
             var control = fieldInput(name);
             if (!control) return;
             var key = fieldSourceKey(name);
-            if (!edits[name]) {
-                control.value = inheritedValue(name);
-                conflicts[name] = false;
-                control.removeAttribute('aria-invalid');
-            } else if (key !== editSources[name]) {
+            if (!edits[name]) control.value = inheritedValue(name);
+            if (edits[name] && key !== editSources[name]) {
                 conflicts[name] = true;
                 control.setAttribute('aria-invalid', 'true');
+            } else {
+                conflicts[name] = false;
+                control.removeAttribute('aria-invalid');
             }
         });
         refs.currency.value = effectiveCurrency();

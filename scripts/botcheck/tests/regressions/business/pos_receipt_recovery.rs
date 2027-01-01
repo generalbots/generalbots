@@ -161,6 +161,13 @@ fn server_replay_is_branch_scoped_exact_reference_and_compared_as_a_snapshot() {
         "existing_order_with_snapshot(conn, branch, reference, items, tax, total, payment_method)",
         "pre-insert and post-error lookups share the same snapshot helper",
     );
+    contains(
+        &checkout,
+        "let replay_total = requested_total.unwrap_or(subtotal + tax);",
+        "a changed submitted total cannot replay the previous receipt",
+    );
+    assert_eq!(checkout.matches("replay_total,").count(), 3,
+        "all three retry paths compare the same total");
     assert_eq!(
         checkout.matches("lookup_existing(").count(),
         3,

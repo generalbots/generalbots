@@ -27,23 +27,34 @@ fn with_seeded_drive_file_entitlement(
 
 pub(super) fn seed_social(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
     let org = s.org_id;
+    let bot = s.bot_id;
+    let branch = s.branch_id;
     let user = s.user_id;
 
-    let n = count(conn, "SELECT count(*) AS n FROM social_communities WHERE org_id::text = $1 AND slug = 'company-announcements'", &[&s.org_str])?;
-    let community_id = if n == 0 {
+    let community_scope_count = count(
+        conn,
+        "SELECT count(*) AS n FROM social_communities WHERE org_id::text = $1 AND bot_id::text = $2 AND branch_id::text = $3 AND owner_id::text = $4 AND slug = 'company-announcements'",
+        &[&s.org_str, &s.bot_str, &s.branch_str, &s.user_str],
+    )?;
+    let community_id = if community_scope_count == 0 {
         sql_query(
             "INSERT INTO social_communities (id, org_id, bot_id, name, slug, description, visibility, join_policy, owner_id, member_count, post_count, is_official, is_featured, settings, created_at, updated_at, branch_id)
-             VALUES ($1, $2, $2, 'Company Announcements', 'company-announcements', 'Internal announcements', 'public', 'open', $3, 3, 2, true, false, '{}', NOW(), NOW(), $2) RETURNING id",
+             VALUES ($1, $2, $3, 'Company Announcements', 'company-announcements', 'Internal announcements', 'public', 'open', $4, 3, 2, true, false, '{}', NOW(), NOW(), $5) RETURNING id",
         )
         .bind::<SqlUuid, _>(Uuid::new_v4())
         .bind::<SqlUuid, _>(org)
+        .bind::<SqlUuid, _>(bot)
         .bind::<SqlUuid, _>(user)
+        .bind::<SqlUuid, _>(branch)
         .get_result::<UuidRowNamed>(conn)
         .map(|r| r.id)
         .map_err(|e| e.to_string())?
     } else {
-        sql_query("SELECT id FROM social_communities WHERE org_id = $1 AND slug = 'company-announcements' LIMIT 1")
+        sql_query("SELECT id FROM social_communities WHERE org_id = $1 AND bot_id = $2 AND branch_id = $3 AND owner_id = $4 AND slug = 'company-announcements' LIMIT 1")
             .bind::<SqlUuid, _>(org)
+            .bind::<SqlUuid, _>(bot)
+            .bind::<SqlUuid, _>(branch)
+            .bind::<SqlUuid, _>(user)
             .get_result::<UuidRowNamed>(conn)
             .map(|r| r.id)
             .map_err(|e| e.to_string())?
@@ -53,21 +64,24 @@ pub(super) fn seed_social(conn: &mut diesel::PgConnection, s: &Scopes) -> Result
         "Welcome to the new platform! 🎉",
         "v1.0 is shipping this quarter",
     ] {
+        let community_id_str = community_id.to_string();
         let n = count(
             conn,
-            "SELECT count(*) AS n FROM social_posts WHERE org_id::text = $1 AND content = $2",
-            &[&s.org_str, content],
+            "SELECT count(*) AS n FROM social_posts WHERE org_id::text = $1 AND bot_id::text = $2 AND branch_id::text = $3 AND author_id::text = $4 AND community_id::text = $5 AND content = $6",
+            &[&s.org_str, &s.bot_str, &s.branch_str, &s.user_str, &community_id_str, content],
         )?;
         if n == 0 {
             sql_query(
                 "INSERT INTO social_posts (id, org_id, bot_id, author_id, community_id, content, content_type, hashtags, visibility, comment_count, reaction_counts, created_at, branch_id)
-                 VALUES ($1, $2, $2, $3, $4, $5, 'text', ARRAY['demo'], 'public', 1, '{\"like\":1}', NOW(), $2)",
+                 VALUES ($1, $2, $3, $4, $5, $6, 'text', ARRAY['demo'], 'public', 1, '{\"like\":1}', NOW(), $7)",
             )
                 .bind::<SqlUuid, _>(Uuid::new_v4())
                 .bind::<SqlUuid, _>(org)
+                .bind::<SqlUuid, _>(bot)
                 .bind::<SqlUuid, _>(user)
                 .bind::<Nullable<SqlUuid>, _>(Some(community_id))
                 .bind::<Text, _>(content)
+                .bind::<SqlUuid, _>(branch)
                 .execute(conn)
                 .map_err(|e| e.to_string())?;
         }

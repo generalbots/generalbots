@@ -13,7 +13,39 @@ pub use webhook_audit::{
     format_audit_signature, parse_audit_signature, sign_delivery, DeliverySignature,
 };
 
-pub const WEBHOOK_VAULT_ROOT: &str = "secret/gbo/settings/webhooks";
+// SecretsManager already supplies the KV v2 mount "secret".
+pub const WEBHOOK_VAULT_ROOT: &str = "gbo/settings/webhooks";
+
+#[derive(diesel::QueryableByName)]
+pub struct DeletedWebhook {
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    secret_vault_path: Option<String>,
+}
+
+impl DeletedWebhook {
+    // Only clean up this webhook's own key. Older rows included the mount.
+    pub fn cleanup_path(&self, id: Uuid) -> Option<&str> {
+        let current = webhook_vault_path(id);
+        self.secret_vault_path.as_deref().filter(|path| {
+            *path == current || path.strip_prefix("secret/") == Some(current.as_str())
+        })
+    }
+}
+
+pub fn delete_owned_webhook(
+    conn: &mut diesel::PgConnection,
+    id: Uuid,
+    owner: Uuid,
+) -> diesel::QueryResult<Option<DeletedWebhook>> {
+    use diesel::OptionalExtension;
+    diesel::sql_query(
+        "DELETE FROM webhooks WHERE id = $1 AND user_id = $2 RETURNING secret_vault_path",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(id)
+    .bind::<diesel::sql_types::Uuid, _>(owner)
+    .get_result(conn)
+    .optional()
+}
 
 /// Header carrying the versioned HMAC signature.
 pub const SIGNATURE_HEADER: &str = "X-Webhook-Signature";

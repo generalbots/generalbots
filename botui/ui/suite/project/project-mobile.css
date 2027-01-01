@@ -383,8 +383,8 @@
         height: 44px;
     }
 
-    .task-list-table thead th:nth-child(3),
-    .task-list-table tbody td:nth-child(3) {
+    .task-list-table:not(.project-timeclock-table) thead th:nth-child(3),
+    .task-list-table:not(.project-timeclock-table) tbody td:nth-child(3) {
         display: none;
     }
 

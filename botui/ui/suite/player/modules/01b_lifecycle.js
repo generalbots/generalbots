@@ -109,11 +109,11 @@ function plBindKeyboard(owner) {
         const target = event.target;
         if (target && typeof target.closest === "function" && target.closest("input, textarea, select, [contenteditable]")) return;
         if (event.key === "Escape") {
-            const app = document.getElementById("player-app");
+            const app = owner.root;
             if (app && (app.classList.contains("library-open") || app.classList.contains("queue-open"))) {
                 event.preventDefault();
                 event.stopPropagation();
-                plCloseDrawers();
+                plCloseDrawers(app);
             }
             return;
         }
@@ -158,11 +158,11 @@ function plBindKeyboard(owner) {
     plBindOwnerEvent(owner, document, "keydown", function (event) {
         if (!plOwnerIsActive(owner) || event.key !== "Escape") return;
         if (!plEventInOwner(owner, event.target)) return;
-        const app = document.getElementById("player-app");
+        const app = owner.root;
         if (app && (app.classList.contains("library-open") || app.classList.contains("queue-open"))) {
             event.preventDefault();
             event.stopPropagation();
-            plCloseDrawers();
+            plCloseDrawers(app);
         }
     });
 }

@@ -113,6 +113,17 @@ assert.strictEqual(G.errorMessage({ status: 409, code: "growth_plan_conflict", r
   full.active = true;
   G.currentDraft.assignment_preview.assignments.push({ user_id: "alice", hours: 1 });
   assert.equal(G.collectReviewRevalidation().availability_valid, false, "combined work exceeds capacity");
+  const firstWeek = "2026-12-21", secondWeek = "2026-12-28";
+  G.currentDraft.assignment_preview = {
+    people: [{ ...full, week_key: firstWeek }, { ...full, week_key: secondWeek, leave_hours: 2 }],
+    assignments: [{ user_id: "alice", hours: 4, week_key: firstWeek },
+      { user_id: "alice", hours: 6, week_key: secondWeek }]
+  };
+  assert.equal(G.collectReviewRevalidation().availability_valid, true, "each week has its own capacity");
+  G.currentDraft.assignment_preview.assignments[1].hours = 7;
+  assert.equal(G.collectReviewRevalidation().availability_valid, false, "second week exceeds capacity");
+  G.currentDraft.assignment_preview.assignments[1].week_key = "2027-01-04";
+  assert.equal(G.collectReviewRevalidation().availability_valid, false, "unknown week");
   delete G.currentDraft.assignment_preview;
 
   const calls = [];
@@ -134,6 +145,7 @@ assert.strictEqual(G.errorMessage({ status: 409, code: "growth_plan_conflict", r
       ({ publication: { status: "incomplete", items: baseDraft.publication.items, notifications_sent: 0, resumable_action: "POST /publish resume=true" }, duplicate_notifications: 0 }) });
   };
   G.renderDraft = function () {};
+  const reloadDraft = G.reloadDraft;
   G.reloadDraft = async function () {};
   G.status = function () {};
   G.currentDraft = JSON.parse(JSON.stringify(baseDraft));
@@ -185,7 +197,12 @@ assert.strictEqual(G.errorMessage({ status: 409, code: "growth_plan_conflict", r
   assert.strictEqual(calls.length, 2);
   assert.strictEqual(calls[1].body.resume, true, "retry resumes the same idempotent publication");
   assert.strictEqual(calls[1].body.expected_revision, 4);
-  assert.strictEqual(calls[1].body.consent, true);
+  assert.strictEqual(calls[1].body.consent, false);
+  for (const key of ["notification_send_consent", "notification_preview", "notification_recipients",
+    "autotask_consent", "outreach_consent"]) {
+    assert.ok(!(key in calls[1].body), key + " must not be replayed");
+    assert.ok(!(key in G.lastPublishPayload), key + " must not be cached");
+  }
   assert.deepStrictEqual(calls[1].body.subset_keys, ["init:1"]);
 
   calls.length = 0;
@@ -204,6 +221,84 @@ assert.strictEqual(G.errorMessage({ status: 409, code: "growth_plan_conflict", r
   assert.strictEqual(calls.length, 1, "double click sends only one publish request");
   release();
   await Promise.all([first, second]);
+
+  const pending = G.reviewPublish({ retry: true });
+  const other = { draft_id: "other", revision: 4 };
+  G.currentDraft = other;
+  G.activeTab = "overview";
+  release();
+  await pending;
+  assert.strictEqual(other.publication, undefined, "late reply must stay on the original draft");
+  assert.strictEqual(G.activeTab, "overview");
+  assert.strictEqual(G.reviewBusy, false);
+
+  doc._ids["review-reject-branch"] = { value: "init:1" };
+  const fetchBeforeBusyChecks = win.fetch;
+  for (const [name, action] of [["approve", G.approveReview], ["reject", G.rejectReviewBranch],
+    ["recompute", G.recomputeReviewSubset]]) {
+    G.currentDraft = JSON.parse(JSON.stringify(baseDraft));
+    G.reviewBusy = false;
+    let finishAction;
+    let actionCalls = 0;
+    win.fetch = () => {
+      actionCalls += 1;
+      return new Promise(resolve => { finishAction = resolve; });
+    };
+    const firstAction = action();
+    const duplicateAction = action();
+    assert.strictEqual(actionCalls, 1, name + " blocks a concurrent duplicate request");
+    assert.strictEqual(G.reviewBusy, true, name + " marks review busy during request");
+    finishAction({ ok: true, json: async () => JSON.parse(JSON.stringify(baseDraft)) });
+    await Promise.all([firstAction, duplicateAction]);
+    assert.strictEqual(G.reviewBusy, false, name + " clears busy after success");
+
+    G.currentDraft = JSON.parse(JSON.stringify(baseDraft));
+    G.reviewBusy = false;
+    win.fetch = () => Promise.reject(new Error(name + " network failure"));
+    await assert.rejects(action(), /network failure/);
+    assert.strictEqual(G.reviewBusy, false, name + " clears busy after thrown failure");
+  }
+  win.fetch = fetchBeforeBusyChecks;
+
+  doc._ids["review-reject-branch"] = { value: "init:1" };
+  for (const action of [G.refreshReview, G.approveReview, G.rejectReviewBranch,
+    G.recomputeReviewSubset, G.cancelDraft]) {
+    G.currentDraft = JSON.parse(JSON.stringify(baseDraft));
+    let finish;
+    const originalFetch = win.fetch;
+    win.fetch = () => new Promise(resolve => { finish = resolve; });
+    const request = action();
+    G.currentDraft = other;
+    G.activeTab = "overview";
+    G.lastPublishDraftId = other.draft_id;
+    finish({ ok: true, json: async () => baseDraft });
+    await request;
+    win.fetch = originalFetch;
+    assert.strictEqual(G.currentDraft, other);
+    assert.strictEqual(other.review, undefined, "a delayed review cannot cross drafts");
+    assert.strictEqual(G.activeTab, "overview");
+    assert.strictEqual(G.lastPublishDraftId, other.draft_id);
+  }
+
+  const heldFetch = win.fetch;
+  const originalReview = other.review;
+  let reloads = 0;
+  G.reloadDraft = async () => { reloads += 1; };
+  win.fetch = async () => ({ ok: true, json: async () => ({
+    draft_id: other.draft_id, revision: 5, review: { revision: 5 },
+  }) });
+  await G.refreshReview();
+  assert.strictEqual(other.review, originalReview, "never mix review and draft revisions");
+  assert.strictEqual(reloads, 1);
+  win.fetch = heldFetch;
+  G.reloadDraft = reloadDraft;
+
+  const refresh = reloadDraft();
+  const newer = { draft_id: "other", revision: 5 };
+  G.currentDraft = newer;
+  release();
+  await refresh;
+  assert.strictEqual(G.currentDraft, newer, "late refresh must not replace a newer revision");
 
   calls.length = 0;
   mode = "ok";

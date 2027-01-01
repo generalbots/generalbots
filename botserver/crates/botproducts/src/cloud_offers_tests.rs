@@ -12,7 +12,7 @@ fn dec(text: &str) -> BigDecimal {
     BigDecimal::from_str(text).expect("valid decimal")
 }
 
-fn now() -> DateTime<Utc> {
+pub(super) fn now() -> DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 12, 16, 12, 0, 0)
         .single()
         .expect("valid timestamp")
@@ -88,7 +88,7 @@ fn request(seller: Uuid, currency: &str) -> OfferResolutionRequest {
     }
 }
 
-fn publish(
+pub(super) fn publish(
     store: &mut CloudOfferStore,
     seller: Uuid,
     code: &str,
@@ -167,6 +167,11 @@ fn concurrent_publish_one_revision_wins_and_other_conflicts() {
     source.unit_price = dec("4.99");
     store.update_draft(seller, id, 1, draft, source, now()).expect("window 1 edit");
 
+    let edited = store.record(id).expect("edited draft");
+    assert_ne!(edited.draft_version, record.draft_version);
+    assert_eq!(edited.current_revision, record.current_revision);
+    assert_eq!(store.resolve(&request(seller, "usd")).map(|r| r.unit_amount_minor), Ok(399));
+
     let first = store.publish(seller, id, 1, now());
     assert!(first.is_ok());
     let second = store.publish(seller, id, 1, now());
@@ -242,10 +247,13 @@ fn refreshed_products_source_is_used_by_preview_and_publish_without_rewriting_hi
 
     let mut current_source = store.record(id).expect("record").source.clone();
     current_source.unit_price = dec("7.99");
+    let old_draft_version = store.record(id).expect("record").draft_version;
     assert!(store.refresh_source_snapshot(seller, id, current_source.clone(), now()).expect("refresh"));
+    let refreshed = store.record(id).expect("record after refresh");
+    assert_ne!(refreshed.draft_version, old_draft_version, "source changes invalidate prior preview and publish versions");
+    assert_eq!(refreshed.current_revision, 1, "refresh does not publish");
     assert_eq!(store.preview(seller, id, now()).expect("preview").final_unit_amount_minor, 799);
-    assert_eq!(store.record(id).expect("record").current_revision, 1);
-    assert!(store.record(id).expect("record").has_unpublished_changes);
+    assert!(refreshed.has_unpublished_changes);
 
     let outcome = store.publish(seller, id, 1, now()).expect("publish refreshed source");
     assert_eq!(outcome.revision.unit_price.as_ref().map(|price| price.to_string()), Some("7.99".into()));

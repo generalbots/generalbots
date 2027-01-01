@@ -136,6 +136,7 @@
 
 /* #3438 — conversation + transcript surfaces. */
 .handoff-modal.hidden{display:none}
+#conversation-reply-form[hidden],#conversation-resolve[hidden]{display:none!important}
 .handoff-modal-dialog--wide{width:min(720px,96vw)}
 .handoff-thread{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;padding:4px 2px}
 .handoff-message{display:flex;flex-direction:column;gap:3px;max-width:86%;padding:8px 11px;border-radius:var(--id-radius-control);border:1px solid var(--id-line);background:var(--id-fill)}

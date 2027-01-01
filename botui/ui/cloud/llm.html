@@ -12,6 +12,13 @@
   <script src="/cloud/js/i18n-switcher.js"></script>
   <style>
     .provider-section { margin-bottom: 2.5rem; }
+    .ai-usage-panel { display:grid; gap:var(--id-space-3); margin:0 0 1.5rem; padding:1rem; background:var(--card); border:1px solid var(--border); border-radius:var(--id-radius-control); }
+    .ai-usage-panel h2, .ai-usage-panel h3, .ai-usage-panel p { margin:0; }
+    .ai-usage-items { display:grid; gap:var(--id-space-3); }
+    .ai-usage-item { display:grid; gap:.5rem; padding:.75rem; border:1px solid var(--border); border-radius:var(--id-radius-sm); }
+    .ai-usage-item meter { inline-size:100%; min-block-size:1.25rem; accent-color:var(--id-accent); }
+    .ai-usage-item p { font-size:.82rem; color:var(--muted); }
+    .ai-usage-panel [role="status"] { min-block-size:1.5rem; }
     .provider-header {
       display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem;
       background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
@@ -97,10 +104,11 @@
         </div>
       </div>
 
-      <section aria-labelledby="ai-usage-heading">
-        <h2 id="ai-usage-heading" data-i18n="cloud-ai-usage-title">AI usage</h2>
+      <section id="ai-usage-panel" class="ai-usage-panel" aria-labelledby="ai-usage-title" aria-busy="true">
+        <h2 id="ai-usage-title" data-i18n="cloud-ai-usage-title">AI subscription usage</h2>
         <div id="ai-subscription-picker-region"></div>
-        <div id="ai-usage-panel" aria-live="polite"></div>
+        <p id="ai-usage-status" role="status" aria-live="polite" data-i18n="cloud-ai-usage-loading">Loading usage…</p>
+        <div id="ai-usage-items" class="ai-usage-items"></div>
       </section>
 
       <div class="filter-bar" id="filter-bar">
@@ -145,9 +153,24 @@
   const token = getToken();
 
   async function loadSubscriptionUsage() {
-    const panel = document.getElementById('ai-usage-panel');
-    const pickerRegion = document.getElementById('ai-subscription-picker-region');
     const subscriptionId = new URLSearchParams(window.location.search).get('subscription_id');
+    const panel = document.getElementById('ai-usage-panel');
+    const status = document.getElementById('ai-usage-status');
+    const items = document.getElementById('ai-usage-items');
+    const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(subscriptionId);
+    const pickerRegion = document.getElementById('ai-subscription-picker-region');
+    if (subscriptionId && !validId) {
+      status.removeAttribute('data-i18n');
+      status.textContent = gbT('cloud-ai-usage-unavailable', 'Subscription usage is currently unavailable.');
+      panel.setAttribute('aria-busy', 'false');
+      return true;
+    }
+    if (!window.CloudAiUsage) {
+      status.removeAttribute('data-i18n');
+      status.textContent = gbT('cloud-ai-usage-unavailable', 'Subscription usage is currently unavailable.');
+      panel.setAttribute('aria-busy', 'false');
+      return true;
+    }
     // Directory sessions use an HttpOnly cookie without a management token.
     const usageRequest = {
       credentials: 'same-origin',
@@ -158,16 +181,18 @@
       if (!listResponse.ok) throw new Error('subscriptions_unavailable');
       const subscriptions = await listResponse.json();
       const rows = Array.isArray(subscriptions) ? subscriptions : (subscriptions.subscriptions || []);
-      const validRows = rows.filter((item) => item && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(item.id || '')));
-      const selected = validRows.find((item) => item.id === subscriptionId) || validRows[0];
-      pickerRegion.innerHTML = window.CloudAiUsage.renderSubscriptions(validRows, selected ? selected.id : null, gbT);
+      const validRows = rows.filter((id) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id));
+      const selected = validRows.find((id) => id === subscriptionId) || validRows[0];
+      pickerRegion.innerHTML = window.CloudAiUsage.renderSubscriptions(validRows, selected || null, gbT);
       if (!selected) {
-        panel.innerHTML = '';
-        return;
+        status.removeAttribute('data-i18n');
+        status.textContent = gbT('cloud-ai-usage-empty', 'No AI subscriptions were found for this workspace.');
+        panel.setAttribute('aria-busy', 'false');
+        return true;
       }
-      if (selected.id !== subscriptionId) {
+      if (selected !== subscriptionId) {
         const url = new URL(window.location.href);
-        url.searchParams.set('subscription_id', selected.id);
+        url.searchParams.set('subscription_id', selected);
         window.history.replaceState({}, '', url.pathname + url.search + url.hash);
       }
       const picker = document.getElementById('ai-subscription-picker');
@@ -176,15 +201,115 @@
         url.searchParams.set('subscription_id', picker.value);
         window.location.assign(url.pathname + url.search + url.hash);
       });
-      const response = await fetch('/api/cloud/ai/subscriptions/' + encodeURIComponent(selected.id) + '/usage?provider=default', usageRequest);
+      const response = await fetch('/api/cloud/ai/subscriptions/' + encodeURIComponent(selected) + '/usage?provider=default', usageRequest);
       if (!response.ok) throw new Error('usage_unavailable');
-      const summary = await response.json();
-      panel.innerHTML = window.CloudAiUsage.render(summary, gbT);
+      status.textContent = '';
+      status.removeAttribute('data-i18n');
+      items.innerHTML = window.CloudAiUsage.render(await response.json(), gbT);
     } catch (_) {
-      panel.innerHTML = window.CloudAiUsage.render(null, gbT);
+      status.removeAttribute('data-i18n');
+      status.textContent = gbT('cloud-ai-usage-unavailable', 'Subscription usage is currently unavailable.');
     }
+    panel.setAttribute('aria-busy', 'false');
+    return true;
   }
-  loadSubscriptionUsage();
+
+  async function renderAiUsage() {
+    const panel = document.getElementById('ai-usage-panel');
+    const status = document.getElementById('ai-usage-status');
+    const items = document.getElementById('ai-usage-items');
+    const t = (key, fallback) => gbT(key, fallback);
+    const loaded = window.CloudAiUsage
+      ? await window.CloudAiUsage.load(fetch.bind(window), token)
+      : { state: 'unavailable' };
+    status.removeAttribute('data-i18n');
+    panel.setAttribute('aria-busy', 'false');
+    if (loaded.state === 'unavailable') {
+      status.textContent = t('cloud-ai-usage-unavailable', 'Subscription usage is currently unavailable.');
+      return;
+    }
+    if (loaded.state === 'empty') {
+      status.textContent = t('cloud-ai-usage-empty', 'No AI subscriptions were found for this workspace.');
+      return;
+    }
+    status.textContent = '';
+    loaded.items.forEach(item => {
+      const card = document.createElement('article');
+      card.className = 'ai-usage-item';
+      if (item.state !== 'ready' || !item.usage || typeof item.usage !== 'object') {
+        const unavailable = document.createElement('p');
+        unavailable.textContent = t('cloud-ai-usage-subscription-unavailable', 'Usage details are currently unavailable.');
+        card.appendChild(unavailable);
+        items.appendChild(card);
+        return;
+      }
+      const usage = item.usage;
+      const title = document.createElement('h3');
+      title.textContent = String(usage.sku || t('cloud-ai-usage-title', 'AI subscription usage'));
+      card.appendChild(title);
+      const allowance = document.createElement('p');
+      if (usage.allowance_mode === 'limited') {
+        allowance.textContent = t('cloud-ai-usage-included-remaining', 'Included units remaining') + ': ' + String(usage.remaining_included_units);
+      } else if (usage.allowance_mode === 'unlimited' && usage.unlimited_advertised) {
+        allowance.textContent = t('cloud-ai-usage-unlimited', 'Unlimited allowance');
+      } else {
+        allowance.textContent = t('cloud-ai-usage-allowance-unknown', 'Allowance amount is unavailable.');
+      }
+      card.appendChild(allowance);
+      const prepaid = document.createElement('p');
+      prepaid.textContent = t('cloud-ai-usage-prepaid-remaining', 'Prepaid units remaining') + ': ' + String(usage.prepaid_remaining_units);
+      card.appendChild(prepaid);
+      const hardCap = document.createElement('p');
+      hardCap.textContent = usage.hard_cap_units === null
+        ? t('cloud-ai-usage-no-hard-cap', 'No hard cap')
+        : t('cloud-ai-usage-hard-cap-remaining', 'Hard cap units remaining') + ': ' + String(usage.hard_cap_remaining_units);
+      card.appendChild(hardCap);
+      const reset = document.createElement('p');
+      reset.textContent = t('cloud-ai-usage-reset', 'Resets') + ': ' + String(usage.period_end) + ' (' + String(usage.reset_timezone || 'UTC') + ')';
+      card.appendChild(reset);
+      const asOf = document.createElement('p');
+      asOf.textContent = t('cloud-ai-usage-as-of', 'As of') + ': ' + String(usage.as_of || '');
+      card.appendChild(asOf);
+      const meterKnown = usage.allowance_mode === 'limited' && Number.isFinite(usage.included_units) && usage.included_units > 0 && usage.key_ownership !== 'byok';
+      if (meterKnown) {
+        const meter = document.createElement('meter');
+        meter.min = 0;
+        meter.max = usage.included_units;
+        meter.value = Math.max(0, Math.min(usage.included_units, Number(usage.used_included_units) || 0));
+        meter.setAttribute('aria-label', t('cloud-ai-usage-meter', 'Included usage consumed'));
+        card.appendChild(meter);
+      }
+      const keyState = document.createElement('p');
+      if (usage.key_ownership === 'byok') {
+        keyState.textContent = t('cloud-ai-usage-key-byok', 'BYOK: your provider key is used; hosted credits are not consumed.');
+      } else if (usage.key_ownership === 'provider_paid') {
+        keyState.textContent = t('cloud-ai-usage-key-hosted', 'Provider-funded inference.');
+      } else {
+        keyState.textContent = t('cloud-ai-usage-key-platform-fee', 'A separate platform fee applies.');
+      }
+      card.appendChild(keyState);
+      const charge = document.createElement('p');
+      const chargeLabels = {
+        included: ['cloud-ai-usage-charge-included', 'Next use: included'],
+        prepaid: ['cloud-ai-usage-charge-prepaid', 'Next use: prepaid'],
+        overage: ['cloud-ai-usage-charge-overage', 'Next use: overage'],
+        overage_requires_consent: ['cloud-ai-usage-charge-consent', 'Next use requires overage consent'],
+        blocked: ['cloud-ai-usage-charge-blocked', 'Next use is blocked'],
+        byok: ['cloud-ai-usage-charge-byok', 'Next use: BYOK']
+      };
+      const chargeLabel = chargeLabels[usage.next_use_charge.kind];
+      charge.textContent = t(chargeLabel[0], chargeLabel[1]);
+      card.appendChild(charge);
+      if (Number(usage.topup_review_pending_units) > 0) {
+        const pending = document.createElement('p');
+        pending.textContent = t('cloud-ai-usage-review-pending', 'Top-up review pending units') + ': ' + String(usage.topup_review_pending_units);
+        card.appendChild(pending);
+      }
+      items.appendChild(card);
+    });
+  }
+
+  if (!(await loadSubscriptionUsage())) renderAiUsage();
 
   const PROV_ICONS = {
     glm: { bg: 'var(--palette-2563eb)', label: 'GL' },

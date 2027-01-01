@@ -1,8 +1,5 @@
 use super::*;
-use super::processor_mapping::{
-    append_marker, current_processor_identity, encode_invoice_marker, encode_subscription_marker,
-    InvoiceMarker, SubscriptionMarker,
-};
+use super::processor_mapping::current_processor_identity;
 
 pub fn configure_webhook_routes() -> Router<Arc<SaasService>> {
     Router::new()
@@ -33,6 +30,39 @@ pub(super) async fn handle_stripe_webhook(
         .parse_webhook_event(&event)
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("invalid event: {e}")))?;
 
+    use super::processor_inbox::{claim, Claim};
+    use super::reconciliation::InboxState;
+    use botbilling::stripe_integration::WebhookEventType as Kind;
+    let unavailable = || (StatusCode::SERVICE_UNAVAILABLE, "processor receipt unavailable".to_string());
+    let tracked = matches!(&event_type, Kind::InvoicePaid(_) | Kind::InvoicePaymentFailed(_)
+        | Kind::SubscriptionCreated(_) | Kind::SubscriptionUpdated(_) | Kind::SubscriptionCanceled(_))
+        || matches!(&event_type, Kind::CheckoutCompleted(session) if session.mode == "subscription")
+        || matches!(&event_type, Kind::Unknown(kind) if matches!(kind.as_str(), "charge.refunded" | "refund.created"));
+    let attempt = if tracked {
+        let mut db = service.pool().get().map_err(|_| unavailable())?;
+        match claim(&mut db, current_processor_identity(), &event).map_err(|_| unavailable())? {
+            Claim::Applied => return Ok(Json(serde_json::json!({"received":true}))),
+            Claim::Busy => return Err(unavailable()),
+            Claim::Conflict => return Err((StatusCode::BAD_REQUEST, "invalid processor receipt".to_string())),
+            Claim::Process(attempt) => Some(attempt),
+        }
+    } else { None };
+    // Release the receipt connection before dispatch, including with a one-slot pool.
+    let result = dispatch_event(&service, &event, event_type).await;
+    if let Some(attempt) = attempt {
+        let state = result.as_ref().copied().unwrap_or(InboxState::Retryable);
+        let mut db = service.pool().get().map_err(|_| unavailable())?;
+        attempt.finish(&mut db, state).map_err(|_| unavailable())?;
+    }
+    result.map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "event processing failed".to_string()))?;
+    Ok(Json(serde_json::json!({"received":true})))
+}
+
+async fn dispatch_event(
+    service: &SaasService,
+    event: &botbilling::stripe_integration::StripeWebhookEvent,
+    event_type: botbilling::stripe_integration::WebhookEventType,
+) -> Result<super::reconciliation::InboxState, String> {
     use botbilling::stripe_integration::WebhookEventType;
 
     match event_type {
@@ -40,47 +70,39 @@ pub(super) async fn handle_stripe_webhook(
             // Setup-mode checkouts collect a saved card; subscription checkouts
             // pay an invoice. Dispatch accordingly.
             if session.mode == "setup" {
-                crate::payment_cards::sync_checkout_setup(&service, &session)
-                    .await
-                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+                crate::payment_cards::sync_checkout_setup(service, &session)
+                    .await?;
             } else {
-                process_checkout_completed(&service, &session).await
-                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+                return process_checkout_completed(service, &session).await;
             }
         }
         WebhookEventType::PaymentMethodAttached(pm) => {
-            crate::payment_cards::sync_payment_method(&service, &pm, false)
-                .await
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            crate::payment_cards::sync_payment_method(service, &pm, false)
+                .await?;
         }
         WebhookEventType::PaymentMethodUpdated(pm) => {
-            crate::payment_cards::sync_payment_method(&service, &pm, false)
-                .await
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            crate::payment_cards::sync_payment_method(service, &pm, false)
+                .await?;
         }
         WebhookEventType::PaymentMethodDetached(pm) => {
-            crate::payment_cards::sync_payment_method(&service, &pm, true)
-                .await
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            crate::payment_cards::sync_payment_method(service, &pm, true)
+                .await?;
         }
         WebhookEventType::InvoicePaid(invoice) => {
-            process_invoice_paid(&service, &invoice).await
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            return process_invoice_paid(service, &invoice).await;
         }
         WebhookEventType::InvoicePaymentFailed(invoice) => {
-            process_invoice_payment_failed(&service, &invoice).await
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            return process_invoice_payment_failed(service, &invoice).await;
         }
         WebhookEventType::SubscriptionCreated(sub) => {
-            process_subscription_lifecycle(
-                &service,
+            return process_subscription_lifecycle(
+                service,
                 &sub.id,
                 &sub.customer,
                 &sub.metadata,
                 "active",
             )
-            .await
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            .await;
         }
         WebhookEventType::SubscriptionUpdated(sub) => {
             let status = match sub.status {
@@ -95,40 +117,38 @@ pub(super) async fn handle_stripe_webhook(
                     "incomplete"
                 }
             };
-            process_subscription_lifecycle(
-                &service,
+            return process_subscription_lifecycle(
+                service,
                 &sub.id,
                 &sub.customer,
                 &sub.metadata,
                 status,
             )
-            .await
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            .await;
         }
         WebhookEventType::SubscriptionCanceled(sub) => {
-            process_subscription_lifecycle(
-                &service,
+            return process_subscription_lifecycle(
+                service,
                 &sub.id,
                 &sub.customer,
                 &sub.metadata,
                 "cancelled",
             )
-            .await
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            .await;
         }
         WebhookEventType::Unknown(event_type) => {
             if event_type == "charge.refunded" || event_type == "refund.created" {
-                process_refund_event(&service, &event.data.object)
-                    .await
-                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+                return process_refund_event(service, &event.data.object)
+                    .await;
             } else {
                 tracing::info!("Ignoring unhandled Stripe event: {event_type}");
             }
         }
     }
 
-    Ok(Json(serde_json::json!({ "received": true })))
+    Ok(super::reconciliation::InboxState::Applied)
 }
+
 /// Processes `checkout.session.completed`.
 ///
 /// 1. Updates invoice to "paid"
@@ -138,70 +158,65 @@ pub(super) async fn handle_stripe_webhook(
 pub(super) async fn process_checkout_completed(
     service: &SaasService,
     session: &botbilling::stripe_integration::StripeCheckoutSession,
-) -> Result<(), String> {
-    // Extract invoice_id and plan from session metadata
-    let metadata = session
-        .metadata
-        .as_ref()
-        .ok_or_else(|| "missing metadata on checkout session".to_string())?;
-
-    let invoice_id_str = metadata
-        .get("invoice_id")
-        .ok_or_else(|| "missing invoice_id in metadata".to_string())?;
-    let invoice_id = Uuid::parse_str(invoice_id_str)
-        .map_err(|e| format!("invalid invoice_id: {e}"))?;
-
-    let now = chrono::Utc::now();
-
-    // 1. Claim the unpaid -> paid transition. The browser return
-    // (`checkout_success`) and this webhook race on the same invoice; only the
-    // winner runs the financial integrations and notifications exactly once.
-    let transitioned = {
-        let mut conn = service
-            .pool()
-            .get()
-            .map_err(|e| format!("DB pool: {e}"))?;
-
-        diesel::update(
-            botbilling::schema::billing_invoices::table
-                .filter(botbilling::schema::billing_invoices::id.eq(invoice_id))
-                .filter(botbilling::schema::billing_invoices::status.ne("paid")),
-        )
-        .set((
-            botbilling::schema::billing_invoices::status.eq("paid"),
-            botbilling::schema::billing_invoices::amount_paid.eq(botbilling::schema::billing_invoices::total),
-            botbilling::schema::billing_invoices::amount_due.eq(botbilling::api_models::bd(0.0)),
-            botbilling::schema::billing_invoices::paid_at.eq(Some(now)),
-            botbilling::schema::billing_invoices::updated_at.eq(now),
-        ))
-        .execute(&mut conn)
-        .map_err(|e| format!("update invoice: {e}"))?
+) -> Result<super::reconciliation::InboxState, String> {
+    use super::reconciliation::InboxState;
+    use crate::api::checkout_settlement;
+    use botbilling::schema::billing_invoices as inv;
+    use diesel::OptionalExtension;
+    let Some(metadata) = session.metadata.as_ref() else {
+        return Ok(InboxState::NeedsReview);
     };
-    if transitioned == 0 {
-        tracing::info!("checkout.session.completed already settled invoice {invoice_id}; skipping");
-        return Ok(());
-    }
+    let Some(invoice_id) = metadata.get("invoice_id").and_then(|value| Uuid::parse_str(value).ok()) else {
+        return Ok(InboxState::NeedsReview);
+    };
+    let Some(customer) = session.customer.as_deref().filter(|value| !value.trim().is_empty()) else {
+        return Ok(InboxState::NeedsReview);
+    };
+    let (invoice, plan_label) = {
+        let mut conn = service.pool().get().map_err(|e| format!("DB pool: {e}"))?;
+        let Some(branch) = super::invoice_repository::load_branch_for_customer(&mut conn, customer)? else {
+            return Ok(InboxState::NeedsReview);
+        };
+        let Some(invoice) = inv::table.filter(inv::id.eq(invoice_id))
 
-    // Find invoice to get customer data
-    let invoice = {
-        let mut conn = service
-            .pool()
-            .get()
-            .map_err(|e| format!("DB pool: {e}"))?;
-        botbilling::schema::billing_invoices::table
-            .filter(botbilling::schema::billing_invoices::id.eq(invoice_id))
             .first::<botbilling::api_models::BillingInvoice>(&mut conn)
-            .map_err(|e| format!("invoice not found: {e}"))?
+            .optional().map_err(|e| format!("checkout invoice: {e}"))? else {
+            return Ok(InboxState::NeedsReview);
+        };
+        #[derive(diesel::QueryableByName)]
+        struct Buyer { #[diesel(sql_type = diesel::sql_types::Uuid)] org_id: Uuid }
+        let buyer = diesel::sql_query("SELECT org_id FROM branches WHERE id=$1")
+            .bind::<diesel::sql_types::Uuid,_>(branch)
+            .get_result::<Buyer>(&mut conn).map_err(|_| "checkout buyer lookup failed")?;
+        let Ok(quote) = crate::api::verified_quote(session, &session.id, &invoice,
+            branch, buyer.org_id, Some(customer)) else {
+            return Ok(InboxState::NeedsReview);
+        };
+        if quote.is_none() && invoice.branch_id != branch {
+            return Ok(InboxState::NeedsReview);
+        }
+        if !checkout_settlement::matches_invoice(session, &invoice, quote.as_ref()) {
+            return Ok(InboxState::NeedsReview);
+        }
+        if matches!(invoice.status.as_str(), "paid" | "partial") {
+            return Ok(InboxState::Applied);
+        }
+        let updated = checkout_settlement::activate(&mut conn, &invoice, session, quote.as_ref(), chrono::Utc::now())
+            .map_err(|e| format!("update invoice: {e}"))?;
+        if updated == 0 {
+            return Ok(InboxState::NeedsReview);
+        }
+        if invoice.amount_due < invoice.total {
+            return Ok(InboxState::Applied);
+        }
+        let plan = quote.map(|q| q.entitlement_plan).or_else(|| metadata.get("plan").cloned())
+            .ok_or("missing plan")?;
+        (invoice, plan)
     };
-
     let total = botbilling::api_models::bd_to_f64(&invoice.total);
-    let plan_label = metadata.get("plan").cloned().unwrap_or_else(|| "unknown".to_string());
 
-    // 2. XRM: mark deal as won
-    let deal_name = format!("Subscription {} - {}", plan_label, invoice.customer_name.as_str());
-    if let Err(e) = integration::win_xrm_deal(service.pool(), invoice.branch_id, &deal_name) {
-        tracing::warn!("XRM win deal failed: {e}");
-    }
+
+    integration::record_paid_invoice(service.pool(), invoice_id);
 
     // 3. ERP (GL): posts accounting entry
     if let Err(e) = integration::create_gl_entry_for_invoice(
@@ -211,64 +226,6 @@ pub(super) async fn process_checkout_completed(
         invoice.customer_name.as_str(),
     ) {
         tracing::warn!("GL entry failed: {e}");
-    }
-
-    // 4. Subscription: create or update billing_recurring and record the
-    // verified processor markers on the invoice. Renewal/lifecycle events use
-    // this exact mapping instead of looking rows up by buyer email.
-    let email_ref = invoice.customer_email.clone().unwrap_or_else(String::new);
-    match integration::create_billing_subscription(integration::NewSubscription {
-        pool: service.pool(),
-        branch_id: invoice.branch_id,
-        customer_name: invoice.customer_name.as_str(),
-        customer_email: &email_ref,
-        plan: &plan_label,
-        total,
-        currency: invoice.currency.as_str(),
-        invoice_id,
-        period: "monthly",
-    }) {
-        Ok(subscription_id) => {
-            let identity = current_processor_identity();
-            let mut marker_notes = invoice.notes.clone().unwrap_or_default();
-            if let Some(external_subscription_id) = session
-                .subscription
-                .as_deref()
-                .filter(|value| !value.trim().is_empty())
-            {
-                let marker = SubscriptionMarker {
-                    processor: identity.clone(),
-                    local_subscription_id: subscription_id,
-                    external_subscription_id: external_subscription_id.to_string(),
-                };
-                match encode_subscription_marker(&marker) {
-                    Ok(encoded) => {
-                        marker_notes = append_marker(Some(&marker_notes), &encoded);
-                    }
-                    Err(e) => tracing::warn!("subscription marker skipped: {e}"),
-                }
-            }
-            let invoice_marker = InvoiceMarker {
-                processor: identity,
-                local_subscription_id: subscription_id,
-                external_invoice_id: session.id.clone(),
-                external_payment_id: None,
-            };
-            match encode_invoice_marker(&invoice_marker) {
-                Ok(encoded) => marker_notes = append_marker(Some(&marker_notes), &encoded),
-                Err(e) => tracing::warn!("invoice marker skipped: {e}"),
-            }
-            if let Ok(mut conn) = service.pool().get() {
-                let _ = diesel::update(
-                    botbilling::schema::billing_invoices::table
-                        .filter(botbilling::schema::billing_invoices::id.eq(invoice_id))
-                        .filter(botbilling::schema::billing_invoices::branch_id.eq(invoice.branch_id)),
-                )
-                .set(botbilling::schema::billing_invoices::notes.eq(Some(marker_notes)))
-                .execute(&mut conn);
-            }
-        }
-        Err(e) => tracing::warn!("Subscription creation failed: {e}"),
     }
 
     // --- Notifications ---
@@ -287,5 +244,5 @@ pub(super) async fn process_checkout_completed(
         "checkout.session.completed: invoice={invoice_id}, plan={plan_label}, total={total}"
     );
 
-    Ok(())
+    Ok(InboxState::Applied)
 }

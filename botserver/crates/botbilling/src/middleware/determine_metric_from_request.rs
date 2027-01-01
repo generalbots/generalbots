@@ -1,5 +1,17 @@
 use super::*;
 
+// The /api/user/ prefix also owns personal settings and Integrations.
+// Only a user collection or an account creation action reserves a seat here.
+// Invitations are classified separately below.
+fn creates_user(path: &str) -> bool {
+    let mut segments = path.trim_end_matches('/').rsplit('/');
+    match segments.next() {
+        Some("user" | "users") => true,
+        Some("create" | "register" | "provision") => matches!(segments.next(), Some("user" | "users")),
+        _ => false,
+    }
+}
+
 pub(crate) fn determine_metric_from_request(request: &Request<Body>) -> UsageMetric {
     let path = request.uri().path();
     let method = request.method();
@@ -12,21 +24,23 @@ pub(crate) fn determine_metric_from_request(request: &Request<Body>) -> UsageMet
         return UsageMetric::StorageBytes;
     }
 
-    // An outbox write, retry or processing pass uses an existing bot.
-    // Meter it as an API call without reserving another bot seat (#4576).
-    if path.strip_prefix("/api/bots/").is_some_and(|tail| {
-        tail.split_once('/').is_some_and(|(bot, route)| {
-            !bot.is_empty() && (route == "publishing/outbox" || route.starts_with("publishing/outbox/"))
-        })
-    }) {
-        return UsageMetric::ApiCalls;
+    // Publishing and connector operations reference an existing bot. Retries
+    // remain available even when the bot creation allowance is exhausted.
+    if let Some((id, action)) = path.strip_prefix("/api/bots/").and_then(|p| p.split_once('/')) {
+        if !id.is_empty() && matches!(
+            action.split('/').next(),
+            Some("publishing" | "integrations" | "integration-actions"
+                | "integration-automations" | "integration-connections")
+        ) {
+            return UsageMetric::ApiCalls;
+        }
     }
 
     if path.contains("/bot") && method == "POST" {
         return UsageMetric::Bots;
     }
 
-    if path.contains("/user") && method == "POST" {
+    if method == "POST" && creates_user(path) {
         return UsageMetric::Users;
     }
 

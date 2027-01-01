@@ -23,7 +23,7 @@
       const work = (draft.work_items || []).find(function (item) {
         return String(item.item_key) === key;
       });
-      const taskId = work && (work.linked_task_id || work.stable_task_id);
+      const taskId = (work && (work.linked_task_id || work.stable_task_id)) || row.linked_id;
       href = taskId ? "app://tasks?task_id=" + taskId : "app://tasks";
     } else if (href.indexOf("project:") === 0) {
       const key = href.slice(8);
@@ -69,6 +69,7 @@
 
   function formHtml(draft, report) {
     const req = G.reconcileRequest || {};
+    const phase = (req.phased_plan || [])[0] || {};
     const value = function (key, fallback) {
       return req[key] != null ? req[key] : fallback;
     };
@@ -81,7 +82,7 @@
         value("actual", report && report.actual_revenue != null ? report.actual_revenue : rev.actual)) +
       input(t("goals-plan-comparable-prior", "Comparable prior period"), "reconcile-prior",
         value("previous_actual", report && report.comparable_prior_period != null
-          ? report.comparable_prior_period : rev.baseline && rev.baseline.amount)) +
+          ? report.comparable_prior_period : "")) +
       input(t("goals-plan-annual-target", "Annual target"), "reconcile-target",
         value("target", report && report.annual_target != null
           ? report.annual_target : rev.absolute_target && rev.absolute_target.amount)) +
@@ -96,7 +97,7 @@
       input(t("goals-plan-elapsed-fraction", "Elapsed fraction (partial period)"), "reconcile-elapsed",
         value("elapsed_fraction", "")) +
       '<label class="growth-plan-check"><input id="reconcile-partial" type="checkbox"' +
-      (value("partial_period", false) ? " checked" : "") + " /> " +
+      (value("partial_period", report ? report.partial_period : rev.partial_period) ? " checked" : "") + " /> " +
       escapeHtml(t("goals-plan-partial-period", "Partial period — compare same elapsed window")) +
       "</label></div>" +
       '<div class="form-row">' +
@@ -116,11 +117,11 @@
       "</div>" +
       '<div class="form-row">' +
       input(t("goals-plan-phase-label", "Phase label"), "reconcile-phase-label",
-        value("phase_label", "")) +
+        phase.label) +
       input(t("goals-plan-phase-target", "Phase expected target"), "reconcile-phase-target",
-        value("phase_target", "")) +
+        phase.expected_target) +
       input(t("goals-plan-phase-fraction", "Phase elapsed fraction"), "reconcile-phase-fraction",
-        value("phase_fraction", "")) +
+        phase.elapsed_fraction) +
       "</div>" + eventsHtml() +
       '<div class="form-actions">' +
       '<button type="button" class="btn-primary" data-reconcile-run>' +
@@ -132,12 +133,26 @@
       ": " + escapeHtml(currency) + "</span></div></form>";
   }
 
-  function summaryHtml(draft, report) {
-    const currency = report.currency || draft.currency || "";
-    const money = function (value) {
-      return value == null || value === "" ? t("goals-plan-not-provided", "Not provided")
-        : String(value) + " " + currency;
+  function moneyFormatter(currency) {
+    let formatter;
+    if (/^[A-Z]{3}$/.test(currency)) {
+      try {
+        formatter = new Intl.NumberFormat(document.documentElement.lang || undefined,
+          { style: "currency", currency: currency });
+      } catch (_) {
+        // Keep the exact amount when the page locale is unsupported.
+      }
+    }
+    return function (value) {
+      if (value == null || value === "") return t("goals-plan-not-provided", "Not provided");
+      const text = String(value);
+      if (!/^-?\d+(?:\.\d+)?$/.test(text)) return text;
+      return formatter ? formatter.format(text) : (text + " " + currency).trim();
     };
+  }
+
+  function summaryHtml(draft, report) {
+    const money = moneyFormatter(report.currency || draft.currency || "");
     const freshness = report.source_fresh
       ? t("goals-plan-source-fresh", "Source fresh")
       : t("goals-plan-source-stale", "Stale source warning");
@@ -179,7 +194,8 @@
         escapeHtml(String(report.stale_warning)) + "</p>" : "") + "</section>";
   }
 
-  function componentsHtml(report) {
+  function componentsHtml(report, draft) {
+    const money = moneyFormatter(report.currency || draft.currency || "");
     const comp = report.component_reconciliation || {};
     let html = '<section class="growth-plan-section" data-component-reconciliation><h3>' +
       escapeHtml(t("goals-plan-component-reconciliation", "Component reconciliation")) + "</h3>" +
@@ -191,18 +207,18 @@
     (comp.components || []).forEach(function (row) {
       html += "<tr><td>" + escapeHtml(String(row.unit_name || row.component_key || "")) + "</td><td>" +
         escapeHtml(G.contributionKindLabel(row.kind)) + "</td><td>" +
-        escapeHtml(String(row.amount || "")) + "</td><td>" +
+        escapeHtml(money(row.amount)) + "</td><td>" +
         escapeHtml((row.evidence_ids || []).join(", ") || t("goals-plan-none", "None")) +
         "</td></tr>";
     });
     html += "</tbody></table></div><dl class=\"growth-plan-summary\">" +
-      G.summaryRow(t("goals-plan-component-total", "Component total"), escapeHtml(String(comp.component_total || ""))) +
-      G.summaryRow(t("goals-plan-finance-total", "Finance total"), escapeHtml(String(comp.finance_total || ""))) +
+      G.summaryRow(t("goals-plan-component-total", "Component total"), money(comp.component_total)) +
+      G.summaryRow(t("goals-plan-finance-total", "Finance total"), money(comp.finance_total)) +
       G.summaryRow(t("goals-plan-unattributed", "Unattributed difference"),
-        escapeHtml(String(comp.unattributed_difference || "")) +
+        money(comp.unattributed_difference) +
         (comp.unattributed_explanation ? " — " + escapeHtml(String(comp.unattributed_explanation)) : "")) +
-      G.summaryRow(t("goals-plan-refunds", "Refunds"), escapeHtml(String(comp.refunds || ""))) +
-      G.summaryRow(t("goals-plan-reversals", "Reversals"), escapeHtml(String(comp.reversals || ""))) +
+      G.summaryRow(t("goals-plan-refunds", "Refunds"), money(comp.refunds)) +
+      G.summaryRow(t("goals-plan-reversals", "Reversals"), money(comp.reversals)) +
       G.summaryRow(t("goals-plan-duplicate-events", "Duplicate events ignored"),
         escapeHtml(String(comp.duplicate_events_count || 0)) + " (" +
         escapeHtml((comp.duplicate_events_ignored || []).join(", ") || t("goals-plan-none", "None")) + ")") +
@@ -259,7 +275,8 @@
 
   function proposalsHtml(report, draft) {
     const rows = report.corrective_proposals || [];
-    const canEdit = !draft.review || draft.review.can_edit !== false;
+    const canEdit = !(report && report.restricted_finance_hidden) &&
+      (!draft.review || (draft.review.can_edit !== false && !draft.review.restricted_finance));
     const accepted = report.accepted_changes || [];
     let html = '<section class="growth-plan-section" data-corrective-proposals><h3>' +
       escapeHtml(t("goals-plan-corrective-proposals", "Corrective proposals")) + "</h3>" +
@@ -372,8 +389,14 @@
   }
 
   G.reconcileHtml = function (draft) {
+    if (G.reconcileDraftId !== draft.draft_id) {
+      G.reconcileDraftId = draft.draft_id;
+      G.reconcileRequest = null;
+      G.reconcileEvents = [];
+    }
     const report = draft.reconcile || null;
-    const canEdit = !draft.review || draft.review.can_edit !== false;
+    const canEdit = !(report && report.restricted_finance_hidden) &&
+      (!draft.review || (draft.review.can_edit !== false && !draft.review.restricted_finance));
     let html = '<div class="growth-plan-reconcile" data-reconcile-panel>';
     if (canEdit) html += formHtml(draft, report);
     else html += '<p class="growth-plan-notice">' +
@@ -387,7 +410,7 @@
         "</p></div>";
       return html;
     }
-    html += summaryHtml(draft, report) + componentsHtml(report) +
+    html += summaryHtml(draft, report) + componentsHtml(report, draft) +
       blockersHtml(draft, report) + proposalsHtml(report, draft) +
       scenarioHtml(draft, report) + drillDownsHtml(draft, report);
     return html + "</div>";

@@ -222,9 +222,8 @@ pub fn propose_contributions(
                 0_i64, 100_i64, "contribution not yet assigned",
             ),
         };
-        let amount_minor = if kind == ContributionKind::IncrementalRevenue {
-            let value = split_minor(delta_minor.unwrap_or(0), numerator, denominator);
-            Some(format_minor(value, &currency))
+        let amount = if kind == ContributionKind::IncrementalRevenue {
+            delta_minor.map(|delta| format_minor(split_minor(delta, numerator, denominator), &currency))
         } else {
             None
         };
@@ -232,11 +231,6 @@ pub fn propose_contributions(
             scope.to_string()
         } else {
             supporting_label.to_string()
-        };
-        let amount = if kind == ContributionKind::IncrementalRevenue && delta_minor.is_none() {
-            None
-        } else {
-            amount_minor
         };
         let shared_initiative_key = if matches!(kind_name, Some("incremental") | Some("marketing")) {
             Some(shared_pipeline_key.clone())
@@ -668,6 +662,15 @@ pub fn reconcile_contributions(
 
     let has_gap = approved_minor > 0 && allocated_minor < approved_minor;
     let has_over = approved_minor > 0 && allocated_minor > approved_minor;
+    if target_raw.is_none() {
+        gaps.push(ContributionGap {
+            reason: "missing_approved_delta".into(),
+            amount: None,
+            unit_ids: Vec::new(),
+            item_keys: Vec::new(),
+            question: Some("Which verified baseline determines the incremental target?".into()),
+        });
+    }
     if has_gap {
         let uncovered = approved_minor - allocated_minor;
         gaps.push(ContributionGap {
@@ -699,13 +702,13 @@ pub fn reconcile_contributions(
     let over_minor = (allocated_minor - approved_minor).max(0);
 
     ContributionReconciliation {
-        target_delta: format_minor(approved_minor, &currency),
-        approved_delta: format_minor(approved_minor, &currency),
+        target_delta: parsed_target.map(|v| format_minor(v, &currency)).unwrap_or_default(),
+        approved_delta: parsed_target.map(|v| format_minor(v, &currency)).unwrap_or_default(),
         allocated_incremental: format_minor(allocated_minor, &currency),
         uncovered: format_minor(uncovered_minor, &currency),
         over_allocated: format_minor(over_minor, &currency),
         has_duplicate_coverage: !duplicate_coverage.is_empty(),
-        has_gap,
+        has_gap: has_gap || parsed_target.is_none(),
         has_over_allocation: has_over,
         duplicate_coverage,
         gaps,
@@ -723,20 +726,28 @@ pub fn match_existing_objective(
     existing: &[ExistingObjectiveRef],
 ) -> Option<Uuid> {
     let wanted = candidate_title.trim().to_ascii_lowercase();
-    existing.iter().find_map(|objective| {
-        let title = objective.title.trim().to_ascii_lowercase();
-        let same_period = objective.period.eq_ignore_ascii_case(period);
-        let same_unit = objective.unit_id == unit_id;
-        let similar = title == wanted
-            || title.contains(&wanted)
-            || wanted.contains(&title)
-            || jaccard(&title, &wanted) >= 0.6;
-        if same_period && same_unit && similar {
-            Some(objective.id)
-        } else {
-            None
+    if wanted.is_empty() {
+        return None;
+    }
+    // A recent partial match must not supersede an exact title. Ambiguous
+    // candidates are never silently bound to an existing commitment.
+    let mut exact = Vec::new();
+    let mut similar = Vec::new();
+    for objective in existing {
+        if !objective.period.eq_ignore_ascii_case(period) || objective.unit_id != unit_id {
+            continue;
         }
-    })
+        let title = objective.title.trim().to_ascii_lowercase();
+        if title == wanted {
+            exact.push(objective.id);
+        } else if !title.is_empty() && jaccard(&title, &wanted) >= 0.6 {
+            similar.push(objective.id);
+        }
+    }
+    match (exact.as_slice(), similar.as_slice()) {
+        ([id], _) | ([], [id]) => Some(*id),
+        _ => None,
+    }
 }
 
 fn jaccard(left: &str, right: &str) -> f32 {
@@ -817,7 +828,7 @@ pub fn propose_cascade(
         .iter()
         .find(|unit| unit.kind == "company")
         .copied();
-    let company_title = "Grow net invoiced revenue as approved".to_string();
+    let company_title = format!("Grow {} as approved", revenue.metric_label);
     let company_key = "objective:company".to_string();
     let company_owner = company.and_then(|unit| unit.lead_user_id);
     let company_reused = match_existing_objective(&company_title, period, None, existing);

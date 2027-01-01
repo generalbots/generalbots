@@ -96,6 +96,7 @@
 
     <!-- #4541 — Historical proposals and contracts import. -->
     <div id="xrm-historical-view" class="xrm-view gb-pane gb-pane-primary">
+        <gb-xrm-archive></gb-xrm-archive>
         <div class="xrm-list-header">
             <div class="list-filters">
                 <strong data-i18n="xrm-historical-heading">Historical proposals &amp; contracts</strong>

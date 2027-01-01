@@ -124,6 +124,23 @@
         });
     };
 
+    namespace.requestFailure = function (error, fallback) {
+        var translate = typeof window.gbT === "function" ? window.gbT : function (_, text) { return text; };
+        if (error && error.status === 503 && error.code === "vault_unavailable") {
+            return translate("vault-error-vault-unavailable", "Vault is unavailable. Metadata is still readable; secret actions are disabled.");
+        }
+        if (error && error.code === "sample_scope_required") {
+            return translate("integrations-fixture-scope", "Select the sample workspace and bot to load sample data.");
+        }
+        if (error && error.status === 403) {
+            return translate("integrations-request-denied", "You do not have permission for this action.");
+        }
+        if (error && error.status === 429) {
+            return translate("integrations-request-limit", "Request limit reached. Check your workspace quota or try again later.");
+        }
+        return fallback;
+    };
+
     namespace.fetchJson = async function (url, options) {
         var config = options && typeof options === "object" ? options : {};
         var method = String(config.method || "GET").toUpperCase();
@@ -147,7 +164,7 @@
             body: config.body === undefined ? undefined : JSON.stringify(config.body)
         });
         if (!response.ok) {
-            if ((response.status === 401 || response.status === 403) && !config.__retried) {
+            if (response.status === 401 && !config.__retried) {
                 var waited = await namespace.waitForToken();
                 if (waited || namespace.hasSession()) {
                     return namespace.fetchJson(url, Object.assign({}, config, { __retried: true }));
@@ -155,6 +172,10 @@
             }
             var failure = new Error("Request failed with status " + response.status);
             failure.status = response.status;
+            if (response.status === 403 || response.status === 503) {
+                var reason = await response.json().catch(function () { return null; });
+                if (reason && reason.code) failure.code = reason.code;
+            }
             throw failure;
         }
         if (response.status === 204) {

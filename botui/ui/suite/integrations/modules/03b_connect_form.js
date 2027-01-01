@@ -11,7 +11,11 @@
 
 (function (namespace) {
     function t(key, fallback, params) {
-        return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+        if (typeof window.gbT === "function") return window.gbT(key, fallback, params);
+        if (!params) return fallback;
+        return fallback.replace(/\{\s*\$(\w+)\s*\}/g, function (token, name) {
+            return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token;
+        });
     }
 
     function helpers() {
@@ -93,7 +97,8 @@
     function selectedVaultItemId(form) {
         if (!form || typeof form.querySelector !== "function") return "";
         var picker = form.querySelector("[data-vault-item-picker]");
-        return picker ? String(picker.value || "").trim() : "";
+        var id = picker ? String(picker.value || "").trim() : "";
+        return usableVaultItems().some(function (item) { return item.id === id; }) ? id : "";
     }
 
     function selectedVaultItem(form) {
@@ -132,7 +137,7 @@
         var cache = namespace.vaultCredentials || {};
         var items = Array.isArray(cache.items) ? cache.items : [];
         return items.filter(function (item) {
-            return item && typeof item.id === "string" && item.id && item.secret_present !== false;
+            return item && typeof item.id === "string" && item.id && item.secret_present === true && item.can_reveal === true;
         });
     }
 
@@ -201,10 +206,6 @@
         };
         var cache = namespace.vaultCredentials;
         if (cache.loading && cache.promise) return cache.promise;
-        if (cache.loaded && !cache.error) {
-            updatePickerOptions();
-            return Promise.resolve(cache.items);
-        }
         cache.loading = true;
         cache.error = false;
         updatePickerOptions();
@@ -349,7 +350,7 @@
                     : (providerId === "mastodon"
                         ? t("integrations-mastodon-connect-note", "Connect a public HTTPS Mastodon instance with an access token that has read:accounts, read:statuses, write:media and write:statuses. The token stays in the Vault and is bound to that instance host.")
                         : defaultNote)));
-        return completion(credentialForm(provider, uid, "Connect securely", note));
+        return completion(credentialForm(provider, uid, t("integrations-connect-secure-title", "Connect securely"), note));
     }
 
 

@@ -2,16 +2,14 @@
 //!
 //! The dedicated sample branch receives the full demo surface: waiting and
 //! active handoffs, linked chat sessions with encrypted message history,
-//! agents, a transfer event, resolved transcripts and CSAT ratings. A real
-//! branch is only seeded when an administrator explicitly calls
-//! `POST /api/handoff/fixture`; every row is fixed by branch + key and inserted
-//! with `ON CONFLICT DO NOTHING`, so reruns never duplicate data.
+//! agents, a transfer event, resolved transcripts and CSAT ratings.
+//! Only the dedicated sample branch and demo identities may host these rows.
 
 mod data;
 mod seed;
 
-use diesel::sql_types::{Text, Uuid as SqlUuid};
-use diesel::{OptionalExtension, QueryableByName, RunQueryDsl};
+use diesel::sql_types::Uuid as SqlUuid;
+use diesel::{Connection, OptionalExtension, QueryableByName, RunQueryDsl};
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -70,89 +68,23 @@ struct IdRow {
     id: Uuid,
 }
 
-fn optional_id(
-    conn: &mut diesel::PgConnection,
-    sql: &str,
-    bind: &str,
-) -> Result<Option<Uuid>, diesel::result::Error> {
-    let row = diesel::sql_query(sql)
-        .bind::<Text, _>(bind)
-        .get_result::<IdRow>(conn)
-        .optional()?;
-    Ok(row.map(|row| row.id))
-}
-
-fn any_user(conn: &mut diesel::PgConnection) -> Result<Option<Uuid>, diesel::result::Error> {
-    let row = diesel::sql_query("SELECT id FROM users ORDER BY created_at ASC LIMIT 1")
-        .get_result::<IdRow>(conn)
-        .optional()?;
-    Ok(row.map(|row| row.id))
-}
-
-fn user_by_id(
-    conn: &mut diesel::PgConnection,
-    id: Uuid,
-) -> Result<Option<Uuid>, diesel::result::Error> {
-    let row = diesel::sql_query("SELECT id FROM users WHERE id = $1 LIMIT 1")
-        .bind::<SqlUuid, _>(id)
-        .get_result::<IdRow>(conn)
-        .optional()?;
-    Ok(row.map(|row| row.id))
-}
-
-fn bot_for_branch(
-    conn: &mut diesel::PgConnection,
-    branch: Uuid,
-    preferred: Uuid,
-) -> Result<Option<Uuid>, diesel::result::Error> {
-    let row = diesel::sql_query(
-        "SELECT id FROM bots WHERE branch_id = $1 \
-         ORDER BY (id = $2) DESC, created_at ASC LIMIT 1",
-    )
-    .bind::<SqlUuid, _>(branch)
-    .bind::<SqlUuid, _>(preferred)
-    .get_result::<IdRow>(conn)
-    .optional()?;
-    Ok(row.map(|row| row.id))
-}
-
-/// Resolves an existing bot and user for the fixture sessions.
-///
-/// A handoff conversation needs a real `user_sessions.bot_id` (FK to `bots`)
-/// and a `message_history.user_id` (FK to `users`). The sample branch resolves
-/// its deterministic demo bot/user; an explicit fixture on another workspace
-/// uses the signed-in user when available, then any user in that workspace.
+/// Never attach synthetic chats to a real account or an unrelated bot.
 pub fn resolve_context(
     conn: &mut diesel::PgConnection,
-    branch: Uuid,
-    preferred_user: Option<Uuid>,
-    email: Option<&str>,
 ) -> Result<Option<BranchContext>, diesel::result::Error> {
-    let Some(bot_id) = bot_for_branch(conn, branch, SAMPLE_BOT_ID)? else {
-        return Ok(None);
-    };
-
-    let mut user_id = None;
-    if let Some(candidate) = preferred_user {
-        user_id = user_by_id(conn, candidate)?;
-    }
-    if user_id.is_none() {
-        if let Some(mail) = email.map(str::trim).filter(|value| !value.is_empty()) {
-            user_id = optional_id(
-                conn,
-                "SELECT id FROM users WHERE lower(email) = lower($1) LIMIT 1",
-                mail,
-            )?;
-        }
-    }
-    if user_id.is_none() {
-        user_id = user_by_id(conn, SAMPLE_USER_ID)?;
-    }
-    if user_id.is_none() {
-        user_id = any_user(conn)?;
-    }
-
-    Ok(user_id.map(|user_id| BranchContext { bot_id, user_id }))
+    let bot = diesel::sql_query(
+        "SELECT id FROM bots WHERE branch_id = $1 AND id = $2 \
+         AND EXISTS (SELECT 1 FROM users WHERE id = $3)",
+    )
+    .bind::<SqlUuid, _>(SAMPLE_BRANCH_ID)
+    .bind::<SqlUuid, _>(SAMPLE_BOT_ID)
+    .bind::<SqlUuid, _>(SAMPLE_USER_ID)
+    .get_result::<IdRow>(conn)
+    .optional()?;
+    Ok(bot.map(|row| BranchContext {
+        bot_id: row.id,
+        user_id: SAMPLE_USER_ID,
+    }))
 }
 
 fn sample_branch_exists(
@@ -178,12 +110,7 @@ pub fn ensure_sample_fixture(
     if !sample_branch_exists(conn)? {
         return Ok(());
     }
-    let context = resolve_context(
-        conn,
-        SAMPLE_BRANCH_ID,
-        Some(SAMPLE_USER_ID),
-        Some("user@sample.com"),
-    )?;
+    let context = resolve_context(conn)?;
     let Some(context) = context else {
         return Ok(());
     };
@@ -206,7 +133,10 @@ pub fn seed_fixture_for_branch(
     bot_id: Uuid,
     user_id: Uuid,
 ) -> Result<SeedOutcome, diesel::result::Error> {
-    seed::seed_all(conn, branch, bot_id, user_id)
+    if (branch, bot_id, user_id) != (SAMPLE_BRANCH_ID, SAMPLE_BOT_ID, SAMPLE_USER_ID) {
+        return Err(diesel::result::Error::NotFound);
+    }
+    conn.transaction(|tx| seed::seed_all(tx, branch, bot_id, user_id))
 }
 
 #[cfg(test)]

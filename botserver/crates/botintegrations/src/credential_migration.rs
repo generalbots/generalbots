@@ -19,7 +19,11 @@ use crate::repository;
 use crate::scope::ConnectionScope;
 use crate::secrets::ConnectionVault;
 
-#[derive(Debug, QueryableByName)]
+#[cfg(test)]
+#[path = "credential_migration_tests.rs"]
+mod tests;
+
+#[derive(Debug, PartialEq, QueryableByName)]
 struct LegacyConnectionRow {
     #[diesel(sql_type = SqlUuid)]
     id: Uuid,
@@ -165,106 +169,141 @@ pub async fn import_legacy_credentials(
         }
     }
     let mut conn = pool.get()?;
-    for (item, secret_present) in report.items.iter().zip(secret_flags) {
-        if item.action == LegacyImportAction::AlreadyLinked {
-            continue;
-        }
-        let Some(row) = connections.iter().find(|row| row.id == item.connection_id) else {
-            log::warn!(
-                "integration credential import: connection {} disappeared before apply",
-                item.connection_id
-            );
-            continue;
-        };
-        if item.action == LegacyImportAction::CreateItem {
-            let metadata = json!({
-                "source": "integration_legacy_import",
-                "provider": item.provider_slug,
-                "connection_id": item.connection_id.to_string(),
-            });
-            credential_store::insert_vault_item_record(
-                &mut conn,
+    // Vault reads happen outside the transaction. Recheck the planned source
+    // under lock before creating any metadata or changing a connection.
+    conn.transaction::<_, IntegrationError, _>(|conn| {
+        for (item, secret_present) in report.items.iter().zip(secret_flags) {
+            if item.action == LegacyImportAction::AlreadyLinked {
+                continue;
+            }
+            let row = connections.iter().find(|row| row.id == item.connection_id)
+                .ok_or(IntegrationError::Conflict)?;
+            lock_import_source(conn, row)?;
+            if item.action == LegacyImportAction::CreateItem {
+                let metadata = json!({
+                    "source": "integration_legacy_import",
+                    "provider": item.provider_slug,
+                    "connection_id": item.connection_id.to_string(),
+                });
+                credential_store::insert_vault_item_record(
+                    conn,
+                    org_id,
+                    Some(row.branch_id),
+                    row.owner_user_id,
+                    item.vault_item_id,
+                    &item.name,
+                    &item.vault_path,
+                    &metadata,
+                    secret_present,
+                )?;
+                credential_store::audit_vault_event(
+                    conn,
+                    VaultAuditEvent {
+                        org_id,
+                        item_id: Some(item.vault_item_id),
+                        actor_user_id: Some(actor_user_id),
+                        actor_email,
+                        action: "import",
+                        allowed: true,
+                        reason: Some("legacy_integration_connection"),
+                        metadata: json!({
+                            "connection_id": item.connection_id.to_string(),
+                            "provider": item.provider_slug,
+                            "secret_present": secret_present,
+                        }),
+                    },
+                );
+            }
+            let configuration = with_vault_reference(&row.configuration, item.vault_item_id);
+            if !credential_store::update_connection_configuration(
+                conn,
                 org_id,
-                Some(row.branch_id),
-                row.owner_user_id,
-                item.vault_item_id,
-                &item.name,
-                &item.vault_path,
-                &metadata,
-                secret_present,
-            )?;
+                item.connection_id,
+                &configuration,
+            )? {
+                return Err(IntegrationError::Conflict);
+            }
             credential_store::audit_vault_event(
-                &mut conn,
+                conn,
                 VaultAuditEvent {
                     org_id,
                     item_id: Some(item.vault_item_id),
                     actor_user_id: Some(actor_user_id),
                     actor_email,
-                    action: "import",
+                    action: "integration_linked",
                     allowed: true,
-                    reason: Some("legacy_integration_connection"),
+                    reason: Some("legacy_import"),
                     metadata: json!({
                         "connection_id": item.connection_id.to_string(),
-                        "provider": item.provider_slug,
-                        "secret_present": secret_present,
+                        "vault_ref": vault_ref_for_item(item.vault_item_id),
                     }),
                 },
             );
+            let scope = ConnectionScope {
+                user_id: row.owner_user_id,
+                org_id: row.org_id,
+                branch_id: row.branch_id,
+                bot_id: row.bot_id,
+            };
+            repository::record_event(
+                conn,
+                &scope,
+                &repository::NewConnectionEvent {
+                    connection_id: Some(item.connection_id),
+                    actor_user_id,
+                    event_type: "credential.imported",
+                    outcome: "ok",
+                    risk_level: "low",
+                    metadata: &json!({
+                        "provider": item.provider_slug,
+                        "vault_item_id": item.vault_item_id.to_string(),
+                        "vault_ref": vault_ref_for_item(item.vault_item_id),
+                        "secret_present": secret_present,
+                    }),
+                },
+            )?;
         }
-        let configuration = with_vault_reference(&row.configuration, item.vault_item_id);
-        credential_store::update_connection_configuration(
-            &mut conn,
-            org_id,
-            item.connection_id,
-            &configuration,
-        )?;
-        credential_store::audit_vault_event(
-            &mut conn,
-            VaultAuditEvent {
-                org_id,
-                item_id: Some(item.vault_item_id),
-                actor_user_id: Some(actor_user_id),
-                actor_email,
-                action: "integration_linked",
-                allowed: true,
-                reason: Some("legacy_import"),
-                metadata: json!({
-                    "connection_id": item.connection_id.to_string(),
-                    "vault_ref": vault_ref_for_item(item.vault_item_id),
-                }),
-            },
-        );
-        let scope = ConnectionScope {
-            user_id: row.owner_user_id,
-            org_id: row.org_id,
-            branch_id: row.branch_id,
-            bot_id: row.bot_id,
-        };
-        repository::record_event(
-            &mut conn,
-            &scope,
-            &repository::NewConnectionEvent {
-                connection_id: Some(item.connection_id),
-                actor_user_id,
-                event_type: "credential.imported",
-                outcome: "ok",
-                risk_level: "low",
-                metadata: &json!({
-                    "provider": item.provider_slug,
-                    "vault_item_id": item.vault_item_id.to_string(),
-                    "vault_ref": vault_ref_for_item(item.vault_item_id),
-                    "secret_present": secret_present,
-                }),
-            },
-        )?;
-    }
+        Ok(())
+    })?;
     Ok(report)
+}
+
+fn lock_import_source(
+    conn: &mut PgConnection,
+    planned: &LegacyConnectionRow,
+) -> Result<(), IntegrationError> {
+    let current = diesel::sql_query(
+        "SELECT id, org_id, branch_id, bot_id, owner_user_id, provider_slug, display_name, \
+                vault_path, configuration FROM integration_connections \
+         WHERE org_id = $1 AND id = $2 FOR UPDATE",
+    )
+    .bind::<SqlUuid, _>(planned.org_id)
+    .bind::<SqlUuid, _>(planned.id)
+    .get_result::<LegacyConnectionRow>(conn)
+    .optional()?;
+    if current.as_ref() != Some(planned) {
+        return Err(IntegrationError::Conflict);
+    }
+    Ok(())
 }
 
 /// Detaches imported references and removes only metadata rows created by the
 /// import. Secrets stay at their legacy Vault KV path so rollback never
 /// destroys credential material.
 pub fn rollback_legacy_import(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    item_ids: &[Uuid],
+    actor_user_id: Uuid,
+    actor_email: Option<&str>,
+    dry_run: bool,
+) -> Result<LegacyRollbackReport, IntegrationError> {
+    conn.transaction(|conn| {
+        rollback_import_rows(conn, org_id, item_ids, actor_user_id, actor_email, dry_run)
+    })
+}
+
+fn rollback_import_rows(
     conn: &mut PgConnection,
     org_id: Uuid,
     item_ids: &[Uuid],
@@ -279,7 +318,8 @@ pub fn rollback_legacy_import(
     for item_id in item_ids {
         let item: Option<RollbackItemRow> = diesel::sql_query(
             "SELECT id, vault_path, metadata FROM vault_items \
-             WHERE id = $1 AND org_id = $2 LIMIT 1",
+             WHERE id = $1 AND org_id = $2 AND metadata->>'source' = 'integration_legacy_import' \
+               AND NOT EXISTS (SELECT 1 FROM vault_item_shares WHERE item_id = $1) FOR UPDATE",
         )
         .bind::<SqlUuid, _>(*item_id)
         .bind::<SqlUuid, _>(org_id)
@@ -294,13 +334,20 @@ pub fn rollback_legacy_import(
              FROM integration_connections \
              WHERE org_id = $1 \
                AND (configuration->>'vault_item_id' = $2 \
-                    OR configuration->>'vault_ref' = $3)",
+                    OR configuration->>'vault_ref' = $3) FOR UPDATE",
         )
         .bind::<SqlUuid, _>(org_id)
         .bind::<Text, _>(item_id.to_string())
         .bind::<Text, _>(vault_ref_for_item(*item_id))
         .load(conn)?;
 
+        // Never strip later bindings or restore a legacy path for a different row.
+        if referencing.iter().any(|row| {
+            row.vault_path != item.vault_path || item.metadata["connection_id"] != row.id.to_string()
+                || crate::credential_ref::checked_vault_item_id(&row.configuration).ok() != Some(Some(item.id))
+        }) {
+            continue;
+        }
         for row in &referencing {
             if !dry_run {
                 let configuration = without_vault_reference(&row.configuration);
@@ -325,13 +372,7 @@ pub fn rollback_legacy_import(
                 );
             }
         }
-        let created_by_import = item
-            .metadata
-            .get("source")
-            .and_then(Value::as_str)
-            == Some("integration_legacy_import");
-        let deleted_item = created_by_import && referencing.is_empty();
-        if deleted_item && !dry_run {
+        if !dry_run {
             credential_store::delete_vault_item_record(conn, org_id, *item_id)?;
             credential_store::audit_vault_event(
                 conn,
@@ -350,18 +391,12 @@ pub fn rollback_legacy_import(
             );
         }
         total_detached += referencing.len();
-        if deleted_item {
-            total_deleted += 1;
-        }
+        total_deleted += 1;
         items.push(LegacyRollbackItem {
-            vault_item_id: *item_id,
+            vault_item_id: item.id,
             detached_connections: referencing.len(),
-            deleted_item,
-            kept_legacy_path: if created_by_import {
-                Some(item.vault_path)
-            } else {
-                None
-            },
+            deleted_item: true,
+            kept_legacy_path: Some(item.vault_path),
         });
     }
 

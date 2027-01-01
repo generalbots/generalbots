@@ -126,7 +126,7 @@ pub(crate) async fn get_provider_overview(
     Query(query): Query<OverviewQuery>,
 ) -> Result<Json<serde_json::Value>, ProviderError> {
     let mut conn = service.pool().get().map_err(|_| ProviderError::Database)?;
-    require_provider(
+    let authorized = require_provider(
         &mut conn,
         &headers,
         provider_org_id,
@@ -155,6 +155,19 @@ pub(crate) async fn get_provider_overview(
     let filter_base = format!(
         "/cloud/provider?provider={provider_org_id}&view=customers&period_days={period_days}&timezone={timezone}&currency={currency}"
     );
+    if authorized.grant.role == ProviderRole::Support {
+        let pending = metric(
+            &mut conn,
+            "SELECT COUNT(*) AS count FROM provider_review_items \
+              WHERE provider_org_id = $1 AND status = 'open' AND kind IN ('provisioning_exception', 'sync_exception')",
+            &[provider_org_id],
+            None,
+            "service_health_unavailable",
+        );
+        return Ok(Json(support_overview(
+            provider_org_id, period_days, &timezone, &currency, pending,
+        )));
+    }
     let Some(settings) = settings else {
         let missing = "provider_settings_missing";
         return Ok(Json(serde_json::json!({
@@ -266,12 +279,24 @@ pub(crate) async fn get_provider_onboarding(
     Path(provider_org_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, ProviderError> {
     let mut conn = service.pool().get().map_err(|_| ProviderError::Database)?;
-    require_provider(
+    let authorized = require_provider(
         &mut conn,
         &headers,
         provider_org_id,
         ProviderScope::WorkspaceRead,
     )?;
+    if authorized.grant.role == ProviderRole::Support {
+        let last_sync = diesel::sql_query(
+            "SELECT MAX(processed_at) AS last_sync_at FROM provider_commercial_events \
+              WHERE provider_org_id = $1",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(provider_org_id)
+        .get_result::<LastSyncRow>(&mut conn)
+        .optional()
+        .map_err(|_| ProviderError::Database)?
+        .and_then(|row| row.last_sync_at);
+        return Ok(Json(support_readiness(provider_org_id, last_sync)));
+    }
     let slug = load_provider_slug(&mut conn, provider_org_id)?;
     let settings = load_settings(&mut conn, provider_org_id)?;
     let active_offer = diesel::sql_query(
@@ -319,4 +344,44 @@ struct ReviewSlugRow {
 struct LastSyncRow {
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
     last_sync_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+
+pub(super) fn support_overview(
+    provider_org_id: Uuid,
+    period_days: i32,
+    timezone: &str,
+    currency: &str,
+    health: MetricCount,
+) -> serde_json::Value {
+    serde_json::json!({
+        "provider_org_id": provider_org_id,
+        "period_days": period_days,
+        "timezone": timezone,
+        "currency": currency,
+        "service_health": { "open_exceptions": health.value,
+            "unavailable_reason": health.unavailable_reason },
+        "cards": {
+            "quotes_awaiting_follow_up": { "value": null, "unavailable_reason": "restricted_for_role" },
+            "renewals_due": { "value": null, "unavailable_reason": "restricted_for_role" },
+            "failed_payments": { "value": null, "unavailable_reason": "restricted_for_role" },
+            "incomplete_activation": { "value": null, "unavailable_reason": "restricted_for_role" },
+            "provisioning_exceptions": { "value": null, "unavailable_reason": "restricted_for_role" }
+        }
+    })
+}
+
+pub(super) fn support_readiness(
+    provider_org_id: Uuid,
+    last_sync: Option<chrono::DateTime<chrono::Utc>>,
+) -> serde_json::Value {
+    serde_json::json!({
+        "provider_org_id": provider_org_id,
+        "readiness": {
+            "ready": false,
+            "items": [],
+            "last_successful_sync_at": last_sync,
+            "restricted_fields": ["provider_slug", "offers", "checkout_links", "settlement_setup", "sales_pipeline"]
+        }
+    })
 }

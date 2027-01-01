@@ -33,3 +33,4 @@ project-timeclock-linking = リンクを確定中…
 project-timeclock-link-failed = リンクを確定できませんでした。
 project-timeclock-link-reused = 確認済みのリンクはすでに有効です。
 project-timeclock-link-saved = リンクを確定しました。プレビューにこのTasksレコードが含まれます。
+project-timeclock-source-unavailable = 現在の支店でこのプロジェクトに使用できるタスクのレコードを選択してください。

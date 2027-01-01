@@ -46,7 +46,8 @@
       if (!customerId || !app.hasScope("customers_detail") || !st.active) return;
       var token = st.activeToken;
       var providerId = st.active.provider_org_id;
-      var controller = app.api.requestController(st.detailController);
+      clearDetail(st);
+      var controller = app.api.requestController(null);
       st.detailController = controller;
       var signal = controller ? controller.signal : undefined;
       st.query.customerId = customerId;
@@ -55,19 +56,27 @@
         app.api.request("/" + encodeURIComponent(providerId) + "/customers/" + encodeURIComponent(customerId), { signal: signal }),
         app.api.request("/" + encodeURIComponent(providerId) + "/customers/" + encodeURIComponent(customerId) + "/timeline", { signal: signal })
       ]).then(function (results) {
-        if (!app.isCurrent(token, providerId) || st.query.customerId !== customerId) return;
+        if (st.detailController !== controller || !app.isCurrent(token, providerId) || st.query.customerId !== customerId) return;
         st.cache.detail = results[0];
         st.cache.timeline = results[1];
         app.renderDetail();
       }).catch(function (error) { app.handleError(error, token, providerId); });
     }
 
+    function clearDetail(st) {
+      if (st.detailController) st.detailController.abort();
+      st.detailController = null;
+      delete st.cache.detail;
+      delete st.cache.timeline;
+      if (st.els.detail) st.els.detail.hidden = true;
+      if (st.els.detailBody) st.els.detailBody.innerHTML = "";
+    }
+
     function closeCustomer() {
       var st = state();
       if (!st.active) return;
+      clearDetail(st);
       st.query.customerId = null;
-      if (st.els.detail) st.els.detail.hidden = true;
-      if (st.els.detailBody) st.els.detailBody.innerHTML = "";
       app.updateUrl(true);
     }
 
@@ -162,16 +171,18 @@
     }
 
     function promptReason(messageKey, fallback, done) {
+      var token = state().activeToken, providerId = state().active.provider_org_id;
       var ask = typeof window.gbPrompt === "function"
         ? window.gbPrompt(tr(messageKey, fallback), "")
         : Promise.resolve("");
       return ask.then(function (reason) {
+        if (!app.isCurrent(token, providerId)) return null;
         var text = String(reason == null ? "" : reason).trim();
         if (text.length < 4) {
           setStatus(tr("cloud-provider-reason-required", "Enter a reason of at least 4 characters."), true);
           return null;
         }
-        return done(text);
+        return done(text, token, providerId);
       });
     }
 
@@ -182,8 +193,7 @@
       if (els.switcher) {
         els.switcher.addEventListener("change", function () {
           var next = st.workspaces.filter(function (w) { return w.provider_org_id === els.switcher.value; })[0];
-          if (next) app.selectWorkspace(next, false);
-          else { st.active = null; app.fillSwitcher(); }
+          app.resolveWorkspace(next && next.provider_org_id);
         });
       }
       if (els.overviewControls) {
@@ -203,6 +213,7 @@
           if (st.searchTimer) clearTimeout(st.searchTimer);
           var value = els.search.value;
           st.searchTimer = setTimeout(function () {
+            st.searchTimer = null;
             if (!st.active) return;
             st.query.q = value.trim();
             st.query.cursor = "";
@@ -249,6 +260,7 @@
         if (filterLink) {
           event.preventDefault();
           var url = new URL(filterLink.getAttribute("href"), location.origin);
+          if (st.searchTimer) { clearTimeout(st.searchTimer); st.searchTimer = null; }
           st.query.status = url.searchParams.get("status") || "";
           st.query.view = "customers";
           st.query.q = "";
@@ -276,8 +288,7 @@
         if (quoteAction && st.active) {
           var action = quoteAction.getAttribute("data-quote-action");
           var quoteId = quoteAction.getAttribute("data-quote-id");
-          promptReason("cloud-provider-quote-reason-prompt", "Reason for this quote action", function (reason) {
-            var token = st.activeToken, providerId = st.active.provider_org_id;
+          promptReason("cloud-provider-quote-reason-prompt", "Reason for this quote action", function (reason, token, providerId) {
             return app.api.request("/" + encodeURIComponent(providerId) + "/quotes/" + encodeURIComponent(quoteId) + "/" + action,
               { method: "POST", body: { reason: reason } }).then(function () {
                 if (!app.isCurrent(token, providerId)) return;
@@ -291,8 +302,7 @@
         var retry = target.closest("[data-retry-sync]");
         if (retry && st.active) {
           var customerId = retry.getAttribute("data-customer-id");
-          promptReason("cloud-provider-retry-prompt", "Reason for this safe retry", function (reason) {
-            var token = st.activeToken, providerId = st.active.provider_org_id;
+          promptReason("cloud-provider-retry-prompt", "Reason for this safe retry", function (reason, token, providerId) {
             return app.api.request("/" + encodeURIComponent(providerId) + "/customers/" + encodeURIComponent(customerId) + "/retry",
               { method: "POST", body: { reason: reason } }).then(function () {
                 if (!app.isCurrent(token, providerId)) return;
@@ -305,8 +315,7 @@
         var revoke = target.closest("[data-grant-revoke]");
         if (revoke && st.active) {
           var grantId = revoke.getAttribute("data-grant-revoke");
-          promptReason("cloud-provider-grant-revoke-prompt", "Reason for revoking this grant", function (reason) {
-            var token = st.activeToken, providerId = st.active.provider_org_id;
+          promptReason("cloud-provider-grant-revoke-prompt", "Reason for revoking this grant", function (reason, token, providerId) {
             return app.api.request("/" + encodeURIComponent(providerId) + "/grants/" + encodeURIComponent(grantId) + "/revoke",
               { method: "POST", body: { reason: reason } }).then(function () {
                 if (!app.isCurrent(token, providerId)) return;

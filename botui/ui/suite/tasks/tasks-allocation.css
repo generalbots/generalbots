@@ -1,6 +1,8 @@
 /* #4532 — Timeclock task allocation controls inside the Tasks inspector. */
 .gb-task-allocation { margin: var(--id-space-3) 0; }
 .gb-alloc-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: var(--id-space-2);
@@ -55,6 +57,9 @@
 .gb-alloc-task-minutes { font-size: var(--id-text-xs); color: var(--id-muted); font-variant-numeric: tabular-nums; }
 .gb-alloc-task { display: flex; flex-direction: column; gap: var(--id-space-2); }
 .gb-alloc-btn {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   min-height: 44px;
   padding: 8px 14px;
   border: 1px solid var(--id-line);
