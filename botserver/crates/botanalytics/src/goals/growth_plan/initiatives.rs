@@ -489,6 +489,10 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
                 why_needed: "Marketing and Sales share one qualified-pipeline initiative instead of two duplicating projects".to_string(),
                 kind: existing.map(|_| "reuse_existing").unwrap_or("new_project").to_string(),
                 existing_project_id: existing.map(|project| project.id),
+                existing_project_dates: existing.map(|project| ExistingProjectDateSnapshot {
+                    start_date: project.start_date,
+                    end_date: project.end_date,
+                }),
                 match_explanation: existing
                     .map(|project| match_explanation(project, reason))
                     .unwrap_or_else(|| reason.to_string()),
@@ -677,6 +681,10 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
             why_needed: format!("supports the {} key results and contribution to the approved growth delta", unit.name),
             kind: kind.to_string(),
             existing_project_id: existing.map(|project| project.id),
+            existing_project_dates: existing.map(|project| ExistingProjectDateSnapshot {
+                start_date: project.start_date,
+                end_date: project.end_date,
+            }),
             match_explanation: match_text,
             key_result_keys: key_result_keys_for_unit(&context.objectives, unit.id),
             accountable_sponsor_id: sponsor,

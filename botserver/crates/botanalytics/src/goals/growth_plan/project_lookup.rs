@@ -99,9 +99,115 @@ pub(super) fn load_existing_projects(
     Ok(projects)
 }
 
+/// Confirm every included reused project still has the dates captured in the
+/// approved proposal. A missing project or missing legacy baseline is unsafe.
+pub(super) fn reused_project_dates_valid(
+    conn: &mut PgConnection,
+    draft: &super::types::GrowthPlanDraft,
+) -> Result<bool, super::types::GrowthPlanError> {
+    if !draft.initiatives.iter().any(|initiative| {
+        initiative.included
+            && initiative.excluded_reason.is_none()
+            && initiative.existing_project_id.is_some()
+    }) {
+        return Ok(true);
+    }
+    let live = load_existing_projects(conn, draft.org_id, draft.branch_id)?;
+    Ok(reused_project_dates_match(&draft.initiatives, &live))
+}
+
+fn reused_project_dates_match(
+    initiatives: &[super::types::InitiativeProposal],
+    live_projects: &[ExistingProjectRef],
+) -> bool {
+    initiatives
+        .iter()
+        .filter(|initiative| initiative.included && initiative.excluded_reason.is_none())
+        .all(|initiative| {
+            let Some(project_id) = initiative.existing_project_id else {
+                return true;
+            };
+            let Some(snapshot) = initiative.existing_project_dates.as_ref() else {
+                return false;
+            };
+            live_projects
+                .iter()
+                .find(|project| project.id == project_id)
+                .is_some_and(|project| {
+                    snapshot.start_date == project.start_date
+                        && snapshot.end_date == project.end_date
+                })
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reused_project_dates_require_matching_live_dates_and_baseline() {
+        use super::super::types::{ExistingProjectDateSnapshot, InitiativeProposal};
+        let id = Uuid::from_u128(801);
+        let date = |day| chrono::NaiveDate::from_ymd_opt(2026, 4, day).unwrap();
+        let proposal = InitiativeProposal {
+            item_key: "initiative:test".into(),
+            initiative_id: Uuid::from_u128(802),
+            title: "Test initiative".into(),
+            why_needed: String::new(),
+            kind: "reuse_existing".into(),
+            existing_project_id: Some(id),
+            existing_project_dates: Some(ExistingProjectDateSnapshot {
+                start_date: Some(date(6)),
+                end_date: Some(date(30)),
+            }),
+            match_explanation: String::new(),
+            key_result_keys: vec![],
+            accountable_sponsor_id: None,
+            sponsor_missing: false,
+            expected_impact_low: None,
+            expected_impact_high: None,
+            assumptions: vec![],
+            scope: String::new(),
+            deliverables: vec![],
+            dependencies: vec![],
+            milestones: vec![],
+            budget: None,
+            team_ids: vec![],
+            start_date: None,
+            finish_date: None,
+            financial_attribution_key: None,
+            attribution_once: false,
+            included: true,
+            pinned: false,
+            excluded_reason: None,
+            infeasible_reason: None,
+            wbs: vec![],
+            return_deep_link: String::new(),
+            project_deep_link: None,
+        };
+        let live = ExistingProjectRef {
+            id, start_date: Some(date(6)), end_date: Some(date(30)), ..Default::default()
+        };
+        assert!(reused_project_dates_match(
+            std::slice::from_ref(&proposal),
+            std::slice::from_ref(&live)
+        ));
+
+        let mut moved = live.clone();
+        moved.end_date = Some(date(29));
+        assert!(!reused_project_dates_match(
+            std::slice::from_ref(&proposal),
+            &[moved]
+        ));
+        assert!(!reused_project_dates_match(std::slice::from_ref(&proposal), &[]));
+
+        let mut legacy = proposal;
+        legacy.existing_project_dates = None;
+        assert!(!reused_project_dates_match(
+            std::slice::from_ref(&legacy),
+            std::slice::from_ref(&live)
+        ));
+    }
 
     #[test]
     fn snapshot_candidates_require_current_tenant_active_status_and_known_scope() {

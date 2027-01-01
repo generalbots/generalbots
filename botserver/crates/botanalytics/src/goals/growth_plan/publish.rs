@@ -460,7 +460,8 @@ fn validate_approval_for_publish(
         input,
         actor_role,
         membership_still_valid(draft) && super::live_membership::valid(conn, draft)?,
-        project_dates_valid(draft),
+        project_dates_valid(draft)
+            && super::project_lookup::reused_project_dates_valid(conn, draft)?,
         availability_still_valid(draft) && super::live_capacity::valid(conn, draft)?,
     );
     let valid = revalidate_approval(

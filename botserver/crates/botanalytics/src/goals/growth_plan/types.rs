@@ -581,6 +581,15 @@ pub struct ExistingProjectRef {
     pub tags: Vec<String>,
 }
 
+/// Live date values observed when an initiative was matched to an existing
+/// project. `Some` with empty dates means the project was explicitly undated;
+/// `None` on the proposal identifies a legacy draft without a date baseline.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExistingProjectDateSnapshot {
+    pub start_date: Option<NaiveDate>,
+    pub end_date: Option<NaiveDate>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Deliverable {
     pub item_key: String,
@@ -621,6 +630,8 @@ pub struct InitiativeProposal {
     pub why_needed: String,
     pub kind: String,
     pub existing_project_id: Option<Uuid>,
+    #[serde(default)]
+    pub existing_project_dates: Option<ExistingProjectDateSnapshot>,
     pub match_explanation: String,
     pub key_result_keys: Vec<String>,
     pub accountable_sponsor_id: Option<Uuid>,
