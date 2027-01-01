@@ -537,6 +537,7 @@ cloud-plan-review-upgrade = Перейти на Standard
 cloud-plan-review-signin = Войти для обновления
 cloud-plan-review-help = Запросить помощь
 cloud-plan-review-no-subscription = Подходящая подписка не найдена; план не изменён.
+cloud-plan-review-continue-checkout = Перейти к оплате
 cloud-plan-review-no-annual = Годовой срок не опубликован
 cloud-plan-review-unavailable = Не опубликовано для этого срока
 cloud-plan-review-close = Закрыть сравнение планов

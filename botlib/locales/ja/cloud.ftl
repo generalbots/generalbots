@@ -535,6 +535,7 @@ cloud-plan-review-upgrade = Standard にアップグレード
 cloud-plan-review-signin = ログインしてアップグレード
 cloud-plan-review-help = サポートを依頼
 cloud-plan-review-no-subscription = 一致するサブスクリプションがありません。プラン変更は行われませんでした。
+cloud-plan-review-continue-checkout = チェックアウトに進む
 cloud-plan-review-no-annual = 年払い期間は公開されていません
 cloud-plan-review-unavailable = この期間は公開されていません
 cloud-plan-review-close = プラン比較を閉じる

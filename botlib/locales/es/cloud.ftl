@@ -537,6 +537,7 @@ cloud-plan-review-upgrade = Mejorar a Standard
 cloud-plan-review-signin = Inicia sesión para mejorar
 cloud-plan-review-help = Pedir ayuda
 cloud-plan-review-no-subscription = No se encontró una suscripción correspondiente; no se hizo ningún cambio de plan.
+cloud-plan-review-continue-checkout = Continuar al pago
 cloud-plan-review-no-annual = El periodo anual no está publicado
 cloud-plan-review-unavailable = No publicado para este periodo
 cloud-plan-review-close = Cerrar comparación de planes

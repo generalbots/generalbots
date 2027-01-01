@@ -4,6 +4,8 @@ When you switch workspaces or return to a cached Home page, Cloud refreshes your
 
 A paused bot stays visible on Home with a **Paused** badge. Open chat and Copy link are unavailable until the bot is active again.
 
+Home lists the signup/default bot first as the current bot and marks the newest additional bot as **New**. The server returns that deterministic order and role set, so the first and second bot keep their tiles after a refresh or when the response order changes. Selecting another workspace shows only bots whose organization matches that workspace; the Standard invitation appears only for one verified Free workspace and stays hidden on ambiguous organization lists or the administrator overview.
+
 Choose **New bot** on the Home page to open the creation dialog. Cloud uses your signed-in organization to find the destination. Owners and administrators can create bots when the plan has room. If you lack permission, ask a workspace owner or administrator. Pending bots count toward the limit. For a partner contract, Cloud uses the bot allowance saved with your offer revision. If the plan is full, compare plans when that option is available or contact your provider. Check the destination workspace, name, template and allowance before submitting. Press **Escape** or choose **Cancel** to return to the tile without creating a bot. When session storage is available, reopening the dialog in the same tab restores the draft for that workspace.
 
 Home shows the setup status while a bot is being prepared or if setup fails.
@@ -36,7 +38,11 @@ stored receipt even after a server restart, while reusing that key for another
 subscription is refused. Only the selected subscription moves to Standard:
 existing Standard subscriptions, other subscriptions, bots, Drive data,
 invoices and quotas stay unchanged. The upgrade request requires a verified
-signed-in workspace session and the normal CSRF protection.
+signed-in workspace session and the normal CSRF protection. If the server
+refuses activation with HTTP 402 `payment_required` because the quote has no
+recorded payment settlement yet, Cloud keeps the previous plan active and
+offers a direct link to checkout for that quote; paying checkout does not
+silently change another subscription.
 
 Choose **Stay on Free** to dismiss the invitation. Cloud can remember that
 choice in this browser when it can identify your account, organization and

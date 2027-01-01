@@ -535,6 +535,7 @@ cloud-plan-review-upgrade = Standard로 업그레이드
 cloud-plan-review-signin = 로그인하여 업그레이드
 cloud-plan-review-help = 도움 요청
 cloud-plan-review-no-subscription = 일치하는 구독을 찾지 못했습니다. 플랜이 변경되지 않았습니다.
+cloud-plan-review-continue-checkout = 결제 진행
 cloud-plan-review-no-annual = 연간 기간이 게시되지 않았습니다
 cloud-plan-review-unavailable = 이 기간에는 게시되지 않았습니다
 cloud-plan-review-close = 플랜 비교 닫기

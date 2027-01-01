@@ -462,6 +462,12 @@
       "</div></aside>";
   }
 
+  function checkoutHandoffUrl(quoteId) {
+    var id = typeof quoteId === "string" ? quoteId.trim() : "";
+    if (!id) return "";
+    return "/cloud/checkout?quote_id=" + encodeURIComponent(id);
+  }
+
   function classifyUpgradeError(status, body) {
     var text = "";
     if (typeof body === "string") text = body;
@@ -472,7 +478,8 @@
       status: status || 0,
       message: "We could not change the plan. Your previous plan remains active.",
       reload: false,
-      refreshQuote: false
+      refreshQuote: false,
+      checkoutUrl: ""
     };
     if (status === 401) {
       result.code = "sign_in";
@@ -483,9 +490,10 @@
     } else if (lower.indexOf("payment") >= 0 && lower.indexOf("declin") >= 0) {
       result.code = "payment_declined";
       result.message = "Payment was declined; the previous plan remains active.";
-    } else if (lower.indexOf("payment confirmation is required") >= 0) {
+    } else if (status === 402 || lower.indexOf("payment confirmation is required") >= 0) {
       result.code = "payment_required";
       result.message = "Complete payment for this quote before activating Standard. Your previous plan remains active.";
+      result.checkoutUrl = checkoutHandoffUrl(body && typeof body === "object" ? body.quote_id : "");
     } else if (lower.indexOf("idempotency") >= 0) {
       result.code = "idempotency_reused";
       result.message = "This upgrade attempt was already used for another subscription.";
@@ -699,13 +707,17 @@
       }).then(function (upgradeResponse) {
         var data = upgradeResponse.data || {};
         if (!upgradeResponse.ok || data.success !== true) {
+          var upgradeError = classifyUpgradeError(upgradeResponse.status, data);
+          if (upgradeError.code === "payment_required" && !upgradeError.checkoutUrl) {
+            upgradeError.checkoutUrl = checkoutHandoffUrl(payload.quote_id);
+          }
           return {
             ok: false,
             stage: "upgrade",
             status: upgradeResponse.status,
             data: data,
             payload: payload,
-            error: classifyUpgradeError(upgradeResponse.status, data)
+            error: upgradeError
           };
         }
         return {
@@ -775,13 +787,22 @@
     }
   }
 
-  function setPanelNotice(mount, kind, text) {
+  function setPanelNotice(mount, kind, text, action) {
     var panel = mount.querySelector ? mount.querySelector("[data-plan-review-panel], #plan-review-panel") : null;
     var status = mount.querySelector ? mount.querySelector("[data-upgrade-status]") : null;
     if (status) {
       status.textContent = text || "";
       status.dataset.state = kind || "info";
       status.className = "order-review-state" + (kind === "error" ? " order-review-error" : kind === "success" ? " order-review-success" : "");
+      if (action && action.url && root.document) {
+        var link = root.document.createElement("a");
+        link.className = "btn-primary";
+        link.href = action.url;
+        link.setAttribute("data-upgrade-checkout", "true");
+        link.textContent = action.label || "";
+        if (text) status.appendChild(root.document.createTextNode(" "));
+        status.appendChild(link);
+      }
     }
     if (panel) panel.setAttribute("data-plan-state", kind || "info");
   }
@@ -866,7 +887,18 @@
         });
         return;
       }
-      setPanelNotice(mount, "error", error.message);
+      var handoff = error.code === "payment_required"
+        ? (error.checkoutUrl || checkoutHandoffUrl(result.payload && result.payload.quote_id))
+        : "";
+      if (handoff) {
+        var t = translator(state.options);
+        setPanelNotice(mount, "error", error.message, {
+          url: handoff,
+          label: t("cloud-plan-review-continue-checkout", "Continue to checkout")
+        });
+      } else {
+        setPanelNotice(mount, "error", error.message);
+      }
       if (button) {
         button.disabled = false;
         button.removeAttribute("aria-busy");
@@ -977,6 +1009,7 @@
     comparisonRows: comparisonRows,
     renderCompareHtml: renderCompareHtml,
     classifyUpgradeError: classifyUpgradeError,
+    checkoutHandoffUrl: checkoutHandoffUrl,
     ensureUpgradeKey: ensureUpgradeKey,
     buildUpgradePayload: buildUpgradePayload,
     performUpgrade: performUpgrade,

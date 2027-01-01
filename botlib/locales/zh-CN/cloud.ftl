@@ -535,6 +535,7 @@ cloud-plan-review-upgrade = 升级到 Standard
 cloud-plan-review-signin = 登录以升级
 cloud-plan-review-help = 请求帮助
 cloud-plan-review-no-subscription = 未找到匹配的订阅；未进行方案变更。
+cloud-plan-review-continue-checkout = 继续结账
 cloud-plan-review-no-annual = 未发布年度周期
 cloud-plan-review-unavailable = 此周期未发布
 cloud-plan-review-close = 关闭方案比较

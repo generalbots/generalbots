@@ -1,4 +1,5 @@
 use super::*;
+mod bot_list;
 
 /// `GET /api/cloud/bots`
 pub(crate) async fn list_bots(
@@ -38,21 +39,12 @@ pub(crate) async fn list_bots(
         provisioning_status: Option<String>,
     }
 
-    // #4232 — include the latest additional-bot provisioning state without
-    // changing the existing list contract. Pending tiles can be recovered by
-    // creation ID after a refresh; failed tiles offer the same-ID retry.
-    const BOT_LIST_SELECT: &str = "SELECT b.id, b.name, branch.org_id, b.created_at, COALESCE(b.slug, '') AS slug, b.description, COALESCE(b.is_active, false) AS is_active, \
-        b.is_public, b.is_default_for_branch, p.id AS creation_id, p.status AS provisioning_status \
-        FROM bots b LEFT JOIN branches branch ON branch.id = b.branch_id LEFT JOIN LATERAL ( \
-            SELECT id, status FROM cloud_bot_provisions WHERE bot_id = b.id \
-            ORDER BY created_at DESC LIMIT 1 \
-        ) p ON true";
     let rows: Vec<BotRow> = if admin {
-        diesel::sql_query(format!("{BOT_LIST_SELECT} ORDER BY b.name"))
+        diesel::sql_query(bot_list::query(None))
             .load(&mut conn)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query: {e}")))?
     } else if let Some(bid) = user_branch_id {
-        diesel::sql_query(format!("{BOT_LIST_SELECT} WHERE b.branch_id = $1 ORDER BY b.name"))
+        diesel::sql_query(bot_list::query(Some(bid)))
         .bind::<diesel::sql_types::Uuid, _>(bid)
         .load(&mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query: {e}")))?
@@ -76,7 +68,7 @@ pub(crate) async fn list_bots(
         })
     }).collect();
 
-    Ok(Json(serde_json::json!({ "bots": result })))
+    Ok(Json(bot_list::enrich(result)))
 }
 
 pub(crate) async fn list_services(

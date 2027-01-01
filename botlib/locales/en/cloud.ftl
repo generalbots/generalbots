@@ -537,6 +537,7 @@ cloud-plan-review-upgrade = Upgrade to Standard
 cloud-plan-review-signin = Sign in to upgrade
 cloud-plan-review-help = Request help
 cloud-plan-review-no-subscription = No matching subscription was found; no plan change was made.
+cloud-plan-review-continue-checkout = Continue to checkout
 cloud-plan-review-no-annual = Annual term is not published
 cloud-plan-review-unavailable = Not published for this term
 cloud-plan-review-close = Close plan comparison
