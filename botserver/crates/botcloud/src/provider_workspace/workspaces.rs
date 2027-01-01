@@ -91,6 +91,7 @@ pub(crate) async fn list_provider_workspaces(
             for raw in row
                 .extra_scopes
                 .as_array()
+                .filter(|_| role != ProviderRole::Support)
                 .map(|items| items.iter().filter_map(serde_json::Value::as_str).collect::<Vec<_>>())
                 .unwrap_or_default()
             {

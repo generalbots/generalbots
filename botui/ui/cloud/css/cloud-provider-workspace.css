@@ -6,6 +6,10 @@
 .provider-notice {
   box-sizing: border-box;
 }
+.provider-workspace[hidden],
+.provider-workspace [hidden] {
+  display: none;
+}
 
 .provider-workspace {
   display: grid;

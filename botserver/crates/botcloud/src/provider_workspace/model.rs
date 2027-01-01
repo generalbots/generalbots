@@ -102,11 +102,8 @@ impl ProviderRole {
             .collect(),
             Self::Support => [
                 WorkspaceRead,
-                BillingRead,
-                XrmRead,
                 CustomersSearch,
                 CustomersDetail,
-                AuditRead,
                 SupportRetry,
                 SyncRetry,
             ]
@@ -196,7 +193,10 @@ impl ProviderGrant {
     #[must_use]
     pub fn scopes(&self) -> BTreeSet<ProviderScope> {
         let mut scopes = self.role.base_scopes();
-        scopes.extend(self.extra_scopes.iter().copied());
+        // Existing support grants may predate the restriction on extra scopes.
+        if self.role != ProviderRole::Support {
+            scopes.extend(self.extra_scopes.iter().copied());
+        }
         scopes
     }
 
