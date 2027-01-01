@@ -111,6 +111,7 @@ assert.ok(commonSeed.includes('"org_home": true'), "common sample workspace mark
 
 const orgHome = read("botserver/crates/botworkspaces/src/org_home.rs");
 assert.match(orgHome, /seed_organization_home/);
+assert.match(orgHome, /seed_organization_home_in_tx/);
 assert.match(orgHome, /PagePermissionType::Share/);
 assert.match(orgHome, /workspace_current_org_home_seed/);
 assert.match(orgHome, /workspace_current_context/);
@@ -129,9 +130,12 @@ const domain = read("botserver/crates/botworkspaces/src/domain.rs");
 assert.match(domain, /pub default_landing: Option<String>/);
 assert.match(domain, /pub default_landing_admin: Option<String>/);
 const handlers = read("botserver/crates/botworkspaces/src/handlers.rs");
-assert.match(handlers, /seed_organization_home\(&mut conn, id, user_id\)/);
+assert.match(handlers, /conn\.transaction::<Workspace, WorkspacesError, _>/);
+assert.match(handlers, /seed_organization_home_in_tx\(conn, id, user_id\)/);
+assert.match(handlers, /root_pages/);
+assert.ok(!/if let Err\(error\) = seed_organization_home/.test(handlers), "create rolls back when Organization Home fails");
 const uiCurrent = read("botserver/crates/botworkspaces/src/ui_current.rs");
-assert.match(uiCurrent, /seed_organization_home\(&mut conn, workspace\.id, Uuid::nil\(\)\)/);
+assert.match(uiCurrent, /seed_organization_home_in_tx\(conn, workspace\.id, Uuid::nil\(\)\)/);
 assert.match(uiCurrent, /"\/api\/ui\/workspaces\/current\/org-home"/);
 assert.match(uiCurrent, /"\/api\/ui\/workspaces\/current\/context"/);
 assert.match(uiCurrent, /"\/api\/ui\/workspaces\/current\/landing"/);
@@ -162,6 +166,8 @@ const docs = read("botbook/src/07-user-interface/apps/workspace.md");
 assert.match(docs, /POST \/api\/ui\/workspaces\/current\/org-home/);
 assert.match(docs, /PUT \/api\/ui\/workspaces\/current\/landing/);
 assert.match(docs, /suite_default_app_admin/);
+assert.match(docs, /atomic/i);
+assert.match(docs, /DELETE \/api\/workspaces\/:workspace_id/);
 
 const artifacts = read("botserver/src/main_module/migration/documents/artifacts.rs");
 assert.match(artifacts, /block_kb_document/);

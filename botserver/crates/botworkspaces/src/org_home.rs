@@ -100,79 +100,89 @@ pub(crate) fn seed_organization_home(
     actor: Uuid,
 ) -> Result<OrgHomeSeedOutcome, WorkspacesError> {
     conn.transaction::<OrgHomeSeedOutcome, WorkspacesError, _>(|conn| {
-        if let Some(mut existing) = find_org_home_page(conn, workspace_id)? {
-            if existing
-                .properties
-                .get("org_home")
-                .and_then(serde_json::Value::as_bool)
-                != Some(true)
-            {
-                let mut properties = if existing.properties.is_object() {
-                    existing.properties.clone()
-                } else {
-                    serde_json::json!({})
-                };
-                if let Some(object) = properties.as_object_mut() {
-                    object.insert("org_home".to_string(), serde_json::Value::Bool(true));
-                    object.insert("welcome".to_string(), serde_json::Value::Bool(true));
-                }
-                existing.properties = properties;
-                diesel::update(
-                    aiworkspace_pages::table
-                        .filter(aiworkspace_pages::id.eq(existing.id))
-                        .filter(aiworkspace_pages::workspace_id.eq(workspace_id)),
-                )
-                .set(aiworkspace_pages::properties.eq(existing.properties.clone()))
-                .execute(conn)
-                .map_err(|error| WorkspacesError::DbError(error.to_string()))?;
+        seed_organization_home_in_tx(conn, workspace_id, actor)
+    })
+}
+
+/// Transaction-less core used when the caller already owns the transaction
+/// (workspace creation and default workspace bootstrap).
+pub(crate) fn seed_organization_home_in_tx(
+    conn: &mut PgConnection,
+    workspace_id: Uuid,
+    actor: Uuid,
+) -> Result<OrgHomeSeedOutcome, WorkspacesError> {
+    if let Some(mut existing) = find_org_home_page(conn, workspace_id)? {
+        if existing
+            .properties
+            .get("org_home")
+            .and_then(serde_json::Value::as_bool)
+            != Some(true)
+        {
+            let mut properties = if existing.properties.is_object() {
+                existing.properties.clone()
+            } else {
+                serde_json::json!({})
+            };
+            if let Some(object) = properties.as_object_mut() {
+                object.insert("org_home".to_string(), serde_json::Value::Bool(true));
+                object.insert("welcome".to_string(), serde_json::Value::Bool(true));
             }
-            return Ok(OrgHomeSeedOutcome {
-                page_id: existing.id,
-                created: false,
-            });
-        }
-
-        // Keep the new home first without renumbering nested child pages.
-        diesel::update(
-            aiworkspace_pages::table
-                .filter(aiworkspace_pages::workspace_id.eq(workspace_id))
-                .filter(aiworkspace_pages::parent_id.is_null())
-                .filter(aiworkspace_pages::is_template.eq(false)),
-        )
-        .set(aiworkspace_pages::position.eq(aiworkspace_pages::position + 1))
-        .execute(conn)
-        .map_err(|error| WorkspacesError::DbError(error.to_string()))?;
-
-        let now = Utc::now();
-        let page = DbWorkspacePage {
-            id: Uuid::new_v4(),
-            workspace_id,
-            parent_id: None,
-            title: "Organization Home".to_string(),
-            icon_type: Some("emoji".to_string()),
-            icon_value: Some("🏠".to_string()),
-            cover_image: None,
-            content: welcome_blocks(),
-            properties: welcome_properties(),
-            is_template: false,
-            template_id: None,
-            is_public: false,
-            public_edit: false,
-            position: 0,
-            created_by: actor,
-            last_edited_by: Some(actor),
-            created_at: now,
-            updated_at: now,
-        };
-        diesel::insert_into(aiworkspace_pages::table)
-            .values(&page)
+            existing.properties = properties;
+            diesel::update(
+                aiworkspace_pages::table
+                    .filter(aiworkspace_pages::id.eq(existing.id))
+                    .filter(aiworkspace_pages::workspace_id.eq(workspace_id)),
+            )
+            .set(aiworkspace_pages::properties.eq(existing.properties.clone()))
             .execute(conn)
             .map_err(|error| WorkspacesError::DbError(error.to_string()))?;
-        let _ = record_page_version(conn, &page, actor, Some("Seeded Organization Home"));
-        Ok(OrgHomeSeedOutcome {
-            page_id: page.id,
-            created: true,
-        })
+        }
+        return Ok(OrgHomeSeedOutcome {
+            page_id: existing.id,
+            created: false,
+        });
+    }
+
+    // Keep the new home first without renumbering nested child pages.
+    diesel::update(
+        aiworkspace_pages::table
+            .filter(aiworkspace_pages::workspace_id.eq(workspace_id))
+            .filter(aiworkspace_pages::parent_id.is_null())
+            .filter(aiworkspace_pages::is_template.eq(false)),
+    )
+    .set(aiworkspace_pages::position.eq(aiworkspace_pages::position + 1))
+    .execute(conn)
+    .map_err(|error| WorkspacesError::DbError(error.to_string()))?;
+
+    let now = Utc::now();
+    let page = DbWorkspacePage {
+        id: Uuid::new_v4(),
+        workspace_id,
+        parent_id: None,
+        title: "Organization Home".to_string(),
+        icon_type: Some("emoji".to_string()),
+        icon_value: Some("🏠".to_string()),
+        cover_image: None,
+        content: welcome_blocks(),
+        properties: welcome_properties(),
+        is_template: false,
+        template_id: None,
+        is_public: false,
+        public_edit: false,
+        position: 0,
+        created_by: actor,
+        last_edited_by: Some(actor),
+        created_at: now,
+        updated_at: now,
+    };
+    diesel::insert_into(aiworkspace_pages::table)
+        .values(&page)
+        .execute(conn)
+        .map_err(|error| WorkspacesError::DbError(error.to_string()))?;
+    let _ = record_page_version(conn, &page, actor, Some("Seeded Organization Home"));
+    Ok(OrgHomeSeedOutcome {
+        page_id: page.id,
+        created: true,
     })
 }
 

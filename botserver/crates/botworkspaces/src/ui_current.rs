@@ -53,21 +53,20 @@ pub(crate) fn resolve_current_workspace_id(state: &WorkspaceScope) -> Option<Uui
         updated_at: now,
         branch_id,
     };
-    match diesel::insert_into(aiworkspaces::table)
-        .values(&workspace)
-        .execute(&mut conn)
-    {
-        Ok(_) => {
-            if let Err(error) = seed_organization_home(&mut conn, workspace.id, Uuid::nil()) {
-                log::warn!(
-                    "failed to seed Organization Home for default workspace {}: {error}",
-                    workspace.id
-                );
-            }
-            Some(workspace.id)
-        }
-        Err(e) => {
-            log::warn!("failed to create the default workspace for branch {branch_id}: {e}");
+    let created = conn.transaction::<Uuid, WorkspacesError, _>(|conn| {
+        diesel::insert_into(aiworkspaces::table)
+            .values(&workspace)
+            .execute(conn)
+            .map_err(WorkspacesError::from)?;
+        seed_organization_home_in_tx(conn, workspace.id, Uuid::nil())?;
+        Ok(workspace.id)
+    });
+    match created {
+        Ok(id) => Some(id),
+        Err(error) => {
+            log::warn!(
+                "failed to create the default workspace for branch {branch_id}: {error}"
+            );
             None
         }
     }

@@ -66,6 +66,26 @@ pub(crate) async fn list_workspaces(
     Ok(Json(result))
 }
 
+fn workspace_write_error(error: diesel::result::Error, step: &str) -> WorkspacesError {
+    log::warn!("create_workspace {step} failed: {error}");
+    if let diesel::result::Error::DatabaseError(kind, _) = &error {
+        match kind {
+            diesel::result::DatabaseErrorKind::UniqueViolation => {
+                return WorkspacesError::InvalidOperation(
+                    "Workspace conflicts with an existing workspace".to_string(),
+                );
+            }
+            diesel::result::DatabaseErrorKind::ForeignKeyViolation => {
+                return WorkspacesError::InvalidOperation(
+                    "Workspace context is not available for this branch".to_string(),
+                );
+            }
+            _ => {}
+        }
+    }
+    WorkspacesError::DbError(error.to_string())
+}
+
 pub(crate) async fn create_workspace(
     state: WorkspaceScope,
     Extension(user): Extension<AuthenticatedUser>,
@@ -75,6 +95,18 @@ pub(crate) async fn create_workspace(
         .pool
         .get()
         .map_err(|e| WorkspacesError::DbError(e.to_string()))?;
+
+    let name = req.name.trim().to_string();
+    if name.is_empty() {
+        return Err(WorkspacesError::InvalidOperation(
+            "Workspace name is required".to_string(),
+        ));
+    }
+    if name.chars().count() > 255 {
+        return Err(WorkspacesError::InvalidOperation(
+            "Workspace name is too long".to_string(),
+        ));
+    }
 
     let branch_id = state.branch_id;
     let id = Uuid::new_v4();
@@ -88,20 +120,18 @@ pub(crate) async fn create_workspace(
     let settings = WorkspaceSettings::default();
     let settings_json = serde_json::to_value(&settings).unwrap_or_else(|_| serde_json::json!({}));
 
-    let mut ctx_conn = state
-        .pool
-        .get()
-        .map_err(|e| WorkspacesError::DbError(e.to_string()))?;
     let (org_id, bot_id) = botschema::bots::table
         .filter(botschema::bots::branch_id.eq(branch_id))
         .select((botschema::bots::org_id, botschema::bots::id))
-        .first::<(Uuid, Uuid)>(&mut ctx_conn)
+        .first::<(Uuid, Uuid)>(&mut conn)
+        .optional()
+        .map_err(|e| workspace_write_error(e, "context lookup"))?
         .unwrap_or((Uuid::nil(), Uuid::nil()));
     let db_workspace = DbWorkspace {
         id,
         org_id,
         bot_id,
-        name: req.name,
+        name,
         description: req.description,
         icon_type: None,
         icon_value: None,
@@ -113,14 +143,6 @@ pub(crate) async fn create_workspace(
         branch_id,
     };
 
-    diesel::insert_into(aiworkspaces::table)
-        .values(&db_workspace)
-        .execute(&mut conn)
-        .map_err(|e| {
-            log::warn!("create_workspace insert failed for branch {branch_id}: {e}");
-            WorkspacesError::DbError(e.to_string())
-        })?;
-
     let member = DbWorkspaceMember {
         id: Uuid::new_v4(),
         workspace_id: id,
@@ -130,23 +152,41 @@ pub(crate) async fn create_workspace(
         joined_at: now,
     };
 
-    diesel::insert_into(aiworkspace_members::table)
-        .values(&member)
-        .execute(&mut conn)
-        .map_err(|e| WorkspacesError::DbError(e.to_string()))?;
+    // Workspace, owner membership and Organization Home are one transaction:
+    // a failure rolls back the workspace row instead of leaving an orphan.
+    let workspace = conn.transaction::<Workspace, WorkspacesError, _>(|conn| {
+        diesel::insert_into(aiworkspaces::table)
+            .values(&db_workspace)
+            .execute(conn)
+            .map_err(|e| workspace_write_error(e, "workspace insert"))?;
 
-    let members = vec![WorkspaceMember {
-        user_id,
-        role: WorkspaceRole::Owner,
-        joined_at: now,
-        invited_by: None,
-    }];
+        diesel::insert_into(aiworkspace_members::table)
+            .values(&member)
+            .execute(conn)
+            .map_err(|e| workspace_write_error(e, "owner member insert"))?;
 
-    if let Err(error) = seed_organization_home(&mut conn, id, user_id) {
-        log::warn!("failed to seed Organization Home for new workspace {id}: {error}");
-    }
+        seed_organization_home_in_tx(conn, id, user_id).map_err(|error| {
+            log::warn!("failed to seed Organization Home for new workspace {id}: {error}");
+            error
+        })?;
 
-    let workspace = db_to_workspace(db_workspace, members, vec![]);
+        let root_pages: Vec<Uuid> = aiworkspace_pages::table
+            .filter(aiworkspace_pages::workspace_id.eq(id))
+            .filter(aiworkspace_pages::parent_id.is_null())
+            .select(aiworkspace_pages::id)
+            .order(aiworkspace_pages::position.asc())
+            .load(conn)
+            .map_err(|e| workspace_write_error(e, "root page load"))?;
+
+        let members = vec![WorkspaceMember {
+            user_id,
+            role: WorkspaceRole::Owner,
+            joined_at: now,
+            invited_by: None,
+        }];
+        Ok(db_to_workspace(db_workspace, members, root_pages))
+    })?;
+
     Ok(Json(workspace))
 }
 

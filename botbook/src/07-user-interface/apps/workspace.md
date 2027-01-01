@@ -18,7 +18,13 @@ confidential records and unauthorized content are omitted. Search cites Docs/KB
 and Research results without exposing document bodies or confidential items.
 
 New workspaces, and the first workspace created for a branch, receive an
-editable **Organization Home** page automatically. A workspace owner or admin
+editable **Organization Home** page automatically. Creation is atomic: the
+workspace row, owner membership, seeded pages and the returned root page list
+are committed together (or rolled back together on failure), so a failed
+`POST /api/workspaces` returns a clean error instead of leaving an orphan
+workspace row. Workspaces left over from before this fix can be removed with
+`DELETE /api/workspaces/:workspace_id` (or repaired by an admin seeding the
+Organization Home page). A workspace owner or admin
 can create the same page in an existing workspace from the Organization Home
 button, or with `POST /api/ui/workspaces/current/org-home` (or
 `POST /api/workspaces/:workspace_id/org-home`); non-admin roles receive 403.
