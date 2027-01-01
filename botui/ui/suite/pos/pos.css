@@ -268,3 +268,13 @@
     min-block-size: 50px;
     min-inline-size: 50px;
 }
+
+/* #4438 — lifecycle trace and loopback recording actions. */
+.pos-history-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pos-history-actions .pos-clear-btn{width:auto;flex:none;min-height:44px;padding:6px 12px}
+.pos-lifecycle-trace{margin-top:8px;padding-top:8px;border-top:1px solid var(--id-line-soft);overflow-wrap:anywhere}
+.pos-lifecycle-trace strong{font-size:var(--text-2xs)}
+.pos-lifecycle-steps{margin:6px 0 0;padding-left:16px;font-size:var(--text-2xs);line-height:1.45}
+.pos-lifecycle-steps li{margin-bottom:4px}
+.pos-lifecycle-trace .pos-order-actions{margin-top:8px}
+.pos-lifecycle-trace .pos-clear-btn{width:auto;min-height:44px;padding:6px 10px}

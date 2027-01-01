@@ -260,7 +260,9 @@
                 status: settlementText
             })) + '</div>';
             html += '<div>' + this.esc(this.t('pos-lifecycle-limits',
-                'Returns, reversals and shift close are not linked to this sale yet.')) + '</div>';
+                'Returns, reversals and shift close are recorded locally only; Billing, bank and fiscal posting require review.')) + '</div>';
+            html += '<div id="pos-lifecycle-trace" class="pos-lifecycle-trace" data-order-id="' +
+                this.escAttr(orderId || order.id || '') + '"></div>';
         }
         receipt.innerHTML = html;
         receipt.setAttribute('data-order-id', String(orderId || ''));

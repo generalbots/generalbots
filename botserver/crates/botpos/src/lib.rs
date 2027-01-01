@@ -9,6 +9,7 @@ pub(crate) mod validation;
 pub(crate) mod handoff;
 pub(crate) mod handoff_link;
 pub(crate) mod handoff_store;
+pub(crate) mod lifecycle;
 pub(crate) mod branch_scope;
 pub mod routes;
 pub mod storage;

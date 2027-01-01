@@ -571,4 +571,4 @@ pos-handoff-pending = Sale recorded. Still pending: {step}.
 pos-handoff-retry = Retry linking
 pos-handoff-retry-failed = The pending link could not be completed. Check the status again.
 pos-settlement-method-recorded = Payment method recorded; settlement is not confirmed.
-pos-lifecycle-limits = Returns, reversals and shift close are not linked to this sale yet.
+pos-lifecycle-limits = Returns, reversals and shift close are recorded locally only; Billing, bank and fiscal posting require review.

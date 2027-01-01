@@ -571,4 +571,4 @@ pos-handoff-pending = 销售已记录。仍待处理：{step}。
 pos-handoff-retry = 重试关联
 pos-handoff-retry-failed = 无法完成待处理的关联。请再次检查状态。
 pos-settlement-method-recorded = 已记录付款方式；结算尚未确认。
-pos-lifecycle-limits = 退货、冲正和班次关闭尚未关联到此销售。
+pos-lifecycle-limits = 退货、冲正和班次关闭仅在本地记录；账单、银行和税务过账需要复核。

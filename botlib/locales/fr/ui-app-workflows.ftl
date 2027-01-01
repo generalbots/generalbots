@@ -571,4 +571,4 @@ pos-handoff-pending = Vente enregistrée. Toujours en attente : {step}.
 pos-handoff-retry = Relancer la liaison
 pos-handoff-retry-failed = La liaison en attente n’a pas pu être terminée. Vérifiez à nouveau le statut.
 pos-settlement-method-recorded = Mode de paiement enregistré ; le règlement n’est pas confirmé.
-pos-lifecycle-limits = Les retours, reversements et clôtures de caisse ne sont pas encore liés à cette vente.
+pos-lifecycle-limits = Les retours, annulations et clôtures de caisse sont enregistrés localement uniquement ; la comptabilisation facturation, banque et fiscale nécessite une revue.

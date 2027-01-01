@@ -13,8 +13,9 @@
 //! balance. Bank credits are reconciled against the receipt by the billing
 //! review flow, never by creating a second sale.
 //!
-//! Limitations recorded for this sale path: returns, payment reversals and
-//! cashier shift close are not linked to a POS order yet.
+//! Lifecycle boundaries: returns, payment reversals and cashier shift close are
+//! recorded locally by `lifecycle.rs` with explicit boundaries; they never post
+//! a Billing credit note, bank settlement or fiscal document.
 
 use axum::extract::{Json, Path};
 use axum::http::{HeaderMap, StatusCode};

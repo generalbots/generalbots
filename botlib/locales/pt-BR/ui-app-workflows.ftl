@@ -571,4 +571,4 @@ pos-handoff-pending = Venda registrada. Ainda pendente: {step}.
 pos-handoff-retry = Tentar vínculo novamente
 pos-handoff-retry-failed = Não foi possível concluir o vínculo pendente. Verifique o status novamente.
 pos-settlement-method-recorded = Forma de pagamento registrada; a liquidação não foi confirmada.
-pos-lifecycle-limits = Devoluções, estornos e fechamento de caixa ainda não estão vinculados a esta venda.
+pos-lifecycle-limits = Devoluções, estornos e fechamento de turno são registrados apenas localmente; lançamentos de faturamento, banco e fiscal exigem revisão.

@@ -113,6 +113,8 @@ mod growth_plan_review_publish;
 mod handoff_transfer_atomic;
 #[path = "regressions/business/hr_retail_readiness.rs"]
 mod hr_retail_readiness;
+#[path = "regressions/business/store_hr_lifecycle_trace.rs"]
+mod store_hr_lifecycle_trace;
 #[path = "regressions/business/hr_review_backend_contract.rs"]
 mod hr_review_backend_contract;
 #[path = "regressions/business/hr_review_private_feedback.rs"]

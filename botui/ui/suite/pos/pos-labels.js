@@ -22,6 +22,8 @@
         var normalized = String(status || '').trim().toLowerCase();
         if (normalized === 'completed') return t('pos-order-status-completed', 'Completed');
         if (normalized === 'returned') return t('pos-order-status-returned', 'Returned');
+        if (normalized === 'partially_returned') return t('pos-order-status-partially-returned', 'Partially returned');
+        if (normalized === 'reversed') return t('pos-order-status-reversed', 'Reversed');
         if (normalized === 'created' || normalized === 'draft') {
             return t('pos-order-status-draft', 'Pending sale');
         }

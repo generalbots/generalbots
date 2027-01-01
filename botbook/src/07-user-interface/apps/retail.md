@@ -56,3 +56,19 @@ empty identifiers, invalid quantities, invalid dates and negative prices.
 Retail mutations do not charge a payment method, send a message or call a paid
 provider. The fixture is for local/sample data only; production tenants receive
 no rows from it.
+
+## POS and settlement boundary
+
+Retail shares the branch sample pack with the Point of Sale register (see
+`pos.md`). Inventory movements recorded by a POS sale use
+`reference_type = 'pos_order'`; standalone register stock stays mirrored on
+`pos_products` and managed Products stock stays authoritative in `products`.
+
+A named POS sale hands off to an XRM order, a Billing invoice and a
+`billing_payments` receipt with status `recorded`. The register records the
+payment method only: `amount_paid` remains unchanged until Billing explicitly
+posts an allocation or bank credit. Returns, reversals and shift close are
+recorded locally by POS with explicit `not_posted` / `not_integrated`
+boundaries; Retail does not post Billing credit notes, bank deposits or fiscal
+documents either. The POS lifecycle trace is available at
+`GET /api/pos/orders/:id/lifecycle`.

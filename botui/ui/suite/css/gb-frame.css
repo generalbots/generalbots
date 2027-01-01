@@ -137,8 +137,8 @@
 .gb-frame-toggle {
   display: inline-grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   flex: none;
   padding: 0;
   border: 1px solid var(--id-line);
@@ -240,7 +240,7 @@
   gap: 10px;
   width: 100%;
   min-width: 0;
-  min-height: 36px;
+  min-height: 44px;
   padding: 8px 10px;
   border: 0;
   border-radius: var(--id-radius-control);
@@ -289,7 +289,7 @@
 .gb-frame > .gb-frame-rail.is-collapsed .gb-frame-nav-item {
   justify-content: center;
   gap: 0;
-  min-height: 40px;
+  min-height: 44px;
   padding-inline: 0;
   font-size: 0;
 }
@@ -315,7 +315,7 @@
 /* == Compact presentation: one select, the same navigation model ======== */
 .gb-frame .gb-frame-nav-select {
   max-width: 100%;
-  min-height: 34px;
+  min-height: 44px;
   padding: 0 10px;
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-control);

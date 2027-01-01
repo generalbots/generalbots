@@ -116,6 +116,13 @@ mod tests {
             (Method::GET, "/api/hr/performance"),
             (Method::POST, "/api/hr/review-cycles"),
             (Method::POST, "/api/hr/recruitment"),
+            (Method::GET, "/api/hr/onboarding"),
+            (Method::POST, "/api/hr/onboarding"),
+            (Method::PUT, "/api/hr/onboarding/00000000-0000-0000-0000-000000000001"),
+            (Method::GET, "/api/hr/time-off"),
+            (Method::POST, "/api/hr/time-off"),
+            (Method::GET, "/api/hr/recruitment/00000000-0000-0000-0000-000000000001/applications"),
+            (Method::POST, "/api/hr/recruitment/00000000-0000-0000-0000-000000000001/applications/00000000-0000-0000-0000-000000000002/stage"),
         ] {
             for role in [Role::User, Role::Moderator, Role::BotOwner, Role::Service] {
                 let principal = identity.clone().with_role(role);

@@ -571,4 +571,4 @@ pos-handoff-pending = Verkauf erfasst. Noch ausstehend: {step}.
 pos-handoff-retry = Verknüpfung erneut versuchen
 pos-handoff-retry-failed = Die ausstehende Verknüpfung konnte nicht abgeschlossen werden. Bitte den Status erneut prüfen.
 pos-settlement-method-recorded = Zahlungsmethode erfasst; die Abrechnung ist nicht bestätigt.
-pos-lifecycle-limits = Rücksendungen, Stornierungen und Kassenschluss sind noch nicht mit diesem Verkauf verknüpft.
+pos-lifecycle-limits = Rücksendungen, Stornierungen und Schichtschluss werden nur lokal erfasst; Buchungen in Abrechnung, Bank und Fiskal erfordern Prüfung.

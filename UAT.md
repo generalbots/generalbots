@@ -1199,6 +1199,57 @@ Same as SHEET-01 in English; **OK** the column headers are English and the chart
 2. The public store page reflects the same price while the promo lasts. — **OK**
 3. After the end date the original price returns (check the scheduled job). — **OK**
 
+### Store / HR lifecycle and authorization live UAT (offline checks exist; live evidence still required)
+
+**Apps:** POS / Retail / HR
+**Live preconditions:** signed-in branch admin session (User1), a non-admin
+branch member session (User2), a second branch/workspace for the isolation
+check, and the deterministic sample branch or a branch with one XRM contact, a
+Product and a Billing invoice table available.
+
+1. **Named sale and trace** — In POS, select the XRM contact, add a product,
+   choose `card` and confirm. Open the receipt and wait for **Lifecycle trace**.
+   Verify the trace lists sale, customer, handoff, settlement, receipt, invoice,
+   banking, fiscal, returns, reversals and shift close, and check
+   `GET /api/pos/orders/:id/lifecycle` returns `settlement_status:
+   method_recorded`, `settlement_confirmed: false`, invoice `amount_paid: 0.00`
+   (or the unchanged balance), `banking.status: not_posted` and
+   `fiscal.status: not_integrated`. Confirm no `banking_transactions` credit
+   row was inserted by the sale.
+2. **Return boundary** — Click **Record full return** (or POST
+   `POST /api/pos/orders/:id/returns` with an idempotent `client_reference`).
+   Verify the order becomes `returned`, the trace shows one recorded local
+   return, Billing `amount_paid` is unchanged, and the response boundaries say
+   Billing credit note, payment refund, bank and fiscal are `not_posted` /
+   `not_integrated_no_fiscal_document`. Repeating the same `client_reference`
+   returns the same return and does not double-count.
+3. **Reversal boundary** — On a second completed sale click **Record reversal**
+   (or POST `POST /api/pos/orders/:id/reversals`). Verify cash records
+   `recorded` and card/Pix records `pending_settlement`; the invoice balance and
+   Billing payment status remain unchanged, bank posting is `bank_not_posted`,
+   and no fiscal document is issued.
+4. **Shift close** — Click **Close shift** (or POST `POST /api/pos/shifts/close`
+   with a `client_reference`). Verify the response summarizes orders, gross,
+   unreversed completed net and totals by method, links orders via `shift_id`,
+   and reports `banking_deposit: not_posted` and `fiscal_receipt: not_posted`.
+   Repeating the same reference returns the same summary.
+5. **Sale and HR authorization trace** — Using User2 (non-admin member), verify
+   POS creates a named sale in the branch, `GET .../lifecycle` works only for
+   that branch and returns 404 for a cross-branch order id. Verify User2 gets
+   `403` for `POST /api/hr/recruitment`,
+   `POST /api/hr/recruitment/:id/applications/:application_id/stage` and
+   `PUT /api/hr/onboarding/:id`. Using
+   User1 (admin), create an internal vacancy, advance an application from
+   screening to hired, and mark the onboarding task done; verify each appears in
+   the HR UI after reload. In a signed-out browser profile, verify a
+   `/careers/<organization>/<vacancy>` page and application submission remain
+   reachable without the internal HR session, and `/api/hr/employees` returns
+   `401` without a session.
+6. **Touch targets** — At 360–390px in the suite shell, verify the GB frame
+   collapse toggle, navigation select and rail items, HR tabs/small actions,
+   POS history/shift/trace actions and Retail controls are at least 44px tall.
+   Record any control below 44px with its selector and screenshot.
+
 ---
 
 # Part II — Collaboration UAT (multi-user)

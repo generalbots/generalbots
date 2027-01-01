@@ -571,4 +571,4 @@ pos-handoff-pending = 販売を記録しました。まだ保留中：{step}。
 pos-handoff-retry = 紐付けを再試行
 pos-handoff-retry-failed = 保留中の紐付けを完了できませんでした。もう一度ステータスを確認してください。
 pos-settlement-method-recorded = 支払方法は記録済みですが、決済は確認されていません。
-pos-lifecycle-limits = 返品、取消、シフト締めはまだこの販売に紐付けられていません。
+pos-lifecycle-limits = 返品、取消、シフト締めはローカルにのみ記録されます。請求、銀行、税務への計上にはレビューが必要です。

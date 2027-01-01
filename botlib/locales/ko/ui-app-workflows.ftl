@@ -571,4 +571,4 @@ pos-handoff-pending = 판매가 기록되었습니다. 아직 보류 중: {step}
 pos-handoff-retry = 연결 다시 시도
 pos-handoff-retry-failed = 보류 중인 연결을 완료할 수 없습니다. 상태를 다시 확인하세요.
 pos-settlement-method-recorded = 결제 수단이 기록되었습니다. 결제 정산은 확인되지 않았습니다.
-pos-lifecycle-limits = 반품, 취소 및 교대 마감은 아직 이 판매에 연결되지 않았습니다.
+pos-lifecycle-limits = 반품, 취소 및 교대 마감은 로컬에만 기록됩니다. 청구, 은행 및 세무 전기에는 검토가 필요합니다.

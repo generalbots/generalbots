@@ -1,0 +1,176 @@
+{
+  "epic": 4438,
+  "kind": "offline_readiness_trace",
+  "branch_id": "70000000-0000-0000-0000-000000000003",
+  "sale_trace": {
+    "client_reference": "trace-sale-card-001",
+    "contact_id": "11111111-1111-4111-8111-111111111111",
+    "account_id": "22222222-2222-4222-8222-222222222222",
+    "currency": "BRL",
+    "payment_method": "card",
+    "total": "89.90",
+    "steps": [
+      {
+        "step": "sale",
+        "status": "completed",
+        "actor": "branch_member",
+        "authorization": "allowed_branch_scope"
+      },
+      {
+        "step": "customer",
+        "status": "linked",
+        "actor": "branch_member",
+        "authorization": "xrm_customer_must_exist_in_branch"
+      },
+      {
+        "step": "handoff",
+        "status": "completed",
+        "actor": "system",
+        "authorization": "branch_scoped_idempotent"
+      },
+      {
+        "step": "settlement",
+        "status": "method_recorded",
+        "confirmed": false,
+        "boundary": "method_recorded_not_settled"
+      },
+      {
+        "step": "receipt",
+        "status": "recorded",
+        "boundary": "billing_payment_recorded_not_settled"
+      },
+      {
+        "step": "invoice",
+        "status": "sent",
+        "amount_paid": "0.00",
+        "amount_due": "89.90",
+        "boundary": "recorded_receipt_leaves_amount_paid_unchanged"
+      },
+      {
+        "step": "banking",
+        "status": "not_posted",
+        "boundary": "not_posted_billing_review_required"
+      },
+      {
+        "step": "fiscal",
+        "status": "not_integrated",
+        "boundary": "not_integrated_no_fiscal_document"
+      },
+      {
+        "step": "returns",
+        "status": "recorded_local",
+        "boundary": "local_only_not_posted_to_billing"
+      },
+      {
+        "step": "reversals",
+        "status": "pending_settlement",
+        "boundary": "provider_not_connected_bank_not_posted"
+      },
+      {
+        "step": "shift_close",
+        "status": "summary_recorded",
+        "boundary": "summary_only_no_bank_or_fiscal_posting"
+      }
+    ]
+  },
+  "hiring_trace": {
+    "vacancy": {
+      "position": "Sample Product Analyst",
+      "department": "engineering",
+      "visibility": "internal"
+    },
+    "application": {
+      "full_name": "Jamie Carter",
+      "email": "jamie.carter@example.com",
+      "initial_status": "received",
+      "stages": ["screening", "interview", "hired"]
+    },
+    "onboarding": {
+      "title": "Complete onboarding checklist",
+      "status_initial": "pending",
+      "status_after": "done"
+    },
+    "authorization_decisions": [
+      {
+        "action": "pos.orders.create",
+        "path": "/api/pos/orders",
+        "method": "POST",
+        "principal": "anonymous",
+        "decision": "deny",
+        "status": 401
+      },
+      {
+        "action": "pos.orders.create",
+        "path": "/api/pos/orders",
+        "method": "POST",
+        "principal": "branch_member",
+        "decision": "allow",
+        "status": 200
+      },
+      {
+        "action": "pos.lifecycle.trace",
+        "path": "/api/pos/orders/00000000-0000-0000-0000-000000000001/lifecycle",
+        "method": "GET",
+        "principal": "branch_member",
+        "decision": "allow",
+        "status": 200
+      },
+      {
+        "action": "hr.vacancy.create",
+        "path": "/api/hr/recruitment",
+        "method": "POST",
+        "principal": "admin",
+        "decision": "allow",
+        "status": 200
+      },
+      {
+        "action": "hr.vacancy.create",
+        "path": "/api/hr/recruitment",
+        "method": "POST",
+        "principal": "member",
+        "decision": "deny",
+        "status": 403
+      },
+      {
+        "action": "hr.public.apply",
+        "path": "/careers/sample/jamie/apply",
+        "method": "POST",
+        "principal": "anonymous",
+        "decision": "allow",
+        "status": 200
+      },
+      {
+        "action": "hr.stage.advance",
+        "path": "/api/hr/recruitment/00000000-0000-0000-0000-000000000001/applications/00000000-0000-0000-0000-000000000002/stage",
+        "method": "POST",
+        "principal": "admin",
+        "decision": "allow",
+        "status": 200
+      },
+      {
+        "action": "hr.stage.advance",
+        "path": "/api/hr/recruitment/00000000-0000-0000-0000-000000000001/applications/00000000-0000-0000-0000-000000000002/stage",
+        "method": "POST",
+        "principal": "member",
+        "decision": "deny",
+        "status": 403
+      },
+      {
+        "action": "hr.onboarding.update",
+        "path": "/api/hr/onboarding/00000000-0000-0000-0000-000000000003",
+        "method": "PUT",
+        "principal": "directory_viewer",
+        "decision": "deny",
+        "status": 403
+      },
+      {
+        "action": "hr.onboarding.update",
+        "path": "/api/hr/onboarding/00000000-0000-0000-0000-000000000003",
+        "method": "PUT",
+        "principal": "admin",
+        "decision": "allow",
+        "status": 200
+      }
+    ]
+  }
+}

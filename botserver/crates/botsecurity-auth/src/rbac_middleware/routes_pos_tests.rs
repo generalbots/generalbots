@@ -55,6 +55,10 @@ async fn pos_endpoints_allow_admin_and_deny_anonymous() {
         ("GET", "/api/pos/orders"),
         ("POST", "/api/pos/orders"),
         ("GET", "/api/pos/orders/00000000-0000-0000-0000-000000000001"),
+        ("GET", "/api/pos/orders/00000000-0000-0000-0000-000000000001/lifecycle"),
+        ("POST", "/api/pos/orders/00000000-0000-0000-0000-000000000001/returns"),
+        ("POST", "/api/pos/orders/00000000-0000-0000-0000-000000000001/reversals"),
+        ("POST", "/api/pos/shifts/close"),
     ];
 
     for (method, path) in cases {
@@ -88,6 +92,8 @@ fn pos_prefix_matches_registered_paths_not_lookalikes() {
         "/api/pos/products",
         "/api/pos/orders",
         "/api/pos/orders/00000000-0000-0000-0000-000000000001",
+        "/api/pos/orders/00000000-0000-0000-0000-000000000001/lifecycle",
+        "/api/pos/shifts/close",
     ] {
         assert!(route.matches_path(path), "GET {path} must match");
     }

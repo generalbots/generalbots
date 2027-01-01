@@ -571,4 +571,4 @@ pos-handoff-pending = Vendita registrata. Ancora in sospeso: {step}.
 pos-handoff-retry = Riprova collegamento
 pos-handoff-retry-failed = Non è stato possibile completare il collegamento in sospeso. Controlla di nuovo lo stato.
 pos-settlement-method-recorded = Metodo di pagamento registrato; il regolamento non è confermato.
-pos-lifecycle-limits = Resi, storni e chiusura cassa non sono ancora collegati a questa vendita.
+pos-lifecycle-limits = Resi, storni e chiusura cassa vengono registrati solo localmente; la registrazione in fatturazione, banca e fiscale richiede revisione.
