@@ -43,6 +43,45 @@ fn standard_and_private_policies_are_explicit() {
 }
 
 #[test]
+fn pinned_partner_llm_limits_override_platform_catalog_allowance() {
+    let fx = crate::partner_quota::PartnerQuotaFixture::deterministic();
+    let mut registry = crate::partner_quota::PartnerPlanRegistry::new();
+    crate::partner_quota::seed_partner_quota_fixture(&mut registry, &fx).expect("fixture seeds");
+    let resolved = registry
+        .resolve(&fx.contract_a_request(None))
+        .expect("pinned partner contract resolves");
+    let allowance = resolved.llm_allowance();
+    // 100k/day is below Standard's 200k/day but above Free's 50k/day.
+    assert_eq!(allowance.tokens_per_day, crate::LimitValue::Limited(100_000));
+    assert_eq!(
+        allowance.spend_micros_per_month,
+        crate::LimitValue::Limited(10_000_000)
+    );
+    let mut state = LlmBudgetSnapshot::default();
+    state
+        .reserve(&allowance, &resolved.plan_id, 100_000, 1_000_000)
+        .expect("exact pinned cap is allowed");
+    let err = state
+        .reserve(&allowance, &resolved.plan_id, 1, 0)
+        .expect_err("pinned partner cap refuses the next turn");
+    match err {
+        LlmBudgetError::Exceeded {
+            plan_id,
+            window,
+            metric,
+            limit,
+            ..
+        } => {
+            assert_eq!(plan_id, resolved.plan_id);
+            assert_eq!(window, LlmBudgetWindow::Day);
+            assert_eq!(metric, LlmBudgetMetric::Tokens);
+            assert_eq!(limit, 100_000);
+        }
+        other => panic!("unexpected error: {other:?}"),
+    }
+}
+
+#[test]
 fn byok_and_user_subscription_do_not_consume_platform_allowance() {
     assert_eq!(classify_llm_billing_mode(true, false), LlmBillingMode::Byok);
     assert_eq!(

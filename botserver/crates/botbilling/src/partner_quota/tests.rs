@@ -29,6 +29,38 @@ fn two_providers_with_different_limits_for_the_same_tier_resolve_separately() {
 }
 
 #[test]
+fn resolved_pinned_policy_exposes_storage_and_llm_runtime_limits() {
+    let fx = fixture();
+    let mut registry = PartnerPlanRegistry::new();
+    seed_partner_quota_fixture(&mut registry, &fx).expect("fixture seeds");
+    let a = registry
+        .resolve(&fx.contract_a_request(None))
+        .expect("provider a resolves");
+    let b = registry
+        .resolve(&fx.contract_b_request(None))
+        .expect("provider b resolves");
+    assert_eq!(
+        a.storage_limit(),
+        crate::LimitValue::Limited(5 * 1024 * 1024 * 1024)
+    );
+    assert_eq!(
+        b.storage_limit(),
+        crate::LimitValue::Limited(10 * 1024 * 1024 * 1024)
+    );
+    let allowance_a = a.llm_allowance();
+    assert_eq!(allowance_a.tokens_per_day, crate::LimitValue::Limited(100_000));
+    assert_eq!(allowance_a.tokens_per_month, crate::LimitValue::Limited(2_000_000));
+    assert_eq!(allowance_a.spend_micros_per_day, crate::LimitValue::Limited(1_000_000));
+    assert_eq!(allowance_a.spend_micros_per_month, crate::LimitValue::Limited(10_000_000));
+    let allowance_b = b.llm_allowance();
+    assert_eq!(allowance_b.tokens_per_day, crate::LimitValue::Limited(200_000));
+    // The partner plan id is the immutable offer-revision key used by the
+    // storage and LLM ledgers.
+    assert_eq!(a.plan_id, encode_partner_plan_key(fx.offer_a_id, 1));
+    assert_eq!(b.plan_id, encode_partner_plan_key(fx.offer_b_id, 1));
+}
+
+#[test]
 fn partner_policy_above_platform_ceiling_is_rejected_unless_operator_tier_allows() {
     let fx = fixture();
     let over = fixture_policy_over_ceiling();

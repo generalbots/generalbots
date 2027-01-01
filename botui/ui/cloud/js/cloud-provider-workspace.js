@@ -298,7 +298,7 @@
       if (!state.els.productsBody) return;
       state.els.productsBody.innerHTML = render.renderProducts(
         state.cache.products || [], state.cache.offers || [], hasScope("products_write"), tr, esc,
-        state.cache.aiProducts || { offers: [], packs: [] });
+        state.cache.aiProducts || { offers: [], packs: [] }, state.cache.planAudit || []);
       data.translateRoot(state.els.productsBody);
     }
     function renderBilling() {

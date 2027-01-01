@@ -6,6 +6,25 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
+  var QUOTA_LIMIT_FIELDS = [
+    ["storage_bytes", "provider-offer-quota-storage-bytes", "5368709120"],
+    ["bots", "provider-offer-quota-bots", "5"],
+    ["users", "provider-offer-quota-users", "5"],
+    ["apps", "provider-offer-quota-apps", "5"],
+    ["kb_documents", "provider-offer-quota-kb-documents", "50"],
+    ["messages_per_day", "provider-offer-quota-messages-per-day", "200"],
+    ["api_calls_per_day", "provider-offer-quota-api-calls-per-day", "2000"],
+    ["emails_per_day", "provider-offer-quota-emails-per-day", "100"],
+    ["builds_per_day", "provider-offer-quota-builds-per-day", "20"],
+    ["uploads_per_hour", "provider-offer-quota-uploads-per-hour", "30"],
+    ["llm_tokens_per_day", "provider-offer-quota-llm-tokens-per-day", "100000"],
+    ["llm_tokens_per_month", "provider-offer-quota-llm-tokens-per-month", "2000000"],
+    ["llm_spend_micros_per_day", "provider-offer-quota-llm-spend-micros-per-day", "1000000"],
+    ["llm_spend_micros_per_month", "provider-offer-quota-llm-spend-micros-per-month", "10000000"],
+    ["throughput_per_minute", "provider-offer-quota-throughput-per-minute", "120"],
+    ["concurrency", "provider-offer-quota-concurrency", "5"]
+  ];
+
   function create(app) {
     var tr = app.tr;
     var esc = app.esc;
@@ -89,12 +108,15 @@
         app.api.request("/" + encodeURIComponent(providerId) + "/products", { signal: signal }),
         app.api.request("/" + encodeURIComponent(providerId) + "/offers", { signal: signal }),
         app.api.request("/" + encodeURIComponent(providerId) + "/ai/offers", { signal: signal })
-          .catch(function () { return { offers: [], packs: [] }; })
+          .catch(function () { return { offers: [], packs: [] }; }),
+        app.api.request("/" + encodeURIComponent(providerId) + "/plans/audit", { signal: signal })
+          .catch(function () { return { entries: [] }; })
       ]).then(function (results) {
         if (!app.isCurrent(token, providerId)) return;
         st.cache.products = results[0].products || [];
         st.cache.offers = results[1].offers || [];
         st.cache.aiProducts = results[2] || { offers: [], packs: [] };
+        st.cache.planAudit = results[3] && Array.isArray(results[3].entries) ? results[3].entries : [];
         app.renderProducts();
       }).catch(function (error) { app.handleError(error, token, providerId); });
     }
@@ -190,6 +212,35 @@
         }
         return done(text, token, providerId);
       });
+    }
+
+    function quotaLimitValue(raw) {
+      var text = String(raw == null ? "" : raw).trim();
+      if (!text) return undefined;
+      if (/^unlimited$/i.test(text)) return "Unlimited";
+      if (!/^[0-9]+$/.test(text)) return undefined;
+      var value = Number(text);
+      if (!isFinite(value) || value < 0 || Math.floor(value) !== value || value > 9000000000000000) return undefined;
+      return value;
+    }
+
+    function readQuotaPolicy() {
+      var enabled = el("provider-offer-quota-enabled");
+      if (enabled && !enabled.checked) return null;
+      var policy = { schema_version: 1 };
+      for (var i = 0; i < QUOTA_LIMIT_FIELDS.length; i += 1) {
+        var field = QUOTA_LIMIT_FIELDS[i];
+        var input = el(field[1]);
+        var raw = input ? input.value : field[2];
+        var parsed = quotaLimitValue(raw);
+        if (parsed === undefined) return undefined;
+        policy[field[0]] = parsed;
+      }
+      var period = (el("provider-offer-quota-reset-period") || {}).value || "daily";
+      if (["hourly", "daily", "monthly", "billing_cycle"].indexOf(period) === -1) period = "daily";
+      var timezone = String((el("provider-offer-quota-reset-timezone") || {}).value || "UTC").trim() || "UTC";
+      policy.reset = { period: period, timezone: timezone };
+      return policy;
     }
 
     function bindEvents() {
@@ -357,6 +408,12 @@
             description: (el("provider-offer-description") || {}).value || "",
             requirements: {}
           };
+          var quotaPolicy = readQuotaPolicy();
+          if (quotaPolicy === undefined) {
+            setStatus(tr("cloud-provider-offer-quota-invalid", 'Enter valid quota limits: whole numbers or "Unlimited".'), true);
+            return;
+          }
+          if (quotaPolicy) body.requirements.quota_policy = quotaPolicy;
           app.api.request("/" + encodeURIComponent(providerId) + "/offers", { method: "POST", body: body }).then(function () {
             if (!app.isCurrent(token, providerId)) return;
             setStatus(tr("cloud-provider-offer-published", "Offer published."));

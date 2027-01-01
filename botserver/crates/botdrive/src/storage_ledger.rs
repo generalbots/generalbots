@@ -101,6 +101,10 @@ impl From<diesel::result::Error> for StorageQuotaError {
 
 #[derive(diesel::QueryableByName)]
 struct SubscriptionRow {
+    #[diesel(sql_type = SqlUuid)]
+    id: Uuid,
+    #[diesel(sql_type = Nullable<SqlUuid>)]
+    branch_id: Option<Uuid>,
     #[diesel(sql_type = Nullable<Text>)]
     plan_key: Option<String>,
     #[diesel(sql_type = Nullable<Text>)]
@@ -168,13 +172,35 @@ pub fn user_identity(user: Option<&AuthenticatedUser>) -> (Option<String>, Optio
     }
 }
 
+/// Pure contract-limit selection shared by the DB resolver and unit tests.
+/// A pinned partner policy wins over the platform catalog; otherwise the
+/// explicit contract plan key is resolved through the catalog.
+fn resolve_storage_limit_for_contract(
+    partner: Option<&botbilling::partner_quota::ResolvedQuotaPolicy>,
+    plan_key: Option<&str>,
+    description: Option<&str>,
+    amount_minor: i64,
+) -> Result<(String, LimitValue), StorageQuotaError> {
+    if let Some(pin) = partner {
+        return Ok((pin.plan_id.clone(), pin.storage_limit()));
+    }
+    let plan_id = botbilling::entitlements::resolve_plan_key_for_contract(
+        plan_key,
+        description,
+        amount_minor,
+    )
+    .map_err(|error| StorageQuotaError::Unavailable(error.to_string()))?;
+    Ok(storage_limit_for_plan(Some(&plan_id)))
+}
+
 fn resolve_subscription_limit(
     conn: &mut PgConnection,
     org_id: Uuid,
     branch_id: Option<Uuid>,
 ) -> Result<(String, LimitValue), StorageQuotaError> {
     let row = diesel::sql_query(
-        "SELECT br.plan_key AS plan_key, br.description AS description, \
+        "SELECT br.id AS id, br.branch_id AS branch_id, br.plan_key AS plan_key, \
+                br.description AS description, \
                 COALESCE(br.amount, 0)::bigint AS amount_minor \
          FROM billing_recurring br \
          LEFT JOIN branches b ON b.id = br.branch_id \
@@ -188,17 +214,26 @@ fn resolve_subscription_limit(
     .bind::<Nullable<SqlUuid>, _>(branch_id)
     .get_result::<SubscriptionRow>(conn)
     .optional()?;
-    let plan_id = match row {
-        Some(row) => botbilling::entitlements::resolve_plan_key_for_contract(
-            row.plan_key.as_deref(),
-            row.description.as_deref(),
-            row.amount_minor,
-        )
-        .map_err(|error| StorageQuotaError::Unavailable(error.to_string()))?,
+    let Some(row) = row else {
         // Missing subscription fails closed to the Free tier.
-        None => "free".to_string(),
+        return Ok(storage_limit_for_plan(Some("free")));
     };
-    Ok(storage_limit_for_plan(Some(&plan_id)))
+    let input = botbilling::partner_quota::ContractResolutionInput {
+        contract_id: row.id,
+        plan_key: row.plan_key.clone(),
+        org_id,
+        // When the caller requested a branch, verify the pin against that
+        // branch so a neighbor contract cannot leak its pinned policy.
+        branch_id: branch_id.or(row.branch_id),
+    };
+    let partner = botbilling::partner_quota::resolve_partner_contract_with_conn(conn, &input)
+        .map_err(|error| StorageQuotaError::Unavailable(error.to_string()))?;
+    resolve_storage_limit_for_contract(
+        partner.as_ref(),
+        row.plan_key.as_deref(),
+        row.description.as_deref(),
+        row.amount_minor,
+    )
 }
 
 fn scope_for_ids(
@@ -995,9 +1030,15 @@ mod tests {
     use super::net_delta;
     use super::quota_error_response;
     use super::require_ledger_totals;
+    use super::resolve_storage_limit_for_contract;
     use super::suffix_index;
     use super::StorageQuotaError;
     use axum::http::StatusCode;
+    use botbilling::partner_quota::{
+        fixture_contract_a_snapshot, fixture_contract_b_snapshot, PartnerPlanRegistry,
+    };
+    use botbilling::storage::{evaluate_storage_reservation, StorageReservationOutcome};
+    use botbilling::LimitValue;
     use botlib::traits::DriveObjectInfo;
 
     fn object(key: &str, size: u64) -> DriveObjectInfo {
@@ -1006,6 +1047,51 @@ mod tests {
             etag: None,
             size,
         }
+    }
+
+    #[test]
+    fn pinned_partner_storage_cap_overrides_platform_catalog_limit() {
+        let fx = botbilling::partner_quota::PartnerQuotaFixture::deterministic();
+        let mut registry = PartnerPlanRegistry::new();
+        let a = fixture_contract_a_snapshot(&fx).expect("partner a snapshot");
+        let b = fixture_contract_b_snapshot(&fx).expect("partner b snapshot");
+        registry.publish_revision(a.clone()).expect("publish a");
+        registry.publish_revision(b).expect("publish b");
+        registry
+            .pin_contract_snapshot(&fx.contract_a_scope(), &a)
+            .expect("pin a");
+        let resolved = registry
+            .resolve(&fx.contract_a_request(None))
+            .expect("pinned contract resolves");
+        let (plan_id, limit) = resolve_storage_limit_for_contract(
+            Some(&resolved),
+            Some("Standard"),
+            None,
+            0,
+        )
+        .expect("pinned limit resolves");
+        assert_eq!(plan_id, format!("partner:{}:1", fx.offer_a_id));
+        assert_eq!(limit, LimitValue::Limited(5 * 1024 * 1024 * 1024));
+        // The pinned 5 GiB cap is much lower than Standard's 50 GB catalog cap.
+        let cap = limit.value().expect("finite partner cap");
+        assert!(evaluate_storage_reservation(cap, 0, 0, limit).is_allowed());
+        assert!(matches!(
+            evaluate_storage_reservation(cap, 0, 1, limit),
+            StorageReservationOutcome::Exceeded { limit_bytes, .. } if limit_bytes == cap
+        ));
+    }
+
+    #[test]
+    fn platform_contract_still_uses_the_catalog_without_a_partner_pin() {
+        let (free_key, free_limit) =
+            resolve_storage_limit_for_contract(None, Some("free"), None, 0)
+                .expect("free catalog limit");
+        assert_eq!(free_key, "free");
+        assert_eq!(free_limit, LimitValue::Limited(20 * 1024 * 1024));
+        assert!(matches!(
+            resolve_storage_limit_for_contract(None, Some("partner:missing"), None, 0),
+            Err(StorageQuotaError::Unavailable(_))
+        ));
     }
 
     #[test]

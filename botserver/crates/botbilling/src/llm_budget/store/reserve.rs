@@ -1,7 +1,7 @@
 //! LLM budget reservations for platform-funded and BYOK/subscription turns.
 
 use super::common::*;
-use super::super::policy::{LlmAllowance, LlmBillingMode, LlmBudgetError, MAX_LLM_UNITS};
+use super::super::policy::{LlmBillingMode, LlmBudgetError, MAX_LLM_UNITS};
 use botlib::db_pool::DbPool;
 use chrono::Utc;
 use diesel::connection::Connection;
@@ -30,11 +30,10 @@ pub fn reserve_llm_turn(
             return Ok(existing.into_reservation());
         }
         let (org_id, branch_id) = load_bot_scope(conn, bot_id)?;
-        let plan_id = resolve_org_plan(conn, org_id, branch_id)?;
-        let (_, allowance) = LlmAllowance::for_plan(Some(&plan_id));
+        let (plan_id, allowance) = resolve_llm_budget(conn, org_id, branch_id)?;
         let now = Utc::now();
         let (today, month_start) = window_dates(now);
-        let mut account = ensure_account(conn, org_id, &plan_id, today, month_start)?;
+        let mut account = ensure_account(conn, org_id, &plan_id, &allowance, today, month_start)?;
         account.plan_id = plan_id.clone();
         account.rollover(today, month_start);
         let mut snapshot = account.snapshot();

@@ -64,11 +64,26 @@ pub fn llm_usage_summary(
         ));
     }
     let mut conn = open_conn(pool)?;
-    let plan_id = match requested_plan_id.map(str::trim).filter(|id| !id.is_empty()) {
-        Some(plan_id) => crate::quotas::normalize_plan_id(Some(plan_id)),
-        None => resolve_org_plan(&mut conn, org_id, branch_id)?,
+    let (plan_id, allowance) = match requested_plan_id.map(str::trim).filter(|id| !id.is_empty()) {
+        Some(requested) => {
+            let normalized = crate::quotas::normalize_plan_id(Some(requested));
+            if crate::partner_quota::is_partner_plan_key(Some(requested)) {
+                let (resolved_plan, pinned_allowance) =
+                    resolve_llm_budget(&mut conn, org_id, branch_id)?;
+                if resolved_plan.as_str() != requested.trim() {
+                    return Err(LlmBudgetError::Unavailable(format!(
+                        "contract partner plan {resolved_plan} does not match requested plan {}",
+                        requested.trim()
+                    )));
+                }
+                (resolved_plan, pinned_allowance)
+            } else {
+                let (_, catalog) = LlmAllowance::for_plan(Some(&normalized));
+                (normalized, catalog)
+            }
+        }
+        None => resolve_llm_budget(&mut conn, org_id, branch_id)?,
     };
-    let (_, allowance) = LlmAllowance::for_plan(Some(&plan_id));
     let now = Utc::now();
     let (today, month_start) = window_dates(now);
     let account = load_account(&mut conn, org_id, false)?;

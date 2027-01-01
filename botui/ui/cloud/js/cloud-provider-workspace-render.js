@@ -31,6 +31,28 @@
     domain_verification: "cloud-provider-onboarding-domain-verification",
     test_checkout: "cloud-provider-onboarding-test-checkout"
   };
+  var QUOTA_FIELDS = [
+    ["storage_bytes", "provider-offer-quota-storage-bytes", "Storage limit (bytes)", "5368709120"],
+    ["bots", "provider-offer-quota-bots", "Bots", "5"],
+    ["users", "provider-offer-quota-users", "Users", "5"],
+    ["apps", "provider-offer-quota-apps", "Apps", "5"],
+    ["kb_documents", "provider-offer-quota-kb-documents", "Knowledge-base documents", "50"],
+    ["messages_per_day", "provider-offer-quota-messages-per-day", "Messages per day", "200"],
+    ["api_calls_per_day", "provider-offer-quota-api-calls-per-day", "API calls per day", "2000"],
+    ["emails_per_day", "provider-offer-quota-emails-per-day", "Emails per day", "100"],
+    ["builds_per_day", "provider-offer-quota-builds-per-day", "Builds per day", "20"],
+    ["uploads_per_hour", "provider-offer-quota-uploads-per-hour", "Uploads per hour", "30"],
+    ["llm_tokens_per_day", "provider-offer-quota-llm-tokens-per-day", "LLM tokens per day", "100000"],
+    ["llm_tokens_per_month", "provider-offer-quota-llm-tokens-per-month", "LLM tokens per month", "2000000"],
+    ["llm_spend_micros_per_day", "provider-offer-quota-llm-spend-micros-per-day", "LLM spend micros per day", "1000000"],
+    ["llm_spend_micros_per_month", "provider-offer-quota-llm-spend-micros-per-month", "LLM spend micros per month", "10000000"],
+    ["throughput_per_minute", "provider-offer-quota-throughput-per-minute", "Throughput per minute", "120"],
+    ["concurrency", "provider-offer-quota-concurrency", "Concurrency", "5"]
+  ];
+  var PLAN_AUDIT_ACTION_KEYS = {
+    offer_revision_publish: "cloud-provider-plan-audit-action-offer-publish",
+    partner_quota_pin: "cloud-provider-plan-audit-action-quota-pin"
+  };
 
   function safeUrl(url) {
     if (typeof url !== "string") return "";
@@ -265,14 +287,83 @@
     return '<h3 class="provider-detail-name">' + esc(detail.name || detail.customer_org_id || "") + '</h3>' + sections.join("");
   }
 
-  function renderProducts(products, offers, canWrite, t, esc, ai) {
+  function limitText(value, t) {
+    if (value === "Unlimited") return t("cloud-provider-quota-unlimited", "Unlimited");
+    if (typeof value === "number") return String(value);
+    if (typeof value === "string") return value === "" ? "—" : value;
+    return "—";
+  }
+
+  function renderQuotaPolicy(quota, t, esc) {
+    if (!quota || !quota.present) {
+      return '<div class="provider-offer-quota" data-offer-quota="none">' +
+        esc(t("cloud-provider-offer-quota-none", "No partner quota policy")) + '</div>';
+    }
+    if (quota.valid !== true) {
+      return '<div class="provider-offer-quota provider-quota-invalid" data-offer-quota="invalid">' +
+        '<strong>' + esc(t("cloud-provider-offer-quota-invalid-policy", "Policy is unsealed or invalid")) + '</strong>' +
+        (quota.error ? ' <span>' + esc(String(quota.error)) + '</span>' : '') + '</div>';
+    }
+    var policy = quota.policy || {};
+    var rows = QUOTA_FIELDS.map(function (field) {
+      var labelKey = "cloud-provider-offer-quota-" + field[0].replace(/_/g, "-");
+      return '<div data-quota-field="' + field[0] + '"><dt>' + esc(t(labelKey, field[2])) + '</dt>' +
+        '<dd>' + esc(limitText(policy[field[0]], t)) + '</dd></div>';
+    }).join("");
+    var reset = policy.reset || {};
+    rows += '<div data-quota-field="reset"><dt>' +
+      esc(t("cloud-provider-offer-quota-reset-period", "Reset period")) + '</dt><dd>' +
+      esc(String(reset.period || "")) + ' / ' + esc(String(reset.timezone || "UTC")) + '</dd></div>';
+    var sha = quota.policy_sha256
+      ? '<span class="provider-quota-sha" data-quota-sha="' + esc(quota.policy_sha256) + '">' +
+        esc(t("cloud-provider-offer-quota-sha", "SHA-256")) + ': ' +
+        esc(String(quota.policy_sha256).slice(0, 16)) + '…</span>'
+      : "";
+    return '<div class="provider-offer-quota" data-offer-quota="valid" data-quota-valid="true">' +
+      '<strong>' + esc(t("cloud-provider-offer-quota-valid", "Valid policy")) + '</strong> ' + sha +
+      '<dl class="provider-quota-limits">' + rows + '</dl></div>';
+  }
+
+  function renderPlanAudit(entries, t, esc) {
+    var list = Array.isArray(entries) ? entries : [];
+    var rows = list.map(function (entry) {
+      var action = String(entry.action || "");
+      var actionKey = PLAN_AUDIT_ACTION_KEYS[action];
+      var actionFallback = action === "offer_revision_publish"
+        ? "Offer revision published"
+        : (action === "partner_quota_pin" ? "Quota pinned" : action);
+      var actionLabel = actionKey ? t(actionKey, actionFallback) : action;
+      var details = entry.details && typeof entry.details === "object" ? entry.details : {};
+      var parts = [];
+      if (details.offer_revision !== undefined && details.offer_revision !== null) {
+        parts.push("r" + String(details.offer_revision));
+      }
+      var sha = details.quota_policy_sha256 || details.policy_sha256;
+      if (sha) parts.push(t("cloud-provider-offer-quota-sha", "SHA-256") + ": " + String(sha).slice(0, 16) + "…");
+      if (details.outcome) parts.push(String(details.outcome));
+      return '<li data-plan-audit-action="' + esc(action) + '"><strong>' + esc(actionLabel) + '</strong> · ' +
+        esc(entry.entity || "") + ' ' + esc(entry.entity_id || "") + ' · ' + esc(entry.created_at || "") +
+        (parts.length ? ' · <span class="provider-audit-detail">' + esc(parts.join(" ")) + '</span>' : "") +
+        '</li>';
+    }).join("");
+    return '<section class="provider-plan-audit" data-provider-plan-audit="1">' +
+      '<h3 data-i18n="cloud-provider-plan-audit-title">' + esc(t("cloud-provider-plan-audit-title", "Partner plan audit")) + '</h3>' +
+      (rows
+        ? '<ul class="provider-doc-list">' + rows + '</ul>'
+        : '<p class="provider-empty" data-i18n="cloud-provider-plan-audit-empty">' +
+          esc(t("cloud-provider-plan-audit-empty", "No partner plan audit entries yet.")) + '</p>') +
+      '</section>';
+  }
+
+  function renderProducts(products, offers, canWrite, t, esc, ai, planAudit) {
     var productRows = (products || []).length ? '<ul class="provider-doc-list">' + products.map(function (p) {
       return '<li><span>' + esc(p.name || p.sku || p.id) + ' · ' + esc(String(p.price || "")) + ' ' + esc(p.currency || "") + '</span>' +
         '<span class="provider-row-actions">' + renderHandoffButton("products", p.id, null, t, esc, "cloud-provider-handoff-products", "Open in Products") + '</span></li>';
     }).join("") + '</ul>' : '<p class="provider-empty" data-i18n="cloud-provider-products-empty">No products in this operating branch.</p>';
     var offerRows = (offers || []).length ? '<ul class="provider-doc-list">' + offers.map(function (o) {
       return '<li><span>' + esc(o.name || o.plan) + ' · ' + esc(String(o.amount || "")) + ' ' + esc(o.currency || "") +
-        ' · ' + esc(o.billing_period || "") + ' · r' + esc(String(o.revision || "")) + '</span></li>';
+        ' · ' + esc(o.billing_period || "") + ' · r' + esc(String(o.revision || "")) + '</span>' +
+        renderQuotaPolicy(o.quota_policy, t, esc) + '</li>';
     }).join("") + '</ul>' : '<p class="provider-empty" data-i18n="cloud-provider-offers-empty">No offers published yet.</p>';
     var form = canWrite ? '<form class="provider-form" id="provider-offer-form" novalidate>' +
       '<h3 data-i18n="cloud-provider-offer-publish-title">Publish offer</h3>' +
@@ -291,6 +382,24 @@
         '<option value="once" data-i18n="cloud-provider-offer-period-once">One-time</option></select>' +
       '<label for="provider-offer-description" data-i18n="cloud-provider-offer-description">Description</label>' +
       '<input id="provider-offer-description" name="description" type="text" autocomplete="off">' +
+      '<fieldset class="provider-quota-fieldset">' +
+      '<legend data-i18n="cloud-provider-offer-quota-legend">Partner quota policy</legend>' +
+      '<label class="provider-check" for="provider-offer-quota-enabled"><input id="provider-offer-quota-enabled" name="include_quota_policy" type="checkbox" checked> ' +
+      '<span data-i18n="cloud-provider-offer-quota-enable">Include partner quota policy</span></label>' +
+      QUOTA_FIELDS.map(function (field) {
+        var key = "cloud-provider-offer-quota-" + field[0].replace(/_/g, "-");
+        return '<label for="' + field[1] + '" data-i18n="' + key + '">' + field[2] + '</label>' +
+          '<input id="' + field[1] + '" name="quota_' + field[0] + '" type="text" inputmode="numeric" autocomplete="off" value="' + field[3] + '">';
+      }).join("") +
+      '<label for="provider-offer-quota-reset-period" data-i18n="cloud-provider-offer-quota-reset-period">Reset period</label>' +
+      '<select id="provider-offer-quota-reset-period" name="quota_reset_period">' +
+        '<option value="hourly" data-i18n="cloud-provider-offer-quota-period-hourly">Hourly</option>' +
+        '<option value="daily" selected data-i18n="cloud-provider-offer-quota-period-daily">Daily</option>' +
+        '<option value="monthly" data-i18n="cloud-provider-offer-quota-period-monthly">Monthly</option>' +
+        '<option value="billing_cycle" data-i18n="cloud-provider-offer-quota-period-billing-cycle">Billing cycle</option></select>' +
+      '<label for="provider-offer-quota-reset-timezone" data-i18n="cloud-provider-offer-quota-reset-timezone">Reset time zone</label>' +
+      '<input id="provider-offer-quota-reset-timezone" name="quota_reset_timezone" type="text" maxlength="64" autocomplete="off" value="UTC">' +
+      '</fieldset>' +
       '<button type="submit" class="btn btn-primary btn-sm" data-i18n="cloud-provider-offer-publish">Publish offer</button>' +
       '</form>' : "";
     var aiOffers = (ai && Array.isArray(ai.offers)) ? ai.offers : [];
@@ -371,7 +480,7 @@
       '<h3>' + esc(t("cloud-provider-offers-title", "Offers")) + '</h3>' + offerRows + form +
       '<h3 data-i18n="cloud-provider-ai-offers-title">AI offers</h3>' + aiOfferRows +
       '<h3 data-i18n="cloud-provider-ai-packs-title">AI credit packs</h3>' + aiPackRows +
-      aiOfferForm + aiPackForm;
+      aiOfferForm + aiPackForm + renderPlanAudit(planAudit, t, esc);
   }
 
   function renderBilling(invoices, quotes, canWriteQuotes, t, esc, aiUsage) {
@@ -486,6 +595,8 @@
     renderCustomers: renderCustomers,
     renderCustomerDetail: renderCustomerDetail,
     renderProducts: renderProducts,
+    renderQuotaPolicy: renderQuotaPolicy,
+    renderPlanAudit: renderPlanAudit,
     renderBilling: renderBilling,
     renderGrants: renderGrants,
     renderOnboarding: renderOnboarding

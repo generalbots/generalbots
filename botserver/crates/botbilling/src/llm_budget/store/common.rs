@@ -75,17 +75,25 @@ pub(super) fn load_bot_scope(conn: &mut PgConnection, bot_id: Uuid) -> Result<(U
 
 #[derive(QueryableByName)]
 struct PlanRow {
+    #[diesel(sql_type = SqlUuid)]
+    id: Uuid,
     #[diesel(sql_type = Nullable<Text>)]
     plan_key: Option<String>,
 }
 
-pub(super) fn resolve_org_plan(
+/// Resolve the effective plan id and LLM allowance for an organization/branch.
+///
+/// A contract with a pinned partner offer-revision snapshot uses the immutable
+/// pinned policy (bounded by its approved ceiling tier) rather than the
+/// platform catalog. Missing contracts fall back to Free; unknown, tampered or
+/// unpinned partner contracts fail closed.
+pub(super) fn resolve_llm_budget(
     conn: &mut PgConnection,
     org_id: Uuid,
     branch_id: Uuid,
-) -> Result<String, LlmBudgetError> {
+) -> Result<(String, LlmAllowance), LlmBudgetError> {
     let row = diesel::sql_query(
-        "SELECT br.plan_key AS plan_key \
+        "SELECT br.id AS id, br.plan_key AS plan_key \
          FROM billing_recurring br \
          LEFT JOIN branches b ON b.id = br.branch_id \
          WHERE br.status IN ('active', 'trialing') \
@@ -98,16 +106,39 @@ pub(super) fn resolve_org_plan(
     .bind::<SqlUuid, _>(branch_id)
     .get_result::<PlanRow>(conn)
     .optional()?;
-    match row {
-        Some(row) => crate::entitlements::resolve_plan_key_for_contract(
-            row.plan_key.as_deref(),
-            None,
-            0,
-        )
-        .map_err(|error| LlmBudgetError::Unavailable(error.to_string())),
+    let Some(row) = row else {
         // Missing contract fails closed to Free.
-        None => Ok("free".to_string()),
+        return Ok(LlmAllowance::for_plan(Some("free")));
+    };
+    let input = crate::partner_quota::ContractResolutionInput {
+        contract_id: row.id,
+        plan_key: row.plan_key.clone(),
+        org_id,
+        // Verify the pin against the caller's branch; a branch-neighbor
+        // contract must not leak a branch-specific partner policy.
+        branch_id: Some(branch_id),
+    };
+    let partner = crate::partner_quota::resolve_partner_contract_with_conn(conn, &input)
+        .map_err(|error| LlmBudgetError::Unavailable(error.to_string()))?;
+    if let Some(pin) = partner {
+        return Ok((pin.plan_id.clone(), pin.llm_allowance()));
     }
+    let plan_id = crate::entitlements::resolve_plan_key_for_contract(
+        row.plan_key.as_deref(),
+        None,
+        0,
+    )
+    .map_err(|error| LlmBudgetError::Unavailable(error.to_string()))?;
+    Ok(LlmAllowance::for_plan(Some(&plan_id)))
+}
+
+/// Kept for callers that only need the plan identity.
+pub(super) fn resolve_org_plan(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    branch_id: Uuid,
+) -> Result<String, LlmBudgetError> {
+    resolve_llm_budget(conn, org_id, branch_id).map(|(plan_id, _)| plan_id)
 }
 
 #[derive(Debug, Clone, QueryableByName)]
@@ -249,11 +280,11 @@ pub(super) fn ensure_account(
     conn: &mut PgConnection,
     org_id: Uuid,
     plan_id: &str,
+    allowance: &LlmAllowance,
     today: NaiveDate,
     month_start: NaiveDate,
 ) -> Result<AccountRow, LlmBudgetError> {
-    let (_, allowance) = LlmAllowance::for_plan(Some(plan_id));
-    let (token_day, token_month, spend_day, spend_month) = AccountRow::limits(&allowance);
+    let (token_day, token_month, spend_day, spend_month) = AccountRow::limits(allowance);
     diesel::sql_query(
         "INSERT INTO llm_budget_accounts \
          (org_id, plan_id, day_start, month_start, tokens_limit_day, tokens_limit_month, \

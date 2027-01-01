@@ -91,6 +91,17 @@ pinned allowance for bots, users, apps and knowledge base documents.
 Workspace creation uses the bot allowance. A missing or mismatched partner
 pin prevents creation.
 
+The pinned snapshot is also enforced by runtime metering: the Drive storage
+ledger resolves the active contract pin and caps writes at the pinned
+`storage_bytes` limit (falling back to the catalog plan only when no partner
+pin exists), and the LLM budget ledger reserves turns against the pinned
+token/day, token/month, spend/day and spend/month limits. Unknown, tampered or
+unpinned partner contracts and missing pins fail closed instead of falling back
+to Free or unlimited capacity. Provider staff define the structured
+`quota_policy` in the provider workspace offer form, review the validated
+policy and its SHA-256 on each offer, and load the publication/pin audit
+entries from the workspace Products panel.
+
 ## AI subscription usage and credits
 
 Seller AI offers publish immutable rate revisions. A customer subscription

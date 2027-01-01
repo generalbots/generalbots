@@ -100,8 +100,8 @@ fn maybe_alert(
     conn: &mut PgConnection,
     reservation: &ReservationRow,
     account: &AccountRow,
+    allowance: &LlmAllowance,
 ) {
-    let (_, allowance) = LlmAllowance::for_plan(Some(&reservation.plan_id));
     for (metric, used, limit) in [
         (
             "llm_tokens",
@@ -202,9 +202,11 @@ pub fn settle_llm_turn(
                         .saturating_add(cost_micros);
                     account.apply_snapshot(snapshot);
                 }
-                let (_, allowance) = LlmAllowance::for_plan(Some(&reservation.plan_id));
+                let (plan_id, allowance) =
+                    resolve_llm_budget(conn, reservation.org_id, reservation.branch_id)?;
+                account.plan_id = plan_id;
                 account.persist(conn, &allowance)?;
-                maybe_alert(conn, &reservation, &account);
+                maybe_alert(conn, &reservation, &account, &allowance);
             }
             meter_settlement(conn, reservation.org_id, input_tokens, output_tokens)?;
         }
@@ -261,7 +263,9 @@ pub fn release_llm_turn(pool: &DbPool, operation_id: &str) -> Result<(), LlmBudg
                         .saturating_sub(to_u64(reservation.reserved_micros));
                 }
                 account.apply_snapshot(snapshot);
-                let (_, allowance) = LlmAllowance::for_plan(Some(&reservation.plan_id));
+                let (plan_id, allowance) =
+                    resolve_llm_budget(conn, reservation.org_id, reservation.branch_id)?;
+                account.plan_id = plan_id;
                 account.persist(conn, &allowance)?;
             }
         }
