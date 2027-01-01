@@ -135,6 +135,24 @@ for (const locale of ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "
   ]) {
     assert(t[key] && t[key].length > 0, `${locale} has ${key}`);
   }
+  if (locale !== "en") {
+    assert.notEqual(t["cloud-saas-providers-title"], helpers("en").translations["cloud-saas-providers-title"],
+      `${locale} translates the page title`);
+  }
 }
+
+const localizedProvider = Render.renderProviders([provider], helpers("en"));
+assert(localizedProvider.includes("Status: Active"), "provider status uses its localized label");
+assert(localizedProvider.includes("Settlement: Unconfigured"), "settlement status uses its localized label");
+assert.equal(Render.statusLabel("active", helpers("pt-BR")), "Ativo", "status label follows the active locale");
+assert.equal(Render.settlementLabel("unconfigured", helpers("pt-BR")), "Não configurado",
+  "settlement label follows the active locale");
+assert.equal(Render.statusLabel("unknown", h), "unknown", "unknown status values stay readable");
+assert.equal(Render.settlementLabel("configured", h), "Configured", "configured settlement is labeled");
+
+const page = read("botui/ui/cloud/saas-providers.html");
+assert(/\.seller-admin a\s*\{[^}]*min-block-size:\s*44px/.test(page), "provider links keep a 44px touch target");
+assert(/\.seller-admin :is\(input, select, button, textarea\)\s*\{[^}]*min-block-size:\s*44px/.test(page),
+  "provider form controls keep a 44px touch target");
 
 console.log("issue_4224_saas_providers_offline: all checks passed");

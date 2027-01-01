@@ -4,9 +4,17 @@
   var API = '/api/cloud/admin/saas-providers';
   var state = { providers: [], installationId: null, selected: null, previewAction: null, branchOrg: null, branchId: null, transferOrg: null, transferBranch: null };
 
-  function t(key, fallback) {
-    var text = typeof window.gbT === 'function' ? window.gbT(key, fallback) : fallback;
-    return text || fallback;
+  function t(key, fallback, params) {
+    var text = typeof window.gbT === 'function' ? window.gbT(key, fallback, params) : fallback;
+    if (!text) text = fallback;
+    if (params && typeof params === 'object') {
+      Object.keys(params).forEach(function (name) {
+        text = String(text)
+          .split('{' + name + '}').join(String(params[name]))
+          .split('{$' + name + '}').join(String(params[name]));
+      });
+    }
+    return text;
   }
   function el(id) { return document.getElementById(id); }
   function esc(value) {
@@ -117,11 +125,15 @@
   function resetForm() {
     state.selected = null;
     state.previewAction = null;
+    state.branchOrg = null;
+    state.branchId = null;
     var form = el('provider-form');
     if (form) form.reset();
     ['provider-id', 'expected-revision', 'operating-org-id', 'commercial-branch-id', 'transfer-org-id', 'transfer-branch-id'].forEach(function (id) { var n = el(id); if (n) n.value = ''; });
     state.transferOrg = null;
     state.transferBranch = null;
+    var eligibleBox = el('eligible-orgs');
+    if (eligibleBox) renderEligible(eligibleBox._organizations || []);
     var box = el('provider-actions');
     if (box) box.hidden = true;
     var conflict = el('saas-conflict');
@@ -130,6 +142,7 @@
   function renderEligible(organizations) {
     var container = el('eligible-orgs');
     if (!container) return;
+    container._organizations = organizations || [];
     var heading = '<h3 id="eligible-title">' + esc(t('cloud-saas-eligible-title', 'Eligible organizations')) + '</h3>';
     container.innerHTML = heading + (Render ?
       Render.renderEligible(organizations, { orgId: state.branchOrg, branchId: state.branchId }, renderHelpers()) : '');

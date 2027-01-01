@@ -9,11 +9,31 @@
     provider_paused: ['cloud-saas-requirement-paused', 'Provider is paused'],
     provider_retired: ['cloud-saas-requirement-retired', 'Provider is retired']
   };
+  var PROVIDER_STATUS = {
+    draft: ['cloud-saas-status-draft', 'Draft'],
+    active: ['cloud-saas-status-active', 'Active'],
+    paused: ['cloud-saas-status-paused', 'Paused'],
+    retired: ['cloud-saas-status-retired', 'Retired']
+  };
+  var SETTLEMENT_STATUS = {
+    unconfigured: ['cloud-saas-settlement-unconfigured', 'Unconfigured'],
+    pending: ['cloud-saas-settlement-pending', 'Pending'],
+    configured: ['cloud-saas-settlement-configured', 'Configured'],
+    suspended: ['cloud-saas-settlement-suspended', 'Suspended']
+  };
 
   function requirementLabel(code, h) {
     var entry = REQUIREMENTS[code];
     return entry ? h.t(entry[0], entry[1]) : String(code || '');
   }
+
+  function enumLabel(value, table, h) {
+    var entry = table[value];
+    return entry ? h.t(entry[0], entry[1]) : String(value == null ? '' : value);
+  }
+
+  function statusLabel(value, h) { return enumLabel(value, PROVIDER_STATUS, h); }
+  function settlementLabel(value, h) { return enumLabel(value, SETTLEMENT_STATUS, h); }
 
   function renderRequirements(codes, h) {
     if (!codes || !codes.length) return '';
@@ -73,8 +93,8 @@
           '<span>' + h.esc(h.t('cloud-saas-slug', 'Public slug')) + ': ' + h.esc(provider.slug) + '</span>' +
           '<span>' + h.esc(h.t('cloud-saas-org', 'Organization')) + ': ' + h.esc(provider.operating_org_name || provider.operating_org_id) + '</span>' +
           '<span>' + h.esc(h.t('cloud-saas-branch', 'Branch')) + ': ' + h.esc(provider.commercial_branch_name || provider.commercial_branch_id) + '</span>' +
-          '<span>' + h.esc(h.t('cloud-saas-status', 'Status')) + ': ' + h.esc(provider.status) + '</span>' +
-          '<span>' + h.esc(h.t('cloud-saas-settlement', 'Settlement')) + ': ' + h.esc(provider.settlement_status) + '</span>' +
+          '<span>' + h.esc(h.t('cloud-saas-status', 'Status')) + ': ' + h.esc(statusLabel(provider.status, h)) + '</span>' +
+          '<span>' + h.esc(h.t('cloud-saas-settlement', 'Settlement')) + ': ' + h.esc(settlementLabel(provider.settlement_status, h)) + '</span>' +
           '<span>' + h.esc(h.t('cloud-saas-revision', 'Revision')) + ': ' + h.esc(provider.revision) + '</span>' +
         '</div>' +
         '<div class="provider-meta">' +
@@ -122,7 +142,9 @@
     renderEligible: renderEligible,
     renderDomains: renderDomains,
     renderOffers: renderOffers,
-    requirementLabel: requirementLabel
+    requirementLabel: requirementLabel,
+    statusLabel: statusLabel,
+    settlementLabel: settlementLabel
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (global) global.GBSaasProviderRender = api;
