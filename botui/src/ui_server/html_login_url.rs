@@ -69,7 +69,16 @@ pub fn inject_login_url(bytes: Vec<u8>) -> Vec<u8> {
 }
 
 fn inject_into_html_string(mut html: String) -> String {
-    if html.contains("GB_LOGIN_URL") {
+    // HTMX 1 selects the table parsing context from the first tag. A leading
+    // script makes the browser discard row and cell tags. The host page has
+    // already installed the login URL for these fragments.
+    let first_tag = html.trim_start().strip_prefix('<')
+        .and_then(|rest| rest.split(['>', '/', ' ', '\t', '\r', '\n']).next());
+    if first_tag.is_some_and(|tag| {
+        ["tr", "td", "th", "thead", "tbody", "tfoot", "col", "colgroup", "caption"]
+            .iter()
+            .any(|name| tag.eq_ignore_ascii_case(name))
+    }) || html.contains("GB_LOGIN_URL") {
         return html;
     }
     let script = login_url_script();
@@ -305,6 +314,18 @@ mod tests {
         }
         let script = build_login_url_script("</script>");
         assert!(script.contains("\\u003c/script\\u003e"), "{script}");
+    }
+
+    #[test]
+    fn htmx_table_fragments_keep_their_parsing_context() {
+        for row in [
+            "<tr class='xrm-row'><td>Opportunity</td></tr>",
+            "  \n<TR><TD>Deal</TD></TR>",
+            "<tbody><tr><th>Stage</th></tr></tbody>",
+            "<td>25%</td>",
+        ] {
+            assert_eq!(inject_login_url(row.as_bytes().to_vec()), row.as_bytes());
+        }
     }
 
     #[test]
