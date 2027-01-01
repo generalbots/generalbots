@@ -172,6 +172,8 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/cloud/provider/workspaces", "GET", ""),
         RoutePermission::new("/api/cloud/provider/workspaces/**", "GET", ""),
         RoutePermission::new("/api/cloud/provider/workspaces/**", "POST", ""),
+        // #4240 — the handler scopes this list to the authenticated customer org.
+        RoutePermission::new("/api/cloud/ai/subscriptions/mine", "GET", ""),
         RoutePermission::new("/api/cloud/payment-cards", "GET", ""),
         RoutePermission::new("/api/cloud/payment-cards", "POST", ""),
         RoutePermission::new("/api/cloud/payment-cards/setup", "POST", ""),

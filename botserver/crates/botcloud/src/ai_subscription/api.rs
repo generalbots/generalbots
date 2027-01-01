@@ -174,6 +174,33 @@ pub async fn handle_create_subscription(
     Ok(Json(subscription))
 }
 
+/// Lists the signed-in customer's active AI subscriptions for the LLM usage picker.
+/// Usage details remain behind `handle_usage_visibility`, which independently
+/// authorizes each subscription and does not expose credentials or model content.
+pub async fn handle_my_subscriptions(
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<serde_json::Value>>, AiApiError> {
+    let caller = require_caller(&service, &headers)?;
+    let mut conn = service.pool().get().map_err(|error| {
+        tracing::error!(error = %error, "AI subscription list connection failure");
+        AiSubscriptionError::Storage("pool")
+    })?;
+    let row: crate::ai_subscription::store_common::JsonRow = diesel::sql_query(
+        r#"SELECT COALESCE(jsonb_agg(jsonb_build_object(
+            'id', s.id, 'offer_name', o.name, 'sku', o.sku, 'bot_id', s.bot_id
+        ) ORDER BY s.created_at DESC), '[]'::jsonb) AS body
+          FROM ai_subscriptions s
+          JOIN ai_offers o ON o.id = s.offer_id
+         WHERE s.customer_org_id = $1 AND s.customer_branch_id = $2 AND s.status = 'active'"#,
+    )
+    .bind::<diesel::sql_types::Uuid, _>(caller.org_id)
+    .bind::<diesel::sql_types::Uuid, _>(caller.branch_id)
+    .get_result(&mut conn)
+    .map_err(AiSubscriptionError::from)?;
+    Ok(Json(row.body.as_array().cloned().unwrap_or_default()))
+}
+
 #[derive(Debug, Deserialize)]
 pub struct OverageConsentBody {
     pub consent: bool,
@@ -208,6 +235,7 @@ pub async fn handle_usage_visibility(
         service.pool(),
         subscription_id,
         caller.org_id,
+        caller.branch_id,
         &provider,
     )
     .await?;

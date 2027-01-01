@@ -25,6 +25,7 @@ assert.match(limited, /30 units remaining/);
 assert.match(limited, /Provider-funded inference/);
 assert.match(limited, /Next use: prepaid credits/);
 assert.match(limited, /2026-06-01/);
+assert.match(limited, /Spending cap/);
 assert.doesNotMatch(limited, /prompt|response|secret|attachment/i);
 
 for (const value of [
@@ -39,11 +40,14 @@ assert.match(render(summary({ key_ownership: "byok", next_use_charge: { kind: "b
 assert.match(render(summary({ next_use_charge: { kind: "overage_requires_consent" } }), translate), /overage requires consent/);
 assert.match(render(summary({ provider_name: "<img src=x>", provider_org_id: null }), translate), /&lt;img src=x&gt;/);
 assert.match(render(null), /role="status"/);
+assert.match(sandbox.window.CloudAiUsage.renderSubscriptions([], null, translate), /No active AI subscriptions/);
+assert.match(sandbox.window.CloudAiUsage.renderSubscriptions([{ id: "sub-1", offer_name: "Starter <AI>" }], "sub-1", translate), /Starter &lt;AI&gt;/);
 
 assert.match(page, /cloud-ai-usage\.js/);
 assert.match(page, /cloud\/ai\/subscriptions\//);
 assert.match(page, /subscription_id/);
-assert.match(page, /if \(!subscriptionId\) return/);
+assert.match(page, /ai\/subscriptions\/mine/);
+assert.match(page, /ai-subscription-picker/);
 assert.match(page, /Authorization.*Bearer.*token/);
 
 const keys = [

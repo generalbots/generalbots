@@ -112,11 +112,15 @@ pub async fn usage_visibility_with_vault(
     pool: &DbPool,
     subscription_id: Uuid,
     authorized_org_id: Uuid,
+    authorized_branch_id: Uuid,
     provider: &str,
 ) -> Result<AiUsageVisibility, AiSubscriptionError> {
     let mut conn = open_conn(pool)?;
     let subscription = load_subscription(&mut conn, subscription_id)?;
     if authorized_org_id.is_nil()
+        || authorized_branch_id.is_nil()
+        || (subscription.customer_org_id == authorized_org_id
+            && subscription.customer_branch_id != authorized_branch_id)
         || (subscription.customer_org_id != authorized_org_id
             && subscription.seller_org_id != authorized_org_id)
     {
