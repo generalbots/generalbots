@@ -17,6 +17,7 @@ use axum::{
 use botsecurity::auth::AuthenticatedUser;
 use botsecurity_core::tenant;
 use diesel::prelude::*;
+use diesel::sql_types::{Nullable, Text, Uuid as SqlUuid};
 use diesel::Connection;
 use serde::Deserialize;
 use serde_json::json;
@@ -473,6 +474,226 @@ fn load_run_row(state: &AutomationService, run_id: Uuid) -> Result<AgentRun, (St
         .ok_or((StatusCode::NOT_FOUND, "Run not found".to_string()))
 }
 
+fn run_outcomes(run: &AgentRun) -> Vec<serde_json::Value> {
+    match run.steps.as_ref() {
+        Some(serde_json::Value::Array(items)) => items.clone(),
+        Some(serde_json::Value::Object(map)) => map
+            .get("steps")
+            .and_then(serde_json::Value::as_array)
+            .cloned()
+            .unwrap_or_default(),
+        _ => Vec::new(),
+    }
+}
+
+fn failed_step_ids(run: &AgentRun) -> Vec<String> {
+    run_outcomes(run)
+        .into_iter()
+        .filter_map(|outcome| {
+            if outcome.get("ok").and_then(serde_json::Value::as_bool) != Some(false) {
+                return None;
+            }
+            let error = outcome
+                .get("error")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
+            if error.to_ascii_lowercase().starts_with("skipped") {
+                return None;
+            }
+            outcome
+                .get("id")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+        })
+        .collect()
+}
+
+/// Builds a retry plan containing only the failed step(s) of `run`. Completed
+/// steps are dropped so a targeted retry never replays their side effects.
+pub(super) fn targeted_retry_plan(run: &AgentRun) -> Option<Vec<engine::PlanStep>> {
+    let failed = failed_step_ids(run);
+    if failed.is_empty() {
+        return None;
+    }
+    let from_plan: Vec<engine::PlanStep> = match run.plan.as_ref() {
+        Some(serde_json::Value::Array(_)) => run
+            .plan
+            .as_ref()
+            .and_then(|value| serde_json::from_value::<Vec<engine::PlanStep>>(value.clone()).ok())
+            .unwrap_or_default(),
+        Some(serde_json::Value::Object(map)) => map
+            .get("steps")
+            .and_then(|value| {
+                serde_json::from_value::<Vec<engine::PlanStep>>(value.clone()).ok()
+            })
+            .unwrap_or_default(),
+        _ => Vec::new(),
+    };
+    let mut steps: Vec<engine::PlanStep> = from_plan
+        .into_iter()
+        .filter(|step| failed.contains(&step.id) && step.kind != "deliver")
+        .collect();
+    if steps.is_empty() {
+        let outcomes = run_outcomes(run);
+        for id in failed {
+            if let Some(outcome) = outcomes
+                .iter()
+                .find(|item| item.get("id").and_then(serde_json::Value::as_str) == Some(id.as_str()))
+            {
+                let kind = outcome
+                    .get("kind")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("llm");
+                if kind == "deliver" {
+                    continue;
+                }
+                steps.push(engine::PlanStep {
+                    id: id.clone(),
+                    name: outcome
+                        .get("name")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or(id.as_str())
+                        .to_string(),
+                    kind: kind.to_string(),
+                    depends_on: Vec::new(),
+                    tool: None,
+                    input: json!({}),
+                });
+            }
+        }
+    }
+    if steps.is_empty() {
+        None
+    } else {
+        Some(steps)
+    }
+}
+
+enum RetryTxError {
+    Db(diesel::result::Error),
+    Api(StatusCode, String),
+}
+
+impl From<diesel::result::Error> for RetryTxError {
+    fn from(error: diesel::result::Error) -> Self {
+        Self::Db(error)
+    }
+}
+
+enum RetryOutcome {
+    Existing(AgentRun),
+    Created { run_id: Uuid, step_ids: Vec<String> },
+}
+
+/// `POST /api/automations/runs/:id/retry` — retries only the failed step(s)
+/// of a failed/timeout run. The parent run is locked while looking up or
+/// creating its single retry child (`parent_run_id = parent.id`), so repeated
+/// clicks and concurrent requests resolve to the same retry row instead of
+/// duplicating side effects. Completed steps are never replayed and the
+/// targeted engine path skips planner/verifier/delivery side effects.
+pub async fn retry_run(
+    State(state): State<Arc<AutomationService>>,
+    Path(run_id): Path<Uuid>,
+    headers: HeaderMap,
+    user: Option<Extension<AuthenticatedUser>>,
+) -> Result<(StatusCode, Json<serde_json::Value>), (StatusCode, String)> {
+    match user.as_ref() {
+        Some(Extension(user)) => {
+            assert_owned_run_for_user(&state, &headers, user, run_id)?;
+        }
+        None => {
+            assert_owned_run(&state, &headers, "", run_id)?;
+        }
+    }
+    let mut conn = state.pool().get().map_err(|e| db_err("retry run", e))?;
+    let outcome = conn
+        .transaction::<RetryOutcome, RetryTxError, _>(|conn| {
+            let parent = agent_runs::dsl::agent_runs
+                .find(run_id)
+                .for_update()
+                .first::<AgentRun>(conn)?;
+            let existing = agent_runs::dsl::agent_runs
+                .filter(agent_runs::dsl::parent_run_id.eq(run_id))
+                .order(agent_runs::dsl::created_at.asc())
+                .first::<AgentRun>(conn)
+                .optional()?;
+            if let Some(existing) = existing {
+                return Ok(RetryOutcome::Existing(existing));
+            }
+            if parent.status != engine::STATUS_FAILED && parent.status != engine::STATUS_TIMEOUT {
+                return Err(RetryTxError::Api((
+                    StatusCode::CONFLICT,
+                    "Only failed or timed-out runs can retry a failed step".to_string(),
+                )));
+            }
+            let steps = targeted_retry_plan(&parent).ok_or_else(|| {
+                RetryTxError::Api((
+                    StatusCode::CONFLICT,
+                    "This run has no failed step to retry".to_string(),
+                ))
+            })?;
+            let step_ids: Vec<String> = steps.iter().map(|step| step.id.clone()).collect();
+            let plan_json = serde_json::to_value(&steps).map_err(|error| {
+                RetryTxError::Api((
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    format!("Invalid retry plan: {error}"),
+                ))
+            })?;
+            let retry_run_id = Uuid::new_v4();
+            diesel::sql_query(
+                "INSERT INTO agent_runs \
+                 (id, schedule_id, bot_id, trigger_kind, status, plan, parent_run_id, user_id, \
+                  session_id, thread_id, created_at) \
+                 VALUES ($1, $2, $3, 'retry', 'queued', $4::jsonb, $5, $6, $7, $8, NOW())",
+            )
+            .bind::<SqlUuid, _>(retry_run_id)
+            .bind::<Nullable<SqlUuid>, _>(parent.schedule_id)
+            .bind::<SqlUuid, _>(parent.bot_id)
+            .bind::<Text, _>(plan_json.to_string())
+            .bind::<SqlUuid, _>(run_id)
+            .bind::<Nullable<SqlUuid>, _>(parent.user_id)
+            .bind::<Nullable<SqlUuid>, _>(parent.session_id)
+            .bind::<Nullable<Text>, _>(parent.thread_id.as_deref())
+            .execute(conn)?;
+            Ok(RetryOutcome::Created {
+                run_id: retry_run_id,
+                step_ids,
+            })
+        })
+        .map_err(|error| match error {
+            RetryTxError::Db(error) => db_err("retry run transaction", error),
+            RetryTxError::Api(status, message) => (status, message),
+        })?;
+    drop(conn);
+    match outcome {
+        RetryOutcome::Existing(retry) => Ok((
+            StatusCode::OK,
+            Json(json!({
+                "run_id": retry.id,
+                "status": retry.status,
+                "parent_run_id": retry.parent_run_id,
+                "idempotent": true
+            })),
+        )),
+        RetryOutcome::Created {
+            run_id: retry_run_id,
+            step_ids,
+        } => {
+            tokio::spawn(engine::execute_targeted_retry(state.clone(), retry_run_id));
+            Ok((
+                StatusCode::ACCEPTED,
+                Json(json!({
+                    "run_id": retry_run_id,
+                    "status": engine::STATUS_QUEUED,
+                    "parent_run_id": run_id,
+                    "retried_steps": step_ids,
+                    "idempotent": false
+                })),
+            ))
+        }
+    }
+}
+
 #[path = "api_helpers.rs"]
 mod api_helpers;
 use api_helpers::*;
@@ -581,5 +802,6 @@ pub fn configure_routes() -> axum::Router<Arc<AutomationService>> {
         .route("/api/automations/preview", post(preview_schedule))
         .route("/api/automations/runs", get(list_runs))
         .route("/api/automations/runs/:id/cancel", post(cancel_run))
+        .route("/api/automations/runs/:id/retry", post(retry_run))
         .route("/api/automations/runs/:id/events", get(run_events))
 }

@@ -971,6 +971,13 @@ automations-retry-step = Riprova passaggio non riuscito
 automations-retry-running = Un nuovo tentativo è già in corso.
 automations-run-ask-context = Esecuzione {run}, passaggio {step}
 automations-run-unavailable = Questa esecuzione non è più disponibile.
+automations-retry-hint = Viene rieseguito solo il passaggio non riuscito. I passaggi completati e le notifiche non vengono ripetuti.
+automations-retry-started = Nuovo tentativo sul passaggio non riuscito. I passaggi completati non vengono ripetuti.
+automations-retry-failed = Nuovo tentativo non riuscito: {error}
+automations-retry-denied = Non hai l’autorizzazione per riprovare questa esecuzione.
+automations-retry-not-failed = Questa esecuzione non ha un passaggio non riuscito da riprovare.
+automations-permission-denied = Non hai l’autorizzazione per visualizzare o modificare le automazioni.
+automations-not-found = Questo elemento di automazione non è più disponibile.
 
 # #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
 paper-review-head = Review each suggestion before adding it to the note.

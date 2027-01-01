@@ -7,6 +7,7 @@ use uuid::Uuid;
 
 const COMMON_FILES: &[&str] = &[
     include_str!("common/collab.rs"),
+    include_str!("common/automations.rs"),
     include_str!("common/office.rs"),
     include_str!("common/analytics.rs"),
     include_str!("common/business.rs"),

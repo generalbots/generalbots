@@ -35,7 +35,7 @@ async function loadSchedulesAndRender() {
         AutoState.schedules = data.items || data.schedules || [];
         await loadRuns();
     } catch (err) {
-        autoSetState(autoT("ann-load-schedules-failed", "Failed to load schedules: {error}", { error: err.message }), true);
+        autoSetState(autoErrorText(err, "ann-load-schedules-failed", "Failed to load schedules: {error}"), true);
         renderBoard();
     }
     await loadConversationJobs();
@@ -55,7 +55,7 @@ async function loadRuns() {
         autoSetState("");
         renderBoard();
     } catch (err) {
-        autoSetState(autoT("ann-load-runs-failed", "Failed to load runs: {error}", { error: err.message }), true);
+        autoSetState(autoErrorText(err, "ann-load-runs-failed", "Failed to load runs: {error}"), true);
         renderBoard();
     }
 }
@@ -303,7 +303,7 @@ async function cancelRun(runId) {
         await autoApi("/api/automations/runs/" + encodeURIComponent(runId) + "/cancel", { method: "POST", body: "{}" });
         await loadRuns();
     } catch (err) {
-        autoSetState(autoT("ann-cancel-failed", "Cancel failed: {error}", { error: err.message }), true);
+        autoSetState(autoErrorText(err, "ann-cancel-failed", "Cancel failed: {error}"), true);
     }
 }
 
@@ -348,7 +348,7 @@ async function runScheduleNow(scheduleId) {
         await autoApi("/api/automations/schedules/" + encodeURIComponent(scheduleId) + "/run", { method: "POST", body: "{}" });
         await loadRuns();
     } catch (err) {
-        autoSetState(autoT("ann-manual-run-failed", "Manual run failed: {error}", { error: err.message }), true);
+        autoSetState(autoErrorText(err, "ann-manual-run-failed", "Manual run failed: {error}"), true);
     }
 }
 
@@ -366,7 +366,7 @@ async function toggleScheduleEnabled(scheduleId) {
         });
         await loadSchedulesAndRender();
     } catch (err) {
-        autoSetState(autoT("ann-update-failed", "Update failed: {error}", { error: err.message }), true);
+        autoSetState(autoErrorText(err, "ann-update-failed", "Update failed: {error}"), true);
     } finally {
         delete AutoState.toggleInFlight[scheduleId];
         if (toggleButton && toggleButton.isConnected !== false) toggleButton.disabled = false;

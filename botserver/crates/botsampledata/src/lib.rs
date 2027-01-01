@@ -29,6 +29,7 @@ pub mod branch;
 pub mod db;
 pub mod drive;
 pub mod email;
+pub mod fixtures;
 pub mod photos;
 mod recycle;
 pub mod sample;

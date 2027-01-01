@@ -119,7 +119,8 @@ fn collaboration_fixtures_cover_the_planned_module_rows() {
         ("tasks", 2),
         ("notes", 2),
         ("goals", 3),
-        ("meet", 6),
+        ("meet", 26),
+        ("automations", 10),
     ];
     for (name, rows) in expected {
         let module = MODULES

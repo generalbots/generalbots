@@ -19,9 +19,9 @@ To try a single overlay, replace `all` with a name from preview. Run
 reuses the sample bot. A skipped module needs attention even if other modules
 finished successfully.
 
-On a clean branch, the current common package registers 257 records across
-34 modules. All ten overlays bring the total to 267. Disabling the documents
-overlay leaves 266, including the shared Office records. These counts track
+On a clean branch, the current common package registers 290 records across
+34 modules. All ten overlays bring the total to 300. Disabling the documents
+overlay leaves 299, including the shared Office records. These counts track
 registered records, so check the apps separately to confirm what members
 can see. Translation samples leave the account spending ledger untouched.
 
@@ -58,7 +58,7 @@ Calendar and Meet) use the same branch-scoped rules:
 | **Goals** | Common pack (`goals`) | One objective and one key result per branch; the sample tenant also carries the clothing-retailer launch pack with check-ins, comments and links. |
 | **Mail** | Blocked (outbound) + read-only sample mailbox | No sample row sends or queues mail. The sample tenant's local mailbox fixture seeds deterministic messages, folders, labels, draft, rule and signature per sample user; local composition reports that no external message was sent. |
 | **Calendar** | Common pack (`calendar`) | One sample calendar, two private events, one bookable room and one attendee per branch; seed never sends invitations. Live invitations/RSVP are persisted through `calendar_event_attendees` rows and the event API. |
-| **Meet** | Common pack (`meet`) | One room (`SAMPLE-ROOM`), published minutes and one open action per branch; seed does not start a call. Live rooms and signaling remain scoped to the branch. |
+| **Meet** | Common pack (`meet`) | One room (`SAMPLE-ROOM`), published minutes, one open action and the #4754 fixture: two branch-scoped scheduled rooms (`GB4754-<suffix>-A/B`) with participants, chat, polls, metadata-only recordings and transcripts; seed does not start a call or send invites. Live rooms and signaling remain scoped to the branch. |
 
 All common-pack rows derive their ids from the selected branch (`row_id`) and
 insert with `ON CONFLICT (id) DO NOTHING`; overlays reuse the same writers and
@@ -87,7 +87,7 @@ from `gb-sample:{branch}:{module}:{key}`, inserted with
 | `tasks` | one extra task named `GB-COLLAB-TASKS-001` (`planned_rows` = 2) |
 | `notes` | one extra sticky note named `GB-COLLAB-NOTES-001` (`planned_rows` = 2) |
 | `goals` | one private objective named `GB-COLLAB-GOALS-001` (`planned_rows` = 3) |
-| `meet` | one room, published minutes and open action named `GB-COLLAB-MEET-001` / `GB-COLLAB-MINUTES-001` (`planned_rows` = 6) |
+| `meet` | `GB-COLLAB-MEET-001` room, published minutes and open action (`GB-COLLAB-MINUTES-001`) plus the #4754 fixture (two scheduled rooms with participants, chat, polls, metadata-only recordings and transcripts; `planned_rows` = 26) |
 
 The collaborator identity is synthetic and branch-derived, never a real
 Directory user. `GB-COLLAB-P2P-001` remains the operator-created `.draw` canvas

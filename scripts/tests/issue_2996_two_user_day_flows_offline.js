@@ -386,7 +386,7 @@ section("day 6 Meet flow", () => {
     "participants: 'participants-btn'",
   ], "meet media/chat controls");
   const panels = read("botui/ui/suite/meet/modules/50_panels.js");
-  tokens(panels, ["['participants', 'chat', 'transcription', 'minutes']", "togglePanel"], "meet panels");
+  tokens(panels, ["['participants', 'chat', 'transcription', 'minutes', 'polls']", "togglePanel"], "meet panels");
   const members = read("botui/ui/suite/meet/modules/79_members.js");
   tokens(members, ["MM.myRole", "created_by", "display_name"], "meet participant membership");
   const template = read("botui/ui/suite/meet/meet-templates.js");

@@ -100,6 +100,19 @@ const BILLING_TABLES: &[&str] = &[
     "billing_quote_items",
 ];
 const CANVAS_TABLES: &[&str] = &["canvases", "canvas_elements"];
+pub(super) const MEET_TABLES: &[&str] = &[
+    "meeting_rooms",
+    "meeting_participants",
+    "meeting_recordings",
+    "meeting_transcriptions",
+    "meeting_chat_messages",
+    "meeting_polls",
+    "scheduled_meetings",
+    "meetings",
+    "meet_minutes",
+    "minutes_actions",
+];
+pub(super) const AUTOMATION_TABLES: &[&str] = &["agent_schedules", "agent_runs", "agent_spans"];
 pub(super) const PROJECT_TABLES: &[&str] = &[
     "projects",
     "project_tasks",
@@ -134,7 +147,7 @@ pub const APP_LAYERS: &[AppClassification] = &[
     layer!("analytics", Common, "analytics", &["dashboards", "dashboard_widgets", "dashboard_data_sources"], "sample dashboard, widget and data source"),
     layer!("approvals", Common, "approvals", &["approval_chains", "approval_requests"], "sample approval chain and pending request"),
     layer!("attendant", Common, "attendant", &["attendant_queues", "handoff_queue", "handoff_events", "user_sessions"], "sample queue and handoff case"),
-    layer!("automations", Blocked, "", &[], "outbound automations are never started"),
+    layer!("automations", Common, "automations", AUTOMATION_TABLES, "inactive sample schedules with completed/failed runs, step spans and skipped delivery outcomes; seed never triggers a run or sends a message"),
     layer!("banking", Common, "banking", &["bank_transactions", "banking_feed_accounts"], "sample bank account and transactions; no payment capture"),
     layer!("billing", Common, "billing", BILLING_TABLES, "draft invoices and quotes only; no payment rows"),
     layer!("browser", ClientFixture, "", &[], "client-only browser state"),
@@ -161,10 +174,10 @@ pub const APP_LAYERS: &[AppClassification] = &[
     layer!("learn", Common, "learn", super::learn::TABLES, "courses, lessons, progress, quiz attempt, certificate, assignment and path"),
     layer!("lists", Common, "lists", &["marketing_lists", "marketing_contacts", "marketing_list_contacts", "marketing_suppressions"], "static audience, dynamic segment, five contacts and one opt-out"),
     layer!("mail", Blocked, "", &[], "sample data never sends or queues mail"),
-    layer!("meet", Common, "meet", &["meeting_rooms", "meet_minutes", "minutes_actions"], "sample meeting room and minutes"),
+    layer!("meet", Common, "meet", MEET_TABLES, "sample room, minutes, two scheduled synthetic rooms with participants, chat, polls, transcripts and metadata-only recordings"),
     layer!("memory", Common, "memory", &["bot_memory_extended"], "sample bot memory row"),
     layer!("migration", Blocked, "", &[], "migration jobs are operator-owned"),
-    layer!("minutes", Common, "meet", &["meeting_rooms", "meet_minutes", "minutes_actions"], "sample minutes and action item"),
+    layer!("minutes", Common, "meet", MEET_TABLES, "sample minutes and action item"),
     layer!("monitoring", Common, "monitoring", &["monitoring_cameras", "monitoring_alert_rules"], "sample camera and alert rule"),
     layer!("notepad", Common, "notes", &["app_notes"], "sample sticky note"),
     layer!("notes", Common, "notes", &["app_notes"], "sample note"),

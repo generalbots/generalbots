@@ -150,3 +150,84 @@ fn automations_ui_preserves_form_and_last_confirmed_switch() {
         "failed request feedback is announced to operators",
     );
 }
+
+#[test]
+fn retry_endpoint_is_owned_idempotent_and_targets_only_failed_steps() {
+    let api = read("botserver/crates/botautomation/src/api.rs");
+    let engine = read("botserver/crates/botautomation/src/engine/mod.rs");
+    for marker in [
+        "pub async fn retry_run(",
+        ".route(\"/api/automations/runs/:id/retry\", post(retry_run))",
+        "assert_owned_run_for_user",
+        "assert_owned_run(",
+        "parent_run_id.eq(run_id)",
+        "for_update()",
+        "targeted_retry_plan(&parent)",
+        "\"idempotent\": true",
+        "Only failed or timed-out runs can retry a failed step",
+        "execute_targeted_retry",
+    ] {
+        assert!(api.contains(marker), "retry endpoint is missing {marker}");
+    }
+    for marker in [
+        "pub async fn execute_targeted_retry",
+        "pub targeted_retry: bool",
+        "!ctx.targeted_retry",
+        "targeted_retry: true",
+    ] {
+        assert!(engine.contains(marker), "targeted retry engine is missing {marker}");
+    }
+}
+
+#[test]
+fn automations_ui_exposes_retry_and_localized_states() {
+    let runs = read("botui/ui/suite/automations/automations-runs.js");
+    let state = read("botui/ui/suite/automations/automations-state.js");
+    let book = read("botbook/src/07-user-interface/apps/automations.md");
+    for marker in [
+        "function retryRun(",
+        "/api/automations/runs/",
+        "/retry",
+        "STATE.retryInFlight",
+        "automations-retry-hint",
+        "automations-retry-started",
+        "automations-retry-denied",
+        "automations-retry-not-failed",
+        "automations-retry-failed",
+        "Only the failed step runs again",
+    ] {
+        assert!(runs.contains(marker), "run inspector is missing {marker}");
+    }
+    for marker in [
+        "function autoErrorText(",
+        "automations-permission-denied",
+        "automations-not-found",
+        "error.status = response.status",
+    ] {
+        assert!(state.contains(marker), "automations state is missing {marker}");
+    }
+    for marker in [
+        "agent_schedules",
+        "agent_runs",
+        "agent_spans",
+        "POST /api/automations/runs/:id/retry",
+        "Sample fixture",
+        "Lightpanda",
+    ] {
+        assert!(book.contains(marker), "BotBook Automations misses {marker}");
+    }
+    for locale in ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"] {
+        let catalog = read(&format!("botlib/locales/{locale}/ui-productivity.ftl"));
+        for key in [
+            "automations-retry-hint",
+            "automations-retry-started",
+            "automations-retry-failed",
+            "automations-retry-denied",
+            "automations-retry-not-failed",
+            "automations-permission-denied",
+            "automations-not-found",
+        ] {
+            assert!(catalog.contains(&format!("{key} =")), "{locale} misses {key}");
+        }
+    }
+}

@@ -10,8 +10,10 @@
 //! table for names: it deletes only registered row ids, reports rows edited
 //! after the seed, and leaves referenced rows in place.
 //!
-//! Packs that would create outbound effects or real money (mail, campaigns,
-//! automations and checkout/payment surfaces) are deliberately refused.
+//! Packs that would create outbound effects or real money (mail sends,
+//! campaigns and checkout/payment surfaces) are deliberately refused. The
+//! Automations fixture is supported only as inactive metadata (paused
+//! schedules, skipped delivery outcomes); no trigger, send or paid call runs.
 
 pub mod cli;
 mod common;

@@ -971,6 +971,13 @@ automations-retry-step = Retry failed step
 automations-retry-running = A retry is already running.
 automations-run-ask-context = Run {run}, step {step}
 automations-run-unavailable = This run is no longer available.
+automations-retry-hint = Only the failed step runs again. Completed steps and notifications are not repeated.
+automations-retry-started = Retrying the failed step. Completed steps are not repeated.
+automations-retry-failed = Retry failed: {error}
+automations-retry-denied = You do not have permission to retry this run.
+automations-retry-not-failed = This run has no failed step to retry.
+automations-permission-denied = You do not have permission to view or change automations.
+automations-not-found = This automation item is no longer available.
 
 # #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
 paper-review-head = Review each suggestion before adding it to the note.

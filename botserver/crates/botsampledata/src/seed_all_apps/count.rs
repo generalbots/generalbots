@@ -71,6 +71,7 @@ pub fn seed(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
     let domains: Vec<SeedDomain> = vec![
         ("products", seed_products),
         ("dashboards", seed_dashboards),
+        ("automations", seed_automations),
         ("meet", seed_meet),
         ("learn", seed_learn),
         ("project", seed_project),
@@ -186,42 +187,71 @@ pub(super) fn seed_dashboards(conn: &mut diesel::PgConnection, s: &Scopes) -> Re
     Ok(())
 }
 pub(super) fn seed_meet(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
-    let branch = s.branch_id;
-    let user = s.user_id;
-    let n = count(conn, "SELECT count(*) AS n FROM meeting_rooms WHERE branch_id::text = $1 AND name = 'Weekly Sync'", &[&s.branch_str])?;
-    if n == 0 {
-        let room = Uuid::new_v4();
+    let deterministic_room = crate::branch::row_id(s.branch_id, "meet", "weekly-room");
+    let n = count(
+        conn,
+        "SELECT count(*) AS n FROM meeting_rooms WHERE branch_id::text = $1 AND name = 'Weekly Sync'",
+        &[&s.branch_str],
+    )?;
+    let room = if n == 0 {
         sql_query(
             "INSERT INTO meeting_rooms (id, org_id, bot_id, branch_id, room_code, name, description, created_by, max_participants, is_recording, is_transcribing, status, settings, created_at, updated_at)
-             VALUES ($1, $2, $3, $4, 'WEEKLY', 'Weekly Sync', 'Team standup', $5, 12, true, true, 'active', '{}'::jsonb, NOW(), NOW())",
+             VALUES ($1, $2, $3, $4, 'WEEKLY', 'Weekly Sync', 'Team standup', $5, 12, true, true, 'active', '{}'::jsonb, NOW(), NOW())
+             ON CONFLICT (id) DO NOTHING",
         )
+        .bind::<SqlUuid, _>(deterministic_room)
+        .bind::<SqlUuid, _>(s.org_id)
+        .bind::<SqlUuid, _>(s.bot_id)
+        .bind::<SqlUuid, _>(s.branch_id)
+        .bind::<SqlUuid, _>(s.user_id)
+        .execute(conn)
+        .map_err(|e| e.to_string())?;
+        deterministic_room
+    } else {
+        // Reuse the existing row's id so an older seeded room with a random
+        // uuid still receives its deterministic recording on a later boot.
+        #[derive(diesel::QueryableByName)]
+        struct ExistingRoom {
+            #[diesel(sql_type = diesel::sql_types::Uuid)]
+            id: Uuid,
+        }
+        sql_query(
+            "SELECT id FROM meeting_rooms WHERE branch_id::text = $1 AND name = 'Weekly Sync' \
+             ORDER BY created_at ASC, id ASC LIMIT 1",
+        )
+        .bind::<Text, _>(&s.branch_str)
+        .get_result::<ExistingRoom>(conn)
+        .map(|row| row.id)
+        .map_err(|e| e.to_string())?
+    };
+    let recording = crate::branch::row_id(s.branch_id, "meet", "weekly-recording");
+    let rec_n = count(
+        conn,
+        "SELECT count(*) AS n FROM meeting_recordings WHERE room_id::text = $1",
+        &[&room.to_string()],
+    )?;
+    if rec_n == 0 {
+        sql_query(
+            "INSERT INTO meeting_recordings (id, room_id, org_id, bot_id, branch_id, recording_type, file_url, file_size, duration_seconds, status, started_at, metadata, created_at, updated_at)
+             VALUES ($1, $2, $3, $4, $5, 'video', 'drive://meet/weekly.mp4', 52428800, 1800, 'completed', NOW() - INTERVAL '1 day', '{}'::jsonb, NOW(), NOW())
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(recording)
         .bind::<SqlUuid, _>(room)
         .bind::<SqlUuid, _>(s.org_id)
         .bind::<SqlUuid, _>(s.bot_id)
-        .bind::<SqlUuid, _>(branch)
-        .bind::<SqlUuid, _>(user)
+        .bind::<SqlUuid, _>(s.branch_id)
         .execute(conn)
         .map_err(|e| e.to_string())?;
-
-        let rec_n = count(
-            conn,
-            "SELECT count(*) AS n FROM meeting_recordings WHERE room_id::text = $1",
-            &[&room.to_string()],
-        )?;
-        if rec_n == 0 {
-            sql_query(
-                "INSERT INTO meeting_recordings (id, room_id, org_id, bot_id, branch_id, recording_type, file_url, file_size, duration_seconds, status, started_at, metadata, created_at, updated_at)
-                 VALUES ($1, $2, $3, $4, $5, 'video', 'drive://meet/weekly.mp4', 52428800, 1800, 'completed', NOW() - INTERVAL '1 day', '{}'::jsonb, NOW(), NOW())",
-            )
-            .bind::<SqlUuid, _>(Uuid::new_v4())
-            .bind::<SqlUuid, _>(room)
-            .bind::<SqlUuid, _>(s.org_id)
-            .bind::<SqlUuid, _>(s.bot_id)
-            .bind::<SqlUuid, _>(branch)
-            .execute(conn)
-            .map_err(|e| e.to_string())?;
-        }
     }
+    let scope = crate::fixtures::FixtureScope {
+        org_id: s.org_id,
+        branch_id: s.branch_id,
+        bot_id: s.bot_id,
+        user_id: s.user_id,
+    };
+    let rows = crate::fixtures::meet::seed(conn, &scope)?;
+    log::info!("botsampledata: meet fixture rows={}", rows.len());
     Ok(())
 }
 pub(super) fn seed_learn(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {

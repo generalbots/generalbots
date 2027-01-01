@@ -961,6 +961,13 @@ automations-retry-step = 重试失败步骤
 automations-retry-running = 已有重试在运行。
 automations-run-ask-context = 运行 {run}，步骤 {step}
 automations-run-unavailable = 此运行已不可用。
+automations-retry-hint = 仅重新运行失败的步骤。已完成的步骤和通知不会重复。
+automations-retry-started = 正在重试失败的步骤。已完成的步骤不会重复。
+automations-retry-failed = 重试失败：{error}
+automations-retry-denied = 您没有权限重试此运行。
+automations-retry-not-failed = 此运行没有可重试的失败步骤。
+automations-permission-denied = 您没有权限查看或更改自动化。
+automations-not-found = 此自动化项目已不再可用。
 
 # #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
 paper-review-head = Review each suggestion before adding it to the note.

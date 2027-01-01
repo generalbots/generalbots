@@ -8,6 +8,29 @@
     var removeRemoteVideo = M.removeRemoteVideo, showFloatingReaction = M.showFloatingReaction;
     var startTimer = M.startTimer, stopTimer = M.stopTimer;
 
+    function loadChatHistory(roomId) {
+        var container = document.getElementById('chat-messages');
+        var send = window.GBSession && typeof window.GBSession.fetch === 'function'
+            ? window.GBSession.fetch.bind(window.GBSession)
+            : (typeof window.fetch === 'function' ? window.fetch.bind(window) : null);
+        if (!container || !roomId || !send) return Promise.resolve();
+        return send('/api/meet/rooms/' + encodeURIComponent(roomId) + '/messages', {
+            cache: 'no-store', credentials: 'same-origin'
+        }).then(function (response) {
+            return response && response.ok ? response.json() : null;
+        }).then(function (data) {
+            if (!data || !Array.isArray(data.messages) || !container.isConnected) return;
+            container.innerHTML = '';
+            if (!data.messages.length) {
+                addChatMessage('System', window.gbT ? window.gbT('meet-msg-empty', 'No messages yet') : 'No messages yet');
+                return;
+            }
+            data.messages.forEach(function (message) {
+                addChatMessage(message.sender_name || 'System', message.content || '');
+            });
+        }).catch(function () { /* chat history is optional */ });
+    }
+
     window.joinRoom = async function(roomId, participantName) {
         const state = window._meetState;
         if (!roomId) return;
@@ -60,6 +83,8 @@
             if (localVideo) localVideo.srcObject = state.localStream;
         }
 
+        await loadChatHistory(roomId);
+        if (!active()) return;
         var protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
         /* #3622 — the meet signaling socket is same-origin, so the browser
          * sends the HttpOnly `gb-access-token` cookie on the upgrade. The

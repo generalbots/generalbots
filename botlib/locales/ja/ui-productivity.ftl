@@ -961,6 +961,13 @@ automations-retry-step = 失敗したステップを再試行
 automations-retry-running = 再試行はすでに実行中です。
 automations-run-ask-context = 実行 {run}、ステップ {step}
 automations-run-unavailable = この実行は利用できません。
+automations-retry-hint = 失敗したステップのみを再実行します。完了したステップと通知は繰り返されません。
+automations-retry-started = 失敗したステップを再試行しています。完了したステップは繰り返されません。
+automations-retry-failed = 再試行に失敗しました: {error}
+automations-retry-denied = この実行を再試行する権限がありません。
+automations-retry-not-failed = この実行には再試行する失敗ステップがありません。
+automations-permission-denied = 自動化を表示または変更する権限がありません。
+automations-not-found = この自動化項目は利用できなくなりました。
 
 # #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
 paper-review-head = Review each suggestion before adding it to the note.
