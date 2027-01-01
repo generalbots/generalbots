@@ -336,7 +336,8 @@
           .then(function (response) {
             if (sameOrigin && !request && response.status === 403 &&
                 (sessionWritePath.test(new URL(url).pathname) || publishingWritePath.test(new URL(url).pathname) ||
-                 offerWritePath.test(new URL(url).pathname))) {
+                 offerWritePath.test(new URL(url).pathname) ||
+                 (init.method === "POST" && new URL(url).pathname === "/api/hr/recruitment"))) {
               return retrySessionWrite(originalFetch, url, init, response, auth, version);
             }
             if (sameOrigin && response.status === 401) {
