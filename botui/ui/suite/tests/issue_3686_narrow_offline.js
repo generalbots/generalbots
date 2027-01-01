@@ -19,7 +19,8 @@ test("the campaign header follows the campaign container", function () {
 });
 
 test("the social header and publishing layout follow the social container", function () {
-  assert(/\[data-gb-app="social"\]\s*\{\s*container:\s*social-content/.test(social),
+  var socialRoot = social.match(/\[data-gb-app="social"\]\s*\{[\s\S]*?\}/);
+  assert(socialRoot && /container:\s*social-content/.test(socialRoot[0]),
     "Social is a named container");
   assert(/@container social-content \(max-width: 900px\)[\s\S]*?\.social-layout\s*\{[^}]*minmax\(0,\s*1fr\)/.test(social),
     "the social layout becomes one column");

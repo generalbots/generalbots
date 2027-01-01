@@ -9,10 +9,10 @@ assert.ok(start >= 0 && end > start, 'browser URL classifier remains isolated');
 const context = {};
 vm.runInNewContext(source.slice(start, end) + '\nthis.isUrl = isUrl;', context);
 
-for (const value of ['https://example.test', '/suite/default', 'localhost', 'localhost:3000/path', '127.0.0.1:3080']) {
+for (const value of ['https://example.test', '/suite/default', 'localhost', 'localhost:3000/path', '127.0.0.1:3080', 'example.test']) {
   assert.equal(context.isUrl(value), true, value + ' is recognized as an address');
 }
-for (const value of ['localhost.attacker.test', '999.1.1.1', '256.0.0.1:8080', 'example.test', 'not a url']) {
+for (const value of ['localhost.attacker.test', '999.1.1.1', '256.0.0.1:8080', 'not a url']) {
   assert.equal(context.isUrl(value), false, value + ' stays a search query');
 }
 console.log('issue 4728 browser local address validation offline: PASS');

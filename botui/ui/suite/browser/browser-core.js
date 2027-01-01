@@ -70,8 +70,15 @@
         }
 
         function isUrl(str) {
-            return /^(https?:\/\/|\/|about:blank|localhost|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/i.test(str) ||
-                /^[a-z0-9-]+(\.[a-z0-9-]+)+([/:?#].*)?$/i.test(str);
+            var value = String(str || "").trim();
+            if (!value) return false;
+            if (/^(https?:\/\/|\/|about:blank)/i.test(value)) return true;
+            if (/^localhost(?::\d+)?(?:[/?#]|$)/i.test(value)) return true;
+            var ip = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?::\d+)?(?:[/?#]|$)/.exec(value);
+            if (ip) return ip.slice(1, 5).every(function (octet) { return Number(octet) <= 255; });
+            if (/^\d+(?:\.\d+){3}(?::\d+)?(?:[/?#]|$)/.test(value)) return false;
+            if (/^localhost\./i.test(value)) return false;
+            return /^[a-z0-9-]+(\.[a-z0-9-]+)+([/:?#].*)?$/i.test(value);
         }
 
         function sanitizeHtml(html) {
