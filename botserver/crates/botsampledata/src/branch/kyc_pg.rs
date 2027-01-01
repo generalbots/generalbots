@@ -18,7 +18,7 @@ fn kyc_replay_and_disable_keep_sibling_branch() -> Result<(), Box<dyn std::error
         "identity_kyc_decisions",
         "identity_signatures",
         "identity_signed_documents",
-        "identity_certificates",
+        // The KYC writer creates identity_certificates on first use in pg_temp.
     ] {
         db.batch_execute(&format!(
             "CREATE TEMP TABLE {table} (LIKE public.{table} INCLUDING ALL)"
