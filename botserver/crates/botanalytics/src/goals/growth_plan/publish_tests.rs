@@ -428,4 +428,16 @@ fn task_failure_resumes_from_durable_project_checkpoint() {
         assert_eq!(mine.iter().map(|b| b.hours).sum::<f64>(), 32.0);
         assert_eq!(mine.iter().any(|b| b.project_task_id == Some(mirror)), id != mirror);
     }
+    let unknown = super::live_people::unknown_workload;
+    assert!(!unknown(&mut db, &draft, monday).unwrap().contains(&person));
+    diesel::sql_query("UPDATE tasks SET estimated_hours = NULL WHERE id = $1")
+        .bind::<diesel::sql_types::Uuid, _>(mirror)
+        .execute(&mut db).expect("missing effort");
+    assert!(unknown(&mut db, &draft, monday).unwrap().contains(&person));
+    let next = monday + chrono::Duration::weeks(1);
+    assert!(!unknown(&mut db, &draft, next).unwrap().contains(&person));
+    diesel::sql_query("UPDATE tasks SET estimated_hours = 4, due_date = NULL WHERE id = $1")
+        .bind::<diesel::sql_types::Uuid, _>(mirror)
+        .execute(&mut db).expect("unscheduled work");
+    assert!(unknown(&mut db, &draft, next).unwrap().contains(&person));
 }

@@ -64,7 +64,7 @@ fn activity_key(text: Option<&str>) -> Option<String> {
     (!value.is_empty() && value != "standalone").then(|| value.to_string())
 }
 
-fn excluded_draft_ids(
+pub(super) fn excluded_draft_ids(
     work_items: &[super::types::WorkItemProposal],
 ) -> (HashSet<Uuid>, HashSet<String>) {
     let mut ids = HashSet::new();

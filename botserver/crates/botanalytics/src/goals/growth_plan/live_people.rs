@@ -109,7 +109,46 @@ SELECT u.id AS user_id,
     .load::<LivePerson>(conn)
     .map_err(GrowthPlanError::database)?;
 
-    Ok(rows.into_iter().map(to_person_input).collect())
+    let unknown = unknown_workload(conn, draft, week)?;
+    Ok(rows.into_iter().map(to_person_input).map(|mut person| {
+        if unknown.contains(&person.user_id) {
+            person.working_hours = None;
+        }
+        person
+    }).collect())
+}
+
+// A scheduled task lacking an estimate cannot be priced into its week.
+// An estimated but unscheduled commitment has no safe allocation week.
+pub(super) fn unknown_workload(
+    conn: &mut PgConnection,
+    draft: &GrowthPlanDraft,
+    week: chrono::NaiveDate,
+) -> Result<std::collections::HashSet<Uuid>, GrowthPlanError> {
+    #[derive(QueryableByName)]
+    struct Owner {
+        #[diesel(sql_type = SqlUuid)]
+        assignee_id: Uuid,
+    }
+    let (excluded, _) = super::live_bookings::excluded_draft_ids(&draft.work_items);
+    let owners = diesel::sql_query(
+        "SELECT DISTINCT t.assignee_id FROM tasks t
+         JOIN branches b ON b.id = t.branch_id AND b.is_active
+         WHERE b.org_id = $1 AND t.branch_id = $2 AND t.assignee_id IS NOT NULL
+           AND NOT (t.id = ANY($3))
+           AND lower(trim(t.status)) NOT IN ('done','completed','cancelled','canceled','archived')
+           AND ((t.due_date IS NULL AND t.estimated_hours > 0)
+             OR (t.due_date::date BETWEEN $4 AND $4 + 6
+                 AND (t.estimated_hours IS NULL OR t.estimated_hours <= 0
+                      OR t.estimated_hours >= 'Infinity'::float8)))",
+    )
+    .bind::<SqlUuid, _>(draft.org_id)
+    .bind::<SqlUuid, _>(draft.branch_id)
+    .bind::<Array<SqlUuid>, _>(excluded.into_iter().collect::<Vec<_>>())
+    .bind::<diesel::sql_types::Date, _>(week)
+    .load::<Owner>(conn)
+    .map_err(GrowthPlanError::database)?;
+    Ok(owners.into_iter().map(|row| row.assignee_id).collect())
 }
 
 fn to_person_input(person: LivePerson) -> PersonInput {
