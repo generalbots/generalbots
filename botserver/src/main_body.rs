@@ -220,15 +220,40 @@ pub(super) async fn boot(args: Vec<String>) -> std::io::Result<()> {
     let pool = init_database(&progress_tx).await?;
     info!("Database initialized - PostgreSQL connected");
 
-    // #3382 — explicit, reversible branch-scoped sample data. Runs before the
-    // server starts so the operator command never competes with a live boot.
+    let refreshed_cfg = load_config(&pool).await?;
+    // #3382 — the operator command only needs the database and Drive.
+    // Keep it ahead of the web boot so it never initializes other integrations.
     #[cfg(feature = "sampledata")]
-    if args.get(1).map(|arg| arg.as_str()) == Some("sampledata") {
-        let code = botsampledata::branch::cli::run(&args[2..], &pool);
+    if args.get(1).map(String::as_str) == Some("sampledata") {
+        #[cfg(feature = "drive")]
+        let drive = if args.get(2).map(String::as_str) == Some("enable")
+            && refreshed_cfg.drive.is_valid()
+        {
+            let cfg = &refreshed_cfg.drive;
+            match crate::drive::s3_repository::S3Repository::new(
+                &cfg.endpoint,
+                &cfg.access_key,
+                &cfg.secret_key,
+                &cfg.bucket,
+            ) {
+                Ok(repo) => Some(repo),
+                Err(_) => {
+                    warn!("Could not initialize Drive for sampledata");
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        #[cfg(feature = "drive")]
+        let drive = drive.as_ref().map(|repo| repo as &dyn botlib::traits::DriveRepository);
+        #[cfg(not(feature = "drive"))]
+        let drive = None;
+
+        let code = botsampledata::branch::cli::run(&args[2..], &pool, drive).await;
         std::process::exit(code);
     }
 
-    let refreshed_cfg = load_config(&pool).await?;
     let config = std::sync::Arc::new(refreshed_cfg.clone());
 
     #[cfg(feature = "cache")]

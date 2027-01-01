@@ -49,8 +49,8 @@ pub(super) fn seed_office_fixtures(
     let recipient = collaborator_email(branch);
     let files = [
         (DOCS_FIXTURE, DOCS_FIXTURE, "/docs", "md", "text/markdown", "write"),
-        (SHEET_FIXTURE, SHEET_FIXTURE, "/sheets", "xlsx", "application/xlsx", "write"),
-        (SLIDES_FIXTURE, SLIDES_FIXTURE, "/slides", "pptx", "application/pptx", "write"),
+        (SHEET_FIXTURE, SHEET_FIXTURE, "/sheets", "xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "write"),
+        (SLIDES_FIXTURE, SLIDES_FIXTURE, "/slides", "pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "write"),
         (DRIVE_FIXTURE, DRIVE_FIXTURE, "/drive", "txt", "text/plain", "read"),
         (DRIVE_EDIT_FIXTURE, DRIVE_EDIT_FIXTURE, "/drive", "txt", "text/plain", "write"),
     ];

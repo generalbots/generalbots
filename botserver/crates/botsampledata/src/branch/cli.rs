@@ -1,5 +1,6 @@
 use super::*;
 use botcore::shared::utils::DbPool;
+use botlib::traits::DriveRepository;
 use diesel::prelude::*;
 use uuid::Uuid;
 
@@ -79,7 +80,11 @@ fn parse(args: &[String]) -> Result<Options, String> {
 }
 
 /// Entry point used by `main_body` after migrations and the DB pool exist.
-pub fn run(args: &[String], pool: &DbPool) -> i32 {
+pub async fn run(
+    args: &[String],
+    pool: &DbPool,
+    drive: Option<&dyn DriveRepository>,
+) -> i32 {
     let options = match parse(args) {
         Ok(options) => options,
         Err(error) => {
@@ -97,7 +102,7 @@ pub fn run(args: &[String], pool: &DbPool) -> i32 {
 
     match options.command.as_str() {
         "preview" => preview(&mut conn, &options),
-        "enable" => enable(&mut conn, &options),
+        "enable" => enable(&mut conn, &options, drive).await,
         "disable" => disable(&mut conn, &options),
         "status" => status(&mut conn, &options),
         "help" | "--help" | "-h" => {
@@ -195,7 +200,11 @@ fn preview(conn: &mut PgConnection, options: &Options) -> i32 {
     0
 }
 
-fn enable(conn: &mut PgConnection, options: &Options) -> i32 {
+async fn enable(
+    conn: &mut PgConnection,
+    options: &Options,
+    drive: Option<&dyn DriveRepository>,
+) -> i32 {
     if !options.yes {
         println!("{BANNER}");
         println!(
@@ -228,6 +237,18 @@ fn enable(conn: &mut PgConnection, options: &Options) -> i32 {
             Err(error) => report
                 .skipped
                 .push((format!("overlay:{name}"), error)),
+        }
+    }
+    if report.enabled.iter().any(|(module, _)| module == "office") {
+        match drive {
+            Some(drive) => match super::common::office::seed_objects(&scope, drive).await {
+                Ok(()) => println!("  wrote Office fixture objects to Drive"),
+                Err(error) => report.skipped.push(("office-bytes".to_string(), error)),
+            },
+            None => report.skipped.push((
+                "office-bytes".to_string(),
+                "Drive storage is unavailable; Office object bytes were not written".to_string(),
+            )),
         }
     }
     println!("{BANNER}");
