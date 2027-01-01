@@ -203,19 +203,24 @@
       if (query && query.addEventListener) query.addEventListener('change', onChange);
       else if (query && query.addListener) query.addListener(onChange);
     } catch (_) { /* matchMedia unavailable */ }
-    window.addEventListener('popstate', function () {
-      api.closeDrawer(false);
+    function restoreNavigation() {
+      // On mobile the active link is hidden once the drawer closes. Return
+      // to the menu only if we actually closed it, leaving other focus alone.
+      var mobile = !!(state.menuButton && state.menuButton.offsetWidth);
+      api.closeDrawer(mobile);
       api.syncActive();
+      if (mobile) return;
       var active = state.rail.querySelector('[aria-current="page"]');
-      if (active && active.focus) active.focus();
-    });
-    window.addEventListener('pageshow', function (event) {
-      if (event.persisted) {
-        api.closeDrawer(false);
-        api.syncActive();
-        var active = state.rail.querySelector('[aria-current="page"]');
-        if (active && active.focus) active.focus();
+      if (active && active.offsetWidth && active.focus) {
+        active.focus();
+      } else if (document.activeElement === document.body && state.main) {
+        // Restricted routes may have no visible link for this member.
+        state.main.focus();
       }
+    }
+    window.addEventListener('popstate', restoreNavigation);
+    window.addEventListener('pageshow', function (event) {
+      if (event.persisted) restoreNavigation();
     });
   }
 

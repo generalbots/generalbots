@@ -43,3 +43,39 @@ for (const invalid of ["", "<!doctype html><html><body>Login</body></html>", "<p
     assert.equal(count, 2);
   });
 }
+
+test("history closes a mobile drawer without moving focus to a hidden link", () => {
+  const handlers = {};
+  let restored = 0, activeFocus = 0, syncs = 0, mainFocus = 0;
+  const link = { offsetWidth: 200, focus: () => activeFocus++ };
+  const button = { offsetWidth: 44, addEventListener() {} };
+  const state = {
+    menuButton: button,
+    main: { focus: () => mainFocus++ },
+    rail: { querySelector: selector => selector.includes("aria-current")
+      ? link : null }
+  };
+  const api = { _state: state, _contextReady: true };
+  const window = { GBCloudShell: api, addEventListener(name, fn) { handlers[name] = fn; } };
+  const document = { readyState: "loading", addEventListener() {} };
+  vm.runInNewContext(source.replace("function setupDrawer()", "api.setupDrawer = setupDrawer; function setupDrawer()"), { window, document });
+  api.closeDrawer = restore => { if (restore) restored++; };
+  api.syncActive = () => syncs++;
+  api.setupDrawer();
+  handlers.popstate();
+  handlers.pageshow({ persisted: false });
+  handlers.pageshow({ persisted: true });
+  assert.deepEqual([restored, activeFocus, syncs], [2, 0, 2]);
+  button.offsetWidth = 0;
+  handlers.popstate();
+  assert.deepEqual([restored, activeFocus, syncs], [2, 1, 3]);
+  link.offsetWidth = 0;
+  document.body = {};
+  document.activeElement = document.body;
+  handlers.popstate();
+  assert.equal(mainFocus, 1);
+  document.activeElement = button;
+  handlers.popstate();
+  assert.equal(mainFocus, 1);
+  assert.equal(activeFocus, 1);
+});
