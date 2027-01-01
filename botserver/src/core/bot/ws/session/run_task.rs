@@ -94,6 +94,14 @@ pub(super) fn spawn(spec: RunSpec) {
                     // #2360 — propagate a structured terminal failure so the UI
                     // can offer retry without scraping prose.
                     let err_msg = "Sorry, something went wrong while processing your message. Please try again.";
+                    {
+                        let sm = state.session_manager.clone();
+                        if let Err(e) =
+                            sm.save_message(session_id, user_id, 2, err_msg, 2)
+                        {
+                            log::warn!("terminal error reply not persisted: {e}");
+                        }
+                    }
                     let err_frame = serde_json::json!({
                         "bot_id": bot_uuid.to_string(),
                         "user_id": user_id.to_string(),

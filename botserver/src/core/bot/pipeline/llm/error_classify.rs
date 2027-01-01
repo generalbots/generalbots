@@ -64,6 +64,23 @@ impl LlmErrorCode {
     pub fn client_may_retry(&self) -> bool {
         self.is_retryable() || matches!(self, Self::LocalBusy | Self::LocalNotReady)
     }
+
+    /// Catalogue key for the localized, user-facing sentence for this code.
+    ///
+    /// Both the pipeline sink and the legacy streaming frame path use this
+    /// mapping so a provider 401 renders the same localized model-auth copy.
+    pub fn i18n_key(self) -> &'static str {
+        match self {
+            Self::ModelUnreachable => "error-model-unreachable",
+            Self::ModelAuth => "error-model-auth",
+            Self::ModelRateLimited => "error-model-rate-limited",
+            Self::ModelError => "error-model-error",
+            Self::Timeout => "error-model-timeout",
+            Self::ContextExceeded => "error-model-context",
+            Self::LocalBusy => "error-model-busy",
+            Self::LocalNotReady => "error-model-not-ready",
+        }
+    }
 }
 
 /// Classifies an error string from the LLM provider into a stable code.
@@ -102,6 +119,30 @@ pub fn classify(error: &str) -> LlmErrorCode {
         return LlmErrorCode::ContextExceeded;
     }
 
+    // HTTP status codes take precedence over generic transport wording:
+    // providers may wrap a 401/429 as "failed after retries: HTTP 401 ...",
+    // and that must stay a classified auth/rate-limit error (localized in the
+    // user's language) instead of becoming an unreachable-model message.
+    if lower.contains("401")
+        || lower.contains("403")
+        || lower.contains("unauthorized")
+        || lower.contains("forbidden")
+        || lower.contains("invalid api key")
+        || lower.contains("invalid_api_key")
+        || lower.contains("authentication")
+    {
+        return LlmErrorCode::ModelAuth;
+    }
+
+    if lower.contains("429")
+        || lower.contains("rate limit")
+        || lower.contains("rate_limit")
+        || lower.contains("too many requests")
+        || lower.contains("quota")
+    {
+        return LlmErrorCode::ModelRateLimited;
+    }
+
     // Connection-level failures
     if lower.contains("connection refused")
         || lower.contains("connect error")
@@ -123,27 +164,6 @@ pub fn classify(error: &str) -> LlmErrorCode {
         || lower.contains("failed after retries")
     {
         return LlmErrorCode::ModelUnreachable;
-    }
-
-    // HTTP status codes
-    if lower.contains("401")
-        || lower.contains("403")
-        || lower.contains("unauthorized")
-        || lower.contains("forbidden")
-        || lower.contains("invalid api key")
-        || lower.contains("invalid_api_key")
-        || lower.contains("authentication")
-    {
-        return LlmErrorCode::ModelAuth;
-    }
-
-    if lower.contains("429")
-        || lower.contains("rate limit")
-        || lower.contains("rate_limit")
-        || lower.contains("too many requests")
-        || lower.contains("quota")
-    {
-        return LlmErrorCode::ModelRateLimited;
     }
 
     if lower.contains("timeout") || lower.contains("timed out") || lower.contains("deadline") {
@@ -224,6 +244,23 @@ mod tests {
     #[test]
     fn classify_401() {
         assert_eq!(classify("HTTP 401 Unauthorized"), LlmErrorCode::ModelAuth);
+    }
+
+    #[test]
+    fn classify_wrapped_401_and_429_keep_their_classification() {
+        assert_eq!(
+            classify("LLM stream request failed after retries: HTTP 401 Unauthorized"),
+            LlmErrorCode::ModelAuth
+        );
+        assert_eq!(
+            classify("error sending request: provider answered 401 (invalid api key)"),
+            LlmErrorCode::ModelAuth
+        );
+        assert_eq!(
+            classify("LLM stream request failed after retries: HTTP 429 Too Many Requests"),
+            LlmErrorCode::ModelRateLimited
+        );
+        assert_eq!(LlmErrorCode::ModelAuth.i18n_key(), "error-model-auth");
     }
 
     #[test]

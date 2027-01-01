@@ -45,6 +45,11 @@ async function check(options = {}) {
   assert.equal(await check({path:"/api/hr/recruitment", owner:"bob"}), 2);
   assert.equal(await check({path:"/api/hr/recruitment/id/publish"}), 1);
   assert.equal(await check({path:"/api/goals/growth-plan/draft"}), 3);
+  assert.equal(await check({path:"/api/automations/schedules/sched-1/run"}), 3);
+  assert.equal(await check({path:"/api/automations/runs/run-1/retry"}), 3);
+  assert.equal(await check({path:"/api/automations/schedules/sched-1", error:"access_denied"}), 1);
+  assert.equal(await check({path:"/api/automations/schedules/sched-1/run", changed:true}), 2);
+  assert.equal(await check({path:"/api/conversation-autotasks/job-1/cancel"}), 3);
   assert.equal(await check({path:"/api/goals/growth-plan/id/approve", error:"access_denied"}), 1);
   assert.equal(await check({path:"/api/goals/growth-plan/id/publish", changed:true}), 2);
   assert.equal(await check({path:"/api/files/download-inline", delayed:true}), 3);

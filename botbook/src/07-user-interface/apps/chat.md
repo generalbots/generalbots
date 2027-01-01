@@ -60,7 +60,10 @@ The gated fixture provider (`botserver/src/llm/sample_chat_fixture.rs`) answers
 only that explicitly configured sample bot (or a synthetic test bot with
 `GB_CHAT_FIXTURE=1`). It streams deterministic, clearly labelled chunks,
 acknowledges the seeded attachment, serves a sample tool follow-up, and never
-opens a network connection or calls a paid model. Localized fixture suggestion
+opens a network connection or calls a paid model. Its shared JSON contract also
+holds deterministic directives for the sample tool, classified error, provider
+401 (`[fixture:401]`), explicit delayed reply (`[fixture:delay]`) and
+retry-once (`[fixture:retry]`) flows. Localized fixture suggestion
 chips (`chat-fixture-suggestion-notes`, `chat-fixture-suggestion-tool`) are
 injected when neither Redis nor `start.bas` supplies suggestions; the second
 chip carries an `invoke_tool` action for `sample_fixture_tool`, which the server
@@ -281,7 +284,10 @@ follow the same locale through `GBDateTime`.
 
 ### Quick Suggestions
 
-Pre-built action chips for common requests:
+Pre-built action chips for common requests. The default bot template declares
+its chips with catalogue keys (`bot-suggest-check-weather`,
+`bot-suggest-create-a-pdf-that-says-this-works`), so the starter chips follow
+the person's language instead of shipping static English labels:
 
 | Chip | Action |
 |------|--------|
@@ -365,6 +371,9 @@ ADD SWITCHER "sempre mostrar 10 perguntas" AS "Mostrar Perguntas"
 ### Message History
 
 - The transcript loads when the window opens (`chat-session.js`, `loadSessionHistory`)
+- Failed assistant error replies (classified provider errors and refusals) are
+  persisted with the turn, so reopening the conversation shows the same
+  localized error card the person saw live instead of dropping it
 - Restored user messages rebuild their attachment chips from the history
   `attachments` field, so seeded or uploaded attachments remain visible after a
   reload
@@ -724,6 +733,13 @@ stylesheets.
 3. Live duplex needs BotModels with the speech backends loaded. Without them the
    panel says **Turn-based voice (duplex unavailable)** and the record →
    transcribe → speak loop still works.
+
+### Provider Errors
+
+Classified provider failures (including HTTP 401/403 credentials, rate limits
+and timeouts, even when wrapped as a retry failure) render the localized
+`error-model-*` catalogue sentence in the UI language, and the failed assistant
+reply stays in conversation history after a reload.
 
 ### History Not Loading
 

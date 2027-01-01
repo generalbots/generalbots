@@ -53,8 +53,17 @@ locales (`ui-productivity.ftl`).
 
 The Automations page loads schedules and run history, opens the run inspector
 with step outcomes and retry preview, and exposes the same states when the
-automations API is unavailable. Run inspection is offline-testable with
-`node botui/ui/suite/tests/issue_4725_automations_run_review_offline.js`,
+automations API is unavailable. **Run now**, retry, schedule saves and
+conversation-job writes carry the CSRF header and recover once when a shared
+session's browser nonce is stale (`security-bootstrap/02_interceptors.js`
+includes `/api/automations` and `/api/conversation-autotasks` in its bounded
+session-write retry, while permission 403s are never retried). The sample
+fixture is wired through both the boot seed (`seed_all_apps`) and the branch
+pack (`branch/common/automations.rs`), records every row in the sample ledger,
+and stays inactive with skipped delivery; offline verification also checks
+`issue_4725_automations_retry_offline.js`,
+`automations_run_csrf_and_fixture_offline.js`,
+`issue_4725_automations_run_review_offline.js`,
 `issue_4725_automations_standalone_boot_offline.js` and
 `issue_4725_automation_delivery_preview_offline.js`.
 

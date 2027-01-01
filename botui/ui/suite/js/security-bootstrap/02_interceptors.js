@@ -18,7 +18,7 @@
   // A shared session can outlive its browser nonce. Only retry an explicit
   // pre-handler CSRF rejection, never a permissions error or uncertain write.
   var sessionRefresh;
-  var sessionWritePath = /^\/api\/(files\/(download-inline|download-binary|open|write|share|archive\/compress|archive\/extract|archive\/extract-entry|archive\/move|archive\/restore)$|goals\/growth-plan|tasks|autotask|collab\/comments)(\/|$)/;
+  var sessionWritePath = /^\/api\/(files\/(download-inline|download-binary|open|write|share|archive\/compress|archive\/extract|archive\/extract-entry|archive\/move|archive\/restore)$|goals\/growth-plan|tasks|autotask|collab\/comments|automations|conversation-autotasks)(\/|$)/;
   var offerWritePath = /^\/api\/products\/cloud-offers(?:\/(?:preview|publish|retire))?$/;
   var publishingWritePath = /^\/api\/bots\/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}\/publishing\/outbox(?:\/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}\/retry)?$/;
   async function retrySessionWrite(send, url, init, response, auth, version) {

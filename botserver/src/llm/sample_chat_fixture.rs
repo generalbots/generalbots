@@ -7,7 +7,8 @@
 //! credentials and returns deterministic, clearly labelled fixture replies
 //! from the shared `botui/ui/suite/chat/fixtures/sample-chat.json` contract.
 
-use std::sync::{Arc, OnceLock};
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -71,6 +72,23 @@ pub fn delay_ms_from(value: Option<&str>) -> u64 {
         .and_then(|raw| raw.trim().parse::<u64>().ok())
         .unwrap_or(0)
         .min(10_000)
+}
+
+/// Fixture-declared delay used by the explicit `[fixture:delay]` directive.
+pub fn fixture_delay_ms() -> u64 {
+    fixture()["delay_ms"].as_u64().unwrap_or(1500).min(10_000)
+}
+
+/// Deterministic first-attempt failure for `[fixture:retry]`: the first stream
+/// with a given user text fails, and the next one succeeds, so retry/idempotency
+/// flows can be exercised without a paid model or random behaviour.
+fn retry_is_first_attempt(user_text: &str) -> bool {
+    static SEEN: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    let mut seen = SEEN
+        .get_or_init(|| Mutex::new(HashSet::new()))
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    seen.insert(user_text.to_string())
 }
 
 /// The fixture provider for a bot, when explicitly gated on.
@@ -230,6 +248,21 @@ fn reply_for(messages: &Value) -> FixtureReply {
             reply_suffix()
         ));
     }
+    let auth_directive = directive("auth");
+    if !auth_directive.is_empty() && user.contains(&auth_directive) {
+        return FixtureReply::Error(
+            "HTTP 401 Unauthorized: fixture provider rejected the credentials".to_string(),
+        );
+    }
+    let retry_directive = directive("retry");
+    if !retry_directive.is_empty()
+        && user.contains(&retry_directive)
+        && retry_is_first_attempt(&user)
+    {
+        return FixtureReply::Error(
+            "fixture_retry: deterministic transient failure; retry the same turn".to_string(),
+        );
+    }
     let error_directive = directive("error");
     if !error_directive.is_empty() && user.contains(&error_directive) {
         return FixtureReply::Error(
@@ -299,6 +332,21 @@ impl SampleChatFixtureProvider {
     pub fn for_tests() -> Self {
         Self::new(0)
     }
+
+    /// Delay for this turn: the configured fixture delay, or the explicit
+    /// `[fixture:delay]` directive when no global delay is configured.
+    pub fn effective_delay_ms(&self, messages: &Value) -> u64 {
+        if self.delay_ms > 0 {
+            return self.delay_ms;
+        }
+        let delay_directive = directive("delay");
+        let user = last_user_text(messages);
+        if !delay_directive.is_empty() && user.contains(&delay_directive) {
+            fixture_delay_ms()
+        } else {
+            0
+        }
+    }
 }
 
 #[async_trait]
@@ -345,8 +393,9 @@ impl LLMProvider for SampleChatFixtureProvider {
                 })
             }
         };
-        if self.delay_ms > 0 {
-            tokio::time::sleep(Duration::from_millis(self.delay_ms)).await;
+        let delay_ms = self.effective_delay_ms(&messages);
+        if delay_ms > 0 {
+            tokio::time::sleep(Duration::from_millis(delay_ms)).await;
         }
         match reply_for(&messages) {
             FixtureReply::Error(error) => {
@@ -369,106 +418,5 @@ impl LLMProvider for SampleChatFixtureProvider {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    async fn collect(messages: Value) -> String {
-        let provider = SampleChatFixtureProvider::for_tests();
-        let (tx, mut rx) = mpsc::channel::<String>(128);
-        provider
-            .generate_stream("", &messages, tx, MODEL_ID, "", None)
-            .await
-            .expect("fixture stream");
-        let mut out = String::new();
-        while let Some(chunk) = rx.recv().await {
-            out.push_str(&chunk);
-        }
-        out
-    }
-
-    #[test]
-    fn gating_requires_explicit_config_and_sample_or_env_opt_in() {
-        assert!(is_active(SAMPLE_BOT_ID, Some("1"), false));
-        assert!(is_active(SAMPLE_BOT_ID, Some("true"), false));
-        assert!(!is_active(SAMPLE_BOT_ID, Some("0"), true));
-        assert!(!is_active(SAMPLE_BOT_ID, None, true));
-        let other = Uuid::from_u128(0x1111);
-        assert!(!is_active(other, Some("1"), false));
-        assert!(is_active(other, Some("1"), true));
-        assert!(!is_active(other, None, true));
-        assert_eq!(delay_ms_from(Some("1500")), 1500);
-        assert_eq!(delay_ms_from(Some("99999")), 10_000);
-        assert_eq!(delay_ms_from(None), 0);
-    }
-
-    #[tokio::test]
-    async fn normal_reply_is_deterministic_and_echoes_the_unique_turn() {
-        let messages = json!([
-            {"role":"system","content":"sample"},
-            {"role":"user","content":"uc1 unique 4734"}
-        ]);
-        let first = collect(messages.clone()).await;
-        let second = collect(messages).await;
-        assert_eq!(first, second);
-        assert!(first.contains("uc1 unique 4734"));
-        assert!(first.starts_with("Sample fixture reply: "));
-        assert!(first.contains("no external model was called"));
-    }
-
-    #[tokio::test]
-    async fn attachment_reply_names_the_uploaded_file_without_reading_it() {
-        let text = collect(json!([{
-            "role":"user",
-            "content":"Please review\n\n[User attached a file stored at inbox/notes.txt; size=12]"
-        }]))
-        .await;
-        assert!(text.contains("received attachment notes.txt"));
-    }
-
-    #[tokio::test]
-    async fn tool_directive_emits_a_real_tool_call_and_followup_answers_with_result() {
-        let call = collect(json!([{"role":"user","content":"[fixture:tool] check"}]))
-            .await;
-        let parsed: Value = serde_json::from_str(&call).expect("tool call JSON");
-        assert_eq!(parsed["__tool_call__"], true);
-        assert_eq!(parsed["name"], tool_name());
-        let followup = format!(
-            "The tool finished with this result:\n\n{}\n\nAnswer now.",
-            tool_result()
-        );
-        let final_text = collect(json!([
-            {"role":"user","content":"[fixture:tool] check"},
-            {"role":"assistant","content":call},
-            {"role":"user","content":followup}
-        ]))
-        .await;
-        assert!(final_text.contains("tool returned:"));
-        assert!(final_text.contains("sample workspace is ready"));
-    }
-
-    #[tokio::test]
-    async fn error_directive_uses_the_classified_error_sentinel() {
-        let out = collect(json!([{"role":"user","content":"[fixture:error]"}]))
-            .await;
-        assert!(out.starts_with(error_classify::ERROR_SENTINEL));
-        assert!(out.contains("fixture_error"));
-    }
-
-    #[test]
-    fn suggestions_are_localized_and_tool_chip_invokes_the_fixture_tool() {
-        let _ = botcore::i18n::init_i18n(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../botlib/locales"
-        ));
-        let en = suggestions(&botcore::i18n::Locale::new("en").expect("en"));
-        let pt = suggestions(&botcore::i18n::Locale::new("pt-BR").expect("pt-BR"));
-        assert_eq!(en.len(), 2);
-        assert_ne!(en[0].text, pt[0].text);
-        assert_eq!(en[0].text, "Summarize the sample notes");
-        assert_eq!(pt[0].text, "Resuma as notas de exemplo");
-        let action: Value =
-            serde_json::from_str(en[1].action.as_deref().expect("tool action")).expect("json");
-        assert_eq!(action["type"], "invoke_tool");
-        assert_eq!(action["tool"], tool_name());
-    }
-}
+#[path = "sample_chat_fixture_tests.rs"]
+mod tests;

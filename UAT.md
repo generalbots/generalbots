@@ -309,6 +309,8 @@ node botui/ui/suite/tests/issue_4344_chat_ws_legacy_account_offline.js
 node botui/ui/suite/tests/issue_4375_chat_tabs_preserve_offline.js
 node botui/ui/suite/tests/issue_4734_chat_error_localization_offline.js
 node botui/ui/suite/tests/issue_4734_chat_fixture_runtime_offline.js
+node botui/ui/suite/tests/chat_error_history_and_suggestions_offline.js
+node botui/ui/suite/tests/automations_run_csrf_and_fixture_offline.js
 node botui/ui/suite/tests/issue_4554_chat_workshop_browser_plugin_offline.js
 node botui/ui/suite/tests/issue_4620_mail_followup_handoff_offline.js
 node botui/ui/suite/tests/issue_4634_taskbar_mail_chat_search_offline.js

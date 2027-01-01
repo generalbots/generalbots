@@ -62,6 +62,10 @@ pub async fn process_llm_response(
             Err(message) => {
                 // #1654 — a subscription provider without a linked account must
                 // tell the user what to do instead of silently using another key.
+                let sm = state.session_manager.clone();
+                if let Err(e) = sm.save_message(session_id, user_id, 2, &message, 2) {
+                    log::warn!("stream: provider error reply persistence failed: {e}");
+                }
                 let err_resp = frames::error(turn, format!("<p>{}</p>", message));
                 if let Err(e) = ws_sender.send(Message::Text(err_resp.to_string())).await {
                     log::warn!("stream: provider error frame send failed: {e}");
@@ -98,6 +102,12 @@ pub async fn process_llm_response(
             let title_key = llm_key.clone();
             let title_model = llm_model.clone();
             let result = turn::run(ws_sender, turn, llm, llm_key, llm_model, budget).await;
+            if result.errored {
+                // The classified error frame was sent and persisted by
+                // `turn::run`; do not emit an empty final frame or overwrite
+                // history with the empty response.
+                return;
+            }
 
             // #1635 — drain the sources for this turn. The frame below is the
             // only place the renderer reads `citations` from, so an empty vec

@@ -126,6 +126,19 @@ pub(super) async fn final_frame(
 /// #3279 — a local admission refusal adds typed `error_params` (reason,
 /// class, queue depth, retry hint) so the shell can say the engine is busy
 /// instead of claiming a generic failure.
+pub(super) fn llm_error_content(
+    turn: &LlmTurn<'_>,
+    code: crate::core::bot::pipeline::llm::error_classify::LlmErrorCode,
+) -> String {
+    let locale = botcore::i18n::locale_for_user_pool(&turn.state.conn, turn.user_id);
+    let translated = botcore::i18n::t(&locale, code.i18n_key());
+    if translated.starts_with('[') && translated.ends_with(']') {
+        code.safe_message().to_string()
+    } else {
+        translated
+    }
+}
+
 pub(super) fn llm_error(
     turn: &LlmTurn<'_>,
     code: crate::core::bot::pipeline::llm::error_classify::LlmErrorCode,
@@ -136,7 +149,7 @@ pub(super) fn llm_error(
         "user_id": turn.user_id.to_string(),
         "session_id": turn.session_id.to_string(),
         "channel": "web",
-        "content": code.safe_message(),
+        "content": llm_error_content(turn, code),
         "message_type": 2, "is_complete": true,
         "is_error": true,
         "error": true,

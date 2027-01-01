@@ -8,7 +8,10 @@
   "delay_ms": 1500,
   "directives": {
     "tool": "[fixture:tool]",
-    "error": "[fixture:error]"
+    "error": "[fixture:error]",
+    "auth": "[fixture:401]",
+    "delay": "[fixture:delay]",
+    "retry": "[fixture:retry]"
   },
   "reply": {
     "prefix": "Sample fixture reply: ",

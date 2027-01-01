@@ -56,7 +56,12 @@ pub(super) async fn try_handle(ws_sender: &mut WsSink, turn: &LlmTurn<'_>) -> bo
             }
         }
         Err(e) => {
-            let err_resp = super::frames::error(turn, format!("<p>Error: {}</p>", e));
+            let message = format!("Error: {e}");
+            let sm = state.session_manager.clone();
+            if let Err(save_error) = sm.save_message(session_id, user_id, 2, &message, 2) {
+                log::warn!("answer mode: error persistence failed: {save_error}");
+            }
+            let err_resp = super::frames::error(turn, format!("<p>{message}</p>"));
             if let Err(e) = ws_sender.send(Message::Text(err_resp.to_string())).await {
                 log::warn!("answer mode: error frame send failed: {e}");
             }

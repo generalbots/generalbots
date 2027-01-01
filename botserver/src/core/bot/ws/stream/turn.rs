@@ -15,6 +15,10 @@ pub(super) struct TurnResult {
     pub reasoning: String,
     pub full_response: String,
     pub capped: bool,
+    /// The turn ended with a classified error frame that was already
+    /// persisted by the error branch; callers must not append an empty
+    /// final frame or store the empty response again.
+    pub errored: bool,
 }
 
 pub(super) async fn run(
@@ -197,6 +201,22 @@ pub(super) async fn run(
                             let code =
                                 crate::core::bot::pipeline::llm::error_classify::classify(err_msg);
                             let params = crate::core::bot::pipeline::llm::error_classify::structured_params(err_msg);
+                            let err_content = frames::llm_error_content(turn, code);
+                            {
+                                // #4734 — persist the failed assistant reply so
+                                // reloading the conversation shows the same error
+                                // the person saw live.
+                                let sm = state.session_manager.clone();
+                                if let Err(e) = sm.save_message(
+                                    session_id,
+                                    user_id,
+                                    2,
+                                    &err_content,
+                                    2,
+                                ) {
+                                    log::warn!("turn LLM error reply persistence failed: {e}");
+                                }
+                            }
                             let err_resp = frames::llm_error(turn, code, params);
                             if let Err(e) = ws_sender.send(Message::Text(err_resp.to_string())).await {
                                 log::warn!("turn LLM error frame send failed: {e}");
@@ -206,6 +226,7 @@ pub(super) async fn run(
                                 reasoning: reasoning_accumulated,
                                 full_response: String::new(),
                                 capped: false,
+                                errored: true,
                             };
                         }
                         if chunk.contains("\"__reasoning__\"") {
@@ -369,5 +390,6 @@ pub(super) async fn run(
         reasoning: reasoning_accumulated,
         full_response,
         capped,
+        errored: false,
     }
 }

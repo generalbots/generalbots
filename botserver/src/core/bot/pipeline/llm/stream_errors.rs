@@ -18,6 +18,19 @@ pub(crate) async fn send_classified_error(
     send_classified_error_with(sink, identity, code, None).await;
 }
 
+/// Persists the assistant error reply so a reload/history read shows the same
+/// failed turn the person saw live (#4734). Best-effort: a persistence failure
+/// is logged and the error frame is still delivered.
+fn persist_error_reply(identity: &SessionIdentity<'_>, content: &str) {
+    if content.trim().is_empty() {
+        return;
+    }
+    let sm = identity.state.session_manager.clone();
+    if let Err(error) = sm.save_message(identity.session_id, identity.user_id, 2, content, 2) {
+        log::warn!("LLM error reply not persisted: {error}");
+    }
+}
+
 /// Sends a classified error frame with typed `error_params` (a local admission
 /// refusal carries reason, class, queue depth and the retry hint).
 pub(crate) async fn send_classified_error_with(
@@ -28,24 +41,15 @@ pub(crate) async fn send_classified_error_with(
 ) {
     let safe_msg = code.safe_message();
     let locale = botcore::i18n::locale_for_user_pool(&identity.state.conn, identity.user_id);
-    let i18n_key = match code {
-        LlmErrorCode::ModelUnreachable => "error-model-unreachable",
-        LlmErrorCode::ModelAuth => "error-model-auth",
-        LlmErrorCode::ModelRateLimited => "error-model-rate-limited",
-        LlmErrorCode::ModelError => "error-model-error",
-        LlmErrorCode::Timeout => "error-model-timeout",
-        LlmErrorCode::ContextExceeded => "error-model-context",
-        LlmErrorCode::LocalBusy => "error-model-busy",
-        LlmErrorCode::LocalNotReady => "error-model-not-ready",
-    };
     let msg = {
-        let translated = botcore::i18n::t(&locale, i18n_key);
+        let translated = botcore::i18n::t(&locale, code.i18n_key());
         if translated.starts_with('[') && translated.ends_with(']') {
             safe_msg.to_string()
         } else {
             translated
         }
     };
+    persist_error_reply(identity, &msg);
     let bot_uuid_s = identity.bot_uuid.to_string();
     let session_id_s = identity.session_id.to_string();
     let mut err_frame = serde_json::json!({
@@ -98,6 +102,7 @@ pub(super) async fn send_refusal_error(
     identity: &SessionIdentity<'_>,
     refusal: &super::refusal::RefusalError,
 ) {
+    persist_error_reply(identity, &refusal.message);
     let bot_uuid_s = identity.bot_uuid.to_string();
     let session_id_s = identity.session_id.to_string();
     let mut frame = serde_json::json!({
