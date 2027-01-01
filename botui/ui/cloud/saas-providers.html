@@ -47,13 +47,12 @@
 <body class="mgmt-layout">
   <main class="mgmt-main" id="app-root">
     <div class="mgmt-topbar">
-      <span class="mgmt-page-title" data-i18n="cloud-saas-providers-title">SaaS Providers</span>
+      <h1 id="seller-title" class="mgmt-page-title" data-i18n="cloud-saas-providers-title">SaaS Providers</h1>
       <div class="mgmt-topbar-actions">
         <button type="button" class="btn btn-outline btn-sm" id="reload-providers-btn" data-i18n="cloud-saas-reload">Reload</button>
       </div>
     </div>
     <section class="seller-admin" aria-labelledby="seller-title">
-      <h1 id="seller-title" data-i18n="cloud-saas-providers-title">SaaS Providers</h1>
       <p class="seller-hint" data-i18n="cloud-saas-providers-subtitle">Register and manage sellers on this installation.</p>
       <p id="saas-status" role="status" aria-live="polite"></p>
       <p id="saas-denied" class="seller-hint" hidden data-i18n="cloud-saas-superadmin-required">Platform superadmin access is required to manage SaaS providers.</p>

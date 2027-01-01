@@ -53,3 +53,10 @@ test("the shell owns the Authentication page heading above the provider sections
   assert.match(html, /<h3 id="auth-detail-title" tabindex="-1"/);
   assert.match(read("js/cloud-auth-providers-render.js"), /<h4 id="provider-title-/);
 });
+
+test("SaaS Providers labels its section with the single top-bar heading", () => {
+  const html = read("saas-providers.html");
+  assert.equal(html.match(/<h1\b/g)?.length, 1);
+  assert.match(html, /<h1 id="seller-title" class="mgmt-page-title"/);
+  assert.match(html, /<section class="seller-admin" aria-labelledby="seller-title"/);
+});
