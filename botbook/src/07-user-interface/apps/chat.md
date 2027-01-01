@@ -80,6 +80,11 @@ can fill an empty composer. Review the draft and press **Send** to submit it.
 Opening the link preserves existing drafts and leaves attachments unsent.
 When you open Chat from Vibe, the selected project mention stays in the empty
 composer while the conversation loads. An existing conversation draft takes priority.
+A typed `@project` handoff resolves only inside the active bot's branch; a
+failed branch lookup does not fall back to another branch. A Vibe project
+request shows the normal consent card with the project, scope, operation and
+intent; approval starts one run through Chat and reports the real run ID with
+a Run Logger link.
 
 Chat waits for the server to confirm the conversation before sending queued
 messages. Signing out or losing the session clears pending sends. Restoring a
