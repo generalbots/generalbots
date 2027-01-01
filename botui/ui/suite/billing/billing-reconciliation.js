@@ -220,8 +220,7 @@
         var invoice = byId("billing-recon-invoice");
         var subscription = byId("billing-recon-subscription");
         var correction = event.correction || {};
-        if (invoice && correction.invoice_id) invoice.value = correction.invoice_id;
-        if (subscription && correction.subscription_id) subscription.value = correction.subscription_id;
+        guards.applyCorrectionTargets(invoice, subscription, correction);
         if (retryButton) retryButton.disabled = !(event.state === "retryable");
         (audit || []).forEach(function (entry) {
             var item = el("li", "", (entry.action || "") + " · " + (entry.actor || "") + " · " +

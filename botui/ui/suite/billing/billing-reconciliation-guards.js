@@ -23,6 +23,12 @@
         return null;
     }
 
+    function applyCorrectionTargets(invoiceInput, subscriptionInput, correction) {
+        var targets = correction || {};
+        if (invoiceInput) invoiceInput.value = targets.invoice_id || "";
+        if (subscriptionInput) subscriptionInput.value = targets.subscription_id || "";
+    }
+
     function formatMinor(minor, currency, locale) {
         var code = String(currency || "USD").toUpperCase();
         var formatter = new Intl.NumberFormat(locale, {
@@ -37,6 +43,7 @@
     return {
         beginSelection: beginSelection,
         actionBlockReason: actionBlockReason,
+        applyCorrectionTargets: applyCorrectionTargets,
         formatMinor: formatMinor
     };
 });

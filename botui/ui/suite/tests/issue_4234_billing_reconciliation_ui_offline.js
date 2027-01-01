@@ -37,6 +37,8 @@ assert.ok(source.includes("/api/billing/reconciliation/summary") &&
   "the mounted report uses the seller reconciliation API and exports");
 assert.ok(helperSource.includes("state.selectedEvent = null"));
 assert.ok(helperSource.includes("reasonInput.value = \"\""));
+assert.ok(source.includes("guards.applyCorrectionTargets(invoice, subscription, correction)"),
+  "every loaded event replaces both correction targets");
 assert.equal((source.match(/if \(!guardAction\(\)\) return;/g) || []).length, 3,
   "review, retry, and dismiss handlers all block unavailable or busy actions");
 
@@ -61,6 +63,15 @@ state.selectedEvent = { id: "event-A" };
 assert.equal(guards.actionBlockReason(state), "event-not-ready", "mismatched detail cannot mutate selected event B");
 state.selectedEvent = { id: "event-B" };
 assert.equal(guards.actionBlockReason(state), null, "event B can mutate after its own detail loads");
+
+const invoiceTarget = { value: "invoice-A" };
+const subscriptionTarget = { value: "subscription-A" };
+guards.applyCorrectionTargets(invoiceTarget, subscriptionTarget, { invoice_id: "invoice-B" });
+assert.equal(invoiceTarget.value, "invoice-B", "event B displays its own invoice correction");
+assert.equal(subscriptionTarget.value, "", "event A's subscription correction is cleared for event B");
+guards.applyCorrectionTargets(invoiceTarget, subscriptionTarget, {});
+assert.equal(invoiceTarget.value, "", "an event without a correction clears the prior invoice target");
+assert.equal(subscriptionTarget.value, "", "an event without a correction clears the prior subscription target");
 
 assert.equal(guards.formatMinor(1250, "USD", "en-US"), "$12.50",
   "two-decimal currencies scale minor units by 100");
