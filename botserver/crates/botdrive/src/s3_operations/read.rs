@@ -12,11 +12,17 @@ impl S3Repository {
         bucket: &str,
         key: &str,
         data: Vec<u8>,
-        _content_type: Option<&str>,
+        content_type: Option<&str>,
     ) -> Result<()> {
         debug!("Uploading to S3: {}/{}", bucket, key);
         let target_bucket = self.bucket_for(bucket)?;
-        target_bucket.put_object(key, &data).await?;
+        target_bucket
+            .put_object_with_content_type(
+                key,
+                &data,
+                content_type.unwrap_or("application/octet-stream"),
+            )
+            .await?;
         self.egress.record_write(data.len() as u64);
         info!("Successfully uploaded to S3: {}/{}", bucket, key);
         Ok(())

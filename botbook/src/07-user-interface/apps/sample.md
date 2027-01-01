@@ -101,6 +101,8 @@ the fixture contract only; it does not claim live two-user UAT.
 ## Office sample CLI uploads (#4662)
 
 On the dedicated sample branch, `sampledata enable --yes` uploads nine files
-to the sample user's personal Drive. Running the command again fills in missing
+to the sample user's personal Drive. New uploads carry the MIME type for each
+file format so Drive clients can identify spreadsheets, presentations and text.
+Running the command again fills in missing
 files and preserves existing copies, including edits. Disabling the pack removes
 eligible sample database records and retains uploaded files in Drive.

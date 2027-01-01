@@ -10,6 +10,8 @@ async fn production_repository_sends_atomic_preconditions_and_preserves_conflict
     let endpoint = format!("http://localhost:{}", listener.local_addr().unwrap().port());
     let server = std::thread::spawn(move || {
         let steps = [
+            ("PUT", None, 200, "", ""),
+            ("PUT", None, 200, "", ""),
             ("GET", None, 200, "\"opened\"", "opened bytes"),
             (
                 "PUT",
@@ -47,6 +49,16 @@ async fn production_repository_sends_atomic_preconditions_and_preserves_conflict
                         .then(|| value.trim().to_string())
                 })
             };
+            if method == "PUT" && condition.is_none() {
+                let expected = if headers.starts_with("PUT /gbo/brief.md ") {
+                    "text/markdown"
+                } else {
+                    "application/octet-stream"
+                };
+                assert_eq!(header("content-type").as_deref(), Some(expected));
+                assert!(header("if-match").is_none());
+                assert!(header("if-none-match").is_none());
+            }
             if let Some((name, value)) = condition {
                 assert_eq!(header(name).as_deref(), Some(value));
                 let other = if name == "if-match" {
@@ -86,6 +98,11 @@ async fn production_repository_sends_atomic_preconditions_and_preserves_conflict
         "gbo",
     )
     .unwrap();
+    for (key, mime) in [("brief.md", Some("text/markdown")), ("raw", None)] {
+        DriveRepository::put_object(&repo, "gbo", key, b"new bytes".to_vec(), mime)
+            .await
+            .unwrap();
+    }
     let opened = DriveRepository::get_object_versioned(&repo, "gbo", "deck")
         .await
         .unwrap();
