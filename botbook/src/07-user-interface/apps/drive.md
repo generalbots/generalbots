@@ -30,17 +30,26 @@ an existing file, **Stop and ask** to handle a collision yourself, or **Replace
 existing** to overwrite it. Choose **Compress**, then **Show in Drive** to find
 the ZIP. This creates a file in Drive and leaves the originals in place.
 
-Open a supported archive to browse its entries. Use **Extract selected** for
-individual entries or **Extract all** for the whole archive. **Extract here**
-uses the current folder. **Extract to…** lets you choose another destination.
-For an incomplete or password-protected archive, obtain a complete, unlocked
-copy before retrying. Open Office packages in their document apps.
+Open a supported archive to browse its entries. ZIP, TAR, AR/DEB, CPIO,
+single-stream GZ/BZ2/XZ/ZST/LZ4 and TAR.GZ/TBZ2/TXZ/TAR.ZST/TAR.LZ4 are listed
+and extracted by the server archive service; single-stream codecs expose one
+derived-name entry (for example `notes.txt.gz` → `notes.txt`). Extraction is
+bounded by the archive limits (2,000 entries, 32 MiB per entry, 128 MiB total,
+200:1 ratio) and rejects traversal, duplicates, links, devices and bombs with
+typed reasons. Use **Extract selected** for individual entries or
+**Extract all** for the whole archive. **Extract here** uses the current folder.
+**Extract to…** lets you choose another destination. For an incomplete or
+password-protected archive, obtain a complete, unlocked copy before retrying.
+Open Office packages in their document apps. 7z, RAR/RAR5, CAB, ISO and RPM are
+reported as typed unsupported formats (encrypted 7z/RAR and multi-volume
+archives get explicit reasons); download the original to inspect them locally.
 
 | File type | Information available | Action |
 | --- | --- | --- |
-| Supported compressed archive | Entry names and sizes where available | Browse or extract entries |
+| Supported archive (ZIP, TAR, AR/DEB, CPIO) | Entry names, sizes, ratio and metadata | Browse or extract entries |
+| Compressed stream or compressed TAR (GZ/BZ2/XZ/ZST/LZ4, TAR.*) | Server-listed entry names/sizes (derived name for single streams) | Browse or extract entries |
 | ZIP created in Drive | Name, destination and file size | Open the ZIP in Drive |
-| Unsupported or encrypted archive | File details and reason when detected | Download the original if authorized |
+| Unsupported, encrypted or multi-volume archive | File details and typed reason | Download the original if authorized |
 | Unknown format | File name and available file details | Download or open with a compatible app |
 
 See the [format support matrix](drive-formats.md) for preview options and metadata limits.

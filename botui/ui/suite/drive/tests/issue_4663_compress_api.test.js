@@ -211,6 +211,20 @@ test("all ten locales ship archive keys, menu/loader wired, botbook and sources 
   ok(fx.createTar([{ name: "a.txt", body: "hi" }]).length === 2048, "deterministic tar fixture size");
   ok(fx.createAr([{ name: "a", body: "x" }]).length > 68, "deterministic ar fixture");
   ok(fx.createCpio([{ name: "a", body: "x" }]).length > 110, "deterministic cpio fixture");
+  const exportSource = fs.readFileSync(path.join(handlerDir, "export_archive.rs"), "utf8");
+  ok(exportSource.includes("pub async fn export_archive") && exportSource.includes("EXPORT_MAX_ENTRIES"),
+    "POST /api/files/export handler remains intact");
+  ok(new RegExp("\"/api/files/export\",\\s*axum_post\\(crate::drive::drive_handlers::export_archive\\)")
+    .test(apiSetup), "api_setup keeps POST /api/files/export route");
+  const compressRs = fs.readFileSync(path.join(handlerDir, "archive_compress.rs"), "utf8");
+  ok(compressRs.includes("lz4_flex::frame::FrameDecoder"), "LZ4 frame decoder wired");
+  const formatRs = fs.readFileSync(path.join(handlerDir, "archive_format.rs"), "utf8");
+  ok(formatRs.includes("CompressedStream(CompressedCodec::Lz4)"), "LZ4 stream format registered");
+  ok(formatRs.includes("CompressedTar(CompressedCodec::Lz4)"), "TAR.LZ4 format registered");
+  ok(fs.existsSync(path.join(handlerDir, "archive_unsupported.rs")), "typed unsupported helper exists");
+  const rootCargo = fs.readFileSync(path.join(ROOT, "Cargo.toml"), "utf8");
+  ok(rootCargo.includes("lz4_flex") && !rootCargo.includes("sevenz-rust") &&
+    !rootCargo.includes("unrar"), "only license-safe LZ4 crate added");
 });
 
 (async () => {

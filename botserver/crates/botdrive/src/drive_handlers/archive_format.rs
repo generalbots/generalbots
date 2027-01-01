@@ -3,7 +3,7 @@
 //! typed reason instead of failing silently.
 
 use super::archive_compress::CompressedCodec;
-use super::archive_types::{ArchiveCapabilities, ArchiveSummary};
+use super::archive_types::ArchiveCapabilities;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ArchiveKind {
@@ -181,13 +181,19 @@ const TAR_ZST: FormatSpec = supported(
     ArchiveKind::CompressedTar(CompressedCodec::Zstd),
     false,
 );
-const LZ4: FormatSpec = unsupported(
+const LZ4: FormatSpec = supported(
     "lz4",
     "LZ4 compressed archive",
-    &["lz4", "tar.lz4"],
-    ArchiveKind::Unsupported,
+    &["lz4"],
+    ArchiveKind::CompressedStream(CompressedCodec::Lz4),
     false,
-    "codec_unavailable",
+);
+const TAR_LZ4: FormatSpec = supported(
+    "tlz4",
+    "LZ4-compressed TAR archive",
+    &["tar.lz4", "tlz4"],
+    ArchiveKind::CompressedTar(CompressedCodec::Lz4),
+    false,
 );
 const CAB: FormatSpec = unsupported(
     "cab",
@@ -251,9 +257,10 @@ pub(crate) const FORMAT_MATRIX: &[FormatSpec] = &[
     TXZ,
     ZST,
     TAR_ZST,
+    LZ4,
+    TAR_LZ4,
     SEVEN_Z,
     RAR,
-    LZ4,
     CAB,
     ISO,
     RPM,
@@ -311,7 +318,8 @@ fn spec_by_extension(ext: &str) -> Option<&'static FormatSpec> {
         "txz" | "tar.xz" => Some(&TXZ),
         "zst" => Some(&ZST),
         "tar.zst" | "tzst" => Some(&TAR_ZST),
-        "lz4" | "tar.lz4" => Some(&LZ4),
+        "lz4" => Some(&LZ4),
+        "tar.lz4" | "tlz4" => Some(&TAR_LZ4),
         "7z" => Some(&SEVEN_Z),
         "rar" => Some(&RAR),
         "cab" => Some(&CAB),
@@ -376,7 +384,11 @@ pub(crate) fn detect_format(file_name: &str, data: &[u8]) -> &'static FormatSpec
         };
     }
     if starts_with(data, 0, &[0x04, 0x22, 0x4d, 0x18]) {
-        return &LZ4;
+        return if ext == "tar.lz4" || ext == "tlz4" {
+            &TAR_LZ4
+        } else {
+            &LZ4
+        };
     }
     if starts_with(data, 0, b"MSCF") {
         return &CAB;
@@ -400,55 +412,4 @@ pub(crate) fn detect_format(file_name: &str, data: &[u8]) -> &'static FormatSpec
         return spec_by_extension(ext).unwrap_or(&UNKNOWN);
     }
     &UNKNOWN
-}
-
-pub(crate) fn unsupported_summary(spec: &FormatSpec, data: &[u8]) -> ArchiveSummary {
-    let mut summary = ArchiveSummary::base(
-        spec.id,
-        spec.name,
-        spec.extensions,
-        spec.capabilities(),
-        data.len() as u64,
-    );
-    let reason = spec.reason.unwrap_or("unsupported_format");
-    summary.set_status("unsupported", Some(reason), Some(reason));
-    if spec.id == "gz" || spec.id == "tgz" {
-        apply_gzip_header_facts(&mut summary, data);
-    }
-    summary
-}
-
-fn apply_gzip_header_facts(summary: &mut ArchiveSummary, data: &[u8]) {
-    if data.len() < 18 {
-        summary.truncated = true;
-        summary.warning = Some("gzip-too-small".to_string());
-        return;
-    }
-    let flags = data[3];
-    let mut pos = 10usize;
-    if flags & 4 != 0 && pos + 2 <= data.len() {
-        let xlen = u16::from_le_bytes([data[pos], data[pos + 1]]) as usize;
-        pos = pos.saturating_add(2).saturating_add(xlen);
-    }
-    if flags & 8 != 0 {
-        let start = pos;
-        while pos < data.len() && data[pos] != 0 {
-            pos += 1;
-        }
-        if pos >= data.len() {
-            summary.truncated = true;
-        } else if pos > start {
-            summary.original_name =
-                Some(String::from_utf8_lossy(&data[start..pos]).to_string());
-        }
-    }
-    let end = data.len();
-    let isize = u32::from_le_bytes([
-        data[end - 4],
-        data[end - 3],
-        data[end - 2],
-        data[end - 1],
-    ]) as u64;
-    summary.total_uncompressed = isize;
-    summary.ratio = super::archive_types::safe_ratio(data.len() as u64, isize);
 }

@@ -21,6 +21,7 @@ pub(crate) enum CompressedCodec {
     Bzip2,
     Xz,
     Zstd,
+    Lz4,
 }
 
 impl CompressedCodec {
@@ -30,6 +31,7 @@ impl CompressedCodec {
             CompressedCodec::Bzip2 => "bzip2",
             CompressedCodec::Xz => "xz",
             CompressedCodec::Zstd => "zstd",
+            CompressedCodec::Lz4 => "lz4",
         }
     }
 }
@@ -111,6 +113,18 @@ pub(crate) fn decompress(
                 .map_err(decode_issue)?;
             read_bounded(decoder, limit)
         }
+        CompressedCodec::Lz4 => {
+            let frame_magic = data.starts_with(&[0x04, 0x22, 0x4d, 0x18]);
+            let legacy_magic = data.starts_with(&[0x02, 0x21, 0x4c, 0x18]);
+            if !frame_magic && !legacy_magic {
+                return Err(ArchiveIssue::new(
+                    "corrupt_archive",
+                    "LZ4 stream does not start with a valid frame signature",
+                ));
+            }
+            let decoder = lz4_flex::frame::FrameDecoder::new(Cursor::new(data));
+            read_bounded(decoder, limit)
+        }
     }
 }
 
@@ -125,6 +139,7 @@ fn derived_stream_name(file_name: &str, spec: &FormatSpec) -> String {
         "bz2" => Some(".bz2"),
         "xz" => Some(".xz"),
         "zst" => Some(".zst"),
+        "lz4" => Some(".lz4"),
         _ => None,
     };
     let derived = match suffix {

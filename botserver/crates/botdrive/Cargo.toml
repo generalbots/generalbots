@@ -43,6 +43,7 @@ flate2 = { workspace = true }
 zstd = { workspace = true }
 bzip2 = { workspace = true }
 lzma-rust2 = { workspace = true }
+lz4_flex = { workspace = true }
 calamine = { workspace = true, optional = true }
 pdf-extract = { workspace = true, optional = true }
 csv = { workspace = true }

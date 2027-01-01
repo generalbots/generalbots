@@ -53,8 +53,8 @@
         }
       ],
       "sniff": null,
-      "renderer": "archive-metadata",
-      "previewable": false,
+      "renderer": "archive-list",
+      "previewable": true,
       "fields": [
         "entryCount",
         "totalUncompressed",
@@ -89,8 +89,8 @@
         }
       ],
       "sniff": null,
-      "renderer": "archive-metadata",
-      "previewable": false,
+      "renderer": "archive-list",
+      "previewable": true,
       "fields": [
         "entryCount",
         "totalUncompressed",
@@ -276,8 +276,8 @@
         }
       ],
       "sniff": null,
-      "renderer": "archive-metadata",
-      "previewable": false,
+      "renderer": "archive-list",
+      "previewable": true,
       "fields": [
         "entryCount",
         "totalUncompressed",
@@ -312,8 +312,8 @@
         }
       ],
       "sniff": null,
-      "renderer": "archive-metadata",
-      "previewable": false,
+      "renderer": "archive-list",
+      "previewable": true,
       "fields": [
         "entryCount",
         "totalUncompressed",
@@ -347,8 +347,8 @@
         }
       ],
       "sniff": null,
-      "renderer": "archive-metadata",
-      "previewable": false,
+      "renderer": "archive-list",
+      "previewable": true,
       "fields": [
         "entryCount",
         "totalUncompressed",
@@ -383,8 +383,8 @@
         }
       ],
       "sniff": null,
-      "renderer": "archive-metadata",
-      "previewable": false,
+      "renderer": "archive-list",
+      "previewable": true,
       "fields": [
         "entryCount",
         "totalUncompressed",
@@ -406,7 +406,9 @@
       "name": "Zstandard compressed archive",
       "category": "archive",
       "extensions": [
-        "zst"
+        "zst",
+        "tar.zst",
+        "tzst"
       ],
       "mime": [
         "application/zstd"
@@ -418,8 +420,8 @@
         }
       ],
       "sniff": null,
-      "renderer": "archive-metadata",
-      "previewable": false,
+      "renderer": "archive-list",
+      "previewable": true,
       "fields": [
         "entryCount",
         "totalUncompressed",
@@ -441,7 +443,9 @@
       "name": "LZ4 compressed archive",
       "category": "archive",
       "extensions": [
-        "lz4"
+        "lz4",
+        "tar.lz4",
+        "tlz4"
       ],
       "mime": [
         "application/x-lz4"
@@ -453,8 +457,8 @@
         }
       ],
       "sniff": null,
-      "renderer": "archive-metadata",
-      "previewable": false,
+      "renderer": "archive-list",
+      "previewable": true,
       "fields": [
         "entryCount",
         "totalUncompressed",

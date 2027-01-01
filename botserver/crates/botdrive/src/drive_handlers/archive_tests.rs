@@ -33,6 +33,8 @@ fn format_matrix_detects_supported_and_unsupported_families_by_magic() {
     assert_eq!(detect_format("a.zst", &[0x28, 0xb5, 0x2f, 0xfd]).id, "zst");
     assert_eq!(detect_format("a.tar.zst", &[0x28, 0xb5, 0x2f, 0xfd]).id, "tzst");
     assert_eq!(detect_format("a.lz4", &[0x04, 0x22, 0x4d, 0x18]).id, "lz4");
+    assert_eq!(detect_format("a.tar.lz4", &[0x04, 0x22, 0x4d, 0x18]).id, "tlz4");
+    assert_eq!(detect_format("a.tlz4", &[0x04, 0x22, 0x4d, 0x18]).id, "tlz4");
     assert_eq!(detect_format("a.cab", b"MSCF").id, "cab");
     let mut iso = vec![b'0'; 32769];
     iso.extend_from_slice(b"CD001");
@@ -40,7 +42,7 @@ fn format_matrix_detects_supported_and_unsupported_families_by_magic() {
     assert_eq!(detect_format("a.part1.rar", b"Rar!\x1a\x07\x00").id, "multi-volume");
     let matrix = format_matrix();
     assert!(matrix.iter().any(|spec| spec.id == "zip" && spec.can_create));
-    for id in ["gz", "tgz", "bz2", "tbz2", "xz", "txz", "zst", "tzst"] {
+    for id in ["gz", "tgz", "bz2", "tbz2", "xz", "txz", "zst", "tzst", "lz4", "tlz4"] {
         assert!(
             matrix
                 .iter()
@@ -48,10 +50,10 @@ fn format_matrix_detects_supported_and_unsupported_families_by_magic() {
             "{id} must advertise list/extract support"
         );
     }
-    assert!(matrix.iter().any(|spec| spec.id == "lz4"
-        && !spec.can_extract
-        && spec.reason == Some("codec_unavailable")));
     assert!(matrix.iter().any(|spec| spec.id == "7z"
+        && !spec.can_extract
+        && spec.reason == Some("unsupported_format")));
+    assert!(matrix.iter().any(|spec| spec.id == "rar"
         && !spec.can_extract
         && spec.reason == Some("unsupported_format")));
     let json = archive_service::format_matrix_json();
@@ -269,6 +271,7 @@ fn compressed_streams_list_extract_and_fail_closed_on_bombs() {
         ("hello.txt.bz2", compressed_fixture::make_stream_bzip2()),
         ("hello.txt.xz", compressed_fixture::make_stream_xz()),
         ("hello.txt.zst", compressed_fixture::make_stream_zstd()),
+        ("hello.txt.lz4", compressed_fixture::make_stream_lz4()),
     ];
     for (name, bytes) in cases {
         let summary = archive_service::summarize(name, &bytes);
@@ -327,6 +330,17 @@ fn compressed_streams_list_extract_and_fail_closed_on_bombs() {
         Some("truncated_archive") | Some("corrupt_archive")
     ));
 
+    let broken_lz4 = [0x04, 0x22, 0x4d, 0x18, 0, 0, 0, 0, 0, 0];
+    let lz4_summary = archive_service::summarize("broken.lz4", &broken_lz4);
+    assert!(matches!(lz4_summary.status.as_str(), "truncated" | "corrupt"));
+    assert!(archive_service::extract_entries("broken.lz4", &broken_lz4, None).is_err());
+    assert_eq!(
+        archive_service::extract_entries("bad.lz4", b"not-lz4-data", None)
+            .err()
+            .map(|err| err.code),
+        Some("corrupt_archive")
+    );
+
     let bomb = compressed_fixture::make_bomb_gzip();
     let bomb_summary = archive_service::summarize("bomb.gz", &bomb);
     assert_eq!(bomb_summary.status, "corrupt");
@@ -346,6 +360,7 @@ fn compressed_tarballs_reuse_path_safety_and_tar_budgets() {
         ("bundle.tbz2", compressed_fixture::make_tar_bzip2(), "tbz2"),
         ("bundle.txz", compressed_fixture::make_tar_xz(), "txz"),
         ("bundle.tzst", compressed_fixture::make_tar_zstd(), "tzst"),
+        ("bundle.tar.lz4", compressed_fixture::make_tar_lz4(), "tlz4"),
     ];
     for (name, bytes, format_id) in cases {
         let summary = archive_service::summarize(name, &bytes);
@@ -392,6 +407,10 @@ fn compressed_tarballs_reuse_path_safety_and_tar_budgets() {
     assert_eq!(
         archive_service::summarize("bundle.tar.zst", &compressed_fixture::make_tar_zstd()).format,
         "tzst"
+    );
+    assert_eq!(
+        archive_service::summarize("bundle.tlz4", &compressed_fixture::make_tar_lz4()).format,
+        "tlz4"
     );
 
     assert_eq!(

@@ -335,9 +335,18 @@ function drivePreviewLoadMetadata(shell, context) {
   }
   return extraction.then(function (metadata) {
     var resolved = metadata || drivePreviewGenericMetadata(context.fileName, context.blob.size, "failed");
-    loading.remove();
-    renderDrivePreviewResolved(shell, resolved, context);
-    return resolved;
+    var merge = typeof driveArchiveMergeServerSummary === "function"
+      ? driveArchiveMergeServerSummary(resolved, context)
+      : Promise.resolve(resolved);
+    return merge.then(function (finalMeta) {
+      loading.remove();
+      renderDrivePreviewResolved(shell, finalMeta, context);
+      return finalMeta;
+    }, function () {
+      loading.remove();
+      renderDrivePreviewResolved(shell, resolved, context);
+      return resolved;
+    });
   }, function (error) {
     loading.remove();
     var failed = drivePreviewGenericMetadata(context.fileName, context.blob.size, "failed");

@@ -74,6 +74,7 @@ mod archive_safe;
 mod archive_service;
 mod archive_tar;
 mod archive_types;
+mod archive_unsupported;
 mod archive_zip;
 mod bucket_scope;
 mod cached_quota;
@@ -106,6 +107,9 @@ mod version_list_body;
 #[cfg(test)]
 #[path = "archive_tests.rs"]
 mod archive_tests;
+#[cfg(test)]
+#[path = "archive_unsupported_tests.rs"]
+mod archive_unsupported_tests;
 #[cfg(test)]
 #[path = "bucket_scope_tests.rs"]
 mod bucket_scope_tests;
