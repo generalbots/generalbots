@@ -164,16 +164,19 @@
       panel.setAttribute('aria-busy', 'false');
       return true;
     }
-    if (!token || !window.CloudAiUsage) {
+    if (!window.CloudAiUsage) {
       status.removeAttribute('data-i18n');
       status.textContent = gbT('cloud-ai-usage-unavailable', 'Subscription usage is currently unavailable.');
       panel.setAttribute('aria-busy', 'false');
       return true;
     }
+    // Directory sessions use an HttpOnly cookie without a management token.
+    const usageRequest = {
+      credentials: 'same-origin',
+      headers: token ? { 'Authorization': 'Bearer ' + token } : {}
+    };
     try {
-      const listResponse = await fetch('/api/cloud/ai/subscriptions/mine', {
-        headers: { 'Authorization': 'Bearer ' + token }
-      });
+      const listResponse = await fetch('/api/cloud/ai/subscriptions/mine', usageRequest);
       if (!listResponse.ok) throw new Error('subscriptions_unavailable');
       const subscriptions = await listResponse.json();
       const rows = Array.isArray(subscriptions) ? subscriptions : (subscriptions.subscriptions || []);
@@ -197,9 +200,7 @@
         url.searchParams.set('subscription_id', picker.value);
         window.location.assign(url.pathname + url.search + url.hash);
       });
-      const response = await fetch('/api/cloud/ai/subscriptions/' + encodeURIComponent(selected) + '/usage?provider=default', {
-        headers: { 'Authorization': 'Bearer ' + token }
-      });
+      const response = await fetch('/api/cloud/ai/subscriptions/' + encodeURIComponent(selected) + '/usage?provider=default', usageRequest);
       if (!response.ok) throw new Error('usage_unavailable');
       status.textContent = '';
       status.removeAttribute('data-i18n');

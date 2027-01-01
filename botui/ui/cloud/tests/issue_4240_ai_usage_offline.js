@@ -68,4 +68,24 @@ for (const locale of ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "
   const catalog = fs.readFileSync(path.join(root, `botlib/locales/${locale}/cloud-pages.ftl`), "utf8");
   for (const key of keys) assert.match(catalog, new RegExp(`^${key} =`, "m"), `${locale} missing ${key}`);
 }
-console.log("issue 4240 AI usage panel: PASS");
+
+const usageLoader = page.slice(page.indexOf("async function loadSubscriptionUsage"), page.indexOf("async function renderAiUsage"));
+require("node:test")("cookie-only Directory session loads the scoped subscription list", async () => {
+  const regions = { "ai-usage-panel": { setAttribute(k,v) { this[k] = v; } }, "ai-usage-status": { removeAttribute() {} }, "ai-subscription-picker-region": {} };
+  const calls = [];
+  await vm.runInNewContext(usageLoader + "\nloadSubscriptionUsage();", {
+    token: null, URLSearchParams, gbT: translate,
+    document: { getElementById: id => regions[id] },
+    window: { CloudAiUsage: sandbox.window.CloudAiUsage, location: { search: "" } },
+    fetch: async (url, options) => {
+      calls.push({ url, options });
+      return { ok: true, json: async () => [] };
+    },
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "/api/cloud/ai/subscriptions/mine");
+  assert.equal(calls[0].options.credentials, "same-origin");
+  assert.equal(calls[0].options.headers.Authorization, undefined);
+  assert.match(regions["ai-usage-status"].textContent, /No AI subscriptions/);
+  assert.equal(regions["ai-usage-panel"]["aria-busy"], "false");
+});
