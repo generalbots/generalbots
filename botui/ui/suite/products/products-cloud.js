@@ -41,6 +41,19 @@
             return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
         });
     }
+    function formatMinorAmount(amount, currency) {
+        if (amount == null || String(amount).trim() === "") return "—";
+        const code = String(currency || "").toUpperCase();
+        const minor = Number(amount);
+        if (!code || !Number.isSafeInteger(minor)) return String(amount == null ? "" : amount) + (code ? " " + code : "");
+        try {
+            const formatter = new Intl.NumberFormat(undefined, { style: "currency", currency: code });
+            const digits = formatter.resolvedOptions().maximumFractionDigits;
+            return formatter.format(minor / Math.pow(10, digits));
+        } catch (_) {
+            return String(amount) + " " + code;
+        }
+    }
     function status(message) {
         const node = byId("products-cloud-status");
         if (node) node.textContent = message || "";
@@ -283,7 +296,7 @@
             '<strong>' + esc(t("products-cloud-preview-title", "Offer preview")) + '</strong>' +
             '<div>' + esc(data.offer_code) + ' · ' + esc(data.public_name) + '</div>' +
             '<div>' + esc(t("products-cloud-public-benefits", "Public benefits")) + ': ' + esc(benefits.join(" · ") || t("products-cloud-none", "None")) + '</div>' +
-            '<div>' + esc(t("products-cloud-final-price", "Final price (minor units)")) + ': ' + esc(data.final_unit_amount_minor) + ' ' + esc(data.currency) + '</div>' +
+            '<div>' + esc(t("products-cloud-final-price", "Final price")) + ': ' + esc(formatMinorAmount(data.final_unit_amount_minor, data.currency)) + '</div>' +
             '<div>' + esc(t("products-cloud-period", "Billing period")) + ': ' + esc(data.period || "") + '</div>' +
             '<div>' + esc(t("products-cloud-tax-basis", "Tax basis")) + ': ' + esc(data.tax_basis) + ' · ' + esc(t("products-cloud-next-revision", "Next revision")) + ': ' + esc(data.next_revision) + '</div>' +
             '<div>' + esc(t("products-cloud-selling-branch", "Selling branch")) + ': ' + esc(data.selling_branch_id) + ' · ' + esc(t("products-cloud-customer-group", "Affected customer group")) + ': ' + esc(data.affected_customer_group || t("products-cloud-public", "Public")) + '</div>' +
