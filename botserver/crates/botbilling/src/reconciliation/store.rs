@@ -223,8 +223,14 @@ pub(crate) fn load_target_invoice(
     invoice_id: Uuid,
 ) -> Result<Option<TargetInvoiceRow>, ReconError> {
     let row = diesel::sql_query(
-        "SELECT id, org_id, branch_id, status, currency, total, amount_paid, notes, updated_at \
-         FROM billing_invoices WHERE id = $1 AND branch_id = $2 FOR UPDATE",
+        // Migration 6.5.16 stores a branch key in billing_invoices.org_id.
+        // Events carry the parent organization. Verify both ownership columns
+        // against the authenticated branch before comparing the two records.
+        "SELECT i.id, b.org_id, i.branch_id, i.status, i.currency, i.total, \
+                i.amount_paid, i.notes, i.updated_at \
+         FROM billing_invoices i JOIN branches b ON b.id = i.branch_id \
+         WHERE i.id = $1 AND i.branch_id = $2 AND i.org_id IN (b.id, b.org_id) \
+         FOR UPDATE OF i",
     )
     .bind::<diesel::sql_types::Uuid, _>(invoice_id)
     .bind::<diesel::sql_types::Uuid, _>(branch_id)
@@ -301,5 +307,41 @@ pub(crate) fn target_invoice_state(row: &TargetInvoiceRow) -> TargetInvoiceState
         external_invoice_id,
         external_subscription_id,
         last_provider_event_at: None,
+    }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires RECONCILIATION_TEST_DATABASE_URL, uses temporary tables"]
+fn invoice_scope_resolves_parent_without_accepting_sibling_keys() {
+    use diesel::connection::SimpleConnection;
+    let url = std::env::var("RECONCILIATION_TEST_DATABASE_URL").expect("test database");
+    let mut conn = PgConnection::establish(&url).expect("connect");
+    conn.batch_execute(
+        "CREATE TEMP TABLE branches (id uuid PRIMARY KEY, org_id uuid NOT NULL);
+         CREATE TEMP TABLE billing_invoices (
+            id uuid PRIMARY KEY, branch_id uuid, org_id uuid, status varchar DEFAULT 'sent',
+            currency varchar DEFAULT 'USD', total numeric DEFAULT 10, amount_paid numeric DEFAULT 0,
+            notes text, updated_at timestamptz DEFAULT now()
+         );",
+    ).expect("temporary reconciliation fixtures");
+    let [org, branch, sibling, invoice] = [1, 2, 3, 4].map(|n| Uuid::from_bytes([n; 16]));
+    diesel::sql_query("INSERT INTO branches VALUES ($1, $2), ($3, $2)")
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .bind::<diesel::sql_types::Uuid, _>(org)
+        .bind::<diesel::sql_types::Uuid, _>(sibling)
+        .execute(&mut conn).expect("branches");
+    for owner in [branch, org, sibling] {
+        diesel::sql_query(
+            "INSERT INTO billing_invoices (id, branch_id, org_id) VALUES ($1, $2, $3)
+             ON CONFLICT (id) DO UPDATE SET org_id = EXCLUDED.org_id",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(invoice)
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .bind::<diesel::sql_types::Uuid, _>(owner)
+        .execute(&mut conn).expect("invoice");
+        let row = load_target_invoice(&mut conn, branch, invoice).expect("owner lookup");
+        assert_eq!(row.map(|r| r.org_id), (owner != sibling).then_some(org));
+        assert!(load_target_invoice(&mut conn, sibling, invoice).expect("sibling lookup").is_none());
     }
 }

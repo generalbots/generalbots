@@ -104,6 +104,9 @@ pub(crate) fn review_event(
                         .ok_or_else(|| {
                             ReconError::not_found("target invoice not found in this seller scope")
                         })?;
+                    if invoice.org_id != event.org_id {
+                        return Err(ReconError::not_found("target invoice not found in this seller scope"));
+                    }
                     if !same_currency(&invoice.currency, &event.currency) {
                         return Err(ReconError::bad_request(
                             "target invoice currency does not match the provider event",
