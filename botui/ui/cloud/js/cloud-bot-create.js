@@ -128,15 +128,18 @@
     return el && el.value != null ? String(el.value) : "";
   }
 
-  function draftScope(form) {
+  function draftScope(form, fallback) {
     var workspaceId = readField(form, "workspace_id");
     if (workspaceId) return workspaceId;
-    if (!form || typeof form.getAttribute !== "function") return "";
-    return form.getAttribute("data-bot-draft-scope") || "";
+    if (form && typeof form.getAttribute === "function") {
+      var explicitScope = form.getAttribute("data-bot-draft-scope");
+      if (explicitScope) return explicitScope;
+    }
+    return fallback || "";
   }
 
-  function saveFormDraft(store, form) {
-    var scope = draftScope(form);
+  function saveFormDraft(store, form, fallback) {
+    var scope = draftScope(form, fallback);
     if (scope) store.save(scope, collectDraft(form));
     return scope;
   }
@@ -230,7 +233,7 @@
       if (!el || !detail || detail.target !== el) return;
       var form = el.querySelector("#bot-create-form");
       if (!form) return;
-      submittedWorkspace = saveFormDraft(store, form);
+      submittedWorkspace = saveFormDraft(store, form, submittedWorkspace);
     }
 
     function beforeSwap(event) {
@@ -256,7 +259,7 @@
       if (!el || !el.innerHTML) return;
       if (typeof event.preventDefault === "function") event.preventDefault();
       var form = el.querySelector ? el.querySelector("form") : null;
-      if (form && store) saveFormDraft(store, form);
+      if (form && store) saveFormDraft(store, form, submittedWorkspace);
       closeSheet();
     }
     function onClick(event) {
@@ -264,7 +267,7 @@
       if (!target) return;
       if (target.closest && (target.closest("[data-bot-create-cancel]") || target.closest("[data-bot-create-back]"))) {
         var form = target.closest("form");
-        if (form && store) saveFormDraft(store, form);
+        if (form && store) saveFormDraft(store, form, submittedWorkspace);
         closeSheet();
         return;
       }
@@ -276,7 +279,7 @@
       var compare = target.closest ? target.closest(".bot-create-compare a") : null;
       if (compare && store) {
         var activeForm = compare.closest("form") || (sheet() && sheet().querySelector ? sheet().querySelector("form") : null);
-        if (activeForm) saveFormDraft(store, activeForm);
+        if (activeForm) saveFormDraft(store, activeForm, submittedWorkspace);
       }
     }
     function onInput(event) {
@@ -294,7 +297,8 @@
       }
       var form = el.querySelector("#bot-create-form");
       if (form) {
-        var scopeKey = draftScope(form);
+        var scopeKey = draftScope(form, submittedWorkspace);
+        if (scopeKey) submittedWorkspace = scopeKey;
         var draft = scopeKey ? store.load(scopeKey) : {};
         if (draft.creation_id) {
           delete draft.workspace_id;
