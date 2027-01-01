@@ -154,14 +154,20 @@
   async function loadSubscriptionUsage() {
     const subscriptionId = new URLSearchParams(window.location.search).get('subscription_id');
     const panel = document.getElementById('ai-usage-panel');
+    const status = document.getElementById('ai-usage-status');
+    const items = document.getElementById('ai-usage-items');
     const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(subscriptionId);
     const pickerRegion = document.getElementById('ai-subscription-picker-region');
     if (subscriptionId && !validId) {
-      panel.innerHTML = window.CloudAiUsage ? window.CloudAiUsage.render(null, gbT) : '';
+      status.removeAttribute('data-i18n');
+      status.textContent = gbT('cloud-ai-usage-unavailable', 'Subscription usage is currently unavailable.');
+      panel.setAttribute('aria-busy', 'false');
       return true;
     }
     if (!token || !window.CloudAiUsage) {
-      panel.innerHTML = window.CloudAiUsage.render(null, gbT);
+      status.removeAttribute('data-i18n');
+      status.textContent = gbT('cloud-ai-usage-unavailable', 'Subscription usage is currently unavailable.');
+      panel.setAttribute('aria-busy', 'false');
       return true;
     }
     try {
@@ -171,16 +177,18 @@
       if (!listResponse.ok) throw new Error('subscriptions_unavailable');
       const subscriptions = await listResponse.json();
       const rows = Array.isArray(subscriptions) ? subscriptions : (subscriptions.subscriptions || []);
-      const validRows = rows.filter((item) => item && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(item.id || '')));
-      const selected = validRows.find((item) => item.id === subscriptionId) || validRows[0];
-      pickerRegion.innerHTML = window.CloudAiUsage.renderSubscriptions(validRows, selected ? selected.id : null, gbT);
+      const validRows = rows.filter((id) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id));
+      const selected = validRows.find((id) => id === subscriptionId) || validRows[0];
+      pickerRegion.innerHTML = window.CloudAiUsage.renderSubscriptions(validRows, selected || null, gbT);
       if (!selected) {
-        panel.innerHTML = '';
-        return;
+        status.removeAttribute('data-i18n');
+        status.textContent = gbT('cloud-ai-usage-empty', 'No AI subscriptions were found for this workspace.');
+        panel.setAttribute('aria-busy', 'false');
+        return true;
       }
-      if (selected.id !== subscriptionId) {
+      if (selected !== subscriptionId) {
         const url = new URL(window.location.href);
-        url.searchParams.set('subscription_id', selected.id);
+        url.searchParams.set('subscription_id', selected);
         window.history.replaceState({}, '', url.pathname + url.search + url.hash);
       }
       const picker = document.getElementById('ai-subscription-picker');
@@ -189,14 +197,18 @@
         url.searchParams.set('subscription_id', picker.value);
         window.location.assign(url.pathname + url.search + url.hash);
       });
-      const response = await fetch('/api/cloud/ai/subscriptions/' + encodeURIComponent(selected.id) + '/usage?provider=default', {
+      const response = await fetch('/api/cloud/ai/subscriptions/' + encodeURIComponent(selected) + '/usage?provider=default', {
         headers: { 'Authorization': 'Bearer ' + token }
       });
       if (!response.ok) throw new Error('usage_unavailable');
-      panel.innerHTML = window.CloudAiUsage.render(await response.json(), gbT);
+      status.textContent = '';
+      status.removeAttribute('data-i18n');
+      items.innerHTML = window.CloudAiUsage.render(await response.json(), gbT);
     } catch (_) {
-      panel.innerHTML = window.CloudAiUsage.render(null, gbT);
+      status.removeAttribute('data-i18n');
+      status.textContent = gbT('cloud-ai-usage-unavailable', 'Subscription usage is currently unavailable.');
     }
+    panel.setAttribute('aria-busy', 'false');
     return true;
   }
 
