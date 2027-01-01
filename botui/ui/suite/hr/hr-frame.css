@@ -157,3 +157,34 @@
 }
 .hr-app #empFormStatus:empty { display: none; }
 .hr-app #empFormStatus { color: var(--id-danger-text); }
+
+/* Keep the compact navigation reachable above the scrollable HR summary. */
+.hr-app.gb-frame:is(.is-compact, .is-narrow) > .app-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: var(--id-space-2);
+    align-items: center;
+}
+.hr-app.gb-frame:is(.is-compact, .is-narrow) > .app-header > .gb-frame-nav-select {
+    grid-area: 1 / 1;
+    min-width: 0;
+    width: 100%;
+}
+.hr-app.gb-frame:is(.is-compact, .is-narrow) > .app-header > .btn-refresh {
+    grid-area: 1 / 2;
+    width: 44px;
+    min-height: 44px;
+}
+.hr-app.gb-frame > .app-header > .gb-frame-toggle[hidden] { display: none; }
+.hr-app.gb-frame:is(.is-compact, .is-narrow) > .app-header > h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.hr-app .hr-frame-content > .header-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+}
