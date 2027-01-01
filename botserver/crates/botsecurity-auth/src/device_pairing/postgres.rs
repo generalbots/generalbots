@@ -11,7 +11,7 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use super::{normalize_code, PairingError, PairingKind, PairingState};
+use super::{hash_code, hash_secret, normalize_code, PairingError, PairingKind, PairingState};
 
 pub const STATUS_PENDING: &str = "pending";
 pub const STATUS_APPROVED: &str = "approved";
@@ -176,14 +176,6 @@ pub fn hash_pairing_code(code: &str) -> String {
 /// SHA-256 of a bearer/session/refresh token used for device revocation.
 pub fn hash_token(token: &str) -> String {
     format!("{:x}", Sha256::digest(token.as_bytes()))
-}
-
-pub fn hash_secret(value: &str) -> String {
-    hash_token(value)
-}
-
-pub fn hash_code(value: &str) -> String {
-    hash_pairing_code(value)
 }
 
 /// Opportunistically expires stale requests and tokens. Safe to call before

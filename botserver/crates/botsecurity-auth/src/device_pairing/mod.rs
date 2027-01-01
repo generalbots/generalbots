@@ -23,7 +23,7 @@ mod requests;
 pub use postgres::{
     active_pairing, active_request, approve_request, cancel_pairings, cancel_request, claim_pairing,
     claim_request, cleanup_expired, create_pairing, create_request, deny_pairing, deny_request,
-    grant_is_revoked, hash_code, hash_pairing_code, hash_secret, hash_token, issue_login_token,
+    grant_is_revoked, hash_pairing_code, hash_token, issue_login_token,
     issue_relay_tokens, issue_token, latest_request, list_grants, record_grant, refresh_relay_tokens,
     revoke_grant, revoke_grants, touch_grant, validate_relay_token, ActivePairing, DeviceGrant,
     IssuedPairing, IssuedToken, PairingRequestRow, RelayTokens, ValidatedToken,
@@ -266,6 +266,16 @@ pub fn format_code(normalized: &str) -> String {
         parts.push(String::from_utf8_lossy(chunk).into_owned());
     }
     parts.join("-")
+}
+
+/// SHA-256 hex digest used for pairing codes and bearer tokens at rest.
+pub fn hash_secret(value: &str) -> String {
+    format!("{:x}", Sha256::digest(value.as_bytes()))
+}
+
+/// Hashes a normalized pairing code for lookup/storage.
+pub fn hash_code(value: &str) -> String {
+    hash_secret(&normalize_code(value))
 }
 
 /// Validates the canonical 12-character pairing code shape.
