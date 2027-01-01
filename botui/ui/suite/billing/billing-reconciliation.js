@@ -227,6 +227,12 @@
         var auditList = byId("billing-recon-audit");
         var retryButton = byId("billing-recon-retry");
         if (!label || !auditList) return;
+        var review = byId("billing-recon-review");
+        if (review) {
+            review.querySelectorAll("input, textarea, button").forEach(function (control) {
+                control.disabled = !event || event.state === "applied";
+            });
+        }
         auditList.replaceChildren();
         if (!event) {
             label.textContent = t("billing-reconciliation-none-selected",
@@ -453,8 +459,7 @@
         });
         bindQueue();
         bindReview();
-        var retry = byId("billing-recon-retry");
-        if (retry) retry.disabled = true;
+        renderSelected(null, []);
         updateExportLinks();
         window.BillingReconciliation = { loadReport: loadReport, loadQueue: loadQueue, loadAll: loadAll };
     }
