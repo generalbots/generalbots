@@ -124,6 +124,7 @@
         var state = panel.__state;
         state.data = data;
         var providers = Array.isArray(data.providers) ? data.providers : [];
+        panel.hidden = providers.length === 0;
         var selected = data.selected_provider || providers[0] || null;
         fillSelect(state.providerSelect, providers.map(function (provider) {
             return { value: String(provider.provider_org_id), label: String(provider.provider_name || provider.provider_org_id) };
@@ -153,6 +154,7 @@
     }
 
     function showPanelError(panel, kind) {
+        panel.hidden = kind === "no-access";
         clear(panel.__state.counts);
         clear(panel.__state.review);
         panel.__state.review.hidden = true;
@@ -199,6 +201,7 @@
         root.__xrmProviderPanel = true;
         var uid = ++uidCounter;
         var panel = element("section", "saas-activity xrm-provider-panel");
+        panel.hidden = true;
         var titleId = "xrm-provider-title-" + uid;
         panel.setAttribute("aria-labelledby", titleId);
         var head = element("div", "xrm-provider-panel-head");
