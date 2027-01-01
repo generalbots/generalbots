@@ -167,29 +167,17 @@ pub fn candidate_copy(
     let mut mpp_tasks = Vec::with_capacity(tasks.len());
     for task in tasks {
         let uid = *task_uid_by_id.get(&task.id).unwrap_or(&1);
-        let start = task
-            .meta
-            .start_datetime
-            .unwrap_or_else(|| day_start(task.start_date));
-        let finish = if task.is_milestone {
-            task.meta
-                .end_datetime
-                .unwrap_or_else(|| day_finish(task.end_date))
+        let (start, finish, duration_minutes) = if task.is_milestone {
+            let instant = task.meta.start_datetime.or(task.meta.end_datetime)
+                .unwrap_or_else(|| day_start(task.start_date));
+            (instant, instant, 0)
         } else {
-            task.meta
-                .end_datetime
-                .unwrap_or_else(|| day_finish(task.end_date))
+            let start = task.meta.start_datetime.unwrap_or_else(|| day_start(task.start_date));
+            let finish = task.meta.end_datetime.unwrap_or_else(|| day_finish(task.end_date));
+            let duration = task.duration_working_minutes.map(i64::from)
+                .unwrap_or_else(|| i64::from(task.duration_days.max(1)) * day_minutes);
+            (start, finish, duration)
         };
-        let duration_minutes = task
-            .duration_working_minutes
-            .map(i64::from)
-            .unwrap_or_else(|| {
-                if task.is_milestone {
-                    0
-                } else {
-                    i64::from(task.duration_days.max(1)) * day_minutes
-                }
-            });
         let predecessors = task
             .dependencies
             .iter()
