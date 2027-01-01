@@ -168,6 +168,7 @@ pub fn build_onboarding_readiness(
     settings: Option<&ProviderSettings>,
     active_offer_slug: Option<&str>,
     base_url: &str,
+    login_origin: Option<&str>,
     last_sync: Option<chrono::DateTime<chrono::Utc>>,
 ) -> OnboardingReadiness {
     let settlement = settings.is_some_and(|s| s.settlement_configured);
@@ -212,13 +213,25 @@ pub fn build_onboarding_readiness(
         "{}/store?provider={provider_slug}",
         base_url.trim_end_matches('/')
     ));
+    let login_origin = login_origin
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or(base_url);
     let shareable_offer_url = active_offer_slug
         .or_else(|| settings.and_then(|s| s.offer_share_slug.as_deref()))
         .map(|offer| {
-            format!(
-                "{}/store?provider={provider_slug}&offer={offer}",
-                base_url.trim_end_matches('/')
+            crate::domains::storefront_context::build_share_link(
+                login_origin,
+                provider_slug,
+                Some(offer),
+                None,
             )
+            .unwrap_or_else(|_| {
+                format!(
+                    "{}/store?provider={provider_slug}&offer={offer}",
+                    base_url.trim_end_matches('/')
+                )
+            })
         });
     OnboardingReadiness {
         ready,

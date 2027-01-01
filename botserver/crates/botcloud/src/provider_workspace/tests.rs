@@ -225,6 +225,7 @@ fn onboarding_lists_missing_steps_and_shareable_offer_url() {
         Some(&settings),
         Some("starter"),
         "https://cloud.example",
+        None,
         settings.last_sync_at,
     );
     assert!(!readiness.ready);
@@ -243,7 +244,7 @@ fn onboarding_lists_missing_steps_and_shareable_offer_url() {
     assert!(pipeline.ready);
     assert_eq!(
         readiness.shareable_offer_url.as_deref(),
-        Some("https://cloud.example/store?provider=partner-a&offer=starter")
+        Some("https://cloud.example/signup?provider=partner-a&offer=starter")
     );
     assert!(readiness.last_successful_sync_at.is_some());
 }

@@ -215,6 +215,8 @@ async function main() {
   assert.ok(signupReview.indexOf("!selectedByQuery && !queryProvider") !== -1, "storefront offer links are not legacy-unavailable");
   assert.ok(signupReview.indexOf("applyStorefrontSeller") !== -1);
   assert.ok(cloudAuth.indexOf("window.GB_SIGNUP_SELECTION") !== -1);
+  const providerSettings = read("botserver/crates/botcloud/src/provider_workspace/settings.rs");
+  assert.ok(providerSettings.indexOf("build_share_link(") !== -1, "provider onboarding builds the canonical /signup share link");
   for (const page of ["dashboard.html", "plans.html", "offers.html", "store.html", "checkout.html"]) {
     assert.ok(read("botui/ui/cloud/" + page).indexOf("/cloud/js/storefront-context.js") !== -1, page + " loads storefront controller");
   }

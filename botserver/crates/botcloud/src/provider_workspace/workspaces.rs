@@ -319,12 +319,14 @@ pub(crate) async fn get_provider_onboarding(
     .map_err(|_| ProviderError::Database)?
     .and_then(|row| row.last_sync_at)
     .or_else(|| settings.as_ref().and_then(|s| s.last_sync_at));
+    let login_origin = std::env::var("LOGIN_URL").ok();
     let readiness = build_onboarding_readiness(
         provider_org_id,
         &slug,
         settings.as_ref(),
         active_offer.as_deref(),
         &service.config.base_url,
+        login_origin.as_deref(),
         last_sync,
     );
     Ok(Json(serde_json::json!({
