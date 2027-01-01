@@ -115,8 +115,9 @@ pub(crate) async fn verify_and_repair(
         digest.push_str(context_block.trim());
     }
 
+    let params = super::llm_params(ctx.bot_id);
     for iteration in 0..MAX_REPAIR_ITERATIONS {
-        let raw = llm(VERIFIER_SYSTEM, &digest, "{}");
+        let raw = llm(VERIFIER_SYSTEM, &digest, &params);
         let Ok(raw) = raw else {
             tracing::error!("automation run {}: verifier llm unavailable", ctx.run_id);
             return unavailable_verdict("verifier LLM unavailable", outcomes);

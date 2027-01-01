@@ -92,7 +92,11 @@ fn llm_call(ctx: &RunCtx, step: &PlanStep) -> StepResult {
         serde_json::to_string_pretty(&step.input).unwrap_or_else(|_| "{}".to_string()),
         context_section
     );
-    let raw = llm(super::plan::PLANNER_SYSTEM, &user_prompt, "{}")?;
+    let raw = llm(
+        super::plan::PLANNER_SYSTEM,
+        &user_prompt,
+        &super::llm_params(ctx.bot_id),
+    )?;
     let tokens_in = (user_prompt.chars().count() / 4).min(i32::MAX as usize) as i32;
     let tokens_out = (raw.chars().count() / 4).min(i32::MAX as usize) as i32;
     Ok((raw, tokens_in, tokens_out))

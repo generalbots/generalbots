@@ -78,7 +78,20 @@ fn config_or_argument(state: &AppState, bot_id: &Uuid, key: &str, argument: &str
 /// when it defines a value. Returns a sanitized message — never a raw provider
 /// error string — so the reason is safe to surface in chat.
 pub fn generate(state: &AppState, prompt: &str, model: &str, api_key: &str) -> Result<String, String> {
-    let bot_id = default_bot_uuid(state);
+    generate_for_bot(state, None, prompt, model, api_key)
+}
+
+/// Generates a completion using an explicit bot's Vault/config entry, falling
+/// back to the default bot when the caller has no bot scope (scheduled
+/// automations pass the schedule's `bot_id` through the LLM params JSON).
+pub(crate) fn generate_for_bot(
+    state: &AppState,
+    bot_id: Option<Uuid>,
+    prompt: &str,
+    model: &str,
+    api_key: &str,
+) -> Result<String, String> {
+    let bot_id = bot_id.unwrap_or_else(|| default_bot_uuid(state));
     let resolved_model = {
         let value = config_or_argument(state, &bot_id, "llm-model", model);
         if value.is_empty() { FALLBACK_MODEL.to_string() } else { value }
