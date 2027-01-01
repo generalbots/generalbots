@@ -25,6 +25,22 @@
 
   var STORAGE_KEY = "gb-provider-workspace-active";
 
+  function resetUnavailableSelection(state, switcher, clearTransientDom, removeStored, updateUrl) {
+    switcher.expireAccess();
+    state.active = null;
+    state.activeToken = 0;
+    state.activeSignal = null;
+    clearTransientDom();
+    state.query.providerId = null;
+    state.query.customerId = null;
+    state.query.cursor = "";
+    state.query.step = "";
+    state.query.q = "";
+    state.query.status = "";
+    removeStored();
+    updateUrl(true);
+  }
+
   function mount() {
     var rootNode = typeof document === "undefined" ? null : document.getElementById("provider-workspace");
     if (!rootNode || rootNode.getAttribute("data-provider-workspace-ready") === "1") return null;
@@ -161,20 +177,18 @@
       if (typeof window !== "undefined" && window.gbLogError) window.gbLogError(error, "provider-workspace");
     }
     var membershipRequest;
-    function expireActive() { resolveWorkspace(null); }
-    function resolveWorkspace(requested) {
-      switcher.expireAccess();
-      state.active = null;
-      state.activeToken = 0;
-      state.activeSignal = null;
-      clearTransientDom();
-      try { sessionStorage.removeItem(STORAGE_KEY); } catch (error) { if (typeof console !== "undefined" && console.debug) console.debug("provider storage", error); }
-      state.query = core.parseState("");
+    function clearSelection() {
+      resetUnavailableSelection(state, switcher, clearTransientDom, function () {
+        try { sessionStorage.removeItem(STORAGE_KEY); } catch (error) { if (typeof console !== "undefined" && console.debug) console.debug("provider storage", error); }
+      }, updateUrl);
       fillControls();
       fillSwitcher();
       applyScopeVisibility();
       setStatus("");
-      updateUrl(true);
+    }
+    function expireActive() { resolveWorkspace(null); }
+    function resolveWorkspace(requested) {
+      clearSelection();
       loadWorkspaces(true, requested);
     }
     function selectWorkspace(workspace, preserveQuery) {
@@ -369,5 +383,5 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
     else mount();
   }
-  return { mount: mount };
+  return { mount: mount, resetUnavailableSelection: resetUnavailableSelection };
 });

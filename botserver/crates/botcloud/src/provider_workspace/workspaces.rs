@@ -88,17 +88,16 @@ pub(crate) async fn list_provider_workspaces(
                 .into_iter()
                 .map(ProviderScope::as_str)
                 .collect();
-            if role != ProviderRole::Support {
-                for raw in row
-                    .extra_scopes
-                    .as_array()
-                    .map(|items| items.iter().filter_map(serde_json::Value::as_str).collect::<Vec<_>>())
-                    .unwrap_or_default()
-                {
-                    if let Some(scope) = ProviderScope::parse(raw) {
-                        if !scopes.contains(&scope.as_str()) {
-                            scopes.push(scope.as_str());
-                        }
+            for raw in row
+                .extra_scopes
+                .as_array()
+                .filter(|_| role != ProviderRole::Support)
+                .map(|items| items.iter().filter_map(serde_json::Value::as_str).collect::<Vec<_>>())
+                .unwrap_or_default()
+            {
+                if let Some(scope) = ProviderScope::parse(raw) {
+                    if !scopes.contains(&scope.as_str()) {
+                        scopes.push(scope.as_str());
                     }
                 }
             }

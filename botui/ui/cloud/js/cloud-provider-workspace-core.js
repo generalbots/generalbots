@@ -30,7 +30,8 @@
       "finance_write"
     ],
     support: [
-      "workspace_read", "customers_search", "customers_detail", "support_retry", "sync_retry"
+      "workspace_read", "customers_search", "customers_detail",
+      "support_retry", "sync_retry"
     ]
   };
 

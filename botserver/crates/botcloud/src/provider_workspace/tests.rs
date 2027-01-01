@@ -43,13 +43,17 @@ fn support_sees_health_and_safe_retry_but_cannot_change_prices_or_documents() {
     assert!(!support.allows(ProviderScope::FinanceWrite));
     assert!(!support.allows(ProviderScope::GrantsManage));
     let perms = detail_permissions(ProviderRole::Support);
+    let legacy = grant(ProviderRole::Support, vec![
+        ProviderScope::BillingRead,
+        ProviderScope::XrmRead,
+        ProviderScope::ProductsWrite,
+        ProviderScope::FinanceWrite,
+    ]);
+    assert_eq!(legacy.scopes(), support.scopes());
+    assert!(!support.allows(ProviderScope::XrmRead));
     assert!(!perms.contacts && !perms.quotes && !perms.invoices && !perms.audit);
     assert!(!perms.documents && !perms.usage);
     assert!(perms.retry);
-    let legacy = grant(ProviderRole::Support, vec![
-        ProviderScope::BillingRead, ProviderScope::XrmRead, ProviderScope::FinanceWrite,
-    ]);
-    assert_eq!(legacy.scopes(), support.scopes());
 }
 
 #[test]

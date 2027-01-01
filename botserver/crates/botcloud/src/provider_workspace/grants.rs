@@ -59,6 +59,7 @@ fn grant_json(conn: &mut PgConnection, provider_org_id: Uuid) -> Result<Vec<serd
             all.extend(
                 row.extra_scopes
                     .as_array()
+                    .filter(|_| ProviderRole::parse(&row.role) != Some(ProviderRole::Support))
                     .map(|items| {
                         items
                             .iter()
@@ -131,6 +132,11 @@ pub(crate) async fn upsert_provider_grant(
     for raw in &body.extra_scopes {
         let scope = ProviderScope::parse(raw)
             .ok_or_else(|| ProviderError::InvalidInput("Unknown provider scope.".to_string()))?;
+        if role == ProviderRole::Support && !role.base_scopes().contains(&scope) {
+            return Err(ProviderError::InvalidInput(
+                "Support cannot receive additional privileges.".to_string(),
+            ));
+        }
         let canonical = scope.as_str().to_string();
         if !extra.contains(&canonical) {
             extra.push(canonical);
