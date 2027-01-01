@@ -49,6 +49,16 @@ review. These actions are scoped to the current seller branch and record an
 audit entry. A reconciliation retry writes an idempotent ledger posting. It
 does not charge a payment method.
 
+## Cloud checkout and settlement
+
+A Cloud checkout review shows the seller, legal issuer, offer revision,
+itemized lines, amount due now, recurring amount and next charge from the
+server quote. Confirming uses that quote revision and a per-quote idempotency
+key, so a retry or reload keeps one order and invoice. Each seller's quote is
+bound to that seller's settlement account and environment; returning from the
+processor verifies the same seller, account, offer revision and invoice before
+the invoice changes state. Missing settlement configuration blocks paid sales.
+
 ## Partner quota revisions
 
 A pinned partner quota belongs to the customer organization and, when

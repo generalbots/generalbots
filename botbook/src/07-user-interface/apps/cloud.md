@@ -42,21 +42,22 @@ a payment. Commercial totals, invoices, quotes, contact details, documents,
 usage and audit history stay hidden. Administrators must choose a different
 role for staff who need additional permissions.
 
-## Published offers and AI usage
+## Published offers and checkout handoff
 
-The Offers page lists published Products revisions. Select **Subscribe** on
-the card for the intended seller. The checkout link carries that seller and
+The Offers page lists only published Products revisions. Select **Subscribe**
+on the card for the intended seller. The checkout link keeps that seller and
 revision even when another seller publishes the same offer code. An empty
-catalog means there are no published offers. A loading error appears separately.
+catalog means no published offers are available, and a loading error appears
+separately.
 
-Use **Tab** to move between subscription buttons. Each button references
-its offer name and price so assistive technology can distinguish the choices.
-At high zoom the cards stack and long names wrap.
+Signup keeps the chosen seller when a pinned offer is unavailable and shows
+that seller's current offers so you can choose another offer without silently
+switching sellers. Cloud rechecks the browser-bound seller and offer selection
+when signup starts and again before verification creates the customer
+workspace or invoice. A stale, expired or conflicting selection is rejected
+for review.
 
-A saved edit stays private until you publish it. If another window publishes
-first, reload the offer and review the new price before trying again. An
-accepted quote keeps the revision you accepted. On a trial invoice, check
-the amount due now separately from the recurring price for all seats.
+## AI usage
 
 Open the Model Browser to review AI subscription usage for the current
 workspace. Each available subscription shows its allowance, prepaid balance,
