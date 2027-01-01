@@ -182,7 +182,6 @@ pending = [
   "analytics",
   "approvals",
   "attendant",
-  "automations",
   "banking",
   "billing",
   "browser",
@@ -206,7 +205,6 @@ pending = [
   "kyc",
   "learn",
   "lists",
-  "meet",
   "memory",
   "migration",
   "minutes",
@@ -238,8 +236,8 @@ pending = [
   "workspace",
   "xrm",
 ]
-authored = ["mail", "paper", "photos", "products", "retail", "sheet", "slides", "timeclock", "translation"]
-source_checked = ["events", "goals", "mail", "notes", "paper", "photos", "products", "retail", "sheet", "slides", "timeclock", "translation"]
+authored = ["automations", "mail", "meet", "paper", "photos", "products", "retail", "sheet", "slides", "timeclock", "translation"]
+source_checked = ["automations", "events", "goals", "mail", "meet", "notes", "paper", "photos", "products", "retail", "sheet", "slides", "timeclock", "translation"]
 executed_pass = ["events", "goals", "notes"]
 executed_fail = []
 skipped = []
@@ -315,6 +313,20 @@ browser_pending = [
   "workspace",
   "xrm",
 ]
+
+[fixture.evidence.automations]
+tracking_issue = 4725
+evidence_type = "test_source"
+evidence_ref = "botserver/crates/botsampledata/src/fixtures/tests.rs"
+assertions = "The deterministic Automations fixture seeds two paused branch-scoped schedules with delivery disabled and no next_run_at, three runs (completed success, failed run with one completed and one failed step, supporting completed run) and five spans (10 ledger rows) with skipped delivery outcomes and no outbound, paid, VM or model call. The boot seed and branch pack share the same UUIDv5 ids and ON CONFLICT inserts, the branch ledger records every row, and the targeted retry endpoint locks the parent run, reuses an existing parent_run_id child for idempotency, rejects non-failed runs and only replays failed steps through the targeted engine path without repeating delivery. Offline UI checks cover the retry action, permission/not-found/error states and all ten locale catalogs; browser evidence remains pending."
+browser_evidence = "pending"
+
+[fixture.evidence.meet]
+tracking_issue = 4754
+evidence_type = "test_source"
+evidence_ref = "botserver/crates/botsampledata/src/fixtures/tests.rs"
+assertions = "The deterministic Meet fixture adapts the #4754 seed into 20 idempotent branch-scoped UUIDv5 rows: two scheduled rooms (branch-suffixed GB4754 room codes), two scheduled_meetings, two legacy meetings rows, four participants, four chat messages, two polls, two metadata-only recordings without a media payload and two transcripts. Boot seed and the branch pack share the fixture; the branch ledger records every row and purge ranks child rows before rooms. Room-scoped chat history, persisted DB room cards/participants and join membership resolution let seeded rooms, polls, transcripts and recordings render through the existing Meet UI/API without a live call, LiveKit token, outbound invite, VM or paid model call; browser evidence remains pending."
+browser_evidence = "pending"
 
 [fixture.evidence.events]
 revision = "cece4f1152d23a9c24e7825a59e74b3b9975af1d"

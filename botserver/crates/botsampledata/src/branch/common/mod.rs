@@ -14,6 +14,7 @@ pub(super) use diesel::sql_types::{Integer, Text, Uuid as SqlUuid};
 pub(super) use uuid::Uuid;
 
 pub(super) mod analytics;
+pub(super) mod automations;
 pub(super) mod business;
 pub(super) mod business_extra;
 mod calendar;
@@ -32,6 +33,7 @@ pub(super) fn seed(
 ) -> Result<usize, String> {
     atomic(conn, |conn| match module {
         "office" => office::seed(conn, scope, run),
+        "automations" => automations::seed(conn, scope, run),
         "analytics" => analytics::seed_analytics(conn, scope, run),
         "database" => analytics::seed_database(conn, scope, run),
         "approvals" => work::seed_approvals(conn, scope, run),

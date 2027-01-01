@@ -82,13 +82,20 @@ fn inventory_names_each_app_once_and_never_seeds_a_blocked_surface() {
             "inventory misses {required}"
         );
     }
-    for blocked in ["mail", "campaigns", "automations", "store"] {
+    for blocked in ["mail", "campaigns", "store"] {
         let pack = APP_INVENTORY
             .iter()
             .find(|pack| pack.app == blocked)
             .unwrap_or_else(|| panic!("inventory misses blocked app {blocked}"));
         assert_eq!(pack.status, PackStatus::Blocked);
     }
+    let automations = APP_INVENTORY
+        .iter()
+        .find(|pack| pack.app == "automations")
+        .unwrap_or_else(|| panic!("inventory misses automations"));
+    assert_eq!(automations.status, PackStatus::Supported);
+    assert_eq!(automations.module, "automations");
+    assert!(automations.reason.contains("never triggers a run"));
 }
 
 #[test]
@@ -231,6 +238,27 @@ fn two_user_uat_fixture_writers_are_branch_scoped_and_idempotent() {
     assert!(meet.contains(r#"format!("SAMPLE-ROOM-{}", branch_suffix(branch))"#));
     assert!(meet.contains("INSERT INTO meet_minutes"));
     assert!(meet.contains("INSERT INTO minutes_actions"));
+    assert!(meet.contains("crate::fixtures::meet::seed"));
+    let automations = include_str!("common/automations.rs");
+    assert!(automations.contains("crate::fixtures::automations::seed"));
+    assert!(automations.contains("record("));
+    let automations_fixture = include_str!("../fixtures/automations.rs");
+    assert!(automations_fixture.contains("ON CONFLICT (id) DO NOTHING"));
+    assert!(automations_fixture.contains("enabled = FALSE") || automations_fixture.contains("FALSE, 900"));
+    assert!(automations_fixture.contains("delivery_status"));
+    assert!(!automations_fixture.contains("reqwest"));
+    assert!(!automations_fixture.contains("smtp"));
+    let meet_fixture = include_str!("../fixtures/meet.rs");
+    assert!(meet_fixture.contains("meeting_participants"));
+    assert!(meet_fixture.contains("meeting_chat_messages"));
+    assert!(meet_fixture.contains("meeting_polls"));
+    assert!(meet_fixture.contains("meeting_transcriptions"));
+    assert!(meet_fixture.contains("meeting_recordings"));
+    assert!(meet_fixture.contains("scheduled_meetings"));
+    assert!(meet_fixture.contains("ON CONFLICT (id) DO NOTHING"));
+    assert!(meet_fixture.contains("metadata_only"));
+    assert!(!meet_fixture.contains("reqwest"));
+    assert!(!meet_fixture.contains("LiveKit"));
 
     let email = include_str!("../email.rs");
     assert!(email.contains("JOIN user_organizations uo ON uo.user_id = u.id AND uo.org_id = $1"));

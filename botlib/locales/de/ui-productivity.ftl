@@ -961,6 +961,13 @@ automations-retry-step = Fehlgeschlagenen Schritt wiederholen
 automations-retry-running = Es läuft bereits eine Wiederholung.
 automations-run-ask-context = Lauf {run}, Schritt {step}
 automations-run-unavailable = Dieser Lauf ist nicht mehr verfügbar.
+automations-retry-hint = Nur der fehlgeschlagene Schritt wird erneut ausgeführt. Abgeschlossene Schritte und Benachrichtigungen werden nicht wiederholt.
+automations-retry-started = Fehlgeschlagener Schritt wird wiederholt. Abgeschlossene Schritte werden nicht wiederholt.
+automations-retry-failed = Wiederholung fehlgeschlagen: {error}
+automations-retry-denied = Sie haben keine Berechtigung, diesen Lauf zu wiederholen.
+automations-retry-not-failed = Dieser Lauf hat keinen fehlgeschlagenen Schritt zum Wiederholen.
+automations-permission-denied = Sie haben keine Berechtigung, Automatisierungen anzuzeigen oder zu ändern.
+automations-not-found = Dieses Automatisierungselement ist nicht mehr verfügbar.
 
 # #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
 paper-review-head = Review each suggestion before adding it to the note.

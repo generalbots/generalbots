@@ -137,6 +137,9 @@ fn merge_call(step: &PlanStep, dep_outputs: &HashMap<String, String>) -> StepRes
 }
 
 async fn deliver_call(ctx: &Arc<RunCtx>) -> StepResult {
+    if ctx.targeted_retry {
+        return Err("delivery steps are not replayed by targeted retry".to_string());
+    }
     let Some(run) = super::load_run(&ctx.state, ctx.run_id) else {
         return Err("run row disappeared before delivery".to_string());
     };

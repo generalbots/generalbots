@@ -97,7 +97,7 @@ fn inventory_names_every_app_and_blocks_every_outbound_surface() {
     for app in ["pos", "products", "people", "xrm", "calendar", "tickets", "billing"] {
         assert!(packs.iter().any(|p| p.app == app), "inventory includes {app}");
     }
-    for app in ["mail", "campaigns", "automations", "store"] {
+    for app in ["mail", "campaigns", "store"] {
         let pack = match packs.iter().find(|p| p.app == app) {
             Some(pack) => pack,
             None => {
@@ -108,6 +108,15 @@ fn inventory_names_every_app_and_blocks_every_outbound_surface() {
         assert_eq!(pack.status, "Blocked", "{app} is blocked");
         assert_eq!(pack.module, "", "{app} has no module");
     }
+    let automations = match packs.iter().find(|p| p.app == "automations") {
+        Some(pack) => pack,
+        None => {
+            assert!(false, "automations is inventoried");
+            return;
+        }
+    };
+    assert_eq!(automations.status, "Supported", "automations has an inactive fixture pack");
+    assert_eq!(automations.module, "automations", "automations names its module");
     for pack in &packs {
         if pack.status == "Supported" {
             assert!(!pack.module.is_empty(), "{} names its pack", pack.app);

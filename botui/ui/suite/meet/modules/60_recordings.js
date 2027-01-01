@@ -148,7 +148,8 @@
                 if (active === owner() && row.isConnected && r.id) callback(r.id);
             });
         }
-        if (ready) {
+        var hasFile = Boolean(r.file_url || r.download_url);
+        if (ready && hasFile) {
             action("Play", "play", window.playRecording);
             action("Download", "download", window.downloadRecording);
             action(t("meet-recording-transcribe", "Transcribe"), "pencil", window.transcribeRecording);

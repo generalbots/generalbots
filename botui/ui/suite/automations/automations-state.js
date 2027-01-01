@@ -39,9 +39,24 @@ async function autoApi(endpoint, options = {}) {
     const response = await send(endpoint, Object.assign({}, options, { headers }));
     if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        throw new Error(body.error || autoT("ann-api-failed", "Request failed ({status})", { status: response.status }));
+        const error = new Error(body.error || autoT("ann-api-failed", "Request failed ({status})", { status: response.status }));
+        error.status = response.status;
+        throw error;
     }
     return response.json();
+}
+
+function autoErrorText(error, key, fallback, params) {
+    const status = error && error.status;
+    if (status === 401 || status === 403) {
+        return autoT("automations-permission-denied", "You do not have permission to view or change automations.");
+    }
+    if (status === 404) {
+        return autoT("automations-not-found", "This automation item is no longer available.");
+    }
+    return autoT(key, fallback, Object.assign({
+        error: error && error.message ? error.message : ""
+    }, params || {}));
 }
 
 function autoInterpolate(text, params) {
@@ -566,8 +581,9 @@ async function saveSchedule(event) {
         closeScheduleModal();
         await loadSchedulesAndRender();
     } catch (err) {
-        document.getElementById("auto-cron-error").textContent = err.message || autoT("ann-save-failed", "Save failed");
-        autoSetState(autoT("ann-save-failed-detail", "Save failed: {error}", { error: err.message }), true);
+        const message = autoErrorText(err, "ann-save-failed", "Save failed");
+        document.getElementById("auto-cron-error").textContent = message;
+        autoSetState(autoErrorText(err, "ann-save-failed-detail", "Save failed: {error}"), true);
     } finally {
         AutoState.saveInFlight = false;
         if (saveBtn) saveBtn.disabled = false;
@@ -583,7 +599,7 @@ async function deleteSelectedSchedule() {
         closeScheduleModal();
         await loadSchedulesAndRender();
     } catch (err) {
-        autoSetState(autoT("ann-delete-failed", "Delete failed: {error}", { error: err.message }), true);
+        autoSetState(autoErrorText(err, "ann-delete-failed", "Delete failed: {error}"), true);
     }
 }
 

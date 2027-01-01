@@ -82,7 +82,17 @@ pub(super) fn seed_meet(
         "minutes_actions",
         action_id,
     )?;
-    let rows = 3 + collab::seed_meet_fixture(conn, scope, run)?;
+    let fixture_scope = crate::fixtures::FixtureScope {
+        org_id: scope.org_id,
+        branch_id: scope.branch_id,
+        bot_id: scope.bot_id,
+        user_id: scope.user_id,
+    };
+    let fixture_rows = crate::fixtures::meet::seed(conn, &fixture_scope)?;
+    for row in &fixture_rows {
+        record(conn, run, branch, "meet", row.table, row.id)?;
+    }
+    let rows = 3 + collab::seed_meet_fixture(conn, scope, run)? + fixture_rows.len();
     Ok(rows)
 }
 

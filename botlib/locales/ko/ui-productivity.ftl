@@ -967,6 +967,13 @@ automations-retry-step = 실패한 단계 재시도
 automations-retry-running = 재시도가 이미 진행 중입니다.
 automations-run-ask-context = 실행 {run}, 단계 {step}
 automations-run-unavailable = 이 실행은 더 이상 사용할 수 없습니다.
+automations-retry-hint = 실패한 단계만 다시 실행합니다. 완료된 단계와 알림은 반복되지 않습니다.
+automations-retry-started = 실패한 단계를 다시 시도하는 중입니다. 완료된 단계는 반복되지 않습니다.
+automations-retry-failed = 재시도 실패: {error}
+automations-retry-denied = 이 실행을 다시 시도할 권한이 없습니다.
+automations-retry-not-failed = 이 실행에는 다시 시도할 실패한 단계가 없습니다.
+automations-permission-denied = 자동화를 보거나 변경할 권한이 없습니다.
+automations-not-found = 이 자동화 항목은 더 이상 사용할 수 없습니다.
 
 # #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
 paper-review-head = Review each suggestion before adding it to the note.

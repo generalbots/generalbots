@@ -244,6 +244,17 @@ fn table_rank(table: &str) -> u8 {
         "handoff_events" | "canvas_elements" | "workspace_pages" | "translation_jobs" => 1,
         "approval_requests" | "research_findings" | "okr_key_results" => 1,
         "player_playlist_items" | "player_playback_events" | "okr_objectives" => 1,
+        // Meet children are removed before their room/meeting/schedule parents.
+        "meeting_transcriptions"
+        | "meeting_chat_messages"
+        | "minutes_actions" => 0,
+        "meeting_polls" => 0,
+        "meeting_participants" | "meeting_recordings" | "meetings" => 1,
+        "scheduled_meetings" | "meet_minutes" => 2,
+        "meeting_rooms" => 3,
+        "agent_spans" => 0,
+        "agent_runs" => 1,
+        "agent_schedules" => 3,
         _ => 2,
     }
 }
@@ -393,6 +404,12 @@ mod purge_order_tests {
             &["identity_kyc_decisions", "identity_kyc_workflows", "identity_profiles"],
             &["calendar_resource_bookings", "calendar_events", "calendars"],
             &["calendar_resource_bookings", "calendar_resources"],
+            &["meeting_transcriptions", "meeting_recordings", "meeting_rooms"],
+            &["meeting_chat_messages", "meeting_participants", "meeting_rooms"],
+            &["meeting_polls", "meetings", "meeting_rooms"],
+            &["meetings", "scheduled_meetings", "meeting_rooms"],
+            &["minutes_actions", "meet_minutes", "meeting_rooms"],
+            &["agent_spans", "agent_runs", "agent_schedules"],
         ] {
             for pair in chain.windows(2) {
                 assert!(table_rank(pair[0]) < table_rank(pair[1]), "{pair:?}");

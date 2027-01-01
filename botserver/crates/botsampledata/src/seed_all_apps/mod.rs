@@ -26,9 +26,11 @@ pub(crate) use diesel::sql_types::{Integer, Nullable, Text, Uuid as SqlUuid};
 pub(crate) use uuid::Uuid;
 
 mod count;
+mod seed_automations;
 mod seed_sales;
 mod seed_timeclock;
 
 pub use count::*;
+use seed_automations::*;
 use seed_sales::*;
 use seed_timeclock::*;

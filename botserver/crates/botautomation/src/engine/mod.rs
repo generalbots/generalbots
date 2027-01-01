@@ -86,6 +86,16 @@ pub(crate) struct RunCtx {
     pub cancel: Arc<AtomicBool>,
     /// #4539 — bot `PROMPT.md` + installed skills context rendered once per run.
     pub bot_context: Arc<botlib::bot_context::BotPromptContext>,
+    /// Targeted retries only re-run the failed step(s); they must not send a
+    /// second delivery notification for the parent run's outcome.
+    pub targeted_retry: bool,
+}
+
+/// JSON params passed to the injected LLM callback. Integrators use `bot_id`
+/// to resolve the schedule's own model/key instead of hard-coding the default
+/// bot.
+pub(crate) fn llm_params(bot_id: Uuid) -> String {
+    serde_json::json!({ "bot_id": bot_id.to_string() }).to_string()
 }
 
 /// JSON params passed to the injected LLM callback. Integrators use `bot_id`
@@ -240,7 +250,9 @@ fn finalize(ctx: &RunCtx, report: ExecReport, verdict: Option<serde_json::Value>
         return;
     }
 
-    if final_status == STATUS_COMPLETED || final_status == STATUS_FAILED {
+    // Targeted retries never re-dispatch notifications or repeat completed
+    // steps: the parent run already owns its delivery side effects.
+    if !ctx.targeted_retry && (final_status == STATUS_COMPLETED || final_status == STATUS_FAILED) {
         let delivery_state = ctx.state.clone();
         let run_id = ctx.run_id;
         let schedule_ref = ctx.schedule.clone();
@@ -334,6 +346,7 @@ pub async fn execute_run(state: Arc<AutomationService>, run_id: Uuid) {
         schedule,
         cancel: cancel.clone(),
         bot_context: Arc::new(bot_context),
+        targeted_retry: false,
     });
 
     let max_runtime_secs = ctx
@@ -357,6 +370,102 @@ pub async fn execute_run(state: Arc<AutomationService>, run_id: Uuid) {
                     cancelled,
                 },
                 Some(verified.verdict),
+                false,
+            );
+        }
+    }
+}
+
+/// Executes a targeted retry created by `POST /api/automations/runs/:id/retry`.
+///
+/// The retry run's stored `plan` contains only the failed step(s); completed
+/// steps are never replayed and the verifier/delivery stages are skipped so a
+/// retry cannot duplicate side effects already committed by the parent run.
+pub async fn execute_targeted_retry(state: Arc<AutomationService>, run_id: Uuid) {
+    let Some(run) = load_run(&state, run_id) else {
+        tracing::error!("automation targeted retry: run {run_id} not found");
+        return;
+    };
+    let plan_steps = match run
+        .plan
+        .clone()
+        .map(serde_json::from_value::<Vec<PlanStep>>)
+        .transpose()
+    {
+        Ok(Some(steps)) if !steps.is_empty() => steps,
+        _ => {
+            tracing::error!("automation targeted retry {run_id}: stored retry plan is missing");
+            return;
+        }
+    };
+    let schedule = load_schedule(&state, run.schedule_id);
+    match pool_conn(&state, "mark retry running") {
+        Some(mut conn) => set_status(&mut conn, run_id, STATUS_RUNNING),
+        None => return,
+    }
+    let cancel = state.cancel_flag(run_id);
+    let context_query = schedule.as_ref().map(|s| s.goal.as_str()).unwrap_or("");
+    let bot_id = schedule.as_ref().map(|s| s.bot_id).unwrap_or(run.bot_id);
+    let bot_context = match pool_conn(&state, "retry bot context") {
+        Some(mut conn) => botlib::bot_context::load_for_bot(
+            &mut conn,
+            bot_id,
+            &botlib::work_path::get_work_path(),
+            context_query,
+            None,
+        ),
+        None => {
+            let mut context = botlib::bot_context::BotPromptContext::default();
+            context
+                .notes
+                .push("bot context skipped: database pool unavailable".to_string());
+            context
+        }
+    };
+    for note in &bot_context.notes {
+        tracing::warn!("automation targeted retry {run_id}: {note}");
+    }
+    let ctx = Arc::new(RunCtx {
+        state: state.clone(),
+        run_id,
+        org_id: schedule.as_ref().and_then(|s| s.org_id),
+        bot_id,
+        schedule,
+        cancel,
+        bot_context: Arc::new(bot_context),
+        targeted_retry: true,
+    });
+    let max_runtime_secs = ctx
+        .schedule
+        .as_ref()
+        .map(|s| s.max_runtime_secs.max(1) as u64)
+        .unwrap_or(DEFAULT_MAX_RUNTIME_SECS);
+    match tokio::time::timeout(
+        Duration::from_secs(max_runtime_secs),
+        exec::run_plan(ctx.clone(), plan_steps),
+    )
+    .await
+    {
+        Err(_) => {
+            tracing::error!(
+                "automation targeted retry {run_id} exceeded the {max_runtime_secs}s watchdog"
+            );
+            finalize(&ctx, ExecReport::default(), None, true);
+        }
+        Ok(report) => {
+            let cancelled = ctx.cancel.load(Ordering::Relaxed);
+            let ok = !report.cancelled && report.outcomes.iter().all(|outcome| outcome.ok);
+            let verdict = serde_json::json!({
+                "verdict": if ok { "pass" } else { "fail" },
+                "targeted_retry": true
+            });
+            finalize(
+                &ctx,
+                ExecReport {
+                    outcomes: report.outcomes,
+                    cancelled,
+                },
+                Some(verdict),
                 false,
             );
         }

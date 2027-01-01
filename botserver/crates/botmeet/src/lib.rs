@@ -52,6 +52,7 @@ pub(crate) mod recording_access;
 pub mod recording_file_routes;
 pub mod recording_routes;
 pub mod recording_transcript_routes;
+pub mod room_chat;
 pub mod room_handlers;
 pub mod room_persistence;
 pub mod room_store;

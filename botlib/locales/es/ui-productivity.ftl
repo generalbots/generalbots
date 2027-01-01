@@ -961,6 +961,13 @@ automations-retry-step = Reintentar el paso fallido
 automations-retry-running = Ya hay un reintento en curso.
 automations-run-ask-context = Ejecución {run}, paso {step}
 automations-run-unavailable = Esta ejecución ya no está disponible.
+automations-retry-hint = Solo se vuelve a ejecutar el paso fallido. Los pasos completados y las notificaciones no se repiten.
+automations-retry-started = Reintentando el paso fallido. Los pasos completados no se repiten.
+automations-retry-failed = Error al reintentar: {error}
+automations-retry-denied = No tienes permiso para reintentar esta ejecución.
+automations-retry-not-failed = Esta ejecución no tiene un paso fallido que reintentar.
+automations-permission-denied = No tienes permiso para ver o cambiar automatizaciones.
+automations-not-found = Este elemento de automatización ya no está disponible.
 
 # #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
 paper-review-head = Review each suggestion before adding it to the note.

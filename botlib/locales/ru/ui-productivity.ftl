@@ -971,6 +971,13 @@ automations-retry-step = Повторить сбойный шаг
 automations-retry-running = Повтор уже выполняется.
 automations-run-ask-context = Запуск {run}, шаг {step}
 automations-run-unavailable = Этот запуск больше недоступен.
+automations-retry-hint = Повторно выполняется только сбойный шаг. Завершённые шаги и уведомления не повторяются.
+automations-retry-started = Повтор сбойного шага. Завершённые шаги не повторяются.
+automations-retry-failed = Ошибка повтора: {error}
+automations-retry-denied = У вас нет прав на повтор этого запуска.
+automations-retry-not-failed = В этом запуске нет сбойного шага для повтора.
+automations-permission-denied = У вас нет прав на просмотр или изменение автоматизаций.
+automations-not-found = Этот элемент автоматизации больше недоступен.
 
 # #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
 paper-review-head = Review each suggestion before adding it to the note.

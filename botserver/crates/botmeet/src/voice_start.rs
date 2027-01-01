@@ -6,6 +6,7 @@ use axum::extract::Extension;
 use axum::http::HeaderMap;
 use service::shared_meeting_service;
 use botsecurity::auth::AuthenticatedUser;
+use uuid::Uuid;
 
 pub async fn voice_start(
     State(data): State<Arc<AppState>>,
@@ -294,10 +295,22 @@ pub async fn create_meeting(
     }
 }
 
-pub async fn list_rooms(State(state): State<Arc<AppState>>) -> Html<String> {
+pub async fn list_rooms(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    user: Option<Extension<AuthenticatedUser>>,
+) -> Html<String> {
     let rooms = shared_meeting_service(&state).list_rooms().await;
+    let mut seen: std::collections::HashSet<String> =
+        rooms.iter().map(|room| room.id.clone()).collect();
+    let persisted = match user.as_ref() {
+        Some(Extension(user)) if user.is_authenticated() => {
+            persisted_rooms(&state, &headers, user).await
+        }
+        _ => Vec::new(),
+    };
 
-    if rooms.is_empty() {
+    if rooms.is_empty() && persisted.is_empty() {
         return Html(
             r##"<div class="empty-state">
             <div class="empty-icon">📹</div>
@@ -325,8 +338,92 @@ pub async fn list_rooms(State(state): State<Arc<AppState>>) -> Html<String> {
             count = participant_count,
         ));
     }
+    for room in persisted {
+        if !seen.insert(room.id.clone()) {
+            continue;
+        }
+        html.push_str(&format!(
+            r##"<div class="room-card" data-room-id="{id}" data-room-code="{code}">
+                <div class="room-icon">📹</div>
+                <div class="room-info">
+                    <h3 class="room-name">{name}</h3>
+                    <span class="room-participants">{count} participant(s)</span>
+                </div>
+                <button class="btn-join" hx-post="/api/meet/rooms/{id}/join" hx-swap="none">Join</button>
+            </div>"##,
+            id = escape(&room.id),
+            code = escape(&room.room_code),
+            name = escape(&room.name),
+            count = room.participant_count,
+        ));
+    }
 
     Html(html)
+}
+
+struct PersistedRoomCard {
+    id: String,
+    room_code: String,
+    name: String,
+    participant_count: i64,
+}
+
+async fn persisted_rooms(
+    state: &Arc<AppState>,
+    headers: &HeaderMap,
+    user: &AuthenticatedUser,
+) -> Vec<PersistedRoomCard> {
+    let Some(org) = botsecurity::tenant::org_from_claims(headers)
+        .or(user.organization_id)
+        .filter(|id| !id.is_nil())
+    else {
+        return Vec::new();
+    };
+    let branch = botsecurity::tenant::branch_from_claims(headers);
+    let pool = state.conn.clone();
+    tokio::task::spawn_blocking(move || {
+        use diesel::prelude::*;
+        use diesel::sql_types::{BigInt, Nullable, Text, Uuid as DieselUuid};
+        #[derive(diesel::QueryableByName)]
+        struct Row {
+            #[diesel(sql_type = DieselUuid)]
+            id: Uuid,
+            #[diesel(sql_type = Text)]
+            room_code: String,
+            #[diesel(sql_type = Text)]
+            name: String,
+            #[diesel(sql_type = BigInt)]
+            participant_count: i64,
+        }
+        let mut conn = pool.get().ok()?;
+        let rows = diesel::sql_query(
+            "SELECT r.id, r.room_code, r.name, \
+                    (SELECT count(*)::bigint FROM meeting_participants p \
+                     WHERE p.room_id = r.id AND p.is_active = TRUE AND p.left_at IS NULL) \
+                        AS participant_count \
+             FROM meeting_rooms r \
+             WHERE r.org_id = $1 AND ($2::uuid IS NULL OR r.branch_id = $2) \
+             ORDER BY r.created_at DESC, r.id ASC LIMIT 50",
+        )
+        .bind::<DieselUuid, _>(org)
+        .bind::<Nullable<DieselUuid>, _>(branch)
+        .load::<Row>(&mut conn)
+        .ok()?;
+        Some(
+            rows.into_iter()
+                .map(|row| PersistedRoomCard {
+                    id: row.id.to_string(),
+                    room_code: row.room_code,
+                    name: row.name,
+                    participant_count: row.participant_count,
+                })
+                .collect::<Vec<_>>(),
+        )
+    })
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or_default()
 }
 
 pub async fn get_room(
@@ -365,6 +462,127 @@ fn parse_join_request(headers: &HeaderMap, body: &[u8]) -> (String, Option<Strin
     (name, id)
 }
 
+struct PersistedJoinRoom {
+    id: String,
+    name: String,
+    created_by: String,
+}
+
+async fn persisted_room_for_join(
+    state: &Arc<AppState>,
+    headers: &HeaderMap,
+    user: &AuthenticatedUser,
+    room_key: &str,
+) -> Option<PersistedJoinRoom> {
+    let org = botsecurity::tenant::org_from_claims(headers)
+        .or(user.organization_id)
+        .filter(|id| !id.is_nil())?;
+    let branch = botsecurity::tenant::branch_from_claims(headers);
+    let room_key = room_key.trim().to_string();
+    let pool = state.conn.clone();
+    tokio::task::spawn_blocking(move || {
+        use diesel::prelude::*;
+        use diesel::sql_types::{Nullable, Text, Uuid as DieselUuid};
+        #[derive(diesel::QueryableByName)]
+        struct Row {
+            #[diesel(sql_type = DieselUuid)]
+            id: Uuid,
+            #[diesel(sql_type = Text)]
+            name: String,
+            #[diesel(sql_type = DieselUuid)]
+            created_by: Uuid,
+        }
+        let mut conn = pool.get().ok()?;
+        let row = diesel::sql_query(
+            "SELECT id, name, created_by FROM meeting_rooms \
+             WHERE (id::text = $1 OR room_code = $1) AND org_id = $2 \
+               AND ($3::uuid IS NULL OR branch_id = $3) LIMIT 1",
+        )
+        .bind::<Text, _>(&room_key)
+        .bind::<DieselUuid, _>(org)
+        .bind::<Nullable<DieselUuid>, _>(branch)
+        .get_result::<Row>(&mut conn)
+        .ok()?;
+        Some(PersistedJoinRoom {
+            id: row.id.to_string(),
+            name: row.name,
+            created_by: row.created_by.to_string(),
+        })
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+async fn persisted_participants(
+    state: &Arc<AppState>,
+    headers: &HeaderMap,
+    user: &AuthenticatedUser,
+    room_key: &str,
+) -> Option<String> {
+    let org = botsecurity::tenant::org_from_claims(headers)
+        .or(user.organization_id)
+        .filter(|id| !id.is_nil())?;
+    let branch = botsecurity::tenant::branch_from_claims(headers);
+    let room_key = room_key.trim().to_string();
+    let room_key_for_render = room_key.clone();
+    let pool = state.conn.clone();
+    let rows = tokio::task::spawn_blocking(move || {
+        use diesel::prelude::*;
+        use diesel::sql_types::{Bool, Nullable, Text, Uuid as DieselUuid};
+        #[derive(diesel::QueryableByName)]
+        struct Row {
+            #[diesel(sql_type = Text)]
+            participant_name: String,
+            #[diesel(sql_type = Text)]
+            role: String,
+            #[diesel(sql_type = Bool)]
+            has_audio: bool,
+        }
+        let mut conn = pool.get().ok()?;
+        diesel::sql_query(
+            "SELECT p.participant_name, p.role, p.has_audio \
+             FROM meeting_participants p JOIN meeting_rooms r ON r.id = p.room_id \
+             WHERE (r.id::text = $1 OR r.room_code = $1) AND p.is_active = TRUE \
+               AND p.left_at IS NULL AND r.org_id = $2 \
+               AND ($3::uuid IS NULL OR r.branch_id = $3) \
+             ORDER BY p.joined_at ASC, p.id ASC",
+        )
+        .bind::<Text, _>(&room_key)
+        .bind::<DieselUuid, _>(org)
+        .bind::<Nullable<DieselUuid>, _>(branch)
+        .load::<Row>(&mut conn)
+        .ok()
+    })
+    .await
+    .ok()
+    .flatten()?;
+    if rows.is_empty() {
+        return None;
+    }
+    let body = rows
+        .into_iter()
+        .map(|row| {
+            let mute_class = if row.has_audio { "unmuted" } else { "muted" };
+            let mute_label = if row.has_audio { "Unmuted" } else { "Muted" };
+            format!(
+                r##"<div class="participant-row" data-participant-role="{role}">
+            <span class="participant-name">{name}</span>
+            <span class="participant-mute {mute_class}">{mute_label}</span>
+        </div>"##,
+                role = escape(&row.role),
+                name = escape(&row.participant_name),
+                mute_class = mute_class,
+                mute_label = mute_label,
+            )
+        })
+        .collect::<String>();
+    Some(format!(
+        r##"<div class="participants-list-inner" data-room-id="{room_id}">{body}</div>"##,
+        room_id = escape(&room_key_for_render),
+    ))
+}
+
 pub async fn join_room(
     State(state): State<Arc<AppState>>,
     Path(room_id): Path<String>,
@@ -374,30 +592,65 @@ pub async fn join_room(
 ) -> impl IntoResponse {
     let htmx = is_htmx_request(&headers);
     let (mut participant_name, participant_id) = parse_join_request(&headers, &body);
+    let actor = user
+        .as_ref()
+        .and_then(|Extension(actor)| actor.is_authenticated().then(|| actor.clone()));
     if htmx && participant_name == "Guest" {
-        if let Some(Extension(user)) = user.filter(|Extension(user)| user.is_authenticated()) {
-            participant_name = participant_display_name(&user);
+        if let Some(actor) = actor.as_ref() {
+            participant_name = participant_display_name(actor);
+        }
+    }
+    let mut canonical_id = room_id.clone();
+    let mut persisted = None;
+    if let Some(actor) = actor.as_ref() {
+        if let Some(room) = persisted_room_for_join(&state, &headers, actor, &room_id).await {
+            canonical_id = room.id.clone();
+            persisted = Some(room);
+        }
+    }
+    if let (Some(room), Some(actor)) = (persisted.as_ref(), actor.as_ref()) {
+        if let Err(error) = crate::join_membership::record_join_membership(
+            &state,
+            &room.id,
+            actor,
+            &participant_name,
+            &headers,
+        )
+        .await
+        {
+            log::warn!("meet join membership for room {} rejected: {error}", room.id);
+            return (
+                StatusCode::FORBIDDEN,
+                Html("Meeting room unavailable or access denied".to_string()),
+            )
+                .into_response();
+        }
+        if let Err(error) = shared_meeting_service(&state)
+            .ensure_room(&room.id, &room.name, &room.created_by)
+            .await
+        {
+            log::warn!("meet ensure_room for persisted room {} failed: {error}", room.id);
         }
     }
 
     match shared_meeting_service(&state)
-        .join_room(&room_id, participant_name, participant_id)
+        .join_room(&canonical_id, participant_name, participant_id)
         .await
     {
         Ok(participant) => {
-            info!("Participant {} joined room {room_id}", participant.id);
+            info!("Participant {} joined room {canonical_id}", participant.id);
             if htmx {
                 // The /meet shell already owns the full #meeting-room markup
                 // (sidebar, polls, participants). Do not swap the JSON/fragment
                 // into it: fire the same join event that room creation uses so
                 // the UI reveals and binds the existing room in place.
                 let trigger = serde_json::json!({
-                    "gb-meet-joined": { "room_id": room_id.as_str() }
+                    "gb-meet-joined": { "room_id": canonical_id.as_str() }
                 })
                 .to_string();
                 let header = axum::http::HeaderValue::from_str(&trigger)
                     .unwrap_or_else(|_| axum::http::HeaderValue::from_static("{}"));
-                let fragment = match shared_meeting_service(&state).get_room(&room_id).await {
+                let fragment = match shared_meeting_service(&state).get_room(&canonical_id).await {
                     Some(room) => render_room_fragment(&room),
                     None => String::new(),
                 };
@@ -414,7 +667,7 @@ pub async fn join_room(
             }
         }
         Err(e) => {
-            error!("Failed to join room {room_id}: {e}");
+            error!("Failed to join room {canonical_id}: {e}");
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(
@@ -439,7 +692,23 @@ pub struct ParticipantsQuery {
 pub async fn all_participants(
     State(state): State<Arc<AppState>>,
     Query(query): Query<ParticipantsQuery>,
+    headers: HeaderMap,
+    user: Option<Extension<AuthenticatedUser>>,
 ) -> Html<String> {
+    if let (Some(room_key), Some(Extension(actor))) = (
+        query
+            .room_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty()),
+        user.as_ref(),
+    ) {
+        if actor.is_authenticated() {
+            if let Some(html) = persisted_participants(&state, &headers, actor, room_key).await {
+                return Html(html);
+            }
+        }
+    }
     let room = match query.room_id.as_deref() {
         Some(room_id) if !room_id.is_empty() => {
             shared_meeting_service(&state).get_room(room_id).await

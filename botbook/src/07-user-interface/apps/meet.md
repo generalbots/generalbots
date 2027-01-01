@@ -58,11 +58,32 @@ Recording links omit sign-in credentials. With cookie authentication, playback c
 
 The branch common pack (`branch/common/platform.rs` `seed_meet`) seeds one
 active meeting room with code `SAMPLE-ROOM`, one published minutes record and
-one open follow-up action per branch. Row ids are deterministic branch-bound
-UUIDv5 values inserted with `ON CONFLICT (id) DO NOTHING`; the seed starts no
-call and sends no invitation. Live room creation, join links, participant state
-and in-meeting chat remain the branch-scoped meeting API and WebSocket surfaces;
-the two-browser UAT checklist is in `UAT.md`.
+one open follow-up action per branch. The boot seed also creates the sample
+`Weekly Sync` room with its recording, and the canonical fixture
+`botserver/crates/botsampledata/src/fixtures/meet.rs` (adapted from
+`botserver/crates/botmeet/fixtures/meet_4754_seed.sql`) adds two scheduled
+synthetic rooms (`GB4754-<branch>-A` and `GB4754-<branch>-B`) with their
+`scheduled_meetings` and legacy `meetings` rows, four participants (`Alice
+(synthetic)` as host and `Bob (synthetic)` as participant), four chat messages,
+two active polls stored in `meeting_polls`, two metadata-only recordings and
+two saved transcripts. Joining a persisted scheduled room resolves it through
+`join_membership` and the room APIs instead of creating an orphan in-memory
+participant.
+
+Every row id is a deterministic branch-bound UUIDv5 value inserted with
+`ON CONFLICT (id) DO NOTHING`; the branch pack records each row in the sample
+ledger so `disable` removes only the rows it created, and rerunning the seed
+does not duplicate them. The fixture starts no call, requests no LiveKit media
+token, sends no invitation, stores no media payload, starts no VM and makes no
+paid model call. LiveKit is optional for the UI fixture: room cards, join,
+participants, persisted chat history, polls and saved recording transcripts can
+be exercised without a media server, while actual audio/video calls still need
+LiveKit. Live room creation, join links, participant state and in-meeting chat
+remain the branch-scoped meeting API and WebSocket surfaces; the two-browser UAT
+checklist is in `UAT.md`. Browser evidence for the #4754 flows (create/join room
+and list recordings, start/stop recording as host, view participants, chat,
+polls and transcript) is exercised in the Lightpanda manual browser environment
+and must still be recorded before the issue is closed.
 
 ### Layouts
 
@@ -216,9 +237,16 @@ the two-browser UAT checklist is in `UAT.md`.
 | `/api/meet/rooms/:id` | GET | Get room details |
 | `/api/meet/rooms/:id/join` | POST | Join meeting. The join records the signed-in caller in `meeting_participants`, so the signaling WebSocket's membership check sees a real participant row instead of refusing the upgrade with `403` |
 | `/api/meet/rooms/:id/leave` | POST | Leave meeting |
+| `/api/meet/rooms/:id/messages` | GET | Persisted in-meeting chat history, membership-gated |
+| `/api/meet/rooms/:id/polls` | GET/POST | List active polls or create a host poll |
+| `/api/meet/rooms/:id/polls/:poll_id/vote` | POST | Vote on a room poll |
 | `/api/meet/rooms/:id/invite` | POST | Invite participants |
+| `/api/meet/rooms/:id/recordings` | GET | List room recordings (metadata-only fixture rows included) |
+| `/api/meet/rooms/:id/recordings/:recording_id/transcription` | GET | Read a saved recording transcript |
 | `/api/meet/recordings` | GET | List recordings |
 | `/api/meet/recordings/:id` | GET | Get recording |
+| `/api/ui/meet/rooms` | GET | HTMX room cards (persisted rooms plus active rooms) |
+| `/api/ui/meet/participants` | GET | HTMX participant list for the selected room |
 
 ### Create Room Request
 

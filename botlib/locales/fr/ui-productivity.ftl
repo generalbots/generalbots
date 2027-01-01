@@ -961,6 +961,13 @@ automations-retry-step = Réessayer l’étape échouée
 automations-retry-running = Une nouvelle tentative est déjà en cours.
 automations-run-ask-context = Exécution {run}, étape {step}
 automations-run-unavailable = Cette exécution n’est plus disponible.
+automations-retry-hint = Seule l’étape échouée est relancée. Les étapes terminées et les notifications ne sont pas répétées.
+automations-retry-started = Nouvelle tentative sur l’étape échouée. Les étapes terminées ne sont pas répétées.
+automations-retry-failed = Échec de la nouvelle tentative : {error}
+automations-retry-denied = Vous n’avez pas l’autorisation de relancer cette exécution.
+automations-retry-not-failed = Cette exécution n’a aucune étape échouée à relancer.
+automations-permission-denied = Vous n’avez pas l’autorisation d’afficher ou de modifier les automatisations.
+automations-not-found = Cet élément d’automatisation n’est plus disponible.
 
 # #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
 paper-review-head = Review each suggestion before adding it to the note.

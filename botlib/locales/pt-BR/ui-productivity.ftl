@@ -971,6 +971,13 @@ automations-retry-step = Tentar novamente a etapa com falha
 automations-retry-running = Uma nova tentativa já está em andamento.
 automations-run-ask-context = Execução {run}, etapa {step}
 automations-run-unavailable = Esta execução não está mais disponível.
+automations-retry-hint = Apenas a etapa com falha é executada novamente. Etapas concluídas e notificações não são repetidas.
+automations-retry-started = Repetindo a etapa com falha. Etapas concluídas não são repetidas.
+automations-retry-failed = Falha ao repetir: {error}
+automations-retry-denied = Você não tem permissão para repetir esta execução.
+automations-retry-not-failed = Esta execução não tem etapa com falha para repetir.
+automations-permission-denied = Você não tem permissão para ver ou alterar automações.
+automations-not-found = Este item de automação não está mais disponível.
 
 # #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
 paper-review-head = Review each suggestion before adding it to the note.

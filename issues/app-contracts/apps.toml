@@ -69,10 +69,10 @@ routes = ["/api/approvals", "/api/approvals/sla-sweep"]
 [app.automations]
 qa_owner = "chat-ai"
 qa_decision = "decided"
-qa_fixture = "pending"
+qa_fixture = "authored"
 qa_issue = 4163
-qa_fixture_issue = 4163
-routes = ["/api/automations/runs", "/api/automations/schedules"]
+qa_fixture_issue = 4725
+routes = ["/api/automations/runs", "/api/automations/runs/:id/retry", "/api/automations/schedules"]
 
 [app.banking]
 qa_owner = "business"
@@ -357,10 +357,10 @@ routes = [
 [app.meet]
 qa_owner = "office"
 qa_decision = "decided"
-qa_fixture = "pending"
+qa_fixture = "authored"
 qa_issue = 4163
-qa_fixture_issue = 4163
-routes = ["/api/meet", "/api/meet/create", "/api/meet/dashboard/stats"]
+qa_fixture_issue = 4754
+routes = ["/api/meet", "/api/meet/create", "/api/meet/dashboard/stats", "/api/meet/rooms/:id/messages"]
 
 [app.memory]
 qa_owner = "chat-ai"

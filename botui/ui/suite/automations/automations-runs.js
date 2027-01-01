@@ -4,13 +4,14 @@
  *
  * The run history opens beside the board. Selecting a run highlights its path
  * with durations, skipped steps and a redacted error. Preview is local only:
- * it sends nothing and records no external action. Targeted retry has no
- * server endpoint, so the action is shown disabled with that explanation; the
- * guard also prevents a double click from ever starting two retries.
+ * it sends nothing and records no external action. Targeted retry posts to
+ * POST /api/automations/runs/:id/retry only for failed/time-out runs with a
+ * failed step; the server is idempotent per parent run and never replays
+ * completed steps or notifications. The client guard prevents double clicks.
  */
 (function (window, document) {
   var SELECTED_KEY = "gb-automations-run";
-  var STATE = { runId: "", run: null, preview: false, bound: false, notice: "", lastFocus: null };
+  var STATE = { runId: "", run: null, preview: false, bound: false, notice: "", lastFocus: null, retryInFlight: {} };
 
   function t(key, fallback, params) {
     if (typeof window.gbT === "function") return window.gbT(key, fallback, params || {});
@@ -244,11 +245,25 @@
           esc(t("automations-explain-failed", "Explain this failed step")) + "</button>"
         : "") +
       "</div>";
-    html += '<button type="button" class="auto-btn small" data-auto-run-retry="1" disabled aria-disabled="true" ' +
-      'title="' + esc(t("automations-retry-unsupported", "Targeted retry is not available for this run. Run the workflow again after reviewing the side effects.")) + '">' +
-      esc(t("automations-retry-step", "Retry failed step")) + "</button>";
-    html += '<p class="auto-run-retry-note" role="status" aria-live="polite">' +
-      esc(t("automations-retry-unsupported", "Targeted retry is not available for this run. Run the workflow again after reviewing the side effects.")) + "</p>";
+    var retryable = !STATE.preview && hasFailed(nodes) &&
+      (status === "failed" || status === "timeout");
+    if (retryable) {
+      var inFlight = Boolean(STATE.retryInFlight[run.id]);
+      html += '<button type="button" class="auto-btn small" data-auto-run-retry="1"' +
+        (inFlight ? ' disabled aria-disabled="true"' : "") +
+        ' title="' + esc(t("automations-retry-hint", "Only the failed step runs again. Completed steps and notifications are not repeated.")) + '">' +
+        esc(t("automations-retry-step", "Retry failed step")) + "</button>";
+      html += '<p class="auto-run-retry-note" role="status" aria-live="polite">' +
+        esc(inFlight
+          ? t("automations-retry-running", "A retry is already running.")
+          : t("automations-retry-hint", "Only the failed step runs again. Completed steps and notifications are not repeated.")) + "</p>";
+    } else {
+      html += '<button type="button" class="auto-btn small" data-auto-run-retry="1" disabled aria-disabled="true" ' +
+        'title="' + esc(t("automations-retry-unsupported", "Targeted retry is not available for this run. Run the workflow again after reviewing the side effects.")) + '">' +
+        esc(t("automations-retry-step", "Retry failed step")) + "</button>";
+      html += '<p class="auto-run-retry-note" role="status" aria-live="polite">' +
+        esc(t("automations-retry-unsupported", "Targeted retry is not available for this run. Run the workflow again after reviewing the side effects.")) + "</p>";
+    }
     html += '<p class="auto-run-inspector-status" role="status" aria-live="polite">' +
       esc(STATE.notice || "") + "</p>";
     host.innerHTML = html;
@@ -330,6 +345,61 @@
     }
   }
 
+  function retryRun(runId) {
+    var run = STATE.run;
+    var id = runId || (run && run.id);
+    if (!id || !run) return Promise.resolve(null);
+    if (STATE.retryInFlight[id]) {
+      STATE.notice = t("automations-retry-running", "A retry is already running.");
+      render();
+      return Promise.resolve(null);
+    }
+    STATE.retryInFlight[id] = true;
+    STATE.notice = t("automations-retry-running", "A retry is already running.");
+    render();
+    var api = typeof autoApi === "function" ? autoApi
+      : (window && typeof window.autoApi === "function" ? window.autoApi : null);
+    if (!api) {
+      delete STATE.retryInFlight[id];
+      STATE.notice = t("automations-retry-failed", "Retry failed: {error}", { error: "Automations API unavailable" });
+      render();
+      return Promise.resolve(null);
+    }
+    return api("/api/automations/runs/" + encodeURIComponent(id) + "/retry", {
+      method: "POST",
+      body: "{}"
+    }).then(function (data) {
+      STATE.notice = data && data.idempotent
+        ? t("automations-retry-running", "A retry is already running.")
+        : t("automations-retry-started", "Retrying the failed step. Completed steps are not repeated.");
+      var reload = typeof loadRuns === "function" ? loadRuns
+        : (window && typeof window.loadRuns === "function" ? window.loadRuns : null);
+      if (reload) {
+        try {
+          var result = reload();
+          if (result && typeof result.then === "function") return result;
+        } catch (error) { /* keep the retry acknowledgement */ }
+      }
+      return null;
+    }).catch(function (error) {
+      var code = error && error.status;
+      if (code === 401 || code === 403) {
+        STATE.notice = t("automations-retry-denied", "You do not have permission to retry this run.");
+      } else if (code === 404) {
+        STATE.notice = t("automations-not-found", "This automation item is no longer available.");
+      } else if (code === 409) {
+        STATE.notice = t("automations-retry-not-failed", "This run has no failed step to retry.");
+      } else {
+        STATE.notice = t("automations-retry-failed", "Retry failed: {error}", {
+          error: error && error.message ? error.message : ""
+        });
+      }
+    }).finally(function () {
+      delete STATE.retryInFlight[id];
+      render();
+    });
+  }
+
   function onClick(event) {
     var target = event.target.closest ? event.target.closest(
       "[data-auto-inspect],[data-auto-run-close],[data-auto-run-preview],[data-auto-run-retry],[data-auto-run-ask]"
@@ -346,8 +416,12 @@
       return;
     }
     if (target.hasAttribute("data-auto-run-retry")) {
-      STATE.notice = t("automations-retry-unsupported", "Targeted retry is not available for this run. Run the workflow again after reviewing the side effects.");
-      render();
+      if (target.disabled || target.getAttribute("aria-disabled") === "true") {
+        STATE.notice = t("automations-retry-unsupported", "Targeted retry is not available for this run. Run the workflow again after reviewing the side effects.");
+        render();
+        return;
+      }
+      retryRun(STATE.run && STATE.run.id);
       return;
     }
     if (target.hasAttribute("data-auto-run-ask")) { askAbout(); }
@@ -378,6 +452,7 @@
     close: close,
     refresh: refresh,
     boot: boot,
+    retry: retryRun,
     redact: redact
   };
 
