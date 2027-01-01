@@ -230,18 +230,22 @@ pub(super) fn seed_goals(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<
 }
 fn welcome_page_blocks() -> serde_json::Value {
     serde_json::json!([
-        {"type": "heading1", "content": "Welcome to General Bots"},
-        {"type": "callout", "content": "Your AI OS home: apps, documents, skills and company intelligence in one place. This page is editable — click a block to change it."},
-        {"type": "heading2", "content": "Start here"},
-        {"type": "bullet", "content": "Open Drive to browse files and standard folders."},
-        {"type": "bullet", "content": "Ask the assistant to run a task; installed skills are applied automatically when they match."},
-        {"type": "bullet", "content": "Use the app launcher for XRM, Docs, Campaigns, Tasks, Products and Mail."},
-        {"type": "heading2", "content": "Quick links"},
+        {"type": "heading1", "content": "Organization Home"},
+        {"type": "callout", "content": "Pinned apps, policies, knowledge search, recent XRM intelligence and quick actions in one editable Workspace page."},
+        {"type": "heading2", "content": "Pinned apps"},
         {"type": "bullet", "content": "XRM — customer records, deals and historical intelligence"},
-        {"type": "bullet", "content": "Docs — collaborative policies and handbooks, with versions and review"},
-        {"type": "bullet", "content": "Drive — files and standard folders"},
-        {"type": "bullet", "content": "Campaigns — audience lists, templates and approval"},
-        {"type": "callout", "content": "Tip: make this your magazine-style home. Pin the apps and policies your team opens every day; keep the message short and visual."}
+        {"type": "bullet", "content": "People, Campaigns, Products, Tasks / Projects, Docs, KB / Research, Mail, Calendar and Settings"},
+        {"type": "heading2", "content": "Policies & handbook"},
+        {"type": "bullet", "content": "Security policy, Privacy policy and People handbook — open in Docs / KB"},
+        {"type": "heading2", "content": "Knowledge search"},
+        {"type": "text", "content": "Search KB, FAQs and Research from the Workspace home with citations and permission filtering."},
+        {"type": "heading2", "content": "Recent XRM intelligence"},
+        {"type": "text", "content": "Recent XRM activities and deals appear only for users allowed to open XRM."},
+        {"type": "heading2", "content": "Quick actions"},
+        {"type": "bullet", "content": "New lead, Create campaign and Latest reports"},
+        {"type": "heading2", "content": "Pinned folders"},
+        {"type": "bullet", "content": "Proposals archive, Contracts, Policies and Templates — open in Drive"},
+        {"type": "callout", "content": "Tip: admins can edit this page and pin the apps and policies the team opens every day."}
     ])
 }
 
@@ -249,6 +253,7 @@ fn welcome_page_properties() -> serde_json::Value {
     serde_json::json!({
         "layout": "magazine",
         "welcome": true,
+        "org_home": true,
         "show_on_desktop": true
     })
 }

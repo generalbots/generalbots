@@ -244,6 +244,38 @@
                 <h3 id="workspace-pinned-apps-title" data-i18n="workspace-home-pinned-apps">Pinned apps</h3>
                 <div class="workspace-pinned-apps-grid" id="workspace-pinned-apps-grid" role="group" aria-labelledby="workspace-pinned-apps-title"></div>
             </section>
+            <section class="workspace-org-home" id="workspace-org-home" aria-labelledby="workspace-org-home-title">
+                <h2 id="workspace-org-home-title" data-i18n="workspace-org-home-title">Organization Home</h2>
+                <p class="workspace-org-home-subtitle" data-i18n="workspace-org-home-subtitle">Pinned apps, policies, knowledge search and recent intelligence.</p>
+                <div class="workspace-org-home-grid">
+                    <section class="workspace-org-home-card" id="workspace-home-policies-section" aria-labelledby="workspace-home-policies-title" hidden>
+                        <h3 id="workspace-home-policies-title" data-i18n="workspace-org-home-policies">Policies &amp; handbook</h3>
+                        <div class="workspace-org-home-links" id="workspace-home-policies-grid"></div>
+                    </section>
+                    <section class="workspace-org-home-card" id="workspace-home-search-section" aria-labelledby="workspace-home-search-title">
+                        <h3 id="workspace-home-search-title" data-i18n="workspace-org-home-search-title">Search knowledge base</h3>
+                        <form id="workspace-kb-search-form" class="workspace-org-home-search" role="search">
+                            <input id="workspace-kb-search-input" name="q" type="search" autocomplete="off" data-i18n-placeholder="workspace-org-home-search-placeholder" placeholder="Search KB, FAQs and research…" />
+                            <button type="submit" class="btn-secondary" data-i18n="workspace-org-home-search-button">Search</button>
+                        </form>
+                        <p id="workspace-kb-search-status" class="workspace-org-home-status" role="status" aria-live="polite"></p>
+                        <div id="workspace-kb-search-results" class="workspace-kb-search-results"></div>
+                    </section>
+                    <section class="workspace-org-home-card" id="workspace-xrm-recent-section" aria-labelledby="workspace-xrm-recent-title" hidden>
+                        <h3 id="workspace-xrm-recent-title" data-i18n="workspace-org-home-xrm-recent">Recent XRM intelligence</h3>
+                        <p id="workspace-xrm-recent-status" class="workspace-org-home-status" role="status" aria-live="polite"></p>
+                        <div id="workspace-xrm-recent-list" class="workspace-xrm-recent-list"></div>
+                    </section>
+                    <section class="workspace-org-home-card" id="workspace-home-actions-section" aria-labelledby="workspace-home-actions-title" hidden>
+                        <h3 id="workspace-home-actions-title" data-i18n="workspace-org-home-actions">Quick actions</h3>
+                        <div class="workspace-org-home-links" id="workspace-home-actions-grid"></div>
+                    </section>
+                    <section class="workspace-org-home-card" id="workspace-home-folders-section" aria-labelledby="workspace-home-folders-title" hidden>
+                        <h3 id="workspace-home-folders-title" data-i18n="workspace-org-home-folders">Pinned folders</h3>
+                        <div class="workspace-org-home-links" id="workspace-home-folders-grid"></div>
+                    </section>
+                </div>
+            </section>
             <button
                 type="button"
                 class="btn-primary"
@@ -317,6 +349,9 @@
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
+<link rel="stylesheet" href="/suite/xrm/archive-search.css?v=1" />
+<script src="/suite/xrm/archive-search.js?v=2"></script>
+<script src="/suite/workspace/workspace-org-home.js"></script>
 <script src="/suite/workspace/workspace-inline.js"></script>
 <script src="/suite/workspace/workspace-workspace.js"></script>
 <script src="/suite/workspace/workspace-collab.js"></script>
