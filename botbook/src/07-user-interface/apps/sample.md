@@ -97,3 +97,10 @@ guard is `node scripts/tests/issue_3060_office_collab_readiness_offline.js`
 (manifest `scripts/tests/fixtures/issue_3060_office_collab_uat.json`) and the
 Rust source guards live in `branch::collab_fixture_tests`. This section records
 the fixture contract only; it does not claim live two-user UAT.
+
+## Office sample CLI uploads (#4662)
+
+On the dedicated sample branch, `sampledata enable --yes` uploads nine files
+to the sample user's personal Drive. Running the command again fills in missing
+files and preserves existing copies, including edits. Disabling the pack removes
+eligible sample database records and retains uploaded files in Drive.

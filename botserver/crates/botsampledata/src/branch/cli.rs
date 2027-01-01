@@ -239,7 +239,9 @@ async fn enable(
                 .push((format!("overlay:{name}"), error)),
         }
     }
-    if report.enabled.iter().any(|(module, _)| module == "office") {
+    if scope.branch_id == SAMPLE_BRANCH_ID
+        && report.enabled.iter().any(|(module, _)| module == "office")
+    {
         match drive {
             Some(drive) => match super::common::office::seed_objects(&scope, drive).await {
                 Ok(()) => println!("  wrote Office fixture objects to Drive"),

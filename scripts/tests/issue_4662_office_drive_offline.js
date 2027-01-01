@@ -46,6 +46,10 @@ assert.match(tests, /office_manifest_covers_every_file_row_with_real_office_byte
 assert.match(docs, /## Sample Office fixtures/, "BotBook documents the Office fixture");
 assert.match(docs, /retains the uploaded bytes/, "BotBook records disable byte retention");
 
+const cli = read("botserver/crates/botsampledata/src/branch/cli.rs");
+assert.match(cli, /if scope\.branch_id == SAMPLE_BRANCH_ID\s*&& report\.enabled[^\n]*"office"[^{}]*\{\s*match drive/,
+  "only the dedicated sample branch attempts Office uploads after metadata seeding");
+
 const platform = read("botserver/crates/botsampledata/src/branch/common/platform.rs");
 assert.match(platform, /format!\("SAMPLE-ROOM-\{\}", branch_suffix\(branch\)\)/,
   "Meet room code is isolated by sample branch suffix");
