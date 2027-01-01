@@ -63,7 +63,7 @@ pub async fn process_llm_response(
                 // #1654 — a subscription provider without a linked account must
                 // tell the user what to do instead of silently using another key.
                 let sm = state.session_manager.clone();
-                if let Err(e) = sm.save_message(session_id, user_id, 2, &message, 2) {
+                if let Err(e) = sm.save_message(session_id, user_id, 2, &message.message, 2) {
                     log::warn!("stream: provider error reply persistence failed: {e}");
                 }
                 let err_resp = frames::error(turn, format!("<p>{}</p>", message));

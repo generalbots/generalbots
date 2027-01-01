@@ -195,7 +195,7 @@ const keys = Array.from(new Set((page + js).match(/cloud-migrations-[a-z0-9-]+/g
   .filter((key) => key !== "cloud-migrations-page");
 assert.ok(keys.length >= 60);
 for (const locale of locales) {
-  const text = read(`botlib/locales/${locale}/cloud.ftl`);
+  const text = read(`botlib/locales/${locale}/cloud.ftl`) + "\n" + read(`botlib/locales/${locale}/cloud-migrations.ftl`);
   for (const key of keys) {
     assert.ok(new RegExp(`^${key} = .+$`, "m").test(text), `${locale} missing ${key}`);
   }

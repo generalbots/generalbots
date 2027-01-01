@@ -247,7 +247,7 @@ const files = [page, controller, deploymentUi, helper, plansJs, signupHtml, dash
 const keys = Array.from(new Set(files.join("\n").match(/cloud-(?:private-cloud|migrations)-[a-z0-9-]+/g) || []));
 assert.ok(keys.filter((key) => key.startsWith("cloud-private-cloud-")).length >= 50);
 for (const locale of locales) {
-  const text = read(`botlib/locales/${locale}/cloud.ftl`) + "\n" + read(`botlib/locales/${locale}/login.ftl`);
+  const text = read(`botlib/locales/${locale}/cloud.ftl`) + "\n" + read(`botlib/locales/${locale}/login.ftl`) + "\n" + read(`botlib/locales/${locale}/cloud-migrations.ftl`);
   for (const key of keys) {
     assert.ok(new RegExp(`^${key} = .+$`, "m").test(text), `${locale} missing ${key}`);
   }

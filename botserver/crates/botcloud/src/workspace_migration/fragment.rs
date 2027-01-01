@@ -6,6 +6,7 @@
 //! machine. All user-facing labels carry `data-i18n` keys.
 
 use super::api;
+use super::api::MigrationActionBody;
 use super::engine::WorkspaceMigrationJob;
 use super::model::*;
 use crate::bot_create::render::escape_html;
