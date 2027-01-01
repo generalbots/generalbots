@@ -280,6 +280,14 @@ fn product_workspace_ids(branch: Uuid) -> [Uuid; 3] {
         .map(|key| Uuid::new_v5(&namespace, format!("{branch}:{key}").as_bytes()))
 }
 
+fn product_owner_member_id(branch: Uuid) -> Uuid {
+    let namespace = Uuid::from_u128(0x4790_0000_0000_4000_8000_0000_0000_0001);
+    Uuid::new_v5(
+        &namespace,
+        format!("{branch}:member:product:owner").as_bytes(),
+    )
+}
+
 pub(super) fn seed_workspaces(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
     let org = s.org_id;
     let bot = s.bot_id;
@@ -302,7 +310,7 @@ pub(super) fn seed_workspaces(conn: &mut diesel::PgConnection, s: &Scopes) -> Re
     } else {
         sql_query(
             "INSERT INTO aiworkspaces (id, org_id, bot_id, name, description, icon_type, icon_value, settings, created_by, created_at, updated_at, branch_id)
-             VALUES ($1, $2, $3, 'Product Workspace', 'Shared product documentation and welcome home', 'emoji', '🚀', '{\"default_page_width\":\"wide\"}'::jsonb, $4, NOW(), NOW(), $5) ON CONFLICT (id) DO NOTHING",
+             VALUES ($1, $2, $3, 'Product Workspace', 'Shared product documentation and welcome home', 'emoji', '🚀', '{\"default_page_width\":\"wide\",\"default_landing\":\"organization_home\",\"default_landing_admin\":\"organization_home\"}'::jsonb, $4, NOW(), NOW(), $5) ON CONFLICT (id) DO NOTHING",
         )
         .bind::<SqlUuid, _>(product_id)
         .bind::<SqlUuid, _>(org)
@@ -313,6 +321,34 @@ pub(super) fn seed_workspaces(conn: &mut diesel::PgConnection, s: &Scopes) -> Re
         .map_err(|e| e.to_string())?;
         product_id
     };
+
+    // Keep existing sample workspaces aligned with the admin Organization
+    // Home fixture without overwriting operator edits to either landing.
+    sql_query(
+        "UPDATE aiworkspaces SET settings = \
+             '{\"default_landing\":\"organization_home\",\"default_landing_admin\":\"organization_home\"}'::jsonb \
+             || COALESCE(settings, '{}'::jsonb), updated_at = NOW() \
+         WHERE id = $1 AND branch_id = $2 \
+           AND (NOT (COALESCE(settings, '{}'::jsonb) ? 'default_landing') \
+                OR NOT (COALESCE(settings, '{}'::jsonb) ? 'default_landing_admin'))",
+    )
+    .bind::<SqlUuid, _>(ws_id)
+    .bind::<SqlUuid, _>(branch)
+    .execute(conn)
+    .map_err(|e| e.to_string())?;
+
+    let member_id = product_owner_member_id(branch);
+    sql_query(
+        "INSERT INTO aiworkspace_members \
+         (id, workspace_id, user_id, role, invited_by, joined_at) \
+         VALUES ($1, $2, $3, 'owner', $3, NOW()) \
+         ON CONFLICT DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(member_id)
+    .bind::<SqlUuid, _>(ws_id)
+    .bind::<SqlUuid, _>(user)
+    .execute(conn)
+    .map_err(|e| e.to_string())?;
 
     let welcome_content = welcome_page_blocks().to_string();
     let welcome_properties = welcome_page_properties().to_string();
@@ -348,6 +384,16 @@ pub(super) fn seed_workspaces(conn: &mut diesel::PgConnection, s: &Scopes) -> Re
             )
             .bind::<Text, _>(&welcome_content)
             .bind::<Text, _>(&welcome_properties)
+            .bind::<SqlUuid, _>(ws_id)
+            .execute(conn)
+            .map_err(|e| e.to_string())?;
+            sql_query(
+                "UPDATE aiworkspace_pages SET properties = \
+                     '{\"org_home\":true,\"welcome\":true,\"show_on_desktop\":true}'::jsonb \
+                     || COALESCE(properties, '{}'::jsonb), updated_at = NOW() \
+                 WHERE workspace_id = $1 AND title = 'Home' \
+                   AND (properties IS NULL OR NOT (properties ? 'org_home'))",
+            )
             .bind::<SqlUuid, _>(ws_id)
             .execute(conn)
             .map_err(|e| e.to_string())?;

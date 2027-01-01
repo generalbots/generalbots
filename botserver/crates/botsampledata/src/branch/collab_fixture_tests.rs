@@ -116,11 +116,11 @@ fn collaboration_fixtures_cover_the_planned_module_rows() {
     let expected = [
         ("office", 16),
         ("calendar", 13),
-        ("tasks", 2),
+        ("tasks", 14),
         ("notes", 2),
         ("goals", 3),
-        ("meet", 26),
-        ("automations", 10),
+        ("meet", 28),
+        ("automations", 14),
     ];
     for (name, rows) in expected {
         let module = MODULES

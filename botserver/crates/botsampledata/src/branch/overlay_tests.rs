@@ -380,7 +380,7 @@ fn sample_docs_counts_match_the_common_inventory_and_overlay_plan() {
     let common_rows: usize = MODULES.iter().map(|module| module.planned_rows).sum();
     let overlay_rows: usize = OVERLAYS.iter().map(|overlay| overlay.planned_rows).sum();
     assert_eq!(MODULES.len(), 35, "common module count");
-    assert_eq!(common_rows, 312, "common planned rows");
+    assert_eq!(common_rows, 330, "common planned rows");
     assert_eq!(OVERLAYS.len(), 10, "vertical overlay count");
     assert_eq!(overlay_rows, 10, "overlay planned rows");
     let total = common_rows + overlay_rows;

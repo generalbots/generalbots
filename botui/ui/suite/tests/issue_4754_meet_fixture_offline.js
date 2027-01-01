@@ -14,7 +14,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
 const fixture = read("botserver/crates/botsampledata/src/fixtures/meet.rs");
 for (const marker of [
-  "PLANNED_ROWS: usize = 20",
+  "PLANNED_ROWS: usize = 22",
   "meeting_rooms",
   "scheduled_meetings",
   "meetings",
@@ -28,9 +28,16 @@ for (const marker of [
   "Synthetic UAT: agenda is ready.",
   "Synthetic UAT: proceed with the sample agenda?",
   "Synthetic transcript: sample agenda reviewed.",
+  "Synthetic transcript: ready recording reviewed.",
+  "recording-ready",
+  "transcript-ready",
+  "meet_ready_media.webm",
   "'synthetic-metadata'",
+  "'synthetic-ready'",
   "'ready'",
   "metadata_only",
+  "ready_media",
+  "seed_ready_media_object",
   "ON CONFLICT (id) DO NOTHING",
 ]) {
   assert.ok(fixture.includes(marker), "meet fixture misses " + marker);
@@ -46,7 +53,7 @@ assert.ok(branch.includes("crate::fixtures::meet::seed"));
 assert.ok(branch.includes("row.table, row.id"));
 const inventory = read("botserver/crates/botsampledata/src/branch/inventory.rs");
 const meetBlock = inventory.slice(inventory.indexOf('name: "meet"'), inventory.indexOf('name: "canvas"'));
-assert.ok(/planned_rows: 26/.test(meetBlock));
+assert.ok(/planned_rows: 28/.test(meetBlock));
 for (const table of [
   "meeting_rooms", "meeting_participants", "meeting_recordings",
   "meeting_transcriptions", "meeting_chat_messages", "meeting_polls",
@@ -105,6 +112,8 @@ for (const marker of [
   "GB4754-<branch>-A",
   "GB4754-<branch>-B",
   "metadata-only recordings",
+  "meet_ready_media.webm",
+  "ready-media fixture",
   "/api/meet/rooms/:id/messages",
   "meeting_polls",
   "join_membership",
@@ -113,11 +122,11 @@ for (const marker of [
   assert.ok(doc.includes(marker), "BotBook Meet misses " + marker);
 }
 const sample = read("botbook/src/07-user-interface/apps/sample.md");
-assert.ok(sample.includes("312 records"));
-assert.ok(sample.includes("322"));
-assert.ok(sample.includes("planned_rows` = 26"));
+assert.ok(sample.includes("330 records"));
+assert.ok(sample.includes("340"));
+assert.ok(sample.includes("planned_rows` = 28"));
 const uat = read("UAT.md");
-assert.ok(uat.includes("312 common entries"));
+assert.ok(uat.includes("330 common entries"));
 assert.ok(uat.includes("GB4754-<suffix>-A/B"));
 assert.ok(!/automations,\nvault secrets/.test(uat), "automations is no longer a blocked sample surface");
 const manifest = read("security/assurance/suite-data-scope.toml");
@@ -130,7 +139,7 @@ assert.ok(appBlock.includes('qa_fixture = "authored"'));
 assert.ok(appBlock.includes("qa_fixture_issue = 4754"));
 assert.ok(appBlock.includes("/api/meet/rooms/:id/messages"));
 const collabFix = JSON.parse(read("scripts/tests/fixtures/issue_3060_office_collab_uat.json"));
-assert.equal(collabFix.fixture_provider.seed_modules.meet.planned_rows, 26);
+assert.equal(collabFix.fixture_provider.seed_modules.meet.planned_rows, 28);
 assert.ok(collabFix.fixture_provider.seed_modules.meet.tables.includes("meeting_polls"));
 
 console.log("issue 4754 meet fixture, DB room/chat and recordings contract: PASS");

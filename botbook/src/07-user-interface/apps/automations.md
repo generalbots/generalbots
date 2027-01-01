@@ -15,7 +15,7 @@ Every row id is a branch-scoped UUIDv5 created with
 The branch pack records every row in the sample ledger and removes them with
 `botserver sampledata disable`.
 
-The fixture writes 10 rows across `agent_schedules`, `agent_runs` and
+The fixture writes 14 rows across `agent_schedules`, `agent_runs` and
 `agent_spans`:
 
 - Two schedules are paused (`enabled = FALSE`, `next_run_at = NULL`) and select
@@ -25,10 +25,16 @@ The fixture writes 10 rows across `agent_schedules`, `agent_runs` and
   offered for targeted retry preview.
 - Two completed runs show a successful weekly digest and an overdue follow-up
   summary, with completed spans and skipped delivery outcomes.
+- A third paused schedule (`schedule-local-webhook`) selects only the
+  non-email `webhook` channel with target `fixture://inbox/sample-ops`. Its
+  completed run (`run-local-webhook`) records a deterministic simulated local
+  delivery outcome (`channel: webhook`, `status: sent`, `fixture: true`,
+  `simulated: true`) with a deliver step/span, so live UAT can inspect a
+  non-email delivery channel without selecting email.
 
 The fixture performs no outbound message, HTTP request, VM start or paid model
-call. Delivery is recorded as skipped so the run inspector can render the
-outcome without contacting a provider.
+call. Skipped and local webhook delivery outcomes are recorded so the run
+inspector and delivery preview can render them without contacting a provider.
 
 ## Targeted retry
 
@@ -65,7 +71,9 @@ and stays inactive with skipped delivery; offline verification also checks
 `automations_run_csrf_and_fixture_offline.js`,
 `issue_4725_automations_run_review_offline.js`,
 `issue_4725_automations_standalone_boot_offline.js` and
-`issue_4725_automation_delivery_preview_offline.js`.
+`issue_4725_automation_delivery_preview_offline.js`,
+`node scripts/tests/issue_4725_automations_delivery_fixture_offline.js` and
+`node scripts/tests/issue_4754_meet_ready_media_offline.js`.
 
 Live browser evidence (Lightpanda/Chromium) for the sample fixture and retry
 flow remains pending; the fixture contract does not claim live UAT.

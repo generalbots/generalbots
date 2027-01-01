@@ -260,6 +260,17 @@ pub(super) fn seed_tasks(
         "Sample follow-up task",
     )?;
     rows += insert_task(conn, scope, run, "tasks", "collab-task", collab::TASKS_FIXTURE)?;
+    let fixture_scope = crate::fixtures::FixtureScope {
+        org_id: scope.org_id,
+        branch_id: scope.branch_id,
+        bot_id: scope.bot_id,
+        user_id: scope.user_id,
+    };
+    let fixture_rows = crate::fixtures::tasks::seed(conn, &fixture_scope)?;
+    for row in &fixture_rows {
+        record(conn, run, scope.branch_id, "tasks", row.table, row.id)?;
+    }
+    rows += fixture_rows.len();
     Ok(rows)
 }
 

@@ -253,6 +253,28 @@ async fn enable(
             )),
         }
     }
+    if scope.branch_id == SAMPLE_BRANCH_ID
+        && report.enabled.iter().any(|(module, _)| module == "meet")
+    {
+        let fixture_scope = crate::fixtures::FixtureScope {
+            org_id: scope.org_id,
+            branch_id: scope.branch_id,
+            bot_id: scope.bot_id,
+            user_id: scope.user_id,
+        };
+        match drive {
+            Some(drive) => {
+                match crate::fixtures::meet::seed_ready_media_object(&fixture_scope, drive).await {
+                    Ok(()) => println!("  wrote Meet ready-media fixture object to Drive"),
+                    Err(error) => report.skipped.push(("meet-media".to_string(), error)),
+                }
+            }
+            None => report.skipped.push((
+                "meet-media".to_string(),
+                "Drive storage is unavailable; Meet ready-media object was not written".to_string(),
+            )),
+        }
+    }
     println!("{BANNER}");
     println!(
         "enabled run {} on branch {} by {}",

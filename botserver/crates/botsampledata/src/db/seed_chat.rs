@@ -41,7 +41,11 @@ pub(crate) fn chat_fixture_attachment() -> (String, String, Vec<u8>) {
 }
 
 fn chat_fixture_delay_ms() -> String {
-    fixture()["delay_ms"].as_u64().unwrap_or(1500).to_string()
+    fixture()["delayed_reply"]["delay_ms"]
+        .as_u64()
+        .or_else(|| fixture()["delay_ms"].as_u64())
+        .unwrap_or(1500)
+        .to_string()
 }
 
 /// Deterministic conversation id for one branch and conversation key.
@@ -322,6 +326,14 @@ mod tests {
         assert_eq!(parsed["attachments"][0]["type"], "text/plain");
         assert_eq!(parsed["attachments"][0]["size"], bytes.len());
         assert_eq!(chat_fixture_delay_ms(), "1500");
+        assert_eq!(
+            fixture()["delayed_reply"]["conversation_key"].as_str(),
+            Some("status")
+        );
+        assert_eq!(
+            fixture()["delayed_reply"]["switch_to_key"].as_str(),
+            Some("attachment")
+        );
     }
 
     #[test]

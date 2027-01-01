@@ -1,5 +1,6 @@
 -- #4754 synthetic Meet UAT fixture. Poll rows use the legacy backend mapping: meetings.id = meeting_rooms.id, meetings.room_id = meeting_rooms.id; meeting_polls.meeting_id references meetings.id. Run with psql -v branch_id=... -v org_id=... -v bot_id=... -v alice_id=... -v bob_id=...
--- Deterministic IDs are scope-derived; all recording payloads are metadata-only.
+-- Deterministic IDs are scope-derived; metadata-only recordings stay payload-free and the
+-- recording-ready/transcript-ready pair references the deterministic meet_ready_media.webm fixture.
 BEGIN;
 
 WITH scope AS (
@@ -166,6 +167,47 @@ SELECT md5('meet-4754:transcript:' || recs.label || ':' || speakers.room_id::tex
        jsonb_build_object('fixture','meet-4754','synthetic',true,'metadata_only',true),
        TIMESTAMPTZ '2030-01-01 00:03:00+00'
 FROM recs JOIN speakers USING (room_id) CROSS JOIN ids
+ON CONFLICT (id) DO NOTHING;
+
+WITH ids AS (
+  SELECT :'org_id'::uuid org_id, :'branch_id'::uuid branch_id, :'bot_id'::uuid bot_id,
+         :'alice_id'::uuid alice_id,
+         md5('meet-4754:room-a:' || :'org_id' || ':' || :'branch_id' || ':' || :'bot_id')::uuid room_a,
+         md5('meet-4754:recording-ready:' || :'org_id' || ':' || :'branch_id' || ':' || :'bot_id')::uuid recording_ready,
+         md5('meet-4754:participant:A:' || :'alice_id'::text)::uuid host_participant
+)
+INSERT INTO meeting_recordings
+  (id, room_id, org_id, branch_id, bot_id, recording_type, file_url, file_size,
+   duration_seconds, status, started_at, stopped_at, processed_at, metadata, created_at, updated_at)
+SELECT recording_ready, room_a, org_id, branch_id, bot_id, 'synthetic-ready',
+       '/api/meet/rooms/' || room_a || '/recordings/' || recording_ready || '/file',
+       1637, 1, 'ready',
+       TIMESTAMPTZ '2030-01-02 00:00:00+00', TIMESTAMPTZ '2030-01-02 00:00:01+00',
+       TIMESTAMPTZ '2030-01-02 00:00:02+00',
+       jsonb_build_object('fixture','meet-4754','synthetic',true,'metadata_only',false,
+                          'ready_media',true,'media_file','meet_ready_media.webm',
+                          'media_bytes',1637,'label','recording-ready'),
+       TIMESTAMPTZ '2030-01-02 00:00:00+00', TIMESTAMPTZ '2030-01-02 00:00:00+00'
+FROM ids
+ON CONFLICT (id) DO NOTHING;
+
+WITH ids AS (
+  SELECT :'org_id'::uuid org_id, :'branch_id'::uuid branch_id, :'bot_id'::uuid bot_id,
+         md5('meet-4754:room-a:' || :'org_id' || ':' || :'branch_id' || ':' || :'bot_id')::uuid room_a,
+         md5('meet-4754:recording-ready:' || :'org_id' || ':' || :'branch_id' || ':' || :'bot_id')::uuid recording_ready,
+         md5('meet-4754:participant:A:' || :'alice_id'::text)::uuid host_participant,
+         md5('meet-4754:transcript-ready:' || :'org_id' || ':' || :'branch_id' || ':' || :'bot_id')::uuid transcript_ready
+)
+INSERT INTO meeting_transcriptions
+  (id, room_id, recording_id, org_id, branch_id, bot_id, participant_id, speaker_name,
+   content, start_time, end_time, confidence, language, is_final, metadata, created_at)
+SELECT transcript_ready, room_a, recording_ready, org_id, branch_id, bot_id, host_participant,
+       'Alice (synthetic)', 'Synthetic transcript: ready recording reviewed.',
+       0.000, 1.000, 1.000, 'en', TRUE,
+       jsonb_build_object('fixture','meet-4754','synthetic',true,'metadata_only',false,
+                          'ready_media',true,'recording_id',recording_ready),
+       TIMESTAMPTZ '2030-01-02 00:01:00+00'
+FROM ids
 ON CONFLICT (id) DO NOTHING;
 
 COMMIT;

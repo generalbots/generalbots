@@ -58,7 +58,12 @@ for (const marker of [
   "agent_runs",
   "agent_spans",
   "ON CONFLICT (id) DO NOTHING",
-  "PLANNED_ROWS: usize = 10",
+  "PLANNED_ROWS: usize = 14",
+  "schedule-local-webhook",
+  "run-local-webhook",
+  "webhook",
+  "simulated",
+  "non_email_delivery_outcome",
 ]) {
   assert.ok(fixture.includes(marker), "automations fixture misses " + marker);
 }
@@ -72,7 +77,7 @@ assert.ok(branch.includes("crate::fixtures::automations::seed"));
 assert.ok(branch.includes("record("));
 const inventory = read("botserver/crates/botsampledata/src/branch/inventory.rs");
 const layers = read("botserver/crates/botsampledata/src/branch/layers.rs");
-assert.ok(/name: "automations"[\s\S]*planned_rows: 10/.test(inventory));
+assert.ok(/name: "automations"[\s\S]*planned_rows: 14/.test(inventory));
 assert.ok(layers.includes('layer!("automations", Common, "automations"'));
 assert.ok(!layers.includes('layer!("automations", Blocked'));
 const manifest = read("security/assurance/suite-data-scope.toml");

@@ -221,6 +221,12 @@ pub fn ensure_sample_scope(conn: &mut diesel::PgConnection) -> Result<SampleScop
             Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0013),
             false,
         ),
+        (
+            "diego.sample",
+            "diego@sample.com",
+            Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0014),
+            false,
+        ),
     ];
     for (username, email, user_id, is_admin) in users {
         let existing_user: i64 = sql_query("SELECT count(*) AS n FROM users WHERE email = $1")

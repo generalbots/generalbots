@@ -52,6 +52,18 @@ two hours.
 The two manual AutoTask records have no program. They illustrate a pending
 approval and a failure without running an automation or sending reminders.
 
+The branch common pack also seeds a deterministic redistribution scenario in
+`botserver/crates/botsampledata/src/fixtures/tasks.rs` (#4311, #4532):
+**Sample six-hour task with two hours logged** (4h remaining, `skill:safety`,
+overdue by three days) assigned to the sample actor, plus four directory
+candidates: `Sample Backup Five` (5h weekly capacity, `safety`),
+`Sample Backup Three` (3h, `safety`), `Sample On Leave` (approved leave
+covering today) and `Sample Unskilled` (`design` only). The sample actor is
+linked to Time Clock's first synthetic employee (`employee-link-1`) by the
+`bottimeclock` fixture, so starting/switching/stopping task allocation in the
+inspector works live. The task is recorded in `tasks`, people/skills/leave
+rows in `people*` tables, and every row is idempotent and branch-scoped.
+
 ## Reviewing AutoTasks
 
 The summary counts all runs for the selected bot in the active branch.

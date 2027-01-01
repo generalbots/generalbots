@@ -13,7 +13,7 @@ use diesel::prelude::*;
 use diesel::sql_query;
 use diesel::sql_types::Text;
 use crate::photos::{object_key, user_bucket, PHOTO_FIXTURES};
-use crate::sample::{SAMPLE_BOT_ID, SAMPLE_USER_ID};
+use crate::sample::{SAMPLE_BOT_ID, SAMPLE_BRANCH_ID, SAMPLE_ORG_ID, SAMPLE_USER_ID};
 /// Name, branch slug and org slug of the default bot.
 ///
 /// The slugs are not optional decoration: the org decides whether the files
@@ -335,6 +335,13 @@ pub async fn seed_drive_objects(
 
     seed_sample_prompt(pool, drive).await?;
     seed_sample_chat_attachment(pool, drive).await?;
+    let meet_scope = crate::fixtures::FixtureScope {
+        org_id: SAMPLE_ORG_ID,
+        branch_id: SAMPLE_BRANCH_ID,
+        bot_id: SAMPLE_BOT_ID,
+        user_id: SAMPLE_USER_ID,
+    };
+    crate::fixtures::meet::seed_ready_media_object(&meet_scope, drive).await?;
 
     Ok(())
 }

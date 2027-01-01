@@ -14,6 +14,7 @@ use uuid::Uuid;
 
 pub mod automations;
 pub mod meet;
+pub mod tasks;
 
 #[cfg(test)]
 mod tests;

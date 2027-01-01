@@ -6,6 +6,12 @@
     "result": "Sample fixture tool result: the sample workspace is ready and no external service was called."
   },
   "delay_ms": 1500,
+  "delayed_reply": {
+    "conversation_key": "status",
+    "switch_to_key": "attachment",
+    "delay_ms": 1500,
+    "note": "Deterministic delayed reply for #4375: the first response waits delay_ms before streaming and belongs only to the conversation that sent it."
+  },
   "directives": {
     "tool": "[fixture:tool]",
     "error": "[fixture:error]",

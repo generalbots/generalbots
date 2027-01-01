@@ -3,13 +3,17 @@
 //! Adapts `botserver/crates/botmeet/fixtures/meet_4754_seed.sql` into
 //! idempotent branch-scoped Rust rows: two scheduled rooms, their legacy
 //! `meetings` rows, participants, chat messages, polls, metadata-only
-//! recordings and saved transcripts. No live call, provider media token,
-//! outbound invite, media payload, VM or paid model call is created.
+//! recordings, one ready-media recording/transcript pair and saved
+//! transcripts. No live call, provider media token, outbound invite, VM or
+//! paid model call is created. The ready-media recording points at the
+//! deterministic `meet_ready_media.webm` fixture bytes seeded into the
+//! dedicated sample Drive bucket by `seed_ready_media_object`.
 
 use super::{require_tables, row_id, FixtureRow, FixtureScope};
+use botlib::traits::DriveRepository;
 use diesel::prelude::*;
 use diesel::sql_query;
-use diesel::sql_types::{Nullable, Text, Uuid as SqlUuid};
+use diesel::sql_types::{BigInt, Nullable, Text, Uuid as SqlUuid};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -23,9 +27,64 @@ pub const TABLES: &[&str] = &[
     "meeting_recordings",
     "meeting_transcriptions",
 ];
-pub const PLANNED_ROWS: usize = 20;
+pub const PLANNED_ROWS: usize = 22;
 
 const FIXTURE: &str = "meet-4754";
+pub const READY_RECORDING_KEY: &str = "recording-ready";
+pub const READY_TRANSCRIPT_KEY: &str = "transcript-ready";
+pub const READY_MEDIA_FILE_NAME: &str = "meet_ready_media.webm";
+
+pub fn ready_media_bytes() -> &'static [u8] {
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../botmeet/fixtures/meet_ready_media.webm"
+    ))
+}
+
+pub fn ready_recording_id(branch_id: Uuid) -> Uuid {
+    row_id(branch_id, "meet", READY_RECORDING_KEY)
+}
+
+pub fn ready_media_object_key(recording_id: Uuid) -> String {
+    format!("meet/recordings/{recording_id}.webm")
+}
+
+/// Seeds the deterministic ready-media bytes into the dedicated sample Drive
+/// bucket at the key Meet's recording file route reads. Idempotent and scoped
+/// to the sample branch; no object is overwritten once present.
+pub async fn seed_ready_media_object(
+    scope: &FixtureScope,
+    drive: &dyn DriveRepository,
+) -> Result<(), String> {
+    if scope.branch_id != crate::sample::SAMPLE_BRANCH_ID {
+        return Err("Meet ready-media fixture bytes require the dedicated sample branch".to_string());
+    }
+    let location = botbasic_core::utils::resolve_bot_drive_location(
+        "sample",
+        Some("sample"),
+        Some("sample"),
+    );
+    let bucket = location.bucket;
+    let recording_id = ready_recording_id(scope.branch_id);
+    let key = ready_media_object_key(recording_id);
+    drive
+        .create_bucket_if_not_exists(&bucket)
+        .await
+        .map_err(|error| format!("create Meet fixture bucket {bucket}: {error}"))?;
+    if drive.object_exists(&bucket, &key).await.unwrap_or(false) {
+        return Ok(());
+    }
+    drive
+        .put_object(
+            &bucket,
+            &key,
+            ready_media_bytes().to_vec(),
+            Some("video/webm"),
+        )
+        .await
+        .map_err(|error| format!("write Meet ready media {bucket}/{key}: {error}"))?;
+    Ok(())
+}
 
 fn suffix(branch_id: Uuid) -> String {
     crate::branch::branch_suffix(branch_id)
@@ -285,6 +344,48 @@ pub fn seed(conn: &mut PgConnection, scope: &FixtureScope) -> Result<Vec<Fixture
         });
     }
 
+    let recording_ready = ready_recording_id(branch);
+    let ready_size = ready_media_bytes().len() as i64;
+    let ready_file_url = format!(
+        "/api/meet/rooms/{}/recordings/{}/file",
+        room_a, recording_ready
+    );
+    let ready_recording_metadata = fixture_json(
+        scope,
+        json!({
+            "metadata_only": false,
+            "ready_media": true,
+            "media_file": READY_MEDIA_FILE_NAME,
+            "media_bytes": ready_size,
+            "label": "recording-ready"
+        }),
+    );
+    sql_query(
+        "INSERT INTO meeting_recordings \
+         (id, room_id, org_id, branch_id, bot_id, recording_type, file_url, file_size, \
+          duration_seconds, status, started_at, stopped_at, processed_at, metadata, \
+          created_at, updated_at) \
+         VALUES ($1, $2, $3, $4, $5, 'synthetic-ready', $6, $7, 1, 'ready', \
+                 TIMESTAMPTZ '2030-01-02 00:00:00+00', TIMESTAMPTZ '2030-01-02 00:00:01+00', \
+                 TIMESTAMPTZ '2030-01-02 00:00:02+00', $8::jsonb, \
+                 TIMESTAMPTZ '2030-01-02 00:00:00+00', TIMESTAMPTZ '2030-01-02 00:00:00+00') \
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(recording_ready)
+    .bind::<SqlUuid, _>(room_a)
+    .bind::<SqlUuid, _>(scope.org_id)
+    .bind::<SqlUuid, _>(branch)
+    .bind::<SqlUuid, _>(scope.bot_id)
+    .bind::<Text, _>(&ready_file_url)
+    .bind::<BigInt, _>(ready_size)
+    .bind::<Text, _>(&ready_recording_metadata)
+    .execute(conn)
+    .map_err(|error| format!("meet fixture ready recording: {error}"))?;
+    rows.push(FixtureRow {
+        table: "meeting_recordings",
+        id: recording_ready,
+    });
+
     for (room_label, room_id, participant_id, speaker_name) in host_participants {
         let recording_id = row_id(branch, "meet", &format!("recording-{room_label}"));
         let transcript_id = row_id(branch, "meet", &format!("transcript-{room_label}"));
@@ -316,6 +417,40 @@ pub fn seed(conn: &mut PgConnection, scope: &FixtureScope) -> Result<Vec<Fixture
             id: transcript_id,
         });
     }
+
+    let host_a = row_id(branch, "meet", "participant-a-alice");
+    let transcript_ready = row_id(branch, "meet", READY_TRANSCRIPT_KEY);
+    let ready_transcript_metadata = fixture_json(
+        scope,
+        json!({
+            "metadata_only": false,
+            "ready_media": true,
+            "recording_id": recording_ready
+        }),
+    );
+    sql_query(
+        "INSERT INTO meeting_transcriptions \
+         (id, room_id, recording_id, org_id, branch_id, bot_id, participant_id, speaker_name, \
+          content, start_time, end_time, confidence, language, is_final, metadata, created_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'Alice (synthetic)', \
+                 'Synthetic transcript: ready recording reviewed.', 0.000, 1.000, 1.000, 'en', \
+                 TRUE, $8::jsonb, TIMESTAMPTZ '2030-01-02 00:01:00+00') \
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(transcript_ready)
+    .bind::<SqlUuid, _>(room_a)
+    .bind::<SqlUuid, _>(recording_ready)
+    .bind::<SqlUuid, _>(scope.org_id)
+    .bind::<SqlUuid, _>(branch)
+    .bind::<SqlUuid, _>(scope.bot_id)
+    .bind::<SqlUuid, _>(host_a)
+    .bind::<Text, _>(&ready_transcript_metadata)
+    .execute(conn)
+    .map_err(|error| format!("meet fixture ready transcript: {error}"))?;
+    rows.push(FixtureRow {
+        table: "meeting_transcriptions",
+        id: transcript_ready,
+    });
 
     Ok(rows)
 }

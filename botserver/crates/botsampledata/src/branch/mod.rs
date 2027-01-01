@@ -13,7 +13,8 @@
 //! Packs that would create outbound effects or real money (mail sends,
 //! campaigns and checkout/payment surfaces) are deliberately refused. The
 //! Automations fixture is supported only as inactive metadata (paused
-//! schedules, skipped delivery outcomes); no trigger, send or paid call runs.
+//! schedules, skipped outcomes and one simulated local webhook outcome); no
+//! trigger, send or paid call runs.
 
 pub mod cli;
 mod common;

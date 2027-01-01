@@ -72,6 +72,16 @@ answers locally without a VM. The dedicated sample bot still receives its
 seeded sample tenant can start a conversation. History reads and writes remain
 owner-scoped; the two-browser Chat UAT checklist is in `UAT.md`.
 
+Delayed-reply fixture (#4375): `sample-chat.json` declares
+`delayed_reply` (`conversation_key: status`, `switch_to_key: attachment`,
+`delay_ms: 1500`) and the seed writes `chat-fixture-delay-ms=1500` on the
+sample bot. The fixture provider waits that deterministic delay before the
+first streamed chunk and emits chunks with a fixed 35 ms cadence, so live UAT
+can send in one conversation, switch to the second while pending, observe the
+reply only in the first, and reopen history without duplicates or paid model
+calls. The offline guard is
+`node scripts/tests/issue_4375_chat_delayed_reply_fixture_offline.js`.
+
 ---
 
 ## Features

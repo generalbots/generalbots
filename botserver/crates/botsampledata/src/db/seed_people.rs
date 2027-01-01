@@ -809,5 +809,12 @@ pub(super) fn seed_tasks(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<
                 .map_err(|e| e.to_string())?;
         }
     }
+    let fixture_scope = crate::fixtures::FixtureScope {
+        org_id: s.org_id,
+        branch_id: s.branch_id,
+        bot_id: s.bot_id,
+        user_id: s.user_id,
+    };
+    crate::fixtures::tasks::seed(conn, &fixture_scope)?;
     Ok(())
 }

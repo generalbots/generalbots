@@ -66,7 +66,11 @@ synthetic rooms (`GB4754-<branch>-A` and `GB4754-<branch>-B`) with their
 `scheduled_meetings` and legacy `meetings` rows, four participants (`Alice
 (synthetic)` as host and `Bob (synthetic)` as participant), four chat messages,
 two active polls stored in `meeting_polls`, two metadata-only recordings and
-two saved transcripts. Joining a persisted scheduled room resolves it through
+two saved transcripts, plus one ready-media recording/transcript pair
+(`recording-ready` in room A with the deterministic
+`meet_ready_media.webm` ready-media fixture bytes stored at
+`meet/recordings/<recording_id>.webm` when the sample Drive bucket is
+available, and `transcript-ready`). Joining a persisted scheduled room resolves it through
 `join_membership` and the room APIs instead of creating an orphan in-memory
 participant.
 
@@ -74,8 +78,11 @@ Every row id is a deterministic branch-bound UUIDv5 value inserted with
 `ON CONFLICT (id) DO NOTHING`; the branch pack records each row in the sample
 ledger so `disable` removes only the rows it created, and rerunning the seed
 does not duplicate them. The fixture starts no call, requests no LiveKit media
-token, sends no invitation, stores no media payload, starts no VM and makes no
-paid model call. LiveKit is optional for the UI fixture: room cards, join,
+token, sends no invitation, starts no VM and makes no paid model call. The
+ready-media fixture is a tiny synthetic silent WebM (1,637 bytes) seeded
+idempotently into the dedicated sample Drive bucket for the sample branch only;
+metadata-only rows stay payload-free, and live UAT can play/download the ready
+recording and open its saved transcript without a paid provider. LiveKit is optional for the UI fixture: room cards, join,
 participants, persisted chat history, polls and saved recording transcripts can
 be exercised without a media server, while actual audio/video calls still need
 LiveKit. Live room creation, join links, participant state and in-meeting chat

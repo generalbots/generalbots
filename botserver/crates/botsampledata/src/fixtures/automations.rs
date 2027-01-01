@@ -1,11 +1,13 @@
 //! Deterministic Automations fixture (#4725).
 //!
-//! Two **paused** schedules carry one completed run, one failed run with a
-//! completed and a failed step, and one supporting completed run. Spans,
-//! verdicts and skipped delivery outcomes are stored so the run inspector and
-//! retry preview have real rows. Nothing is queued, triggered or sent:
-//! `enabled = FALSE`, `next_run_at = NULL` and the delivery preferences request
-//! no channels.
+//! Three **paused** schedules carry one completed run, one failed run with a
+//! completed and a failed step, one supporting completed run, and one
+//! deterministic non-email (`webhook`) delivery fixture run. Spans, verdicts
+//! and delivery outcomes are stored so the run inspector, retry preview and
+//! non-email delivery preview have real rows. Nothing is queued, triggered or
+//! sent: `enabled = FALSE`, `next_run_at = NULL`, the first two schedules
+//! request no channels, and the local webhook fixture records a simulated
+//! outcome without network I/O.
 
 use super::{require_tables, row_id, FixtureRow, FixtureScope};
 use diesel::prelude::*;
@@ -15,13 +17,15 @@ use serde_json::json;
 use uuid::Uuid;
 
 pub const TABLES: &[&str] = &["agent_schedules", "agent_runs", "agent_spans"];
-pub const PLANNED_ROWS: usize = 10;
+pub const PLANNED_ROWS: usize = 14;
 
 const SCHEDULE_WEEKLY_DIGEST: &str = "schedule-weekly-digest";
 const SCHEDULE_FOLLOWUPS: &str = "schedule-overdue-followups";
 const RUN_WEEKLY_SUCCESS: &str = "run-weekly-success";
 const RUN_WEEKLY_FAILED: &str = "run-weekly-failed";
 const RUN_FOLLOWUP_SUCCESS: &str = "run-followup-success";
+const SCHEDULE_LOCAL_WEBHOOK: &str = "schedule-local-webhook";
+const RUN_LOCAL_WEBHOOK: &str = "run-local-webhook";
 
 fn failed_delivery_outcome() -> String {
     json!({
@@ -41,6 +45,23 @@ fn delivery_outcome() -> String {
         "status": "skipped",
         "reason": "sample fixture delivery is disabled; no outbound message is sent",
         "attempts": []
+    })
+    .to_string()
+}
+
+fn non_email_delivery_outcome() -> String {
+    json!({
+        "status": "sent",
+        "fixture": true,
+        "simulated": true,
+        "reason": "deterministic local non-email fixture outcome; no outbound request is made",
+        "attempts": [{
+            "channel": "webhook",
+            "to": "fixture://inbox/sample-ops",
+            "status": "sent",
+            "fixture": true,
+            "detail": "Sample fixture: local webhook outcome recorded without network I/O"
+        }]
     })
     .to_string()
 }
@@ -95,6 +116,38 @@ pub fn seed(conn: &mut PgConnection, scope: &FixtureScope) -> Result<Vec<Fixture
             id: schedule_id,
         });
     }
+
+    let schedule_webhook = row_id(branch, "automations", SCHEDULE_LOCAL_WEBHOOK);
+    let webhook_delivery = json!({
+        "email": false,
+        "sms": false,
+        "channels": ["webhook"],
+        "channels_target": "fixture://inbox/sample-ops"
+    })
+    .to_string();
+    sql_query(
+        "INSERT INTO agent_schedules \
+         (id, org_id, branch_id, bot_id, title, goal, cron_expr, timezone, owner_user_id, \
+          delivery, enabled, max_runtime_secs, tool_allowlist, next_run_at, created_at, updated_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'UTC', $8, $9::jsonb, FALSE, 900, NULL, NULL, \
+                 TIMESTAMPTZ '2030-01-01 00:00:00+00', TIMESTAMPTZ '2030-01-01 00:00:00+00') \
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(schedule_webhook)
+    .bind::<SqlUuid, _>(scope.org_id)
+    .bind::<SqlUuid, _>(branch)
+    .bind::<SqlUuid, _>(scope.bot_id)
+    .bind::<Text, _>("Sample local webhook digest")
+    .bind::<Text, _>("Record a deterministic local non-email delivery outcome for the sample operations team.")
+    .bind::<Text, _>("0 10 * * 1")
+    .bind::<SqlUuid, _>(scope.user_id)
+    .bind::<Text, _>(&webhook_delivery)
+    .execute(conn)
+    .map_err(|error| format!("automations schedule local webhook: {error}"))?;
+    rows.push(FixtureRow {
+        table: "agent_schedules",
+        id: schedule_webhook,
+    });
 
     insert_run(
         conn,
@@ -327,6 +380,94 @@ pub fn seed(conn: &mut PgConnection, scope: &FixtureScope) -> Result<Vec<Fixture
         },
     )?;
 
+    let run_webhook = row_id(branch, "automations", RUN_LOCAL_WEBHOOK);
+    insert_run(
+        conn,
+        scope,
+        &mut rows,
+        RunSeed {
+            id: run_webhook,
+            schedule_id: schedule_webhook,
+            trigger_kind: "schedule",
+            status: "completed",
+            plan: json!([
+                {
+                    "id": "step-1",
+                    "name": "Collect local summary",
+                    "kind": "llm",
+                    "depends_on": [],
+                    "tool": null,
+                    "input": {}
+                },
+                {
+                    "id": "step-2",
+                    "name": "Record local webhook outcome",
+                    "kind": "deliver",
+                    "depends_on": ["step-1"],
+                    "tool": "webhook",
+                    "input": {}
+                }
+            ]),
+            steps: json!([
+                {
+                    "id": "step-1",
+                    "name": "Collect local summary",
+                    "kind": "llm",
+                    "ok": true,
+                    "output": "Sample local summary ready.",
+                    "tokens_in": 80,
+                    "tokens_out": 32,
+                    "vm_seconds": 1
+                },
+                {
+                    "id": "step-2",
+                    "name": "Record local webhook outcome",
+                    "kind": "deliver",
+                    "ok": true,
+                    "output": "Local fixture webhook outcome recorded.",
+                    "tokens_in": 0,
+                    "tokens_out": 0,
+                    "vm_seconds": 0
+                }
+            ]),
+            spans: vec![
+                (
+                    "span-local-prepare",
+                    "llm",
+                    "Collect local summary",
+                    "ok",
+                    None,
+                    80,
+                    32,
+                    1,
+                    "2030-01-10 10:00:00+00",
+                    "2030-01-10 10:00:01+00",
+                ),
+                (
+                    "span-local-deliver",
+                    "deliver",
+                    "Record local webhook outcome",
+                    "ok",
+                    None,
+                    0,
+                    0,
+                    0,
+                    "2030-01-10 10:00:01+00",
+                    "2030-01-10 10:00:01+00",
+                ),
+            ],
+            result_summary: "2 steps executed; 0 not successful; verdict: pass",
+            verdict: json!({
+                "verdict": "pass",
+                "summary": "Sample local webhook fixture completed without network delivery."
+            }),
+            delivery_status: non_email_delivery_outcome(),
+            error: None,
+            started_at: "2030-01-10 10:00:00+00",
+            finished_at: "2030-01-10 10:00:01+00",
+        },
+    )?;
+
     Ok(rows)
 }
 
@@ -457,3 +598,33 @@ pub fn is_safe_inactive_schedule(schedule: &serde_json::Value) -> bool {
             .is_some_and(|channels| channels.is_empty())
 }
 
+
+
+/// Pure helper used by offline tests to prove the non-email fixture schedule
+/// stays paused and selects only the deterministic local webhook channel.
+pub fn is_safe_non_email_delivery_schedule(schedule: &serde_json::Value) -> bool {
+    let delivery = schedule.get("delivery");
+    schedule.get("enabled").and_then(serde_json::Value::as_bool) == Some(false)
+        && schedule.get("next_run_at").map_or(true, serde_json::Value::is_null)
+        && delivery
+            .and_then(|value| value.get("email"))
+            .and_then(serde_json::Value::as_bool)
+            == Some(false)
+        && delivery
+            .and_then(|value| value.get("sms"))
+            .and_then(serde_json::Value::as_bool)
+            == Some(false)
+        && delivery
+            .and_then(|value| value.get("channels"))
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|channels| {
+                channels.len() == 1
+                    && channels[0].as_str() == Some("webhook")
+                    && channels.iter().all(|channel| {
+                        !matches!(
+                            channel.as_str().map(str::to_ascii_lowercase).as_deref(),
+                            Some("email" | "sms")
+                        )
+                    })
+            })
+}

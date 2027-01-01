@@ -77,8 +77,8 @@
         ]
       },
       "tasks": {
-        "planned_rows": 2,
-        "collab_rows": 1,
+        "planned_rows": 14,
+        "collab_rows": 12,
         "tables": ["tasks"]
       },
       "notes": {
@@ -92,7 +92,7 @@
         "tables": ["okr_objectives", "okr_key_results"]
       },
       "meet": {
-        "planned_rows": 26,
+        "planned_rows": 28,
         "collab_rows": 3,
         "tables": [
           "meeting_rooms",

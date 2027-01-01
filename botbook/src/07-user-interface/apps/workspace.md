@@ -46,3 +46,12 @@ nested pages, blocks, a template, a comment and a saved version. Repeated
 setup reuses existing pages. When the demo plan has no seat for a second
 account, the workspace owner supplies the sample comment and the fixture
 skips the optional editor membership.
+
+The sample boot seed also writes the Organization Home admin fixture for the
+Product Workspace: a deterministic `aiworkspace_members` owner row for the
+sample admin user, Home page properties `org_home`/`welcome`/`show_on_desktop`,
+and workspace settings `default_landing` and `default_landing_admin` both set
+to `organization_home` without overwriting edits. Live UAT can therefore open
+Workspace as the admin, edit Organization Home, seed it into an existing
+workspace, and verify the role-aware admin landing. The offline guard is
+`node scripts/tests/issue_4542_org_home_admin_seed_offline.js`.

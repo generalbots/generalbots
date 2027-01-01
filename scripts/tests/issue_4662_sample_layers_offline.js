@@ -29,16 +29,20 @@ for (const blocked of ["mail", "campaigns", "social", "store", "vault"]) {
 }
 assert.match(layers, /layer!\("automations", Common, "automations", AUTOMATION_TABLES/,
   "Automations is a common inactive metadata fixture");
-assert.match(inventory, /name: "automations"[\s\S]*?planned_rows: 10/,
-  "Automations owns 10 planned rows");
+assert.match(inventory, /name: "automations"[\s\S]*?planned_rows: 14/,
+  "Automations owns 14 planned rows including the non-email delivery fixture");
 assert.match(layers, /layer!\("meet", Common, "meet", MEET_TABLES/,
   "Meet owns the expanded fixture tables");
-assert.match(inventory, /name: "meet"[\s\S]*?planned_rows: 26/,
-  "Meet planned rows include the #4754 fixture");
+assert.match(inventory, /name: "meet"[\s\S]*?planned_rows: 28/,
+  "Meet planned rows include the #4754 fixture and ready media/transcript");
 assert.match(layers, /layer!\("workspace", Common, "workspace", &\["workspaces", "workspace_pages"\]/,
   "Workspace stays in the common package");
-assert.match(layers, /layer!\("tasks", Overlay, "tasks", &\["tasks"\]/,
-  "Tasks composes its sample task with the personal-productivity overlay");
+assert.match(layers, /layer!\("tasks", Overlay, "tasks", TASKS_TABLES/,
+  "Tasks composes its sample task and redistribution fixture with the personal-productivity overlay");
+assert.match(layers, /const TASKS_TABLES: &\[&str\] = &\[[\s\S]*?"people_time_off"/,
+  "Tasks owns the redistribution candidate tables");
+assert.match(inventory, /name: "tasks"[\s\S]*?planned_rows: 14/,
+  "Tasks owns 14 planned rows including the redistribution fixture");
 
 const overlayNames = [...overlays.matchAll(/name: "([^"]+)"/g)].map((m) => m[1]);
 for (const name of ["documents", "spreadsheets", "presentations", "canvas-design",
@@ -95,10 +99,10 @@ const overlayRows = [...overlays.matchAll(/planned_rows:\s*(\d+)/g)]
 const totalRows = commonRows + overlayRows;
 
 assert.strictEqual(moduleCount, 35, "common module count matches the docs");
-assert.strictEqual(commonRows, 312, "common planned row count matches the docs");
+assert.strictEqual(commonRows, 330, "common planned row count matches the docs");
 assert.strictEqual(overlayCount, 10, "ten overlays own one delta row each");
 assert.strictEqual(overlayRows, 10, "overlay planned rows total ten");
-assert.strictEqual(totalRows, 322, "common plus overlay planned rows");
+assert.strictEqual(totalRows, 340, "common plus overlay planned rows");
 
 assert.match(sampleDoc, new RegExp(`${commonRows} records across\\n${moduleCount} modules`),
   "sample docs record the current common pack counts");
