@@ -202,6 +202,18 @@ it and compare all 45 counts with the first run. Check actual app visibility
 separately with both members. Translation fixtures must leave account
 spending untouched.
 
+Representative layer checks for the shared fixtures:
+`node scripts/tests/issue_4662_sample_layers_offline.js` (common/overlay/
+blocked ownership, inactive Automations, Meet/workspace/tasks fixtures and
+preview sections), `node scripts/tests/issue_4662_office_drive_offline.js`
+(personal Drive bucket/keys, share/star paths, retry and retention docs),
+`node botui/ui/suite/tests/issue_4725_automations_retry_offline.js`,
+`node botui/ui/suite/tests/issue_4754_meet_fixture_offline.js`,
+`node botui/ui/suite/tests/issue_4542_org_home_offline.js`,
+`node botui/ui/suite/tests/issue_4301_tasks_release_checklist_offline.js` and
+`node botui/ui/suite/tests/issue_4311_tasks_redistribution_checklist_offline.js`.
+These are offline source checks, not browser UAT evidence.
+
 ## Two-user offline readiness matrix (#2996)
 
 This matrix is the offline preparation for the day-by-day, two-identity UAT
